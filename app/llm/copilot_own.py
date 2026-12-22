@@ -8,10 +8,13 @@ Measured on Copilot 1.0.129, protocol 4, Windows (22 Dec 2026): a new session is
 `session.permissions.setMode` answers {success, mode}, in a running turn too (the next step comes in
 the new mode); a resumed session keeps its mode; one `permission.requested` a step, which names the
 mode it came in (`permissionMode`) and what the check said (`assistedApprovalAssessment`: completed,
-approve or requireApproval, a rationale - `not-run` in any other mode); a step KOLONİ rejects does
-not run, and Copilot is told why.
-shortcut: whether a sub-agent of its own is held to its session's mode is not measured: each of its
-steps comes to KOLONİ all the same, with the mode it came in, and is held to that."""
+approve or requireApproval, a rationale - `not-run`, "inactive" in any other mode); a step KOLONİ
+rejects does not run, and Copilot is told why. A sub-agent's steps come in its session's mode, each
+looked at. Its sandbox is kept by a resumed session too, and with `allowBypass: false` its shell has
+no way out of it: no second request comes. With `true` a blocked command brings one (`shell`,
+`requestSandboxBypass`), which its check does not judge ("excluded", "sandbox-bypass").
+shortcut: the statuses `unavailable` and `failed` are its schema's, never seen; nothing here was
+measured on Linux or macOS."""
 
 import asyncio
 import json
@@ -54,11 +57,45 @@ REFUSED_TOLD = (
     "not run: your own check refused this step ({why}). That is a decision, not an error: do not "
     "do it another way. Go on with the rest, and say in your answer what was not done"
 )
+# One that asks to leave its sandbox (its check judges none), and one asked again once refused.
+BYPASS_TOLD = (
+    "not run: this step asks to leave your sandbox, which your own check does not judge, and "
+    "nobody is asked here. Do not do it another way: go on with the rest, and say in your answer "
+    "what was not done"
+)
+BYPASS = "it asks to leave Copilot's sandbox, which Copilot's own check does not judge"
+REFUSED_AGAIN = "not run: this step was refused already, and that stands. Go on with the rest"
 # Its Full access over while it works: its sandbox cannot be put on in a session at work.
 NO_SANDBOX = ". This session has no sandbox, and stays without one"
 WHY_CHARS = 300  # (as `risk_judge.WHY_CHARS`)
 
+# session.create's flat fields as protocol 4 groups them (Copilot 1.0.114's SDK, index.js); the
+# rest (workingDirectory, model, enableConfigDiscovery) stay where they are.
+GROUPED = {
+    "requestPermission": ("permissions", "request"),
+    "sandboxConfig": ("permissions", "sandbox"),
+    "hooks": ("hooks", "hasHandlers"),
+    "enableFileHooks": ("hooks", "enableRepositoryHooks"),
+    "mcpServers": ("mcp", "servers"),
+    "availableTools": ("tools", "availableTools"),
+    "enableSkills": ("skills", "enabled"),
+    "capi": ("github", "capi"),
+    "enableHostGitOperations": ("git", "enableHostGitOperations"),
+}
+
 Ask = Callable[[str, dict], Awaitable[tuple[dict, str | None]]]
+
+
+def grouped(flat: dict) -> dict:
+    """session.create as protocol 4 takes it: its flat fields in their groups (GROUPED)."""
+    grouped: dict = {}
+    for name, value in flat.items():
+        if name in GROUPED:
+            group, field = GROUPED[name]
+            grouped.setdefault(group, {})[field] = value
+        else:
+            grouped[name] = value
+    return grouped
 
 
 def mode_of(level: str | None) -> str:
@@ -69,6 +106,11 @@ def mode_of(level: str | None) -> str:
 def _words(text: object) -> str:
     """A model's words for a row: secrets masked, cut, "" where it gave none."""
     return masked(" ".join(text.split()))[:WHY_CHARS] if isinstance(text, str) else ""
+
+
+def _named(mode: object) -> str:
+    """A mode's name as Copilot says it, for the words of a stop."""
+    return _words(str(mode))[:40]
 
 
 class No(NamedTuple):
@@ -121,7 +163,7 @@ class Running:
         except TimeoutError:
             return "it did not say its mode in time"
         if no is None and (said.get("success") is not True or said.get("mode") != mode):
-            no = f'it is in the mode "{str(said.get("mode"))[:40]}"'
+            no = f'it is in the mode "{_named(said.get("mode"))}"'
         return no
 
     async def _over(self) -> bool:
@@ -143,25 +185,32 @@ class Running:
             return None
         came = data.get("permissionMode")
         came = was if came is None else came
-        if came != ASSISTED:
+        look = _dict(data.get("assistedApprovalAssessment"))
+        status, said = look.get("status"), look.get("recommendation")
+        # (its check said to be off: no step it could not look at, but one in another mode)
+        off = (status, look.get("reason")) == ("not-run", "inactive")
+        if came != ASSISTED or off:
             if self.started == ASSISTED:
-                raise OwnStop(f'{NOT_IN_MODE[ASSISTED]} (a step came in the mode "{came}")')
+                how = "with its check off" if came == ASSISTED else f'in the mode "{_named(came)}"'
+                raise OwnStop(f"{NOT_IN_MODE[ASSISTED]} (a step came {how})")
             again = was == ALLOW_ALL  # (asked for as its check was turned on - or after it)
             told = own_check.ASK_AGAIN if again else own_check.STILL_UNCHECKED
             row = own_check.TURNED_ON if again else own_check.UNCHECKED
             return No(told + NO_SANDBOX, row)
-        look = _dict(data.get("assistedApprovalAssessment"))
-        status, said = look.get("status"), look.get("recommendation")
+        if _dict(data.get("permissionRequest")).get("requestSandboxBypass"):
+            return No(BYPASS_TOLD, BYPASS)
         why = _words(look.get("rationale"))
-        if said == "requireApproval":
+        if said == "requireApproval" or status == "completed" and said != "approve":
+            if said != "requireApproval":  # (a word KOLONİ does not know is no yes)
+                why = ": ".join(filter(None, (f'it said "{_named(said)}"', why)))
             why = why or "it gave no reason"
             return No(REFUSED_TOLD.format(why=why), REFUSED.format(why=why))
         if status == "completed" and said == "approve":
             self.looked[call] = APPROVED + (f": {why}" if why else "")
             return None
-        marks = (status, said if status == "completed" else look.get("reason"))
-        shown = ", ".join(filter(None, map(_words, marks))) or "it said nothing of it"
-        self.looked[call] = NOT_LOOKED.format(status=shown)
+        shown = ", ".join(filter(None, map(_words, (status, look.get("reason")))))
+        # (a second request of a call it looked at says nothing of it: its first word stands)
+        self.looked.setdefault(call, NOT_LOOKED.format(status=shown or "it said nothing of it"))
         return None
 
     def told(self, event: dict) -> dict:

@@ -3794,19 +3794,6 @@ NO_PYTHON_BLOCKED = (
 # 20 Nov 2026, only through KOLONİ's preToolUse hook; `ping` and `status.get` say it). Any other
 # runs the old way (`cli_surface.checked`); 3 has no permission mode, and is stopped.
 PROTOCOLS = frozenset({3, 4})
-# session.create's flat fields as protocol 4 groups them (Copilot 1.0.114's SDK, index.js); the
-# rest (workingDirectory, model, enableConfigDiscovery) stay where they are.
-GROUPED = {
-    "requestPermission": ("permissions", "request"),
-    "sandboxConfig": ("permissions", "sandbox"),
-    "hooks": ("hooks", "hasHandlers"),
-    "enableFileHooks": ("hooks", "enableRepositoryHooks"),
-    "mcpServers": ("mcp", "servers"),
-    "availableTools": ("tools", "availableTools"),
-    "enableSkills": ("skills", "enabled"),
-    "capi": ("github", "capi"),
-    "enableHostGitOperations": ("git", "enableHostGitOperations"),
-}
 # How long its turn's end waits for `account.getQuota`, in seconds.
 QUOTA_SECONDS = 5.0
 # How long its version is waited for (`CopilotNativeClient._version`), as `--version` was.
@@ -3973,18 +3960,6 @@ def _kolonis(ours: dict[str, str], call_id: str, name: object) -> bool:
     )
 
 
-def _grouped(flat: dict) -> dict:
-    """session.create as protocol 4 takes it: its flat fields in their groups (GROUPED)."""
-    grouped: dict = {}
-    for name, value in flat.items():
-        if name in GROUPED:
-            group, field = GROUPED[name]
-            grouped.setdefault(group, {})[field] = value
-        else:
-            grouped[name] = value
-    return grouped
-
-
 def _at_root(root: Path) -> str | None:
     """ROOT_PREFIX for this project: its path single-quoted, a ' in it doubled.
     None where it holds a character PowerShell also reads as a single quote (U+2018-U+201B) or a
@@ -4018,12 +3993,17 @@ def _hook_answer(params: dict, root: Path, kolonis: bool) -> dict:
     return {"output": output}
 
 
-def _tool_path(text: object, root: Path) -> str | None:
-    """The file a file tool of Copilot's names (its `path`: whole, or in the project), whole;
-    None where it is no plain one (`_odd_path`: up, a stream, a device, a name Windows cuts, a
-    home; or a whole one other than this system's own), so that a card names the file it acts
-    on."""
-    if not isinstance(text, str) or text != text.strip() or CONTROL.search(text):
+# A path's start that says the folder itself or one above it, by this system's own separators.
+UP = re.compile(r"^(?:\.\.?(?:[\\/]+|$))+" if sys.platform == "win32" else r"^(?:\.\.?(?:/+|$))+")
+
+
+def _tool_path(text: object, root: Path, folder: bool = False) -> str | None:
+    """The file a file tool of Copilot's names (its `path`: whole, or from the project, up from it
+    too - where that leads is KOLONİ's limits' to say, `_approve`'s `inside`), whole; None where it
+    is no plain one (`_odd_path`: up past a name, a stream, a device, a name Windows cuts, a home;
+    or a whole one other than this system's own), so that its row names the file it acts on.
+    `folder`: the project's own folder, one above it or a drive's is a name too (`view`)."""
+    if not isinstance(text, str) or not text or text != text.strip() or CONTROL.search(text):
         return None
     anchor = PureWindowsPath(text).anchor
     whole = (
@@ -4031,27 +4011,31 @@ def _tool_path(text: object, root: Path) -> str | None:
         if sys.platform == "win32"
         else (anchor == "\\" and text.startswith("/"))
     )
-    if (anchor and not whole) or _odd_path(text[len(anchor) :]):
+    rest = text[len(anchor) :] if anchor else UP.sub("", text)
+    if (anchor and not whole) or (_odd_path(rest) if rest else not folder):
         return None
     return str(Path(root, text))
 
 
 def _subjects(request: dict, root: Path) -> list[str]:
     """What a permission request of Copilot's names, as `_permit` clears it once its hook's
-    request was answered yes (protocol 4): its command as sent and each address it may reach (which
-    its hook's never names), or each file it reads or writes, whole (in one case, where its
-    system's names are). [] where it names nothing of those, or a share or a device
-    (`far_or_device`: never resolved, a share would be dialled)."""
+    request was answered yes (protocol 4): its command as sent, the folder it says it runs in and
+    each address it may reach (which its hook's never names), or each file it reads or writes,
+    whole (in one case, where its system's names are). [] where it names nothing of those, or a
+    share or a device (`far_or_device`: never resolved, a share would be dialled)."""
     kind = request.get("kind")
+    word, named, paths = "write", [], list[object]()
     if kind == "shell":
-        command = request.get("fullCommandText")
-        # shortcut: 1.0.129 was seen to send its hook's request alone, which names no address: one
-        # its command does not say is not known; read it there once a Copilot names it.
+        command, where = request.get("fullCommandText"), request.get("resolvedWorkingDirectory")
+        if not isinstance(command, str) or not command:
+            return []
+        # shortcut: 1.0.129 sends its hook's request alone, which names no address: one its command
+        # does not say is not known; read it there once a Copilot names it.
         urls = [str(_dict(one).get("url")) for one in request.get("possibleUrls") or []]
-        named = [f"shell {command}", *(f"url {url}" for url in urls)]
-        return named if isinstance(command, str) and command else []
-    if kind == "read":
-        paths: list[object] = [request.get("path")]
+        word, named = "cwd", [f"shell {command}", *(f"url {url}" for url in urls)]
+        paths = [where] if where else []
+    elif kind == "read":
+        word, paths = "read", [request.get("path")]
     elif kind == "write":
         paths = [
             request.get("fileName"),
@@ -4072,10 +4056,8 @@ def _subjects(request: dict, root: Path) -> list[str]:
     if not all(isinstance(path, str) and path and not far_or_device(path) for path in paths):
         return []
     try:
-        return [
-            f"{'read' if kind == 'read' else 'write'} "
-            + os.path.normcase(str(Path(root, str(path)).resolve()))
-            for path in paths
+        return named + [
+            f"{word} " + os.path.normcase(str(Path(root, str(path)).resolve())) for path in paths
         ]
     except (OSError, ValueError):
         return []
@@ -4658,7 +4640,10 @@ class CopilotNativeClient(CodexNativeClient):
             try:
                 await kept  # (what it did before it asked is on record first, as it was heard)
                 told, asking = own.held(data, on_item, step.ask)  # (a sub-agent's: its task's)
-                result = await own.gate(data, request, use_id, on_item)
+                if use_id in own.refused:  # (a second request of a call refused: never let by)
+                    result = {"kind": "reject", "feedback": copilot_own.REFUSED_AGAIN}
+                else:
+                    result = await own.gate(data, request, use_id, on_item)
                 if result is None and (
                     request.get("kind") == "mcp"
                     and request.get("serverName") == SERVER
@@ -4947,7 +4932,7 @@ class CopilotNativeClient(CodexNativeClient):
                 await on_item("completed", {"type": "commands_held", "held": bool(sandbox)})
                 if no is None:
                     flat = {**sandbox, **self._session_fields(root, bridge_config, read_only)}
-                    given = own.given(_grouped(flat), inside)
+                    given = own.given(copilot_own.grouped(flat), inside)
                     if resume is None:
                         made, no = await ask("session.create", given)
                     else:
@@ -5040,8 +5025,8 @@ class CopilotNativeClient(CodexNativeClient):
         )
 
     def _session_fields(self, root: Path, bridge_config: Path | None, read_only: bool) -> dict:
-        """What its session is made with, or goes on in, flat (`_grouped`): its folder, its model,
-        its tools and KOLONİ's, and nothing of the repository's own."""
+        """What its session is made with, or goes on in, flat (`copilot_own.grouped`): its folder,
+        its model, its tools and KOLONİ's, and nothing of the repository's own."""
         return {
             "workingDirectory": str(root),
             "requestPermission": True,  # every tool of its own is asked about
@@ -5203,6 +5188,8 @@ class CopilotNativeClient(CodexNativeClient):
         if isinstance(sent, str) and prefix and sent.startswith(prefix):
             request = {**request, "fullCommandText": sent[len(prefix) :]}  # (KOLONİ's own words)
         subjects = _subjects(request, root)
+        if kind == "hook" and at_root and request.get("kind") == "shell":  # (KOLONİ put it there)
+            subjects += _subjects({**request, "resolvedWorkingDirectory": str(root)}, root)
         if (
             kind != "hook"
             and (use_id, kind) not in answered
@@ -5339,8 +5326,10 @@ class CopilotNativeClient(CodexNativeClient):
             return {"kind": "shell", "toolCallId": call, "fullCommandText": command}
         if name == COPILOT_PATCH and isinstance(args, str):
             return {"kind": "patch", "toolCallId": call, "patch": args}
-        path = _tool_path(given.get("path"), root)
+        path = _tool_path(given.get("path"), root, folder=name == "view")
         text, old, new = given.get("file_text"), given.get("old_str"), given.get("new_str", "")
+        if old is None and type(given.get("insert_line")) is int and "new_str" in given:
+            old = ""  # (its edit that puts lines in at one: nothing goes)
         if path is None:
             return request
         if name == "view":
@@ -5361,7 +5350,7 @@ class CopilotNativeClient(CodexNativeClient):
                 "diff": "".join(
                     f"{mark} {line}\n"
                     for mark, side in (("-", old), ("+", new))
-                    for line in side.split("\n")
+                    for line in (side.split("\n") if side else ())
                 ),
             }
         return request

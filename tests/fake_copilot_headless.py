@@ -631,7 +631,9 @@ def tool(
             },
             action,
         )
-        if approved and action.get("then_native") and request is not None:
+        # ("then_native": its tool's own request follows; "more": what else that one says, and
+        # "native": what its check says of it - the way out of its sandbox, measured on 1.0.129)
+        if (approved or action.get("always")) and action.get("then_native") and request is not None:
             if request["kind"] == "shell":
                 request = {
                     **request,
@@ -639,7 +641,9 @@ def tool(
                         "native_command", ran.get("command") if isinstance(ran, dict) else None
                     ),
                 }
-            approved = permitted(call, request, {})
+            approved = permitted(
+                call, {**request, **action.get("more", {})}, action.get("native", {})
+            )
         refused = "Denied by user via preToolUse hook prompt: rejected"
     elif decision in ("deny", "errored"):
         approved = False

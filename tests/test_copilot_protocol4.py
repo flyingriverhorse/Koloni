@@ -185,7 +185,7 @@ def test_one_whose_hook_koloni_did_not_change_is_not_known_to_start_in_the_proje
 @pytest.mark.parametrize(
     "patch",
     [
-        "*** Begin Patch\n*** Add File: ../AGENTS.md\n+x\n*** End Patch",
+        "*** Begin Patch\n*** Add File: sub/../AGENTS.md\n+x\n*** End Patch",
         "*** Begin Patch\n*** Add File: AGENTS.md:x\n+x\n*** End Patch",  # (a stream)
         "*** Begin Patch\n*** Add File: AGENTS.md\n+x\r\n*** End Patch",
         "*** Add File: AGENTS.md\n+x",
@@ -341,7 +341,8 @@ ROOT = Path("C:/p") if app.llm.model_native.sys.platform == "win32" else Path("/
         "a.txt:s",
         "CON",
         "sub/NUL.txt",
-        "../a.txt",
+        "sub/../a.txt",
+        "../a.txt:s",
         "~/a",
         "a.",
         "a ",
@@ -394,6 +395,16 @@ def test_a_file_tool_is_asked_as_the_request_it_would_have_made():
             "toolCallId": "c",
             "toolArgs": {"path": path},
         }  # (no content said: declined)
+
+
+@pytest.mark.parametrize("path", [".", "..", "../..", "./", str(ROOT.anchor)])
+def test_a_folder_is_a_name_for_its_view_alone(path):
+    client = CopilotNativeClient()
+    for tool in ("view", "create", "edit"):
+        args = {"path": path, "file_text": "x", "old_str": "a", "new_str": "b"}
+        request = {"kind": "hook", "toolName": tool, "toolArgs": args, "toolCallId": "c"}
+        read = {"kind": "read", "toolCallId": "c", "path": str(ROOT / path)}
+        assert client._from_hook(request, ROOT) == (read if tool == "view" else request)
 
 
 # --- The review's round (k-copilot-015) -----------------------------------------------------

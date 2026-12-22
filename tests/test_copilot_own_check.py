@@ -4,6 +4,7 @@ what its check says of a step; what the check said, on the step's row; and its F
 while it works. Only the stand-in (`fake_copilot_headless.py`) runs here."""
 
 import asyncio
+import os
 
 import pytest
 
@@ -244,11 +245,10 @@ def test_at_full_auto_no_judge_and_no_card_and_each_row_says_who_looked(
 @pytest.mark.parametrize(
     ("assessed", "said"),
     [
-        ({"status": "not-run", "reason": "inactive"}, "not-run, inactive"),
+        ({"status": "not-run", "reason": "no model"}, "not-run, no model"),
         ({"status": "excluded"}, "excluded"),
         ({"status": "unavailable", "reason": "no model"}, "unavailable, no model"),
         ({"status": "failed", "recommendation": "approve"}, "failed"),
-        ({"status": "completed", "recommendation": "maybe"}, "completed, maybe"),
         ({"status": 3}, "it said nothing of it"),
         ("approve", "it said nothing of it"),
         (None, "it said nothing of it"),
@@ -271,6 +271,115 @@ def test_a_step_its_check_did_not_look_at_runs_and_its_row_says_so(
     assert why_of(snap) == [
         f"not judged by KOLONİ: Copilot's own check did not look at it ({said})"
     ]
+
+
+@pytest.mark.parametrize(
+    ("said", "row"),
+    [
+        ({"recommendation": "deny", "rationale": "No."}, 'it said "deny": No.'),
+        ({"recommendation": "Approve"}, 'it said "Approve"'),
+        ({}, 'it said "None"'),
+    ],
+)
+def test_a_look_that_ended_with_any_word_but_approve_is_a_no(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+    said,
+    row,
+):
+    look = {"status": "completed", **said}
+    step = {"shell": "one", "touches": {"ran.txt": "x"}, "assessed": look}
+    client, provider = copilot_native([step, {"say": "done"}])
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    fine(snap)
+    assert answers(copilot_native) == [("hook", REJECT)]
+    assert why_of(snap) == [copilot_own.REFUSED.format(why=row)]
+    assert not (project_dir / "ran.txt").exists()
+
+
+# --- a second request for the same step ----------------------------------------------------------
+
+OUT = {  # (as 1.0.129 asked for the way out of its sandbox, `allowBypass` on: never KOLONİ's)
+    "more": {"requestSandboxBypass": True},
+    "native": {"assessed": {"status": "excluded", "reason": "sandbox-bypass"}},
+}
+
+
+@pytest.mark.parametrize("level", ["full_auto", FULL])
+def test_the_way_out_of_its_sandbox_is_let_by_at_full_access_alone(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+    level,
+):
+    step = {"shell": "one", "touches": {"ran.txt": "x"}, "then_native": True, **OUT}
+    client, provider = copilot_native([step, {"say": "done"}])
+    cid, run_id = start(client, project_dir, provider, mode=level)
+    snap = wait_run(client, cid, run_id)
+    fine(snap)
+    full = level == FULL
+    assert answers(copilot_native) == [("hook", APPROVE), ("shell", APPROVE if full else REJECT)]
+    assert why_of(snap) == [NOT_JUDGED if full else copilot_own.BYPASS]
+    assert (project_dir / "ran.txt").exists() is full
+
+
+def test_a_second_request_that_says_nothing_of_its_check_keeps_the_first_word(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    step = {"shell": "one", "then_native": True, "native": {"assessed": None}}
+    client, provider = copilot_native([step, {"say": "done"}])
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    fine(snap)
+    assert answers(copilot_native) == [("hook", APPROVE), ("shell", APPROVE)]
+    assert why_of(snap) == [YES]
+
+
+def test_a_second_request_of_a_step_its_check_refused_is_not_let_by(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    # (its check's word on the second one is a yes: the first no stands)
+    step = {"shell": "one", "touches": {"ran.txt": "x"}, "assessed": NO}
+    client, provider = copilot_native(
+        [{**step, "then_native": True, "always": True}, {"say": "done"}]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    fine(snap)
+    assert answers(copilot_native) == [("hook", REJECT), ("shell", REJECT)]
+    assert why_of(snap) == [REFUSED] and not (project_dir / "ran.txt").exists()
+
+
+def test_a_second_request_that_runs_in_another_folder_is_asked_about_again(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+    settings_env,
+):
+    runtime = load_settings(settings_env).runtime_root / "data"
+    runtime.mkdir(parents=True, exist_ok=True)
+    line = {"shell": "cat x.txt", "then_native": True}
+    client, provider = copilot_native(
+        [
+            {**line, "more": {"resolvedWorkingDirectory": str(project_dir)}},
+            {**line, "more": {"resolvedWorkingDirectory": str(runtime)}},
+            {"say": "done"},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    fine(snap)
+    assert answers(copilot_native) == [("hook", APPROVE), ("shell", APPROVE)] + [
+        ("hook", APPROVE),
+        ("shell", REJECT),
+    ]
+    assert [c["status"] for c in snap["commands"]][-1] == "refused"
 
 
 def test_what_its_check_refuses_does_not_run_and_each_row_says_why(
@@ -381,6 +490,37 @@ def test_web_access_switched_off_holds_its_shell_too(copilot_native, wait_run, p
     assert [c["status"] for c in snap["commands"]] == ["refused"]
 
 
+@pytest.mark.parametrize("level", ["full_auto", FULL])
+def test_a_folder_a_path_up_and_a_line_put_in_reach_the_limits_and_its_check(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+    settings_env,
+    level,
+):
+    data = load_settings(settings_env).runtime_root / "data" / "x.txt"
+    (project_dir.parent / "near.txt").write_text("near", encoding="utf-8")
+    up = os.path.relpath(data, project_dir)
+    put = {"path": "hello.py", "insert_line": 1, "new_str": "x = 1"}
+    client, provider = copilot_native(
+        [
+            {"tool_call": "view", "args": {"path": "."}},
+            {"tool_call": "view", "args": {"path": "../near.txt"}},
+            {"tool_call": "edit", "args": put},
+            {"tool_call": "view", "args": {"path": "..", "view_range": [1, 2]}, "assessed": NO},
+            {"tool_call": "view", "args": {"path": up}},
+            {"tool_call": "create", "args": {"path": up, "file_text": "x"}},
+            {"say": "done"},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider, mode=level)
+    snap = wait_run(client, cid, run_id)
+    fine(snap)
+    kinds = [APPROVE] * 3 + [REJECT if level == "full_auto" else APPROVE] + [REJECT] * 2
+    assert answers(copilot_native) == [("hook", kind) for kind in kinds]
+    assert not data.exists()
+
+
 # --- its level changes while it works ------------------------------------------------------------
 
 
@@ -472,6 +612,17 @@ def test_a_step_that_comes_in_another_mode_than_its_own_check_stops_the_run(
     assert not (project_dir / "ran.txt").exists()
 
 
+def test_a_step_that_says_its_check_is_off_stops_the_run(copilot_native, wait_run, project_dir):  # noqa: F811
+    off = {"status": "not-run", "reason": "inactive"}
+    step = {"shell": "one", "assessed": off, "touches": {"ran.txt": "x"}}
+    client, provider = copilot_native([step, {"say": "done"}])
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    run_ = snap["runs"][0]
+    assert run_["status"] == "failed" and "(a step came with its check off)" in run_["error"]
+    assert not (project_dir / "ran.txt").exists()
+
+
 def test_no_step_goes_while_its_check_is_being_turned_on():
     async def go():
         asked, confirmed = [], asyncio.Event()
@@ -496,6 +647,9 @@ def test_no_step_goes_while_its_check_is_being_turned_on():
         assert [no.row for no in noes] == [own_check.TURNED_ON] * 2
         # (one still in the wider mode after it, a sub-agent's say, has no check; one in it has)
         no = await running.judged("c", come, "assisted", False)
+        assert no is not None and no.row == own_check.UNCHECKED and running.looked == {}
+        off = {"assistedApprovalAssessment": {"status": "not-run", "reason": "inactive"}}
+        no = await running.judged("c", {"permissionMode": "assisted", **off}, "assisted", False)
         assert no is not None and no.row == own_check.UNCHECKED and running.looked == {}
         approved = {"status": "completed", "recommendation": "approve"}
         come = {"permissionMode": "assisted", "assistedApprovalAssessment": approved}
