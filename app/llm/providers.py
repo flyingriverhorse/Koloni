@@ -130,17 +130,21 @@ def per_token(provider: Provider) -> bool:
 
 # Which of KOLONİ's rules nobody watches for a CLI at work with its own tools,
 # said on its agent's node and window - only where its code skips the check. Empty where
-# every tool of its own is asked about (`AgentRunner._approve`): Claude Code's and native
+# every tool of its own is put to KOLONİ first (`AgentRunner._approve`): Claude Code's and native
 # agy's hooks, each of Copilot's requests.
 NOT_WATCHED: dict[tuple[str, str], tuple[str, ...]] = {
     ("claude_cli", "native"): (),
     ("copilot_cli", "native"): (),
     ("agy_cli", "native"): (),
     ("codex_cli", "native"): (
-        # At "untrusted" (`CodexNativeClient._converse`): 0.172.0 asked before reads of readme.txt
-        # and .env (measured 27 Nov 2026); older versions were not measured again.
+        # (`codex_own`: at Full auto it asks KOLONİ nothing. At Full access and read-only it asks
+        # at "untrusted": 0.172.0 before reads of readme.txt and .env, measured 27 Nov 2026.)
         # shortcut: said also for a role that may not run commands (`_no_shell`) - the safe side.
-        "commands its own allow rules cover: they run without asking",
+        "at Full auto, every step of its own: Codex's own sandbox and review look at it, KOLONİ "
+        "only after it ran - its limits (KOLONİ's own data and code, web tools switched off) are "
+        "told to Codex, not enforced, and the planted key is not looked for",
+        "at Full access and where it only reads, commands its own allow rules cover, and plain "
+        "reads it counts as safe: they may run without asking",
         # Its own web search asks nothing (`AgentRunner._approve`'s canary shortcut), as KOLONİ's
         # search does not.
         "its own web searches are not asked about (nor checked for the planted key)",

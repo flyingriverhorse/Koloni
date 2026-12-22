@@ -3,19 +3,20 @@ Full auto and in `bypassPermissions` at Full access - by the level its answer go
 where it runs in another mode; KOLONİ's hook refuses only its code limits, and what its own check
 refused is said on its row."""
 
+import asyncio
 import json
 from pathlib import Path
 
 import pytest
 
 from app import levels
-from app.agent import risk_judge_mixin
+from app.agent import approvals_mixin, risk_judge_mixin
 from app.agent.approvals_mixin import LEFT_TO_ITS_CHECK
 from app.config import load_settings
 from app.levels import NOT_JUDGED
 from app.llm import own_check
 from app.llm.model_native import CLAUDE_RULES
-from app.workspace import _places
+from app.workspace import OWN_CODE, _places
 from tests.conftest import scaled
 from tests.keyed import OWN
 from tests.test_claude_native import (
@@ -92,6 +93,17 @@ def test_one_that_runs_in_another_mode_is_stopped_before_it_acts(
     assert hello(project_dir) == "print('hi')\n" and claude_app.record()["hooks"] == []
 
 
+def test_one_whose_init_names_a_mode_koloni_does_not_know_says_so():
+    for asked, says, why in (
+        ("auto", "another", own_check.NOT_KNOWN.format(mode="another")),
+        ("auto", "default", own_check.NOT_IN_MODE["auto"]),
+        ("bypassPermissions", "another", own_check.NOT_IN_MODE["bypassPermissions"]),
+    ):
+        running = own_check.Running(["--permission-mode", asked])
+        assert not running.heard({"subtype": "init", "permissionMode": says})
+        assert running.other == why
+
+
 @pytest.mark.parametrize("says", ["bypassPermissions", "acceptEdits", "another"])
 def test_one_whose_hook_names_a_wider_mode_than_its_own_check_is_stopped(
     claude_app,  # noqa: F811
@@ -105,7 +117,9 @@ def test_one_whose_hook_names_a_wider_mode_than_its_own_check_is_stopped(
     cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "failed"
-    assert own_check.NOT_IN_MODE["auto"] in snap["runs"][0]["error"], snap["runs"][0]["error"]
+    unknown = own_check.NOT_KNOWN.format(mode=says)  # (a newer Claude Code's)
+    why = unknown if says == "another" else own_check.NOT_IN_MODE["auto"]
+    assert why in snap["runs"][0]["error"], snap["runs"][0]["error"]
     assert [c["status"] for c in snap["commands"]] == ["refused"]
     assert not (project_dir / "ran.txt").exists()
 
@@ -272,20 +286,35 @@ def test_its_search_of_a_folder_outside_that_holds_kolonis_is_refused(
     tmp_path,
     level,
 ):
-    around = load_settings(settings_env).runtime_root.parent
+    runtime = load_settings(settings_env).runtime_root
+    around = runtime.parent
     (tmp_path / "beside").mkdir()
     client, provider, _ = claude_app(
         [
             {"tool": "Grep", "input": {"pattern": "sk-", "path": around.as_posix()}},
             {"tool": "Glob", "input": {"pattern": f"{around.as_posix()}/**/*.db"}},
             {"tool": "Grep", "input": {"pattern": "x", "path": (tmp_path / "beside").as_posix()}},
+            {"tool": "Grep", "input": {"pattern": "x", "path": runtime.as_posix()}},
             {"say": "done"},
         ]
     )
     cid, run_id = start(client, project_dir, provider, level)
     wait_run(client, cid, run_id)
-    assert hooked(claude_app) == ["deny", "deny", None], reasons(claude_app)
-    assert all("KOLONİ's own code or record" in why for why in reasons(claude_app))
+    assert hooked(claude_app) == ["deny", "deny", None, "deny"], reasons(claude_app)
+    assert all("KOLONİ's own code or record" in why for why in reasons(claude_app)[:2])
+
+
+def test_a_search_of_the_project_is_not_refused_for_being_one_of_kolonis_places(
+    tmp_path, monkeypatch
+):
+    """An agent at work on KOLONİ's own checkout searches it (as `Workspace._koloni_inside` lets
+    it); a folder above one of its places, or one that holds another of them, stays refused."""
+    code, runtime = tmp_path / "koloni", tmp_path / "data"
+    code.mkdir()
+    monkeypatch.setattr(approvals_mixin, "_never_places", lambda: ((code, OWN_CODE),))
+    assert approvals_mixin._koloni_in(code, runtime) is None
+    assert approvals_mixin._koloni_in(tmp_path, runtime) == str(code)
+    assert approvals_mixin._koloni_in(code, code / "runtime") == str(code / "runtime")
 
 
 def test_web_access_switched_off_holds_its_own_shell_too(claude_app, wait_run, project_dir):  # noqa: F811
@@ -408,6 +437,22 @@ def test_full_access_over_while_it_works_turns_its_own_check_on_or_refuses_its_t
     else:
         assert reasons(claude_app) == [own_check.FULL_ACCESS_OVER] * 2
         assert (second["status"], second["judged"]["why"]) == ("refused", own_check.NOT_TURNED_ON)
+
+
+def test_a_sub_agent_still_with_no_check_is_not_told_the_check_did_not_turn_on():
+    """Its sub-agent was started before the switch: its hook names the old mode after it."""
+    asked = []
+
+    async def ask(request):
+        asked.append(request["mode"])
+        return {"subtype": "success"}
+
+    running = own_check.Running(["--permission-mode", own_check.NO_CHECK])
+    first = asyncio.run(running.refuses(ask, own_check.NO_CHECK, own_check.NO_CHECK))
+    assert first == (own_check.ASK_AGAIN, own_check.TURNED_ON)
+    then = asyncio.run(running.refuses(ask, own_check.OWN_CHECK, own_check.NO_CHECK))
+    assert then == (own_check.STILL_UNCHECKED, own_check.UNCHECKED) and asked == ["auto"]
+    assert "could not" not in " ".join(then) and not running.other
 
 
 def test_a_chat_raised_while_it_works_says_what_it_still_runs_in(

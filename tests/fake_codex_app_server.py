@@ -60,8 +60,8 @@ def die(code: int) -> None:
 def native() -> None:  # noqa: C901
     """One thread and one turn, as Codex works natively for KOLONİ (slice 89a). FAKE_CLI_PLAN
     names a JSON file: {"record": path, "script": [...]}; "handshake" ("initialize",
-    "thread", "policy", "gone"; "reviewer", "wider", "network", "full": its thread is not
-    what was asked for) makes the start go wrong. 0.1.8: "thread_id" names its new thread; one
+    "thread", "policy", "gone"; "reviewer", "wider", "network", "full", "writable": its thread is
+    not what was asked for) makes the start go wrong. 0.1.8: "thread_id" names its new thread; one
     started not ephemeral is kept in its CODEX_HOME, and thread/resume goes on in it only there
     ("resume": "refuse" refuses it all the same, "other" answers another thread); "last_input"
     and "window" are its size and window at its end. It writes down how it was
@@ -111,6 +111,12 @@ def native() -> None:  # noqa: C901
     said to run. A patch's "grows": a file it adds once allowed (item/fileChange/patchUpdated).
     Every MCP tool call is asked first (mcpServer/elicitation/request): KOLONİ's always, a
     server's of its own with "elicit".
+
+    On its own review ("on-request" and "auto_review", measured on 0.179.0) it asks nothing: a
+    step goes on in its sandbox, or, with "review", once that review ended: {"status": "denied",
+    "rationale": "..", ...} - what its item/autoApprovalReview/completed holds, whole; "raw": the
+    notification's params instead; not run where it says no, unless "runs" ("target": the id it
+    names instead of the step's). "asks": it asks KOLONİ all the same (never seen).
     """
     plan = json.loads(Path(os.environ["FAKE_CLI_PLAN"]).read_text(encoding="utf-8"))
     argv = sys.argv[1:]
@@ -277,11 +283,13 @@ def native() -> None:  # noqa: C901
         say({"id": thread["id"], "error": {"code": -32600, "message": "unknown field cwd"}})
         expect("never")  # it waits to be ended
     handshake = plan.get("handshake")
-    policy = "on-request" if handshake == "policy" else thread["params"].get("approvalPolicy")
+    policy, reviewer = (thread["params"].get(k) for k in ("approvalPolicy", "approvalsReviewer"))
+    own_review = (policy, reviewer) == ("on-request", "auto_review")
     # What the user's own config.toml can make of the thread KOLONİ asked for.
-    reviewer = (
-        "auto_review" if handshake == "reviewer" else (thread["params"].get("approvalsReviewer"))
-    )
+    if handshake == "policy":
+        policy = "untrusted" if own_review else "on-request"
+    if handshake == "reviewer":
+        reviewer = "user" if own_review else "auto_review"
     sandbox = {
         "type": "workspaceWrite",
         "writableRoots": [],
@@ -293,8 +301,8 @@ def native() -> None:  # noqa: C901
         sandbox["writableRoots"] = [str(Path.home())]
     if handshake == "network":
         sandbox["networkAccess"] = True
-    if handshake == "full":
-        sandbox = {"type": "dangerFullAccess"}
+    if (handshake == "full") != (thread["params"].get("sandbox") == "danger-full-access"):
+        sandbox = {"type": "dangerFullAccess"}  # (asked for, "full" keeps it in its sandbox)
     elif thread["params"].get("sandbox") == "read-only" and handshake != "writable":
         sandbox = {"type": "readOnly", "networkAccess": False}  # (B-301: as its protocol names it)
     say(
@@ -341,7 +349,30 @@ def native() -> None:  # noqa: C901
     if plan.get("list_tools"):
         koloni("ping", {})
 
+    def reviewed(item_id: str, action: dict) -> bool:
+        """Its own review of a step, as measured on 0.179.0 (only "approved" was ever seen)."""
+        review = action["review"]
+        named = {
+            **ids,
+            "reviewId": f"review of {item_id}",
+            "targetItemId": review.get("target", item_id),
+            "action": {"type": "command", "command": action.get("run"), "cwd": str(cwd)},
+        }
+        begun = {"status": "inProgress", "riskLevel": None, "rationale": None}
+        say({"method": "item/autoApprovalReview/started", "params": {**named, "review": begun}})
+        say({"method": "guardianWarning", "params": {"threadId": tid, "message": "a review"}})
+        ended = {**named, "decisionSource": "agent", "review": review}
+        say(
+            {
+                "method": "item/autoApprovalReview/completed",
+                "params": review.get("raw", ended),
+            }
+        )
+        return review.get("status") == "approved" or bool(review.get("runs"))
+
     def asked(method: str, item_id: str, action: dict, **more) -> bool:
+        if own_review and not action.get("asks"):
+            return "review" not in action or reviewed(item_id, action)
         if action.get("unasked"):
             return True
         params = {
@@ -359,7 +390,14 @@ def native() -> None:  # noqa: C901
 
     def allowed_to_call(server: str, tool: str, arguments: dict) -> bool:
         """Measured on 0.164.0 (24 Oct 2026): at "untrusted" every MCP tool call is asked
-        first, and runs only on "accept"."""
+        first, and runs only on "accept"; on its own review (0.179.0) that looks at it - none
+        where the server is approved on its line."""
+        if own_review:
+            approved = "mcp_servers.koloni.default_tools_approval_mode='approve'" in argv
+            if server != "koloni" or not approved:
+                record.setdefault("reviewed", []).append(f"{server}/{tool}")
+                save()
+            return True
         answer = ask(
             "mcpServer/elicitation/request",
             {

@@ -12,6 +12,12 @@ OWN_CHECK, NO_CHECK = "auto", "bypassPermissions"
 # The modes no wider than its own check: a hook that names any other, below Full access, names one
 # in which its tool would run with no look (`acceptEdits`, `bypassPermissions`, one not known).
 NO_WIDER = (OWN_CHECK, "default", "plan", "dontAsk")
+# ...and those that are wider: any other is one KOLONİ does not know (a newer Claude Code's).
+WIDER = (NO_CHECK, "acceptEdits")
+NOT_KNOWN = (
+    'Claude Code runs in the mode "{mode}", which KOLONİ does not know: run it as a session '
+    "(KOLONİ's judge), or use Full access"
+)
 # Why its turn is stopped where its init says it runs in another mode than asked.
 NOT_IN_MODE = {
     OWN_CHECK: "Claude Code's own check is not available here: run it as a session (KOLONİ's "
@@ -28,6 +34,12 @@ FULL_ACCESS_OVER = (
 ASK_AGAIN = (
     "not run: the answer you were started in at Full access is over, and your own check was turned "
     "on just now. Ask for this step once more: your check decides on it then"
+)
+# ...of one that comes with no check though it was turned on (a sub-agent of its started before)...
+STILL_UNCHECKED = (
+    "not run: the answer you were started in at Full access is over, and this step came in the "
+    "mode with no check, though your own check is on now. Do not do it here: go on without it, "
+    "and say in your answer what was not done"
 )
 # ...and of one its own check would ask a person about (`can_use_tool`).
 ASKED_NOBODY = (
@@ -46,6 +58,7 @@ FOLDERS = (
 REFUSED = "refused by Claude Code's own check: {why}"
 NOT_TURNED_ON = "its Full access was over, and its own check could not be turned on"
 TURNED_ON = "its Full access was over: its own check was turned on, and it was told to ask again"
+UNCHECKED = "its Full access was over, and it came in the mode with no check"
 
 
 def mode_of(level: str | None) -> str:
@@ -80,12 +93,12 @@ def refused(use_id: object, tool: object, given: object, *whys: object, said: st
 
 class Running:
     """The mode a run of it works in (`ClaudeNativeClient._control`): what it was started in, or
-    KOLONİ turned on since; `other`: it says it works in another, and is stopped."""
+    KOLONİ turned on since; `other`: it says it works in another, and is stopped - why ("": no)."""
 
     def __init__(self, argv: list[str]) -> None:
         self.mode = self.started = argv[argv.index("--permission-mode") + 1]
         self.said = False  # its init said so
-        self.other = False
+        self.other = ""
 
     def heard(self, line: dict) -> bool:
         """Whether a line of its may be read on: not an init that names another mode, nor a
@@ -94,8 +107,13 @@ class Running:
         if init:
             self.said = line.get("permissionMode") == self.mode
         if not self.said and (init or line.get("type") == "control_request"):
-            self.other = True
+            self.other = self._not_in(line.get("permissionMode") if init else None)
         return not self.other
+
+    def _not_in(self, says: object) -> str:
+        """Why it is stopped where it says it works in the mode `says` (None: it names none)."""
+        known = says is None or says in (*NO_WIDER, *WIDER) or self.mode != OWN_CHECK
+        return NOT_IN_MODE[self.mode] if known else NOT_KNOWN.format(mode=says)
 
     async def refuses(
         self, ask: Callable[[dict], Awaitable[dict]], was: str, says: object
@@ -118,7 +136,7 @@ class Running:
             return FULL_ACCESS_OVER, NOT_TURNED_ON
         if says is None or says in NO_WIDER:
             return None
-        if self.started != OWN_CHECK:  # (asked for as it was turned on - or it never was)
-            return (ASK_AGAIN, TURNED_ON) if was != OWN_CHECK else (FULL_ACCESS_OVER, NOT_TURNED_ON)
-        self.other = True
-        return NOT_IN_MODE[OWN_CHECK], NOT_IN_MODE[OWN_CHECK]
+        if self.started != OWN_CHECK:  # (asked for as it was turned on - or after it)
+            return (ASK_AGAIN, TURNED_ON) if was != OWN_CHECK else (STILL_UNCHECKED, UNCHECKED)
+        self.other = self._not_in(says)
+        return self.other, self.other

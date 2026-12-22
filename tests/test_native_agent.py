@@ -12,6 +12,7 @@ import pytest
 from alembic import command
 
 from app.config import load_settings
+from app.llm import codex_own
 from app.llm.model_client import ToolCallRequest
 from app.llm.model_native import CodexNativeClient
 from app.main import create_app
@@ -157,31 +158,25 @@ def test_what_codex_does_with_its_own_tools_is_recorded_as_its_own(
         "cli",
     )
     assert ran["started_at"] and ran["ended_at"]
-    # where its shell stood is on record only as the CLI said it: Codex's approval request
-    # names its cwd (the root here, "."); one that says none (Claude Code) stays None
-    assert ran["cwd"] == "."
+    # where its shell stood is on record only from what it asks KOLONİ, which is nothing here
+    assert ran["cwd"] is None and ran["judged"]["why"] == codex_own.NO_REVIEW
     assert (project_dir / "hello.py").read_bytes() == b"print('hello')\n"
     assert len(default.calls) == 0
 
     seen = native_app.record()
     argv = seen["argv"]
     assert argv[-1] == "app-server" and "exec" not in argv
-    # it asks before every command and patch, in a thread nothing is kept of
+    # its own sandbox and review decide, in a thread nothing is kept of
     thread = seen["thread"]
     assert (thread["approvalPolicy"], thread["sandbox"], thread["ephemeral"]) == (
-        "untrusted",
+        "on-request",
         "workspace-write",
         True,
     )
     assert Path(thread["cwd"]) == project_dir  # it works in the project
     assert Path(seen["cwd"]) == project_dir
     assert "--disable" not in argv  # its own tools are what it works with here
-    # each was asked about, and allowed at Full auto
-    assert [(a["method"], a["answer"]) for a in seen["answers"]] == [
-        ("item/fileChange/requestApproval", {"decision": "accept"}),
-        ("item/commandExecution/requestApproval", {"decision": "accept"}),
-        ("item/fileChange/requestApproval", {"decision": "accept"}),
-    ]
+    assert seen["answers"] == []  # KOLONİ was asked about none
     document = json.loads(seen["stdin"][seen["stdin"].index("\n\n{") + 2 :])
     assert document["conversation"] == [{"role": "user", "content": "fix the greeting"}]
     # it is told where the project is: its sandbox may start its shell somewhere else
@@ -278,7 +273,6 @@ def test_other_tools_of_its_own_are_noted(native_app, wait_run, project_dir):
             },
             {"mcp": {"server": "sonarqube", "tool": "scan", "error": "token expired"}},
             {"web": "python print"},
-            # (A write outside the project is asked about now, as Claude Code's is.)
             {"delete": "hello.py"},
         ]
     )
@@ -292,7 +286,7 @@ def test_other_tools_of_its_own_are_noted(native_app, wait_run, project_dir):
         ("delete_file", "succeeded", "cli"),
     ]
     assert "hello.py" in snap["tool_calls"][3]["result"]
-    assert snap["tool_calls"][0]["result"] == "2 issues"
+    assert snap["tool_calls"][0]["result"] == f"{codex_own.NO_REVIEW}\n2 issues"
     assert "token expired" in snap["tool_calls"][1]["result"]
     # what KOLONİ knew the deleted file held is kept, so it can be put back
     (gone,) = snap["file_changes"]

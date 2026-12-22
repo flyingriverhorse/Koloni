@@ -11,9 +11,6 @@ from tests.fakes import Script, ScriptedExecutor
 from tests.judged_helpers import LineJudge, judge_on
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start_in_mode, text
-from tests.test_codex_app_server_scenarios import ACCEPT, RUN, answers
-from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
-from tests.test_native_agent import start as start_native
 
 LOOK = r"git status --short; git log -1 --oneline; Get-Content AGENTS.md | Select-Object -First 150"
 TEST = (
@@ -186,19 +183,6 @@ RENAMED_SINKS = [
 @pytest.mark.parametrize("line", RENAMED_SINKS)
 def test_a_sink_renamed_in_the_line_is_no_sink(line):
     assert commands.names_standing(line) == "agents.md"
-
-
-@pytest.mark.parametrize("line", [LOOK, TEST, *SCOPED[:2]])
-def test_at_full_auto_codexs_line_runs_unasked_beside_a_secret(
-    native_app, wait_run, project_dir, line
-):  # noqa: F811
-    (project_dir / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
-    (project_dir / "tests" / "integration" / "platforms").mkdir(parents=True)
-    (project_dir / "skyulf-core" / "tests" / "integration" / "platforms").mkdir(parents=True)
-    client, provider, _ = native_app([{"run": codex(line)}, {"say": "ok"}])
-    cid, run_id = start_native(client, project_dir, provider, "full_auto")
-    wait_run(client, cid, run_id)
-    assert answers(native_app) == [(RUN, ACCEPT)]
 
 
 @pytest.fixture

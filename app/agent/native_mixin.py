@@ -36,6 +36,7 @@ from app.agent.words import (
 )
 from app.db.models import Agent, Provider, Run, ToolCall, Topic, now
 from app.db.settings_models import app_settings
+from app.llm import codex_own
 from app.llm.copilot_own_agents import copilot_tools, with_own_calls
 from app.llm.delivery import UNKNOWN, Delivery
 from app.llm.limits import CLI_HOMES
@@ -384,7 +385,7 @@ class NativeMixin:
         # shortcut: Claude Code - its project settings and the folder it may read unasked would
         # move with the cwd (another part's reads asked); start it there once measured.
         # shortcut: Codex - thread/start's cwd is its sandbox's writable root, and
-        # `_not_as_asked` judges against it; move both once measured.
+        # `codex_own.not_as_asked` judges against it; move both once measured.
         # shortcut: Copilot - its sandbox's paths are laid out from `root`; same.
         # shortcut: agy - its KOLONİ home and hooks are laid out from `root`; same.
         root = str(copy.root) if copy is not None else ctx.root
@@ -397,6 +398,11 @@ class NativeMixin:
             told = replace(
                 told, instructions=told.instructions + self._told_of_copy(ctx, owner, reads)
             )
+        if ctx.own_check and getattr(ctx.model, "command", "") == "codex" and not ro:
+            # At Full auto nothing of it is asked of KOLONİ before it acts: its limits are told.
+            web_off = bool(off & {"web_search", "http_request"})  # (as `web_off_reason`)
+            limits = codex_own.limits(self.settings.runtime_root, self.settings.port, web_off)
+            told = replace(told, instructions=f"{told.instructions}\n\n{limits}")
         transcript = _Transcript(self, ctx, held=False)
         self._native_work_notes(ctx, transcript, who, collaborates)
         view, watch = await self._native_work_watch(ctx, root, copy, transcript, hold)
@@ -708,7 +714,8 @@ class NativeMixin:
             # (else a hand change beside a CLI that keeps to its copy would be on none). Looked
             # at while it works - after each command, one look over the project - for one whose
             # commands can write there too: native agy, Claude Code, whose commands no sandbox
-            # holds (a file tool of its own is refused a write outside - `_approve`), and
+            # holds (a file tool of its own is refused a write outside - `_approve`), Codex, whose
+            # sandbox holds none at Full access nor one its review let out of it, and
             # Copilot until its session says it has a sandbox (`_Watch.unheld`).
             watch.project = await asyncio.to_thread(ProjectView, ctx.root)
             watch.unboxed = not _sandboxed(ctx.model)
@@ -726,7 +733,7 @@ class NativeMixin:
         arguments: str,
     ) -> tuple[bool, str]:
         """What the CLI asks KOLONİ for, answered as (whether it succeeded, text): whether a patch
-        Codex runs as a command is asked about as that patch (`PATCH_MAY_RUN`); which sub-agent of
+        Copilot runs as a command is asked about as that patch (`PATCH_MAY_RUN`); which sub-agent of
         its own calls KOLONİ next (`USED_INSIDE`); leave for a tool of its own (`approve`, answered
         by `_approve`); and any other call as one of KOLONİ's collaboration tools, run on the
         agent's record. While KOLONİ works for it the CLI does nothing of its own, so another agent
@@ -734,7 +741,7 @@ class NativeMixin:
         reach the CLI while it works (`_deliver`); the user's words may also be steered into its
         turn (`_native_work_door`). Raises OwnStop where KOLONİ's own guard stops the agent."""
         asks_open.claim()  # (first: a question or read its CLI lets go of is KOLONİ's to decide)
-        if name == PATCH_MAY_RUN:  # (nor this: Codex's patch run as a command)
+        if name == PATCH_MAY_RUN:  # (nor this: Copilot's patch run as a command)
             return True, json.dumps(await self._runs_as_patch(ctx, watch, arguments))
         if name == USED_INSIDE:  # (nor this: which sub-agent of its own calls KOLONİ next)
             said = json.loads(arguments)

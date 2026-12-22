@@ -14,7 +14,6 @@ from app.db.models import Agent, Merge, Run
 from app.git.copies import BRANCH_PREFIX
 from tests.test_chat_flow import text
 from tests.test_git_view import run
-from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_take_in_scenarios import ORIGIN, needs_git, repository
 
 pytestmark = needs_git
@@ -317,37 +316,6 @@ def test_an_agents_own_switch_is_judged_with_its_fact_only_under_anothers_work(
         '"it switches the branch under Orchestrator\'s work"'
     ]
     assert len(executor.started) == 1
-
-
-def test_a_clis_own_switch_under_anothers_work_is_judged_too(
-    native_app, wait_run, repo, monkeypatch
-):  # noqa: F811
-    from tests.test_codex_app_server_scenarios import ACCEPT, RUN, answers
-    from tests.test_native_agent import start as start_native
-    from tests.turn_helpers import judge_says
-
-    asked = judge_says(monkeypatch, "fine")
-
-    client, provider, _ = native_app(
-        [{"run": "git switch feature", "output": "ok\n"}, {"say": "switched"}]
-    )
-    pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
-    other = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    with client.app.state.session_factory() as session:  # (a Take in waits in another chat)
-        done = Run(conversation_id=other, status="completed")
-        session.add(done)
-        session.flush()
-        coder = Agent(run_id=done.id, role_name="Coder", name="Coder", tools=[], status="completed")
-        session.add(coder)
-        session.flush()
-        session.add(Merge(run_id=done.id, agent_id=coder.id, files=[]))
-        session.commit()
-    cid, run_id = start_native(client, repo, provider, "full_auto")
-    wait_run(client, cid, run_id)
-    assert asked.facts["git switch feature"] == [
-        ("branch", '"it switches the branch under Coder\'s work"')
-    ]
-    assert answers(native_app) == [(RUN, ACCEPT)]
 
 
 # --- the security review's round ----------------------------------------------------------

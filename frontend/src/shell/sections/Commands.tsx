@@ -120,8 +120,8 @@ function useSecrets(settings: AppSettings) {
               Hide secret files from commands
               <span className="choice-note">
                 In Copilot’s sandbox, commands see secret files (.env, keys) as blocked. Elsewhere, Full auto’s judge
-                looks first at an agent’s read or search of one, and a CLI’s own tools ask you (Claude Code run Native:
-                its own check decides). Turn off only if a command must read one.
+                looks first at an agent’s read or search of one, and a CLI’s own tools ask you (Claude Code and Codex
+                run Native: their own checks decide). Turn off only if a command must read one.
               </span>
             </span>
           </label>
@@ -138,9 +138,9 @@ function useSecrets(settings: AppSettings) {
               </span>{' '}
               <Hint id="canary-more" doc={GUIDE.secrets}>
                 Claude Code, Codex, Copilot and agy working with their own tools get it too, but KOLONİ sees only what
-                reaches its hook before each tool: a web search of their own that asks nothing, a key sent without its
-                name, encoded or from a file is not caught. Printed in a command’s output it is hidden, and nothing
-                stops.
+                reaches it before a tool runs: a web search of their own that asks nothing, a step of Codex run Native
+                in a Full auto chat, a key sent without its name, encoded or from a file is not caught. Printed in a
+                command’s output it is hidden, and nothing stops.
               </Hint>
             </span>
           </label>

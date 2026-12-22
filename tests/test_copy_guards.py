@@ -307,8 +307,8 @@ def test_what_a_native_codex_sub_agent_would_write_straight_into_the_project_is_
     project_dir,
     settings_env,  # noqa: F811
 ):
-    """By an absolute path, from its copy: before slice 89a it was written and put on
-    record; now that Codex asks first it is refused, as Claude Code's is (`_approve`)."""
+    """By an absolute path, from its copy, at Full access, where Codex asks KOLONİ first: refused,
+    as Claude Code's is (`_approve`). (At Full auto its own review looks: `codex_own`.)"""
     go = project_dir.parent / "go"
     client, provider, _ = native_app(
         [
@@ -320,7 +320,7 @@ def test_what_a_native_codex_sub_agent_would_write_straight_into_the_project_is_
         ],
         default_steps=LEAD,
     )
-    cid, run_id = begin(client, project_dir, provider, "full_auto")
+    cid, run_id = begin(client, project_dir, provider, "full_access")
     snap = at_work(client, cid)
     assert sorted(changes(snap)) == [("mine.txt", "in_copy", "cli")]
     assert hello(project_dir) == "print('hi')\n"  # never written
@@ -802,7 +802,7 @@ def test_a_file_outside_both_the_copy_and_the_project_is_not_written(
     client, provider, _ = native_app(
         [{"write_abs": str(outside), "content": "x"}, {"say": "Done."}], default_steps=LEAD
     )
-    cid, run_id = begin(client, project_dir, provider)
+    cid, run_id = begin(client, project_dir, provider, "full_access")
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["file_changes"] == [] and not outside.exists()  # refused (slice 89a)
     (said,) = by_the_cli(snap)
@@ -903,8 +903,7 @@ def test_one_patch_of_a_native_sub_agent_to_two_of_the_projects_files_is_refused
     project_dir,
     settings_env,  # noqa: F811
 ):
-    """One patch, two of the project's files, from its copy: before slice 89a both were
-    written (and the second once went unrecorded); now neither is."""
+    """One patch, two of the project's files, from its copy, at Full access: neither is written."""
     (project_dir / "other.py").write_text("print('other')\n", encoding="utf-8")
     client, provider, _ = native_app(
         [
@@ -919,7 +918,7 @@ def test_one_patch_of_a_native_sub_agent_to_two_of_the_projects_files_is_refused
         ],
         default_steps=LEAD,
     )
-    cid, run_id = begin(client, project_dir, provider)
+    cid, run_id = begin(client, project_dir, provider, "full_access")
     snap = at_work(client, cid)
     assert changes(snap) == []
     assert hello(project_dir) == "print('hi')\n"

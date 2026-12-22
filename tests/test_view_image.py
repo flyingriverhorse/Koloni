@@ -292,7 +292,7 @@ def test_codexs_own_look_at_an_image_is_a_step_with_the_image_under_it(
         "cli",
     )
     copy = f".koloni/images/{looked['agent_id'][:8]}-{looked['id'][:8]}/logo.png"
-    assert looked["result"] == f"(the user sees it under the step: {copy})"
+    assert looked["result"].endswith(f"\n (the user sees it under the step: {copy})")
     assert (project_dir / copy).read_bytes() == PNG
     assert [line["path"] for line in client.get(f"/api/conversations/{cid}/views").json()] == [copy]
     # what KOLONİ could not stop: a red note, nothing copied

@@ -50,9 +50,11 @@ Models page is left as it is.
   **Claude Code** is checked by its own check since 0.2.1, not by KOLONİ's judge or a card: its auto mode in a Full auto
   chat, no check in a Full access chat. KOLONİ records its tools (a change in its folder once it reports it) and
   refuses only what reaches KOLONİ's own data and records or what the role may not do; where its auto mode is not there, the turn stops and says so
-  ([its own check](../use/permissions.md#claude-codes-own-check)). The others ask KOLONİ first: agy before every tool
-  it uses; Codex before each command and patch, but not those its own allow rules cover, which it runs
-  without asking; Copilot before every tool it uses (on its newer protocol, 1.0.114 on, through
+  ([its own check](../use/permissions.md#claude-codes-own-check)).
+  **Codex** is checked by its own sandbox and its own review since 0.2.1: at Full auto KOLONİ sees its steps only after
+  they ran, at Full access it asks KOLONİ before its steps (a plain read may run unasked), which refuses only its own limits; where its review is not there,
+  the turn stops and says so ([its own check](../use/permissions.md#codexs-own-check)). The others ask KOLONİ first: agy
+  before every tool it uses; Copilot before every tool it uses (on its newer protocol, 1.0.114 on, through
   KOLONİ's own hook; on the older one before each command, write and read, but it runs some tools of
   its own without asking - see Versions below). What such a CLI asks KOLONİ about a command goes as any
   agent's command does: no card waits - Full auto's judge looks at it, and where the CLI asks to run it outside

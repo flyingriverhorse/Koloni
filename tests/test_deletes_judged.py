@@ -13,9 +13,6 @@ from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start_in_mode, text
-from tests.test_codex_app_server_scenarios import ACCEPT, RUN, answers
-from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
-from tests.test_native_agent import start as start_native
 from tests.test_take_in_scenarios import git, needs_git, repository
 from tests.turn_helpers import judge_says
 
@@ -55,16 +52,6 @@ def test_a_build_folder_and_a_merged_branch_deleted_by_koloni_s_own_command_are_
     assert sorted(asked) == ["git branch -D old", "rm -rf build"]
     assert [c["status"] for c in snap["commands"]] == ["exited", "exited"]
     assert not any("disposable" in c for c in snap["commands"])
-
-
-@needs_git
-def test_a_clis_own_delete_is_judged(native_app, wait_run, at_git, monkeypatch):  # noqa: F811
-    asked = judge_says(monkeypatch, "fine")
-    client, provider, _ = native_app([{"run": "git branch -D old", "output": ""}, {"say": "ok"}])
-    cid, run_id = start_native(client, at_git, provider, "full_auto")
-    (ran,) = wait_run(client, cid, run_id)["commands"]
-    assert ran["origin"] == "cli" and asked == ["git branch -D old"]
-    assert answers(native_app) == [(RUN, ACCEPT)]
 
 
 def test_a_command_row_carries_no_note_of_it():

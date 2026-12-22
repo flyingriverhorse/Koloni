@@ -289,10 +289,10 @@ test('the "How it runs" line itself says who checks each native CLI, or what it 
   expect(options().at(-1)).toBe(checked)
   expect(screen.getByLabelText('How it runs')).toHaveDisplayValue(checked)
   unmount()
-  // Since 89a/89c Codex and Copilot ask too (B-43), each before what it asks about
+  // (Codex is on its own check too, 0.2.1; Copilot asks KOLONİ, B-43)
   const codex = provider({ id: 'cx', name: 'Codex', kind: 'codex_cli', base_url: null, mode: 'native' })
   for (const [other, said] of [
-    [codex, 'asks before each command and patch, but not those its own allow rules cover'],
+    [codex, 'checked by Codex’s own sandbox and review, not KOLONİ’s judge'],
     [copilot, 'asks before each command, write and read'],
   ] as const) {
     const shown = render(
