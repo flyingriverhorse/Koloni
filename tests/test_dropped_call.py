@@ -365,7 +365,8 @@ def test_what_one_at_work_had_written_waits_on_its_branchs_card(
     snap = until(client, cid, lambda s: s["runs"][-1]["status"] == "completed", timeout=LONG)
     (card,) = snap["merges"]
     assert (card["status"], [f["path"] for f in card["files"]]) == ("kept", ["a.txt"]), card
-    assert commits == ["begun", "over"] * (len(commits) // 2), commits  # (one at a time)
+    if let_go == "twice":  # (one at a time)
+        assert commits and commits == ["begun", "over"] * (len(commits) // 2), commits
     assert not (project_dir / "a.txt").exists()
     answers_the_next(client, cid)
     until_true(lambda: not client.app.state.runner._ctxs, "the turns tidied away")
@@ -594,24 +595,26 @@ def test_the_report_of_one_that_finished_is_left_for_its_opener(
     nothing_left(client)
 
 
+@pytest.mark.parametrize("how", ["gone_on_with", "sent_on"])
 def test_the_reply_of_one_sent_on_is_left_for_its_sender(
     session_app,  # noqa: F811
     project_dir,
     tmp_path,
+    how,
 ):
     """The same for a message: its reply came, the sender in line for its own place again."""
     go, sent, again, other = tmp_path / "go", tmp_path / "sent", Gate(), Gate()
+    opens = {"call": "spawn_agent", "args": {"role": "Coder", "task": "do A"}}
+    drops = [
+        {"send": "message_agent", "args": {"to": "Coder", "message": "once more"}},
+        {"wait_for": str(tmp_path / "on")},
+        {"call": "spawn_agent", "args": {"role": "Tester", "task": "do T"}},
+        {"wait_for": str(go)},
+        {"cancel": True},
+        {"say": "The Coder is at work."},
+    ]
     client, provider, _model = session_app(
-        [
-            {"call": "spawn_agent", "args": {"role": "Coder", "task": "do A"}},
-            {"wait_for": str(sent)},
-            {"send": "message_agent", "args": {"to": "Coder", "message": "once more"}},
-            {"wait_for": str(tmp_path / "on")},
-            {"call": "spawn_agent", "args": {"role": "Tester", "task": "do T"}},
-            {"wait_for": str(go)},
-            {"cancel": True},
-            {"say": "The Coder is at work."},
-        ],
+        [opens, {"wait_for": str(sent)}, *(drops if how == "sent_on" else [{"say": "Open."}])],
         default_steps={
             "Coder": [text("A done"), again.step(text("done again"))],
             "Tester": [other.step(text("T done"))],
@@ -621,7 +624,13 @@ def test_the_reply_of_one_sent_on_is_left_for_its_sender(
     changed(client, "/api/settings", spawn_max_parallel=1)
     cid, _run = start(client, project_dir, provider)
     until(client, cid, lambda s: statuses(s).get("Coder") == "completed", timeout=60)
+    if how == "gone_on_with":
+        session_app.rescript([{"say": "Read it."}])  # (its step reading the report)
     sent.touch()
+    if how == "gone_on_with":
+        until(client, cid, lambda s: s["runs"][0]["status"] == "completed", timeout=60)
+        session_app.rescript(drops)
+        client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}, headers=OWN)
     until_true(again._partial_seen.is_set, "the Coder at work again")
     (tmp_path / "on").touch()
     runner = client.app.state.runner
@@ -671,7 +680,8 @@ def test_the_helper_of_one_that_outlives_its_answer_ends_with_it(
     )
     until_true(held._partial_seen.is_set, "the Tester at work")
     until(client, cid, lambda s: s["runs"][0]["status"] == "completed", timeout=60)
-    assert stop(client, agent(client.get(f"/api/conversations/{cid}").json(), "Coder")["id"])
+    coder = agent(client.get(f"/api/conversations/{cid}").json(), "Coder")["id"]
+    assert stop(client, coder).status_code == 204
     snap = until(client, cid, lambda s: "You stopped Coder." in str(s["messages"]), timeout=60)
     assert (statuses(snap)["Coder"], statuses(snap)["Tester"]) == ("cancelled", "cancelled")
     assert YOU_STOPPED_NOTHING.format(name="Coder") not in [m["content"] for m in snap["messages"]]

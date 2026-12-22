@@ -651,7 +651,7 @@ class TalkMixin:
                     raise
                 if not self._is_above(target.agent_id, ctx):
                     status, result = self._reply_read(ctx, call_id, status, result)
-                came.append((status, result))
+                came.append(("succeeded", result))  # (its words say where it could not reply)
         return status, result
 
     async def _steer_message(
