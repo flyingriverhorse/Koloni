@@ -266,18 +266,24 @@ def test_what_one_at_work_had_written_waits_on_its_branchs_card(
     monkeypatch,
 ):
     git_project(project_dir, monkeypatch)
-    go, held = tmp_path / "go", Gate()
+    go, first, held = tmp_path / "go", Gate(), Gate()
     client, provider, _model = session_app(
         [{"call": "spawn_agent", "args": {"role": "Coder", "task": "do A"}}, {"say": "Open."}],
         default_steps={
-            "Coder": [text("A done"), step(write("a.txt", "A")), held.step(text("never"))]
+            "Coder": [
+                first.step(text("A done")),
+                step(write("a.txt", "A")),
+                held.step(text("never")),
+            ]
         },
         later_script=[{"say": "Read."}],
         later_when="A done",
     )
     on_the_other(client, provider, "Coder")
     cid, _run = start(client, project_dir, provider)
-    woken_one(client, cid, LONG)  # (the Coder outlived the answer: its report woke one)
+    until(client, cid, lambda s: s["runs"][0]["status"] == "completed", timeout=LONG)
+    first.release()  # (it outlives the answer: its report wakes one)
+    woken_one(client, cid, LONG)
     settled(client, cid, LONG)
     nothing_left(client)
     session_app.rescript(
