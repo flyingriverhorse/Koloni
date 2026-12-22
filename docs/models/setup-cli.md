@@ -87,6 +87,8 @@ with** says, or, for a Native provider, what you pick under it (**New chats star
   KOLONİ's own tools of the **Team** group reach a Native CLI over its tool bridge: opening sub-agents, asking you, the
   To-do list, notes and memory, and **Notify you** (only where **Show a desktop notification** is on,
   Settings › Notifications, and in a chat with a folder; at most 6 a minute for one chat, as for any agent).
+  So do KOLONİ's **browser**, **Diagram pictures** and `show` (a file put beside the chat), which no CLI has here of its
+  own: the first two where the role has them and the Tools page has them on ([more](../tools/built-in.md)).
 - **Reads with its own tools** (an agy provider saved so before 0.2.1): it reads, and is started without leave to write or run.
 
 ## Experimental CLIs

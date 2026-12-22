@@ -36,7 +36,8 @@ export const RUNS_UNASKED = 'Commands run on this machine without asking.'
 export const FULL_ACCESS_CONFIRM =
   'This chat’s agents can do what your account can - change any file, use the network, push - with no second look. Only KOLONİ’s own data and records are kept from them, and that only by reading what they run.'
 
-const JUDGE_ELSEWHERE = ' KOLONİ’s judge looks at agents on API-key models, and at CLIs run as a session.'
+const JUDGE_ELSEWHERE =
+  ' KOLONİ’s judge looks at agents on API-key models, at CLIs run as a session, and at this one’s steps in KOLONİ’s browser.'
 
 /** Who looks at Full auto in a chat whose model is a CLI run Native on its own check (`own_check`): said in the level's menu. */
 const WHO_LOOKS: Partial<Record<Provider['kind'], string>> = {

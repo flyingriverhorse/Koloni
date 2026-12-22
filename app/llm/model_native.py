@@ -100,7 +100,8 @@ as you normally would. KOLONİ shows the user what you do as you do it.
 The "koloni" MCP server gives you what your own tools cannot:
 - spawn_agent hands a separate part of the job to another agent and returns its report;
 - ask_user asks and waits (the Orchestrator asks the user; any other agent, the Orchestrator);
-- create_role adds a role agents can be opened in.
+- create_role adds a role agents can be opened in;
+- the browser_* tools, where you have them, show you a page you built: look before you say it works.
 Use them when the instructions call for it. Where the instructions or the conversation
 mention tools such as read_file, edit_file or run_command, use your own equivalents.
 
@@ -711,9 +712,8 @@ class CodexNativeClient(CliStepClient):
     rules = NATIVE_RULES
     # Why the run stops where a command of its own comes though it has no shell.
     no_shell_ran = NO_SHELL_RAN
-    # The most its kept session may hold before KOLONİ goes on in it no more (Copilot's: its
-    # price step; Codex's: before it compacts by itself); None: no bound but its window's
-    # (`AgentRunner._kept_mark`).
+    # The most its kept session may hold before KOLONİ goes on in it no more (Copilot's: its price
+    # step; Codex's: before it compacts by itself); None: no bound but its window's (`_kept_mark`).
     session_cap: int | None = CODEX_SESSION_CAP
 
     @property

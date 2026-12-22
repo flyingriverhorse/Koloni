@@ -17,6 +17,7 @@ from app.llm.model_client import ToolCallRequest
 from app.llm.model_native import CodexNativeClient
 from app.main import create_app
 from app.teams.board import PUSHED
+from app.teams.roles import BROWSER, DIAGRAM
 from app.workspace import copies
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
@@ -235,16 +236,15 @@ def test_codex_reaches_other_agents_and_the_user_through_koloni(native_app, wait
     assert [m["kind"] for m in snap["channel_messages"]] == ["task", "report"]
     seen = native_app.record()
     # nothing else is offered
-    assert seen["tools"] == [
+    given = {*BROWSER, *DIAGRAM, "show"}  # (0.2.1: its page looked at, a file shown)
+    assert given <= set(seen["tools"])
+    assert [tool for tool in seen["tools"] if tool not in given] == [
         "spawn_agent",
         "create_role",
         "ask_user",
         "message_agent",
         "discuss",
-        "read_backlog",
-        "add_task",
-        "change_task",
-        "assess_task",
+        *("read_backlog", "add_task", "change_task", "assess_task"),
         "read_status",  # (0.1.9; notify only where the project notifies, 0.1.8)
         "post_note",
         "read_notes",

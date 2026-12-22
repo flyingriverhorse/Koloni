@@ -62,7 +62,8 @@ IMAGE_SHOWN = "it is shown to you with your next step"
 # Claude Code hands an MCP image block to its model in the same step: measured 3 Nov
 # 2026, Claude Code 2.1.317 (a 2 KB PNG); and Copilot's session (gpt-6-luna saw
 # it). shortcut: one of 1-3 MB is not measured (a cap on a tool's output?); say "not shown to
-# you" there if one is seen not to pass it on.
+# you" there if one is seen not to pass it on. Nor is a CLI run Native, nor Codex or agy at all
+# (theirs is sent the same).
 IMAGE_HERE = "it is shown to you with this result"
 IMAGE_MIME = {ext: mime for mime, ext in IMAGE_EXT.items()}
 

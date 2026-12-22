@@ -290,7 +290,8 @@ Claude Code asks for it again on its check; a Claude Code that does not take tha
   whole path is its check's; at Full access nobody's). A command that takes KOLONİ's runtime folder itself
   whole, and its **Grep** or **Glob** over a folder that holds KOLONİ's code or runtime folder, are refused at Full auto
   too: KOLONİ's judge is not there to be told.
-- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
+- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list, the browser) keep KOLONİ's
+  rules: a browser step that is judged goes to KOLONİ's judge.
 - **Where its auto mode is not there** - an older Claude Code, a plan or a model server without it - the turn stops
   before it acts, and it stops too where a tool of its comes in a mode with less of a check than that: "Claude Code's own check is not available here: on the Models page open this provider, Connection, set "How it runs" to "One session per agent, with KOLONİ's tools" and save (KOLONİ's judge looks then); or use Full access in this chat".
 
@@ -341,7 +342,8 @@ and tells it to say what is left. What it does not ask about (above) may still r
   runs](#what-never-runs), a tool the role does not have, the planted test key, and a file its patches name
   outside the agent's own working copy. A command that names one by its whole path is not held to the copy: at Full auto
   that is its sandbox's and its review's, at Full access nobody's.
-- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
+- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list, the browser) keep KOLONİ's
+  rules: a browser step that is judged goes to KOLONİ's judge.
 - **Where it does not start so** - an older Codex, an account or a model server without its review, your own
   `config.toml` that says otherwise - the turn stops before it acts: "Codex could not be started on its own sandbox and
   review here: on the Models page open this provider, Connection, set "How it runs" to "One session per agent, with KOLONİ's tools" and save (KOLONİ's judge looks then); or use Full access in this chat", and why.
@@ -381,8 +383,8 @@ again on its check; a Copilot that does not take that has each further step refu
   agent's own working copy. A command that names one by its whole path is its check's; at Full access
   nobody's. A command that takes KOLONİ's runtime folder itself whole is refused at Full auto too: KOLONİ's judge is not
   there to be told.
-- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules; its check
-  does not look at them.
+- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list, the browser) keep KOLONİ's
+  rules; its check does not look at them, and a browser step that is judged goes to KOLONİ's judge.
 - **A sub-agent Copilot opens itself** (a role with **Run inside the CLI**) works in the same session: each of its steps
   comes to KOLONİ and is held to its role's tools, KOLONİ's limits and the check in the same way.
 - **Where its check is not there** - one that does not say it is in that mode - the turn stops before it acts, and it
@@ -429,7 +431,8 @@ lower the chat), agy cannot be put on its check: KOLONİ refuses each further to
   runs](#what-never-runs), a tool the role does not have (for a role that runs no commands, its sub-agents and all else of agy's that
   runs code), a web tool where you switched KOLONİ's off, sub-agents of its own where its model is closed to agents, the planted test key, and a file outside the agent's own working copy. Of a tool that is no
   command, write or read of a file it reads a command line and an address with KOLONİ's own port, [no more](../security/model.md).
-- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
+- **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list, the browser) keep KOLONİ's
+  rules: a browser step that is judged goes to KOLONİ's judge.
 - **Where its own check is not there** - agy 1.5.18 had none here, 1.6.2 has; it can differ by account - the turn stops before a
   tool runs: "agy's own check is not available here: on the Models page open this provider, Connection, set "How it runs" to "One session per agent, with KOLONİ's tools" and save (KOLONİ's judge looks then); or use Full access in this chat". It stops too where agy did not load KOLONİ's hook, or used a tool without it.
 

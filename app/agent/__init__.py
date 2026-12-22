@@ -3974,14 +3974,11 @@ class AgentRunner(
         if command is None:
             raise ToolError(diagram.NO_BROWSER)
         try:
-            data = await diagram.draw(
-                command,
-                self._own_folder(ctx, "browser/diagram", "nothing is drawn there"),
-                call_id,
-                xml,
-                format,
-            )
+            folder = self._own_folder(ctx, "browser/diagram", "nothing is drawn there")
+            data = await diagram.draw(command, folder, call_id, xml, format)
             out = diagram.write_picture(ws, rel, format, data)
+            # (KOLONİ's own write: not put down to a CLI at work beside it - `_write`.)
+            await self._seen_by_watchers(ctx, {out}, self._copy_of(ctx))
         except browser.BrowserError as exc:
             raise ToolError(f"{rel} could not be drawn: {exc}") from None
         except WorkspaceError as exc:
