@@ -17,6 +17,7 @@ from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
 from tests.test_copilot_agent import start as copilot_start
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as codex_start
+from tests.test_questions import OWN
 from tests.test_usage import usage
 
 # Copilot's: a checkpoint with no accountingSnapshot, each call's own usage, its session's size.
@@ -109,8 +110,9 @@ def test_claude_codes_context_and_its_own_amount_are_on_record_and_in_no_budget(
     wait_run,
     project_dir,  # noqa: F811
 ):
-    # (One step with no pause: its result comes before any answer about its context is read.)
-    client, provider, _ = claude_app([{"say": "OK"}], context=FILL, more_result=COST)
+    # (One step with no pause: its result comes before any answer about its context is read. As the
+    # real one it stays after it, waiting on its input.)
+    client, provider, _ = claude_app([{"say": "OK"}], context=FILL, more_result=COST, linger=True)
     cid, run_id = claude_start(client, project_dir, provider, "full_auto")
     lead = the_lead(wait_run(client, cid, run_id))
     assert held(lead) == (21235, 400000)
@@ -119,7 +121,7 @@ def test_claude_codes_context_and_its_own_amount_are_on_record_and_in_no_budget(
     (row,) = told["by_model"]
     assert (row["list_cost"], row["list_cost_at_least"]) == (pytest.approx(0.00180781), False)
     price = {"model_id": row["model_id"], "input": 3, "output": 15, "currency": "USD"}
-    assert client.put("/api/prices", json=price).status_code == 200
+    assert client.put("/api/prices", json=price, headers=OWN).status_code == 200
     with client.app.state.session_factory() as session:
         app_settings(session).monthly_budget = 0.001
         # one of before this was kept: the sum is then the least
