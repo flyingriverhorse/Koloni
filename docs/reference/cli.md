@@ -33,7 +33,9 @@ know, runs the old way, and the provider's card on the Models page says why. See
 ## What every CLI has in common
 
 - You install it and sign in yourself, in your own terminal.
-- Its use counts against your plan with that vendor; KOLONİ shows no money for it.
+- Its use counts against your plan with that vendor. KOLONİ shows no bill for it, only what the CLI says itself:
+  Copilot's AI credits, and what a Claude Code answer is worth at list prices
+  ([What each CLI says](../money/usage.md#what-each-cli-says)).
 - When a CLI runs **Native**, its model reads its commands' raw output; KOLONİ masks keys only in what it
   records and shows.
 

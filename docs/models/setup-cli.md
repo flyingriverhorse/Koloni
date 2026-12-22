@@ -278,7 +278,7 @@ commands (where Codex has no sandbox, tested with a stand-in only).
 - The thread goes on for the whole topic, and Codex compacts it itself near its window; the agent's record says so
   when it does. Where Codex compacts by itself is not measured: a thread grew to 166,000 tokens of a 258,400-token
   window without it.
-- The thread of another topic is removed when an answer to your message starts in another topic, with its chat or
+- On **Its own for KOLONİ**, the thread of another topic is removed when an answer to your message starts in another topic, with its chat or
   project, and at KOLONİ's start for one no agent goes on in; so is one whose answer failed or was stopped,
   and one that is not gone on in.
 
@@ -288,8 +288,8 @@ answer then waits for that call to end by its own limit - a command's time limit
 set a **Longest command**; **Stop** ends the wait), a sub-agent's run - and
 Codex's answer ends with a line saying so: what the call comes to is on its record, not in the answer.
 **Stop** ends the wait, and the call with it, at once. A question to you that is still open (`ask_user`, or a secret asked for) is not waited for: nobody would read its card once the answer is over, so it
-closes with the answer, as before. Why Codex answered early is not known yet. With **Sign-in: Its own for KOLONİ**,
-the next answer does not go on in the thread of such an answer - it never saw that call's end -, but in a new one sent
+closes with the answer, as before. Why Codex answered early is not known yet.
+The next answer does not go on in the thread of such an answer - it never saw that call's end -, but in a new one sent
 the whole chat.
 
 ## GitHub Copilot CLI

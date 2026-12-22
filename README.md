@@ -79,7 +79,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   first on, each writes a plan and the Orchestrator proposes one for you to approve); a sub-agent that goes
   round in circles, or moves nothing for 10 minutes under an answer still at work, is told so, and so is
   the agent that opened it, which decides at its next step (one waiting for it, with its report) -
-  KOLONİ stops nothing for it; the token limit, the budget and Stop hold it meanwhile.
+  KOLONİ stops nothing for it; the token limit and Stop hold it meanwhile.
   [Which way to work](docs/agents/which-way.md) · [Roles](docs/agents/roles.md) · [Candidates](docs/use/candidates.md) · [What stops an agent](docs/agents/step-limits.md)
 - **Talk while agents work**: the Orchestrator's answer ends while its agents work, and each agent's
   report wakes its next answer; **Send now** puts your message into the answer at work and the
@@ -156,8 +156,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 
 | Provider | How it runs | Sign in |
 |---|---|---|
-| Claude Code | native (a new provider's way: on its own check, not KOLONİ's judge; goes on in its session on its own sign-in) or session (KOLONİ's tools over MCP; goes on so too) | `claude auth login` |
-| Codex | native (a new provider's way: on its own sandbox and review, not KOLONİ's judge; KOLONİ itself sees a step only after it ran; goes on in its thread on its own sign-in) or session (KOLONİ's tools over MCP; goes on so too) | `codex login` |
+| Claude Code | native (a new provider's way: on its own check, not KOLONİ's judge; goes on in its session through a topic, on either sign-in) or session (KOLONİ's tools over MCP; goes on so too) | `claude auth login` |
+| Codex | native (a new provider's way: on its own sandbox and review, not KOLONİ's judge; KOLONİ itself sees a step only after it ran; goes on in its thread through a topic, on either sign-in) or session (KOLONİ's tools over MCP; goes on so too) | `codex login` |
 | GitHub Copilot CLI | native (a new provider's way: on its own check, not KOLONİ's judge; goes on in its session) or session (KOLONİ's tools over MCP; goes on so too); `fusion` picks the model, with a routing (Standard, High, Max, Fast); on GitHub's plan, only the models your Copilot plan lists | `gh auth login` |
 | agy (experimental) | session (KOLONİ's tools over MCP; a new provider's way) or native (on its own check, not KOLONİ's judge) | agy's own sign-in |
 | llama.cpp `llama-server` | OpenAI-compatible, started with `--jinja`; the Server tab starts and stops it | — |

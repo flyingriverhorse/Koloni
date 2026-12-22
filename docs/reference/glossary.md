@@ -159,8 +159,7 @@ KOLONİ's own words, as they appear on screen.
 **Orchestrator**
 : The agent you talk to in a chat. It plans, asks and checks, and hands parts of the work to
   sub-agents; a small job it does itself, and it decides what to hand on. Its role's Tools tiles say what
-  it may do: untick its write tiles and it hands every change on. (Behind the scenes its role is named
-  Lead.)
+  it may do: untick its write tiles and it hands every change on.
 
 **Outside content**
 : Text that comes from outside your messages: web pages and searches, MCP tools' results, Knowledge
