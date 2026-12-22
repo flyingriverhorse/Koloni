@@ -652,6 +652,8 @@ def _plain(name: str) -> bool:
     )
 
 
+# The branches a push goes to only where the user names them, by any case.
+PROTECTED = frozenset({"main", "master"})
 # Which branch or tag KOLONİ pushes by its name (`name_why`): letters of any language as `_plain`'s
 # Latin ones are, digits, "." "_" "-" "/" - one not all Latin is shown quoted (`shown_name`). The
 # scripts Unicode recommends for names (UAX #31, table 5), each by the word its letters' own names
@@ -663,8 +665,8 @@ _SCRIPTS = re.compile(
 )
 # Those one word may mix, with Latin letters too (UTS #39, "highly restrictive"); any other mix may
 # be one letter in another's place (a Cyrillic "а" in main).
-# shortcut: look-alikes in ONE script (ı / i, ɡ / g; a word all of Cyrillic "сор") are let by, by no
-# table of them; add one if a name is ever taken for another so.
+# shortcut: look-alikes in ONE script (ı / i, ɡ / g; a word all of Cyrillic "сор") are let by - but
+# in main and master (`_AS_MAIN`); a fuller table if another name is ever taken for one so.
 _TOGETHER = frozenset(("LATIN", "BOPOMOFO", "CJK", "HANGUL", "HIRAGANA", "IDEOGRAPHIC", "KATAKANA"))
 # Letters with a plain spelling of their own that people do not write (Thai and Lao "am", two Lao
 # digraphs): any other such form (fullwidth, a ligature) is not taken.
@@ -677,6 +679,10 @@ NOT_COMPOSED = (
 )
 ODD_CHARACTER = "it holds U+{code:04X} ({name}), which is no letter, digit, or . _ - /"
 MIXED_WORD = "a word in it mixes {scripts} letters, which can look alike"
+
+
+READS_AS_MAIN = "it reads as {name}, but is not that branch"
+_AS_MAIN = str.maketrans("ıɩɪɑᴀɴᴍꜱᴛᴇʀ", "iiiaanmster")
 
 
 def _script(char: str) -> str:
@@ -699,6 +705,9 @@ def name_why(name: str) -> str:
         return NO_SUCH_NAME
     if not unicodedata.is_normalized("NFC", name):
         return NOT_COMPOSED
+    folded = name.casefold()
+    if folded not in PROTECTED and (reads := folded.translate(_AS_MAIN)) in PROTECTED:
+        return READS_AS_MAIN.format(name=reads)
     for word in _WORD.findall(name):
         scripts = {_script(char): char for char in reversed(word)}
         # (a mark with no letter before it sits on the sign before it)

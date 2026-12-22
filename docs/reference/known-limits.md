@@ -310,6 +310,8 @@ messages.
   a Reviewer's too, as such a read runs unasked: the branch it names is not looked into for a secret.
   You see each command in the chat, and a local merge can be undone with git; nothing of it reaches a
   remote but through the push doors above.
+- A branch's name that looks like another of the same alphabet is pushed as any (`lıne` beside `line`; a word all in
+  Cyrillic that reads as a Latin one): only `main` and `master` are looked at so, and words that mix alphabets.
 - A push asked with `-u` to another remote than origin (`git push -u mirror feature/x`) goes, but
   KOLONİ sets no upstream for it: one on another remote would hold the branch's later pushes to
   origin ("git's config pushes the branch to another remote"). The agent is told "No upstream was

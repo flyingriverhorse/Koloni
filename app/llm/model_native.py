@@ -4611,7 +4611,7 @@ class CopilotNativeClient(CodexNativeClient):
             if "result" in told:
                 return _dict(told["result"]), None
             error = told.get("error")
-            return {}, _brief(self._hide(str(_dict(error).get("message") or error)))
+            return {}, _reason(self._hide(str(_dict(error).get("message") or error)))
 
         running = copilot_own.Running(mode, ask)
 

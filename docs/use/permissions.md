@@ -953,7 +953,7 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   `ветка/слово`), digits and `. _ - /`, the first one a letter, a digit or `_`. A name one could take for another is
   not, and its reason says which character it is: one word that mixes scripts (a Cyrillic "а" in "main"; Chinese,
   Japanese and Korean words may hold Latin letters), a character that does not show or turns the text's direction, a
-  fullwidth or other special form of a letter, and accents kept as characters of their own (a name typed on an older
+  fullwidth or other special form of a letter, "main" or "master" in letters that only look so ("maın"), and accents kept as characters of their own (a name typed on an older
   Mac: `git branch -m` gives it a usual one). Push such a branch yourself. A remote other than origin is said as "the remote mirror". Past 20 files named like secrets the why says how many are not shown, and that `git log --name-only` of those commits lists them. The judge's own
   answer - its quote, why and the kinds it read named - is kept on the refused command's stored
   record (`judge_said`, in KOLONİ's database; the page does not show it yet), as a yes's is, so a

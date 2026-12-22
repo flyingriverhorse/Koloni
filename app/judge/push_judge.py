@@ -46,7 +46,7 @@ from app.shell.read_edges import chained
 
 # Pushed only on a card, whatever origin's default is - casefolded: on a disk that folds case
 # `Main` is main.
-PROTECTED = frozenset({"main", "master"})
+PROTECTED = push_ask.PROTECTED
 # The most commits a push may send: each is looked at for a secret, and past it the push is refused
 # - KOLONİ cannot scan them all (k-push-3, the owner: the count is the judge's fact, no hold of its
 # own; before, 50 was a hold). Far above an ordinary push. Each commit is read one by one, and each

@@ -60,6 +60,30 @@ def test_a_secret_of_the_branchs_very_first_commits_holds_a_first_push(pushed, r
     assert why == "a commit it sends holds a secret"
 
 
+def test_a_secrets_name_the_old_origin_held_is_shown_before_a_new_empty_one_gets_it(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+):
+    # (origin re-pointed at an empty remote: this repository's refs are still the old one's, and by
+    # them the push brings no `.env` - the new one says it holds nothing, so it does)
+    (pushed / ".env").write_text("TOKEN=made-up\n")
+    git(pushed, "add", "-f", ".env")
+    git(pushed, "commit", "-q", "-m", "the env")
+    git(pushed, "push", "-q", "origin", BRANCH)
+    commit(pushed, "more.py", "x = 1\n", "more")
+    new = bare(pushed.parent / "new.git")
+    git(pushed, "remote", "set-url", "origin", str(new))
+    client, _lead, judged, _executor = measured(
+        [cmd("git push"), text("x")], [day("yes", "Push it."), day("no")], []
+    )
+    _, cid, run_id = go(client, pushed, "Push it.")
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    asked = asked_of(judged)[1]
+    assert ran["status"] == "refused" and git(new, "branch", "--list") == "", ran
+    assert [".env" in one for one in asked] == [False, True], (ran["judged"], len(asked))
+
+
 def test_a_remote_never_fetched_that_holds_commits_is_read_by_its_own_word(pushed):  # noqa: F811
     # (not empty, and no ref of it here: what it holds itself says - its main is known here)
     upstream = bare(pushed.parent / "upstream.git")
