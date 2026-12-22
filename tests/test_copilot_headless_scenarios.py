@@ -175,7 +175,7 @@ def test_what_copilot_does_is_on_record_and_its_account_is_nowhere(
     (ran,) = snap["commands"]
     assert (ran["command"], ran["status"], ran["exit_code"]) == ("python hello.py", "exited", 0)
     agent = snap["agents"][0]
-    assert agent["model_id"] == "qwen-as-served" and agent["input_tokens"] is None
+    assert agent["model_id"] == "qwen-as-served" and agent["input_tokens"] == 10  # (its call's own)
     kept = raw.read(agent["id"])
     for where in (json.dumps(snap), json.dumps(kept)):
         assert not [one for one in ACCOUNT if one in where]
