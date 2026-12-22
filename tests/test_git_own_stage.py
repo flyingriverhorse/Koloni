@@ -326,7 +326,9 @@ def test_a_file_staged_already_and_a_write_kept_as_digests_only_are_refused(repo
     kind, before, after, _text, _after, origin = rows[0]
     said = staged_own(repo, monkeypatch, {"lib.js": [(kind, before, after, None, "", origin)]})
     assert said == own_stage.not_staged("lib.js", own_stage.WHY_DIGESTS), said
-    assert said.endswith(own_stage.OTHER_WAY)
+    assert said.endswith(own_stage.OTHER_WAY.format(path="lib.js"))
+    closed = own_stage.not_staged("lib.js", own_stage.WHY_DIGESTS, git_closed=True)
+    assert "git apply" in said and "git apply" not in closed and "without own" in closed
     assert own_stage.not_staged("a", own_stage.WHY_NONE).endswith("beyond what git holds already.")
 
 
@@ -679,7 +681,8 @@ def test_a_plain_stage_tells_own_first_only_of_a_file_that_holds_its_own_lines(
         + STAGED_OWN_FIRST.format(files="lib.js")
     )
     assert tool_result(model.calls_of["Lead"][-1], "g1") == want
-    assert "own true" in IN_THE_WAY_MIXED and "git apply --cached" in IN_THE_WAY_MIXED
+    # (what is left where it cannot is the stage's own answer's to say, by who reads it)
+    assert "own true" in IN_THE_WAY_MIXED and "git apply" not in IN_THE_WAY_MIXED
 
 
 def words(text: str) -> list[str]:

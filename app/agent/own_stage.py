@@ -9,7 +9,8 @@ shell, none of the repository's hooks or filters). The file in the folder is not
 rest of its changes stays there, uncommitted.
 
 Where it cannot be done exactly it guesses nothing: the file is left as it was and why is said in
-one sentence (`WHY_*`) - the old way (a patch by a command, or asking the user) stands for it. One
+one sentence (`WHY_*`), with what is left to do (`OTHER_WAY`): the whole file where its diff is all
+the chat's own, a patch by a command, or asking the user. One
 reading it does make, and says so (`LOOK_BESIDE`): where a change of its own went among lines
 equal to it. A line whose text only the user wrote is never staged.
 """
@@ -134,8 +135,16 @@ OWN_WHOLE = (
 )
 NOT_STAGED = "{path}: nothing of it was staged - {why}."
 OTHER_WAY = (
-    " To commit only your own lines, stage a patch of them with a command (git apply --cached - "
-    "KOLONİ's judge looks at a patch), or ask the user."
+    " Look at git diff -- {path}: where all of it is yours, stage the file without own. Where it "
+    "is not, stage a patch of your own lines with a command (git apply --cached - KOLONİ's judge "
+    "looks at a patch), or ask the user."
+)
+# ...for one whose sandbox keeps `.git` closed to its shell (`_git_closed`; seen live, 22 Dec 2026:
+# Codex made that patch as told, and git could not write index.lock).
+OTHER_WAY_CLOSED = (
+    " Look at git diff -- {path}: where all of it is yours, stage the file without own. Where it "
+    "is not, ask the user: your sandbox keeps `.git` closed, so no command of yours can stage a "
+    "part of it."
 )
 STAGED_BESIDE = (
     "Staged as said, and they stay staged: {files}. A patch of your own lines must hold only "
@@ -175,11 +184,13 @@ def staged(
     filters: list[str],
     no_hooks: Path,
     mine: list[str] | None = None,
+    git_closed: bool = False,
 ) -> tuple[str, list[str]]:
     """The git tool's stage with `own`, of `paths` (as `git.sorted_to_stage` took them): a file
     whose change is wholly the chat's own writes (`mine`, else `whole`'s) staged whole, as a plain
     stage does (with `filters`, the ones asked about); one that holds others' changes too, its own
-    alone (`built`, `put`) - or why not, and the old way for it; one the chat never wrote, nothing.
+    alone (`built`, `put`) - or why not, and what is left to do (`git_closed`: its shell cannot
+    write `.git`, so no patch by a command); one the chat never wrote, nothing.
     What was done, a line a file; and those `git.stage` left out as it ran (a hard link then).
     Blocking: it reads and writes git's index."""
     writes = waiting.own_writes(factory, cid)
@@ -205,8 +216,8 @@ def staged(
             else built(root, path, waiting.own_texts(factory, cid, path))
         )
         if isinstance(made, str):
-            said.append(not_staged(path, made))
-            if made not in NO_PATCH:
+            said.append(not_staged(path, made, git_closed))
+            if made not in NO_PATCH and not git_closed:
                 patch.append(path)
             continue
         content, mode, words = made
@@ -219,15 +230,17 @@ def staged(
     return "\n".join(one for one in said if one), later
 
 
-# (a file there is no patch of its own lines to stage for: staged already - unstage, then stage
-# with own -, nothing of its own left, not in the folder, a link there)
+# (a file with nothing to stage another way: staged already - unstage, then stage with own -,
+# nothing of its own left, not in the folder, a link there)
 NO_PATCH = (WHY_STAGED, WHY_NONE, WHY_GONE, WHY_FOLDER_LINK)
 
 
-def not_staged(path: str, why: str) -> str:
-    """`NOT_STAGED` of a file, with the way to its own lines left (`OTHER_WAY`) - none where there
-    is none to stage that way (`NO_PATCH`)."""
-    return NOT_STAGED.format(path=path, why=why) + ("" if why in NO_PATCH else OTHER_WAY)
+def not_staged(path: str, why: str, git_closed: bool = False) -> str:
+    """`NOT_STAGED` of a file, with what is left to do (`OTHER_WAY`; `git_closed`:
+    `OTHER_WAY_CLOSED`) - nothing where there is nothing to stage another way (`NO_PATCH`)."""
+    way = OTHER_WAY_CLOSED if git_closed else OTHER_WAY
+    said = NOT_STAGED.format(path=path, why=why)
+    return said if why in NO_PATCH else said + way.format(path=path)
 
 
 class Unclear(Exception):

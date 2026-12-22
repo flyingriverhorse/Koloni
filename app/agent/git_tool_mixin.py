@@ -581,7 +581,8 @@ class GitToolMixin:
         (`git.Refused`, `ToolError`) by what no word opens. Blocking: it reads the repository.
         `ctx`: the answer, by whose chat's own writes a stage and a commit tell files apart."""
         if action in ("stage", "unstage"):
-            return self._git_staging(root, action, args, ctx.cid if ctx else None)
+            closed = ctx is not None and self._git_closed(ctx)
+            return self._git_staging(root, action, args, ctx.cid if ctx else None, closed)
         if action == "commit":
             return _filters_asked(root, action, args, self._git_commit(root, args, ctx))
         if action == "revert":
@@ -600,7 +601,12 @@ class GitToolMixin:
         return self._git_push(root, args)
 
     def _git_staging(
-        self: "AgentRunner", root: Path, action: str, args: dict, cid: str | None = None
+        self: "AgentRunner",
+        root: Path,
+        action: str,
+        args: dict,
+        cid: str | None = None,
+        closed: bool = False,
     ) -> tuple[str, bool | str, Callable[[], str]]:
         """Plan stage or unstage of `paths` (at most MOST_PATHS, as status lists them). A stage
         leaves out each hard link (`git.sorted_to_stage`), and is refused where none is left; a
@@ -609,7 +615,8 @@ class GitToolMixin:
         filters changed by the time it runs. What it staged that is not wholly the chat
         Orchestrator's own writes is said after it (`STAGED_NOT_YOURS`, G109): no refusal - and, of
         a file that holds its own changes too, how to stage those alone (`STAGED_OWN_FIRST`). With
-        `own` (G114): only the chat's own changes of each file (`own_stage.staged`)."""
+        `own` (G114): only the chat's own changes of each file (`own_stage.staged`; `closed`: its
+        shell cannot write `.git`, `_git_closed`)."""
         paths = args.get("paths")
         if (
             not isinstance(paths, list)
@@ -654,7 +661,7 @@ class GitToolMixin:
                 if git.staging_filters(root, now) != filters:
                     raise git.Refused("a filter would run on staging now: call stage again")
                 said, later = own_stage.staged(
-                    self._factory, cid, root, take, filters, no_hooks, now
+                    self._factory, cid, root, take, filters, no_hooks, now, closed
                 )
                 named = _named_secrets(
                     [one for one in take if one not in later], NAMED_LIKE_SECRETS

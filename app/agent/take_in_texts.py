@@ -267,14 +267,14 @@ IN_THE_WAY_BOTH = (
 # the user's unfinished block with its own. Said as it is (`waiting.whose`: "mixed").
 # {holds}: "holds" for one file, "hold" for more (`waiting.in_the_way`).
 # G114 (live, a cheap model twice "corrupt patch at line 17"): the git tool's stage with own true
-# stages only what the chat wrote - offered first; a patch by a command only where it says why not.
+# stages only what the chat wrote - offered first; what is left where it cannot, its answer says
+# (`own_stage.OTHER_WAY`: by whether the reader's shell can write `.git`).
 IN_THE_WAY_MIXED = (
     "{files} {holds} both changes you made in this chat and uncommitted changes KOLONİ has no "
     "record of you making: commit only your own changes - look at the diff first, then stage them "
     "with the git tool's stage with own true (it stages only what you wrote in this chat and "
-    "leaves the rest uncommitted in the file); where it cannot, it says why - then stage a patch "
-    "of your lines with a command (git apply --cached - KOLONİ's judge looks at a patch) - or ask "
-    "the user what to do with theirs"
+    "leaves the rest uncommitted in the file); where it cannot, it says why and what is left to do "
+    "- or ask the user what to do with theirs"
 )
 # ...the git tool's stage and commit of such a file - or of one the chat never wrote -, said after
 # what was done (no refusal: the model judges what the user asked); {files}: `waiting.paths_said`'s.
@@ -286,9 +286,8 @@ STAGED_NOT_YOURS = (
 # file it never wrote has no lines of its to stage (F703: that was said of the user's own files).
 STAGED_OWN_FIRST = (
     " To commit only your own changes in {files}, unstage it and stage it again with own true "
-    "(the git tool: it stages only what you wrote in this chat); where it cannot, it says why - "
-    "then stage a patch of your lines with a command (git apply --cached - KOLONİ's judge looks "
-    "at a patch), or ask the user."
+    "(the git tool: it stages only what you wrote in this chat); where it cannot, it says why and "
+    "what is left to do."
 )
 COMMITTED_NOT_YOURS = (
     "\nThis commit holds uncommitted changes in {files} that KOLONİ has no record of you making - "
