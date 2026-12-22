@@ -127,7 +127,8 @@ Settings › Limits and money › **Stop the work on a message over this many to
 monthly budget - in every project and in chats with no folder. A job is the work on one message. KOLONİ checks
 it before each model step (and as a CLI session's messages arrive) and stops the job once all its agents together
 have gone over it: "the work on this message used N tokens, over the limit of M". It counts tokens, not money, so it holds a
-CLI on a plan too, where the CLI reports them. A job tried again, or a message that goes on with it, starts from zero.
+CLI on a plan too, where the CLI reports them. A CLI run **Native** reports them only as its answer ends: its own tokens
+stop it only before an answer begins, never in the middle of one. A job tried again, or a message that goes on with it, starts from zero.
 
 The limits few change - how many agents work at once in all of KOLONİ, the sub-agents', a discussion's tokens -
 are under **More limits** in the same section. No agent counts steps (none has since 0.2.0): these limits on
