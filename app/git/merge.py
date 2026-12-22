@@ -858,6 +858,7 @@ def merge_branch(
             ref,
             seconds=core.COMMIT_SECONDS,
             **core.UNASKED_ENV,
+            **core.KOLONI_ID,  # (git asks for a committer: no fast-forward)
             **off,
         )
         if code != 0:

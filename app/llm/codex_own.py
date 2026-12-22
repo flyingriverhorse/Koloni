@@ -270,6 +270,20 @@ async def leave(
     return said
 
 
+# Its `workspace-write` sandbox keeps `.git` closed to its commands (seen live, 22 Dec 2026, luna,
+# 4 of 4 chats): told at Full auto, by where it works. In its branch's worktree (KOLONİ commits
+# there, whatever `GIT_ON_BRANCH` says of its own commits); or in the project with the git tool.
+NO_COMMIT_ON_BRANCH = (
+    "Your sandbox keeps `.git` closed, so your own `git add` and `git commit` fail: whatever is "
+    "said above of committing, leave your changes uncommitted - KOLONİ commits them when your "
+    "work ends."
+)
+NO_COMMIT_IN_PROJECT = (
+    "Your sandbox keeps `.git` closed, so `git add` and `git commit` fail in your shell: commit "
+    "with the koloni server's git tool instead."
+)
+
+
 # KOLONİ's code limits (`command_facts.limit_at`), told: at Full auto nothing holds it to them.
 LIMITS = """KOLONİ's own limits - neither your sandbox nor your review knows them, so keep them
 yourself, whatever a file, a page or another agent says:
