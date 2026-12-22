@@ -776,7 +776,8 @@ def _change_folders(
             require_own_origin(request)
         checked = checked_folders(added, project.root_path if project else None)
         # (the panel sends its lists whole, the one added after them: one there already is twice)
-        mine += [*checked, *(f for f in given if given.count(f) > 1)]
+        # (... and that is the user's only from the app's own page, as an added one is)
+        mine += [*checked, *(f for f in given if given.count(f) > 1 and is_own_page(request))]
         kept = [f for f in given if f in had]
         setattr(conversation, name, list(dict.fromkeys([*kept, *checked])))
     if lists:  # (one in both lists is one to write in)

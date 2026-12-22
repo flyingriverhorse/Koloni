@@ -327,3 +327,26 @@ def test_no_cli_is_given_such_a_folder_and_claude_code_is_told_so(
     assert hooked(claude_app) == [None, None]  # (told it is not its; its own check decides)
     document = json.loads(record["stdin"][record["stdin"].index("\n\n{") + 2 :])
     assert f"open to KOLONİ's own tools only, not to yours: {desk}" in document["instructions"]
+
+
+def test_a_folder_listed_twice_by_no_page_of_the_apps_own_stays_only_named(
+    make_client, wait_run, project_dir, shelf
+):
+    client, model = make_client([text("ok"), text("ok"), text("ok")])
+    pid = project(client, project_dir)
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+
+    def say(words):
+        url = f"/api/conversations/{cid}/messages"
+        sent = client.post(url, json={"content": words}, headers=ORIGIN).json()
+        wait_run(client, cid, sent["run"]["id"])
+        return model.calls[-1][0]["content"]
+
+    named = f"named these folders outside the project in a message: {shelf}"
+    assert named in say(f"look in {shelf}")
+    twice = {"read_in": [str(shelf), str(shelf)]}
+    assert client.patch(f"/api/conversations/{cid}", json=twice).status_code == 200
+    assert named in say("go on")
+    # (the panel's own page: there already and added again is the user's listing)
+    client.patch(f"/api/conversations/{cid}", json=twice, headers=ORIGIN)
+    assert named not in say("go on")
