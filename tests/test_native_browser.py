@@ -63,7 +63,8 @@ def go(client, project_dir, lead, mode="full_auto", **message):
 
 
 def ended(wait_run, client, cid, run_id):
-    snap = wait_run(client, cid, run_id, timeout=40)
+    # (a copy made, a CLI and five calls: 37-42 s in all on a machine at 100 %)
+    snap = wait_run(client, cid, run_id, timeout=90)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     return snap
 
