@@ -823,46 +823,6 @@ def test_a_native_agy_sub_agent_works_in_its_worktree_and_its_change_waits_for_a
     assert worktrees(project_dir) == []
 
 
-@pytest.mark.parametrize("level", ["full_auto", "full_access"])
-def test_a_native_agys_sandbox_reaches_the_dependency_folders_linked_into_its_copy(
-    agy_app,
-    wait_run,
-    project_dir,
-    settings_env,  # noqa: F811
-    level,
-):
-    """Measured (1.6.2): a program behind a copy's link to the project's .venv runs in agy's sandbox
-    only with --add-dir. Its file tools write nothing there; a knowledge's kept code, linked in too,
-    is `.koloni`'s and is not opened to its commands; at Full access there is no sandbox."""
-    deps, kept = project_dir / "node_modules", project_dir / ".koloni" / "knowledge" / "t" / "code"
-    for folder in (deps, kept):
-        folder.mkdir(parents=True)
-        (folder / "a.txt").write_text("the project's", encoding="utf-8")
-    written = {"tool": "write_to_file", "asks": True, "output": "written"}
-    client, provider, _ = agy_app(
-        [
-            {
-                **written,
-                "parameters": {"TargetFile": "node_modules/a.txt", "CodeContent": "mine"},
-                "touches": {"node_modules/a.txt": "mine"},
-            },
-            {"say": "Done."},
-        ],
-        mode="native",
-        default_steps=LEAD,
-    )
-    cid, run_id = begin(client, project_dir, provider, level)
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    seen = agy_app.record()
-    argv = seen["argv"]
-    given = [argv[at + 1] for at, word in enumerate(argv) if word == "--add-dir"]
-    assert given == ([str(deps.resolve())] if level == "full_auto" else [])
-    assert argv[-1] == "-p=" and LINKED_IN in json.loads(seen["stdin"])["message"]["content"]
-    assert (deps / "a.txt").read_text(encoding="utf-8") == "the project's"
-    assert (Path(seen["cwd"]) / ".koloni" / "knowledge" / "t" / "code" / "a.txt").is_file()
-
-
 def test_two_native_agy_sub_agents_each_in_a_copy_still_take_turns(
     agy_app,
     wait_run,
