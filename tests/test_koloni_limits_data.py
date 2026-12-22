@@ -83,6 +83,9 @@ def test_the_rest_of_the_runtime_root_and_the_names_alone_are_not_its(places, mo
         "ls -la",
         "cat README.md",
         f"cat {project}/README.md",
+        f"ls {runtime}/logs",
+        f"ls {runtime}/logs/x.log",
+        f"ls {runtime}/data2",
         'grep -r "koloni.db" app/',
         "grep -rn koloni.db app/ tests/",
         "sqlite3 koloni.db .tables",  # (a project's own file of that name)
@@ -97,10 +100,6 @@ def test_the_rest_of_the_runtime_root_and_the_names_alone_are_not_its(places, mo
     ):
         assert limit(line, project, runtime) == "", line
         assert limit(line, project, runtime, cwd="sub") == "", line
-    # (the rest of the root is KOLONİ's own since the Full access fix round: no data, no limit of
-    # its data - its own; the e2e project's own folder of the root stays free, above)
-    for line in (f"ls {runtime}/logs", f"ls {runtime}/logs/x.log", f"ls {runtime}/data2"):
-        assert limit(line, project, runtime) == command_facts.KOLONI_OWN, line
 
 
 @pytest.mark.parametrize(

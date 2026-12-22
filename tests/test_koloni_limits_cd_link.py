@@ -29,12 +29,14 @@ LIMITED = [
     "cd r; cat d*/*",
     "cd r && ls data",
 ]
-FREE = ["cd r", "cd src; cat a.py", "cd sub; ls .."]
-# (1 of the Full access fix round, the owner: the rest of the root is KOLONİ's own too - what is
-# done in it after a `cd` there is `KOLONI_OWN`; the root itself by a link's name, taken whole, is
-# a fact told the judge as before)
-OWN = ["cd r; ls", "cd r; ls logs", "cd r; grep -ra sk- .", "cd r; tar cf ../x.tar ."]
-TOLD = ["grep -ra sk- r", "cp -r r x", "tar cf x.tar r"]
+FREE = ["cd r; ls", "cd r", "cd src; cat a.py", "cd sub; ls ..", "cd r; ls logs"]
+TOLD = [
+    "grep -ra sk- r",
+    "cp -r r x",
+    "tar cf x.tar r",
+    "cd r; grep -ra sk- .",
+    "cd r; tar cf ../x.tar .",
+]
 
 
 @pytest.fixture
@@ -65,12 +67,6 @@ def test_the_rest_of_the_root_and_ordinary_cds_stay_free(at_r, line):
     (project / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
     why, kinds = _seen(line, project, runtime)
     assert why == "" and "own_data" not in kinds, (line, why, kinds)
-
-
-@pytest.mark.parametrize("line", OWN)
-def test_what_is_done_in_the_root_after_a_cd_through_the_link_is_its_own(at_r, line):
-    project, runtime = at_r
-    assert _seen(line, project, runtime)[0] == command_facts.KOLONI_OWN, line
 
 
 @pytest.mark.parametrize("line", TOLD)
