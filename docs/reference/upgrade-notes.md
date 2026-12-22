@@ -27,6 +27,11 @@ upgrades the database with migrations 0227 to 0243 ([the table](#021-migrations)
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files, nor your recipes,
 teams and team leads.
 
+**Write down which of your projects run their commands in Docker.** After the upgrade
+nothing in KOLONİ says which they were. In 0.2.0 such a project shows a `docker` tag beside the folder button,
+and its Project page › **Commands** › **Run commands on** has **Docker container** chosen.
+[What changes for them](#no-docker).
+
 **Recipes, teams and team leads are gone, and the upgrade deletes them.** Your saved recipes and teams, every
 team's lead role - the ready teams' and the lead of each team you made, with anything you changed on it (its
 instructions, description, tools, model, skills, MCP servers and knowledge links) - and the built-in Judge role are
@@ -90,7 +95,9 @@ internet with no review (measured with Codex 0.179.0); in Windows' own, which a 
 before its commands and patches, which refuses only its own limits: KOLONİ sees more of it there than at Full auto. Its
 `git push`, refused by KOLONİ before, is its own. If you want KOLONİ's judge to look, set **How it runs** to **One
 session per agent**. Where Codex does not offer its review (an older Codex, your account, a model server of
-your own), a native run stops and says so ([its own check](../use/permissions.md#codexs-own-check)).
+your own), a native run stops and says so ([its own check](../use/permissions.md#codexs-own-check)). With **Sign-in: Its
+own for KOLONİ** it stops on an older Windows too: update Windows 11, or run the command the message gives, once, as
+administrator ([Codex's sandbox](../models/setup-cli.md#codex)).
 
 **GitHub Copilot CLI run Native is checked by its own check now, and a new Copilot provider starts at Native.** One
 you already have keeps the way it runs, and on a model server of your own a new one starts as a session. An agent on a
@@ -116,7 +123,12 @@ default, Claude Code and Codex started each answer anew and left nothing behind.
 `~/.claude` or `~/.codex`, `claude --resume` or `codex resume` can list them, and KOLONİ never removes them there. If you
 do not want that, set **Sign-in** to **Its own for KOLONİ** ([more](../models/setup-cli.md#sessions-in-your-own-folder)).
 A long Copilot chat can cost more credits; **New topic** starts fresh ([Going on from the last
-answer](../models/setup-cli.md#going-on-from-the-last-turn)).
+answer](../models/setup-cli.md#going-on-from-the-last-turn)). **Compact now** is gone for an Orchestrator on a CLI: a
+line in its place says who compacts it.
+
+**A CLI provider's Setup box takes the place of Log in to … for this provider.** On the Models page it says whether the
+CLI is installed and signed in, and gives the command for what is missing ([The Setup
+box](../models/setup-cli.md#the-setup-box)).
 
 **No file tool of KOLONİ's waits on a card either**. A secret file read or written with a file
 tool, a file that steers agents, a read or a change outside the project (a folder listed to read in only too) and a
@@ -214,11 +226,7 @@ reload. What this costs is said once, plainly, in [The judge is not a wall](../u
   (`cp -r`, `rm -rf`) is refused at Full access, and the judge's at Full auto. If agents of yours change KOLONİ's
   own checkout or call its API, that ends here ([What never runs](../use/permissions.md#what-never-runs)).
 
-**Before you upgrade, write down which of your projects run their commands in Docker.** After the upgrade
-nothing in KOLONİ says which they were. In 0.2.0 such a project shows a `docker` tag beside the folder button,
-and its Project page › **Commands** › **Run commands on** has **Docker container** chosen.
-
-- **Commands no longer run in Docker.** A project set to run its agents' commands in a Docker container runs
+- <a id="no-docker"></a>**Commands no longer run in Docker.** A project set to run its agents' commands in a Docker container runs
   them on this machine after the upgrade, as you: with your files, your network and your environment (less the
   secret variables KOLONİ holds back). Nothing asks you about it at the start. For such a project this also
   lifts what the container held back:
