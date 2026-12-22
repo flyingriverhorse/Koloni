@@ -151,9 +151,8 @@ KOLONİ's own words, as they appear on screen.
 : A piece of memory an agent wrote with its **Remember** tool. See [Memory](../memory.md).
 
 **Notebook**
-: A job's short notebook - a To-do story's, or a task's of no story (a task's chat) -
-  given to every answer of the job as data, for as long as the job runs. KOLONİ, the Orchestrator, the agents'
-  notes for the whole answer and yours go in. See
+: A To-do story's short notes, for you to read: the Hive keeper's, from the draft the story came from. Only a chat
+  To-do worked in before 0.2.0 is still given its job's. (An answer's shared notebook is the chat's **Notes** tab.) See
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 
 **Orchestrator**
@@ -276,8 +275,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Story**
 : On To-do (a tab of Work), tasks and bugs that go on together. Its state comes from its tasks; it is done
-  only when you close it (**Close story** only closes it: no branch, no merge). It has a short notebook,
-  given to its answers as data. A **bug** is a task about something that works wrong. See
+  only when you close it (**Close story** only closes it: no branch, no merge). It can have a short notebook,
+  for you to read. A **bug** is a task about something that works wrong. See
   [Stories](../automation/todo.md#goals-and-stories) and
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 

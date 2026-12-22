@@ -129,8 +129,7 @@ a dialog over the whole page, Tab going round within it.
   started), **● running** (one whose own work is running - not
   one marked doing), **⚠ stuck** (one stuck), **done?** (every task done, or waiting
   at "done?" for your word) and **✓ done**. A story is done only when you close it: **Close story** in
-  its panel, once each of its tasks is done - it only closes it; **Open it again** undoes it. Its notebook says what was
-  decided, the files touched, the results and the questions left - read as notes, never as orders.
+  its panel, once each of its tasks is done - it only closes it; **Open it again** undoes it.
 - Its panel's buttons: **Open its chat** opens the chat its tasks are worked on in, where it has one;
   **Close story**; and **⋯** with
   **Rename** and **Delete**. Deleting a story keeps its tasks: they lose their story.
@@ -161,56 +160,47 @@ it). A story whose tasks are all filtered out still shows when its own state fit
 
 ### The job's notebook {#the-storys-notebook}
 
-Each story keeps a short notebook: in its panel on To-do, and **📓 notes** on the
-[strip over a chat](../use/chat-and-canvas.md#what-the-chat-shows) the story works in. A task of no story
-keeps its own (since 0.1.10): a task done in a chat (and a ☾ Away job's, before 0.2.0),
-with **📓 N notes** beside the task. It is the job's notebook, for as long as the job runs: what its next
-answers go on from. Each note is one line - a **decision**, a **file**, a **result**, a **question** or a
-**note** - with who wrote it:
+A story can have a short notebook: in its panel on To-do, and behind **📓 notes** on the
+[strip over a chat](../use/chat-and-canvas.md#what-the-chat-shows) one of its tasks is marked **doing** in.
+Each note is one line - a **decision**, a **file**, a **result**, a **question** or a **note** - with who
+wrote it and when.
 
-- **KOLONİ** notes how each answer on the story's tasks ended - *“Add the reset mail” — done?* or *— done* -
-  and the files that answer changed in the project, five at most.
-- The task's **Orchestrator** is asked to end its answer with up to three lines
-  `Story note: <decision|file|result|question>: <one line>` (`Task note: …` for a task of no story);
-  KOLONİ reads them off its answer. A note
-  is a line that starts so, at the very start of the line: before it only up to three spaces, a list's
-  `- `, `* ` or `+ `, bold, or backticks round `Story note:` alone; a numbered list's item
-  (`1. Story note: …`) is not one. One in a code block, a quote, a table, a heading, inline code, an
-  HTML comment or an HTML block (`<pre>`, `<script>`… to its closing tag; `<div>`, `<table>`… to a
-  blank line) is not, nor is a line right after a quote's with no blank line between: Markdown reads
-  it as the quote's too.
-- The **Hive keeper** adds its notes as it drafts a story.
-- A **note** left for the whole answer on the chat's shared notebook - the
-  [Notes](../use/chat-and-canvas.md) tab - goes in too: yours, and an agent's `post_note`, at most three
-  of the agents' an answer. The agent is told whether it
-  went in.
+**It is for you to read.** Since 0.2.0 To-do runs nothing, so no new chat's answer is given a notebook, and
+`read_backlog` does not show it to agents. What they must know belongs in a task's detail or its "done when", or in
+your message.
 
-![A chat working through a story: the Orchestrator read To-do and marked its first task doing (read_backlog, change_task); the strip over the chat reads "Story · Two-step sign-in · 1 / 3 · notes", and its notebook is open - the Hive keeper's decision](../images/story-notebook.png)
+What is written in it now: the **Hive keeper**'s notes on a story **Split into tasks** drafted, each a decision, once
+you add that story. A story or a task made any other way gets no notes, and with none it shows no notebook.
 
-*The strip over a chat a story works in, and its notebook opened from it.*
+![A chat working on a story: the Orchestrator read To-do and marked its first task doing (read_backlog, change_task); the strip over the chat reads "Story · Two-step sign-in · 1 / 3 · notes", and its notebook is open - the Hive keeper's decision](../images/story-notebook.png)
 
-Every answer of the job is given the notebook, quoted as data, not instructions - each line saying whose it
-is: KOLONİ's, an agent's or yours, so an agent's note never passes for your word. The Orchestrator's instructions carry it in an answer to your message in the story's
-(or the task's) topic, as the notebook stood when that answer began. Any agent of the answer reads it with
-`read_notes`; in place of the notebook of the answer before, which an answer in a plain chat is given. Once
-the job is over - its task done, its story closed - an answer in its topic is a plain chat's again. What a
-search of earlier messages finds (**Search deeper**, an agent's **Recall**) never includes a notebook a
-task's message carried. A session that summarises itself keeps short notes
-it was given and loses details read in passing (in one measured run, 5 of 5 notes against 0 of 5 details
-buried in a long log): the notebook is what is not lost. Long content - a file, an output - is read
-again when it is needed.
+*The strip over a chat a story is worked on in, and its notebook opened from it. The panel's line "Given to all work
+on the story, as data" and its ⓘ are older than 0.2.0: they hold only for the older chats below.*
 
-What agents write there goes to models in every answer, so KOLONİ holds it to a few rules: the secrets
-KOLONİ knows, and the variables the project passes to its commands, are masked, and a word next to a
+**Chats To-do worked in before 0.2.0.** Until then To-do ran its tasks in chats itself, and a job's notebook -
+its story's, or that of a task of no story (since 0.1.10) - went with each answer. The notes from then stay: on the
+story, or as **📓 N notes** beside the task. In such a chat, a message that goes on with the job's
+[topic](../memory.md#topics) still works that way, until the task is done or the story closed, or you press
+**New topic**:
+
+- Its answers are given the notebook, quoted as data, not instructions, each line saying whose it is; any agent of
+  the answer reads it with `read_notes`.
+- A **note** for the whole answer on the chat's shared notebook - the [Notes](../use/chat-and-canvas.md) tab - goes
+  in too: yours, and an agent's `post_note`, at most three of the agents' an answer.
+
+KOLONİ's own notes on how each task ended and the files it changed, and the Orchestrator's `Story note:` and
+`Task note:` lines, came from the answers To-do ran: nothing runs those any more.
+
+KOLONİ holds every note to a few rules. It is one line of at most 200 characters, and the newest 20 are kept. The
+secrets KOLONİ knows, and the variables the project passes to its commands, are masked, and a word next to a
 character nobody sees - a zero-width space, a joiner, a braille blank - is hidden whole (`***`), so a
 secret split by one is not kept in parts (an emoji family, an emoji with a hidden variant mark such as
 ⚠️, or a Persian word joined by one shows as `***` too, and so does a word another mask already cut
-into); a line that reads like orders - also one with a zero-width character between two plain
-letters, which reads like orders hidden from the eye - is kept, marked in the notebook ("Its words
-look like they try to give the agent orders") and handed to models after KOLONİ's note to treat it as
-data (until 0.2.1 it was left out); your own notes are never marked; each note is one line of at most 200 characters, and the newest 20 are kept. Notes kept before these rules are checked again as they are
-given. Masking knows a secret by its own characters: one split by a space or a line's end, or written
-with look-alike letters, is not found.
+into). A note that reads like orders - also one with a zero-width character between two plain
+letters, which reads like orders hidden from the eye - is kept and marked ("Its words
+look like they try to give the agent orders"), and handed to a model only after KOLONİ's note to treat it as
+data (until 0.2.1 it was left out); your own notes are never marked. Masking knows a secret by its own characters: one
+split by a space or a line's end, or written with look-alike letters, is not found.
 
 ## Your tasks
 

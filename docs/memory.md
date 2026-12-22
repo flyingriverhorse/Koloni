@@ -11,8 +11,8 @@ in it: "1 waits for your word" (a fact an agent put forward), "2 may be old" (a 
 out of date).
 
 Memory is one of the two places KOLONİ keeps notes. The other is a To-do story's
-[notebook](automation/todo.md#the-storys-notebook), in its panel on To-do: notes kept on that
-piece of work, such as the Hive keeper's as it drafts the story. Memory is what stays true of the
+[notebook](automation/todo.md#the-storys-notebook), in its panel on To-do: the Hive keeper's notes from drafting
+the story, for you to read. Memory is what stays true of the
 project.
 
 KOLONİ never shows a memory as surer than it is. A fact rests on lines of a file, and KOLONİ

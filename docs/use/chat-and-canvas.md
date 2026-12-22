@@ -21,8 +21,8 @@ The chat panel has three tabs:
 - **Chat**: "Your conversation with the Orchestrator".
 - **Talk**: "What the agents say to each other, to hand work on or ask one another".
 - **Notes**: "A shared notebook: you and the agents leave notes here, kept from message to message and
-  given to new agents". In an answer of a To-do story or task, a note for the whole answer
-  also goes into that job's [notebook](../automation/todo.md#the-storys-notebook).
+  given to new agents". In a chat To-do worked in before 0.2.0, a note for the whole answer
+  can also go into that job's [notebook](../automation/todo.md#the-storys-notebook).
 
 Under a sub-agent's report - in **Talk**, and in the chat of a CLI Orchestrator, which gets the report as a
 message, folded to one line - KOLONİ says what that agent did, counted from its own record, not the

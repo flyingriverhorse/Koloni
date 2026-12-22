@@ -116,7 +116,7 @@ how they hang together.
 
 **To-do**
 : A project's tasks, in your order, on the **Work** page's **To-do** tab, beside **Ready for you**: a story holds tasks
-  and bugs, with a short notebook. Nothing on it starts by itself: tell the Orchestrator in a chat which tasks to
+  and bugs. Nothing on it starts by itself: tell the Orchestrator in a chat which tasks to
   work on. The Orchestrator adds and changes tasks itself, each on the record, and marks one done only with its evidence; you delete or reopen what you do not want.
   See [To-do](../automation/todo.md).
 

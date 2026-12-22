@@ -685,7 +685,8 @@ night parked it and went on): choose the level before you go.
 
 **To-do starts nothing.** Tell the Orchestrator in a chat which tasks to work on ("work through the login
 story"): it opens agents as for any message and marks the task it works on **doing** - a label, which
-starts nothing. A task an older version left queued or doing simply sits on the list. **Close story** only
+starts nothing. A task an older version left queued or doing simply sits on the list. No new chat's answer is given a story's
+[notebook](../automation/todo.md#the-storys-notebook): it is there for you to read. **Close story** only
 closes the story; work an earlier version left on a story's branch stays in git: merge it with plain git, or
 ask the Orchestrator ([Working through To-do](../automation/todo.md#working-through-to-do)).
 

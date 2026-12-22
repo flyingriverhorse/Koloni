@@ -133,7 +133,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   one Settings list for every project. [The Project page](docs/use/project-page.md) · [Settings](docs/settings.md)
 - **Work over time**: a To-do list of stories and their tasks and bugs - a rough note written
   as one by the Hive keeper - that you and the Orchestrator both edit: tell it which tasks to work
-  on, nothing starts by itself (each story, and each task of no story, with a short notebook); the
+  on, nothing starts by itself; the
   Orchestrator adds what is left itself. Going away? Say so - "do these two, I'm going": the agents work on in the background,
   each report wakes the Orchestrator's next answer, and a card holds only its own agent; one rule set
   holds whether you are there or not, and the token limit for one message bounds the whole chain.

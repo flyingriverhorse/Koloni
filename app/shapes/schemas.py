@@ -2559,8 +2559,8 @@ class ProviderModel(BaseModel):
 
     name: str
     note: str | None = None
-    # How strong the user says it is. None: it is in no automatic choice - no role's
-    # tier, no easier or harder job, no lead's automatic model.
+    # How strong the user says it is. None: no pick by tier takes it - not a role's,
+    # not the one an agent names for a job.
     tier: Tier | None = None
     # Whether agents may pick it. The user still can, for a conversation or a role.
     agents: bool = Field(default=True, strict=True)
