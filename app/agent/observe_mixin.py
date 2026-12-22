@@ -76,6 +76,18 @@ OBSERVED_RESULT_CHARS = 4000
 MAX_CHANGES_PER_LOOK = 200
 
 
+def _kept(said: str) -> str:
+    """What a CLI's own tool answered, as it is kept on record: its start and, where that is not
+    all, KOLONİ's word that it is not - a later answer's model, sent the record, would else take
+    the CLI's whole reading of a file for one cut off there."""
+    if len(said) <= OBSERVED_RESULT_CHARS:
+        return said
+    return (
+        f"{said[:OBSERVED_RESULT_CHARS]}\n[KOLONİ kept only the first {OBSERVED_RESULT_CHARS:,} "
+        "characters here; the agent was given all of it then]"
+    )
+
+
 def _within(target: Path, root: Path) -> str | None:
     """Where a path a CLI names is in `root`; None: not in it, or a network path, which is not
     even looked up (KOLONİ would dial the host it names)."""
@@ -582,7 +594,7 @@ class ObserveMixin:
                 watch.subs[use_id],
                 ended_at=now(),
                 status=ended.get(str(item.get("status")), "interrupted"),
-                result=str(item.get("text") or "")[:OBSERVED_RESULT_CHARS],
+                result=_kept(str(item.get("text") or "")),
             )
 
     def _observe_other_end(
@@ -608,7 +620,7 @@ class ObserveMixin:
             call_id,
             ended_at=now(),
             status="interrupted" if ended else "failed" if failed else "succeeded",
-            result=NEVER_ENDED if ended else looked + said[:OBSERVED_RESULT_CHARS],
+            result=NEVER_ENDED if ended else looked + _kept(said),
         )
         if not (ended or failed) and name in IMAGE_LOOKS and watch.transcript is not None:
             given, under = _as_dict(item.get("arguments")), watch.under(use_id)
@@ -676,7 +688,7 @@ class ObserveMixin:
                 name[:64],
                 _as_dict(item.get("arguments")),
                 "denied",
-                why[:OBSERVED_RESULT_CHARS],
+                _kept(why),
                 parent=under,
             )
             return
@@ -711,9 +723,7 @@ class ObserveMixin:
         # its hook.)
         unasked = f"{_unasked_note(ctx)}\n" if item.get("unasked") is True else ""
         unasked += f"{item['looked']}\n" if item.get("looked") else ""
-        result = (
-            unasked + (f"error: {reason}" if failed and reason else said)[:OBSERVED_RESULT_CHARS]
-        )
+        result = unasked + _kept(f"error: {reason}" if failed and reason else said)
         call_id = self._note(
             ctx,
             transcript,
