@@ -656,17 +656,20 @@ class OutsideMixin:
 
     def _also_in(self: "AgentRunner", ctx: Ctx, write: bool = True) -> list[str]:
         """The folders outside the project this agent also works in, as the record has them
-        now, and, where it is not for a `write`, those it may only read in too."""
-        listed, read = self._lists(ctx)
+        now, and, where it is not for a `write`, those it may read in too."""
+        listed, read = self._lists(ctx, "read")
         return listed if write else [*listed, *read]
 
-    def _lists(self: "AgentRunner", ctx: Ctx) -> tuple[list[str], list[str]]:
-        """The folders to write in and those to read in only, as the record has them now."""
+    def _lists(
+        self: "AgentRunner", ctx: Ctx, read: str = "read_only"
+    ) -> tuple[list[str], list[str]]:
+        """The folders to write in and those the user listed to read in only (`read` "read": all it
+        reads in unasked, one a message only named too), as the record has them now."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             conversation = session.get_one(Conversation, ctx.cid)
             return folders_of(project, conversation, "write"), folders_of(
-                project, conversation, "read"
+                project, conversation, read
             )
 
     def _read_only_over(self: "AgentRunner", ctx: Ctx, target: Path) -> Path | None:

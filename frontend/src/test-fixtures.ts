@@ -61,6 +61,7 @@ export const conversation: Conversation = {
   lead_effort: null,
   also_in: [],
   read_in: [],
+  named_in: [],
   part: null,
   created_at: '2026-10-05T10:00:00Z',
   updated_at: '2026-10-05T10:00:00Z',

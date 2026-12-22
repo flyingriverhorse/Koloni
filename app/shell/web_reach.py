@@ -51,10 +51,7 @@ _NETWORK = re.compile(
 _GIT_REACHES = frozenset({"clone", "fetch", "pull", "push", "ls-remote", "submodule", "lfs"})
 # Windows' own tools that download only with these switches (`certutil -hashfile` stays).
 _DOWNLOAD_SWITCHES = {"certutil": {"urlcache", "verifyctl"}, "bitsadmin": {"transfer", "addfile"}}
-WEB_OFF = (
-    "web is off on the Tools page ({tool} is off); this command reaches the internet: "
-    "{what} - asked at every level"
-)
+WEB_OFF = "web is off on the Tools page ({tool} is off); this command reaches the internet: {what}"
 
 
 def reaches_network(command: str) -> str:
@@ -107,7 +104,7 @@ def _reaches_of(command: str) -> str:
 
 
 def web_off_reason(command: str, off: Iterable[str]) -> str:
-    """Why a command is asked at every level, Full auto too, and refused where nobody watches:
+    """Why a command does not run, whatever the level (`command_facts.limit`):
     a web tool is off on the Tools page (either: a command can search or fetch) and it reaches
     the internet; "" while both are on, or for one that does not."""
     tool = next((name for name in ("http_request", "web_search") if name in off), None)

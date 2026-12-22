@@ -270,8 +270,11 @@ class ConversationOut(Out):
     # Folders outside the project it also works in: its folder's at its start, from the
     # user's messages, cards and "This chat's folders".
     also_in: list[str]
-    # Folders it may read in only: the same (an agent's ask_folder card, gone in 0.2.1, too).
+    # Folders it may read in only: the same (an agent's ask_folder card, gone in 0.2.1, too) -
+    # and those a message of the user's only named, read unasked but never listed as read only.
     read_in: list[str]
+    # Of `read_in`, those a message only named.
+    named_in: list[str]
     # The part of its folder's map its agents work in ("core/"); None: all of it.
     part: str | None
     created_at: datetime
@@ -3748,36 +3751,6 @@ class TodoTreeOut(BaseModel):
 
     goals: list[GoalOut]
     stories: list[StoryOut]
-
-
-class LocalServerIn(BaseModel):
-    """The model server on this machine, as the Models page sets it: the program
-    and its arguments, one by one - never a line for a shell."""
-
-    executable: str = Field(min_length=1, max_length=4096)
-    args: list[Annotated[str, Field(max_length=4096)]] = Field(max_length=500)
-
-
-class LocalServerGpu(BaseModel):
-    """The graphics card, as nvidia-smi says it: MiB and %, None where it does not say."""
-
-    memory_used: int | None
-    memory_total: int | None
-    load: int | None
-    share: int | None  # the server's own memory
-
-
-class LocalServerOut(LocalServerIn):
-    """It, how it is now, and what it printed (masked). `models`: the `.gguf` files in the program's
-    `models` folder. `model`, `n_ctx` and `gpu` only while it runs, None where unknown."""
-
-    models: list[str]
-    state: Literal["stopped", "running", "exited"]
-    exit_code: int | None
-    model: str | None
-    n_ctx: int | None
-    gpu: LocalServerGpu | None
-    output: str
 
 
 class RestoreOut(BaseModel):

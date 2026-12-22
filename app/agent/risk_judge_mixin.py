@@ -801,7 +801,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         not read, a CLI's own); `pr`: a pull request's; `push`: what was looked at, for the
         answer's end line (`_not_pushed_said`)."""
         again = why in (NOT_READ_PUSH, CLI_PUSH, WORDS_MOVED_PUSH)
-        record = push_judge.refusal(why, model, no, pr, again, push)
+        named = (said or {}).get("named") or ()
+        record = push_judge.refusal(why, model, no, pr, again, push, named)
         return "", {**record, "judge_said": said} if said else record
 
     async def _push_takes(
@@ -919,8 +920,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         asked = await self._push_leave(ctx, pushed)
         if asked.no:
             log.info("run %s: a push is refused: %s", ctx.run_id, asked.no)
-            no = not asked.held
-            return self._push_refused(asked.no, asked.model, no, push=pushed, said=asked.said)
+            no, seen = not asked.held, {**pushed, "secrets": asked.secrets}
+            return self._push_refused(asked.no, asked.model, no, push=seen, said=asked.said)
         again = await self._push_takes(
             ctx, command, cwd, root, found, known, remote=True, tool=tool
         )
@@ -939,8 +940,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         ):
             asked = await self._push_leave(ctx, {**again, "secrets": more})
             if asked.no:
-                no = not asked.held
-                return self._push_refused(asked.no, asked.model, no, push=again, said=asked.said)
+                no, seen = not asked.held, {**again, "secrets": asked.secrets}
+                return self._push_refused(asked.no, asked.model, no, push=seen, said=asked.said)
         push = {**again, **(asked.facts or {})}  # (what it was shown, kept: its row says it)
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "push": push}
         record |= {"secrets": list(asked.secrets)} if asked.secrets else {}
@@ -988,8 +989,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return self._push_refused(held, pr=True)
         asked = await self._push_leave(ctx, push)
         if asked.no:
-            no = not asked.held
-            return self._push_refused(asked.no, asked.model, no, True, push, asked.said)
+            no, seen = not asked.held, {**push, "secrets": asked.secrets}
+            return self._push_refused(asked.no, asked.model, no, True, seen, asked.said)
         pr = {"branch": push["branch"], "into": push["pr"]}
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "pr": pr}
         record |= {"secrets": list(asked.secrets)} if asked.secrets else {}

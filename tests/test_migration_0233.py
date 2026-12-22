@@ -56,14 +56,20 @@ def _chat(db, project_dir) -> str:
         project = models.Project(root_path=str(project_dir), name="proj")
         session.add(project)
         session.flush()
-        chat = models.Conversation(project_id=project.id, title="a team's chat")
-        session.add(chat)
-        session.flush()
-        run = models.Run(id="r1", conversation_id=chat.id, status="completed")
+        # (the chat and the agent by their columns at 0232: the models have one added since each -
+        # `conversations.named_in`, 0241, and `agents.paid`, 0239)
+        cid = "c1"
+        session.execute(
+            text(
+                "INSERT INTO conversations (id, project_id, title, created_at, updated_at) "
+                "VALUES (:cid, :pid, 'a team''s chat', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+            ),
+            {"cid": cid, "pid": project.id},
+        )
+        run = models.Run(id="r1", conversation_id=cid, status="completed")
         session.add(run)
         session.flush()
-        session.add(models.Message(conversation_id=chat.id, run_id="r1", role="user", content="hi"))
-        # (by its columns at 0232: the model has one added since - `agents.paid`, 0239)
+        session.add(models.Message(conversation_id=cid, run_id="r1", role="user", content="hi"))
         session.execute(
             text(
                 "INSERT INTO agents (id, run_id, role_name, name, tools, depth, status, created_at)"
@@ -72,12 +78,9 @@ def _chat(db, project_dir) -> str:
         )
         session.add(models.Merge(run_id="r1", agent_id="a1", files=[]))
         session.add(
-            models.BoardPost(
-                run_id="r1", conversation_id=chat.id, agent_id="a1", content="n", seq=1
-            )
+            models.BoardPost(run_id="r1", conversation_id=cid, agent_id="a1", content="n", seq=1)
         )
         session.commit()
-        cid = chat.id
     engine.dispose()
     return cid
 

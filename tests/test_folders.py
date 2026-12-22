@@ -189,6 +189,54 @@ def test_codex_is_given_only_the_folder_to_write_in_and_told_of_the_one_to_read_
     )
 
 
+def name_it(client, provider, project_dir, shelf):
+    """A chat on this provider whose first message asks for a write in `shelf`, outside."""
+    cid = client.post(f"/api/projects/{project(client, project_dir)}/conversations").json()["id"]
+    client.patch(f"/api/conversations/{cid}", json={"provider_id": provider["id"]}, headers=ORIGIN)
+    words = {"content": f"Write x into {shelf / 'out.md'}"}
+    sent = client.post(f"/api/conversations/{cid}/messages", json=words, headers=ORIGIN).json()
+    return cid, sent["run"]["id"]
+
+
+def named_only(document, shelf):
+    assert f"named these folders outside the project in a message: {shelf}" in document
+    assert "for reading only" not in document and "read only" not in document
+    assert "You may also read in these folders" not in document
+
+
+def test_a_native_codex_is_told_a_named_folder_and_not_given_it_to_write_in(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    shelf,
+):
+    client, provider, _ = native_app([{"say": "done"}])
+    cid, run_id = name_it(client, provider, project_dir, shelf)
+    wait_run(client, cid, run_id)
+    seen = native_app.record()
+    named_only(json.loads(seen["stdin"][seen["stdin"].index("\n\n{") + 2 :])["instructions"], shelf)
+    # (its sandbox holds a write there: Codex's own review decides it, by the user's words)
+    assert str(shelf) not in seen["turn"].get("sandboxPolicy", {}).get("writableRoots", [])
+
+
+def test_a_native_cli_is_told_a_folder_the_message_names_and_never_that_it_is_read_only(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    shelf,
+):
+    # (F708 G125, live: "Write 'hello' into <folder>\\hello.txt" was not even tried, 2 of 2 - the
+    # CLI was told that very folder is open "for reading only: change nothing there")
+    asked = {"tool": "Write", "input": {"file_path": str(shelf / "out.md"), "content": "x"}}
+    client, provider, _ = claude_app([asked, {"say": "done"}])
+    cid, run_id = name_it(client, provider, project_dir, shelf)
+    wait_run(client, cid, run_id)
+    said = claude_app.record()["stdin"]
+    named_only(json.loads(said[said.index('{"instructions"') :])["instructions"], shelf)
+    # (nothing handed to it to write in: its own check decides, as anywhere outside)
+    assert hooked(claude_app) == [None] and added(claude_app.record()["argv"]) == []
+
+
 # --- a broad folder that holds a place never opened (the Desktop holding KOLONİ's runtime) ----
 
 

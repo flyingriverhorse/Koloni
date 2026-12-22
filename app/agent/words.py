@@ -170,6 +170,14 @@ STEERED = "KOLONİ passes this on while you work; it comes after everything abov
 PAID_SWITCH = "{to} is paid per token, {from_} is not"
 PAID_TOLD = "\n\nOn {name}'s record: {said}."
 
+# The folders outside the project a message of the user's only named (`Conversation.named_in`): read
+# there unasked - and no word that they are read only (F708 G125: told so, a CLI run Native did not
+# even try the write that very message asked for).
+NAMED_FOLDERS = (
+    "The user named these folders outside the project in a message: {folders}. You may read there; "
+    "change something there only where the user asks for it. Give a path there in full (absolute)."
+)
+
 # What the Orchestrator is told in every project answer (`ContextMixin._checks_told`: decided
 # once a turn, the same text at every step) - KOLONİ runs no test of its own (the owner, 18 Dec
 # 2026: "leave it to the Orchestrator, as in a Claude Code session"). "Run them yourself", not

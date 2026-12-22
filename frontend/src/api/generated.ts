@@ -5844,6 +5844,8 @@ export interface components {
             lead_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
             model_id: string | null;
+            /** Named In */
+            named_in: string[];
             /** Page Scripts */
             page_scripts: boolean;
             /** Part */
@@ -5893,6 +5895,8 @@ export interface components {
             lead_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
             model_id: string | null;
+            /** Named In */
+            named_in: string[];
             /** Page Scripts */
             page_scripts: boolean;
             /** Part */
@@ -6219,7 +6223,7 @@ export interface components {
              * Undo
              * @enum {string}
              */
-            undo: "change" | "change_and_redo" | "none";
+            undo: "change" | "change_and_redo" | "revert" | "none";
             /** Undo Reason */
             undo_reason: string | null;
             /** What */
