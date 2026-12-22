@@ -323,8 +323,9 @@ A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes`
 **Only its own changes of a file.** Its `stage` with `own` stages only what the Orchestrator wrote in this chat
 of each file and leaves the rest - your unfinished block, say - uncommitted in the file, as `git add -p` would if
 you picked its lines yourself. KOLONİ builds that itself from its record of the chat's writes (it keeps the text
-of the file before and after each): the file as git's index holds it, with the Orchestrator's writes since then
-put on it - each changed run of lines where it still stands unchanged there, a new line beside the one it
+of the file before and after each): the file as git's index holds it, with the Orchestrator's writes git does not
+hold yet put on it (as many commits of its own in a row as it makes, your lines uncommitted in the file all the
+while) - each changed run of lines where it still stands unchanged there, a new line beside the one it
 followed or came before - and writes that to the index alone (no hook, no filter); the file in your folder is not
 touched, and `git diff` shows what stays. Then it makes sure what it stages is in the file as it is now, following
 its record write by write: where nobody saved the file after its writes, the record itself says where its lines
@@ -368,6 +369,8 @@ Where it cannot be done exactly, nothing of that file is staged and it says why 
 - placing its lines exactly would take too long in a file this repetitive - over 15 seconds, where nearly every
   line repeats (a look at such a file took one and a half minutes before);
 - it wrote the file over 50 times since its last commit: too many writes to follow one by one;
+- which of its writes git holds already cannot be told: it holds a part of one (`git add -p`), or lines equal to
+  theirs, or they were committed and taken out again (`git revert`);
 - KOLONİ keeps only digests of a write there, or a write of its deleted it;
 - a write KOLONİ recorded by watching the folder while a CLI Orchestrator worked, where it is not exactly what the
   CLI said it wrote (a command of its changed the file, or you saved it at the same moment: what KOLONİ saw change
