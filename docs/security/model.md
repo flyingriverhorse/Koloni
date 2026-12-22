@@ -227,7 +227,7 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
 
 - Your home folder, a drive's root and KOLONİ's own folder cannot be opened as a project. Settings ›
   Your data › **Always blocked** lists the places KOLONİ's own file tools never open at Full auto: where your secrets
-  are kept, KOLONİ itself and the system's folders. At Full access they keep out only of KOLONİ's own places, shares,
+  are kept and KOLONİ itself (the system's folders on it are no project either, but a file step there goes to the judge). At Full access they keep out only of KOLONİ's own places, shares,
   devices and the running system's own folders; and what a CLI run Native opens with its own tools is its own check's to decide (below).
 - **KOLONİ's own folder is never opened, even inside a project.** If you open a folder that holds
   KOLONİ (your Desktop, say), KOLONİ's code and its data inside it are still refused to every agent's file tools (Codex run Native at Full auto is only told so). A

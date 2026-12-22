@@ -317,7 +317,8 @@ copies kept for your word - how many, what they take, and each one's chat, agent
 kept, with **Discard**, which asks first and deletes that copy as its card's Discard does - or, where the copy's
 folder is a link or a junction, only the link (KOLONİ
 never deletes one unasked, so over 1 GB a line warns you); and
-**Always blocked**, the places KOLONİ's own file tools never open at Full auto, in every project; the list is KOLONİ's
+**Always blocked**, the places KOLONİ's own file tools never open at Full auto, in every project (a file step in the
+system's folders on it goes to Full auto's judge); the list is KOLONİ's
 own and cannot be changed here. At Full access only KOLONİ's own places stay closed, and a CLI run Native goes by its
 own check, not by this list ([which places](security/model.md#places-agents-never-open)).
 
