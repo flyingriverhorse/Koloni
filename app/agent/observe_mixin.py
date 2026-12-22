@@ -36,7 +36,14 @@ from app.shell.commands import (
     recallable,
     secret_values,
 )
-from app.workspace import NETWORK, copies, koloni, secret_in_project, sha256_text, unified_diff
+from app.workspace import (
+    copies,
+    far_or_device,
+    koloni,
+    secret_in_project,
+    sha256_text,
+    unified_diff,
+)
 from app.workspace.changes import DELETED_SHA
 
 if TYPE_CHECKING:
@@ -69,7 +76,7 @@ MAX_CHANGES_PER_LOOK = 200
 def _within(target: Path, root: Path) -> str | None:
     """Where a path a CLI names is in `root`; None: not in it, or a network path, which is not
     even looked up (KOLONİ would dial the host it names)."""
-    if str(target).startswith(NETWORK):
+    if far_or_device(str(target)):
         return None
     try:
         return target.resolve().relative_to(root).as_posix()
