@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import GIT_ON_BRANCH, LINKED_IN, NOT_LINKED_IN
+from app.agent import GIT_ON_BRANCH, LINKED_IN
 from app.agent.approvals_mixin import HELD_NOW
 from app.config import load_settings
 from app.llm.model_agy import SKIP_PERMISSIONS as SKIP
@@ -130,7 +130,7 @@ def test_a_native_claude_sub_agent_works_in_its_worktree_and_its_changes_wait_fo
     ]
     assert f'The project folder is "{tree}"' in seen["stdin"]
     assert "your own branch's worktree" in seen["stdin"]
-    assert LINKED_IN in seen["stdin"] and NOT_LINKED_IN not in seen["stdin"]
+    assert LINKED_IN in seen["stdin"]
     # the write in the worktree is no limit of KOLONİ's, nobody having been asked
     assert hooked(claude_app) == [None] and seen["asked"] == []
     # its work waits on its card: nothing of it in the project yet
@@ -809,8 +809,7 @@ def test_a_native_agy_sub_agent_works_in_its_worktree_and_its_change_waits_for_a
         f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'" in seen["env"]["GIT_CONFIG_PARAMETERS"]
     )
     assert GIT_ON_BRANCH.format(branch=coder["copy"]["on_branch"]) in told
-    # its worktree has none of the project's dependency folders, and it is not told it has
-    assert NOT_LINKED_IN in told and "shared with it" not in told
+    assert LINKED_IN in told and "--add-dir" not in seen["argv"]  # (the project has none here)
     # its work waits on its card: nothing of it in the project yet
     assert hello(project_dir) == "print('hi')\n"
     assert changes(snap) == [("hello.py", "in_copy", "cli")]
@@ -822,6 +821,46 @@ def test_a_native_agy_sub_agent_works_in_its_worktree_and_its_change_waits_for_a
     snap = client.get(f"/api/conversations/{cid}").json()
     assert changes(snap) == [("hello.py", "merged", "cli")]
     assert worktrees(project_dir) == []
+
+
+@pytest.mark.parametrize("level", ["full_auto", "full_access"])
+def test_a_native_agys_sandbox_reaches_the_dependency_folders_linked_into_its_copy(
+    agy_app,
+    wait_run,
+    project_dir,
+    settings_env,  # noqa: F811
+    level,
+):
+    """Measured (1.6.2): a program behind a copy's link to the project's .venv runs in agy's sandbox
+    only with --add-dir. Its file tools write nothing there; a knowledge's kept code, linked in too,
+    is `.koloni`'s and is not opened to its commands; at Full access there is no sandbox."""
+    deps, kept = project_dir / "node_modules", project_dir / ".koloni" / "knowledge" / "t" / "code"
+    for folder in (deps, kept):
+        folder.mkdir(parents=True)
+        (folder / "a.txt").write_text("the project's", encoding="utf-8")
+    written = {"tool": "write_to_file", "asks": True, "output": "written"}
+    client, provider, _ = agy_app(
+        [
+            {
+                **written,
+                "parameters": {"TargetFile": "node_modules/a.txt", "CodeContent": "mine"},
+                "touches": {"node_modules/a.txt": "mine"},
+            },
+            {"say": "Done."},
+        ],
+        mode="native",
+        default_steps=LEAD,
+    )
+    cid, run_id = begin(client, project_dir, provider, level)
+    snap = wait_run(client, cid, run_id, timeout=20)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    seen = agy_app.record()
+    argv = seen["argv"]
+    given = [argv[at + 1] for at, word in enumerate(argv) if word == "--add-dir"]
+    assert given == ([str(deps.resolve())] if level == "full_auto" else [])
+    assert argv[-1] == "-p=" and LINKED_IN in json.loads(seen["stdin"])["message"]["content"]
+    assert (deps / "a.txt").read_text(encoding="utf-8") == "the project's"
+    assert (Path(seen["cwd"]) / ".koloni" / "knowledge" / "t" / "code" / "a.txt").is_file()
 
 
 def test_two_native_agy_sub_agents_each_in_a_copy_still_take_turns(

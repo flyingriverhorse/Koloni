@@ -110,12 +110,6 @@ def _on(provider: Provider, model: str | None) -> str:
     return shown_name(provider.name) + (f" · {model}" if model else "")
 
 
-def _links_in_copy(model: object) -> bool:
-    """Whether an agent on this model may work in a copy with the project's dependency
-    folders linked in: not one that writes there unasked and unwatched (native agy)."""
-    return getattr(model, "links_in_copy", True)
-
-
 def _in_its_chat(ctx: Ctx, model: Any) -> Any:
     """The client an agent of `ctx`'s chat runs on: in a plain chat a CLI that works with
     tools of its own is its talker - with them off, in an empty folder of its own,

@@ -9,6 +9,7 @@ import pytest
 
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
+from tests.test_agy_hook_scenarios import hooked_app  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_claude_native import (
     claude_app,  # noqa: F401  (a fixture)
@@ -160,6 +161,27 @@ def test_claude_code_is_handed_only_the_folder_to_write_in(
     assert hooked(claude_app) == [None, None]
     # Only the folder to write in is handed over.
     assert added(claude_app.record()["argv"]) == [str(other)]
+
+
+@pytest.mark.parametrize("level", ["full_auto", "full_access"])
+def test_agys_sandbox_is_given_only_the_folder_to_write_in(
+    hooked_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    shelf,
+    tmp_path,
+    level,
+):
+    other = tmp_path / "other"
+    other.mkdir()
+    client, provider = hooked_app([{"say": "Looked."}])
+    cid, run_id = native(
+        client, provider, project_dir, level, read_in=[str(shelf)], also_in=[str(other)]
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    # (at Full access no sandbox holds it)
+    assert added(hooked_app.record()["argv"]) == ([str(other)] if level == "full_auto" else [])
 
 
 def test_codex_is_given_only_the_folder_to_write_in_and_told_of_the_one_to_read_in(

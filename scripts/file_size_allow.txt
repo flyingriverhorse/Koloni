@@ -4,7 +4,7 @@
 # list only gets shorter: never add a file to it - split the file.
 
 # app/, frontend/src/, scripts/
-4004 app/agent/__init__.py
+3988 app/agent/__init__.py
 1969 app/agent/context_mixin.py
 5624 app/shell/commands.py
 1517 app/db/models.py
@@ -20,7 +20,7 @@
 2360 tests/test_agy_agent.py
 1591 tests/test_claims.py
 1517 tests/test_claude_native.py
-1731 tests/test_coordination.py
+1727 tests/test_coordination.py
 2577 tests/test_dal_takim.py
 1603 tests/test_live.py
 2580 tests/test_memory.py

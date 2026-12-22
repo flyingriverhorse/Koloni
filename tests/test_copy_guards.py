@@ -690,8 +690,7 @@ def test_a_reading_agy_below_an_agent_with_a_copy_reads_in_that_copy(
 ):
     # B-301: a reading agy for a role that only reads is no longer kept to the project (it was,
     # as a CLI not started in a copy - `only_in_project`): it reads its line's copy, as every
-    # agent that only reads does - the Coder's work so far - and, writing nothing, is not
-    # refused for the copy's linked dependency folders (`links_in_copy`).
+    # agent that only reads does - the Coder's work so far.
     (project_dir / "node_modules").mkdir()
     client, provider, _ = agy_app(
         [{"say": "It prints hi."}],
@@ -722,16 +721,6 @@ def test_a_reading_agy_below_an_agent_with_a_copy_reads_in_that_copy(
     )
     assert Path(seen["cwd"]).name == copies.TREE
     assert "--dangerously-skip-permissions" not in seen["argv"]
-
-
-def test_a_copy_made_without_links_has_no_dependency_folders_at_all(tmp_path, project_dir):
-    """What needs them (a test run, a build) does not find them in such a copy."""
-    (project_dir / "node_modules" / "pkg").mkdir(parents=True)
-    (project_dir / "node_modules" / "pkg" / "index.js").write_text("dep", encoding="utf-8")
-    made = copies.make(project_dir, tmp_path / "runtime", "a1", linked=False)
-    assert made.links == {} and not (made.root / "node_modules").exists()
-    assert (made.root / "hello.py").is_file()
-    assert copies.make(project_dir, tmp_path / "runtime", "a2").links  # as before otherwise
 
 
 def below_the_coder(client, project_dir):

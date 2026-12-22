@@ -74,7 +74,6 @@ from app.agent.candidates_mixin import MEASURE_TAIL as MEASURE_TAIL
 from app.agent.candidates_mixin import NO_MEASURE as NO_MEASURE
 from app.agent.candidates_mixin import CandidatesMixin
 from app.agent.cards import UNASKED_BY_CLI as UNASKED_BY_CLI
-from app.agent.cards import _links_in_copy
 from app.agent.cards import _then as _then
 from app.agent.cards import folders_of as folders_of
 from app.agent.cards import sandbox_denied as sandbox_denied
@@ -553,12 +552,6 @@ RUN_LINKED = (  # (said where they are linked in: `Copy.links`)
     " The project's dependency folders (.venv, node_modules) are linked into your folder: run "
     "them from here (.venv/Scripts/python, .venv/bin/python), never by the project's full path - "
     "a line that names the project's folder goes to KOLONİ's judge, which may refuse it."
-)
-# A copy made without links (`_links_in_copy`).
-NOT_LINKED_IN = (
-    "node_modules, .venv and venv are not in the copy: what needs them (a test run, a "
-    "build) does not run there, and what is installed there is not taken into the "
-    "project. Say in your report what would have to be run in the project itself."
 )
 # A copy of what git tracks (`copies.make`): what it ignores, by its top names (`Copy.left`) -
 # with how it is reached where the agent has KOLONİ's read tools (`_reads_left_out`), else not.
@@ -1528,7 +1521,7 @@ class AgentRunner(
         return Workspace(ctx.folder)
 
     def _make_copy(
-        self, ctx: Ctx, owner: str, name: str, linked: bool, left: dict | None = None
+        self, ctx: Ctx, owner: str, name: str, left: dict | None = None
     ) -> Callable[[], copies.Copy]:
         """What makes an owner's working copy, in a thread: on a git branch of its own where its
         opener asked - or the one it stopped on (`left`, `_branch_again`) - or, where git
@@ -1546,7 +1539,6 @@ class AgentRunner(
                         self.settings.runtime_root,
                         name,
                         short,
-                        linked,
                         start,
                         tip,
                         (left or {}).get("snapshot"),
@@ -1556,8 +1548,8 @@ class AgentRunner(
                         made.not_taken = tuple(left.get("not_taken") or ())
                     return made
                 except git.Refused as exc:
-                    return self._branch_refused(ctx, owner, name, linked, left, str(exc), short)
-            return copies.make(Path(ctx.folder), self.settings.runtime_root, name, linked)
+                    return self._branch_refused(ctx, owner, name, left, str(exc), short)
+            return copies.make(Path(ctx.folder), self.settings.runtime_root, name)
 
         return make
 
@@ -1737,9 +1729,7 @@ class AgentRunner(
         way = self._way_in(ctx.folder) if owner in self._on_branch else contextlib.nullcontext()
         async with way:
             making = asyncio.ensure_future(
-                asyncio.to_thread(
-                    self._make_copy(ctx, owner, name, _links_in_copy(self._ctxs[owner].model), left)
-                )
+                asyncio.to_thread(self._make_copy(ctx, owner, name, left))
             )
             try:
                 return await asyncio.shield(making), "own"
@@ -1849,9 +1839,6 @@ class AgentRunner(
             if held
             else TAKEN_LATER.format(when="your" if mine else f"{name}'s")
         )
-        # shortcut: by the model of the agent it was made for, as when it was made; put
-        # it on the copy if an agent is ever seen to change provider with a copy in hand.
-        linked = owner not in self._ctxs or _links_in_copy(self._ctxs[owner].model)
         said_of_git = GIT_ON_BRANCH.format(branch=copy.branch) if copy and copy.branch else NO_GIT
         return (
             "\n\n"
@@ -1863,9 +1850,7 @@ class AgentRunner(
                 taken=taken,
                 git=said_of_git,
                 alongside=ALONGSIDE,
-                folders=LINKED_IN + (RUN_LINKED if copy and copy.links else "")
-                if linked
-                else NOT_LINKED_IN,
+                folders=LINKED_IN + (RUN_LINKED if copy and copy.links else ""),
             )
             + (MCP_IN_A_COPY.format(root=copy.root) if copy is not None and self._mcp(ctx) else "")
             + (
@@ -3122,8 +3107,7 @@ class AgentRunner(
         return (
             bool(made.links)
             if made
-            else _links_in_copy(ctx.model)
-            and any((Path(ctx.folder) / name).is_dir() for name in copies.LINKED)
+            else any((Path(ctx.folder) / name).is_dir() for name in copies.LINKED)
         )
 
     def _in_copy_asks(

@@ -113,7 +113,9 @@ messages.
   ran past KOLONİ's hook would be seen only after it ran, and ends the run.
 - agy run **Native** is on [its own check](../use/permissions.md#agys-own-check): KOLONİ's judge does not look at its
   tools, and KOLONİ refuses only its own limits, read off a tool's words; a file another agent is changing is refused to it at once, not waited for. Its check is a model's, no wall, and its file tools are
-  outside its sandbox. Of its tools that are no command, write or read of a file (MCP servers' tools, sub-agents, workflows, a
+  outside its sandbox. That sandbox is opened to the project's `.venv` and `node_modules` in a sub-agent's copy, and to the chat's
+  **read & write** folders for the Orchestrator: a command can write there (its file tools are refused in the linked ones).
+  Another program kept outside the project may be refused at Full auto ([what runs](../use/permissions.md#agys-own-check)). Of its tools that are no command, write or read of a file (MCP servers' tools, sub-agents, workflows, a
   browser), KOLONİ reads only a command line and an address with KOLONİ's own port: a path, code or a sentence handed to one
   is not read for KOLONİ's limits ([security](../security/model.md); Claude Code's the same, Copilot is given no such tool). What a sub-agent of its own does
   is seen step by step before it runs, but agy never says how those steps ended, nor how the sub-agent did: their rows

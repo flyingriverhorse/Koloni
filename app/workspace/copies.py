@@ -910,13 +910,11 @@ def free(runtime_root: Path, name: str) -> str:
     return found
 
 
-def make(
-    project: Path, runtime_root: Path, name: str, linked: bool = True, part: str | None = None
-) -> Copy:
+def make(project: Path, runtime_root: Path, name: str, part: str | None = None) -> Copy:
     """Copy a project into `<copies folder>/<name>` (`folder`).
     TooBig, with nothing made, for a copy over `MAX_FILES` or `MAX_BYTES`; OSError, with nothing
     left behind, when the copying fails - and where there is no place for a copy (`NO_PLACE`).
-    Not `linked`: the dependency folders are not there at all. A project too big to copy whole,
+    A project too big to copy whole,
     in a git repository, is copied as git would track it (`git.listed`; `Copy.git`): what git
     ignores (data, models, outputs) is neither copied nor linked - a command at work in the copy
     would write through a link into the project unasked. The dependency folders (`LINKED`) are
@@ -963,7 +961,7 @@ def make(
                 was = root.parent / BASE / path
                 was.parent.mkdir(parents=True, exist_ok=True)
                 was.write_bytes(data)
-        for path in links if linked else ():
+        for path in links:
             _link(root / path, project / path)
             copy.links[path] = (project / path).resolve()
         copy.save()
@@ -1024,7 +1022,6 @@ def make_branch(
     runtime_root: Path,
     name: str,
     short: str,
-    linked: bool = True,
     start: Sequence[str] | None = None,
     tip: str | None = None,
     snapshot: str | None = None,
@@ -1093,7 +1090,7 @@ def make_branch(
         for path in files:
             copy.base[_key(path)] = hashlib.sha256((root / path).read_bytes()).hexdigest()
             copy.names[_key(path)] = path
-        for path in links if linked else ():
+        for path in links:
             if not os.path.lexists(root / path):  # (a folder of that name the branch tracks)
                 _link(root / path, project / path)
                 copy.links[path] = (project / path).resolve()
