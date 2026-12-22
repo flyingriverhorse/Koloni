@@ -33,6 +33,7 @@ from tests.test_claude_native import (
     reasons,
 )
 from tests.test_claude_native import start as claude_start
+from tests.test_codex_app_server_scenarios import ACCEPT, DECLINE, RUN, answers
 from tests.test_copilot_agent import copilot_native  # noqa: F401 - a fixture
 from tests.test_copilot_agent import start as copilot_start
 from tests.test_folders import ORIGIN, lists, start
@@ -723,6 +724,9 @@ def test_where_a_native_codex_says_a_command_runs_in_a_far_folder_nothing_looks_
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     client.get(f"/api/conversations/{cid}")  # (its row, as the page shows it)
     assert looked == [] and judge.asked == [], (looked, judge.asked)
+    # (asked at Full access alone: a patch out there is refused by its path's name)
+    asked = [(RUN, DECLINE if "Patch" in command else ACCEPT)]
+    assert answers(native_app) == (asked if mode == "full_access" else [])
 
 
 def again(client, cid, native_app, wait_run, steps):

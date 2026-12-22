@@ -171,13 +171,14 @@ class Reviews:
             looked = REVIEWED.format(said=review.said)
         elif _ran(item):
             looked = PART_REFUSED.format(said=review.said)
-        elif kind == "file_change":
+        elif kind == "file_change" and item.get("changes"):
             return [
                 _refusal(f"{use_id}:{number}", "Edit", {"file_path": one["path"]}, review.said)
                 for number, one in enumerate(item["changes"])
             ]
         else:
-            tool = item.get("tool") if kind == "mcp_tool_call" else "command"
+            # (a patch that names no file: one row all the same)
+            tool = {"mcp_tool_call": item.get("tool"), "file_change": "patch"}.get(kind, "command")
             given = item.get("arguments") if kind == "mcp_tool_call" else {}
             off = {"type": "busy", "id": use_id, "on": False}
             return [off, _refusal(use_id, str(tool), _dict(given), review.said)]

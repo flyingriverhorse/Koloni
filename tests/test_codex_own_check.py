@@ -165,9 +165,14 @@ def test_a_kept_thread_is_asked_all_again_and_not_gone_on_in_as_another(codex, t
     run(codex(), tmp_path, SECOND, session=kept)
     seen = codex.record()
     assert seen["thread_method"] == "thread/resume" and thread_of(seen) == ASKED["full_auto"]
-    run(codex(), tmp_path, SECOND, session=kept, level=FULL)  # (another level: a new thread)
+    # (another level: a new thread, both ways - none with no sandbox outlives Full access)
+    run(codex(), tmp_path, SECOND, session=kept, level=FULL)
     seen = codex.record()
     assert seen["thread_method"] == "thread/start" and thread_of(seen) == ASKED[FULL]
+    free = run(codex(), tmp_path, FIRST, level=FULL)[0].session
+    run(codex(), tmp_path, SECOND, session=free)
+    seen = codex.record()
+    assert seen["thread_method"] == "thread/start" and thread_of(seen) == ASKED["full_auto"]
     with pytest.raises(ModelUnavailable, match="own review is not available here"):
         run(codex(handshake="reviewer"), tmp_path, SECOND, session=kept)
 
@@ -319,6 +324,14 @@ def test_a_step_asked_of_koloni_on_its_own_review_is_no_ones_yes(
     assert [c["judged"]["why"] for c in snap["commands"]] == [codex_own.NOT_REVIEWED]
     told = [one["input"][0]["text"] for one in native_app.record()["steers"]]
     assert told == [DECLINED_WHY.format(why=codex_own.REVIEW_DECIDES)] * 2
+
+
+def test_a_refused_patch_that_names_no_file_is_one_row():
+    reviews = codex_own.Reviews()
+    reviews.heard({"targetItemId": "p", "review": NO})
+    patch = {"type": "file_change", "id": "p", "status": "failed", "changes": []}
+    _off, refused = reviews.told({"type": "item.completed", "item": patch})
+    assert (refused["item"]["type"], refused["item"]["tool"]) == ("own_refusal", "patch")
 
 
 def test_a_refused_call_of_a_server_is_refused_and_the_first_no_is_kept():
