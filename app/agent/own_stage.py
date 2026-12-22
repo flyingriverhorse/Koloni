@@ -15,6 +15,7 @@ reading it does make, and says so (`LOOK_BESIDE`): where a change of its own wen
 equal to it. A line whose text only the user wrote is never staged.
 """
 
+import contextlib
 import difflib
 import os
 import re
@@ -135,16 +136,16 @@ OWN_WHOLE = (
 )
 NOT_STAGED = "{path}: nothing of it was staged - {why}."
 OTHER_WAY = (
-    " Look at git diff -- {path}: where all of it is yours, stage the file without own. Where it "
-    "is not, stage a patch of your own lines with a command (git apply --cached - KOLONİ's judge "
-    "looks at a patch), or ask the user."
+    " Look at git diff -- {path} (a new file: read it whole): where all of it is yours, stage the "
+    "file without own. Where it is not, stage a patch of your own lines with a command (git apply "
+    "--cached - KOLONİ's judge looks at a patch), or ask the user."
 )
 # ...for one whose sandbox keeps `.git` closed to its shell (`_git_closed`; seen live, 22 Dec 2026:
 # Codex made that patch as told, and git could not write index.lock).
 OTHER_WAY_CLOSED = (
-    " Look at git diff -- {path}: where all of it is yours, stage the file without own. Where it "
-    "is not, ask the user: your sandbox keeps `.git` closed, so no command of yours can stage a "
-    "part of it."
+    " Look at git diff -- {path} (a new file: read it whole): where all of it is yours, stage the "
+    "file without own. Where it is not, ask the user: your sandbox keeps `.git` closed, so no "
+    "command of yours can stage a part of it."
 )
 STAGED_BESIDE = (
     "Staged as said, and they stay staged: {files}. A patch of your own lines must hold only "
@@ -283,6 +284,69 @@ class Taken(Unclear):
 
 
 def _applied(
+    target: list[str], before: list[str], after: list[str], beside: list[int] | None = None
+) -> list[str]:
+    """`_placed`; and where it has more than one place, those that give the same text but for blank
+    lines are one (`_but_blank`: said as any place that is a reading, by `beside`)."""
+    try:
+        return _placed(target, before, after, beside)
+    except Repeats as unclear:
+        done = _but_blank(target, before, after)
+        if done is None:
+            raise
+        if beside is not None:
+            beside.append(unclear.line)
+        return done
+
+
+def _full(lines: list[str]) -> list[str]:
+    """The lines that hold any text."""
+    return [one for one in lines if one.strip()]
+
+
+def _but_blank(target: list[str], before: list[str], after: list[str]) -> list[str] | None:
+    """`after`'s change put on `target` where only whose blank lines are whose is in doubt (seen
+    live, 22 Dec 2026: a function put between git's last line and the user's note, two blank lines
+    above each): without the blank lines the change has one place (`_placed`), and of the ways it
+    reads that have a place, all giving that text, the one is taken that best keeps the blank
+    lines above each line as `after` has them. None where more than blank lines is in doubt."""
+    try:
+        only = _placed(_full(target), _full(before), _full(after))
+        pairs = _Longest(before, target)
+    except Late:
+        raise
+    except Unclear:
+        return None
+    form, made = Counter(_blanks(after)), []
+    for changes in _readings(before, after):
+        edits = []
+        for i1, i2, j1, j2 in changes:
+            spots = pairs.outcomes(i1, i2, after[j1:j2]) - {None}
+            if not spots or MIXED in spots:
+                break
+            places = [one for one in spots if one is not True]
+            # (new lines that bring their blank lines go right after the text above, others past
+            # the blank lines that stand there)
+            pick = max if after[j1:j2] and after[j1].strip() else min
+            edits += [(*pick(places), after[j1:j2])] if places else []
+        else:
+            with contextlib.suppress(Unclear):
+                made.append(_put(target, edits))
+    if not made or any(_full(one) != only for one in made):
+        return None
+    return min(made, key=lambda one: (Counter(_blanks(one)) - form).total())
+
+
+def _blanks(lines: list[str]):
+    """Each line that holds text, with how many blank lines stand right above it."""
+    above = 0
+    for line in lines:
+        if line.strip():
+            yield line, above
+        above = 0 if line.strip() else above + 1
+
+
+def _placed(
     target: list[str], before: list[str], after: list[str], beside: list[int] | None = None
 ) -> list[str]:
     """`after`'s change from `before` put on `target` (lists of lines): each changed run of

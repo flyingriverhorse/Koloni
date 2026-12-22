@@ -310,6 +310,41 @@ def test_a_file_wholly_of_writes_seen_while_a_cli_worked_is_not_staged_whole(rep
     assert own_stage._since(repo, "lib.js", [gone, again]) == own_stage.WHY_WATCHED
 
 
+def test_only_whose_blank_lines_are_whose_in_doubt_is_staged_and_said(repo, monkeypatch):  # noqa: F811
+    # (seen live, 22 Dec 2026: Codex's function between git's last line and the user's note, two
+    # blank lines above each, was refused - "the lines around it repeat")
+    base = "def sub(a, b):\n    return a - b\n\n\ndef mul(a, b):\n    return a * b\n"
+    div = "\n\ndef div(a, b):\n    if not b:\n        return None\n    return a / b\n"
+    note, last = "\n\n# my own unfinished note\n", "\n\ndef last():\n    pass\n"
+    for name, end in (("end.py", ""), ("mid.py", last)):  # (at the file's end, and in it)
+        committed(repo, base + end, name)
+        rows = [wrote(repo, base + note + end, base + div + note + end, name)]
+        said = staged_own(repo, monkeypatch, {name: rows}, [name])
+        assert said.startswith(f"Staged your own changes in {name} (1 changed part)"), said
+        assert said.endswith(own_stage.LOOK_BESIDE.format(path=name)), said
+        assert index(repo, name) == (base + div + end).encode()
+
+
+def test_places_that_differ_in_more_than_blank_lines_are_refused_still():
+    # (`WHY_PLACE`'s case below with blank lines at its end, one of them the user's)
+    was = [*words("} { b b { b b b b"), "\n"]
+    before = [*words("} u a { { b b b b b b"), "\n", "\n"]
+    after = [*words("} u a { { b b X b b"), "\n", "\n"]
+    got = own_stage._own(was, after, [(before, after)], beside := [])
+    assert isinstance(got, str) and got.startswith(own_stage.WHY_PLACE.split("{n}")[0]), got
+    assert not beside
+
+
+def test_a_file_staged_already_with_nothing_more_to_stage_is_said_so(repo):  # noqa: F811
+    committed(repo, HEAD)
+    users(repo, HEAD + OWN)
+    run(repo, "add", "lib.js")
+    with pytest.raises(git.Refused, match=f"^{git.STAGED_ALREADY}: lib.js$"):
+        git.sorted_to_stage(repo, ["lib.js"])
+    with pytest.raises(git.Refused, match=f"^{git.NOT_LISTED}: none.js$"):
+        git.sorted_to_stage(repo, ["lib.js", "none.js"])
+
+
 def test_a_file_staged_already_and_a_write_kept_as_digests_only_are_refused(repo, monkeypatch):  # noqa: F811
     committed(repo, HEAD)
     rows = [wrote(repo, HEAD, HEAD + OWN)]
@@ -904,18 +939,23 @@ def test_beside_the_users_block_it_stages_exactly_its_own_lines_or_nothing():
     # the user changed nothing of its own, refused 2,630 before (1,833 "changed again" by the
     # folder's check) and 968 now (886 placing on git's copy, 82 lines it took out that stand
     # again in the user's block). A user's line staged: 0 before and now.
-    rnd, staged, refused = random.Random(0), 0, 0
+    rnd, staged, refused, blank = random.Random(0), 0, 0, 0
     for _ in range(4000):
         case = _a_chain(rnd)
         if case is None or case[3] == case[0]:
             continue
         base, writes, there, want, again = case
-        got = own_stage._own(base, there, writes)
+        beside: list[int] = []
+        got = own_stage._own(base, there, writes, beside)
         if isinstance(got, str):
             refused += 1
             continue
         staged += 1
-        assert not again and got == want, (base, writes, there, want, got)
+        # (whose blank line is whose may be a reading, `_but_blank` - said so, and nothing else is)
+        same = got == want or beside and own_stage._full(got) == own_stage._full(want)
+        assert not again and same, (base, writes, there, want, got)
+        blank += got != want
+    assert blank < staged / 500, (blank, staged)
     assert staged > 2500 and refused < staged / 4, (staged, refused)
 
 
@@ -995,7 +1035,7 @@ def test_its_write_on_the_users_lines_stages_exactly_its_own_or_says_where_it_re
     # reading that takes out lines with no place (`Taken`) and after: across 498 right / 325 WRONG
     # -> 163 right / 0 wrong; cut 5,577 right -> 5,563 right (5 with the sentence); between 304
     # staged without a word -> 304 with the sentence, the rest refused.
-    rnd, staged = random.Random(0), 0
+    rnd, staged, blank = random.Random(0), 0, 0
     for _ in range(3000):
         shape, base, writes, there, want = _a_shape(rnd)
         beside: list[int] = []
@@ -1004,7 +1044,10 @@ def test_its_write_on_the_users_lines_stages_exactly_its_own_or_says_where_it_re
             continue
         staged += 1
         assert not [one for one in got if one.startswith("u")], (shape, base, writes, got)
-        assert got == want if want is not None else beside, (shape, base, writes, there, got)
+        same = got == want or beside and own_stage._full(got) == own_stage._full(want or [])
+        assert same if want is not None else beside, (shape, base, writes, there, got)
+        blank += want is not None and got != want
+    assert blank < staged / 50, (blank, staged)
     assert staged > 800, staged
 
 

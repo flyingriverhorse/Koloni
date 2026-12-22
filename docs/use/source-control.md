@@ -339,8 +339,10 @@ took is not always certain, so it looks before it commits. Where one of its chan
 and more than one reading of it fits - its `}` right after the `}` that ends your block, say -, where it went among
 them is KOLONİ's reading, not a fact, and the answer's last sentence says so: "One of your changes stands beside
 lines equal to it, so where it was put among them is KOLONİ's reading: look at git diff --cached -- lib/text.js
-before you commit." A line whose text only you wrote is never staged. Its line is `git add --patch -- lib/text.js`, ordinary
-local git: at Full auto it runs with no card. A file whose change is all its own is staged whole, as a plain
+before you commit." It says the same where only blank lines are in doubt - its function between git's last line and
+your note, two blank lines above each -: it stages the function with the blank lines above it, your note stays. A
+line whose text only you wrote is never staged. Its line is `git add --patch -- lib/text.js`, ordinary local git:
+at Full auto it runs with no card. A file whose change is all its own is staged whole, as a plain
 `stage`; a file it never wrote is not staged ("KOLONİ has no record of you changing it in this chat").
 
 Where it cannot be done exactly, nothing of that file is staged and it says why in one sentence:
@@ -349,7 +351,7 @@ Where it cannot be done exactly, nothing of that file is staged and it says why 
 - a change of its own touches a line you changed too, or stands inside your block (its line in your unfinished
   function, under a `}` like the `}` above it);
 - where a change of its own goes in git's copy cannot be told: the lines around it repeat beside your edits, so
-  it could belong in more than one place;
+  it could belong in more than one place (places that differ in blank lines alone are one);
 - which lines a change of its own took out cannot be told: read one way, it takes out lines that are not as git
   holds them - yours, or a run across a line you took out (such a stage once took out git's own `}` too);
 - what it would stage adds or takes out lines its writes did not (lines it moved past yours can read as your line
@@ -372,9 +374,9 @@ Where it cannot be done exactly, nothing of that file is staged and it says why 
   turns them as it stages: that is done the same way - but a file with a CR that has no LF after it git keeps as it
   is, and it is not staged so).
 
-Then the answer says what is left to do: it looks at the file's diff and, where all of it is its own, stages the
-whole file without `own`; where it is not, it stages a patch of its lines with a command (`git apply --cached`, which
-Full auto's judge looks at), or asks you. A native Codex at Full auto is not told of the patch: its sandbox keeps
+Then the answer says what is left to do: it looks at the file's diff (a new file it reads whole) and, where all of
+it is its own, stages the whole file without `own`; where it is not, it stages a patch of its lines with a command
+(`git apply --cached`, which Full auto's judge looks at), or asks you. A native Codex at Full auto is not told of the patch: its sandbox keeps
 `.git` closed to its own commands. Where one call stages one file and refuses another, its answer says which stay
 staged and that a patch must hold only the refused file - one that also covers a file staged there does not
 apply. A commit of what it staged so is no "staged only in part" one, and KOLONİ's line below says nothing of it.
