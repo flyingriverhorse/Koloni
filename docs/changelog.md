@@ -184,6 +184,17 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Models**: the list of agy's models offers only those agy itself lists, no longer the catalogue's that it does not have any more; where agy lists none, the catalogue's stay.
 - **CLIs**: an error a CLI gives as a message is shown from its start, where it says what went wrong. Seen live: choosing a model agy no longer has showed only the end of its list of models.
 - **Tools**: an agent that adds a skill for no role is told that no agent uses it yet and where you give it to a role ([docs](tools/skills.md)).
+- **Tools**: an agent can hand a skill's script arguments: `run_skill_script` takes `args`, given to the script as they are with no shell in between and shown on the command's row. Before, they were dropped without a word ([docs](tools/skills.md#scripts)).
+- **Tools**: a script of a skill an agent added because you asked for it is no longer refused in the next chat for want of its name: the judge is told your words from then and shown the script. A refusal says which box on the Tools page allows it for good ([docs](tools/skills.md#scripts)).
+- **CLIs**: GitHub Copilot run **Native** no longer stops ("past KOLONİ's hook") when it reads, lists or ends a command it moved to the background, as after a **Send now**.
+- **CLIs**: GitHub Copilot run **Native** is told to commit with KOLONİ's git tool, as Codex is: its own check refused `git commit` where your unfinished lines were in the same file.
+- **CLIs**: a CLI run as **One session per agent** is told beforehand how a **Send now** word reaches it, and the word carries a mark made for that run: Claude Code's haiku answered that it "arrived inside a tool result rather than from you".
+- **CLIs**: a read-only role on a Codex run **Native** that may run commands is told that it can run the tests.
+- **Chat**: the refusal of a push that sends a `.env` names only the file, no longer "no sentence of theirs naming main" where you had named it, and says when the file is only in an older commit.
+- **Chat**: the git tool no longer asks for a look at the diff of a file named like a secret, which was then refused.
+- **Chat**: the refusal of a stop by a process id in a variable, and of a read of an agent's kept work under `.koloni/worktrees/` the same way, says how to do it.
+- **Chat**: Decided for you says "quoting your words" of a take-in where KOLONİ found the words in your messages.
+- **Chat**: an agent no longer takes its own reading of a long file for cut off in the next answer: the note on its record says it was given all of it.
 
 ### Security
 - **CLIs**: a native Claude Code's or agy's other tools - a page read (`WebFetch`), a tool of an MCP server, a workflow - are refused where they are handed KOLONİ's own address, or a command line that meets one of KOLONİ's limits; before, only commands and file tools were. A path, code or a sentence such a tool is handed is not read ([docs](security/model.md)).
@@ -192,6 +203,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: a `grep` that searches every folder below by a shortened long option - `grep --rec KEY .`, `grep --der KEY .`, `grep --dir recurse KEY .`, `grep -d rec KEY .` - is no longer taken for a plain read: like `grep -r`, it goes to Full auto's judge, told where the folder holds a secret file. Before, it ran unjudged: `--rec` printed a `.env`'s lines beside it (masked only where KOLONİ knows the value or its shape), and `--der` read through junctions out of the project. A listing of every folder below - `ls --recursive`, `ls --rec`, PowerShell's `gci -s`, `gci -r:1`, `gci -Depth 3` by any prefix (`gci -d 3`) - is no plain read either: it goes to the judge; so do `ls -s`, `ls -S` and `dir -s` (sizes and a sort by size to GNU `ls`, every folder below to PowerShell's). `grep -d skip` and `grep -d read` stay plain reads ([docs](use/permissions.md)).
 - **Agents**: a role you switched off opens only where your message names it in words you typed: its name in text you pasted into the message - a mail, a log - no longer opens it. A message sent with no paste marks (an older page, the API) reads whole as before ([docs](agents/roles.md)).
 - **Permissions**: a `cd` into a link to KOLONİ's runtime folder hid its data from the code limit: with `r` a junction or symlink to that folder, `cd r; cat data/koloni.db`, `cd r; ls data` and `cd r; rm -rf data` were read as paths beside the project and could run on the judge's word. The folder a `cd` moves to is now where it really lands, so such a line is never run; and that folder taken whole by such a link's name (`grep -ra sk- r`, `tar cf x.tar r`) is told to the judge ([docs](use/permissions.md#what-never-runs)).
+- **CLIs**: where KOLONİ's `cli-homes` folder is a link to your home folder, clearing an ended session no longer reaches Claude Code's own `~/.claude/projects`: only sign-in folders KOLONİ made are looked in.
 
 ## [0.2.0] - 2026-12-17
 

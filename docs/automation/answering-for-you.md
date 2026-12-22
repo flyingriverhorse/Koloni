@@ -118,8 +118,9 @@ you - keeps its **OK**, and **Change and redo →** once the agent that asked ha
 agent's work went in 0.2.1. A chat with no folder keeps its own **Decided for you** box, **OK** only.
 
 An agent's work the Orchestrator took into the project with `take_in` (0.2.0) is a row too: "Took
-Coder's work into the project (2 files) - on its own judgement", or "quoting words it gave as
-yours" with those words; in the work of a plan you approved, "- on the plan you approved", with no quote
+Coder's work into the project (2 files) - on its own judgement", or "quoting your words" with
+those words, which KOLONİ found in what you wrote in the chat (a row from before 0.2.1 says "quoting words it gave as
+yours": not looked for then); in the work of a plan you approved, "- on the plan you approved", with no quote
 (KOLONİ knows that work by the answer your Approve started, never by its words). The row says nothing of
 the work's tests: none runs before a take-in (0.2.0)
 ([Sub-agents](../use/permissions.md#sub-agents)). Ask the Orchestrator to take it back: its git tool reverts

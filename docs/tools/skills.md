@@ -70,8 +70,15 @@ without asking** is on by default. "Saying yes to this is agreeing to run them. 
 auto’s judge as before, and once a file of the skill has changed since it was added its scripts go to the judge too,
 told so." No card waits for you: the judge is told "a script of a skill that changed since it was copied: …", or,
 where you left the box unticked, "a script of a skill whose user wants each of its runs looked at: …", and calls it
-risky unless your words ask for that skill's script now. With the judge off, or where it cannot look, it runs
+risky unless your words ask for that skill's script now. A skill an agent added when you asked for it, unchanged
+since, is told apart: the judge is given your words from that message, that the agent's role has the skill, and the script
+itself, and judges what the script does - you need not name it again in another chat. A refusal says where you can
+allow it for good: this box. With the judge off, or where it cannot look, it runs
 ([known limits](../reference/known-limits.md#commands)).
+
+An agent can hand a script arguments (`run_skill_script`'s `args`): the script gets each one as it is, with no shell
+in between, and the command's row shows them. The judge reads them, and
+[what never runs](../use/permissions.md#what-never-runs) holds for them, also where the box is ticked.
 
 A skill's scripts need the role to be able to run commands.
 
