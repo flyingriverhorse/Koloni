@@ -453,7 +453,7 @@ making them - yours, yours beside its own, or a command of its own such as a for
 waits for your **Merge** and to say so in its answer.
 
 If your folder had more new or changed files than a copy takes, your git is older than 2.40, or git
-could not take your folder as it is (a file another program holds open, a path too long for git, a
+could not take your folder as it is (a file git tracks that another program holds open, a path too long for git, a
 folder it may not read, or longer than three minutes), the branch starts from your last commit as
 before, and its card says so in one line under its heading: your uncommitted changes were not in it.
 
