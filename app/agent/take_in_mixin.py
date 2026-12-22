@@ -59,7 +59,6 @@ from app.agent.take_in_texts import (
     TAKE_IN_SCHEMA,
     WAITS,
     WENT_BEFORE,
-    WORKTREE_KEPT,
 )
 from app.agent.take_in_ways import (
     NOT_SENT,
@@ -742,8 +741,8 @@ class TakeInMixin(TakeInWaysMixin):
         holds = (  # (None: nothing but commits - or no worktree at all, C18's)
             await asyncio.to_thread(git.unsaved, copy.root) if copy.root.exists() else None
         )
-        if holds:
-            done["notes"] = [*(done["notes"] or []), WORKTREE_KEPT.format(folder=copy.root)]
+        if left := await asyncio.to_thread(waiting.left_out, copy.root, files, holds):
+            done["notes"] = [*(done["notes"] or []), *left]
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
             # (merged: what its note said before it went in holds no more - G108's own edits)

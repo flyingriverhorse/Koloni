@@ -24,7 +24,13 @@ from app.agent.merge import (
     closed_gone,
 )
 from app.agent.not_applied import gone_said
-from app.agent.take_in_texts import CARD_CHANGED, STILL_SHUT, WORKTREE_STAYS
+from app.agent.take_in_texts import (
+    CARD_CHANGED,
+    CARD_GREW,
+    SHUT_SECRET,
+    STILL_SHUT,
+    WORKTREE_STAYS,
+)
 from app.agent.waiting import _unsaved_names, counted, gone_whole, paths_said
 from app.agent.words import AGENT_TERMINAL
 from app.db.models import Agent, Conversation, Merge, Message, Project, Run, ToolCall
@@ -50,6 +56,16 @@ BRANCH_STAYS = (
     "{branch} stays in git: its card did not record which commit it showed, so KOLONİ deleted "
     "nothing - delete it with git once you have looked"
 )
+
+
+def _secret_given(session, run_id: str) -> bool:
+    """Whether a secret was given on a card in the turn, or in one it goes on from."""
+    given = select(ToolCall.id).where(
+        ToolCall.run_id.in_(chain_of(session, run_id)),
+        ToolCall.name == "ask_secret",
+        ToolCall.status == "succeeded",
+    )
+    return session.scalar(given.limit(1)) is not None
 
 
 class StoryBranchMixin:
@@ -207,8 +223,9 @@ class StoryBranchMixin:
         """A waiting branch's card with files that could not be opened as its agent ended
         (`copies.SHUT`), as it is taken in: one that can be now is committed and on the card, as at
         that end (`_branch_ready`). Shown again first (CARD_CHANGED) after a click, and where the
-        worktree holds more than the card named. Refused, the card as it is, where nothing but such
-        files is on it still. A branch that moved is `_merge_waiting`'s to say."""
+        worktree holds more than the card named: those named (CARD_GREW). Refused, the card as it
+        is, where nothing but such files is on it still. A branch that moved is `_merge_waiting`'s
+        to say; one pushed already ("sent") gets no commit: origin holds what the card showed."""
         from app.agent.take_in_mixin import _tip_known, waiting_branch  # (it imports this module's)
 
         def shut(files: list[dict]) -> list[str]:
@@ -221,8 +238,9 @@ class StoryBranchMixin:
             busy = session.get_one(Agent, merge.agent_id).status not in AGENT_TERMINAL
             if not was or not record or merge.status != "interrupted" or not folder:
                 return
-            if busy or merge.agent_id in self._copies:
+            if busy or merge.agent_id in self._copies or (merge.branch or {}).get("sent"):
                 return
+            given = _secret_given(session, merge.run_id)
         try:
             found = await asyncio.to_thread(self._cut_off_copy, merge_id)
         except (OSError, ValueError):  # (its folder unread or gone: `_waiting_decided` says so)
@@ -244,11 +262,15 @@ class StoryBranchMixin:
                 shown, state, why = ready
                 files = list(shown.values())
                 self._shut_shown(owner, merge_id, files, state, why)
+                # (only what goes in: one held back for a secret is not named)
+                grew = sorted(path for path in more & set(shown) if shown[path]["state"] == "ready")
                 if click or more:
-                    raise git.Refused(CARD_CHANGED)
+                    raise git.Refused(
+                        CARD_GREW.format(files=paths_said(grew)) if grew else CARD_CHANGED
+                    )
         if (left := shut(files)) and len(left) == len(files):
-            said = STILL_SHUT.format(files=paths_said(left), folder=masking.masked(folder))
-            raise git.Refused(said)
+            said = SHUT_SECRET if given else STILL_SHUT
+            raise git.Refused(said.format(files=paths_said(left), folder=masking.masked(folder)))
 
     def _shut_shown(
         self: "AgentRunner", owner: Ctx, merge_id: str, files: list[dict], state: dict, why
@@ -325,17 +347,12 @@ class StoryBranchMixin:
             name = copies.named(runtime, merge.kept_in or "")
             held = copies.place(runtime, name)
             record = _kept_branch(session, agent.id, held)
-            given = select(ToolCall.id).where(
-                ToolCall.run_id.in_(chain_of(session, run.id)),
-                ToolCall.name == "ask_secret",
-                ToolCall.status == "succeeded",
-            )
             if (
                 root is None
                 or record is None
                 or any(one["state"] == "applied" for one in merge.files)
                 or (merge.files and not counted(merge.files))
-                or session.scalar(given.limit(1))
+                or _secret_given(session, run.id)
             ):
                 return None
             tree, recorded, part = _kept_as(session, agent.id, held)

@@ -33,11 +33,13 @@ from app.agent.take_in_texts import (
     IN_THE_WAY_BOTH,
     IN_THE_WAY_MIXED,
     IN_THE_WAY_YOURS,
+    IN_WORKTREE,
     LOCK_FACT,
     MAY,
     MERGED_OVER,
     NAMED_AGAIN,
     NAMED_FACT,
+    NOT_MERGED,
     NOT_OPENED,
     NOTHING_WAITS,
     ON_BRANCH,
@@ -238,6 +240,25 @@ def stays_said(commit: dict) -> list[str]:
     says = tuple(one.partition("{")[0] for one in (WORKTREE_KEPT, WORKTREE_STAYS))
     notes = [one for one in commit.get("notes") or [] if one.startswith(says)]
     return [f"{masking.masked(one)}." for one in notes]
+
+
+def left_out(tree: Path, files: dict[str, dict], holds: str | None) -> list[str]:
+    """A merged, or sent, card's note of its worktree, kept for what git did not commit (`holds`:
+    `git.unsaved`), with those files by name - one that holds a secret by none; [] where nothing
+    keeps it. Of `files`, one that waited to be opened (`copies.SHUT`) says that it stayed out:
+    nothing looks at it again. Blocking."""
+    for one in files.values():
+        if one.get("note") == copies.SHUT:
+            one["note"] = NOT_MERGED + (IN_WORKTREE if holds else "")
+    if not holds:
+        return []
+    hidden = [path for path, one in files.items() if one.get("note") == SECRET_IN_COPY]
+    names = [path for path in _unsaved_names(tree) if path != "?"]
+    shown = [path for path in names if not held_name(path, hidden)]
+    told = [paths_said(shown)] if shown else []
+    told += [SECRET_NOT_SHOWN] if len(shown) < len(names) else []
+    which = f" ({'; '.join(told)})" if told else ""
+    return [WORKTREE_KEPT.format(folder=tree, files=which)]
 
 
 def gone_but(copy: copies.Copy) -> str:

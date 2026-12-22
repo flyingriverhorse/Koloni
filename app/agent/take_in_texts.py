@@ -86,10 +86,18 @@ ON_BRANCH = "on {branch}"
 IN_FOLDER = "on {branch} (its files are not committed: they are in its folder, {folder})"
 # A Take in click on a card that came to wait on its branch as it was carried out (409).
 CARD_CHANGED = "the card changed, look at it again"
+# ...where files from its worktree came onto it that it had not named (`_shut_again`).
+CARD_GREW = CARD_CHANGED + " - these would go in with it too now: {files}"
 # A card with nothing to merge but files that could not be opened, nor now (`_shut_again`).
 STILL_SHUT = (
     "nothing of it can be merged yet - {files} could not be opened (another program may hold it, "
     "or it is gone): take it in again later, or look in {folder}"
+)
+# ...nor ever from it: a secret was given while the work was done (`_secret_given`).
+SHUT_SECRET = (
+    "nothing of it can be merged - {files} could not be opened as its agent ended, and a secret "
+    "was given in this chat: KOLONİ does not commit a file it could not look for that secret in "
+    "then. Copy it by hand from {folder}"
 )
 ON_CARD = "on its card"  # (a card with no branch: made by a build before K3b-2)
 # The one clause, at every level, the turn the work began to wait and every later one (the owner,
@@ -431,12 +439,16 @@ FROM_HEAD_FACT = (
 )
 # What a look at a finished agent's worktree passed by (`Copy.unread`), after its facts.
 NOT_OPENED = "Not looked at, it cannot be opened: {files}."
-# ...on a merged card, where its worktree held what the merge did not take (the user's to look at).
-WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"
+# ...on a merged card, where its worktree held what the merge did not take (the user's to look at);
+# `files`: which, in brackets, where git says (`waiting.left_out`).
+WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take{files}"
+# The note there of a file that waited to be opened (`copies.SHUT`): nothing looks at it again.
+NOT_MERGED = "it could not be opened as its agent ended, so it was not merged"
+IN_WORKTREE = ": it is in its worktree"
 # ...or could not be deleted (a folder in it nobody may open).
 WORKTREE_STAYS = (
-    "Its worktree folder could not be deleted: what is left of it stays in {folder} - deleted at a "
-    "later start, once it can be opened"
+    "Its worktree folder could not be deleted: what is left of it stays in {folder} - KOLONİ may "
+    "delete it at a later start, so copy out first what is wanted from it"
 )
 # Open pull request clicked where git's config names no origin on GitHub (`_pr_now`: no gh asked).
 NOT_ON_GITHUB = "origin is not on GitHub"

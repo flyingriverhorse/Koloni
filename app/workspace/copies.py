@@ -390,8 +390,8 @@ def _opened(top: Path, inside: str, unread: list[str] | None) -> list[os.DirEntr
 
 
 def shut_in(tree: Path) -> bool:
-    """Whether a worktree that should be gone stays for a folder that cannot be opened: no later
-    start deletes it either."""
+    """Whether a worktree that should be gone stays for a folder that cannot be opened: a later
+    start may delete it."""
     unread: list[str] = []
     try:
         _scan(tree, unread=unread)

@@ -10,11 +10,14 @@ import sys
 import pytest
 
 from app import git as app_git
-from app.agent import take_in_texts
+from app.agent import take_in_texts, waiting
 from app.agent.take_in_texts import ALREADY_DISCARDED, ALREADY_IN, NOT_OPENED, WENT_BEFORE
+from app.agent.words import SECRET_IN_COPY, SECRET_NOT_SHOWN
 from app.workspace import Workspace, copies, secret_files
 from tests.conftest import Gate
 from tests.test_chat_flow import text
+from tests.test_dal_takim import PR, github, kept, pr_run, pushed_main, repo, run  # noqa: F401
+from tests.test_hidden_secret_scenarios import ask, asked, give
 from tests.test_spawn import call, step
 from tests.test_take_in_branch import line, snap_of
 from tests.test_take_in_scenarios import edit, git, needs_git, ready, start
@@ -139,14 +142,17 @@ def test_a_new_file_still_shut_does_not_hold_back_the_others(
     snap = wait_run(client, cid, run_id, timeout=60)
     model = model_of(client)
     assert NOT_OPENED.format(files="made.txt") in result_of(model, "s"), result_of(model, "s")
-    said = result_of(model, "t")
-    assert said.startswith("MERGED ") and "it holds what the merge did not take" in said, said
+    said, stays = result_of(model, "t"), "it holds what the merge did not take (made.txt)"
+    assert said.startswith("MERGED ") and stays in said, said
     assert line(project_dir) == "TWO-agent" and not (project_dir / "made.txt").exists()
     assert [(one["path"], one["state"]) for one in snap["merges"][0]["files"]] == [
         ("lines.txt", "applied"),
         ("made.txt", "refused"),
     ]
-    assert "it holds what the merge did not take" in snap["merges"][0]["commit"]["notes"][0]
+    assert stays in snap["merges"][0]["commit"]["notes"][0]
+    # (nothing looks at it again once its card is merged)
+    note = take_in_texts.NOT_MERGED + take_in_texts.IN_WORKTREE
+    assert snap["merges"][0]["files"][1]["note"] == note
     assert (trees(project_dir)[-1] / "made.txt").exists()
 
 
@@ -192,6 +198,85 @@ def test_the_only_file_shut_waits_on_its_card_until_it_opens(
     assert [one["state"] for one in card["files"]] == ["ready"], card
     assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
     assert (project_dir / "made.txt").read_text() == "x\n"
+
+
+def test_take_in_is_told_which_files_the_card_had_not_named(
+    make_client, project_dir, wait_run, shut
+):
+    held = Gate()
+    lead = [held.step(take()), text("look")]
+    client, cid, run_id = ends(make_client, project_dir, wait_run, made(shut), lead)
+    started(held)
+    (trees(project_dir)[-1] / "users.txt").write_text("mine\n")
+    shut.open()
+    held.release()
+    (card,) = wait_run(client, cid, run_id, timeout=60)["merges"]
+    said = result_of(model_of(client), "t")
+    assert said.startswith("WAITS: " + take_in_texts.CARD_GREW.format(files="users.txt")), said
+    assert card["status"] == "kept" and not (project_dir / "users.txt").exists()
+
+
+def test_a_branch_pushed_already_gets_no_new_commit(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    github,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+    shut,
+):
+    """(Review: its push done and `gh pr create` failed, the file opened: every click after it said
+    that origin already has such a branch.)"""
+    bare, _log = github
+    once = tmp_path / "fail-once"
+    once.write_text("x")
+    monkeypatch.setenv("FAKE_GH_FAIL_ONCE", str(once))
+
+    def meanwhile():
+        pushed_main(repo)
+        made(shut)(trees(repo)[-1])
+
+    client, cid, run_id = pr_run(make_client, repo, meanwhile)
+    card = kept(client, cid, wait_run, run_id)
+    first = client.post(f"/api/merges/{card['id']}/approve", json=PR)
+    assert first.status_code == 409 and "gh pr create failed" in first.text, first.text
+    pushed = run(bare, "rev-parse", "refs/heads/koloni/fix")
+    shut.open()
+    went = client.post(f"/api/merges/{card['id']}/approve", json=PR)
+    assert went.status_code == 200, went.text
+    assert run(bare, "rev-parse", "refs/heads/koloni/fix") == pushed == went.json()["commit"]["sha"]
+    assert "(made.txt)" in went.json()["commit"]["notes"][-1]
+    assert (trees(repo)[-1] / "made.txt").exists()
+
+
+def test_where_a_secret_was_given_the_true_reason_is_said(make_client, project_dir, wait_run, shut):
+    held = Gate()
+    client, _pid, cid, run_id = start(
+        make_client,
+        project_dir,
+        [ask(), LOOKS, held.step(text("done"))],
+        lead=[SPAWN, text("later")],
+        repo=True,
+    )
+    give(client, asked(client, cid)["id"])
+    started(held)
+    made(shut)(trees(project_dir)[-1])
+    held.release()
+    (card,) = wait_run(client, cid, run_id, timeout=60)["merges"]
+    shut.open()
+    answer = client.post(f"/api/merges/{card['id']}/approve")
+    assert answer.status_code == 409 and "a secret was given in this chat" in answer.text
+    assert "made.txt could not be opened as its agent ended" in answer.text, answer.text
+    assert not (project_dir / "made.txt").exists()
+
+
+def test_a_file_that_holds_a_secret_is_not_named_where_the_worktree_is_kept(project_dir):
+    ready(project_dir)
+    for name in ("late.txt", "x-secret.txt"):
+        (project_dir / name).write_text("x\n")
+    files = {"x-secret.txt": {"path": "x-secret.txt", "note": SECRET_IN_COPY}}
+    (said,) = waiting.left_out(project_dir, files, "2 files changed")
+    assert said.endswith(f"(late.txt; {SECRET_NOT_SHOWN})") and "x-secret" not in said, said
 
 
 def test_a_file_shut_for_a_moment_is_looked_at_for_a_secret_as_it_opens(
