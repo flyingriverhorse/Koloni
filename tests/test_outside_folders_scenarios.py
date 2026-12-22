@@ -250,6 +250,24 @@ def test_a_named_folder_the_user_then_lists_is_one_to_read_in_only(
     assert conversation(client, cid)["named_in"] == []  # (listed: a name later changes nothing)
 
 
+def test_a_named_folder_kept_for_the_project_is_listed_in_its_chat_too(
+    make_client, wait_run, project_dir, other
+):
+    client, model = make_client([text("ok"), text("ok")])
+    pid = project(client, project_dir)
+    cid, run_id = converse(client, pid, content=f"list {other}")
+    wait_run(client, cid, run_id)
+    assert conversation(client, cid)["named_in"] == [str(other)]
+    set_settings(client, pid, read_in=[str(other)])  # ("Keep for this project")
+    chat = conversation(client, cid)
+    assert (chat["read_in"], chat["named_in"]) == ([str(other)], [])
+    sent = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "go"}, headers={"Origin": ORIGIN}
+    ).json()
+    wait_run(client, cid, sent["run"]["id"])
+    assert "You may also read in these folders" in model.calls[1][0]["content"]
+
+
 def test_a_write_outside_the_user_asked_for_is_said_outside_and_its_revert_told(
     make_client, wait_run, project_dir, other
 ):

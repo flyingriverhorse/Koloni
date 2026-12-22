@@ -3753,36 +3753,6 @@ class TodoTreeOut(BaseModel):
     stories: list[StoryOut]
 
 
-class LocalServerIn(BaseModel):
-    """The model server on this machine, as the Models page sets it: the program
-    and its arguments, one by one - never a line for a shell."""
-
-    executable: str = Field(min_length=1, max_length=4096)
-    args: list[Annotated[str, Field(max_length=4096)]] = Field(max_length=500)
-
-
-class LocalServerGpu(BaseModel):
-    """The graphics card, as nvidia-smi says it: MiB and %, None where it does not say."""
-
-    memory_used: int | None
-    memory_total: int | None
-    load: int | None
-    share: int | None  # the server's own memory
-
-
-class LocalServerOut(LocalServerIn):
-    """It, how it is now, and what it printed (masked). `models`: the `.gguf` files in the program's
-    `models` folder. `model`, `n_ctx` and `gpu` only while it runs, None where unknown."""
-
-    models: list[str]
-    state: Literal["stopped", "running", "exited"]
-    exit_code: int | None
-    model: str | None
-    n_ctx: int | None
-    gpu: LocalServerGpu | None
-    output: str
-
-
 class RestoreOut(BaseModel):
     """A restore staged for the next start (`app.backup`): when its export was made, whether
     it holds the secrets, and what needs its key again where it does not."""
