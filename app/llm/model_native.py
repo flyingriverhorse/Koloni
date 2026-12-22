@@ -3335,7 +3335,7 @@ class ClaudeNativeClient(CodexNativeClient):
                 "next run has its commands and skills off"
             )
         if running.other:
-            raise OwnStop(own_check.NOT_IN_MODE[running.mode])
+            raise OwnStop(running.other)
         if not opened:
             why = unhooked or how_it_ended("it", process.returncode, reason)
             raise OwnStop(

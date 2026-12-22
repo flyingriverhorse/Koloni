@@ -174,10 +174,11 @@ def _searched(tool: str, given: dict) -> str:
 
 def _koloni_in(folder: Path, runtime: Path) -> str | None:
     """The first of KOLONİ's own places (its code, its record, `runtime`: this app's) a resolved
-    folder holds, by its full path, or None."""
+    folder holds, by its full path, or None. Not the folder itself (as `Workspace._koloni_inside`):
+    only the project itself can be one here - of any other, `_native_outside` refuses it."""
     places = [at for at, why in _never_places() if why in (OWN_RECORD, OWN_CODE)]
     around = _cased(folder)
-    held = (at for at in (*places, runtime.resolve()) if _cased(at).is_relative_to(around))
+    held = (at for at in (*places, runtime.resolve()) if around in _cased(at).parents)
     return next((str(at) for at in held), None)
 
 
