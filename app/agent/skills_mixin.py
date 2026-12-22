@@ -1,6 +1,5 @@
 """Skills (`app.extensions.skills`) in `AgentRunner`: which an agent is given and told of.
-`SkillsMixin` also holds the tools use_skill, run_skill_script and add_skill, and the user's
-waiting word on an outside folder a CLI's own tool asked for (`asks_outside`, `decide_role`).
+`SkillsMixin` also holds the tools use_skill, run_skill_script and add_skill.
 """
 
 import asyncio
@@ -292,23 +291,3 @@ class SkillsMixin:
                     raise ToolError(f"there is no role named {name}")
                 roles.append(role.name)
         return roles
-
-    def asks_outside(self: "AgentRunner", call_id: str) -> bool:
-        """Whether this call waits for the user's word on a path outside the project."""
-        return call_id in self._outside_asks
-
-    def role_waits(self: "AgentRunner", call_id: str) -> bool:
-        """Whether a path outside the project still waits for the user's word."""
-        return call_id in self._outside_asks
-
-    def decide_role(self: "AgentRunner", call_id: str, decision: str) -> bool:
-        """Deliver the user's word on a path outside the project a CLI's own tool asked for:
-        "reject", "folder", or "once" (a plain "approve" too). False where nothing waits on
-        `call_id` or it is already answered."""
-        future = self._outside_asks.get(call_id)
-        if decision == "approve":
-            decision = "once"  # a yes with no scope is for this call alone
-        if future is None or future.done():
-            return False
-        future.set_result(decision)
-        return True

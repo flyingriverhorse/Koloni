@@ -181,7 +181,6 @@ _CD = re.compile(
 # The callers' own facts, from what they compute already (the gate: `RiskJudgeMixin`).
 IN_COPY = "a sub-agent in its own copy of the project: {said}"
 BRANCH = "{said}"
-CLI_REASON = "the CLI asks to run it outside its sandbox; its reason, its agent's words: {said}"
 OUTSIDE_HERE = "it names a path outside the folder it works in: {names}"
 CWD_ELSEWHERE = "it runs in a folder outside the project: {names}"
 READ_ONLY = "it names a folder the user listed to read in only: {names}"

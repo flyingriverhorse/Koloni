@@ -84,7 +84,7 @@ Some ways in open a tab of their own:
 - **The greeting** and one line: how many things wait for your word. Over the greeting, "Ready for
   you · this project" while it shows the open project's.
 - **Waiting for your word**: everything that waits, oldest first, in one list. Each row starts with its cell and says what it is - **Question**, **File change**,
-  **Outside the folder**, **Plan**, **Take in**, **Ready to take in**, **Proposed task**, **Done?**, **Proposed change**, **Memory
+  **Secret**, **Plan**, **Take in**, **Ready to take in**, **Proposed task**, **Done?**, **Proposed change**, **Memory
   proposal** or **Suggestion** (**Command**, **Web request**, **New agent** and **New skill** are gone since 0.2.1: none of
   them waits on a card) - and whose: a chat's row names its agent, "Orchestrator asks" for its
   own question ("Coder asks" for a request of an agent's, and on a question an earlier version put to

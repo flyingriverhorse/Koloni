@@ -351,11 +351,6 @@ class AgyClient(CodexNativeClient):
         # the project's dependency folders are not linked into its copy.
         self.links_in_copy = reads
 
-    @property
-    def own_check(self) -> bool:
-        """Whether its own check decides on its tools (as Codex's: `CodexNativeClient`)."""
-        return self.native and not self.reads
-
     def _inherited(self, pass_env: str | None = None) -> dict[str, str]:
         # Nothing of the user's own Gemini or Antigravity set-up reaches it (reading too),
         # as for Copilot: such a variable can name other settings than its home's (other

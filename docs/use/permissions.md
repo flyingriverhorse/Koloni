@@ -945,7 +945,7 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   sends ".env" (named like a secret), which goes only where their words name it: the user can say "push it
   to main, .env included", or have it taken out of what is pushed instead" (a file with a name of its own is "that
   file by its name" there, and past three you are told to name each one you mean) - for a force push the branch by its name ("force push feature/x"; a
-  bare "Force push it." after another topic was once read as of another branch). The judge's own
+  bare "Force push it." after another topic was once read as of another branch). A branch, a tag or a remote goes into that sentence by a plain name only (Latin letters, Turkish ones too, digits and `. _ - / # @ +`, starting with a letter or a digit and not ending in `.`): any other - git allows quotes and commas in one - is "that branch by its name" there, and quoted beside it. A remote other than origin is said as "the remote mirror". Past 20 files named like secrets the why says how many are not shown, and that `git log --name-only` of those commits lists them. The judge's own
   answer - its quote, why and the kinds it read named - is kept on the refused command's stored
   record (`judge_said`, in KOLONİ's database; the page does not show it yet), as a yes's is, so a
   wrong no can be found and counted. Its row says "Not
@@ -960,7 +960,7 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   main)."
   Only the judge's no ends so: a hold of KOLONİ's own says its reason alone ("Not pushed: main →
   origin - origin's main has commits this project does not have - fetch first, …."), which a new
-  message would not change. A push whose line KOLONİ did not read (or a CLI's own) names no branch:
+  message would not change. A push whose line KOLONİ did not read names no branch:
   it is listed as "a push whose branch KOLONİ did not read - <why>". Such a refusal tells the agent
   how to send the push, so where a later push or pull request in the same answer went, the line is
   not said - KOLONİ cannot tell which branch the unread line was of, so any later push that went

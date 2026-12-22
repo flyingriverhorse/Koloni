@@ -31,9 +31,8 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("app.agent")
 
-# What is run apart from its CLI's call: a question, and a read that may wait on the user's card
-# for a place outside (`_ask_outside`) - kept only while it does. Never a write's card: a late yes
-# must not act for a turn that is over.
+# What is run apart from its CLI's call: a question - kept while it waits for the user - and a read.
+# Never a write: a late yes must not act for a turn that is over.
 HELD = LET_GO
 # What an agent may still call while a question of its own waits for the user: it only reads.
 # Anything else - a write, a note for its agents, a command, a check, a role, an agent, a request
@@ -88,8 +87,7 @@ def what(name: str, arguments: str) -> str:
 
 
 def waits(runner: "AgentRunner", ctx: "Ctx", but: str = "") -> bool:
-    """Whether a question call of this agent's in this turn (but `but`) is open, or a read's
-    card it let go of."""
+    """Whether a question call of this agent's in this turn (but `but`) is open."""
     if any(agent == ctx.agent_id and one != but for one, (agent, _) in _LATER.items()):
         return True
     with runner._factory() as session:
@@ -148,9 +146,7 @@ def _let_go_of(
     """`held`: a call its CLI let go of - handed on where it waits on the user and the turn is not
     being stopped, else closed as `_run_from_cli` closes any call."""
     task = runner._tasks.get(ctx.run_id)
-    asks = not (ctx.answering or ctx.discussion) and (
-        request.name in QUESTIONS or runner.asks_outside(call_id)  # (a read: on its card)
-    )
+    asks = not (ctx.answering or ctx.discussion) and request.name in QUESTIONS
     # (one that outlives its answer has no turn at work: its own work is what stops)
     stopping = (task is None or task.cancelling()) and not runner._lives_on(ctx.agent_id)
     if not asks or runner._closing or stopping or work.cancelled():

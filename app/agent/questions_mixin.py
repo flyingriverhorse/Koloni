@@ -128,14 +128,12 @@ class QuestionsMixin:
         ctx: Ctx,
         call_id: str | None,
         args: dict,
-        leave: bool = False,
         ids: list[str] | None = None,
         tell: bool = True,
         away: bool = False,
     ) -> tuple[str, str]:
-        """Put a question to the user and wait, however long, for the answer. `leave`:
-        the question is KOLONİ's own - may a tool run - and not the agent's; the record
-        says so, and the user is shown it as such. `ids`: given, the question's id is put in it.
+        """Put a question to the user and wait, however long, for the answer.
+        `ids`: given, the question's id is put in it.
         `tell`: False where the caller tells the desktop itself (`_users_word`). `call_id` None:
         a card of the turn's own, under no call. `away`: the Orchestrator's own ask_user - not
         answered in Settings' minutes, it returns to the Orchestrator (`_away_clock`)."""
@@ -147,7 +145,6 @@ class QuestionsMixin:
                 tool_call_id=call_id,
                 question=text,
                 options=options,
-                leave=leave,
             )
             session.add(question)
             session.commit()

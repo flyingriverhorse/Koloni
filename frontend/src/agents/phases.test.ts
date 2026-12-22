@@ -267,7 +267,7 @@ test('a CLI’s own command that failed - ended with no exit code, its call fail
 })
 
 test('run_command calls with no command on record are told by what happened to them, never as one that ran', () => {
-  const bare = (...statuses: ('denied' | 'failed' | 'pending' | 'interrupted')[]) =>
+  const bare = (...statuses: ('denied' | 'failed' | 'pending' | 'interrupted' | 'unknown')[]) =>
     ranAll(
       [],
       statuses.map((status, i) => call(String(i + 1), 'run_command', '{}', 'm1', { status })),
@@ -279,6 +279,8 @@ test('run_command calls with no command on record are told by what happened to t
   expect(bare('denied', 'failed').lines[0]).toEqual({ title: 'Tried to run 2 commands', result: '1 refused, 1 failed' })
   // an interrupted call is interrupted, not failed - in any group
   expect([bare('interrupted').lines[0].result, bare('interrupted').tones[0]]).toEqual(['interrupted', 'warn'])
+  // (a CLI's own, whose end it never said)
+  expect(bare('unknown').tones[0]).toBe('warn')
   const reads = convState({ ...coder, toolCalls: [call('1', 'read_file', '{}', 'm1', { status: 'interrupted' })] })
   expect(phaseLine(reads, phasesOf(reads, { id: 'a', report: null, ended_at: null })[0]).result).toBe(
     'read 1 file · 1 interrupted',

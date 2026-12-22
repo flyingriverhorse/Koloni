@@ -277,7 +277,7 @@ export function phaseTone(state: ConvState, phase: Phase): Tone {
     commands.some(c => commandStatus(c).tone === 'del')
   )
     return 'bad'
-  if (bare.some(c => c.status === 'denied' || c.status === 'interrupted') || words.some(word => word !== 'OK'))
+  if (bare.some(c => ['denied', 'interrupted', 'unknown'].includes(c.status)) || words.some(word => word !== 'OK'))
     return 'warn'
   return 'ok'
 }

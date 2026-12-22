@@ -4,7 +4,6 @@ cards (`_cant_card`).
 """
 
 import contextlib
-import fnmatch
 import re
 from collections.abc import Collection
 from pathlib import Path
@@ -87,15 +86,6 @@ def _shared(copy: copies.Copy, target: Path) -> bool:
         real = target.resolve()
         return any(real == folder or real.is_relative_to(folder) for folder in copy.links.values())
     return False
-
-
-def _glob_could_take(glob: object, rel: str) -> bool:
-    """Whether a search held to `glob` (Claude Code's Grep takes ripgrep's) could open the
-    file at `rel`, by its name or its path: any file, without a glob or with one KOLONİ does
-    not read here (braces, `**`, a `!` that leaves files out)."""
-    if not isinstance(glob, str) or not glob or re.search(r"[{!]|\*\*", glob):
-        return True
-    return fnmatch.fnmatch(rel.rsplit("/", 1)[-1], glob) or fnmatch.fnmatch(rel, glob)
 
 
 def _places(root: str, paths: list[str]) -> list[str]:

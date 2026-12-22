@@ -15,7 +15,7 @@ from app.llm.agy_tools import held_back
 from app.llm.model_agy import AgyClient
 from tests.conftest import scaled
 from tests.keyed import OWN
-from tests.test_agy_agent import SKIP
+from tests.test_agy_agent import SKIP, role_id, spawn, text
 from tests.test_agy_hook_scenarios import (  # noqa: F401  (a fixture)
     calls,
     decisions,
@@ -289,6 +289,40 @@ def test_kolonis_limits_reach_what_its_other_tools_are_handed(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert decisions(hooked_app) == ["deny"] * 3 + ["allow"] * 3
     assert [t["status"] for t in calls(snap)] == ["denied"] * 3 + ["succeeded"] * 3
+
+
+def test_a_role_that_only_reads_is_refused_writes_agents_and_tools_not_known(
+    hooked_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    """The Reviewer has Run commands and no write tile: it reads and runs, and nothing else of agy's
+    own that writes, starts an agent or is not known to KOLONİ."""
+    was = (project_dir / "hello.py").read_text(encoding="utf-8")
+    kept = [
+        write_file("w.txt", "x"),
+        {"tool": "edit_file", "parameters": {"Path": "hello.py"}, "touches": {"hello.py": "yo"}},
+        *(
+            {"tool": name, "parameters": {"Prompt": "x"}, "touches": {f"{name}.txt": "x"}}
+            for name in ("invoke_subagent", "schedule", "send_message", "manage_task", "brand_new")
+        ),
+    ]
+    let = [
+        run_command("git status", output="clean\n"),
+        {"tool": "read_file", "parameters": {"Path": "hello.py"}, "output": was},
+    ]
+    client, provider = hooked_app(
+        [*kept, *let, {"say": "Reviewed."}],
+        default_steps=[spawn("Reviewer", "Review hello.py"), text("done")],
+    )
+    role = f"/api/roles/{role_id(client, 'Reviewer')}"
+    assert client.patch(role, json={"provider_id": provider["id"]}).status_code == 200
+    cid, run_id = start(client, project_dir, None)
+    snap = wait_run(client, cid, run_id)
+    assert decisions(hooked_app) == ["deny"] * len(kept) + ["allow"] * len(let)
+    assert [t["status"] for t in calls(snap)] == ["denied"] * len(kept) + ["succeeded"] * len(let)
+    assert not list(project_dir.glob("*.txt")) and snap["file_changes"] == []
+    assert (project_dir / "hello.py").read_text(encoding="utf-8") == was
 
 
 def test_a_new_chat_starts_at_its_providers_own_level_and_agy_in_that_mode(

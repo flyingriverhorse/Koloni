@@ -5,7 +5,7 @@ import type { Merge, Project, Provider } from '../api/types'
 import { LimitsTab } from '../models/LimitsTab'
 import { BacklogPage } from '../backlog/BacklogPage'
 import { TodayView } from '../usage/TodayView'
-import { OutsideApproval } from '../commands/OutsideApproval'
+import { SecretWanted } from '../commands/SecretWanted'
 import { MergeCard } from '../changes/MergeCard'
 import { memoryRecord, projectMemory, toolCall } from '../test-fixtures'
 import { MemoryPage } from '../memory/MemoryPage'
@@ -194,26 +194,11 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
     [/Every project: told to every agent in every project as your instruction\./],
   ],
   [
-    'The approval cards',
+    'The secret card',
     async () => {
-      const card = (name: string, args: string, why_asked: string | null = null) => (
-        <OutsideApproval
-          call={toolCall(name, 'r', name, 'pending', args, { why_asked })}
-          who="Lead"
-          onDecide={vi.fn()}
-        />
-      )
-      render(
-        <>
-          {card('read_file', '{"path":".env"}', 'This is a secret file.')}
-          {card('ask_secret', '{"name":"API_KEY"}')}
-        </>,
-      )
+      render(<SecretWanted call={toolCall('s', 'r', 'ask_secret', 'pending', '{"name":"API_KEY"}')} who="Lead" />)
     },
-    [
-      /agy started to only read does not ask\. A script that does not name the file can still read it\./,
-      /a command can still print it encoded, send it, or write it to a file/,
-    ],
+    [/a command can still print it encoded, send it, or write it to a file/],
   ],
   [
     'To-do',
@@ -303,16 +288,6 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
       }
       render(
         <>
-          <OutsideApproval
-            call={toolCall('p', 'r', 'read_file', 'pending', '{"path":"C:/n/a.md"}', { outside_folder: 'C:/n' })}
-            who="Lead"
-            onDecide={vi.fn()}
-          />
-          <OutsideApproval
-            call={toolCall('w', 'r', 'edit_file', 'pending', '{"path":"C:/m/b.md"}', { outside_folder: 'C:/m' })}
-            who="Lead"
-            onDecide={vi.fn()}
-          />
           <MergeCard merge={kept} name="Coder" onDecide={vi.fn()} />
           <MergeCard merge={{ ...kept, id: 'h', status: 'pending', kept_in: null }} name="Tester" onDecide={vi.fn()} />
         </>,
@@ -324,8 +299,6 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
         )
     },
     [
-      /“Allow reading this folder” lets this conversation read there from now on/,
-      /“Allow changes in this folder” lets this conversation work there from now on/,
       /Discard deletes that folder\./,
       /Tester made these in a working copy of its own\. Until you decide it holds these files/,
     ],

@@ -135,10 +135,10 @@ test('Voice and Your data: each clause once its value is read - none guessed whi
   )
   expect(dataSaid(null, null)).toBe('')
   expect(dataSaid({ db_mb: 1, backups_mb: 2, copies_mb: 3, logs_mb: 4, kept: [] }, 2)).toBe(
-    'KOLONİ’s data takes 10 MB on this machine. 2 places no agent opens, in any project.',
+    'KOLONİ’s data takes 10 MB on this machine. 2 places KOLONİ’s own file tools never open at Full auto, in any project.',
   )
   // (a size not counted in time: no total)
   expect(dataSaid({ db_mb: 1, backups_mb: null, copies_mb: 3, logs_mb: 4, kept: [] } as unknown as Storage, 0)).toBe(
-    '0 places no agent opens, in any project.',
+    '0 places KOLONİ’s own file tools never open at Full auto, in any project.',
   )
 })

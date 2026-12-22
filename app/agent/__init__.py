@@ -13,7 +13,7 @@ What is here, by module (what other code takes from them is importable from `app
   - `browser_mixin`: the agent's own browser and view_image.
   - `claims_mixin`: who holds which file, and the release of claims.
   - `aside_mixin`: a finished agent's copy kept for the user.
-  - `skills_mixin`: skills, and the waiting yes on a skill, an outside folder or a role.
+  - `skills_mixin`: skills.
   - `questions_mixin`: questions for the user, the Orchestrator answering for them, words at work.
   - `tiers_mixin`: providers, tiers and tokens; why a model failed, one tier up.
   - `record_mixin`: record keeping - messages, calls, how a run finishes, the next turn.
@@ -23,7 +23,7 @@ What is here, by module (what other code takes from them is importable from `app
   - `discussions_mixin`: discussions - rounds of speeches, posts, the user's word, the end.
   - `attachments_mixin`: files the user attached, files handed between agents, notes read.
   - `native_mixin`: a CLI working with its own tools, and the tests it must pass to finish.
-  - `approvals_mixin`: a CLI asking leave for a tool of its own (`_approve`), `_ask_leave`.
+  - `approvals_mixin`: a CLI run Native asking about a tool of its own (`_approve`).
   - `talk_mixin`: agents talking to each other, offers and hand-ons, the shared notebook.
   - `outside_mixin`: the web and MCP tools, folders outside the project.
   - `observe_mixin`: watching what changes, and putting it on record.
@@ -60,7 +60,6 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app.agent import candidates_plans, card_closed, lead_questions
-from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
 from app.agent.approvals_mixin import NO_CHANGES as NO_CHANGES
 from app.agent.approvals_mixin import NO_COMMANDS as NO_COMMANDS
 from app.agent.approvals_mixin import ONLY_READS as ONLY_READS
@@ -104,7 +103,6 @@ from app.agent.ctx import (
     NO_FOLDER,
     Ctx,
     _GateRefused,
-    _Hold,
     _NobodyToAsk,
     _Slow,
     _Watch,
@@ -161,7 +159,6 @@ from app.agent.native_mixin import COLLABORATION_TOOLS as COLLABORATION_TOOLS
 from app.agent.native_mixin import REPORT_SCHEMA as REPORT_SCHEMA
 from app.agent.native_mixin import NativeMixin
 from app.agent.observe_mixin import ObserveMixin
-from app.agent.outside_mixin import OUTSIDE_REJECTED as OUTSIDE_REJECTED
 from app.agent.outside_mixin import OutsideMixin
 from app.agent.questions_mixin import LEAD_TOLD as LEAD_TOLD
 from app.agent.questions_mixin import USER_TOLD as USER_TOLD
@@ -825,9 +822,6 @@ class AgentRunner(
         self._users_awaited: dict[str, list[tuple[str, bool, asyncio.Future]]] = {}
         # (turn, expert's folder) learned in that turn on a model paid per token: once a turn.
         self._learned_now: set[tuple[str, str]] = set()
-        # tool call id -> future resolved with "once", "folder" or "reject": a path
-        # outside the project and the folders it also works in
-        self._outside_asks: dict[str, asyncio.Future[str]] = {}
         # tool call id -> (run id, variable's name, future resolved with "given" or "reject"):
         # an ask_secret card
         self._secret_asks: dict[str, tuple[str, str, asyncio.Future[str]]] = {}
@@ -2899,8 +2893,7 @@ class AgentRunner(
         self,
         ctx: Ctx,
         path: str,
-        hold: "_Hold | None" = None,
-        began: Callable[[], None] | None = None,
+        held_now: str = "",
     ) -> str | None:
         """Take a file for an agent that is about to change it. It is the agent's own
         until its work is over, and nothing is waited for when it is free, the agent's
@@ -2915,8 +2908,7 @@ class AgentRunner(
         where the file passed from one to the next). ToolError when waiting would never end: the
         holder waits, by whatever way round, for this agent - or is a sub-agent below it (a CLI that
         went on beside it). A candidate holds files in its own copy, apart from the project's.
-        `hold`: the place of a CLI working with its own tools, given up for the wait. `began`:
-        called once, when the wait begins."""
+        `held_now`: raised as a ToolError (its {path} filled in) in place of the wait."""
         line = self._line(ctx)
         own = self._copy_owner(ctx) or ""
         folder = ctx.folder
@@ -2941,14 +2933,14 @@ class AgentRunner(
                     path=path, name=below.name, still="" if over else ", still at work"
                 )
             )
+        if held_now:
+            raise ToolError(held_now.format(path=path))
         woke = asyncio.Event()
         wait = self.claims.wait(folder, path, ctx.agent_id, line, woke.set, apart)
         waited_for = [holder]
         self._held_up[ctx.agent_id] = self._held_up.get(ctx.agent_id, 0) + 1
         try:
             # Inside, so that whatever fails here the agent is out of the line again.
-            if began is not None:
-                began()
             self._set_agent(
                 ctx.cid,
                 ctx.agent_id,
@@ -2960,19 +2952,18 @@ class AgentRunner(
             # Who waits for what is told too: two conversations that want one file are
             # shown it, and the holder's has nothing else to hear it from.
             self._claims_changed(ctx.root, ctx.cid)
-            async with hold.away() if hold is not None else contextlib.nullcontext():
-                while wait.state == "waiting":
-                    await woke.wait()
-                    woke.clear()
-                    if wait.state == "waiting" and wait.holder != waited_for[-1]:
-                        # The file went back to the agent its holder had it from, or
-                        # on to a sub-agent of its holder.
-                        waited_for.append(wait.holder)
-                        self._set_agent(
-                            ctx.cid,
-                            ctx.agent_id,
-                            waiting_for=self._waiting_for(wait.holder, wait.path),
-                        )
+            while wait.state == "waiting":
+                await woke.wait()
+                woke.clear()
+                if wait.state == "waiting" and wait.holder != waited_for[-1]:
+                    # The file went back to the agent its holder had it from, or
+                    # on to a sub-agent of its holder.
+                    waited_for.append(wait.holder)
+                    self._set_agent(
+                        ctx.cid,
+                        ctx.agent_id,
+                        waiting_for=self._waiting_for(wait.holder, wait.path),
+                    )
         except asyncio.CancelledError:
             # The turn is being stopped: nothing to go back to.
             with contextlib.suppress(Exception):
