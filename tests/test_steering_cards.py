@@ -185,7 +185,7 @@ def test_claude_code_takes_the_file_it_asks_for_so_that_another_agent_waits_for_
     wait_run(client, second, other, timeout=15)
     snap = wait_run(client, first, one, timeout=15)
     ((status, said),) = calls(snap, "Lead", "edit_file")
-    assert status == "succeeded" or "read it again" in said, (status, said)
+    assert status == "failed" and "read it again" in said, (status, said)
 
 
 @pytest.mark.usefixtures("p3_natively_where_it_asks")

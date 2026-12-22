@@ -1132,9 +1132,8 @@ class ApprovalsMixin:
                 self._note(ctx, transcript, "search", given, "denied", why, parent=under)
                 return deny(why)
         profiles = await asyncio.to_thread(_profiles_reached, tool, given, root, inside)
-        if profiles and (
-            ctx.own_check or self._full_access(ctx)
-        ):  # (KOLONİ's own: no card to ask it on)
+        # (KOLONİ's own: no card to ask it on)
+        if profiles and (ctx.own_check or self._full_access(ctx)):
             why = KOLONI_IN_SEARCH.format(place=profiles[0])
             self._note(ctx, transcript, "search", given, "denied", why, parent=under)
             return deny(why)
