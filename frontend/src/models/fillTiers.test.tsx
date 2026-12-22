@@ -183,12 +183,8 @@ test('only the open provider and a server on this machine are read in full; the 
     />,
   )
   await waitFor(() => expect(onAvailability).toHaveBeenCalledTimes(2))
-  expect(onAvailability.mock.calls).toEqual(
-    expect.arrayContaining([
-      ['p1', false],
-      ['p2', true],
-    ]),
-  )
+  // (p1 in full, as `free` left out says)
+  expect(onAvailability.mock.calls).toEqual(expect.arrayContaining([['p1'], ['p2', true]]))
   const card = screen.getByRole('button', { name: /^Claude Code/ })
   await waitFor(() => expect(card.querySelector('.state-dot')).toHaveClass('state-ok'))
   // opened, it is read in full

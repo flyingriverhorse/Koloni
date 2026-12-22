@@ -225,7 +225,9 @@ def test_not_signed_in_there_it_says_how_to_log_in_to_that_folder(client, tmp_pa
         json={"name": "Mine", "kind": "claude_cli", "executable": cli},
     ).json()
     theirs = client.get(f"/api/providers/{mine['id']}/availability").json()
-    assert theirs["login"] is None and theirs["sign_in"]["command"] == "claude auth login"
+    # (its own path, not the `claude` on PATH; no folder set)
+    called = f"& '{cli}'" if sys.platform == "win32" else shlex.quote(cli)
+    assert theirs["login"] is None and theirs["sign_in"]["command"] == f"{called} auth login"
     assert seen(tmp_path)[-1][1] is None  # the user's own: asked as before
 
 
@@ -239,6 +241,17 @@ def test_a_codex_folders_login_command_and_a_quote_in_the_path(monkeypatch):
         told["command"] == "$env:CODEX_HOME='" + str(folder).replace("'", "''") + "'; codex login"
     )
     assert told["cmd"] == f'set "CODEX_HOME={folder}"\ncodex login'
+
+
+def test_your_own_sign_in_with_a_path_of_yours_is_that_programs(monkeypatch):
+    from app.api.providers import _login
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    told = _login("claude_cli", "C:/K's/claude.exe", None)
+    assert told["command"] == "& 'C:/K''s/claude.exe' auth login"
+    assert told["cmd"] == '"C:/K\'s/claude.exe" auth login'
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert _login("codex_cli", "/opt/my codex", None)["command"] == "'/opt/my codex' login"
 
 
 def test_no_cmd_form_where_cmd_cannot_quote_the_path():

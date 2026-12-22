@@ -23,7 +23,6 @@ import {
 import {
   AtOnceField,
   CliFields,
-  CliHelp,
   DefaultModelField,
   ProviderActions,
   ProviderGuide,
@@ -68,6 +67,8 @@ interface EditorProps extends Omit<Props, 'providers' | 'onAvailability' | 'pric
   unkept?: string | null
   /** Whether each of its models can be used now, as the page read it: undefined while it is read, null where that failed. */
   avail?: Availability | null
+  /** `avail` is of the provider before its last save: the new one is being read. */
+  stale?: boolean
   /** Reads that again; runs no model. */
   onCheck?: () => Promise<void>
   /** What each model was used for in the last 30 days, every provider's; undefined while read, null where that failed. */
@@ -79,7 +80,8 @@ interface EditorProps extends Omit<Props, 'providers' | 'onAvailability' | 'pric
   onTab: (tab: Tab) => void
   /** Whether something typed on Connection (or a model's name being added) is not saved yet, as it changes. */
   onDirty?: (dirty: boolean) => void
-  onDone: () => void
+  /** It is added: with a CLI's id, its window goes on at its Setup. */
+  onDone: (setup?: string) => void
 }
 
 /** What the form starts from: the saved provider's, else a new one's. */
@@ -167,6 +169,7 @@ export function ProviderEditor({
   onFill,
   onFillNew,
   avail,
+  stale,
   onCheck,
   used,
   onFacts,
@@ -475,8 +478,8 @@ export function ProviderEditor({
     if (!provider) {
       const values = created()
       void run(async () => {
-        await onCreate(values)
-        onDone()
+        const id = await onCreate(values)
+        onDone(cli ? id : undefined)
       })
       return
     }
@@ -527,7 +530,6 @@ export function ProviderEditor({
     <form className="role-editor" onSubmit={submit}>
       {/* Slice 64: the card of the server on this machine (Start / Stop / Restart, its model file and
           settings) goes here, above the rest. Nothing of it is built yet. */}
-      <CliHelp avail={avail} kind={kind} onCheck={onCheck && (() => void run(onCheck))} />
       <div className="field">
         <label htmlFor="provider-name">Name</label>
         <input id="provider-name" className="input" value={name} onChange={e => setName(e.target.value)} />
@@ -548,6 +550,9 @@ export function ProviderEditor({
         <CliFields
           kind={kind}
           provider={provider}
+          avail={avail}
+          stale={stale}
+          onCheck={onCheck && (() => run(onCheck))}
           executable={executable}
           setExecutable={setExecutable}
           modes={modes}

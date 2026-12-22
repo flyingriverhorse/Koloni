@@ -198,9 +198,6 @@ test('K-claude-hesap: Claude Code and Codex may sign in with a folder of their o
   expect(screen.getByText(/Uses the claude command you are signed in to on this machine/)).toBeInTheDocument()
   await userEvent.selectOptions(screen.getByLabelText('Sign-in'), 'koloni')
   // (R125: before it is saved - its own sign-in is not the one of this machine, and none is in it yet)
-  expect(screen.getByRole('status', { name: '' })).toHaveTextContent(
-    /^Not signed in yet: save, then “Log in to Claude for this provider”/,
-  )
   expect(screen.queryByText(/you are signed in to on this machine/)).not.toBeInTheDocument()
   await save()
   expect(h.onSave.mock.calls[0][1].options).toEqual({ own_setup: false, sign_in: 'koloni' })

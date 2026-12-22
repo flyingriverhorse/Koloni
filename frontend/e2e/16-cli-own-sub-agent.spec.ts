@@ -32,7 +32,9 @@ test.describe('with Claude Code working natively as a provider', () => {
     await page.getByLabel('Path to the command').fill(FAKE_CLAUDE)
     await page.getByLabel('How it runs').selectOption('native')
     await page.getByRole('button', { name: 'Add provider' }).click()
-    await expect(page.getByRole('button', { name: /^Claude Code/ })).toBeVisible()
+    // (Added, its window goes on at its Setup.)
+    await expect(page.getByRole('dialog', { name: 'Claude Code' })).toBeVisible()
+    await page.keyboard.press('Escape')
   })
 
   test.afterEach(async ({ request }) => {

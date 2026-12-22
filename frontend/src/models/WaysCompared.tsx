@@ -17,7 +17,7 @@ const NATIVE: Partial<Record<ProviderKind, string[]>> = {
   ],
   codex_cli: [
     'Works with its own tools.',
-    'Full auto: Codex’s own sandbox and review decide, not KOLONİ’s judge (the sandbox is no wall: a write outside got past it once here, on Windows, and there its commands reach the internet unreviewed). KOLONİ sees a step only after it ran: its own limits (its data, its code, stopping it, web you switched off) are told to Codex, not enforced.',
+    'Full auto: Codex’s own sandbox and review decide, not KOLONİ’s judge (the sandbox is no wall: a write outside got past it once here, on Windows). On Windows its commands reach the internet unreviewed in Codex’s older sandbox, not in Windows’ own, which “Sign-in: Its own for KOLONİ” uses on an up-to-date Windows 11. KOLONİ sees a step only after it ran: its own limits (its data, its code, stopping it, web you switched off) are told to Codex, not enforced.',
     'Full access: no sandbox and no review, but Codex asks KOLONİ before its commands and patches (a plain read it counts as safe may run unasked), and KOLONİ refuses only its own limits, or what the role may not do.',
   ],
   copilot_cli: [

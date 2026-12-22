@@ -65,6 +65,7 @@ import { type Group, type Piece, splitTurn } from './splitTurn'
 import { TurnSteps } from './TurnSteps'
 import { took } from '../canvas/timeline'
 import { CompareView } from './CompareView'
+import { isCli } from '../models/ModelsPage'
 import { modelName } from '../shell/modelName'
 import { foldRepeats } from '../shell/repeats'
 import { usePanel } from '../shell/usePanel'
@@ -96,6 +97,8 @@ interface Props {
   onShowTurn?: (runId: string) => void
   /** Open the Source Control bar, where the work is (slice 70; 0.1.11): from KOLONİ's line on what a turn did to git. */
   onShowGit?: () => void
+  /** Open a CLI's Setup on the Models page, by its provider's id: from an answer that failed as it is not signed in. */
+  onSetup?: (providerId: string) => void
 }
 
 /** A side of a comparison as its section names it: "provider · model", from its lead's record. */
@@ -104,7 +107,14 @@ function sideName(state: ConvState, runId: string): string {
   return [lead?.provider_name ?? 'A side', lead?.model_id && modelName(lead.model_id)].filter(Boolean).join(' · ')
 }
 
-type Notice = { title: string; text?: string; alert: boolean; step?: string | null; console?: string | null }
+type Notice = {
+  title: string
+  text?: string
+  alert: boolean
+  step?: string | null
+  console?: string | null
+  setup?: string
+}
 
 const KOLONI_LINES = new Set<Message['role']>(['git', 'landed', 'koloni'])
 // KOLONİ's lines that stay in sight beside a turn's fold: news the user may act on - a sub-agent's question nobody
@@ -129,7 +139,7 @@ const UNFOLDED = [
 ]
 
 /** A turn's end as a card that only tells: a failure is said at once - an alert - with the one thing to do about it. */
-function RunNotice({ notice }: { notice: Notice }) {
+function RunNotice({ notice, onSetup }: { notice: Notice; onSetup?: Props['onSetup'] }) {
   return (
     <div role={notice.alert ? 'alert' : undefined} className="cmd-approval card-tell">
       <div className="kicker cmd-approval-kicker">{notice.title}</div>
@@ -140,9 +150,23 @@ function RunNotice({ notice }: { notice: Notice }) {
           See what is left in Alibaba's console
         </a>
       )}
+      {notice.setup && onSetup && (
+        <button type="button" className="btn btn-small" onClick={() => onSetup(notice.setup!)}>
+          Open Setup
+        </button>
+      )}
     </div>
   )
 }
+
+/**
+ * The CLI whose Setup says what to do about a failure: one not signed in (on a model server of your own it signs in to nothing).
+ * shortcut: a CLI that is not installed has no class of failure on record (`tiers_mixin._why`: an OwnStop keeps none); offer it there too once it has.
+ */
+const setupOf = (failed: Pick<Agent, 'failure'>, provider?: Provider) =>
+  failed.failure === 'signed_out' && provider && isCli(provider.kind) && !provider.base_url && !provider.off_why
+    ? provider.id
+    : undefined
 
 /** What to say under a turn once its run has ended without completing: its title and why. */
 function runNotice(run: Run, lead?: Agent, providers: Provider[] = []): Notice | null {
@@ -160,6 +184,7 @@ function runNotice(run: Run, lead?: Agent, providers: Provider[] = []): Notice |
         // The one thing to do about it, as the inspector says it (slice 38f).
         step: nextStep(failed, provider),
         console: planConsole(failed, provider),
+        setup: setupOf(failed, provider),
       }
     }
     case 'cancelled':
@@ -240,6 +265,7 @@ type Handlers = Required<
     | 'onDecideCompare'
     | 'onShowTurn'
     | 'onShowGit'
+    | 'onSetup'
   >
 >
 /** A call as the chat shows it (`callView`). */
@@ -675,6 +701,7 @@ export function MessageList({
   onDecideCompare,
   onShowTurn,
   onShowGit,
+  onSetup,
 }: Props) {
   const { backlog, stories } = useTodo()
   const on: Handlers = {
@@ -1209,7 +1236,7 @@ export function MessageList({
         />,
       ])
     }
-    if (notice) cards.push(['notice', <RunNotice key="notice" notice={notice} />])
+    if (notice) cards.push(['notice', <RunNotice key="notice" notice={notice} onSetup={onSetup} />])
     // 0.1.8: a To-do task's Done?, Stuck or its story's Story done?, under its turn here.
     if (run?.task_id) cards.push(['todo', <TodoTurnCards key="todo" runs={state.runs} runId={run.id} />])
     return cards.map(([key, node]) => ({ key, node, folds: false }))

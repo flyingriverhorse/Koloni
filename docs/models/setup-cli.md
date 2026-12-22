@@ -6,14 +6,14 @@ never signs in for you. Read [Subscription rules](subscription-rules.md) first.
 
 ## Steps
 
-1. **Install the CLI** in your own terminal. If it is missing, the provider's window shows the install
-   command for your system, with a link to the vendor's install docs.
-2. **Sign in** in your own terminal (see the table). If it is not signed in, the window shows the sign-in
-   command.
+1. **Install the CLI** in your own terminal.
+2. **Sign in** in your own terminal (see the table).
 3. Models → **Add a provider**, and pick its **Kind**. Set **Path to the command** only if KOLONİ does
    not find it by its name.
 4. Choose **How it runs** (see below), and press **Add provider**.
-5. **Test** only checks that the command is found; it does not run it. **Try a real run** runs it once
+5. The window goes on at the provider's **Setup** box, which says what is still missing and gives the command
+   for it. Did you not do step 1 or 2 yet? Start at 3; the box shows you both.
+6. **Test** only checks that the command is found; it does not run it. **Try a real run** runs it once
    on a one-word question, on your plan.
 
 At the first start, KOLONİ adds Claude Code and Codex by itself if they are installed. It never adds
@@ -22,6 +22,32 @@ Antigravity through another app: see [Subscription rules](subscription-rules.md)
 Models page, switched on or off, says "Google's terms forbid using Antigravity through another app; your
 Google account may be suspended." KOLONİ adds providers only at the first start, so an agy already on the
 Models page is left as it is.
+
+## The Setup box
+
+It is on a CLI provider's **Connection** tab, and shown at once when you add one. It has a row for each step,
+**Installed** and **Signed in**, and says how many are done ("1 of 2 done"):
+
+- **✓** is done: one line.
+- **!** is missing: what to do, the command to copy into your own terminal (on Windows, one for PowerShell and one
+  for Command Prompt where they differ) and a link to the vendor's docs. Where nothing is found at the **Path to the
+  command** you saved, it says so and gives no install command: correct the path, or clear it.
+- **?** is not known: a change is not saved yet, or the CLI did not say. KOLONİ cannot
+  tell agy's sign-in, so agy always has this row. On a model server of your own there is no sign-in row: none is used.
+
+Once you ran the command, press **Check again**: KOLONİ looks for the CLI and asks its sign-in again; no model is run.
+KOLONİ never runs the commands itself. Just installed the CLI and it still says **Not installed**? Restart KOLONİ, or
+give the command's full path in **Path to the command**.
+
+On **Sign-in: Its own for KOLONİ** on Windows, run the sign-in command in a new terminal window and close that window
+afterwards: it stays on this provider's folder.
+
+When all is done the box is one line, **✓ Ready**; click it to see the steps. On **Its own for KOLONİ** the signed-in
+step then has **To sign in again, or with another account**, with the same command. Your browser may still be on
+another account - with several, look which one it is on before you run the command.
+
+When a chat's answer fails because its CLI is not signed in, **Open Setup** under the error opens this box. (An error
+that says the command was not found has no such button yet: open the provider on the Models page.)
 
 ## The CLIs
 
@@ -55,7 +81,7 @@ Under **How it runs** the Models page says both ways side by side:
 |---|---|---|---|
 | One session per agent, or one run per model step | KOLONİ's | KOLONİ's judge, while it is on, at risky steps | No judge; KOLONİ's own limits still hold |
 | Claude Code, Native | Its own | Claude Code's own check (auto mode: a model of Claude's, no wall). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
-| Codex, Native | Its own | Codex's own sandbox (no wall; on Windows its commands reach the internet unreviewed with its older sandbox, not in Windows' own) and review. KOLONİ sees a step only after it ran: its limits are told to Codex, not enforced | No sandbox, no review. Codex asks KOLONİ before its commands and patches (a plain read may run unasked); KOLONİ refuses only its limits |
+| Codex, Native | Its own | Codex's own sandbox (no wall; on Windows its commands reach the internet unreviewed in its older sandbox, not in [Windows' own](#codex), which **Sign-in: Its own for KOLONİ** uses on an up-to-date Windows 11) and review. KOLONİ sees a step only after it ran: its limits are told to Codex, not enforced | No sandbox, no review. Codex asks KOLONİ before its commands and patches (a plain read may run unasked); KOLONİ refuses only its limits |
 | Copilot, Native | Its own | Copilot's own check (its `assisted` mode: a model's look at each step, no wall): a command can read any file and reach the internet unless that check refuses it. KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 | agy, Native | Its own | agy's own check (its auto mode: a sandbox for its commands, a model of its own for one that asks to leave it; its file tools are outside the sandbox). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 
@@ -182,8 +208,8 @@ chat runs on the default; and if it is your only provider, add another: the last
 
 **Sign-in** offers **My own** (the sign-in in your home folder) or **Its own for KOLONİ**: a sign-in
 folder for this provider alone, so that several accounts can run side by side. For its own, save the
-provider, then the window gives the command to log in to it in your own terminal. "KOLONİ never sees the
-token." Run **Native** or as **One session per agent**, a provider on its own sign-in goes on in its session (Claude
+provider, then the [Setup box](#the-setup-box) gives the command to log in to it in your own terminal. KOLONİ never
+sees the token. Run **Native** or as **One session per agent**, a provider on its own sign-in goes on in its session (Claude
 Code's) or thread (Codex's) from a topic's previous answer; on yours, the default, each answer starts anew and is sent the whole chat. An
 answer an agent's report wakes follows the same rule ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)):
 on its own sign-in it goes on in the session; on yours it starts anew, and KOLONİ starts it so that
@@ -203,9 +229,9 @@ thread with this answer's folder, permission level and sandbox given again, and 
 last answer. The thread is kept by Codex itself in the provider's sign-in folder,
 `runtime/cli-homes/<provider id>/sessions/…/rollout-…-<thread>.jsonl` - never in your own `~/.codex` ([Data and
 privacy](../security/privacy.md#where-your-data-is)). Choosing it means a login of its own: on the **Models**
-page set the provider's **Sign-in** to **Its own for KOLONİ**, save, press **Log in to Codex for this provider**
-and run the command it gives in your own terminal (it sets `CODEX_HOME` to that folder and runs `codex login`),
-finish the login in your browser, then press **Check again**: the provider shows "signed in" once Codex's own
+page set the provider's **Sign-in** to **Its own for KOLONİ**, save, and run
+the command the [Setup box](#the-setup-box) gives in your own terminal (it sets `CODEX_HOME` to that folder and runs
+`codex login`), finish the login in your browser, then press **Check again**: the box says **Signed in** once Codex's own
 `codex login status` says so. KOLONİ never sees the token. Until it is logged in, that provider does not run.
 
 **Codex's sandbox.** Run **Native**, Codex writes and runs commands in a sandbox of its own. With **Sign-in: Its own

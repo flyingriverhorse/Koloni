@@ -42,7 +42,7 @@ const JUDGE_ELSEWHERE =
 /** Who looks at Full auto in a chat whose model is a CLI run Native on its own check (`own_check`): said in the level's menu. */
 const WHO_LOOKS: Partial<Record<Provider['kind'], string>> = {
   claude_cli: `Who looks here: Claude Code’s own check, at its own tools.${JUDGE_ELSEWHERE}`,
-  codex_cli: `Who looks here: Codex’s own sandbox and review, at its own tools; KOLONİ sees a step only after it ran. On Windows its commands reach the internet unreviewed.${JUDGE_ELSEWHERE}`,
+  codex_cli: `Who looks here: Codex’s own sandbox and review, at its own tools; KOLONİ sees a step only after it ran. On Windows its commands reach the internet unreviewed in Codex’s older sandbox, not in Windows’ own, which “Sign-in: Its own for KOLONİ” uses on an up-to-date Windows 11.${JUDGE_ELSEWHERE}`,
   copilot_cli: `Who looks here: Copilot’s own check, at its own tools.${JUDGE_ELSEWHERE}`,
   agy_cli: `Who looks here: agy’s own check, at its own tools.${JUDGE_ELSEWHERE}`,
 }
