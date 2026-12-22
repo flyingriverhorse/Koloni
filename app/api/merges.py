@@ -54,7 +54,7 @@ async def _decide_kept(
         done = await request.app.state.runner.decide_kept(
             merge.id, decision, {**(said or {}), "click": True}
         )
-    except git.Refused as exc:  # (a waiting branch not merged, and why)
+    except git.Refused as exc:  # (a waiting branch not merged, or a card that changed: why)
         raise HTTPException(409, str(exc)) from None
     if not done:
         raise HTTPException(409, "nothing of these changes can be decided like this")

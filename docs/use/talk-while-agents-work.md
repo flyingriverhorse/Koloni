@@ -128,8 +128,8 @@ Claude Code session does:
 - **Stop** on the answer stops the answer only. The agent's own **Stop**, **Stop everything**, the
   message's token limit (Settings › Limits) and its test key stop it, and so does the Orchestrator of
   any later answer in the chat - its `agents_at_work` lists the chat's agents still at work, and
-  `stop_agent` stops one ("stop the Coder"). A restart ends it as interrupted; its work stays on its
-  card. Its cards and questions stay its own: the answer's Stop leaves them waiting for you.
+  `stop_agent` stops one ("stop the Coder"). A restart ends it as interrupted; its work so far waits
+  on its branch's card, after a crash too, and "go on" has the Orchestrator send it on there. Its cards and questions stay its own: the answer's Stop leaves them waiting for you.
 - When it ends, **its report wakes a new answer** of the Orchestrator's - no message of yours above it,
   "after Coder's report" where your message would stand. That answer reads the report and may do only
   what can be undone: take the work in unless you said you want to look first (`take_in`, with the

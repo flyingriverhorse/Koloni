@@ -34,7 +34,8 @@ JOINERS = "‌‍"
 # How many other topics a lead is told the names of.
 TITLES_SHOWN = 20
 # The states an agent of an earlier turn can be gone on from: it ran, and it ended by
-# itself. One that was declined, never started or was cut short is not gone on with.
+# itself. One that was declined, never started or was cut short is not gone on with - but where
+# its work is kept on a branch of its own (`continuable`).
 FINISHED = ("completed", "failed")
 # The least of a task or a report that a shortened link of a chain keeps.
 MIN_SHARE = 200
@@ -289,11 +290,11 @@ def continuable(session: Session, run_id: str) -> list[Earlier]:
 
     Only agents of earlier turns of this turn's own topic, in this turn's own conversation; only
     those opened directly below the lead of their turn; only those that ran and ended by themselves
-    (`FINISHED`), or were stopped with their work kept on a branch of their own, in a turn the user
-    watches (a tip on its record, `_branch_waits`; the branch is opened again for it,
-    `_branch_again`). Of an agent that was gone on with before, only the newest link, and if that
-    one was cut short, none. Never one whose name an agent of the turn at hand has, in whatever
-    state: the name means that one.
+    (`FINISHED`), or were stopped, or cut off as KOLONİ closed or died, with their work kept on a
+    branch of their own, in a turn the user watches (a tip on its record, `_branch_waits`; the
+    branch is opened again for it, `_branch_again`). Of an agent that was gone on with before, only
+    the newest link, and if that one was cut short, none. Never one whose name an agent of the turn
+    at hand has, in whatever state: the name means that one.
     Of two earlier agents with one name, the newer."""
     run = session.get(Run, run_id)
     if run is None:
@@ -327,7 +328,7 @@ def continuable(session: Session, run_id: str) -> list[Earlier]:
                 and (
                     agent.status in FINISHED
                     or stopped_kept
-                    and agent.status == "cancelled"
+                    and agent.status in ("cancelled", "interrupted")
                     and "tip" in (agent.copy or {})
                 )
                 and agent.id not in gone_on_from

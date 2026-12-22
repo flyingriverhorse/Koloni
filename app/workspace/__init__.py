@@ -1065,7 +1065,8 @@ class Workspace:
             ):
                 continue
             if child.is_dir():
-                yield from self._walk(child, trees)
+                with contextlib.suppress(PermissionError):  # (one it may not open: passed by)
+                    yield from self._walk(child, trees)
             elif child.is_file():
                 yield child
 
@@ -1298,9 +1299,8 @@ def secret_files(root: Path) -> list[str]:
     folder (.ssh) as itself - walked as KOLONİ's own search walks one: not into .git, .venv
     or node_modules, nor through a link. shortcut: `grep -r` reads `.git/config` too, whose
     remote may hold a token; counting it would card every search in every repository -
-    count it if a token turns up there. shortcut: a folder it may not open stops the walk,
-    and what was not reached counts as no secret (fails open) - walk on past it if that is
-    met. shortcut: one made after the walk (kept HELD_SECONDS) is not among them; walk again
+    count it if a token turns up there. A folder it may not open is passed by (what it holds is
+    not known). shortcut: one made after the walk (kept HELD_SECONDS) is not among them; walk again
     for each command if that matters. Blocking: call it off the event loop."""
     at, found = _held.get(root, (float("-inf"), []))
     if time.monotonic() - at >= HELD_SECONDS:

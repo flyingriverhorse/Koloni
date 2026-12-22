@@ -48,7 +48,6 @@ from app.db.models import (
     WebRequest,
     now,
 )
-from app.judge import masking
 from app.llm.told_changes import edited
 from app.todo import backlog
 from app.toolbox import web
@@ -261,8 +260,8 @@ def _branch_files(
     unasked; an instruction file or one under .github by its own path (`waiting._steers`, never a
     folder named so: `AGENTS.md/x.sh` is a plain file) says the fact alone. `held`:
     files not committed, each with why (a secret given this turn, the project's own file
-    there) - refused, as Take in refuses them; one the branch has all the same (an agent's own
-    commit) is shown as the branch holds it.
+    there; `Copy.shut_files` too) - refused, as Take in refuses them; one the branch has all the
+    same (an agent's own commit) is shown as the branch holds it.
     For a thread."""
     from app.agent.waiting import _steers  # (it imports this module)
 
@@ -294,7 +293,7 @@ def _branch_files(
             "additions": sum(line.startswith("+") for line in body) if body else None,
             "deletions": sum(line.startswith("-") for line in body) if body else None,
         }
-    for path, why in (held or {}).items():
+    for path, why in {**(held or {}), **dict.fromkeys(copy.shut_files, copies.SHUT)}.items():
         found.setdefault(
             path,
             {
@@ -648,16 +647,21 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
     (`copies.kept`). The others are deleted, and what is on record of a copy that is
     not there is closed - but a waiting branch's whose branch git still has (C18: merged from
     its ref). A candidate's copy no pick took in (`left` on its agent's record) stays, no card.
-    A waiting branch's of a watched turn is not looked at (`_waits_watched`): it stays."""
+    A waiting branch's of a watched turn is not looked at (`_waits_watched`): it stays. A branch
+    whose worktree goes here, still at the commit it began from, goes too, as where an agent ends
+    with nothing written. (What a close or a crash cut off is put on its branch once the app has
+    started: `AgentRunner.settle_cut_off`.)"""
+    empty: list[tuple[Path, Path, dict | None]] = []
     with session_factory() as session:
         # (C18's cards, looked at before the sweep below deletes anything: their lines stay too)
         still, kept = _on_ref(session)
 
         def keep(name: str) -> bool:
-            line = _line_on_record(session, name.split("-")[0])
+            held = copies.place(runtime_root, name)
+            first = name.split("-")[0]
+            line = _line_on_record(session, _last_in(session, held / copies.TREE) or first)
             if not line:
                 return False
-            held = copies.place(runtime_root, name)
             agent = session.get_one(Agent, line[0])
             if (agent.copy or {}).get("left") == str(held / copies.TREE):  # (`_leave_copy`)
                 return True  # (its work is nowhere else: the user's to copy or discard)
@@ -667,10 +671,11 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             )
             tree, recorded, part = _kept_as(session, line[0], held)
             copy = fresh = None
+            record = _kept_branch(session, line[0], held)
             try:
                 copy = _as_branch(
                     copies.kept(Path(project.root_path), runtime_root, name, tree, recorded, part),
-                    _kept_branch(session, line[0], held),
+                    record,
                 )
                 # Looked at once: whether it holds anything, and what its card shows - but a
                 # waiting branch's card of a watched turn, which shows what its branch changes and
@@ -681,6 +686,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
                     else _kept_files(copy, run.unattended)
                 )
                 if fresh == {}:
+                    empty.append((copy.project, copy.root, record))
                     return False  # all it held is in the project
             except Exception:
                 # Whatever is wrong with this copy, the app starts: it is kept, only to discard.
@@ -693,7 +699,6 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             if found is None:
                 return False
             shown_on(agent, copy)  # (a branch's: the commit its card shows, for its Discard)
-            _closed_said(session, found)
             if (
                 copy is None
                 and tree is None
@@ -705,12 +710,13 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
                 agent.copy = {**(agent.copy or {}), "tree": None}
             elif copy is not None and fresh is not None:
                 _shown_at_start(found, fresh)
-            kept.extend(line)
+            kept.extend({*line, *_line_on_record(session, first)})
             session.flush()  # one made just now has its id
             still.append(found.id)
             return True
 
         copies.clear(runtime_root, keep)
+        _drop_empty(empty, runtime_root)
         # git's records of KOLONİ's own worktrees whose folder is gone go, in each project an
         # agent worked on a branch of: git keeps them, locked (`git.LOCK_REASON`).
         # shortcut: a crash between `git worktree add` and its agent's record leaves that one
@@ -743,34 +749,48 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
         ).tuples():
             # (its copy deleted by hand, if a kept one - a waiting branch's: its branch too, if
             # git says so: GONE_WHOLE)
-            closed_gone(merge, gone_said(merge, Path(root) if root else None))
+            _closed_there(merge, Path(root) if root else None)
         session.commit()
 
 
+def _drop_empty(empty: list[tuple[Path, Path, dict | None]], runtime_root: Path) -> None:
+    """The branches of copies that held nothing (`recover_copies`: project, tree, `_kept_branch`),
+    each once its worktree is gone and only at the commit it began from: no work is on it."""
+    for project, tree, record in empty:
+        if record is not None and not os.path.lexists(tree):
+            began = record["snapshot"] or record["start"][1]
+            with contextlib.suppress(git.Refused, OSError):
+                git.drop_branch(
+                    project, tree, record["branch"], runtime_root / "no-hooks", at=began
+                )
+
+
+def _closed_there(merge: Merge, project: Path | None) -> None:
+    """`closed_gone` - but where the project's own folder is not there either (its drive is away),
+    a kept card's copy is not known to be gone: it stays."""
+    if not (merge.kept_in and project is not None and not project.is_dir()):
+        closed_gone(merge, gone_said(merge, project))
+
+
+def _last_in(session, tree: Path) -> str | None:
+    """The agent that worked last in a kept copy's `tree`, as the records say: one sent on in a
+    later answer works in the folder of the agent it goes on from (`_waiting_back`), whose id names
+    that folder."""
+    return session.scalar(
+        select(Agent.id)
+        .where(Agent.copy["tree"].as_string() == str(tree))
+        .order_by(Agent.created_at.desc(), literal_column("agents.rowid").desc())
+        .limit(1)
+    )
+
+
 # G56 (live): KOLONİ closed - or died - while an agent worked, and its work was kept on a card of
-# the user's: the chat said nothing of it. A line of KOLONİ's own, for the user (no agent reads it).
+# the user's: the chat said nothing of it. A line of KOLONİ's own, for the user (no agent reads it),
+# where that work could not be put on its branch (`AgentRunner.settle_cut_off`).
 CLOSED_KEPT = (
     "KOLONİ closed while {name} was at work: its changes so far are kept on a card ({folder}): "
     "Take in or Discard it there."
 )
-
-
-def _closed_said(session, merge: Merge) -> None:
-    """`CLOSED_KEPT` in the chat of a card `recover_copies` keeps for work KOLONİ's close cut
-    short - its agent "interrupted" (`recover_interrupted`; a Stop's is "cancelled", an error's
-    "failed") - once a card: not where the chat says it already. Not of a waiting branch's card."""
-    agent = session.get_one(Agent, merge.agent_id)
-    if agent.status != "interrupted" or _branch_waits(merge):
-        return
-    # (Its files are not looked at yet - each held until the card's next look: what it offers is
-    # the card's to say; the folder masked, as read_status says it.)
-    text = CLOSED_KEPT.format(name=agent.name, folder=masking.masked(merge.kept_in or ""))
-    cid = session.get_one(Run, merge.run_id).conversation_id
-    said = select(Message.id).where(
-        Message.conversation_id == cid, Message.role == "koloni", Message.content == text
-    )
-    if session.scalar(said.limit(1)) is None:
-        session.add(Message(conversation_id=cid, run_id=merge.run_id, role="koloni", content=text))
 
 
 def closed_gone(merge: Merge, gone: str) -> None:

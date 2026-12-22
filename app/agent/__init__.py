@@ -607,7 +607,7 @@ TAKEN_IN_FIRST = (
 MOST_TAKEN_IN = 20
 # What of the user's a branch's snapshot left out (`git._snapshot`): said quietly on its card.
 NOT_IN_BRANCH = (
-    "Not in its branch: {count} of your files ({files}) - a secret by its name, or through a link"
+    "Not in its branch: {count} of your files ({files}) - a secret's name, a link, or unreadable"
 )
 NAMED_LEFT = 3
 # A branch that began from the user's last commit, and why.
@@ -1982,9 +1982,9 @@ class AgentRunner(
             copies.unlink(self.settings.runtime_root, copy.name)
         if copy.secrets():  # (refused after the turn too: `copies.load`, `_merge_file`)
             with contextlib.suppress(OSError, ValueError):
-                found = [path for path, *_ in copy.changes() if _secret_in(copy, path)]
-                # (an earlier turn's stay held: its value is gone from memory, nothing can look)
-                copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *found)))
+                found = {p for p, *_ in copy.changes() if _secret_in(copy, p)} - {*copy.shut_files}
+                # (an earlier turn's stay held: its value is gone; a shut one is looked at again)
+                copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *sorted(found))))
         # shortcut: where this save fails, `secret_held` found above is not on disk - after a
         # restart such a file is looked at again (`_secret_in` needs the turn's value, gone by
         # then) and may read "ready"; keep the card's own refused row as the hold if that is seen.
@@ -2027,14 +2027,14 @@ class AgentRunner(
         and on Discard, the folder is removed. False where nothing is decided: no such kept copy, a
         decision on it that is under way (the first is the decision), or Take in where the card has
         nothing to take or the copy is not read at all (no record says where its files are, or its
-        folder or tree is a link) - such a copy is only to discard. One with nothing to say what it
-        was made from is taken as its card showed it: against the project alone (`copies.kept`). A
-        waiting branch's Merge is its one step (`_merge_waiting`; `said`: whether the user clicked,
-        and their "Keep this branch") - `git.Refused`, with why, where it is not merged."""
+        folder or tree is a link) - such a copy is only to discard. One with no base is taken
+        against the project alone (`copies.kept`). A waiting branch's Merge is its one step
+        (`_merge_waiting`; `said`: the click, "Keep this branch"): `git.Refused` where refused."""
         if merge_id in self._deciding:
             return False  # a decision on it is being carried out: that one is the decision
         self._deciding.add(merge_id)
         try:
+            await self._cut_off_first(merge_id, decision, said or {})
             return await self._decide_kept(merge_id, decision, said or {})
         finally:
             self._deciding.discard(merge_id)

@@ -446,7 +446,8 @@ class SpawnMixin:
         if copy is None or self._closing and not (copy.branch and self._held_for_lead(owner, copy)):
             return
         with contextlib.suppress(Exception):  # (kept as a kept copy there: `_into_project`)
-            said = await self._into_project(owner, copy, "cancelled", lambda: None)
+            ended = "interrupted" if self._closing else "cancelled"
+            said = await self._into_project(owner, copy, ended, lambda: None)
             if said:
                 self._koloni_line(child.cid, child.run_id, said)
 

@@ -198,9 +198,10 @@ def test_a_take_in_of_another_name_says_the_users_kept_cards_never_that_nothing_
 def test_after_a_crash_while_its_agent_worked_the_orchestrator_and_the_chat_hear_of_its_kept_card(
     make_client, wait_run, project_dir
 ):
-    """G56 (live): KOLONİ died while a Coder worked; at the next start its worktree was a kept card
+    """G56 (live): KOLONİ died while a Coder worked; at the next start its work was a kept card
     of the user's - and take_in said "nothing named Coder waits ... No work waits to be taken in
-    now", read_status "Cards: none.", and the chat said nothing of it."""
+    now", read_status "Cards: none.", and the chat said nothing of it. (Since 22 Dec 2026 only work
+    of no branch - here - or that cannot be read is such a card: `test_cut_off`.)"""
     from app.agent.merge import CLOSED_KEPT
     from app.agent.take_in_texts import USERS_CARD, USERS_TAKES
     from app.agent.waiting import NONE_WAITS
@@ -212,16 +213,10 @@ def test_after_a_crash_while_its_agent_worked_the_orchestrator_and_the_chat_hear
     )
     (coder,) = [a for a in snap["agents"] if a["name"] == "Coder"]
     root = client.app.state.settings.runtime_root
-    copy = copies.make_branch(project_dir, root, coder["id"], "coder-x")  # (at work: a crash)
+    copy = copies.make(project_dir, root, coder["id"])  # (at work, on no branch: a crash)
     with client.app.state.session_factory() as session:
         agent = session.get_one(Agent, coder["id"])
-        agent.copy = {
-            "state": "own",
-            "tree": str(copy.root),
-            "on_branch": copy.branch,
-            "start": list(copy.start),
-            "snapshot": copy.snapshot_sha,
-        }
+        agent.copy = {"state": "own", "tree": str(copy.root)}
         agent.status, agent.ended_at = "running", None
         session.commit()
     meanwhile(copy.root, "two", "TWO-agent")

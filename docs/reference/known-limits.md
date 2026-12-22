@@ -332,10 +332,12 @@ messages.
   you want it ([one key](../use/permissions.md#two-keys-for-a-push)).
 - A file in a folder named like a secret (`conf/.env/x.txt`) is committed on an agent's branch: only a
   file's own name is held back there.
-- After you merge a card whose worktree held a file named as a secret back, the worktree - in the
-  project's `.koloni/` folder, with that file in it, uncommitted - and its `koloni/…` branch stay:
-  nothing deletes them by itself, and the merged card only says where ("Its worktree is kept in …"),
-  with no **Discard** of its own.
+- After a card is merged whose worktree held a file back - one that holds a secret, a new one your project
+  has its own of, or a new one that could not be opened - the worktree (in the project's `.koloni/` folder,
+  with that file in it, uncommitted) and its `koloni/…` branch stay: nothing deletes them by itself, and
+  nothing looks at the file again. The merged card says where, and which files ("Its worktree is kept in …:
+  it holds what the merge did not take (made.txt)"; one that holds a secret is not named there), with no
+  **Discard** of its own: copy out what you want, then delete it with git.
 
 ## GitHub
 
