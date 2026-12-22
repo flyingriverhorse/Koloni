@@ -148,6 +148,19 @@ test('a CLI lead has a note and no Compact now: KOLONİ summarises it, or “com
   expect(within(resumes).queryByRole('button', { name: 'Compact now' })).toBeNull()
 })
 
+test('a CLI lead at work has neither: whether its session is kept cannot be told then', async () => {
+  const conv = convState({
+    runs: [run('r', 'running')],
+    agents: [agent('r', 'running', { provider_mode: 'native' })],
+  })
+  render(<RunStatus conv={conv} connection="open" />)
+  await userEvent.click(screen.getByRole('button', { name: 'context –' }))
+  const panel = screen.getByRole('dialog', { name: 'Each agent’s context' })
+  expect(within(panel).getByRole('listitem')).toHaveTextContent('Orchestrator')
+  expect(within(panel).queryByText(/KOLONİ summarises|compacts itself/)).toBeNull()
+  expect(within(panel).queryByRole('button', { name: 'Compact now' })).toBeNull()
+})
+
 test('a CLI lead run step by step says each step is sent a trimmed history, not that it compacts itself', async () => {
   const conv = convState({
     runs: [run('r', 'completed')],
