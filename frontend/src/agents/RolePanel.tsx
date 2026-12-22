@@ -1,5 +1,5 @@
 import { Check, X } from '@phosphor-icons/react'
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, type Ref, useEffect, useRef, useState } from 'react'
 import { errorText } from '../api/client'
 import {
   type Category,
@@ -62,6 +62,8 @@ interface Props {
   /** Its Knowledge tab (K-bilgi): the folder open now, its knowledge, what gives a role one, and the Knowledge page. */
   knowledge?: { projectId: string | null; actions?: KnowledgeActions; items?: KnowledgeItem[]; onOpen?: () => void }
   onClose: () => void
+  /** Its box, which takes the focus as it opens. */
+  panel?: Ref<HTMLElement>
 }
 
 function Row({ label, children, edit }: { label: string; children: ReactNode; edit?: () => void }) {
@@ -82,7 +84,7 @@ function Row({ label, children, edit }: { label: string; children: ReactNode; ed
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
-/** A role, opened from the chart: what it is, its rule, its instructions, tools and knowledge. Read first; Edit opens its form. */
+/** A role, opened from its card: what it is, its rule, its instructions, tools and knowledge. Read first; Edit opens its form. */
 export function RolePanel({
   role,
   categories,
@@ -99,6 +101,7 @@ export function RolePanel({
   providers = [],
   knowledge,
   onClose,
+  panel,
 }: Props) {
   const tabs = TABS.filter(one => one !== 'Knowledge' || knowledge)
   const [tab, setTab] = useState<Tab>(tabs.includes(first) ? first : 'Overview')
@@ -360,7 +363,18 @@ export function RolePanel({
   )
 
   return (
-    <aside className="role-panel" aria-label={`Role ${role.name}`}>
+    // Esc closes it, but not its form: what is typed in that goes by its Cancel alone.
+    <aside
+      ref={panel}
+      tabIndex={-1}
+      className="role-panel"
+      aria-label={`Role ${role.name}`}
+      onKeyDown={e => {
+        if (e.key !== 'Escape' || editing) return
+        e.stopPropagation()
+        onClose()
+      }}
+    >
       {head()}
       {/* The arrow keys go from tab to tab, the chosen one alone in the Tab order (the tabs pattern). */}
       <div

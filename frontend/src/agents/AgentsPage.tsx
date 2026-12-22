@@ -1,8 +1,9 @@
 import { type LoadModels } from '../models/ModelNameInput'
 import { FillTiers } from '../models/FillTiers'
 import { type LoadFacts } from '../models/levels'
-import { Plus } from '@phosphor-icons/react'
+import { Plus, X } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { errorText } from '../api/client'
 import {
   type Category,
@@ -21,7 +22,7 @@ import {
   type Tier,
 } from '../api/types'
 import { ORCHESTRATOR } from './agentStatus'
-import { drawn, kindName, lastLine } from './chart'
+import { drawn, kindName, lastLine, openerId } from './chart'
 import { ExpertForm, type KnowledgeActions } from './KnowledgeTab'
 import { type Part, type RoleChange, RolePanel } from './RolePanel'
 import { Avatar, type CategoryActions, RoleLibrary } from './RoleLibrary'
@@ -142,13 +143,16 @@ function foundOf(row: RoleModel | undefined, providers: Provider[]) {
 const NO_PROVIDERS: Provider[] = []
 const NO_CATEGORIES: Category[] = []
 
+/** The New role button. */
+const NEW_ROLE = 'agents-new-role'
+
 type Tab = 'roles' | 'history'
 const TABS: [Tab, string][] = [
   ['roles', 'Roles'],
   ['history', 'History'],
 ]
 
-/** The Orchestrator's strip, over the roles' column: it opens any role that is on, by its own judgement. */
+/** The Orchestrator's strip, over the roles: it opens any role that is on, by its own judgement. */
 function LeadStrip({
   lead,
   activity,
@@ -173,6 +177,7 @@ function LeadStrip({
         </span>
       </span>
       <button
+        id={openerId(lead.id)}
         type="button"
         className="btn btn-small"
         aria-label="Open the Lead"
@@ -186,8 +191,8 @@ function LeadStrip({
 }
 
 /**
- * The Agents page (slices 81b, 63b): Roles - the roles once, by category, on the left, the Orchestrator in the middle,
- * a role opened beside them; History - what they did.
+ * The Agents page (slices 81b, 63b): Roles - the Orchestrator, then each role once, a card in its category, across the
+ * page; a role opened beside them; History - what they did.
  */
 export function AgentsPage({
   roles,
@@ -216,10 +221,9 @@ export function AgentsPage({
   ...handlers
 }: Props) {
   const [selected, setSelected] = useState<string | null>(picked ?? null)
-  // A narrow window's library, open over the page.
-  const [drawer, setDrawer] = useState(false)
-  // (Closed, the focus goes back to the button that opened it.)
-  const drawerButton = useRef<HTMLButtonElement>(null)
+  // What is open beside the cards, a role or a new one's form. Opened, it takes the focus - in the page it comes after
+  // every card -; closed, the focus goes back to what opened it.
+  const beside = useRef<HTMLElement>(null)
   // A new role being made, and the kind of work it is added in; started blank, as an expert or as a copy of a role
   // (its id; '' until one is picked).
   const [adding, setAdding] = useState<{ kind: string } | null>(null)
@@ -344,21 +348,36 @@ export function AgentsPage({
       },
       knowledge,
     )
-    setAdding(null)
+    close()
   }
   const newRole = () => {
-    setAdding({ kind: 'build' })
-    setStart('blank')
-    setCopyId('')
-    setSelected(null)
+    flushSync(() => {
+      setAdding({ kind: 'build' })
+      setStart('blank')
+      setCopyId('')
+      setSelected(null)
+    })
+    beside.current?.focus()
   }
   const open = (id: string) => {
-    setSelected(id)
-    setAdding(null)
-    setDrawer(false)
+    flushSync(() => {
+      setSelected(id)
+      setAdding(null)
+    })
+    beside.current?.focus()
+    // (Narrower beside it, the cards take more rows: the open one may have moved out of sight.)
+    document.getElementById(openerId(id))?.scrollIntoView?.({ block: 'nearest' })
+  }
+  const close = () => {
+    flushSync(() => {
+      setAdding(null)
+      // (Not a role just made: it opens as the form closes.)
+      if (!adding) setSelected(null)
+    })
+    document.getElementById(adding ? NEW_ROLE : openerId(selected ?? ''))?.focus()
   }
 
-  /** The tab’s own: History, or Roles - the library and the Orchestrator. */
+  /** The tab’s own: History, or Roles - the Orchestrator and the roles. */
   const tabContent = () =>
     tab === 'history' ? (
       <HistoryTab
@@ -375,12 +394,19 @@ export function AgentsPage({
         }
       />
     ) : (
-      <>
+      <div className="agents-roles">
+        {lead && (
+          <LeadStrip lead={lead} activity={activity} chosen={current?.id === lead.id} onOpen={() => open(lead.id)} />
+        )}
+        <p className="agents-legend muted">
+          The Orchestrator opens the roles that are on, as its own judgement says. Switch a role off to keep it out; it
+          still opens where you name it in your message.
+        </p>
         <RoleLibrary
           roles={library}
           categories={categories}
           selected={current?.id ?? null}
-          onOpen={id => open(id)}
+          onOpen={open}
           onSwitch={(role, on) => act(onPatch?.(role.id, { enabled: on }))}
           onKind={(role, key) => {
             setSaid(null)
@@ -392,50 +418,22 @@ export function AgentsPage({
           }}
           actions={categoryActions}
           act={act}
-          open={drawer}
-          onClose={() => {
-            setDrawer(false)
-            drawerButton.current?.focus()
-          }}
         />
-        <div className="agents-teams">
-          {/* A narrow window's library, folded to this (slice 63b). */}
-          <button
-            ref={drawerButton}
-            type="button"
-            className="btn btn-small role-lib-toggle"
-            aria-expanded={drawer}
-            onClick={() => setDrawer(!drawer)}
-          >
-            Roles ▸ {library.length}
-          </button>
-          <div className="teams-board">
-            {lead && (
-              <LeadStrip
-                lead={lead}
-                activity={activity}
-                chosen={current?.id === lead.id}
-                onOpen={() => open(lead.id)}
-              />
-            )}
-            <p className="agents-legend muted">
-              The Orchestrator opens the roles that are on, as its own judgement says. Switch a role off to keep it out;
-              it still opens where you name it in your message.
-            </p>
-          </div>
-        </div>
-      </>
+      </div>
     )
 
   /** Beside them on Roles: a new role being made, or the role open. */
   const side = () =>
     tab !== 'roles' ? null : adding !== null ? (
-      <aside className="role-panel" aria-label="New role">
+      <aside ref={beside} tabIndex={-1} className="role-panel" aria-label="New role">
         <div className="role-panel-head">
           <div>
             <h2>New role</h2>
             <span className="muted">Agents in this role are opened by the Orchestrator.</span>
           </div>
+          <button type="button" className="icon-btn" aria-label="Close the new role" onClick={close}>
+            <X size={14} />
+          </button>
         </div>
         <div className="files-modes role-starts" role="group" aria-label="Start from">
           {(
@@ -471,19 +469,20 @@ export function AgentsPage({
         )}
         {start === 'expert' ? (
           <>
-            <ExpertForm providers={providers} onCreate={createExpert} onCancel={() => setAdding(null)} />
+            <ExpertForm providers={providers} onCreate={createExpert} onCancel={close} />
             <p className="muted role-expert-may">
               <b>It may:</b> read, ask, look up and learn its knowledge — its tiles, changed on its Tools tab.
             </p>
           </>
         ) : (
-          (start === 'blank' || copy) && editor(null)(undefined, () => setAdding(null))
+          (start === 'blank' || copy) && editor(null)(undefined, close)
         )}
       </aside>
     ) : (
       current && (
         <RolePanel
           key={current.id}
+          panel={beside}
           role={current}
           categories={categories}
           onNewCategory={categoryActions?.addCategory}
@@ -497,7 +496,7 @@ export function AgentsPage({
           runs={runs(current)}
           providers={providers}
           knowledge={{ projectId, actions: knowledgeActions, items: knowledgeItems, onOpen: onOpenKnowledge }}
-          onClose={() => setSelected(null)}
+          onClose={close}
         />
       )
     )
@@ -509,7 +508,7 @@ export function AgentsPage({
         <span className="muted">Who does the work: the roles the Orchestrator opens agents in</span>
         {tab === 'roles' && (
           <div className="page-head-right">
-            <button type="button" className="btn btn-primary btn-small" onClick={() => newRole()}>
+            <button id={NEW_ROLE} type="button" className="btn btn-primary btn-small" onClick={newRole}>
               <Plus size={13} />
               New role
             </button>
