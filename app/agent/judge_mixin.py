@@ -549,13 +549,7 @@ class JudgeMixin:
         # (a push of what the remote held already - "Everything up-to-date" - sent nothing; not
         # read so for a tag: its `at_remote` is the remote's BRANCH of the tag's name, never the
         # tag - a tag push the remote held already is listed all the same, on the refusing side)
-        sent = (push.get("sends") or push.get("tip")) if isinstance(push, dict) else None
-        if (
-            sent
-            and isinstance(push, dict)
-            and not push.get("tag")
-            and sent == push.get("at_remote")
-        ):
+        if isinstance(push, dict) and push_judge.held_already(push):
             return upstream
         if isinstance(pr, dict):
             branch = str(pr.get("branch") or "")

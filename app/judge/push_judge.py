@@ -1025,6 +1025,14 @@ def _ref_sha(root: Path, exe: str, ref: str) -> str:
         root,
         exe,
         *git.UNASKED,
+def held_already(push: dict) -> bool:
+    """Whether the remote held what a push sent already ("Everything up-to-date": nothing went), by
+    its record: its branch at that very commit as it was looked at. Never of a tag: `at_remote` is
+    the remote's BRANCH of that name."""
+    sent = push.get("sends") or push.get("tip")
+    return bool(sent) and not push.get("tag") and sent == push.get("at_remote")
+
+
         "rev-parse",
         "--verify",
         "-q",

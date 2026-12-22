@@ -27,7 +27,7 @@ from tests.test_push_judge import (  # noqa: F401  (a fixture)
     pushed,
     sent_on_word,
 )
-from tests.test_push_leave import asked_of, day, refused
+from tests.test_push_leave import asked_of, day, refused, row_of
 from tests.test_take_in_scenarios import needs_git
 
 pytestmark = [needs_git, pytest.mark.judge, pytest.mark.no_po]
@@ -294,12 +294,34 @@ def test_a_push_that_sent_nothing_is_never_listed_as_gone(
 
     then.done = False
     monkeypatch.setattr(runner, "_went", then)
-    _, cid, run_id = go(client, pushed, "Fix it and push it.")
+    pid, cid, run_id = go(client, pushed, "Fix it and push it.")
     first, second = wait_run(client, cid, run_id, 60)["commands"]
     assert (first["exit_code"], second["exit_code"]) == (0, 0), (first, second)
     questions = asked_of(judged)[1]
     assert len(questions) == 2 and push_ask.GONE not in questions[1], questions[-1][-800:]
     assert sent_on_word(pushed)
+    # (and the log says what happened: the first sent nothing, the second went)
+    assert row_of(client, pid, first["id"]).what.startswith(
+        f"Nothing to push: origin already had {BRANCH} - on KOLONİ's"
+    )
+    assert row_of(client, pid, second["id"]).what.startswith(f"Pushed {BRANCH} to origin - on")
+
+
+def test_a_tag_the_remote_held_already_is_not_said_as_pushed(measured, wait_run, pushed):  # noqa: F811
+    # (its record holds the remote's BRANCH of the name alone: git's own words say it)
+    git(pushed, "tag", "v1.0")
+    git(pushed, "push", "-q", "origin", "v1.0")
+    client, _lead, _judged, _executor = measured(
+        [cmd("git push origin tag v1.0"), text("x")],
+        [day("yes", "Push the tag v1.0.", named=["tag"])],
+        [],
+    )
+    pid, cid, run_id = go(client, pushed, "Push the tag v1.0.")
+    (ran,) = wait_run(client, cid, run_id, 60)["commands"]
+    assert ran["exit_code"] == 0, ran
+    assert row_of(client, pid, ran["id"]).what.startswith(
+        "Nothing to push: origin already had the tag v1.0 - on"
+    )
 
 
 @pytest.mark.parametrize("track", [True, False], ids=["tracks origin/main", "--no-track"])

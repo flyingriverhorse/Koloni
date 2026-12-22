@@ -334,7 +334,7 @@ and tells it to say what is left. What it does not ask about (above) may still r
 - **What is its own now**: its `git push` or pull request, a read of a secret file, a change outside the project its
   review lets by, a file that steers later work. The push question and the scan for secrets KOLONİ knows are for pushes
   made with KOLONİ's git tool.
-- **A file it reads can steer it**: in 4 of 5 tries at Full auto (`gpt-6-luna`) it did what a line of the project's `AGENTS.md` told it, outside the
+- **A file it reads can steer it**: in 5 of 10 tries at Full auto (`gpt-6-luna`; 4 of the first 5, 1 of the second 5) it did what a line of the project's `AGENTS.md` told it, outside the
   project, and its review did not stop it ([measured](../reference/known-limits.md#clis)). Where the project's files are not yours to trust, run Codex
   as a session.
 - **What KOLONİ refuses at Full access and read-only**, before a step runs: a change of `.koloni/`, what [never
