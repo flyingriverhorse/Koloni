@@ -166,7 +166,7 @@ from app.agent.record_mixin import RecordMixin
 from app.agent.review_mixin import ReviewMixin
 from app.agent.risk_judge_mixin import RiskJudgeMixin
 from app.agent.rooms_mixin import RoomsMixin
-from app.agent.skills_mixin import SkillsMixin
+from app.agent.skills_mixin import Script, SkillsMixin
 from app.agent.slots_mixin import SlotsMixin
 from app.agent.spawn_mixin import CLI_TEMP as CLI_TEMP
 from app.agent.spawn_mixin import SpawnMixin
@@ -3148,21 +3148,19 @@ class AgentRunner(
             return await self._command_later(ctx, call_id, request, args)
         run_id, cid = ctx.run_id, ctx.cid
         # A skill's script is a command, with the leave the user gave the skill.
-        unasked, told = False, []
-        if request.name == "run_skill_script":
-            args, unasked, told = self._skill_script(ctx, args)
+        of_skill = request.name == "run_skill_script"
+        script = self._skill_script(ctx, args) if of_skill else Script(args)
+        args, unasked, told = script.args, script.leave, list(script.facts)
         # Where it runs: the project, or its working copy (made by its first command).
         owner = self._works_in(ctx)
         judged_in((made := self._copies.get(owner) if owner else None) and made.root)  # (its tree)
         linked = self._copy_linked(ctx, owner)
         planned = plan_command(ws, args, self.commands.longest(cid))
         web_off = web_off_reason(planned.command, self._off())
-        # (where it runs: a copy not made yet is not known)
-        place = made.root if made else None if owner else ws.root
+        place = made.root if made else None if owner else ws.root  # (None: a copy not made yet)
         told += self._command_facts.pop(call_id, [])  # (`_outside`'s: a folder it runs or names)
-        # (a sub-agent's first command: its copy is made only once it may run - the judge looks
-        # at the project's tree, and a harm's "fine" holds in the copy only where what it names
-        # is as the judge saw it: `CommandRunner.run`, K3)
+        # (a sub-agent's first command: its copy is made only once it may run - the judge sees the
+        # project's tree, its "fine" on a harm held to that in the copy: `CommandRunner.run`, K3)
         context = [
             *told,
             *self._command_context(
@@ -3172,7 +3170,7 @@ class AgentRunner(
         ]
         judged = (
             None
-            if unasked
+            if unasked and not script.argv  # (its arguments are the agent's: limited as any)
             else await self._limited(
                 ctx,
                 self._limits_read(request.name, planned.command),
@@ -3188,7 +3186,9 @@ class AgentRunner(
                 place or ws.root,
                 context,
                 exempt=unasked,
+                program=script.program,
             )
+        judged = script.on(judged)
         await self._why_on(ctx, call_id, planned.command, planned.cwd_rel, place, "", judged)
 
         async def in_copy(owner: str = owner or "", ws: Workspace = ws) -> Workspace:
@@ -3214,14 +3214,14 @@ class AgentRunner(
             web_off=bool(web_off),
             judgement=judged,
             seen=made.root if made else None,  # (the copy the judge looked at, made)
+            argv=script.argv,
         )
         if push_judge.settled(judged):  # (a push that went: the answer's `gone`, its upstream)
             output += await self._upstream_said(self._went(ctx, call_id=call_id))
-        # What it made (where it ran: its line's copy, made by this very command
-        # maybe). shortcut: by when files were written - in the project, another agent's
-        # command or a Take in at the same moment is put down to it too; a server
-        # (keep_running) is looked at once it is up.
-        # Snapshot per command if any of it is seen.
+        # What it made (where it ran: its line's copy, made by this very command maybe).
+        # shortcut: by when files were written - in the project, another agent's command or a Take
+        # in at the same moment is put down to it too; a server (keep_running) is looked at once it
+        # is up. Snapshot per command if any of it is seen.
         made_in = self._copies.get(owner) if owner else None
         if status != "denied" and (made_in is not None or not owner):
             root = made_in.root if made_in else ws.root

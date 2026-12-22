@@ -10,7 +10,7 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Mapping, Sequence
 from pathlib import Path
 
 from app.executors.base import StartError
@@ -259,6 +259,23 @@ def command_env(passed: str | None = None) -> dict[str, str]:
     )
 
 
+def program_argv(argv: Sequence[str], path: str) -> list[str]:
+    """`argv` with its program (a bare name) found on `path` alone, as the shell would find it:
+    Windows' own search looks in KOLONİ's folder and the one it runs in first, where an agent may
+    have written one. StartError where it is not there, and where it is a batch file: cmd.exe would
+    read its arguments again, as a command line."""
+    folders = [one for one in path.split(os.pathsep) if os.path.isabs(one)]
+    found = next(filter(None, (shutil.which(os.path.join(one, argv[0])) for one in folders)), None)
+    if found is None:
+        raise StartError(f"{argv[0]} is not installed here (not on PATH)")
+    if found.lower().endswith((".bat", ".cmd")):
+        raise StartError(
+            f"{argv[0]} is a batch file here ({found}), which cannot be given arguments as they "
+            "are: run the script without args"
+        )
+    return [found, *argv[1:]]
+
+
 class HostExecutor:
     """Runs commands on this machine, in the folder given, as the app's own user.
     `pass_env`: the secret variables it is given all the same (a project's `pass_env`)."""
@@ -274,8 +291,10 @@ class HostExecutor:
         copy: Path | None = None,
         secrets: Mapping[str, str] | None = None,
         env: Mapping[str, str] | None = None,
+        argv: Sequence[str] | None = None,
     ) -> ProcessCommand:
-        """Start `command` in the shell, in the folder `cwd`; the running `ProcessCommand` back.
+        """Start `command` in the shell, in the folder `cwd` - or, where given, the program and
+        arguments it stands for (`argv`, `program_argv`), no shell; the running `ProcessCommand`.
         StartError where `cwd` is not a folder or the shell cannot be started. The command gets
         this machine's environment less what is held back (`command_env`), then `secrets` (the
         variables the user gave this turn on a card) and `env` (what KOLONİ sets besides; its
@@ -313,7 +332,7 @@ class HostExecutor:
                 # a hook of the one it finds (a branch's worktree is the user's own repository).
                 env.update(copies.git_env(copy, env))  # (its empty hooks folder made: OSError)
             process = await asyncio.create_subprocess_exec(
-                *shell_argv(command),
+                *(program_argv(argv, env.get("PATH", "")) if argv else shell_argv(command)),
                 cwd=cwd,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
@@ -330,7 +349,8 @@ class HostExecutor:
                 **SUSPENDED,
             )
         except OSError as exc:
-            raise StartError(f"could not start the shell: {exc.strerror or exc}") from None
+            what = argv[0] if argv else "the shell"
+            raise StartError(f"could not start {what}: {exc.strerror or exc}") from None
         return ProcessCommand(process, _job_for(process))
 
 

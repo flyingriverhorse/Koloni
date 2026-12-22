@@ -333,8 +333,8 @@ ADD_SKILL_SCHEMA = _fn(
 
 
 def skill_schemas(skills, run: bool) -> list[dict]:
-    """use_skill for an agent whose role has skills, and run_skill_script too where it may run
-    commands (`run`) and one of them has scripts; [] for an agent with no skills."""
+    """use_skill for an agent whose role has skills ([]: none), and run_skill_script where it may
+    run commands (`run`) and one of them has scripts."""
     if not skills:
         return []
     schemas = [
@@ -346,8 +346,7 @@ def skill_schemas(skills, run: bool) -> list[dict]:
                 "name": {"type": "string", "description": "The skill's name."},
                 "file": {
                     "type": "string",
-                    "description": "Optional: another file of the skill, by "
-                    "its path in it, to read in place of its SKILL.md.",
+                    "description": "Optional: another of its files, by its path in the skill.",
                 },
             },
             ["name"],
@@ -364,9 +363,11 @@ def skill_schemas(skills, run: bool) -> list[dict]:
                 f"its output and exit code. The scripts: {scripts}.",
                 {
                     "skill": {"type": "string", "description": "The skill's name."},
-                    "script": {
-                        "type": "string",
-                        "description": "Its path in the skill, e.g. scripts/check.py.",
+                    "script": {"type": "string", "description": "Its path in the skill."},
+                    "args": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Optional: its arguments, handed to it as they are.",
                     },
                 },
                 ["skill", "script"],
@@ -379,7 +380,7 @@ ASK_USER_SCHEMA = _fn(
     "ask_user",
     "Ask the user a question and wait for their answer. Use it when the request is "
     "ambiguous, when you need a decision only they can make, or before a step that is hard "
-    "to undo. Do not ask what you can find out yourself with the other tools.",
+    "to undo. Not for what you can find out yourself, and never for a secret: ask_secret.",
     {
         "question": {
             "type": "string",
@@ -677,19 +678,18 @@ def earlier_line(
 
 
 def message_schema(reachable, earlier=()) -> dict:
-    """The message_agent tool, listing the agents within reach: a `who_line` for each,
-    with what a message to it does (CAN). `earlier`: the agents of earlier turns of the
-    topic that can be gone on with (`earlier_line`); with none, nothing is said of them."""
-    listed = "\n".join(reachable)
-    before = "\n".join(earlier)
+    """The message_agent tool, listing the agents within reach: a `who_line` for each, with what a
+    message to it does (CAN). `earlier`: those of earlier turns that can be gone on with."""
+    listed, before = "\n".join(reachable), "\n".join(earlier)
     return _fn(
         "message_agent",
         "Send a message to another agent of this turn. One that has finished takes a turn on it "
         "in its own context and replies while you wait; one at work is handed it at its next "
         "step and acts on it there with all its tools - it replies by messaging you, if it "
-        "does. It remembers its own work, not yours, so say what it needs to know. An agent "
-        "you open later can be messaged, once it has finished, "
-        f"by the name spawn_agent returns. {MESSAGE_FOR}\n"
+        "does. Its report comes to you by itself when it is done: asking it how far it is stops it "
+        "and leaves its work half done. It remembers its own work, not yours, so say what it needs "
+        "to know. An agent you open later can be messaged, once it has finished, by the name "
+        f"spawn_agent returns. {MESSAGE_FOR}\n"
         + (
             f"Agents you can reach now:\n{listed}"
             if listed

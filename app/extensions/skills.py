@@ -7,8 +7,10 @@ beside it. It is read from a folder of this machine or listed from GitHub
 import hashlib
 import os
 import re
+import shlex
 import shutil
 import stat
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -553,11 +555,21 @@ def keep(found: Found, folder: Path) -> dict[str, str]:
     return {rel: hashlib.sha256(data).hexdigest() for rel, data in found.contents.items()}
 
 
-def script_line(folder: str, script: str) -> str:
+def script_line(folder: str, script: str, args: Sequence[str] = ()) -> str:
     """The command that runs a script of a kept skill: its runner and its full path, in quotes.
-    Its name is safe in a shell: `made` checks it."""
+    Its name is safe in a shell: `made` checks it. `args`, each quoted, are there to be read (the
+    record, the card, the judge): what runs with any is `script_argv`, no shell."""
     path = Path(folder, script)
-    return f'{RUNNERS[path.suffix.lower()]} "{path}"'
+    return " ".join([f'{RUNNERS[path.suffix.lower()]} "{path}"', *map(shlex.quote, args)])
+
+
+def script_argv(folder: str, script: str, args: Sequence[str]) -> list[str]:
+    """`script_line` as a program and its arguments, run with no shell between: an argument is
+    handed over as it is, whatever it holds.
+    shortcut: a .ps1 so started prints in the console's own code page (KOLONİ's shell asks for
+    UTF-8): letters past ASCII may be lost; set it in a wrapper if that is seen."""
+    path = Path(folder, script)
+    return [*RUNNERS[path.suffix.lower()].split(), str(path), *args]
 
 
 def unchanged(folder: str, hashes: dict[str, str]) -> bool:

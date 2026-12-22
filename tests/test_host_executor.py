@@ -1,16 +1,18 @@
 """The host executor against real processes."""
 
 import asyncio
+import json
 import os
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
 from app.executors import host
 from app.executors.base import StartError
-from app.executors.host import HostExecutor
+from app.executors.host import HostExecutor, program_argv
 
 pytestmark = pytest.mark.anyio
 
@@ -103,6 +105,41 @@ async def run(command: str, cwd, timeout: float = 20):
 
     output, code = await asyncio.wait_for(asyncio.gather(drain(), running.wait()), timeout)
     return output, code
+
+
+ODD = ["a b", 'say "hi"', "it's", "$HOME; echo no", "%PATH% & echo no", "", "ş", "back\\", "*"]
+
+
+async def test_a_program_is_handed_its_arguments_as_they_are_with_no_shell(tmp_path):
+    script = tmp_path / "args.py"
+    script.write_text("import json, sys; print(json.dumps(sys.argv[1:]))", encoding="utf-8")
+    name = Path(sys.executable)
+    env = {"PATH": str(name.parent)}
+    running = await HostExecutor().start(
+        "c1", "shown", tmp_path, env=env, argv=[name.name, str(script), *ODD]
+    )
+    output = "".join([chunk async for chunk in running])
+    assert await running.wait() == 0 and json.loads(output) == ODD, output
+
+
+def test_a_program_is_found_on_path_alone_and_a_batch_file_is_not_handed_arguments(
+    tmp_path, monkeypatch
+):
+    # (not in the folder it runs in, where an agent may have written one; cmd.exe would read a batch
+    # file's arguments again as a command line)
+    monkeypatch.chdir(tmp_path)
+    for name in ("tool", "tool.exe"):
+        (tmp_path / name).write_text("")
+        (tmp_path / name).chmod(0o755)
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    with pytest.raises(StartError, match="not on PATH"):
+        program_argv(["tool", "x"], os.pathsep.join([".", str(empty)]))
+    batch = empty / "shim.cmd"
+    batch.write_text("")
+    batch.chmod(0o755)
+    with pytest.raises(StartError, match="batch file"):
+        program_argv(["shim.cmd", "x"], str(empty))
 
 
 def alive(pid: int) -> bool:

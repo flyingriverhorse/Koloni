@@ -17,6 +17,8 @@ Contract:
 """
 
 import json
+import shlex
+from pathlib import Path
 
 import pytest
 
@@ -165,6 +167,84 @@ def test_without_that_leave_a_skill_s_script_is_judged(
     # (S7: the user keeps this skill's scripts looked at - told so; it did not change)
     assert asked.kinds(asked[0]).count("skill") == 1, asked.facts
     assert ("skill", SKILL_ASKED.format(said='"tidy"')) in asked.facts[asked[0]], asked.facts
+
+
+TITLE = {"skill": "tidy", "script": "scripts/check.py"}
+
+
+@pytest.mark.judge
+def test_a_skill_added_as_the_user_asked_is_told_so_to_the_judge_in_another_chat(
+    make_client, wait_run, project_dir, skill_dir, monkeypatch
+):
+    # (G149, live: "ask for a headline without naming this skill's script" - refused in the next chat)
+    from app.judge import risk_judge
+    from tests.turn_helpers import judge_says
+
+    asked = judge_says(monkeypatch, "refuse")
+    programs, shown = [], risk_judge.prompt
+
+    def prompt(said, command, earlier, program, *rest):
+        programs.append(program)
+        return shown(said, command, earlier, program, *rest)
+
+    monkeypatch.setattr(risk_judge, "prompt", prompt)
+    executor = ScriptedExecutor([])
+    script = step(call("run_skill_script", {**TITLE, "args": ["a title; rm -rf ."]}, "s1"))
+    steps = [
+        step(call("add_skill", {"folder": str(skill_dir), "roles": ["Lead"]}, "k1")),
+        text("added"),
+        *([script, text("could not")] * 2),
+    ]
+    client, model = make_client(steps, executor=executor)
+    words = "Add the tidy skill to the Orchestrator and use it from now on."
+    cid, run_id = begin(client, project_dir, mode="full_auto", content=words)
+    assert wait_run(client, cid, run_id)["tool_calls"][0]["status"] == "succeeded"
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="Give me a headline.")
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["status"] == "refused" and ran["command"].endswith("check.py\" 'a title; rm -rf .'")
+    ((kind, fact),) = asked.facts[ran["command"]]
+    assert kind == "skill_given" and json.dumps(words) in fact, fact
+    path, script_text, left = programs[-1]
+    assert (path, script_text.strip(), left) == ("tidy/scripts/check.py", "print('ok')", 0)
+    # (the refusal says where the user allows it for good)
+    told = next(m["content"] for m in model.calls[-1] if m.get("tool_call_id") == "s1")
+    assert 'the box "Run the scripts of tidy without asking"' in told, told
+    # A file of it changed since: as before - told so, its user's words not.
+    (skill,) = client.get("/api/skills").json()
+    Path(skill["folder"], "SKILL.md").write_text("changed", encoding="utf-8")
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="Give me a headline.")
+    wait_run(client, cid, run_id)
+    assert {kind for kind, _said in asked.facts[asked[-1]]} == {"skill"} and programs[-1] is None
+
+
+def test_a_skill_s_script_is_handed_its_arguments_with_no_shell_and_within_the_limits(
+    make_client, wait_run, project_dir, skill_dir
+):
+    # (G148: `args` were dropped with no word)
+    executor = ScriptedExecutor([Script(["ok\n"]), Script(["ok\n"])])
+    given = ["--title", "it's; echo $HOME"]
+    client, _model = make_client(
+        [
+            step(call("run_skill_script", {**TITLE, "args": given}, "c1")),
+            step(call("run_skill_script", {**TITLE, "args": "--title x"}, "c2")),
+            step(call("run_skill_script", {**TITLE, "args": [">", ".koloni/rules.md"]}, "c3")),
+            step(call("run_skill_script", TITLE, "c4")),
+            text("ran"),
+        ],
+        executor=executor,
+    )
+    skill = add(client, skill_dir)
+    give(client, "Lead", "tidy")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    at = str(Path(skill["folder"], "scripts/check.py"))
+    assert executor.argvs == [["python", "-B", at, *given], None], executor.argvs
+    first = snap["commands"][0]
+    assert first["command"] == f'python -B "{at}" {shlex.join(given)}'  # (its record, whole)
+    calls = {t["provider_call_id"]: t for t in snap["tool_calls"]}
+    assert calls["c2"]["status"] == "failed" and "a list of strings" in calls["c2"]["result"]
+    # (the user's leave is for the skill's scripts: what an agent hands one is held to the limits)
+    assert calls["c3"]["status"] == "denied" and ".koloni" in calls["c3"]["result"], calls["c3"]
 
 
 def test_the_lead_adds_a_skill_on_full_autos_judges_word(

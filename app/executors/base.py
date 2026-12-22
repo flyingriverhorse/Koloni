@@ -1,6 +1,6 @@
 """What the agent needs from a place that runs commands."""
 
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Mapping, Sequence
 from pathlib import Path
 from typing import Protocol
 
@@ -41,10 +41,12 @@ class Executor(Protocol):
         copy: Path | None = None,
         secrets: Mapping[str, str] | None = None,
         env: Mapping[str, str] | None = None,
+        argv: Sequence[str] | None = None,
     ) -> RunningCommand:
         """Start `command` as the command `command_id` in the folder `cwd`; StartError where it
         cannot be started. `copy`: the working copy the command runs in (`cwd` is inside it),
         when it runs for an agent that works in one and not in the project folder. `secrets`: the
         variables the user gave this turn on a card, by name, for its environment. `env`: what
-        KOLONİ sets in it besides - no secret (its test runs' processes)."""
+        KOLONİ sets in it besides - no secret (its test runs' processes). `argv`: the program and
+        its arguments `command` stands for: started so, with no shell."""
         ...
