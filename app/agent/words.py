@@ -271,7 +271,8 @@ CALL_LET_GO = (
 )
 CUT_TOLD = (
     "KOLONİ: {name} is not at work: your CLI stopped waiting for the call it was opened or sent on "
-    "with, so it ended with that call. Open it again if its work is still needed."
+    "with, so it ended with that call. What it had done before that, if anything, may wait on its "
+    "card. Open it again if its work is still needed."
 )
 # The Orchestrator's stop_agent, as the user's lines are chosen (`_you_stopped`).
 STOP_DONE = (
@@ -333,6 +334,10 @@ COMMAND_STOPPED = "Stopped with stop_command."
 # A word about an agent that hears nothing (its window's box), its note unread at the turn's end.
 TOLD_UNREAD = (
     "The Orchestrator did not read your word about {name} before this answer ended: {words}"
+)
+# ...and the note of how an agent ended whose call its CLI let go of (`_told_end`).
+END_UNREAD = (
+    "This answer ended before the Orchestrator read how {name} ended: see {name}'s own window."
 )
 # A word of the user's written into a CLI's turn (Send now, its window's box) that its CLI
 # showed no sign of taking before its turn ended - it may have read it, so it is not sent again.

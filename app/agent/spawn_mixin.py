@@ -1052,7 +1052,10 @@ class SpawnMixin:
         if started is not None:
             started()
         await self._place_then_told(child, told)
-        async with contextlib.nullcontext() if told is not None else self._handing_over(ctx):
+        async with (
+            self._kept_if_cut(ctx, child.agent_id) as came,
+            contextlib.nullcontext() if told is not None else self._handing_over(ctx),
+        ):
             # Until it is back its opener goes nowhere: a file the opener holds is not
             # one the sub-agent's work may come to hang on, by whatever way round. (An
             # opener that goes on is refused a file its sub-agent holds: `_claim`.)
@@ -1102,6 +1105,23 @@ class SpawnMixin:
             finally:
                 self.claims.returned(ctx.agent_id, child.agent_id)
                 let_go()
+            came.append(
+                self._see_through_said(ctx, child, status, error, report, found, left_out, looked)
+            )
+        return came[0]
+
+    def _see_through_said(
+        self: "AgentRunner",
+        ctx: Ctx,
+        child: Ctx,
+        status: str,
+        error: str | None,
+        report: str,
+        found: list[dict] | None,
+        left_out: str | None,
+        looked: str,
+    ) -> tuple[str, str]:
+        """`_see_through`'s result, once its work is over: what the call that opened it says."""
         # (A candidate of the user's /candidates: KOLONİ's measure - the last, its order.)
         looked += chat_candidates.after(self, child, status == "completed")
         counted = self._sign_of(child.agent_id)

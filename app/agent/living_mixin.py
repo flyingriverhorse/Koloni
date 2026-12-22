@@ -537,8 +537,9 @@ class LivingMixin:
             kept.update(self._secrets_given.get(one, {}))
 
     def _close_line(self: "AgentRunner", run_id: str, cid: str, child_id: str) -> None:
-        """The agents one that outlived its answer opened, still open on record when it ended
-        (cut with it), end with it: cancelled - interrupted as KOLONİ closes."""
+        """The agents one that ended opened, still open on record (cut with it), end with it:
+        cancelled - interrupted as KOLONİ closes. (Never at an answer's end: what an agent that
+        outlives it opened goes on with that one, till it ends itself.)"""
         with self._factory() as session:
             rows = session.execute(
                 select(Agent.id, Agent.parent_agent_id, Agent.status).where(Agent.run_id == run_id)
@@ -548,7 +549,7 @@ class LivingMixin:
             more = {one for one, parent, _s in rows if parent in more} - below
             below |= more
         for one, _parent, status in rows:
-            if one in below and status not in AGENT_TERMINAL and not self._lives_on(one):
+            if one in below and status not in AGENT_TERMINAL:
                 how = "interrupted" if self._closing else "cancelled"
                 self._set_agent(cid, one, status=how, ended_at=now())
 
