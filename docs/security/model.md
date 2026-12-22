@@ -284,6 +284,8 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   what meets one of its limits. It does **not** read a path, code or a sentence there: such a tool could open KOLONİ's data
   or change `.koloni` by a path it is handed, where the CLI's own check lets it. A sub-agent's task is not read, but its
   steps are, each as it comes.
+- **KOLONİ's browser in a CLI run Native is KOLONİ's to check.** It is given to all four (where the role has it): its
+  judged steps go to KOLONİ's judge at Full auto and to none at Full access, and KOLONİ's own address stays closed.
 - **The browser's own profile is not the project's files.** KOLONİ's browser keeps its profile - its
   cookies and saved logins - in the project's `.koloni/browser/` (a branch's worktree has its
   own; one an older KOLONİ left in `.koloni/tmp/browser/` is held the same). No agent's `read_file`,

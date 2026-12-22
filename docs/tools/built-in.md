@@ -48,6 +48,11 @@ run: web access is off on the Tools page …" ([What never runs](../use/permissi
 Codex run **Native** at Full auto: it is only told, and on Windows its commands reach the internet
 ([its own check](../use/permissions.md#codexs-own-check)).
 
+Every CLI run **Native** (Claude Code, Codex, Copilot, agy) is given KOLONİ's browser, **Diagram pictures** and `show`
+beside its own tools, by the same rules as any agent: only where its role has them and they are on (`show`: every agent
+of a chat with a folder). A screenshot comes back to it as a picture in the tool's answer. At Full auto a browser step
+KOLONİ asks about (a site marked **Ask first**, a form, a sign-in) goes to KOLONİ's judge, not to the CLI's own check.
+
 ## Every tool, by group
 
 Which tools an agent has is set per role, on the role's **Tools** tab on the Agents page. There they

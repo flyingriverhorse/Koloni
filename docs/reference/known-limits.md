@@ -123,6 +123,9 @@ messages.
   Windows alone, in short runs, Native at both levels and as a session. Not measured: what its check costs on your plan, Linux and
   macOS, a browser of its own, a long session, and whether its first words can come before KOLONİ knows it runs on its check
   (no tool can).
+- A CLI run **Native** is sent a screenshot of KOLONİ's browser in the tool's answer. That its model sees it was measured
+  for Claude Code and Copilot as a session, not Native, and not for Codex or agy: where it does not, it can save the
+  picture in the project (`browser_screenshot`'s `path`) and open it with its own tools.
 - Claude Code and agy run **Native** (and Copilot at Full access, or where it cannot sandbox its commands) have no
   sandbox of KOLONİ's: it can stop what they do only at their hook. What they write outside the project - a
   command's write to the Startup folder or a PowerShell profile too - their own check decides, and at

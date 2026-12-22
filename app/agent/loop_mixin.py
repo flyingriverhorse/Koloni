@@ -898,6 +898,14 @@ class LoopMixin:
             if one in said
         ]
 
+    def _result_images(self: "AgentRunner", call_id: str) -> list[dict]:
+        """The picture a CLI's call of KOLONİ's tool took, as its MCP result carries it; [] for
+        none."""
+        if (picture := self._in_result.pop(call_id, None)) is None:
+            return []
+        data = base64.b64encode(picture[1]).decode()
+        return [{"type": "image", "mimeType": picture[0], "data": data}]
+
     async def _session_loop(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo
     ) -> tuple[str, str | None]:
@@ -911,18 +919,7 @@ class LoopMixin:
             request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
             ((call_id, _payload),) = self._record_calls(ctx, transcript.take(), [request])
             status, output = await self._run_from_cli(ctx, call_id, request)
-            picture = self._in_result.pop(call_id, None)
-            images = (
-                []
-                if picture is None
-                else [
-                    {
-                        "type": "image",
-                        "mimeType": picture[0],
-                        "data": base64.b64encode(picture[1]).decode(),
-                    }
-                ]
-            )
+            images = self._result_images(call_id)
             # The CLI keeps its own loop: a note left for it rides on the next result,
             # and so does word that a fact it was given no longer stands - and what the user
             # said to it since (`steer`), once.

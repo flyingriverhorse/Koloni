@@ -56,7 +56,17 @@ from app.llm.model_native import (
     inside_name,
 )
 from app.llm.model_session import SessionResult
-from app.teams.roles import LEARN, LOOKUP, WEB, can_change_things, closed, list_roles, shown_name
+from app.teams.roles import (
+    BROWSER,
+    DIAGRAM,
+    LEARN,
+    LOOKUP,
+    WEB,
+    can_change_things,
+    closed,
+    list_roles,
+    shown_name,
+)
 from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, not_listed, reads_only
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 from app.workspace import Outside, Workspace, WorkspaceError, copies, opened
@@ -340,13 +350,17 @@ class NativeMixin:
         )
         # Read-only it reads and writes with KOLONİ's file tools too, over the bridge:
         # held to KOLONİ's rules where they run (`_ws`: its line's copy). One with no
-        # web tool of its own (Copilot) is given KOLONİ's, run as in a session (`_run_from_cli`).
+        # web tool of its own (Copilot) is given KOLONİ's, run as in a session (`_run_from_cli`);
+        # every one KOLONİ's browser, its drawer of diagrams and `show`.
         bridged = (
             COLLABORATION_TOOLS
             + tuple(READ_TOOLS | WRITE_TOOLS if ro and collaborates else ())
+            + ((*BROWSER, *DIAGRAM) if collaborates else ())
             + (WEB if collaborates and not getattr(ctx.model, "own_web", True) else ())
         )
-        offered = self._offered(ctx, [tool for tool in told.tools if tool in bridged], always=True)
+        given = [tool for tool in told.tools if tool in bridged]
+        show = collaborates and not ctx.answering  # (as a session's: `_session_loop`)
+        offered = self._offered(ctx, given, always=True, show=show)
         off = self._off()
         withheld = tuple(
             what
@@ -407,7 +421,7 @@ class NativeMixin:
         view, watch = await self._native_work_watch(ctx, root, copy, transcript, hold)
         watch.koloni = frozenset(schema["function"]["name"] for schema in offered)
 
-        async def call_tool(name: str, arguments: str) -> tuple[bool, str]:
+        async def call_tool(name: str, arguments: str) -> tuple:
             return await self._native_work_call(ctx, transcript, watch, view, hold, name, arguments)
 
         # Only an agent that cannot be asked counts as one nothing can be asked of - and
@@ -732,8 +746,9 @@ class NativeMixin:
         hold: "_Hold",
         name: str,
         arguments: str,
-    ) -> tuple[bool, str]:
-        """What the CLI asks KOLONİ for, answered as (whether it succeeded, text): which sub-agent
+    ) -> tuple:
+        """What the CLI asks KOLONİ for, answered as (whether it succeeded, text) - of a tool of
+        KOLONİ's with the picture it took, if any (`_result_images`): which sub-agent
         of its own calls KOLONİ next (`USED_INSIDE`); leave for a tool of its own (`approve`,
         answered by `_approve`); and any other call as one of KOLONİ's collaboration tools, run on
         the agent's record. While KOLONİ works for it the CLI does nothing of its own, so another
@@ -794,7 +809,7 @@ class NativeMixin:
             + self._no_longer_given(ctx)
             + self._heard_later.pop(ctx.agent_id, [])  # (KOLONİ's word to it: `_word_to`)
         )
-        return status == "succeeded", "\n\n".join([output, *notes])
+        return status == "succeeded", "\n\n".join([output, *notes]), self._result_images(call_id)
 
     def _native_work_door(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", door: Steer | None
