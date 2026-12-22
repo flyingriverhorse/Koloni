@@ -23,6 +23,11 @@ KOLONİ.
 : KOLONİ stopped because `KOLONI_HOST` names an address other than this machine. Use `127.0.0.1`
   (the default), `::1` or `localhost`, or run the Docker image.
 
+**"KOLONİ can take no more connections (its listening socket broke): it closes. Start it again."**
+: In KOLONİ's window and its log (`koloni.log`), on Windows. The system took away the socket KOLONİ
+  listens on, so no page could reach it any more. It ends its agents' work in order, as with Ctrl+C,
+  and exits with code 1. Start it again.
+
 **The port is already in use**
 : KOLONİ has no message of its own for this; the error comes from the system. Another KOLONİ (or
   another program) uses port 8790. Start KOLONİ on another port with `KOLONI_PORT`, and give it its
