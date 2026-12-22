@@ -39,6 +39,9 @@ from tests.test_native_agent import start
 from tests.test_outlive_scenarios import until_true
 from tests.test_send_now import now
 
+# (a provider's id, as its sign-in folder is named: `kept_sessions.FOLDER`)
+P1, P2 = "1" * 32, "2" * 32
+
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
 TID = "01a20e24-a85d-7a31-a32d-16a0e50a9fbe"  # (a uuid v7, as Codex named a thread live)
 SYSTEM = {"role": "system", "content": "You are the Lead."}
@@ -57,7 +60,7 @@ def usage(inputs: int, cached: int, outputs: int) -> dict:
 def codex(tmp_path):
     record, plan, starts = tmp_path / "record.json", tmp_path / "plan.json", tmp_path / "starts"
     runtime = tmp_path / "runtime"
-    own = runtime / "cli-homes" / "p1"  # (its provider's own sign-in folder: `limits.cli_home`)
+    own = runtime / "cli-homes" / P1  # (its provider's own sign-in folder: `limits.cli_home`)
 
     def make(script=({"say": "Done."},), home: Path | None = own, **more) -> CodexNativeClient:
         plan.write_text(
@@ -186,7 +189,7 @@ def test_another_level_folder_leave_model_or_sign_in_starts_a_new_thread(codex, 
     kept = run(codex(), tmp_path, FIRST)[0].session
     other = tmp_path / "other"
     other.mkdir()
-    cli = codex(home=tmp_path / "runtime" / "cli-homes" / "p2" if change == "home" else codex.home)
+    cli = codex(home=tmp_path / "runtime" / "cli-homes" / P2 if change == "home" else codex.home)
     if change == "model":
         cli._model = "gpt-6-sol"
     result, _ = run(
@@ -300,13 +303,13 @@ def test_a_turn_that_outran_kolonis_call_keeps_no_thread(codex, tmp_path, monkey
 
 def test_a_codex_thread_forgotten_is_its_rollout_in_a_koloni_folder_alone(tmp_path):
     runtime = tmp_path / "runtime"
-    home = runtime / "cli-homes" / "p1"
+    home = runtime / "cli-homes" / P1
     rollout = home / "sessions" / "2026" / "11" / "24" / f"rollout-x-{TID}.jsonl"
     other = rollout.with_name("rollout-x-01a20e24-0000-7000-8000-000000000001.jsonl")
     rollout.parent.mkdir(parents=True)
     for one in (rollout, other):
         one.write_text("{}\n", encoding="utf-8")
-    elsewhere = tmp_path / "elsewhere" / "cli-homes" / "p1"
+    elsewhere = tmp_path / "elsewhere" / "cli-homes" / P1
     outside = elsewhere / rollout.relative_to(home)
     outside.parent.mkdir(parents=True)
     outside.write_text("{}\n", encoding="utf-8")
@@ -321,14 +324,14 @@ def test_threads_no_agent_names_are_swept_in_codex_providers_folders_alone(tmp_p
     runtime = tmp_path / "runtime"
     homes = runtime / "cli-homes"
     day = Path("sessions") / "2026" / "11" / "24"
-    named = homes / "p1" / day / f"rollout-x-{TID}.jsonl"
-    stray = homes / "p1" / day / "rollout-x-01a20e24-0000-7000-8000-000000000002.jsonl"
+    named = homes / P1 / day / f"rollout-x-{TID}.jsonl"
+    stray = homes / P1 / day / "rollout-x-01a20e24-0000-7000-8000-000000000002.jsonl"
     claude = homes / "p9" / day / "rollout-x-01a20e24-0000-7000-8000-000000000003.jsonl"
     for one in (named, stray, claude):
         one.parent.mkdir(parents=True, exist_ok=True)
         one.write_text("{}\n", encoding="utf-8")
-    kept = [{"id": TID, "home": str(homes / "p1"), "cli": "codex"}, None, {"id": "x"}]
-    sweep_codex_threads(runtime, kept, ["p1", "..", "none"])
+    kept = [{"id": TID, "home": str(homes / P1), "cli": "codex"}, None, {"id": "x"}]
+    sweep_codex_threads(runtime, kept, [P1, "..", "none"])
     assert named.exists() and not stray.exists() and claude.exists()
 
 
@@ -336,19 +339,19 @@ def test_a_rollout_it_cannot_remove_never_stops_koloni_and_none_is_reached_throu
     tmp_path,
 ):
     runtime = tmp_path / "runtime"
-    home = runtime / "cli-homes" / "p1"
+    home = runtime / "cli-homes" / P1
     day = Path("2026") / "11" / "24"
     stuck = home / "sessions" / day / "rollout-x-01a20e24-0000-7000-8000-000000000004.jsonl"
     stuck.parent.mkdir(parents=True)
     stuck.write_text("{}\n", encoding="utf-8")
     stuck.chmod(stat.S_IREAD)  # (on Windows it cannot be removed so)
     try:
-        sweep_codex_threads(runtime, [], ["p1"])  # (never raises: KOLONİ starts all the same)
+        sweep_codex_threads(runtime, [], [P1])  # (never raises: KOLONİ starts all the same)
     finally:
         if stuck.exists():
             stuck.chmod(stat.S_IREAD | stat.S_IWRITE)
     # A link in a home's sessions to a folder outside it: nothing there is removed.
-    other = runtime / "cli-homes" / "p2"
+    other = runtime / "cli-homes" / P2
     other.mkdir()
     outside = tmp_path / "outside"
     victim = outside / day / f"rollout-x-{TID}.jsonl"
@@ -356,7 +359,7 @@ def test_a_rollout_it_cannot_remove_never_stops_koloni_and_none_is_reached_throu
     victim.write_text("{}\n", encoding="utf-8")
     link(other / "sessions", outside)
     try:
-        sweep_codex_threads(runtime, [], ["p2"])
+        sweep_codex_threads(runtime, [], [P2])
         forget_session({"id": TID, "home": str(other), "cli": "codex"}, runtime)
         assert victim.exists()
     finally:
@@ -388,7 +391,7 @@ def unlink(at: Path) -> None:
 def chat(settings_env, tmp_path, project_dir, wait_run):
     settings = load_settings(settings_env)
     record, plan = tmp_path / "record.json", tmp_path / "plan.json"
-    home = settings.runtime_root / "cli-homes" / "codex-own"
+    home = settings.runtime_root / "cli-homes" / P2
 
     def rescript(**more):
         told = {"record": str(record), "script": [{"say": "Done."}], "thread_id": TID}

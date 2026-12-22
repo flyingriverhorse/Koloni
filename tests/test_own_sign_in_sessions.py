@@ -33,6 +33,9 @@ from tests.test_session_resume import (
     users_home,  # noqa: F401  (a fixture)
 )
 
+# (a provider's id, as its sign-in folder is named: `kept_sessions.FOLDER`)
+P2 = "2" * 32
+
 WAYS = pytest.mark.parametrize(
     ("kind", "native"),
     [("claude", True), ("claude", False), ("codex", True), ("codex", False)],
@@ -158,6 +161,28 @@ def test_on_a_model_server_no_session_is_kept(stand):  # noqa: F811
         assert not cli.resumes and stand.client(own_tools, signed_in=False).resumes
 
 
+def test_cli_homes_that_is_a_link_to_the_users_home_reaches_nothing_of_theirs(tmp_path):
+    # (a FAKE home: `*/projects` of it is ~/.claude/projects)
+    user, runtime = tmp_path / "user", tmp_path / "runtime"
+    filed = user / ".claude" / "projects" / f"C--{'a' * 32}"
+    filed.mkdir(parents=True)
+    (user / ".codex" / "projects" / "x").mkdir(parents=True)
+    theirs = [filed / "s.jsonl", user / ".codex" / "projects" / "x" / f"{OTHER}.jsonl"]
+    for one in theirs:
+        one.write_text("{}", encoding="utf-8")
+    runtime.mkdir()
+    homes = runtime / "cli-homes"
+    link(homes, user)
+    try:
+        folder = homes / CLAUDE_SESSIONS / ("a" * 32)
+        folder.mkdir(parents=True)
+        drop_folder(folder, homes)
+        forget_session({"id": OTHER, "home": str(homes / ".codex"), "cli": "claude"}, runtime)
+        assert not folder.exists() and all(one.exists() for one in theirs)
+    finally:
+        unlink(homes)
+
+
 def test_nothing_that_removes_a_session_reaches_the_users_folder(tmp_path):
     runtime, home = tmp_path / "runtime", tmp_path / "user" / ".cli"
     homes, before = runtime / "cli-homes", users(home)
@@ -175,20 +200,20 @@ def test_nothing_that_removes_a_session_reaches_the_users_folder(tmp_path):
     # ... and a sign-in folder of KOLONİ's that is a link to it, or holds links into it.
     provider = "b" * 32
     link(homes / provider, home)
-    (homes / "p2").mkdir()
+    (homes / P2).mkdir()
     links = [homes / provider]
     for name in ("projects", "sessions", "file-history"):
-        link(homes / "p2" / name, home / name)
-        links.append(homes / "p2" / name)
+        link(homes / P2 / name, home / name)
+        links.append(homes / P2 / name)
     try:
-        for one in (provider, "p2"):
+        for one in (provider, P2):
             for cli in ("codex", "claude"):
                 forget_session({"id": OTHER, "home": str(homes / one), "cli": cli}, runtime)
-        sweep_codex_threads(runtime, [], [provider, "p2"])
+        sweep_codex_threads(runtime, [], [provider, P2])
         (home / "projects" / f"C--{folder.name}").mkdir()
         drop_folder(folder, homes)
         drop(homes / provider, homes)
-        drop(homes / "p2", homes)
+        drop(homes / P2, homes)
         assert files(home) == before and (home / "projects" / f"C--{folder.name}").is_dir()
         assert not folder.exists()
     finally:
