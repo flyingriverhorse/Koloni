@@ -338,9 +338,9 @@ class TakeInMixin(TakeInWaysMixin):
             self._set_agent(owner.cid, owner.agent_id, copy={**record, "tip": branch[1]["tip"]})
         state = branch[1] if branch else {}
         may = waiting.clause_of(files, copy.project, why, state)
-        facts = waiting.facts_line(  # (named by its card)
-            named, files, state.get("name"), may, state.get("conflicts"), waiting.stopped(state)
-        )
+        at = str(copy.root) if state.get("in_folder") else None
+        says = (named, files, state.get("name"), may, state.get("conflicts"))  # (named by its card)
+        facts = waiting.facts_line(*says, waiting.stopped(state), at)
         # (Where it began from the last commit, not the user's folder, as its card says: F11.)
         if branch and copy.from_head:
             facts += " " + FROM_HEAD_FACT.format(branch=copy.branch, why=copy.from_head)
@@ -377,7 +377,7 @@ class TakeInMixin(TakeInWaysMixin):
                 return await _landed(await to_its_end(self._refused_card(owner, copy, NO_START)))
             if ready == NOTHING_TO_MERGE:  # (looked at: nothing on it, nothing in its worktree)
                 self._drop_copy(owner.agent_id, "merged")
-                return await _landed(waiting.unopened(copy))
+                return await _landed(waiting.gone_but(copy))
             return await _landed(ready)
         files, state, why = ready
         cut = await _stopped_here()  # (a Stop during its finish: the card is kept, then it stops)
@@ -1272,6 +1272,7 @@ class TakeInMixin(TakeInWaysMixin):
                 may,
                 state.get("conflicts"),
                 waiting.stopped(state),
+                merge.kept_in if state.get("in_folder") else None,
             )
             lines.append(line)
         made = self._waiting_lists[ctx.run_id] = waiting.waiting_block(lines)

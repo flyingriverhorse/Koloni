@@ -82,6 +82,10 @@ WAITS_FACTS = (
 FILES_ONE = "1 file"
 FILES_MANY = "{n} files"
 ON_BRANCH = "on {branch}"
+# ...a refused card's, with nothing committed (`_refused_waits`).
+IN_FOLDER = "on {branch} (its files are not committed: they are in its folder, {folder})"
+# A Take in click on a card that came to wait on its branch as it was carried out (409).
+CARD_CHANGED = "the card changed, look at it again"
 ON_CARD = "on its card"  # (a card with no branch: made by a build before K3b-2)
 # The one clause, at every level, the turn the work began to wait and every later one (the owner,
 # 13 Dec 2026): taking it in is the Orchestrator's judgement, as in his own session - unless the

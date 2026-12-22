@@ -2045,14 +2045,14 @@ class AgentRunner(
         and on Discard, the folder is removed. False where nothing is decided: no such kept copy, a
         decision on it that is under way (the first is the decision), or Take in where the card has
         nothing to take or the copy is not read at all (no record says where its files are, or its
-        folder or tree is a link) - such a copy is only to discard. One with nothing to say what it
-        was made from is taken as its card showed it: against the project alone (`copies.kept`). A
-        waiting branch's Merge is its one step (`_merge_waiting`; `said`: whether the user clicked,
-        and their "Keep this branch") - `git.Refused`, with why, where it is not merged."""
+        folder or tree is a link) - such a copy is only to discard. One with no base is taken
+        against the project alone (`copies.kept`). A waiting branch's Merge is its one step
+        (`_merge_waiting`; `said`: the click, "Keep this branch"): `git.Refused` where refused."""
         if merge_id in self._deciding:
             return False  # a decision on it is being carried out: that one is the decision
         self._deciding.add(merge_id)
         try:
+            await self._cut_off_first(merge_id, decision)
             return await self._decide_kept(merge_id, decision, said or {})
         finally:
             self._deciding.discard(merge_id)

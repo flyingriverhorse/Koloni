@@ -24,8 +24,8 @@ from app.agent.merge import (
     closed_gone,
 )
 from app.agent.not_applied import gone_said
-from app.agent.take_in_texts import WORKTREE_STAYS
-from app.agent.waiting import gone_whole, paths_said
+from app.agent.take_in_texts import CARD_CHANGED, WORKTREE_STAYS
+from app.agent.waiting import counted, gone_whole, paths_said
 from app.db.models import Agent, Conversation, Merge, Message, Project, Run, ToolCall
 from app.git import pr_words
 from app.judge import masking
@@ -162,8 +162,14 @@ class StoryBranchMixin:
             ).tuples():
                 if not (merge.taken or {}).get("waits"):
                     by.setdefault(cid, []).append(merge.id)
+        two = asyncio.Semaphore(2)  # (chats at once: each settling runs git, as KOLONİ starts)
+
+        async def settled(cid: str, merge_ids: list[str]) -> None:
+            async with two:
+                await self._cut_off_settled(cid, merge_ids)
+
         for cid, merge_ids in by.items():
-            task = self._cut_off[cid] = asyncio.create_task(self._cut_off_settled(cid, merge_ids))
+            task = self._cut_off[cid] = asyncio.create_task(settled(cid, merge_ids))
             self._run_ending.add(task)
             task.add_done_callback(self._run_ending.discard)
 
@@ -171,6 +177,25 @@ class StoryBranchMixin:
         """The chat's work that KOLONİ's last end cut off is on its cards as it stays."""
         if (task := self._cut_off.get(cid)) is not None:
             await asyncio.shield(task)
+
+    async def _cut_off_first(self: "AgentRunner", merge_id: str, decision: str) -> None:
+        """Before a card is decided (`decide_kept`): its chat's cut off work is on its cards as it
+        stays. Refused for "approve" where the card came to wait on its branch meanwhile: what that
+        card says first (a secret by its name, a clash) was not shown."""
+
+        def look() -> tuple[str, bool] | None:
+            with self._factory() as session:
+                merge = session.get(Merge, merge_id)
+                if merge is None:
+                    return None
+                cid = session.get_one(Run, merge.run_id).conversation_id
+                return cid, bool((merge.taken or {}).get("waits"))
+
+        if (was := look()) is None:
+            return
+        await self.cut_off_over(was[0])
+        if decision == "approve" and look() != was:
+            raise git.Refused(CARD_CHANGED)
 
     async def _cut_off_settled(self: "AgentRunner", cid: str, merge_ids: list[str]) -> None:
         """`settle_cut_off`'s cards of one chat, each as a Stop leaves its agent's work
@@ -193,9 +218,10 @@ class StoryBranchMixin:
         """One agent's work a close or a crash cut off, put where a Stop puts it: the agent and its
         copy as they were at work, then `_into_project` (`_stopped_in_copy`'s step) - its branch
         committed and on its card, or refused as there. Not work of no branch, a worktree that is
-        not read by what it was made from, a card some files of were taken in, nor work of an agent
-        a secret was given to on a card: that secret's value went with the process, so nothing
-        could be held back for it."""
+        not read by what it was made from, a card some files of were taken in or whose files git
+        ignores, all of them (nothing to commit: its worktree would go), nor work of an agent a
+        secret was given to on a card: that secret's value went with the process, so nothing could
+        be held back for it."""
         found = await asyncio.to_thread(self._cut_off_copy, merge_id)
         if found is None or not self._held_for_lead(*found):
             return
@@ -241,6 +267,7 @@ class StoryBranchMixin:
                 root is None
                 or record is None
                 or any(one["state"] == "applied" for one in merge.files)
+                or (merge.files and not counted(merge.files))
                 or session.scalar(given.limit(1))
             ):
                 return None
@@ -319,6 +346,7 @@ class StoryBranchMixin:
             "secrets": secrets,
             "named": named,
             "config": copy.config_at,  # (git's settings as its work first began: `_pr_held`)
+            "in_folder": not files,  # (nothing of it committed: `waiting.place` says where it is)
         }
         self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)
         return self._kept_for_lead(owner, copy, why, (files, state))

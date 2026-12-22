@@ -92,8 +92,10 @@ work so far may be half done": tell the Orchestrator to go on, and it sends the 
 takes the work in or discards it. No agent starts again by itself. An agent cut off, or stopped, before it wrote
 anything leaves no card and no branch. What stays a [kept card](#taking-work-in) of yours - **Take in** or
 **Discard**: work on no branch (a copy from before 0.2.0, or in a project with no git), a worktree KOLONİ
-cannot read, and, after a crash, the work of an agent you gave a secret on a card: its value went with the
-process, so KOLONİ cannot look for it.
+cannot read, one that holds only files git ignores (there is nothing to commit: they are in its folder, which the
+card names, until you Discard it), and, after a crash, the work of an agent you gave a secret on a card: its value
+went with the process, so KOLONİ cannot look for it. **Take in** clicked while KOLONİ is still putting such work on its
+branch is not carried out - "the card changed, look at it again": the branch's card may name what the first did not.
 A branch's card is merged whole: to take one file of it, ask the Orchestrator - it uses git. To take merged
 work back out, ask it too: the git tool reverts its commit.
 An agent on a CLI run **Native** with its own tools - Claude Code, Codex, agy, and since 0.2.0 GitHub

@@ -790,7 +790,8 @@ row: reload it. Ctrl+K no longer lists the section; an old link to it opens Sett
 **Work a crash cut off is the Orchestrator's to take in too.** Where KOLONİ closed or died while an agent
 worked, the work is put on the agent's branch at the next start and waits on its card like a stopped agent's:
 **Merge** or **Discard** it, or tell the Orchestrator to go on. A kept card a crash of 0.2.0 left becomes such a card
-at the first start too - not one you took some files of already, nor one whose agent you gave a secret on a card.
+at the first start too - not one you took some files of already, one that holds only files git ignores, nor one whose agent you gave a
+secret on a card.
 An agent cut off with nothing written leaves no `koloni/` branch any more; one left before the upgrade stays:
 delete it with git.
 

@@ -3,14 +3,18 @@ Stop leaves it (0.2.1, live 22 Dec 2026): on the agent's branch, on a card the O
 in, send its agent on from or discard. Until then a killed KOLONİ's work was a kept card of the
 user's alone, and "go on" ended with nothing in the project."""
 
+import asyncio
 import os
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from app.agent.take_in_texts import DISCARDED, USERS_CARD, USERS_TAKES, WAITS
+from app.agent import AgentRunner
+from app.agent.take_in_texts import CARD_CHANGED, DISCARDED, USERS_CARD, USERS_TAKES, WAITS
 from app.agent.waiting import CUT_OFF_FACT
-from tests.conftest import Gate
+from tests.conftest import Gate, scaled
 from tests.test_chat_flow import text
 from tests.test_hidden_secret_scenarios import ask, asked, give
 from tests.test_parallel import until
@@ -53,6 +57,12 @@ def cut_off(make_client, project_dir):
 
     ended.starts = starts
     return ended
+
+
+def tree_of(client, cid, project_dir):
+    """The Coder's worktree."""
+    (coder,) = snap_of(client, cid)["agents"][1:]
+    return next((project_dir / ".koloni" / "worktrees").glob(f"*/{coder['id']}/tree"))
 
 
 def cards(client, cid):
@@ -171,15 +181,84 @@ def test_an_agent_with_nothing_written_leaves_no_card_and_no_branch(
 
 
 @ENDS
-def test_with_nothing_but_what_git_ignores_written_its_card_is_closed(cut_off, project_dir, end):
-    """As on a Stop: nothing of it is to merge."""
+def test_with_nothing_but_what_git_ignores_written_its_files_stay_on_the_users_card(
+    cut_off, project_dir, end
+):
+    """Nothing of it can be committed: its folder is all there is of it, the user's to look at."""
     (project_dir / ".gitignore").write_text("*.log\n")
     write = call("write_file", {"path": "made.log", "content": "x\n"}, "w")
     client, cid = cut_off(step(write))
-    client, _model = cut_off.starts(client, end)
-    until(client, cid, lambda s: not [m for m in s["merges"] if m["status"] == "kept"])
-    assert branches(project_dir) == "" and worktrees(project_dir) == 1
-    assert not said(client, cid, "KOLONİ closed") and not said(client, cid, "Take in or Discard")
+    tree = tree_of(client, cid, project_dir)
+    for _start in range(2):
+        client, _model = cut_off.starts(client, end)
+        until(client, cid, lambda s: any("KOLONİ closed" in m["content"] for m in s["messages"]))
+        (card,) = cards(client, cid)
+        assert not (card["taken"] or {}).get("waits")
+        assert (tree / "made.log").read_text() == "x\n"
+    assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
+    assert not tree.exists()
+
+
+def held_settling(monkeypatch):
+    """The settling of what was cut off held until `.set()`: as slow as a big project's is."""
+    go, real = threading.Event(), AgentRunner._cut_off_one
+
+    async def slow(self, merge_id):
+        while not go.is_set():
+            await asyncio.sleep(0.02)
+        return await real(self, merge_id)
+
+    monkeypatch.setattr(AgentRunner, "_cut_off_one", slow)
+    return go
+
+
+def clicked(client, card, decision, go):
+    """A click on a card made before its work was settled, answered once it is (`go`)."""
+    with ThreadPoolExecutor(1) as pool:
+        answer = pool.submit(client.post, f"/api/merges/{card['id']}/{decision}")
+        runner = client.app.state.runner
+        end = time.monotonic() + scaled(10)
+        while card["id"] not in runner._deciding and time.monotonic() < end:
+            time.sleep(0.02)
+        assert card["id"] in runner._deciding and not answer.done()
+        go.set()
+        return answer.result(timeout=scaled(60))
+
+
+def test_take_in_clicked_before_it_was_on_its_branch_is_asked_again(
+    cut_off, project_dir, monkeypatch
+):
+    """(Review: a `.env` its branch card names first went into main's history on such a click.)"""
+    env = call("write_file", {"path": ".env", "content": "TOKEN=abc123456789\n"}, "w")
+    client, cid = cut_off(step(TWO, env))
+    head = git(project_dir, "rev-parse", "HEAD")
+    go = held_settling(monkeypatch)
+    client, _model = cut_off.starts(client, "killed")
+    (card,) = cards(client, cid)
+    answer = clicked(client, card, "approve", go)
+    assert (answer.status_code, answer.json()["detail"]) == (409, CARD_CHANGED)
+    assert git(project_dir, "rev-parse", "HEAD") == head and line(project_dir) == "two"
+    assert settled(client, cid)["id"] == card["id"]
+
+
+def test_discard_clicked_before_it_was_on_its_branch_is_carried_out(
+    cut_off, project_dir, monkeypatch
+):
+    client, cid = cut_off(step(TWO))
+    go = held_settling(monkeypatch)
+    client, _model = cut_off.starts(client, "killed")
+    (card,) = cards(client, cid)
+    assert clicked(client, card, "reject", go).status_code == 200
+    assert not cards(client, cid) and line(project_dir) == "two"
+
+
+def test_an_empty_branch_checked_out_elsewhere_stays(cut_off, project_dir, tmp_path):
+    client, cid = cut_off(step(call("run_command", {"command": "git status"}, "c")))
+    name = branches(project_dir).strip("+* \n")
+    git(project_dir, "worktree", "add", "-q", "--force", str(tmp_path / "mine"), name)
+    client, _model = cut_off.starts(client, "killed")
+    assert name in branches(project_dir) and worktrees(project_dir) == 2
+    assert git(tmp_path / "mine", "rev-parse", "HEAD") == git(project_dir, "rev-parse", name)
 
 
 def test_a_branch_with_its_agents_own_commit_is_never_taken_as_empty(cut_off, project_dir):
@@ -294,6 +373,8 @@ def test_a_refused_commit_is_the_users_card_as_on_a_stop(cut_off, project_dir, w
     client, model = cut_off.starts(client, "killed", [take(), text("it waits")])
     again(client, cid, "take it in", wait_run)
     assert "could not be committed" in result_of(model, "t"), result_of(model, "t")
+    (told,) = said(client, cid, "its files are not committed: they are in its folder, ")
+    assert "0 files on koloni/" in told
     assert (tree / "lines.txt").exists() and line(project_dir) == "two"
 
 

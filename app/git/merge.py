@@ -947,7 +947,8 @@ def drop_branch(
     at: str | None = None,
 ) -> None:
     """A branch's worktree folder is gone: git's record of it goes, and the branch - `at`: only
-    while it is still at that commit, in one step (`update-ref -d <ref> <at>`); else only where
+    while it is still at that commit, in one step (`update-ref -d <ref> <at>`), and no other
+    worktree has it checked out (it would stand on no branch); else only where
     it is merged, but for `force` (the user turned it down); never where the user said `keep`
     ("Keep this branch after merging"). Never a branch not KOLONİ's own
     (`BRANCH_PREFIX`), and git's record only once the folder is gone: its files are deleted by
@@ -966,6 +967,12 @@ def drop_branch(
         if keep:
             return
         if at:  # (compare and delete: a commit made on it since keeps it)
+            listed = core._said_or_refused(project, git, None, "worktree", "list", "--porcelain")
+            own = os.path.normcase(os.path.realpath(tree))
+            for one in core._worktrees(listed.decode("utf-8", "surrogateescape")):
+                there = os.path.normcase(os.path.realpath(one["path"]))
+                if one["branch"] == branch and there != own:
+                    raise core.Refused(f"{branch} is checked out in {one['path']}")
             code, out, said = core._in(
                 project, git, *hooks, "update-ref", "-d", f"refs/heads/{branch}", at
             )

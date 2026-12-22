@@ -28,6 +28,7 @@ from app.agent.take_in_texts import (
     COMMIT_UNSEEN,
     FILES_MANY,
     FILES_ONE,
+    IN_FOLDER,
     IN_THE_WAY,
     IN_THE_WAY_BOTH,
     IN_THE_WAY_MIXED,
@@ -54,6 +55,7 @@ from app.agent.take_in_texts import (
     WAITING_LINE,
     WAITS_FACTS,
     WAITS_FOR_USER,
+    WORKTREE_STAYS,
 )
 from app.agent.words import AGENT_TERMINAL, SECRET_IN_COPY, SECRET_NOT_SHOWN
 from app.db.models import Agent, FileChange, Merge, Run
@@ -139,7 +141,10 @@ def files_said(files: list[dict]) -> str:
     return FILES_ONE if n == 1 else FILES_MANY.format(n=n)
 
 
-def place(branch: str | None) -> str:
+def place(branch: str | None, folder: str | None = None) -> str:
+    """Where work waits; `folder`: its worktree, where nothing of it is committed."""
+    if branch and folder:
+        return IN_FOLDER.format(branch=branch, folder=masking.masked(folder))
     return ON_BRANCH.format(branch=branch) if branch else ON_CARD
 
 
@@ -225,6 +230,15 @@ def newer_than(session, cid: str, key: str, done: Merge, at: tuple) -> bool:
     return any(made > since and name.casefold() == key for made, name in kept) or bool(
         _busy(session, key, at)
     )
+
+
+def gone_but(copy: copies.Copy) -> str:
+    """`unopened` of a worktree that went with nothing to merge, and where it stays: such a folder
+    cannot be deleted."""
+    if not copy.unread or not copy.root.exists():
+        return unopened(copy)
+    folder = masking.masked(str(copy.root))
+    return f"{unopened(copy)} {WORKTREE_STAYS.format(folder=folder)}."
 
 
 def unopened(copy: copies.Copy) -> str:
@@ -628,13 +642,15 @@ def facts_line(
     may: str,
     clash: list[str] | None = None,
     stopped_said: str = "",
+    folder: str | None = None,
 ):
-    """`WAITS_FACTS`: under the agent's report, where its work waits. `clash`: of a branch, the
-    files git does not put together with the project's; `stopped_said`: `stopped`'s words."""
+    """`WAITS_FACTS`: under the agent's report, where its work waits (`folder`: as `place`'s).
+    `clash`: of a branch, the files git does not put together with the project's; `stopped_said`:
+    `stopped`'s words."""
     return WAITS_FACTS.format(
         name=name,
         files=files_said(files),
-        place=place(branch),
+        place=place(branch, folder),
         clashes=clashes_said(files, branch, clash),
         stopped=stopped_said,
         may=may,
@@ -649,16 +665,17 @@ def waiting_line(
     may: str,
     clash: list[str] | None = None,
     stopped_said: str = "",
+    folder: str | None = None,
 ) -> str:
     """`WAITING_LINE`: a piece of an earlier turn, in the list each turn's instructions hold
-    (`clash`, `stopped_said`: as `facts_line`'s)."""
+    (`clash`, `stopped_said`, `folder`: as `facts_line`'s)."""
     first = masking.masked(" ".join((task or "").split()))
     task = first if len(first) <= TASK_MOST else first[: TASK_MOST - 1] + "…"
     return WAITING_LINE.format(
         name=name,
         task=task or "its task",
         files=files_said(files),
-        place=place(branch),
+        place=place(branch, folder),
         clashes=clashes_said(files, branch, clash),
         stopped=stopped_said,
         may=may,

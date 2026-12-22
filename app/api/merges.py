@@ -54,7 +54,7 @@ async def _decide_kept(
         done = await request.app.state.runner.decide_kept(
             merge.id, decision, {**(said or {}), "click": True}
         )
-    except git.Refused as exc:  # (a waiting branch not merged, and why)
+    except git.Refused as exc:  # (a waiting branch not merged, or a card that changed: why)
         raise HTTPException(409, str(exc)) from None
     if not done:
         raise HTTPException(409, "nothing of these changes can be decided like this")
@@ -73,10 +73,6 @@ async def _decide(
     the card is no longer waiting for a decision. Where the card was a comparison's side, 409:
     choose there. A card from before 0.2.0 that is still "pending" is no longer waited for: 409."""
     merge = _to_decide(session, merge_id, decision)
-    # (Work a restart cut off is being put on its branch: the click is on the card it ends on.)
-    cid = session.get_one(Run, merge.run_id).conversation_id
-    await request.app.state.runner.cut_off_over(cid)
-    session.refresh(merge)
     card = {one["path"]: one for one in merge.files}
     # What the card the user said yes to showed; of a Take in that shows no files, what
     # the card was last shown with.
