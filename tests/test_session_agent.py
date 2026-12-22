@@ -12,7 +12,9 @@ from alembic import command
 
 from app.agent.words import UNFINISHED
 from app.config import load_settings
+from app.db.models import Provider
 from app.llm.model_session import ClaudeSessionClient
+from app.llm.providers import mode_of, start_level
 from app.main import create_app
 from app.teams.roles import BROWSER
 from tests.conftest import Gate, scaled
@@ -562,6 +564,11 @@ def test_each_kind_runs_the_way_it_safely_can(client):
     leveled = {"options": {**copilot["options"], "level": "full_auto"}}
     kept = client.patch(f"/api/providers/{copilot['id']}", json=leveled).json()
     assert kept["options"] == leveled["options"] and kept["mode"] == "native"
+    # A new chat starts at it; a saved row that names no way stays a session.
+    row = Provider(kind="copilot_cli", mode="native", options={"level": "full_access"})
+    assert start_level(row) == "full_access"
+    row.mode = None
+    assert (mode_of(row), start_level(row)) == ("session", None)
 
     # On a model server of the user's too (0.1.10: Codex step by step is cut, and refused).
     def local(**body):  # (an address is set from the app's own page only)
@@ -588,7 +595,6 @@ def test_each_kind_runs_the_way_it_safely_can(client):
 
 
 def test_the_right_client_is_built_for_kind_and_mode(settings):
-    from app.db.models import Provider
     from app.llm.model_cli import ClaudeCliClient
     from app.llm.model_native import CodexSessionClient
     from app.llm.model_session import ClaudeSessionClient as Session

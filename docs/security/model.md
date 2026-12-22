@@ -255,8 +255,8 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   the sandbox in 1 of 6 tries. Inside the sandbox nobody looks, and it **can read what your account can: your key
   folders, secret files and KOLONİ's own data folder** with its keys - Codex is told not to open KOLONİ's, and nothing
   holds it to that. At Full access it has no sandbox and no review, but it asks KOLONİ before its commands and patches,
-  and KOLONİ refuses what reaches its own data, a change of its code, a stop of KOLONİ and what the role or the working
-  copy does not allow: **KOLONİ sees more of a native Codex at Full access than at Full auto**. (A command an allow
+  and KOLONİ refuses what reaches its own data, a change of its code, a stop of KOLONİ, what the role may not do and a
+  file its patches name outside its working copy (not a command that names one): **KOLONİ sees more of a native Codex at Full access than at Full auto**. (A command an allow
   rule of Codex's own covers, or a plain read it counts as safe, may run unasked.) A role that only reads runs in Codex's read-only sandbox at both levels,
   and KOLONİ lets no command out of it ([its own check](../use/permissions.md#codexs-own-check)). For KOLONİ's judge, run
   it as a session.

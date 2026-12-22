@@ -66,8 +66,9 @@ look at the [security model](../security/model.md#the-short-version) before you 
 asks KOLONİ before its own tools: KOLONİ's judge does not look at them and no card asks you. In a Full auto chat Claude
 Code runs in its auto mode - a check by a model of Claude's, no wall -, in a Full access chat with no check. What asked
 on a card before (a secret file, a path outside the project, a file that steers agents, its own settings) is its own
-check's to decide, and so is its own `git push`, which KOLONİ refused before. KOLONİ still records its tools and keeps
-its own data, a role's tools and the working copies. If you want KOLONİ's judge to look, set **How it runs** to
+check's to decide, and so is its own `git push`, which KOLONİ refused before. KOLONİ still records its tools and refuses
+what reaches its own data, what the role may not do, and a file its file tools name outside the working copy (a command
+is its own check's). If you want KOLONİ's judge to look, set **How it runs** to
 **One session per agent**. Where auto mode is not on offer (an older Claude Code, your plan, a model server
 of your own), a native run stops and says so ([its own check](../use/permissions.md#claude-codes-own-check)).
 

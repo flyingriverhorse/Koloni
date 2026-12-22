@@ -17,6 +17,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from app.llm import own_check
 from app.llm.copilot_own import PROTOCOL
 from app.llm.model_agy import BRIDGE_FROM
 from app.llm.model_cli import _dict
@@ -25,7 +26,7 @@ from app.stops import to_its_end
 
 log = logging.getLogger(__name__)
 # Of a Copilot that is stopped where it is run Native (`copilot_own.Running.speaks`).
-NOT_NATIVE = "it does not run Native here - update it, or run it as a session"
+NOT_NATIVE = f"it does not run Native here - update it, or {own_check.AS_SESSION}"
 
 SURFACE = json.loads(Path(__file__).with_name("cli_surface.json").read_text(encoding="utf-8"))
 # The CLIs with a version to judge (`note`).
