@@ -369,8 +369,8 @@ Where it cannot be done exactly, nothing of that file is staged and it says why 
 - placing its lines exactly would take too long in a file this repetitive - over 15 seconds, where nearly every
   line repeats (a look at such a file took one and a half minutes before);
 - it wrote the file over 50 times since its last commit: too many writes to follow one by one;
-- which of its writes git holds already cannot be told: it holds a part of one (`git add -p`), or lines equal to
-  theirs, or they were committed and taken out again (`git revert`);
+- which of its writes git holds already cannot be told: a commit since holds a part of one (`git add -p`), or one
+  changed again, or changes of others with lines like its own; or over 50 commits changed the file since;
 - KOLONİ keeps only digests of a write there, or a write of its deleted it;
 - a write KOLONİ recorded by watching the folder while a CLI Orchestrator worked, where it is not exactly what the
   CLI said it wrote (a command of its changed the file, or you saved it at the same moment: what KOLONİ saw change

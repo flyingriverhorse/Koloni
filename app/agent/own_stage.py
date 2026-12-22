@@ -3,7 +3,7 @@ G114): live, a cheap model asked to commit only its own lines of a file that hel
 unfinished block too wrote a patch by hand twice ("corrupt patch at line 17"), and the job stayed
 half done. KOLONİ has what that takes - the text of each of its writes (`FileChange`) - so it builds
 the content itself, mechanically: the file as the index holds it with the chat's own writes it does
-not hold yet (`_since`, `_own_left`) replayed on it (`_applied`: each changed run of lines where it
+not hold yet (`_since`, `_in_head`) replayed on it (`_applied`: each changed run of lines where it
 stands there unchanged), and writes that to the index alone (`git hash-object`, `git update-index`:
 exact bytes on stdin, no shell, none of the repository's hooks or filters). The file in the folder
 is not touched: the rest of its changes stays there, uncommitted.
@@ -24,7 +24,6 @@ import time
 from array import array
 from bisect import bisect_left, bisect_right
 from collections import Counter
-from collections.abc import Collection
 from contextvars import ContextVar
 from itertools import accumulate
 from pathlib import Path
@@ -51,6 +50,7 @@ MOST_COUNTED = 10**6
 # thread a stopped answer cannot stop. Past it the file is refused, `WHY_SLOW`.)
 MOST_SECONDS = 15.0
 MOST_WRITES = 50  # (writes followed since HEAD, each a whole replay: past it, `WHY_WRITES`)
+MOST_COMMITS = 50  # (commits of the file since its first write there, walked: past it, `WHY_HELD`)
 _UNTIL: ContextVar[float] = ContextVar("own_stage_until", default=float("inf"))
 # Why a file's own changes were not staged alone - after "{path}: nothing of it was staged - ".
 WHY_STAGED = "it is staged already: unstage it first (the git tool), then stage your own changes"
@@ -111,8 +111,8 @@ WHY_WRITES = (
     f"over {MOST_WRITES} writes of yours there since its last commit: too many to follow one by one"
 )
 WHY_HELD = (
-    "which of your writes there git holds already cannot be told: it holds a part of one, or lines "
-    "equal to theirs, or they were committed and taken out again"
+    "which of your writes there git holds already cannot be told: a commit since holds a part of "
+    "one, or one changed again, or others' changes with lines like yours"
 )
 WHY_NONE = "no change of yours is left in it beyond what git holds already"
 WHY_UNWRITTEN = (
@@ -880,9 +880,9 @@ def built(root: Path, path: str, rows: list[tuple]) -> tuple[bytes, str, str] | 
     index, now = read
     rows, exact = _since(root, path, rows)
     why = _refused(rows)
-    # (some may be committed, the user's lines in the file all the while: told below)
-    most, held = (0, []) if exact else _commits(root, exe, path, rows)
-    if why and not (most and all(_kept(row) for row in rows)):
+    # (some may be committed, the user's lines in the file all the while: told by its commits)
+    held = [] if exact else _commits(root, exe, path, rows)
+    if why and not (held != [] and all(_kept(row) for row in rows)):
         return why
     writes = [(row[3] or "", "" if row[0] == "delete" else row[4]) for row in rows]
     # (each text in the form git stages it in: its line ends as git turns them - asked of git)
@@ -902,8 +902,11 @@ def built(root: Path, path: str, rows: list[tuple]) -> tuple[bytes, str, str] | 
     beside: list[int] = []
     until = _UNTIL.set(time.monotonic() + MOST_SECONDS)
     try:
-        held = [form(one).splitlines(True) for one in held]
-        target = _own_left(rows, was, there, lines, (most, held), beside)
+        past = [(at, *(form(one).splitlines(True) for one in texts)) for at, *texts in held or []]
+        cut = None if held is None else _in_head(lines, _when(rows), past)
+        if cut is None:
+            return WHY_WATCHED if any(row[5] == "cli" for row in rows) else WHY_HELD
+        target = _refused(rows[cut:]) or _own(was, there, lines[cut:], beside)
         if isinstance(target, str):
             return target
         if target == was:
@@ -922,121 +925,89 @@ def built(root: Path, path: str, rows: list[tuple]) -> tuple[bytes, str, str] | 
     return "".join(target).encode("utf-8"), _mode(entry, root / path), said
 
 
-def _own_left(
-    rows: list[tuple],
-    was: list[str],
-    there: list[str],
+def _in_head(
     writes: list[tuple[list[str], list[str]]],
-    commits: tuple[int, list[list[str]]],
-    beside: list[int],
-) -> list[str] | str:
-    """`_own` with those of `writes` (`rows`: their record) that git's copy `was` does not hold
-    yet, by the file's `commits` since (`_commits`): after the first ones that, replayed on what
-    git held before them, give it exactly (`_replayed`: as this module's own stages went in); else
-    after those its lines tell (`_committed`: others' changes were committed too, or a part of
-    them) - where that can be more than one number of them, each must build the same. Or why not."""
-    most, held = commits
-    sure = _replayed(writes[:most], was, held)
-    tried: list[tuple[list[str] | str, list[int]]] = []
-    for cut in [sure] if sure or not most else sorted(_committed(writes, was, there, most)):
-        near: list[int] = []
-        tried.append((_refused(rows[cut:]) or _own(was, there, writes[cut:], near), near))
-    made = [one for one, _near in tried]
-    if not made or (
-        any(one != made[0] for one in made) and any(isinstance(one, list) for one in made)
-    ):
-        return WHY_WATCHED if any(row[5] == "cli" for row in rows) else WHY_HELD
-    beside[:] = tried[-1][1]
-    return made[-1]
+    when: list[float],
+    held: list[tuple[int, list[str], list[str]]],
+) -> int | None:
+    """How many of the chat's first `writes` (`when` each was made) HEAD holds, by the file's
+    commits since, oldest first (`held`: when, its lines before and after): each took the next of
+    them there were by then (`_took`). None where one cannot be told."""
+    cut = 0
+    for at, was, now in held:
+        # (git keeps whole seconds: one made about when it was may be in it, one before it is there)
+        took = _took(was, now, writes[cut : sum(one < at + 2 for one in when)])
+        if took is None and any(one < at for one in when[cut:]):
+            return None
+        cut += took or 0
+    return cut
 
 
-def _replayed(
-    writes: list[tuple[list[str], list[str]]], was: list[str], held: list[list[str]]
-) -> int:
-    """How many of the chat's first `writes`, replayed on one of the file's earlier texts in git
-    (`held`), give git's copy `was` exactly; 0 where none do."""
-    for target in [one for one in held if one != was]:
-        sure = 0
-        with contextlib.suppress(Unclear):
-            for n, (before, after) in enumerate(writes, 1):
-                _late()
-                target = _applied(target, before, after)
-                sure = n if target == was else sure
-        if sure:
-            return sure
-    return 0
-
-
-def _committed(
-    writes: list[tuple[list[str], list[str]]], was: list[str], there: list[str], most: int
-) -> set[int]:
-    """How many of the chat's first `writes` (up to `most`) git's copy `was` can hold, where the
-    user's uncommitted lines in the file let no text of the record equal it: read from the lines
-    themselves. Each is followed along the record (write 1's before, its after, ..., the file now:
-    `there`) from the write that put it there to the one that took it out, and looked for in `was`
-    where it stood last, in every longest pairing (`_Longest`; in some only: it tells nothing). One
-    write t put there: in `was`, t is committed and the write that took it out is not; not in it,
-    the other way round. One that was there before: in `was`, the write that took it out is not
-    committed. A line of the user's in place of one of the chat's, in `was`: that write was
-    committed. Empty where they contradict each other (a part of a write committed); blank lines
-    are asked last (`_but_blank` can put them elsewhere)."""
-    said = {blank: set(range(most + 1)) for blank in (False, True)}
-    texts = set(was)
-
-    def look(
-        state: list[str], whose: list[int | None], gone: Collection[int], by: int | None
-    ) -> None:
-        """What lines `gone` of `state` tell, taken out by write `by` (0: the user; None: they
-        stand in the file now), by the write each is of (`whose`; 0: none, None: not known)."""
-        asked = {
-            x: t for x in gone if (t := whose[x]) is not None and (by if t == 0 else abs(t) <= most)
-        }
-        pairs = None
-        if any(state[x] in texts for x in asked):
+def _took(was: list[str], now: list[str], writes: list[tuple[list[str], list[str]]]) -> int | None:
+    """How many of the chat's first `writes` a commit that made `was` into `now` holds; None where
+    no one number does. Those that left the file as it holds it, or that alone make its change
+    (`_took_alone`); else, others' changes in it too, those that replayed on `was` leave nothing of
+    it that shares a line's text with any of `writes` (as a part of one, or one too many, does)."""
+    for n in range(len(writes), 0, -1):
+        if now == writes[n - 1][1] or n < len(writes) and now == writes[n][0]:
+            return n
+    if len(alone := _took_alone(was, now, writes)) == 1:
+        return alone[0]
+    texts = {line for one in writes for line in _apart(*map(Counter, one))}
+    target, count, there = was, Counter(was), Counter(now)
+    exact, found = None, []
+    for n in range(len(writes) + 1):
+        if n and target is not None:
             try:
-                pairs = _Longest(state, was)
-            except Many:  # (nothing told by lines with the text of one there)
-                asked = {x: t for x, t in asked.items() if state[x] not in texts}
-        for x, t in asked.items():
-            ys, free = pairs.partners(x + 1) if pairs and state[x] in texts else ([], True)
-            held, left = range(abs(t), by or most + 1), said[not state[x].strip()]
-            if ys and not free:
-                left &= set(held)
-            elif not ys and t > 0 and by != 0:
-                left -= set(held)
-
-    state = writes[0][0]
-    whose: list[int | None] = [0] * len(state)
-    steps = [one for k, (b, a) in enumerate(writes, 1) for one in ((0, b), (k, a))]
-    # (a text a later write put there again tells nothing of the one taken out)
-    added = [set((Counter(a) - Counter(b)).keys()) for b, a in writes]
-    for n, (by, now) in enumerate([*steps, (0, there)], 1):
-        if now != state:
-            after, gone = _followed(state, now, whose, by)
-            again = set().union(*added[n // 2 :])
-            look(state, whose, [x for x in gone if state[x] not in again], by)
-            state, whose = now, after
-    look(state, whose, range(len(state)), None)
-    return said[False] & said[True] or said[False]
+                target = _applied(target, *writes[n - 1])
+            except Late:
+                raise
+            except Unclear:  # (others' lines around it: from here on its lines are only counted)
+                target = None
+        count = Counter(target) if target is not None else _counted(count, *writes[n - 1])
+        if target == now:
+            exact = n
+        left = _apart(count, there)
+        # (blank lines tell nothing beside others' lines, where they are all there is they do; the
+        # same lines in another order: a part of two writes alike)
+        if (left or target is None) and not texts & ({one for one in left if one.strip()} or left):
+            found.append((n, target))
+    if exact is not None or not found:
+        return exact
+    n, target = found[-1]
+    return n if len(found) == 1 or target and all(one == target for _n, one in found) else None
 
 
-def _followed(
-    was: list[str], now: list[str], whose: list[int | None], by: int
-) -> tuple[list[int | None], set[int]]:
-    """The write each line of `now` is of, by that of each line of `was` (`_committed`'s `whose`),
-    where write `by` (0: the user) changed one into the other; and the lines of `was` it took out.
-    Of a line the ways the change reads (`_readings`) differ on: None, and it is in neither."""
-    read, taken = [], []
-    for parts in _readings(was, now):
-        one: list[int | None] = [by] * len(now)
-        for i, j in _stretches(parts, len(was)):
-            one[j] = whose[i]
-        for i1, i2, j1, j2 in parts if not by else []:
-            one[j1:j2] = [-max((abs(t) for t in whose[i1:i2] if t), default=0)] * (j2 - j1)
-        read.append(one)
-        taken.append({i for i1, i2, _j1, _j2 in parts for i in range(i1, i2)})
-    whole = [one[0] if len(set(one)) == 1 else None for one in zip(*read, strict=True)]
-    return whole, set.intersection(*taken)
+def _took_alone(
+    was: list[str], now: list[str], writes: list[tuple[list[str], list[str]]]
+) -> list[int]:
+    """The numbers of the chat's first `writes` that, by count, make `was` into `now` with nothing
+    else, its lines in the order the last of them left them. (No replay: on 3500 lines, 40 writes in
+    7 commits took over 15 s by replays, 0.03 s so.)"""
+    count, there, found = Counter(was), Counter(now), []
+    for n, (before, after) in enumerate(writes, 1):
+        count = _counted(count, before, after)
+        if count == there and _in_order(now, after):
+            found.append(n)
+    return found
+
+
+def _counted(count: Counter[str], before: list[str], after: list[str]) -> Counter[str]:
+    """A text's lines, by `count`, after a write of the chat's (one of the user's lines it took out,
+    that the text has not, is nothing)."""
+    held, left = Counter(before), Counter(after)
+    return count + (left - held) - (held - left)
+
+
+def _in_order(some: list[str], lines: list[str]) -> bool:
+    """Whether `some` stand in `lines` in their order, others between them or not."""
+    rest = iter(lines)
+    return all(one in rest for one in some)
+
+
+def _apart(one: Counter[str], other: Counter[str]) -> set[str]:
+    """The lines two counts of lines do not hold as many times."""
+    return {line for line in {*one, *other} if one[line] != other[line]}
 
 
 def _own(
@@ -1234,7 +1205,7 @@ def _first_off(one: list[str], other: list[str]) -> int:
 def _since(root: Path, path: str, rows: list[tuple]) -> tuple[list[tuple], bool]:
     """The chat's own writes of `path` since what HEAD holds of it, by digest - those before the
     last that left the file as HEAD has it, or began from that, are in HEAD already -, and whether
-    one did: where none did, HEAD may hold some of them all the same (`_committed`)."""
+    one did: where none did, HEAD may hold some of them all the same (`_in_head`)."""
     start = waiting.held_as(root, "HEAD", path) or set()
     cut = None
     for n, (_kind, before_sha, after_sha, *_rest) in enumerate(rows):
@@ -1245,31 +1216,39 @@ def _since(root: Path, path: str, rows: list[tuple]) -> tuple[list[tuple], bool]
     return rows[cut or 0 :], cut is not None
 
 
-def _commits(root: Path, exe: str, path: str, rows: list[tuple]) -> tuple[int, list[str]]:
-    """What HEAD's history tells of the chat's writes of `path`: how many of the first were made by
-    the time of the last commit that changed it - no later one is in HEAD (2 s let: git keeps whole
-    seconds) -, and the file as git held it before and after the first commit since write 1 (or
-    just before it). All of them, and nothing held, where a row does not say when or git does not
-    answer."""
-    if not rows or not all(row[6:] for row in rows):
-        return len(rows), []
-    since = f"--since=@{int(rows[0][6].timestamp()) - 2}"
-    code, out, _said = git._in(
-        root,
-        exe,
-        *(*git.UNASKED, "rev-list", "--timestamp", since, "HEAD", "--", path),
-        seconds=git.SHORT_SECONDS,
-        **git.UNASKED_ENV,
-    )
-    if code != 0:
-        return len(rows), []
-    made = [one.split() for one in out.decode("ascii", "replace").splitlines()]
-    if not made:
-        return 0, []
-    last, oldest = int(made[0][0]) + 2, made[-1][1]
-    blobs = [git.blob_at(root, at, path, MOST, filters=False) for at in (f"{oldest}^", oldest)]
-    texts = [(blob or b"").decode("utf-8", "replace") for blob in blobs]
-    return sum(row[6].timestamp() < last for row in rows), texts
+def _when(rows: list[tuple]) -> list[float]:
+    """When each write was made (0 where a row does not say: before any commit)."""
+    return [row[6].timestamp() if row[6:] else 0.0 for row in rows]
+
+
+def _commits(
+    root: Path, exe: str, path: str, rows: list[tuple]
+) -> list[tuple[int, str, str]] | None:
+    """The commits of HEAD's history that changed the file since the chat's first write there,
+    oldest first: when, and its text before (in the commit's first parent) and after; "" where it
+    was not there. None past `MOST_COMMITS`."""
+    if not git._verified(root, exe, "HEAD"):  # (no commit yet)
+        return []
+    first = int(min(_when(rows), default=0.0)) - 2  # (git keeps whole seconds)
+    asked = ["rev-list", "--timestamp", f"-n{MOST_COMMITS + 1}"]
+    asked += [f"--since=@{first}"] if first > 0 else []
+    said = git._said_or_refused(root, exe, None, *asked, "HEAD", "--", path)
+    made = [one.split() for one in reversed(said.decode("ascii").splitlines())]
+    if len(made) > MOST_COMMITS or "\n" in path:  # (a name a line, below)
+        return None
+    names = [f"{sha}{up}:{path}\n" for _at, sha in made for up in ("^", "")]
+    fed = "".join(names).encode("utf-8", "surrogateescape")
+    out = git._said_or_refused(root, exe, fed, "cat-file", "--batch") if made else b""
+    texts = []
+    for _name in names:  # ("<blob> blob <size>", its bytes, a line's end - or "<name> missing")
+        head, _end, out = out.partition(b"\n")
+        size = int(said) if (said := head.split()[-1]).isdigit() else -1
+        texts.append(out[: max(size, 0)].decode("utf-8", "replace"))
+        out = out[size + 1 :]
+    return [
+        (int(at), was, now)
+        for (at, _sha), was, now in zip(made, texts[::2], texts[1::2], strict=True)
+    ]
 
 
 def _kept(row: tuple) -> bool:
