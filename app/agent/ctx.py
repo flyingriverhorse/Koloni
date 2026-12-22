@@ -132,7 +132,7 @@ class _GateRefused(ToolError):
 
 class _NobodyToAsk(ToolError):
     """Refused where nobody can be asked (a night's job), or by
-    the user's no on a card (a CLI's own path outside the project, a secret), or Full auto's judge's
+    the user's no on a card (a secret), or Full auto's judge's
     risky (a file step, a send, an MCP call, a site's page, a skill);
     on record as denied, not as failed."""
 
@@ -299,9 +299,6 @@ class _Watch:
         # Whose work is being watched, and where it is written down.
         self.ctx: Ctx | None = None
         self.transcript: _Transcript | None = None
-        # Its place among the agents with tools of their own: stepped away from while
-        # a request of its CLI waits for a file another agent holds.
-        self.hold: _Hold | None = None
         # For a CLI that asks leave first, by the id of its tool use: a change that was
         # approved (call id, change id), another tool that was allowed (call id), and
         # what was refused - which must not be written down as done when it reports.

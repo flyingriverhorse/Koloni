@@ -38,7 +38,7 @@ import { hasCard, pendingMerge } from '../changes/copies'
 import { MergeCard, type Shown } from '../changes/MergeCard'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
 import { callWaits } from '../claims/claims'
-import { OutsideApproval, type OutsideDecision } from '../commands/OutsideApproval'
+import { SecretWanted } from '../commands/SecretWanted'
 import { CallCommands, commandsOf } from '../commands/CallCommands'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { discussionLine } from '../discussion/discussionText'
@@ -58,7 +58,7 @@ import { TurnSummary } from './TurnSummary'
 import { callsByMessage, stepIcon, toolRuns } from './toolRuns'
 import { answerLast, isLeadAsk } from './chatLine'
 import { AskedRow, AskLine } from './AskCard'
-import { asksOutside } from './toolSummary'
+import { asksSecret } from './toolSummary'
 import { PARTS, type Waiting, decidedOf, waitingId, waitingOf } from './waiting'
 import { Decided } from './DecidedLine'
 import { type Group, type Piece, splitTurn } from './splitTurn'
@@ -78,8 +78,6 @@ interface Props {
   onOpenChange: (changeId: string) => void
   onDecide: (changeId: string, action: ChangeAction) => Promise<void>
   onSelectAgent?: (agentId: string) => void
-  /** A path outside the project a CLI's own tool asked for: once, or its whole folder. */
-  onDecideRole?: (toolCallId: string, decision: CardDecision, scope?: 'once' | 'folder') => Promise<void>
   /** Approve a plan turn's plan (as edited) or turn it down (with why). */
   onDecidePlan?: (runId: string, decision: CardDecision, text?: string, overBudget?: boolean) => Promise<void>
   /** Take an agent's changes into the project (a branch's Merge, a kept copy's Take in) or discard them. */
@@ -182,12 +180,6 @@ interface ChangeLineProps {
   onDecide: (action: ChangeAction) => Promise<void>
 }
 
-/** The decision on a path outside the project, as the tool-call route takes it. */
-function outsideWord(decide: Handlers['onDecideRole'], callId: string) {
-  return (decision: OutsideDecision) =>
-    decision === 'reject' ? decide(callId, 'reject') : decide(callId, 'approve', decision)
-}
-
 /**
  * Whether a command folds at its turn's end: not while it waits for your word or a place, not a server that runs (its Stop
  * is in it), and not one that ran on your words without asking, or that a line of yours kept from running (K-yargıç): what
@@ -209,7 +201,7 @@ type CallParts = Record<'asked' | 'waits', unknown>
 /** Something of a call waits for your word now: a card, a row that waits for you, a change you decide. */
 function waitsOnYou(call: ToolCall, change: FileChange | undefined, { waits }: CallParts) {
   const decides = change?.status === 'proposed' || change?.status === 'approved'
-  return Boolean(waits || decides || asksOutside(call))
+  return Boolean(waits || decides || asksSecret(call))
 }
 
 /** A call that is more than a row: something of it asks or waits for you, or you decide its change - or a line of its own. */
@@ -294,15 +286,11 @@ export function SubtreeRequests({ root, state, on }: { root: Agent; state: ConvS
           </Fragment>
         ))}
       {state.toolCalls
-        .filter(t => asksOutside(t) && inside.has(t.agent_id))
+        .filter(t => asksSecret(t) && inside.has(t.agent_id))
         .map(t => (
           <Fragment key={t.id}>
             {asks(t.agent_id)}
-            <OutsideApproval
-              call={t}
-              who={inside.get(t.agent_id)?.name || 'Agent'}
-              onDecide={outsideWord(on.onDecideRole, t.id)}
-            />
+            <SecretWanted call={t} who={inside.get(t.agent_id)?.name || 'Agent'} />
           </Fragment>
         ))}
       {state.fileChanges
@@ -443,14 +431,8 @@ export function WaitingCard({ state, row, on, onDecidePlan }: WaitingProps & { r
           onDecide={action => on.onDecide(row.item.id, action)}
         />
       )
-    case 'outside':
-      return (
-        <OutsideApproval
-          call={row.item}
-          who={nameOf(row.item.agent_id)}
-          onDecide={outsideWord(on.onDecideRole, row.item.id)}
-        />
-      )
+    case 'secret':
+      return <SecretWanted call={row.item} who={nameOf(row.item.agent_id)} />
     default:
       return turnCard(state, row, on, onDecidePlan)
   }
@@ -682,7 +664,6 @@ export function MessageList({
   onOpenChange,
   onDecide,
   onSelectAgent = () => {},
-  onDecideRole = async () => {},
   onDecidePlan = async () => {},
   onDecideMerge = async () => {},
   onAnswer = async () => {},
@@ -700,7 +681,6 @@ export function MessageList({
     onOpenChange,
     onDecide,
     onSelectAgent,
-    onDecideRole,
     onDecideMerge,
     onAnswer,
   }
@@ -887,9 +867,7 @@ export function MessageList({
           {/* (Nothing of it runs before the user's yes: it waits, it does not run.) */}
           <ToolRow call={call} waits={waits} icon={<Kind size={13} />} />
           {question}
-          {asksOutside(call) && (
-            <OutsideApproval call={call} who={nameOf(call.agent_id)} onDecide={outsideWord(onDecideRole, call.id)} />
-          )}
+          {asksSecret(call) && <SecretWanted call={call} who={nameOf(call.agent_id)} />}
           {change && (
             <ChangeLine
               change={change}

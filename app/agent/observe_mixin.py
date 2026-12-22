@@ -590,7 +590,7 @@ class ObserveMixin:
     def _observe_other_end(
         self: "AgentRunner", ctx: Ctx, watch: "_Watch", use_id: str, item: dict
     ) -> None:
-        """Record the end of a tool the CLI asked leave for in words."""
+        """Record the end of a tool put on record as it was allowed (`_approve`)."""
         call_id = watch.asked_other.pop(use_id)
         if item.get("status") == "unknown":
             self._not_said(ctx, call_id)

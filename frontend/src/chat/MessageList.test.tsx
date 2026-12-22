@@ -677,9 +677,8 @@ const asking = convState({
 })
 
 test('what sub-agents ask for is answered in the chat, each request naming who asks', async () => {
-  const onDecideRole = vi.fn().mockResolvedValue(undefined)
   const onDecide = vi.fn().mockResolvedValue(undefined)
-  render(<MessageList {...handlers} state={asking} onDecide={onDecide} onDecideRole={onDecideRole} />)
+  render(<MessageList {...handlers} state={asking} onDecide={onDecide} />)
   // (the Tester it opened asks nothing - 0.2.1: no card before an agent opens)
   expect(screen.queryByText('Planner asks')).toBeNull()
   // (its file change - 0.2.1: its command waits on no card)
@@ -1272,7 +1271,7 @@ function looksAround(key: string, calls: Parameters<typeof toolCall>[], over: Pa
   })
 }
 
-const OUTSIDE = { started_at: '2026-10-05T10:00:02Z', outside_folder: 'D:\\x' }
+const STARTED = { started_at: '2026-10-05T10:00:02Z' }
 
 test('calls in a row are one closed line that counts them; opened, the rows are there as ever and each opens', async () => {
   const state = looksAround('a', [
@@ -1331,7 +1330,7 @@ test('an open line split by a call that asks stays open on both sides; closed li
   rerender(
     <MessageList
       {...handlers}
-      state={looksAround('c', calls([['3', 'r', 'read_file', 'pending', '{"path":"D:/x/n.md"}', OUTSIDE]]))}
+      state={looksAround('c', calls([['3', 'r', 'ask_secret', 'pending', '{"name":"API_KEY"}', STARTED]]))}
     />,
   )
   expect(screen.getByRole('button', { name: 'Read 2 files, 2 calls, done' })).toHaveAttribute('aria-expanded', 'true')
@@ -1403,21 +1402,14 @@ test('a call that asks you is never inside a line: it splits the line, and its c
   const state = looksAround('h', [
     ['1', 'r', 'read_file', 'succeeded', '{"path":"a.py"}'],
     ['2', 'r', 'read_file', 'succeeded', '{"path":"b.py"}'],
-    [
-      '3',
-      'r',
-      'read_file',
-      'pending',
-      '{"path":"D:/x/notes.md"}',
-      { started_at: '2026-10-05T10:00:02Z', outside_folder: 'D:\\x' },
-    ],
+    ['3', 'r', 'ask_secret', 'pending', '{"name":"API_KEY"}', STARTED],
     ['4', 'r', 'list_dir', 'succeeded', '{}'],
     ['5', 'r', 'list_dir', 'succeeded', '{"path":"docs"}'],
     ['6', 'r', 'run_command', 'succeeded', '{"command":"pytest -q"}'],
   ])
   render(<MessageList {...handlers} state={{ ...state, commands: [command('k', 'r', { tool_call_id: 'ml-h6' })] }} />)
   expect(screen.getByRole('button', { name: 'Read 2 files, 2 calls, done' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Allow once' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Give' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Listed 2 folders, ran 1 command, 3 calls, done' })).toBeInTheDocument()
 })
 

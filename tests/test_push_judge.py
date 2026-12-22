@@ -1319,7 +1319,7 @@ def test_a_sub_agents_push_from_its_worktree_is_asked_as_any_push(
     # it reaches the push question, not a card; any other git beyond its work there still asks)
     assert runner._branch_asks(ctx, line, True) == ""
     assert runner._branch_asks(ctx, "git stash", True), "a stash in its worktree is asked"
-    judged = partial(runner._risk_judged, exempt=False, cli=False)
+    judged = partial(runner._risk_judged, exempt=False)
     record = client.portal.call(judged, ctx, line, ".", made.root)
     (asked,) = [one[0]["content"] for one in judge.calls]
     assert 'branch: "koloni/sub"' in asked and "the sub-agent's work" in asked, asked
@@ -1373,7 +1373,7 @@ def test_a_copy_made_after_origin_was_re_pointed_in_the_answer_pushes_nothing(
     made = copy_of(runner, pushed, monkeypatch)
     ctx = _sub_agent(client, runner, pushed, monkeypatch, run_id, cid)
     line = "git push -u origin koloni/sub"
-    judged = partial(runner._risk_judged, exempt=False, cli=False)
+    judged = partial(runner._risk_judged, exempt=False)
     record = client.portal.call(judged, ctx, line, ".", made.root)
     assert record["verdict"] == "refuse" and record["why"] == push_judge.CONFIG_MOVED, record
     assert judge.calls == [], "refused before the question"
@@ -1401,7 +1401,7 @@ def test_a_copys_push_of_another_branch_checked_out_there_is_held(
     commit(made.root, "old.txt", "x\n", "older, other work")
     ctx = _sub_agent(client, runner, pushed, monkeypatch, run_id, cid)
     line = "git push -u origin old-work"
-    judged = partial(runner._risk_judged, exempt=False, cli=False)
+    judged = partial(runner._risk_judged, exempt=False)
     record = client.portal.call(judged, ctx, line, ".", made.root)
     # (k-push-3 review: a copy pushes only its own branch - whatever HEAD was moved onto there)
     from app.agent.risk_judge_mixin import COPY_OWN_BRANCH
@@ -1409,13 +1409,13 @@ def test_a_copys_push_of_another_branch_checked_out_there_is_held(
     assert record["why"] == COPY_OWN_BRANCH and judge.calls == [], record
 
 
-def test_a_push_from_a_copy_git_holds_nothing_of_and_a_clis_own_are_refused(
+def test_a_push_from_a_copy_git_holds_nothing_of_is_refused(
     judging,  # noqa: F811
     pushed,  # noqa: F811
     monkeypatch,
 ):
     # (mechanics: a copy not made yet, or one of files with no branch, has no work of its own in
-    # git to push; a CLI's own push passes no judge - each refused before anything else)
+    # git to push - each refused before anything else)
     from functools import partial
 
     from app.agent.ctx import Ctx
@@ -1428,23 +1428,18 @@ def test_a_push_from_a_copy_git_holds_nothing_of_and_a_clis_own_are_refused(
     ctx = Ctx(run_id="r", cid=cid, root=str(pushed), agent_id="a", role="Coder", tools=(), depth=1)
     monkeypatch.setattr(runner, "_works_in", lambda _ctx: "a")
     files = copies.Copy(pushed, pushed.parent / "files", {}, {}, {})
-    for copy, cli, held in (
-        (None, False, risk_judge_mixin.COPY_NOT_MADE),
-        (files, False, risk_judge_mixin.COPY_NO_GIT),
-        (None, True, risk_judge_mixin.CLI_PUSH),
-        (files, True, risk_judge_mixin.CLI_PUSH),
+    for copy, held in (
+        (None, risk_judge_mixin.COPY_NOT_MADE),
+        (files, risk_judge_mixin.COPY_NO_GIT),
     ):
         if copy is None:
             runner._copies.pop("a", None)
         else:
             monkeypatch.setitem(runner._copies, "a", copy)
-        judged = partial(runner._risk_judged, exempt=True, cli=cli)
+        judged = partial(runner._risk_judged, exempt=True)
         record = client.portal.call(judged, ctx, "git push", ".", pushed)
         assert record["why"] == held, record
-        # (k-push-2 G106: a CLI's own push is told the way to send it - never "do not push
-        # another way" beside it; a copy with no branch is a hold)
-        told = push_judge.PUSH_AGAIN if cli else risk_judge_mixin.PUSH_HELD
-        assert record["told"] == told.format(why=held)
+        assert record["told"] == risk_judge_mixin.PUSH_HELD.format(why=held)
 
 
 def test_made_from_is_no_fact_after_a_rename_and_reads_branch_names_by_lf_alone(pushed):

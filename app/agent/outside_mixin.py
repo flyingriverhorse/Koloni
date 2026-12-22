@@ -1,8 +1,7 @@
 """Outside the project: the web tools (`app.toolbox.web`) and their rules, and the tools of the
 MCP servers the user added (`app.extensions.mcp_client`). `OutsideMixin` also holds the folders
 and files outside a working copy or the project - Full auto's judge of KOLONİ's own file tools'
-steps that leave the ordinary (`_judged`), a CLI's own tools' cards (`_ask_outside`) - and a
-plain chat's reads.
+steps that leave the ordinary (`_judged`) - and a plain chat's reads.
 """
 
 import asyncio
@@ -41,7 +40,7 @@ from app.judge import as_json, injection, no_room, outside_read, risk_judge
 from app.judge.risk_judge import CHANGED_AFTER, RUN_AGAIN
 from app.llm import raw
 from app.memory import knows
-from app.shapes.serialize import allowed_web_out, conversation_out
+from app.shapes.serialize import allowed_web_out
 from app.shell import command_facts
 from app.shell.command_facts import (
     CWD_ELSEWHERE,
@@ -51,7 +50,6 @@ from app.shell.command_facts import (
     _said,
     context_fact,
 )
-from app.shell.command_runner import CARRY_ON
 from app.shell.commands import hide_keys, web_rules_here
 from app.teams.roles import find_role
 from app.teams.team import quoted
@@ -66,7 +64,6 @@ from app.workspace import (
     LINKED_ELSEWHERE,
     MAX_READ_BYTES,
     OWN_RECORD,
-    SECRET_CARD,
     CliHome,
     Outside,
     Workspace,
@@ -293,17 +290,6 @@ def _leads_to(ws: Workspace, path: str) -> Path | None:
         return None
     return None
 
-
-OUTSIDE_REJECTED = (
-    "rejected: the user declined to let you open {path}, outside the project. This is "
-    "their decision, not a tool error: do not reach it another way. " + CARRY_ON
-)
-
-SECRET_REJECTED = (
-    "rejected: the user declined to let you open {path}, a secret file (keys, passwords). "
-    "This is their decision, not a tool error: do not reach it another way. Go on without "
-    "it, or ask what they would like instead."
-)
 
 OF_THE_PROJECT = (
     "{path!r} is a file of the project itself: use the path relative to your working copy"
@@ -1207,64 +1193,6 @@ class OutsideMixin:
         if outside_read.kolonis(folder, runtime):
             return f"{path!r} is never opened at Full access: {outside_read.PLACE['koloni']}"
         return ""
-
-    async def _ask_outside(
-        self: "AgentRunner",
-        ctx: Ctx,
-        call_id: str,
-        path: str,
-        folder: Path | None,
-        access: str = "write",
-    ) -> str:
-        """Ask the user whether a CLI's own tool may go to `path`, outside the project and the
-        folders it also works in (`_native_outside`), or open a secret file (`_secret_reads`) -
-        since 0.2.1's `k-yol-kartsiz` KOLONİ's own file tools ask Full auto's judge (`_judged`):
-        the call is `pending` until they say. "folder" puts `folder` on the conversation's list for
-        `access` - only one that is there (a new folder is allowed once: what it would hold is not
-        known yet). No `folder`: any yes is for this one call, of a secret file. Their word ("once"
-        or "folder"); _NobodyToAsk where the user says no. In a Full access chat no card: "once",
-        its row saying so (`levels.NOT_JUDGED`)."""
-        if self._full_access(ctx):
-            self._set_call(ctx.cid, call_id, why_asked=levels.NOT_JUDGED)
-            return "once"
-        why = SECRET_CARD if folder is None else None
-        secret = folder is None
-        future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-        self._outside_asks[call_id] = future
-        # On the card: where the path really leads, which "Allow this folder" would open.
-        self._set_call(
-            ctx.cid,
-            call_id,
-            status="pending",
-            outside_folder=str(folder) if folder and folder.is_dir() else None,
-            why_asked=why,
-        )
-        self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
-
-        def resolved(*_heard) -> None:
-            # Once, and the moment the user has spoken: the agent may stand in line for
-            # a place before it goes on, and the card is not left to be decided again.
-            if self._outside_asks.pop(call_id, None) is not None:
-                self._set_call(ctx.cid, call_id, status="running")
-
-        try:
-            word = await self._users_word(ctx, future, resolved)
-        finally:
-            resolved()
-            self._update_run(ctx.run_id, ctx.cid, status="running")
-        if word == "reject":
-            rejected = SECRET_REJECTED if secret else OUTSIDE_REJECTED
-            raise _NobodyToAsk(rejected.format(path=quoted(path)))
-        if folder is not None and word == "folder" and folder.is_dir():
-            field = "also_in" if access == "write" else "read_in"
-            with self._factory() as session:
-                conversation = session.get_one(Conversation, ctx.cid)
-                if str(folder) not in getattr(conversation, field):
-                    setattr(conversation, field, [*getattr(conversation, field), str(folder)])
-                    session.commit()
-                payload = conversation_out(conversation)
-            self.bus.emit(ctx.cid, None, "conversation.updated", payload)
-        return word
 
     def _add_dirs(self: "AgentRunner", ctx: Ctx) -> tuple[str, ...]:
         """The folders to write in that a CLI with tools of its own is given (`--add-dir`):

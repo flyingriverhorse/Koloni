@@ -140,7 +140,6 @@ def test_a_line_not_read_is_told_how_to_send_it_and_a_hold_not_to_push_another_w
     refused = risk_judge_mixin.RiskJudgeMixin._push_refused
     for why in (
         risk_judge_mixin.NOT_READ_PUSH,
-        risk_judge_mixin.CLI_PUSH,
         risk_judge_mixin.WORDS_MOVED_PUSH,
         push_judge.MOVED_PUSH,
         push_judge.OTHER_UPSTREAM,
@@ -340,7 +339,6 @@ GOES = {"verdict": "fine", "push": {"branch": "x", "to": "x", "remote": "origin"
     ("why", "push"),
     [
         (risk_judge_mixin.NOT_READ_PUSH, None),
-        (risk_judge_mixin.CLI_PUSH, None),
         (push_judge.OTHER_UPSTREAM, {"branch": "x", "to": "x", "remote": "origin"}),
     ],
 )

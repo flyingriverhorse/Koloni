@@ -3918,10 +3918,8 @@ export interface paths {
         put?: never;
         /**
          * Answer
-         * @description The user's answer to a question an agent asked. A card of KOLONİ's own takes one of its
-         *     options (whatever its case) and nothing else (422), unless it offers Ask for changes, which
-         *     takes the user's own words; 404 for an unknown question, 422 for an empty answer, 409 where
-         *     the question is no longer waiting for an answer.
+         * @description The user's answer to a question an agent asked; 404 for an unknown question, 422 for an empty
+         *     answer, 409 where the question is no longer waiting for an answer.
          */
         post: operations["answer_api_questions__question_id__answer_post"];
         delete?: never;
@@ -4482,46 +4480,6 @@ export interface paths {
          */
         put: operations["put_tiers_api_tiers_put"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tool-calls/{call_id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve Call
-         * @description Approve a tool call that waits on the user (a CLI's own tool, outside the project).
-         */
-        post: operations["approve_call_api_tool_calls__call_id__approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tool-calls/{call_id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reject Call
-         * @description Reject a tool call that waits on the user.
-         */
-        post: operations["reject_call_api_tool_calls__call_id__reject_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10545,15 +10503,6 @@ export interface components {
             goals: components["schemas"]["GoalOut"][];
             /** Stories */
             stories: components["schemas"]["StoryOut"][];
-        };
-        /** ToolCallDecision */
-        ToolCallDecision: {
-            /**
-             * Scope
-             * @default once
-             * @enum {string}
-             */
-            scope: "once" | "folder";
         };
         /**
          * ToolCallOut
@@ -18414,72 +18363,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TiersOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    approve_call_api_tool_calls__call_id__approve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                call_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ToolCallDecision"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ToolCallOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reject_call_api_tool_calls__call_id__reject_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                call_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ToolCallOut"];
                 };
             };
             /** @description Validation Error */

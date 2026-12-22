@@ -24,7 +24,7 @@ from app.agent.cards import (
     sandbox_denied,
 )
 from app.agent.chain import busy_runs
-from app.agent.ctx import Ctx, _Hold, _NobodyToAsk, _Transcript, _Watch, inside_key
+from app.agent.ctx import Ctx, _Hold, _Transcript, _Watch, inside_key
 from app.agent.merge import _git_parts
 from app.agent.summary import compact_at
 from app.agent.words import (
@@ -34,7 +34,7 @@ from app.agent.words import (
     STEER_UNKNOWN,
     STEERED,
 )
-from app.db.models import Agent, Provider, Run, ToolCall, Topic, now
+from app.db.models import Agent, Provider, Run, ToolCall, Topic
 from app.db.settings_models import app_settings
 from app.llm import codex_own
 from app.llm.copilot_own_agents import copilot_tools, with_own_calls
@@ -397,14 +397,14 @@ class NativeMixin:
             told = replace(
                 told, instructions=told.instructions + self._told_of_copy(ctx, owner, reads)
             )
-        if ctx.own_check and getattr(ctx.model, "command", "") == "codex" and not ro:
+        if getattr(ctx.model, "command", "") == "codex" and not ro:
             # At Full auto nothing of it is asked of KOLONİ before it acts: its limits are told.
             web_off = bool(off & {"web_search", "http_request"})  # (as `web_off_reason`)
             limits = codex_own.limits(self.settings.runtime_root, self.settings.port, web_off)
             told = replace(told, instructions=f"{told.instructions}\n\n{limits}")
         transcript = _Transcript(self, ctx, held=False)
         self._native_work_notes(ctx, transcript, who, collaborates)
-        view, watch = await self._native_work_watch(ctx, root, copy, transcript, hold)
+        view, watch = await self._native_work_watch(ctx, root, copy, transcript)
         watch.koloni = frozenset(schema["function"]["name"] for schema in offered)
 
         async def call_tool(name: str, arguments: str) -> tuple[bool, str]:
@@ -695,7 +695,6 @@ class NativeMixin:
         root: str,
         copy: copies.Copy | None,
         transcript: "_Transcript",
-        hold: "_Hold",
     ) -> tuple[ProjectView, "_Watch"]:
         """The folder as it stands before the CLI starts (`ProjectView`) and the `_Watch` of its
         work: the project's standing files, and the git state at the start of the run (kept once).
@@ -706,7 +705,7 @@ class NativeMixin:
         # What the folder's files held before it started, so its changes can be seen.
         view = await asyncio.to_thread(ProjectView, root)
         watch = _Watch(view, copy)
-        watch.ctx, watch.transcript, watch.hold = ctx, transcript, hold
+        watch.ctx, watch.transcript = ctx, transcript
         if ctx.run_id not in self._git_at_start:
             standing = await asyncio.to_thread(standing_files, ctx.folder)
             self._git_at_start.setdefault(ctx.run_id, _git_parts(standing, Path(ctx.folder)))
@@ -758,8 +757,8 @@ class NativeMixin:
                 )
             try:
                 said = await self._approve(ctx, transcript, watch, arguments)
-                if ctx.own_check:  # (whether it still goes at Full access: `_control`'s `checked`)
-                    said["full_access"] = self._full_access(ctx)
+                # (whether it still goes at Full access: `_control`'s `checked`)
+                said["full_access"] = self._full_access(ctx)
                 return True, json.dumps(said)
             except asyncio.CancelledError:
                 # The CLI no longer waits for this answer (Claude Code's
@@ -867,25 +866,14 @@ class NativeMixin:
         named: str,
         target: Path,
     ) -> str | None:
-        """A path a CLI working with its own tools names outside the project: None where
-        it may go there now - a folder the project or the conversation also works in, or
-        one the user allows on the card, as for KOLONİ's own tools - else why not, for
-        the CLI. What KOLONİ never opens is refused, nobody asked. A change in a folder
-        to read in only is asked about, as for KOLONİ's own tools. A CLI whose own check
-        decides (`own_check`) is refused KOLONİ's own places alone, as at Full access."""
+        """A path a CLI working with its own tools names outside the project: None where its own
+        check decides on it, or why not, for the CLI - KOLONİ's own places alone, as at Full
+        access."""
         also = self._also_in(ctx, write=name in WRITE_TOOLS)
-        wide = ctx.own_check or self._full_access(ctx)
-        try:  # (Full access: what Full auto never opens but KOLONİ's own - `never`'s `wide`)
-            real = Workspace(ctx.folder, also=also, wide=wide).resolve(
-                str(opened(str(target), wide=wide))
-            )
-            over = self._read_only_over(ctx, real) if name in WRITE_TOOLS else None
-            if over is None:
-                return None
-            folder = real.parent  # in a folder to read in only that a folder to write in holds
+        try:  # (what Full auto never opens but KOLONİ's own - `never`'s `wide`)
+            Workspace(ctx.folder, also=also, wide=True).resolve(str(opened(str(target), wide=True)))
         except Outside as exc:
-            folder = exc.folder
-            if wide and (why := self._kolonis_record(named, folder)):
+            if why := self._kolonis_record(named, exc.folder):
                 said = f"error: {why}"
                 self._note(ctx, transcript, name, {"path": named}, "failed", said, parent=under)
                 return why
@@ -894,21 +882,4 @@ class NativeMixin:
                 ctx, transcript, name, {"path": named}, "failed", f"error: {exc}", parent=under
             )
             return str(exc)
-        if ctx.own_check:
-            return None
-        call_id = self._note(ctx, transcript, name, {"path": named}, None, None, parent=under)
-        try:
-            await self._ask_outside(
-                ctx, call_id, named, folder, "write" if name in WRITE_TOOLS else "read"
-            )
-        except _NobodyToAsk as exc:
-            self._set_call(ctx.cid, call_id, status="denied", result=str(exc), ended_at=now())
-            return str(exc)
-        self._set_call(
-            ctx.cid,
-            call_id,
-            status="succeeded",
-            ended_at=now(),
-            result=f"allowed: {named}, outside the project",
-        )
         return None
