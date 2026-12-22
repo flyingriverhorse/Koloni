@@ -78,7 +78,7 @@ its steps only after they ran**, so KOLONİ's own limits - its data folder, its 
 told to Codex, no longer enforced there. In a Full access chat Codex runs with no sandbox and no review, and asks KOLONİ
 before its commands and patches, which refuses only its own limits: KOLONİ sees more of it there than at Full auto. Its
 `git push`, refused by KOLONİ before, is its own. If you want KOLONİ's judge to look, set **How it runs** to **One
-session per agent**, the default. Where Codex does not offer its review (an older Codex, your account, a model server of
+session per agent**. Where Codex does not offer its review (an older Codex, your account, a model server of
 your own), a native run stops and says so ([its own check](../use/permissions.md#codexs-own-check)).
 
 **No file tool of KOLONİ's waits on a card either**. A secret file read or written with a file

@@ -148,7 +148,7 @@ export function CliFields(props: CliProps) {
             id="provider-mode"
             className="input"
             value={runs ?? ''}
-            aria-describedby="provider-ways"
+            aria-describedby={kind === 'agy_cli' ? undefined : 'provider-ways'}
             onChange={e => setMode(e.target.value as Mode)}
           >
             <Choices
@@ -432,12 +432,13 @@ function CliNotes(props: CliProps) {
           own, so your Copilot plugins and MCP servers stay out. It asks KOLONİ before each command it runs, each file
           it writes and each file it reads, at any permission level, by KOLONİ&apos;s own rules: a command is held as
           any agent’s is, by Full auto’s judge, and a change in the project is made and recorded. A card asks you about
-          a secret file, a path outside the project and a change to a file that steers agents. Anything else it asks
-          for, such as a web page, is refused. What it does unasked is marked so on the record. Where this machine can,
-          its commands run in Copilot’s sandbox, denied the project’s secret files (Settings › When you’re asked, under
-          More); where it cannot, the run says so. It can open sub-agents and ask you questions through KOLONİ. Copilot
-          (native) runs its sub-agents one at a time here; session mode runs them at once. Copilot’s own sandbox cannot
-          start Python here (measured): tests run only through a sub-agent or in session mode.
+          a secret file, a path outside the project and a change to a file that steers agents (no card in a Full access
+          chat). Anything else it asks for, such as a web page, is refused. What it does unasked is marked so on the
+          record. Where this machine can, its commands run in Copilot’s sandbox, denied the project’s secret files
+          (Settings › When you’re asked, under More); where it cannot, the run says so. It can open sub-agents and ask
+          you questions through KOLONİ. Copilot (native) runs its sub-agents one at a time here; session mode runs them
+          at once. Copilot’s own sandbox cannot start Python here (measured): tests run only through a sub-agent or in
+          session mode.
         </p>
       )}
     </>
