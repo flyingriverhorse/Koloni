@@ -14,15 +14,17 @@ import pytest
 from app.agent import STARTED_AGAIN
 from app.config import load_settings
 from app.db.models import Agent
-from app.llm.model_client import OwnStop
-from app.llm.model_native import (
+from app.llm.kept_sessions import (
     COPILOT_SESSIONS,
-    COPILOT_TOOLS,
     RESUMED,
     SESSION_ANEW,
-    CopilotNativeClient,
     forget_session,
-    sweep_copilot_homes,
+    sweep_session_folders,
+)
+from app.llm.model_client import OwnStop
+from app.llm.model_native import (
+    COPILOT_TOOLS,
+    CopilotNativeClient,
 )
 from app.llm.model_session import SessionResult, copilot_since
 from app.main import create_app
@@ -225,7 +227,7 @@ def test_a_kept_home_that_is_gone_starts_anew_with_no_copilot_asked_to_go_on(cop
     result, items = run(copilot(), tmp_path, SECOND, session=kept)
     assert copilot.starts() == before + 1 and "create" in copilot.record()
     assert "fix the greeting" in copilot.record()["prompt"]
-    assert "its home is gone" in said(items, "session")[0]
+    assert "its folder is gone" in said(items, "session")[0]
     assert result.session["home"] != kept["home"] and Path(result.session["home"]).is_dir()
 
 
@@ -473,9 +475,9 @@ def test_homes_no_agent_names_are_swept_and_named_ones_stay(tmp_path):
     named, stray, other = homes / ("a" * 32), homes / ("b" * 32), homes / "not-ours"
     for one in (named, stray, other):
         one.mkdir(parents=True)
-    sweep_copilot_homes(runtime, [{"id": SID, "home": str(named)}, None, {"id": "x"}])
+    sweep_session_folders(runtime, [{"id": SID, "home": str(named)}, None, {"id": "x"}])
     assert named.is_dir() and not stray.exists() and other.is_dir()
-    sweep_copilot_homes(tmp_path / "none", [])  # (no folder: nothing to do)
+    sweep_session_folders(tmp_path / "none", [])  # (no folder: nothing to do)
 
 
 def test_kolonis_start_sweeps_a_home_a_closed_turn_left(settings_env, tmp_path):

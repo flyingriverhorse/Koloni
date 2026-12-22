@@ -171,8 +171,8 @@ messages.
   tool (measured on 27 Nov 2026 with its app-server, which **One session per agent** and **Native** use).
   Where KOLONİ runs `codex exec` - its web search, and a Codex that runs the old way - it gets the same
   switch, not measured there; nor is the key measured on a Codex older than 0.172.0.
-- Codex run **Native** with **Sign-in: Its own for KOLONİ** goes on in its thread from the topic's
-  previous answer. That is built on measurements of Codex 0.164 and tested with a stand-in only, not yet
+- Codex with **Sign-in: Its own for KOLONİ** goes on in its thread from the topic's
+  previous answer, **Native** and as **One session per agent**. That is built on measurements of Codex 0.164 and tested with a stand-in only, not yet
   tried with a real Codex. On Codex 0.164 a new, empty KOLONİ folder also answered **read-only** when
   asked for its workspace-write sandbox (a request is then refused before Codex acts), so a role that writes
   or runs commands might not run on such a provider until this is measured on a newer Codex. Codex has

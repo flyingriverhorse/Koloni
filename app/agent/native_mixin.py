@@ -37,20 +37,19 @@ from app.db.settings_models import app_settings
 from app.llm import codex_own
 from app.llm.copilot_own_agents import copilot_tools, with_own_calls
 from app.llm.delivery import UNKNOWN, Delivery
+from app.llm.kept_sessions import forget_session, session_folder
 from app.llm.limits import CLI_HOMES
 from app.llm.model_client import ModelInfo, ModelUnavailable, ToolCallRequest
 from app.llm.model_native import (
-    COPILOT_SESSIONS,
     USED_INSIDE,
     ClaudeNativeClient,
     CodexNativeClient,
     CopilotNativeClient,
     Steer,
     claude_tools,
-    copilot_home,
-    forget_session,
     inside_name,
 )
+from app.llm.model_session import SessionResult
 from app.teams.roles import (
     BROWSER,
     DIAGRAM,
@@ -440,12 +439,8 @@ class NativeMixin:
                 if claude or copilot
                 else {}
             )
-            # The session it may go on in, and keeps the one it leaves (not in a
-            # discussion, whose history is the shared place's).
-            keeps = getattr(model, "resumes", False) and not ctx.discussion
             history = self._history(told, offered, skills=not claude)
-            self._steered_marks(ctx, history)  # (not sent again to a session it goes on in)
-            kept = self._cli_session(ctx) if keeps else None  # (after it: notes handed now)
+            keeps, kept = self._session_taken(ctx, model, history)
             self._slow(ctx, arm=True)  # (its model is asked until its run ends)
             # shortcut: only Codex's loop (`_overdue`) ends a command of its own past this; Claude
             # Code's, Copilot's and agy's are not (not measured how each reports one at work).
@@ -490,11 +485,8 @@ class NativeMixin:
             self._heard(ctx)  # (the words sent to it are heard)
             self._slow_off(ctx)  # (what follows may wait for the user)
             left = usage.session
-            self._window_said(ctx, usage.context_window)
             ended = True
-            if keeps and left:  # (only a turn that ended so: one stopped before leaves none)
-                stored = {**left, **self._session_mark(ctx)}
-                self._set_agent(ctx.cid, ctx.agent_id, cli_session=stored)
+            stored = self._session_left(ctx, keeps, usage)
         except ModelUnavailable:
             self._settle_session(ctx)
             raise
@@ -533,6 +525,29 @@ class NativeMixin:
         self._ran_on(ctx, usage.model, getattr(usage, "picked_why", None))
         return "completed", None
 
+    def _session_taken(
+        self: "AgentRunner", ctx: Ctx, model: object, history: list[dict]
+    ) -> tuple[bool, dict | None]:
+        """Whether its CLI, run natively or as a session, keeps the session its run leaves, and the
+        one it may go on in now, taken off the record (`_cli_session`). Neither in a discussion,
+        whose history is the shared place's. `history`: what its run is sent, built before (the
+        notes handed with it are then the run's); what such a session has of it is marked."""
+        self._steered_marks(ctx, history)  # (not sent again to a session it goes on in)
+        keeps = getattr(model, "resumes", False) and not ctx.discussion
+        return keeps, self._cli_session(ctx) if keeps else None
+
+    def _session_left(
+        self: "AgentRunner", ctx: Ctx, keeps: bool, usage: SessionResult
+    ) -> dict | None:
+        """Put the session its run left on its agent's record, for its topic's next answer to go on
+        in, and return it - only a run that ended: one that failed or was stopped leaves none."""
+        self._window_said(ctx, getattr(usage, "context_window", None))
+        if not (keeps and usage.session):
+            return None
+        stored = {**usage.session, **self._session_mark(ctx)}
+        self._set_agent(ctx.cid, ctx.agent_id, cli_session=stored)
+        return stored
+
     def _window_said(self: "AgentRunner", ctx: Ctx, window: int | None) -> None:
         """Keep on the agent's record the context window its CLI's session says it is held to
         (Copilot's), where its role sets none - not the catalogue's, which may be far larger
@@ -545,26 +560,31 @@ class NativeMixin:
         self: "AgentRunner", kept: dict | None, left: dict | None, stored: dict | None
     ) -> None:
         """Forget the CLI sessions no turn will go on in: the one the run was handed (`kept`) and
-        the one it left (`left`), unless `stored` is that same session. Copilot's sessions are told
-        apart by their home as well as their id: a new session of its is in a new home."""
+        the one it left (`left`), unless `stored` is that same session: in the same folder of its
+        own, where it has one (`session_folder`), else of the same id and sign-in folder."""
+        homes = self.settings.runtime_root / CLI_HOMES
+
+        def same(one: dict, other: dict) -> bool:
+            if folder := session_folder(one, homes):
+                return folder == session_folder(other, homes)
+            return (one.get("id"), one.get("home")) == (other.get("id"), other.get("home"))
+
         for one in (kept, left):
-            if one and (
-                stored is None
-                or (stored["id"], stored.get("home")) != (one.get("id"), one.get("home"))
-            ):
+            if one and not (stored and same(one, stored)):
                 with contextlib.suppress(Exception):
                     forget_session(one, self.settings.runtime_root)
 
     def _forget_other_topics(self: "AgentRunner", run: Run) -> None:
-        """Forget the Copilot sessions and Codex threads the chat's agents kept in its other topics
-        (their homes or rollout files, and the agents' record of them) as a turn starts in this one:
+        """Forget the sessions with a folder of their own (`session_folder`: Copilot's, Claude
+        Code's as a session) and Codex threads the chat's agents kept in its other topics (those
+        folders or rollout files, and the agents' record of them) as a turn starts in this one:
         a session goes on only within its topic (`topics.previous_lead`), and none is left to pile
         up once the user moved on (New topic, or back in an older one). Not those of a topic with a
         trigger, nor of a topic a turn is at work or waits in: it may be taking one. Claude Code's
-        stay (they are in its sign-in folder, gone with the chat)."""
+        Native ones stay (they are in its sign-in folder, gone with the chat)."""
         if run.topic_id is None:
             return
-        homes = self.settings.runtime_root / CLI_HOMES / COPILOT_SESSIONS
+        homes = self.settings.runtime_root / CLI_HOMES
         gone = []
         # (Nor one of a topic a turn is at work in or waits in: it may be taking it.)
         busy = select(Run.topic_id).where(
@@ -587,7 +607,7 @@ class NativeMixin:
                 )
             ):
                 if agent.cli_session and (
-                    copilot_home(agent.cli_session, homes)
+                    session_folder(agent.cli_session, homes)
                     or agent.cli_session.get("cli") == "codex"
                 ):
                     gone.append(agent.cli_session)

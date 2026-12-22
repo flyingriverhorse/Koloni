@@ -20,10 +20,10 @@ import shutil
 import sys
 import tempfile
 import time
-import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from pathlib import Path, PureWindowsPath
+from typing import Any
 
 from app.checked.ledger import TESTS
 from app.llm import codex_listing, codex_own, copilot_own, mcp_bridge, own_check
@@ -31,6 +31,19 @@ from app.llm.claude_skills import PLUGIN, claude_names, claude_plugin, own_names
 from app.llm.context_fill import _filled, ask_fill, last_fill, list_cost
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
 from app.llm.delivery import NOT_SENT, Deliveries, Delivery, steer_asked
+from app.llm.kept_sessions import (
+    CODEX_COMPACTED,
+    RESUMED,
+    SESSION_ANEW,
+    SESSION_ID,
+    Acted,
+    NotResumed,
+    SessionLine,
+    _drop_rollouts,
+    copilot_compacted,
+    resumable,
+    session_line,
+)
 from app.llm.model_cli import (
     CLAUDE_EXIT,
     RESULT_TEXT,
@@ -67,11 +80,13 @@ from app.llm.model_session import (
     SessionResult,
     ToolServer,
     _sum,
+    _unsaid,
     bridge_file,
     build_session_prompt,
     copilot_counts,
     copilot_error,
     copilot_since,
+    only_new,
     raise_if_not_on_account,
     why_picked,
 )
@@ -747,7 +762,7 @@ class CodexNativeClient(CliStepClient):
     async def _kept_thread(
         self,
         conversed: Callable[..., Awaitable[SessionResult]],
-        anew: Callable[[], Awaitable[None]],
+        anew: Callable[[], Awaitable[None]] | None,
         given: object,
         told: list[dict] | None,
         resume: str | None,
@@ -755,7 +770,7 @@ class CodexNativeClient(CliStepClient):
         under: str,
         on_item: OnItem,
     ) -> SessionResult:
-        """`run_native`'s Codex turn where its thread is kept.
+        """Codex's turn where its thread is kept (`run_native`, and as a session `run_session`).
         The thread is gone on in (thread/resume in this new app-server, given this turn's settings),
         sent `told` (what came since its last answer; None: nothing did). Otherwise, or where it
         cannot go on (`NotResumed`: said once on the agent's record), a new thread is kept on disk,
@@ -766,8 +781,9 @@ class CodexNativeClient(CliStepClient):
                 return self._kept(await conversed(told, None, resume, True), under, spent)
             except NotResumed as exc:
                 said = SESSION_ANEW.format(label=self.label, why=exc)
-                await on_item("completed", _copilot_line("session", said, server="codex"))
-                await anew()
+                await on_item("completed", session_line("session", said, server="codex"))
+                if anew:
+                    await anew()
         return self._kept(await conversed(given, None, None, True), under, None)
 
     def _kept(self, result: SessionResult, under: str, spent: dict | None) -> SessionResult:
@@ -987,33 +1003,18 @@ class CodexNativeClient(CliStepClient):
         # settings, as for a new one. Copilot too, in the home its session is kept in,
         # its session.resume given all session.create is (`CopilotNativeClient._converse`); and
         # Codex signed in for KOLONİ alone, its thread/resume given all thread/start is
-        # (`_converse`). No CLI does as a session or step by step (`ClaudeSessionClient`, the
-        # default mode).
+        # (`_converse`). As a session each does the same (`CliSessionClient._kept_turn`,
+        # `CodexSessionClient.run_session`); step by step none does.
         under = (
             self._under(model_id, root, withheld, linked, also, level)
             if keep and self.resumes
             else None
         )
-        resume = (
-            session["id"]
-            if under
-            and session
-            and session.get("under") == under
-            and SESSION_ID.fullmatch(str(session.get("id")))
-            else None
-        )
-        acted = False  # (whether anything of a resumed run was said or done: then no new one)
+        resume = resumable(session, under)
+        acted = Acted()
         if resume:
-
-            def noted(act):
-                async def then(*args):
-                    nonlocal acted
-                    acted = True
-                    return await act(*args)
-
-                return then
-
-            call_tool, on_text, on_item = noted(call_tool), noted(on_text), noted(on_item)
+            call_tool, on_text = acted.noted(call_tool), acted.noted(on_text)
+            on_item = acted.noted(on_item)
         server = ToolServer(tools or [], call_tool)
         if on_end:
             on_end(server._end)
@@ -1036,7 +1037,7 @@ class CodexNativeClient(CliStepClient):
             if codex and thread is codex_own.OWN_REVIEW:
                 arguments = [*codex_own.OURS_APPROVED, *arguments]
             # (Its session, kept in KOLONİ's sign-in folder for its next turn to resume; Copilot's
-            # in a home of its own, `CopilotNativeClient._kept_turn`)
+            # in a home of its own, `CliSessionClient._kept_turn`)
             if under and not conversing:
                 arguments.remove("--no-session-persistence")
             # (Not with the user's own setup, which goes as it is: their commands are on.)
@@ -1172,7 +1173,7 @@ class CodexNativeClient(CliStepClient):
                     )
 
                 if isinstance(self, CopilotNativeClient) and under:
-                    return await self._kept_turn(
+                    return await self._session._kept_turn(
                         conversed, anew, given, told, resume, session, under, on_item
                     )
                 if codex and under:
@@ -1211,7 +1212,7 @@ class CodexNativeClient(CliStepClient):
 
                 off = self._plugins_off
                 if new:
-                    acted = False  # (what was said above - a skill not given - is not its doing)
+                    acted.yes = False  # (what was said above, a skill not given, is not its)
                     try:
                         return with_session(
                             await self._control(
@@ -1239,7 +1240,7 @@ class CodexNativeClient(CliStepClient):
                         # shortcut: Claude Code's are not measured; any failure before a word or
                         # a tool is taken for that.
                         if (
-                            acted
+                            acted.yes
                             or server.ended
                             or self._plugins_off != off
                             or (self.NO_SESSION and not self.NO_SESSION.search(str(exc)))
@@ -1525,9 +1526,6 @@ class CodexNativeClient(CliStepClient):
         marks = {"outran": False}
         not_resumed: str | None = None  # why it did not go on in the thread `resume` names
 
-        def outlived() -> bool:  # (a call of KOLONİ's at work - but a question or read: `LET_GO`)
-            return any(name not in LET_GO for name in server.at_work)
-
         def end_now() -> None:
             if job:
                 job.terminate()
@@ -1650,7 +1648,10 @@ class CodexNativeClient(CliStepClient):
                             for left in asked.reviews.left():
                                 await on_item("completed", left["item"])
                             server.let_go(LET_GO)  # (nor waits behind one: `asks_open`)
-                            turn_id, marks["outran"] = None, outlived()  # (none steered in now)
+                            turn_id, marks["outran"] = (
+                                None,
+                                server.outrun(),
+                            )  # (none steered now)
                             turn = _dict(params.get("turn"))
                             if turn.get("status") == "completed":
                                 usage = {} if usage is None else usage
@@ -1667,12 +1668,11 @@ class CodexNativeClient(CliStepClient):
                                 method == "item/completed"
                                 and item.get("type") == "contextCompaction"
                                 and params.get("threadId") == thread_id
-                                and not isinstance(self, CodexSessionClient)
                             ):
                                 # On the agent's record (measured on 0.164.0: the item, of
                                 # thread/compact/start; that its own compaction says the same is
-                                # not measured) - not a session's, which keeps none.
-                                line = _copilot_line("compaction", CODEX_COMPACTED, server="codex")
+                                # not measured).
+                                line = session_line("compaction", CODEX_COMPACTED, server="codex")
                                 await on_item("completed", line)
                             if (why := self._unwanted(item, no_shell)) is not None:
                                 broke = broke or OwnStop(why)  # (asked or not)
@@ -1851,7 +1851,7 @@ class CodexNativeClient(CliStepClient):
 
             # Read as its turn completed too (the CLI's end takes seconds). shortcut: a call the
             # bridge brings after turn/completed and over before the CLI ends is seen by neither.
-            marks["outran"] = marks["outran"] or outlived()
+            marks["outran"] = marks["outran"] or server.outrun()
             if unasked is not None and asks.not_here and broke is None and not server.ended:
                 raise OwnStop(f"{asks.not_here} (Codex {await self._version()}: {unasked})")
             waited = usage is not None and broke is None and not server.ended and marks["outran"]
@@ -2232,65 +2232,86 @@ class CodexSessionClient(CodexNativeClient):
         on_message: Callable[[object], None] | None = None,
         effort: str | None = None,
         on_live: Callable[[dict], None] | None = None,
+        on_line: OnItem = _unsaid,
+        session: dict | None = None,
+        keep: tuple[str, str] | None = None,
     ) -> SessionResult:
-        """As `CliSessionClient.run_session`.
-        Each tool call is a step of its own (it names no message: `on_message` is not told)."""
-        server = ToolServer(tools or [], call_tool)
-        workdir: Path | None = None
-        listed = codex_listing.Listed()  # (its line as sent, and its listings let through)
+        """As `CliSessionClient.run_session`; its thread kept and gone on in as natively
+        (`_kept_thread`).
+        Each tool call is a step of its own (it names no message: `on_message` is not told).
+        shortcut: its thread goes on in another folder each time (a new empty one of KOLONİ's),
+        given in thread/resume; that Codex takes it is measured natively only (`resumes`) - where
+        it does not, a new thread is started, said on the record."""
 
-        async def on_item(phase: str, item: dict) -> None:
-            # Its context and plan are shown live; a tool of its own that did anything (a
-            # patch applied, another server's tool, a web search) ends the session.
-            if phase == "live":
-                if on_live:
-                    on_live(item)
-            elif phase == "completed" and item.get("status") not in ("failed", "declined"):
-                if listed.let_through(self, item):
-                    return  # (KOLONİ's MCP resources listed, none: logged)
-                server._end(
-                    OwnStop(
-                        f"{self.label} used a tool of its own "
-                        f"({item.get('tool') or item.get('type')}); the session "
-                        "was stopped"
+        async def run(
+            sent: Any, _home: None = None, resume: str | None = None, kept: bool = False
+        ) -> SessionResult:
+            server = ToolServer(tools or [], call_tool)
+            workdir: Path | None = None
+            listed = codex_listing.Listed()  # (its line as sent, and its listings let through)
+
+            async def on_item(phase: str, item: dict) -> None:
+                # Its context and plan are shown live; a tool of its own that did anything (a
+                # patch applied, another server's tool, a web search) ends the session.
+                if phase == "live":
+                    if on_live:
+                        on_live(item)
+                elif isinstance(item, SessionLine):  # (KOLONİ's word, no tool of its own)
+                    await on_line(phase, item)
+                elif phase == "completed" and item.get("status") not in ("failed", "declined"):
+                    if listed.let_through(self, item):
+                        return  # (KOLONİ's MCP resources listed, none: logged)
+                    server._end(
+                        OwnStop(
+                            f"{self.label} used a tool of its own "
+                            f"({item.get('tool') or item.get('type')}); the session "
+                            "was stopped"
+                        )
                     )
-                )
 
-        try:
-            workdir = Path(tempfile.mkdtemp(prefix="koloni-cli-"))
-            await server.start()
-            bridge_config = bridge_file(server, workdir)
-            command, shim = self._command()
-            arguments = await asyncio.to_thread(self._native_arguments, workdir, bridge_config)
-            listed.line.extend(arguments)
-            copies = await asyncio.to_thread(image_copies, messages, workdir)
-            given = [
-                {
-                    "type": "text",
-                    "text": build_session_prompt(messages, CODEX_SESSION_RULES),
-                    "text_elements": [],
-                },
-                *({"type": "localImage", "path": copy} for copy in copies),
-            ]
-            return await self._converse(
-                [*command, *arguments],
-                shim,
-                given,
-                workdir,
-                server,
-                on_text,
-                on_item,
-                {},
-                call_tool,
-                (),
-                effort,
-                bridge_config,
-                no_shell=True,
-            )
-        finally:
-            await server.close()
-            if workdir:
-                shutil.rmtree(workdir, ignore_errors=True)
+            try:
+                workdir = Path(tempfile.mkdtemp(prefix="koloni-cli-"))
+                await server.start()
+                bridge_config = bridge_file(server, workdir)
+                command, shim = self._command()
+                arguments = await asyncio.to_thread(self._native_arguments, workdir, bridge_config)
+                listed.line.extend(arguments)
+                copies = await asyncio.to_thread(image_copies, sent, workdir)
+                rules = f"{CODEX_SESSION_RULES}\n\n{RESUMED}" if resume else CODEX_SESSION_RULES
+                text = build_session_prompt(sent, rules)
+                given = [
+                    {"type": "text", "text": text, "text_elements": []},
+                    *({"type": "localImage", "path": copy} for copy in copies),
+                ]
+                return await self._converse(
+                    [*command, *arguments],
+                    shim,
+                    given,
+                    workdir,
+                    server,
+                    on_text,
+                    on_item,
+                    {},
+                    call_tool,
+                    (),
+                    effort,
+                    bridge_config,
+                    no_shell=True,
+                    resume=resume,
+                    keep=kept,
+                )
+            finally:
+                await server.close()
+                if workdir:
+                    shutil.rmtree(workdir, ignore_errors=True)
+
+        if keep is None or not self.resumes:
+            return await run(messages)
+        root, level = keep
+        under = f"session {self._under(model_id, root, (), (), (), level)}"  # (never Native's)
+        resume = resumable(session, under)
+        told = only_new(messages) if resume else None
+        return await self._kept_thread(run, None, messages, told, resume, session, under, on_line)
 
 
 CLAUDE_RULES = """You are working as an agent inside KOLONİ, a workspace where several agents
@@ -2317,105 +2338,6 @@ language of the last user message of the conversation, even after a sub-agent of
 has reported back in another."""
 # (Live: a Turkish question got its last answer in English, after its own
 # background sub-agent's English report.)
-# After the rules, where it goes on in its session of earlier turns (`run_native`).
-RESUMED = """You are going on in your own session of earlier turns: this time "conversation"
-holds only what came since your last answer in it, oldest first. The instructions are given
-again as they stand now; where they differ from before, these stand. What the memory gave you
-or recall found in earlier turns is what it held then: a record may have been removed or
-corrected since - recall it again before you rely on it."""
-# What a session's id may be to go on a command line or name a file (a uuid as Claude Code
-# gives it): anything else, a planted `-...` say, is no session.
-SESSION_ID = re.compile(r"[0-9A-Za-z][0-9A-Za-z-]{7,63}")
-# Where a kept Copilot session's home is (`CopilotNativeClient._sessions`): in `cli-homes`, so that
-# its transcript is a secret by name (`commands.SECRET_NAMES`); one folder per session, named so
-# (`_new_home`).
-COPILOT_SESSIONS = "copilot-sessions"
-COPILOT_HOME = re.compile(r"[0-9a-f]{32}")
-# Where Codex keeps a thread that is not `ephemeral`, in its CODEX_HOME: measured on 0.164.0
-# (`sessions\2026\11\23\rollout-…-<id>.jsonl`).
-CODEX_ROLLOUTS = "sessions/*/*/*/rollout-*-{id}.jsonl"
-
-
-def copilot_home(session: dict, homes: Path) -> Path | None:
-    """A kept Copilot session's home where it really is one KOLONİ made: right inside `homes`
-    (this runtime's `cli-homes/copilot-sessions`) once resolved, by a name KOLONİ gives; None for
-    anything else (Claude Code's session, a row restored from elsewhere)."""
-    home = Path(str(session.get("home"))).resolve()
-    return home if home.parent == homes.resolve() and COPILOT_HOME.fullmatch(home.name) else None
-
-
-def sweep_copilot_homes(runtime_root: Path, kept: list) -> None:
-    """At KOLONİ's start: each Copilot session's home (`copilot_home`) that no agent's record
-    names (`kept`: their `cli_session`s) is removed - one a turn left as KOLONİ was closed in its
-    middle, its session taken off its agent's record (`AgentRunner._cli_session`) or new."""
-    homes = runtime_root / "cli-homes" / COPILOT_SESSIONS  # (limits.CLI_HOMES: it imports this)
-    if not homes.is_dir():
-        return
-    named = {home for one in kept if isinstance(one, dict) and (home := copilot_home(one, homes))}
-    for home in homes.iterdir():
-        if COPILOT_HOME.fullmatch(home.name) and home.resolve() not in named:
-            shutil.rmtree(home, ignore_errors=True)
-
-
-def _drop_rollouts(home: Path, number: str) -> None:
-    """The rollout files of thread `number` in Codex's `home`, only those really
-    inside it once resolved (never through a link out of it), each one that cannot be removed
-    left as it is."""
-    inside = home.resolve()
-    for rollout in home.glob(CODEX_ROLLOUTS.format(id=number)):
-        if rollout.resolve().is_relative_to(inside):
-            with contextlib.suppress(OSError):
-                rollout.unlink(missing_ok=True)
-
-
-def sweep_codex_threads(runtime_root: Path, kept: list, providers: list[str]) -> None:
-    """At KOLONİ's start: each thread Codex keeps in a Codex provider's own sign-in folder
-    (`providers`: their ids; its rollout file, `CODEX_ROLLOUTS`) that no agent's record names
-    (`kept`: their `cli_session`s) is removed. It is one a turn left as KOLONİ was closed in its
-    middle, its thread taken off its agent's record (`AgentRunner._cli_session`), or of another
-    step's."""
-    homes = (runtime_root / "cli-homes").resolve()  # (limits.CLI_HOMES: limits imports this)
-    named = {
-        f"-{one.get('id')}" for one in kept if isinstance(one, dict) and one.get("cli") == "codex"
-    }
-    for provider in providers:
-        home = (homes / provider).resolve()
-        if home.parent != homes:
-            continue
-        for rollout in home.glob(CODEX_ROLLOUTS.format(id="*")):
-            named_one = any(rollout.stem.endswith(id_) for id_ in named)
-            # (Never through a link out of its home; one it cannot remove stays.)
-            if not named_one and rollout.resolve().is_relative_to(home):
-                with contextlib.suppress(OSError):
-                    rollout.unlink(missing_ok=True)
-
-
-def forget_session(session: dict, runtime_root: Path) -> None:
-    """A kept session's transcript gone: one that will not be resumed, or whose conversation is
-    deleted. It is done only in a sign-in folder of KOLONİ's: one right inside this runtime's
-    `cli-homes` once resolved (`app.llm.limits.cli_home`; as a provider's folder is deleted) - or
-    a Copilot session's own home there, all of it (`copilot_home`). A Codex thread's rollout file
-    there too (`CODEX_ROLLOUTS`).
-    shortcut: where Claude Code keeps a session (`projects/<folder>/<id>.jsonl`, and
-    `file-history/<id>`) is read off its folder layout, not measured; anything else it keeps of one
-    stays. Measure live and add them. Codex's index of its threads (a database in its home) may
-    still name one: it is not read."""
-    homes = (runtime_root / "cli-homes").resolve()  # (limits.CLI_HOMES: limits imports this)
-    if own := copilot_home(session, homes / COPILOT_SESSIONS):
-        shutil.rmtree(own, ignore_errors=True)
-        return
-    home = Path(str(session.get("home"))).resolve()
-    number = str(session.get("id"))
-    if home.parent != homes or not SESSION_ID.fullmatch(number):
-        return
-    if session.get("cli") == "codex":
-        _drop_rollouts(home, number)
-        return
-    for transcript in home.glob(f"projects/*/{number}.jsonl"):
-        transcript.unlink(missing_ok=True)
-    shutil.rmtree(home / "file-history" / number, ignore_errors=True)
-
-
 # Claude Code's own tools, by what they can do. Others are asked about in words.
 CLAUDE_WRITES = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 # (Monitor runs a command and reads what it prints: its init `tools` on 2.1.310.)
@@ -3722,55 +3644,6 @@ VERSION_SECONDS = 10.0
 # How long, its turn over, what it did may still take to be put on record (`keep`) before the run
 # fails saying so - a look over a large project takes seconds, never minutes.
 RECORD_SECONDS = 300.0
-# Said once on the agent's record where its kept session could not go on (`_kept_turn`).
-SESSION_ANEW = (
-    "{label} could not go on in its session of earlier answers ({why}): it was started in a new "
-    "session, sent the whole conversation"
-)
-# Said on the agent's record where Codex compacted its kept thread itself (`contextCompaction`).
-CODEX_COMPACTED = (
-    "Codex compacted its thread: what it knows of the earlier answers is its own summary now"
-)
-
-
-class NotResumed(OwnStop):
-    """The CLI did not go on in the session it was asked to (`_converse`), before it was sent
-    anything. Copilot refused session.resume; Codex refused
-    thread/resume, or its thread came back other than asked."""
-
-
-def _copilot_line(tool: str, text: str, failed: bool = False, server: str = "copilot") -> dict:
-    """A line on the agent's record of what Copilot or its session did, in KOLONİ's words (a
-    session started anew, one it compacted) - or Codex's (`server`)."""
-    return {
-        "type": "mcp_tool_call",
-        "server": server,
-        "tool": tool,
-        "arguments": {},
-        "status": "failed" if failed else "completed",
-        **({"error": {"message": text}} if failed else {}),
-        "result": {"content": [{"type": "text", "text": text}]},
-    }
-
-
-def _compacted(data: dict, hide: Callable[[str], str]) -> dict:
-    """Copilot's word that it compacted its session (`session.compaction_complete`) as a line on the
-    agent's record: from then on what it knows of the earlier turns is its own summary.
-    shortcut: its fields (success, error, pre- and postCompactionTokens) are read off the SDK's
-    event types, not seen live - only the event's name is; check them on a live compaction."""
-    if data.get("success") is False:
-        why = _brief(hide(str(data.get("error") or "no reason given")))
-        return _copilot_line("compaction", f"Copilot could not compact its session: {why}", True)
-    before, after = (
-        count_of(data.get("preCompactionTokens")),
-        count_of(data.get("postCompactionTokens")),
-    )
-    sizes = f" ({before:,} -> {after:,} tokens)" if before is not None and after is not None else ""
-    return _copilot_line(
-        "compaction",
-        f"Copilot compacted its session{sizes}: what it knows of the earlier answers is its own "
-        "summary now",
-    )
 
 
 def _sized(data: dict, kind: object, size: dict[str, int | None]) -> int | None:
@@ -4080,12 +3953,8 @@ class CopilotNativeClient(CodexNativeClient):
         **more,
     ):
         super().__init__(executable, model, timeout, **more)
-        # Where its kept sessions' homes are (`resumes`): this runtime's `cli-homes/` +
-        # COPILOT_SESSIONS; None: none is kept, each turn's home is an empty one removed after it.
-        # `provider`: whose they are (its id): another provider's turn never goes on in one.
-        self._sessions, self._provider = sessions, provider
-        # The session client knows how Copilot is started and what it is told about
-        # the model server; natively only its tools differ.
+        # The session client knows how Copilot is started, what it is told about the model server
+        # and where its sessions are kept; natively only its tools differ.
         self._session = CopilotSessionClient(
             executable,
             model,
@@ -4095,6 +3964,8 @@ class CopilotNativeClient(CodexNativeClient):
             options=options,
             context=context,
             routing=routing,
+            sessions=sessions,
+            provider=provider,
             **more,
         )
         # Its `auto` takes no level, as the session's (`level_in_name`).
@@ -4111,7 +3982,7 @@ class CopilotNativeClient(CodexNativeClient):
         Measured on 1.0.114: session.resume in a new process remembers, takes this turn's tools,
         leave and MCP server anew, and its session is in its COPILOT_HOME alone.
         shortcut: measured on GitHub's plan; on a model server of the user's own not."""
-        return self._sessions is not None
+        return self._session.resumes
 
     def _under(
         self,
@@ -4135,7 +4006,7 @@ class CopilotNativeClient(CodexNativeClient):
                     # (0.2.1: one made before was given a sandbox, which session.resume keeps -
                     # measured on 1.0.129: never gone on in, a new one is made once)
                     "copilot, no sandbox",
-                    self._provider,
+                    session._provider,
                     session._base_url,
                     self._model,
                     model_id,
@@ -4149,73 +4020,6 @@ class CopilotNativeClient(CodexNativeClient):
                 ]
             ).encode()
         ).hexdigest()
-
-    async def _kept_turn(
-        self,
-        conversed: Callable[[object, Path | None, str | None], Awaitable[SessionResult]],
-        anew: Callable[[], Awaitable[None]],
-        given: object,
-        told: str,
-        resume: str | None,
-        kept: dict | None,
-        under: str,
-        on_item: OnItem,
-    ) -> SessionResult:
-        """`run_native`'s turn where its session is kept.
-        It goes on in, in the home it is kept in, sent `told` (what came since its last answer) -
-        else, or where it cannot go on there (`NotResumed`: said once on the agent's record), a new
-        session in a new home, sent the whole conversation (`given`). A home it was not kept in goes
-        (`_keep`); one made for a turn that failed too. A kept home keeps the spelling it was kept
-        by: another would not be told from it (`AgentRunner._forget_unkept`), and its own session
-        forgotten."""
-        valid = copilot_home(kept or {}, self._sessions) if self._sessions and told else None
-        if kept and resume and valid:
-            home = Path(str(kept["home"]))
-            try:
-                if not valid.is_dir():  # (removed by hand, or not in a backup restored)
-                    raise NotResumed("its home is gone")
-                result = await conversed(told, home, resume)
-                return self._keep(result, under, home, kept.get("spent") or {})
-            except NotResumed as exc:
-                anew_said = SESSION_ANEW.format(label=self.label, why=exc)
-                await on_item("completed", _copilot_line("session", anew_said))
-                await anew()
-        home = self._new_home()
-        try:
-            return self._keep(await conversed(given, home, None), under, home, None)
-        except BaseException:
-            shutil.rmtree(home, ignore_errors=True)
-            raise
-
-    def _new_home(self) -> Path:
-        """An empty home for a new session of its, kept (`_kept_turn`): none of the user's
-        Copilot set-up, nor another session's."""
-        # (One a turn KOLONİ was closed in the middle of leaves goes at its next start:
-        # `sweep_copilot_homes`.)
-        assert self._sessions is not None  # (`resumes`)
-        home = self._sessions / uuid.uuid4().hex
-        home.mkdir(parents=True)
-        return home.resolve()  # (kept by this one spelling from now on)
-
-    def _keep(
-        self, result: SessionResult, under: str, home: Path, spent: dict | None
-    ) -> SessionResult:
-        """A kept session's turn: its own counts (`copilot_since`: `spent` is what its session had
-        spent before it, None for a new one), and its session - in `home`, with what it has spent
-        in all - for the topic's next turn. One that names no session leaves its home to go."""
-        if not (result.session and SESSION_ID.fullmatch(str(result.session.get("id")))):
-            shutil.rmtree(home, ignore_errors=True)
-            return replace(result, session=None)
-        counted, totals = copilot_since(result, spent)
-        return replace(
-            counted,
-            session={
-                "id": result.session["id"],
-                "under": under,
-                "home": str(home),
-                "spent": totals,
-            },
-        )
 
     async def _status(self) -> dict:
         """Its own `status.get` ({version, protocolVersion}) as KOLONİ runs it, started as a run
@@ -4671,7 +4475,7 @@ class CopilotNativeClient(CodexNativeClient):
                             await on_item("live", filled)
                         continue
                     if kind == "session.compaction_complete":  # (said on the agent's record)
-                        compacted = _compacted(_dict(event.get("data")), self._hide)
+                        compacted = copilot_compacted(_dict(event.get("data")), self._hide)
                         records.put_nowait(("item.completed", compacted))
                         continue
                     if kind == "permission.requested":

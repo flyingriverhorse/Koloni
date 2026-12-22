@@ -17,15 +17,17 @@ import pytest
 from app.agent import STARTED_AGAIN
 from app.config import load_settings
 from app.db.models import Agent
-from app.llm.model_client import ModelUnavailable
-from app.llm.model_native import (
+from app.llm.kept_sessions import (
     CODEX_COMPACTED,
     CODEX_ROLLOUTS,
     RESUMED,
     SESSION_ANEW,
-    CodexNativeClient,
     forget_session,
     sweep_codex_threads,
+)
+from app.llm.model_client import ModelUnavailable
+from app.llm.model_native import (
+    CodexNativeClient,
 )
 from app.main import create_app
 from tests.conftest import scaled

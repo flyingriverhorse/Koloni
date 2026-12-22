@@ -156,9 +156,9 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 
 | Provider | How it runs | Sign in |
 |---|---|---|
-| Claude Code | native (a new provider's way: on its own check, not KOLONİ's judge; goes on in its session on its own sign-in) or session (KOLONİ's tools over MCP) | `claude auth login` |
-| Codex | native (a new provider's way: on its own sandbox and review, not KOLONİ's judge; KOLONİ itself sees a step only after it ran; goes on in its thread on its own sign-in) or session (KOLONİ's tools over MCP) | `codex login` |
-| GitHub Copilot CLI | native (a new provider's way: on its own check, not KOLONİ's judge; goes on in its session) or session (KOLONİ's tools over MCP); `fusion` picks the model, with a routing (Standard, High, Max, Fast); on GitHub's plan, only the models your Copilot plan lists | `gh auth login` |
+| Claude Code | native (a new provider's way: on its own check, not KOLONİ's judge; goes on in its session on its own sign-in) or session (KOLONİ's tools over MCP; goes on so too) | `claude auth login` |
+| Codex | native (a new provider's way: on its own sandbox and review, not KOLONİ's judge; KOLONİ itself sees a step only after it ran; goes on in its thread on its own sign-in) or session (KOLONİ's tools over MCP; goes on so too) | `codex login` |
+| GitHub Copilot CLI | native (a new provider's way: on its own check, not KOLONİ's judge; goes on in its session) or session (KOLONİ's tools over MCP; goes on so too); `fusion` picks the model, with a routing (Standard, High, Max, Fast); on GitHub's plan, only the models your Copilot plan lists | `gh auth login` |
 | agy (experimental) | session (KOLONİ's tools over MCP; a new provider's way) or native (on its own check, not KOLONİ's judge) | agy's own sign-in |
 | llama.cpp `llama-server` | OpenAI-compatible, started with `--jinja`; the Server tab starts and stops it | — |
 | Anthropic API, any OpenAI-compatible API | per token | your key |

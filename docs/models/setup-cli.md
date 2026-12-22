@@ -105,14 +105,19 @@ provider, or where it is already ticked.
 
 ## Going on from the last answer { #going-on-from-the-last-turn }
 
-Claude Code and Codex, run **Native** with **Sign-in: Its own for KOLONİ**, and GitHub Copilot CLI, run
-**Native**, go on in their own session from one answer to the next: each is sent only what is new, and compacts
-that session itself. They go on only from the same topic's previous answer, run with the same model, folder, permission level
-and setup: **New topic** starts a new session ([Topics](../memory.md#topics)). Copilot's session is kept in a
-folder of its own under KOLONİ's runtime ([Data and privacy](../security/privacy.md#where-your-data-is));
-where Copilot cannot go on in it (the session is gone), it starts
-a new one sent the whole chat, and the agent's record says so once. Its tokens and AI credits are counted per request, not as
-the session's growing total.
+Claude Code and Codex with **Sign-in: Its own for KOLONİ**, and GitHub Copilot CLI on any sign-in, go on in their own
+session from one answer to the next, run **Native** or as **One session per agent**: each is sent only what is new, and
+compacts that session itself. On **Sign-in: My own**, the default, Claude Code and Codex start each answer anew, sent the
+whole chat, whichever way they run; agy and a CLI run **One run per model step** always do. They go on only from the same
+topic's previous answer, run the same way with the same model, folder, permission level and setup: **New topic**
+starts a new session ([Topics](../memory.md#topics)), and so does changing **How it runs**. KOLONİ keeps Copilot's
+session in a folder of its own under its runtime, and Claude Code's and Codex's in the provider's sign-in folder there
+([Data and privacy](../security/privacy.md#where-your-data-is)). Where the CLI cannot go on in it (the session is gone),
+it starts a new one sent the whole chat, and the agent's record says so once (Claude Code's only as One session per
+agent). Copilot's AI credits and Codex's tokens are counted per answer, not as the session's growing total.
+
+Going on as **One session per agent** is tested with stand-ins; only that Copilot remembers its session so (`copilot -p`,
+22 Dec 2026) is measured with a real CLI.
 
 Such a session goes on for the whole topic, whatever its size: KOLONİ never ends it for that, and neither
 **Summarise a long context at (%)** nor the window set on its role bounds it. Near its window the CLI compacts it
@@ -176,10 +181,10 @@ chat runs on the default; and if it is your only provider, add another: the last
 **Sign-in** offers **My own** (the sign-in in your home folder) or **Its own for KOLONİ**: a sign-in
 folder for this provider alone, so that several accounts can run side by side. For its own, save the
 provider, then the window gives the command to log in to it in your own terminal. "KOLONİ never sees the
-token." Run **Native**, a provider on its own sign-in goes on in its session (Claude Code's) or thread (Codex's)
-from a topic's previous answer; on yours, the default, each answer starts anew and is sent the whole chat. An
+token." Run **Native** or as **One session per agent**, a provider on its own sign-in goes on in its session (Claude
+Code's) or thread (Codex's) from a topic's previous answer; on yours, the default, each answer starts anew and is sent the whole chat. An
 answer an agent's report wakes follows the same rule ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)):
-on its own sign-in Native it goes on in the session; on yours it starts anew, and KOLONİ starts it so that
+on its own sign-in it goes on in the session; on yours it starts anew, and KOLONİ starts it so that
 it keeps no session (Claude Code's `--no-session-persistence`, Codex's `ephemeral` thread). Each wake is a
 full run of the CLI on your plan.
 
@@ -189,8 +194,8 @@ address** on this machine or your network.
 ## Codex
 
 **Going on in its thread (only with Sign-in: Its own for KOLONİ).** **Sign-in: My own** stays the default and
-needs no sign-in of KOLONİ's: Codex runs Native as before, each answer a new thread that is not written to disk and
-is sent the whole chat. A Codex provider set to **Its own for KOLONİ** and run **Native** goes on in its own thread
+needs no sign-in of KOLONİ's: Codex runs as before, each answer a new thread that is not written to disk and
+is sent the whole chat. A Codex provider set to **Its own for KOLONİ** goes on in its own thread
 from the topic's previous answer, as Claude Code does: each answer starts a new `codex app-server` that resumes the
 thread with this answer's folder, permission level and sandbox given again, and is sent only what came since its
 last answer. The thread is kept by Codex itself in the provider's sign-in folder,

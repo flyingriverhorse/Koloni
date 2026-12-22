@@ -12,10 +12,11 @@ import time
 import uuid
 from dataclasses import replace
 from datetime import datetime
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import func, or_, select
 
+from app import levels
 from app import memory as kept
 from app.agent import answers_out, asks_open, lead_questions
 from app.agent.cards import _goes_on, _in_its_chat
@@ -954,23 +955,46 @@ class LoopMixin:
         effort = self._effort_sent(ctx, info)
         self._set_agent(ctx.cid, ctx.agent_id, effort=effort)
         ended, before = False, transcript.opened
+        # (the session it was handed, the one its run left and the one on record: `_native_work`)
+        kept: dict | None = None
+        left: dict | None = None
+        stored: dict | None = None
+
+        async def on_line(_phase: str, item: dict) -> None:
+            name, said = f"{item['server']}__{item['tool']}", item["result"]["content"][0]["text"]
+            status = "failed" if item["status"] == "failed" else "succeeded"
+            self._note(ctx, transcript, name, {}, status, said)
+
         try:
             # shortcut: its pictures go once, with no retry without them as a step's
             # (`_sent_with_files`): a refusal fails the run; add one if that is seen.
+            model = cast(CliSessionClient, self._model_of(ctx))
+            history = self._history(ctx, offered)
+            keeps, kept = self._session_taken(ctx, model, history)
+            more: dict[str, Any] = {"effort": effort} if effort else {}
+            if keeps:
+                level = levels.FULL_ACCESS if self._full_access(ctx) else "full_auto"
+                more |= {
+                    "on_line": on_line,
+                    "session": kept if kept and self._whole(kept) else None,
+                    "keep": (ctx.root or "", level),
+                }
             self._slow(ctx, arm=True)
-            usage = await cast(CliSessionClient, self._model_of(ctx)).run_session(
+            usage = await model.run_session(
                 info.model_id,
-                self._history(ctx, offered),
+                history,
                 offered,
                 call_tool,
                 transcript.on_text,
                 transcript.of,
-                **({"effort": effort} if effort else {}),
                 on_live=lambda item: self._show_live(ctx, item),
+                **more,
             )
             self._slow_off(ctx)
             self._heard(ctx)
+            left = usage.session if keeps else None
             ended = True
+            stored = self._session_left(ctx, keeps, usage)
             self._count_tokens(
                 ctx,
                 usage.input_tokens,
@@ -999,6 +1023,7 @@ class LoopMixin:
                 self._reached(ctx, ended or transcript.opened > before)
             transcript.end()  # whatever it had written is kept, also on Stop or failure
             self._end_live(ctx)
+            self._forget_unkept(kept, left, stored)
             if not ended:
                 self._cut(ctx)  # it says what it spent only at its end
         return "completed", None
@@ -1277,7 +1302,7 @@ class LoopMixin:
             self._set_agent(ctx.cid, ctx.agent_id, effort_note=f"{note} {said}" if note else said)
 
     def _cli_session(self: "AgentRunner", ctx: Ctx) -> dict | None:
-        """The Claude Code session its native turn may go on in - its own last run's, taken (a
+        """The session its CLI may go on in (`_session_taken`) - its own last run's, taken (a
         run that fails or is stopped leaves none), else that of the agent it goes on from (a later
         turn's Orchestrator), one step back only, as `_sent_before`; None for neither."""
         with self._factory() as session:

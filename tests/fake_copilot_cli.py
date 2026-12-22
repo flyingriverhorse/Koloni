@@ -15,6 +15,9 @@ and prints one JSON event per line:
 The plan's "usage": the data of each session.usage_checkpoint it prints, in order, before its
 result (none: none printed). "picked": started with `--model auto` (or fusion), it picks that model
 and says so first, with "picked_why" (session.auto_mode_resolved, as measured on 1.0.105).
+"session_id": the id its result says (measured 22 Dec 2026), its session kept in its home:
+`--resume=<id>` goes on in it, or ends at once as measured where the home has none. "starts": a file
+each start adds its line and input to. "compaction": the data of a session.compaction_complete.
 """
 
 import json
@@ -64,6 +67,19 @@ def emit(kind: str, data: dict | None = None, **top) -> None:
 
 
 save()
+if plan.get("starts"):
+    with open(plan["starts"], "a", encoding="utf-8") as log:
+        log.write(json.dumps({"argv": argv, "cwd": record["cwd"], "stdin": stdin}) + "\n")
+number = plan.get("session_id")
+if home and number:
+    kept = Path(home) / "session-state"
+    wanted = next((one.split("=", 1)[1] for one in argv if one.startswith("--resume=")), None)
+    if wanted and not (kept / wanted).is_dir():
+        sys.stderr.write(f"Error: No session, task, or name matched '{wanted}'.\n")
+        sys.exit(1)
+    number = wanted or number
+    (kept / number).mkdir(parents=True, exist_ok=True)
+said = {"sessionId": number} if number else {}
 if home:
     (Path(home) / "session-state.json").write_text("{}", encoding="utf-8")  # it keeps state
 model = plan.get("model", os.environ.get("COPILOT_MODEL", "auto"))
@@ -220,4 +236,6 @@ for number, action in enumerate(plan.get("script", [])):
 
 for checkpoint in plan.get("usage", []):
     emit("session.usage_checkpoint", checkpoint)
-emit("result", exitCode=0, usage={"premiumRequests": 0, "totalApiDurationMs": 10})
+if "compaction" in plan:
+    emit("session.compaction_complete", plan["compaction"])
+emit("result", exitCode=0, usage={"premiumRequests": 0, "totalApiDurationMs": 10}, **said)

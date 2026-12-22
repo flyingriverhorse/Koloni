@@ -108,9 +108,11 @@ commands**, which covered that sandbox alone, is gone with it (migration 0242). 
 set **How it runs** to **One session per agent**. A Copilot older than 1.0.114, or one without that mode, is stopped before it acts and says so:
 update it, or run it as a session ([its own check](../use/permissions.md#copilots-own-check)).
 
-**A Copilot or Codex session goes on for the whole topic.** GitHub Copilot run **Native**, and Codex run **Native** on
-its own sign-in for KOLONİ, are no longer started anew once their session is large: the CLI compacts it itself, as
-Claude Code does. A long Copilot chat can cost more credits; **New topic** starts fresh ([Going on from the last
+**A CLI's session goes on for the whole topic, run as One session per agent too.** GitHub Copilot, and Claude Code and
+Codex on their own sign-in for KOLONİ, go on in their session from one answer of a topic to the next, run **Native** or
+as **One session per agent** (which started anew each answer before), and none is started anew once it is large: the CLI
+compacts it itself. On your own sign-in Claude Code and Codex start each answer anew, as before.
+A long Copilot chat can cost more credits; **New topic** starts fresh ([Going on from the last
 answer](../models/setup-cli.md#going-on-from-the-last-turn)).
 
 **No file tool of KOLONİ's waits on a card either**. A secret file read or written with a file
