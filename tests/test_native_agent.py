@@ -19,6 +19,7 @@ from app.main import create_app
 from app.teams.board import PUSHED
 from app.teams.roles import BROWSER, DIAGRAM
 from app.workspace import copies
+from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_talk import in_project
@@ -482,7 +483,10 @@ def test_the_diff_is_against_what_the_file_held_when_the_agent_started(
         ]
     )
     cid, run_id = start(client, project_dir, provider)
-    first, second, created, edited = wait_run(client, cid, run_id)["file_changes"]
+    changes = wait_run(client, cid, run_id)["file_changes"]
+    # (By file: one look that finds both files' changes puts them down by name.)
+    first, second = [c for c in changes if c["path"] == "hello.py"]
+    created, edited = [c for c in changes if c["path"] == "brand_new.py"]
     assert "-print('hi')" in first["diff"] and "+print('hello')" in first["diff"]
     assert "-print('hello')" in second["diff"] and "+print('hello, world')" in second["diff"]
     assert (created["kind"], edited["kind"]) == ("create", "modify")
@@ -598,7 +602,7 @@ def test_the_first_files_of_an_empty_project_are_recorded(native_app, wait_run, 
     client, provider, _ = native_app(
         [
             {"write": "app.py", "content": "print(1)\n"},
-            {"pause": 0.3},
+            {"pause": scaled(0.3)},
             {"run": "touch", "touches": {"b.py": "x = 1\n"}},
         ]
     )
@@ -619,7 +623,7 @@ def test_what_a_sub_agent_changed_is_not_also_put_down_to_the_native_agent(
     client, provider, default = native_app(
         [
             {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "make a file"}},
-            {"pause": 0.3},
+            {"pause": scaled(0.3)},
             {"run": "pytest", "output": "ok\n"},
             {"say": "Done."},
         ],
@@ -1209,7 +1213,6 @@ def test_a_native_agents_look_never_reads_a_file_take_in_is_half_way_through(tmp
     from app.agent.ctx import _Watch
     from app.agent.observe_mixin import ObserveMixin
     from app.workspace.project_view import ProjectView
-    from tests.conftest import scaled
 
     got = []  # (a look had the folder to itself)
 

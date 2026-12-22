@@ -52,6 +52,17 @@ NO_FOLDER = (
     "folder button at the top of the chat."
 )
 
+# What an agent in a branch's worktree is told of git there (`_told_of_copy`).
+GIT_ON_BRANCH = (
+    "It is a git worktree on a branch of its own, {branch}: git status, diff, log, show, add and "
+    "commit work there with a few plain options, and your commits go onto {branch}. Any other "
+    "option, and what reaches the user's own repository - switching branches, stashing, reset, "
+    "merge, push, config - "
+)
+# ...and who looks at those: KOLONİ's judge, or, of a CLI on its own check, nobody of KOLONİ's.
+GIT_JUDGED = "goes to KOLONİ's judge every time."
+GIT_UNREAD = "is not read by KOLONİ's judge first: run it only where your task asks for it."
+
 
 @dataclass(frozen=True)
 class Ctx:

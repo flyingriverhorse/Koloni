@@ -99,6 +99,9 @@ from app.agent.context_mixin import _taken_from as _taken_from
 from app.agent.context_mixin import git_prompt as git_prompt
 from app.agent.context_mixin import shell_note as shell_note
 from app.agent.ctx import (
+    GIT_JUDGED,
+    GIT_ON_BRANCH,
+    GIT_UNREAD,
     NO_FOLDER,
     Ctx,
     _GateRefused,
@@ -528,12 +531,6 @@ ALONGSIDE = (
 # Its {git}: a copy has no `.git`. A branch's worktree has the user's repository - what an agent
 # runs there unasked is `commands._own_git`'s list, the rest asked (`reaches_shared_git`).
 NO_GIT = "git does not work in the copy."
-GIT_ON_BRANCH = (
-    "It is a git worktree on a branch of its own, {branch}: git status, diff, log, show, add and "
-    "commit work there with a few plain options, and your commits go onto {branch}. Any other "
-    "option, and what reaches the user's own repository - switching branches, stashing, reset, "
-    "merge, push, config - goes to KOLONİ's judge every time."
-)
 # Said with it to an agent with the user's MCP servers' tools (a CLI session was told the root).
 MCP_IN_A_COPY = (
     " The copy's full path is {root}: give the tools of MCP servers full paths under it, "
@@ -1817,7 +1814,10 @@ class AgentRunner(
             if held
             else TAKEN_LATER.format(when="your" if mine else f"{name}'s")
         )
-        said_of_git = GIT_ON_BRANCH.format(branch=copy.branch) if copy and copy.branch else NO_GIT
+        said_of_git = NO_GIT
+        if copy and copy.branch:
+            looks = GIT_UNREAD if ctx.own_check else GIT_JUDGED
+            said_of_git = GIT_ON_BRANCH.format(branch=copy.branch) + looks
         return (
             "\n\n"
             + IN_A_COPY.format(

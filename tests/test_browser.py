@@ -9,6 +9,7 @@ import http.server
 import json
 import os
 import socket
+import sys
 import threading
 from pathlib import Path
 
@@ -1048,6 +1049,31 @@ def test_a_screenshots_path_is_new_its_folders_made_and_never_over_a_file(make_c
     said = asyncio.run(runner._shot_saved(ctx, ws, PNG_BYTES, "docs/new/deep/x.png"))
     assert said == "also saved at docs/new/deep/x.png; "
     assert (project_dir / "docs" / "new" / "deep" / "x.png").read_bytes() == PNG_BYTES
+
+
+def test_a_screenshots_full_path_is_the_projects_by_any_name_of_its_folder(
+    make_client, project_dir, tmp_path
+):
+    # (k-native-arac F4: a project reached by a link, or a Windows short name, was refused; one
+    # out of the project still is)
+    runner, cid = _saver(make_client, project_dir)
+    ctx = Ctx("run", cid, str(project_dir), "lead", "Lead", ("write_file",), 0, name="Lead")
+    alias = tmp_path / "alias"
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(project_dir), str(alias))
+    else:
+        alias.symlink_to(project_dir, target_is_directory=True)
+    named = str(alias / "page.png")
+    ws = Workspace(project_dir)
+    assert asyncio.run(runner._shot_saved(ctx, ws, PNG_BYTES, named)) == "also saved at page.png; "
+    assert (project_dir / "page.png").read_bytes() == PNG_BYTES
+    (tmp_path / "away").mkdir()
+    away = str(tmp_path / "away" / "page.png")
+    said = asyncio.run(runner._shot_saved(ctx, ws, PNG_BYTES, away))
+    assert said.startswith("not saved at ") and "outside the project" in said
+    assert not Path(away).exists()
 
 
 def test_a_role_that_cannot_write_files_gets_no_saved_screenshot(make_client, project_dir):
