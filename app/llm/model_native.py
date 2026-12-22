@@ -1045,8 +1045,7 @@ class CodexNativeClient(CliStepClient):
             )
             if isinstance(self, ClaudeNativeClient):
                 # KOLONİ's own tools need no leave.
-                if server.describe():
-                    ours = ",".join(PREFIX + tool["name"] for tool in server.describe())
+                if ours := ",".join(PREFIX + tool["name"] for tool in server.describe()):
                     arguments += ["--allowedTools", ours]
                 arguments += ["--permission-mode", own_check.mode_of(level)]
             thread = codex_own.thread_of(self.own_check, level, "read_only" in withheld)
@@ -4555,9 +4554,8 @@ class CopilotNativeClient(CodexNativeClient):
             return {}, _brief(self._hide(str(_dict(error).get("message") or error)))
 
         running = copilot_own.Running(mode, ask)
-        # KOLONİ's tools this run gave it, by the names Copilot gives an MCP server's: its tool
-        # server's, never kept on the client, which every run of its provider shares (live, 22 Dec
-        # 2026: a sub-agent started, and the Orchestrator's own were asked about and refused).
+        # KOLONİ's tools this run gave it: its tool server's, never kept on the client, which every
+        # run shares (live: a sub-agent started, and the Orchestrator's own were then refused).
         offered = [COPILOT_PREFIX + tool["name"] for tool in server.describe()]
 
         def kolonis(call: str, name: object) -> bool:
