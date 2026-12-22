@@ -47,9 +47,9 @@ TAKE_IN_SCHEMA = _fn(
         },
         "said": {
             "type": "string",
-            "description": "Optional: the user's words in this chat that you rely on, as they "
-            'wrote them ("tamam, al"). Recorded beside the take-in, not checked. Leave it out '
-            "where you decide on your own.",
+            "description": "Optional: the user's words in this chat that you rely on, copied "
+            "exactly from what they wrote, in their language. Recorded beside the take-in only "
+            "where they stand there. Leave it out where you decide on your own.",
         },
         "way": {
             "type": "string",
@@ -153,6 +153,8 @@ MERGED_NOTHING = (
     "MERGED: {branch} brought nothing new - {into} holds all of its changes already, so no commit "
     "was made for it."
 )
+# ...after any of them, where the words it gave as the user's (`said`) are none they wrote here.
+NOT_THEIRS = "(The words in `said` were not recorded: the user wrote no such words in this chat.)"
 # (G72: its last order was obeyed alone - "it waits", the reason and the way out dropped)
 WAITS = (
     "WAITS: {why}. Nothing was done with it: it waits on its card - say why and what can be done "

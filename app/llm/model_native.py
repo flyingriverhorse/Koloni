@@ -43,6 +43,7 @@ from app.llm.model_cli import (
     _dict,
     _events,
     _input_tokens,
+    _reason,
     classed,
     claude_content,
     codex_model,
@@ -1366,7 +1367,7 @@ class CodexNativeClient(CliStepClient):
                         continue
                     if kind in ("error", "turn.failed"):
                         error = _dict(event.get("error")) or event
-                        failure = _brief(self._hide(str(error.get("message"))))
+                        failure = _reason(self._hide(str(error.get("message"))))
                         if event.get("result_text"):
                             limited = limited or RESULT_TEXT
                         stdin.close()
@@ -1559,7 +1560,7 @@ class CodexNativeClient(CliStepClient):
             if "result" in told:
                 return _dict(told["result"]), None
             error = told.get("error")
-            return {}, _brief(self._hide(str(_dict(error).get("message") or error)))
+            return {}, _reason(self._hide(str(_dict(error).get("message") or error)))
 
         async def steer(text: str) -> Delivery:
             """Send `text` into its turn, as measured 25 Oct (`turn/steer`, mid-command): taken
@@ -1650,7 +1651,7 @@ class CodexNativeClient(CliStepClient):
                                 await on_item("live", _plan(params.get("plan")))
                         elif method == "error" and not params.get("willRetry"):
                             error = _dict(params.get("error"))
-                            failure = _brief(self._hide(str(error.get("message"))))
+                            failure = _reason(self._hide(str(error.get("message"))))
                         elif method == "item/autoApprovalReview/completed":
                             asked.reviews.heard(params)
                         elif method == "turn/started" and params.get("threadId") == thread_id:
@@ -1667,9 +1668,8 @@ class CodexNativeClient(CliStepClient):
                                 usage = {} if usage is None else usage
                             else:
                                 error = _dict(turn.get("error")).get("message")
-                                failure = failure or _brief(
-                                    self._hide(str(error or f"its turn ended {turn.get('status')}"))
-                                )
+                                error = error or f"its turn ended {turn.get('status')}"
+                                failure = failure or _reason(self._hide(str(error)))
                                 usage = None
                             return  # it has finished; whatever lingers is ended below
                         else:
@@ -3085,7 +3085,7 @@ class ClaudeNativeClient(CodexNativeClient):
                                         {"id": str(event["id"]), "parent": event.get("parent")},
                                     )
                             elif kind == "error":
-                                failure = _brief(self._hide(str(event.get("message"))))
+                                failure = _reason(self._hide(str(event.get("message"))))
                                 if event.get("result_text"):
                                     limited = limited or RESULT_TEXT
                             elif kind == "turn.completed":
@@ -4519,7 +4519,7 @@ class CopilotNativeClient(CodexNativeClient):
             if "result" in told:
                 return _dict(told["result"]), None
             error = told.get("error")
-            return {}, _brief(self._hide(str(_dict(error).get("message") or error)))
+            return {}, _reason(self._hide(str(_dict(error).get("message") or error)))
 
         running = copilot_own.Running(mode, ask)
         # KOLONİ's tools this run gave it: its tool server's, never kept on the client, which every
@@ -4627,7 +4627,7 @@ class CopilotNativeClient(CodexNativeClient):
                         ):
                             # It did not take KOLONİ's answer: what it does next is not known.
                             error = _dict(message.get("error")).get("message") or "success false"
-                            failure = failure or _brief(
+                            failure = failure or _reason(
                                 self._hide(f"it did not take KOLONİ's answer: {error}")
                             )
                             end_now()
@@ -4757,7 +4757,7 @@ class CopilotNativeClient(CodexNativeClient):
                             picked_why = why_picked(told, reported, picked_why)
                             reported = str(told.get("model") or "") or reported
                         elif told["type"] == "error":
-                            failure = _brief(str(told["message"]))
+                            failure = _reason(str(told["message"]))
                         elif told["type"] == "busy":
                             (busy.add if told["on"] else busy.discard)(str(told["id"]))
                         else:

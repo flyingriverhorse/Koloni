@@ -281,9 +281,7 @@ def test_a_waiting_card_with_no_start_is_no_waiting_branch():
 
 
 def test_take_in_in_the_same_turn_merges_it(make_client, wait_run, project_dir):
-    client, _cid, snap = finished(
-        make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]
-    )
+    client, _cid, snap = finished(make_client, wait_run, project_dir, [take(), text("merged")])
     answer = result_of(model_of(client), "t")
     sha = git(project_dir, "rev-parse", "HEAD")[:12]  # (as the git tool's log and revert say one)
     assert answer == MERGED.format(sha=sha, branch="koloni/two", into="main")
@@ -323,9 +321,7 @@ def test_the_git_line_knows_the_branch_take_in_merged(make_client, wait_run, pro
 def test_take_in_tells_the_sha_to_revert(make_client, wait_run, project_dir):
     # (no Undo turn since 0.2.0: what takes the merge out is git's revert of its commit, which
     # the git tool's revert does - the model is told which commit)
-    client, _cid, _snap = finished(
-        make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]
-    )
+    client, _cid, _snap = finished(make_client, wait_run, project_dir, [take(), text("merged")])
     sha = git(project_dir, "rev-parse", "HEAD")[:12]  # (as the git tool's log and revert say one)
     answer = result_of(model_of(client), "t")
     assert answer == MERGED.format(sha=sha, branch="koloni/two", into="main"), answer

@@ -379,7 +379,12 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
         risk = judged.get("kind") == "risk"
         # (a push that went on the judge's "fine" and a sentence of yours, and ran: its row)
         if _pushed_on_your_word(judged, status, line):
-            build = partial(_pushed_row, command_id, judged, utc(at), (cid, title), (status, code))
+            # (a tag the remote held already shows in git's own words alone: `held_already`)
+            tag = (judged.get("push") or {}).get("tag")
+            output = select(Command.output).where(Command.id == command_id)
+            printed = session.scalar(output) if tag else None
+            row = partial(_pushed_row, command_id, judged, utc(at), (cid, title), (status, code))
+            build = partial(row, _tag_held(printed or ""))
             rows.append((utc(at), None, build))
             continue
         # (a pull request let go on the push question is no "fine" of the judge's)
@@ -403,6 +408,9 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
 # sentence (`ON_ITS_OWN`).
 PUSHED_ON = "Pushed {branch} to {remote}{marks} - {on}"
 PUSH_ENDED_ON = "A push of {branch} to {remote}{marks} - {on} - its command {ended}"
+# ...one that sent nothing: the remote held it already (git's `UP_TO_DATE`).
+PUSHED_NOTHING = "Nothing to push: {remote} already had {branch}{marks} - {on}"
+UP_TO_DATE = "Everything up-to-date"
 ON_YOUR_WORD = "on KOLONİ's judge's reading - it quoted: '{quote}'"
 # ...a yes of the judge's that quoted no sentence (an answer whose first word is yes).
 ON_JUDGES_YES = "on KOLONİ's judge's yes - it quoted no sentence of yours"
@@ -450,27 +458,44 @@ def _pushed_on_your_word(judged: dict, status: str | None, line: str = "") -> bo
     )
 
 
+def _tag_held(output: str) -> bool:
+    """Whether git said of a tag's push that the remote held it: its own sentence a line of its own,
+    and no ref's line beside it (a hook or the remote may print that sentence too)."""
+    return UP_TO_DATE in map(str.strip, output.splitlines()) and " -> " not in output
+
+
+def _ref_said(name: object) -> str:
+    """A branch's, a tag's or a remote's name as a row shows it: quoted where it is not plain Latin
+    (`push_ask.shown_name`: a name writes no words into the row)."""
+    return said(push_ask.shown_name(name)) or ""
+
+
 def _pushed_row(
     command_id: str,
     judged: dict,
     at: datetime,
     chat: tuple[str, str],
     end: tuple[str, int | None],
+    up_to_date: bool = False,
 ) -> Decision:
     """The row of a push on your word (`_pushed_on_your_word`), the sentence it went on quoted
     with the judge's why - or why its judge could not look -, and what of it was forced or a
-    standing word's. One whose command did not exit 0
+    standing word's. One the remote held already sent nothing, and says so. One whose command did
+    not exit 0
     says so, and whether the repository's own ref of the remote's branch holds the commit it sent
-    (`push_judge.reached`: git updates it as the remote takes it) - else that it is not known."""
+    (`push_judge.reached`: git updates it as the remote takes it) - else that it is not known.
+    `up_to_date`: of a tag, git said so itself (a branch's record says it: `held_already`)."""
     status, code = end
     if not isinstance(judged.get("push"), dict):
         return _pr_row(command_id, judged, at, chat, end)
     pushed = judged["push"]
-    branch = said(str(pushed.get("branch") or "")) or "the branch"
+    went = status == "exited" and code == 0
+    nothing = went and (up_to_date if pushed.get("tag") else push_judge.held_already(pushed))
+    branch = _ref_said(pushed.get("branch")) or "the branch"
     if pushed.get("tag") or pushed.get("delete"):  # (what it sent is no branch of HEAD's)
         what = "the tag" if pushed.get("tag") else "a delete of"
-        branch = f"{what} {said(str(pushed.get('to') or ''))}"
-    remote = said(str(pushed.get("remote") or "origin")) or "origin"
+        branch = f"{what} {_ref_said(pushed.get('to'))}"
+    remote = _ref_said(pushed.get("remote")) or "origin"
     marks = "".join(
         f" ({one})"
         for one, on in (
@@ -478,20 +503,22 @@ def _pushed_row(
             ("standing", judged.get("standing")),
             ("in an answer nobody typed for", judged.get("woken")),
             (f"by {said(str(judged.get('by') or ''))}", judged.get("by")),
-            (f"sending files named like secrets: {_secret_names(judged)}", judged.get("secrets")),
+            (
+                f"sending files named like secrets: {_secret_names(judged)}",
+                judged.get("secrets") and not nothing,
+            ),
             (REWRITTEN_MARK, isinstance(pushed.get("rewritten"), dict)),
         )
         if on
     )
     # (what a force push dropped of the remote's branch - k-push-4 G118: on its record alone)
-    went = status == "exited" and code == 0
-    marks += _brought_mark(pushed, went)
+    marks += "" if nothing else _brought_mark(pushed, went)
     form = push_ask.DROPPED if went else push_ask.DROPPED_IF
     drops = push_ask.dropped(pushed, lambda one: said(one) or "", form)
     marks += f": {drops}" if drops else ""
     words = {"branch": branch, "remote": remote, "marks": marks, "on": _went_on(judged, "push")}
     if went:
-        what = PUSHED_ON.format(**words)
+        what = (PUSHED_NOTHING if nothing else PUSHED_ON).format(**words)
     else:
         ended = (
             _RAN.get(status, "has not said how it ended")
@@ -563,8 +590,8 @@ def _pr_row(
 ) -> Decision:
     """The row of a pull request let go on the push question (`_pushed_row`'s, of a `pr`)."""
     pr, (status, code) = judged["pr"], end
-    branch = said(str(pr.get("branch") or "")) or "the branch"
-    into = said(str(pr.get("into") or "")) or "its base"
+    branch = _ref_said(pr.get("branch")) or "the branch"
+    into = _ref_said(pr.get("into")) or "its base"
     words = {"branch": branch, "into": into, "on": _went_on(judged, "pull request")}
     words["into"] += _secrets_mark(judged.get("secrets"))
     if status == "exited" and code == 0:

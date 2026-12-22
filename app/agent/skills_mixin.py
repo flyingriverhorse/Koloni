@@ -31,6 +31,16 @@ SKILL_ADD = (
 )
 SKILL_ORDERS = "the skill's SKILL.md holds words that read like orders to a model"
 
+# How a skill gets a role once it is there: no tool of an agent's does it.
+GIVEN_BY_USER = (
+    'the user gives it to a role on the Tools page, tab Skills ("Roles that may use it")'
+)
+# Told to the agent that added one for no role (`_add_skill`).
+FOR_NO_ROLE = (
+    " No role has it yet, so no agent uses it, you included, in this chat or a later one: "
+    f"{GIVEN_BY_USER} - say so in your answer."
+)
+
 # Told to an agent whose role has skills, with each one's name and line.
 SKILLS_PROMPT = (
     "Your skills - ready instructions for kinds of work. Before you do work one of them is "
@@ -240,10 +250,7 @@ class SkillsMixin:
             raise ToolError(str(exc)) from None
         with self._factory() as session:
             if skills.named(session, found.name) is not None:
-                raise ToolError(
-                    f"there is already a skill named {found.name}: the user gives it to a role "
-                    "on the Agents page"
-                )
+                raise ToolError(f"there is already a skill named {found.name}: {GIVEN_BY_USER}")
         source = (
             f"the GitHub repository {as_json(github)}"
             if github
@@ -277,8 +284,8 @@ class SkillsMixin:
             session.commit()
             payload = {"id": skill.id, "name": skill.name, "roles": roles}
         self.bus.emit(ctx.cid, ctx.run_id, "skill.created", payload)
-        given = f" and given to {', '.join(roles)}" if roles else ""
-        return "succeeded", f'added the skill "{found.name}"{given}.'
+        given = f" and given to {', '.join(roles)}." if roles else f".{FOR_NO_ROLE}"
+        return "succeeded", f'added the skill "{found.name}"{given}'
 
     def _add_skill_roles(self: "AgentRunner", wanted: list[str]) -> list[str]:
         """`_add_skill`'s roles as they are named on record: each there is.

@@ -451,7 +451,8 @@ project by your **Take in**.
 
 A file named like a secret (`.env`, `credentials.py`) is staged and committed by it as asked, as in a
 Claude Code session: its answer names such files ("These are named like secrets: .env - add them to
-.gitignore, or commit them knowingly."), and a commit that holds one says so once. A commit stays on
+.gitignore, or commit them knowingly and name them to the user in your answer."), and a commit that
+holds one says so once. "Commit everything" is enough for it: the judge is told that a commit stays on
 this machine; what leaves it is the push's question below, whose judge is shown each file named like a
 secret the push sends.
 
@@ -471,7 +472,8 @@ What no level and no word of yours opens for the tool:
   publish it. Published at Full auto, KOLONİ's own git sends the commit looked at, and git sets no
   upstream for a commit: KOLONİ sets it once the push went, as `git push -u` would, and tells the
   Orchestrator "KOLONİ set feature/x to track origin/feature/x, as -u asks." (before, none was set, and a model said it was). A push sends nothing where the branch, its commits or its target changed meanwhile, and
-  a branch or remote whose name is not a plain name is yours to push.
+  a branch whose name could be taken for another, or a remote whose name is not plain ASCII, is yours to push
+  ([which names](permissions.md#two-keys-for-a-push)).
 - In work done in a copy of the project (a To-do task's, say) the tool
   does nothing to your repository: "git is not available in a turn that works in a copy …".
 - A pull request is opened only of a branch that is on the remote as it stands here: the push is its
