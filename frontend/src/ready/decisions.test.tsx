@@ -459,6 +459,7 @@ test('a write outside the project the judge let through says its Revert takes it
   const row = await screen.findByRole('listitem')
   expect(row).toHaveTextContent('Revert on its change takes it back')
   expect(row).not.toHaveTextContent("can't be undone")
+  expect(within(row).queryByRole('button', { name: /^(Change|OK)/ })).toBeNull()
 })
 
 test('a turn’s commands run where Full auto’s judge could not look are one row: why, its count, its lines on unfold, one OK for all', async () => {
