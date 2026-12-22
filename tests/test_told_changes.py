@@ -179,6 +179,18 @@ def test_a_file_written_whole_over_a_save_no_look_saw_is_not_its_own(repo, answe
 
 
 @needs_git
+def test_a_write_that_never_asked_takes_no_other_writes_word(repo, answer):  # noqa: F811
+    # (its first Write was let by KOLONİ's hook and refused by its own check; the second runs past
+    # the hook, over a save of the user's that no look saw)
+    held(repo, HEAD)
+    whole = {"tool": "Write", "input": {"file_path": "PROJECT/words.py", "content": USERS + ONE}}
+    refused = {**whole, "refused": "not this one"}
+    past = {**whole, "unhooked": True, "write": ["words.py", USERS + ONE]}
+    (staged,), origins = answer("claude", [refused, past], OWN)
+    assert WATCHED in staged and origins == ["cli"], (staged, origins)
+
+
+@needs_git
 def test_a_file_its_command_changed_is_staged_the_way_the_answer_says(repo, answer):  # noqa: F811
     held(repo, HEAD)
     by_command = {"run": "python fix.py", "touches": {"words.py": ONE}}

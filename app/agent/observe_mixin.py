@@ -956,13 +956,15 @@ class ObserveMixin:
         can hold the user's own save. Not in a copy: its branch is committed whole."""
         if watch.copy is not None or item.get("status") == "failed":
             return
-        root = watch.view.root.resolve()
-        for change in [c for c in item.get("changes") or [] if isinstance(c, dict)]:
+        root, use_id = watch.view.root.resolve(), str(item.get("id") or "")
+        for n, change in enumerate(item.get("changes") or []):
             relative = _within(root / str(change.get("path")), root)
             if relative is None or change.get("said") is None:
                 continue
-            if relative in watch.over:
-                change = {**change, "on": watch.over.pop(relative)}
+            # (each file of a patch is asked about under an id of its own: `_permit`)
+            asked = next((one for one in (use_id, f"{use_id}:{n}") if one in watch.over), None)
+            if asked is not None:
+                change = {**change, "on": watch.over.pop(asked)}
             said = watch.told.setdefault(relative, [])
             said.append(change)
             del said[: -told_changes.MOST_SAID]

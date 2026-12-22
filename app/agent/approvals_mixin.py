@@ -831,7 +831,7 @@ class ApprovalsMixin:
         ) is not None:
             return no
         if tool == "Write" and copy is None and not outside:
-            watch.over[relative] = await asyncio.to_thread(copies.digest, target)
+            watch.over[use_id] = await asyncio.to_thread(copies.digest, target)
         asks = (standing_asks(standing) or bool(reason)) and (copy is None or bool(reason))
         asks = asks and not full
         if not asks and not outside:
