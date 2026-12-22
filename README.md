@@ -71,7 +71,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 
 ## What is in the box
 
-- **Agents**: roles in one list, each with its on / off switch - the Orchestrator opens the ones it judges
+- **Agents**: roles, each a card with its on / off switch - the Orchestrator opens the ones it judges
   the work needs, each agent on a git branch and card of its own, in the order you ask for where you ask
   for one; discussions; Candidates from the chat (`/candidates`: the Orchestrator has a role try your
   message several ways, each on a branch of its own; KOLONİ measures each and tells their order, and the
