@@ -194,10 +194,7 @@ def without_memory(tools):
         "show",
         "open_room",
         "add_skill",
-        "read_backlog",
-        "add_task",
-        "change_task",
-        "assess_task",
+        *("read_backlog", "add_task", "change_task", "assess_task"),
         "ask_secret",
         "recall_output",
         *SERVING_TOOLS,
@@ -315,8 +312,7 @@ def sent_now(make_client, cli_app, wait_run, project_dir) -> dict:
         out[f"{kind}_tools"] = without_memory(seen["tools"])
     # A native CLI's browser and drawer of diagrams, and their line (0.2.1).
     out["native"] = re.sub(r";\n- the browser_\* tools[^\n]*", ".", out["native"])
-    given = (*BROWSER, *DIAGRAM)
-    out["native_tools"] = [name for name in out["native_tools"] if name not in given]
+    out["native_tools"] = [t for t in out["native_tools"] if t not in (*BROWSER, *DIAGRAM)]
     return out
 
 
