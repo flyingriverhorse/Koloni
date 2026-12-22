@@ -86,6 +86,11 @@ ON_BRANCH = "on {branch}"
 IN_FOLDER = "on {branch} (its files are not committed: they are in its folder, {folder})"
 # A Take in click on a card that came to wait on its branch as it was carried out (409).
 CARD_CHANGED = "the card changed, look at it again"
+# A card with nothing to merge but files that could not be opened, nor now (`_shut_again`).
+STILL_SHUT = (
+    "nothing of it can be merged yet - {files} could not be opened (another program may hold it, "
+    "or it is gone): take it in again later, or look in {folder}"
+)
 ON_CARD = "on its card"  # (a card with no branch: made by a build before K3b-2)
 # The one clause, at every level, the turn the work began to wait and every later one (the owner,
 # 13 Dec 2026): taking it in is the Orchestrator's judgement, as in his own session - unless the
@@ -421,7 +426,10 @@ NOT_OPENED = "Not looked at, it cannot be opened: {files}."
 # ...on a merged card, where its worktree held what the merge did not take (the user's to look at).
 WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"
 # ...or could not be deleted (a folder in it nobody may open).
-WORKTREE_STAYS = "Its worktree folder could not be deleted: what is left of it stays in {folder}"
+WORKTREE_STAYS = (
+    "Its worktree folder could not be deleted: what is left of it stays in {folder} - deleted at a "
+    "later start, once it can be opened"
+)
 # Open pull request clicked where git's config names no origin on GitHub (`_pr_now`: no gh asked).
 NOT_ON_GITHUB = "origin is not on GitHub"
 # git gave no digest of its config (`config_digest`): no push on a config nobody looked at.

@@ -55,6 +55,7 @@ from app.agent.take_in_texts import (
     WAITING_LINE,
     WAITS_FACTS,
     WAITS_FOR_USER,
+    WORKTREE_KEPT,
     WORKTREE_STAYS,
 )
 from app.agent.words import AGENT_TERMINAL, SECRET_IN_COPY, SECRET_NOT_SHOWN
@@ -233,8 +234,8 @@ def newer_than(session, cid: str, key: str, done: Merge, at: tuple) -> bool:
 
 
 def stays_said(commit: dict) -> list[str]:
-    """Of a merged, or sent, card's notes, that its worktree could not be deleted, for take_in."""
-    says = WORKTREE_STAYS.partition("{")[0]
+    """Of a merged, or sent, card's notes, that its worktree is there still: for take_in."""
+    says = tuple(one.partition("{")[0] for one in (WORKTREE_KEPT, WORKTREE_STAYS))
     return [f"{one}." for one in commit.get("notes") or [] if one.startswith(says)]
 
 
@@ -248,8 +249,9 @@ def gone_but(copy: copies.Copy) -> str:
 
 
 def unopened(copy: copies.Copy) -> str:
-    """`NOT_OPENED` of what the last look at a finished agent's worktree passed by; "" for none."""
-    return NOT_OPENED.format(files=paths_said(list(copy.unread))) if copy.unread else ""
+    """`NOT_OPENED` of what the last look at a finished agent's worktree could not open."""
+    closed = [*copy.unread, *copy.shut_files]
+    return NOT_OPENED.format(files=paths_said(closed)) if closed else ""
 
 
 def takes_in(files: list[dict]) -> bool:
@@ -697,15 +699,15 @@ def held_why(files: list[dict], but: Collection[str] = ()) -> str | None:
     asked - a clash with the project's own change, one refused (a secret, a path through a link),
     left out, a file that stands over later turns (its card's note) - each reason once with its
     files, a secret's file by none; a stored "on the user's word" said as their click
-    (`CLICK_ONLY`). None where every file goes in by itself. `but`: paths left out - an
-    instruction file or a file under .github, which take_in puts in like any other
-    (`steering`)."""
+    (`CLICK_ONLY`). None where every file goes in by itself; one that could not be opened
+    (`copies.SHUT`) keeps none of the others. `but`: paths left out - an instruction file or a file
+    under .github, which take_in puts in like any other (`steering`)."""
     by: dict[str, list[str]] = {}
     hidden = 0
     for one in counted(files):
         if one["state"] == "applied" or one["state"] in TAKEN_ALONE and not one.get("note"):
             continue
-        if one["path"] in but:
+        if one["path"] in but or one.get("note") == copies.SHUT:
             continue
         if one.get("note") == SECRET_IN_COPY:
             hidden += 1

@@ -270,8 +270,8 @@ def _branch_files(
     unasked; an instruction file or one under .github by its own path (`waiting._steers`, never a
     folder named so: `AGENTS.md/x.sh` is a plain file) says the fact alone. `held`:
     files not committed, each with why (a secret given this turn, the project's own file
-    there) - refused, as Take in refuses them; one the branch has all the same (an agent's own
-    commit) is shown as the branch holds it.
+    there; `Copy.shut_files` too) - refused, as Take in refuses them; one the branch has all the
+    same (an agent's own commit) is shown as the branch holds it.
     For a thread."""
     from app.agent.waiting import _steers  # (it imports this module)
 
@@ -303,7 +303,7 @@ def _branch_files(
             "additions": sum(line.startswith("+") for line in body) if body else None,
             "deletions": sum(line.startswith("-") for line in body) if body else None,
         }
-    for path, why in (held or {}).items():
+    for path, why in {**(held or {}), **dict.fromkeys(copy.shut_files, copies.SHUT)}.items():
         found.setdefault(
             path,
             {

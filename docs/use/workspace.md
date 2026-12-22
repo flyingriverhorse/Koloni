@@ -427,8 +427,17 @@ your files (.env, token.json) - a secret's name, a link, or unreadable".
 
 A new folder or file in the agent's own worktree that cannot be opened holds back nothing else either (since
 0.2.1): the rest of its work is committed and waits on its card, and the Orchestrator is told "Not looked at, it
-cannot be opened: .pytest-tmp." Where the worktree then cannot be deleted, the work is taken in all the same and
-the card says where what is left of the folder stays; nothing is removed by force.
+cannot be opened: .pytest-tmp."
+
+- **A file** (another program may hold it for a moment) stays on the card under "Not taken", and is looked at
+  again when the card is taken in: if it opens by then, it goes in with the rest. After your own click the card
+  first shows it, and the next click takes it in. If it is still shut, the other files go in without it, and the
+  card and the Orchestrator's answer say in which folder its worktree is kept. With nothing else on it, the card
+  waits.
+- **A folder** is passed by. Where the worktree then cannot be deleted because of it, the work is taken in all the
+  same, and the card says where what is left of the worktree stays. Nothing is removed by force, but it is
+  deleted at a later start of KOLONİ, once it can be opened, with everything in it: copy out before then what you
+  want to keep.
 
 The card, the merge and a pull request carry the agent's work alone, measured from that commit - never
 your uncommitted files. A merge waits for your commit:

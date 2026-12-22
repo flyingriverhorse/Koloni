@@ -2000,9 +2000,9 @@ class AgentRunner(
             copies.unlink(self.settings.runtime_root, copy.name)
         if copy.secrets():  # (refused after the turn too: `copies.load`, `_merge_file`)
             with contextlib.suppress(OSError, ValueError):
-                found = [path for path, *_ in copy.changes() if _secret_in(copy, path)]
-                # (an earlier turn's stay held: its value is gone from memory, nothing can look)
-                copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *found)))
+                found = {p for p, *_ in copy.changes() if _secret_in(copy, p)} - {*copy.shut_files}
+                # (an earlier turn's stay held: its value is gone; a shut one is looked at again)
+                copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *sorted(found))))
         # shortcut: where this save fails, `secret_held` found above is not on disk - after a
         # restart such a file is looked at again (`_secret_in` needs the turn's value, gone by
         # then) and may read "ready"; keep the card's own refused row as the hold if that is seen.
@@ -2052,7 +2052,7 @@ class AgentRunner(
             return False  # a decision on it is being carried out: that one is the decision
         self._deciding.add(merge_id)
         try:
-            await self._cut_off_first(merge_id, decision)
+            await self._cut_off_first(merge_id, decision, said or {})
             return await self._decide_kept(merge_id, decision, said or {})
         finally:
             self._deciding.discard(merge_id)

@@ -24,8 +24,9 @@ from app.agent.merge import (
     closed_gone,
 )
 from app.agent.not_applied import gone_said
-from app.agent.take_in_texts import CARD_CHANGED, WORKTREE_STAYS
-from app.agent.waiting import counted, gone_whole, paths_said
+from app.agent.take_in_texts import CARD_CHANGED, STILL_SHUT, WORKTREE_STAYS
+from app.agent.waiting import _unsaved_names, counted, gone_whole, paths_said
+from app.agent.words import AGENT_TERMINAL
 from app.db.models import Agent, Conversation, Merge, Message, Project, Run, ToolCall
 from app.git import pr_words
 from app.judge import masking
@@ -178,10 +179,10 @@ class StoryBranchMixin:
         if (task := self._cut_off.get(cid)) is not None:
             await asyncio.shield(task)
 
-    async def _cut_off_first(self: "AgentRunner", merge_id: str, decision: str) -> None:
+    async def _cut_off_first(self: "AgentRunner", merge_id: str, decision: str, said: dict) -> None:
         """Before a card is decided (`decide_kept`): its chat's cut off work is on its cards as it
         stays. Refused for "approve" where the card came to wait on its branch meanwhile: what that
-        card says first (a secret by its name, a clash) was not shown."""
+        card says first (a secret by its name, a clash) was not shown. Then `_shut_again`."""
 
         def look() -> tuple[str, bool] | None:
             with self._factory() as session:
@@ -194,8 +195,74 @@ class StoryBranchMixin:
         if (was := look()) is None:
             return
         await self.cut_off_over(was[0])
-        if decision == "approve" and look() != was:
+        if decision != "approve":
+            return
+        if look() != was:
             raise git.Refused(CARD_CHANGED)
+        # (not between a pull request's asks and its push: what goes is what was shown)
+        if said.get("click") or said.get("way") != "pull_request" or "look_only" in said:
+            await self._shut_again(merge_id, bool(said.get("click")))
+
+    async def _shut_again(self: "AgentRunner", merge_id: str, click: bool) -> None:
+        """A waiting branch's card with files that could not be opened as its agent ended
+        (`copies.SHUT`), as it is taken in: one that can be now is committed and on the card, as at
+        that end (`_branch_ready`). Shown again first (CARD_CHANGED) after a click, and where the
+        worktree holds more than the card named. Refused, the card as it is, where nothing but such
+        files is on it still. A branch that moved is `_merge_waiting`'s to say."""
+        from app.agent.take_in_mixin import _tip_known, waiting_branch  # (it imports this module's)
+
+        def shut(files: list[dict]) -> list[str]:
+            return [one["path"] for one in files if one["note"] == copies.SHUT]
+
+        with self._factory() as session:
+            merge = session.get_one(Merge, merge_id)
+            was, files, record = shut(merge.files), list(merge.files), waiting_branch(merge)
+            folder = merge.kept_in or ""
+            busy = session.get_one(Agent, merge.agent_id).status not in AGENT_TERMINAL
+            if not was or not record or merge.status != "interrupted" or not folder:
+                return
+            if busy or merge.agent_id in self._copies:
+                return
+        try:
+            found = await asyncio.to_thread(self._cut_off_copy, merge_id)
+        except (OSError, ValueError):  # (its folder unread or gone: `_waiting_decided` says so)
+            return
+        if found:
+            tip, _known = await asyncio.to_thread(_tip_known, found[1].project, record["branch"])
+            if tip != record["tip"]:
+                return
+        if found and not all(copies.shut(found[1].root / path) for path in was):
+            owner, copy = found
+            copy.secrets = self.given_spellings
+            named = {one["path"] for one in files if one["state"] == "refused"}
+            more = set(await asyncio.to_thread(_unsaved_names, copy.root)) - named
+            try:
+                ready = await self._branch_ready(owner, copy)
+            except OSError as exc:
+                raise git.Refused(f"its worktree could not be read: {exc}") from None
+            if isinstance(ready, tuple):
+                shown, state, why = ready
+                files = list(shown.values())
+                self._shut_shown(owner, merge_id, files, state, why)
+                if click or more:
+                    raise git.Refused(CARD_CHANGED)
+        if (left := shut(files)) and len(left) == len(files):
+            said = STILL_SHUT.format(files=paths_said(left), folder=masking.masked(folder))
+            raise git.Refused(said)
+
+    def _shut_shown(
+        self: "AgentRunner", owner: Ctx, merge_id: str, files: list[dict], state: dict, why
+    ) -> None:
+        """`_shut_again`'s card and its agent's record, as `_kept_for_lead` writes them."""
+        with self._factory() as session:
+            merge = session.get_one(Merge, merge_id)
+            merge.files, merge.branch = files, {**(merge.branch or {}), **state}
+            merge.taken = {**(merge.taken or {}), "why": why}
+            agent = session.get_one(Agent, owner.agent_id)
+            agent.copy = {**(agent.copy or {}), "tip": state["tip"]}
+            session.commit()
+            payload = merge_out(merge)
+        self.bus.emit(owner.cid, owner.run_id, "merge.updated", payload)
 
     async def _cut_off_settled(self: "AgentRunner", cid: str, merge_ids: list[str]) -> None:
         """`settle_cut_off`'s cards of one chat, each as a Stop leaves its agent's work

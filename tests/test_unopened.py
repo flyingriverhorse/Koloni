@@ -74,14 +74,14 @@ def trees(project_dir):
     return sorted((project_dir / ".koloni" / "worktrees").glob("*/*/tree"), key=os.path.getmtime)
 
 
-def ends(make_client, project_dir, wait_run, does, lead, coder=(), **more):
-    """A chat whose Coder changes line two, has `does(its worktree)` done to it and ends; then
-    the Lead's `lead`."""
+def ends(make_client, project_dir, wait_run, does, lead, coder=(), first=None, **more):
+    """A chat whose Coder changes line two (or does `first`), has `does(its worktree)` done to it
+    and ends; then the Lead's `lead`."""
     held = Gate()
     client, _pid, cid, run_id = start(
         make_client,
         project_dir,
-        [step(TWO), held.step(text("done")), *coder],
+        [first or step(TWO), held.step(text("done")), *coder],
         lead=[SPAWN, *lead],
         repo=True,
         **more,
@@ -112,21 +112,103 @@ def test_a_folder_nobody_can_open_holds_nothing_back(make_client, project_dir, w
     assert [m["status"] for m in snap_of(client, cid)["merges"]] == ["applied"]
 
 
-def test_a_new_file_nobody_can_open_is_left_in_the_worktree(
-    make_client, project_dir, wait_run, shut
-):
+def made(shut):
+    """A new file in the worktree, held by another program as its agent ends."""
+
     def does(tree):
         (tree / "made.txt").write_text("x\n")
         shut(tree / "made.txt")
 
+    return does
+
+
+# A Coder whose only work is what a program leaves in its worktree.
+LOOKS = step(call("run_command", {"command": "git status"}, "c"))
+
+
+def test_a_new_file_still_shut_does_not_hold_back_the_others(
+    make_client, project_dir, wait_run, shut
+):
+    does = made(shut)
     client, cid, run_id = ends(make_client, project_dir, wait_run, does, [take(), text("in")])
     snap = wait_run(client, cid, run_id, timeout=60)
     model = model_of(client)
     assert NOT_OPENED.format(files="made.txt") in result_of(model, "s"), result_of(model, "s")
-    assert result_of(model, "t").startswith("MERGED "), result_of(model, "t")
+    said = result_of(model, "t")
+    assert said.startswith("MERGED ") and "it holds what the merge did not take" in said, said
     assert line(project_dir) == "TWO-agent" and not (project_dir / "made.txt").exists()
+    assert [(one["path"], one["state"]) for one in snap["merges"][0]["files"]] == [
+        ("lines.txt", "applied"),
+        ("made.txt", "refused"),
+    ]
     assert "it holds what the merge did not take" in snap["merges"][0]["commit"]["notes"][0]
     assert (trees(project_dir)[-1] / "made.txt").exists()
+
+
+@pytest.mark.parametrize("first", [step(TWO), LOOKS], ids=["beside other work", "alone"])
+def test_a_file_shut_for_a_moment_is_taken_in_after_it(
+    make_client, project_dir, wait_run, shut, first
+):
+    held = Gate()
+    lead = [held.step(take()), text("in")]
+    client, cid, run_id = ends(make_client, project_dir, wait_run, made(shut), lead, first=first)
+    started(held)
+    (card,) = snap_of(client, cid)["merges"]
+    (one,) = [file for file in card["files"] if file["path"] == "made.txt"]
+    assert (one["state"], one["note"]) == ("refused", copies.SHUT) and card["status"] == "kept"
+    shut.open()
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=60)
+    said = result_of(model_of(client), "t")
+    assert said.startswith("MERGED ") and "worktree" not in said, said
+    assert (project_dir / "made.txt").read_text() == "x\n"
+    assert {file["state"] for file in snap["merges"][0]["files"]} == {"applied"}
+    assert not trees(project_dir)
+
+
+def test_the_only_file_shut_waits_on_its_card_until_it_opens(
+    make_client, project_dir, wait_run, shut
+):
+    """(Review: the card was closed, naming no file, as take_in said the file waits on it.)"""
+    client, cid, run_id = ends(
+        make_client, project_dir, wait_run, made(shut), [take(), text("later")], first=LOOKS
+    )
+    (card,) = wait_run(client, cid, run_id, timeout=60)["merges"]
+    said = result_of(model_of(client), "t")
+    assert said.startswith("WAITS: ") and "made.txt could not be opened" in said, said
+    assert card["status"] == "kept" and [one["path"] for one in card["files"]] == ["made.txt"]
+    answer = client.post(f"/api/merges/{card['id']}/approve")
+    assert answer.status_code == 409 and "made.txt could not be opened" in answer.text
+    shut.open()
+    # (a click takes in only what its card showed)
+    answer = client.post(f"/api/merges/{card['id']}/approve")
+    assert answer.status_code == 409 and take_in_texts.CARD_CHANGED in answer.text, answer.text
+    (card,) = snap_of(client, cid)["merges"]
+    assert [one["state"] for one in card["files"]] == ["ready"], card
+    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
+    assert (project_dir / "made.txt").read_text() == "x\n"
+
+
+def test_a_file_shut_for_a_moment_is_looked_at_for_a_secret_as_it_opens(
+    make_client, project_dir, wait_run, shut, monkeypatch
+):
+    monkeypatch.setattr(copies.Copy, "every_secret", lambda self: ["x-very-secret-1"])
+    held = Gate()
+
+    def does(tree):
+        (tree / "made.txt").write_text("x-very-secret-1\n")
+        shut(tree / "made.txt")
+
+    lead = [held.step(take()), text("no")]
+    client, cid, run_id = ends(make_client, project_dir, wait_run, does, lead)
+    started(held)
+    shut.open()
+    held.release()
+    (card,) = wait_run(client, cid, run_id, timeout=60)["merges"]
+    said = result_of(model_of(client), "t")
+    assert said.startswith("WAITS: its card held back 1 file"), said
+    assert card["status"] == "kept" and line(project_dir) == "two"
+    assert "x-very-secret-1" not in git(project_dir, "log", "--all", "-p")
 
 
 def test_sent_on_twice_and_taken_in_each_time_the_newer_work_goes_in_too(

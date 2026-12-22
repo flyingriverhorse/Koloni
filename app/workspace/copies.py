@@ -266,6 +266,10 @@ def digest(path: Path, follow: bool = False) -> str | None:
         return "unreadable"
 
 
+# Why a new file on a branch's card is not committed (`Copy.shut_files`).
+SHUT = "it could not be opened, so it is not committed: looked at again when the card is taken in"
+
+
 def shut(path: Path) -> bool:
     """Whether a file is there and this account may not open it."""
     try:
@@ -536,9 +540,12 @@ class Copy:
     # first worktree, or a go-on's earlier card: a pull request's push asks where it changed
     # (`_pr_held`). None: not known.
     config_at: str | None = None
-    # What the last look (`_files`, `changes`) passed by: new folders and files that cannot be
-    # opened, by path - no work git could commit.
+    # What the last look (`_files`) passed by: new folders that cannot be opened, by path - no work
+    # git could commit.
     unread: tuple[str, ...] = field(default=(), repr=False, compare=False)
+    # ...and the new files of a branch it could not open (`changes`: "refused") - another program
+    # may hold one for a moment: they stay on the card, looked at again as it is taken in.
+    shut_files: tuple[str, ...] = field(default=(), repr=False, compare=False)
     # What a push from its branch's worktree goes by, read there as its work began
     # (`push_judge.at_start` of `root`: its config's digest is the worktree's own) - a sub-agent's
     # push is compared with it (`RiskJudgeMixin._push_takes`). None: not read, or no branch.
@@ -843,7 +850,7 @@ class Copy:
         two agents each made) is "left_out": not offered, never a conflict, not kept with the
         copy. One the project has (`.env`, `.vscode/settings.json`) goes through Take in as any
         other, with its cards - a conflict where the copy did not hold it (`git`). On a branch, a
-        new file that cannot be opened is passed by (`unread`), unless its git has it.
+        new file that cannot be opened is "refused" (`shut_files`), unless its git has it.
         shortcut: git is asked once a new file (`ignores`), on whatever thread looks - on the
         event loop too, for a file not seen before; a .gitignore changed meanwhile is not seen
         for it."""
@@ -857,11 +864,6 @@ class Copy:
             state = self.state(path, base)
             if state is not None and not _apart(path, self._projects, (self.project, self.root)):
                 found.append((path, *state))
-        if self.branch:
-            closed = [path for path, kind, _ in found if kind == "new" and shut(self.root / path)]
-            if closed and not self._known(closed):
-                self.unread = (*self.unread, *closed)
-                found = [one for one in found if one[0] not in closed]
         unknown = [
             path for path, kind, _state in found if kind == "new" and _key(path) not in self.ignores
         ]
@@ -876,7 +878,7 @@ class Copy:
             self.ignores.update({_key(path): path in hit for path in unknown})
         # (`git`: one the project has, which a copy of what git tracks did not hold, is a
         # conflict - "ready" is one it has not: the agent never saw it, and it is not lost.)
-        return [
+        found = [
             (
                 path,
                 kind,
@@ -884,6 +886,19 @@ class Copy:
                 if kind == "new" and (state == "ready" or not self.git) and self.ignored(path)
                 else state,
             )
+            for path, kind, state in found
+        ]
+        if not self.branch:
+            return found
+        self.shut_files = tuple(
+            path
+            for path, kind, state in found
+            if (kind, state) == ("new", "ready")
+            and shut(self.root / path)
+            and not self._known([path])
+        )
+        return [
+            (path, kind, "refused" if path in self.shut_files else state)
             for path, kind, state in found
         ]
 
