@@ -1794,17 +1794,13 @@ class AgentRunner(
                     and not any(one["state"] == "applied" for one in mine.files)
                 )
             ):
-                try:
-                    copies.relink(copy)
-                except OSError:
-                    pass
-                else:
-                    # Withdrawn, not turned down: no files, so no card and no "not applied".
-                    update = (mine.branch or {}).get("conflicts") and mine.branch["into"]
-                    mine.status, mine.files, mine.kept_in = "discarded", [], None
-                    mine.check, mine.decided_at = None, now()
-                    session.commit()
-                    payload = merge_out(mine)
+                copies.relink(copy)
+                # Withdrawn, not turned down: no files, so no card and no "not applied".
+                update = (mine.branch or {}).get("conflicts") and mine.branch["into"]
+                mine.status, mine.files, mine.kept_in = "discarded", [], None
+                mine.check, mine.decided_at = None, now()
+                session.commit()
+                payload = merge_out(mine)
             # (What of them is in the project is as the agent last saw it.)
             paths = sorted(
                 {one["path"] for m in kept for one in m.files if one["state"] != "applied"}

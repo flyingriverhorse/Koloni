@@ -767,3 +767,28 @@ def test_a_kept_copys_branch_is_believed_only_where_its_agents_record_names_its_
         loaded = copies.Copy(repo, held / copies.TREE, {}, {}, {})
         _as_branch(loaded, _kept_branch(session, lead["id"], held))
         assert loaded.branch is None  # (the last record named no start it could be held to)
+
+
+def test_a_kept_worktree_read_from_disk_gets_the_links_a_new_one_would(repo, runtime):
+    """And deleted with them made again, nothing of the project's goes. A place its agent put
+    something else in is left, and keeps the others from nothing."""
+    (repo / ".gitignore").write_text(".venv/\nnode_modules/\n", encoding="utf-8")
+    for name in (".venv", "node_modules"):
+        (repo / name / "deep").mkdir(parents=True)
+        (repo / name / "deep" / "a.txt").write_text("the project's", encoding="utf-8")
+    made = copies.make_branch(repo, runtime, "agent1", "x")
+    assert set(made.links) == {".venv", "node_modules"}
+    copies.unlink(runtime, "agent1")
+    (made.root / "node_modules").write_text("the agent's", encoding="utf-8")
+    again = copies.kept(repo, runtime, "agent1", made.root)
+    again.branch = made.branch
+    assert again.links == {}
+    copies.relink(again)
+    assert again.links == {".venv": (repo / ".venv").resolve()}
+    assert (again.root / ".venv" / "deep" / "a.txt").is_file()
+    assert (again.root / "node_modules").read_text(encoding="utf-8") == "the agent's"
+    copies.remove(runtime, "agent1")
+    assert not again.root.exists()
+    for name in (".venv", "node_modules"):
+        held = repo / name / "deep" / "a.txt"
+        assert held.read_text(encoding="utf-8") == "the project's"

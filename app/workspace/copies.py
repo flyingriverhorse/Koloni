@@ -1070,9 +1070,8 @@ def make_branch(
                 project, root, short, root.parent / NO_HOOKS, (MAX_FILES, MAX_BYTES)
             )
         files, _links, _size = _scan(root, stop=True)
-        listed, out = _git_listed(project), []  # (`out`: what git ignores, by its top names)
-        avoid = held.resolve()
-        links = _scan(project, avoid=avoid, held=listed, left=out)[1] if listed is not None else []
+        out: list[str] = []  # (what git ignores, by its top names)
+        links = _to_link(project, held, out)
         copy = Copy(
             project,
             root,
@@ -1107,6 +1106,15 @@ def make_branch(
                 )
         raise
     return copy
+
+
+def _to_link(project: Path, held: Path, left: list[str] | None = None) -> list[str]:
+    """What is linked into a branch's worktree in `held`, a folder of them: the project's
+    dependency folders, as they are now. None where git does not say what the project tracks."""
+    listed = _git_listed(project)
+    if listed is None:
+        return []
+    return _scan(project, avoid=held.resolve(), held=listed, left=left)[1]
 
 
 def load(
@@ -1323,10 +1331,19 @@ def unlink(runtime_root: Path, name: str) -> None:
 
 def relink(copy: Copy) -> None:
     """Make the links `unlink` took away again, for a kept copy given back to its agent.
-    A place something else holds now is left as it is."""
-    for path, target in copy.links.items():
-        if not os.path.lexists(copy.root / path):
-            _link(copy.root / path, target)
+    A place something else holds now is left as it is. One read from disk (`load`) knows none of
+    its links: a branch's gets those a new worktree would. One that cannot be made is left out:
+    it keeps no agent from its work."""
+    links = dict(copy.links)
+    if not links and copy.branch:
+        with contextlib.suppress(OSError):
+            held = copy.root.parent.parent
+            links = {at: (copy.project / at).resolve() for at in _to_link(copy.project, held)}
+    for path, target in links.items():
+        with contextlib.suppress(OSError):
+            if not os.path.lexists(copy.root / path):
+                _link(copy.root / path, target)
+                copy.links[path] = target
 
 
 def _unlink_links(copy: Path) -> None:

@@ -424,6 +424,84 @@ def test_a_native_agys_copy_has_the_dependency_folders_and_its_sandbox_reaches_t
     assert argv[-1] == "-p="
 
 
+def test_an_agent_called_back_to_settle_a_clash_has_the_dependency_folders_again(
+    agy_app,
+    wait_run,
+    project_dir,
+    settings_env,
+    tmp_path,  # noqa: F811
+):
+    """Seen live (22 Dec 2026, 4 chats): in its second run the copy had no .venv, so what the agent
+    settled went back untested - a waiting copy is read from disk, which knows none of its links.
+    Thrown away after, it reaches nothing through them."""
+    from tests.test_take_in_scenarios import git
+    from tests.test_take_in_tool import again, result_of, take
+
+    (project_dir / ".gitignore").write_text(".venv/\nnode_modules/\n", encoding="utf-8")
+    git(project_dir, "add", ".gitignore")
+    git(project_dir, "commit", "-q", "-m", "ignore")
+    deps = [project_dir / ".venv", project_dir / "web" / "node_modules"]
+    for folder in deps:
+        folder.mkdir(parents=True)
+        (folder / "a.js").write_text("dep", encoding="utf-8")
+    (project_dir / "web" / "x.txt").write_text("x", encoding="utf-8")
+    git(project_dir, "add", "web/x.txt")
+    git(project_dir, "commit", "-q", "-m", "web")
+    write_hello = {
+        "tool": "write_to_file",
+        "parameters": {"TargetFile": "hello.py"},
+        "touches": {"hello.py": "print('agent')\n"},
+    }
+    client, provider, model = agy_app(
+        [write_hello, {"say": "Done."}], mode="native", default_steps={"Lead": list(LEAD)}
+    )
+    cid, run_id = begin(client, project_dir, provider)
+    wait_run(client, cid, run_id, timeout=20)
+    (project_dir / "hello.py").write_text("print('user')\n", encoding="utf-8")
+    git(project_dir, "commit", "-q", "-am", "mine")
+
+    go, seen = tmp_path / "go", {}
+    agy_app.rescript(
+        [
+            {"tool": "view_file", "parameters": {"AbsolutePath": "hello.py"}, "wait_for": str(go)},
+            {"say": "Settled."},
+        ]
+    )
+    runner = client.app.state.runner
+    real = runner._waiting_back
+
+    def back(target, earlier):
+        went = real(target, earlier)
+        copy = the_copy(client)
+        seen.update(root=copy.root, links=dict(copy.links))
+        seen["read"] = [(copy.root / at / "a.js").is_file() for at in sorted(copy.links)]
+        seen["marked"] = "<<<<<<<" in (copy.root / "hello.py").read_text(encoding="utf-8")
+        go.touch()
+        return went
+
+    runner._waiting_back = back
+    call_back = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
+    model.by_agent["Lead"] = [take(id="t"), call_back, text("ok")]
+    snap = again(client, cid, "take it in", wait_run)
+    assert "not merge cleanly" in result_of(model, "t"), result_of(model, "t")
+    assert seen["marked"] and seen["read"] == [True, True], seen
+    assert seen["links"] == {
+        ".venv": deps[0].resolve(),
+        "web/node_modules": deps[1].resolve(),
+    }
+    argv = agy_app.record()["argv"]
+    given = [argv[at + 1] for at, word in enumerate(argv) if word == "--add-dir"]
+    assert sorted(given) == sorted(str(one.resolve()) for one in deps)
+
+    # Kept again: it leads nowhere. Discarded: gone, and the project's own folders are whole.
+    assert not any(os.path.lexists(seen["root"] / at) for at in seen["links"])
+    (card,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    gone = client.post(f"/api/merges/{card['id']}/reject")
+    assert gone.status_code == 200, gone.text
+    assert not seen["root"].exists()
+    assert [(one / "a.js").read_text(encoding="utf-8") for one in deps] == ["dep", "dep"]
+
+
 def test_a_native_codex_copy_has_the_projects_dependency_folders_linked_in(
     native_app,
     wait_run,
