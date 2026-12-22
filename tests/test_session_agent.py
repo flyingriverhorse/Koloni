@@ -19,6 +19,7 @@ from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status
+from tests.test_agy_agent import read_record
 from tests.test_board import written
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
@@ -66,7 +67,7 @@ def session_app(settings_env, tmp_path):
         )
 
     make.rescript = rescript
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    make.record = lambda: read_record(record)
     yield make
     for client in opened:
         client.__exit__(None, None, None)

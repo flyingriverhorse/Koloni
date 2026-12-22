@@ -76,6 +76,8 @@ interface Props {
   onPlanFirst?: (on: boolean) => Promise<void> | void
   /** Full auto's judge (0.1.9), the app's; without its setter (a plain chat) the level menu has no switch. */
   judge?: boolean
+  /** The chat's model is checked by its own CLI's check at Full auto (`levels.checksItself`). */
+  ownCheck?: boolean
   onJudge?: (on: boolean) => void
   /** The conversation's model: its button, first under the message box. */
   model?: ReactNode
@@ -140,6 +142,7 @@ export function Composer({
   onPlanFirst,
   judge = true,
   onJudge,
+  ownCheck,
   model,
   unseen = null,
   candidates = { off: null, most: 3, rounds: 4 },
@@ -386,6 +389,7 @@ export function Composer({
             onPlanFirst={planFirstSet}
             judge={judge}
             onJudge={onJudge}
+            ownCheck={ownCheck}
             warn={unasked}
             dictate={voice}
             running={running}
@@ -752,6 +756,7 @@ function ComposerBar(p: {
   planFirst: boolean
   onPlanFirst?: (on: boolean) => void
   judge: boolean
+  ownCheck?: boolean
   onJudge?: (on: boolean) => void
   warn: boolean
   dictate: ReactNode
@@ -771,6 +776,7 @@ function ComposerBar(p: {
         onPlanFirst={p.onPlanFirst}
         judge={p.judge}
         onJudge={p.onJudge}
+        ownCheck={p.ownCheck}
         warn={p.warn}
       />
       <span className="composer-actions">

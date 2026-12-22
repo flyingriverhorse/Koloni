@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, cast
 
 from sqlalchemy import func, select
 
+from app import levels
 from app.agent import asks_open
 from app.agent.cards import (
     _changes_nothing,
@@ -33,7 +34,7 @@ from app.agent.words import (
     STEER_UNKNOWN,
     STEERED,
 )
-from app.db.models import Agent, Conversation, Provider, Run, ToolCall, Topic, now
+from app.db.models import Agent, Provider, Run, ToolCall, Topic, now
 from app.db.settings_models import app_settings
 from app.llm.copilot_own_agents import copilot_tools, with_own_calls
 from app.llm.delivery import UNKNOWN, Delivery
@@ -320,12 +321,13 @@ class NativeMixin:
         reads = bool(getattr(ctx.model, "reads", False))
         ro = reads_only(ctx.model, ctx.tools)  # (started read-only)
         with self._factory() as session:
-            level = session.get_one(Conversation, ctx.cid).permission_mode
             project = self._project(session, ctx.cid)
             pass_env = project.pass_env if project else None
             # (A chat with no folder hides them always: Off is for a folder.)
             hide = app_settings(session).hide_secrets if project else True
             findings = self._tells_findings(session, ctx)
+        # The level its answer goes at, never the chat's own word (a woken answer's is Full auto).
+        level = levels.FULL_ACCESS if self._full_access(ctx) else "full_auto"
         # A CLI that cannot be handed KOLONİ's tools is offered none, and what it is
         # told does not speak of any.
         collaborates = getattr(ctx.model, "collaborates", True)
@@ -750,7 +752,10 @@ class NativeMixin:
                     or 0
                 )
             try:
-                return True, json.dumps(await self._approve(ctx, transcript, watch, arguments))
+                said = await self._approve(ctx, transcript, watch, arguments)
+                if ctx.own_check:  # (whether it still goes at Full access: `_control`'s `checked`)
+                    said["full_access"] = self._full_access(ctx)
+                return True, json.dumps(said)
             except asyncio.CancelledError:
                 # The CLI no longer waits for this answer (Claude Code's
                 # control_cancel_request), or the turn stops: what it opened is closed as
@@ -861,8 +866,10 @@ class NativeMixin:
         it may go there now - a folder the project or the conversation also works in, or
         one the user allows on the card, as for KOLONİ's own tools - else why not, for
         the CLI. What KOLONİ never opens is refused, nobody asked. A change in a folder
-        to read in only is asked about, as for KOLONİ's own tools."""
-        also, wide = self._also_in(ctx, write=name in WRITE_TOOLS), self._full_access(ctx)
+        to read in only is asked about, as for KOLONİ's own tools. A CLI whose own check
+        decides (`own_check`) is refused KOLONİ's own places alone, as at Full access."""
+        also = self._also_in(ctx, write=name in WRITE_TOOLS)
+        wide = ctx.own_check or self._full_access(ctx)
         try:  # (Full access: what Full auto never opens but KOLONİ's own - `never`'s `wide`)
             real = Workspace(ctx.folder, also=also, wide=wide).resolve(
                 str(opened(str(target), wide=wide))
@@ -882,6 +889,8 @@ class NativeMixin:
                 ctx, transcript, name, {"path": named}, "failed", f"error: {exc}", parent=under
             )
             return str(exc)
+        if ctx.own_check:
+            return None
         call_id = self._note(ctx, transcript, name, {"path": named}, None, None, parent=under)
         try:
             await self._ask_outside(

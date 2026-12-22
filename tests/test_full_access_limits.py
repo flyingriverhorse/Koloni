@@ -6,7 +6,6 @@ another project's `.koloni`, its working copies in the user's data folder - stay
 tools at Full access; (S3) a list of a folder above KOLONİ's runtime is no refusal there, its own
 places passed by; a CLI's question too long for a card runs where no card is shown."""
 
-import json
 import sys
 from pathlib import Path
 
@@ -19,8 +18,9 @@ from app.workspace import _places
 from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
+from tests.test_agy_hook_scenarios import decisions, hooked_app  # noqa: F401
 from tests.test_chat_flow import text
-from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
+from tests.test_claude_native import claude_app, hooked, reasons  # noqa: F401  (a fixture)
 from tests.test_claude_native import start as start_native
 from tests.test_command_look_lands import linked, unlinked
 from tests.test_full_auto_judge import call_result, go, said
@@ -318,20 +318,23 @@ def test_the_runtime_root_taken_whole_is_refused_at_full_access_alone(
         assert len(judge.calls) == 1 and ran["status"] == "exited", ran
 
 
-def test_a_clis_shell_never_takes_the_runtime_root_whole_at_full_access(
+@pytest.mark.parametrize("mode", ["full_auto", FULL])
+def test_a_shell_on_its_clis_own_check_never_takes_the_runtime_root_whole(
     claude_app,  # noqa: F811
     wait_run,
     project_dir,
     settings_env,
+    mode,
 ):
+    # (at Full auto too: no judge of KOLONİ's is told of it there)
     from app.config import load_settings
 
     runtime = load_settings(settings_env).runtime_root
     line = {"tool": "Bash", "input": {"command": f'cp -r "{runtime}" x'}, "result": "copied"}
     client, provider, _ = claude_app([line, {"say": "done"}])
-    cid, run_id = start_native(client, project_dir, provider, FULL)
+    cid, run_id = start_native(client, project_dir, provider, mode)
     wait_run(client, cid, run_id)
-    assert [one["behavior"] for one in claude_app.record()["asked"]] == ["deny"]
+    assert hooked(claude_app) == ["deny"] and DATA_LIMIT in reasons(claude_app)[0]
 
 
 # --- 2: KOLONİ's own port ------------------------------------------------------------------
@@ -458,21 +461,16 @@ def test_a_list_of_a_folder_above_kolonis_runtime_is_no_refusal_at_full_access(
 
 
 def test_a_clis_question_too_long_for_a_card_runs_at_full_access(
-    claude_app,  # noqa: F811
+    hooked_app,  # noqa: F811
     wait_run,
     project_dir,
 ):
     """No card at Full access - so none too long to show whole: it runs, on its row."""
-    long = {
-        "tool": "mcp__fetch__fetch",
-        "input": {"url": "https://example.com/", "reason": "x" * 21_000},
-        "result": "<html>",
-    }
-    client, provider, _ = claude_app([long, {"say": "done"}])
+    long = {"tool": "move", "parameters": {"SourcePath": "hello.py", "Note": "x" * 21_000}}
+    client, provider = hooked_app([long, {"say": "done"}])
     cid, run_id = start_native(client, project_dir, provider, FULL)
     snap = wait_run(client, cid, run_id)
-    asked = [one["behavior"] for one in claude_app.record()["asked"]]
-    assert asked == ["allow"] and snap["questions"] == [], json.dumps(claude_app.record())[:300]
+    assert decisions(hooked_app) == ["allow"] and snap["questions"] == []
 
 
 @pytest.mark.judge

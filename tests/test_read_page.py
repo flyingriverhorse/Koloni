@@ -17,6 +17,7 @@ import app.toolbox.web
 from app.llm.model_cli import CodexSearch
 from app.llm.model_cli_read import ClaudeRead, CodexRead
 from app.llm.model_client import ModelUnavailable
+from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_spawn import call, step
 from tests.test_web_tool_scenarios import Net, go, results, setup
@@ -35,7 +36,7 @@ def reader(tmp_path):
         plan.write_text(json.dumps({"record": str(record), **plan_fields}), encoding="utf-8")
         return kind(model=model, timeout=timeout, launcher=FAKE, env={"FAKE_CLI_PLAN": str(plan)})
 
-    return make, lambda: json.loads(record.read_text(encoding="utf-8"))
+    return make, lambda: read_record(record)
 
 
 def read(question="What does it say about install?"):

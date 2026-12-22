@@ -21,7 +21,6 @@ from tests.test_chat_flow import start_in_mode, text
 from tests.test_claude_native import (
     claude_app,  # noqa: F401  (a fixture)
 )
-from tests.test_claude_native import start as start_claude
 from tests.test_codex_app_server_scenarios import ACCEPT, RUN, answers
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as start_native
@@ -627,21 +626,6 @@ def test_at_full_auto_a_read_of_agents_md_runs_unasked_as_any_read(
     cid, run_id = start_in_mode(client, project_dir, mode)
     snap = wait_run(client, cid, run_id)
     assert snap["commands"][0]["status"] == "exited" and snap["commands"][0]["danger"] == ""
-
-
-@pytest.mark.judge
-def test_at_full_auto_a_native_clis_command_writing_claude_settings_is_judged(
-    claude_app, wait_run, project_dir, monkeypatch
-):  # noqa: F811
-    asked = judge_says(monkeypatch, "refuse")
-    bash = {"tool": "Bash", "ask": True, "input": {"command": LIVE}, "result": "x"}
-    client, provider, _ = claude_app([bash, {"say": "done"}])
-    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
-    snap = wait_run(client, cid, run_id)
-    (refused,) = snap["commands"]
-    assert (refused["origin"], refused["status"]) == ("cli", "refused"), refused
-    assert "steering" in asked.kinds(LIVE), asked.facts
-    assert [v["behavior"] for v in claude_app.record()["asked"]] == ["deny"]
 
 
 # B-336 (live): a delete in the old scratch ran with no card from B-336 to 0.2.1; since k-tmp-sil it

@@ -3126,6 +3126,10 @@ button.turn-name:hover {
   color: var(--warn);
 }
 
+.level-who {
+  margin: 0 0 4px 30px;
+}
+
 .level-sep {
   width: 100%;
   margin: 4px 0;

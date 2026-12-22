@@ -243,7 +243,9 @@ def cli_app(settings_env, tmp_path):
         return client, made.json(), default
 
     make.ran = record.exists
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    from tests.test_agy_agent import read_record  # (it imports this file)
+
+    make.record = lambda: read_record(record)
     yield make
     for client in opened:
         client.__exit__(None, None, None)

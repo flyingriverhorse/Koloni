@@ -23,6 +23,7 @@ from app.main import known_secrets
 from app.toolbox import web
 from tests.conftest import Gate, answer_question, asks_user
 from tests.test_agent_writes import wait_status
+from tests.test_agy_agent import read_record
 from tests.test_agy_hook_scenarios import hooked_app  # noqa: F401
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401
@@ -989,7 +990,7 @@ def test_a_cli_asked_step_by_step_is_told_of_a_servers_tools_with_its_own(
     give(client, "Lead", "fake")
     cid, run_id = on_cli(client, project_dir, provider)
     assert wait_run(client, cid, run_id, timeout=LONG)["runs"][0]["status"] == "completed"
-    stdin = json.loads((tmp_path / "record.json").read_text(encoding="utf-8"))["stdin"]
+    stdin = read_record(tmp_path / "record.json")["stdin"]
     told = {tool["name"]: tool for tool in json.loads(stdin[stdin.index("\n\n{") + 2 :])["tools"]}
     assert "read_file" in told and told["fake__echo"]["parameters"]["required"] == ["text"]
     assert told["fake__echo"]["description"].startswith('Tool of the MCP server "fake"')

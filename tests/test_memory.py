@@ -44,6 +44,7 @@ from app.toolbox.tools_at_work import (  # (turn tools: 0.1.11)
 from app.workspace import Workspace, WorkspaceError
 from tests.fakes import PREFERENCE_ONLY, ScriptedModel
 from tests.keyed import TestClient
+from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_spawn import begin, call, step
@@ -108,14 +109,12 @@ def cli_app(settings_env, tmp_path):
         client = TestClient(app, base_url="http://127.0.0.1:8790")
         client.__enter__()
         opened.append(client)
-        body = (
-            {"name": kind, "kind": "claude_cli"}
-            if kind == "session"
-            else {"name": kind, "kind": "codex_cli", "mode": "native"}
-        )
+        body = {"name": kind, "kind": "claude_cli"}
+        if kind != "session":
+            body = {"name": kind, "kind": "codex_cli", "mode": "native"}
         provider = client.post("/api/providers", json=body)
         assert provider.status_code == 201, provider.text
-        return client, provider.json(), lambda: json.loads(record.read_text(encoding="utf-8"))
+        return client, provider.json(), lambda: read_record(record)
 
     yield make
     for client in opened:

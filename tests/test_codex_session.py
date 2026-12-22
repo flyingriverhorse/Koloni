@@ -25,6 +25,7 @@ from app.llm.providers import mode_of, works_with_own_tools
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
+from tests.test_agy_agent import read_record
 from tests.test_native_agent import start
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
@@ -63,7 +64,7 @@ def codex_session(settings_env, tmp_path):
         assert provider.json()["mode"] == "session"
         return client, provider.json()
 
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    make.record = lambda: read_record(record)
     yield make
     for client in opened:
         client.__exit__(None, None, None)

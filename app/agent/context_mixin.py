@@ -60,7 +60,7 @@ from app.db.models import (
 )
 from app.db.settings_models import app_settings
 from app.executors.host import shell_name, shell_writes
-from app.llm import catalog, copilot_offers, models_dev
+from app.llm import catalog, copilot_offers, models_dev, own_check
 from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
 from app.llm.providers import ask_once, list_providers
 from app.memory import earlier, knowledge, knows, project_notes
@@ -1358,20 +1358,19 @@ class ContextMixin:
         conversation = session.get_one(Conversation, ctx.cid)
         also = folders_of(project, conversation, "write")
         read = [f for f in folders_of(project, conversation, "read") if f not in also]
-        # A CLI with tools of its own is given no folder that holds a place never opened.
         held = (
             [f for f in [*also, *read] if never(Path(f))]
             if getattr(ctx.model, "native", False)
             else []
         )
         also, read = [f for f in also if f not in held], [f for f in read if f not in held]
+        may, look = own_check.FOLDERS if ctx.own_check else (ALSO_PROMPT, READ_PROMPT)
         if also:
-            system += "\n\n" + ALSO_PROMPT.format(folders=", ".join(also))
+            system += "\n\n" + may.format(folders=", ".join(also))
         if held:
             system += "\n\n" + HELD_NOT_GIVEN.format(folders=", ".join(held))
         if read:
-            # (Not given to a CLI that changes files unasked: `_native_work`.)
-            said = READ_NOT_GIVEN if _unasked(ctx.model) else READ_PROMPT
+            said = READ_NOT_GIVEN if _unasked(ctx.model) else look
             system += "\n\n" + said.format(folders=", ".join(read))
         return system
 

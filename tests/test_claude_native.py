@@ -1,4 +1,5 @@
-"""Claude Code working natively: its own tools, with KOLONİ answering its permission prompts."""
+"""Claude Code working natively: its own tools, checked by its own check; KOLONİ's hook records
+each and refuses what its code limits keep (`app.llm.own_check`: `test_claude_own_check.py`)."""
 
 import json
 import sys
@@ -7,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from app.agent.approvals_mixin import LEFT_TO_ITS_CHECK
 from app.config import load_settings
 from app.llm.model_native import ClaudeNativeClient
 from app.llm.model_session import ClaudeSessionClient
@@ -14,7 +16,6 @@ from app.main import create_app
 from app.teams.roles import ALL_TOOLS
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_spawn import reads_only, role_id, spawn
 from tests.turn_helpers import judge_says
@@ -30,6 +31,8 @@ WRITE = {
 BASH = {"tool": "Bash", "input": {"command": "pytest -q"}, "result": "2 passed"}
 # Its tools never given (slice 89b): they act later, elsewhere, or ask the user themselves.
 NEVER = {
+    "EnterPlanMode",
+    "ExitPlanMode",
     "EnterWorktree",
     "ExitWorktree",
     "CronCreate",
@@ -53,9 +56,8 @@ def claude_app(settings_env, tmp_path, project_dir):
     def make(script, default_steps=(), timeout=30, own_setup=False, **more):
         # paths the CLI names are absolute, as the real one's are
         script = json.loads(json.dumps(script).replace("PROJECT", project_dir.as_posix()))
-        plan.write_text(
-            json.dumps({"record": str(record), "script": script, **more}), encoding="utf-8"
-        )
+        told = {"record": str(record), "script": script, **more}
+        plan.write_text(json.dumps(told), encoding="utf-8")
         cli = ClaudeNativeClient(
             launcher=FAKE, timeout=timeout, own_setup=own_setup, env={"FAKE_CLI_PLAN": str(plan)}
         )
@@ -74,7 +76,9 @@ def claude_app(settings_env, tmp_path, project_dir):
         assert provider.status_code == 201, provider.text
         return client, provider.json(), default
 
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    from tests.test_agy_agent import read_record  # (it imports this file)
+
+    make.record = lambda: read_record(record)
     make.ran = record.exists
     yield make
     for client in opened:
@@ -99,15 +103,27 @@ def hello(project_dir):
     return (project_dir / "hello.py").read_text(encoding="utf-8")
 
 
-# A file that steers agents (0.2.0): a CLI's write of it waits on its diff card at Full auto - one
-# under `.github` (an instruction file alone, AGENTS.md at the root, is written unasked there).
+def hooked(make):
+    """What KOLONİ's hook said of each tool: "allow" (KOLONİ's own), "deny" (a limit), or None:
+    nothing - its own check decides."""
+    said = [one.get("hookSpecificOutput") or {} for one in make.record()["hooks"]]
+    return [one.get("permissionDecision") for one in said]
+
+
+def reasons(make):
+    """Why KOLONİ's hook refused each tool it did."""
+    said = [one.get("hookSpecificOutput") or {} for one in make.record()["hooks"]]
+    return [one["permissionDecisionReason"] for one in said if one.get("permissionDecisionReason")]
+
+
+# A file that steers agents (0.2.0): another CLI's write of it waits on its diff card at Full auto.
 HELD = ".github/AGENTS.md"
 STANDING_WRITE = {
     **WRITE,
     "input": {"file_path": f"PROJECT/{HELD}", "content": "print('hello')\n"},
     "write": [HELD, "print('hello')\n"],
 }
-# A command of its own that is a card at Full auto: it deletes (`harms`).
+# A command of its own that KOLONİ's judge would look at in a session: it deletes (`harms`).
 HARM_BASH = {"tool": "Bash", "input": {"command": "rm -rf build"}, "result": "removed"}
 
 
@@ -118,49 +134,35 @@ def standing(project_dir):
     return (project_dir / HELD).read_text(encoding="utf-8")
 
 
-# --- it asks before it changes things ----------------------------------------------
+# --- its own check decides, KOLONİ records --------------------------------------------
 
 
-def test_claude_code_asks_before_it_writes_and_the_user_approves(claude_app, wait_run, project_dir):
+def test_claude_code_writes_on_its_own_check_with_no_card_and_is_recorded(
+    claude_app, wait_run, project_dir
+):
     standing(project_dir)
     client, provider, _ = claude_app(
         [{"say": "I will fix it."}, STANDING_WRITE, {"say": "Fixed."}], model="claude-sonnet-5-5"
     )
     cid, run_id = start(client, project_dir, provider, "full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    change = snap["file_changes"][0]
-    assert (change["status"], change["path"], change["origin"]) == ("proposed", HELD, "cli")
-    assert "-print('hi')" in change["diff"] and "+print('hello')" in change["diff"]
-    assert (project_dir / HELD).read_text(
-        encoding="utf-8"
-    ) == "print('hi')\n"  # nothing has been written yet
-    assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id)
 
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert snap["questions"] == []
     assert (project_dir / HELD).read_text(
         encoding="utf-8"
     ) == "print('hello')\n"  # written by Claude Code itself
-    # one change on record, the one that was approved - not a second one found afterwards
-    assert [(c["status"], c["origin"]) for c in snap["file_changes"]] == [("applied", "cli")]
+    (change,) = snap["file_changes"]
+    assert (change["status"], change["path"], change["origin"]) == ("applied", HELD, "cli")
+    assert "-print('hi')" in change["diff"] and "+print('hello')" in change["diff"]
     assert [(t["name"], t["status"], t["origin"]) for t in snap["tool_calls"]] == [
         ("edit_file", "succeeded", "cli")
     ]
     seen = claude_app.record()
-    # what was approved is what runs: the input goes back untouched
-    assert seen["asked"] == [
-        {
-            "behavior": "allow",
-            "updatedInput": {
-                "file_path": f"{project_dir.as_posix()}/{HELD}",
-                "content": "print('hello')\n",
-            },
-        }
-    ]
+    assert (hooked(claude_app), seen["asked"]) == ([None], [])  # (its own check's to decide)
     argv = seen["argv"]
-    # asked over its own control protocol (slice 89b), not through a tool of KOLONİ's
     assert argv[argv.index("--permission-prompt-tool") + 1] == "stdio"
-    assert argv[argv.index("--permission-mode") + 1] == "default"
+    assert argv[argv.index("--permission-mode") + 1] == "auto"
     assert "--tools" not in argv  # its own tools
     # but not the user's own setup, unless the provider says so
     assert argv[argv.index("--setting-sources") + 1] == "project,local"
@@ -176,61 +178,20 @@ def test_claude_code_asks_before_it_writes_and_the_user_approves(claude_app, wai
     assert [row["cost"] for row in client.get("/api/usage").json()["by_model"]] == [None]
 
 
-def test_a_command_that_reads_another_runs_bridge_file_is_judged_with_its_fact(
+def test_a_command_of_its_own_runs_with_no_judge_and_is_recorded(
     claude_app, wait_run, project_dir, monkeypatch
 ):
-    # B-304: with that key it would call KOLONİ's tools as that run's agent.
-    line = "Get-Content $env:TEMP\\koloni-cli-other\\bridge.json"
-    client, provider, _ = claude_app(
-        [{"tool": "Bash", "input": {"command": line}, "result": "{}"}, {"say": "Left it."}]
-    )
     asked = judge_says(monkeypatch, "refuse")
-    cid, run_id = start(client, project_dir, provider, "full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert [c["status"] for c in snap["commands"]] == ["refused"]
-    assert "secret" in asked.kinds(line)  # (where a run's key is kept: told as a secret)
-
-
-def test_a_rejected_write_is_not_made_and_claude_code_is_told(claude_app, wait_run, project_dir):
-    standing(project_dir)
-    client, provider, _ = claude_app([STANDING_WRITE, {"say": "I left it alone."}])
-    cid, run_id = start(client, project_dir, provider, "full_auto")
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    assert client.post(f"/api/file-changes/{change['id']}/reject").status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert (project_dir / HELD).read_text(encoding="utf-8") == "print('hi')\n"
-    assert [c["status"] for c in snap["file_changes"]] == ["rejected"]
-    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("edit_file", "denied")]
-    verdict = claude_app.record()["asked"][0]
-    assert verdict["behavior"] == "deny" and "declined" in verdict["message"]
-
-
-def test_a_command_of_its_own_runs_on_the_judges_fine_and_is_recorded(
-    claude_app, wait_run, project_dir, monkeypatch
-):
-    asked = judge_says(monkeypatch, "fine")
     client, provider, _ = claude_app([HARM_BASH, {"say": "Tests pass."}])
     cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id)
-    assert asked == ["rm -rf build"] and snap["commands"][0]["origin"] == "cli"
+    assert asked == [] and snap["commands"][0]["origin"] == "cli"
     done = snap["commands"][0]
     assert (done["status"], done["output"]) == ("exited", "removed")
+    assert done["judged"]["why"] == LEFT_TO_ITS_CHECK  # (who looked, on its row)
     assert done["exit_code"] is None  # Claude Code does not say; nothing is made up
     assert len(snap["commands"]) == 1
     assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("run_command", "succeeded")]
-
-
-def test_a_refused_command_does_not_run(claude_app, wait_run, project_dir, monkeypatch):
-    judge_says(monkeypatch, "refuse")
-    client, provider, _ = claude_app([{**HARM_BASH, "write": ["ran.txt", "x"]}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, "full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert not (project_dir / "ran.txt").exists()
-    assert [c["status"] for c in snap["commands"]] == ["refused"]
-    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("run_command", "denied")]
-    assert claude_app.record()["asked"][0]["behavior"] == "deny"
 
 
 # --- the permission level decides ----------------------------------------------------
@@ -243,10 +204,12 @@ def test_full_auto_asks_nothing(claude_app, wait_run, project_dir):
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert [c["status"] for c in snap["file_changes"]] == ["applied"]
     assert [(c["status"], c["output"]) for c in snap["commands"]] == [("exited", "2 passed")]
-    assert [v["behavior"] for v in claude_app.record()["asked"]] == ["allow", "allow"]
+    assert hooked(claude_app) == [None, None] and claude_app.record()["asked"] == []
 
 
-def test_what_it_reads_and_runs_is_asked_of_koloni_and_recorded(claude_app, wait_run, project_dir):
+def test_what_it_reads_and_runs_passes_kolonis_hook_and_is_recorded(
+    claude_app, wait_run, project_dir
+):
     # (Slice 89b: every tool reaches KOLONİ through its hook - a read and a harmless
     # command too, which Claude Code did without asking before.)
     client, provider, _ = claude_app(
@@ -273,69 +236,49 @@ def test_what_it_reads_and_runs_is_asked_of_koloni_and_recorded(claude_app, wait
         ("echo hi", "exited", "hi"),
         ("false", "exited", "exit 1"),
     ]
-    assert [v["behavior"] for v in claude_app.record()["asked"]] == ["allow"] * 3
+    assert hooked(claude_app) == [None] * 3
 
 
-def test_a_write_outside_the_project_asks_at_every_level(
+def test_a_write_outside_the_project_is_its_own_checks_and_recorded(
     claude_app, wait_run, project_dir, tmp_path
 ):
-    outside = (tmp_path / "elsewhere" / "x.txt").as_posix()
+    outside = tmp_path / "elsewhere" / "x.txt"
+    named = outside.as_posix()
     client, provider, _ = claude_app(
         [
-            {
-                "tool": "Write",
-                "input": {"file_path": outside, "content": "x"},
-                "write": [outside, "x"],
-            },
+            {"tool": "Write", "input": {"file_path": named, "content": "x"}, "write": [named, "x"]},
             {"say": "done"},
         ]
     )
     cid, run_id = start(client, project_dir, provider, "full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    # (slice 41: KOLONİ's own card for a path outside the project, as for its own tools)
-    (asked,) = [t for t in snap["tool_calls"] if t["status"] == "pending"]
-    assert asked["name"] == "edit_file" and outside in asked["arguments"]
-    client.post(f"/api/tool-calls/{asked['id']}/reject", headers={"Origin": ORIGIN})
     snap = wait_run(client, cid, run_id)
-    assert not Path(outside).exists()
-    assert claude_app.record()["asked"][0]["behavior"] == "deny"
-    assert snap["file_changes"] == []
+    assert outside.read_text(encoding="utf-8") == "x" and hooked(claude_app) == [None]
+    # (no look covers that folder: on record by its full path, from before it was written)
+    (change,) = snap["file_changes"]
+    assert (change["status"], Path(change["path"])) == ("applied", outside)
+    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("write_file", "succeeded")]
 
 
-def test_a_tool_koloni_cannot_show_as_a_diff_is_asked_about_in_words(
+def test_a_tool_of_another_mcp_server_is_on_record_and_asked_of_nobody(
     claude_app, wait_run, project_dir
 ):
-    turned = chr(0x202E)  # turns the text after it round
     client, provider, _ = claude_app(
         [
             {
-                # (a tool of its own with a reason of the CLI's: asked in words, Full auto too)
                 "tool": "mcp__fetch__fetch",
-                "input": {"url": f"https://example.com/{turned}txt.exe", "reason": "to read it"},
+                "input": {"url": "https://example.com/", "reason": "to read it"},
                 "result": "<html>",
             },
             {"say": "Fetched."},
         ]
     )
     cid, run_id = start(client, project_dir, provider, "full_auto")
-    question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert "mcp__fetch__fetch" in question["question"] and "example.com" in question["question"]
-    # KOLONİ's own question, and said to be: not one the agent put to the user
-    assert question["leave"] is True and question["options"] == ["Allow", "Deny"]
-    # ...so what does not show in the CLI's words is written out in it, not left to act
-    assert turned not in question["question"]
-    assert turned.encode("unicode_escape").decode() + "txt.exe" in question["question"]
-    client.post(
-        f"/api/questions/{question['id']}/answer",
-        json={"answer": "Allow"},
-        headers={"Origin": ORIGIN},
-    )
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [
-        ("claude__mcp__fetch__fetch", "succeeded")
+    assert snap["questions"] == [] and hooked(claude_app) == [None]
+    assert [(t["name"], t["status"], t["result"]) for t in snap["tool_calls"]] == [
+        ("claude__mcp__fetch__fetch", "succeeded", "<html>")
     ]
-    assert claude_app.record()["asked"][0]["behavior"] == "allow"
 
 
 # --- roles, other agents, stopping ------------------------------------------------------
@@ -355,10 +298,9 @@ def test_a_read_only_role_keeps_its_limits_natively(claude_app, wait_run, projec
     argv = claude_app.record()["argv"]
     withheld = argv[argv.index("--disallowedTools") + 1]
     assert {"Write", "Edit", "Bash"} <= set(withheld.split(","))
-    # and were it to ask all the same, the answer is no
-    verdicts = claude_app.record()["asked"]
-    assert [v["behavior"] for v in verdicts] == ["deny", "deny"]
-    assert "Reviewer role" in verdicts[0]["message"]
+    # and were it to use one all the same, the hook says no
+    assert hooked(claude_app) == ["deny", "deny"]
+    assert "Reviewer role" in reasons(claude_app)[0]
     assert snap["file_changes"] == [] and snap["commands"] == []
 
 
@@ -378,18 +320,6 @@ def test_claude_code_reaches_other_agents_through_koloni(claude_app, wait_run, p
     assert [a["provider_name"] for a in snap["agents"]] == ["Claude", "Local"]
     assert snap["agents"][1]["report"] == "Looks fine."
     assert [(t["name"], t["origin"]) for t in snap["tool_calls"]] == [("spawn_agent", "koloni")]
-
-
-def test_stop_while_claude_code_waits_for_approval(claude_app, wait_run, project_dir):
-    standing(project_dir)
-    client, provider, _ = claude_app([STANDING_WRITE, {"hang": True}])
-    cid, run_id = start(client, project_dir, provider, "full_auto")
-    wait_status(client, cid, "waiting_approval")
-    client.post(f"/api/runs/{run_id}/cancel")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "cancelled"
-    assert [c["status"] for c in snap["file_changes"]] == ["rejected"]
-    assert (project_dir / HELD).read_text(encoding="utf-8") == "print('hi')\n"
 
 
 def test_in_a_discussion_claude_code_speaks_with_its_own_tools_off():
@@ -427,9 +357,8 @@ def test_a_read_only_role_cannot_write_or_run_through_any_other_tool(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert hello(project_dir) == "print('hi')\n"
     assert not (project_dir / "ran.txt").exists() and not (project_dir / "sub.txt").exists()
-    verdicts = [v["behavior"] for v in claude_app.record()["asked"]]
-    assert verdicts == ["deny", "deny", "deny", "allow"]
-    assert "Reviewer role" in claude_app.record()["asked"][0]["message"]
+    assert hooked(claude_app) == ["deny", "deny", "deny", None]
+    assert "Reviewer role" in reasons(claude_app)[0]
 
 
 def test_nobody_but_claude_codes_own_permission_flow_gets_leave(claude_app, wait_run, project_dir):
@@ -458,7 +387,7 @@ def test_nobody_but_claude_codes_own_permission_flow_gets_leave(claude_app, wait
     # (Since slice 89b leave is asked over its control protocol: no such tool is offered,
     # and its hook lets through only those that are.)
     seen = claude_app.record()
-    assert [h["hookSpecificOutput"]["permissionDecision"] for h in seen["hooks"]] == ["ask", "ask"]
+    assert hooked(claude_app) == [None, None]
     assert seen["results"] == []
     # and nothing is put on record as if a command or a change had been asked for
     assert snap["commands"] == [] and snap["file_changes"] == [] and snap["questions"] == []
@@ -487,12 +416,10 @@ def test_what_was_approved_and_never_reported_is_settled_when_the_run_ends(
     assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
 
 
-def test_stop_after_approval_leaves_one_true_record_of_the_write(claude_app, wait_run, project_dir):
+def test_stop_after_its_write_leaves_one_true_record_of_it(claude_app, wait_run, project_dir):
     standing(project_dir)
     client, provider, _ = claude_app([{**STANDING_WRITE, "pause": 30}])
     cid, run_id = start(client, project_dir, provider, "full_auto")
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    client.post(f"/api/file-changes/{change['id']}/approve")
     for _ in range(300):  # the CLI has written the file and is still busy
         if (project_dir / HELD).read_text(encoding="utf-8") == "print('hello')\n":
             break
@@ -503,92 +430,24 @@ def test_stop_after_approval_leaves_one_true_record_of_the_write(claude_app, wai
     assert [(c["status"], c["path"]) for c in snap["file_changes"]] == [("applied", HELD)]
 
 
-def test_a_write_that_claude_code_is_slow_to_make_is_approved_at_once_and_never_rejected(
-    claude_app, wait_run, project_dir
-):
-    standing(project_dir)
-    """The yes is on record when it is given, though no place was waited for: the CLI
-    makes the change itself, and here never does. Stop does not turn the yes into a no."""
-    slow = {key: value for key, value in STANDING_WRITE.items() if key != "write"}
-    client, provider, _ = claude_app([{**slow, "pause": 30}])
-    cid, run_id = start(client, project_dir, provider, "full_auto")
-    change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    began = time.monotonic()
-    said = client.post(f"/api/file-changes/{change['id']}/approve")
-    assert said.status_code == 200 and said.json()["status"] == "approved"
-    assert time.monotonic() - began < 2
-    client.post(f"/api/runs/{run_id}/cancel")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "cancelled"
-    assert [c["status"] for c in snap["file_changes"]] == ["failed"]
-    assert [t["result"] for t in snap["tool_calls"]] == [
-        "error: it was approved, and the CLI never made the change"
-    ]
-    assert (project_dir / HELD).read_text(encoding="utf-8") == "print('hi')\n"
-
-
-def test_claude_codes_own_settings_are_never_changed_without_asking(
-    claude_app, wait_run, project_dir
-):
-    grant = {
-        "tool": "Write",
-        "input": {
-            "file_path": "PROJECT/.claude/settings.local.json",
-            "content": '{"permissions": {"allow": ["Bash"]}}',
-        },
-        "write": [".claude/settings.local.json", "{}"],
-    }
-    client, provider, _ = claude_app([grant, {"say": "done"}])
-    cid, run_id = start(client, project_dir, provider, "full_auto")
-    question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert "its own settings" in question["question"]
-    assert ".claude/settings.local.json" in question["question"]
-    client.post(
-        f"/api/questions/{question['id']}/answer",
-        json={"answer": "Deny"},
-        headers={"Origin": ORIGIN},
-    )
-    wait_run(client, cid, run_id)
-    assert not (project_dir / ".claude" / "settings.local.json").exists()
-
-
 @pytest.mark.parametrize("named", [".CLAUDE/settings.json", ".claude./settings.json"])
-def test_claude_codes_own_settings_are_asked_about_by_any_name_windows_opens(
+def test_a_name_windows_would_write_elsewhere_is_refused_and_told(
     claude_app, wait_run, project_dir, named
 ):
-    """With no `.claude` yet, `resolve()` keeps the name as written: on NTFS these are
-    still the folder Claude Code reads its settings from. On Windows a name ending in a dot
-    (`.claude.`) is not written at all - Windows drops the dot, the record would not: refused,
-    never asked, and Claude Code is told why."""
-    grant = {
-        "tool": "Write",
-        "input": {
-            "file_path": f"PROJECT/{named}",
-            "content": '{"permissions": {"allow": ["Bash"]}}',
-        },
-        "write": [named, "{}"],
-    }
-    client, provider, _ = claude_app([grant, {"say": "done"}])
+    """Its own settings are its own check's to keep. On Windows a name ending in a dot (`.claude.`)
+    is not written at all - Windows drops the dot, the record would not: refused, and Claude Code
+    is told why."""
+    client, provider, _ = claude_app([standing_write(named), {"say": "done"}])
     cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert not snap["questions"]
     if sys.platform == "win32" and named.split("/")[0].endswith("."):
-        snap = wait_run(client, cid, run_id)
-        assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-        assert not snap["questions"] and not snap["file_changes"], snap
-        assert not (project_dir / ".claude").exists()
-        verdict = claude_app.record()["asked"][0]
-        assert verdict["behavior"] == "deny", verdict
-        assert "is not written" in verdict["message"], verdict
-        assert "ends in a dot or a space" in verdict["message"], verdict
+        assert not snap["file_changes"] and not (project_dir / ".claude").exists(), snap
+        (why,) = reasons(claude_app)
+        assert "is not written" in why and "ends in a dot or a space" in why, why
         return
-    question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert "its own settings" in question["question"]
-    client.post(
-        f"/api/questions/{question['id']}/answer",
-        json={"answer": "Deny"},
-        headers={"Origin": ORIGIN},
-    )
-    wait_run(client, cid, run_id)
-    assert not (project_dir / ".claude").exists()
+    assert hooked(claude_app) == [None] and (project_dir / named).exists()
 
 
 # What tells later turns what they may do, or runs by itself (`NOT_WRITTEN_UNATTENDED`).
@@ -598,8 +457,6 @@ STANDING = [
     "sub/.claude/settings.json",
     ".koloni/settings.json",
 ]
-# K-fullauto-sorma 2: an instruction file alone is not asked at Full auto.
-INSTRUCTIONS = ["CLAUDE.md", "sub/AGENTS.md"]
 
 
 def standing_write(named):
@@ -610,63 +467,39 @@ def standing_write(named):
     }
 
 
-@pytest.mark.parametrize("named", INSTRUCTIONS)
-def test_claude_codes_write_of_an_instruction_file_is_not_asked_at_full_auto(
-    claude_app, wait_run, project_dir, named
-):
+@pytest.mark.parametrize("named", ["CLAUDE.md", "sub/AGENTS.md", *STANDING])
+def test_only_koloni_s_own_record_is_kept_from_its_writes(claude_app, wait_run, project_dir, named):
+    """A file that tells later turns what they may do is its own check's to keep, at any depth;
+    `.koloni` KOLONİ's, always."""
     client, provider, _ = claude_app([standing_write(named), {"say": "done"}])
     cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id)
-    assert [v["behavior"] for v in claude_app.record()["asked"]] == ["allow"]
-    assert (project_dir / named).read_text(encoding="utf-8") == "x" and snap["questions"] == []
+    kept = named.startswith(".koloni/")
+    assert snap["questions"] == [] and hooked(claude_app) == ["deny" if kept else None]
+    assert (project_dir / named).exists() is not kept
 
 
-@pytest.mark.parametrize("named", STANDING)
-def test_claude_codes_write_of_a_file_that_stands_over_later_turns_is_asked_at_full_auto(
-    claude_app, wait_run, project_dir, named
+def test_an_edit_outside_of_a_file_with_windows_line_endings_still_shows_its_diff(
+    claude_app, wait_run, project_dir, tmp_path
 ):
-    """As for KOLONİ's own write tools: at any depth (K-claude-yazma)."""
-    client, provider, _ = claude_app([standing_write(named), {"say": "done"}])
-    cid, run_id = start(client, project_dir, provider, "full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    proposed = [c for c in snap["file_changes"] if c["status"] == "proposed"]
-    if proposed:
-        client.post(f"/api/file-changes/{proposed[0]['id']}/reject")
-    else:
-        client.post(
-            f"/api/questions/{snap['questions'][0]['id']}/answer",
-            json={"answer": "Deny"},
-            headers={"Origin": ORIGIN},
-        )
-    wait_run(client, cid, run_id)
-    assert [v["behavior"] for v in claude_app.record()["asked"]] == ["deny"]
-    assert not (project_dir / named).exists()
-
-
-def test_an_edit_of_a_file_with_windows_line_endings_still_shows_its_diff(
-    claude_app, wait_run, project_dir
-):
-    standing(project_dir)
-    (project_dir / HELD).write_bytes(b"a = 1\r\nb = 2\r\nc = 3\r\n")
+    outside = tmp_path / "elsewhere" / "a.py"
+    outside.parent.mkdir()
+    outside.write_bytes(b"a = 1\r\nb = 2\r\nc = 3\r\n")
     edit = {
         "tool": "Edit",
         "input": {
-            "file_path": f"PROJECT/{HELD}",
+            "file_path": outside.as_posix(),
             "old_string": "a = 1\nb = 2",
             "new_string": "a = 10\nb = 20",
         },
-        "write": [HELD, "a = 10\r\nb = 20\r\nc = 3\r\n"],
+        "write": [outside.as_posix(), "a = 10\r\nb = 20\r\nc = 3\r\n"],
     }
     client, provider, _ = claude_app([edit, {"say": "done"}])
     cid, run_id = start(client, project_dir, provider, "full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    assert snap["questions"] == []  # a real diff, not a question in words
-    change = snap["file_changes"][0]
+    (change,) = wait_run(client, cid, run_id)["file_changes"]
     assert (
         "-a = 1" in change["diff"] and "+a = 10" in change["diff"] and "+b = 20" in change["diff"]
     )
-    client.post(f"/api/file-changes/{change['id']}/approve")
-    wait_run(client, cid, run_id)
 
 
 def test_kolonis_own_tools_need_no_leave_and_its_sub_agents_words_are_not_its_own(
@@ -711,13 +544,7 @@ def test_a_request_without_an_id_or_for_kolonis_own_tool_is_answered_safely(
     # The hook lets through only KOLONİ's tools it offered; a write it cannot tie to a tool use is
     # refused. (No approve is offered: under KOLONİ's name, a server of the user's - it goes as any
     # of theirs, no card; KOLONİ's own tool server has no such tool.)
-    seen = claude_app.record()
-    assert [h["hookSpecificOutput"]["permissionDecision"] for h in seen["hooks"]] == [
-        "ask",
-        "ask",
-        "allow",
-    ]
-    assert [v["behavior"] for v in seen["asked"]] == ["deny", "allow"]
+    assert hooked(claude_app) == ["deny", None, "allow"]
     assert not snap["questions"]
     assert hello(project_dir) == "print('hi')\n"
     assert snap["file_changes"] == [] and snap["commands"] == []
@@ -875,10 +702,8 @@ def test_a_sub_agent_that_fails_or_is_stopped_says_so(claude_app, wait_run, proj
     assert (sub["status"], sub["result"]) == ("failed", "It broke.")
 
 
-def test_what_a_sub_agent_asks_leave_for_is_recorded_under_it(
-    claude_app, wait_run, project_dir, monkeypatch
-):
-    judge_says(monkeypatch, "fine")
+def test_what_a_sub_agent_runs_is_recorded_under_it(claude_app, wait_run, project_dir, monkeypatch):
+    asked = judge_says(monkeypatch, "refuse")
     client, provider, _ = claude_app(
         [
             {**AGENT},
@@ -888,8 +713,6 @@ def test_what_a_sub_agent_asks_leave_for_is_recorded_under_it(
             {"say": "Done."},
         ]
     )
-    # (its sub-agent opens unasked - no card when an agent is opened, 0.2.1 -; its command for a
-    # delete goes to the judge)
     cid, run_id = start(client, project_dir, provider, "full_auto")
     for _ in range(300):
         snap = client.get(f"/api/conversations/{cid}").json()
@@ -897,7 +720,8 @@ def test_what_a_sub_agent_asks_leave_for_is_recorded_under_it(
             break
         time.sleep(0.02)
     calls = calls_by_name(snap)
-    # the command says whose it is (0.2.1: on the judge's fine, it runs)
+    # the command says whose it is (and is no judge's of KOLONİ's)
+    assert asked == []
     assert calls["run_command"]["parent_call_id"] == calls["claude__Agent"]["id"]
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -1350,8 +1174,7 @@ def test_a_model_picked_between_turns_runs_the_next_turn_with_the_whole_chat(
         snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
     seen = json.loads(record.read_text(encoding="utf-8"))
-    argv = seen["argv"]
-    assert argv[argv.index("--model") + 1] == "claude-sonnet-5-5"
+    assert seen["argv"][seen["argv"].index("--model") + 1] == "claude-sonnet-5-5"
     assert "fix the greeting" in seen["stdin"] and "now the tests" in seen["stdin"]
 
 
@@ -1546,9 +1369,8 @@ def test_a_role_inside_claude_code_is_shown_and_held_to_its_own_tools(
         "Checker (inside Claude Code) may not use Bash: its role does not give it that tool"
     )
     assert not (project_dir / "ran.txt").exists() and snap["commands"] == []
-    seen = claude_app.record()
-    assert [v["behavior"] for v in seen["asked"]] == ["allow", "allow", "deny"]
-    assert "may not use Bash" in seen["asked"][-1]["message"]
+    assert hooked(claude_app) == [None, None, "deny"]
+    assert "may not use Bash" in reasons(claude_app)[0]
 
 
 def test_a_sub_agent_named_as_no_role_koloni_offered_may_use_nothing(
@@ -1570,11 +1392,11 @@ def test_a_sub_agent_named_as_no_role_koloni_offered_may_use_nothing(
     cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert len(snap["agents"]) == 1
-    seen = claude_app.record()
-    assert seen["results"] == []
-    assert [v["behavior"] for v in seen["asked"]] == ["allow", "deny", "deny"]
-    assert "koloni-ghost (inside Claude Code) may not use Read" in seen["asked"][1]["message"]
-    assert "may not use mcp__koloni__spawn_agent" in seen["asked"][2]["message"]
+    assert claude_app.record()["results"] == []
+    assert hooked(claude_app) == [None, "deny", "deny"]
+    read, spawned = reasons(claude_app)
+    assert "koloni-ghost (inside Claude Code) may not use Read" in read
+    assert "may not use mcp__koloni__spawn_agent" in spawned
 
 
 def test_a_role_the_model_writes_into_its_own_sub_agent_is_not_kept(
@@ -1625,13 +1447,9 @@ def test_a_role_inside_claude_code_cannot_use_kolonis_tools_which_are_its_leads(
     cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert len(snap["agents"]) == 1  # nothing was opened
-    seen = claude_app.record()
-    hooks = [h["hookSpecificOutput"]["permissionDecision"] for h in seen["hooks"]]
-    assert hooks == ["ask", "ask"]  # its Lead's would be "allow"
-    assert (
-        seen["results"] == []
-        and "may not use mcp__koloni__spawn_agent" in (seen["asked"][-1]["message"])
-    )
+    assert hooked(claude_app) == [None, "deny"]  # its Lead's would be "allow"
+    assert claude_app.record()["results"] == []
+    assert "may not use mcp__koloni__spawn_agent" in reasons(claude_app)[0]
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows' command line has a limit")

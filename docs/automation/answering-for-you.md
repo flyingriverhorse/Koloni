@@ -97,7 +97,7 @@ be undone for you, and says so in its answer. Your later word that you are back 
 
 ## What always waits for you
 
-KOLONİ's own cards, at either choice of **When you're away**: those of a CLI run **Native** for its own tools (a change to
+KOLONİ's own cards, at either choice of **When you're away**: those of Codex, Copilot or agy run **Native** for its own tools (a change to
 a file that steers agents or one the CLI gives a reason for, a path outside the project, a secret file), a secret KOLONİ
 asks you for, Plan first's plan, and your own **Merge**, **Take in** and **Discard** on a card (the Orchestrator's own
 `take_in` is apart: [Sub-agents](../use/permissions.md#sub-agents)) - and **Stop**, which is always yours. The list is in

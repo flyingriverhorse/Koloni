@@ -30,6 +30,7 @@ from app.main import create_app
 from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
+from tests.test_agy_agent import read_record
 from tests.test_native_agent import start
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
@@ -72,7 +73,7 @@ def codex(tmp_path):
         )
 
     make.home, make.runtime = own, runtime
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    make.record = lambda: read_record(record)
     make.starts = lambda: (
         sum(1 for line in starts.read_text(encoding="utf-8").splitlines() if "app-server" in line)
         if starts.exists()
@@ -430,7 +431,7 @@ def chat(settings_env, tmp_path, project_dir, wait_run):
             return snap
 
         turn.client, turn.cid, turn.db = client, cid, app.state.session_factory
-        turn.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+        turn.record = lambda: read_record(record)
         turn.rollouts = lambda: sorted(home.glob(CODEX_ROLLOUTS.format(id="*")))
         yield turn
 

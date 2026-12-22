@@ -13,7 +13,11 @@ from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_agy_agent import start as agy_start
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
-from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
+from tests.test_claude_native import (
+    claude_app,  # noqa: F401  (a fixture)
+    hooked,
+    reasons,
+)
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_parallel import until
@@ -245,7 +249,7 @@ def test_a_claude_code_lead_unticked_still_reads_the_web_and_is_told_what_it_lac
     lead_tiles(client, no_writes())
     cid, run_id = lead_on(client, project_dir, provider)
     snap = wait_run(client, cid, run_id, timeout=30)
-    assert [one["behavior"] for one in claude_app.record()["asked"]] == ["allow", "deny"]
+    assert hooked(claude_app) == [None, "deny"]
     (refused,) = [c for c in snap["tool_calls"] if c["status"] == "denied"]
     assert "the Lead role has no write tiles" in refused["result"], refused
 
@@ -263,7 +267,7 @@ def test_a_role_with_no_web_tile_nor_write_tiles_is_refused_its_clis_web_fetch(
     )
     cid, run_id = lead_on(client, project_dir, provider)
     wait_run(client, cid, run_id, timeout=30)
-    assert [one["behavior"] for one in claude_app.record()["asked"]] == ["deny"]
+    assert hooked(claude_app) == ["deny"]
 
 
 @pytest.mark.parametrize(
@@ -293,7 +297,7 @@ def test_a_tool_under_kolonis_name_it_did_not_offer_or_a_users_resource_runs_una
     cid, run_id = lead_on(client, project_dir, provider)
     snap = wait_run(client, cid, run_id, timeout=30)
     assert not snap["questions"]
-    assert [one["behavior"] for one in claude_app.record()["asked"]] == ["allow"]
+    assert hooked(claude_app) == [None]
     assert [(c["name"], c["status"]) for c in snap["tool_calls"]] == [
         (f"claude__{tool}", "succeeded")
     ]
@@ -313,8 +317,8 @@ def test_a_tool_under_kolonis_name_it_did_not_offer_is_refused_to_a_role_without
     cid, run_id = lead_on(client, project_dir, provider)
     snap = wait_run(client, cid, run_id, timeout=30)
     assert not snap["questions"]
-    (said,) = claude_app.record()["asked"]
-    assert said["behavior"] == "deny" and "the Lead role has no write tiles" in said["message"]
+    (why,) = reasons(claude_app)
+    assert "the Lead role has no write tiles" in why
 
 
 def test_kolonis_own_tool_it_offered_goes_with_no_card(

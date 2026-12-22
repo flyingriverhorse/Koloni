@@ -15,7 +15,11 @@ from tests.conftest import set_settings
 from tests.keyed import NO_ORIGIN
 from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import text
-from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
+from tests.test_claude_native import (
+    claude_app,  # noqa: F401  (a fixture)
+    hooked,
+    reasons,
+)
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_full_auto_judge import said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
@@ -192,33 +196,6 @@ def native(client, provider, project_dir, mode, **patch):
     return cid, run["run"]["id"]
 
 
-def test_claude_codes_own_read_of_a_secret_is_refused_and_elsewhere_asked(
-    claude_app,
-    wait_run,
-    project_dir,
-    other,
-    home,  # noqa: F811
-):
-    client, provider, _ = claude_app(
-        [
-            {"tool": "Read", "input": {"file_path": str(home / ".ssh" / "id_test")}},
-            {"tool": "Read", "input": {"file_path": str(other / "notes.md")}},
-            {"say": "done"},
-        ],
-        model="claude-sonnet-5-5",
-    )
-    cid, run_id = native(client, provider, project_dir, "full_auto")
-    asked = pending(client, cid)  # the second: asked, at Full auto too
-    assert asked["outside_folder"] == str(other)
-    client.post(
-        f"/api/tool-calls/{asked['id']}/approve", json={"scope": "once"}, headers={"Origin": ORIGIN}
-    )
-    wait_run(client, cid, run_id)
-    verdicts = [v["behavior"] for v in claude_app.record()["asked"]]
-    assert verdicts == ["deny", "allow"]
-    assert "never opened" in claude_app.record()["asked"][0]["message"]
-
-
 @pytest.mark.parametrize("mode", ["full_auto"])
 def test_claude_codes_write_in_a_listed_folder_is_on_record_and_asked_as_the_level_says(
     claude_app,
@@ -279,27 +256,25 @@ def test_claude_codes_tilde_paths_are_judged_as_the_home_they_name(
     project_dir,
     home,  # noqa: F811
 ):
+    # (KOLONİ's own runtime, by the home folder's name; the user's own places are its own check's)
     (home / "work").mkdir()
+    data = "../../runtime/data"
     client, provider, _ = claude_app(
         [
-            {"tool": "Read", "input": {"file_path": "~/.ssh/id_test"}},
-            {"tool": "Grep", "input": {"pattern": "S", "path": r"~\.ssh"}},
-            {"tool": "Glob", "input": {"pattern": f"{home.as_posix()}/.ssh/*"}},
-            {"tool": "Glob", "input": {"pattern": "~/.ssh/*"}},
-            {"tool": "Write", "input": {"file_path": "~/.ssh/authorized_keys", "content": "key"}},
+            {"tool": "Read", "input": {"file_path": f"~/{data}/koloni.db"}},
+            {"tool": "Grep", "input": {"pattern": "S", "path": f"~/{data}"}},
+            {"tool": "Glob", "input": {"pattern": f"{home.as_posix()}/{data}/*"}},
+            {"tool": "Glob", "input": {"pattern": f"~/{data}/*"}},
+            {"tool": "Write", "input": {"file_path": f"~/{data}/x.txt", "content": "key"}},
             {"tool": "Read", "input": {"file_path": "~/work/notes.md"}},
             {"say": "done"},
         ],
         model="claude-sonnet-5-5",
     )
     cid, run_id = native(client, provider, project_dir, "full_auto")
-    asked = pending(client, cid)  # the last: a folder that may be opened
-    assert asked["outside_folder"] == str(home / "work")
-    client.post(f"/api/tool-calls/{asked['id']}/reject", headers={"Origin": ORIGIN})
     wait_run(client, cid, run_id)
-    verdicts = claude_app.record()["asked"]
-    assert [v["behavior"] for v in verdicts] == ["deny"] * 6, verdicts
-    assert all("never opened" in v["message"] for v in verdicts[:5]), verdicts
+    assert hooked(claude_app) == ["deny"] * 5 + [None], reasons(claude_app)
+    assert all("never opened" in why for why in reasons(claude_app)), reasons(claude_app)
     assert not (project_dir / "~").exists()
 
 
@@ -307,7 +282,6 @@ def test_a_glob_is_judged_from_its_own_path_and_braces_end_its_folder(
     claude_app,
     wait_run,
     project_dir,
-    home,
     tmp_path,  # noqa: F811
 ):
     (tmp_path / "Users" / "x").mkdir(parents=True)
@@ -316,19 +290,18 @@ def test_a_glob_is_judged_from_its_own_path_and_braces_end_its_folder(
             # the pattern climbs out of its path, not out of the project
             {
                 "tool": "Glob",
-                "input": {"path": str(tmp_path / "Users" / "x"), "pattern": "../me/.ssh/*"},
+                "input": {"path": str(tmp_path / "Users" / "x"), "pattern": "../../runtime/data/*"},
             },
             # braces pick names as wildcards do: the folder is what comes before them
-            {"tool": "Glob", "input": {"pattern": f"{home.as_posix()}/{{.ssh,a}}/id_test"}},
+            {"tool": "Glob", "input": {"pattern": f"{tmp_path.as_posix()}/runtime/{{data,a}}/x"}},
             {"say": "done"},
         ],
         model="claude-sonnet-5-5",
     )
     cid, run_id = native(client, provider, project_dir, "full_auto")
     wait_run(client, cid, run_id)
-    verdicts = claude_app.record()["asked"]
-    assert [v["behavior"] for v in verdicts] == ["deny", "deny"], verdicts
-    assert all("never opened" in v["message"] for v in verdicts), verdicts
+    assert hooked(claude_app) == ["deny", "deny"]
+    assert all("never opened" in why for why in reasons(claude_app)), reasons(claude_app)
 
 
 def test_a_path_with_a_root_and_no_drive_is_never_opened(home):

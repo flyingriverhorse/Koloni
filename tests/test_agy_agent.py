@@ -2231,7 +2231,7 @@ def test_a_providers_row_is_started_with_the_flag_only_when_it_says_native(
         cid, run_id = start(client, project_dir, made, mode="full_auto")
         snap = wait_run(client, cid, run_id, timeout=30)
         assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-        argv = json.loads(record.read_text(encoding="utf-8"))["argv"]
+        argv = read_record(record)["argv"]
         assert argv == [
             "--model",
             "gemini-asked",
@@ -2327,9 +2327,9 @@ def test_agy_is_given_its_level_flag_only_when_a_level_is_asked(tmp_path):
     cli = AgyClient(None, None, launcher=FAKE, env={"FAKE_AGY_PLAN": str(plan)})
     said = [{"role": "user", "content": "hi"}]
     asyncio.run(cli.stream_step("auto", said, None, quiet))
-    assert "--effort" not in json.loads(record.read_text(encoding="utf-8"))["argv"]
+    assert "--effort" not in read_record(record)["argv"]
     asyncio.run(cli.stream_step("auto", said, None, quiet, effort="xhigh"))
-    argv = json.loads(record.read_text(encoding="utf-8"))["argv"]
+    argv = read_record(record)["argv"]
     assert argv[argv.index("--effort") + 1] == "xhigh" and argv[-1] == "-p="
     assert asyncio.run(cli.info()).efforts == ("low", "medium", "high", "xhigh", "max")
 

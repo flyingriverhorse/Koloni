@@ -38,6 +38,7 @@ from app.llm.providers import Providers
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
+from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_claude_native import FAKE as FAKE_NATIVE
 from tests.test_claude_native import start
@@ -424,7 +425,7 @@ async def test_read_now_runs_one_short_claude_code_turn_with_nothing_of_its_own(
     plan.write_text(json.dumps({"record": str(record), "limits": ALLOWED}), "utf-8")
     # (The real `claude_turn`, imported above before conftest stood it in, on the stand-in CLI.)
     assert await claude_turn(None, 20, launcher=FAKE_STEP) == ALLOWED
-    argv = json.loads(record.read_text("utf-8"))["argv"]
+    argv = read_record(record)["argv"]
     assert argv[argv.index("--model") + 1] == "haiku" and argv[argv.index("--tools") + 1] == ""
     assert {"-p", "--strict-mcp-config", "--no-session-persistence"} <= set(argv)
     assert argv[argv.index("--setting-sources") + 1] == "" and "--json-schema" not in argv

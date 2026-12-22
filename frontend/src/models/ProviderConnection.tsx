@@ -25,9 +25,10 @@ const MODE_LABEL: Record<Mode, string> = {
   native: 'Native: its own tools, in the project',
   reads: 'Reads with its own tools; started without leave to write or run',
 }
-// What each CLI asks KOLONİ before, natively (89a Codex, 89b Claude Code, 89c Copilot; agy through its hook).
+// Who decides on each CLI's own tools, natively: its own check (Claude Code: `app.llm.own_check`), or KOLONİ, asked first
+// (89a Codex, 89c Copilot; agy through its hook).
 const NATIVE_ASKS: Partial<Record<ProviderKind, string>> = {
-  claude_cli: 'asks before every tool it uses',
+  claude_cli: 'checked by Claude Code’s own check, not KOLONİ’s judge',
   agy_cli: 'asks before every tool it uses',
   codex_cli: 'asks before each command and patch, but not those its own allow rules cover',
   copilot_cli: 'asks before each command, write and read',
@@ -390,9 +391,11 @@ function CliNotes(props: CliProps) {
         <p role="note" className="composer-warning provider-note">
           Native: Claude Code works with its own file and shell tools, its own sub-agents and the project's own .claude
           settings. Skills, commands, your personal plugins, hooks and MCP servers come in only with “Use my own Claude
-          Code setup” on. It asks KOLONİ before every tool of its own, its reads too. A command is held as any agent’s
-          is, by Full auto’s judge, and a change in the project is made and recorded. A card asks you about a secret
-          file, a path outside the project and a change to a file that steers agents. A read-only role stays read-only.{' '}
+          Code setup” on. Claude Code’s own check decides on its own tools: its auto mode in a Full auto chat (a check
+          by a model of Claude’s, no wall), none in a Full access chat. KOLONİ’s judge does not look at them and no card
+          asks you: its reads of secret files, its work outside the project and its own git push are its own. KOLONİ
+          records each tool, and refuses only what reaches KOLONİ’s own data and records, or what the role may not do.
+          What its check refuses says so on its row: ask again in your own words. A read-only role stays read-only.{' '}
           {NATIVE_COPY}
         </p>
       )}

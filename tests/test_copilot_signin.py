@@ -18,6 +18,7 @@ from app.llm.model_session import CopilotSessionClient
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
+from tests.test_agy_agent import read_record
 from tests.test_copilot_agent import FAKE, HEADLESS, start
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
@@ -65,7 +66,7 @@ def test_a_copilot_session_without_a_token_runs_in_an_empty_home_by_the_users_si
     cli = CopilotSessionClient(None, "gpt-x", timeout=30, launcher=FAKE, options={})
     run = run_once(settings_env, cli, project_dir, wait_run)
     assert run["status"] == "completed", run["error"]
-    seen = json.loads(record.read_text(encoding="utf-8"))
+    seen = read_record(record)
     assert sorted(seen["env"]) == ["COPILOT_HOME"] and seen["github_tokens"] == []
     assert seen["home_was_empty"]
     argv = seen["argv"]
@@ -80,7 +81,7 @@ def test_native_copilot_without_a_token_runs_in_an_empty_home_by_the_users_sign_
     cli = CopilotNativeClient(None, "gpt-x", timeout=30, launcher=HEADLESS, options={})
     run = run_once(settings_env, cli, project_dir, wait_run)
     assert run["status"] == "completed", run["error"]
-    seen = json.loads(record.read_text(encoding="utf-8"))
+    seen = read_record(record)
     assert sorted(seen["env"]) == ["COPILOT_HOME"] and seen["github_tokens"] == []
     assert seen["home_was_empty"]
     assert not any(one.startswith("--secret-env-vars") for one in seen["argv"])
@@ -93,7 +94,7 @@ async def test_copilot_is_asked_only_whether_it_is_signed_in_and_nothing_of_whom
     record = plan(tmp_path, monkeypatch)
     told = await copilot_signed_in(None, None, 20, launcher=HEADLESS)
     assert told == {"isAuthenticated": True, "authType": "gh-cli"}
-    seen = json.loads(record.read_text(encoding="utf-8"))
+    seen = read_record(record)
     assert seen["status_asked"] == {} and "create" not in seen and "prompt" not in seen
     assert sorted(seen["env"]) == ["COPILOT_HOME"] and seen["home_was_empty"]
     plan(tmp_path, monkeypatch, signed_in=False)

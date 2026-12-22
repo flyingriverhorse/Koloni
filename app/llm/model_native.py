@@ -8,6 +8,7 @@ the user).
 
 import asyncio
 import contextlib
+import functools
 import hashlib
 import itertools
 import json
@@ -25,8 +26,8 @@ from dataclasses import replace
 from pathlib import Path, PureWindowsPath
 
 from app.checked.ledger import TESTS
-from app.extensions.skills import RUNS_AS_IT_LOADS, front
-from app.llm import codex_listing, mcp_bridge
+from app.llm import codex_listing, mcp_bridge, own_check
+from app.llm.claude_skills import PLUGIN, claude_names, claude_plugin, own_names
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
 from app.llm.delivery import NOT_SENT, Deliveries, Delivery, steer_asked
 from app.llm.model_cli import (
@@ -1100,6 +1101,8 @@ class CodexNativeClient(CliStepClient):
             arguments = await asyncio.to_thread(
                 self._native_arguments, Path(root), bridge_config, withheld, linked, also
             )
+            if isinstance(self, ClaudeNativeClient):
+                arguments += ["--permission-mode", own_check.mode_of(level)]
             # (Its session, kept in KOLONİ's sign-in folder for its next turn to resume; Copilot's
             # in a home of its own, `CopilotNativeClient._kept_turn`)
             if under and not conversing:
@@ -2370,8 +2373,10 @@ to work) and "conversation" (everything so far, oldest first). Carry on from the
 the conversation: do what the last user message asks.
 
 Do the work in this project folder with your own tools, as you normally would. KOLONİ
-shows the user what you do, and the user may be asked before a change or a command: a
-refusal is their decision, not an error to work around.
+shows the user what you do. Your own permission mode decides on your tools; KOLONİ refuses
+only what your role may not do and what reaches KOLONİ's own data and records. A refusal is
+a decision, not an error to work around: say what was not done, and the user asks again in
+words if they want it.
 
 The "koloni" MCP server gives you what your own tools cannot: spawn_agent, message_agent and
 discuss reach the other agents of this turn, ask_user asks (the Orchestrator the user; any
@@ -2504,10 +2509,12 @@ HOOK = "koloni_pre_tool_use"
 # the init `tools` of 2.1.310.
 CLAUDE_AGENTS = ("Agent", "Task")
 # Its tools never given: they act later or elsewhere (a worktree, a schedule, a remote
-# trigger, a push), ask the user themselves (KOLONİ's ask_user does), or run a workflow of
-# its own whose steps are not known (2.1.310's init `tools`); nor those that reach its other
-# sessions or designs (2.1.311's: measured 27 Oct 2026).
+# trigger, a push), ask the user themselves (KOLONİ's ask_user does; leaving its plan mode), or run
+# a workflow of its own whose steps are not known (2.1.310's init `tools`); nor those that reach its
+# other sessions or designs (2.1.311's: measured 27 Oct 2026).
 CLAUDE_NEVER = (
+    "EnterPlanMode",
+    "ExitPlanMode",
     "EnterWorktree",
     "ExitWorktree",
     "CronCreate",
@@ -2547,10 +2554,6 @@ CLAUDE_READS = frozenset(
 # The first version whose setting sources alone keep the user's own plugins and skills out
 # (measured on 2.1.311, 27 Oct 2026: 2.1.310 let them in), so KOLONİ's can be given.
 SKILLS_FROM = (2, 1, 311)
-# The plugin KOLONİ gives its skills in (`claude_plugin`): its skills are named `koloni:<name>`.
-# shortcut: a plugin of the user's own named so, with a skill named as one KOLONİ gives,
-# would pass `_control`'s look as KOLONİ's; none can load under KOLONİ's setting sources.
-PLUGIN = "koloni"
 # What the instructions of a Claude Code given its skills as its own say of them.
 SKILLS_OWN = (
     "\n\nYour skills - ready instructions for kinds of work - are skills of your own "
@@ -2609,83 +2612,11 @@ def inside_name(role: str) -> str:
     return INSIDE + (re.sub(r"[^a-z0-9]+", "-", role.lower()).strip("-") or "role")
 
 
-def claude_plugin(folder: Path, given: dict[str, str]) -> tuple[list[str], dict[str, str]]:
-    """The role's skills, from KOLONİ's store, as one plugin for `--plugin-dir`.
-    It returns the names of those it holds, and why each other was left out. Each SKILL.md is
-    written afresh with its name and description only (no `allowed-tools`, no `hooks`); a skill with
-    a line that would run as it loads is left out, and so is one that cannot be copied - neither is
-    given on that run, nor its text in the instructions (`run_native`).
-    shortcut: the user's own document skills (their `anthropic-skills` plugin: docx, pptx, pdf,
-    xlsx) are never copied or shipped; the user's chosen plugin could be passed by its folder, with
-    their opt-in, as a second --plugin-dir."""
-    held, left = [], {}
-    for name, kept in given.items():
-        target = folder / "skills" / name
-        try:
-            text = Path(kept, "SKILL.md").read_text(encoding="utf-8")
-            if RUNS_AS_IT_LOADS in text:
-                left[name] = "it runs a command when it loads"
-                continue
-            meta, body = front(text)
-            shutil.copytree(
-                kept,
-                target,
-                ignore=lambda at, _names, top=Path(kept): ["SKILL.md"] if Path(at) == top else [],
-            )
-            (target / "SKILL.md").write_text(
-                f"---\nname: {name}\ndescription: {json.dumps(meta.get('description', ''))}"
-                f"\n---\n\n{body}\n",
-                encoding="utf-8",
-            )
-            held.append(name)
-        except OSError as exc:  # (a name Windows takes for a device, say: con, nul)
-            log.warning("the skill %s is not given to Claude Code as its own: %s", name, exc)
-            left[name] = "it could not be copied"
-            shutil.rmtree(target, ignore_errors=True)
-    if held:
-        (folder / ".claude-plugin").mkdir(parents=True)
-        (folder / ".claude-plugin" / "plugin.json").write_text(
-            json.dumps(
-                {"name": PLUGIN, "description": "The skills KOLONİ gives this agent's role"}
-            ),
-            encoding="utf-8",
-        )
-    return held, left
-
-
-def claude_names(folder: Path) -> set[str]:
-    """The names of the skills and commands in a Claude Code folder (`.claude`): their
-    folder and file names, never what is in them. Raises OSError."""
-    names: set[str] = set()
-    if (folder / "skills").is_dir():
-        names |= {p.name for p in (folder / "skills").iterdir() if p.is_dir()}
-    return names | {p.stem for p in (folder / "commands").rglob("*.md")}
-
-
-def own_names(env: dict[str, str]) -> set[str]:
-    """The names of the user's own Claude Code skills and commands (`~/.claude`'s, or
-    CLAUDE_CONFIG_DIR's).
-    shortcut: one named as a built-in is taken for the user's (no list of built-ins is
-    kept); rename it, or keep the list, if a user is stopped so."""
-    home = Path(
-        env.get("CLAUDE_CONFIG_DIR")
-        or os.environ.get("CLAUDE_CONFIG_DIR")
-        or Path.home() / ".claude"
-    )
-    try:
-        return claude_names(home)
-    except OSError:
-        raise OwnStop(
-            "your own Claude Code skills and commands could not be listed, so "
-            "KOLONİ cannot tell them from its own"
-        ) from None
-
-
 def only_given(tool: str, given_input: dict, skills_given: set[str], plugin: str | None) -> bool:
     """A use that only reads what KOLONİ gave this run - one of its skills, as KOLONİ's own
-    use_skill reads one, or a file of one by its full path - and so takes no card.
+    use_skill reads one, or a file of one by its full path - and so meets no limit of its role's.
     shortcut: Skill's `skill` field is the Agent SDK's name for it; one named otherwise goes
-    to KOLONİ as any other tool (a card), so check it live."""
+    to KOLONİ as any other tool, so check it live."""
     if tool == "Skill":
         return given_input.get("skill") in skills_given
     path = given_input.get("file_path")
@@ -2724,16 +2655,18 @@ def _control_line(
 
 
 class ClaudeNativeClient(CodexNativeClient):
-    """Claude Code working natively: its own tools and sub-agents, in the project folder.
-    It asks KOLONİ before one of its tools needs leave. It loads the project's own settings only;
+    """Claude Code working natively: its own tools and sub-agents, in the project folder, checked by
+    its own permission mode (`app.llm.own_check`). It loads the project's own settings only;
     the user's personal setup (skills, plugins, hooks, MCP servers) only where the provider says so
     (`own_setup`). It runs over its stream-json control protocol (`_control`): one PreToolUse hook
-    comes before every tool of its own - reads and harmless commands too (measured on 2.1.310, 24
-    Oct 2026) - and hands it to `can_use_tool`, which KOLONİ answers."""
+    comes before every tool of its own - reads too (measured on 2.1.353 under `auto` and
+    `bypassPermissions`) -, where KOLONİ records it and refuses what its code limits keep."""
 
     command = "claude"
     label = "Claude Code"
     asks = True
+    # Its own check decides on its tools: no judge and no card of KOLONİ's (`AgentRunner._approve`).
+    own_check = True
     # No sandbox holds its Bash's writes to the copy it works in - a
     # command can write into the project by a path it does not name (`_native_work_watch`).
     commands_held = False
@@ -2890,10 +2823,7 @@ class ClaudeNativeClient(CodexNativeClient):
             "--output-format",
             "stream-json",
             "--verbose",
-            # Whatever would prompt is asked of KOLONİ, at every permission level. (Its
-            # --help no longer lists "default"; 2.1.310's init says permissionMode "default".)
-            "--permission-mode",
-            "default",
+            # What its own check would still ask a person comes to KOLONİ, which refuses it.
             "--permission-prompt-tool",
             "stdio",
             "--mcp-config",
@@ -2957,11 +2887,12 @@ class ClaudeNativeClient(CodexNativeClient):
         """Claude Code over its stream-json control protocol, started and ended as `_work` does.
         The names are those of Anthropic's Agent SDK. Before it is given the prompt it takes one
         PreToolUse hook for every tool (and says it applied it). The hook lets through the tools
-        KOLONİ offered it (they are held to KOLONİ's rules where they run) and answers "ask" for
-        every other, so that its one decision is KOLONİ's answer to the `can_use_tool` that follows
-        (`AgentRunner._approve`, as `CodexNativeClient._decide` asks it): a card waits there, never
-        in the hook, whose own wait is short. A Claude Code that does not take the hook is stopped,
-        never run without it; a tool it runs all the same is on record as unasked."""
+        KOLONİ offered it (they are held to KOLONİ's rules where they run); of every other it says
+        "deny" where a code limit of KOLONİ's keeps it (`AgentRunner._approve`), else nothing: its
+        own check decides (`_control_reply`) - an "allow" would skip it. A Claude Code that does not
+        take the hook, or says it runs in another mode than asked, is stopped, never run without
+        it; a tool it runs past the hook is on record as unasked."""
+        running = own_check.Running(argv)
         # Where it was given KOLONİ's skills (`_skills_given`), its commands are on: those
         # skills, and the names of the user's own it must not have loaded (`own_names`).
         plugin = argv[argv.index("--plugin-dir") + 1] if "--plugin-dir" in argv else None
@@ -3080,6 +3011,15 @@ class ClaudeNativeClient(CodexNativeClient):
                 deliveries.settle(sent, NOT_SENT)  # (its pipe is gone)
             return sent
 
+        async def ask_it(request: dict) -> dict:
+            number = f"mode_{next(measuring)}"
+            replies[number] = loop.create_future()
+            try:
+                await send({"type": "control_request", "request_id": number, "request": request})
+                return await asyncio.wait_for(replies[number], 10)
+            finally:
+                replies.pop(number, None)
+
         async def answer(number: object, request: dict) -> None:
             nonlocal heard, broke
             key = f"asked {number}"
@@ -3095,6 +3035,8 @@ class ClaudeNativeClient(CodexNativeClient):
                     roles_of,
                     asked,
                     report_schema,
+                    running.mode,
+                    functools.partial(running.refuses, ask_it),
                 )
                 if reply is None:
                     with contextlib.suppress(BrokenPipeError, ConnectionResetError):
@@ -3120,6 +3062,8 @@ class ClaudeNativeClient(CodexNativeClient):
                             },
                         }
                     )
+                if running.other:
+                    end_now()
             except Exception as exc:  # a stop of KOLONİ's own, or a bug: its work ends here
                 broke = broke or exc
                 end_now()
@@ -3172,6 +3116,9 @@ class ClaudeNativeClient(CodexNativeClient):
                             line.get("session_id"), str
                         ):
                             session_id = line["session_id"]
+                        if not running.heard(line):
+                            end_now()
+                            return
                         if _control_line(line, replies, answering, answer):
                             continue
                         if (
@@ -3194,6 +3141,8 @@ class ClaudeNativeClient(CodexNativeClient):
                                 limited = self._limit_event(event)
                             elif kind == "own_error":
                                 own_word = event["failure"]
+                            elif kind == "own_refusal":
+                                await on_item("completed", event)
                             elif kind == "busy":
                                 (busy.add if event.get("on") else busy.discard)(str(event["id"]))
                                 if event.get("on"):
@@ -3260,6 +3209,8 @@ class ClaudeNativeClient(CodexNativeClient):
                         "request_id": "init",
                         "request": {
                             "subtype": "initialize",
+                            # (No `timeout`: it waits - 75 s measured on 2.1.354 -; with one it
+                            # withdraws the hook and does not run the tool.)
                             "hooks": {"PreToolUse": [{"matcher": None, "hookCallbackIds": [HOOK]}]},
                         },
                     }
@@ -3383,6 +3334,8 @@ class ClaudeNativeClient(CodexNativeClient):
                 f"KOLONİ did not give ({leaked}): it was stopped before it acted. Its "
                 "next run has its commands and skills off"
             )
+        if running.other:
+            raise OwnStop(own_check.NOT_IN_MODE[running.mode])
         if not opened:
             why = unhooked or how_it_ended("it", process.returncode, reason)
             raise OwnStop(
@@ -3421,6 +3374,8 @@ class ClaudeNativeClient(CodexNativeClient):
         roles_of: dict[str, str],
         asked: set[str],
         report_schema: dict | None,
+        mode: str,
+        unlooked: Callable[[str, object], Awaitable[tuple[str, str] | None]],
     ) -> dict | None:
         # `_control`'s answer to a control request of its own; None: one it does not answer.
         given = _dict(request.get("input"))
@@ -3443,46 +3398,39 @@ class ClaudeNativeClient(CodexNativeClient):
                         }
                     ),
                 )
-            # Its StructuredOutput only hands back the report: no card.
-            # shortcut: let through by its name, not measured under KOLONİ's hook.
-            handing = bool(report_schema) and tool == ClaudeCliClient.OWN_TOOL
-            reply = {
-                "hookSpecificOutput": {
-                    "hookEventName": "PreToolUse",
-                    "permissionDecision": "allow"
-                    if (tool in ours or handing) and not kind.startswith(INSIDE)
-                    else "ask",
-                }
-            }
-        elif request.get("subtype") == "can_use_tool":
-            tool = request.get("tool_name")
-            # (Measured on 2.1.310: it names the tool use, as its hook did. One that
-            # names none is refused by `_approve`.)
-            use_id = str(request.get("tool_use_id") or "")
+            if tool in ours and not kind.startswith(INSIDE):
+                return own_check.says("allow")
             asked.add(use_id)
+            # (Its StructuredOutput only hands back the report; what KOLONİ gave it is only read.)
+            if not kind.startswith(INSIDE) and (
+                report_schema
+                and tool == ClaudeCliClient.OWN_TOOL
+                or only_given(tool, _dict(given.get("tool_input")), ours_skills, plugin)
+            ):
+                return {}
             if use_id:  # (only it writes here: no model can make such a request up)
                 await on_item("announced", {"id": use_id})
-            if not roles_of.get(use_id, "").startswith(INSIDE) and only_given(
-                str(tool), _dict(request.get("input")), ours_skills, plugin
+            asks = {"tool_name": tool, "input": given.get("tool_input"), "tool_use_id": use_id}
+            asks |= {"agent_type": kind} if kind else {}
+            asks["permission_mode"] = given.get("permission_mode") or mode  # (its row says)
+            verdict = _dict(json.loads((await call_tool("approve", json.dumps(asks)))[1]))
+            if verdict.get("behavior") != "allow":
+                return own_check.says("deny", str(verdict.get("message") or "KOLONİ refused it"))
+            if not verdict.get("full_access") and (
+                no := await unlooked(mode, given.get("permission_mode"))
             ):
-                reply = {"behavior": "allow", "updatedInput": request.get("input")}
-            else:
-                _ok, verdict = await call_tool(
-                    "approve",
-                    json.dumps(
-                        {
-                            "tool_name": tool,
-                            "input": request.get("input"),
-                            "tool_use_id": use_id,
-                            **({"agent_type": roles_of[use_id]} if use_id in roles_of else {}),
-                        }
-                    ),
-                )
-                reply = _dict(json.loads(verdict))
-                reply.pop("koloni", None)  # (KOLONİ's mark, for Codex: not its answer)
-        else:
-            return None
-        return reply
+                row = own_check.refused(use_id, tool, asks["input"], said=no[1])
+                await on_item("completed", row)
+                return own_check.says("deny", no[0])
+            return {}  # (no word: its own check decides)
+        if request.get("subtype") == "can_use_tool":  # (what its check would ask a person)
+            use_id, tool = request.get("tool_use_id"), request.get("tool_name")
+            if tool in ours and not roles_of.get(str(use_id), "").startswith(INSIDE):
+                return {"behavior": "allow", "updatedInput": request.get("input")}
+            why = request.get("decision_reason") or "it asks a person first"
+            await on_item("completed", own_check.refused(use_id, tool, request.get("input"), why))
+            return {"behavior": "deny", "message": own_check.ASKED_NOBODY}
+        return None
 
     async def _measure(
         self,
@@ -3568,6 +3516,14 @@ class ClaudeNativeClient(CodexNativeClient):
                 return [{"type": "model", "model": event.get("model")}]
             if kind == "rate_limit_event":
                 return [event]  # what it says of its plan's limits: read in `_work`
+            if kind == "system" and event.get("subtype") == "permission_denied":
+                use_id, why = str(event.get("tool_use_id") or ""), event.get("decision_reason")
+                given = _dict(using.get(use_id)).get("input")
+                return [
+                    own_check.refused(
+                        use_id, event.get("tool_name"), given, why, event.get("message")
+                    )
+                ]
             if kind == "system" and event.get("subtype") == "task_started":
                 return _task_started(event, using, subs, inside)
             if kind == "system" and event.get("subtype") == "task_notification":
@@ -3686,7 +3642,7 @@ def _tool_done(
         )
     subs.pop(use_id, None)  # refused, or it never started: a tool like any other
     item: dict
-    if name in CLAUDE_RUNS:
+    if name in CLAUDE_RUNS and given.get("command"):  # (a Monitor may watch another thing)
         # A failed one starts "Exit code N" (Bash and PowerShell alike); one that did
         # not fail says none - nothing is made up for it.
         code = CLAUDE_EXIT.match(said) if failed else None

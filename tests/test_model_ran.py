@@ -15,6 +15,7 @@ from app.llm.providers import NotListed, Providers, allowed
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
+from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_discussion import discuss
 from tests.test_spawn import begin, call, role_id, spawn, step
@@ -65,7 +66,7 @@ def cli_app(settings_env, tmp_path):
         return client, made.json(), default
 
     make.started = record.exists
-    make.pid = lambda: json.loads(record.read_text(encoding="utf-8"))["pid"]
+    make.pid = lambda: read_record(record)["pid"]
     yield make
     for client in opened:
         client.__exit__(None, None, None)

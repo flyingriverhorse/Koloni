@@ -23,7 +23,8 @@ from app.main import create_app
 from app.shell.commands import names_secret
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
-from tests.test_claude_native import FAKE, WRITE, hello, start
+from tests.test_agy_agent import read_record
+from tests.test_claude_native import FAKE, WRITE, hello, hooked, start
 
 OWN = {"Origin": "http://127.0.0.1:8790"}  # (what is gone for good is asked from the app)
 SYSTEM = {"role": "system", "content": "You are the Lead."}
@@ -75,7 +76,7 @@ def fake(tmp_path):
         if (tmp_path / "record.json.starts").exists()
         else []
     )
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    make.record = lambda: read_record(record)
     make.stdin = lambda: make.record()["stdin"]
     return make
 
@@ -322,7 +323,7 @@ def leads(chat):
 
 
 def test_the_next_turns_lead_goes_on_in_the_session(chat, fake, project_dir):
-    # Resumed, its own write is asked about and done as in a new session.
+    # Resumed, its own write is its own check's to decide, as in a new session.
     fake(
         script=[
             {
@@ -337,10 +338,8 @@ def test_the_next_turns_lead_goes_on_in_the_session(chat, fake, project_dir):
     assert argv[argv.index("--resume") + 1] == "sess-0001"
     assert "now the tests" in fake.stdin() and "fix the greeting" not in fake.stdin()
     assert hello(project_dir) == "print('hello')\n"
-    assert [
-        hook["hookSpecificOutput"]["permissionDecision"] for hook in fake.record()["hooks"]
-    ] == ["ask"]
-    assert fake.record()["asked"][0]["behavior"] == "allow"
+    assert argv[argv.index("--permission-mode") + 1] == "auto"
+    assert (hooked(fake), fake.record()["asked"]) == ([None], [])
     # Taken over by the later lead: one session goes on in one run at a time.
     assert [lead.cli_session is not None for lead in leads(chat)] == [False, True]
     # A turn with a write of its own goes on too.

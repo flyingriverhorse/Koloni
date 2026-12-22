@@ -23,7 +23,10 @@ from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a 
 from tests.test_chat_flow import begin, text
 from tests.test_claude_native import BASH as CLAUDE_BASH
 from tests.test_claude_native import WRITE as CLAUDE_WRITE
-from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
+from tests.test_claude_native import (
+    claude_app,  # noqa: F401  (a fixture)
+    hooked,
+)
 from tests.test_claude_native import hello as claude_hello
 from tests.test_claude_native import start as claude_start
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
@@ -632,8 +635,8 @@ def test_a_reviewer_with_its_run_commands_tile_has_claude_codes_bash_not_its_wri
     wait_run,
     project_dir,
 ):
-    # (k-dokum-21: the built-in Reviewer's tile, ticked as it comes - its Bash, asked through
-    # KOLONİ as any agent's; its Write and Edit still withheld, and refused were they asked)
+    # (k-dokum-21: the built-in Reviewer's tile, ticked as it comes - its Bash, on its own
+    # check; its Write and Edit still withheld, and refused were they used)
     client, provider, _default = claude_app(
         [CLAUDE_WRITE, CLAUDE_BASH, {"say": "done"}],
         default_steps=[spawn("Reviewer", "Review hello.py"), text("ok")],
@@ -645,6 +648,6 @@ def test_a_reviewer_with_its_run_commands_tile_has_claude_codes_bash_not_its_wri
     argv = claude_app.record()["argv"]
     withheld = set(argv[argv.index("--disallowedTools") + 1].split(","))
     assert {"Write", "Edit"} <= withheld and "Bash" not in withheld, withheld
-    assert [v["behavior"] for v in claude_app.record()["asked"]] == ["deny", "allow"]
+    assert hooked(claude_app) == ["deny", None]
     assert claude_hello(project_dir) == "print('hi')\n"
     assert [(c["command"], c["status"]) for c in snap["commands"]] == [("pytest -q", "exited")]

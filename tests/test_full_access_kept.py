@@ -25,10 +25,10 @@ from app.workspace import (
 )
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
-from tests.test_agent_writes import wait_status, write
+from tests.test_agent_writes import write
 from tests.test_browser_sites import fake  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
-from tests.test_claude_native import STANDING_WRITE, claude_app, standing  # noqa: F401
+from tests.test_claude_native import STANDING_WRITE, claude_app, hooked, standing  # noqa: F401
 from tests.test_claude_native import start as start_native
 from tests.test_full_auto_judge import call_result, go, said
 from tests.test_full_auto_judge_ends import LIMITS
@@ -247,7 +247,7 @@ def test_a_clis_own_tools_go_with_no_card_at_full_access(
     assert snap["questions"] == [] and not [
         t for t in snap["tool_calls"] if t["status"] == "pending"
     ]
-    assert [one["behavior"] for one in claude_app.record()["asked"]] == ["allow"] * 3
+    assert hooked(claude_app) == [None] * 3
     assert Path(outside).read_text(encoding="utf-8") == "x"
 
 
@@ -274,37 +274,22 @@ def test_a_clis_own_write_into_kolonis_own_is_still_refused_at_full_access(
     )
     cid, run_id = start_native(client, project_dir, provider, FULL)
     snap = wait_run(client, cid, run_id)
-    assert [one["behavior"] for one in claude_app.record()["asked"]] == ["deny"], json.dumps(
-        claude_app.record()
-    )
+    assert hooked(claude_app) == ["deny"], json.dumps(claude_app.record())
     assert snap["questions"] == []
     assert not (project_dir / ".koloni" / "rules.md").exists()
 
 
-def test_a_card_still_waits_at_full_auto_for_the_same_write(
-    claude_app,  # noqa: F811
-    project_dir,
-):
-    """The same steering write in a Full auto chat beside: its diff card, as before."""
-    standing(project_dir)
-    client, provider, _ = claude_app([STANDING_WRITE, {"say": "done"}])
-    cid, _run_id = start_native(client, project_dir, provider, "full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    assert [one["status"] for one in snap["file_changes"]] == ["proposed"], snap["file_changes"]
-
-
 @pytest.mark.parametrize("mode", [FULL, "full_auto"])
-def test_a_clis_own_harmful_command_and_its_own_push_at_full_access(
+def test_claude_codes_own_harmful_command_and_its_own_push_are_no_judges_of_kolonis(
     claude_app,  # noqa: F811
     wait_run,
     project_dir,
     monkeypatch,
     mode,
 ):
-    """Its own shell at Full access: a line Full auto's judge would refuse runs, and its own `git
-    push` is its own (the owner, 25 Dec) - both "not judged: Full access". At Full auto, as before:
-    the harmful line is the judge's, the push held (`CLI_PUSH`)."""
-    from app.agent.risk_judge_mixin import CLI_PUSH
+    """Its own shell at either level: a line Full auto's judge would refuse in a session runs, and
+    its own `git push` is its own (the owner, 25 Dec) - each row says who looked."""
+    from app.agent.approvals_mixin import LEFT_TO_ITS_CHECK
     from tests.test_claude_native import HARM_BASH
     from tests.turn_helpers import judge_says
 
@@ -313,14 +298,9 @@ def test_a_clis_own_harmful_command_and_its_own_push_at_full_access(
     client, provider, _ = claude_app([HARM_BASH, push, {"say": "done"}])
     cid, run_id = start_native(client, project_dir, provider, mode)
     snap = wait_run(client, cid, run_id)
-    harm, pushed_ = snap["commands"]
-    if mode == FULL:
-        assert harm["status"] == "exited" and harm["judged"]["why"] == NOT_JUDGED, harm
-        assert pushed_["status"] == "exited" and pushed_["judged"]["why"] == NOT_JUDGED, pushed_
-        assert asked == [] and snap["questions"] == []
-    else:
-        assert harm["status"] == "refused" and asked == ["rm -rf build"], harm
-        assert pushed_["status"] == "refused" and CLI_PUSH in pushed_["judged"]["why"], pushed_
+    why = NOT_JUDGED if mode == FULL else LEFT_TO_ITS_CHECK
+    assert [(c["status"], c["judged"]["why"]) for c in snap["commands"]] == [("exited", why)] * 2
+    assert asked == [] and snap["questions"] == []
 
 
 def test_a_role_without_the_tile_and_a_tool_switched_off_stay_so_at_full_access(

@@ -65,7 +65,7 @@ def hooked_app(settings_env, tmp_path, monkeypatch):
             json.dumps({"record": str(record), "script": script, **more}), encoding="utf-8"
         )
 
-    def make(script, timeout=30, homes=None, **more):
+    def make(script, timeout=30, homes=None, default_steps=(), **more):
         write_plan(script, **more)
         cli = AgyClient(
             None,
@@ -76,7 +76,8 @@ def hooked_app(settings_env, tmp_path, monkeypatch):
             env={"FAKE_AGY_PLAN": str(plan)},
         )
         cli.homes = homes or make.homes
-        app = create_app(load_settings(settings_env), model=ScriptedModel([]), clients={"agy": cli})
+        default = ScriptedModel(list(default_steps))
+        app = create_app(load_settings(settings_env), model=default, clients={"agy": cli})
         client = TestClient(app, base_url="http://127.0.0.1:8790")
         client.__enter__()
         opened.append(client)

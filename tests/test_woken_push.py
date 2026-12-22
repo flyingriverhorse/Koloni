@@ -17,6 +17,7 @@ from tests.conftest import Gate
 from tests.fakes import Script
 from tests.judged_helpers import measured  # noqa: F401  (a fixture)
 from tests.keyed import OWN
+from tests.test_agy_agent import read_record
 from tests.test_background_spawn import bg, said_in
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go, said
@@ -365,7 +366,7 @@ def test_a_report_of_the_users_word_moves_nothing_in_a_fresh_cli_session(  # noq
     gate.release()
     over(client, cid)
     woken = woken_one(client, cid, 30)
-    seen = json.loads(record.read_text(encoding="utf-8"))
+    seen = read_record(record)
     assert "--no-session-persistence" in seen["argv"] and "--resume" not in seen["argv"]
     results = [(one.get("isError"), one["content"][0]["text"]) for one in seen["results"]]
     assert len(results) == len(tries), results

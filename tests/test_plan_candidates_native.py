@@ -18,7 +18,13 @@ from tests.kept_helpers import clis, on  # noqa: F401  (a fixture)
 from tests.test_background_spawn import tool_result
 from tests.test_candidates_chat import chat, sent
 from tests.test_chat_flow import text
-from tests.test_claude_native import BASH, WRITE, claude_app  # noqa: F401  (a fixture)
+from tests.test_claude_native import (  # noqa: F401  (a fixture)
+    BASH,
+    WRITE,
+    claude_app,
+    hooked,
+    reasons,
+)
 from tests.test_plan_candidates import offered_to
 from tests.test_spawn import call, role_id, step
 
@@ -69,9 +75,8 @@ def test_a_plan_candidate_on_claude_code_is_held_to_reading(
     argv = claude_app.record()["argv"]
     assert {"Write", "Edit", "Bash"} <= set(argv[argv.index("--disallowedTools") + 1].split(","))
     # and were it to ask all the same, the answer is no - by the role it has there
-    verdicts = claude_app.record()["asked"]
-    assert [v["behavior"] for v in verdicts] == ["deny", "deny"], verdicts
-    assert "Coder role" in verdicts[0]["message"], verdicts
+    assert hooked(claude_app)[:2] == ["deny", "deny"]
+    assert "Coder role" in reasons(claude_app)[0]
     assert snap["file_changes"] == [] and snap["commands"] == []
 
 

@@ -28,7 +28,10 @@ from tests.judged_helpers import LineJudge, judge_on
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
-from tests.test_claude_native import claude_app  # noqa: F401 - a fixture
+from tests.test_claude_native import (
+    claude_app,  # noqa: F401 - a fixture
+    reasons,
+)
 from tests.test_claude_native import start as claude_start
 from tests.test_copilot_agent import copilot_native  # noqa: F401 - a fixture
 from tests.test_copilot_agent import start as copilot_start
@@ -438,38 +441,6 @@ def test_a_command_that_names_a_folder_to_read_in_is_judged_with_that_fact_at_fu
     read_only_told(judge, named(shelf), shelf)
 
 
-@pytest.mark.judge
-def test_a_claude_code_command_that_names_a_folder_to_read_in_is_judged_at_full_auto(
-    claude_app,
-    wait_run,
-    project_dir,
-    tmp_path,  # noqa: F811
-):
-    shelf = tmp_path / "shelf"
-    shelf.mkdir()
-    bash = {
-        "tool": "Bash",
-        "input": {"command": f'type "{shelf}' + chr(92) + 'notes.md"'},
-        "result": "n",
-    }
-    client, provider, _ = claude_app([bash, {"say": "ok"}])
-    judge = judge_on(client, LineJudge(default="risky"), kind="codex_cli")
-    pid = project(client, project_dir, read_in=[str(shelf)])
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    client.patch(
-        f"/api/conversations/{cid}",
-        headers=ORIGIN,
-        json={
-            "permission_mode": "full_auto",
-            "provider_id": provider["id"],
-        },
-    )
-    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "read the notes"})
-    (asked,) = wait_run(client, cid, run.json()["run"]["id"])["commands"]
-    assert (asked["status"], asked["origin"]) == ("refused", "cli")
-    read_only_told(judge, bash["input"]["command"], shelf)
-
-
 def test_with_the_judge_off_a_read_and_a_write_outside_run_and_open_no_folder(
     make_client, wait_run, project_dir, tmp_path
 ):
@@ -684,9 +655,9 @@ def test_a_far_path_a_native_cli_names_is_refused_by_its_name_and_never_looked_u
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert looked == [], looked
     # What the model is told: refused by the path's name, at Full auto too, nobody asked.
-    told = claude_app.record()["asked"]
-    assert [one.get("behavior") for one in told] == ["deny"] * 3, told
-    assert all("is never opened: it is a network path" in one["message"] for one in told), told
+    told = reasons(claude_app)
+    assert len(told) == 3, told
+    assert all("is never opened: it is a network path" in one for one in told), told
 
 
 def test_copilots_read_and_write_of_a_far_path_are_refused_and_never_looked_up(

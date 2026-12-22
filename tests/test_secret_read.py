@@ -11,17 +11,15 @@ import pytest
 
 from app.judge import outside_read, risk_judge
 from app.llm.model_native import ClaudeNativeClient
-from app.workspace import SECRET_CARD, Workspace, is_secret, secret_in_project, secret_named
-from tests.test_agent_writes import wait_status
+from app.workspace import Workspace, is_secret, secret_in_project, secret_named
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_claude_native import (
     FAKE,
     claude_app,  # noqa: F401  (a fixture)
-    start,
 )
 from tests.test_full_auto_judge import said as verdict
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
-from tests.test_outside_folders_scenarios import ORIGIN, conversation, converse, project
+from tests.test_outside_folders_scenarios import conversation, converse, project
 from tests.test_secret_read_scenarios import SECRET, sent, tool
 from tests.test_spawn import call, step
 
@@ -240,46 +238,6 @@ def test_claude_code_is_given_no_ask_rule_for_its_reads(tmp_path):
     argv = ClaudeNativeClient(launcher=FAKE)._native_arguments(tmp_path, tmp_path / "b.json")
     # (Its only settings switch the project's own hooks off: no permission rule.)
     assert json.loads(argv[argv.index("--settings") + 1]) == {"disableAllHooks": True}
-
-
-def test_claude_codes_read_of_a_secret_waits_on_the_same_card(
-    claude_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    env(project_dir)
-    client, provider, _ = claude_app(
-        [read("PROJECT/hello.py"), read("PROJECT/.env"), {"say": "done"}]
-    )
-    cid, run_id = start(client, project_dir, provider, "full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = [t for t in snap["tool_calls"] if t["status"] == "pending"]
-    assert asked["name"] == "read_file" and asked["why_asked"] == SECRET_CARD
-    client.post(f"/api/tool-calls/{asked['id']}/reject", headers={"Origin": ORIGIN})
-    snap = wait_run(client, cid, run_id, timeout=20)
-    verdicts = [one["behavior"] for one in claude_app.record()["asked"]]
-    assert verdicts == ["allow", "deny"]  # hello.py is read with no card; .env is not read
-
-
-def test_claude_codes_read_of_a_secret_allowed_is_allowed_once(
-    claude_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    env(project_dir)
-    client, provider, _ = claude_app([read("PROJECT/.env"), read(".env"), {"say": "done"}])
-    cid, run_id = start(client, project_dir, provider, "full_auto")
-    seen: set[str] = set()
-    for _ in range(2):  # each read asks again
-        asked = next_pending(client, cid, seen)
-        approved = client.post(
-            f"/api/tool-calls/{asked['id']}/approve",
-            json={"scope": "folder"},
-            headers={"Origin": ORIGIN},
-        )
-        assert approved.status_code == 200, approved.text
-    wait_run(client, cid, run_id, timeout=20)
-    assert [one["behavior"] for one in claude_app.record()["asked"]] == ["allow", "allow"]
 
 
 # --- a key by its shape, whatever the file's name (K-75-kalan) --------------------------------

@@ -1,7 +1,8 @@
 """k-canli-2a-3, measured with a real Claude Code: its own Grep given `.koloni/tmp` read KOLONİ's
 browser profile (then `.koloni/tmp/browser/profile-<agent>`, `.koloni/browser/` since 0.2.1: its
-`Local State`, `Default/Preferences`) with no card, while a shell's `rg ... .koloni/tmp` was asked. A CLI's own search or listing that
-reaches the profile is asked now as a secret's read is; one of the project's root stays free (the
+`Local State`, `Default/Preferences`) with no card, while a shell's `rg ... .koloni/tmp` was asked.
+A CLI's own search or listing that reaches the profile - KOLONİ's own - is refused to Claude Code at
+every level (another CLI is asked, as of a secret's read); one of the project's root stays free (the
 CLIs' tools pass a hidden folder by - measured), and `shots/` too."""
 
 from pathlib import Path, PureWindowsPath
@@ -9,12 +10,11 @@ from pathlib import Path, PureWindowsPath
 import pytest
 
 from app.agent.approvals_mixin import _profiles_reached
-from app.workspace import SECRET_CARD
 from app.workspace.browser_profile import reached
-from tests.test_claude_control_scenarios import pending, verdicts
 from tests.test_claude_native import (
-    ORIGIN,
     claude_app,  # noqa: F401  (a fixture)
+    hooked,
+    reasons,
     start,
 )
 
@@ -52,7 +52,7 @@ def tool(name, **given):
         tool("LS", path=".koloni/browser"),
     ],
 )
-def test_a_clis_own_search_or_listing_that_reaches_the_profile_is_a_card(
+def test_a_clis_own_search_or_listing_that_reaches_the_profile_is_refused(
     claude_app,  # noqa: F811
     wait_run,
     project_dir,
@@ -61,11 +61,9 @@ def test_a_clis_own_search_or_listing_that_reaches_the_profile_is_a_card(
     profile(project_dir)
     client, provider, _ = claude_app([asked, {"say": "done"}])
     cid, run_id = start(client, project_dir, provider, "full_auto")
-    _snap, (card,) = pending(client, cid)
-    assert card["why_asked"] == SECRET_CARD and "profile-ab12" in card["arguments"], card
-    client.post(f"/api/tool-calls/{card['id']}/reject", headers={"Origin": ORIGIN})
-    wait_run(client, cid, run_id, timeout=20)
-    assert verdicts(claude_app) == ["deny"]
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    (why,) = reasons(claude_app)
+    assert "profile-ab12" in why and "never opened" in why, why
 
 
 @pytest.mark.parametrize(
@@ -90,7 +88,7 @@ def test_a_search_of_the_root_or_of_the_screenshots_is_no_card(
     client, provider, _ = claude_app([asked, {"say": "done"}])
     cid, run_id = start(client, project_dir, provider, "full_auto")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert verdicts(claude_app) == ["allow"]
+    assert hooked(claude_app) == [None]
 
 
 def inside_of(root: Path):

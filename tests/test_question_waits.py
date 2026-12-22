@@ -27,6 +27,7 @@ from app.main import create_app
 from tests.conftest import Gate, scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
+from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_k_paralel import results
 from tests.test_native_agent import FAKE as FAKE_CODEX
@@ -205,9 +206,7 @@ def test_an_answer_that_comes_while_the_turn_waits_for_another_call_is_not_waste
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # Started again with the answer, and the run ended with that run - not under it.
     assert _runs_of(runs) == ["start", "end", "start", "end"]
-    assert (
-        "The user answered: median" in json.loads((tmp_path / "record.json").read_text())["stdin"]
-    )
+    assert "The user answered: median" in read_record(tmp_path / "record.json")["stdin"]
 
 
 def late_in_line(monkeypatch):

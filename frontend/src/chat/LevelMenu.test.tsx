@@ -1,7 +1,9 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
+import type { Provider } from '../api/types'
 import { LevelMenu } from './LevelMenu'
+import { checksItself, OWN_CHECK } from './levels'
 
 test('the level is comb cells and its name; a click opens the two levels with a line on what each does, and Plan first', async () => {
   const onMode = vi.fn()
@@ -114,6 +116,21 @@ test('Full auto’s judge: the app’s one switch under the levels (every projec
   render(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} judge={false} />)
   await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
   expect(screen.queryByRole('switch', { name: 'Full auto’s judge' })).toBeNull()
+})
+
+test('a chat on Claude Code run Native says who looks at Full auto: its own check - not at Full access, nor on another model', async () => {
+  const native = { kind: 'claude_cli', mode: 'native' } as Provider
+  expect(checksItself(native)).toBe(true)
+  expect(checksItself({ ...native, mode: 'session' })).toBe(false)
+  expect(checksItself({ ...native, kind: 'codex_cli' })).toBe(false)
+  expect(checksItself()).toBe(false)
+  const { rerender } = render(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} ownCheck />)
+  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
+  expect(screen.getByText(OWN_CHECK)).toBeVisible()
+  rerender(<LevelMenu mode="full_access" onMode={vi.fn()} planFirst={false} ownCheck />)
+  expect(screen.queryByText(OWN_CHECK)).toBeNull()
+  rerender(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} />)
+  expect(screen.queryByText(OWN_CHECK)).toBeNull()
 })
 
 test('no Test and review changes switch (0.2.0: whether to run the checks is the Orchestrator’s): Plan first is the menu’s last row', async () => {

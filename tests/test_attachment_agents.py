@@ -29,6 +29,7 @@ from app.llm.model_client import (
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient
 from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
 from app.workspace.attachments import MAX_BYTES
+from tests.test_agy_agent import read_record
 from tests.test_attachments import EXE, MP4, PNG, attach
 from tests.test_chat_flow import text
 from tests.test_usage_scenarios import began
@@ -502,7 +503,7 @@ def plan(tmp_path, script=(), **more) -> dict:
 
 
 def record(tmp_path) -> dict:
-    return json.loads((tmp_path / "record.json").read_text(encoding="utf-8"))
+    return read_record(tmp_path / "record.json")
 
 
 def with_picture(tmp_path) -> list[dict]:

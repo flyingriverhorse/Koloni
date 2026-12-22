@@ -84,8 +84,12 @@ messages.
 - A project's `.github/copilot-instructions.md` is read by no agent: KOLONİ starts GitHub Copilot CLI
   with its own instruction files off (`--no-custom-instructions`), so that only what KOLONİ gives it
   steers it, and gives every CLI the project's `AGENTS.md` (else `CLAUDE.md`). Put what matters there.
+- Claude Code run **Native** is on [its own check](../use/permissions.md#claude-codes-own-check): KOLONİ's judge does not
+  look at its tools, and KOLONİ refuses only its own limits, read off a tool's words as for any command - a path a
+  script builds is not seen. Not measured yet: whether the mode it started in is kept in a session it goes on in (KOLONİ
+  looks at it each time it starts and at each tool). A file another agent is changing is refused to it at once, not waited for.
 - Claude Code and agy run **Native** (and Copilot where it cannot sandbox its commands) have no
-  sandbox of KOLONİ's: it can stop what they do only at their hook. A write with their own file tools
+  sandbox of KOLONİ's: it can stop what they do only at their hook. For agy and Copilot, a write with their own file tools
   outside the project and the folders it also works in (or that you allowed) is asked about on a card at Full auto (in a working copy, refused: it may write only in the copy); one into a CLI's own folder (`.claude`, `.gemini`, `.codex` or `.copilot` in
   your home folder) or another place KOLONİ never opens (`.ssh`, browser profiles) is refused. (At [Full access](../use/permissions.md#full-access) both go with no
   card, but for KOLONİ's own places.) Their commands are judged by what they name: a command that writes outside the project, for example to the
@@ -93,15 +97,14 @@ messages.
   unjudged where a CLI's own allow rule covers it.
 - With agy run **Native**, a card waits inside agy's own hook, which gives up after 30 minutes: a card
   answered later approves a call agy has already dropped.
-- Claude Code run **Native** does not say where its commands run, so KOLONİ judges each one as
+- Claude Code run **Native** does not say where its commands run, so KOLONİ reads each one, for its limits, as
   run in the project folder. If the CLI keeps a `cd` from an earlier command, later relative paths are
   judged at the wrong place: after a `cd ..` ran, reading a file there by its name is taken for a
   read in the project. Claude Code's Bash tool was
   measured not to keep one (2.1.325, Windows, run without its screen and as KOLONİ runs it: each
   Bash command starts in the project folder again, and KOLONİ starts it with the setting that asks for
   that); its PowerShell tool is said by the CLI to keep its folder, and other versions, Linux and macOS
-  are not measured - so where a command of its PowerShell tool runs is not known, and it is judged so.
-  A command of its that itself names a folder to run in goes to Full auto's judge, told so: KOLONİ cannot check it.
+  are not measured - so where a command of its PowerShell tool runs is not known, and it is read so.
 - GitHub Copilot CLI run **Native** does not say where its commands run either. On its newer protocol
   (Copilot 1.0.114 on) KOLONİ puts each PowerShell command in the folder it works in itself - the
   project, or its worktree - (a `Set-Location` into it before each, through its hook: where it cannot
@@ -581,9 +584,9 @@ running each case, in `tests/test_unattended_rules.py`:
 - **An install**: in an agent's own worktree, whose dependency folders are the project's own, linked
   in, it goes to the judge told it reaches outside the agent's copy; in the project itself - an answer the
   report wakes works there, as any answer - it is the judge's, as above.
-- **A CLI agent's own shell** (Claude Code's Bash is not held to its worktree): at Full auto its line goes
-  to the judge like any other and runs on its "fine" - one that writes outside the worktree without naming
-  a path (`cd ~ && …`) included.
+- **A CLI agent's own shell** (no CLI's is held to its worktree but by a sandbox of its own): at Full auto its line
+  goes to the judge like any other and runs on its "fine" - one that writes outside the worktree without naming
+  a path (`cd ~ && …`) included. Claude Code's goes to [its own check](../use/permissions.md#claude-codes-own-check).
   A CLI's own tool that is not a read (an edit of its own, say) runs at Full auto without a card,
   recorded as it reports it - the Orchestrator's too (since 0.2.1), and a tool of your own MCP servers
   with **Use my own Claude Code setup**, as in a Claude Code session. One whose role has no write tile
@@ -596,7 +599,7 @@ running each case, in `tests/test_unattended_rules.py`:
   where the judge cannot look, or is off, it runs and its row says so.
 - **Your own MCP servers in an answer a report wakes** (Claude Code run Native with **Use my own
   Claude Code setup**): their tools (`mcp__<server>__…`) and the reads of their resources go exactly
-  as in an answer you typed for: at Full auto unasked, as in a Claude Code session - ticking the box is
+  as in an answer you typed for: at Full auto on its own check, as in a Claude Code session - ticking the box is
   your choice, and KOLONİ neither shows nor approves that setup - each on the agent's record
   (`claude__mcp__<server>__…`) from the moment it is let go - succeeded, failed, or interrupted where
   no result came - so you see afterwards what went out (before 14 Dec 2026 they were refused at once).

@@ -22,6 +22,7 @@ from app.llm.model_cli_read import ClaudeRead, CodexRead, CopilotRead
 from app.llm.model_client import OwnStop
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
 from tests.kept_helpers import patch_role, spawn
+from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
 from tests.test_copilot_headless_scenarios import P4
@@ -51,7 +52,7 @@ def copilot(tmp_path):
             api_key=api_key,
         )
 
-    return make, lambda: json.loads(record.read_text(encoding="utf-8"))
+    return make, lambda: read_record(record)
 
 
 # --- A. Copilot reads a page ----------------------------------------------------------------

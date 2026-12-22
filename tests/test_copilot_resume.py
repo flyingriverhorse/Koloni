@@ -28,6 +28,7 @@ from app.llm.model_session import SessionResult, copilot_since
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
+from tests.test_agy_agent import read_record
 from tests.test_copilot_agent import HEADLESS, PAGE, start
 from tests.test_spawn import role_id
 
@@ -98,7 +99,7 @@ def copilot(tmp_path):
         )
 
     make.runtime, make.sessions = runtime, sessions
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    make.record = lambda: read_record(record)
     make.starts = lambda: (
         len(starts.read_text(encoding="utf-8").splitlines()) if starts.exists() else 0
     )
@@ -378,7 +379,7 @@ def chat(settings_env, tmp_path, project_dir, wait_run):
             return snap
 
         turn.client, turn.cid, turn.db = client, cid, app.state.session_factory
-        turn.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+        turn.record = lambda: read_record(record)
         turn.runtime = settings.runtime_root
         turn.sessions = settings.runtime_root / "cli-homes" / COPILOT_SESSIONS
         yield turn

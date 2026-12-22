@@ -36,6 +36,13 @@ export const RUNS_UNASKED = 'Commands run on this machine without asking.'
 export const FULL_ACCESS_CONFIRM =
   'This chat’s agents can do what your account can - change any file, use the network, push - with no second look. Only KOLONİ’s own data and records are kept from them, and that only by reading what they run.'
 
+/** Who looks at Full auto in a chat whose model is Claude Code run Native (`app.llm.own_check`): said in the level's menu. */
+export const OWN_CHECK =
+  'Who looks here: Claude Code’s own check, at its own tools. KOLONİ’s judge looks at agents on API-key models, and at CLIs run as a session.'
+
+/** Whether a provider's agents are checked by their CLI's own check, not KOLONİ's judge (`ClaudeNativeClient.own_check`). */
+export const checksItself = (provider?: Provider) => provider?.kind === 'claude_cli' && provider.mode === 'native'
+
 /** What a step's row says that ran unjudged in a Full access chat (`app.levels.NOT_JUDGED`). */
 export const NOT_JUDGED = 'not judged: Full access'
 

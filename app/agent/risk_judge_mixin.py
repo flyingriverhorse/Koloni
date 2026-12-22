@@ -617,15 +617,15 @@ class RiskJudgeMixin(JudgeRoomMixin):
         """A line one of KOLONİ's few code limits keeps from running (`command_facts.limit`: web off
         on the Tools page, a reach of KOLONİ's own data or its port, a change of its code or of
         `.koloni`, a stop of KOLONİ; and a path that lands in `.koloni` through a link,
-        `command_facts.lands_in_koloni`) - at Full access its runtime folder taken whole too
-        (`takes_root`: no judge is told there) -, as its record (`not_run`); None for none. Never
-        the judge's to lift.
+        `command_facts.lands_in_koloni`) - its runtime folder taken whole too where no judge is
+        told (`takes_root`: at Full access, and a CLI on its own check) -, as its record
+        (`not_run`); None for none. Never the judge's to lift.
         `root`: where it works (the project, or its copy). Off the event loop."""
         off, runtime = set(self._off()), self.settings.runtime_root
         why = await asyncio.to_thread(
             command_facts.limit_at, command, cwd, off, urls, root, runtime, self.settings.port
         )
-        if not why and self._full_access(ctx):
+        if not why and (ctx.own_check or self._full_access(ctx)):
             held = await asyncio.to_thread(command_facts.takes_root, command, cwd, root, runtime)
             why = command_facts.KOLONI_DATA if held else ""
         return not_run(why) if why else None
