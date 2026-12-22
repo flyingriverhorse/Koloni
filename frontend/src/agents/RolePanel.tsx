@@ -211,7 +211,7 @@ export function RolePanel({
         ) : (
           <select
             className="input role-category"
-            aria-label={`${role.name}'s category`}
+            aria-label={`${titleOf(role.name)}'s category`}
             value={role.kind}
             onChange={e => (e.target.value === NEW_CATEGORY ? setNewCategory(true) : patch({ kind: e.target.value }))}
           >
@@ -368,7 +368,7 @@ export function RolePanel({
       ref={panel}
       tabIndex={-1}
       className="role-panel"
-      aria-label={`Role ${role.name}`}
+      aria-label={`Role ${titleOf(role.name)}`}
       onKeyDown={e => {
         if (e.key !== 'Escape' || editing) return
         e.stopPropagation()
@@ -380,7 +380,7 @@ export function RolePanel({
       <div
         className="tabs"
         role="tablist"
-        aria-label={`${role.name}'s parts`}
+        aria-label={`${titleOf(role.name)}'s parts`}
         onKeyDown={e => {
           const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
           if (!by) return

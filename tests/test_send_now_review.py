@@ -99,7 +99,7 @@ def test_copilots_answer_to_a_send_after_its_last_words_is_no_reading_of_it(
     words = [m["content"] for m in snap["messages"] if m["role"] == "assistant"]
     assert words[-1].endswith("FINAL ANSWER"), words
     said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert WORD_MAYBE_UNREAD.format(name="Lead", words='"LATE WORD"') in said, said
+    assert WORD_MAYBE_UNREAD.format(name="Orchestrator", words='"LATE WORD"') in said, said
     assert client.app.state.runner._unheard.get(run_id) is None
 
 

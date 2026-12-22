@@ -1,3 +1,4 @@
+import { titleOf } from '../agents/agentStatus'
 import { useId, useState } from 'react'
 import { errorText } from '../api/client'
 import type { BacklogTask, Question } from '../api/types'
@@ -52,7 +53,7 @@ function Decided({ question, state }: { question: Question; state: ConvState }) 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const asker = state.agents.find(a => a.id === question.agent_id)
-  const name = asker?.name || asker?.role_name || 'An agent'
+  const name = titleOf(asker?.name || asker?.role_name || 'An agent')
   const act = async (what: () => Promise<void>) => {
     setBusy(true)
     setError(null)

@@ -1,3 +1,4 @@
+import { titleOf } from '../agents/agentStatus'
 import { ArrowsIn, ArrowsOut, Columns, DotsSixVertical, X } from '@phosphor-icons/react'
 import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { api, errorText, keyHeader } from '../api/client'
@@ -201,7 +202,7 @@ export function FilesWindow({
   const moved = move.moved && !expanded
   const who = (id: string | null) => {
     const agent = agents.find(a => a.id === id)
-    return agent ? agent.name || agent.role_name : 'an agent'
+    return agent ? titleOf(agent.name || agent.role_name) : 'an agent'
   }
 
   function show(key: string) {
@@ -1114,7 +1115,7 @@ function LastOnIt({ projectId, path, stamp }: { projectId: string; path: string;
                   : void useApp.getState().openConversation(one.conversation_id)
               }
             >
-              {one.agent_name || one.agent_role} {at(one.at)}
+              {titleOf(one.agent_name || one.agent_role)} {at(one.at)}
             </button>
             {one.conversation_id !== chat && ` in chat ${one.conversation_title}`} ({LETTER[one.kind][2]}, {one.status})
           </span>

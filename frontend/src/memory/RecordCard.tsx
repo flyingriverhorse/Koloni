@@ -1,3 +1,4 @@
+import { titleOf } from '../agents/agentStatus'
 import type { ReactNode } from 'react'
 import type { MemoryRecord } from '../api/types'
 import { checkedHow, day, foundAt, moment, ordersSaid, sourceOf, whereOf, whoWhen } from './memoryText'
@@ -71,7 +72,7 @@ export function RecordBody({ record, evidence }: { record: MemoryRecord; evidenc
       )}
       {change && record.source && (
         <div className="memory-meta mono muted">
-          last recorded change to {record.source.path} by an agent: {change.agent_name} · {day(change.at)}
+          last recorded change to {record.source.path} by an agent: {titleOf(change.agent_name)} · {day(change.at)}
         </div>
       )}
       {/* (kept, not refused - on its row and where it waits for Approve: `memory.orders`) */}

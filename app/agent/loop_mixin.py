@@ -153,7 +153,7 @@ FULL_AGAIN = (
     " Its context filled again after KOLONİ summarised its earlier work and started its answer "
     "again."
 )
-FULL_AGAIN_DO = " Use Compact now or set a smaller context window on its role."
+FULL_AGAIN_DO = " Start a New topic or set a smaller context window on its role."
 # Refused for its size with nothing a summary could stand for (the live refusal: a message of
 # the user's larger than its model takes) - no number of the CLI's is read into a claim: its
 # own line, before this, has them.

@@ -32,7 +32,7 @@ for (const theme of ['light', 'dark'] as const)
     // The role editor: the Lead's role still lists it, and its tile says it is off on the Tools page.
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
     await roleRow(page, 'Lead').click()
-    const panel = page.getByRole('complementary', { name: 'Role Lead' })
+    const panel = page.getByRole('complementary', { name: 'Role Orchestrator' })
     await panel.getByRole('tab', { name: 'Tools' }).click()
     const tile = panel.getByRole('button', { name: 'Search the web' })
     await expect(tile).toHaveAttribute('aria-pressed', 'true')

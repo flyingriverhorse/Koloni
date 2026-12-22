@@ -202,8 +202,8 @@ test('the Orchestrator’s strip: what it does, that it is at work, where it las
   expect(await screen.findByText(/· Talks with the user · Last: opus-4-8/)).toBeInTheDocument()
   expect(screen.getByText('now')).toBeInTheDocument()
   expect(screen.queryByText(/team/i)).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Open the Lead' }))
-  expect(screen.getByRole('complementary', { name: 'Role Lead' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Open the Orchestrator' }))
+  expect(screen.getByRole('complementary', { name: 'Role Orchestrator' })).toBeInTheDocument()
 })
 test('a role whose kind no category has is in a group of that name, and a role as any other - one of kind “lead” too', async () => {
   const captain = role({ id: 'k', name: 'Captain', kind: 'lead', builtin: false })
@@ -283,9 +283,9 @@ test('a role opened takes the focus; its × or Esc gives it back to its card, to
   expect(screen.queryByRole('complementary', { name: 'Role Coder' })).toBeNull()
   expect(card()).toHaveFocus()
   expect(card()).not.toHaveAttribute('aria-current')
-  await userEvent.click(screen.getByRole('button', { name: 'Open the Lead' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Open the Orchestrator' }))
   await userEvent.click(screen.getByRole('button', { name: 'Close the role' }))
-  expect(screen.getByRole('button', { name: 'Open the Lead' })).toHaveFocus()
+  expect(screen.getByRole('button', { name: 'Open the Orchestrator' })).toHaveFocus()
   // what is typed in its form is not lost to an Esc
   await userEvent.click(card())
   await userEvent.click(screen.getByRole('tab', { name: 'Instructions' }))
@@ -325,7 +325,7 @@ test('the panel’s tabs go with the arrow keys, the chosen one alone in the Tab
 
 test('the Lead has no range to be picked in: always a tier, a model, or the conversation’s (its own default)', async () => {
   render(<AgentsPage roles={[lead, coder]} {...handlers()} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Open the Lead' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Open the Orchestrator' }))
   await userEvent.click(screen.getByRole('button', { name: 'Edit model' }))
   const uses = screen.getByRole('radiogroup', { name: 'Who picks it?' })
   expect(within(uses).getByRole('radio', { name: 'As the chat' })).toBeChecked()
@@ -471,8 +471,8 @@ test('a role panel’s head: on or off, made by an agent; nothing of teams', asy
   unmount()
   // The Lead is called the Orchestrator on its own panel.
   render(<AgentsPage roles={[lead, coder]} {...handlers()} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Open the Lead' }))
-  panel = screen.getByRole('complementary', { name: 'Role Lead' })
+  await userEvent.click(screen.getByRole('button', { name: 'Open the Orchestrator' }))
+  panel = screen.getByRole('complementary', { name: 'Role Orchestrator' })
   expect(panel.querySelector('h2')).toHaveTextContent('Orchestrator')
 })
 

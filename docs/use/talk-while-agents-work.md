@@ -88,12 +88,12 @@ another agent's message to it - comes to one of three ends, by what the CLI itse
 |---|---|---|
 | **taken** | Claude Code echoes it before its result; Codex's reply to it names the answer it went into; Copilot names it as taken into its work before it goes idle | nothing more: it reads it as it works |
 | **not sent** | it had finished (Codex: "no active turn to steer"), or it could not be written | Send now: the Orchestrator reads it at its next step, or in one more run of the answer; Tell: the box says *Coder is finishing; try again once it has finished*. Where Codex's no came only after 5 seconds, Tell's word waits for the agent's next step and a line in the chat says so: *Coder had finished before your word reached it: "use blue" - it is handed to Coder at its next step, if it takes one; say it once more if it still matters* |
-| **unknown** | it was written, but by the time it finished the CLI showed no sign it took it - or the CLI said no in a way not measured | a line in the chat: *Lead may not have read your word before it finished: "use blue" - it is not sent again; say it once more if it still matters* |
+| **unknown** | it was written, but by the time it finished the CLI showed no sign it took it - or the CLI said no in a way not measured | a line in the chat: *Orchestrator may not have read your word before it finished: "use blue" - it is not sent again; say it once more if it still matters* |
 
 A word of Send now, Tell or an agent's message that is unknown is never sent again: the CLI may have
 read it. A Claude Code that echoes your word only after its result answers it once more;
 KOLONİ reads that answer to its end in the same run, and your word is still said unknown - it was not
-taken in the answer it was sent into. The agent's own record says the same: *Lead may not have read
+taken in the answer it was sent into. The agent's own record says the same: *Orchestrator may not have read
 this before it finished; it is not sent again*. A **Change** of a decision or of an answer is
 different: it stands whatever came of it, and the agent is given it again from its next step or
 run on - as is KOLONİ's own word to an Orchestrator that changed files with a command.

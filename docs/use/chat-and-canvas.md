@@ -213,8 +213,9 @@ memory, are not taken back.
 
 The top bar has a **context** button for the answer, such as "context 62%". It opens what each agent of the
 answer holds, of its model's window - a native CLI's as the CLI says it itself
-([What each CLI says](../money/usage.md#what-each-cli-says)) - with **Compact now** for a lead that KOLONİ compacts: its older part is
+([What each CLI says](../money/usage.md#what-each-cli-says)) - with **Compact now** for an Orchestrator on an API model: its older part is
 summarised now, as it would be once past **Summarise a long context at (%)** in Settings.
+An agent on a CLI has a note there instead, of who compacts it.
 The button is there for every answer, as "context –" where nothing was measured. Which CLIs KOLONİ compacts
 is in [Set up a CLI](../models/setup-cli.md#going-on-from-the-last-turn).
 
@@ -296,7 +297,8 @@ Click an agent to open the **Inspector**, a short report card. From the top:
 - **Changes**: the files it changed, each with **View diff**, which opens the file in the Workspace;
 - what it did, counted, and its tokens. A number its provider did not report is "–".
 
-Its model, how full its context is, and **Compact now** are in its window's **Details**.
+Its model and how full its context is are in its window's **Details** (the Orchestrator's, on an API model, has
+**Compact now** there too).
 
 **Open window** opens the agent's whole story; so do the window icon on its box, a double click on its box
 and, in the chat, the Orchestrator's name over its answer. No agent's window opens by itself. Read from the top:
@@ -310,8 +312,8 @@ and, in the chat, the Orchestrator's name over its answer. No agent's window ope
   that answer); a CLI's own command, which ends that CLI's current answer. While something waits for you, it is the last step, with its
   card;
 - its **Changes**, **Earlier work** and **Sub-agents**;
-- **Details**, folded: its model and who chose it, its times, how full its context is, **Compact now** and
-  its working state, its tools, **Copy raw**, and **Every step as recorded** (the raw list of every call).
+- **Details**, folded: its model and who chose it, its times, how full its context is, **Compact now** (the
+  Orchestrator on an API model) and its working state, its tools, **Copy raw**, and **Every step as recorded** (the raw list of every call).
 
 While the agent works, its window's head has **Stop** and **Message** (for an agent the Orchestrator or
 one of its agents opened), and a Tell box at its foot sends your word into its work. The box of an agy agent run Native
