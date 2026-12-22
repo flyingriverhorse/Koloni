@@ -3788,7 +3788,7 @@ STILL_RUNNING_SHELL = re.compile(r"<shellId: \d+(?!\d| completed with exit code)
 NO_PYTHON = re.compile(r"uv trampoline failed to spawn Python child process")
 NO_PYTHON_BLOCKED = (
     "blocked: Copilot's sandbox could not start Python: run tests with a "
-    "sub-agent or in session mode"
+    "sub-agent, in a Full access chat or in session mode"
 )
 # The protocols of Copilot headless KOLONİ speaks (3: measured on 1.0.91, 24 Oct 2026; 4: 1.0.114,
 # 20 Nov 2026, only through KOLONİ's preToolUse hook; `ping` and `status.get` say it). Any other

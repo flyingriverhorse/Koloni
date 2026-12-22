@@ -61,7 +61,8 @@ def copilot_app(settings_env, tmp_path):
         client.__enter__()
         opened.append(client)
         made = client.post(
-            "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", **SERVER}
+            "/api/providers",
+            json={"name": "Copilot", "kind": "copilot_cli", "mode": "session", **SERVER},
         )
         assert made.status_code == 201, made.text
         return client, made.json()
@@ -198,6 +199,7 @@ def test_copilot_that_never_says_what_it_starts_with_is_not_served(
 
 
 def test_copilot_provider_settings_are_checked_and_the_key_stays_put(client):
+    # (no way named: on a model server of one's own a new one starts as a session)
     made = client.post("/api/providers", json={"name": "Copilot", "kind": "copilot_cli", **SERVER})
     assert made.status_code == 201, made.text
     body = made.json()
@@ -224,7 +226,8 @@ def test_copilot_provider_settings_are_checked_and_the_key_stays_put(client):
     ]
     for more in bad:
         refused = client.post(
-            "/api/providers", json={"name": "X", "kind": "copilot_cli", **{**SERVER, **more}}
+            "/api/providers",
+            json={"name": "X", "kind": "copilot_cli", "mode": "session", **{**SERVER, **more}},
         )
         assert refused.status_code == 422, (more, refused.text)
         assert KEY not in refused.text
@@ -262,7 +265,8 @@ def test_model_names_are_offered_where_they_can_be_known(client, monkeypatch):
 
     monkeypatch.setattr(api, "served_models", listed)
     copilot = client.post(
-        "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", **SERVER}
+        "/api/providers",
+        json={"name": "Copilot", "kind": "copilot_cli", "mode": "session", **SERVER},
     ).json()
     claude = client.post("/api/providers", json={"name": "CC", "kind": "claude_cli"}).json()
     codex = client.post("/api/providers", json={"name": "Cx", "kind": "codex_cli"}).json()
@@ -408,11 +412,14 @@ def test_a_request_for_a_tool_that_is_not_kolonis_ends_the_session(
 
 def test_copilot_is_added_without_a_token_or_a_model_server(client):
     # The user's own GitHub sign-in (gh's) is Copilot's then: no token is asked for.
-    made = client.post("/api/providers", json={"name": "Copilot", "kind": "copilot_cli"})
+    made = client.post(
+        "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", "mode": "session"}
+    )
     assert made.status_code == 201, made.text
     assert (made.json()["base_url"], made.json()["has_key"]) == (None, False)
     served = client.post(
-        "/api/providers", json={"name": "Copilot 2", "kind": "copilot_cli", **SERVER}
+        "/api/providers",
+        json={"name": "Copilot 2", "kind": "copilot_cli", "mode": "session", **SERVER},
     ).json()
     # taking the address and the key away leaves it on the user's own sign-in
     taken = client.patch(f"/api/providers/{served['id']}", json={"base_url": "", "api_key": ""})
@@ -454,6 +461,7 @@ def test_copilot_on_a_github_account_runs_with_a_token_and_a_home_of_its_own(
             json={
                 "name": "Copilot",
                 "kind": "copilot_cli",
+                "mode": "session",
                 "api_key": token,
                 "default_model": "gpt-x",
             },
@@ -489,7 +497,8 @@ def test_copilot_on_a_github_account_runs_with_a_token_and_a_home_of_its_own(
 
 def test_offline_is_on_unless_it_was_switched_off_and_survives_other_changes(client):
     made = client.post(
-        "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", **SERVER}
+        "/api/providers",
+        json={"name": "Copilot", "kind": "copilot_cli", "mode": "session", **SERVER},
     ).json()
     assert made["options"]["offline"] is True
     off = client.patch(
@@ -514,7 +523,8 @@ def test_a_model_server_that_answers_oddly_is_a_note_not_a_crash(client, monkeyp
     from app.llm import model_client
 
     made = client.post(
-        "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", **SERVER}
+        "/api/providers",
+        json={"name": "Copilot", "kind": "copilot_cli", "mode": "session", **SERVER},
     ).json()
 
     def odd(request):
@@ -559,7 +569,8 @@ def test_only_the_agent_whose_cli_spoke_gets_the_reported_model(
     app = create_app(load_settings(settings_env), model=default, clients={"Copilot": cli})
     with TestClient(app, base_url="http://127.0.0.1:8790", headers=PAGE) as client:
         provider = client.post(
-            "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", **SERVER}
+            "/api/providers",
+            json={"name": "Copilot", "kind": "copilot_cli", "mode": "session", **SERVER},
         ).json()
         client.patch(
             f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]}

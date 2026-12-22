@@ -247,8 +247,8 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   settings and push, wherever its own check lets it; a permission rule in the project's own `.claude/settings.json` may
   let a step past that check where you have trusted the folder in Claude Code (not measured; in one you have not, Claude
   Code 2.1.354 ignores such rules). KOLONİ's hook still sees each of its tools first and refuses what reaches KOLONİ's own
-  data, a stop of KOLONİ, a tool its role does not have and a file outside its working copy
-  ([its own check](../use/permissions.md#claude-codes-own-check)). For KOLONİ's judge, run it as a session.
+  data, a stop of KOLONİ, a tool its role does not have and a file its file tools name outside its working copy - not a command
+  that names one ([its own check](../use/permissions.md#claude-codes-own-check)). For KOLONİ's judge, run it as a session.
 - **Codex run Native is checked by Codex, not by KOLONİ - and at Full auto KOLONİ sees its steps only after they ran.**
   Its commands and patches run in Codex's own sandbox (it writes in its folder, no network); what asks to leave it is
   decided by Codex's own review, a check by a model. Neither is a wall: on Windows a write outside the project got past
@@ -260,14 +260,16 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   rule of Codex's own covers, or a plain read it counts as safe, may run unasked.) A role that only reads runs in Codex's read-only sandbox at both levels,
   and KOLONİ lets no command out of it ([its own check](../use/permissions.md#codexs-own-check)). For KOLONİ's judge, run
   it as a session.
-- **GitHub Copilot CLI run Native is checked by Copilot, not by KOLONİ.** KOLONİ's judge does not look at its own tools
-  and no card asks: at Full auto Copilot's `assisted` mode does, a check by a model, which is no wall - the same push was
-  refused in one run and let by in another; at Full access nothing does. It can read your key folders and secret files
-  (its sandbox at Full auto keeps the project's from its commands, not from its file tool), change files outside the project and
-  push, wherever its own check lets it. KOLONİ sees each of its steps before it runs, at both levels, and refuses what
-  reaches KOLONİ's own data, a stop of KOLONİ, a tool its role does not have and a file outside its working copy, before
-  Copilot's check counts; a step that runs without KOLONİ having been asked, or comes in a mode with less of a check than
-  its level's, stops the run ([its own check](../use/permissions.md#copilots-own-check)). For KOLONİ's judge, run it as a session.
+- **GitHub Copilot CLI run Native is checked by Copilot, not by KOLONİ.** KOLONİ's judge does not look at its own
+  tools and no card asks: at Full auto Copilot's `assisted` mode does, a check by a model, which is no wall - the same
+  push was refused in one run and let by in another; at Full access nothing does. It can read your key folders and
+  secret files (its sandbox at Full auto keeps the project's from its commands, not from its file tool), change files
+  outside the project and push, wherever its own check lets it. KOLONİ sees each of its steps before it runs, at both
+  levels, and refuses what reaches KOLONİ's own data, a stop of KOLONİ, a tool its role does not have and a file its
+  file tools name outside its working copy (not a command that names one: that is its check's and its sandbox's),
+  before Copilot's check counts; a step that runs without KOLONİ having been asked, or comes in a mode with less of a
+  check than its level's, stops the run ([its own check](../use/permissions.md#copilots-own-check)). For KOLONİ's
+  judge, run it as a session.
 - **The browser's own profile is not the project's files.** KOLONİ's browser keeps its profile - its
   cookies and saved logins - in the project's `.koloni/browser/` (a branch's worktree has its
   own; one an older KOLONİ left in `.koloni/tmp/browser/` is held the same). No agent's `read_file`,

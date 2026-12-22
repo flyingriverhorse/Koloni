@@ -288,7 +288,8 @@ Claude Code asks for it again on its check; a Claude Code that does not take tha
 - **What KOLONİ still refuses at both levels**, before a tool runs: a change of `.koloni/`, what [never
   runs](#what-never-runs) - KOLONİ's own data and address, a change of its code, a stop of KOLONİ or of the machine, the
   web where you switched it off -, Claude Code's file tools in KOLONİ's code or runtime folder, a tool the role does not have, the
-  planted test key, and a file outside the agent's own working copy. A command that takes KOLONİ's runtime folder itself
+  planted test key, and a file its file tools name outside the agent's own working copy (a command that names one by its
+  whole path is its check's; at Full access nobody's). A command that takes KOLONİ's runtime folder itself
   whole, and its **Grep** or **Glob** over a folder that holds KOLONİ's code or runtime folder, are refused at Full auto
   too: KOLONİ's judge is not there to be told.
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
@@ -332,8 +333,9 @@ and tells it to say what is left. What it does not ask about (above) may still r
   review lets by, a file that steers later work. The push question and the scan for secrets KOLONİ knows are for pushes
   made with KOLONİ's git tool.
 - **What KOLONİ refuses at Full access and read-only**, before a step runs: a change of `.koloni/`, what [never
-  runs](#what-never-runs), a tool the role does not have, the planted test key, and a file outside the agent's own
-  working copy.
+  runs](#what-never-runs), a tool the role does not have, the planted test key, and a file its patches name
+  outside the agent's own working copy. A command that names one by its whole path is not held to the copy: at Full auto
+  that is its sandbox's and its review's, at Full access nobody's.
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
 - **Where it does not start so** - an older Codex, an account or a model server without its review, your own
   `config.toml` that says otherwise - the turn stops before it acts: "Codex could not be started on its own sandbox and
@@ -352,6 +354,8 @@ decides on them - KOLONİ's judge does not look at them, and no card asks you**:
 | **Full access** | its `allow-all` mode, with no sandbox | nobody |
 
 KOLONİ sees each step before it runs, at both levels: its own limits come first, then what Copilot's check said of it.
+It does so through a hook Copilot asks before each tool. If Copilot misses that hook and a step runs without KOLONİ having
+been asked, the run is stopped - after that step ran.
 The level is the one the answer goes at: an answer that wakes by itself in a Full access chat, a To-do task's, or any
 while KOLONİ runs as administrator starts Copilot on its own check. Where Full access ends while it works (its answer is
 over, you lower the chat), KOLONİ turns its check on at its next step - that one is refused once, and Copilot asks for it
@@ -360,30 +364,35 @@ session at work: it goes on with none until its next answer.
 
 - **What its own check refuses** does not run: Copilot's model is told why, and the row says **"Not run: refused by
   Copilot's own check: …"** with the reason. Ask again in your own words, naming the step. There is no Allow button.
+  Only its "approve" is a yes: any other word it ends with is a no, shown on the row.
+- **A write outside the project** by a command is blocked by Copilot's sandbox at Full auto even when you asked for it and
+  its check approved it. Use [Full access](#full-access) for that. A step that asks to leave the sandbox is refused below
+  Full access: its check does not judge those.
 - **What a row says else**: "not judged by KOLONİ: Copilot's own check approved it", with its reason, or "… did not look
   at it", with what Copilot said instead: such a step runs. At Full access, "not judged: Full access".
 - **What is its own now**: a read of a secret file or of your key folders, a read or a change outside the project, a file
   that steers later work, its `git push` or pull request. The push question and the scan for secrets KOLONİ knows are for
   pushes made with KOLONİ's git tool.
 - **What KOLONİ still refuses at both levels**, before Copilot's check counts: a change of `.koloni/`, what [never
-  runs](#what-never-runs), a tool the role does not have, the planted test key, and a file outside the agent's own working
-  copy. A command that takes KOLONİ's runtime folder itself whole is refused at Full auto too: KOLONİ's judge is not there
-  to be told.
+  runs](#what-never-runs), a tool the role does not have, the planted test key, and a file its file tools name outside the
+  agent's own working copy. A command that names one by its whole path is its check's and its sandbox's; at Full access
+  nobody's. A command that takes KOLONİ's runtime folder itself whole is refused at Full auto too: KOLONİ's judge is not
+  there to be told.
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules; its check
   does not look at them.
 - **A sub-agent Copilot opens itself** (a role with **Run inside the CLI**) works in the same session: each of its steps
-  comes to KOLONİ and is held to its role's tools, KOLONİ's limits and the check in the same way (that Copilot's check
-  looks at a sub-agent's steps too was not measured; a step it did not look at says so on its row).
+  comes to KOLONİ and is held to its role's tools, KOLONİ's limits and the check in the same way.
 - **Where its check is not there** - one that does not say it is in that mode - the turn stops before it acts, and it
-  stops too where a step comes in another mode: "Copilot's own check is not available here: run it as a session (KOLONİ's
-  judge), or use Full access". A Copilot on the older protocol (before 1.0.114) runs Native at neither level: update it,
-  or run it as a session.
+  stops too where a step comes in another mode or says its check is off: "Copilot's own check is not available here:
+  on the Models page open this provider, Connection, set "How it runs" to "One session per agent, with KOLONİ's tools"
+  and save (KOLONİ's judge looks then); or use Full access in this chat". A Copilot on the older protocol (before
+  1.0.114) runs Native at neither level: update it, or run it as a session.
 
 Measured on Copilot 1.0.129, on Windows only. Its check can be wrong: the same `git push` was refused in one run and let by
 in another. It takes 2 to 3 seconds a step; what it costs of your Copilot plan was not measured ([known
 limits](../reference/known-limits.md#clis)).
 
-A Copilot run as a session, the default, has its own tools off and uses KOLONİ's: Full auto's judge looks, as for any
+A Copilot run as a session has its own tools off and uses KOLONİ's: Full auto's judge looks, as for any
 other model.
 
 ## Always run rules are gone { #what-a-rule-never-covers }

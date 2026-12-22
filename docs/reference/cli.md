@@ -6,7 +6,7 @@ What KOLONİ supports for each CLI. How to set one up is in [Set up a CLI](../mo
 |---|---|---|---|---|---|
 | Claude Code | `claude` | native, session, step | nothing since 0.2.1: [its own check](../use/permissions.md#claude-codes-own-check) decides. KOLONİ sees every tool first, records it and refuses its own limits | yes (one short request) | 2.1.310, 2.1.311, 2.1.312 |
 | Codex | `codex` | native, session | nothing at Full auto since 0.2.1: [its own sandbox and review](../use/permissions.md#codexs-own-check) decide, and KOLONİ records a step after it ran. At Full access, and where it only reads, its commands and patches (one its own allow rules cover, or a plain read it counts as safe, may run unasked), for KOLONİ's own limits alone | yes | 0.163.0, 0.164.0 |
-| GitHub Copilot CLI | `copilot` | session, native | nothing since 0.2.1: [its own check](../use/permissions.md#copilots-own-check) decides. KOLONİ sees every tool of its own first, through its hook, records it and refuses its own limits | yes | 1.0.129 |
+| GitHub Copilot CLI | `copilot` | native, session | nothing since 0.2.1: [its own check](../use/permissions.md#copilots-own-check) decides. KOLONİ sees every tool of its own first, through its hook, records it and refuses its own limits | yes | 1.0.129 |
 | agy ([experimental](../models/setup-cli.md#experimental-clis)) | `agy` | reads, native | every tool it uses | yes | 1.3.3, 1.4.7, 1.4.8 |
 
 Qoder is no longer run since 0.1.8: see [Qoder is no longer supported](../models/setup-cli.md#qoder-is-no-longer-supported).

@@ -556,6 +556,12 @@ def test_each_kind_runs_the_way_it_safely_can(client):
     assert add(name="Claude steps", kind="claude_cli", mode="step").json()["mode"] == "step"
     assert add(name="Qoder", kind="qoder_cli").status_code == 422  # (0.1.8: no longer run)
     assert add(name="Codex", kind="codex_cli").json()["mode"] == "native"
+    copilot = add(name="Copilot", kind="copilot_cli").json()
+    assert copilot["mode"] == "native"
+    # (a level of its own beside its other settings, as each Native has)
+    leveled = {"options": {**copilot["options"], "level": "full_auto"}}
+    kept = client.patch(f"/api/providers/{copilot['id']}", json=leveled).json()
+    assert kept["options"] == leveled["options"] and kept["mode"] == "native"
 
     # On a model server of the user's too (0.1.10: Codex step by step is cut, and refused).
     def local(**body):  # (an address is set from the app's own page only)
@@ -567,6 +573,7 @@ def test_each_kind_runs_the_way_it_safely_can(client):
 
     assert local(name="Codex local") == "session"
     assert local(name="Codex local n", mode="native") == "native"
+    assert local(name="Copilot local", kind="copilot_cli") == "session"
     assert client.get("/api/providers").json()[0]["mode"] is None  # an HTTP provider has none
     # A session too since 7 Nov 2026 (its patch tool declined); not reading only, agy's way.
     assert add(name="Codex session", kind="codex_cli", mode="session").json()["mode"] == "session"

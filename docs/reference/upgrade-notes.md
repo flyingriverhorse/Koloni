@@ -81,14 +81,18 @@ before its commands and patches, which refuses only its own limits: KOLONİ sees
 session per agent**. Where Codex does not offer its review (an older Codex, your account, a model server of
 your own), a native run stops and says so ([its own check](../use/permissions.md#codexs-own-check)).
 
-**GitHub Copilot CLI run Native is checked by its own check now.** An agent on a Copilot provider run **Native** no longer
-goes to KOLONİ's judge, and no card asks you. In a Full auto chat Copilot's own check - its `assisted` mode, a check by a
-model, no wall - looks at each step; in a Full access chat it works with no check and no sandbox of its own. What asked
-on a card before (a secret file, a path outside the project, a file that steers agents) is its own check's to decide,
-and so is its own `git push`, which KOLONİ refused before. KOLONİ still sees each step before it runs, records it, and
-refuses what reaches its own data, a role's tools and the working copies. If you want KOLONİ's judge to look, set **How
-it runs** to **One session per agent**, the default. A Copilot older than 1.0.114, or one without that mode, is stopped
-before it acts and says so: update it, or run it as a session ([its own check](../use/permissions.md#copilots-own-check)).
+**GitHub Copilot CLI run Native is checked by its own check now, and a new Copilot provider starts at Native.** One
+you already have keeps the way it runs, and on a model server of your own a new one starts as a session. An agent on a
+Copilot provider run **Native** no longer goes to KOLONİ's judge, and no card asks you. In a Full auto chat Copilot's
+own check - its `assisted` mode, a check by a model, no wall - looks at each step; in a Full access chat it works with
+no check and no sandbox of its own. What asked on a card before (a secret file, a path outside the project, a file
+that steers agents) is its own check's to decide, and so is its own `git push`, which KOLONİ refused before. KOLONİ
+still sees each step before it runs, records it, and refuses what reaches its own data, what the role may not do, and
+a file its file tools name outside the working copy (a command is its own check's and sandbox's); if a step ever runs
+past KOLONİ's hook, the run is stopped after it. At Full auto its sandbox blocks a command's write outside the project
+even when you asked for it: use Full access for that. If you want KOLONİ's judge to look, set **How it runs** to **One
+session per agent**. A Copilot older than 1.0.114, or one without that mode, is stopped before it acts and says so:
+update it, or run it as a session ([its own check](../use/permissions.md#copilots-own-check)).
 
 **No file tool of KOLONİ's waits on a card either**. A secret file read or written with a file
 tool, a file that steers agents, a read or a change outside the project (a folder listed to read in only too) and a
@@ -396,7 +400,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   ([What stops an agent](../agents/step-limits.md#when-an-agent-goes-round-in-circles)).
 
 **Show experimental features is gone.** The Models page always offers everything: Claude Code's and Codex's
-**Native** as usual choices in **How it runs**, and agy and Copilot's **Native** under **Experimental**
+**Native** as usual choices in **How it runs** (Copilot's too), and agy under **Experimental**
 ([Experimental CLIs](../models/setup-cli.md#experimental-clis)). **Let agy search too** shows where you have
 an agy provider.
 

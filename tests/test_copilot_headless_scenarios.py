@@ -529,7 +529,7 @@ def test_a_command_with_no_exit_code_is_no_success_and_a_python_its_sandbox_kept
     assert blocked["status"] == quiet["status"] == "failed"
     assert blocked["result"].startswith(
         "no exit code reported, blocked: Copilot's sandbox could not start Python: run tests "
-        "with a sub-agent or in session mode\nuv trampoline failed"
+        "with a sub-agent, in a Full access chat or in session mode\nuv trampoline failed"
     ), blocked
     assert quiet["result"].startswith("no exit code reported\ncut off")
     assert [c["status"] for c in snap["commands"]] == ["blocked", "exited"]

@@ -203,12 +203,19 @@ def test_copilot_reads_last_and_never_searches(client):
     client.headers.update(ORIGIN)
     for body in (
         # First in the user's order, on a token of its own...
-        {"name": "My Copilot", "kind": "copilot_cli", "default_model": "fusion", "api_key": TOKEN},
+        {
+            "name": "My Copilot",
+            "kind": "copilot_cli",
+            "mode": "session",
+            "default_model": "fusion",
+            "api_key": TOKEN,
+        },
         {"name": "My Claude", "kind": "claude_cli", "default_model": "m"},
         # ...and one on a model server of the user's: it reads nothing.
         {
             "name": "Copilot here",
             "kind": "copilot_cli",
+            "mode": "session",
             "base_url": "http://127.0.0.1:9/v1",
             "default_model": "qwen",
         },

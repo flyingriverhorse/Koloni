@@ -139,7 +139,7 @@ def test_a_kept_session_is_put_in_its_mode_again_and_never_sent_a_word_outside_i
     second, _ = run(copilot(), tmp_path, SECOND, session=first.session, level=level)
     seen = copilot.record()
     assert "resume" in seen and seen["modes"] == [MODE[level]] and "prompt" in seen
-    with pytest.raises(OwnStop, match="here: run it as a session"):
+    with pytest.raises(OwnStop, match="here: on the Models page open this provider"):
         run(
             copilot(set_mode={MODE[level]: "manual"}),
             tmp_path,

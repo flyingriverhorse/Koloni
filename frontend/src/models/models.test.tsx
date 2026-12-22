@@ -119,10 +119,10 @@ test('a stored key is never shown; typing replaces it and leaving it empty keeps
   expect(h.onSave).toHaveBeenLastCalledWith('p3', { api_key: '' })
 })
 
-test('a new Claude Code or Codex starts Native, or at a session on a model server of your own', async () => {
+test('a new Claude Code, Codex or Copilot starts Native, or at a session on a model server of your own', async () => {
   render(<ModelsPage providers={[provider({})]} {...handlers()} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
-  for (const kind of ['claude_cli', 'codex_cli']) {
+  for (const kind of ['copilot_cli', 'claude_cli', 'codex_cli']) {
     await userEvent.selectOptions(screen.getByLabelText('Kind'), kind)
     expect(screen.getByLabelText('How it runs')).toHaveValue('native')
     expect(screen.getByRole('option', { name: /^Native: .*\(recommended\)/ })).toBeInTheDocument()
@@ -386,7 +386,7 @@ test('each way of running says what it does: Copilot in a home of its own, a sig
 test.each([
   ['claude_cli', 'Claude Code’s own check decides', 'KOLONİ sees each step first'],
   ['codex_cli', 'Codex’s own sandbox and review decide', 'KOLONİ sees a step only after it ran'],
-  ['copilot_cli', 'KOLONİ’s judge still looks', 'Copilot asks KOLONİ before'],
+  ['copilot_cli', 'Copilot’s own check decides', 'KOLONİ sees each step first'],
 ] as const)('%s: both ways are said under How it runs, the chosen one marked', async (kind, decides, sees) => {
   const cli = provider({ id: 'p5', name: 'One', kind, base_url: null, mode: 'session' })
   render(<ModelsPage providers={[cli, provider({})]} {...handlers()} />)
@@ -445,7 +445,7 @@ test('a Codex saved step by step shows, and is saved, as a session', async () =>
   expect(h.onSave).toHaveBeenCalledWith('p7', expect.objectContaining({ mode: 'session' }))
 })
 
-test('agy, and Copilot run Native, already set up, keep their card tagged Experimental', () => {
+test('agy, already set up, keeps its card tagged Experimental; a Native Copilot has no such tag', () => {
   const agy = provider({ id: 'p6', name: 'agy', kind: 'agy_cli', base_url: null, mode: 'reads' })
   const codex = provider({ id: 'p8', name: 'Codex', kind: 'codex_cli', base_url: null, mode: 'session' })
   const native = provider({ id: 'p9', name: 'Copilot native', kind: 'copilot_cli', base_url: null, mode: 'native' })
@@ -453,18 +453,18 @@ test('agy, and Copilot run Native, already set up, keep their card tagged Experi
   render(<ModelsPage providers={[provider({}), agy, codex, native, claude]} {...handlers()} />)
   const card = (name: RegExp) => screen.getByRole('button', { name })
   expect(card(/^agy/)).toHaveTextContent('Experimental')
-  expect(card(/^Copilot native/)).toHaveTextContent('Experimental')
+  expect(card(/^Copilot native/)).not.toHaveTextContent('Experimental')
   expect(card(/^Claude native/)).not.toHaveTextContent('Experimental')
   expect(card(/^Codex/)).not.toHaveTextContent('Experimental')
   expect(card(/^Local/)).not.toHaveTextContent('Experimental')
 })
 
-test('Copilot’s Native is always in How it runs, under Experimental', async () => {
+test('Copilot’s Native is always in How it runs, a usual and recommended way; a saved one keeps its own', async () => {
   const copilot = provider({ id: 'p5', name: 'Copilot', kind: 'copilot_cli', base_url: null, mode: 'session' })
   render(<ModelsPage providers={[copilot, provider({})]} {...handlers()} />)
   await open('Copilot', 'Connection')
   expect(screen.getByLabelText('How it runs')).toHaveValue('session')
-  expect(screen.getByRole('option', { name: /^Native/ }).closest('optgroup')).toHaveAttribute('label', 'Experimental')
+  expect(screen.getByRole('option', { name: /^Native: .*\(recommended\)/ }).closest('optgroup')).toBeNull()
 })
 
 test('Codex can run natively, on its own sandbox and review: the page says plainly what KOLONİ does not see first', async () => {

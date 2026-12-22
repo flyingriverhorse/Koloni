@@ -100,8 +100,11 @@ messages.
   and let by in another. It takes 2 to 3 seconds a step; what it costs of your Copilot plan was not measured. KOLONİ
   refuses its own limits before it, read off the step's words as for any command - a path a script builds is not seen.
   Not measured: Linux and macOS, a model server of your own, a step the check says it did not look at (KOLONİ lets it
-  run and its row says so), and whether a sub-agent Copilot opens itself is held to the same mode (each of its steps
-  comes to KOLONİ and is held to the mode it says it came in; one that names none is taken to be in the session's).
+  run and its row says so). At Full auto its sandbox blocks a command's write outside the project even when you asked for
+  it and its check approved it: use Full access for that. That sandbox could not start Python on the machine it was tried
+  on: such a command's row says **blocked**; run tests with a sub-agent, in a Full
+  access chat, or with Copilot as a session. A step that
+  ran past KOLONİ's hook would be seen only after it ran, and ends the run.
 - Claude Code and agy run **Native** (and Copilot at Full access, or where it cannot sandbox its commands) have no
   sandbox of KOLONİ's: it can stop what they do only at their hook. For agy, a write with their own file tools
   outside the project and the folders it also works in (or that you allowed) is asked about on a card at Full auto (in a working copy, refused: it may write only in the copy); one into a CLI's own folder (`.claude`, `.gemini`, `.codex` or `.copilot` in

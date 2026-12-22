@@ -38,13 +38,13 @@ NEEDS = {ASSISTED: "assistedApproval", ALLOW_ALL: "bypassPermissions"}
 MODE_SECONDS = 30.0
 # Why its turn is stopped where it is not in the mode KOLONİ asked for.
 NOT_IN_MODE = {
-    ASSISTED: "Copilot's own check is not available here: run it as a session (KOLONİ's judge), or "
-    "use Full access",
-    ALLOW_ALL: "Copilot does not run at Full access here: run it as a session (KOLONİ's judge), or "
-    "use Full auto",
+    ASSISTED: f"Copilot's own check is not available here: {own_check.JUDGED}; or use Full access "
+    "in this chat",
+    ALLOW_ALL: f"Copilot does not run at Full access here: {own_check.AS_SESSION}; or use Full "
+    "auto in this chat",
 }
 TOO_OLD = (
-    "This Copilot is too old to run Native: update it, or run it as a session (KOLONİ's judge) "
+    f"This Copilot is too old to run Native: update it; or {own_check.AS_SESSION} "
     "(it speaks protocol {protocol})"
 )
 # Who looked at a step of its, on the step's row: while it runs, and once it ended.

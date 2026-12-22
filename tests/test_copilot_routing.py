@@ -26,7 +26,13 @@ def made(client, **more):
     return client.post(
         "/api/providers",
         headers=ORIGIN,
-        json={"name": "Copilot", "kind": "copilot_cli", "default_model": "auto", **more},
+        json={
+            "name": "Copilot",
+            "kind": "copilot_cli",
+            "mode": "session",
+            "default_model": "auto",
+            **more,
+        },
     )
 
 

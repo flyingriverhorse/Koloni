@@ -341,7 +341,13 @@ def test_the_plan_meters_look_starts_a_read_and_answers_at_once(make_client, mon
     client.headers["Origin"] = ORIGIN
     agy = client.post("/api/providers", json={"name": "agy", "kind": "agy_cli"}).json()["id"]
     copilot = client.post(
-        "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", "api_key": "gho_provider"}
+        "/api/providers",
+        json={
+            "name": "Copilot",
+            "kind": "copilot_cli",
+            "mode": "session",
+            "api_key": "gho_provider",
+        },
     ).json()["id"]
     first = client.get(f"/api/providers/{agy}/limits").json()
     assert first["unknown"] == app.llm.limits.NOT_READ

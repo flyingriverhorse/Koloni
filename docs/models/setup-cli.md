@@ -38,15 +38,16 @@ Models page is left as it is.
 |---|---|
 | Claude Code | **Native** · One session per agent · One run per model step |
 | Codex | **Native** · One session per agent. As a session its own patch tool cannot be switched off: KOLONİ refuses every patch it asks to make, and it writes with KOLONİ's write_file and edit_file instead. On a model server of your own its session is not yet measured. Codex's One run per model step was cut in 0.1.10: a Codex provider saved so runs as One session per agent. |
-| Copilot | **One session per agent** · Native ([experimental](#experimental-clis)) |
+| Copilot | **Native** · One session per agent |
 | agy ([experimental](#experimental-clis)) | **Reads with its own tools** · Native |
 
-A new **Claude Code** or **Codex** provider starts at **Native** (0.2.1): one you add, and one KOLONİ adds at
-the first start. One already on the Models page keeps the way it runs. On a model server of your own a new one
-starts at **One session per agent**, as Claude Code's auto mode and Codex's review may not be there. Change it in
-the provider's **How it runs**, then **Save**. Know what Native gives up: the CLI's own check looks at its own
-tools, not KOLONİ's judge. Codex's above all: at Full auto KOLONİ's own limits are told to it, not enforced, and
-KOLONİ sees a step only after it ran ([Codex's own check](../use/permissions.md#codexs-own-check)).
+A new **Claude Code**, **Codex** or **GitHub Copilot CLI** provider starts at **Native** (0.2.1): one you add, and a
+Claude Code or Codex KOLONİ adds at the first start. One already on the Models page keeps the way it runs. On a model
+server of your own a new one starts at **One session per agent**, as Claude Code's auto mode, Codex's review and
+Copilot's check may not be there. Change it in the provider's **How it runs**, then **Save**. Know what Native gives
+up: the CLI's own check looks at its own tools, not KOLONİ's judge. Codex's above all: at Full auto KOLONİ's own
+limits are told to it, not enforced, and KOLONİ sees a step only after it ran ([Codex's own
+check](../use/permissions.md#codexs-own-check)).
 
 Under **How it runs** the Models page says both ways side by side:
 
@@ -55,7 +56,7 @@ Under **How it runs** the Models page says both ways side by side:
 | One session per agent, or one run per model step | KOLONİ's | KOLONİ's judge, while it is on, at risky steps | No judge; KOLONİ's own limits still hold |
 | Claude Code, Native | Its own | Claude Code's own check (auto mode: a model of Claude's, no wall). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 | Codex, Native | Its own | Codex's own sandbox (no wall) and review. KOLONİ sees a step only after it ran: its limits are told to Codex, not enforced | No sandbox, no review. Codex asks KOLONİ before its commands and patches (a plain read may run unasked); KOLONİ refuses only its limits |
-| Copilot, Native | Its own | KOLONİ's judge: Copilot asks KOLONİ before its commands, writes and reads | No judge; KOLONİ's own limits still hold |
+| Copilot, Native | Its own | Copilot's own check (its `assisted` mode: a model's look at each step, no wall), in its own sandbox where this machine has one. KOLONİ sees each step first and refuses only its own limits | No check and no sandbox; those limits still hold |
 
 A chat's level is changed in its own menu; a new chat starts as Settings › How agents work › **A new chat starts
 with** says, or, for a Native provider, what you pick under it (**New chats start at**).
@@ -65,10 +66,10 @@ with** says, or, for a Native provider, what you pick under it (**New chats star
   **Try it** - Codex sometimes lists MCP resources with a tool of its own: KOLONİ's own MCP server, the only
   one such a session has on, answers that it gives none, and up to three such listings go on. Any other
   tool of Codex's own still ends the session.
-- **Native** uses the CLI's own tools in your folder; a new Claude Code or Codex provider starts so, and the CLI
-  works as it does on its own. What their own checks do was measured on Claude Code 2.1.353 and Codex 0.179.0, not
-  on other versions; where the check is not there, the turn stops and says so. Copilot's and agy's are
-  [experimental](#experimental-clis).
+- **Native** uses the CLI's own tools in your folder; a new Claude Code, Codex or Copilot provider starts so, and the
+  CLI works as it does on its own. What their own checks do was measured on Claude Code 2.1.353, Codex 0.179.0 and
+  Copilot 1.0.129 (Copilot's on Windows only), not on other versions; where the check is not there, the turn stops and
+  says so. agy's is [experimental](#experimental-clis).
   **Claude Code** is checked by its own check since 0.2.1, not by KOLONİ's judge or a card: its auto mode in a Full auto
   chat, no check in a Full access chat. KOLONİ records its tools (a change in its folder once it reports it) and
   refuses only KOLONİ's own limits and what the role may not do; where its auto mode is not there, the turn stops and says so
@@ -88,11 +89,10 @@ with** says, or, for a Native provider, what you pick under it (**New chats star
 
 ## Experimental CLIs
 
-agy (since 0.1.8) and GitHub Copilot CLI run **Native** (since 0.1.10) are less measured and tested than the
-rest. The Models page lists them under **Experimental**: **agy (CLI)** in **Add a provider**'s **Kind**, and
-**Native** in Copilot's **How it runs**. Nothing has to be switched on first, and a card of one is tagged
-**Experimental**. Picking agy there says Google's terms before you add it. Claude Code's and Codex's
-**Native** are usual choices since 0.2.1. **Let agy search too** (Settings › Memory and web) shows where you have an agy
+agy (since 0.1.8) is less measured and tested than the rest. The Models page lists **agy (CLI)** under
+**Experimental** in **Add a provider**'s **Kind**. Nothing has to be switched on first, and its card is tagged
+**Experimental**. Picking agy there says Google's terms before you add it. **Native** is a usual choice for Claude Code,
+Codex and GitHub Copilot CLI since 0.2.1. **Let agy search too** (Settings › Memory and web) shows where you have an agy
 provider, or where it is already ticked.
 
 [![How CLIs are driven: one run per model step, one session per agent, native, and agy's reads; KOLONİ's tool bridge (MCP); how each native CLI asks before its tools act; sign-in folders, going on from the last answer, and compaction](../diagrams/cli-modes.svg)](../diagrams/cli-modes.svg)

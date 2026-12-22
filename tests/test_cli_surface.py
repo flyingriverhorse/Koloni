@@ -152,7 +152,7 @@ def test_a_protocol_3_copilot_is_stopped_with_what_to_do_and_its_card_says(
     client, provider = copilot_native([{"say": "done"}], protocol=3, version="1.0.105")
     cid, run_id = start(client, project_dir, provider)
     run = wait_run(client, cid, run_id)["runs"][0]
-    assert run["status"] == "failed" and "run it as a session" in run["error"]
+    assert run["status"] == "failed" and "One session per agent" in run["error"]
     assert "create" not in copilot_native.record()
     (shown,) = [one for one in client.get("/api/providers").json() if one["id"] == provider["id"]]
     assert shown["version_note"] == (
