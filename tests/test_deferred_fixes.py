@@ -1,6 +1,7 @@
 """Slice 1 review findings that were deferred and settled at the start of slice 2."""
 
 import asyncio
+import threading
 import time
 
 import httpx2
@@ -14,6 +15,7 @@ from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.llm.model_client import ModelUnavailable, OpenAICompatClient, StepResult, ToolCallRequest
 from app.main import create_app
 from app.workspace import sha256_text
+from tests.conftest import scaled
 from tests.fakes import ScriptedModel, sse_body
 from tests.keyed import TestClient
 from tests.test_chat_flow import start, text
@@ -146,8 +148,11 @@ def test_recovery_rejects_a_change_whose_file_was_not_written(tmp_path):
 def test_stop_lets_the_running_read_finish_and_records_its_result(
     make_client, wait_run, project_dir, monkeypatch
 ):
+    begun, let_go = threading.Event(), threading.Event()
+
     def slow_read(ws, name, args, *search):  # (a search's time limit and its stop: slice 36)
-        time.sleep(0.3)
+        begun.set()
+        assert let_go.wait(scaled(30))
         return "slow result"
 
     monkeypatch.setattr(agent, "run_read_tool", slow_read)
@@ -162,8 +167,11 @@ def test_stop_lets_the_running_read_finish_and_records_its_result(
         ]
     )
     cid, run_id = start(client, project_dir)
-    time.sleep(0.1)
-    client.post(f"/api/runs/{run_id}/cancel")
+    try:
+        assert begun.wait(scaled(30))
+        assert client.post(f"/api/runs/{run_id}/cancel").is_success
+    finally:
+        let_go.set()  # (only now does the running read end)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "cancelled"
     first, second = snap["tool_calls"]

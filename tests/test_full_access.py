@@ -156,17 +156,54 @@ def test_a_providers_default_is_read_once_as_the_user_opens_a_chat_on_its_model(
         f"/api/conversations/{own['id']}", json={"provider_id": provider["id"]}, headers=OWN
     )
     assert lowered.is_success and again.json()["permission_mode"] == "full_auto"
-    # (another of its settings saved: the row keeps its word; Full auto takes it off)
+    # (another of its settings saved: the row keeps its word; Full auto is a word of its own)
     kept = client.patch(f"/api/providers/{provider['id']}", json={"options": {}}, headers=OWN)
     assert kept.json()["options"] == {"level": FULL}, kept.text
     off = client.patch(
         f"/api/providers/{provider['id']}", json={"options": {"level": "full_auto"}}, headers=OWN
     )
-    assert off.json()["options"] is None, off.text
+    assert off.json()["options"] == {"level": "full_auto"}, off.text
     wrong = client.patch(
         f"/api/providers/{provider['id']}", json={"options": {"level": "auto"}}, headers=OWN
     )
     assert wrong.status_code == 422
+
+
+def test_a_providers_own_full_auto_goes_over_settings_full_access(make_client, project_dir):
+    client, _ = make_client([])
+    provider = client.get("/api/providers").json()[0]
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    assert client.patch("/api/settings", json={"new_chat_mode": FULL}, headers=OWN).is_success
+
+    def starts(level=None):
+        if level:
+            body = {"options": {"level": level}}
+            row = client.patch(f"/api/providers/{provider['id']}", json=body, headers=OWN)
+            assert row.json()["options"] == {"level": level}, row.text
+        made = client.post(
+            f"/api/projects/{pid}/conversations", json={"provider_id": provider["id"]}, headers=OWN
+        )
+        return made.json()["permission_mode"]
+
+    assert provider["options"] is None and starts() == FULL  # (none chosen: Settings')
+    for level_ in ("full_auto", FULL, "full_auto"):
+        assert starts(level_) == level_
+    assert client.patch(
+        "/api/settings", json={"new_chat_mode": "full_auto"}, headers=OWN
+    ).is_success
+    assert starts() == "full_auto" and starts(FULL) == FULL
+
+
+def test_a_provider_at_full_access_is_still_saved_where_koloni_runs_elevated(
+    make_client, monkeypatch
+):
+    client, _ = make_client([])
+    row = f"/api/providers/{client.get('/api/providers').json()[0]['id']}"
+    assert client.patch(row, json={"options": {"level": FULL}}, headers=OWN).is_success
+    elevated(monkeypatch)
+    for body in ({"options": {}}, {"base_url": "http://127.0.0.1:9/v1"}):
+        saved = client.patch(row, json=body, headers=OWN)
+        assert saved.is_success and saved.json()["options"] == {"level": FULL}, saved.text
 
 
 # --- no judge, in THAT chat only ----------------------------------------------------------------

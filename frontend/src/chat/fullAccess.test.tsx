@@ -161,6 +161,21 @@ test('a provider’s own level: saved at once with its other settings, Full acce
   expect(onSave).toHaveBeenLastCalledWith('c', { options: { level: 'full_auto' } })
 })
 
+test('a provider’s level shown is what a new chat on it gets: its own, else Settings’', () => {
+  const checked = (options: Provider['options'], settings: Partial<typeof appSettings>) => {
+    act(() => useSettings.setState({ settings: { ...appSettings, ...settings } }))
+    const { unmount } = render(<ProviderLevel provider={provider({ options })} onSave={vi.fn()} />)
+    const names = screen.getAllByRole<HTMLInputElement>('radio').map(one => one.checked)
+    unmount()
+    return names // [Full auto, Full access]
+  }
+  expect(checked(null, { new_chat_mode: 'full_access' })).toEqual([false, true])
+  expect(checked(null, { new_chat_mode: 'full_auto' })).toEqual([true, false])
+  expect(checked({ level: 'full_auto' }, { new_chat_mode: 'full_access' })).toEqual([true, false])
+  expect(checked({ level: 'full_access' }, { new_chat_mode: 'full_auto' })).toEqual([false, true])
+  expect(checked(null, { new_chat_mode: 'full_access', elevated: true })).toEqual([true, false])
+})
+
 test('a push that went in a Full access chat says it was not judged - no "could not look"', () => {
   const pushed = command('k', 'r', {
     command: 'git push',
