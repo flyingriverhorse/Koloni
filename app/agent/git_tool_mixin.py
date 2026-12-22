@@ -174,12 +174,13 @@ def _shown_or_not(found: re.Match[str]) -> str:
     return sign if not sign.isascii() and sign.isprintable() else "?"
 
 
-def _texts(seen: dict) -> str:
-    """`git.state` as the Orchestrator reads it: the branch, and each list by path and letter."""
+def _texts(seen: dict, there: str = "") -> str:
+    """`git.state` as the Orchestrator reads it: the branch, and each list by path and letter.
+    `there`: the remote's branch of its name, where it tracks none (`_git_there`)."""
     said = [
         f"On {seen['branch'] or 'no branch (detached HEAD)'}"
         + (
-            ", on no remote yet"
+            (f", tracking no branch ({there} is there)" if there else ", on no remote yet")
             if not seen["upstream"]
             else f", upstream {seen['upstream']} (no commit yet)"
             if not seen["born"]
@@ -476,7 +477,9 @@ class GitToolMixin:
             seen = await asyncio.to_thread(git.state, root)
             if seen is None:
                 raise ToolError(git.NO_ANSWER_HERE)
-            return _texts(seen)
+            tracks = bool(seen["upstream"])
+            there = "" if tracks else await asyncio.to_thread(self._git_there, root)
+            return _texts(seen, there)
         if action == "log":
             return _logged(await asyncio.to_thread(git.log, root, LOG_SHOWN))
         if action == "stash" and args.get("what") == "list":
@@ -532,7 +535,7 @@ class GitToolMixin:
             # pull goes on to its end while the turn stops. Run it as a command's process is run
             # (killable by its job) if that bites.
             upstream = self._git_ended(ctx, command_id, code, done)
-        done += await self._upstream_said(upstream)  # (a push asked with publish: k-push-4)
+        done += await self._upstream_said(upstream)  # (and the secrets' names it sent)
         return ("succeeded" if code == 0 else "failed"), done
 
     def _git_busy(self: "AgentRunner", ctx: Ctx) -> str | None:
@@ -876,6 +879,11 @@ class GitToolMixin:
             raise ToolError(NOT_PLAIN)
         head = self._git_head(root)
         if to["publish"] and not publish:
+            if there := self._git_there(root):  # (pushed once without -u, say)
+                raise ToolError(
+                    f"{push_ask.shown_name(to['branch'])} tracks no branch, though {there} is "
+                    "there: call again with publish true to push to it and track it"
+                )
             raise ToolError(
                 f"{push_ask.shown_name(to['branch'])} is not on {to['remote']} yet: call again "
                 "with publish true to send it there for the first time"
@@ -909,6 +917,16 @@ class GitToolMixin:
         ref = f"refs/remotes/{to['remote']}/{to['branch']}"
         code, out, _said = git._in(root, exe, "rev-parse", "-q", "--verify", f"{ref}^{{commit}}")
         return out.decode("ascii", "replace").strip() if code == 0 else None
+
+    def _git_there(self: "AgentRunner", root: Path) -> str:
+        """The remote's branch of the open branch's name ("origin/main") as this repository has
+        it, where the open branch tracks none; "" where it tracks one, or none is there."""
+        try:
+            to = git.target(root)
+        except git.Refused:  # (on no branch, or no remote)
+            return ""
+        there = to["publish"] and self._git_remote_ref(root, to)
+        return f"{to['remote']}/{to['branch']}" if there else ""
 
     def _git_pr_words(self: "AgentRunner", root: Path, args: dict) -> dict:
         """A pull request of the branch HEAD is on, as it stands on origin, into `into` (the
@@ -1054,7 +1072,7 @@ class GitToolMixin:
         self: "AgentRunner", ctx: Ctx, command_id: str, code: int, said: str
     ) -> dict | None:
         """An action's command on record as over: KOLONİ did it itself, and what git said; a push
-        that went whose upstream is to be set (`_went`), None for none."""
+        that went with more to say of it (`_went`), None for none."""
         self.commands._set(
             ctx.cid,
             command_id,

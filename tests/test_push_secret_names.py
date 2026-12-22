@@ -13,6 +13,7 @@ import subprocess
 import pytest
 
 from app import git as app_git
+from app.agent.judge_mixin import SENT_OLDER, SENT_SECRETS
 from app.db.models import Conversation
 from tests.fakes import Script
 from tests.judged_helpers import measured  # noqa: F401  (a fixture)
@@ -315,6 +316,52 @@ def test_the_git_tool_s_push_shows_the_names_and_keeps_them_on_its_record(
     assert push_ask.SECRET_FILES + '[".env"]' in asked, asked
     assert ran["status"] == "exited" and origin_holds_env(pushed), ran
     assert ran["judged"]["secrets"] == [".env"], ran
+
+
+@pytest.mark.parametrize("how", ["git tool", "typed"])
+@pytest.mark.parametrize("held", ["now", "older", "both", "none"])
+def test_a_push_that_went_tells_the_agent_the_secret_names_it_sent(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    how,
+    held,
+):
+    # (live, 23 Dec: `.env` in an older commit alone went on the judge's yes; git's lines name no
+    # file, so nobody told the user)
+    from tests.test_spawn import call, step
+
+    if held != "none":
+        env_commit(pushed)
+    if held in ("older", "both"):
+        git(pushed, "rm", "-q", "--cached", ".env")
+        git(pushed, "commit", "-q", "-m", "no env")
+    if held == "both":
+        (pushed / "id_rsa").write_text("k\n")
+        git(pushed, "add", "-f", "id_rsa")
+        git(pushed, "commit", "-q", "-m", "a key")
+    push = (
+        step(call("git", {"action": "push", "publish": True}, "g1"))
+        if how == "git tool"
+        else cmd("git push")
+    )
+    client, _lead, _judged, _executor = measured(
+        [push, text("done")], [day("yes", "Push it.")], [Script([])]
+    )
+    _, cid, run_id = go(client, pushed, "Fix the footer. Push it.")
+    snap = wait_run(client, cid, run_id, 30)
+    assert snap["commands"][0]["status"] == "exited" and sent_on_word(pushed), snap["commands"]
+    files, older = {
+        "now": (".env", ""),
+        "older": (".env", SENT_OLDER.format(which="")),
+        "both": (".env, id_rsa", SENT_OLDER.format(which=".env ")),
+        "none": ("", ""),
+    }[held]
+    (said,) = [one["result"] for one in snap["tool_calls"]]
+    if held == "none":
+        assert "named like secrets" not in said, said
+    else:
+        assert SENT_SECRETS.format(files=files, older=older).strip() in said, said
 
 
 @pytest.mark.parametrize("named", [["main"], []], ids=["main named", "nothing named"])

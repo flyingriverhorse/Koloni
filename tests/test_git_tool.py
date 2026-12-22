@@ -94,6 +94,29 @@ def test_status_reads_the_repository_and_asks_nobody(make_client, wait_run, repo
     assert commands(client) == []
 
 
+def test_a_branch_on_the_remote_that_tracks_none_is_said_to_be_there(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    # (live, 23 Dec: pushed once without -u, "main is not on origin yet" was false)
+    run(repo, "branch", "--unset-upstream")
+    steps = acts({"action": "status"}, {"action": "push"})
+    client, model, cid, run_id = setup(make_client, repo, steps, permission_mode="full_auto")
+    wait_run(client, cid, run_id)
+    assert told(model, 1).startswith("On main, tracking no branch (origin/main is there).")
+    said = told(model, 2)
+    assert "main tracks no branch, though origin/main is there" in said, said
+    assert "publish true" in said and "not on origin yet" not in said, said
+    run(repo, "switch", "-q", "-c", "new")
+    steps = acts({"action": "status"}, {"action": "push"})
+    client, model, cid, run_id = setup(make_client, repo, steps, permission_mode="full_auto")
+    wait_run(client, cid, run_id)
+    assert told(model, 1).startswith("On new, on no remote yet.")
+    assert "new is not on origin yet" in told(model, 2), told(model, 2)
+
+
 def refused_push(client, cid, run_id, wait_run):
     """The turn's one command: the git tool's push, refused with no card (0.2.1)."""
     (ran,) = wait_run(client, cid, run_id)["commands"]
