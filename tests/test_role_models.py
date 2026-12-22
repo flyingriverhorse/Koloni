@@ -4,6 +4,7 @@ first choice fails before its first word moves to the next of the list."""
 
 import pytest
 
+from app.agent import AgentRunner
 from app.db.models import Role
 from app.llm.model_client import ModelUnavailable
 from app.teams.team import would_run
@@ -181,7 +182,15 @@ def test_a_first_choice_that_fails_before_its_first_word_gives_the_sub_agent_to_
     team,
     wait_run,
     project_dir,  # noqa: F811
+    monkeypatch,
 ):
+    moved_on = AgentRunner._moved_on
+
+    async def after_its_cli_said_its_context(self, ctx, child):
+        self._keep_fill(child, {"used": 9, "window": 10})
+        return await moved_on(self, ctx, child)
+
+    monkeypatch.setattr(AgentRunner, "_moved_on", after_its_cli_said_its_context)
     client, default, fast = team(
         [
             step(spawn("Reviewer")),
@@ -213,6 +222,8 @@ def test_a_first_choice_that_fails_before_its_first_word_gives_the_sub_agent_to_
         reviewer["report"],
         reviewer["chosen_why"],
     ) == ("Fast", "completed", "looked", moved)
+    # (what the one it left said of its context is not where it runs now)
+    assert (reviewer["cli_context_used"], reviewer["cli_context_window"]) == (None, None)
     assert len(fast.calls) == 1 and reported(default.calls[-1][-1]["content"]).endswith(moved)
 
 
