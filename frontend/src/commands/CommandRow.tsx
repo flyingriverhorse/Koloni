@@ -2,6 +2,7 @@ import { TerminalWindow } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { api } from '../api/client'
 import type { Command } from '../api/types'
+import { NOT_JUDGED } from '../chat/levels'
 import { StatusLabel } from '../shell/StatusLabel'
 import { JUDGED_FROM, TONE_COLOR, commandSeconds, commandStatus } from './commandStatus'
 import { outputPreview } from './outputPreview'
@@ -74,6 +75,8 @@ function Pushed({ judged }: { judged: NonNullable<Command['judged']> }) {
   const by =
     (judged.by ? ` · by ${judged.by}` : '') +
     (judged.secrets?.length ? ` · sent files named like secrets: ${judged.secrets.join(', ')}` : '')
+  // (a Full access chat's: no question at all - `app.levels.NOT_JUDGED`)
+  if (judged.unjudged === NOT_JUDGED) return <div className="tool-row-note muted">{`${NOT_JUDGED}${by}`}</div>
   if (judged.unjudged)
     return (
       <div className="tool-row-note muted">

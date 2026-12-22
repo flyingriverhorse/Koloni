@@ -579,7 +579,7 @@ export function ChatPanel() {
   const appSettings = useSettings(s => s.settings)
   const { count, unread, handoffs, notes, latest } = useCounts(conv, open)
   // Its level, Plan first and model; before the first chat, what Settings say a new one starts with (slice 4).
-  const start = startOf(conv?.conversation, appSettings)
+  const start = startOf(conv?.conversation, appSettings, providers)
   const { chosen } = chosenOf(providers, start)
   const waits = conv ? waitingCards(conv) : 0
   // What waits for you anywhere but here: To-do, Memory, the night, other chats (tek-ev decision 2).

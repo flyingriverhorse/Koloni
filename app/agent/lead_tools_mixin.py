@@ -43,6 +43,7 @@ from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import (
     ADDED_TOLD,
     ASK_ADVISOR_SCHEMA,
+    GIT_FULL_ACCESS_SCHEMA,
     GIT_SCHEMA,
     HEARD_FROM,
     LINE_MOST,
@@ -117,7 +118,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin):
         schemas.append(NOTE_DECISION_SCHEMA)
         schemas.append(SUGGEST_PREFERENCE_SCHEMA)
         if self._git_offered(ctx):  # (a repository's top folder: `_git_start`)
-            schemas.append(GIT_SCHEMA)
+            # (a Full access chat's says no question looks at a push: `levels`)
+            schemas.append(GIT_FULL_ACCESS_SCHEMA if self._full_access(ctx) else GIT_SCHEMA)
         if self._wait_ci_offered(ctx):
             schemas.append(WAIT_FOR_CI_SCHEMA)
         self._take_in_offered(ctx, schemas)  # (in a plain chat turn the user started)

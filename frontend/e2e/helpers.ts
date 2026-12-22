@@ -284,12 +284,15 @@ export async function say(page: Page, message: string, answer: string | RegExp) 
 }
 
 /** The chat's permission level, chosen in its menu by the comb's button under the message box (0.1.5). */
-export async function level(page: Page, mode: 'full_auto') {
+export async function level(page: Page, mode: 'full_auto' | 'full_access') {
   const chat = page.getByRole('region', { name: 'Chat' })
-  const name = { full_auto: 'Full auto' }[mode]
+  const name = { full_auto: 'Full auto', full_access: 'Full access' }[mode]
   await chat.getByRole('button', { name: /^Permission level:/ }).click()
   // (It is checked once the server has the level, as the button then says.)
   await chat.getByRole('dialog', { name: 'Permission level' }).getByRole('menuitemradio', { name }).click()
+  // (Full access the first time in this browser: its one-time confirm)
+  const confirm = chat.getByRole('alertdialog').getByRole('button', { name: 'Use Full access' })
+  if (mode === 'full_access') await confirm.click({ timeout: 3000 }).catch(() => {}) // (asked before: none)
   await page.keyboard.press('Escape')
   await expect(chat.getByRole('button', { name: `Permission level: ${name}` })).toBeVisible()
 }

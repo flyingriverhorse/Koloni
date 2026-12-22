@@ -46,11 +46,11 @@ the API, `/api/recipes`, `/api/projects/{id}/recipes`, `/api/teams`, a team's `/
 `/api/projects/{id}/shared` and the `teams` / `teams_mode` fields (the CHANGELOG lists each). An old chat shows its agents without team frames or a step strip. A page left open from before that
 changes a chat's or a project's teams is refused by name: reload it.
 
-**A chat at Auto-edit is at Full auto now: it no longer asks before a command.** Auto-edit files is gone; Full
-auto is the one level, and every chat is at it after the upgrade - Settings' level for a new chat too, and a chat
+**A chat at Auto-edit is at Full auto now: it no longer asks before a command.** Auto-edit files is gone, and
+every chat is at Full auto after the upgrade - Settings' level for a new chat too, and a chat
 KOLONİ opens itself or one asked for from outside its page. An ordinary command runs without a card; Full auto's
 judge looks at the rest ([Permission levels](../use/permissions.md)) - no command waits on a card (below), nor a
-web request, an MCP tool, a site's page or a skill an agent adds (below). What still asks on a card: a CLI run
+web request, an MCP tool, a site's page or a skill an agent adds (below). What still asks on a card at Full auto: a CLI run
 **Native**'s own tools and Plan first's plan (a sub-agent's opening and a paid model no longer: below). A sub-agent's question
 goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **Its question
 waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
@@ -62,7 +62,7 @@ outside through; a command's line is read as text
 - no wall against a command written to hide, nor a sandbox: if you kept a chat at Auto-edit for its command cards,
 look at the [security model](../security/model.md#the-short-version) before you work in it again.
 
-**No file tool of KOLONİ's waits on a card either** (`k-yol-kartsiz`). A secret file read or written with a file
+**No file tool of KOLONİ's waits on a card either**. A secret file read or written with a file
 tool, a file that steers agents, a read or a change outside the project (a folder listed to read in only too) and a
 file of a CLI's settings for the whole computer go to Full auto's judge, told what KOLONİ found - its fine runs it,
 its risky refuses it (ask again in your own words), and where it cannot look, or is switched off, it runs and its
@@ -73,7 +73,7 @@ you attach with a secret's name is sent to the model (masked), and agents can no
 yourself with the folder button. A CLI run **Native** still asks on its own cards. See [A file step outside the
 ordinary](../use/permissions.md#a-file-step-outside-the-ordinary).
 
-**Breaking: no web request, MCP tool, site's page or skill waits on a card either** (`k-ag-kartsiz`). There is no card
+**Breaking: no web request, MCP tool, site's page or skill waits on a card either**. There is no card
 now before a web request with a body, a header or another verb is sent (**Make this request?**), before a tool of an
 MCP server you have not trusted, or one you marked **Ask**, is called (**Allow this?**) or such a server is started
 from files agents can change (**Start it anyway?**), before a site you marked **Ask first** is opened or a form, a
@@ -144,9 +144,20 @@ reload. What this costs is said once, plainly, in [The judge is not a wall](../u
   and the chat says so in a line you can answer in a message. The
   expert's **Add this to the guide?** card is gone: its answer says what to add, and whoever asked it decides or
   asks you ([Answering for you](../automation/answering-for-you.md)). Settings › How agents
-  work › **A new chat starts with** shows no level row while there is one level.
+  work › **A new chat starts with** has its level row again: Full auto, or Full access (below).
 - A page left open from before that sends Auto-edit (its level, a message, a plan approved) is told "Auto-edit is
-  gone in 0.2.1 - every chat is at Full auto now" and does nothing: reload it.
+  gone in 0.2.1 - a chat is at Full auto or Full access now" and does nothing: reload it.
+- **New: Full access**, a second level above Full auto, picked per chat: no judge, no card, no push question, and
+  KOLONİ's file tools open what Full auto never opens (key folders, CLIs' logins, browser profiles) - but never
+  KOLONİ's own data and records. Nothing changes until you pick it: every chat stays at Full auto. A provider may
+  start chats on its models at it (Models page). It holds for an answer you start: one an agent's report wakes, or an
+  agent that works on after its answer, goes at Full auto. It is not offered while KOLONİ runs as administrator (root), and
+  a chat KOLONİ or a request from elsewhere opens starts at Full auto ([Full access](../use/permissions.md#full-access)).
+- **No command changes KOLONİ's own code or reaches its skills store or its address, at either level** (its port on
+  `127.0.0.1`, `localhost`, this machine's name): the row says "Not run: …". A plain read of the code and the rest of
+  the runtime folder (KOLONİ's log, attachments, working copies) are no such thing; that folder itself taken whole
+  (`cp -r`, `rm -rf`) is refused at Full access, and the judge's at Full auto. If agents of yours change KOLONİ's
+  own checkout or call its API, that ends here ([What never runs](../use/permissions.md#what-never-runs)).
 
 **Before you upgrade, write down which of your projects run their commands in Docker.** After the upgrade
 nothing in KOLONİ says which they were. In 0.2.0 such a project shows a `docker` tag beside the folder button,
@@ -191,7 +202,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 - **KOLONİ runs no test of a candidate's.** `/candidates` and `/evolve` in a chat no longer run the project's
   tests in each candidate's copy: a candidate whose change breaks a test is no longer out of KOLONİ's order for it,
   and "tests passed" no longer ranks one above another. The order goes by the score and the smaller
-  change; what each candidate ran is in its report, with KOLONİ's record of its commands under it (The pick).
+  change; what each candidate ran is in its report, with KOLONİ's record of its commands under it.
   What a candidate changed in the tests, in what steers them or in what the measure runs is said beside it
   by file name and no longer puts it behind another or holds its score back: `/evolve`'s best is the highest
   score, and the Orchestrator judges whether that score was earned ([KOLONİ's
@@ -285,7 +296,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   counted only where it is paid per token: Settings › How agents work › More › **Advisor asks in one answer, where it
   is paid per token** (3) ([What stops an agent](../agents/step-limits.md)).
 - **Every role's tiles are yours.** The Coder, Tester, Reviewer, Debugger and Security reviewer have no greyed tiles
-  and can be switched off (the Orchestrator and the Planner stay on); the roles API no longer serves `locked_tools`.
+  and can be switched off (only the Orchestrator stays on); the roles API no longer serves `locked_tools`.
   A role you switched off opens only where words you typed name it - its name in text you pasted no longer opens it
   ([Roles](../agents/roles.md#a-roles-panel)).
 - **The Chats page lists the open project's chats**, with **Now this project** over them; **Projects** › **All

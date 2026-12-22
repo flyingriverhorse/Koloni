@@ -1,8 +1,8 @@
 # Settings
 
 The Settings page holds what you set for KOLONİ as a whole: one list of sections, the same in every project and every
-chat, a chat with no folder too (0.1.11). A chat keeps only its own **Plan first** and model, under the message box
-(since 0.2.1 there is one permission level, **Full auto**) - a new chat starts with those of [A new chat starts with](#a-new-chat-starts-with) - and its own
+chat, a chat with no folder too (0.1.11). A chat keeps only its own permission level (**Full auto** or
+**Full access**), **Plan first** and model, under the message box - a new chat starts with those of [A new chat starts with](#a-new-chat-starts-with) - and its own
 folders and page scripts where they are used ([below](#this-chat)). What truly belongs to one project - the
 secret variables its commands see, its map, tests and git, the folders a new chat in it starts with - is on its own [Project page](use/project-page.md), a window over the chat that ⚙ beside the folder button opens.
 
@@ -38,7 +38,8 @@ its sections, always in this order (**When the work is done** is gone since 0.2.
 | **Voice** | This browser's: how answers are read aloud and dictation. |
 | **Your data** | Export, Restore, what KOLONİ's data takes, kept copies, the places no agent opens. |
 
-The page says it at its top: "The same in every project and chat. A chat keeps only its own Plan first and model." What
+The page says it at its top: "The same in every project and chat. A chat keeps only its own permission
+level, Plan first and model." What
 you type in one section is kept while you look at another.
 
 What belongs to one project is on its [Project page](use/project-page.md), a window over whatever is shown: ⚙ beside
@@ -102,8 +103,8 @@ says them too, "Under More: …"). It stays open, and says so, while one of them
 ## Saving
 
 A section's **Save** is in a bar at its foot, there only while something in the section is changed. The bar says
-what, in a status line a screen reader reads out: "2 changes not saved: When you're away, Opening a
-sub-agent" - or that a value cannot be saved yet, with **Save** off until it is fixed. After saving, the bar goes,
+what, in a status line a screen reader reads out: "2 changes not saved: When you're away, Longest
+command (minutes)" - or that a value cannot be saved yet, with **Save** off until it is fixed. After saving, the bar goes,
 "Saved" stays in that line, and the focus goes to it. Enter in a field saves only where something changed and can be
 saved.
 
@@ -146,7 +147,7 @@ folders a new chat in a project starts with are on its [Project page](use/projec
 ### A new chat starts with
 
 What every chat you start begins with (0.1.11). Under its heading: "Only chats you start from now on. A chat made
-before keeps its own Plan first and model - change those under its message box." A chat then keeps its own:
+before keeps its own level, Plan first and model - change those under its message box." A chat then keeps its own:
 change them under the message box ([Chat and canvas](use/chat-and-canvas.md)), and that changes only that chat. Chats made before keep theirs (one that was at Ask before changes, gone in 0.2.0, or at
 Auto-edit files, gone in 0.2.1, is at Full auto now); changing a
 row here changes no chat that is already there. Until you change them, a new chat starts as it always did. Before
@@ -155,7 +156,7 @@ pick, at once ([Permissions](use/permissions.md)).
 
 | Setting | What it does |
 |---|---|
-| **Permission level** | No row since 0.2.1: there is one level, **Full auto** - see [Permissions](use/permissions.md). Every new chat starts at it - one KOLONİ opens itself (**Plan it in a chat**) and one asked for by a request that does not come from KOLONİ's own page too. |
+| **Permission level** | **Full auto** (the default) or **Full access** (0.2.1: no judge, no card, no push question - the first time with a one-time confirm; not offered while KOLONİ runs as administrator, root) - see [Permissions](use/permissions.md#full-access). A provider's own level (Models page › **A chat on its models starts at**) goes first for a chat on its model. A chat KOLONİ opens itself (**Plan it in a chat**) and one asked for by a request that does not come from KOLONİ's own page start at Full auto whatever this says. |
 | **Plan first** | Off by default. On: each new message of a new chat gets a [plan](use/plan-first.md) to approve before anything changes. A chat with no folder keeps the switch, and plans once it is moved into a folder. |
 | **Model** | **Models page's first (now: …)** (the default): the first provider on the Models page, and the model it runs on. Or one of each switched-on provider's models. A choice that cannot be used now - its provider deleted or switched off, that model switched off on the Models page, or a model its provider does not run with (with **Never run a model that is not on this list**, one not on its list; an Anthropic provider with no model named) - stays chosen and says so, and a new chat starts on the Models page's first. |
 
@@ -184,12 +185,12 @@ away** and **More**. What runs without asking is on the [Project page](use/proje
 
 ![Settings at When you're asked: the head "The same in every project and chat. A chat keeps only its own Plan first and model.", the sections on the left, and on the right its sentence, then under Commands Full auto's judge (on) and the Judge model, Fast tier's first; under While you're away When you're away (The Orchestrator decides what can be undone, after 5 min); then More, open, with Longest command (minutes), Hide secret files from commands and Planted test key (canary)](images/settings-project.png)
 
-*Settings at **When you're asked**; **Runs without asking** is on the [Project page](use/project-page.md#runs-without-asking).*
+*Settings at **When you're asked** (the picture is from before Full access: the head names the permission level too now); **Runs without asking** is on the [Project page](use/project-page.md#runs-without-asking).*
 
 | Setting | What it does |
 |---|---|
 | **Full auto's judge** | On by default. At **Full auto** - whether you are there or not: an answer, an agent that works on after it, an answer its report wakes, a To-do task's work - a command that is no read nor ordinary work (tests, compilers and checkers, local git, your own test command unless it runs a program an agent wrote) is first sent to a small model, your **Judge model** (below), with your words and what KOLONİ found on its own look - a path outside the project, a file named like a secret, a line it cannot read, a file that steers later answers ([which](use/permissions.md#what-the-judge-decides-in-place-of-the-list)); since 0.1.12 an agent's read outside the project with a file tool too ([which](use/permissions.md#a-read-outside-the-project)). No command waits on a card (0.2.1): one it finds risky does not run - its agent is told a general reason and goes on, its row says why, and you [ask again](use/permissions.md#not-done-this-turn) in your own words to have it run. Where it cannot look - no model to ask, no answer in time or none it can read, every judge's provider out of room, the work past its token limit - the command runs on its agent's own reading, its row says so, and one line in the chat and one row under Decided for you count such commands. A few things never run, judge on or off ([which](use/permissions.md#what-never-runs)). It is asked even where its provider's window reads full; only where its provider refuses it for want of room is another Fast-tier model on another provider asked (two at most). One request of your Judge model for each such command. The same switch is in the level menu, under the levels. Off: commands run with no judge, as in a session with its checker off, and one that harms or that KOLONİ found a fact about says "not judged: Full auto's judge is off" on its row. See [Full auto's judge](use/permissions.md#full-autos-judge). |
-| **Judge model** | Under the judge's rows (The app › Agents before 0.1.11), saved as you change it: whom KOLONİ's judges ask, in every project - [Full auto's judge](use/permissions.md#full-autos-judge) and the push question ([one key](use/permissions.md#two-keys-for-a-push)). **Fast tier's first (now: …)**, the first model of your Fast tier that answers with no tools, unless you choose one of the models listed (of every tier, those that answer with no tools - a CLI with tools of its own among them, such as GitHub Copilot CLI run **Native**, asked with them off). A choice that cannot be asked now (its provider gone, closed to agents or down) stays chosen and says so; the Fast tier's first is asked meanwhile. With none to ask, each command Full auto's judge would look at waits for you on a card, and the chat says why. On a CLI each such command waits for it to start. A push at Full auto goes on your word as this model reads it, whichever model it is; with none to ask, it goes on the Orchestrator's own reading of your words, said on its record ([one key](use/permissions.md#two-keys-for-a-push)). |
+| **Judge model** | Under the judge's rows (The app › Agents before 0.1.11), saved as you change it: whom KOLONİ's judges ask, in every project - [Full auto's judge](use/permissions.md#full-autos-judge) and the push question ([one key](use/permissions.md#two-keys-for-a-push)). **Fast tier's first (now: …)**, the first model of your Fast tier that answers with no tools, unless you choose one of the models listed (of every tier, those that answer with no tools - a CLI with tools of its own among them, such as GitHub Copilot CLI run **Native**, asked with them off). A choice that cannot be asked now (its provider gone, closed to agents or down) stays chosen and says so; the Fast tier's first is asked meanwhile. With none to ask, each command Full auto's judge would look at runs on its agent's own reading, and its row says so. On a CLI each such command waits for it to start. A push at Full auto goes on your word as this model reads it, whichever model it is; with none to ask, it goes on the Orchestrator's own reading of your words, said on its record ([one key](use/permissions.md#two-keys-for-a-push)). |
 
 ### While you're away
 

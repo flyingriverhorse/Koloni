@@ -19,8 +19,10 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import func, literal_column, select
 
+from app import levels
 from app.agent.cards import _answer
-from app.agent.ctx import Ctx
+from app.agent.ctx import TERMINAL, Ctx
+from app.agent.full_access import users_own
 from app.agent.judge_mixin import unshown_secrets
 from app.agent.judge_room_mixin import JudgeRoomMixin
 from app.checked import ledger, proof
@@ -606,20 +608,26 @@ class RiskJudgeMixin(JudgeRoomMixin):
 
     async def _limited(
         self: "AgentRunner",
+        ctx: Ctx,
         command: str,
         cwd: str | None,
         urls: Sequence[str] = (),
         root: Path | None = None,
     ) -> dict | None:
         """A line one of KOLONİ's few code limits keeps from running (`command_facts.limit`: web off
-        on the Tools page, KOLONİ's own data folder, a change of `.koloni`, a stop of KOLONİ; and a
-        path that lands in `.koloni` through a link, `command_facts.lands_in_koloni`), as its
-        record (`not_run`); None for none. Never the judge's to lift.
+        on the Tools page, a reach of KOLONİ's own data or its port, a change of its code or of
+        `.koloni`, a stop of KOLONİ; and a path that lands in `.koloni` through a link,
+        `command_facts.lands_in_koloni`) - at Full access its runtime folder taken whole too
+        (`takes_root`: no judge is told there) -, as its record (`not_run`); None for none. Never
+        the judge's to lift.
         `root`: where it works (the project, or its copy). Off the event loop."""
         off, runtime = set(self._off()), self.settings.runtime_root
         why = await asyncio.to_thread(
-            command_facts.limit_at, command, cwd, off, urls, root, runtime
+            command_facts.limit_at, command, cwd, off, urls, root, runtime, self.settings.port
         )
+        if not why and self._full_access(ctx):
+            held = await asyncio.to_thread(command_facts.takes_root, command, cwd, root, runtime)
+            why = command_facts.KOLONI_DATA if held else ""
         return not_run(why) if why else None
 
     async def _risk_judged(
@@ -657,6 +665,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         False where `cwd` is no fact (a CLI's folder not known, or its model's word): no program is
         read, nothing is kept for its line."""
         pushes = push_judge.pushes(command) and self._push_judged_on(ctx)
+        # (a native CLI's own push is its own at Full access - the owner, 25 Dec: as any line)
+        pushes = pushes and not (cli and self._full_access(ctx))
         if pushes and (held := self._push_held(ctx, cli)):
             return self._push_refused(held)[1]
         if exempt:
@@ -721,6 +731,32 @@ class RiskJudgeMixin(JudgeRoomMixin):
             self._unasked_said(ctx.cid, ctx.run_id, why)
         said = UNLOOKED.format(why=why)
         return {**record, "verdict": "unasked", "why": said, "unjudged": why, "looked": False}
+
+    def _full_access(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether `ctx`'s turn goes at Full access (`app.levels`): its chat at that level, read
+        anew at each step (a level changed meanwhile counts), in an answer the user started and is
+        there for (`full_access.users_own`) and still at work - an agent that outlives it goes at
+        Full auto (`_answer_over`), as a To-do task's turn does (`_todo_turns`); never while
+        KOLONİ runs elevated."""
+        if ctx.run_id in self._todo_turns or ctx.run_id in self._answer_over:
+            return False
+        with self._factory() as session:
+            conversation = session.get(Conversation, ctx.cid)
+            run = session.get(Run, ctx.run_id)
+            if conversation is None or conversation.permission_mode != levels.FULL_ACCESS:
+                return False
+            own = run is not None and run.status not in TERMINAL and users_own(session, run)
+        return own and not levels.elevated()
+
+    def _not_judged(self: "AgentRunner", ctx: Ctx) -> str:
+        """Why no judge is asked in `ctx`'s turn now, said on the step's row ("" - one is): its
+        chat at Full access (`levels.NOT_JUDGED`), or Full auto's judge switched off in Settings
+        (`JUDGE_OFF`). The one reading of both for every judge but the push question's
+        (`_push_leave` reads the level alone: its switch never held a push)."""
+        if self._full_access(ctx):
+            return levels.NOT_JUDGED
+        with self._factory() as session:
+            return "" if app_settings(session).full_auto_judge else JUDGE_OFF
 
     def _watched(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether the user watches this turn: not a To-do task's - where the judge decides in
@@ -896,8 +932,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # (the secrets it sends as origin itself says what it holds - this repository's refs of it
         # are files any script may write: one it was not shown is asked again, shown it; the s3a
         # fix round, the sibling's finding (b))
-        if not asked.no and (
-            more := await asyncio.to_thread(unshown_secrets, again, asked.secrets)
+        if (
+            not asked.no
+            and asked.not_looked != levels.NOT_JUDGED  # (Full access: no question to ask again)
+            and (more := await asyncio.to_thread(unshown_secrets, again, asked.secrets))
         ):
             asked = await self._push_leave(ctx, {**again, "secrets": more})
             if asked.no:
@@ -1036,10 +1074,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
             conversation = session.get_one(Conversation, ctx.cid)
             if project_of(session, conversation) is None:
                 return None
-            if not app_settings(session).full_auto_judge:
-                # (R2 of the s3a fix round: the row says nothing was judged, and what KOLONİ saw)
-                off = {"kind": "risk", "verdict": "off", "why": JUDGE_OFF, "model": ""}
-                return {**off, "looked": False, **_facts_of(facts)} if must else None
+        if why := self._not_judged(ctx):  # (Settings' switch off, or the chat at Full access)
+            # (R2 of the s3a fix round: the row says nothing was judged, and what KOLONİ saw)
+            off = {"kind": "risk", "verdict": "off", "why": why, "model": ""}
+            return {**off, "looked": False, **_facts_of(facts)} if must else None
         read = command_facts.read_cut(command)
         links, led, pin = await asyncio.to_thread(
             _looked, "links", unread, ("", "", ""), self._risk_links, ctx, read, cwd, root, known

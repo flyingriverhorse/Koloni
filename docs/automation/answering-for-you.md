@@ -78,7 +78,8 @@ one line of KOLONİ's in the chat says so, in sight when the answer's steps fold
 Orchestrator's question in 5 minutes: "…" - it went on without your answer, deciding what can be undone itself; its
 answer says what it decided and what waits for you." What it decided is under **Decided for you** (below) as its own
 notes, with **OK** and **Change**. The card closes as the minutes end, also where the Orchestrator then waits for a
-place among the agents at work; an answer you send to the closed card is not taken: tell the Orchestrator in a
+place among the agents at work; in a [Full access](../use/permissions.md#full-access)
+chat the rest of that answer goes at Full auto; an answer you send to the closed card is not taken: tell the Orchestrator in a
 message - words you were typing on it as it closed move into the message box, after what is there. The same question
 asked again reads the same words at once, with no new card - until you write into that answer (a message sent into
 it): then it is a card again. A sub-agent's question it passed on to you comes back the

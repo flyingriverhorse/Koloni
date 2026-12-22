@@ -119,6 +119,15 @@ def no_secret_variable_of_this_machine(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def not_elevated(monkeypatch):
+    """KOLONİ is not taken to run as administrator (root) in a test: CI's Linux may run as root,
+    which refuses Full access (`app.levels.elevated`). A test of that sets it."""
+    from app import levels
+
+    monkeypatch.setattr(levels, "elevated", lambda: False)
+
+
+@pytest.fixture(autouse=True)
 def user_data_of_the_test(tmp_path, monkeypatch):
     """Where working copies go when the runtime root is inside a repository: a folder of
     the test's, never this machine's per-user data folder."""

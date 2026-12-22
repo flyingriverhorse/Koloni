@@ -32,7 +32,7 @@ ONE_EACH = {
     "search_agy": True,
     "notify_desktop": True,
     # (slice 4: the model's two are tried with a provider, which a test makes: test_new_chat_start)
-    "new_chat_mode": "full_auto",
+    "new_chat_mode": "full_access",
     "new_chat_plan_first": True,
 }
 # Slice 2's (How agents work, When you're asked): slice 3's are the rest of ONE_EACH.
@@ -95,6 +95,7 @@ def test_a_new_app_has_a_projects_defaults(client):
         "new_chat_plan_first": False,
         "new_chat_provider_id": None,
         "new_chat_model_id": None,
+        "elevated": False,
     }
 
 

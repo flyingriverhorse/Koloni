@@ -2626,7 +2626,7 @@ class AgentRunner(
         in_copy = ws.root != Path(ctx.folder).resolve()
         owner = ctx.agent_id if in_copy else None
         context = self._command_context(ctx, command, ".", owner, bool(ws.links), ws.root)
-        judged = await self._limited(command, ".", root=ws.root) or await self._risk_judged(
+        judged = await self._limited(ctx, command, ".", root=ws.root) or await self._risk_judged(
             ctx, command, ".", ws.root, context, exempt=False
         )
         if judged is not None and judged["verdict"] == "refuse":
@@ -3214,7 +3214,12 @@ class AgentRunner(
         judged = (
             None
             if unasked
-            else await self._limited(planned.command, planned.cwd_rel, root=place or ws.root)
+            else await self._limited(
+                ctx,
+                self._limits_read(request.name, planned.command),
+                planned.cwd_rel,
+                root=place or ws.root,
+            )
         )
         if judged is None:
             judged = await self._risk_judged(
@@ -3747,7 +3752,9 @@ class AgentRunner(
             # shortcut: a CLI's own Read and Grep (Claude Code's, Copilot's) are held by the
             # file's name only, and Codex's own reads not at all; gate them by what a file
             # holds if a key is seen to pass there.
-            if ws.granted is not None:
+            # (Full access: so too a read outside the project - `never`'s `wide` opens them)
+            outside = ws.wide and not ws.is_own(ws.resolve(str(args.get("path") or ".")))
+            if ws.granted is not None or outside and name == "read_file":
                 shown = OutputMask(()).hide(shown)
             elif name == "search":
                 shown = hide_keys(shown)

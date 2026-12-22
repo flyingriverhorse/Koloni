@@ -70,7 +70,8 @@ judged until you trust it". Since 0.2.1 no call waits for you on a card: every c
 judge first, told "the user has not trusted this server yet", whatever the tool's mark - and a start of a server
 whose program is a file in a folder agents write in, not as you last started it from this page, is told so in the
 same question ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). The judge is never shown the server's own words for a tool. Its fine trusts nothing:
-**Trust this server**, and a start from this page, stay yours.
+**Trust this server**, and a start from this page, stay yours. (In a [Full
+access](../use/permissions.md#full-access) chat no judge looks: every call runs, its row says so.)
 
 After its tools are read, **Trust this server** on its card's head trusts it - the card can be closed.
 What is trusted is the tools you read: before the first reading, or after another command or other

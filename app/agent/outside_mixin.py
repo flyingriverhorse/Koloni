@@ -17,11 +17,11 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
+from app import levels
 from app.agent.cards import _handed, _shows_a_key, folders_of, within
 from app.agent.ctx import NO_FOLDER, Ctx, _NobodyToAsk
 from app.agent.risk_judge_mixin import (
     FAILED,
-    JUDGE_OFF,
     NO_REASON,
     UNLOOKED,
     WORDS_MOVED_RISK,
@@ -65,6 +65,7 @@ from app.toolbox.tools import (
 from app.workspace import (
     LINKED_ELSEWHERE,
     MAX_READ_BYTES,
+    OWN_RECORD,
     SECRET_CARD,
     CliHome,
     Outside,
@@ -689,13 +690,16 @@ class OutsideMixin:
         `k-yol-kartsiz`: no card): a path outside (`_outside_judged`), a file of a CLI's settings
         for the whole computer (`CliHome`), a change in a folder to read in only
         (`_read_only_held`), a secret file in the project or one read_file would show a key in.
-        What KOLONİ never opens is refused by the tool itself, nobody asked. A command's folder is
+        What KOLONİ never opens is refused by the tool itself, nobody asked - in a Full access
+        chat only KOLONİ's own places (`never`'s `wide`, `_kolonis_record`). A command's folder is
         told to its own judge (`_noted_for`)."""
         # A change - a command too - goes unjudged only into a folder to write in.
         changes = name in WRITE_TOOLS or name == "run_command"
         owned = self._copy_owner(ctx) and name in WRITE_TOOLS
         listed = [] if owned else self._also_in(ctx, write=changes)
-        ws = Workspace(ws.root, ws.links, listed, judged=name != "run_command")
+        # (a Full access chat's opens what Full auto never opens but KOLONİ's own: `never`'s `wide`)
+        wide = self._full_access(ctx)
+        ws = Workspace(ws.root, ws.links, listed, judged=name != "run_command", wide=wide)
         path = args.get("cwd" if name == "run_command" else "path") or "."
         try:
             target = ws.resolve(path)
@@ -747,7 +751,7 @@ class OutsideMixin:
                 shown = self._tool_shown(ctx, name, path, args)
                 await self._judged(ctx, call_id, name, shown, [fact], args=args)
             return ws
-        self._not_the_store(path, folder)
+        self._not_the_store(path, folder, wide=ws.wide)
         if Workspace(ctx.folder).is_own(folder):
             return await self._outside_own(ctx, call_id, ws, name, path)
         return await self._outside_judged(ctx, call_id, ws, (name, path, args), folder, real)
@@ -845,7 +849,7 @@ class OutsideMixin:
         name, path, args = asked
         if name == "run_command":  # (0.2.1: no command card - its judge is told where it runs)
             self._noted_for(call_id, CWD_ELSEWHERE, real)
-            return Workspace(ws.root, ws.links, [*ws.also, folder])
+            return Workspace(ws.root, ws.links, [*ws.also, folder], wide=ws.wide)
         project = Path(ctx.folder)
         if name in WRITE_TOOLS:
             if ".koloni" in standing_names(real.parts):  # (K2, before any judge: `_write`'s too)
@@ -856,8 +860,11 @@ class OutsideMixin:
             facts += await asyncio.to_thread(self._write_place_facts, project, real)
             shown = self._tool_shown(ctx, name, path, args, real)
             await self._judged(ctx, call_id, name, shown, facts, args=args)
-            return Workspace(ws.root, ws.links, [*ws.also, folder], judged=True)
-        kind = await asyncio.to_thread(self._outside_kind, project, ws, name, path, real)
+            return Workspace(ws.root, ws.links, [*ws.also, folder], judged=True, wide=ws.wide)
+        # (Full access: no judge to tell the place's kind - what its tool cannot read, it says)
+        kind = "plain"
+        if not ws.wide:
+            kind = await asyncio.to_thread(self._outside_kind, project, ws, name, path, real)
         if outside_read.decide(name, kind) != "judge":
             raise ToolError(await asyncio.to_thread(self._not_read, real, kind))
         read, facts = self._read_shown(ctx, name, path, args, real, kind)
@@ -871,7 +878,7 @@ class OutsideMixin:
             lambda: (self._outside_kind(project, ws, name, path, real), _leads_to(ws, path)),
             args,
         )
-        return Workspace(ws.root, ws.links, [*ws.also, real], judged=True)
+        return Workspace(ws.root, ws.links, [*ws.also, real], judged=True, wide=ws.wide)
 
     def _write_place_facts(self: "AgentRunner", project: Path, real: Path) -> list[tuple[str, str]]:
         """What a write outside is told of its place, as a read there is (`place_facts`: the
@@ -944,8 +951,9 @@ class OutsideMixin:
         `risk_judge.REFUSED`) - the user asks again in their own words; where it could not look
         (no model, the turn past its token limit, a failed, late or unread answer, every judge out
         of room, KOLONİ's own failure) it runs, kept as such (`UNLOOKED`); the judge switched off,
-        it runs; the user's words, or the place (`look`, called before the judge and after), not
-        what the judge was shown once it answered - not run, "run it again" (K4). What KOLONİ saw
+        or the chat at Full access (`_not_judged`: then on Decided for you as such too), it runs;
+        the user's words, or the place (`look`, called before the judge and after), not what the
+        judge was shown once it answered - not run, "run it again" (K4). What KOLONİ saw
         goes on the call's row (`ToolCall.why_asked`). A code limit is the caller's, before this.
         A To-do task's turn is judged as any (S3a). `args`: the call's whole arguments - the
         judge's answer is kept by them, never by what it was shown of them (cut), and its words
@@ -958,10 +966,10 @@ class OutsideMixin:
         if not reads and name in (*READ_TOOLS, *WRITE_TOOLS):
             shown, more = _shown_texts(shown, args, any(one[0] == "secret" for one in facts))
             facts = [*facts, *more]
-        with self._factory() as session:
-            off = not app_settings(session).full_auto_judge
-        if off:
-            self._said_on_row(ctx, call_id, facts, JUDGE_OFF)
+        if off := self._not_judged(ctx):  # (Settings' switch off, or the chat at Full access)
+            if off == levels.NOT_JUDGED:  # (on Decided for you as it ran: `decisions._reads`)
+                self._judged_row(ctx, call_id, name, where, shown, {"why": off, "model": ""})
+            self._said_on_row(ctx, call_id, facts, off)
             return
         row, total, capped = self._turn_refusals(ctx)
         if capped:  # (the answer's limit of refusals, commands' and steps' alike: refused unasked)
@@ -1170,13 +1178,32 @@ class OutsideMixin:
                 return Path(folder)
         return None
 
-    def _not_the_store(self: "AgentRunner", path: str, folder: Path, holds: bool = True) -> None:
+    def _not_the_store(
+        self: "AgentRunner", path: str, folder: Path, holds: bool = True, wide: bool = False
+    ) -> None:
         """The skills' store is never opened, nobody asked: as `never` has it for the app's
         own runtime folder, here also where a test's settings put it. Not `holds`: a folder
-        for a list may hold it, as it may hold any place never opened (`listed_folder`)."""
+        for a list may hold it, as it may hold any place never opened (`listed_folder`) - nor at
+        Full access (`wide`), where a list or search of a folder above it passes KOLONİ's own
+        places by (`Workspace._walk`), and only a place KOLONİ keeps is refused."""
         store = (self.settings.runtime_root / "skills").resolve()
-        if folder.is_relative_to(store) or holds and store.is_relative_to(folder):
+        if folder.is_relative_to(store) or holds and not wide and store.is_relative_to(folder):
             raise ToolError(f"{path!r} is never opened: it holds KOLONİ's own store of skills")
+        if wide and (why := self._kolonis_record(path, folder)):  # (Full access: `never`'s `wide`)
+            raise ToolError(why)
+
+    def _kolonis_record(self: "AgentRunner", path: str, folder: Path) -> str:
+        """Why a place KOLONİ keeps is never opened, "" elsewhere - at Full access, where no judge
+        is told the place is KOLONİ's: its runtime as this app runs (`never` holds the one it finds
+        in the environment, not this app's - a test's), and `outside_read.kolonis` - another
+        project's `.koloni` (its agents' browser profiles), its working copies in the user's data
+        folder (S2 of the Full access review)."""
+        runtime = self.settings.runtime_root.resolve()
+        if folder == runtime or folder.is_relative_to(runtime):
+            return f"{path!r} is never opened: {OWN_RECORD}"
+        if outside_read.kolonis(folder, runtime):
+            return f"{path!r} is never opened at Full access: {outside_read.PLACE['koloni']}"
+        return ""
 
     async def _ask_outside(
         self: "AgentRunner",
@@ -1192,7 +1219,11 @@ class OutsideMixin:
         the call is `pending` until they say. "folder" puts `folder` on the conversation's list for
         `access` - only one that is there (a new folder is allowed once: what it would hold is not
         known yet). No `folder`: any yes is for this one call, of a secret file. Their word ("once"
-        or "folder"); _NobodyToAsk where the user says no."""
+        or "folder"); _NobodyToAsk where the user says no. In a Full access chat no card: "once",
+        its row saying so (`levels.NOT_JUDGED`)."""
+        if self._full_access(ctx):
+            self._set_call(ctx.cid, call_id, why_asked=levels.NOT_JUDGED)
+            return "once"
         why = SECRET_CARD if folder is None else None
         secret = folder is None
         future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
@@ -1253,7 +1284,8 @@ class OutsideMixin:
         named = Path(os.path.abspath(path))
         # A root nothing named is in (it is never made): every path is judged as outside.
         root = self.settings.runtime_root / "no-folder"
-        ws = Workspace(root, also=[named if name == "list_dir" else named.parent], judged=True)
+        also, wide = [named if name == "list_dir" else named.parent], self._full_access(ctx)
+        ws = Workspace(root, also=also, judged=True, wide=wide)
         facts = [("place", outside_read.NO_FOLDER)]
         try:
             target = ws.resolve(path)
@@ -1265,14 +1297,14 @@ class OutsideMixin:
             ws = Workspace(ws.root, also=ws.also, granted=target, judged=True)
         except WorkspaceError as exc:  # (a link that leads elsewhere too: named as it is)
             raise ToolError(str(exc)) from None
-        if ws.is_own(target):  # (in the root: only through a link somebody made there)
+        if ws.is_own(target) or wide and self._kolonis_record(path, target):  # (a link there too)
             raise ToolError(f"{path!r} is never opened: it is in KOLONİ's own runtime")
         if target.is_file() and has_other_names(target):
             raise ToolError(f"{path!r} is not read: {LINKED_ELSEWHERE}")
         cli = ws.granted is not None  # (a CLI's settings: its own fact, no place's kind)
 
         def look() -> tuple[str, Path]:
-            kind = "plain" if cli else self._outside_kind(root, ws, name, path, target)
+            kind = "plain" if cli or wide else self._outside_kind(root, ws, name, path, target)
             return kind, ws.resolve(path)
 
         kind = (await asyncio.to_thread(look))[0]

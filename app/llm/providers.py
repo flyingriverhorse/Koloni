@@ -11,8 +11,10 @@ from typing import Literal
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
+from app import levels
 from app.config import Settings, is_local
 from app.db.models import Conversation, OwnRequest, Provider, Role
+from app.levels import ELEVATED, FULL_ACCESS
 from app.llm import own_models
 from app.llm.copilot_offers import FUSION, fusion_routing
 from app.llm.limits import CLI_HOMES, Limits, account, cli_home
@@ -173,7 +175,27 @@ def works_with_own_tools(provider: Provider) -> bool:
     return (provider.kind, mode_of(provider)) in OWN_TOOLS
 
 
+def start_level(provider: Provider | None) -> str | None:
+    """The level a chat the user opens from the page on this provider's model starts at - its
+    own "level" (0.2.1, Full access; read once, as the chat is made: `conversations._made`) -
+    None: Settings' "A new chat starts with" says."""
+    return (provider.options or {}).get("level") if provider is not None else None
+
+
 def check_options(kind: str, options: dict | None, has_server: bool) -> dict | None:
+    """`_kind_options`, and every kind's "level" (`start_level`): "full_access" kept, Full auto
+    - the default - not. ValueError says what is wrong (Full access while KOLONİ runs elevated)."""
+    told = dict(options or {})
+    level = told.pop("level", None)
+    if level not in (None, "full_auto", FULL_ACCESS):
+        raise ValueError("level is full_auto or full_access")
+    if level == FULL_ACCESS and levels.elevated():
+        raise ValueError(ELEVATED)
+    checked = _kind_options(kind, told or None, has_server)
+    return {**(checked or {}), "level": level} if level == FULL_ACCESS else checked
+
+
+def _kind_options(kind: str, options: dict | None, has_server: bool) -> dict | None:
     """A provider's own settings, complete and checked, or None where it has none.
     ValueError says what is wrong. Copilot has some: how its own model server is spoken to
     (`provider_type`, `max_prompt_tokens`, `max_output_tokens`, `offline`). Anthropic has one: the

@@ -55,8 +55,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 
 1. **Add a provider** on the Models page: a CLI you are signed in to, your llama.cpp server, or an
    API key. Each role can run on a different one; a role on Copilot can take `fusion`.
-2. **Open a folder** and write what you want. Agents work at **Full auto**;
-   **Plan first** adds a plan to approve before anything moves.
+2. **Open a folder** and write what you want. Agents work at **Full auto** (or, in a chat
+   you pick it for, at **Full access**: no judge, no card); **Plan first** adds a plan to approve before anything moves.
 3. **The Orchestrator works or delegates.** 31 built-in roles (Coder, Reviewer, Tester, Researcher,
    UI designer, Security reviewer, …) and your own, in one list: it opens the ones it judges the work
    needs, and one you switch off only when you name it. Want an order - a spec, then the build, then a

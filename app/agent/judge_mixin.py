@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import literal_column, or_, select
 
-from app import git, judge
+from app import git, judge, levels
 from app.agent import push_words
 from app.agent.cards import _answer
 from app.agent.chain import chain_of
@@ -280,7 +280,17 @@ class JudgeMixin:
         branch than the one open (`NOT_LOOKED_OTHER`); an ordinary push of the branch open or a
         pull request goes on the Orchestrator's own reading. A no of the judge's is not kept
         for the rest of the answer: the refusal tells the Orchestrator not to try that push again
-        another way (`push_judge.PUSH_NO`), as a Claude Code session is told, not held."""
+        another way (`push_judge.PUSH_NO`), as a Claude Code session is told, not held. In a
+        Full access chat no question at all (`levels.NOT_JUDGED`, its record's `unjudged`): it goes,
+        what it sends looked at as at Full auto (`_push_takes`: a known secret, the pin)."""
+        if self._full_access(ctx):  # (its record as with no judge model: the names, git's facts)
+            asked = Asked(not_looked=levels.NOT_JUDGED)
+            asked = asked._replace(secrets=tuple(await _secrets_of(push, refused=False)))
+            try:
+                facts = None if push.get("pr") else await self._unjudged_facts(ctx, push)
+            except git.Refused:  # (a fact git does not say: none - nothing is held on it here)
+                facts = None
+            return asked._replace(facts=facts or None)
         asked = await self._push_look(ctx, push)
         if asked.not_looked == NO_JUDGE:  # (no question: the names for its record alone)
             asked = asked._replace(secrets=tuple(await _secrets_of(push, refused=False)))

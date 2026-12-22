@@ -862,15 +862,21 @@ class NativeMixin:
         one the user allows on the card, as for KOLONİ's own tools - else why not, for
         the CLI. What KOLONİ never opens is refused, nobody asked. A change in a folder
         to read in only is asked about, as for KOLONİ's own tools."""
-        also = self._also_in(ctx, write=name in WRITE_TOOLS)
-        try:
-            real = Workspace(ctx.folder, also=also).resolve(str(opened(str(target))))
+        also, wide = self._also_in(ctx, write=name in WRITE_TOOLS), self._full_access(ctx)
+        try:  # (Full access: what Full auto never opens but KOLONİ's own - `never`'s `wide`)
+            real = Workspace(ctx.folder, also=also, wide=wide).resolve(
+                str(opened(str(target), wide=wide))
+            )
             over = self._read_only_over(ctx, real) if name in WRITE_TOOLS else None
             if over is None:
                 return None
             folder = real.parent  # in a folder to read in only that a folder to write in holds
         except Outside as exc:
             folder = exc.folder
+            if wide and (why := self._kolonis_record(named, folder)):
+                said = f"error: {why}"
+                self._note(ctx, transcript, name, {"path": named}, "failed", said, parent=under)
+                return why
         except (WorkspaceError, OSError) as exc:
             self._note(
                 ctx, transcript, name, {"path": named}, "failed", f"error: {exc}", parent=under

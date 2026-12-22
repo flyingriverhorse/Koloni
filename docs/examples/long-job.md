@@ -6,7 +6,7 @@ back" and its git tool reverts it.
 
 ## Before you go
 
-1. Open a chat with the project's folder. It is at **Full auto**, the one level: the agents run what
+1. Open a chat with the project's folder. It is at **Full auto**, the default level: the agents run what
    Full auto's judge finds fine, and what it refuses the answer says - no command
    stops an agent on a card. If the Orchestrator may ask you something, Settings › When you're asked ›
    **When you're away** says whether its question waits for you or it decides what can be undone after
