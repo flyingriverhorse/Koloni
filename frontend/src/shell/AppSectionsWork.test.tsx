@@ -2,8 +2,10 @@
 // work is done too - gone in 0.2.0; How agents work and When you’re asked: AppSections.test.tsx).
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { act } from 'react'
 import { expect, test, vi } from 'vitest'
-import { showExperimental } from '../test-fixtures'
+import type { Provider } from '../api/types'
+import { useApp } from '../state/store'
 import { renderApp } from './appHarness'
 
 // (0.1.11: where commands run, the project map, its tests and git, what a new chat starts with, whose memory recall
@@ -68,12 +70,18 @@ test('where a search goes is set here, and only what was changed is sent', async
 
 test('agy searches only where the box is ticked, which says why it is a risk; it is sent only when changed', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  // (0.1.8: agy is experimental - offered with experimental CLIs shown, or where already ticked.)
+  // (Offered where there is an agy provider, or where already ticked.)
   const hidden = renderApp(onSave)
   await choose(/^Memory and web/)
   expect(screen.queryByLabelText(/^Let agy search too/)).not.toBeInTheDocument()
   hidden.unmount()
-  showExperimental()
+  act(() =>
+    useApp.setState({
+      providers: [
+        { id: 'a', name: 'agy', kind: 'agy_cli', default_model: 'gemini', models: [] } as unknown as Provider,
+      ],
+    }),
+  )
   const { unmount } = renderApp(onSave)
   await choose(/^Memory and web/)
   const box = await screen.findByLabelText(/^Let agy search too/)
@@ -86,6 +94,7 @@ test('agy searches only where the box is ticked, which says why it is a risk; it
   await userEvent.click(box)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenCalledWith({ search_agy: true })
+  act(() => useApp.setState({ providers: [] }))
   unmount()
   onSave.mockClear()
   renderApp(onSave, { search_agy: true })

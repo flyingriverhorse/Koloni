@@ -270,7 +270,7 @@ export function ProviderCard({
         <span className="provider-card-kind">
           {paid}
           {isDefault && ' · default'}
-          {/* Offered only with experimental features shown; one in use runs as before, tagged. */}
+          {/* agy, and Copilot run Native. */}
           {isExperimental(provider.kind, provider.mode) && <span className="tag">Experimental</span>}
         </span>
         <span className={look === 'bad' && !off ? 'provider-card-state' : 'provider-card-status'}>

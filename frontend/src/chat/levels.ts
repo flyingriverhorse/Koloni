@@ -2,19 +2,19 @@ import type { AppSettings, Conversation, PermissionMode, Provider } from '../api
 
 /** Each permission level: its name, its short name on the comb's button, what it does in a line, and its comb's cells (0.1.5;
  *  0.2.1: Auto-edit files is gone, Full access above Full auto - its cells are its rank, `firstChat.refreshed`). */
-export const LEVELS: Record<PermissionMode, { name: string; short: string; says: string; cells: 2 | 3 }> = {
+export const LEVELS: Record<PermissionMode, { name: string; short: string; says: string; cells: 1 | 2 }> = {
   full_auto: {
     name: 'Full auto',
     short: 'Full auto',
     // (0.2.1: no command card - the judge's "risky" is refused; the user asks for it again in words.)
     says: 'Changes and commands run; a command the judge finds risky is not run - ask again in your own words to have it run',
-    cells: 2,
+    cells: 1,
   },
   full_access: {
     name: 'Full access',
     short: 'Full access',
     says: 'No judge, no card, no push question in this chat: its agents do what your account can. KOLONİ’s own data and records are still kept from them',
-    cells: 3,
+    cells: 2,
   },
 }
 
@@ -82,13 +82,15 @@ export type Start = Pick<Conversation, 'plan_first' | 'provider_id' | 'model_id'
 
 /**
  * The level a chat the user opens from this page on `providerId`'s model starts at (null: the Models page's first), as the
- * server makes it (`conversations._made`): that provider's own level (kept in its options - CLI plan §5a),
- * else Settings' - never Full access where KOLONİ runs elevated. Null: Settings not read, not known.
+ * server makes it (`conversations._made`): that provider's own level while it runs Native (kept in its
+ * options - CLI plan §5a), else Settings' - never Full access where KOLONİ runs elevated. Null: Settings not read, not known.
  */
 export function startLevel(app: AppSettings | null, providers: Provider[], providerId: string | null) {
   if (!app) return null
-  const provider = providerId ? providers.find(p => p.id === providerId) : providers[0]
-  const own = (provider?.options as { level?: PermissionMode } | null | undefined)?.level
+  // (one switched off or gone is none to the server: the Models page's first, `conversations._made`)
+  const provider = providers.find(p => p.id === providerId && p.enabled !== false) ?? providers[0]
+  const own =
+    provider?.mode === 'native' ? (provider.options as { level?: PermissionMode } | null | undefined)?.level : null
   const level = own ?? app.new_chat_mode
   return level === 'full_access' && app.elevated ? 'full_auto' : level
 }

@@ -2,10 +2,10 @@
 
 What KOLONİ supports for each CLI. How to set one up is in [Set up a CLI](../models/setup-cli.md).
 
-| CLI | Command | How it runs (default first) | Native asks KOLONİ before | Plan read | Versions measured with KOLONİ |
+| CLI | Command | How it runs (default first; on your own model server a new one starts as a session) | Native asks KOLONİ before | Plan read | Versions measured with KOLONİ |
 |---|---|---|---|---|---|
-| Claude Code | `claude` | session, step, native | nothing since 0.2.1: [its own check](../use/permissions.md#claude-codes-own-check) decides. KOLONİ sees every tool first, records it and refuses its own limits | yes (one short request) | 2.1.310, 2.1.311, 2.1.312 |
-| Codex | `codex` | session, native | nothing at Full auto since 0.2.1: [its own sandbox and review](../use/permissions.md#codexs-own-check) decide, and KOLONİ records a step after it ran. At Full access, and where it only reads, its commands and patches (one its own allow rules cover, or a plain read it counts as safe, may run unasked), for KOLONİ's own limits alone | yes | 0.163.0, 0.164.0 |
+| Claude Code | `claude` | native, session, step | nothing since 0.2.1: [its own check](../use/permissions.md#claude-codes-own-check) decides. KOLONİ sees every tool first, records it and refuses its own limits | yes (one short request) | 2.1.310, 2.1.311, 2.1.312 |
+| Codex | `codex` | native, session | nothing at Full auto since 0.2.1: [its own sandbox and review](../use/permissions.md#codexs-own-check) decide, and KOLONİ records a step after it ran. At Full access, and where it only reads, its commands and patches (one its own allow rules cover, or a plain read it counts as safe, may run unasked), for KOLONİ's own limits alone | yes | 0.163.0, 0.164.0 |
 | GitHub Copilot CLI | `copilot` | session, native | every tool it uses, through KOLONİ's own hook (1.0.114 on); on the older protocol, each command, write and read | yes | 1.0.91, 1.0.103, 1.0.105, 1.0.114 |
 | agy ([experimental](../models/setup-cli.md#experimental-clis)) | `agy` | reads, native | every tool it uses | yes | 1.3.3, 1.4.7, 1.4.8 |
 

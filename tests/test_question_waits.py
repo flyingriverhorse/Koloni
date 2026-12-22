@@ -836,7 +836,9 @@ def test_a_read_its_cli_lets_go_of_while_the_judge_looks_is_closed_and_the_judge
             "models": [{"name": "quick", "tier": "fast"}],
         }
         assert client.post("/api/providers", json=fast, headers=OWN).status_code == 201
-        provider = client.post("/api/providers", json={"name": "Session", "kind": "claude_cli"})
+        provider = client.post(
+            "/api/providers", json={"name": "Session", "kind": "claude_cli", "mode": "session"}
+        )
         cid, run_id = session_start(client, project_dir, provider.json())
         until(client, cid, lambda s: looking, timeout=30)
         lets_go.touch()

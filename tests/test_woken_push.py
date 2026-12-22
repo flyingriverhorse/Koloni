@@ -345,7 +345,9 @@ def test_a_report_of_the_users_word_moves_nothing_in_a_fresh_cli_session(  # noq
         launcher=FAKE, timeout=30, env={"FAKE_CLI_PLAN": str(plan)}
     )
     made = client.post(
-        "/api/providers", json={"name": "Session", "kind": "claude_cli"}, headers=OWN
+        "/api/providers",
+        json={"name": "Session", "kind": "claude_cli", "mode": "session"},
+        headers=OWN,
     )
     assert made.status_code == 201, made.text
     local = next(

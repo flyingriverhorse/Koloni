@@ -54,6 +54,14 @@ def elevated(monkeypatch):
 # --- the gates --------------------------------------------------------------------------------
 
 
+def native_provider(client):
+    made = client.post(
+        "/api/providers", json={"name": "Native", "kind": "claude_cli", "mode": "native"}
+    )
+    assert made.status_code == 201, made.text
+    return made.json()
+
+
 def test_raising_a_chat_to_full_access_is_the_app_s_own_page_s_alone(make_client, project_dir):
     """Gate 1: a command an agent runs against the app's address says nothing of where it is
     from - it may lower a chat, never raise it."""
@@ -140,7 +148,7 @@ def test_a_providers_default_is_read_once_as_the_user_opens_a_chat_on_its_model(
     """CLI plan §5a: a provider's own Full access starts a chat the user opens from the page on its
     model (over Settings' Full auto); never one made from no page; the chat's own word after."""
     client, _ = make_client([])
-    provider = client.get("/api/providers").json()[0]
+    provider = native_provider(client)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     saved = client.patch(
         f"/api/providers/{provider['id']}", json={"options": {"level": FULL}}, headers=OWN
@@ -171,7 +179,7 @@ def test_a_providers_default_is_read_once_as_the_user_opens_a_chat_on_its_model(
 
 def test_a_providers_own_full_auto_goes_over_settings_full_access(make_client, project_dir):
     client, _ = make_client([])
-    provider = client.get("/api/providers").json()[0]
+    provider = native_provider(client)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     assert client.patch("/api/settings", json={"new_chat_mode": FULL}, headers=OWN).is_success
 
@@ -192,6 +200,34 @@ def test_a_providers_own_full_auto_goes_over_settings_full_access(make_client, p
         "/api/settings", json={"new_chat_mode": "full_auto"}, headers=OWN
     ).is_success
     assert starts() == "full_auto" and starts(FULL) == FULL
+    # ("Same as Settings": the kept level is removed)
+    row = f"/api/providers/{provider['id']}"
+    gone = client.patch(row, json={"options": {"level": None}}, headers=OWN)
+    assert gone.json()["options"] is None and starts() == "full_auto", gone.text
+
+
+@pytest.mark.parametrize("first", [True, False])
+def test_a_kept_level_counts_only_while_its_provider_runs_native(make_client, project_dir, first):
+    """A session's provider and an API model's: Settings' says; the level stays kept, and counts
+    again on Native."""
+    client, _ = make_client([])
+    provider = client.get("/api/providers").json()[0] if first else native_provider(client)
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    row = f"/api/providers/{provider['id']}"
+    changed = {"options": {"level": FULL}, **({} if first else {"mode": "session"})}
+    assert client.patch(row, json=changed, headers=OWN).is_success
+
+    def starts():
+        body = {"provider_id": provider["id"]}
+        url = f"/api/projects/{pid}/conversations"
+        return client.post(url, json=body, headers=OWN).json()["permission_mode"]
+
+    assert starts() == "full_auto"
+    saved = client.patch(row, json={"options": {}}, headers=OWN)
+    assert saved.json()["options"] == {"level": FULL}, saved.text
+    if not first:
+        assert client.patch(row, json={"mode": "native"}, headers=OWN).is_success
+        assert starts() == FULL
 
 
 def test_a_provider_at_full_access_is_still_saved_where_koloni_runs_elevated(

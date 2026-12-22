@@ -14,16 +14,24 @@ OWN_CHECK, NO_CHECK = "auto", "bypassPermissions"
 NO_WIDER = (OWN_CHECK, "default", "plan", "dontAsk")
 # ...and those that are wider: any other is one KOLONİ does not know (a newer Claude Code's).
 WIDER = (NO_CHECK, "acceptEdits")
+# Where to go when a CLI's own check is not there (the page's names): a new provider is Native,
+# so whoever reads this never chose it.
+AS_SESSION = (
+    'on the Models page open this provider, Connection, set "How it runs" to "One session per '
+    "agent, with KOLONİ's tools\" and save"
+)
+# ...and at Full auto, who looks there (a session at Full access has no judge).
+JUDGED = f"{AS_SESSION} (KOLONİ's judge looks then)"
 NOT_KNOWN = (
-    'Claude Code runs in the mode "{mode}", which KOLONİ does not know: run it as a session '
-    "(KOLONİ's judge), or use Full access"
+    'Claude Code runs in the mode "{mode}", which KOLONİ does not know: '
+    f"{JUDGED}; or use Full access in this chat"
 )
 # Why its turn is stopped where its init says it runs in another mode than asked.
 NOT_IN_MODE = {
-    OWN_CHECK: "Claude Code's own check is not available here: run it as a session (KOLONİ's "
-    "judge), or use Full access",
-    NO_CHECK: "Claude Code does not run at Full access here: run it as a session (KOLONİ's "
-    "judge), or use Full auto",
+    OWN_CHECK: f"Claude Code's own check is not available here: {JUDGED}; or use Full access "
+    "in this chat",
+    NO_CHECK: f"Claude Code does not run at Full access here: {AS_SESSION}; or use Full auto in "
+    "this chat",
 }
 # What it is told of a tool refused as its Full access is over and its own check did not turn on...
 FULL_ACCESS_OVER = (

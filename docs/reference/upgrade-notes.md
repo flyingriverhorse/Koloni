@@ -68,7 +68,7 @@ Code runs in its auto mode - a check by a model of Claude's, no wall -, in a Ful
 on a card before (a secret file, a path outside the project, a file that steers agents, its own settings) is its own
 check's to decide, and so is its own `git push`, which KOLONİ refused before. KOLONİ still records its tools and keeps
 its own data, a role's tools and the working copies. If you want KOLONİ's judge to look, set **How it runs** to
-**One session per agent**, the default. Where auto mode is not on offer (an older Claude Code, your plan, a model server
+**One session per agent**. Where auto mode is not on offer (an older Claude Code, your plan, a model server
 of your own), a native run stops and says so ([its own check](../use/permissions.md#claude-codes-own-check)).
 
 **Codex run Native is checked by its own sandbox and review now.** An agent on a Codex provider run **Native** no longer
@@ -78,7 +78,7 @@ its steps only after they ran**, so KOLONİ's own limits - its data folder, its 
 told to Codex, no longer enforced there. In a Full access chat Codex runs with no sandbox and no review, and asks KOLONİ
 before its commands and patches, which refuses only its own limits: KOLONİ sees more of it there than at Full auto. Its
 `git push`, refused by KOLONİ before, is its own. If you want KOLONİ's judge to look, set **How it runs** to **One
-session per agent**, the default. Where Codex does not offer its review (an older Codex, your account, a model server of
+session per agent**. Where Codex does not offer its review (an older Codex, your account, a model server of
 your own), a native run stops and says so ([its own check](../use/permissions.md#codexs-own-check)).
 
 **No file tool of KOLONİ's waits on a card either**. A secret file read or written with a file
@@ -385,6 +385,17 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   leave work running without one. An agent that works on after its answer is still stopped at **Stuck after**
   minutes. Old chats show their old cards and "stopped going round in circles" lines as they were
   ([What stops an agent](../agents/step-limits.md#when-an-agent-goes-round-in-circles)).
+
+**Show experimental features is gone.** The Models page always offers everything: Claude Code's and Codex's
+**Native** as usual choices in **How it runs**, and agy and Copilot's **Native** under **Experimental**
+([Experimental CLIs](../models/setup-cli.md#experimental-clis)). **Let agy search too** shows where you have
+an agy provider.
+
+**A new Claude Code or Codex provider starts at Native.** One you add, and one KOLONİ adds at its first start,
+runs **Native**; one already on the Models page keeps the way it runs. On a model server of your own a new one
+starts at **One session per agent**. To change a provider, set **How it runs** and **Save**. At Full auto a
+Native Codex is only told KOLONİ's own limits, and KOLONİ sees its steps after they ran
+([Set up a CLI](../models/setup-cli.md#how-it-runs)).
 
 #### Migrations { #021-migrations }
 
@@ -1209,6 +1220,7 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   in **How it runs** only with **Show experimental features** on (Settings › The app › Agents; the switch
   that was **Show experimental CLIs**, kept as you had it). A provider you already run Native keeps working
   as before, its card tagged **Experimental**. Nothing in the database changes.
+  (0.2.1 took the switch away: see [0.2.1](#021).)
 - **Pages and A test for the change are off unless ticked.** In Settings › This project › When the
   work is done › **More** › **Check by kind of work**, a project that never changed **Pages** has it off from now
   on, and **A test for the change** is a new box, off. A turn that wrote a page says "Not checked:

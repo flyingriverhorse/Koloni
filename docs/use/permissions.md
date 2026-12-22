@@ -8,8 +8,8 @@ name; a click opens its menu - the two levels, [Full auto's judge](#full-autos-j
 runs at Full auto, a small model looks at it first: one that looks risky is refused, and its row says why - ask again
 in your own words to have it run") and **Plan first**. (Its **Test and review changes** switch is gone since 0.2.0: when to run the tests is the
 Orchestrator's - [its own tools](../tools/built-in.md#the-orchestrators-own-tools).) A chat you start begins at what
-Settings › How agents work › **A new chat starts with** says - or, on a model whose provider has its own level, at
-that ([Full access](#full-access)); one KOLONİ opens itself (**Plan it in a chat**) and one asked for by a request
+Settings › How agents work › **A new chat starts with** says - or, on a model whose Native provider has its own level,
+at that ([Full access](#full-access)); one KOLONİ opens itself (**Plan it in a chat**) and one asked for by a request
 that does not come from KOLONİ's own page start at Full auto, whatever any default says. KOLONİ takes a message only from its own page: one sent from anywhere else - a program on your
 machine, an agent's command - is refused
 ([what a request from elsewhere may do](../security/model.md#what-a-request-from-elsewhere-may-still-do)). Before
@@ -45,7 +45,7 @@ judge finds a command risky** are gone - what the card asked about is now told t
 
 ## Full access { #full-access }
 
-**Full access** is the level above Full auto, picked per chat in its level menu (the third comb cell). It is a
+**Full access** is the level above Full auto, picked per chat in its level menu (both comb cells filled; Full auto fills one). It is a
 Claude Code session that skips its permissions, or Codex's "Full Access": nothing looks at what that chat's agents do
 before they do it. **Full access holds for an answer you start; an answer that wakes by itself works at Full auto.**
 
@@ -115,11 +115,12 @@ own work all go at Full auto, judged and with the push question. While KOLONİ r
 administrator (Windows) or root (Linux, macOS) Full access is not offered - the menu, Settings and the provider's row
 say why - and a chat already at it is judged as at Full auto: start KOLONİ as your own user.
 
-**A provider's own level.** On the Models page each provider has **A chat on its models starts at** (Full auto, or
-Full access with the same one-time confirm; none picked: as Settings says). It is read once: a chat you open from the page on that
-provider's model starts at it, over Settings' **A new chat starts with**. After that the chat's own menu is the only
-switch; changing the chat's model does not change its level, and agents on other providers in that chat follow the
-chat's level.
+**A provider's own level.** On the Models page a saved provider that runs **Native** has **New chats start at**:
+**Same as Settings**, **Full auto**, or **Full access** with the same one-time confirm. It is read once: a chat you
+open from the page on that provider's model starts at it, over Settings' **A new chat starts with**. After that the
+chat's own menu is the only switch; changing the chat's model does not change its level, and agents on other
+providers in that chat follow the chat's level. With any other way to run, and for an API or local model, Settings'
+level says; a level picked before is kept and counts again on Native.
 
 ## What happens to a command { #what-asks-at-each-level }
 
@@ -255,6 +256,8 @@ still wait for you:
 - A question of the Orchestrator's, Plan first's plan, a secret KOLONİ asks you for, and finished work's **Merge** /
   **Take in** on its card.
 
+Which way a CLI runs decides who looks at its steps: [the two ways side by side](../models/setup-cli.md#how-it-runs).
+
 ## Claude Code run Native: its own check { #claude-codes-own-check }
 
 An agent on Claude Code run **Native** works with Claude Code's own tools, and since 0.2.1 **Claude Code's own check
@@ -289,10 +292,9 @@ Claude Code asks for it again on its check; a Claude Code that does not take tha
   too: KOLONİ's judge is not there to be told.
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
 - **Where its auto mode is not there** - an older Claude Code, a plan or a model server without it - the turn stops
-  before it acts, and it stops too where a tool of its comes in a mode with less of a check than that: "Claude Code's own check is not available here: run it as a session (KOLONİ's judge), or use Full
-  access".
+  before it acts, and it stops too where a tool of its comes in a mode with less of a check than that: "Claude Code's own check is not available here: on the Models page open this provider, Connection, set "How it runs" to "One session per agent, with KOLONİ's tools" and save (KOLONİ's judge looks then); or use Full access in this chat".
 
-A Claude Code run as a session, the default, has its own tools off and uses KOLONİ's: Full auto's judge looks, as for
+A Claude Code run as a session has its own tools off and uses KOLONİ's: Full auto's judge looks, as for
 any other model.
 
 ## Codex run Native: its own sandbox and review { #codexs-own-check }
@@ -334,9 +336,9 @@ and tells it to say what is left. What it does not ask about (above) may still r
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
 - **Where it does not start so** - an older Codex, an account or a model server without its review, your own
   `config.toml` that says otherwise - the turn stops before it acts: "Codex could not be started on its own sandbox and
-  review here: run it as a session (KOLONİ's judge), or use Full access", and why.
+  review here: on the Models page open this provider, Connection, set "How it runs" to "One session per agent, with KOLONİ's tools" and save (KOLONİ's judge looks then); or use Full access in this chat", and why.
 
-A Codex run as a session, the default, uses KOLONİ's tools: Full auto's judge looks, as for any other model.
+A Codex run as a session uses KOLONİ's tools: Full auto's judge looks, as for any other model.
 
 ## Always run rules are gone { #what-a-rule-never-covers }
 

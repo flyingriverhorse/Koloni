@@ -41,6 +41,7 @@ export const GUIDE = {
   planMeters: 'money/usage/#plan-meters',
   prices: 'money/usage/#where-the-money-comes-from',
   fullAutoJudge: 'use/permissions/#full-autos-judge',
+  neverRuns: 'use/permissions/#what-never-runs',
 } as const
 
 export type GuidePlace = (typeof GUIDE)[keyof typeof GUIDE]
