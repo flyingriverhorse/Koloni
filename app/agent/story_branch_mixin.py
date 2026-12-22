@@ -212,7 +212,7 @@ class StoryBranchMixin:
         from app.agent.take_in_mixin import _tip_known, waiting_branch  # (it imports this module's)
 
         def shut(files: list[dict]) -> list[str]:
-            return [one["path"] for one in files if one["note"] == copies.SHUT]
+            return [one["path"] for one in files if one.get("note") == copies.SHUT]
 
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
@@ -240,7 +240,7 @@ class StoryBranchMixin:
                 ready = await self._branch_ready(owner, copy)
             except OSError as exc:
                 raise git.Refused(f"its worktree could not be read: {exc}") from None
-            if isinstance(ready, tuple):
+            if isinstance(ready, tuple):  # (else: nothing on it, or a secret - its merge refuses)
                 shown, state, why = ready
                 files = list(shown.values())
                 self._shut_shown(owner, merge_id, files, state, why)

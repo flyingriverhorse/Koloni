@@ -236,7 +236,8 @@ def newer_than(session, cid: str, key: str, done: Merge, at: tuple) -> bool:
 def stays_said(commit: dict) -> list[str]:
     """Of a merged, or sent, card's notes, that its worktree is there still: for take_in."""
     says = tuple(one.partition("{")[0] for one in (WORKTREE_KEPT, WORKTREE_STAYS))
-    return [f"{one}." for one in commit.get("notes") or [] if one.startswith(says)]
+    notes = [one for one in commit.get("notes") or [] if one.startswith(says)]
+    return [f"{masking.masked(one)}." for one in notes]
 
 
 def gone_but(copy: copies.Copy) -> str:
