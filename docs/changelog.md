@@ -92,7 +92,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Agents**: a background command no longer counts against **Agents at the same time**: there is no number of them an agent may run at once - each says its id, and **Stop**, `stop_command` or the answer's end stops it ([upgrade notes](reference/upgrade-notes.md#021)).
 
 ### Fixed
-- **CLIs**: a step a CLI ended its turn on without saying how it went - a sub-agent's own steps on agy, a command agy cancelled beside one its check refused - no longer reads "interrupted" or done: its row says "how it ended is not known". A native agy's command shows its exit code, before "no exit code reported" ([docs](use/permissions.md#agys-own-check)).
+- **CLIs**: a step a native agy ended its turn on without saying how it went - its sub-agent's own steps, a command it cancelled beside one its check refused - no longer reads "interrupted" or done: its row says "how it ended is not known". Its commands show their exit code, before "no exit code reported" ([docs](use/permissions.md#agys-own-check)).
 - **Memory** now explains that agents see preferences added automatically from the chat, while Full auto's judge ignores them until you confirm them with **Keep as mine** ([guide](memory.md)).
 - **Full auto**: a command line with many git options could make KOLONİ's reading of it take very long; it is read in a moment now.
 - **Canvas**: closing the canvas during a pan or zoom now stops the animation so it releases the old view. Quickly reopening the same canvas waits up to a second before checking unchanged outputs again.

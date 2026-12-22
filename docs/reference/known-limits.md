@@ -621,8 +621,8 @@ running each case, in `tests/test_unattended_rules.py`:
   Claude Code setup**): their tools (`mcp__<server>__…`) and the reads of their resources go exactly
   as in an answer you typed for: at Full auto on its own check, as in a Claude Code session - ticking the box is
   your choice, and KOLONİ neither shows nor approves that setup - each on the agent's record
-  (`claude__mcp__<server>__…`) from the moment it is let go - succeeded, failed, interrupted where the answer was cut off, or "how it ended is not known" where
-  its turn ended with no result of it - so you see afterwards what went out (before 14 Dec 2026 they were refused at once).
+  (`claude__mcp__<server>__…`) from the moment it is let go - succeeded, failed, or interrupted where
+  no result came - so you see afterwards what went out (before 14 Dec 2026 they were refused at once).
   Nothing looks at what such a tool is handed for secrets KOLONİ knows (only the planted test key, where
   the canary is on and the chat has a project): an agent that has read a secret can hand it to one
   unasked; values given on a secret card never reach the model. An agent that may not both write and run commands is refused

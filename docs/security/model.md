@@ -480,8 +480,7 @@ What is not framed:
   Claude Code setup** is refused your own MCP servers' tools, never asked on
   a card; any other agent uses them on Claude Code's own check, as in a Claude Code session - ticking that box
   is your choice, and KOLONİ neither shows nor approves your own setup - each call on the agent's record
-  from the moment it is let go (succeeded, failed, interrupted where the answer was cut off, or "how it ended is not known" where
-  its turn ended with no result of it).
+  from the moment it is let go (succeeded, failed, or interrupted where no result came).
   Nothing looks at what such a tool is handed for secrets KOLONİ knows - only the planted test key is
   looked for, where Settings' canary is on and the chat has a project - so an agent that has read a
   secret can hand it to a tool of your own MCP servers unasked; values you give on a secret card never

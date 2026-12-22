@@ -511,7 +511,9 @@ class NativeMixin:
             try:
                 if asks:
                     with contextlib.suppress(Exception):
-                        await self._settle_watch(ctx, watch, ended)
+                        # (agy alone was seen to end its turn well with steps it says no word of.)
+                        agy = getattr(model, "command", "") == "agy"
+                        await self._settle_watch(ctx, watch, ended and agy)
                 await self._native_work_last_look(ctx, transcript, watch, view, copy)
             finally:
                 self._last_looks.remove(watch)

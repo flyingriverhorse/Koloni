@@ -1001,9 +1001,9 @@ class ObserveMixin:
     async def _settle_watch(
         self: "AgentRunner", ctx: Ctx, watch: "_Watch", ended: bool = False
     ) -> None:
-        """The CLI is done (`ended`: its turn ended by itself), or was stopped: say how things it
-        was given leave for ended when it never reported them. A change is read off the disk; a
-        command KOLONİ did not run itself cannot be known to have finished."""
+        """The CLI is done, or was stopped: say how things it was given leave for ended when it
+        never reported them (`ended`: that is not known, nothing was cut off). A change is read off
+        the disk; a command KOLONİ did not run itself cannot be known to have finished."""
         how, why = ("unknown", NOT_SAID) if ended else ("interrupted", UNFINISHED)
         # First what needs no look at the disk: a failure there must not leave these open.
         for call_id in list(watch.asked_other.values()):
