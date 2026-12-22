@@ -705,26 +705,24 @@ def test_a_far_path_in_a_working_copy_is_none_it_shares_and_never_looked_up(tmp_
     ],
 )
 @pytest.mark.judge
-def test_a_command_a_native_cli_says_runs_in_a_far_folder_is_judged_and_nothing_looks_there(
+@pytest.mark.parametrize("mode", ["full_access", "full_auto"])
+def test_where_a_native_codex_says_a_command_runs_in_a_far_folder_nothing_looks_there(
     native_app,  # noqa: F811
     wait_run,
     project_dir,  # noqa: F811
     monkeypatch,
     command,
+    mode,
 ):
     looked = far_looks(monkeypatch, "koloni-far-dev")
     # (Codex's own word of where it runs)
     client, provider, _ = native_app([{"run": command, "cwd": FAR_HERE}, {"say": "ok"}])
     judge = judge_on(client, LineJudge(default="risky"))
-    cid, run_id = codex_start(client, project_dir, provider)
+    cid, run_id = codex_start(client, project_dir, provider, mode)
     snap = wait_run(client, cid, run_id)
-    (row,) = snap["commands"]
-    # (out of the folder it works in: judged at Full auto, the judge told so)
-    assert row["status"] == "refused" and judge.asked == [command], judge.asked
-    assert any("outside the project" in one for one in judge.facts[command]), judge.facts
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     client.get(f"/api/conversations/{cid}")  # (its row, as the page shows it)
-    assert looked == [], looked
-    assert not (project_dir / "b.py").exists()
+    assert looked == [] and judge.asked == [], (looked, judge.asked)
 
 
 def again(client, cid, native_app, wait_run, steps):
@@ -735,14 +733,14 @@ def again(client, cid, native_app, wait_run, steps):
 
 
 @pytest.mark.judge
-def test_a_far_folder_judged_fine_is_never_looked_up_nor_kept_as_the_test_folder(
+def test_a_far_folder_codex_ran_in_is_never_looked_up_nor_kept_as_the_test_folder(
     native_app,  # noqa: F811
     wait_run,
     project_dir,  # noqa: F811
     monkeypatch,
 ):
-    """Codex's test line in a far folder ran on the judge's fine: what it did there was the judge's
-    to let by. KOLONİ does not look the folder up afterwards - whether that line changed the
+    """Codex's test line ran in a far folder, at Full access.
+    KOLONİ does not look the folder up afterwards - whether that line changed the
     project, a test line to keep - nor keeps it as the project's test folder, which a later turn
     with a change would look into (its coverage settings) unasked."""
     looked = far_looks(monkeypatch, "koloni-far-dev")
@@ -753,11 +751,9 @@ def test_a_far_folder_judged_fine_is_never_looked_up_nor_kept_as_the_test_folder
             {"say": "done"},
         ]
     )
-    judge = judge_on(client, LineJudge())
-    cid, run_id = codex_start(client, project_dir, provider)
+    cid, run_id = codex_start(client, project_dir, provider, "full_access")
     snap = wait_run(client, cid, run_id)
     assert [one["status"] for one in snap["commands"]] == ["exited"]
-    assert judge.asked == ["python -m pytest -q"]
     again(
         client, cid, native_app, wait_run, [{"write": "c.py", "content": "y = 2\n"}, {"say": "ok"}]
     )

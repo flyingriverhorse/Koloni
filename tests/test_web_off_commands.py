@@ -159,13 +159,14 @@ def test_what_does_not_reach_it_or_web_on_runs_as_before(make_client, wait_run, 
     assert snap["tool_calls"][0]["why_asked"] is None
 
 
-def test_codex_at_full_auto_is_refused_the_live_command_while_web_is_off(
+def test_codex_at_full_access_is_refused_the_live_command_while_web_is_off(
     native_app, wait_run, project_dir
 ):  # noqa: F811
     client, provider, _ = native_app([{"run": LIVE, "output": "{}\n"}, {"say": "ok"}])
     client.headers.update(OWN)
     switch(client, "http_request", False).raise_for_status()
-    cid, run_id = codex_start(client, project_dir, provider)
+    # (at Full auto it is told so, and its own review decides: `codex_own.WEB_OFF`)
+    cid, run_id = codex_start(client, project_dir, provider, "full_access")
     snap = wait_run(client, cid, run_id)
     asked = not_run(
         client,

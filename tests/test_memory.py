@@ -29,6 +29,7 @@ from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
 from app.agent.words import OWN_TESTS, REVIEW_YOURS, TESTS_YOURS
 from app.config import load_settings
 from app.db.models import Memory, Project
+from app.llm import codex_own
 from app.llm.model_native import CodexNativeClient
 from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
@@ -311,7 +312,12 @@ def sent_now(make_client, cli_app, wait_run, project_dir) -> dict:
         snap = wait_run(client, cid, run_id, timeout=30)
         assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
         seen = record()
-        out[kind] = plain(seen["stdin"], root)
+        # (0.2.1: a native Codex is told KOLONİ's limits, which its own review does not know.)
+        settings = client.app.state.settings
+        limits = codex_own.limits(settings.runtime_root, settings.port, False)
+        out[kind] = plain(
+            seen["stdin"].replace(json.dumps(f"\n\n{limits}", ensure_ascii=False)[1:-1], ""), root
+        )
         out[f"{kind}_tools"] = without_memory(seen["tools"])
     return out
 

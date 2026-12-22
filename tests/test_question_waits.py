@@ -446,7 +446,8 @@ def test_given_up_inside_its_turn_codexs_own_command_and_patch_are_refused_too(
     project_dir,
     tmp_path,
 ):
-    # Its own tools ask KOLONİ first (`_approve`): while its question waits they only read.
+    # At Full access its own tools ask KOLONİ first (`_approve`): while its question waits they only
+    # read. (At Full auto nothing of them is asked of KOLONİ: `codex_own`.)
     runs, go = tmp_path / "runs.log", tmp_path / "go"
     write = {"write": "made.txt", "content": "x"}
     client, provider, _default = native_app(
@@ -461,7 +462,7 @@ def test_given_up_inside_its_turn_codexs_own_command_and_patch_are_refused_too(
         later_script=[write, {"say": "Done.", "phase": "final_answer"}],
         later_when="after your CLI had let go of it",
     )
-    cid, run_id = native_start(client, project_dir, provider)
+    cid, run_id = native_start(client, project_dir, provider, "full_access")
     until(client, cid, lambda s: s["questions"], timeout=30)
     go.touch()
     snap = waits_for_the_user(client, cid, runs)

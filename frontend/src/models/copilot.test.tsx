@@ -315,15 +315,6 @@ test('a Copilot test on a GitHub account says its sign-in was asked, not that it
   expect(status).not.toHaveTextContent('sign-in is not checked')
 })
 
-test('Codex natively is on its own sandbox and review, and the page says what KOLONİ does not see first', () => {
-  const codex = provider({ id: 'cx', name: 'Codex', kind: 'codex_cli', base_url: null, mode: 'native' })
-  render(<ModelsPage providers={[codex, provider({})]} picked="cx" {...handlers} />)
-  const note = screen.getByText(/Native: Codex works with its own shell and patch tool/)
-  expect(note).toHaveTextContent('KOLONİ sees a step only after it ran')
-  expect(note).toHaveTextContent('no wall')
-  expect(note).toHaveTextContent('there is no sandbox and no review, but Codex asks KOLONİ before each command')
-})
-
 test('Copilot natively asks KOLONİ first, and the page says so', () => {
   render(<ModelsPage providers={[provider({ ...copilot, mode: 'native' }), provider({})]} picked="cp" {...handlers} />)
   const note = screen.getByText(/Native: Copilot works in the project folder/)

@@ -14,6 +14,7 @@ import pytest
 from app.agent import AgentRunner, recover_interrupted
 from app.db.models import Agent, Conversation, Project, Run
 from app.db.session import make_engine, make_session_factory, upgrade_db
+from app.llm import codex_own
 from app.llm.model_client import ModelUnavailable
 from app.workspace.claims import Claims, place
 from tests.conftest import Gate
@@ -997,14 +998,13 @@ def test_a_cli_that_does_not_ask_changing_a_held_file_is_put_on_record_and_the_h
     project_dir,  # noqa: F811
 ):
     gate = Gate()
-    # (Codex asks before a patch since slice 89a: here its changes are not asked about, as
-    # what one of its commands writes is not, nor anything a CLI that does not ask writes.)
+    # (At Full auto Codex's own review looks, KOLONİ is not asked: `codex_own`.)
     client, provider, default = native_app(
         [
             {"say": "I will fix it."},
-            {"write": "hello.py", "content": "print('codex')\n", "unasked": True},
+            {"write": "hello.py", "content": "print('codex')\n"},
             {"pause": 0.3},
-            {"write": "other.txt", "content": "x\n", "unasked": True},
+            {"write": "other.txt", "content": "x\n"},
             {"pause": 0.3},
             {"say": "Fixed."},
         ],
@@ -1025,8 +1025,8 @@ def test_a_cli_that_does_not_ask_changing_a_held_file_is_put_on_record_and_the_h
     results = {json.loads(t["arguments"])["path"]: t["result"] for t in snap["tool_calls"]}
     assert results["hello.py"].endswith("; changed while Lead held it"), results
     assert "held it" not in results["other.txt"]  # nobody held that one
-    # and that it was not asked about is on record (slice 89a)
-    assert [r for r in results.values() if "ran without KOLONİ being asked" in (r or "")]
+    # and that KOLONİ did not look at it is on record
+    assert codex_own.NO_REVIEW in results["other.txt"]
     # it took nothing: the file is still the first agent's
     holder = snapshot(client, first)["agents"][0]["id"]
     assert snapshot(client, first)["claims"] == [{"path": "hello.py", "agent_id": holder}]

@@ -58,7 +58,7 @@ def test_a_command_codex_was_let_run_and_never_heard_of_again_ends_its_turn(
     client, provider, _ = native_app(
         [{"run": "pytest -q", "no_start": True, "hold": 30}, {"say": "ok"}]
     )
-    cid, run_id = start(client, project_dir, provider)
+    cid, run_id = start(client, project_dir, provider, "full_access")
     snap = wait_run(client, cid, run_id)
     assert "never started" in snap["runs"][0]["error"]
     call = next(t for t in snap["tool_calls"] if t["name"] == "run_command")

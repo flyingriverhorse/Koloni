@@ -16,14 +16,10 @@ from app.shell import command_facts, commands
 from app.shell.command_facts import STEERS
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_claude_native import (
     claude_app,  # noqa: F401  (a fixture)
 )
-from tests.test_codex_app_server_scenarios import ACCEPT, RUN, answers
-from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
-from tests.test_native_agent import start as start_native
 from tests.turn_helpers import judge_says
 
 LIVE = (
@@ -226,18 +222,6 @@ def test_b307_at_full_auto_a_shells_script_of_reads_runs_unasked(
     assert snap["commands"][0]["status"] == "exited" and len(executor.started) == 1
 
 
-def test_b307_at_full_auto_native_codexs_search_in_a_line_it_does_not_unwrap_runs_unasked(
-    native_app, wait_run, project_dir
-):  # noqa: F811
-    # (`_unwrapped` takes only `-Command` right after the program: the CLI's path, command_runner)
-    line = REA_SEARCH.replace(" -Command ", " -NoProfile -Command ")
-    client, provider, _ = native_app([{"run": line}, {"say": "ok"}])
-    cid, run_id = start_native(client, project_dir, provider, "full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert [c["status"] for c in snap["commands"]] != ["proposed"]
-    assert answers(native_app) == [(RUN, ACCEPT)]
-
-
 LIVE_LINES = [
     (said.startswith("reads"), line)
     for said, line in (
@@ -254,20 +238,6 @@ def test_b307_codexs_line_joined_as_a_posix_shells_words_is_unwrapped():
         "Get-Location; rg --files -g AGENTS.md -g etl.py -g '*snapshot*' -g '!node_modules' "
         "-g '!.venv' -g '!venv' -g '!.git'; Get-ChildItem -Force -Name"
     )
-
-
-@pytest.mark.parametrize(("reads", "line"), LIVE_LINES)
-def test_b307_at_full_auto_native_codexs_live_lines(native_app, wait_run, project_dir, reads, line):  # noqa: F811
-    client, provider, _ = native_app([{"run": line.strip()}, {"say": "ok"}])
-    cid, run_id = start_native(client, project_dir, provider, "full_auto")
-    if reads:
-        wait_run(client, cid, run_id)
-        assert answers(native_app) == [(RUN, ACCEPT)]
-        return
-    (asked,) = wait_status(client, cid, "waiting_approval")["commands"]
-    assert asked["command"].startswith("$trainBytes") and "agents.md" in asked["danger"].lower()
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
 
 
 # (its Auto-edit case, a line that writes AGENTS.md, went with that level: at Full auto it runs -

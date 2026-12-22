@@ -25,7 +25,6 @@ from app.agent.risk_judge_mixin import (
 )
 from app.db.models import Command, OwnRequest
 from app.judge import risk_judge
-from app.llm.model_native import DECLINED_WHY
 from app.shell import command_facts
 from tests.conftest import TERMINAL, scaled
 from tests.fakes import Script
@@ -36,7 +35,6 @@ from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
-from tests.test_codex_app_server_scenarios import DECLINE, RUN, answers
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import (  # noqa: F401  (a fixture)
     begin,
@@ -44,7 +42,6 @@ from tests.test_judge_scenarios import (  # noqa: F401  (a fixture)
     judged_by_local,
     judging,
 )
-from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
@@ -251,20 +248,6 @@ def cli_refused(client, cli, project_dir, wait_run):
     assert (refused["status"], refused["origin"]) == ("refused", "cli")
     assert (refused["judged"]["kind"], refused["judged"]["verdict"]) == ("risk", "refuse")
     assert refused["judged"]["why"] == "It mails the logs."
-
-
-def test_codex_is_told_in_its_turn_why_a_risky_command_is_declined(
-    native_app,  # noqa: F811
-    wait_run,
-    project_dir,
-):
-    client, cli, _default = native_app(
-        [{"run": "python gen.py", "output": ""}, {"say": "ok"}], default_steps=RISKY
-    )
-    cli_refused(client, cli, project_dir, wait_run)
-    assert answers(native_app) == [(RUN, DECLINE)]
-    steers = native_app.record().get("steers", [])
-    assert [one["input"][0]["text"] for one in steers] == [DECLINED_WHY.format(why=REFUSED)]
 
 
 def test_copilots_risky_shell_is_refused(copilot_native, wait_run, project_dir):  # noqa: F811
@@ -1140,76 +1123,3 @@ def test_a_link_set_elsewhere_while_the_judge_looked_is_not_run(judging, wait_ru
     (refused,) = wait_run(client, cid, run_id)["commands"]
     assert (refused["status"], refused["judged"]["why"]) == ("refused", CHANGED)
     assert refused["judged"]["not_run"] is True and executor.started == []
-
-
-FAR = "\\\\.\\C:\\koloni-far-look" if sys.platform == "win32" else "//koloni-far-look/s/x"
-
-
-def far_looked(monkeypatch, marker="koloni-far-look"):
-    """Each look on disk at a path holding `marker` from now on - stood in for, never made."""
-    import os
-    from pathlib import Path
-
-    looked, resolve = [], Path.resolve
-
-    def spy(self, *args, **more):
-        if marker in str(self):
-            looked.append(str(self))
-            return self
-        return resolve(self, *args, **more)
-
-    monkeypatch.setattr(Path, "resolve", spy)
-    for name in ("stat", "lstat"):
-        real_stat = getattr(os, name)
-
-        def stat(path, *args, _real=real_stat, **more):
-            if marker in str(path):
-                looked.append(str(path))
-                raise FileNotFoundError(marker)
-            return _real(path, *args, **more)
-
-        monkeypatch.setattr(os, name, stat)
-    for name in ("realpath", "exists", "isdir", "isfile", "lexists"):
-        real = getattr(os.path, name)
-
-        def look(path, *args, _real=real, **more):
-            if marker in str(path):
-                looked.append(str(path))
-                return False if _real is not os.path.realpath else str(path)
-            return _real(path, *args, **more)
-
-        monkeypatch.setattr(os.path, name, look)
-    return looked
-
-
-@pytest.mark.parametrize(
-    ("line", "verdict"), [("rg secret src", "refuse"), ("python -m pytest -q", "fine")]
-)
-def test_a_clis_command_in_a_far_folder_is_judged_by_its_words_and_never_looked_up(
-    native_app,  # noqa: F811
-    wait_run,
-    project_dir,
-    monkeypatch,
-    line,
-    verdict,
-):
-    # (a share's or a device's folder: a share would be dialled - the judge is told where it runs
-    # from its words alone, and no look of KOLONİ's goes there: not the judge's, not the gate's as
-    # it runs, nor a later turn's after its "fine")
-    from tests.test_native_agent import start as start_native
-    from tests.turn_helpers import judge_says
-
-    asked = judge_says(monkeypatch, verdict)
-    looked = far_looked(monkeypatch)
-    client, provider, _ = native_app(
-        [{"run": line, "cwd": FAR, "output": "1 passed\n"}, {"write": "b.py", "content": "x\n"}]
-        + [{"say": "ok"}]
-    )
-    cid, run_id = start_native(client, project_dir, provider)
-    (row,) = wait_run(client, cid, run_id)["commands"]
-    assert row["status"] == ("refused" if verdict == "refuse" else "exited") and asked == [line]
-    assert any("outside the project" in one for _kind, one in asked.facts[line])
-    native_app.rescript([{"write": "c.py", "content": "y\n"}, {"say": "ok"}])
-    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "again"})
-    wait_run(client, cid, sent.json()["run"]["id"])
-    assert looked == [], looked

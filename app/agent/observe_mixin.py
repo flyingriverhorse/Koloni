@@ -36,7 +36,7 @@ from app.shell.commands import (
     recallable,
     secret_values,
 )
-from app.workspace import copies, koloni, secret_in_project, sha256_text, unified_diff
+from app.workspace import NETWORK, copies, koloni, secret_in_project, sha256_text, unified_diff
 from app.workspace.changes import DELETED_SHA
 
 if TYPE_CHECKING:
@@ -64,6 +64,17 @@ CHANGED_UNDER_YOU = (
 
 OBSERVED_RESULT_CHARS = 4000
 MAX_CHANGES_PER_LOOK = 200
+
+
+def _within(target: Path, root: Path) -> str | None:
+    """Where a path a CLI names is in `root`; None: not in it, or a network path, which is not
+    even looked up (KOLONİ would dial the host it names)."""
+    if str(target).startswith(NETWORK):
+        return None
+    try:
+        return target.resolve().relative_to(root).as_posix()
+    except (ValueError, OSError):
+        return None
 
 
 class ObserveMixin:
@@ -880,9 +891,8 @@ class ObserveMixin:
             name = "write_file" if how == "add" else "edit_file"
             # A path that is not whole is one in the folder the CLI works in.
             target = root / str(path)
-            try:
-                relative = target.resolve().relative_to(root).as_posix()
-            except (ValueError, OSError):
+            relative = _within(target, root)
+            if relative is None:
                 straight = await self._changed_in_project(ctx, transcript, watch, target, under)
                 # (A file of the project's that was looked at and not found changed: no note.)
                 if straight is None and not failed:
@@ -930,9 +940,8 @@ class ObserveMixin:
         where nothing is found changed there."""
         if watch.project is None:
             return None
-        try:
-            relative = target.resolve().relative_to(Path(ctx.folder).resolve()).as_posix()
-        except (ValueError, OSError):
+        relative = _within(target, Path(ctx.folder).resolve())
+        if relative is None:
             return None
         await self._look_at_project(ctx, transcript, watch, parent)
         return relative in watch.straight

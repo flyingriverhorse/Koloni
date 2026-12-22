@@ -444,7 +444,7 @@ test('a provider saved Native, changed to a session while edited, keeps How it r
   expect(screen.getByRole('option', { name: /^Native/ }).closest('optgroup')).toHaveAttribute('label', 'Experimental')
 })
 
-test('Codex can run natively, and the page says plainly how it is asked first', async () => {
+test('Codex can run natively, on its own sandbox and review: the page says plainly what KOLONİ does not see first', async () => {
   showExperimental() // (Native is offered under Experimental since 0.1.10)
   const h = handlers()
   const codex = provider({ id: 'p5', name: 'Codex', kind: 'codex_cli', base_url: null, mode: 'session' })
@@ -453,11 +453,11 @@ test('Codex can run natively, and the page says plainly how it is asked first', 
   expect(screen.getByLabelText('How it runs')).toHaveValue('session')
   await userEvent.selectOptions(screen.getByLabelText('How it runs'), 'native')
   const warning = screen.getByRole('note')
-  // Since slice 89a it asks KOLONİ before each command and patch, at any permission level.
-  expect(warning).toHaveTextContent('asks KOLONİ before each command it runs and each patch it makes')
-  expect(warning).toHaveTextContent('at any permission level')
-  expect(warning).toHaveTextContent('unasked is marked so on the record')
-  expect(warning).not.toHaveTextContent('only runs when the permission level is Full auto')
+  // (0.2.1; before, since slice 89a, it asked KOLONİ before each command and patch at any level.)
+  expect(warning).toHaveTextContent('KOLONİ sees a step only after it ran')
+  expect(warning).toHaveTextContent('no wall')
+  expect(warning).toHaveTextContent('there is no sandbox and no review, but Codex asks KOLONİ before each command')
+  expect(warning).not.toHaveTextContent('at any permission level')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(h.onSave).toHaveBeenCalledWith('p5', expect.objectContaining({ mode: 'native' }))
 })

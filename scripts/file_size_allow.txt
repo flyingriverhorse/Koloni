@@ -24,4 +24,4 @@
 2577 tests/test_dal_takim.py
 1603 tests/test_live.py
 2580 tests/test_memory.py
-1573 tests/test_native_agent.py
+1567 tests/test_native_agent.py
