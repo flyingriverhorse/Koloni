@@ -3850,7 +3850,8 @@ export interface paths {
         /**
          * Provider Models
          * @description Model names worth offering for this provider: the user's own list first, then the
-         *     catalogue's (none being retired), then what the provider lists itself. Nothing is made
+         *     catalogue's (none being retired; of Copilot's and agy's only those they list: another ends in
+         *     their refusal), then what the provider lists itself. Nothing is made
          *     up: where there is no list at all, the answer is empty and says what to type instead.
          */
         get: operations["provider_models_api_providers__provider_id__models_get"];
