@@ -27,6 +27,7 @@ pytestmark = [
     ),
 ]
 TWO, THREE = edit("two", "TWO-agent"), edit("three", "THREE-agent", id="e2")
+FOUR = edit("four", "FOUR-agent", id="e3")
 STAYS = take_in_texts.WORKTREE_STAYS.split("{")[0]
 
 
@@ -107,6 +108,8 @@ def test_a_folder_nobody_can_open_holds_nothing_back(make_client, project_dir, w
     assert line(project_dir) == "TWO-agent" and [m["status"] for m in snap["merges"]] == ["applied"]
     (note,) = snap["merges"][0]["commit"]["notes"]
     assert note.startswith(STAYS) and git(project_dir, "status", "--porcelain") == ""
+    client, _model = make_client({})  # (KOLONİ started again: what is left there is no work)
+    assert [m["status"] for m in snap_of(client, cid)["merges"]] == ["applied"]
 
 
 def test_a_new_file_nobody_can_open_is_left_in_the_worktree(
@@ -126,29 +129,77 @@ def test_a_new_file_nobody_can_open_is_left_in_the_worktree(
     assert (trees(project_dir)[-1] / "made.txt").exists()
 
 
-def test_sent_on_after_it_went_in_the_newer_work_goes_in_too(
+def test_sent_on_twice_and_taken_in_each_time_the_newer_work_goes_in_too(
     make_client, project_dir, wait_run, shut
 ):
     """(Live: the second piece was a kept card of the user's, and take_in said ALREADY IN.)"""
-    again = Gate()
+    again, last = Gate(), Gate()
     on = step(call("message_agent", {"to": "Coder", "message": "line three too"}, "m"))
+    more = step(call("message_agent", {"to": "Coder", "message": "and line four"}, "m2"))
     client, cid, run_id = ends(
         make_client,
         project_dir,
         wait_run,
         lambda tree: shut(left(tree)),
-        [take(), on, take(id="t2"), take(id="t3"), text("in")],
-        [step(THREE), again.step(text("done again"))],
+        [take(), on, take(id="t2"), more, take(id="t3"), take(id="t4"), text("in")],
+        [step(THREE), again.step(text("done again")), step(FOUR), last.step(text("and again"))],
     )
     started(again)
     shut(left(trees(project_dir)[-1]))
     again.release()
+    started(last)
+    shut(left(trees(project_dir)[-1]))
+    last.release()
     wait_run(client, cid, run_id, timeout=60)
     model = model_of(client)
     assert ".pytest-tmp" in result_of(model, "m"), result_of(model, "m")
     assert result_of(model, "t2").startswith("MERGED "), result_of(model, "t2")
-    assert [line(project_dir, n) for n in (1, 2)] == ["TWO-agent", "THREE-agent"]
-    assert result_of(model, "t3") == ALREADY_IN.format(name="Coder")
+    assert result_of(model, "t3").startswith("MERGED "), result_of(model, "t3")
+    assert [line(project_dir, n) for n in (1, 2, 3)] == ["TWO-agent", "THREE-agent", "FOUR-agent"]
+    assert result_of(model, "t4") == ALREADY_IN.format(name="Coder")
+
+
+def test_nothing_changed_but_such_a_folder_left_says_where_it_stays(
+    make_client, project_dir, wait_run, shut
+):
+    """An agent that only ran the tests: no card, no failure."""
+    held = Gate()
+    look = step(call("run_command", {"command": "git status"}, "c"))
+    client, _pid, cid, run_id = start(
+        make_client,
+        project_dir,
+        [look, held.step(text("they pass"))],
+        lead=[SPAWN, text("x")],
+        repo=True,
+    )
+    started(held)
+    shut(left(trees(project_dir)[-1]))
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=60)
+    told = result_of(model_of(client), "s")
+    assert NOT_OPENED.format(files=".pytest-tmp") in told and STAYS in told, told
+    assert snap["runs"][0]["status"] == "completed" and not snap["merges"]
+
+
+def test_discarded_it_says_where_the_folder_stays(make_client, project_dir, wait_run, shut):
+    drop = step(call("take_in", {"agent": "Coder", "way": "discard"}, "t"))
+    client, cid, run_id = ends(
+        make_client, project_dir, wait_run, lambda tree: shut(left(tree)), [drop, text("x")]
+    )
+    wait_run(client, cid, run_id, timeout=60)
+    told = result_of(model_of(client), "t")
+    assert told.startswith("DISCARDED") and STAYS in told, told
+    assert line(project_dir) == "two"
+
+
+def test_a_merge_with_nothing_shut_says_nothing_of_a_folder(make_client, project_dir, wait_run):
+    client, cid, run_id = ends(
+        make_client, project_dir, wait_run, lambda tree: None, [take(), text("in")]
+    )
+    snap = wait_run(client, cid, run_id, timeout=60)
+    told = result_of(model_of(client), "t")
+    assert told.startswith("MERGED ") and "worktree" not in told, told
+    assert not snap["merges"][0]["commit"]["notes"]
 
 
 def tracked_folder(project_dir):
