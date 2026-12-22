@@ -40,7 +40,7 @@ export function WaysCompared({ id, kind, runs }: { id: string; kind: ProviderKin
     [
       kind === 'claude_cli' ? 'One session per agent, or one run per model step' : 'One session per agent',
       SESSION,
-      runs !== 'native',
+      runs !== 'native' && runs !== 'reads', // (an agy saved to read only runs in neither)
     ],
     ['Native', native, runs === 'native'],
   ]

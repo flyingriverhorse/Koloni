@@ -208,10 +208,29 @@ def test_at_either_level_only_kolonis_limits_refuse(
     nothing_was_asked(snap, statuses)
     assert asked == []
     assert [c["status"] for c in snap["commands"]] == ["refused", "exited"]
-    full = snap["commands"][1]["judged"]["why"] == NOT_JUDGED
-    assert full is (level == FULL), snap["commands"][1]["judged"]
+    why = NOT_JUDGED if level == FULL else agy_own.LEFT  # (who looked, on its row)
+    assert snap["commands"][1]["judged"]["why"] == why
     assert (project_dir / ".github" / "workflows" / "x.yml").exists()
     assert ("agy__Read", "succeeded") in [(t["name"], t["status"]) for t in calls(snap)]
+
+
+def test_a_new_chat_starts_at_its_providers_own_level_and_agy_in_that_mode(
+    hooked_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    client, provider = hooked_app([{"say": "done"}])
+    kept = {"options": {"level": FULL}}
+    saved = client.patch(f"/api/providers/{provider['id']}", json=kept, headers=OWN)
+    assert saved.status_code == 200 and saved.json()["options"] == kept["options"], saved.text
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    chat = {"provider_id": provider["id"]}
+    made = client.post(f"/api/projects/{pid}/conversations", json=chat, headers=OWN).json()
+    assert made["permission_mode"] == FULL
+    said = {"content": "hello"}
+    run = client.post(f"/api/conversations/{made['id']}/messages", json=said, headers=OWN).json()
+    wait_run(client, made["id"], run["run"]["id"])
+    assert SKIP in hooked_app.record()["argv"]
 
 
 def test_full_access_over_while_it_works_refuses_the_rest(

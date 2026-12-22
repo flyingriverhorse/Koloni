@@ -24,6 +24,8 @@ NOT_THERE = re.compile(r"--mode auto is (?:unavailable|not available)")
 NOT_HERE = (
     f"agy's own check is not available here: {own_check.JUDGED}; or use Full access in this chat"
 )
+# shortcut: how an agy that knows no --mode refuses it is not measured: one that loads no hook in
+# time is told it may be that (`AgyClient.run_native`).
 # How long the first tool it asks about waits for its log to say so.
 # shortcut: that line comes before its task is sent on (all runs measured), but every one was given
 # its task at once, so whether it comes before agy has read it is not known: no tool runs before it,
@@ -36,6 +38,8 @@ GO_ON = (
     "run. Leave it, and do not do it another way: go on with the rest of the task, and say in your "
     "answer what was not done."
 )
+# What the row of a command its own check decides on says (as `approvals_mixin.LEFT_TO_ITS_CHECK`).
+LEFT = "not judged by KOLONİ: left to agy's own check"
 REFUSED = "refused by agy's own check, which can ask nobody here"
 # Why a step is refused once Full access is over while it works, on its row and as it is told.
 # shortcut: a run at work is not put into another mode (no way to is known); its hook refuses each

@@ -107,6 +107,8 @@ test.each(['reads', null] as const)(
     expect(note).toHaveTextContent(/agy itself refuses to write a file or run a command/)
     expect(note).toHaveTextContent(/permission rules in your own agy settings can allow more/)
     expect(screen.queryByText(/Its own tools are switched off/)).not.toBeInTheDocument()
+    // it runs in neither of the two ways compared
+    expect(screen.getByRole('group', { name: 'What each way does' })).not.toHaveTextContent(/\(chosen\)/)
   },
 )
 

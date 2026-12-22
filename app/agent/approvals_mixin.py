@@ -32,6 +32,7 @@ from app.db.models import Command, Conversation, FileChange, now
 from app.extensions import mcp_client
 from app.judge import injection, push_judge, risk_judge
 from app.llm import own_check
+from app.llm.agy_own import LEFT as LEFT_TO_AGY
 from app.llm.codex_own import IN_READ_ONLY
 from app.llm.model_native import (
     CLAUDE_READS,
@@ -347,7 +348,7 @@ class ApprovalsMixin:
         in words (`_ask_leave`). In a Full access chat no card at all (`_ask_leave`, `_ask_outside`,
         the diff card allow, each on its row) - but what is kept in code: `.koloni`, KOLONİ's own
         data and browser profile, the role's tiles, the canary, `_limited`. Nor at either level for
-        a CLI whose own check decides on its tools (`own_check`: Claude Code and Codex run Native -
+        a CLI whose own check decides on its tools (`own_check`: Claude Code, Codex, agy Native -
         Codex asks at Full access and read-only alone, `codex_own`): those code limits alone, no
         judge - and each tool is on record before it runs, but one that writes in
         the folder it works in (read off the disk as it reports it) or ends a command of its."""
@@ -530,7 +531,7 @@ class ApprovalsMixin:
         # too: as in the answer the user typed; the owner, 14 Dec 2026. Such a tool goes unasked,
         # as in a Claude Code session: "Use my own Claude Code setup" is the user's choice; the
         # owner, 19 Dec 2026.)
-        # Why it asks (native agy: a tool KOLONİ does not know) makes it a card - a read too
+        # Why it asks (a CLI that gives a reason) makes it a card - a read too
         # (Copilot's, to go outside its sandbox). A sub-agent the CLI opens by itself is no card
         # (the owner, 22 Dec 2026: none when an agent is opened).
         # shortcut: an input over the card's size (`CARD_CHARS`) is refused, not asked.
@@ -648,7 +649,9 @@ class ApprovalsMixin:
         if judged is None and ctx.own_check:
             # (as it runs: one started before the chat was raised is on its own check still)
             full = self._full_access(ctx) and not checked
-            left = IN_READ_ONLY if reads_only(ctx.model, ctx.tools) else LEFT_TO_ITS_CHECK
+            agy = getattr(ctx.model, "command", "") == "agy"
+            left = LEFT_TO_AGY if agy else LEFT_TO_ITS_CHECK
+            left = IN_READ_ONLY if reads_only(ctx.model, ctx.tools) else left
             why = levels.NOT_JUDGED if full else left
             judged = {"kind": "risk", "verdict": "off", "why": why, "model": "", "looked": False}
         elif judged is None:

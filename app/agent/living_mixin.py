@@ -851,7 +851,8 @@ class LivingMixin:
         an answer nobody typed for (its agents are waited for: `_outlives`).
         shortcut: Codex's credits are as old as its last reading (a run's own word, Read now):
         credits gone since still wake one answer per report, which fails in sight; age them once a
-        Codex run with its credits gone is measured."""
+        Codex run with its credits gone is measured.
+        shortcut: a woken agy (a session or Native) was not measured on the real CLI; try one."""
         lead = session.scalar(select(Role).where(Role.name == LEAD))
         if lead is None:
             return None
