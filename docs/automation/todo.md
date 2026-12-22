@@ -187,8 +187,7 @@ answers go on from. Each note is one line - a **decision**, a **file**, a **resu
 
 ![A chat working through a story: the Orchestrator read To-do and marked its first task doing (read_backlog, change_task); the strip over the chat reads "Story · Two-step sign-in · 1 / 3 · notes", and its notebook is open - the Hive keeper's decision](../images/story-notebook.png)
 
-*The strip over a chat a story works in, and its notebook opened from it (the picture is from before 0.2.1: the level
-under the message box reads **Full auto** now, and the **No teams** picker over the canvas is gone).*
+*The strip over a chat a story works in, and its notebook opened from it.*
 
 Every answer of the job is given the notebook, quoted as data, not instructions - each line saying whose it
 is: KOLONİ's, an agent's or yours, so an agent's note never passes for your word. The Orchestrator's instructions carry it in an answer to your message in the story's

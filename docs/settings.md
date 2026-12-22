@@ -36,7 +36,7 @@ its sections, always in this order (**When the work is done** is gone since 0.2.
 | **Memory and web** | Where a web search asks; under **More**, how much knowledge reads at most. (**Note what the work found, by itself** is gone since 0.2.0: [Memory](memory.md#who-writes-what).) |
 | **Notifications** | Desktop notifications. |
 | **Voice** | This browser's: how answers are read aloud and dictation. |
-| **Your data** | Export, Restore, what KOLONİ's data takes, kept copies, the places no agent opens. |
+| **Your data** | Export, Restore, what KOLONİ's data takes, kept copies, the places KOLONİ's file tools never open. |
 
 The page says it at its top: "The same in every project and chat. A chat keeps only its own permission
 level, Plan first and model." What
@@ -182,9 +182,9 @@ away** and **More**. What runs without asking is on the [Project page](use/proje
 
 ### Commands { #asking-and-away }
 
-![Settings at When you're asked: the head "The same in every project and chat. A chat keeps only its own Plan first and model.", the sections on the left, and on the right its sentence, then under Commands Full auto's judge (on) and the Judge model, Fast tier's first; under While you're away When you're away (The Orchestrator decides what can be undone, after 5 min); then More, open, with Longest command (minutes), Hide secret files from commands and Planted test key (canary)](images/settings-project.png)
+![Settings at When you're asked: the head "The same in every project and chat. A chat keeps only its own permission level, Plan first and model.", the sections on the left, and on the right its sentence, then under Commands Full auto's judge (on) and the Judge model, Fast tier's first; under While you're away When you're away (The Orchestrator decides what can be undone, after 5 min); then More, open, with Longest command (minutes), Hide secret files from commands and Planted test key (canary)](images/settings-project.png)
 
-*Settings at **When you're asked** (the picture is from before Full access: the head names the permission level too now); **Runs without asking** is on the [Project page](use/project-page.md#runs-without-asking).*
+*Settings at **When you're asked**; **Runs without asking** is on the [Project page](use/project-page.md#runs-without-asking).*
 
 | Setting | What it does |
 |---|---|
@@ -195,7 +195,7 @@ away** and **More**. What runs without asking is on the [Project page](use/proje
 
 | Setting | What it does |
 |---|---|
-| **When you're away** | What the Orchestrator's own question to you does when you do not answer it: **The Orchestrator decides what can be undone**, after a number of minutes (0 to 1440; a new KOLONİ: after 5 minutes) - it goes on without your answer, decides what can be undone itself, records it under "Decided for you", leaves what goes out or cannot be undone (a push, a send, a delete, spending) for you, and its answer says which; or **Its question waits for you**, as long as it takes. Its agents' questions go to the Orchestrator at either choice: it answers them or asks you, and only its own question to you is your card. KOLONİ's own cards - a file change that asks, say - wait for you at either choice (a command never waits on a card) ([Answering for you](automation/answering-for-you.md#when-you-are-not-at-the-screen)). |
+| **When you're away** | What the Orchestrator's own question to you does when you do not answer it: **The Orchestrator decides what can be undone**, after a number of minutes (0 to 1440; a new KOLONİ: after 5 minutes) - it goes on without your answer, decides what can be undone itself, records it under "Decided for you", leaves what goes out or cannot be undone (a push, a send, a delete, spending) for you, and its answer says which; or **Its question waits for you**, as long as it takes. Its agents' questions go to the Orchestrator at either choice: it answers them or asks you, and only its own question to you is your card. KOLONİ's own cards - a secret an agent asks for, finished work - wait for you at either choice (a command never waits on a card) ([Answering for you](automation/answering-for-you.md#when-you-are-not-at-the-screen)). |
 
 ### More { #commands-and-secrets }
 
@@ -290,7 +290,7 @@ speaks**. **Dictate** and **Read aloud** stay beside the message box. See [Voice
 
 ## Your data
 
-Its sentence says what KOLONİ's data takes on this machine and how many places no agent opens.
+Its sentence says what KOLONİ's data takes on this machine and how many places KOLONİ's own file tools never open.
 
 **Export**: your KOLONİ data in one `.zip`: chats, agents, providers, memory, skills and
 attachments. Not in it: your project folders (their `.koloni/` knowledge too), working copies,
@@ -317,8 +317,10 @@ copies kept for your word - how many, what they take, and each one's chat, agent
 kept, with **Discard**, which asks first and deletes that copy as its card's Discard does - or, where the copy's
 folder is a link or a junction, only the link (KOLONİ
 never deletes one unasked, so over 1 GB a line warns you); and
-**Always blocked**, the places no agent ever opens, in every project; the list is KOLONİ's own and
-cannot be changed here.
+**Always blocked**, the places KOLONİ's own file tools never open at Full auto, in every project (a file step in the
+system's folders on it goes to Full auto's judge); the list is KOLONİ's
+own and cannot be changed here. At Full access only KOLONİ's own places stay closed, and a CLI run Native goes by its
+own check, not by this list ([which places](security/model.md#places-agents-never-open)).
 
 ## The Project page
 

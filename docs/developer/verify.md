@@ -115,7 +115,8 @@ npx playwright test e2e/guide-shots.spec.ts --workers=1
 ```
 
 A picture or video whose text names a folder of your home fails its test, so neither shows your own
-paths. Look at each one before you commit it.
+paths. Look at each one before you commit it. `source-control.png` is not among them: it is the `look-page.png` that
+`e2e/k-source-control.spec.ts` leaves in the system's temp folder (`koloni-docs/scm-shots`).
 
 In a page, a video's `src` is written from the page's own file (`../videos/ready.webm` in
 `docs/use/ready.md`) and its `poster` from the built page, one folder deeper

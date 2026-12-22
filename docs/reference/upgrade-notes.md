@@ -137,8 +137,7 @@ skill](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill).
 When you're asked › More › **When the judge finds a command risky** (**Refuse and go on** / **Ask me**): a "risky" is
 always refused now. What the card used to ask about - a path outside the project, a file named like a secret, a line
 KOLONİ cannot read, a sub-agent reaching outside its copy, a branch another agent works on, a steering file, git's
-config or a patch written by a command, a program stopped by name, a send off the machine, a CLI asking to leave its
-sandbox - is now a fact KOLONİ tells Full auto's judge. Its **fine** runs the command; its **risky** refuses it - its
+config or a patch written by a command, a program stopped by name, a send off the machine - is now a fact KOLONİ tells Full auto's judge. Its **fine** runs the command; its **risky** refuses it - its
 row says why, and you ask for it again in your own words; where it **cannot look**
 (no judge model, no answer, no room, past the token limit) the command runs on its agent's own reading and its row
 and the chat say so; with the judge off, one that harms or that KOLONİ found a fact about says "not judged: Full auto's
@@ -174,8 +173,8 @@ reload. What this costs is said once, plainly, in [The judge is not a wall](../u
   delete, spending) for you and says so in its answer; its card closes as not answered. With **Its question waits
   for you** (before: "A sub-agent to open waits for you") it waits as long as it takes. Your choice and minutes are
   kept. **Minutes set to 0 now mean its question goes on at once**: set more, or choose **Its question waits for
-  you**, if you want to answer it. Its minutes open nothing else: KOLONİ's own cards (a CLI's own tools', a secret
-  KOLONİ asks you for) wait for you at either choice
+  you**, if you want to answer it. Its minutes open nothing else: KOLONİ's own cards (a secret
+  KOLONİ asks you for, finished work) wait for you at either choice
   ([When you are not at the screen](../automation/answering-for-you.md#when-you-are-not-at-the-screen)).
 - **No model answers anything "for you" any more**, and the **Change →** button of such an answer under **Decided
   for you** is gone: an earlier version's row keeps **OK**, and **Change and redo →** once its agent has finished.
