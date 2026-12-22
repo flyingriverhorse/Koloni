@@ -219,8 +219,13 @@ def test_another_level_folder_leave_or_account_starts_anew(fake, tmp_path, chang
     assert result.session["under"] != kept["under"]
 
 
-def test_with_the_users_own_claude_folder_nothing_is_kept_or_resumed(fake, tmp_path):
+def test_on_a_model_server_nothing_is_kept_or_resumed(fake, tmp_path, monkeypatch):
+    async def answering(_self):
+        return None
+
+    monkeypatch.setattr(ClaudeNativeClient, "_answering", answering)  # (no server is there)
     cli = fake(home_given=False)
+    cli.server, cli._homes = "http://127.0.0.1:9/v1", tmp_path / "server-homes"
     result = run(cli, tmp_path, FIRST)
     assert result.session is None
     kept = {
@@ -439,9 +444,10 @@ def test_what_its_session_never_saw_of_its_turn_starts_the_next_anew(chat, fake,
 # --- Codex, Copilot, agy (measured 5 Nov 2026: cli-surdurme-olcum.md) ----------------------
 
 
-def test_codex_copilot_and_agy_go_on_in_no_session(tmp_path):
-    # (Codex's app-server keeps its threads `ephemeral`; agy's is never measured. Copilot goes on
-    # only where given a folder of KOLONİ's for its sessions: test_copilot_resume.)
-    for cli in (CodexNativeClient(), CopilotNativeClient(), AgyClient()):
+def test_codex_on_a_model_server_copilot_and_agy_go_on_in_no_session(tmp_path):
+    # (Codex's home there is made anew; agy's is never measured. Copilot goes on only where given
+    # a folder of KOLONİ's for its sessions: test_copilot_resume.)
+    server = CodexNativeClient(server="http://127.0.0.1:9/v1")
+    for cli in (server, CopilotNativeClient(), AgyClient()):
         assert not cli.resumes
     assert CopilotNativeClient(sessions=tmp_path).resumes

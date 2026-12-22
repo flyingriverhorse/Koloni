@@ -71,6 +71,7 @@ user line, "again_say" said before it; "handed" the hook's word on each Structur
 import json
 import os
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -171,7 +172,8 @@ def die(code: int) -> None:
 save()
 # 27: every start's line, after the record's ("<record>.starts", one JSON line each). Its session
 # is the plan's "session_id"; a --resume of one not in its "sessions" ends it before anything (as
-# the real CLI is guessed to: not measured) - or, with "resume_late", once it has connected to its
+# the real CLI is guessed to: not measured; with no "sessions" one not filed in its config folder, as
+# fake_session_cli.py files them) - or, with "resume_late", once it has connected to its
 # MCP server. "no_session": [exit code, stderr] it ends with then.
 with open(plan["record"] + ".starts", "a", encoding="utf-8") as starts:
     starts.write(json.dumps(argv) + "\n")
@@ -179,7 +181,14 @@ with open(plan["record"] + ".starts", "a", encoding="utf-8") as starts:
 with open(plan["record"] + ".starts", encoding="utf-8") as starts:
     plan["script"] = plan.get("at_start", {}).get(str(len(starts.readlines())), plan["script"])
 resumed = argv[argv.index("--resume") + 1] if "--resume" in argv else None
-unknown_session = resumed is not None and resumed not in plan.get("sessions", [])
+config = os.environ.get("CLAUDE_CONFIG_DIR")
+filed = Path(config or cwd) / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(cwd))
+known = plan.get("sessions", [one.stem for one in filed.glob("*.jsonl")])
+unknown_session = resumed is not None and resumed not in known
+keeps = config and "session_id" in plan and "--no-session-persistence" not in argv
+if keeps and not unknown_session:
+    filed.mkdir(parents=True, exist_ok=True)
+    (filed / f"{plan['session_id']}.jsonl").write_text("{}\n", encoding="utf-8")
 if unknown_session and not plan.get("resume_late"):
     code, said = plan.get("no_session") or (1, f"No conversation found with session ID: {resumed}")
     sys.stderr.write(said.replace("{id}", resumed) + "\n")

@@ -9,7 +9,6 @@ import json
 import re
 import secrets
 import shlex
-import shutil
 import sys
 from datetime import UTC, datetime
 from ipaddress import ip_address, ip_network
@@ -28,6 +27,7 @@ from app.config import REPO_ROOT, THIS_MACHINE
 from app.db.models import Agent, Conversation, Flag, OwnRequest, Price, Provider, Role, now
 from app.llm import catalog, limits, models_dev, own_models
 from app.llm.copilot_offers import offered_names
+from app.llm.kept_sessions import drop
 from app.llm.limits import CLI_HOMES, PROVIDER_ID, account, cli_home, of_session
 from app.llm.model_cli import HOMES
 from app.llm.model_client import UNREACHABLE, ModelUnavailable, OpenAICompatClient, OwnStop
@@ -652,11 +652,10 @@ def delete_provider(provider_id: str, request: Request, session: Session = Depen
     session.delete(provider)
     session.commit()
     # Its own sign-in folder's login goes with it - one switched back to the
-    # user's own sign-in since too; only a folder that really is one of `cli-homes`.
-    homes = (request.app.state.settings.runtime_root / CLI_HOMES).resolve()
-    folder = (homes / provider.id).resolve()
-    if PROVIDER_ID.fullmatch(provider.id) and folder.parent == homes:
-        shutil.rmtree(folder, ignore_errors=True)
+    # user's own sign-in since too, whose own folder nothing is removed from (`drop`).
+    homes = request.app.state.settings.runtime_root / CLI_HOMES
+    if PROVIDER_ID.fullmatch(provider.id):
+        drop(homes / provider.id, homes)
     return Response(status_code=204)
 
 

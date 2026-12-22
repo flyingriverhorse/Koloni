@@ -177,9 +177,14 @@ messages.
   tool (measured on 27 Nov 2026 with its app-server, which **One session per agent** and **Native** use).
   Where KOLONİ runs `codex exec` - its web search, and a Codex that runs the old way - it gets the same
   switch, not measured there; nor is the key measured on a Codex older than 0.172.0.
-- Codex with **Sign-in: Its own for KOLONİ** goes on in its thread from the topic's
-  previous answer, **Native** and as **One session per agent** (both measured on 22 Dec 2026). Run
-  **Native** on a Windows without a sandbox of its own (MXC), Codex stops before it acts until its older one [is set
+- Claude Code's and Codex's sessions of KOLONİ's answers stay in your own `~/.claude` or `~/.codex` with **Sign-in:
+  My own**: KOLONİ removes none, so they pile up there until you or the CLI clears them. A session run as **One session
+  per agent** was started in an empty folder of KOLONİ's that goes with its topic, so Claude Code may list it but not go
+  on in it in a terminal. Tokens you
+  spend yourself in one of those Codex threads count in KOLONİ's next answer there.
+- Codex goes on in its thread from the topic's
+  previous answer, **Native** and as **One session per agent** (both measured on 22 Dec 2026, with either
+  **Sign-in**). With **Its own for KOLONİ**, run **Native** on a Windows without a sandbox of its own (MXC), Codex stops before it acts until its older one [is set
   up](../models/setup-cli.md#codex); as **One session per agent** it needs none (that tested with a stand-in only).
   Codex has
   also been seen to answer while one of KOLONİ's tools it called still ran; why is not known. KOLONİ
