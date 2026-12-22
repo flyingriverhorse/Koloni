@@ -426,8 +426,9 @@ lower the chat), agy cannot be put on its check: KOLONİ refuses each further to
   their rows say **"how it ended is not known"**. What a browser of its own does inside was not measured.
 - **What its sandbox lets run at Full auto** (agy 1.6.2 on Windows, 22 Dec 2026): the project's own `.venv` ran, and so did
   the installed Python, node and git. A sub-agent's copy has the project's `.venv` and `node_modules` linked in, and KOLONİ
-  opens those folders to agy's sandbox, so its commands run from them there too - and may be able to write in them, as
-  any agent's (not measured).
+  opens those folders - your project's real ones - to agy's sandbox, so its commands run from them there too. Whether a
+  command of its can write there is **not measured**. If it can, a command such as `pip install` or `npm ci` in the
+  copy changes your real folder, and nobody reads that command first.
   Another program outside the project may be refused ("Access is denied"), such as a virtual environment you keep
   elsewhere. agy may ask its own check to run it outside the sandbox; else use One session per agent or [Full
   access](#full-access). For the Orchestrator you can also add its folder as **read & write** in [the folder

@@ -1120,7 +1120,7 @@ def merge_in(tree: Path, branch: str, into: str, no_hooks: Path) -> tuple[str, s
         **off,
     )
     if code != 0 or out.strip():
-        raise core.Refused(
+        raise core.NotCommitted(
             "the branch holds changes not committed (a file held back): resolve it yourself"
         )
     no_hooks.mkdir(parents=True, exist_ok=True)

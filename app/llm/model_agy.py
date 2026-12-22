@@ -76,7 +76,7 @@ from app.llm.model_client import ModelUnavailable, OwnStop, StepResult
 from app.llm.model_native import READ_ONLY_RULES, WHERE, CodexNativeClient, OnItem
 from app.llm.model_session import SERVER, CallTool, SessionResult, ToolServer, bridge_file
 from app.teams.roles import BACKLOG
-from app.workspace import is_kept_code
+from app.workspace import copies
 
 # The one tool its hook calls on its door (`agy_hook`): never one an agent is offered.
 DOOR_TOOL = {
@@ -485,13 +485,14 @@ class AgyClient(CodexNativeClient):
         own = agy_own.Refusals() if mode and not free else None
         if own is not None:
             # Its commands' sandbox reaches these beside `root` (1.6.2: a program in a copy's
-            # linked .venv runs only so; a write beside that folder is still refused). Not a
-            # knowledge's kept code, linked in too: that is `.koloni`'s, and this would open it.
+            # linked .venv runs only so; a write beside that folder is still refused). Of the links
+            # only those to a folder that is itself so named: a `.venv` that leads to `src` or to
+            # the project's root would open that; a knowledge's kept code is `.koloni`'s.
             # shortcut: measured for a .venv alone - neither a write into a folder so given nor
             # one of the chat's was; look at both on the real CLI if one is ever refused.
-            for folder in (*linked, *also):
-                if not is_kept_code(Path(folder).parts[-4:]):
-                    mode += ("--add-dir", folder)
+            own_named = [one for one in linked if Path(one).name.casefold() in copies.LINKED]
+            for folder in (*own_named, *also):
+                mode += ("--add-dir", folder)
         hooked = None if self.reads else _Hooked(own)
 
         def answer(decision: str, reason: str = "") -> tuple[bool, str]:

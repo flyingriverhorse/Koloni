@@ -215,6 +215,7 @@ from app.agent.words import (
     OPEN,
     SECRET_IN_COPY,
     SHARED_WITH_PROJECT,
+    linked_words,
 )
 from app.agent.words import ANSWER_PREFIX as ANSWER_PREFIX
 from app.agent.words import MAX_FINDINGS as MAX_FINDINGS
@@ -541,17 +542,6 @@ GIT_ON_BRANCH = (
 MCP_IN_A_COPY = (
     " The copy's full path is {root}: give the tools of MCP servers full paths under it, "
     "not under the project folder."
-)
-LINKED_IN = (
-    "node_modules, .venv and venv are the project's own, shared with it and with every other "
-    "agent: your file tools read there and do not write there; do not install into them, "
-    "rebuild them or write in them - say in your report what to install. A command that "
-    "deletes or writes there reaches the project's: such a command is judged every time."
-)
-RUN_LINKED = (  # (said where they are linked in: `Copy.links`)
-    " The project's dependency folders (.venv, node_modules) are linked into your folder: run "
-    "them from here (.venv/Scripts/python, .venv/bin/python), never by the project's full path - "
-    "a line that names the project's folder goes to KOLONİ's judge, which may refuse it."
 )
 # A copy of what git tracks (`copies.make`): what it ignores, by its top names (`Copy.left`) -
 # with how it is reached where the agent has KOLONİ's read tools (`_reads_left_out`), else not.
@@ -1846,7 +1836,7 @@ class AgentRunner(
                 taken=taken,
                 git=said_of_git,
                 alongside=ALONGSIDE,
-                folders=LINKED_IN + (RUN_LINKED if copy and copy.links else ""),
+                folders=linked_words(ctx.own_check, bool(copy and copy.links)),
             )
             + (MCP_IN_A_COPY.format(root=copy.root) if copy is not None and self._mcp(ctx) else "")
             + (

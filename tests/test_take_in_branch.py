@@ -6,12 +6,15 @@ not at work, only into the branch the card was made for. A Stop, an error, closi
 nothing."""
 
 import asyncio
+import os
 import threading
+from pathlib import Path
 
 import pytest
 
 from app.agent import card_closed
 from app.agent.take_in_texts import (
+    COMMIT_FIRST,
     CONFLICTED,
     MERGED,
     MERGED_NOTHING,
@@ -1140,6 +1143,57 @@ def test_an_agent_called_back_before_any_take_in_of_its_own_is_brought_up_to_dat
         ("TWO-both", "six") if clashes else ("TWO-agent", "SIX-other")
     )
     assert branches(project_dir) == "" and worktrees(project_dir) == 1
+
+
+def test_a_clash_over_changes_not_committed_is_told_and_nothing_is_merged(
+    make_client, wait_run, project_dir
+):
+    coder = [step(edit("two", "TWO-agent")), text("done"), text("on it")]
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("waits")], coder=coder)
+    listed = git(project_dir, "worktree", "list", "--porcelain").splitlines()
+    tree = Path([one[9:] for one in listed if one.startswith("worktree ")][1])
+    held = (tree / "lines.txt").read_bytes() + b"not committed\n"
+    (tree / "lines.txt").write_bytes(held)
+    target = project_dir / "lines.txt"
+    target.write_bytes(target.read_bytes().replace(b"two", b"TWO-user"))
+    git(project_dir, "commit", "-q", "-am", "mine")
+    seen, runner = {}, client.app.state.runner
+    real = runner._bring_up
+
+    def bring_up(owner, copy, card):
+        real(owner, copy, card)
+        seen["held"] = (tree / "lines.txt").read_bytes()
+
+    runner._bring_up = bring_up
+    model = model_of(client)
+    up = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
+    model.by_agent["Lead"] += [up, text("ok")]
+    again(client, cid, "go on", wait_run)
+    said = [str(m.get("content")) for m in model.calls_of["Coder"][-1]]
+    told = COMMIT_FIRST.format(branch="koloni/two", into="main")
+    assert any(told in one for one in said), said[-3:]
+    assert seen["held"] == held  # (its work as it was, no marks)
+
+
+def test_a_go_on_that_breaks_off_leaves_no_link_in_a_waiting_cards_folder(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    from types import SimpleNamespace
+
+    (project_dir / ".gitignore").write_text(".venv/\n", encoding="utf-8")
+    (project_dir / ".venv").mkdir()
+    client, _cid, snap = finished(make_client, wait_run, project_dir, [text("waits")])
+    listed = git(project_dir, "worktree", "list", "--porcelain").splitlines()
+    tree = Path([one[9:] for one in listed if one.startswith("worktree ")][1])
+
+    def breaks(_root):
+        raise RuntimeError("made-up")
+
+    monkeypatch.setattr("app.judge.push_judge.at_start", breaks)
+    coder = snap["merges"][0]["agent_id"]
+    with pytest.raises(RuntimeError, match="made-up"):
+        client.app.state.runner._waiting_back(SimpleNamespace(agent_id=coder), coder)
+    assert tree.is_dir() and not os.path.lexists(tree / ".venv")
 
 
 # --- the fourth review of the plain copies' slice ----------------------------------------------
