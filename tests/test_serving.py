@@ -2,6 +2,8 @@
 and on Windows a connection that breaks as it is accepted does not end its listening."""
 
 import asyncio
+import contextlib
+import gc
 import http.client
 import logging
 import socket
@@ -9,11 +11,11 @@ import struct
 import sys
 import threading
 import time
-from contextlib import asynccontextmanager
 from typing import Annotated
 
 import httpx2
 import pytest
+import uvicorn  # noqa: F401  (before a test fakes the platform it is imported on)
 from fastapi import Depends, FastAPI
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -71,7 +73,7 @@ class Served:
 
         monkeypatch.setattr(app.main, "closing_server", kept)
 
-        @asynccontextmanager
+        @contextlib.asynccontextmanager
         async def lifespan(_api):
             yield
             self.shut_down = True
@@ -81,6 +83,13 @@ class Served:
         @api.get("/")
         async def here():
             return "ok"
+
+        @api.get("/fail")
+        async def fails():
+            async def wrong():
+                raise OSError("a task's own")
+
+            asyncio.create_task(wrong())  # noqa: RUF006  (nobody asks for its outcome)
 
         @api.get("/break")
         async def breaks():
@@ -135,13 +144,34 @@ def test_a_connection_that_breaks_as_it_is_accepted_does_not_end_the_listening(s
 
 
 @windows_only
+def test_a_connection_passed_over_is_no_error_in_the_log_and_a_tasks_own_error_is(served, caplog):
+    def errors():
+        gc.collect()  # (asyncio says it as the task is let go of)
+        return [one.exc_info[1] for one in caplog.records if one.exc_info]
+
+    with caplog.at_level(logging.DEBUG, logger="app.listening"):
+        assert served.get("/break") == 200
+        assert served.get("/") == 200  # (every broken one before it is passed over)
+        passed = [one for one in caplog.records if one.name == "app.listening"]
+        assert passed and errors() == [], caplog.text
+        assert served.get("/fail") == 200
+        deadline = time.monotonic() + scaled(10)
+        while not errors() and time.monotonic() < deadline:
+            time.sleep(0.02)
+    assert [str(one) for one in errors()] == ["a task's own"], caplog.text
+
+
+@windows_only
 def test_a_listening_socket_that_is_broken_is_said_and_ends_the_server(served, monkeypatch, caplog):
     def refused(*_args):
         raise OSError(22, "Invalid argument", None, 10022)
 
     monkeypatch.setattr(asyncio.IocpProactor, "accept", refused)
     with caplog.at_level(logging.ERROR):
-        served.get("/")  # (the accept that waited already is this one's; the next is refused)
+        # The accept that waited already is this one's; the next is refused. (Its answer is not
+        # looked at: the server may close first.)
+        with contextlib.suppress(OSError, http.client.HTTPException):
+            served.get("/")
         served.thread.join(scaled(20))
     assert not served.thread.is_alive(), caplog.text
     assert served.shut_down and served.exit == 1

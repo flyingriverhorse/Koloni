@@ -2,6 +2,7 @@
 listening."""
 
 import asyncio
+import logging
 import socket
 import sys
 
@@ -31,7 +32,19 @@ if sys.platform == "win32":
                     # another is ever seen that takes nothing off the queue.
                     continue
 
+    def _said(loop: asyncio.AbstractEventLoop, context: dict) -> None:
+        """What the loop says of an error nobody caught: as asyncio does, but a passed-over accept.
+        asyncio's own inner task of it fails too, and each looked like a crash in the log."""
+        task, error = context.get("future"), context.get("exception")
+        name = getattr(task.get_coro(), "__name__", "") if isinstance(task, asyncio.Task) else ""
+        if name == "accept_coro" and isinstance(error, OSError):
+            logging.getLogger(__name__).debug("a connection broke as it was accepted: %s", error)
+        else:
+            loop.default_exception_handler(context)
+
     def serving_loop() -> asyncio.AbstractEventLoop:
         """A new loop for the server (uvicorn's `loop` option names this function). Every other
         listener opened on it - an agent's tools' door - goes on as the page's does."""
-        return asyncio.ProactorEventLoop(Accepting())
+        loop = asyncio.ProactorEventLoop(Accepting())
+        loop.set_exception_handler(_said)
+        return loop
