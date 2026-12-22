@@ -138,7 +138,7 @@ export function runHead(
 
 /** How a run's call ended, as its line counts it: the call's own status, parked or refused by a judge (`runHead`). */
 export type End = ToolCall['status'] | 'parked' | 'judged'
-const ENDS: End[] = ['succeeded', 'failed', 'denied', 'judged', 'parked', 'interrupted']
+const ENDS: End[] = ['succeeded', 'failed', 'denied', 'judged', 'parked', 'interrupted', 'unknown']
 const MADE = new Set<FileChange['status']>(['applied', 'merged', 'in_copy'])
 
 /** Each kind's icon in the chat, by VS Code's meaning: a book reads, a pencil edits, a terminal runs. */

@@ -9,13 +9,15 @@ from pathlib import Path
 from app.llm.model_session import SERVER
 from app.workspace import far_or_device
 
-# Its own tools, by what they do (the others only look). 1.3.3's
-# hook named its write `write_file` (measured).
+# Its own tools, by what they do (the others only look). 1.6.2's model says it has read_file,
+# write_file, edit_file and run_command of these (`edit_file` with "Path", its hook and its stream
+# alike: measured, 22 Dec 2026); the others are older versions' and its init's.
 AGY_RUNS = ("run_command",)
 # Input to a command at work: judged as a command of its own (its "Input").
 AGY_INPUT = "send_command_input"
 AGY_WRITES = (
     "write_file",
+    "edit_file",
     "write_to_file",
     "replace_file_content",
     "multi_replace_file_content",
@@ -28,12 +30,15 @@ AGY_WRITES = (
 AGY_INERT = ("command_status", "finish", "task_boundary")
 # Its tools that run code or start agents of its own (its step types, as its binary names them): on
 # record as they come, no path of theirs taken for a file it changes.
-# shortcut: none was measured under its own check; what a sub-agent of its does may reach neither
-# its hook nor its stream (`providers.NOT_WATCHED`).
+# Measured on 1.6.2: a sub-agent's own steps each reach the hook, and its stream says none of them,
+# nor how `invoke_subagent` or `send_message` ended (`providers.NOT_WATCHED`).
 AGY_OTHERS = (
     "invoke_subagent",
     "browser_subagent",
     "define_subagent",
+    "manage_subagents",
+    "send_message",
+    "swarm",
     "schedule",
     "run_workflow",
     "notebook_execution",
@@ -59,16 +64,15 @@ AGY_OTHERS = (
 )
 # Its tools KOLONİ takes away, by what an agent is started without (`run_native`'s `withheld`): its
 # web tools switched off on the Tools page, its own sub-agents where its model is closed to agents,
-# and all that runs code or starts agents where the role runs no commands (a sub-agent's own steps
-# may not reach the hook that holds the role).
-# shortcut: as its init and its stream name them (1.6.2), its hook was not seen to name one (it
-# names a read `read_file` where they say view_file); add the hook's names once seen.
+# and all that runs code or starts agents where the role runs no commands.
+# Its hook names its search `search_web` (measured, 1.6.2). shortcut: they hold by these names; its
+# init lists the others, its model was offered none of them. Add a name once its hook says one.
 AGY_WITHHELD = {
     "run": AGY_OTHERS,
     "read_only": AGY_OTHERS,
     "search": ("search_web",),
     "fetch": ("read_url_content", "open_browser_url", "read_browser_page", "browser_subagent"),
-    "agents": ("invoke_subagent", "browser_subagent", "define_subagent"),
+    "agents": ("invoke_subagent", "browser_subagent", "define_subagent", "swarm"),
 }
 WITHHELD = {
     "run": "your role runs no commands, and this tool runs code or starts agents",

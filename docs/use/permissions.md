@@ -357,17 +357,19 @@ lower the chat), agy cannot be put on its check: KOLONİ refuses each further to
 
 - **What its own check refuses** does not run: the row says **"Not run: refused by agy's own check, which can ask nobody
   here"**. agy ends its turn there without a word, so KOLONİ tells it, in the same run, to leave that step and go on -
-  once for each step refused. A turn that only asks for the same step again is the last, and the chat says that agy ended without an
+  once for each step refused, five times in one run at most (the fifth says it is the last). KOLONİ names the tool there, not
+  the command. A turn that only asks for the same step again is the last too, and then the chat says that agy ended without an
   answer. Ask again in your own words, or do the step yourself; there is no Allow button.
 - **What is its own now**: a read of a secret file or of your key folders, a read or a change outside the project, a file
   that steers later work, its web tools, another MCP server's tool, its own sub-agents and its own `git push`. The push
   question and the scan for secrets KOLONİ knows are for pushes made with KOLONİ's git tool.
 - **What KOLONİ puts on record**: each tool before it runs, through a hook of KOLONİ's in the home it gives agy (a command's
-  row says "not judged by KOLONİ: left to agy's own check"), and a change once agy reports it. What a sub-agent or a browser of agy's own does inside was not measured: KOLONİ may see only that agy
-  started it.
+  row says "not judged by KOLONİ: left to agy's own check"), and a change once agy reports it. The steps of a sub-agent of its own come the same way, but agy does not say how they ended:
+  their rows say **"how it ended is not known"**. What a browser of its own does inside was not measured.
 - **What KOLONİ still refuses at both levels**, before a tool runs: a change of `.koloni/`, what [never
   runs](#what-never-runs), a tool the role does not have (for a role that runs no commands, its sub-agents and all else of agy's that
-  runs code; what it hands one of those KOLONİ does not read for its limits), a web tool where you switched KOLONİ's off, sub-agents of its own where its model is closed to agents, the planted test key, and a file outside the agent's own working copy.
+  runs code), a web tool where you switched KOLONİ's off, sub-agents of its own where its model is closed to agents, the planted test key, and a file outside the agent's own working copy. Of a tool that is no
+  command, write or read of a file it reads a command line and an address with KOLONİ's own port, [no more](../security/model.md).
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
 - **Where its own check is not there** - agy 1.5.18 had none here, 1.6.2 has; it can differ by account - the turn stops before a
   tool runs: "agy's own check is not available here: on the Models page open this provider, Connection, set "How it runs" to "One session per agent, with KOLONİ's tools" and save (KOLONİ's judge looks then); or use Full access in this chat". It stops too where agy did not load KOLONİ's hook, or used a tool without it.

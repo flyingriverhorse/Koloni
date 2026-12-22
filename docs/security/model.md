@@ -264,8 +264,14 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   own looks at one that asks to leave it - no wall, and its file tools are outside that sandbox -; at Full access nothing
   looks. It can read your key folders and secret files, change files outside the project and push, wherever its own check
   lets it. KOLONİ's hook sees each of its tools first and refuses what reaches KOLONİ's own data, a stop of KOLONİ, a tool
-  its role does not have and a file outside its working copy; what a sub-agent or a browser of agy's own does was not
-  measured ([its own check](../use/permissions.md#agys-own-check)). For KOLONİ's judge, run it as a session.
+  its role does not have and a file outside its working copy - each step of a sub-agent of agy's own too
+  ([its own check](../use/permissions.md#agys-own-check)). For KOLONİ's judge, run it as a session.
+- **What a native Claude Code's or agy's other tools are handed is read for two things only.** Of a tool that is no command,
+  write or read of a file (a page read, an MCP server's tool, a sub-agent, a workflow, a browser), KOLONİ's hook reads a
+  command line it is given (`command`, `CommandLine`) as any command, and an address with KOLONİ's own port, and refuses
+  what meets one of its limits. It does **not** read a path, code or a sentence there: such a tool could open KOLONİ's data
+  or change `.koloni` by a path it is handed, where the CLI's own check lets it. A sub-agent's task is not read, but its
+  steps are, each as it comes.
 - **The browser's own profile is not the project's files.** KOLONİ's browser keeps its profile - its
   cookies and saved logins - in the project's `.koloni/browser/` (a branch's worktree has its
   own; one an older KOLONİ left in `.koloni/tmp/browser/` is held the same). No agent's `read_file`,
@@ -474,7 +480,8 @@ What is not framed:
   Claude Code setup** is refused your own MCP servers' tools, never asked on
   a card; any other agent uses them on Claude Code's own check, as in a Claude Code session - ticking that box
   is your choice, and KOLONİ neither shows nor approves your own setup - each call on the agent's record
-  from the moment it is let go (succeeded, failed, or interrupted where no result came).
+  from the moment it is let go (succeeded, failed, interrupted where the answer was cut off, or "how it ended is not known" where
+  its turn ended with no result of it).
   Nothing looks at what such a tool is handed for secrets KOLONİ knows - only the planted test key is
   looked for, where Settings' canary is on and the chat has a project - so an agent that has read a
   secret can hand it to a tool of your own MCP servers unasked; values you give on a secret card never

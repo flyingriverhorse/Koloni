@@ -317,6 +317,42 @@ def test_a_search_of_the_project_is_not_refused_for_being_one_of_kolonis_places(
     assert approvals_mixin._koloni_in(code, code / "runtime") == str(code / "runtime")
 
 
+def test_an_address_or_a_command_its_other_tools_are_handed_meets_kolonis_limits():
+    """Of a tool that is no command, write or read of a file: KOLONİ's own address, and a command
+    line, at any depth. No prose, and no address of another's."""
+    page = "http://localhost:8790/api"
+    for given, found in (
+        ({"url": page, "prompt": "what is it"}, ("", [page])),
+        ({"url": "localhost:8790"}, ("", ["localhost:8790"])),
+        ({"arguments": {"steps": [{"to": page}, {"command": "ls"}]}}, ("ls", [page])),
+        ({"CommandLine": "ls"}, ("ls", [])),
+        ({"url": "https://example.com/", "n": 8790}, ("", [])),
+        ({"url": "http://localhost:5173/"}, ("", [])),
+        ({"prompt": f"open {page} and echo x > .koloni/rules.md"}, ("", [])),
+    ):
+        assert approvals_mixin._reached(given, 8790) == found, given
+    # (its Monitor's: every address, those in a text too)
+    watched = {"ws": {"url": "ws://localhost:1"}, "say": f"see {page} "}
+    assert approvals_mixin._reached(watched, None) == ("", ["http://localhost:1", page])
+
+
+def test_its_own_web_read_of_kolonis_address_is_refused(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    settings_env,
+):
+    page = f"http://127.0.0.1:{load_settings(settings_env).port}/api/settings"
+    fetch = {"tool": "WebFetch", "input": {"url": page, "prompt": "the settings"}, "result": "x"}
+    client, provider, _ = claude_app([fetch, {"say": "done"}])
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert hooked(claude_app) == ["deny"]
+    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [
+        ("claude__WebFetch", "denied")
+    ]
+
+
 def test_web_access_switched_off_holds_its_own_shell_too(claude_app, wait_run, project_dir):  # noqa: F811
     line = {"tool": "Bash", "input": {"command": "curl https://example.com/"}, "result": "x"}
     client, provider, _ = claude_app([line, {"say": "done"}])

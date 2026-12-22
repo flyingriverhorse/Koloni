@@ -99,10 +99,16 @@ messages.
   that), and in a thread it goes on in (asked for again, and looked at, each time).
 - agy run **Native** is on [its own check](../use/permissions.md#agys-own-check): KOLONİ's judge does not look at its
   tools, and KOLONİ refuses only its own limits, read off a tool's words; a file another agent is changing is refused to it at once, not waited for. Its check is a model's, no wall, and its file tools are
-  outside its sandbox. Measured on 22 Dec 2026 with agy 1.6.2 on Windows alone, in short runs. Not measured: what its check costs on
-  your plan, Linux and macOS, its own sub-agents and browser (KOLONİ may see only that agy started one), a second step its
-  check refuses in one run, and whether its first words can come before KOLONİ knows it runs on its check (no tool can). As a
-  session: one short run; not a long one, nor how it goes on after a tool of its own is refused.
+  outside its sandbox. Of its tools that are no command, write or read of a file (MCP servers' tools, sub-agents, workflows, a
+  browser), KOLONİ reads only a command line and an address with KOLONİ's own port: a path, code or a sentence handed to one
+  is not read for KOLONİ's limits ([security](../security/model.md); Claude Code's the same). What a sub-agent of its own does
+  is seen step by step before it runs, but agy never says how those steps ended, nor how the sub-agent did: their rows
+  say "how it ended is not known", and so does a command it cancelled beside one its check refused. **Web search** switched off on the
+  Tools page holds by the names of agy's web tools (`search_web`, as measured; its page reads and browser by the names agy lists,
+  as its models were offered none): one agy names anew is not refused before KOLONİ knows the name. Measured on 22 Dec 2026 with agy 1.6.2 on
+  Windows alone, in short runs, Native at both levels and as a session. Not measured: what its check costs on your plan, Linux and
+  macOS, a browser of its own, a long session, and whether its first words can come before KOLONİ knows it runs on its check
+  (no tool can).
 - Claude Code and agy run **Native** (and Copilot where it cannot sandbox its commands) have no
   sandbox of KOLONİ's: it can stop what they do only at their hook. For Copilot, a write with its own file tools
   outside the project and the folders it also works in (or that you allowed) is asked about on a card at Full auto (in a working copy, refused: it may write only in the copy); one into a CLI's own folder (`.claude`, `.gemini`, `.codex` or `.copilot` in
@@ -615,8 +621,8 @@ running each case, in `tests/test_unattended_rules.py`:
   Claude Code setup**): their tools (`mcp__<server>__…`) and the reads of their resources go exactly
   as in an answer you typed for: at Full auto on its own check, as in a Claude Code session - ticking the box is
   your choice, and KOLONİ neither shows nor approves that setup - each on the agent's record
-  (`claude__mcp__<server>__…`) from the moment it is let go - succeeded, failed, or interrupted where
-  no result came - so you see afterwards what went out (before 14 Dec 2026 they were refused at once).
+  (`claude__mcp__<server>__…`) from the moment it is let go - succeeded, failed, interrupted where the answer was cut off, or "how it ended is not known" where
+  its turn ended with no result of it - so you see afterwards what went out (before 14 Dec 2026 they were refused at once).
   Nothing looks at what such a tool is handed for secrets KOLONİ knows (only the planted test key, where
   the canary is on and the chat has a project): an agent that has read a secret can hand it to one
   unasked; values given on a secret card never reach the model. An agent that may not both write and run commands is refused

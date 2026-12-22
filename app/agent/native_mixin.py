@@ -511,7 +511,7 @@ class NativeMixin:
             try:
                 if asks:
                     with contextlib.suppress(Exception):
-                        await self._settle_watch(ctx, watch)
+                        await self._settle_watch(ctx, watch, ended)
                 await self._native_work_last_look(ctx, transcript, watch, view, copy)
             finally:
                 self._last_looks.remove(watch)

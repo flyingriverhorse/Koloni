@@ -5,12 +5,10 @@ KOLONİ's.
 Its own tools cannot be taken off its list (its `init` names them all the same, and an agent of its
 own without them did not start: 1.6.2, 22 Dec 2026), so KOLONİ's hook refuses each one, and only
 what is KOLONİ's goes through: `call_mcp_tool` to KOLONİ's server, by a rule for each tool it is
-offered. Measured so (one short run, gemini-helium-low): it used KOLONİ's tools alone, and no mode
-was named.
-shortcut: not measured - a tool of its own it tries all the same (natively a refusal by the hook is
-obeyed and it goes on), a long session, and the folder: that run was in the project, this is an
-empty one of KOLONİ's, as the other sessions'. A tool of its own that runs unasked stops it
-(`AgyClient._heard`)."""
+offered. Measured so through KOLONİ (gemini-helium-low): it used KOLONİ's tools alone, and it obeys
+a refusal by the hook and goes on. A tool of its own that runs unasked stops it
+(`AgyClient._heard`).
+shortcut: a long session is not measured; look at one before the "experimental" mark goes."""
 
 import logging
 import shutil
@@ -30,10 +28,10 @@ far, oldest first). Carry on from the end of the conversation: do what the last 
 asks.
 
 Your only tools are the ones of the "koloni" MCP server, which the instructions and the
-conversation name; call them through call_mcp_tool.{definitions} Your own tools - to read, write,
-search, run commands, open pages or start agents - are switched off here: each is refused, and that
-is expected. A tool result that says the user declined something is their decision, not an error to
-work around.
+conversation name; call them through call_mcp_tool.{definitions} For anything else your own tools -
+to read, write, search, run commands, open pages or start agents - are switched off here: each is
+refused, and that is expected. A tool result that says the user declined something is their
+decision, not an error to work around.
 
 The folder you are started in is a temporary one of KOLONİ's, not the project: the project
 folder is the one the instructions name.

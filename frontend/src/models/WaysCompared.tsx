@@ -28,6 +28,7 @@ const NATIVE: Partial<Record<ProviderKind, string[]>> = {
     'Works with its own tools.',
     'Full auto: agy’s own check decides (its auto mode: commands run in its sandbox and a model of its own looks at one that asks to leave it; its file tools are outside the sandbox), not KOLONİ’s judge. KOLONİ sees each step first and refuses only its own limits, or what the role may not do.',
     'Full access: no check but those limits.',
+    'Of its other tools (MCP servers’, sub-agents, workflows) KOLONİ reads a command line and its own address, not a path or a sentence they are handed.',
   ],
 }
 

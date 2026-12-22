@@ -153,7 +153,7 @@ def test_a_cli_says_which_rules_nobody_watches_in_each_way_it_runs_with_its_own_
     shown = client.get("/api/providers").json()
     said = {one["kind"]: one["not_watched"] for one in shown}
     assert said["openai_compat"] is None and said["claude_cli"] == {"native": []}
-    (inside,) = said["agy_cli"]["native"]  # (0.2.1: a sub-agent and a browser of its own)
+    (inside,) = said["agy_cli"]["native"]  # (0.2.1: a browser of its own)
     assert "not measured" in inside and len(said["agy_cli"]["reads"]) == 3
     assert any("web" in rule for rule in said["agy_cli"]["reads"])
     assert said["codex_cli"].keys() == {"native"}

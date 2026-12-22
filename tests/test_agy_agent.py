@@ -1068,15 +1068,15 @@ def test_native_is_started_on_its_own_check_and_what_it_did_is_on_record(
     assert (change["path"], change["status"], change["origin"]) == ("hello.py", "applied", "cli")
     assert "+print('hello')" in change["diff"]
     (ran,) = snap["commands"]
-    # it reports no exit code and KOLONİ does not know where its shell stood
+    # KOLONİ does not know where its shell stood
     assert (ran["command"], ran["status"], ran["exit_code"], ran["cwd"], ran["origin"]) == (
         "python hello.py",
         "exited",
-        None,
+        0,
         None,
         "cli",
     )
-    assert ran["output"] == "hello\n"
+    assert ran["output"].endswith("hello\n")
     assert snap["agents"][0]["provider_mode"] == "native"
     argv = agy_app.record()["argv"]
     assert argv == [
@@ -1782,8 +1782,8 @@ def test_a_step_never_said_to_end_is_not_on_record_as_done_when_the_turn_ends(
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert calls(snap) == [("agy__view_file", "interrupted")]
-    assert "not known whether it finished" in snap["tool_calls"][0]["result"]
+    assert calls(snap) == [("agy__view_file", "unknown")]
+    assert "how it ended is not known" in snap["tool_calls"][0]["result"]
 
 
 def test_reading_only_an_error_that_is_no_refusal_is_not_known_to_have_done_nothing(

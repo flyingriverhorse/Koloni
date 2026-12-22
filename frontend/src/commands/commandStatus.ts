@@ -51,7 +51,7 @@ type Status = { label: string; tone: Tone }
 
 /** The words of a command that ended with no exit code of its own (a state missing here fails the type check). */
 const ENDED: Record<
-  'timed_out' | 'killed' | 'rejected' | 'refused' | 'failed_to_start' | 'blocked' | 'parked',
+  'timed_out' | 'killed' | 'rejected' | 'refused' | 'failed_to_start' | 'blocked' | 'parked' | 'unknown',
   Status
 > = {
   timed_out: { label: 'timed out', tone: 'del' },
@@ -64,6 +64,7 @@ const ENDED: Record<
   blocked: { label: 'blocked: its read-only sandbox refused a write', tone: 'del' },
   // ☾ Away (§10, before 0.2.0): a job's card while you were away - not run, and it never runs now.
   parked: { label: 'parked by a ☾ Away night: not run', tone: 'warn' },
+  unknown: { label: 'how it ended is not known', tone: 'muted' },
 }
 
 /** A server's own words for its state (`keep_running`); null where it reads as any command's, and for a command that is none. */

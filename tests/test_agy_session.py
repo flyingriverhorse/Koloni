@@ -1,7 +1,7 @@
 """agy as one session per agent (0.2.1): KOLONİ's tools over its bridge, its own refused by the
 hook (it has no switch for them), and KOLONİ's judge and levels as for every CLI's session.
 
-Against tests/fake_agy_cli.py; how a real one goes on after a refusal in a session is not measured."""
+Against tests/fake_agy_cli.py."""
 
 import asyncio
 import json
@@ -120,6 +120,35 @@ def test_one_whose_server_never_starts_is_stopped(agy_session, wait_run, project
     run = wait_run(client, cid, run_id)["runs"][0]
     # (natively it would work on with its own tools: here it has none)
     assert (run["status"], run["error"]) == ("failed", NO_SESSION)
+
+
+def test_one_too_old_to_be_offered_any_tool_is_stopped(
+    agy_session, wait_run, project_dir, monkeypatch
+):
+    monkeypatch.setattr(AgySessionClient, "collaborates", False)
+    client, provider = agy_session([{"say": "I could do nothing."}])
+    cid, run_id = start(client, project_dir, provider)
+    run = wait_run(client, cid, run_id)["runs"][0]
+    assert (run["status"], run["error"]) == ("failed", NO_SESSION)
+
+
+def test_kolonis_tools_go_by_its_wrapper_alone(agy_session, wait_run, project_dir):
+    client, provider = agy_session(
+        [
+            {
+                "tool": "mcp__koloni__write_file",
+                "parameters": {"path": "hello.py", "content": "x"},
+                "touches": {str(project_dir / "hello.py"): "x"},
+            },
+            {"say": "Refused."},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert hello(project_dir) == "print('hi')\n"
+    (ran,) = agy_session.record()["hooks"]
+    assert json.loads(ran["out"])["decision"] == "deny"
 
 
 def test_a_tool_of_its_own_that_runs_unasked_ends_it(agy_session, wait_run, project_dir):

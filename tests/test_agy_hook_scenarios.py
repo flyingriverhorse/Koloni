@@ -258,7 +258,7 @@ def test_any_other_tool_of_agys_is_left_to_its_own_check_and_is_on_record(
     nothing_was_asked(snap, statuses)
 
 
-def test_a_tool_of_agys_that_never_ends_is_on_record_as_interrupted(
+def test_a_tool_of_agys_that_is_never_said_to_end_is_not_known_to_have_ended(
     hooked_app, wait_run, project_dir
 ):
     other = {"ServerName": "other", "ToolName": "x"}
@@ -268,9 +268,7 @@ def test_a_tool_of_agys_that_never_ends_is_on_record_as_interrupted(
     cid, run_id = start(client, project_dir, provider)  # at Full auto
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert [(t["name"], t["status"]) for t in calls(snap)] == [
-        ("agy__call_mcp_tool", "interrupted")
-    ]
+    assert [(t["name"], t["status"]) for t in calls(snap)] == [("agy__call_mcp_tool", "unknown")]
 
 
 @pytest.mark.parametrize(

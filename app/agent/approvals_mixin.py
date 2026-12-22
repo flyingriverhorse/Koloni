@@ -43,6 +43,7 @@ from app.llm.model_native import (
 )
 from app.llm.model_session import PREFIX
 from app.shapes.serialize import command_event, file_change_out
+from app.shell import own_port
 from app.shell.command_facts import (
     CLI_REASON,
     CWD_ELSEWHERE,
@@ -145,6 +146,34 @@ KOLONI_IN_SEARCH = (
 
 REASON_CHARS = 1000  # of a CLI's reason for its command, as the judge is told it (`_cli_facts`)
 CARD_CHARS = 20_000  # of a question asked in words (`_ask_leave`): longer, it is refused
+
+
+# A tool whose files or command line KOLONİ's limits read where it is asked about them (`_approve`).
+_READ_BY_KIND = frozenset({*CLAUDE_RUNS, *CLAUDE_SHELL_OUTPUT, *CLAUDE_WRITES, *CLAUDE_READS})
+
+
+def _reached(given: object, port: int | None, key: str = "") -> tuple[str, list[str]]:
+    """What a CLI's tool that is no command, write or read of a file is handed that KOLONİ's limits
+    read, at any depth: the command lines (`command`, `CommandLine`), and the addresses with
+    KOLONİ's own `port` - None: every address, those inside a text too (its Monitor's).
+    shortcut: no prose (a sub-agent's prompt), no code, no path; docs/reference/known-limits.md
+    says so. Read a tool's own argument once one is seen to pass a limit by it."""
+    if isinstance(given, (dict, list)):
+        pairs = given.items() if isinstance(given, dict) else ((key, one) for one in given)
+        found = [_reached(value, port, str(name)) for name, value in pairs]
+        return "\n".join(line for line, _ in found if line), [
+            url for _, urls in found for url in urls
+        ]
+    if not isinstance(given, str):
+        return "", []
+    text = re.sub(r"\bws(?=s?://)", "http", given)
+    if port is None:
+        return "", re.findall(r"\w+://[^\s\"]+", text)
+    name = re.sub(r"[^a-z]", "", key.lower())
+    if name in ("command", "commandline"):
+        return given, []
+    address = re.fullmatch(r"\w+://\S+", text.strip()) or name.endswith(("url", "uri", "address"))
+    return "", [text] if address and own_port.reaches_port(text, port) else []
 
 
 def koloni_tool(tool: str) -> bool:
@@ -469,13 +498,14 @@ class ApprovalsMixin:
 
         # (Its Monitor can watch other things than a command - a socket: its own check's to decide,
         # on record as any other tool, where no web switch or KOLONİ's own address keeps it.)
-        if watches := ctx.own_check and tool == "Monitor" and not given.get("command"):
-            words = json.dumps(given, ensure_ascii=False)
-            urls = re.findall(r"\w+://[^\s\"]+", re.sub(r"\bws(?=s?://)", "http", words))
-            if (held := await self._limited(ctx, "", None, urls, root)) is not None:
-                name = f"{cli}__{tool}"
+        watches = ctx.own_check and tool == "Monitor" and not given.get("command")
+        if watches or ctx.own_check and tool not in _READ_BY_KIND:
+            line, urls = _reached(given, None if watches else self.settings.port)
+            held = await self._limited(ctx, line, None, urls, root) if line or urls else None
+            if held is not None:
+                name = re.sub(r"[^A-Za-z0-9_-]", "_", f"{cli}__{tool}")[:64]
                 self._note(ctx, transcript, name, given, "denied", held["why"], parent=under)
-                return deny(refused_by_rule(held, words), fixed=True)
+                return deny(refused_by_rule(held, line or " ".join(urls)), fixed=True)
         if tool in CLAUDE_RUNS and not watches:
             return await self._approve_command(
                 ctx,

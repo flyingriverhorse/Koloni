@@ -1341,9 +1341,8 @@ class CodexNativeClient(CliStepClient):
         goes_on: bool = False,
     ) -> SessionResult:
         """Run the CLI for one turn and hand on its events. `ready`: awaited once it has started,
-        before it is given the prompt (native agy's hook); it may stop the run, or give the prompt
-        to send instead (agy whose bridge never came). `translate`: its stream's translator for this
-        run, if not a new one. `goes_on`: it may be sent another turn, so its stdin stays open."""
+        before its prompt; it may stop the run, or give another prompt (agy). `translate`: its
+        stream's translator, if not a new one. `goes_on`: its stdin stays open for another turn."""
         try:
             process, job = await self._start(argv, shim, root, env)
         except OSError as exc:
@@ -1398,12 +1397,13 @@ class CodexNativeClient(CliStepClient):
                         await on_text(str(event.get("text") or ""))
                         continue
                     if kind == "goes_on":
-                        stdin.write(event["text"].encode("utf-8"))
+                        with contextlib.suppress(BrokenPipeError, ConnectionResetError):
+                            stdin.write(event["text"].encode("utf-8"))
+                            await stdin.drain()
                         continue
                     if kind == "busy":  # (a tool of its own at work, or done: not silence)
                         (busy.add if event.get("on") else busy.discard)(str(event.get("id")))
-                        if event.get("on"):
-                            # It has said it wants this tool: leave may now be asked for it.
+                        if event.get("on"):  # (it wants this tool: leave may now be asked for it)
                             await on_item(
                                 "announced",
                                 {"id": str(event.get("id")), "parent": event.get("parent")},

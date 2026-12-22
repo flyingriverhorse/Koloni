@@ -144,10 +144,10 @@ def per_token(provider: Provider) -> bool:
 NOT_WATCHED: dict[tuple[str, str], tuple[str, ...]] = {
     ("claude_cli", "native"): (),
     ("copilot_cli", "native"): (),
-    # (Each tool of its own its hook tells of, 1.6.2; what it starts of its own was not measured.)
+    # (Each tool of its own its hook tells of, a sub-agent's of its own too: measured, 1.6.2.)
     ("agy_cli", "native"): (
-        "what a sub-agent or a browser of its own does: not measured, so KOLONİ may see only that "
-        "agy started it",
+        "what a browser of its own does: not measured (agy 1.6.2 offered its models none), so "
+        "KOLONİ may see only that agy started it",
     ),
     ("codex_cli", "native"): (
         # (`codex_own`: at Full auto it asks KOLONİ nothing. At Full access and read-only it asks

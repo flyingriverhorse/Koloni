@@ -36,11 +36,19 @@ working folder:
                                                word; the script goes on in the turn its next user
                                                line starts ("own_no": "words" - other words)
     {"tool": .., "sub": "other"}               a step of a sub-agent of its own: its hook and its
-                                               step name that conversation (a guess: none was seen)
+                                               step name that conversation
+    {"tool": .., "unseen": true}               a step its hook is told of and its stream says no
+                                               word of, as a sub-agent's own steps, `invoke_subagent`
+                                               and `send_message` were seen (1.6.2; with "own_no":
+                                               a refusal only its result counts - a guess)
+    {"tool": "run_command", "cancelled": true} in a mode: it did not run, a refused one beside it;
+                                               the step ends DONE with no output (as the record of
+                                               that run had it: the stream was not kept)
 
 A refused command is refused in the words that were measured, and named in the result's
 `denied_actions`; how a refused write is worded was not measured (here: the same words).
 
+In a mode, a command's output begins "Command exited with code N." ("code": 0), as 1.6.2's.
 With --mode auto (1.6.2, 22 Dec 2026) its log says "applying agent mode auto" - before it reads its
 prompt, or after with the plan's "mode_after_task" (which was not measured) -, its `init` still says
 "request-review", and it reads one user line a turn until its stdin closes: usage and
@@ -368,6 +376,7 @@ USAGE = {"input_tokens": 900, "output_tokens": 12}
 index = 0
 MAIN = "fake-conversation"
 talking = MAIN  # whose step is being told
+unseen = False  # its stream says nothing of this step
 
 
 def step(kind: str, state: str, at: int | None = None, **fields) -> int:
@@ -376,7 +385,10 @@ def step(kind: str, state: str, at: int | None = None, **fields) -> int:
     if at is None:
         at, index = index, index + 1
     whose = {"conversation_id": talking}
-    emit("step_update", {"step_index": at, "state": state, "step_type": kind, **whose, **fields})
+    if not unseen:
+        emit(
+            "step_update", {"step_index": at, "state": state, "step_type": kind, **whose, **fields}
+        )
     return at
 
 
@@ -427,8 +439,18 @@ def next_turn() -> bool:
     return True
 
 
+def output_of(action: dict) -> str:
+    """What a command's step says it printed: 1.6.2 says its exit code first (measured)."""
+    said = action.get("output", "")
+    if action["tool"] != "run_command" or not (auto or free) or "Command exited" in said:
+        return said
+    if action.get("cancelled"):
+        return ""
+    return f"Command exited with code {action.get('code', 0)}.\n\nCommand output:\n{said}"
+
+
 for action in plan.get("script", []):
-    talking = MAIN
+    talking, unseen = MAIN, action.get("unseen", False)
     if "koloni" in action:  # (KOLONİ's tool, as a tool step of its own: `kolonis`)
         inner = action.get("args", {})
         action = {
@@ -506,6 +528,7 @@ for action in plan.get("script", []):
             error = {"type": "TOOL_ERROR", "message": refusal}
             told = {"name": name, "parameters": given, "error": error}
             step("tool", "ERROR", at, tool_name=name, tool_info=told)
+            unseen = False
             result()
             if next_turn():
                 continue
@@ -611,7 +634,7 @@ for action in plan.get("script", []):
                 "DONE",
                 at,
                 tool_name=name,
-                tool_info={"name": name, "parameters": given, "output": action.get("output", "")},
+                tool_info={"name": name, "parameters": given, "output": output_of(action)},
             )
     elif action.get("other"):
         print(json.dumps({"event": "heartbeat", "heartbeat": {"n": 1}}), flush=True)

@@ -5735,7 +5735,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "proposed" | "approved" | "running" | "exited" | "timed_out" | "killed" | "rejected" | "failed_to_start" | "interrupted" | "blocked" | "refused" | "parked";
+            status: "proposed" | "approved" | "running" | "exited" | "timed_out" | "killed" | "rejected" | "failed_to_start" | "interrupted" | "blocked" | "refused" | "parked" | "unknown";
             /** Timeout Seconds */
             timeout_seconds: number;
             /** Tool Call Id */
@@ -10591,7 +10591,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending" | "running" | "succeeded" | "failed" | "denied" | "interrupted";
+            status: "pending" | "running" | "succeeded" | "failed" | "denied" | "interrupted" | "unknown";
             /** Why Asked */
             why_asked: string | null;
         };

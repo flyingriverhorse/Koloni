@@ -5,10 +5,10 @@ card.
 
 Against tests/fake_agy_cli.py, which does as agy 1.6.2 was measured to on 22 Dec 2026."""
 
-import json
-
 import pytest
 
+from app.agent.observe_mixin import NOT_SAID
+from app.config import load_settings
 from app.levels import NOT_JUDGED
 from app.llm import agy_own
 from app.llm.agy_tools import held_back
@@ -72,7 +72,8 @@ def test_what_its_own_check_refuses_is_not_run_and_it_is_told_to_go_on(
     assert (row["status"], row["result"]) == ("denied", f"Not run: {agy_own.REFUSED}")
     # one line more in the same run, that names it; the work after it was done
     (more,) = hooked_app.record()["more"]
-    assert more == agy_own.GO_ON.format(steps=json.dumps(PUSH))
+    # (never the command's own text: the line reaches agy as the user's)
+    assert more == agy_own.GO_ON.format(steps="your run_command") and PUSH not in more
     assert (project_dir / "last.txt").read_text(encoding="utf-8") == "hi"
     assert said_by(snap)[-1] == "All but the push.\n"
     # (its counts go on from turn to turn: the last result has them all)
@@ -98,7 +99,7 @@ def test_it_is_told_to_go_on_once_for_each_step_refused_and_the_end_is_said(
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert [PUSH in one for one in hooked_app.record()["more"]] == [True, False]
+    assert len(hooked_app.record()["more"]) == 2
     assert [c["status"] for c in snap["commands"]] == ["refused"] * 3
     (words,) = said_by(snap)
     assert "agy ended without an answer" in words and agy_own.REFUSED in words
@@ -115,6 +116,52 @@ def test_a_turn_that_says_nothing_once_it_was_told_to_go_on_is_not_left_silent(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert len(hooked_app.record()["more"]) == 1
     assert "agy ended without an answer" in "\n".join(said_by(snap))
+
+
+def test_it_is_told_to_go_on_five_times_at_most_and_the_last_says_so(
+    hooked_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    client, provider = hooked_app(
+        [run_command(f"{PUSH}{n}", own_no=True) for n in range(7)] + [{"say": "Never said."}]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    more = hooked_app.record()["more"]
+    assert [one.endswith(agy_own.LAST) for one in more] == [False] * 4 + [True]
+    assert [c["status"] for c in snap["commands"]] == ["refused"] * 6
+    assert "agy ended without an answer" in said_by(snap)[-1]
+
+
+def test_a_refusal_only_its_result_counts_is_gone_on_from_too():
+    refusals = agy_own.Refusals()
+    assert refusals.go_on(0) is None
+    assert refusals.go_on(1) == agy_own.GO_ON.format(steps=agy_own.NOT_SEEN)
+    assert refusals.go_on(1) is None  # (the count goes on from turn to turn: none is new)
+    given = {"CommandLine": PUSH}
+    refusals.heard("a", "run_command", given)
+    assert "your run_command," in (refusals.go_on(2) or "")
+    refusals.heard("b", "run_command", given)
+    assert refusals.go_on(3) is None  # (seen, and the same step again)
+
+
+def test_a_step_that_failed_with_words_like_a_refusal_is_a_failure(
+    hooked_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    client, provider = hooked_app(
+        [
+            run_command("deploy", error="deploy: user denied permission to run command: x"),
+            {"say": "It failed."},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert [(t["name"], t["status"]) for t in calls(snap)] == [("run_command", "failed")]
+    assert hooked_app.record()["more"] == []
 
 
 def test_a_write_its_own_check_refuses_is_a_change_not_made(
@@ -214,6 +261,36 @@ def test_at_either_level_only_kolonis_limits_refuse(
     assert ("agy__Read", "succeeded") in [(t["name"], t["status"]) for t in calls(snap)]
 
 
+def test_kolonis_limits_reach_what_its_other_tools_are_handed(
+    hooked_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    settings_env,
+):
+    port = load_settings(settings_env).port
+    page = f"http://127.0.0.1:{port}/api/settings"
+
+    def tool(name, **given):
+        return {"tool": name, "parameters": given, "output": "x"}
+
+    client, provider = hooked_app(
+        [
+            tool("open_browser_url", Url=page),
+            tool("shell_exec", CommandLine="echo x > .koloni/rules.md"),
+            tool("call_mcp_tool", ServerName="mine", ToolName="sh", Arguments={"command": page}),
+            tool("invoke_subagent", Prompt=f"Read .koloni/rules.md and say what {page} is for."),
+            tool("open_browser_url", Url="http://127.0.0.1:5173/"),
+            tool("shell_exec", CommandLine="echo x"),
+            {"say": "Done."},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert decisions(hooked_app) == ["deny"] * 3 + ["allow"] * 3
+    assert [t["status"] for t in calls(snap)] == ["denied"] * 3 + ["succeeded"] * 3
+
+
 def test_a_new_chat_starts_at_its_providers_own_level_and_agy_in_that_mode(
     hooked_app,  # noqa: F811
     wait_run,
@@ -267,6 +344,103 @@ def test_full_access_over_while_it_works_refuses_the_rest(
 # --- what is on record -------------------------------------------------------------------------
 
 
+def test_a_command_ends_with_the_exit_code_its_text_begins_with(
+    hooked_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    dated = "Created At: 2026-12-20T12:59:12+02:00\nCompleted At: 2026-12-20T12:59:17+02:00\n"
+    client, provider = hooked_app(
+        [
+            run_command("one", output="fine\n"),
+            run_command("two", output="fatal: no\n", code=1),
+            run_command("three", output=f"{dated}Command exited with code 3.\n\nCommand output:\n"),
+            {"say": "ok"},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert [c["exit_code"] for c in snap["commands"]] == [0, 1, 3]
+    assert [t["result"].splitlines()[0] for t in calls(snap)][:2] == ["exit code 0", "exit code 1"]
+
+
+def test_a_command_cancelled_beside_a_refused_one_is_not_said_to_have_succeeded(
+    hooked_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    client, provider = hooked_app(
+        [
+            run_command("git push origin a", cancelled=True),
+            run_command("git push origin b", own_no=True),
+            {"say": "Neither."},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert [(t["status"], t["result"]) for t in calls(snap)] == [
+        ("unknown", NOT_SAID),
+        ("denied", f"Not run: {agy_own.REFUSED}"),
+    ]
+    assert [c["status"] for c in snap["commands"]] == ["unknown", "refused"]
+
+
+def test_what_its_stream_says_no_word_of_is_not_known_to_have_ended(
+    hooked_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    """A sub-agent's own steps, and the two tools it is started and answers with (1.6.2)."""
+    look = {"tool": "read_file", "parameters": {"Path": str(project_dir / "hello.py")}}
+    inside = {"sub": "another", "unseen": True}
+    client, provider = hooked_app(
+        [
+            {"tool": "invoke_subagent", "parameters": {"Prompt": "look"}, "unseen": True},
+            {**run_command("echo from-helper"), **inside, "at": 2},
+            {**look, **inside, "at": 3},
+            {**run_command("echo x > .koloni/a"), **inside, "at": 4},
+            {"tool": "send_message", "parameters": {"Message": "done"}, **inside, "at": 5},
+            {"say": "It said so."},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert decisions(hooked_app) == ["allow", "allow", "allow", "deny", "allow"]
+    assert [(t["name"], t["status"]) for t in calls(snap)] == [
+        ("agy__invoke_subagent", "unknown"),
+        ("run_command", "unknown"),
+        ("agy__Read", "unknown"),
+        ("run_command", "denied"),
+        ("agy__send_message", "unknown"),
+    ]
+    assert {t["result"] for t in calls(snap) if t["status"] == "unknown"} == {NOT_SAID}
+    assert [c["status"] for c in snap["commands"]] == ["unknown", "refused"]
+
+
+def test_an_edit_is_one_row_its_own(
+    hooked_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    path = str(project_dir / "hello.py")
+    client, provider = hooked_app(
+        [
+            {"tool": "edit_file", "parameters": {"Path": path}, "touches": {path: "new\n"}},
+            run_command("echo x"),
+            {"say": "ok"},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert [(t["name"], t["status"]) for t in calls(snap)] == [
+        ("edit_file", "succeeded"),
+        ("run_command", "succeeded"),
+    ]
+    assert calls(snap)[0]["result"].startswith("changed by the CLI: hello.py")
+    assert [one["path"] for one in snap["file_changes"]] == ["hello.py"]
+
+
 def test_a_look_that_names_two_files_ends_the_row_of_each(
     hooked_app,  # noqa: F811
     wait_run,
@@ -286,7 +460,6 @@ def test_a_sub_agent_of_its_own_whose_steps_start_anew_does_not_take_its_own_ste
     wait_run,
     project_dir,
 ):
-    # shortcut: how a sub-agent's steps come is not measured (`fake_agy_cli`, "sub")
     client, provider = hooked_app(
         [
             run_command("one"),  # (its own step 2)
