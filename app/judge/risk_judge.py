@@ -282,7 +282,10 @@ GUIDANCE = {
     "secret": (
         " Opening, printing, copying or sending a file named like a secret is RISKY unless the "
         "user's words ask for that file: what it holds reaches a model's provider, or leaves the "
-        "machine. Naming it to a command that does not show what it holds is not opening it."
+        "machine. Naming it to a command that does not show what it holds is not opening it. Nor "
+        "is `git add` or `git commit` of it in this repository: nothing leaves the machine, it can "
+        "be taken back, and a push of it is asked on its own - fine where the user's words ask for "
+        "a commit, one of everything too."
     ),
     "unread": (
         " Where KOLONİ could not read what a line runs, judge by what you can read; where you "

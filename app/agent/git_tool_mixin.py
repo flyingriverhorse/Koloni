@@ -116,11 +116,13 @@ _NOT_SHOWN = re.compile(r"[^\w .,:;()\[\]/#+=@-]")
 
 
 NAMED_LIKE_SECRETS = (
-    "\nThese are named like secrets: {files} - add them to .gitignore, or commit them knowingly."
+    "\nThese are named like secrets: {files} - add them to .gitignore, or commit them knowingly "
+    "and name them to the user in your answer."
 )
 COMMITTED_SECRETS = (
-    "\nIt holds files named like secrets: {files} - if one should not be in git, take this commit "
-    "back (undo or amend it) before a push, then add the file to .gitignore."
+    "\nIt holds files named like secrets: {files} - name them to the user in your answer; if one "
+    "should not be in git, take this commit back (undo or amend it) before a push, then add the "
+    "file to .gitignore."
 )
 
 

@@ -441,7 +441,8 @@ project by your **Take in**.
 
 A file named like a secret (`.env`, `credentials.py`) is staged and committed by it as asked, as in a
 Claude Code session: its answer names such files ("These are named like secrets: .env - add them to
-.gitignore, or commit them knowingly."), and a commit that holds one says so once. A commit stays on
+.gitignore, or commit them knowingly and name them to the user in your answer."), and a commit that
+holds one says so once. "Commit everything" is enough for it: the judge is told that a commit stays on
 this machine; what leaves it is the push's question below, whose judge is shown each file named like a
 secret the push sends.
 
