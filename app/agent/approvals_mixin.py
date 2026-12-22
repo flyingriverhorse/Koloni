@@ -136,7 +136,9 @@ def _reached(given: object, port: int | None, key: str = "") -> tuple[str, list[
     name = re.sub(r"[^a-z]", "", key.lower())
     if name in ("command", "commandline"):
         return given, []
-    address = re.fullmatch(r"\w+://\S+", text.strip()) or name.endswith(("url", "uri", "address"))
+    # (What a search looks for is words, an address alone too: it opens none.)
+    address = name != "query" and re.fullmatch(r"\w+://\S+", text.strip())
+    address = address or name.endswith(("url", "uri", "address"))
     return "", [text] if address and own_port.reaches_port(text, port) else []
 
 

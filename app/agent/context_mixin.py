@@ -436,7 +436,7 @@ READ_PROMPT = (
     "in full (absolute). A change there is put to KOLONİ's judge every time where it is switched "
     "on, as a command that runs there or names the folder by its full path is."
 )
-# To a CLI that writes with its own tools without asking KOLONİ (agy, Copilot).
+# To a CLI that writes with its own tools without asking KOLONİ first: none of the four does.
 READ_NOT_GIVEN = (
     "The folders the user opened to read only ({folders}) are not given to you: you change "
     "files with your own tools without KOLONİ asking first, so they stay closed to you."

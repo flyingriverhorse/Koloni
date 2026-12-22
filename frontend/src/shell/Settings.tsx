@@ -120,7 +120,7 @@ export function Settings({ project, onClose, picked, desktopAvailable, spend }: 
   )
 }
 
-/** Settings › Your data: a backup, what KOLONİ's data takes on this machine, and the places no agent opens - read once shown. */
+/** Settings › Your data: a backup, what KOLONİ's data takes on this machine, and the places its own file tools never open - read once shown. */
 function YourData({ shown }: { shown: boolean }) {
   // What KOLONİ's own data takes on this machine (0.1.0-hijyen): counted each time it is shown.
   const [storage, setStorage] = useState<Storage | null>(null)

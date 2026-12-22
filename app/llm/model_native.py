@@ -1932,7 +1932,7 @@ class CodexNativeClient(CliStepClient):
         if unasked is not None:
             raise OwnStop(
                 f"{self.label} {await self._version()} could not be asked before it "
-                f"acts ({unasked}); run it as a step instead"
+                f"acts ({unasked}); run it as a session instead"
             )
         if usage is None:
             reason = _brief(self._hide(complaint.decode("utf-8", errors="replace")))

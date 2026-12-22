@@ -957,7 +957,7 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   main)."
   Only the judge's no ends so: a hold of KOLONİ's own says its reason alone ("Not pushed: main →
   origin - origin's main has commits this project does not have - fetch first, …."), which a new
-  message would not change. A push whose line KOLONİ did not read (or a CLI's own) names no branch:
+  message would not change. A push whose line KOLONİ did not read names no branch:
   it is listed as "a push whose branch KOLONİ did not read - <why>". Such a refusal tells the agent
   how to send the push, so where a later push or pull request in the same answer went, the line is
   not said - KOLONİ cannot tell which branch the unread line was of, so any later push that went

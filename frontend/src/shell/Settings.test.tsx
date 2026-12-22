@@ -231,7 +231,7 @@ test('a place asked for lands on its section, each time it is asked, the focus o
   expect(screen.getByRole('heading', { name: 'Limits and money' })).toHaveFocus()
 })
 
-test('Your data: a backup, what KOLONİ’s data takes on this machine (“–” for a size not counted in time), and the places no agent opens', async () => {
+test('Your data: a backup, what KOLONİ’s data takes on this machine (“–” for a size not counted in time), and the places its file tools never open', async () => {
   vi.spyOn(api, 'get').mockImplementation(
     async (path: string) =>
       (path === '/storage'

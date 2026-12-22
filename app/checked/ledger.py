@@ -235,7 +235,7 @@ def of_turn(session: Session, run_id: str, agents: Collection[str] | None = None
 DID = "What it did{under}, from KOLONİ's record: "
 NAMED = 3  # files named in that line; the rest counted
 # (Asked and not run: not.)
-RAN = ("exited", "running", "timed_out", "killed", "failed_to_start", "blocked")
+RAN = ("exited", "running", "timed_out", "killed", "failed_to_start", "blocked", "unknown")
 FAILED = re.compile(r"\b[1-9]\d* failed\b", re.IGNORECASE)  # (its sum: "1 failed, 3 passed")
 WEB = ("web_search", "http_request", "read_page", "claude__WebSearch", "claude__WebFetch")
 # A line is read as its shell splits it, each part past what leads into it;
@@ -1044,7 +1044,7 @@ def did_parts(session: Session, agent_id: str, seen: bool = True) -> dict[str, s
     failed = sum(
         not one.keep_running
         and (
-            one.status != "exited"
+            one.status not in ("exited", "unknown")  # (an end its CLI never said is no failure)
             or one.exit_code not in (0, None)
             or one.exit_code is None
             and bool(FAILED.search(tail(one.output)))
