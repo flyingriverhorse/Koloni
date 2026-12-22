@@ -380,6 +380,7 @@ def create_app(
         # The turns that are over and not in the index of what was said: indexed beside
         # everything else, so that neither the start nor a request waits for them.
         indexing = asyncio.create_task(earlier.index_what_is_there(factory), name="earlier")
+        app.state.runner.settle_cut_off()
         # A catalogue a week old is downloaded again, beside everything else, unless the
         # user said not to.
         with factory() as session:

@@ -183,6 +183,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin):
         push goes by as it begins ("push", `push_judge.at_start`): a push of the feature branch
         the judge decides is compared with it (`_push_takes`) - a turn with no git read has
         none: a card."""
+        await self.cut_off_over(ctx.cid)  # (its branches as they wait: before git is looked at)
         if ctx.root is None or ctx.run_id in self._git_at:
             return
         self._git_at[ctx.run_id] = None  # (None: no git, or not read - nothing to compare)

@@ -71,11 +71,10 @@ TAKE_IN_SCHEMA = _fn(
 
 # Under a sub-agent's report, where its work waits (the spawn result); {files}: `FILES_ONE` or
 # `FILES_MANY`, {place}: `ON_BRANCH` or `ON_CARD`, {clashes}: none or the files, {stopped}: "" or
-# "; " and `waiting.BY_USER_FACT` (the user stopped its agent) or `waiting.UNFINISHED_FACT` (it
-# stopped otherwise before it finished: `waiting.stopped`), {may}: the one clause (`MAY`, after
-# `STEERS_FACT` where it changes one), `WAITS_FOR_USER` where the card is the user's alone
-# (`waiting.clause_of`). No word
-# on tests: KOLONİ runs none before take_in (0.2.0) - the agent's report above says what it ran.
+# "; " and how its agent ended before it finished (`waiting.stopped`), {may}: the one clause
+# (`MAY`, after `STEERS_FACT` where it changes one), `WAITS_FOR_USER` where the card is the user's
+# alone (`waiting.clause_of`). No word on tests: KOLONİ runs none before take_in (0.2.0) -
+# the agent's report above says what it ran.
 WAITS_FACTS = (
     "WAITS: {name}'s work is not in the project - {files} {place}; clashes: {clashes}{stopped}. "
     "{may}"

@@ -5,22 +5,36 @@ too, whence its name: the story's branch went, its helpers here stay for the age
 
 import asyncio
 import contextlib
+import logging
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
 from app import git
+from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
-from app.agent.merge import _branch_files, _secret_forms
+from app.agent.merge import (
+    CLOSED_KEPT,
+    _as_branch,
+    _branch_files,
+    _kept_as,
+    _kept_branch,
+    _secret_forms,
+    closed_gone,
+)
+from app.agent.not_applied import gone_said
 from app.agent.waiting import gone_whole, paths_said
-from app.db.models import Agent, Conversation, Merge, Message
+from app.db.models import Agent, Conversation, Merge, Message, Project, Run, ToolCall
 from app.git import pr_words
+from app.judge import masking
 from app.shapes.serialize import merge_out
 from app.workspace import copies
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
+
+log = logging.getLogger(__name__)
 
 BRANCH_SECRET_GONE = (
     "{name}'s changes were not merged, and its branch {branch} was deleted"
@@ -118,6 +132,127 @@ class StoryBranchMixin:
             return
         if not shown and on_branch["branch"] not in self._keep_branches:
             self._koloni_line(ctx.cid, ctx.run_id, BRANCH_STAYS.format(branch=on_branch["branch"]))
+
+    def settle_cut_off(self: "AgentRunner") -> None:
+        """As KOLONİ starts, beside everything else: the work its last end cut off, still a plain
+        kept card (`recover_copies`), is put on its branch, each chat's in a task of its own
+        (`_cut_off_settled`). What needs a card as it ends waits for its chat's (`cut_off_over`)."""
+        by: dict[str, list[str]] = {}
+        with self._factory() as session:
+            for merge, cid in session.execute(
+                select(Merge, Run.conversation_id)
+                .join(Run, Run.id == Merge.run_id)
+                .join(Agent, Agent.id == Merge.agent_id)
+                .where(
+                    Merge.status == "interrupted",
+                    Merge.kept_in.is_not(None),
+                    Agent.status == "interrupted",
+                )
+                .order_by(Merge.created_at)
+            ).tuples():
+                if not (merge.taken or {}).get("waits"):
+                    by.setdefault(cid, []).append(merge.id)
+        for cid, merge_ids in by.items():
+            task = self._cut_off[cid] = asyncio.create_task(self._cut_off_settled(cid, merge_ids))
+            self._run_ending.add(task)
+            task.add_done_callback(self._run_ending.discard)
+
+    async def cut_off_over(self: "AgentRunner", cid: str) -> None:
+        """The chat's work that KOLONİ's last end cut off is on its cards as it stays."""
+        if (task := self._cut_off.get(cid)) is not None:
+            await asyncio.shield(task)
+
+    async def _cut_off_settled(self: "AgentRunner", cid: str, merge_ids: list[str]) -> None:
+        """`settle_cut_off`'s cards of one chat, each as a Stop leaves its agent's work
+        (`_cut_off_one`); one that stays the user's to take in or discard is said in the chat, once
+        (`CLOSED_KEPT`)."""
+        for merge_id in merge_ids:
+            try:
+                await self._cut_off_one(merge_id)
+            except Exception as exc:  # (whatever is wrong with it: a kept card, as it was)
+                log.warning("card %s: its work is not on its branch: %r", merge_id, exc)
+            with contextlib.suppress(Exception), self._factory() as session:
+                merge = session.get(Merge, merge_id)
+                if merge is None or merge.kept_in is None or (merge.taken or {}).get("waits"):
+                    continue
+                name = session.get_one(Agent, merge.agent_id).name
+                folder = masking.masked(merge.kept_in)
+                self._koloni_line(cid, merge.run_id, CLOSED_KEPT.format(name=name, folder=folder))
+
+    async def _cut_off_one(self: "AgentRunner", merge_id: str) -> None:
+        """One agent's work a close or a crash cut off, put where a Stop puts it: the agent and its
+        copy as they were at work, then `_into_project` (`_stopped_in_copy`'s step) - its branch
+        committed and on its card, or refused as there. Not work of no branch, a worktree that is
+        not read by what it was made from, a card some files of were taken in, nor work of an agent
+        a secret was given to on a card: that secret's value went with the process, so nothing
+        could be held back for it."""
+        found = await asyncio.to_thread(self._cut_off_copy, merge_id)
+        if found is None or not self._held_for_lead(*found):
+            return
+        owner, copy = found
+        self._ctxs[owner.agent_id], self._copies[owner.agent_id] = owner, copy
+        try:
+            if said := await self._into_project(owner, copy, "interrupted", lambda: None):
+                self._koloni_line(owner.cid, owner.run_id, said)
+        finally:
+            for held in (self._ctxs, self._copies, self._kept_live):
+                held.pop(owner.agent_id, None)
+            self._take_in_forget(owner.run_id)
+        with self._factory() as session:
+            merge = session.get_one(Merge, merge_id)
+            if merge.status != "interrupted" or (copy.root.exists() or not copy.project.is_dir()):
+                return
+            closed_gone(merge, gone_said(merge))  # (nothing of it was to merge: gone, as there)
+            session.commit()
+            payload = merge_out(merge)
+        self.bus.emit(owner.cid, owner.run_id, "merge.updated", payload)
+
+    def _cut_off_copy(self: "AgentRunner", merge_id: str) -> tuple[Ctx, copies.Copy] | None:
+        """`_cut_off_one`'s agent and copy, from the records and the disk; None for a card that
+        stays as it is. For a thread."""
+        runtime = self.settings.runtime_root
+        with self._factory() as session:
+            merge = session.get_one(Merge, merge_id)
+            agent, run = session.get_one(Agent, merge.agent_id), session.get_one(Run, merge.run_id)
+            root = session.scalar(
+                select(Project.root_path)
+                .join(Conversation, Conversation.project_id == Project.id)
+                .where(Conversation.id == run.conversation_id)
+            )
+            name = copies.named(runtime, merge.kept_in or "")
+            held = copies.place(runtime, name)
+            record = _kept_branch(session, agent.id, held)
+            given = select(ToolCall.id).where(
+                ToolCall.run_id.in_(chain_of(session, run.id)),
+                ToolCall.name == "ask_secret",
+                ToolCall.status == "succeeded",
+            )
+            if (
+                root is None
+                or record is None
+                or any(one["state"] == "applied" for one in merge.files)
+                or session.scalar(given.limit(1))
+            ):
+                return None
+            tree, recorded, part = _kept_as(session, agent.id, held)
+            where = agent.copy or {}
+            owner = Ctx(
+                run.id,
+                run.conversation_id,
+                root,
+                agent.id,
+                agent.role_name,
+                tuple(agent.tools),
+                agent.depth,
+                task=agent.task,
+                name=agent.name,
+            )
+        copy = _as_branch(copies.kept(Path(root), runtime, name, tree, recorded, part), record)
+        if copy.two_way:
+            return None
+        copy.config_at, copy.from_head = where.get("config"), where.get("from_head")
+        copy.not_taken = tuple(where.get("not_taken") or ())
+        return owner, copy
 
     async def _refused_card(self: "AgentRunner", owner: Ctx, copy: copies.Copy, why: str) -> str:
         """C19 (K3b-1): a finished branch git refused KOLONİ's commit on, or with no start on

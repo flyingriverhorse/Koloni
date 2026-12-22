@@ -77,6 +77,8 @@ BY_USER_FACT = "the user stopped it before it finished"
 # ...and where its agent stopped otherwise before it finished (the answer's Stop, an error, a limit,
 # KOLONİ's own stop): the Orchestrator cannot know it from its list (`branch["unfinished"]`).
 UNFINISHED_FACT = "its agent stopped before it finished"
+# ...and where KOLONİ closed, or died, under it (`branch["cut_off"]`).
+CUT_OFF_FACT = "its agent was cut off as KOLONİ closed: the work so far may be half done"
 # take_in of a name no waiting card bears (G25, live: "WAITS: nothing named ... Nothing was taken
 # in: tell the user it waits on its card" five times - no reason, and a card it named had been
 # withdrawn as its agent went on): so, plainly, and what does wait, by the handle take_in wants.
@@ -556,10 +558,13 @@ def clashes_of(files: list[dict]) -> str:
 
 def stopped(state: dict) -> str:
     """The facts' {stopped}, from a card's branch state: `BY_USER_FACT` where the user stopped the
-    work's agent or the one it worked for (`by_user`), `UNFINISHED_FACT` where it stopped otherwise
-    before it finished (`unfinished`); "" where it finished."""
+    work's agent or the one it worked for (`by_user`), `CUT_OFF_FACT` where KOLONİ's end cut it off
+    (`cut_off`), `UNFINISHED_FACT` where it stopped otherwise before it finished (`unfinished`); ""
+    where it finished."""
     if state.get("by_user"):
         return f"; {BY_USER_FACT}"
+    if state.get("cut_off"):
+        return f"; {CUT_OFF_FACT}"
     return f"; {UNFINISHED_FACT}" if state.get("unfinished") else ""
 
 

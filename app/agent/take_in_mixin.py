@@ -300,7 +300,7 @@ class TakeInMixin(TakeInWaysMixin):
         takes work in (`_held_for_lead`) - since K3b-2 no plain copy waits on a card."""
         if not (copy.branch and self._held_for_lead(owner, copy)):
             return None
-        said = await self._branch_waits(owner, copy, ended, status == "completed")
+        said = await self._branch_waits(owner, copy, ended, status)
         # (G110: after its answer - where it said none, its first write came after it ended)
         self._say_landed(owner.cid, owner.run_id, True, again=True, late=True)
         return said
@@ -346,14 +346,14 @@ class TakeInMixin(TakeInWaysMixin):
         return facts
 
     async def _branch_waits(
-        self: "AgentRunner", owner: Ctx, copy: copies.Copy, ended, finished: bool = True
+        self: "AgentRunner", owner: Ctx, copy: copies.Copy, ended, status: str = "completed"
     ) -> str | None:
         """`_waits_aside`'s step for a finished branch: committed, looked at, and - a secret given
         this turn on it - dropped (`_branch_ready`, one step a Stop does not split); then kept on a
         card (`_kept_for_lead`), its branch on it - no test runs first (0.2.0): where the user
         stopped its agent or the one it worked for, its card says so (`by_user`, in its facts) -
-        and, its agent stopped otherwise before it finished, that (`unfinished`). Nothing waits on
-        that card: the
+        and, its agent stopped otherwise before it finished, that (`unfinished`; "interrupted", by
+        KOLONİ's end: `cut_off`). Nothing waits on that card: the
         turn ends. A Stop that came during the finish lands once it is done, on every way out
         (`_landed`). Git refused the commit, or no start is on record: a waiting
         branch card all the same
@@ -386,9 +386,9 @@ class TakeInMixin(TakeInWaysMixin):
         # work.)
         users = STOPPED_BY.format(who="the user")
         stops = (self._stopped_one.get(owner.agent_id), self._halt_why.get(owner.agent_id))
-        if not finished:
-            by_user = users in stops
-            state["by_user" if by_user else "unfinished"] = True
+        if status != "completed":
+            otherwise = "cut_off" if status == "interrupted" else "unfinished"
+            state["by_user" if users in stops else otherwise] = True
         ended()
         if not cut:
             self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)

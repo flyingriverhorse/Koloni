@@ -172,6 +172,9 @@ class LivingMixin:
         self._index_due: set[str] = set()
         self._leads_after: dict[str, Ctx] = {}
         self._run_ending: set[asyncio.Task] = set()
+        # A chat -> the work KOLONİ's last end cut off in it being put on its branches
+        # (`settle_cut_off`).
+        self._cut_off: dict[str, asyncio.Task] = {}
         # Each such agent -> its opener and the note of its end (`_no_copy_lives`).
         self._living_later: dict[str, tuple[str, asyncio.Future]] = {}
         # The turns whose Orchestrator has given its last answer with such agents at work: it
