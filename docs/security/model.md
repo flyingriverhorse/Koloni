@@ -254,10 +254,10 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   decided by Codex's own review, a check by a model. Neither is a wall: on Windows a write outside the project got past
   the sandbox in 1 of 6 tries. Inside the sandbox nobody looks, and it **can read what your account can: your key
   folders, secret files and KOLONİ's own data folder** with its keys - Codex is told not to open KOLONİ's, and nothing
-  holds it to that. At Full access it has no sandbox and no review, but it asks KOLONİ before each command and patch,
+  holds it to that. At Full access it has no sandbox and no review, but it asks KOLONİ before its commands and patches,
   and KOLONİ refuses what reaches its own data, a change of its code, a stop of KOLONİ and what the role or the working
-  copy does not allow: **KOLONİ sees more of a native Codex at Full access than at Full auto**. (Not a command an allow
-  rule of Codex's own covers: it runs unasked.) A role that only reads runs in Codex's read-only sandbox at both levels,
+  copy does not allow: **KOLONİ sees more of a native Codex at Full access than at Full auto**. (A command an allow
+  rule of Codex's own covers, or a plain read it counts as safe, may run unasked.) A role that only reads runs in Codex's read-only sandbox at both levels,
   and KOLONİ lets no command out of it ([its own check](../use/permissions.md#codexs-own-check)). For KOLONİ's judge, run
   it as a session.
 - **The browser's own profile is not the project's files.** KOLONİ's browser keeps its profile - its

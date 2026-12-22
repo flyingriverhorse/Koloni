@@ -407,11 +407,11 @@ function CliNotes(props: CliProps) {
           own sandbox holds them (no wall: a write outside got past it once here, on Windows), and what asks to leave it
           is decided by Codex’s own review, a check by a model. KOLONİ sees a step only after it ran: its own limits
           (its data, its code, stopping it) are told to Codex, not enforced. In a Full access chat there is no sandbox
-          and no review, but Codex asks KOLONİ before each command and patch, and KOLONİ refuses only what reaches its
-          own data and code, or what the role may not do. A role that only reads runs in Codex’s read-only sandbox. Each
-          step’s row says who looked, and why Codex’s review refused one: ask again in your own words. Its git push is
-          its own. It reads files by running commands, so its role has to be allowed to write and run them. It can open
-          sub-agents and ask you questions through KOLONİ.
+          and no review, but Codex asks KOLONİ before its commands and patches (a plain read it counts as safe may run
+          unasked), and KOLONİ refuses only what reaches its own data and code, or what the role may not do. A role that
+          only reads runs in Codex’s read-only sandbox. Each step’s row says who looked, and why Codex’s review refused
+          one: ask again in your own words. Its git push is its own. It reads files by running commands, so its role has
+          to be allowed to write and run them. It can open sub-agents and ask you questions through KOLONİ.
         </p>
       )}
       {runs === 'native' && kind === 'copilot_cli' && (

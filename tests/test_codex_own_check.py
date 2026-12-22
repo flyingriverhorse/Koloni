@@ -5,6 +5,7 @@ with its code limits alone, no judge and no card."""
 
 import asyncio
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,7 @@ from app import levels
 from app.agent import risk_judge_mixin
 from app.config import REPO_ROOT, load_settings
 from app.levels import NOT_JUDGED
-from app.llm import codex_own, own_check
+from app.llm import codex_own
 from app.llm.model_agy import AgyClient
 from app.llm.model_client import ModelUnavailable
 from app.llm.model_native import (
@@ -23,9 +24,12 @@ from app.llm.model_native import (
     CodexSessionClient,
     CopilotNativeClient,
 )
+from app.shell.own_data import HELD
+from app.workspace import copies
 from tests.conftest import scaled
 from tests.keyed import OWN
 from tests.test_chat_flow import text
+from tests.test_claim_scenarios import git_project
 from tests.test_claude_native import nothing_was_asked
 from tests.test_codex_app_server_scenarios import (
     ACCEPT,
@@ -38,6 +42,8 @@ from tests.test_codex_app_server_scenarios import (
 )
 from tests.test_codex_resume import FIRST, SECOND, codex, run  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app, start  # noqa: F401  (a fixture)
+from tests.test_native_copies import LEAD
+from tests.test_native_copies import begin as in_a_copy
 from tests.test_read_only_roles_scenarios import clis, on  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, spawn
 from tests.turn_helpers import judge_says, until
@@ -173,7 +179,7 @@ def test_a_kept_thread_is_asked_all_again_and_not_gone_on_in_as_another(codex, t
     run(codex(), tmp_path, SECOND, session=free)
     seen = codex.record()
     assert seen["thread_method"] == "thread/start" and thread_of(seen) == ASKED["full_auto"]
-    with pytest.raises(ModelUnavailable, match="own review is not available here"):
+    with pytest.raises(ModelUnavailable, match="its own sandbox and review here"):
         run(codex(handshake="reviewer"), tmp_path, SECOND, session=kept)
 
 
@@ -326,6 +332,18 @@ def test_a_step_asked_of_koloni_on_its_own_review_is_no_ones_yes(
     assert told == [DECLINED_WHY.format(why=codex_own.REVIEW_DECIDES)] * 2
 
 
+def test_a_denial_that_names_no_step_is_never_written_over():
+    reviews = codex_own.Reviews()
+    reviews.heard({"review": YES})
+    reviews.heard({"targetItemId": "c", "review": YES})
+    reviews.heard({"review": NO})
+    command = {"type": "command_execution", "id": "c", "status": "completed", "exit_code": 0}
+    reviews.told({"type": "item.completed", "item": command})  # (one held less)
+    reviews.heard({"review": YES})
+    assert [one["item"]["type"] for one in reviews.left()].count("own_refusal") == 1
+    assert len(reviews.left()) == 3
+
+
 def test_a_refused_patch_that_names_no_file_is_one_row():
     reviews = codex_own.Reviews()
     reviews.heard({"targetItemId": "p", "review": NO})
@@ -418,11 +436,11 @@ def test_full_access_over_while_it_works_refuses_the_rest(
     assert answers(native_app) == [(RUN, ACCEPT), (RUN, DECLINE), (PATCH, DECLINE)]
     assert not (project_dir / "ran.txt").exists() and hello(project_dir) == "print('hi')\n"
     assert [c["status"] for c in snap["commands"]] == ["exited", "refused"]
-    assert why_of(snap) == [NOT_JUDGED, own_check.NOT_TURNED_ON]
+    assert why_of(snap) == [NOT_JUDGED, codex_own.OVER]
     (change,) = [t for t in snap["tool_calls"] if t["name"] == "edit_file"]
-    assert change["status"] == "denied" and own_check.NOT_TURNED_ON in change["result"]
+    assert change["status"] == "denied" and codex_own.OVER in change["result"]
     told = [one["input"][0]["text"] for one in native_app.record()["steers"]]
-    assert told == [DECLINED_WHY.format(why=own_check.FULL_ACCESS_OVER)] * 2
+    assert told == [DECLINED_WHY.format(why=codex_own.OVER_TOLD)] * 2
 
 
 @pytest.mark.parametrize("level", ["full_auto", FULL])
@@ -477,9 +495,37 @@ def test_it_is_told_kolonis_limits(native_app, wait_run, project_dir, settings_e
     assert "KOLONİ's judge decides" not in said and "put to KOLONİ's judge" not in said
 
 
-def test_leave_asks_kolonis_answer_for_a_step_that_ran_before_in_its_sandbox_too():
-    """A command that ran in its read-only sandbox and asks again to run out of it: declined, and
-    its row left as it ran."""
+@pytest.mark.parametrize("place", ["project", "runtime"])
+def test_a_copy_it_works_in_is_not_among_what_it_is_told_to_keep_from(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    settings_env,
+    monkeypatch,
+    place,
+):
+    """A sub-agent's copy is in the project's `.koloni/`, or in KOLONİ's own folder."""
+    git_project(project_dir, monkeypatch)
+    if place == "runtime":  # (where the project's own `.koloni/` cannot take it)
+        monkeypatch.setattr(copies, "in_project", lambda *_: None)
+    client, provider, _ = native_app([{"say": "done"}], default_steps=LEAD)
+    cid, run_id = in_a_copy(client, project_dir, provider)
+    wait_run(client, cid, run_id)
+    seen, runtime = native_app.record(), Path(load_settings(settings_env).runtime_root).resolve()
+    works_in = Path(seen["cwd"]).resolve()
+    held = project_dir.resolve() / ".koloni" if place == "project" else runtime / "copies"
+    assert works_in.is_relative_to(held), works_in
+    told = seen["stdin"]
+    said = json.loads(told[told.index('{"instructions"') :])["instructions"]
+    assert "in a `.koloni` folder, but the folder you work in where it is inside one" in said
+    line = next(one for one in said.splitlines() if str(runtime) in one and "do not open" in one)
+    kept = [runtime / name for name in re.findall(r"`([^`]+)`", line)]
+    assert set(kept) == {runtime / name for name in HELD}
+    assert not [one for one in kept if works_in.is_relative_to(one)]
+    assert "logs, attachments and working\n  copies are free" in said
+
+
+def test_a_command_that_ran_in_its_read_only_sandbox_is_not_let_out_and_keeps_its_row():
     seen = []
 
     async def on_item(_phase, item):

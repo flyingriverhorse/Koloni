@@ -19,7 +19,8 @@ messages.
   data, where [its own sandbox and review](../use/permissions.md#codexs-own-check) let it, and KOLONİ records it after it
   ran. At Full access, and where it only reads, it asks before its commands (measured on 27 Nov
   2026 with Codex 0.172.0: before both `Get-Content readme.txt` and `Get-Content .env`) - KOLONİ then refuses only its
-  own limits -, but not before one an allow rule of Codex's own covers. agy reading with
+  own limits -, but one an allow rule of Codex's own covers, or a plain read it counts as safe, may run unasked (not
+  measured on Linux and macOS). agy reading with
   its own tools has no hook: its reads, of a secret file too, are not asked about at any level.
 - A command that runs can still print, encode or send a secret it was given.
 - An agent's request for a key on a hidden card is not available to CLIs working with their own tools.

@@ -143,8 +143,8 @@ NOT_WATCHED: dict[tuple[str, str], tuple[str, ...]] = {
         "at Full auto, every step of its own: Codex's own sandbox and review look at it, KOLONİ "
         "only after it ran - its limits (KOLONİ's own data and code, web tools switched off) are "
         "told to Codex, not enforced, and the planted key is not looked for",
-        "at Full access and where it only reads, commands its own allow rules cover: they run "
-        "without asking",
+        "at Full access and where it only reads, commands its own allow rules cover, and plain "
+        "reads it counts as safe: they may run without asking",
         # Its own web search asks nothing (`AgentRunner._approve`'s canary shortcut), as KOLONİ's
         # search does not.
         "its own web searches are not asked about (nor checked for the planted key)",

@@ -303,19 +303,20 @@ its own review decide on them - KOLONİ's judge does not look at them, and no ca
 | Level | Codex is started with | Who looks |
 |---|---|---|
 | **Full auto** | its sandbox `workspace-write`, `on-request`, reviewer `auto_review` | in the sandbox nobody; what asks to leave it, Codex's own review: a check by a model, not a wall |
-| **Full access** | `danger-full-access`: no sandbox, no review. It asks before each step (`untrusted`) | KOLONİ, for its own limits alone |
-| Either, a role that only reads | its sandbox `read-only`, asking before each step | KOLONİ, for its own limits alone; no command is let out of that sandbox |
+| **Full access** | `danger-full-access`: no sandbox, no review. It asks before its steps (`untrusted`) | KOLONİ, for its own limits alone |
+| Either, a role that only reads | its sandbox `read-only`, asking as at Full access | KOLONİ, for its own limits alone; no command is let out of that sandbox |
 
 !!! warning "At Full auto KOLONİ sees a native Codex's steps only after they ran"
     Codex asks KOLONİ nothing there. KOLONİ's own limits - `.koloni/`, its data and code folders, its address, a stop of
     KOLONİ, web tools you switched off - are **told** to Codex, not enforced: it can read KOLONİ's own data folder, with
-    its keys, and your key folders. **At Full access KOLONİ sees more of it than at Full auto**: each command and patch
-    is asked for first (but one an allow rule of Codex's own covers), and what reaches a limit is refused.
+    its keys, and your key folders. **At Full access KOLONİ sees more of it than at Full auto**: Codex asks before its
+    commands and patches, and what reaches a limit is refused. A command an allow rule of Codex's own covers, or a plain
+    read it counts as safe, may run without asking.
 
 The level is the one the answer goes at: an answer that wakes by itself in a Full access chat, a To-do task's, or any
 while KOLONİ runs as administrator starts Codex on its own review. Where Full access ends while it works (its answer is
-over, you lower the chat), Codex at work cannot be put on its review: each further command and patch is refused, and it
-is told to say what is left.
+over, you lower the chat), Codex works on with no sandbox: KOLONİ refuses each further command and patch it asks about,
+and tells it to say what is left. What it does not ask about (above) may still run; **Stop** ends it.
 
 - **What is on record at Full auto**: each command as it starts, each patch, MCP call and web search once Codex reports it (not the folder its shell stood in).
   Its row says who looked: "not judged by KOLONİ: left to Codex's own sandbox, no review of it was reported", or what
@@ -331,9 +332,9 @@ is told to say what is left.
   runs](#what-never-runs), a tool the role does not have, the planted test key, and a file outside the agent's own
   working copy.
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
-- **Where its review is not there** - an older Codex, an account or a model server without it, your own `config.toml`
-  that says otherwise - the turn stops before it acts: "Codex's own review is not available here: run it as a session
-  (KOLONİ's judge), or use Full access".
+- **Where it does not start so** - an older Codex, an account or a model server without its review, your own
+  `config.toml` that says otherwise - the turn stops before it acts: "Codex could not be started on its own sandbox and
+  review here: run it as a session (KOLONİ's judge), or use Full access", and why.
 
 A Codex run as a session, the default, uses KOLONİ's tools: Full auto's judge looks, as for any other model.
 
