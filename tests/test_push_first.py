@@ -84,6 +84,28 @@ def test_a_secrets_name_the_old_origin_held_is_shown_before_a_new_empty_one_gets
     assert [".env" in one for one in asked] == [False, True], (ran["judged"], len(asked))
 
 
+def test_all_a_new_empty_origin_gets_is_shown_before_it_goes(measured, wait_run, pushed):  # noqa: F811
+    # (by the old origin's refs the push is one commit; the new one holds nothing: it gets them all)
+    (pushed / ".github" / "workflows").mkdir(parents=True)
+    commit(pushed, ".github/workflows/ci.yml", "on: push\n", "the workflow")
+    git(pushed, "push", "-q", "origin", BRANCH)
+    commit(pushed, "more.py", "x = 1\n", "more")
+    new = bare(pushed.parent / "new.git")
+    git(pushed, "remote", "set-url", "origin", str(new))
+    client, _lead, judged, _executor = measured(
+        [cmd("git push"), text("x")], [day("yes", "Push it.")] * 2, []
+    )
+    _, cid, run_id = go(client, pushed, "Push it.")
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited", ran
+    assert git(new, "rev-parse", BRANCH) == git(pushed, "rev-parse", "HEAD")
+    first, second = asked_of(judged)[1]
+    assert ".github/workflows" not in first and "the workflow" not in first
+    assert ".github/workflows/ci.yml" in second
+    for subject in git(pushed, "log", "--format=%s").splitlines():
+        assert subject in second, second
+
+
 def test_a_remote_never_fetched_that_holds_commits_is_read_by_its_own_word(pushed):  # noqa: F811
     # (not empty, and no ref of it here: what it holds itself says - its main is known here)
     upstream = bare(pushed.parent / "upstream.git")
@@ -129,6 +151,6 @@ def test_a_first_push_your_sentence_names_goes(measured, wait_run, pushed):  # n
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "exited", ran
     assert git(mirror, "rev-parse", BRANCH) == git(pushed, "rev-parse", "HEAD")
-    asked = asked_of(judged)[1][0]  # (the question shows the whole history, not the last commit)
+    (asked,) = asked_of(judged)[1]  # (the whole history, not the last commit; so asked once)
     for subject in git(pushed, "log", "--format=%s").splitlines():
         assert subject in asked, asked

@@ -1,6 +1,7 @@
 """An error a CLI gives as a message of its own is shown from its start (`model_cli._reason`); what
 it wrote to stderr, from its end (`_brief`: tests/test_raw.py)."""
 
+from app.llm import raw
 from app.llm.model_cli import ERROR_CHARS, _reason
 from tests.test_agy_agent import agy_app, start  # noqa: F401  (a fixture)
 
@@ -8,6 +9,14 @@ from tests.test_agy_agent import agy_app, start  # noqa: F401  (a fixture)
 def test_a_short_one_is_shown_whole_on_one_line():
     assert _reason(" quota\n\n exhausted ") == "quota exhausted"
     assert _reason("x" * ERROR_CHARS) == "x" * ERROR_CHARS
+
+
+def test_a_secret_koloni_knows_is_masked_before_the_cut(monkeypatch):
+    monkeypatch.setattr(raw, "_source", lambda: ["made-up-secret-value"])
+    monkeypatch.setattr(raw, "_read_at", 0.0)
+    said = _reason("x" * (ERROR_CHARS - 10) + " made-up-secret-value was refused")
+    assert "made-up" not in said and "***" in said, said
+    raw.read_again()
 
 
 def test_an_error_of_many_lines_is_shown_from_its_start(agy_app, wait_run, project_dir):

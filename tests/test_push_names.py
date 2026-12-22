@@ -42,6 +42,8 @@ TAKEN = [
     "תכונה/מילה",
     "แก้ไข/น้ำ",
     "feature-ветка",  # (a word of each: nothing in one looks like the other's)
+    "\u1eb9\u0301ka",  # (Yoruba: the accent has no composed form)
+    "maintenance",
 ]
 
 
@@ -58,6 +60,9 @@ REFUSED = [
     ("m\u0430in", "a word in it mixes Cyrillic and Latin letters"),
     ("\u03bfrigin", "a word in it mixes Greek and Latin letters"),
     ("ma\u0131n", "it reads as main, but is not that branch"),
+    ("mai\u0307n", "it reads as main, but is not that branch"),
+    ("\u039c\u0391\u0399\u039d", "it reads as main, but is not that branch"),  # (all Greek)
+    ("\u043c\u0430\u0455\u0442\u0435\u0433", "it reads as master, but"),  # (all Cyrillic)
     ("M\u0251in", "it reads as main, but is not that branch"),
     ("ma\ua731ter", "it reads as master, but is not that branch"),
     ("x\u202ey", "it holds U+202E (RIGHT-TO-LEFT OVERRIDE)"),
@@ -66,6 +71,8 @@ REFUSED = [
     ("a\u3164b", "it holds U+3164 (HANGUL FILLER)"),
     ("a\u115fb", "it holds U+115F (HANGUL CHOSEONG FILLER)"),
     ("ma\ufe0fin", "it holds U+FE0F (VARIATION SELECTOR-16)"),
+    ("1\u0301", "it holds U+0301 (COMBINING ACUTE ACCENT)"),  # (an accent on a digit)
+    ("a\u034fb", "it holds U+034F (COMBINING GRAPHEME JOINER)"),
     ("\uff4d\uff41\uff49\uff4e", "it holds U+FF4D (FULLWIDTH LATIN SMALL LETTER M)"),
     ("\ufb01x", "it holds U+FB01 (LATIN SMALL LIGATURE FI)"),
     ("\U0001d426ain", "it holds U+1D426 (MATHEMATICAL BOLD SMALL M)"),
@@ -94,6 +101,22 @@ def test_a_name_that_reads_as_another_is_refused_with_its_true_reason(name, why)
     said = push_ask.name_why(name)
     assert said.startswith(why), said
     assert said.isascii()  # (KOLONİ's words alone: nothing of the name's)
+
+
+@pytest.mark.parametrize(
+    ("char", "what"),
+    [
+        ("\u017f", push_ask.OTHER_FORM),  # (a long s)
+        ("\uff4d", push_ask.OTHER_FORM),  # (fullwidth)
+        ("\u13a0", push_ask.OTHER_LETTER),  # (Cherokee)
+        ("\u01c3", push_ask.OTHER_LETTER),  # (a click, drawn as "!")
+        ("\u115f", push_ask.UNSEEN_LETTER),
+        ("\u0661", push_ask.NO_LETTER),
+        (",", push_ask.NO_LETTER),
+    ],
+)
+def test_a_letter_is_never_said_to_be_none(char, what):
+    assert push_ask.name_why(f"x{char}y").endswith(what)
 
 
 @pytest.mark.parametrize("name", [NAME, "修正/UI修正", "ميزة"])

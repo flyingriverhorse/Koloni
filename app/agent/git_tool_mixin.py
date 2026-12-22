@@ -760,22 +760,32 @@ class GitToolMixin:
         name, new = args.get("name"), args.get("new") is True
         if not isinstance(name, str) or not name:
             raise ToolError("name: the branch's name")
-        if why := push_ask.name_why(name):
-            raise ToolError(f"name: {push_ask.shown_name(name)}: {why}")
+        # (git's own rule alone: it stays here, and a click takes it back. A name one could take for
+        # another is held where it is pushed - `push_ask.name_why`. A NUL or half a character is no
+        # argument of a program's)
+        exe, _folder = git.repository(root)
+        shown, ref = push_ask.shown_name(name), f"refs/heads/{name}"
+        if (
+            name.startswith("-")
+            or re.search("[\0\ud800-\udfff]", name)
+            or git._in(root, exe, "check-ref-format", ref)[0] != 0
+        ):
+            raise ToolError(f"name: {shown}: {push_ask.NO_SUCH_NAME}")
         # (a local branch named as a remote's is - `origin/main` -, or as a full ref, would be
         # read for the other wherever a short name is read)
-        exe, _folder = git.repository(root)
         code, out, _said = git._in(root, exe, "remote")
         remotes = out.decode("utf-8", "replace").split() if code == 0 else []
         # ("origin/" also where no remote is named so yet: one may be added)
         if name.startswith("refs/") or any(
             name.startswith(f"{one}/") for one in {"origin", *remotes}
         ):
-            raise ToolError(f"name: {name} reads as a remote's branch or a full ref - another name")
+            raise ToolError(
+                f"name: {shown} reads as a remote's branch or a full ref - another name"
+            )
 
         def switch() -> str:
             git.switch(root, name, new, self.settings.runtime_root / "no-hooks")
-            return f"Made {name} and switched to it." if new else f"Switched to {name}."
+            return f"Made {shown} and switched to it." if new else f"Switched to {shown}."
 
         return _line("git", "switch", *(["-c"] if new else []), name), False, switch
 

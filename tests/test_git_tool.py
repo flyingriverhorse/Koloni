@@ -724,6 +724,24 @@ def test_a_branch_that_is_no_plain_name_or_is_not_there_is_not_switched_to(
     assert run(repo, "branch", "--show-current") == "main"
 
 
+def test_a_local_branch_takes_any_name_git_takes(make_client, wait_run, repo):  # noqa: F811
+    # (one the push would hold for its look too: it is local, and a click takes it back)
+    names = ["özellik/son", "f\u0435ature", "a,b"]
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            *({"action": "branch", "name": one, "new": True} for one in names),
+            {"action": "branch", "name": "x\0y", "new": True},
+            {"action": "branch", "name": "x\ud800", "new": True},
+        ),
+    )
+    wait_run(client, cid, run_id)
+    assert run(repo, "branch", "--show-current") == names[-1]
+    for at in (4, 5):
+        assert push_ask.NO_SUCH_NAME in told(model, at)
+
+
 def test_a_branch_named_as_a_remote_s_is_not_made(make_client, wait_run, repo, origin):  # noqa: F811
     client, model, cid, run_id = setup(
         make_client, repo, acts({"action": "branch", "name": "origin/main", "new": True})

@@ -36,7 +36,7 @@ from app.llm.model_client import (
     files_of,
     safe_url,
 )
-from app.llm.raw import feed, feed_lines, of
+from app.llm.raw import feed, feed_lines, hide, known, of
 from app.shell.commands import held_back
 
 STEP_SCHEMA = {
@@ -242,7 +242,8 @@ def _brief(text: str) -> str:
 def _reason(message: str) -> str:
     """The start of an error a CLI gives as a message of its own, short enough to show: what went
     wrong stands first, a list or a stack after it (agy's "invalid model selection ... Available
-    models: ..." showed only the models)."""
+    models: ..." showed only the models), each secret KOLONİ knows masked before the cut."""
+    message = hide(message, known())
     said = " ".join(line.strip() for line in message.splitlines() if line.strip())
     return said if len(said) <= ERROR_CHARS else said[: ERROR_CHARS - 1].rstrip() + "…"
 

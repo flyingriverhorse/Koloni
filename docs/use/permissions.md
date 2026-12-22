@@ -794,7 +794,8 @@ refuses the push, saying why:
   listed above"), but where a secret is known, past 500 - each commit and each file it writes is
   read one by one, a minute or more at 500 - "it sends more than 500 commits: KOLONİ cannot scan them
   all for secrets" refuses it (with no secret known there is nothing to scan, and no bound). The
-  first push to an empty remote sends, and has scanned, the branch's whole history. The
+  first push to an empty remote sends, and has scanned, the branch's whole history: where the question was asked by
+  what an older address of that remote held, it is asked once more, shown all that really goes. The
   whole scan has 120 seconds: past them "KOLONİ could not finish looking through what this push sends
   for secrets in time, so nothing was sent - the user can push it themselves" holds it - never sent unscanned. Origin
   that does not answer refuses it too - and so
@@ -953,8 +954,10 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   `ветка/слово`), digits and `. _ - /`, the first one a letter, a digit or `_`. A name one could take for another is
   not, and its reason says which character it is: one word that mixes scripts (a Cyrillic "а" in "main"; Chinese,
   Japanese and Korean words may hold Latin letters), a character that does not show or turns the text's direction, a
-  fullwidth or other special form of a letter, "main" or "master" in letters that only look so ("maın"), and accents kept as characters of their own (a name typed on an older
-  Mac: `git branch -m` gives it a usual one). Push such a branch yourself. A remote other than origin is said as "the remote mirror". Past 20 files named like secrets the why says how many are not shown, and that `git log --name-only` of those commits lists them. The judge's own
+  fullwidth or other special form of a letter, a letter of a script KOLONİ does not read (Cherokee), "main" or "master" in Latin,
+  Greek or Cyrillic letters that only look so ("maın", "ΜΑΙΝ" all in Greek), and accents kept as characters of their own where a letter with
+  that accent exists (a name typed on an older Mac: `git branch -m` gives it a usual one; one with no such letter, as in Yoruba, is
+  pushed). Push such a branch yourself. A branch only made or switched to here (the git tool's **branch**) takes any name git takes. A remote other than origin is said as "the remote mirror". Past 20 files named like secrets the why says how many are not shown, and that `git log --name-only` of those commits lists them. The judge's own
   answer - its quote, why and the kinds it read named - is kept on the refused command's stored
   record (`judge_said`, in KOLONİ's database; the page does not show it yet), as a yes's is, so a
   wrong no can be found and counted. Its row says "Not

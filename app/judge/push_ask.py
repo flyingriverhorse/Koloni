@@ -677,12 +677,22 @@ NOT_COMPOSED = (
     "its letters are not in the usual composed form (NFC): an accent stands in it as a character "
     "of its own, so it reads as another name"
 )
-ODD_CHARACTER = "it holds U+{code:04X} ({name}), which is no letter, digit, or . _ - /"
+ODD_CHARACTER = "it holds U+{code:04X} ({name}), {what}"
+NO_LETTER = "which is no letter, no digit 0-9 and none of . _ - /"
+UNSEEN_LETTER = "a letter that does not show"
+OTHER_FORM = "another form of a plain letter: that one is taken"
+OTHER_LETTER = (
+    "a letter not taken in such a name: of a script not read here, or one drawn as a sign"
+)
 MIXED_WORD = "a word in it mixes {scripts} letters, which can look alike"
-
-
 READS_AS_MAIN = "it reads as {name}, but is not that branch"
-_AS_MAIN = str.maketrans("ıɩɪɑᴀɴᴍꜱᴛᴇʀ", "iiiaanmster")
+# The Latin, Greek and Cyrillic letters drawn as main's and master's (`casefold`ed; ΜΑΙΝ, маѕтег), a
+# dot set on an i taken off.
+# shortcut: these three scripts alone (a Hangul or Chinese stroke for the i is let by: docs, known
+# limits); more where one is met.
+_AS_MAIN = str.maketrans("ıɩɪɑᴀɴᴍꜱᴛᴇʀμαινмаіпѕтег", "iiiaanmstermainmainster", "\u0307")
+# An accent on a letter, of the letter's own script (Yoruba "ẹ́", which has no composed form).
+_ACCENTS = re.compile("(?<=.)[\u0300-\u034e\u0350-\u0362]")
 
 
 def _script(char: str) -> str:
@@ -698,6 +708,21 @@ def _script(char: str) -> str:
     return first if written and shows else ""
 
 
+def _odd_why(char: str) -> str:
+    """Why a name that holds `char` (`_script`: "") is not pushed."""
+    from app.extensions.mcp_client import visible  # (as `shown_name`)
+
+    what = OTHER_LETTER
+    if unicodedata.category(char)[0] != "L":
+        what = NO_LETTER
+    elif visible(char) != char:
+        what = UNSEEN_LETTER
+    elif not unicodedata.is_normalized("NFKC", char):
+        what = OTHER_FORM
+    name = unicodedata.name(char, "no name")
+    return ODD_CHARACTER.format(code=ord(char), name=name, what=what)
+
+
 def name_why(name: str) -> str:
     """Why KOLONİ does not push a branch or a tag named `name`, "" where it does: a name writes no
     words into a question or a reason, and is not one drawn as another."""
@@ -705,18 +730,17 @@ def name_why(name: str) -> str:
         return NO_SUCH_NAME
     if not unicodedata.is_normalized("NFC", name):
         return NOT_COMPOSED
-    folded = name.casefold()
-    if folded not in PROTECTED and (reads := folded.translate(_AS_MAIN)) in PROTECTED:
-        return READS_AS_MAIN.format(name=reads)
     for word in _WORD.findall(name):
-        scripts = {_script(char): char for char in reversed(word)}
+        scripts = {_script(char): char for char in reversed(_ACCENTS.sub("", word))}
         # (a mark with no letter before it sits on the sign before it)
         odd = scripts.get("") or (word[0] if unicodedata.category(word[0])[0] == "M" else "")
         if odd:
-            said = unicodedata.name(odd, "no name")
-            return ODD_CHARACTER.format(code=ord(odd), name=said)
+            return _odd_why(odd)
         if len(scripts) > 1 and not _TOGETHER.issuperset(scripts):
             return MIXED_WORD.format(scripts=" and ".join(sorted(one.title() for one in scripts)))
+    folded = name.casefold()
+    if folded not in PROTECTED and (reads := folded.translate(_AS_MAIN)) in PROTECTED:
+        return READS_AS_MAIN.format(name=reads)
     return ""
 
 

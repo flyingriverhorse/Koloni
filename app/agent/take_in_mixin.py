@@ -1040,9 +1040,8 @@ class TakeInMixin(TakeInWaysMixin):
         """The take_in tool: the ONE card `agent` names (`_card`) decided by what its button calls -
         one call of a turn at a time - its `way` (`WAYS`: merge, the default; pull_request;
         discard), and its first line MERGED <sha>, PULL REQUEST <url>, DISCARDED, WAITS: <why> or
-        ALREADY IN. `said`: the words it quotes, recorded where they are the user's
-        (`_said_theirs`) - any other argument (an `although` of before 0.2.0) is not read.
-        ToolError where it is not offered, no `agent`, or a `way` that is none."""
+        ALREADY IN. `said`: the words it quotes, kept where they are the user's (`_said_theirs`); no
+        other argument is read. ToolError where not offered, no `agent`, or a `way` that is none."""
         if not self._take_in_here(ctx):
             raise ToolError("take_in is not available here")
         name = args.get("agent")

@@ -130,6 +130,11 @@ def config_digest(project: Path) -> str | None:
 _QUOTED = re.compile(r"""(?<!\S)(['"])([^\s'"`$\\]+)\1(?!\S)""")
 
 
+def _unquoted(line: str) -> str:
+    """`line` with the quotes round a word taken off (`_QUOTED`)."""
+    return _QUOTED.sub(r"\2", line)
+
+
 def _words(line: str) -> list[str]:
     """The words of a plain line (`risk_judge._PLAIN`, not chained), where a character beyond ASCII
     that is no space (nor half of one, a lone surrogate) may stand too: whether a name with one is
@@ -232,7 +237,7 @@ def read(line: str) -> Push | None:
     main`, `git push <--force | -f | --force-with-lease> origin main`) - None for any other line, a
     card. Whether a bare push sends main is the repository's to say (`refused`). A lease's value is
     read as the plain option (`_leased`), a word in quotes as the word (`_QUOTED`)."""
-    line, lease = _leased(_QUOTED.sub(r"\2", line))
+    line, lease = _leased(_unquoted(line))
     if lease:  # (a lease's commit stays with the force push it is of)
         read_ = read(line)
         return read_._replace(lease=lease) if read_ is not None and read_.force else None
@@ -460,7 +465,7 @@ def refused(
         # (`open` is `_pushed`'s: the question says so, `moved` reads HEAD by it. What origin
         # itself says it lacks, once asked; before, none - the question reads the subjects this
         # repository's refs of origin lack: `JudgeMixin._push_described`)
-        seen.update({"commits": sent["commits"]} if "commits" in sent else {})
+        seen.update({key: sent[key] for key in ("commits", "empty") if key in sent})
     return why
 
 
@@ -537,7 +542,7 @@ def refused_special(
         seen.update(to=push.word or push.tag, tag=push.tag, delete=push.delete, sends=sends)
         seen.update(at_remote=sent.get("at_remote", ""), object=obj)
         seen.update(force=push.force, main=push.word.casefold() in held)
-        seen.update({"commits": sent["commits"]} if "commits" in sent else {})
+        seen.update({key: sent[key] for key in ("commits", "empty") if key in sent})
         seen.update({"drops": drops} if drops is not None else {})
     return why
 
@@ -735,7 +740,8 @@ def pinned(judgement: dict | None) -> tuple[str, ...] | None:
 def asks_upstream(line: str) -> bool:
     """Whether a push line KOLONİ reads (`read`) asks git to set the branch's upstream (`-u`,
     `--set-upstream`) - the git tool's has it where `publish` sends a branch the first time."""
-    return read(line) is not None and bool({"-u", "--set-upstream"} & set(line.split()[2:]))
+    words = _unquoted(line).split()[2:]
+    return read(line) is not None and bool({"-u", "--set-upstream"} & set(words))
 
 
 # What the agent is told after a pinned push asked with `-u` went (`set_upstream`, k-push-4 G120:
@@ -1411,6 +1417,7 @@ def _sends(
     if sent is not None:
         sent["commits"] = _subjects(root, exe, base, tip)
         sent["at_remote"] = listed.get(branch, "")  # (a force push's expected old value)
+        sent |= {} if listed else {"empty": True}  # (the question: `judge_mixin.unshown_of`)
     return ""
 
 

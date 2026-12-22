@@ -380,9 +380,11 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
         # (a push that went on the judge's "fine" and a sentence of yours, and ran: its row)
         if _pushed_on_your_word(judged, status, line):
             # (a tag the remote held already shows in git's own words alone: `held_already`)
-            output = session.scalar(select(Command.output).where(Command.id == command_id)) or ""
+            tag = (judged.get("push") or {}).get("tag")
+            output = select(Command.output).where(Command.id == command_id)
+            printed = session.scalar(output) if tag else None
             row = partial(_pushed_row, command_id, judged, utc(at), (cid, title), (status, code))
-            build = partial(row, UP_TO_DATE in output)
+            build = partial(row, _tag_held(printed or ""))
             rows.append((utc(at), None, build))
             continue
         # (a pull request let go on the push question is no "fine" of the judge's)
@@ -456,6 +458,12 @@ def _pushed_on_your_word(judged: dict, status: str | None, line: str = "") -> bo
     )
 
 
+def _tag_held(output: str) -> bool:
+    """Whether git said of a tag's push that the remote held it: its own sentence a line of its own,
+    and no ref's line beside it (a hook or the remote may print that sentence too)."""
+    return UP_TO_DATE in map(str.strip, output.splitlines()) and " -> " not in output
+
+
 def _ref_said(name: object) -> str:
     """A branch's, a tag's or a remote's name as a row shows it: quoted where it is not plain Latin
     (`push_ask.shown_name`: a name writes no words into the row)."""
@@ -476,13 +484,13 @@ def _pushed_row(
     not exit 0
     says so, and whether the repository's own ref of the remote's branch holds the commit it sent
     (`push_judge.reached`: git updates it as the remote takes it) - else that it is not known.
-    `up_to_date`: git said so itself."""
+    `up_to_date`: of a tag, git said so itself (a branch's record says it: `held_already`)."""
     status, code = end
     if not isinstance(judged.get("push"), dict):
         return _pr_row(command_id, judged, at, chat, end)
     pushed = judged["push"]
     went = status == "exited" and code == 0
-    nothing = went and (up_to_date or push_judge.held_already(pushed))
+    nothing = went and (up_to_date if pushed.get("tag") else push_judge.held_already(pushed))
     branch = _ref_said(pushed.get("branch")) or "the branch"
     if pushed.get("tag") or pushed.get("delete"):  # (what it sent is no branch of HEAD's)
         what = "the tag" if pushed.get("tag") else "a delete of"

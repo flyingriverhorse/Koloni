@@ -311,7 +311,9 @@ messages.
   You see each command in the chat, and a local merge can be undone with git; nothing of it reaches a
   remote but through the push doors above.
 - A branch's name that looks like another of the same alphabet is pushed as any (`lıne` beside `line`; a word all in
-  Cyrillic that reads as a Latin one): only `main` and `master` are looked at so, and words that mix alphabets.
+  Cyrillic that reads as a Latin one): only `main` and `master` are looked at so, by their
+  Latin, Greek and Cyrillic look-alikes, and words that mix alphabets. A Korean or Chinese stroke that looks like an i or an l
+  (`MA丨N`) is not caught: those letters may stand beside Latin ones.
 - A push asked with `-u` to another remote than origin (`git push -u mirror feature/x`) goes, but
   KOLONİ sets no upstream for it: one on another remote would hold the branch's later pushes to
   origin ("git's config pushes the branch to another remote"). The agent is told "No upstream was

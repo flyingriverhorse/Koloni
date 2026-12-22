@@ -324,6 +324,24 @@ def test_a_tag_the_remote_held_already_is_not_said_as_pushed(measured, wait_run,
     )
 
 
+def test_a_hook_that_prints_gits_sentence_hides_no_push(measured, wait_run, pushed):  # noqa: F811
+    hook = pushed / ".git" / "hooks" / "pre-push"
+    hook.write_text("#!/bin/sh\necho 'Everything up-to-date'\n", newline="\n")
+    hook.chmod(0o755)
+    git(pushed, "tag", "v1.0")
+    client, _lead, _judged, _executor = measured(
+        [cmd("git push"), cmd("git push origin tag v1.0"), text("x")],
+        [day("yes", "Push it"), day("yes", "the tag v1.0", named=["tag"])],
+        [],
+    )
+    pid, cid, run_id = go(client, pushed, "Push it and the tag v1.0.")
+    branch, tag = wait_run(client, cid, run_id, 60)["commands"]
+    for ran in (branch, tag):
+        assert ran["exit_code"] == 0 and "Everything up-to-date" in ran["output"], ran
+    assert row_of(client, pid, branch["id"]).what.startswith(f"Pushed {BRANCH} to origin - on")
+    assert row_of(client, pid, tag["id"]).what.startswith("Pushed the tag v1.0 to origin - on")
+
+
 @pytest.mark.parametrize("track", [True, False], ids=["tracks origin/main", "--no-track"])
 def test_a_hotfix_branch_off_origin_main_says_what_to_type(
     measured,  # noqa: F811
