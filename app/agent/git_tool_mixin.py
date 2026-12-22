@@ -104,7 +104,7 @@ ACTIONS = (
 )
 TITLE_MOST = 200
 BODY_MOST = 20_000
-
+INTO = "into: the branch the pull request asks to go into"
 NO_REPOSITORY = "git is not available: the project's folder is not a git repository's top folder"
 THE_USERS = "the user does that themselves, in Source Control"
 MOST_PATHS = 200
@@ -911,10 +911,10 @@ class GitToolMixin:
             )
         into = into if isinstance(into, str) and into else git_looks.default_branch(root)
         if not into:
-            raise ToolError("into: the branch the pull request asks to go into, by its name")
-        for one in (into, to["branch"]):
+            raise ToolError(f"{INTO}, by its name")
+        for what, one in ((INTO, into), ("the branch it is of", to["branch"])):
             if why := push_ask.name_why(one):
-                raise ToolError(f"a pull request of or into {push_ask.shown_name(one)}: {why}")
+                raise ToolError(f"{what}, {push_ask.shown_name(one)}: {why}")
         if into == to["branch"]:
             raise ToolError(f"a pull request of {into} into itself: switch to the branch it is of")
         # (what goes out to GitHub: each secret KOLONİ knows masked, as what an agent says is)

@@ -297,7 +297,7 @@ def test_a_parts_instruction_file_goes_in_with_the_words_take_in_quoted(
     # (a part's agent works on a branch of the whole project, its own AGENTS.md in its folder)
     coder = [step(write("core/AGENTS.md", "always do X\n", "w")), text("done")]
     lead = [PART_SPAWN, take(said=ASKED, id="t"), text("in")]
-    client, _cid, snap = part_run(make_client, project_dir, wait_run, lead, coder)
+    client, _cid, snap = part_run(make_client, project_dir, wait_run, lead, coder, ASKED)
     model = model_of(client)
     steered = take_in_texts.STEERS_FACT.format(files="core/AGENTS.md")
     assert plain(result_of(model, "t")) == f"{taken()} {steered}", result_of(model, "t")
@@ -934,7 +934,7 @@ PART_SPAWN = step(
 )
 
 
-def part_run(make_client, project_dir, wait_run, lead, coder):
+def part_run(make_client, project_dir, wait_run, lead, coder, content="go"):
     """A repository with one part, core/, its lines.txt: the part's agent works on a branch."""
     from tests.test_take_in_scenarios import repository
 
@@ -943,7 +943,7 @@ def part_run(make_client, project_dir, wait_run, lead, coder):
     (project_dir / "core" / "lines.txt").write_text("one\ntwo\nthree\n")
     (project_dir / "core" / "other.txt").write_text("a\nb\n")
     repository(project_dir)
-    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead, content=content)
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     return client, cid, snap
