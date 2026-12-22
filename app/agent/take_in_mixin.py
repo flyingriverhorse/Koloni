@@ -78,7 +78,7 @@ from app.agent.words import AGENT_TERMINAL, STOPPED_BY
 from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
 from app.git import pr_words
 from app.shapes.serialize import merge_out
-from app.teams.roles import can_change_things
+from app.teams.roles import can_change_things, title_of
 from app.teams.team import only_in_project
 from app.toolbox.tools import ToolError
 from app.workspace import copies, secret_in_branch, secret_in_push
@@ -1350,7 +1350,7 @@ def _merge_line(ctx: Ctx, copy: copies.Copy, state: dict, message: str | None = 
         return pr_words.masked(message, copy.every_secret())
     line = state.get("line") or copy.branch or ""
     if any(form in line.encode("utf-8") for form in _secret_forms(copy)):
-        line = f"Take in {ctx.name}'s work"
+        line = f"Take in {title_of(ctx.name)}'s work"
     return f"Merge {copy.branch}: {line}"
 
 

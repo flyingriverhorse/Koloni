@@ -435,7 +435,7 @@ def test_a_sub_agents_events_never_count_a_word_sent_now_as_taken(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert "LATE WORD" not in copilot_native.record()["prompt"]  # never sent again
     said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert WORD_MAYBE_UNREAD.format(name="Lead", words='"LATE WORD"') in said, said
+    assert WORD_MAYBE_UNREAD.format(name="Orchestrator", words='"LATE WORD"') in said, said
 
 
 # --- the gate itself, past what the stand-in sends --------------------------------------------

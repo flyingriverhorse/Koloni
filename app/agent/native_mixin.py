@@ -65,6 +65,7 @@ from app.teams.roles import (
     closed,
     list_roles,
     shown_name,
+    title_of,
 )
 from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, not_listed, reads_only
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
@@ -824,7 +825,7 @@ class NativeMixin:
         where its delivery came out unknown; nothing for any other outcome."""
         if outcome == UNKNOWN:
             words = text.removeprefix(f"{STEERED}\n\n")
-            said = STEER_UNKNOWN.format(name=ctx.name or ctx.role, words=words)
+            said = STEER_UNKNOWN.format(name=title_of(ctx.name or ctx.role), words=words)
             # (on its last message: at its turn's end a new one would be an empty bubble)
             self._note(ctx, transcript, "steer", {}, "failed", said, transcript.said())
 

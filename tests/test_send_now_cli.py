@@ -72,7 +72,7 @@ def test_send_now_claude_code_never_echoes_is_unknown_said_and_never_sent_again(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert len(snap["runs"]) == 1 and WORD not in claude_app.record()["stdin"]  # (no run more)
     said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert said == [WORD_MAYBE_UNREAD.format(name="Lead", words=f'"{WORD}"')]
+    assert said == [WORD_MAYBE_UNREAD.format(name="Orchestrator", words=f'"{WORD}"')]
     assert client.app.state.runner._unheard.get(run_id) is None
 
 
@@ -98,7 +98,7 @@ def test_send_now_written_before_a_stop_or_a_crash_is_unknown_and_never_queued_a
     snap = client.get(f"/api/conversations/{cid}").json()  # (after its door shut: no queue)
     assert [r["status"] for r in snap["runs"]] == ["cancelled" if ends == "stop" else "failed"]
     said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert WORD_MAYBE_UNREAD.format(name="Lead", words=f'"{WORD}"') in said, said
+    assert WORD_MAYBE_UNREAD.format(name="Orchestrator", words=f'"{WORD}"') in said, said
     assert runner._unheard.get(run_id) is None
 
 
