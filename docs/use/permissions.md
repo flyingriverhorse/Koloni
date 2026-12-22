@@ -19,6 +19,10 @@ shows as you press Send; a page left open from before 0.2.1 that still shows Aut
 0.2.1 - a chat is at Full auto or Full access now" and sends nothing - reload it. Each time its words stay in the box of the chat
 they were for, and the box says why.
 
+**A CLI run Native goes by its own check**, not by KOLONİ's judge, for its own tools - a new Claude Code, Codex or
+Copilot provider starts so ([How it runs](../models/setup-cli.md#how-it-runs)). What this page says of the judge is of
+KOLONİ's tools.
+
 The level carries a small warning mark: "Commands run on this machine without asking." is its tooltip and a line of
 its menu, and a screen reader says it with the level. The closed chat's small message box, which does not show the
 level, says it in a line of its own.

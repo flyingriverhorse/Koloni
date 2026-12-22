@@ -38,8 +38,7 @@ how they hang together.
 **The Orchestrator**
 : The agent you talk to in a chat. It plans, asks and checks, and hands parts of the work to
   sub-agents; a small job it does itself, and it decides what to hand on. Its role's Tools tiles say what
-  it may do: untick its write tiles and it hands every change on. Behind the scenes its role is named
-  Lead. See [Roles](../agents/roles.md).
+  it may do: untick its write tiles and it hands every change on. See [Roles](../agents/roles.md).
 
 **Sub-agent**
 : An agent that the Orchestrator, or another agent, opens for one part of the work. One the
@@ -96,7 +95,8 @@ how they hang together.
   no card, no push question in that chat ([Full access](../use/permissions.md#full-access)).
   At Full auto no command waits on a card: Full auto's judge, a small model, looks at one that is no read nor ordinary work and
   refuses what it finds risky; a few things never run. A file step outside the
-  project, on a secret file or on one that steers agents, and a web request that sends data, go to the same judge. See [Permission levels](../use/permissions.md).
+  project, on a secret file or on one that steers agents, and a web request that sends data, go to the same judge. The own tools of a CLI run **Native**, as a new Claude Code,
+  Codex or Copilot starts, go by [its own check](../models/setup-cli.md#how-it-runs) instead. See [Permission levels](../use/permissions.md).
 
 ## What it remembers
 
