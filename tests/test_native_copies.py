@@ -797,7 +797,7 @@ def test_a_native_agy_sub_agent_works_in_its_worktree_and_its_change_waits_for_a
     assert coder["copy"]["state"] == "own" and agent(snap, "Lead")["copy"] is None
     seen = agy_app.record()
     tree = tree_of(client, snap)
-    assert Path(seen["cwd"]) == tree and SKIP in seen["argv"]
+    assert Path(seen["cwd"]) == tree and "--mode" in seen["argv"]
     assert worktrees(project_dir) == [tree.parent]
     told = json.loads(seen["stdin"])["message"]["content"]
     assert f'The project folder is "{tree}"' in told

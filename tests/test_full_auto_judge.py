@@ -31,7 +31,6 @@ from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
-from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
@@ -260,23 +259,6 @@ def test_copilots_risky_shell_is_refused(copilot_native, wait_run, project_dir):
     assert "mails" not in json.dumps(copilot_native.record())
 
 
-def test_agys_risky_run_command_is_refused(agy_app, wait_run, project_dir):  # noqa: F811
-    client, cli, _default = agy_app(
-        [
-            {
-                "tool": "run_command",
-                "asks": True,
-                "parameters": {"CommandLine": "python gen.py"},
-                "output": "",
-            },
-            {"say": "ok"},
-        ],
-        mode="native",
-        default_steps=RISKY,
-    )
-    cli_refused(client, cli, project_dir, wait_run)
-
-
 @pytest.mark.parametrize(
     "line",
     [
@@ -498,25 +480,6 @@ def test_a_program_no_agent_wrote_is_judged_and_its_text_shown_only_as_an_agent_
     assert json.dumps("python tmp/x.py") in first and "FETCHED-7731" not in first
     shown = json.dumps({"path": "tmp/y.py", "text": "print('MINE-7731')\n"})
     assert shown in second
-
-
-def test_where_a_clis_folder_is_not_known_nothing_is_kept_for_the_line(
-    agy_app,  # noqa: F811
-    wait_run,
-    project_dir,
-):
-    # (agy's run_command names no folder: the same words may run elsewhere next time - its
-    # "fine" is not kept for the turn)
-    ask = {"tool": "run_command", "asks": True, "parameters": {"CommandLine": "python gen.py"}}
-    client, cli, default = agy_app(
-        [{**ask, "output": ""}, {**ask, "output": ""}, {"say": "done"}],
-        mode="native",
-        default_steps=[said("fine")] * 2,
-    )
-    judged_by_local(client, cli)
-    _, cid, run_id = go(client, project_dir, provider=cli)
-    wait_run(client, cid, run_id, 30)
-    assert len(default.calls) == 2
 
 
 # --- the review's findings (adversarial review of k-judge-1) ------------------------------------

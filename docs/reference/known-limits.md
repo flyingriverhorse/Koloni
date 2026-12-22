@@ -98,7 +98,7 @@ messages.
   model server of your own or another account (KOLONİ looks at what Codex says it started in, and stops where it is not
   that), and in a thread it goes on in (asked for again, and looked at, each time).
 - agy run **Native** is on [its own check](../use/permissions.md#agys-own-check): KOLONİ's judge does not look at its
-  tools, and KOLONİ refuses only its own limits, read off a tool's words. Its check is a model's, no wall, and its file tools are
+  tools, and KOLONİ refuses only its own limits, read off a tool's words; a file another agent is changing is refused to it at once, not waited for. Its check is a model's, no wall, and its file tools are
   outside its sandbox. Measured on 22 Dec 2026 with agy 1.6.2 on Windows alone, in short runs. Not measured: what its check costs on
   your plan, Linux and macOS, its own sub-agents and browser (KOLONİ may see only that agy started one), a second step its
   check refuses in one run, and whether its first words can come before KOLONİ knows it runs on its check (no tool can). As a

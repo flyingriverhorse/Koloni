@@ -18,13 +18,10 @@ test.describe('with a CLI as a provider (the agy stand-in)', () => {
   test.beforeEach(async ({ page, request }) => {
     await removeAgy(request)
     await openFreshConversation(page)
-    await page.getByRole('button', { name: 'Models', exact: true }).click()
-    await page.getByRole('button', { name: /Add a provider/ }).click()
-    await page.getByLabel('Name').fill('agy')
-    await page.getByLabel('Kind').selectOption({ label: 'agy (CLI)' })
-    await page.getByLabel('Path to the command').fill(FAKE_AGY)
-    await page.getByRole('button', { name: 'Add provider' }).click()
-    await expect(page.getByRole('button', { name: /^agy/ })).toBeVisible()
+    // (Reading only, which the stand-in plays, is not offered to a new one: one saved so.)
+    const data = { name: 'agy', kind: 'agy_cli', executable: FAKE_AGY, mode: 'reads' }
+    expect((await request.post('/api/providers', { headers: OWN, data })).ok()).toBe(true)
+    await page.reload()
   })
 
   test.afterEach(async ({ request }) => {

@@ -31,6 +31,7 @@ test.describe('with the agy CLI as a provider that only reads', () => {
     // It keeps the way it was saved with, and the page says what that means.
     await expect(page.getByLabel('How it runs')).toHaveValue('reads')
     await expect(page.getByRole('note')).toContainText('agy itself refuses to write a file or run a command')
+    await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
   })
 
   test.afterEach(async ({ request }) => {

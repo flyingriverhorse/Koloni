@@ -36,6 +36,7 @@ from app.db.models import (
     WebRequest,
 )
 from app.db.session import make_engine, make_session_factory, upgrade_db
+from app.llm.model_agy import AgyClient
 from app.llm.model_client import ModelInfo
 from app.main import create_app
 from tests.conftest import TERMINAL, Gate
@@ -921,10 +922,12 @@ def _a_full_project(make_client, project_dir, first_step, executor=None):
     return client, held, snap, (a, run_a), (b, run_b)
 
 
-def _a_full_project_on_a_cli(hooked_app, project_dir):
-    """A's lead - native agy, a CLI - asks on its change card for its own write of a file that
-    steers agents, and B's lead has the one place. (0.2.1's k-yol-kartsiz: KOLONİ's own write of
-    one waits on no card; a CLI's own still does - `_change_heard`.)"""
+def _a_full_project_on_a_cli(hooked_app, project_dir, monkeypatch):
+    """A's lead - a CLI that asks KOLONİ, agy stood in for it - asks on its change card for its own
+    write of a file that steers agents, and B's lead has the one place. (0.2.1's k-yol-kartsiz:
+    KOLONİ's own write of one waits on no card; that of a CLI with no check of its own still does -
+    `_change_heard`.)"""
+    monkeypatch.setattr(AgyClient, "own_check", False)
     held = Gate()
     client, provider = hooked_app(
         [write_file(".github/AGENTS.md", "print('hello')\n"), {"say": "A done"}],
@@ -942,9 +945,11 @@ def _a_full_project_on_a_cli(hooked_app, project_dir):
 
 
 def test_a_change_approved_while_the_project_is_full_says_so_and_is_made_once(
-    hooked_app, wait_run, project_dir
+    hooked_app, wait_run, project_dir, monkeypatch
 ):
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_on_a_cli(hooked_app, project_dir)
+    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_on_a_cli(
+        hooked_app, project_dir, monkeypatch
+    )
     change = snap["file_changes"][0]["id"]
     assert _at_once(client, f"/api/file-changes/{change}/approve")["status"] == "approved"
     # A second click, and a reload: decided, not to be decided again, and not made yet.
@@ -961,9 +966,11 @@ def test_a_change_approved_while_the_project_is_full_says_so_and_is_made_once(
 
 
 def test_a_change_rejected_while_the_project_is_full_is_rejected_at_once(
-    hooked_app, wait_run, project_dir
+    hooked_app, wait_run, project_dir, monkeypatch
 ):
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_on_a_cli(hooked_app, project_dir)
+    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_on_a_cli(
+        hooked_app, project_dir, monkeypatch
+    )
     change = snap["file_changes"][0]["id"]
     assert _at_once(client, f"/api/file-changes/{change}/reject")["status"] == "rejected"
     assert client.post(f"/api/file-changes/{change}/approve").status_code == 409
@@ -976,11 +983,13 @@ def test_a_change_rejected_while_the_project_is_full_is_rejected_at_once(
 
 
 def test_an_approved_change_whose_turn_is_stopped_in_line_is_not_left_approved(
-    hooked_app, wait_run, project_dir
+    hooked_app, wait_run, project_dir, monkeypatch
 ):
     """...nor called "rejected", which is the user's own no: it was never made, and when
     the yes was said stays on its record."""
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_on_a_cli(hooked_app, project_dir)
+    client, held, snap, (a, run_a), (b, run_b) = _a_full_project_on_a_cli(
+        hooked_app, project_dir, monkeypatch
+    )
     change = snap["file_changes"][0]["id"]
     said = _at_once(client, f"/api/file-changes/{change}/approve")
     assert said["status"] == "approved" and said["decided_at"]
