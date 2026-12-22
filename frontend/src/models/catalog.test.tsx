@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
@@ -38,7 +39,7 @@ const told = (over: Partial<Availability> = {}): Availability => ({
   ...over,
 })
 
-function open(availability: Availability | null, fill = vi.fn(), provider: Provider | null = codex) {
+function open(availability: Availability | null, fill = vi.fn(), provider: Provider = codex) {
   const h = {
     onCreate: vi.fn().mockResolvedValue(undefined),
     onSave: vi.fn().mockResolvedValue(undefined),
@@ -49,7 +50,7 @@ function open(availability: Availability | null, fill = vi.fn(), provider: Provi
       ? vi.fn().mockResolvedValue(availability)
       : vi.fn().mockRejectedValue(new Error('no answer')),
   }
-  render(<ModelsPage providers={provider ? [provider] : []} picked={provider ? provider.id : 'new'} {...h} />)
+  render(<ModelsPage providers={[provider]} picked={provider.id} {...h} />)
   return h
 }
 
@@ -131,6 +132,7 @@ test('a CLI that is not installed: its install command to copy and its docs; Che
   await waitFor(() => expect(setup()).toHaveTextContent('Not installed'))
   expect(setup()).toHaveTextContent('Setup0 of 2 done · 1 not known')
   expect(setup()).toHaveTextContent('npm install -g @openai/codex')
+  expect(setup()).toHaveTextContent('Just installed it? Restart KOLONİ, or give its full path above.')
   // (Its sign-in was not asked: not known, not missing.)
   expect(setup()).toHaveTextContent('Not known if signed inlooked at once it is installed')
   expect(screen.getByRole('link', { name: 'Install docs' })).toHaveAttribute('href', 'https://github.com/openai/codex')
@@ -185,19 +187,79 @@ test('Setup: all done is one line, which opens on the steps', async () => {
   expect(within(setup()).queryByRole('listitem')).toBeNull()
 })
 
-test('Setup: what could not be read, and a provider not added yet, are not known - nothing is said to be missing', async () => {
+test('Setup: what could not be read is not known - nothing is said to be missing', async () => {
   open(null)
   await onConnection()
   await waitFor(() => expect(within(setup()).getByRole('status')).toHaveTextContent('not known yet'))
   expect(setup()).toHaveTextContent('?Not known if installed?Not known if signed in')
   expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument()
-  cleanup()
-  open(null, vi.fn(), null)
+})
+
+const ADDED: Provider = { ...codex, id: 'c9', name: 'Codex 2' }
+
+/** The page with nothing on it, as the store keeps it: what is added is on the list once `onCreate` is done. */
+function Adding({
+  onAvailability,
+  added = ADDED,
+}: {
+  onAvailability: (id: string) => Promise<Availability>
+  added?: Provider
+}) {
+  const [providers, setProviders] = useState<Provider[]>([])
+  return (
+    <ModelsPage
+      providers={providers}
+      onCreate={async () => {
+        setProviders([added])
+        return added.id
+      }}
+      onSave={vi.fn()}
+      onDelete={vi.fn()}
+      onTest={vi.fn()}
+      onAvailability={onAvailability}
+    />
+  )
+}
+
+test('Setup: while a CLI is added it says what comes next; added, its window goes on at its Setup, read at once', async () => {
+  const onAvailability = vi.fn().mockResolvedValue(told({ signed_in: false }))
+  render(<Adding onAvailability={onAvailability} />)
+  await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
   expect(screen.queryByRole('region', { name: 'Setup' })).toBeNull() // (a server: not a CLI)
   await userEvent.selectOptions(screen.getByLabelText('Kind'), 'codex_cli')
+  expect(setup().textContent).toBe('Next: once you add it, KOLONİ shows here what is still to install or sign in to.')
+  await userEvent.type(screen.getByLabelText('Name'), 'Codex 2')
+  await userEvent.click(screen.getByRole('button', { name: 'Add provider' }))
+  expect(await screen.findByRole('dialog', { name: 'Codex 2' })).toBeInTheDocument()
+  expect(screen.getByRole('tab', { name: 'Connection' })).toHaveAttribute('aria-selected', 'true')
+  expect(setup()).toHaveFocus()
+  expect(await screen.findByText('Not signed in')).toBeInTheDocument()
+  expect(onAvailability).toHaveBeenCalledWith('c9')
+  // Closed, the focus is back on what opened it.
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('button', { name: /Add a provider/ })).toHaveFocus()
+})
+
+test('a server added closes its window, as ever', async () => {
+  const added: Provider = { ...ADDED, kind: 'openai_compat', base_url: 'http://127.0.0.1:8080/v1', mode: null }
+  render(<Adding added={added} onAvailability={vi.fn().mockResolvedValue(told({ installed: null }))} />)
+  await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.type(screen.getByLabelText('Name'), 'Codex 2')
+  await userEvent.click(screen.getByRole('button', { name: 'Add provider' }))
+  expect(await screen.findByRole('button', { name: /^Codex 2/ })).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+test('Setup: a Check again that fails says why, and can be pressed again', async () => {
+  const h = open(told({ signed_in: false }))
+  await onConnection()
+  await screen.findByText('Not signed in')
+  h.onAvailability.mockRejectedValue(new Error('the server is gone'))
+  await userEvent.click(screen.getByRole('button', { name: 'Check again' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('the server is gone')
+  expect(screen.getByRole('button', { name: 'Check again' })).toHaveTextContent('Check again')
   expect(within(setup()).getByRole('status')).toHaveTextContent('not known yet')
-  expect(setup()).toHaveTextContent('Once it is added, its Connection tab says here what is missing and what to run.')
-  expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull()
 })
 
 test('Setup: agy’s sign-in is one KOLONİ cannot tell; on a model server of your own there is none to do', async () => {

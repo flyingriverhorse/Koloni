@@ -19,8 +19,8 @@ interface Step {
 interface Props {
   kind: ProviderKind
   command: string
-  /** The provider as it is saved; null: it is being added. */
-  provider: Provider | null
+  /** The provider as it is saved. */
+  provider: Provider
   /** What was last read of the provider as saved: undefined while it is read, null where that failed. */
   avail?: Availability | null
   onCheck?: () => Promise<void>
@@ -34,7 +34,7 @@ interface Props {
 const AFTER_SAVE = 'looked at once you save'
 
 function installStep({ command, provider, avail, executable }: Props): Step {
-  const unsaved = !!provider && executable.trim() !== (provider.executable ?? '')
+  const unsaved = executable.trim() !== (provider.executable ?? '')
   const installed = unsaved ? null : (avail?.installed ?? null)
   if (installed === null)
     return { done: null, label: 'Not known if installed', detail: unsaved ? AFTER_SAVE : undefined }
@@ -43,7 +43,7 @@ function installStep({ command, provider, avail, executable }: Props): Step {
     done: false,
     label: 'Not installed',
     detail: `no ${command} command found`,
-    todo: 'Run this in your own terminal; if it is installed already, set Path to the command above.',
+    todo: 'Run this in your own terminal. Just installed it? Restart KOLONİ, or give its full path above.',
     told: avail?.install,
     docs: 'Install docs',
   }
@@ -55,9 +55,9 @@ const signedInAs = (kind: ProviderKind, signIn: SignIn, plan?: string | null) =>
   (plan ? ` · ${plan}` : '')
 
 /** Why it is not known whether the CLI is signed in. */
-function unknownWhy({ kind, command, provider, avail, signIn, savedSignIn }: Props, installed: boolean | null) {
+function unknownWhy({ kind, command, avail, signIn, savedSignIn }: Props, installed: boolean | null) {
   if (kind === 'agy_cli') return 'KOLONİ cannot tell: agy has its own sign-in'
-  if (provider && signIn !== savedSignIn) return AFTER_SAVE
+  if (signIn !== savedSignIn) return AFTER_SAVE
   if (installed === false) return 'looked at once it is installed'
   return avail?.installed ? `${command} did not say` : undefined
 }
@@ -175,11 +175,11 @@ function SetupHead({ said, ready, open, onOpen }: HeadProps) {
  * What a CLI still needs before it runs, and how to do it: only what is missing stands open, and one line says
  * all is done. KOLONİ runs none of it.
  */
-export function Setup(props: Props) {
-  const { provider, avail, onCheck } = props
+function SavedSetup(props: Props) {
+  const { avail, onCheck } = props
   const [open, setOpen] = useState(false)
   const [checking, setChecking] = useState(false)
-  const reading = provider !== null && avail === undefined
+  const reading = avail === undefined
   const steps = stepsOf(props)
   const ready = !reading && steps.every(step => step.done)
   async function check() {
@@ -187,7 +187,7 @@ export function Setup(props: Props) {
     setChecking(true)
     // (Stays open where it finds all done: the button pressed keeps the focus.)
     setOpen(true)
-    await onCheck()
+    await onCheck() // (never rejects: the form says what failed)
     setChecking(false)
   }
   return (
@@ -201,11 +201,7 @@ export function Setup(props: Props) {
             ))}
           </ul>
           <div className="cli-setup-foot">
-            <span className="muted">
-              {provider
-                ? 'KOLONİ never runs these itself.'
-                : 'Once it is added, its Connection tab says here what is missing and what to run. KOLONİ never runs it itself.'}
-            </span>
+            <span className="muted">KOLONİ never runs these itself.</span>
             {onCheck && (
               <button
                 type="button"
@@ -221,6 +217,16 @@ export function Setup(props: Props) {
           </div>
         </>
       )}
+    </section>
+  )
+}
+
+/** A provider's Setup; for one being added, what comes next: nothing can be looked at before it is saved. */
+export function Setup({ provider, ...props }: Omit<Props, 'provider'> & { provider: Provider | null }) {
+  if (provider) return <SavedSetup provider={provider} {...props} />
+  return (
+    <section className="cli-setup provider-note" aria-label="Setup">
+      <p className="cli-setup-next">Next: once you add it, KOLONİ shows here what is still to install or sign in to.</p>
     </section>
   )
 }

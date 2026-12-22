@@ -11,7 +11,7 @@ never signs in for you. Read [Subscription rules](subscription-rules.md) first.
 3. Models → **Add a provider**, and pick its **Kind**. Set **Path to the command** only if KOLONİ does
    not find it by its name.
 4. Choose **How it runs** (see below), and press **Add provider**.
-5. Open its card, then **Connection**: the **Setup** box says what is still missing and gives the command
+5. The window goes on at the provider's **Setup** box, which says what is still missing and gives the command
    for it. Did you not do step 1 or 2 yet? Start at 3; the box shows you both.
 6. **Test** only checks that the command is found; it does not run it. **Try a real run** runs it once
    on a one-word question, on your plan.
@@ -25,16 +25,20 @@ Models page is left as it is.
 
 ## The Setup box
 
-It has a row for each step, **Installed** and **Signed in**, and says how many are done ("1 of 2 done"):
+It is on a CLI provider's **Connection** tab, and shown at once when you add one. It has a row for each step,
+**Installed** and **Signed in**, and says how many are done ("1 of 2 done"):
 
 - **✓** is done: one line.
 - **!** is missing: what to do, the command to copy into your own terminal (on Windows, one for PowerShell and one
   for Command Prompt where they differ) and a link to the vendor's docs.
-- **?** is not known: the provider is not added yet, a change is not saved yet, or the CLI did not say. KOLONİ cannot
+- **?** is not known: a change is not saved yet, or the CLI did not say. KOLONİ cannot
   tell agy's sign-in, so agy always has this row. On a model server of your own there is no sign-in row: none is used.
 
 Once you ran the command, press **Check again**: KOLONİ looks for the CLI and asks its sign-in again; no model is run.
-KOLONİ never runs the commands itself. When all is done the box is one line, **✓ Ready**; click it to see the steps.
+KOLONİ never runs the commands itself. Just installed the CLI and it still says **Not installed**? Restart KOLONİ, or
+give the command's full path in **Path to the command**.
+
+When all is done the box is one line, **✓ Ready**; click it to see the steps.
 
 When a chat's answer fails because its CLI is not signed in, **Open Setup** under the error opens this box. (An error
 that says the command was not found has no such button yet: open the provider on the Models page.)

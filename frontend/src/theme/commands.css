@@ -3126,6 +3126,11 @@ fieldset.choice > label .choice-note {
   border-radius: var(--radius);
 }
 
+.cli-setup-next {
+  margin: 0;
+  padding: 7px 10px;
+}
+
 .cli-setup-head,
 .cli-setup-row,
 .cli-setup-foot {

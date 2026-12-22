@@ -78,7 +78,8 @@ interface EditorProps extends Omit<Props, 'providers' | 'onAvailability' | 'pric
   onTab: (tab: Tab) => void
   /** Whether something typed on Connection (or a model's name being added) is not saved yet, as it changes. */
   onDirty?: (dirty: boolean) => void
-  onDone: () => void
+  /** It is added: with a CLI's id, its window goes on at its Setup. */
+  onDone: (setup?: string) => void
 }
 
 /** What the form starts from: the saved provider's, else a new one's. */
@@ -474,8 +475,8 @@ export function ProviderEditor({
     if (!provider) {
       const values = created()
       void run(async () => {
-        await onCreate(values)
-        onDone()
+        const id = await onCreate(values)
+        onDone(cli ? id : undefined)
       })
       return
     }

@@ -114,7 +114,8 @@ export interface Props {
   providers: Provider[]
   /** Open on this one (from Ctrl+K) rather than the first. */
   picked?: string
-  onCreate: (values: NewProvider) => Promise<void>
+  /** Adds it, and gives its id. */
+  onCreate: (values: NewProvider) => Promise<string>
   onSave: (providerId: string, values: ProviderChange) => Promise<void>
   onDelete: (providerId: string) => Promise<void>
   /** With `run`, a CLI is really run once; that spends the plan and is never done unasked. */
@@ -409,11 +410,11 @@ export function ModelsPage({
     setOpened(id)
   }
   useEffect(() => {
-    // (Opened on its Connection, a chat asked for its Setup: the focus brings it into view.)
+    // (Opened on its Connection - a chat asked for its Setup, or it was just added: the focus brings it into view.)
     const setup = dialog.current?.querySelector<HTMLElement>('.provider-panel:not([hidden]) .cli-setup')
     if (shown) (setup ?? dialog.current)?.focus()
     else back.current?.focus()
-  }, [shown])
+  }, [shown, opened])
   // Closed by its ✕ or Esc; what is typed and not saved is not thrown away without asking.
   const dirty = useRef(false)
   const setDirty = useCallback((now: boolean) => {
@@ -549,7 +550,10 @@ export function ModelsPage({
             onDirty={setDirty}
             unkept={unkept}
             {...editing}
-            onDone={() => setOpened(null)}
+            onDone={id => {
+              if (id) setTab('connection')
+              setOpened(id ?? null)
+            }}
           />
         )}
         {confirm.shown(() => setOpened(null))}

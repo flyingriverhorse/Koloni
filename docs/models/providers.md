@@ -26,10 +26,10 @@ Give it a **Name** and a **Kind**, then:
   KOLONİ's local database on this machine."
 - For the Anthropic API: an **API key** and a **Default model**.
 - For a CLI: **Path to the command**, if it is not found by its name. KOLONİ never signs in for you.
-  Once it is added, the **Setup** box on its **Connection** tab says whether the CLI is installed and signed in, and
+  Once you add it, its window stays open at the **Setup** box, which says whether the CLI is installed and signed in, and
   gives the command for what is missing ([docs](setup-cli.md#the-setup-box)).
 
-Press **Add provider** to save it.
+Press **Add provider** to save it. A CLI's window then goes on at its Setup; any other closes.
 
 ## The provider window
 

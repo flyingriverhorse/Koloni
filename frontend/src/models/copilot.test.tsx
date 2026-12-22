@@ -45,14 +45,14 @@ const copilot = provider({
 const claude = provider({ id: 'cc', name: 'Claude Code', kind: 'claude_cli', base_url: null, mode: 'session' })
 
 const handlers = {
-  onCreate: vi.fn(async () => {}),
+  onCreate: vi.fn(async () => 'made'),
   onSave: vi.fn(async () => {}),
   onDelete: vi.fn(async () => {}),
   onTest: vi.fn(async () => ({ ok: true, model_id: 'x', tools_supported: true, error: null, reply: null })),
 }
 
 test('Copilot is added with a model server of your own', async () => {
-  const onCreate = vi.fn(async () => {})
+  const onCreate = vi.fn(async () => 'made')
   render(<ModelsPage providers={[provider({})]} {...handlers} onCreate={onCreate} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
   await userEvent.type(screen.getByLabelText('Name'), 'Copilot')
@@ -75,7 +75,7 @@ test('Copilot is added with a model server of your own', async () => {
 })
 
 test('Copilot is added with no token, on your own GitHub sign-in', async () => {
-  const onCreate = vi.fn(async () => {})
+  const onCreate = vi.fn(async () => 'made')
   render(<ModelsPage providers={[provider({})]} {...handlers} onCreate={onCreate} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
   await userEvent.type(screen.getByLabelText('Name'), 'Copilot')
@@ -135,7 +135,7 @@ test('Native with a model server of your own says its check may not be there, an
 
 // K-cli-llama: Claude Code or Codex on the user's llama-server - its address only, never a key.
 test('Claude Code and Codex take a model server of your own, and send it only when it changed', async () => {
-  const onCreate = vi.fn(async () => {})
+  const onCreate = vi.fn(async () => 'made')
   const { unmount } = render(<ModelsPage providers={[provider({})]} {...handlers} onCreate={onCreate} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
   await userEvent.type(screen.getByLabelText('Name'), 'Codex local')

@@ -27,8 +27,8 @@ Press **Add a provider** (in First steps, or on the **Models** page). Fill in:
   **API key** if it needs one.
 - For the Anthropic API: your **API key** and a **Default model**.
 - For a CLI: nothing more, as long as the CLI is installed and you signed in to it in your own
-  terminal. KOLONİ never signs in for you. If the CLI is missing or not signed in, the
-  **Setup** box on its **Connection** tab shows the command to install it or sign in.
+  terminal. KOLONİ never signs in for you. Once you add it, its **Setup** box
+  shows the command for what is missing.
 
 Press **Save**, then **Test** to check that it answers.
 
