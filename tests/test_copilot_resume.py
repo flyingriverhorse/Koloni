@@ -13,6 +13,7 @@ import pytest
 
 from app.config import load_settings
 from app.db.models import Agent
+from app.llm.model_client import OwnStop
 from app.llm.model_native import (
     COPILOT_SESSIONS,
     COPILOT_TOOLS,
@@ -246,16 +247,12 @@ def test_a_session_it_does_not_have_starts_anew_once_said_on_its_record(copilot,
     assert result.session["spent"]["input_tokens"] == 80
 
 
-def test_at_protocol_3_no_session_is_kept_nor_gone_on_in(copilot, tmp_path):
-    result, _ = run(copilot(protocol=3), tmp_path, FIRST)
-    assert result.session is None and copilot.homes() == []  # (its home went with it)
-    # A session kept by a Copilot of protocol 4 is not gone on in by one of 3: anew, once.
+def test_a_kept_session_is_not_gone_on_in_by_a_copilot_of_protocol_3(copilot, tmp_path):
     kept = run(copilot(), tmp_path, FIRST)[0].session
-    before = copilot.starts()
-    result, items = run(copilot(protocol=3), tmp_path, SECOND, session=kept)
-    assert copilot.starts() == before + 2 and "fix the greeting" in copilot.record()["prompt"]
-    assert "protocol 3" in said(items, "session")[0] and result.session is None
-    assert copilot.homes() == [Path(kept["home"])]  # (the kept one is its agent's to forget)
+    with pytest.raises(OwnStop, match="protocol 3"):
+        run(copilot(protocol=3), tmp_path, SECOND, session=kept)
+    assert "resume" not in copilot.record() and "prompt" not in copilot.record()
+    assert copilot.homes() == [Path(kept["home"])]  # (its agent's to forget)
 
 
 def test_its_turns_count_what_each_spent_not_the_sessions_total(copilot, tmp_path):

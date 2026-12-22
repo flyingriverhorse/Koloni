@@ -504,7 +504,7 @@ def test_the_guide_lists_only_what_the_user_ticked():
         ("codex_cli", "session", "as a session, KOLONİ's tools"),
         ("codex_cli", "native", "with its own tools, on its own check"),  # (0.2.1)
         ("copilot_cli", "session", "as a session, KOLONİ's tools"),
-        ("copilot_cli", "native", "with its own tools, asks first"),  # through its hook
+        ("copilot_cli", "native", "with its own tools, on its own check"),  # (0.2.1)
     ],
 )
 def test_each_way_of_running_has_its_own_fixed_words(kind, mode, runs):

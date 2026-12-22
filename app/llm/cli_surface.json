@@ -30,7 +30,7 @@
   },
   "copilot": {
     "label": "GitHub Copilot CLI",
-    "measured": ["1.0.91", "1.0.103", "1.0.105", "1.0.114"],
+    "measured": ["1.0.129"],
     "names": [
       "ping", "protocolVersion", "sandbox.getHostSupport", "session.create", "session.send",
       "session.event", "session.permissions.handlePendingPermissionRequest",
@@ -41,7 +41,9 @@
       "resolvedByHook", "requestPermission", "availableTools", "hooks.invoke", "preToolUse",
       "permissionDecision", "modifiedArgs", "hasHandlers", "apply_patch", "autoTier", "fusionTier",
       "shellExecution", "session.resume", "session.usage_info", "tokenLimit",
-      "session.compaction_complete"
+      "session.compaction_complete", "session.permissions.setMode",
+      "session.permissions.getCapabilities", "assistedApproval", "bypassPermissions",
+      "assistedApprovalAssessment", "permissionMode", "requireApproval", "allow-all"
     ]
   },
   "agy": {

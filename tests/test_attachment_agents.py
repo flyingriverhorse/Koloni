@@ -459,6 +459,7 @@ def test_a_cli_lead_is_shown_the_picture_and_its_card_says_whose_model_saw_it(
             json={
                 "name": "Copilot",
                 "kind": "copilot_cli",
+                "mode": "session",
                 "models": [{"name": "q", "inputs": ["image"]}],
             },
         )

@@ -2921,12 +2921,12 @@ def with_cwd(command: str, cwd: object) -> str:
     """A command as it is judged with the folder it is run in (run_command's `cwd`): `cd
     <cwd>; <command>` - so that `cwd=.claude` names what it reaches (a `cwd` in one of KOLONİ's
     trees alone is no climb: `_ENTERS`). What runs is the command alone. `cwd` None: where it
-    runs is not known - a CLI that names none and may keep its shell's folder (Copilot's other
-    commands - it sends none; Codex or agy without one), so its `cd .koloni/worktrees/x; ls` is
+    runs is not known - a CLI that names none and may keep its shell's folder (a sub-agent's of
+    Copilot's own; Codex or agy without one), so its `cd .koloni/worktrees/x; ls` is
     read as one more change of folder: it names `.koloni`. "." is the root, known: KOLONİ's own
     run_command, a CLI's report, Claude Code's Bash tool, whose every call starts there
-    (`ClaudeNativeClient.cwd_from`, measured), and a Copilot command read to start in a new
-    shell (`model_native._ShellPatches`). Whose word a CLI's cwd is: `cwd_from`.
+    (`ClaudeNativeClient.cwd_from`, measured), and a Copilot command KOLONİ's hook put there
+    (`model_native._at_root`). Whose word a CLI's cwd is: `cwd_from`.
     shortcut: Codex is trusted to name the folder its shell stands in for each command;
     measure it if it is seen to keep a `cd` unnamed."""
     if cwd is None and _ENTERS.match(command):

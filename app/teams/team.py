@@ -48,15 +48,13 @@ RUNS = {
     "reads": "reads with its own tools; started without leave to write or run",
 }
 RUNS_OWN_ASKS = "with its own tools, asks first"
-# (Claude Code and Codex run Native: their own mode or sandbox decides, no card - 0.2.1)
+# (Claude Code, Codex and Copilot run Native: their own mode or sandbox decides, no card - 0.2.1)
 RUNS_OWN_CHECK = "with its own tools, on its own check"
 RUNS_OWN = "with its own tools, needs Full auto"
 # The CLIs a role short of write and command tools may still have Native: what the role may not
-# do is refused them. Claude Code's and agy's hook see each tool first; Copilot asks through its
-# hook - protocol 4; one on protocol 3, which runs some tools unasked, runs as its talker where
-# it must ask first: `cli_surface.checked`. Codex looks at files only by running commands and at
-# Full auto asks nothing, so for such a role it is started read-only, with KOLONİ's read tools
-# over the bridge (`reads_only`).
+# do is refused them. Claude Code's, Copilot's and agy's hook see each tool first. Codex looks at
+# files only by running commands and at Full auto asks nothing, so for such a role it is started
+# read-only, with KOLONİ's read tools over the bridge (`reads_only`).
 ASKS_FIRST = ("claude_cli", "codex_cli", "agy_cli", "copilot_cli")
 # What a CLI that works with its own tools, and does not ask first, does whatever it is
 # offered: only a role allowed all of these may work that way.
@@ -121,7 +119,7 @@ def _runs(provider: Provider) -> str:
     if mode is None:
         return RUNS_API
     if mode == "native":
-        if provider.kind in ("claude_cli", "codex_cli"):
+        if provider.kind in ("claude_cli", "codex_cli", "copilot_cli"):
             return RUNS_OWN_CHECK
         return RUNS_OWN_ASKS if provider.kind in ASKS_FIRST else RUNS_OWN
     return RUNS[mode]

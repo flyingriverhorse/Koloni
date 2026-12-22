@@ -164,8 +164,7 @@ Click a role to open its panel. It has four tabs:
   say "no reason given".
 
   **Run inside the CLI**: only when the agent that opens it runs in Claude Code or GitHub Copilot CLI run
-  **Native** (Copilot's is [experimental](../models/setup-cli.md#experimental-clis)) - Copilot on its newer protocol
-  (1.0.114 on), where its provider is in the team guide. Cheaper, and counts neither as
+  **Native** - Copilot where its provider is in the team guide. Cheaper, and counts neither as
   one of the answer's sub-agents nor toward a role limit; it is not its own agent on the canvas, and stops with the agent that opened it.
   Not for the Orchestrator. The agent's window and the
   canvas show it as an **own sub-agent**, "Checker (inside GitHub Copilot CLI)", with what it did inside

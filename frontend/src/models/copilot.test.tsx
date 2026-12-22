@@ -83,7 +83,9 @@ test('Copilot is added with no token, on your own GitHub sign-in', async () => {
   expect(screen.getByLabelText('API key')).not.toBeRequired()
   expect(screen.getByText(/Leave empty to use your own GitHub sign-in \(gh\)/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Add provider' }))
-  expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ kind: 'copilot_cli', base_url: '', api_key: '' }))
+  expect(onCreate).toHaveBeenCalledWith(
+    expect.objectContaining({ kind: 'copilot_cli', base_url: '', api_key: '', mode: 'native' }),
+  )
 })
 
 test('a saved Copilot provider shows its model server and never its key', async () => {
@@ -306,25 +308,26 @@ test('a Copilot test on a GitHub account says its sign-in was asked, not that it
   expect(status).not.toHaveTextContent('sign-in is not checked')
 })
 
-test('Copilot natively asks KOLONİ first, and the page says so', () => {
-  render(<ModelsPage providers={[provider({ ...copilot, mode: 'native' }), provider({})]} picked="cp" {...handlers} />)
+test('Copilot natively works on its own check, and the page says what that means here', async () => {
+  const saved = provider({ ...copilot, base_url: null, mode: 'native' })
+  render(<ModelsPage providers={[saved, provider({})]} picked="cp" {...handlers} />)
   const note = screen.getByText(/Native: Copilot works in the project folder/)
-  // Since slice 89c it asks KOLONİ before each command, write and read, at any permission level.
-  expect(note).toHaveTextContent('asks KOLONİ before each command it runs, each file it writes and each file it reads')
-  expect(note).toHaveTextContent('at any permission level')
-  expect(note).toHaveTextContent('unasked is marked so on the record')
-  expect(note).not.toHaveTextContent('only runs when the permission level is Full auto')
+  expect(note).toHaveTextContent('No card asks you')
+  expect(note).toHaveTextContent('why Copilot’s check refused one: ask again in your own words')
+  expect(note).toHaveTextContent('Its git push is its own')
   // Slice 105: its commands are sandboxed away from the secret files, where the machine can.
-  expect(note).toHaveTextContent('its commands run in Copilot’s sandbox, denied the project’s secret files')
-  expect(note).toHaveTextContent('where it cannot, the run says so')
-  // B-309: it is measured in no copy, so its sub-agents take turns in the project.
-  expect(note).toHaveTextContent(
-    'Copilot (native) runs its sub-agents one at a time here; session mode runs them at once',
-  )
-  // R175, B-377: measured live - its sandbox never starts Python; a new Copilot is a session (test above).
-  expect(note).toHaveTextContent(
-    'Copilot’s own sandbox cannot start Python here (measured): tests run only through a sub-agent or in session mode',
-  )
+  expect(note).toHaveTextContent('any write outside the project, even one you asked for: use Full access for that')
+  expect(note).toHaveTextContent('Where it cannot, the run says so')
+  // R175, B-377: measured live - its sandbox never starts Python.
+  expect(note).toHaveTextContent('That sandbox could not start Python here (measured)')
+  expect(note).toHaveTextContent('measured on Windows only, with Copilot 1.0.129')
+  await userEvent.click(screen.getByRole('tab', { name: 'Connection' }))
+  expect(screen.getByLabelText('New chats start at')).toHaveValue('')
+  const said = /own check may not exist on your own server/
+  expect(screen.queryByText(said)).not.toBeInTheDocument()
+  await userEvent.click(screen.getByText('Use a model server of your own instead (optional)'))
+  await userEvent.type(screen.getByLabelText('Model server address'), 'http://localhost:8080/v1')
+  expect(screen.getByText(said)).toBeInTheDocument()
 })
 
 test('a command whose exit code was not reported is not shown as a failure', async () => {

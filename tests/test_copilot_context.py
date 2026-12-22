@@ -23,7 +23,13 @@ def made(client, **more):
     answer = client.post(
         "/api/providers",
         headers=ORIGIN,
-        json={"name": "Copilot", "kind": "copilot_cli", "default_model": "gpt-x", **more},
+        json={
+            "name": "Copilot",
+            "kind": "copilot_cli",
+            "mode": "session",
+            "default_model": "gpt-x",
+            **more,
+        },
     )
     return answer
 
@@ -137,7 +143,7 @@ def test_where_copilot_sends_its_key_is_set_only_from_the_apps_page(client):
     server = {"base_url": "https://models.example/v1", "api_key": "ghp_secret"}
     unsaid = client.post(
         "/api/providers",
-        json={"name": "Copilot", "kind": "copilot_cli", **server},
+        json={"name": "Copilot", "kind": "copilot_cli", "mode": "session", **server},
         headers=NO_ORIGIN,
     )
     assert unsaid.status_code == 403

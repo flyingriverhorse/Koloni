@@ -13,7 +13,7 @@ messages.
 - A command that names a secret file, or searches the whole folder when the folder holds one (`grep -r`,
   `rg`, `gci | gc`), goes to Full auto's judge, told it names a secret: its fine runs it, and what it prints
   reaches the model's provider. A script that opens a secret file
-  without naming it (it builds the name, say) is not caught. Only Copilot's sandbox hides secret files
+  without naming it (it builds the name, say) is not caught. Only the sandbox Copilot run **Native** has at Full auto hides secret files
   from commands; KOLONİ's own commands on this machine, Claude Code, Codex and agy do not.
 - When it runs **Native** at Full auto, Codex asks KOLONİ nothing: it reads a secret file, `.env` or KOLONİ's own
   data, where [its own sandbox and review](../use/permissions.md#codexs-own-check) let it, and KOLONİ records it after it
@@ -77,9 +77,7 @@ messages.
   itself, say) waits on its question with its place given up: meanwhile the Orchestrator's CLI may change files in that
   folder, and the agent is not told what changed; a command the waiting CLI itself left running in the background
   still writes.
-- Copilot does not report which paths its PowerShell commands touch, so at Full auto a command that
-  writes a protected file without naming it (a script, a path it builds) runs without a card. The same
-  goes for KOLONİ's own commands at Full auto: one that names the file (`echo … > .claude/settings.json`)
+- KOLONİ reads a command's words: at Full auto one that names a protected file (`echo … > .claude/settings.json`)
   goes to Full auto's judge told so, but a script that writes `~/.claude/settings.json` is not. Such a file in the project
   stays as the command left it and shows in what the agent changed, as any file does.
 - A project's `.github/copilot-instructions.md` is read by no agent: KOLONİ starts GitHub Copilot CLI
@@ -99,11 +97,21 @@ messages.
   out of it did not always get out. Not measured yet: a step its review refuses (none was seen refused), its review on a
   model server of your own or another account (KOLONİ looks at what Codex says it started in, and stops where it is not
   that), and in a thread it goes on in (asked for again, and looked at, each time).
-- Claude Code and agy run **Native** (and Copilot where it cannot sandbox its commands) have no
-  sandbox of KOLONİ's: it can stop what they do only at their hook. For agy and Copilot, a write with their own file tools
+- GitHub Copilot CLI run **Native** is on [its own check](../use/permissions.md#copilots-own-check), a model's: it can be
+  wrong either way. In the measurement (Copilot 1.0.129, Windows, 22 Dec 2026) the same `git push` was refused in one run
+  and let by in another. It takes 2 to 3 seconds a step; what it costs of your Copilot plan was not measured. KOLONİ
+  refuses its own limits before it, read off the step's words as for any command - a path a script builds is not seen.
+  Not measured: Linux and macOS, a model server of your own, a step the check says it did not look at (KOLONİ lets it
+  run and its row says so). At Full auto its sandbox blocks a command's write outside the project even when you asked for
+  it and its check approved it: use Full access for that. That sandbox could not start Python on the machine it was tried
+  on: such a command's row says **blocked**; run tests with a sub-agent, in a Full
+  access chat, or with Copilot as a session. A step that
+  ran past KOLONİ's hook would be seen only after it ran, and ends the run.
+- Claude Code and agy run **Native** (and Copilot at Full access, or where it cannot sandbox its commands) have no
+  sandbox of KOLONİ's: it can stop what they do only at their hook. For agy, a write with their own file tools
   outside the project and the folders it also works in (or that you allowed) is asked about on a card at Full auto (in a working copy, refused: it may write only in the copy); one into a CLI's own folder (`.claude`, `.gemini`, `.codex` or `.copilot` in
   your home folder) or another place KOLONİ never opens (`.ssh`, browser profiles) is refused. (At [Full access](../use/permissions.md#full-access) both go with no
-  card, but for KOLONİ's own places.) Their commands are judged by what they name: a command that writes outside the project, for example to the
+  card, but for KOLONİ's own places.) agy's commands are judged by what they name: a command that writes outside the project, for example to the
   Startup folder or a PowerShell profile, goes to Full auto's judge like any line and runs on its fine - or
   unjudged where a CLI's own allow rule covers it.
 - With agy run **Native**, a card waits inside agy's own hook, which gives up after 30 minutes: a card
@@ -116,23 +124,17 @@ messages.
   Bash command starts in the project folder again, and KOLONİ starts it with the setting that asks for
   that); its PowerShell tool is said by the CLI to keep its folder, and other versions, Linux and macOS
   are not measured - so where a command of its PowerShell tool runs is not known, and it is read so.
-- GitHub Copilot CLI run **Native** does not say where its commands run either. On its newer protocol
-  (Copilot 1.0.114 on) KOLONİ puts each PowerShell command in the folder it works in itself - the
+- GitHub Copilot CLI run **Native** does not say where its commands run either. KOLONİ puts each PowerShell command in the folder it works in itself - the
   project, or its worktree - (a `Set-Location` into it before each, through its hook: where it cannot
-  go there, the command does not run) and judges it there, as KOLONİ's own commands are. Bash (Linux, macOS) gets no
-  such prefix: there its line is judged with no folder known. On the older
-  protocol, a Copilot version measured with KOLONİ - 1.0.105 so far, by the version Copilot itself
-  reports - starts a command that names no shell of its own in a new shell in the project folder, with
-  the same result (in a worktree that was not measured: there the judge is told so); once a command
-  has named a shell, likewise. Any other version of
-  the older protocol, and a Copilot that does not say its version, runs the old way (One session per
-  agent), and its Models card says so. Copilot
-  updates itself when you run it yourself, and that update reaches KOLONİ too: what KOLONİ judges is
+  go there, the command does not run) and reads it, for its limits, as run there. Bash (Linux, macOS), and a sub-agent
+  Copilot opens itself, get no
+  such prefix: there its line is read with no folder known. Copilot
+  updates itself when you run it yourself, and that update reaches KOLONİ too: KOLONİ goes by
   the version it runs. Only Windows was measured.
 - A sub-agent on Claude Code run **Native** works in its branch's worktree, but its commands are not
   sandboxed: at Full auto, one that writes into your project by a path it does not spell out (`..\..`, a
   script) changes the project directly. So do those of a sub-agent on GitHub Copilot CLI run **Native**
-  (on its own branch since 0.2.0) where its session has no sandbox - this machine cannot give it one,
+  (on its own branch since 0.2.0) where its session has no sandbox - Full access, this machine cannot give it one,
   or the project does not hide its secret files. KOLONİ looks at the project after each of its
   commands and records such a change as made in the project by an unknown maker - one look over the project's files
   each time (some 0.1 s for 3,000 files, 0.4 s for 10,000, measured on Windows). With several such
@@ -598,7 +600,7 @@ running each case, in `tests/test_unattended_rules.py`:
 - **A CLI agent's own shell** (no CLI's is held to its worktree but by a sandbox of its own): at Full auto its line
   goes to the judge like any other and runs on its "fine" - one that writes outside the worktree without naming
   a path (`cd ~ && …`) included. Claude Code's goes to [its own check](../use/permissions.md#claude-codes-own-check),
-  Codex's to [its own](../use/permissions.md#codexs-own-check).
+  Codex's to [its own](../use/permissions.md#codexs-own-check), Copilot's to [its own](../use/permissions.md#copilots-own-check).
   A CLI's own tool that is not a read (an edit of its own, say) runs at Full auto without a card,
   recorded as it reports it - the Orchestrator's too (since 0.2.1), and a tool of your own MCP servers
   with **Use my own Claude Code setup**, as in a Claude Code session. One whose role has no write tile

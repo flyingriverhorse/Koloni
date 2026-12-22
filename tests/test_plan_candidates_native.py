@@ -109,11 +109,11 @@ def test_a_plan_candidate_on_copilot_has_its_view_tool_only(clis, wait_run, proj
     )
     on(client, providers, "Copilot", "Coder")
     planned(client, project_dir, wait_run, "full_auto")
-    given = clis.record("Copilot")["create"]["availableTools"]
+    given = clis.record("Copilot")["create"]["tools"]["availableTools"]
     assert "view" in given and not {"powershell", "create", "edit"} & set(given), given
     assert "koloni-write_file" not in given, given
     assert [(a["kind"], a["result"]["kind"]) for a in clis.record("Copilot")["answers"]][0] == (
-        "write",
+        "hook",
         "reject",
     )
     assert not (project_dir / "docs").exists()

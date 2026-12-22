@@ -111,8 +111,9 @@ class Ctx:
 
     @property
     def own_check(self) -> bool:
-        """Whether its CLI's own check decides on the CLI's own tools (Claude Code run Native:
-        `app.llm.own_check`): they meet KOLONİ's code limits, no judge and no card of KOLONİ's."""
+        """Whether its CLI's own check decides on the CLI's own tools (Claude Code, Codex and
+        Copilot run Native: `app.llm.own_check`, `codex_own`, `copilot_own`): they meet KOLONİ's
+        code limits, no judge and no card of KOLONİ's."""
         return getattr(self.model, "own_check", False)
 
     @property

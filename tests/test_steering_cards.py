@@ -1,6 +1,6 @@
 """A file that steers agents (0.2.1's k-yol-kartsiz: KOLONİ's own write of one is Full auto's judge's,
-no card - a CLI's own still asks): Claude Code's claim while its card waits, Copilot's PowerShell
-patch, a steering write beside a command Full auto's judge looks at. Kept here from their first files, past those files' size. (K3a: no
+no card - a CLI's own still asks): Claude Code's claim while its card waits, a
+steering write beside a command Full auto's judge looks at. Kept here from their first files, past those files' size. (K3a: no
 git in `project_dir` - each agent works in the project itself; a copy's card, the bytes it was
 made from and a check's result of an earlier state: the parked old-order tests (deleted, K3b-2),
 `test_old_kept_cards`.)"""
@@ -25,15 +25,6 @@ from tests.test_claude_native import (
     claude_app,  # noqa: F401  (a fixture)
 )
 from tests.test_claude_native import start as start_on
-from tests.test_codex_app_server_scenarios import ADD_B
-from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
-from tests.test_copilot_agent import start as copilot_start
-from tests.test_copilot_headless_scenarios import (  # noqa: F401  (a fixture)
-    REJECT,
-    answers,
-    here_string,
-    p3_natively_where_it_asks,
-)
 from tests.test_parallel import until
 from tests.test_spawn import step
 from tests.turn_helpers import judge_says
@@ -186,30 +177,6 @@ def test_claude_code_takes_the_file_it_asks_for_so_that_another_agent_waits_for_
     snap = wait_run(client, first, one, timeout=15)
     ((status, said),) = calls(snap, "Lead", "edit_file")
     assert status == "failed" and "read it again" in said, (status, said)
-
-
-@pytest.mark.usefixtures("p3_natively_where_it_asks")
-def test_a_refused_powershell_patch_writes_nothing(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-    monkeypatch,
-):
-    # (0.2.0: at Auto-edit a PowerShell patch of an ordinary file is written at once; one of a file
-    # that steers agents stays a command - 0.2.1: the judge's, told it steers)
-    add = ADD_B.replace("b.py", AGENTS)
-    client, provider = copilot_native(
-        [{"shell": here_string(add), "touches": {AGENTS: "x"}}, {"say": "ok"}]
-    )
-    asked = judge_says(monkeypatch, "refuse")
-    cid, run_id = copilot_start(client, project_dir, provider, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert answers(copilot_native) == [("shell", REJECT)]
-    assert asked and "steering" in asked.kinds(asked[0])
-    assert not (project_dir / AGENTS).exists()
-    assert snap["file_changes"] == []
-    assert [c["status"] for c in snap["commands"]] == ["refused"]
-    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
 
 
 @pytest.mark.parametrize("verdict", ["refuse", "fine"])

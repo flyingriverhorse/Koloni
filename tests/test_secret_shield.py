@@ -321,7 +321,7 @@ def test_copilots_commands_run_in_its_sandbox_with_the_secret_files_denied(
     data = str(load_settings(settings_env).db_path.parent)
     logins = str(load_settings(settings_env).runtime_root / "cli-homes")
     # (a folder it also works in is one its commands may write in: the sandbox denies it else)
-    assert seen["create"]["sandboxConfig"] == {
+    assert seen["create"]["permissions"]["sandbox"] == {
         "enabled": True,
         "allowBypass": False,
         "sandboxMcpServers": False,

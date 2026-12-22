@@ -83,7 +83,7 @@ MODES = {
 }
 # The way a new provider starts where it is not the kind's default (0.2.1): that default stays
 # what a saved row naming none, or one its kind no longer has, runs as (`mode_of`).
-NEW_MODES = {"claude_cli": "native", "codex_cli": "native"}
+NEW_MODES = {"claude_cli": "native", "codex_cli": "native", "copilot_cli": "native"}
 # What each kind may be told about its model server, with the value when nothing is said.
 COPILOT_TYPES = ("openai", "anthropic")
 MAX_TOKENS = 2_000_000
@@ -119,8 +119,8 @@ def mode_of(provider: Provider) -> str | None:
 
 def new_mode(kind: str, has_server: bool) -> str | None:
     """How a provider added now runs where none is named. On a model server of the user's own
-    Native is not the way: Claude Code's auto mode and Codex's review may not be there, and the
-    turn would stop. None for a kind that is not a CLI."""
+    Native is not the way: Claude Code's auto mode, Codex's review and Copilot's check may not be
+    there, and the turn would stop. None for a kind that is not a CLI."""
     modes = MODES.get(kind)
     if modes is None:
         return None

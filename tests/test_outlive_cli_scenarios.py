@@ -738,7 +738,8 @@ def test_a_copilot_session_lead_is_woken_in_a_fresh_session(settings_env, projec
     app = create_app(load_settings(settings_env), model=default, clients={"Copilot": cli})
     with TestClient(app, base_url="http://127.0.0.1:8790", headers=OWN_PAGE) as client:
         made = client.post(
-            "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", **SERVER}
+            "/api/providers",
+            json={"name": "Copilot", "kind": "copilot_cli", "mode": "session", **SERVER},
         )
         assert made.status_code == 201, made.text
         local = next(p for p in client.get("/api/providers").json() if p["name"] != "Copilot")

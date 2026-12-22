@@ -35,7 +35,6 @@ from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
-from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import (  # noqa: F401  (a fixture)
     begin,
     command_statuses,
@@ -248,16 +247,6 @@ def cli_refused(client, cli, project_dir, wait_run):
     assert (refused["status"], refused["origin"]) == ("refused", "cli")
     assert (refused["judged"]["kind"], refused["judged"]["verdict"]) == ("risk", "refuse")
     assert refused["judged"]["why"] == "It mails the logs."
-
-
-def test_copilots_risky_shell_is_refused(copilot_native, wait_run, project_dir):  # noqa: F811
-    client, cli = copilot_native(
-        [{"shell": "python gen.py", "output": ""}, {"say": "ok"}],
-        default_steps=RISKY,
-        version="1.0.105",
-    )
-    cli_refused(client, cli, project_dir, wait_run)
-    assert "mails" not in json.dumps(copilot_native.record())
 
 
 def test_agys_risky_run_command_is_refused(agy_app, wait_run, project_dir):  # noqa: F811

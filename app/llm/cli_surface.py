@@ -17,12 +17,16 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from app.llm import own_check
+from app.llm.copilot_own import PROTOCOL
 from app.llm.model_agy import BRIDGE_FROM
 from app.llm.model_cli import _dict
 from app.llm.model_native import HOOK, PROTOCOLS
 from app.stops import to_its_end
 
 log = logging.getLogger(__name__)
+# Of a Copilot that is stopped where it is run Native (`copilot_own.Running.speaks`).
+NOT_NATIVE = f"it does not run Native here - update it, or {own_check.AS_SESSION}"
 
 SURFACE = json.loads(Path(__file__).with_name("cli_surface.json").read_text(encoding="utf-8"))
 # The CLIs with a version to judge (`note`).
@@ -69,9 +73,8 @@ def note(kind: str, executable: str | None) -> str | None:
     return _said.get((command, executable or "")) if command else None
 
 
-async def checked(client, asks: bool = False):
+async def checked(client):
     """The client to run instead of `client` (a CLI about to work with tools of its own).
-    `asks`: it must ask KOLONİ before each tool of its own acts (`AgentRunner._asks_first`).
     That is `client` itself, or its talker where its version was not measured and its first request
     went unanswered. Copilot is judged by its own `status.get` (`_copilot`). agy has no protocol:
     before the version its tools reach it from (`BRIDGE_FROM`) it gets a copy that does not
@@ -79,7 +82,7 @@ async def checked(client, asks: bool = False):
     gets `client` itself for Codex, Claude Code and agy; Copilot gets its talker (the old way)."""
     command = client.command
     if command == "copilot":
-        return await _copilot(client, (command, client._executable or ""), asks)
+        return await _copilot(client, (command, client._executable or ""))
     if command not in FIRST and command != "agy":
         return client
     whose = (command, client._executable or "")
@@ -122,22 +125,21 @@ async def checked(client, asks: bool = False):
     return client.talker()
 
 
-async def _copilot(client, whose: tuple[str, str], asks: bool = False):
+async def _copilot(client, whose: tuple[str, str]):
     """Copilot by what its own `status.get` says, as KOLONİ starts it: itself or its talker.
-    It runs natively on a protocol KOLONİ speaks (`PROTOCOLS`: 3 or 4) when the version was measured
-    with KOLONİ, and on protocol 4 (through KOLONİ's hook) whatever the version. Where it must ask
-    first (`asks`) only protocol 4 does: protocol 3 runs some tools of its own with no request
-    (`team.ASKS_FIRST`). Any other, including one that does not say its version or protocol, runs
-    the old way, and the Models page says why."""
+    It is itself on a protocol KOLONİ speaks (`PROTOCOLS`), whatever the version: on 4 it runs
+    natively, on 3, which has no permission mode, its run stops saying so. Any other, including one
+    that does not say its version or protocol, runs the old way, and the Models page says why."""
     told = await client._status()
     version, protocol = told.get("version"), told.get("protocolVersion")
     if not isinstance(version, str) or not version.strip() or type(protocol) is not int:
         _said[whose] = f"{SURFACE['copilot']['label']} did not say its version; running the old way"
         return client.talker()
     label, version = SURFACE["copilot"]["label"], version.strip()
-    known = measured("copilot", version)
-    if protocol in PROTOCOLS and (protocol == 4 or known and not asks):
-        if known:
+    if protocol in PROTOCOLS:
+        if protocol != PROTOCOL:
+            _said[whose] = f"{label} {version} is too old for its own check: {NOT_NATIVE}"
+        elif measured("copilot", version):
             _said.pop(whose, None)
         else:
             _said[whose] = f"{label} {version} not measured with KOLONİ"
@@ -145,12 +147,7 @@ async def _copilot(client, whose: tuple[str, str], asks: bool = False):
     _said[whose] = (
         f"{label} {version} "
         + (
-            "does not ask before each of its tools (protocol 3): natively only at Full auto for "
-            "a role that may write and run commands, or one that only reads"
-            if known and protocol == 3
-            else "not measured"
-            if protocol in PROTOCOLS
-            else "is newer than KOLONİ knows"
+            "is newer than KOLONİ knows"
             if protocol > max(PROTOCOLS)
             else "speaks a protocol KOLONİ does not know"
         )
