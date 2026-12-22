@@ -971,7 +971,8 @@ def drop_branch(
             own = os.path.normcase(os.path.realpath(tree))
             for one in core._worktrees(listed.decode("utf-8", "surrogateescape")):
                 there = os.path.normcase(os.path.realpath(one["path"]))
-                if one["branch"] == branch and there != own:
+                # (A record with no folder is no checkout: KOLONİ's own, its worktree gone by hand.)
+                if one["branch"] == branch and there != own and os.path.lexists(there):
                     raise core.Refused(f"{branch} is checked out in {one['path']}")
             code, out, said = core._in(
                 project, git, *hooks, "update-ref", "-d", f"refs/heads/{branch}", at

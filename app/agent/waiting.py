@@ -232,6 +232,12 @@ def newer_than(session, cid: str, key: str, done: Merge, at: tuple) -> bool:
     )
 
 
+def stays_said(commit: dict) -> list[str]:
+    """Of a merged, or sent, card's notes, that its worktree could not be deleted, for take_in."""
+    says = WORKTREE_STAYS.partition("{")[0]
+    return [f"{one}." for one in commit.get("notes") or [] if one.startswith(says)]
+
+
 def gone_but(copy: copies.Copy) -> str:
     """`unopened` of a worktree that went with nothing to merge, and where it stays: such a folder
     cannot be deleted."""

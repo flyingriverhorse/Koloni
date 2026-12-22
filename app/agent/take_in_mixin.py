@@ -762,7 +762,7 @@ class TakeInMixin(TakeInWaysMixin):
             # its worktree gone; else left to git.)
             record = {"branch": copy.branch or "", "tip": look["tip"], "shown": look["tip"]}
             self._kept_branch_gone(ctx, copy.project, held, record, "kept" if holds else "merged")
-        if not holds and copy.root.exists():
+        if not holds and copies.shut_in(copy.root):
             self._worktree_stays(merge_id, copy.root)
         how = "merged" if done["state"] == "committed" else "sent"
         _applied, payloads = self._kept_closed(
@@ -1219,7 +1219,7 @@ class TakeInMixin(TakeInWaysMixin):
             ours = sorted(_applied(merge) - before)
             branch, commit = merge.branch or {}, merge.commit or {}
             sent = merge.status == "applied" and commit.get("state") == "pull_request"
-            notes = [f"{one.rstrip('.')}." for one in commit.get("notes") or []]
+            notes = waiting.stays_said(commit)
             if ours or sent:
                 merge.taken = _by_lead(session, ctx, merge, said, ours, merged=bool(ours))
                 session.commit()

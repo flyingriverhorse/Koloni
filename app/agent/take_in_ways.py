@@ -295,7 +295,7 @@ class TakeInWaysMixin:
         )
         on = {"branch": branch["branch"], "tip": (tip or "?")[:12], "folder": shown}
         said_where = (LEFT_OFF_BRANCH if off else LEFT_BOTH) if kept else LEFT_ON_BRANCH
-        if not kept and folder and os.path.lexists(folder):
+        if not kept and folder and copies.shut_in(Path(folder)):
             said_where = LEFT_STAYS
             on["stays"] = WORKTREE_STAYS.format(folder=masking.masked(folder))
         return DISCARDED.format(name=name, where=said_where.format(**on))
