@@ -255,9 +255,8 @@ def left_in(tree: Path) -> str:
 
 
 def digest(path: Path, follow: bool = False) -> str | None:
-    """A digest of a file as it is on disk, text or not; None for one that is not there
-    (a folder or - unless `follow` - a link is not a file). One that cannot be read is like
-    no other."""
+    """A digest of a file as it is on disk, text or not; None for one that is not there (a folder or
+    - unless `follow` - a link is not a file). One that cannot be read is like no other."""
     try:
         if not follow and _is_link(path) or not path.is_file():
             return None
@@ -305,9 +304,8 @@ def keep_mode(source: Path, target: Path) -> None:
 
 
 def _inside(folder: Workspace, path: str) -> Path | None:
-    """Where a path is in a folder itself; None for one that leads out of it - through a
-    link or a junction at any part of it - so that nothing is read, written or deleted
-    there."""
+    """Where a path is in a folder itself; None for one that leads out of it - through a link or a
+    junction at any part of it - so that nothing is read, written or deleted there."""
     try:
         return folder.resolve(path)
     except (WorkspaceError, OSError):
@@ -315,23 +313,21 @@ def _inside(folder: Workspace, path: str) -> Path | None:
 
 
 def under(parts: Sequence[str], names: frozenset[str]) -> str | None:
-    """The folder of one of these names that a path is in, as its parts are written (any
-    case, and with the dots and spaces Windows drops from the end of a name); None for
-    a path in none. The names are folders': the path's last part is a file, and a file
-    of such a name is a file like any other - but for git's own, a file too in a
-    worktree, which is never a copy's."""
+    """The folder of one of these names that a path is in, as its parts are written (any case, and
+    with the dots and spaces Windows drops from the end of a name); None for a path in none. The
+    names are folders': the path's last part is a file, and a file of such a name is a file like any
+    other - but for git's own, a file too in a worktree, which is never a copy's."""
     *above, last = (part.rstrip(" .").casefold() for part in parts)
     found = next((part for part in above if part in names), None)
     return found or (last if last == ".git" and last in names else None)
 
 
 def _apart(path: str, project: Workspace | None = None, tops: tuple[Path, ...] = ()) -> bool:
-    """Whether a path is under a name that is left out of a copy or linked in it, so
-    that nothing there is the copy's to take back - as the path is written and, with
-    `project`, as it really leads there (a short name, a link): a kept copy has lost
-    its links, and what it says of itself is not trusted. A path that itself has such
-    a name is apart where it is a folder or a link in one of `tops`, not where it is a
-    file (`under`)."""
+    """Whether a path is under a name that is left out of a copy or linked in it, so that nothing
+    there is the copy's to take back - as the path is written and, with `project`, as it really
+    leads there (a short name, a link): a kept copy has lost its links, and what it says of itself
+    is not trusted. A path that itself has such a name is apart where it is a folder or a link in
+    one of `tops`, not where it is a file (`under`)."""
     chains = [path.split("/")]
     if project is not None:
         with contextlib.suppress(WorkspaceError, ValueError, OSError):
@@ -600,10 +596,9 @@ class Copy:
         return self.root.parent.name
 
     def save(self) -> None:
-        """Write down what the copy was made from, beside its tree (`BASE_FILE`): at
-        once whole or not at all. OSError if it could not be written. Nothing for a
-        copy that is compared two ways: what it was made from is not known, and is
-        not made up from what was taken of it."""
+        """Write down what the copy was made from, beside its tree (`BASE_FILE`): at once whole or
+        not at all. OSError if it could not be written. Nothing for a copy that is compared two
+        ways: what it was made from is not known, and is not made up from what was taken of it."""
         if self.two_way:
             return
         target = self.root.parent / BASE_FILE
@@ -1289,15 +1284,14 @@ def kept(
     recorded: Iterable[str] = (),
     part: str | None = None,
 ) -> Copy:
-    """A copy left on disk as it can be compared: by what it was made from (`load`) or,
-    where that cannot be read - or the copy is from before it was written down - with
-    the project alone (`Copy.two_way`). `tree`: where its files are as the caller's
-    records have it - the tree in its folder, or (a copy from before there were trees)
-    the folder itself; what the folder happens to hold does not say which. `recorded`:
-    the paths its agents are on record as having changed in it. `part`: the part it was made
-    for, as the records have it (`load`). OSError or ValueError
-    for one that is not read at all: no record says where its files are, or its
-    folder, or its tree, is a link."""
+    """A copy left on disk as it can be compared: by what it was made from (`load`) or, where that
+    cannot be read - or the copy is from before it was written down - with the project alone
+    (`Copy.two_way`). `tree`: where its files are as the caller's records have it - the tree in its
+    folder, or (a copy from before there were trees) the folder itself; what the folder happens to
+    hold does not say which. `recorded`: the paths its agents are on record as having changed in it.
+    `part`: the part it was made for, as the records have it (`load`). OSError or ValueError for one
+    that is not read at all: no record says where its files are, or its folder, or its tree, is a
+    link."""
     try:
         return load(project, runtime_root, name, part, tree)
     except (OSError, ValueError):
