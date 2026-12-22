@@ -7,7 +7,7 @@ What KOLONİ supports for each CLI. How to set one up is in [Set up a CLI](../mo
 | Claude Code | `claude` | native, session, step | nothing since 0.2.1: [its own check](../use/permissions.md#claude-codes-own-check) decides. KOLONİ sees every tool first, records it and refuses its own limits | yes (one short request) | 2.1.310, 2.1.311, 2.1.312 |
 | Codex | `codex` | native, session | nothing at Full auto since 0.2.1: [its own sandbox and review](../use/permissions.md#codexs-own-check) decide, and KOLONİ records a step after it ran. At Full access, and where it only reads, its commands and patches (one its own allow rules cover, or a plain read it counts as safe, may run unasked), for KOLONİ's own limits alone | yes | 0.163.0, 0.164.0 |
 | GitHub Copilot CLI | `copilot` | session, native | every tool it uses, through KOLONİ's own hook (1.0.114 on); on the older protocol, each command, write and read | yes | 1.0.91, 1.0.103, 1.0.105, 1.0.114 |
-| agy ([experimental](../models/setup-cli.md#experimental-clis)) | `agy` | reads, native | every tool it uses | yes | 1.3.3, 1.4.7, 1.4.8 |
+| agy ([experimental](../models/setup-cli.md#experimental-clis)) | `agy` | session, native (reads, where it was saved so) | nothing since 0.2.1: [its own check](../use/permissions.md#agys-own-check) decides. KOLONİ sees every tool first, records it and refuses its own limits | yes | 1.3.3, 1.4.7, 1.4.8 |
 
 Qoder is no longer run since 0.1.8: see [Qoder is no longer supported](../models/setup-cli.md#qoder-is-no-longer-supported).
 
@@ -20,7 +20,7 @@ KOLONİ. If not, it runs the old way: with KOLONİ's tools, and the CLI's own to
 
 Single behaviours were measured on newer versions too, which does not make them measured versions:
 Codex 0.172.0 (what it asks KOLONİ before, its own sub-agents switched off, **Send now**) and 0.179.0 (its own review, and no sandbox at Full access), Claude Code
-2.1.332 (**Send now**) and 2.1.353 (its auto mode beside KOLONİ's hook) and agy 1.5.18 (a word sent waits for its current run to end). Each is told in [Known
+2.1.332 (**Send now**) and 2.1.353 (its auto mode beside KOLONİ's hook) and agy 1.5.18 (a word sent waits for its current run to end; no auto mode) and 1.6.2 (its auto mode beside KOLONİ's hook, and one short session; on Windows). Each is told in [Known
 limits](known-limits.md), under Secrets and CLIs.
 
 GitHub Copilot CLI is asked its version and protocol as KOLONİ starts it: on the newer protocol

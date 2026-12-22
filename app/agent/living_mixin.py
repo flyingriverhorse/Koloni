@@ -45,7 +45,7 @@ from app.checked.ledger import changed_nothing
 from app.db.models import Agent, Conversation, Merge, Message, Role, Run, now
 from app.db.settings_models import app_settings
 from app.llm.limits import plan_holds
-from app.llm.providers import CLI_KINDS
+from app.llm.providers import CLI_KINDS, mode_of
 from app.memory import earlier
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams.roles import LEAD
@@ -99,8 +99,8 @@ WAKE_LIMIT = "the token limit for one message ({spent} of {limit} tokens used)"
 # Why `_wake` woke no answer, where it says nothing in the chat: what an agent's message is told.
 WAKE_STOPPED = "Stop everything holds (Resume wakes it)"
 WAKE_NONE = (
-    "the chat's Orchestrator cannot be woken now (an agy Orchestrator, no model it can run on, or "
-    "a chat put away)"
+    "the chat's Orchestrator cannot be woken now (an agy Orchestrator that only reads, no model it "
+    "can run on, or a chat put away)"
 )
 WAKE_CLOSING = "KOLONİ is closing"
 # What an agent that works on past its answer is told of its message to the Orchestrator
@@ -200,7 +200,7 @@ class LivingMixin:
     def _outlives(self: "AgentRunner", ctx: Ctx, child: Ctx | None) -> bool:
         """Whether an agent the Orchestrator opens in the background goes on after its answer:
         one the Orchestrator at its own work opened itself - an API model's (`_background_offered`)
-        or a CLI's in any mode but agy's, whose spawns are never waited for (`_cli_call`) -, in a
+        or a CLI's, whose spawns are never waited for (`_cli_call`), but agy's reading only -, in a
         plain chat turn (`_users_chain`: not a To-do task's, Fix it on held work, Change's or
         Allow's) - not KOLONİ's own look - in a place of its own:
         its own copy or branch, or one that changes nothing. An agent that writes in the project
@@ -210,7 +210,7 @@ class LivingMixin:
             child is not None
             and child.depth == 1
             and not (ctx.depth or ctx.answering or ctx.discussion)
-            and getattr(ctx.model, "command", None) != "agy"  # (`_lead_wakes`' shortcut)
+            and not getattr(ctx.model, "reads", False)  # (agy's: `_lead_wakes`)
             and self._users_chain(ctx.run_id)
             and (self._copy_owner(child) == child.agent_id or _changes_nothing(child))
             and not self._in_project(ctx, child)
@@ -846,13 +846,12 @@ class LivingMixin:
         types runs on Codex's credits too, 17 Dec 2026).
         A woken CLI answer goes on in its session where KOLONİ keeps it (`resumes`), else it is a
         new run sent the chat, as the user's next message would be. None: not woken - no
-        Orchestrator, none it could run on (`client` refuses it), agy.
+        Orchestrator, none it could run on (`client` refuses it), agy that only reads: it has no
+        hook, and its own reads (a secret file, outside the project, the web) would run unasked in
+        an answer nobody typed for (its agents are waited for: `_outlives`).
         shortcut: Codex's credits are as old as its last reading (a run's own word, Read now):
         credits gone since still wake one answer per report, which fails in sight; age them once a
-        Codex run with its credits gone is measured.
-        shortcut: agy is never woken, and its agents are waited for (`_outlives`): reading only, its
-        default, it has no hook, and its own reads (a secret file, outside the project, the web)
-        would run unasked in an answer nobody typed for. Measure a woken agy run, then admit it."""
+        Codex run with its credits gone is measured."""
         lead = session.scalar(select(Role).where(Role.name == LEAD))
         if lead is None:
             return None
@@ -860,7 +859,7 @@ class LivingMixin:
             would = would_run(session, lead, conversation, tools=lead.tools)
             if would.provider is None or would.provider.kind not in CLI_KINDS:
                 return ""
-            if would.provider.kind == "agy_cli":
+            if mode_of(would.provider) == "reads":
                 return None
             self.providers.client(would.provider, would.model_id)  # (refuses one it cannot run)
         except Exception:

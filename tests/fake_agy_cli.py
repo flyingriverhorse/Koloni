@@ -31,12 +31,25 @@ working folder:
     {"hang": true} / {"exit": 3, "stderr": ".."} / {"error": "message"}
                                                (a hang is on record first: "hung")
     {"die": 7}                                 it crashes with that exit code (`die`)
+    {"tool": .., "own_no": true}               in `--mode auto`: its own check refuses the step once
+                                               its hook let it by, and its turn ends there with no
+                                               word; the script goes on in the turn its next user
+                                               line starts ("own_no": "words" - other words)
+    {"tool": .., "sub": "other"}               a step of a sub-agent of its own: its hook and its
+                                               step name that conversation (a guess: none was seen)
 
 A refused command is refused in the words that were measured, and named in the result's
 `denied_actions`; how a refused write is worded was not measured (here: the same words).
 
-Started with --dangerously-skip-permissions it holds itself to the hooks of the home it is
-given, as 1.3.3 was measured to (24 Oct 2026): it reads <USERPROFILE>/.gemini/config/
+With --mode auto (1.6.2, 22 Dec 2026) its log says "applying agent mode auto" - before it reads its
+prompt, or after with the plan's "mode_after_task" (which was not measured) -, its `init` still says
+"request-review", and it reads one user line a turn until its stdin closes: usage and
+`denied_actions` go on from turn to turn. Its record keeps the later lines ("more"). Plan "no_auto":
+the mode is not there, said on stderr and in its log, and it works on in its default mode (1.5.18);
+"no_mode_flag": it does not know --mode, and exits 2 (a guess).
+
+Given a hooks.json (or started with --dangerously-skip-permissions) it holds itself to the hooks of
+that home, as 1.3.3 and 1.6.2 were measured to in every mode: it reads <USERPROFILE>/.gemini/config/
 hooks.json, says in <home>/.gemini/antigravity-cli/cli.log how many named hooks it loaded
 (0 for a file that is not JSON) before it reads its prompt, and runs each matching
 PreToolUse hook before a tool as agy does - through `cmd /c` (on Windows), in the folder of
@@ -165,6 +178,12 @@ if argv[:2] == ["-p", "/quota"]:
     sys.exit(0)
 
 free = "--dangerously-skip-permissions" in argv
+auto = "--mode" in argv and argv[argv.index("--mode") + 1] == "auto"
+if auto and plan.get("no_mode_flag"):
+    record["config"] = {}
+    save()
+    sys.stderr.write("flags provided but not defined: -mode\n")
+    sys.exit(2)
 groups: list[dict] = []  # its PreToolUse groups: {"matcher", "hooks"}
 home = Path(os.environ.get("USERPROFILE") or os.environ["HOME"])
 # Only a home of KOLONİ's (agy-*) is looked in: a try-out runs in the user's own.
@@ -179,7 +198,8 @@ record["config"] = (
     if ours and config.is_dir()
     else {}
 )
-if free:
+log = home / ".gemini" / "antigravity-cli" / "cli.log"
+if free or ours and (config / "hooks.json").is_file():
     try:
         named = json.loads((config / "hooks.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -193,7 +213,6 @@ if free:
     ]
     loaded = plan.get("hooks_loaded", len(named))
     groups = groups if loaded else []
-    log = home / ".gemini" / "antigravity-cli" / "cli.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     save()  # (KOLONİ ends one whose count is wrong as soon as it reads the log: on record first)
     log.write_text(
@@ -201,7 +220,34 @@ if free:
         "hooks from 1 hooks.json file(s)\n",
         encoding="utf-8",
     )
-record["hooks"] = []
+
+
+def in_mode() -> None:
+    """Its log's word for the mode it works in, and its stderr's where that one is not there."""
+    if not auto:
+        return
+    with log.open("a", encoding="utf-8") as to:
+        if plan.get("no_auto"):
+            to.write(
+                "W1220 12:59:02.850810       1 printmode.go:903] Print mode: --mode auto is "
+                "unavailable (rollout flag off), continuing in the default mode\n"
+            )
+        else:
+            to.write(
+                "I1222 10:12:52.039264       1 printmode.go:1011] Print mode: applying agent mode "
+                "auto\n"
+            )
+    if plan.get("no_auto"):
+        sys.stderr.write(
+            "warning: --mode auto is not available for this account; continuing in the default "
+            "mode.\n"
+        )
+        sys.stderr.flush()
+
+
+if not plan.get("mode_after_task"):
+    in_mode()
+record["hooks"], record["more"] = [], []
 allowed, spec, bridge = [], None, None
 with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
     if ours:
@@ -252,8 +298,11 @@ if bridge:
         time.sleep(20)  # (KOLONİ ends it)
 save()  # (one ended before it was given its prompt is on record too)
 
-record["stdin"] = sys.stdin.buffer.read().decode("utf-8")
+record["stdin"] = (sys.stdin.buffer.readline() if auto else sys.stdin.buffer.read()).decode("utf-8")
 save()
+if plan.get("mode_after_task"):
+    time.sleep(plan["mode_after_task"])
+    in_mode()
 
 if plan.get("replay"):
     for line in Path(plan["replay"]).read_text(encoding="utf-8").splitlines():
@@ -261,9 +310,9 @@ if plan.get("replay"):
     sys.exit(0)
 
 
-def hooked(name: str, given: dict, at: int) -> tuple[str, str] | None:
+def hooked(name: str, given: dict, at: int, whose: str = "fake-conversation"):
     """Its PreToolUse hooks for one tool, run as agy runs them: None when all let it
-    through, else ("deny", reason) or ("failed", what went wrong)."""
+    through, else ("deny", reason) or ("failed", what went wrong). `whose`: the conversation."""
     for group in groups:
         matcher = group.get("matcher") or "*"
         if matcher != "*" and not re.fullmatch(matcher, name):
@@ -272,7 +321,8 @@ def hooked(name: str, given: dict, at: int) -> tuple[str, str] | None:
             told = {
                 "toolCall": {"name": name, "args": given},
                 "stepIdx": at,
-                "conversationId": "fake-conversation",
+                "conversationId": whose,
+                "rootConversationId": "fake-conversation",
                 "workspacePaths": [str(cwd)],
                 "transcriptPath": str(home / ".gemini" / "antigravity-cli" / "t.jsonl"),
             }
@@ -309,13 +359,15 @@ def hooked(name: str, given: dict, at: int) -> tuple[str, str] | None:
             if not isinstance(said, dict) or said.get("decision") not in ("allow", "deny"):
                 return "failed", f"the hook failed (exit code {done.returncode})"
             if said["decision"] == "deny":
-                return "deny", f"denied by pre-tool hook: {said.get('reason') or ''}"
+                return "deny", f"tool call denied by pre-tool hook: {said.get('reason') or ''}"
     return None
 
 
 model = plan.get("model") or (argv[argv.index("--model") + 1] if "--model" in argv else "auto")
 USAGE = {"input_tokens": 900, "output_tokens": 12}
 index = 0
+MAIN = "fake-conversation"
+talking = MAIN  # whose step is being told
 
 
 def step(kind: str, state: str, at: int | None = None, **fields) -> int:
@@ -323,7 +375,8 @@ def step(kind: str, state: str, at: int | None = None, **fields) -> int:
     global index
     if at is None:
         at, index = index, index + 1
-    emit("step_update", {"step_index": at, "state": state, "step_type": kind, **fields})
+    whose = {"conversation_id": talking}
+    emit("step_update", {"step_index": at, "state": state, "step_type": kind, **whose, **fields})
     return at
 
 
@@ -339,8 +392,43 @@ emit(
 step("user_input", "DONE")
 said: list[str] = []
 denied: list[dict] = []
+turns = 0
+
+
+def result() -> None:
+    """The end of a turn; what it counts goes on from the turns before (measured)."""
+    global turns
+    turns += 1
+    fields = {
+        "status": "SUCCESS",
+        "response": said[-1] if said else "",
+        "num_turns": turns,
+        "usage": {
+            name: count * turns
+            for name, count in plan.get(
+                "usage", {"input_tokens": 2100, "output_tokens": 45}
+            ).items()
+        },
+    }
+    if denied:
+        fields["denied_actions"] = denied
+    emit("result", fields)
+    said.clear()
+
+
+def next_turn() -> bool:
+    """Whether another user line came: its next turn. False once its stdin is closed."""
+    line = sys.stdin.buffer.readline().decode("utf-8") if auto else ""
+    if not line:
+        return False
+    record["more"].append(json.loads(line)["message"]["content"])
+    save()
+    step("user_input", "DONE")
+    return True
+
 
 for action in plan.get("script", []):
+    talking = MAIN
     if "koloni" in action:  # (KOLONİ's tool, as a tool step of its own: `kolonis`)
         inner = action.get("args", {})
         action = {
@@ -375,15 +463,18 @@ for action in plan.get("script", []):
     elif "tool" in action:
         name, given = action["tool"], action.get("parameters", {})
         step("agent_response", "DONE", usage=USAGE)  # it decided on a tool, without a word
-        at = step("tool", "ACTIVE", tool_name=name, tool_info={"name": name, "parameters": given})
-        if free and not action.get("unhooked"):
+        talking = action.get("sub", MAIN)
+        own = {"at": action.get("at", 0)} if "sub" in action else {}  # (its own numbers)
+        told = {"name": name, "parameters": given}
+        at = step("tool", "ACTIVE", **own, tool_name=name, tool_info=told)
+        if groups and not action.get("unhooked"):
             if action.get("remove"):
                 (config / action["remove"]).unlink(missing_ok=True)
             # ("hook_first": [name, args] its hook is told of first at the same step, its
             # answer passed over; "hook_name": the tool as its hook is told of it)
             if action.get("hook_first"):
                 hooked(*action["hook_first"], at)
-            blocked = hooked(action.get("hook_name", name), given, at)
+            blocked = hooked(action.get("hook_name", name), given, at, talking)
             if blocked:
                 step(
                     "tool",
@@ -403,6 +494,26 @@ for action in plan.get("script", []):
                     )
                     sys.exit(1)
                 continue
+        if auto and action.get("own_no"):
+            line = given.get("CommandLine", name)
+            denied.append({"action": "command", "display_name": "Bash"})
+            refusal = (
+                action["own_no"]
+                if isinstance(action["own_no"], str)
+                else f'permission check failed for unsandboxed "{line}": user denied permission to '
+                f"run command:\n{line}"
+            )
+            error = {"type": "TOOL_ERROR", "message": refusal}
+            told = {"name": name, "parameters": given, "error": error}
+            step("tool", "ERROR", at, tool_name=name, tool_info=told)
+            result()
+            if next_turn():
+                continue
+            sys.stderr.write(
+                'jetski: no output produced - a tool required the "command" permission that '
+                "headless mode cannot prompt for\n"
+            )
+            sys.exit(0)
         time.sleep(action.get("hold", 0))
         while "wait_for" in action and not Path(action["wait_for"]).exists():
             time.sleep(0.05)  # held until the test makes this file
@@ -450,7 +561,7 @@ for action in plan.get("script", []):
                 tool_info={"name": name, "parameters": given, "output": told},
             )
             continue
-        if action.get("asks") and not free:
+        if action.get("asks") and not (free or auto):
             # Nobody can be asked here: it refuses, and does nothing.
             line = given.get("CommandLine", name)
             if name == "run_command":
@@ -527,12 +638,6 @@ for action in plan.get("script", []):
         )
         sys.exit(1)
 
-result = {
-    "status": "SUCCESS",
-    "response": said[-1] if said else "",
-    "num_turns": 1,
-    "usage": plan.get("usage", {"input_tokens": 2100, "output_tokens": 45}),
-}
-if denied:
-    result["denied_actions"] = denied
-emit("result", result)
+result()
+while next_turn():  # (told to go on with nothing left to do: a turn that says nothing)
+    result()

@@ -38,7 +38,7 @@ KOLONİ's own words, as they appear on screen.
   the one at work). Its own **Stop** or **Stop everything** ends it - **Stop** on the answer does not -, and
   so do the token limit for its message, **Stuck after this many minutes with no progress** and, as a last
   resort, **A background agent runs at most (hours)** (Settings › Limits and money; 8 hours unless you
-  change it, never while a card of it waits for you). An agy Orchestrator
+  change it, never while a card of it waits for you). An agy Orchestrator that only reads
   waits for its agents, as every Orchestrator does for an agent that works in the project itself.
   See [Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background).
 
@@ -362,5 +362,5 @@ A CLI provider has a setting **How it runs**:
 |---|---|
 | One session per agent, with KOLONİ's tools | One CLI session per agent, using KOLONİ's tools. |
 | One run per model step, with KOLONİ's tools | Claude Code only: the CLI runs once for each model step, slower, and the answer arrives all at once. |
-| Native: its own tools, in the project | The CLI uses its own tools in your folder: Claude Code and Codex on their own check (where a new provider starts), Copilot and agy asking KOLONİ first. Copilot's and agy's are experimental. |
-| Reads with its own tools; started without leave to write or run | agy only: it reads with its own tools and cannot change anything. |
+| Native: its own tools, in the project | The CLI uses its own tools in your folder: Claude Code and Codex on their own check (where a new provider starts), agy on its own check too, Copilot asking KOLONİ first. Copilot's and agy's are experimental. |
+| Reads with its own tools; started without leave to write or run | agy only, saved so before 0.2.1: it reads with its own tools and cannot change anything. |

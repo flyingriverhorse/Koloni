@@ -97,15 +97,19 @@ messages.
   out of it did not always get out. Not measured yet: a step its review refuses (none was seen refused), its review on a
   model server of your own or another account (KOLONİ looks at what Codex says it started in, and stops where it is not
   that), and in a thread it goes on in (asked for again, and looked at, each time).
+- agy run **Native** is on [its own check](../use/permissions.md#agys-own-check): KOLONİ's judge does not look at its
+  tools, and KOLONİ refuses only its own limits, read off a tool's words. Its check is a model's, no wall, and its file tools are
+  outside its sandbox. Measured on 22 Dec 2026 with agy 1.6.2 on Windows alone, in short runs. Not measured: what its check costs on
+  your plan, Linux and macOS, its own sub-agents and browser (KOLONİ may see only that agy started one), a second step its
+  check refuses in one run, and whether its first words can come before KOLONİ knows it runs on its check (no tool can). As a
+  session: one short run; not a long one, nor how it goes on after a tool of its own is refused.
 - Claude Code and agy run **Native** (and Copilot where it cannot sandbox its commands) have no
-  sandbox of KOLONİ's: it can stop what they do only at their hook. For agy and Copilot, a write with their own file tools
+  sandbox of KOLONİ's: it can stop what they do only at their hook. For Copilot, a write with its own file tools
   outside the project and the folders it also works in (or that you allowed) is asked about on a card at Full auto (in a working copy, refused: it may write only in the copy); one into a CLI's own folder (`.claude`, `.gemini`, `.codex` or `.copilot` in
   your home folder) or another place KOLONİ never opens (`.ssh`, browser profiles) is refused. (At [Full access](../use/permissions.md#full-access) both go with no
   card, but for KOLONİ's own places.) Their commands are judged by what they name: a command that writes outside the project, for example to the
   Startup folder or a PowerShell profile, goes to Full auto's judge like any line and runs on its fine - or
   unjudged where a CLI's own allow rule covers it.
-- With agy run **Native**, a card waits inside agy's own hook, which gives up after 30 minutes: a card
-  answered later approves a call agy has already dropped.
 - Claude Code run **Native** does not say where its commands run, so KOLONİ reads each one, for its limits, as
   run in the project folder. If the CLI keeps a `cd` from an earlier command, later relative paths are
   judged at the wrong place: after a `cd ..` ran, reading a file there by its name is taken for a
@@ -187,8 +191,8 @@ messages.
   an agy Orchestrator reads it in one more run of the same answer. A CLI run as a session reads it at
   its next run too. Where a CLI Orchestrator waits for its agents (an agent that works in
   the project itself) it reads their reports once all are back; in a chat whose agents
-  outlive its answer each report wakes a new run of its CLI - not agy's: a woken agy run is not measured
-  (reading only, it has no hook), so an agy Orchestrator waits for its agents.
+  outlive its answer each report wakes a new run of its CLI - not of an agy that only reads: it has no hook, so
+  that Orchestrator waits for its agents. A woken agy, as a session or Native, was not measured on the real CLI.
 - What came of a word written into a CLI at work - taken, not sent, unknown - is read from the CLI's
   own signs, measured on 27 Nov 2026 with short answers and tested with stand-ins only, not yet in a
   long live one: Claude Code's echo of the line before its result (`--replay-user-messages`; the

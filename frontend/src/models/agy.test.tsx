@@ -53,7 +53,22 @@ test('agy is listed under Experimental, and picking it says Google’s terms', a
   expect(screen.getByText(/Google’s terms forbid using Antigravity/)).toBeInTheDocument()
 })
 
-test('agy is added by its command’s name and runs reading unless native is chosen', async () => {
+const ways = () =>
+  within(screen.getByLabelText('How it runs'))
+    .getAllByRole('option')
+    .map(o => o.textContent)
+const SESSION = "One session per agent, with KOLONİ's tools (recommended)"
+const NATIVE = 'Native: its own tools, in the project'
+const READS = 'Reads with its own tools; started without leave to write or run'
+
+const connectionOf = async (provider: Provider, h = handlers()) => {
+  render(<ModelsPage providers={[local, provider]} {...h} />)
+  await userEvent.click(screen.getByRole('button', { name: /^agy/ }))
+  await userEvent.click(screen.getByRole('tab', { name: 'Connection' }))
+  return h
+}
+
+test('agy is added by its command’s name and runs as a session unless native is chosen', async () => {
   const h = handlers()
   render(<ModelsPage providers={[local]} {...h} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
@@ -65,28 +80,12 @@ test('agy is added by its command’s name and runs reading unless native is cho
   )
   expect(screen.queryByLabelText('Address')).not.toBeInTheDocument()
 
-  const how = screen.getByLabelText('How it runs')
-  expect(
-    within(how)
-      .getAllByRole('option')
-      .map(o => o.textContent),
-  ).toEqual([
-    'Reads with its own tools; started without leave to write or run',
-    'Native: its own tools, in the project; asks before every tool it uses',
-  ])
-  expect(how).toHaveValue('reads')
-  // what reading means here, and what it does not promise
-  const note = screen.getByRole('note')
-  expect(note).toHaveTextContent(/agy itself refuses to write a file or run a command/)
-  expect(note).toHaveTextContent(/Its reads are not asked about, for every role/)
-  expect(note).toHaveTextContent(/a role’s write and command tools do not apply/)
-  expect(note).toHaveTextContent(/permission rules in your own agy settings can allow more/)
-  expect(note).toHaveTextContent(
-    /From agy 1.4.9 on, KOLONİ’s tools reach it .* so it can open sub-agents, ask you questions/,
-  )
-  expect(note).toHaveTextContent(/An older agy runs the old way, without them/)
-  // nothing here is KOLONİ's tools with the CLI's own switched off
-  expect(screen.queryByText(/Its own tools are switched off/)).not.toBeInTheDocument()
+  expect(ways()).toEqual([SESSION, NATIVE])
+  expect(screen.getByLabelText('How it runs')).toHaveValue('session')
+  // the two ways side by side, as every other CLI's
+  const each = screen.getByRole('group', { name: 'What each way does' })
+  expect(each).toHaveTextContent(/One session per agent \(chosen\)/)
+  expect(each).toHaveTextContent(/agy’s own check decides .* its file tools are outside the sandbox/)
 
   await userEvent.click(screen.getByRole('button', { name: 'Add provider' }))
   expect(h.onCreate).toHaveBeenCalledWith({
@@ -94,29 +93,35 @@ test('agy is added by its command’s name and runs reading unless native is cho
     kind: 'agy_cli',
     default_model: '',
     executable: '',
-    mode: 'reads',
+    mode: 'session',
   })
 })
 
-test('native agy says that it asks first through its hook and where its sub-agent works', async () => {
-  const h = handlers()
-  render(<ModelsPage providers={[local, agy('reads')]} {...h} />)
-  await userEvent.click(screen.getByRole('button', { name: /^agy/ }))
-  await userEvent.click(screen.getByRole('tab', { name: 'Connection' }))
-  await userEvent.selectOptions(screen.getByLabelText('How it runs'), 'native')
+test.each(['reads', null] as const)(
+  'an agy saved to read only (%s) keeps that way, and can be given another',
+  async mode => {
+    await connectionOf(agy(mode))
+    expect(ways()).toEqual([READS, SESSION, NATIVE])
+    expect(screen.getByLabelText('How it runs')).toHaveValue('reads')
+    const note = screen.getByRole('note')
+    expect(note).toHaveTextContent(/agy itself refuses to write a file or run a command/)
+    expect(note).toHaveTextContent(/permission rules in your own agy settings can allow more/)
+    expect(screen.queryByText(/Its own tools are switched off/)).not.toBeInTheDocument()
+  },
+)
+
+test('native agy says that its own check decides, and has a level new chats start at', async () => {
+  const h = await connectionOf(agy('native'))
+  expect(ways()).toEqual([SESSION, NATIVE])
+  expect(screen.getByLabelText('New chats start at')).toBeInTheDocument()
   const note = screen.getByRole('note')
-  expect(note).toHaveTextContent(/As a sub-agent it works in its own copy of the project/)
-  expect(note).toHaveTextContent(/--dangerously-skip-permissions/)
-  expect(note).toHaveTextContent(/a hook of KOLONİ's asks KOLONİ before each tool it uses/)
   expect(note).toHaveTextContent(/in a home of KOLONİ's, so your own agy settings, hooks and MCP servers stay out/)
-  expect(note).not.toHaveTextContent(/Full auto/)
-  expect(note).toHaveTextContent(
-    /From agy 1.4.9 on, KOLONİ’s tools reach it .* so it can open sub-agents, ask you questions/,
-  )
-  expect(note).toHaveTextContent(/An older agy runs the old way, without them/)
-  expect(note).not.toHaveTextContent(/It can still open sub-agents/)
+  expect(note).toHaveTextContent(/No card asks you/)
+  expect(note).toHaveTextContent(/A sub-agent works in a copy of the project of its own/)
+  expect(note).not.toHaveTextContent(/dangerously/)
+  await userEvent.selectOptions(screen.getByLabelText('How it runs'), 'session')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(h.onSave).toHaveBeenCalledWith('p2', { name: 'agy', default_model: '', executable: '', mode: 'native' })
+  expect(h.onSave).toHaveBeenCalledWith('p2', { name: 'agy', default_model: '', executable: '', mode: 'session' })
 })
 
 test('a check of agy only says the command was found', async () => {

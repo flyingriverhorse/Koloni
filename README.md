@@ -113,7 +113,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   told why. KOLONİ's other tools go the same way where a step leaves the ordinary - a file step outside the project, on a secret
   file or on one that steers agents, a web request that sends data, an MCP tool you have not let run, a form or a payment
   on a site's page, a skill an agent adds: the judge, no card. What still asks you: the Orchestrator's own question, Plan
-  first's plan, Copilot or agy run **Native** for some of its own tools (Claude Code and Codex have their own checks), and a key an agent needs (`ask_secret`), on a hidden card:
+  first's plan, Copilot run **Native** for some of its own tools (Claude Code, Codex and agy have their own checks), and a key an agent needs (`ask_secret`), on a hidden card:
   it reaches only the commands of that work. [Permissions](docs/use/permissions.md) · [Security model](docs/security/model.md)
 - **Agents side by side**: each sub-agent on a branch of its own; a command that reaches another agent's worktree,
   your linked `node_modules` or `.venv`, or stops programs by name goes to Full auto's judge, told so.
@@ -158,7 +158,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 | Claude Code | native (a new provider's way: on its own check, not KOLONİ's judge; goes on in its session on its own sign-in) or session (KOLONİ's tools over MCP) | `claude auth login` |
 | Codex | native (a new provider's way: on its own sandbox and review, not KOLONİ's judge; KOLONİ itself sees a step only after it ran; goes on in its thread on its own sign-in) or session (KOLONİ's tools over MCP) | `codex login` |
 | GitHub Copilot CLI | session or native (experimental; goes on in its session; asks before its tools; from 1.0.114 on through KOLONİ's own hook); `fusion` picks the model, with a routing (Standard, High, Max, Fast); on GitHub's plan, only the models your Copilot plan lists | `gh auth login` |
-| agy (experimental) | reads (its default) or native | agy's own sign-in |
+| agy (experimental) | session (KOLONİ's tools over MCP; a new provider's way) or native (on its own check, not KOLONİ's judge) | agy's own sign-in |
 | llama.cpp `llama-server` | OpenAI-compatible, started with `--jinja`; the Server tab starts and stops it | — |
 | Anthropic API, any OpenAI-compatible API | per token | your key |
 

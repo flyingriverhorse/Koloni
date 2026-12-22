@@ -50,7 +50,7 @@ changes a chat's or a project's teams is refused by name: reload it.
 every chat is at Full auto after the upgrade - Settings' level for a new chat too, and a chat
 KOLONİ opens itself or one asked for from outside its page. An ordinary command runs without a card; Full auto's
 judge looks at the rest ([Permission levels](../use/permissions.md)) - no command waits on a card (below), nor a
-web request, an MCP tool, a site's page or a skill an agent adds (below). What still asks on a card at Full auto: the own tools of Copilot or agy run
+web request, an MCP tool, a site's page or a skill an agent adds (below). What still asks on a card at Full auto: the own tools of Copilot run
 **Native** and Plan first's plan (a sub-agent's opening and a paid model no longer: below). A sub-agent's question
 goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **Its question
 waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
@@ -70,6 +70,14 @@ check's to decide, and so is its own `git push`, which KOLONİ refused before. K
 its own data, a role's tools and the working copies. If you want KOLONİ's judge to look, set **How it runs** to
 **One session per agent**. Where auto mode is not on offer (an older Claude Code, your plan, a model server
 of your own), a native run stops and says so ([its own check](../use/permissions.md#claude-codes-own-check)).
+
+**agy works as a session too, and run Native is checked by its own check now.** An agy provider you add starts at **One
+session per agent**, with KOLONİ's tools and KOLONİ's judge; one on the Models page keeps the way it runs, **Reads with its
+own tools** among them. Run **Native** it no longer asks KOLONİ on a card: in a Full auto chat agy runs in its own auto
+mode - a check by a model, no wall, its file tools outside its sandbox -, in a Full access chat with no check, and tools of
+its own that KOLONİ refused before (its sub-agents, browser and workflows) are its check's to decide. An agy without that mode (1.5.18)
+stops at Full auto and says so: update it, run it as a session, or use Full access ([its own
+check](../use/permissions.md#agys-own-check)). agy stays experimental, and Google's terms still forbid it.
 
 **Codex run Native is checked by its own sandbox and review now.** An agent on a Codex provider run **Native** no longer
 goes to KOLONİ's judge, and no card asks you. In a Full auto chat its commands and patches run in Codex's own sandbox,
@@ -287,7 +295,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   push of the branch, or a pull request, goes on the Orchestrator's own reading of your words**, said plainly
   on its row and in Decided for you (a force push, main, a tag, a delete or another remote is refused); a
   newest message longer than the question reads whole is a no (ask in a short message). A push KOLONİ cannot
-  read and the own push of Copilot or agy run Native (use the git tool's push) are refused, saying why; a
+  read and the own push of Copilot run Native (use the git tool's push) are refused, saying why; a
   sub-agent's push from its own branch worktree, and one in an answer KOLONİ started, are asked the same
   question. `take_in`'s pull request and the git tool's go on the same question, of what is really sent, and keep
   their title and body on record as sent. **"Push it when the tests pass" is a plain yes now**: the Orchestrator runs

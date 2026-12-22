@@ -121,6 +121,7 @@ test('Full auto’s judge: the app’s one switch under the levels (every projec
 test.each([
   ['claude_cli', /^Who looks here: Claude Code’s own check/],
   ['codex_cli', /^Who looks here: Codex’s own sandbox and review.*only after it ran/],
+  ['agy_cli', /^Who looks here: agy’s own check/],
 ] as const)(
   'a chat on %s run Native says who looks at Full auto - not at Full access, nor on another model',
   async (kind, said) => {

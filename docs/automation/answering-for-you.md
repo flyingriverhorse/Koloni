@@ -38,7 +38,7 @@ A question never waits silently: the Orchestrator answers it, asks you, or the a
 the Orchestrator read it and ended its steps without answering - "ask the user to specify" in its own answer is no
 answer -, it is reminded once (not while a question of its own to you waits on its card: once you answer it, or it
 goes on without you); left again, or where nobody can answer - no answer of the Orchestrator's could be woken
-for it (agy, a plan at its limit, the token limit on the work on your message, the month's budget:
+for it (agy reading only, a plan at its limit, the token limit on the work on your message, the month's budget:
 [Leaving work running](overnight.md)), or its answer ended with the question and none could be woken for it - the
 agent is told nobody answered: it goes on with what it can decide safely and says in its report what it assumed, or
 stops and says what it needs. The chat says so in a line of KOLONİ's that stays in sight when the turn's steps fold:
@@ -97,7 +97,7 @@ be undone for you, and says so in its answer. Your later word that you are back 
 
 ## What always waits for you
 
-KOLONİ's own cards, at either choice of **When you're away**: those of Copilot or agy run **Native** for its own tools (a change to
+KOLONİ's own cards, at either choice of **When you're away**: those of Copilot run **Native** for its own tools (a change to
 a file that steers agents or one the CLI gives a reason for, a path outside the project, a secret file), a secret KOLONİ
 asks you for, Plan first's plan, and your own **Merge**, **Take in** and **Discard** on a card (the Orchestrator's own
 `take_in` is apart: [Sub-agents](../use/permissions.md#sub-agents)) - and **Stop**, which is always yours. The list is in

@@ -7,7 +7,7 @@ const SESSION = [
   'Full access: no judge; KOLONİ’s own limits still hold.',
 ]
 
-// Each line is what the code does: `app.llm.own_check`, `app.llm.codex_own`, `AgentRunner._approve`.
+// Each line is what the code does: `app.llm.own_check`, `app.llm.codex_own`, `app.llm.agy_own`, `AgentRunner._approve`.
 const NATIVE: Partial<Record<ProviderKind, string[]>> = {
   claude_cli: [
     'Works with its own tools.',
@@ -23,6 +23,11 @@ const NATIVE: Partial<Record<ProviderKind, string[]>> = {
     'Works with its own tools.',
     'Full auto: KOLONİ’s judge still looks: Copilot asks KOLONİ before its commands, writes and reads. What it does unasked is marked on the record.',
     'Full access: no judge; KOLONİ’s own limits still hold.',
+  ],
+  agy_cli: [
+    'Works with its own tools.',
+    'Full auto: agy’s own check decides (its auto mode: commands run in its sandbox and a model of its own looks at one that asks to leave it; its file tools are outside the sandbox), not KOLONİ’s judge. KOLONİ sees each step first and refuses only its own limits, or what the role may not do.',
+    'Full access: no check but those limits.',
   ],
 }
 

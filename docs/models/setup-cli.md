@@ -39,7 +39,7 @@ Models page is left as it is.
 | Claude Code | **Native** · One session per agent · One run per model step |
 | Codex | **Native** · One session per agent. As a session its own patch tool cannot be switched off: KOLONİ refuses every patch it asks to make, and it writes with KOLONİ's write_file and edit_file instead. On a model server of your own its session is not yet measured. Codex's One run per model step was cut in 0.1.10: a Codex provider saved so runs as One session per agent. |
 | Copilot | **One session per agent** · Native ([experimental](#experimental-clis)) |
-| agy ([experimental](#experimental-clis)) | **Reads with its own tools** · Native |
+| agy ([experimental](#experimental-clis)) | **One session per agent** · Native. As a session its own tools cannot be taken off its list: KOLONİ's hook refuses each one, and it works with KOLONİ's (agy 1.4.9 or newer). **Reads with its own tools**, where every agy started before 0.2.1, is kept by a provider saved so and not offered to another. |
 
 A new **Claude Code** or **Codex** provider starts at **Native** (0.2.1): one you add, and one KOLONİ adds at
 the first start. One already on the Models page keeps the way it runs. On a model server of your own a new one
@@ -56,6 +56,7 @@ Under **How it runs** the Models page says both ways side by side:
 | Claude Code, Native | Its own | Claude Code's own check (auto mode: a model of Claude's, no wall). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 | Codex, Native | Its own | Codex's own sandbox (no wall) and review. KOLONİ sees a step only after it ran: its limits are told to Codex, not enforced | No sandbox, no review. Codex asks KOLONİ before its commands and patches (a plain read may run unasked); KOLONİ refuses only its limits |
 | Copilot, Native | Its own | KOLONİ's judge: Copilot asks KOLONİ before its commands, writes and reads | No judge; KOLONİ's own limits still hold |
+| agy, Native | Its own | agy's own check (its auto mode: a sandbox for its commands, a model of its own for one that asks to leave it; its file tools are outside the sandbox). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 
 A chat's level is changed in its own menu; a new chat starts as Settings › How agents work › **A new chat starts
 with** says, or, for a Native provider, what you pick under it (**New chats start at**).
@@ -75,8 +76,10 @@ with** says, or, for a Native provider, what you pick under it (**New chats star
   ([its own check](../use/permissions.md#claude-codes-own-check)).
   **Codex** is checked by its own sandbox and its own review since 0.2.1: at Full auto KOLONİ sees its steps only after
   they ran, at Full access it asks KOLONİ before its steps (a plain read may run unasked), which refuses only its own limits; where its review is not there,
-  the turn stops and says so ([its own check](../use/permissions.md#codexs-own-check)). The others ask KOLONİ first: agy
-  before every tool it uses; Copilot before every tool it uses (on its newer protocol, 1.0.114 on, through
+  the turn stops and says so ([its own check](../use/permissions.md#codexs-own-check)).
+  **agy** is checked by its own check since 0.2.1: its auto mode in a Full auto chat, no check in a Full access chat.
+  KOLONİ records each tool before it runs and refuses only its own limits; where that mode is not there, the turn stops
+  and says so ([its own check](../use/permissions.md#agys-own-check)). Copilot asks KOLONİ first, before every tool it uses (on its newer protocol, 1.0.114 on, through
   KOLONİ's own hook; on the older one before each command, write and read, but it runs some tools of
   its own without asking - see Versions below). What such a CLI asks KOLONİ about a command goes as any
   agent's command does: no card waits - Full auto's judge looks at it, and where the CLI asks to run it outside
@@ -85,7 +88,7 @@ with** says, or, for a Native provider, what you pick under it (**New chats star
   KOLONİ's own tools of the **Team** group reach a Native CLI over its tool bridge: opening sub-agents, asking you, the
   To-do list, notes and memory, and **Notify you** (only where **Show a desktop notification** is on,
   Settings › Notifications, and in a chat with a folder; at most 6 a minute for one chat, as for any agent).
-- **Reads with its own tools** (agy): it reads, and is started without leave to write or run.
+- **Reads with its own tools** (an agy provider saved so before 0.2.1): it reads, and is started without leave to write or run.
 
 ## Experimental CLIs
 

@@ -361,7 +361,7 @@ class NativeMixin:
                 # Started read-only (Codex in its read-only sandbox, Copilot with view only).
                 ("read_only", not ro),
                 # Nor its own sub-agents (Claude Code's Agent), which would run on
-                # its model, where that is closed to agents. (agy's are refused anyway: AGY_NOT_YET)
+                # its model, where that is closed to agents. (agy's: refused by KOLONİ's hook.)
                 ("agents", not self._closed_here(ctx)),
             )
             if not has

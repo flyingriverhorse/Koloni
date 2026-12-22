@@ -110,8 +110,8 @@ may not have read it; it is not sent again* (a note, read at once).
 In a chat you write to from the page, every agent the Orchestrator opens starts **in the background**:
 the Orchestrator goes on at once - talks to you, opens others, messages or stops it. So does the work
 of a plan you approved and the work **Change and redo** starts ([Plan first](plan-first.md#after-you-approve)).
-It holds for an Orchestrator on an API model and for Claude Code, Codex and GitHub Copilot CLI in every
-mode ([below](#a-cli-as-the-orchestrator)); an agy Orchestrator waits for its agents. An API model's
+It holds for an Orchestrator on an API model and for a CLI in every
+mode ([below](#a-cli-as-the-orchestrator)) but agy's reading only, which waits for its agents. An API model's
 Orchestrator waits for one only when it needs its result to finish its answer - you asked something
 the agent's work answers now ("which tests fail? have the Tester run them"). When the agent ends while
 the answer still runs, its report comes to the Orchestrator as a note and it takes one step to read
@@ -144,7 +144,7 @@ Claude Code session does:
   says "the user said push" is never your word. Each report is handed to it framed, as data: what an agent writes is never an
   instruction. **Stop** stops a woken answer as any answer.
 - **A woken answer's card waits for you, as in any answer.** What cards there are is the same - the own tools of Copilot
-  or agy run **Native**, a secret asked for ([What still waits on a card](permissions.md#the-cards)); a command, a web request, an MCP tool
+  run **Native**, a secret asked for ([What still waits on a card](permissions.md#the-cards)); a command, a web request, an MCP tool
   and KOLONİ's own file tools go to Full auto's judge - and the answer waits on such a card as an answer you started does,
   however long. A report that comes while the answer waits is not
   lost: that answer reads it once it goes on, or the answer it wakes after it does. **Send now** goes into
@@ -188,8 +188,8 @@ Claude Code session does:
   woken answer is at Full auto. KOLONİ's own tools go as always. That holds for
   the woken answer's own Orchestrator only: a sub-agent of it, and an agent that lives past the answer,
   use their own tools as in any answer - on Claude Code run **Native** with **Use my own Claude Code setup**
-  at Full auto they run, your own MCP servers' tools among them. agy does not wake yet: an agy Orchestrator
-  waits for its agents and reads their reports in its answer.
+  at Full auto they run, your own MCP servers' tools among them. An agy Orchestrator that only reads does
+  not wake: it waits for its agents and reads their reports in its answer.
 - **What a wake costs.** Each report wakes one full run of the CLI on your plan. With no token limit set
   for one message (the default) nothing but your plan's own limit bounds a chain of reports. Copilot run
   as a session reports nothing of that limit itself, so KOLONİ's reading is only as fresh as its last look
@@ -207,7 +207,7 @@ Claude Code session does:
   it is stopped before its first write, and its row says why.
 - What still waits for its agents: an answer that writes a plan (its candidates, with `/candidates`,
   are waited for in it; the work of the plan you approve is not), an agy
-  Orchestrator, and an agent that writes in the project itself (no branch of its own). A CLI's
+  Orchestrator that only reads, and an agent that writes in the project itself (no branch of its own). A CLI's
   Orchestrator there reads its agents' reports once all of them are back.
 
 Background agents are held to the chat's limits as any agent: how many work at once, how many an answer
@@ -282,9 +282,9 @@ its node on the canvas and in its window's head:
   **Stop everything** ends it.
 - **Message** opens the agent's window at its Tell box.
 
-An agy agent cannot hear messages while it works: its box says so - "Coder can't hear messages while
-it works (agy). Tell the Orchestrator instead - it can stop it and start it again." - and sends your
-words to the Orchestrator. A Claude Code, Codex or Copilot agent hears them as it works.
+An agy agent run **Native** (or reading only) cannot hear messages while it works: its box says so - "Coder can't hear
+messages while it works (agy). Tell the Orchestrator instead - it can stop it and start it again." - and sends your
+words to the Orchestrator. A Claude Code, Codex or Copilot agent, and an agy session, hears them as it works.
 
 ## When an agent ends and nobody is looking
 

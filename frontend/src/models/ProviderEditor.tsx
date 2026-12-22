@@ -52,7 +52,7 @@ const MODES: Partial<Record<ProviderKind, Mode[]>> = {
   claude_cli: ['session', 'step', 'native'],
   codex_cli: ['session', 'native'],
   copilot_cli: ['session', 'native'],
-  agy_cli: ['reads', 'native'],
+  agy_cli: ['session', 'native'],
 }
 
 export type Tab = 'models' | 'connection' | 'limits' | 'server'
@@ -139,10 +139,13 @@ const reportedOf = (tested: ProviderTest | null) =>
   tested?.ok && tested.reply != null && tested.model_id && !/ default$/.test(tested.model_id) ? tested.model_id : null
 
 /** The ways a kind can be run, and the one it runs in. */
-function runsOf(kind: ProviderKind, mode: Mode | null, saved: boolean, server: string) {
-  const modes = MODES[kind] ?? []
+function runsOf(kind: ProviderKind, mode: Mode | null, provider: Provider | null, server: string) {
+  let modes = MODES[kind] ?? []
+  // (Reading only is offered to an agy saved so, before 0.2.1 or with no way: kept, and its first.)
+  if (kind === 'agy_cli' && provider?.kind === kind && (provider.mode ?? 'reads') === 'reads')
+    modes = ['reads', ...modes]
   // A provider not added yet starts as `newWay` says, one saved with no way it can run in at the first.
-  mode ??= saved ? null : newWay(kind, !!server.trim())
+  mode ??= provider ? null : newWay(kind, !!server.trim())
   // A kind runs in its default way unless another of its ways was chosen (a Codex saved step by step: a session).
   const runs = mode && modes.includes(mode) ? mode : (modes[0] ?? null)
   return { modes, runs }
@@ -390,7 +393,7 @@ export function ProviderEditor({
   const reported = reportedOf(tested)
   const canAdd = reported !== null && !listed.some(m => m.name === reported) && rows.length < MAX_MODELS
   const cli = isCli(kind)
-  const { modes, runs } = runsOf(kind, mode, !!provider, address)
+  const { modes, runs } = runsOf(kind, mode, provider, address)
   /** Claude Code's own setup and whose sign-in a CLI runs on, and the options that say them where they are not what is saved. */
   const signOf = () => {
     const claudeNative = kind === 'claude_cli' && runs === 'native'

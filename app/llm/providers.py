@@ -16,6 +16,7 @@ from app.config import Settings, is_local
 from app.db.models import Conversation, OwnRequest, Provider, Role
 from app.levels import ELEVATED, FULL_ACCESS
 from app.llm import own_models
+from app.llm.agy_session import AgySessionClient
 from app.llm.copilot_offers import FUSION, fusion_routing
 from app.llm.limits import CLI_HOMES, Limits, account, cli_home
 from app.llm.model_agy import AgyClient, AgySearch
@@ -70,20 +71,22 @@ SERVER_CLIS = ("claude_cli", "codex_cli")
 CLI_AT_ONCE, SERVICE_AT_ONCE = 3, 8
 # How each CLI can be run, the first being its default. A session needs the CLI's own
 # tools to be really off while KOLONİ's reach it over MCP: Codex's patch tool cannot be
-# switched off, so KOLONİ declines each patch it asks about (`CodexSessionClient`).
-# Native is a CLI with its own tools in the project, asking KOLONİ before they act.
-# Reads is agy with its own tools and no leave to change anything: the CLI itself
-# refuses a write or a command, so nothing has to be asked.
+# switched off, so KOLONİ declines each patch it asks about (`CodexSessionClient`); agy's own tools
+# cannot either, so KOLONİ's hook refuses each (`AgySessionClient`).
+# Native is a CLI with its own tools in the project, KOLONİ told or asked before they act.
+# Reads is agy with its own tools and no leave to change anything: the CLI itself refuses a write or
+# a command, so nothing has to be asked. Kept for the providers saved so, and as agy's talker; a new
+# one is a session or Native.
 MODES = {
     "claude_cli": ("session", "step", "native"),
     # (0.1.10: Codex step by step is cut; a row saved so runs as a session, `mode_of`.)
     "codex_cli": ("session", "native"),
     "copilot_cli": ("session", "native"),
-    "agy_cli": ("reads", "native"),
+    "agy_cli": ("reads", "session", "native"),
 }
 # The way a new provider starts where it is not the kind's default (0.2.1): that default stays
 # what a saved row naming none, or one its kind no longer has, runs as (`mode_of`).
-NEW_MODES = {"claude_cli": "native", "codex_cli": "native"}
+NEW_MODES = {"claude_cli": "native", "codex_cli": "native", "agy_cli": "session"}
 # What each kind may be told about its model server, with the value when nothing is said.
 COPILOT_TYPES = ("openai", "anthropic")
 MAX_TOKENS = 2_000_000
@@ -141,7 +144,11 @@ def per_token(provider: Provider) -> bool:
 NOT_WATCHED: dict[tuple[str, str], tuple[str, ...]] = {
     ("claude_cli", "native"): (),
     ("copilot_cli", "native"): (),
-    ("agy_cli", "native"): (),
+    # (Each tool of its own its hook tells of, 1.6.2; what it starts of its own was not measured.)
+    ("agy_cli", "native"): (
+        "what a sub-agent or a browser of its own does: not measured, so KOLONİ may see only that "
+        "agy started it",
+    ),
     ("codex_cli", "native"): (
         # (`codex_own`: at Full auto it asks KOLONİ nothing. At Full access and read-only it asks
         # at "untrusted": 0.172.0 before reads of readme.txt and .env, measured 27 Nov 2026.)
@@ -1019,13 +1026,12 @@ class Providers:
         if mode is None:
             raise OwnStop(f"unknown kind of provider: {provider.kind}")
         if provider.kind == "agy_cli":
-            return AgyClient(
-                provider.executable,
-                model_id,
-                timeout=settings.model_first_token_seconds,
-                reads=mode != "native",
-                homes=settings.runtime_root / "agy-home",
-            )
+            homes = settings.runtime_root / "agy-home"
+            seconds = settings.model_first_token_seconds
+            if mode == "session":
+                return AgySessionClient(provider.executable, model_id, seconds, homes=homes)
+            reads = mode != "native"
+            return AgyClient(provider.executable, model_id, seconds, reads=reads, homes=homes)
         if provider.kind == "copilot_cli":
             build = CopilotNativeClient if provider.mode == "native" else CopilotSessionClient
             # The tier comes only from the model's row, checked when it was
