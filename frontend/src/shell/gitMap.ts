@@ -1,3 +1,4 @@
+import { titleOf } from '../agents/agentStatus'
 import type { GitStatus } from '../api/types'
 import { since } from '../board/columns'
 import { copyFiles, copyLine, copyStands } from '../changes/copies'
@@ -55,7 +56,7 @@ export function team(state: ConvState | null, branch: string): string | null {
   for (const a of state.agents) if (a.parent_agent_id && crew.has(a.parent_agent_id)) crew.add(a.id)
   return state.agents
     .filter(a => crew.has(a.id))
-    .map(a => a.name || a.role_name)
+    .map(a => titleOf(a.name || a.role_name))
     .join(', ')
 }
 
@@ -79,7 +80,7 @@ function copyRows(git: GitStatus, state: ConvState): Row[] {
   const trunk = git.branch || 'the project'
   const rows: Row[] = []
   for (const agent of state.agents) {
-    const [key, what, stands] = [agent.id, agent.name || agent.role_name, copyStands(state, agent)]
+    const [key, what, stands] = [agent.id, titleOf(agent.name || agent.role_name), copyStands(state, agent)]
     const where = copyLine(state, agent) ?? 'works in its own copy'
     if (stands === 'waits')
       rows.push({
@@ -133,7 +134,7 @@ function branchRows(git: GitStatus, state: ConvState | null): Row[] {
     // and is not handed to the system to open; and "joined" has no date (git keeps none of a merge that moved no
     // commit). Add an Open that the server checks, and the merge's date from its commit, if missed.
     const what = report
-      ? `${report.agent} said it made the branch ${b.name}`
+      ? `${titleOf(report.agent)} said it made the branch ${b.name}`
       : `${b.remote ? 'Remote branch' : 'Branch'} ${b.name}${crew ? ` · agents ${crew}` : ''}`
     if (b.joined)
       return {
@@ -146,7 +147,7 @@ function branchRows(git: GitStatus, state: ConvState | null): Row[] {
         branch: b,
       }
     const goes = report?.merge_into
-      ? `said by ${report.agent}: goes into ${report.merge_into}`
+      ? `said by ${titleOf(report.agent)}: goes into ${report.merge_into}`
       : 'nobody said where it goes'
     const small = line(
       b.worktree && `in its own folder ${b.worktree}`,
@@ -179,7 +180,7 @@ export function gitRows(git: GitStatus, state: ConvState | null): Row[] {
     .map((r): Row => ({
       key: `r:${r.branch ?? ''}:${r.worktree ?? ''}`,
       section: 'said',
-      what: `${r.agent} said it made ${r.branch ? `the branch ${r.branch}` : `a worktree at ${r.worktree}`}`,
+      what: `${titleOf(r.agent)} said it made ${r.branch ? `the branch ${r.branch}` : `a worktree at ${r.worktree}`}`,
       state: 'not seen in git',
       tone: 'wait',
       small: r.why ?? '',

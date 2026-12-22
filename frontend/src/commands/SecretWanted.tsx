@@ -1,3 +1,4 @@
+import { titleOf } from '../agents/agentStatus'
 import { Key, X } from '@phosphor-icons/react'
 import { useRef, useState } from 'react'
 import { api, errorText } from '../api/client'
@@ -39,7 +40,7 @@ export function SecretWanted({ call, who }: { call: ToolCall; who: string }) {
     <div className="cmd-approval">
       <div className="kicker cmd-approval-kicker">Give a secret to its commands?</div>
       <div className="cmd-approval-where">
-        {who} asks for <span className="mono">{String(name)}</span>
+        {titleOf(who)} asks for <span className="mono">{String(name)}</span>
       </div>
       {typeof why === 'string' && <div className="cmd-approval-where">“{why}”</div>}
       {/* shortcut: no <form>, so nothing is submitted for a browser to offer to save; Chrome may still offer it - a text field drawn as dots (-webkit-text-security) if that is seen. */}

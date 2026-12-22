@@ -1,3 +1,4 @@
+import { titleOf } from '../agents/agentStatus'
 import { useState } from 'react'
 import { api, errorText } from '../api/client'
 import type { Storage } from '../api/types'
@@ -44,7 +45,7 @@ export function KeptCopies({ storage, onChanged }: { storage: Storage; onChanged
       <ul>
         {kept.map(one => (
           <li key={one.merge_id}>
-            {one.title} - {one.agent}, kept {when(one.kept_at)}{' '}
+            {one.title} - {titleOf(one.agent)}, kept {when(one.kept_at)}{' '}
             <button type="button" className="btn" onClick={() => discard(one.merge_id, one.title, one.agent)}>
               Discard
             </button>

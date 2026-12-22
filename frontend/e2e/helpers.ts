@@ -442,7 +442,7 @@ export async function story(page: Page, name: string) {
 /** On the Agents page (slice 63b): a role's card, or the Lead's strip. */
 export const roleRow = (page: Page, name: string) =>
   name === 'Lead'
-    ? page.getByRole('button', { name: 'Open the Lead' })
+    ? page.getByRole('button', { name: 'Open the Orchestrator' })
     : page
         .getByRole('region', { name: 'Roles', exact: true })
         .getByRole('button', { name: new RegExp(`^${name}`) })
@@ -454,7 +454,7 @@ export const roleRow = (page: Page, name: string) =>
  */
 export async function editRole(page: Page, name: string, part: 'tiers' | 'Instructions' | 'Tools') {
   await roleRow(page, name).click()
-  const panel = page.getByRole('complementary', { name: `Role ${name}` })
+  const panel = page.getByRole('complementary', { name: `Role ${name === 'Lead' ? 'Orchestrator' : name}` })
   if (part === 'tiers') return panel.getByRole('button', { name: 'Edit model' }).click()
   await panel.getByRole('tab', { name: part }).click()
   // (Slice 81d: its tools are the tab's own tiles; K-skill-uyum: its skills too.)

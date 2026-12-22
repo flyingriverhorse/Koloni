@@ -1,3 +1,4 @@
+import { titleOf } from './agents/agentStatus'
 import { type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { api, download, keyRefused } from './api/client'
 import { useLooking } from './api/looking'
@@ -1089,7 +1090,7 @@ export function App() {
           show('canvas')
         },
       })),
-      ...roles.map(role => ({ kind: 'Role', name: role.name, go: () => go('agents', role.id) })),
+      ...roles.map(role => ({ kind: 'Role', name: titleOf(role.name), go: () => go('agents', role.id) })),
       ...providers.map(provider => ({ kind: 'Model', name: provider.name, go: () => go('models', provider.id) })),
       ...mcpServers.map(server => ({ kind: 'Tool server', name: server.name, go: () => go('tools', server.id) })),
       ...settingsPlaces(!!project).map(({ place, name, also }) => ({

@@ -128,7 +128,7 @@ test('a native CLI’s context is what it says itself, live and after: never its
 })
 
 // A CLI lead KOLONİ compacts (it starts each turn anew), and one that goes on in its session (compacts itself).
-test('a CLI lead’s context opens with Compact now where KOLONİ compacts it, “compacts itself” where its session goes on', async () => {
+test('a CLI lead has a note and no Compact now: KOLONİ summarises it, or “compacts itself” where its session goes on', async () => {
   const lead = (compacts_itself: boolean) =>
     convState({
       runs: [run('r', 'completed')],
@@ -137,7 +137,8 @@ test('a CLI lead’s context opens with Compact now where KOLONİ compacts it, �
   const { unmount } = render(<RunStatus conv={lead(false)} connection="open" />)
   await userEvent.click(screen.getByRole('button', { name: 'context –' }))
   const anew = screen.getByRole('dialog', { name: 'Each agent’s context' })
-  expect(within(anew).getByRole('button', { name: 'Compact now' })).toBeInTheDocument()
+  expect(within(anew).getByText('KOLONİ summarises a very long chat where its window is known')).toBeInTheDocument()
+  expect(within(anew).queryByRole('button', { name: 'Compact now' })).toBeNull()
   expect(within(anew).queryByText('compacts itself')).toBeNull()
   unmount()
   render(<RunStatus conv={lead(true)} connection="open" />)
@@ -185,7 +186,7 @@ describe('the context in the top bar opens each agent’s', () => {
   const open = async () => userEvent.click(screen.getByRole('button', { name: 'context 62%' }))
   const row = (name: string) => screen.getByText(name).closest('li') as HTMLElement
 
-  test('each agent with its % and in / window, unknown as “–”; a CLI compacts itself; Compact now only on a finished lead KOLONİ runs', async () => {
+  test('each agent with its % and in / window, unknown as “–”; a CLI compacts itself; Compact now only on a finished Orchestrator on an API model', async () => {
     const asked = vi.fn(
       async () => new Response(JSON.stringify(agent('r', 'completed', { summarised: 2 })), { status: 200 }),
     )
@@ -194,14 +195,16 @@ describe('the context in the top bar opens each agent’s', () => {
     await open()
     const panel = screen.getByRole('dialog', { name: 'Each agent’s context' })
     expect(panel).toHaveFocus()
-    expect(row('Lead')).toHaveTextContent('62%620 / 1,000')
+    expect(row('Orchestrator')).toHaveTextContent('62%620 / 1,000')
+    expect(within(panel).queryByText('Lead')).toBeNull()
+    expect(within(row('Orchestrator')).getByRole('button', { name: 'Compact now' })).toBeInTheDocument()
     // The window not known: no % made up.
     expect(row('Coder')).toHaveTextContent('–4,000 / –')
     expect(row('Claude')).toHaveTextContent('–– / –')
     expect(within(row('Claude')).getByText('compacts itself')).toBeInTheDocument()
     expect(within(panel).getAllByRole('listitem')).toHaveLength(3)
     expect(within(panel).getAllByRole('button', { name: 'Compact now' })).toHaveLength(1)
-    await userEvent.click(within(row('Lead')).getByRole('button', { name: 'Compact now' }))
+    await userEvent.click(within(row('Orchestrator')).getByRole('button', { name: 'Compact now' }))
     expect(asked).toHaveBeenCalledWith('/api/agents/r/compact', expect.objectContaining({ method: 'POST' }))
     expect(await within(panel).findByText('Compacted: 2 messages more summarised.')).toHaveAttribute('role', 'status')
   })
@@ -211,11 +214,11 @@ describe('the context in the top bar opens each agent’s', () => {
     vi.stubGlobal('fetch', asked)
     render(<RunStatus conv={team('running')} connection="open" />)
     await open()
-    const button = within(row('Lead')).getByRole('button', { name: 'Compact now' })
+    const button = within(row('Orchestrator')).getByRole('button', { name: 'Compact now' })
     expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toHaveAccessibleDescription(/It is at work: it is compacted at its next step/)
     await userEvent.click(button)
-    expect(within(row('Lead')).getByRole('status')).toHaveTextContent(/Compact it once its work is over/)
+    expect(within(row('Orchestrator')).getByRole('status')).toHaveTextContent(/Compact it once its work is over/)
     // (Compact's own request only: files share their modules, `isolate: false` - on CI another file's timer fetched
     // here once, a DELETE of /api/attachments/long.)
     expect(asked.mock.calls.filter(([url]) => String(url).endsWith('/compact'))).toEqual([])

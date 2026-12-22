@@ -1,3 +1,4 @@
+import { titleOf } from './agentStatus'
 import { type LoadModels } from '../models/ModelNameInput'
 import { FillTiers } from '../models/FillTiers'
 import { type LoadFacts } from '../models/levels'
@@ -180,7 +181,7 @@ function LeadStrip({
         id={openerId(lead.id)}
         type="button"
         className="btn btn-small"
-        aria-label="Open the Lead"
+        aria-label="Open the Orchestrator"
         aria-current={chosen || undefined}
         onClick={onOpen}
       >
@@ -461,7 +462,7 @@ export function AgentsPage({
               <option value="">Pick a role…</option>
               {library.map(role => (
                 <option key={role.id} value={role.id}>
-                  {role.name}
+                  {titleOf(role.name)}
                 </option>
               ))}
             </select>

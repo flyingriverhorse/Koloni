@@ -122,25 +122,25 @@ did not say its size, the next answer starts a new
 session sent the chat as KOLONİ keeps it, which KOLONİ summarises - and the agent's record says so. How full Copilot, Codex or Claude Code says its context is shows in the top bar and the agent's details, while it
 works and after ([What each CLI says](../money/usage.md#what-each-cli-says)); that figure is of the CLI's own window,
 not of the 100,000 tokens above. Every other
-CLI lead starts each answer anew and is sent the whole chat. KOLONİ compacts that, as it does for an API model, past
+CLI Orchestrator starts each answer anew and is sent the whole chat. KOLONİ compacts that, as it does for an API model, past
 **Summarise a long context at (%)** of the window set on its role, or with none set there, of the window the
-catalogue has for its model (Claude Code's, Codex's and Copilot's models; none for agy's, where only
-**Compact now** compacts it). Against a catalogued window this is seldom reached: what is measured is the chat
+catalogue has for its model (Claude Code's, Codex's and Copilot's models; none for agy's, where it is summarised
+only against a window set on its role; **New topic** starts without it). Against a catalogued window this is seldom reached: what is measured is the chat
 KOLONİ sends, with its older tool outputs already left out past about 240,000 characters, so only a chat whose own
 words are very long gets there; what the CLI reads by itself during an answer is not counted. To have it summarised
 sooner, set a smaller window on its role. A CLI run **One run per model step** is never compacted: each step is
 sent a trimmed history.
 
-When the context of a lead on a CLI fills during an answer in a chat you are in and it was working alone, KOLONİ
+When the context of an Orchestrator on a CLI fills during an answer in a chat you are in and it was working alone, KOLONİ
 summarises its earlier work and starts the answer again from the summary by itself, once, with a line in the chat
 saying so; **Stop** stops that too, and what the summary costs counts in the answer (the CLI's refused start reports
-no tokens). If its context fills again, the answer fails and says so: use **Compact now** or set a smaller context
+no tokens). If its context fills again, the answer fails and says so: start a **New topic** or set a smaller context
 window on the role. Where nothing of its earlier work is left to summarise - a single message larger than its
 model takes, say - nothing is started again, and the failure says that after the CLI's own line: send a shorter
-message, or use a model with a larger context window. Where the lead had opened sub-agents, the answer is not started
+message, or use a model with a larger context window. Where the Orchestrator had opened sub-agents, the answer is not started
 again: KOLONİ summarises its earlier work after it and the failure says so - send your message again and it goes
 on from the summary. A plan's answer and a To-do task's are neither started again nor
-summarised this way. (A lead on an API model is summarised and asked once more inside its step, as before.)
+summarised this way. (An Orchestrator on an API model is summarised and asked once more inside its step, as before.)
 
 KOLONİ knows such a refusal only by the CLI's own error, never by words its model may have written. GitHub Copilot
 CLI's wordings are known: one seen in a live refusal ("Request exceeds the model's prompt budget …", CLI 1.0.107),
@@ -151,10 +151,10 @@ the default context tier as 272,000 tokens of prompt; KOLONİ's catalogue has a 
 start, where its role sets none, and it is what the agent's context is measured against; a kept session is
 held to 100,000 whatever the role's window. Run as a session, set the role's window to what your tier takes. Claude Code reports a
 failed request in a text that can be its model's words, so its is not recognised yet, and the other CLIs' own
-wordings are not known. Where the failure says nothing of a summary, use **Compact now** and send the message
+wordings are not known. Where the failure says nothing of a summary, start a **New topic** and send the message
 again.
 
-**Compact now** is in the top bar's **context** button (see
+For an Orchestrator on an API model, **Compact now** is in the top bar's **context** button (see
 [Chat and canvas](../use/chat-and-canvas.md#the-context-button)).
 
 ## Qoder is no longer supported
