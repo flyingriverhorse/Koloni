@@ -57,7 +57,9 @@ def session_app(settings_env, tmp_path):
         client = TestClient(app, base_url="http://127.0.0.1:8790")
         client.__enter__()
         opened.append(client)
-        provider = client.post("/api/providers", json={"name": "Session", "kind": "claude_cli"})
+        provider = client.post(
+            "/api/providers", json={"name": "Session", "kind": "claude_cli", "mode": "session"}
+        )
         assert provider.status_code == 201, provider.text
         return client, provider.json(), default
 
@@ -550,10 +552,10 @@ def test_each_kind_runs_the_way_it_safely_can(client):
         return client.post("/api/providers", json=body)
 
     claude = add(name="Claude", kind="claude_cli").json()
-    assert claude["mode"] == "session"  # the default for Claude Code
+    assert claude["mode"] == "native"  # the default for a new Claude Code (0.2.1)
     assert add(name="Claude steps", kind="claude_cli", mode="step").json()["mode"] == "step"
     assert add(name="Qoder", kind="qoder_cli").status_code == 422  # (0.1.8: no longer run)
-    assert add(name="Codex", kind="codex_cli").json()["mode"] == "session"
+    assert add(name="Codex", kind="codex_cli").json()["mode"] == "native"
 
     # On a model server of the user's too (0.1.10: Codex step by step is cut, and refused).
     def local(**body):  # (an address is set from the app's own page only)
@@ -606,7 +608,7 @@ def test_qoder_is_not_offered_on_the_first_start_though_installed(settings_env, 
         listed = [(p["name"], p["kind"], p["mode"]) for p in client.get("/api/providers").json()]
     assert listed == [
         ("Local", "openai_compat", None),
-        ("Claude Code", "claude_cli", "session"),
+        ("Claude Code", "claude_cli", "native"),
     ]
 
 

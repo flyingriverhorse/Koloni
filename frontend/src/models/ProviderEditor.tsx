@@ -2,7 +2,7 @@ import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, u
 import { errorText } from '../api/client'
 import type { Availability, Provider, ProviderTest, Suggestion, Usage } from '../api/types'
 import { paidOf } from './cards'
-import { Choices, kindsShown, useExperimentalClis } from './experimental'
+import { Choices, isExperimental } from './experimental'
 import { LimitsTab } from './LimitsTab'
 import { LocalServerTab } from './LocalServerTab'
 import { useModelFacts } from './levels'
@@ -17,6 +17,7 @@ import {
   type Props,
   type ProviderChange,
   type ProviderKind,
+  newWay,
   signInOf,
 } from './ModelsPage'
 import {
@@ -29,7 +30,6 @@ import {
   ServiceFields,
   TestResult,
 } from './ProviderConnection'
-import { ProviderLevel } from './ProviderLevel'
 import { MAX_MODELS, ProviderModels } from './ProviderModels'
 import { KeepFresh } from './RunIt'
 
@@ -139,8 +139,10 @@ const reportedOf = (tested: ProviderTest | null) =>
   tested?.ok && tested.reply != null && tested.model_id && !/ default$/.test(tested.model_id) ? tested.model_id : null
 
 /** The ways a kind can be run, and the one it runs in. */
-function runsOf(kind: ProviderKind, mode: Mode | null) {
+function runsOf(kind: ProviderKind, mode: Mode | null, saved: boolean, server: string) {
   const modes = MODES[kind] ?? []
+  // A provider not added yet starts as `newWay` says, one saved with no way it can run in at the first.
+  mode ??= saved ? null : newWay(kind, !!server.trim())
   // A kind runs in its default way unless another of its ways was chosen (a Codex saved step by step: a session).
   const runs = mode && modes.includes(mode) ? mode : (modes[0] ?? null)
   return { modes, runs }
@@ -175,9 +177,6 @@ export function ProviderEditor({
   const start = startOf(provider)
   const [name, setName] = useState(start.name)
   const [kind, setKind] = useState<ProviderKind>(start.kind)
-  // agy, and Native, are offered only with experimental features shown (or where in use).
-  const experimental = useExperimentalClis()
-  const [usualKinds, experimentalKinds] = kindsShown(KINDS, kind, experimental)
   const [address, setAddress] = useState(start.address)
   const [key, setKey] = useState('')
   const [model, setModel] = useState(start.model)
@@ -391,7 +390,7 @@ export function ProviderEditor({
   const reported = reportedOf(tested)
   const canAdd = reported !== null && !listed.some(m => m.name === reported) && rows.length < MAX_MODELS
   const cli = isCli(kind)
-  const { modes, runs } = runsOf(kind, mode)
+  const { modes, runs } = runsOf(kind, mode, !!provider, address)
   /** Claude Code's own setup and whose sign-in a CLI runs on, and the options that say them where they are not what is saved. */
   const signOf = () => {
     const claudeNative = kind === 'claude_cli' && runs === 'native'
@@ -539,7 +538,7 @@ export function ProviderEditor({
           disabled={provider !== null}
           onChange={e => setKind(e.target.value as ProviderKind)}
         >
-          <Choices usual={usualKinds} experimental={experimentalKinds} />
+          <Choices options={KINDS} apart={isExperimental} />
         </select>
       </div>
       {cli ? (
@@ -551,6 +550,7 @@ export function ProviderEditor({
           modes={modes}
           runs={runs}
           setMode={setMode}
+          onSave={onSave}
           signs={signs}
           signIn={signIn}
           setSignIn={setSignIn}
@@ -561,7 +561,6 @@ export function ProviderEditor({
           ownServer={ownServer}
           copilot={copilot}
           agy={agy}
-          experimental={experimental}
           apiKey={key}
           setKey={setKey}
           address={address}
@@ -612,7 +611,6 @@ export function ProviderEditor({
         most={most}
         onThisMachine={onThisMachine}
       />
-      {provider && <ProviderLevel provider={provider} onSave={onSave} />}
       {/* What agents are told of the provider as a whole, beside its models. */}
       <ProviderGuide
         rows={rows}

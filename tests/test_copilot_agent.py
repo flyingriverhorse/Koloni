@@ -316,7 +316,7 @@ def test_the_model_claude_code_reports_is_the_one_on_record(
     app = create_app(load_settings(settings_env), model=ScriptedModel([]), clients={"Session": cli})
     with TestClient(app, base_url="http://127.0.0.1:8790", headers=PAGE) as client:
         provider = client.post(
-            "/api/providers", json={"name": "Session", "kind": "claude_cli"}
+            "/api/providers", json={"name": "Session", "kind": "claude_cli", "mode": "session"}
         ).json()
         cid, run_id = start(client, project_dir, provider)
         snap = wait_run(client, cid, run_id)

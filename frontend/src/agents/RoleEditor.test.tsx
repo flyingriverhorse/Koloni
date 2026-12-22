@@ -934,7 +934,7 @@ test('89g: a role may also run inside a Claude Code Lead - off until ticked, and
   // It depends on the agent that opens it running in Claude Code or Copilot, not on the role's own provider.
   expect(
     screen.getByText(
-      'Only when the agent opening it runs in Claude Code or GitHub Copilot CLI, Native - experimental: Show experimental features in Settings › How agents work, under More.',
+      'Only when the agent opening it runs in Claude Code or GitHub Copilot CLI, Native (GitHub Copilot CLI’s is experimental).',
     ),
   ).toBeInTheDocument()
   expect(screen.getByText(/the instructions hold any of % & \| < > !/)).toHaveTextContent(

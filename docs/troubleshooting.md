@@ -102,6 +102,13 @@ and where the backup is.
   not, so nothing ran. Open the provider and set **How it runs** to **One session per agent, with KOLONİ's tools**. See
   [Set up a CLI](models/setup-cli.md#how-it-runs).
 
+**"Claude Code's own check is not available here: …"** or **"Codex could not be started on its own sandbox and review here: …"**
+: The provider runs **Native**, as a new Claude Code or Codex one does, and this account, CLI version or model
+  server does not have the CLI's own check (Claude Code's auto mode, Codex's sandbox and review), so nothing
+  ran. On the Models page open the provider, **Connection**, set **How it runs** to **One session per agent,
+  with KOLONİ's tools** and **Save**: KOLONİ's judge looks then. Or use Full access in that chat. See
+  [Set up a CLI](models/setup-cli.md#how-it-runs).
+
 **Tokens show as "–" or "unknown" for a CLI**
 : KOLONİ counts only what a CLI reports, and estimates none: where it said none (a run stopped before
   it did; Copilot on a model server of your own is not measured) the Usage page shows "–" and the

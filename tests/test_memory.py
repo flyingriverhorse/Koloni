@@ -110,7 +110,7 @@ def cli_app(settings_env, tmp_path):
         client = TestClient(app, base_url="http://127.0.0.1:8790")
         client.__enter__()
         opened.append(client)
-        body = {"name": kind, "kind": "claude_cli"}
+        body = {"name": kind, "kind": "claude_cli", "mode": "session"}
         if kind != "session":
             body = {"name": kind, "kind": "codex_cli", "mode": "native"}
         provider = client.post("/api/providers", json=body)

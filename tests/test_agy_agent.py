@@ -2042,8 +2042,7 @@ def test_agy_runs_reading_unless_native_is_chosen(client):
 
 
 def test_agy_found_on_the_first_start_is_not_offered(settings_env, tmp_path):
-    # (0.1.8: experimental, offered only with Show experimental CLIs on - and Google's terms
-    # forbid using it through another app.)
+    # (0.1.8: experimental - and Google's terms forbid using it through another app.)
     settings_env["KOLONI_DETECT_CLI"] = "1"
     found = {"agy": str(tmp_path / "agy.cmd"), "claude": str(tmp_path / "claude.cmd")}
     app = create_app(load_settings(settings_env), model=ScriptedModel([]), which=found.get)

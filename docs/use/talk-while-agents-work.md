@@ -172,7 +172,7 @@ Claude Code session does:
   A card a woken answer was waiting on when KOLONİ closed is closed with it - nothing of it runs by itself: ask for it
   again in your next message.
 - <a id="a-cli-as-the-orchestrator"></a>**A CLI as the Orchestrator.** With Claude Code, Codex or Copilot as the Orchestrator, in any mode (one
-  session per agent, the default; Claude Code step by step; Native), the answer ends too, the agent works
+  session per agent; Claude Code step by step; Native), the answer ends too, the agent works
   on, and its report wakes an answer - handed to it framed, as data, in KOLONİ's conversation, never as a
   line of yours. On your own sign-in (**Sign-in: My own**, the default) the woken answer starts anew and is
   sent the chat, as your next message would be: KOLONİ starts Claude Code so that it keeps no session

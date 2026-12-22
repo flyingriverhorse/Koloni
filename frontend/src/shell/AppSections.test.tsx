@@ -179,7 +179,7 @@ test('the sections say they are every chat’s; a plain chat lists no slash comm
   // (its More: the four rows that were The app's Agents' - and no slash commands, with no folder to keep them for;
   // Check by kind of work is gone with Checked)
   expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
-    'More · 5 settings, all at their defaults',
+    'More · 4 settings, all at their defaults',
   )
   expect(screen.queryByRole('heading', { name: 'Slash commands' })).toBeNull()
   await choose(/^When you’re asked/)
@@ -189,7 +189,7 @@ test('the sections say they are every chat’s; a plain chat lists no slash comm
   vi.spyOn(api, 'get').mockResolvedValue([] as never)
   renderApp(vi.fn())
   await userEvent.click(screen.getByRole('button', { name: /^How agents work/ }))
-  expect(screen.getByRole('button', { name: /^More · 6 settings/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^More · 5 settings/ })).toBeInTheDocument()
 })
 
 test('a field of the sections that were This project’s, changed elsewhere, shows its new value unless typed in: a Save never sends an old one back', async () => {

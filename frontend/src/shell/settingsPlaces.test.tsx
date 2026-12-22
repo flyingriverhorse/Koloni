@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { act } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
-import type { Project } from '../api/types'
+import type { Project, Provider } from '../api/types'
 import { useSettings } from '../state/settings'
 import { useApp } from '../state/store'
 import { appSettings, convState } from '../test-fixtures'
@@ -46,16 +46,15 @@ beforeEach(() => {
       '/folders': { never: [] },
       '/storage': { db_mb: 1, backups_mb: 1, copies_mb: 1, logs_mb: 1 },
       '/preferences/from-words': { mode: 'add' },
-      // (experimental features shown: Let agy search too is offered, and walked)
-      '/experimental-clis': { show: true },
     }
     return (read[path] ??
       (path.endsWith('/others-instructions') ? { paths: [], more: 0, partial: false } : [])) as never
   })
-  useApp.setState({ conv: convState(), projects: [project, other], settingsAsked: null })
+  const agy = { id: 'a', name: 'agy', kind: 'agy_cli', default_model: 'gemini', models: [] } as unknown as Provider
+  useApp.setState({ conv: convState(), projects: [project, other], providers: [agy], settingsAsked: null })
 })
 afterEach(() => {
-  useApp.setState({ conv: null, projects: [], settingsAsked: null })
+  useApp.setState({ conv: null, projects: [], providers: [], settingsAsked: null })
   vi.restoreAllMocks()
 })
 
@@ -144,7 +143,6 @@ const WHERE: [string | RegExp, string][] = [
   ['Summarise a long context at (%)', 'How agents work'], // under More; # The app › Agents
   ['Advisor model', 'How agents work'], // under More; # The app › Agents
   ['New preferences from your words', 'How agents work'], // under More; # The app › Agents
-  [/^Show experimental features/, 'How agents work'], // under More; # The app › Agents
   ['Name', 'How agents work'], // # Slash commands, under More
   [/^Full auto’s judge/, 'When you’re asked'],
   ['Judge model', 'When you’re asked'], // # The app › Agents
@@ -166,7 +164,7 @@ const WHERE: [string | RegExp, string][] = [
   ['A background agent runs at most (hours)', 'Limits and money'], // under More limits; # The app › Agents
   ['Search address (SearXNG)', 'Memory and web'],
   ['Otherwise search with', 'Memory and web'],
-  [/^Let agy search too/, 'Memory and web'], // (with experimental features shown)
+  [/^Let agy search too/, 'Memory and web'], // (with an agy provider)
   ['Knowledge reads at most (files)', 'Memory and web'], // under More; # The app › Agents
   ['Knowledge reads at most (MB)', 'Memory and web'], // under More; # The app › Agents
   [/^Show a desktop notification/, 'Notifications'],

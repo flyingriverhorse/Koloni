@@ -100,7 +100,9 @@ def builder_and_docs(settings_env, project_dir, lead_steps):
     try:
         with TestClient(app, base_url="http://127.0.0.1:8790") as client:
             client.headers["Origin"] = OWN["Origin"]
-            session = client.post("/api/providers", json={"name": "Session", "kind": "claude_cli"})
+            session = client.post(
+                "/api/providers", json={"name": "Session", "kind": "claude_cli", "mode": "session"}
+            )
             assert session.status_code == 201, session.text
             builder_on(client, session.json()["id"])
             cid, run_id = begin(client, project_dir, mode="full_auto")
@@ -186,7 +188,9 @@ def lead_stopped_on_its_branch(settings_env, project_dir, monkeypatch):
     try:
         with TestClient(app, base_url="http://127.0.0.1:8790") as client:
             client.headers["Origin"] = OWN["Origin"]
-            session = client.post("/api/providers", json={"name": "Session", "kind": "claude_cli"})
+            session = client.post(
+                "/api/providers", json={"name": "Session", "kind": "claude_cli", "mode": "session"}
+            )
             builder_on(client, session.json()["id"])
             cid, run_id = begin(client, project_dir, mode="full_auto")
             built.wait_partial()

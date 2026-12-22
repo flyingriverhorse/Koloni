@@ -24,7 +24,6 @@ export const APP_ROWS: Record<string, unknown> = {
   '/advisor/asks': { asks_most: 3 },
   '/unattended': { stuck_minutes: 30, turn_hours: 8 },
   '/knowledge-limits': { max_files: 50000, max_mb: 300 },
-  '/experimental-clis': { show: false },
   '/preferences/from-words': { mode: 'add' },
 }
 
