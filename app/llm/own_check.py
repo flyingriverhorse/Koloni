@@ -3,9 +3,15 @@
 at Full access. KOLONİ's PreToolUse hook records each tool and says "deny" for what KOLONİ's code
 limits keep, else nothing - an "allow" would skip its own check (measured on 2.1.353)."""
 
+import contextlib
+from collections.abc import Awaitable, Callable
+
 from app.levels import FULL_ACCESS
 
 OWN_CHECK, NO_CHECK = "auto", "bypassPermissions"
+# The modes no wider than its own check: a hook that names any other, below Full access, names one
+# in which its tool would run with no look (`acceptEdits`, `bypassPermissions`, one not known).
+NO_WIDER = (OWN_CHECK, "default", "plan", "dontAsk")
 # Why its turn is stopped where its init says it runs in another mode than asked.
 NOT_IN_MODE = {
     OWN_CHECK: "Claude Code's own check is not available here: run it as a session (KOLONİ's "
@@ -17,6 +23,11 @@ NOT_IN_MODE = {
 FULL_ACCESS_OVER = (
     "not run: the answer you were started in at Full access is over, and your own check could not "
     "be turned on. Do no more here: say what is done and what is left"
+)
+# ...of one that came as its own check was being turned on (it may not look at that one)...
+ASK_AGAIN = (
+    "not run: the answer you were started in at Full access is over, and your own check was turned "
+    "on just now. Ask for this step once more: your check decides on it then"
 )
 # ...and of one its own check would ask a person about (`can_use_tool`).
 ASKED_NOBODY = (
@@ -34,6 +45,7 @@ FOLDERS = (
 # Why a row was not run (after "Not run: ").
 REFUSED = "refused by Claude Code's own check: {why}"
 NOT_TURNED_ON = "its Full access was over, and its own check could not be turned on"
+TURNED_ON = "its Full access was over: its own check was turned on, and it was told to ask again"
 
 
 def mode_of(level: str | None) -> str:
@@ -64,3 +76,49 @@ def refused(use_id: object, tool: object, given: object, *whys: object, said: st
         "arguments": given if isinstance(given, dict) else {},
         "why": said or REFUSED.format(why=why),
     }
+
+
+class Running:
+    """The mode a run of it works in (`ClaudeNativeClient._control`): what it was started in, or
+    KOLONİ turned on since; `other`: it says it works in another, and is stopped."""
+
+    def __init__(self, argv: list[str]) -> None:
+        self.mode = self.started = argv[argv.index("--permission-mode") + 1]
+        self.said = False  # its init said so
+        self.other = False
+
+    def heard(self, line: dict) -> bool:
+        """Whether a line of its may be read on: not an init that names another mode, nor a
+        request of its own before its init."""
+        init = line.get("subtype") == "init"
+        if init:
+            self.said = line.get("permissionMode") == self.mode
+        if not self.said and (init or line.get("type") == "control_request"):
+            self.other = True
+        return not self.other
+
+    async def refuses(
+        self, ask: Callable[[dict], Awaitable[dict]], was: str, says: object
+    ) -> tuple[str, str] | None:
+        """Why a tool KOLONİ's limits let by does not run below Full access - what it is told, what
+        its row says -, None where its own check looks at it. `was`: the mode as its hook came;
+        `says`: the mode the hook itself names. Started at Full access and that is over (its answer
+        ended, the chat lowered), its check is turned on (`ask`); one that names a wider mode with
+        no such turn is stopped (`other`), as one whose init does. Measured on 2.1.354: it takes
+        `set_permission_mode` at once, a hook already sent still says the mode before, the next one
+        the new; where it does not take it, each of its tools is refused.
+        shortcut: whether its check looks at the tool that waited is not measured: it is told to
+        ask again; let it by once that is."""
+        if self.mode != OWN_CHECK:
+            turned = {"subtype": "set_permission_mode", "mode": OWN_CHECK}
+            with contextlib.suppress(Exception):
+                if (await ask(turned)).get("subtype") == "success":
+                    self.mode = OWN_CHECK
+        if self.mode != OWN_CHECK:
+            return FULL_ACCESS_OVER, NOT_TURNED_ON
+        if says is None or says in NO_WIDER:
+            return None
+        if self.started != OWN_CHECK:  # (asked for as it was turned on - or it never was)
+            return (ASK_AGAIN, TURNED_ON) if was != OWN_CHECK else (FULL_ACCESS_OVER, NOT_TURNED_ON)
+        self.other = True
+        return NOT_IN_MODE[OWN_CHECK], NOT_IN_MODE[OWN_CHECK]

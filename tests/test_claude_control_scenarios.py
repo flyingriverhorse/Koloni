@@ -16,6 +16,7 @@ from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.llm.model_client import ModelUnavailable
 from app.llm.model_native import ClaudeNativeClient
 from tests.conftest import scaled
+from tests.keyed import OWN
 from tests.test_attachment_agents import FAKE_CLAUDE, answered, nothing, plan, record
 from tests.test_chat_flow import text
 from tests.test_claude_native import (
@@ -200,18 +201,24 @@ def test_its_monitor_tool_is_held_to_the_limits_as_a_command(
     assert [(c["command"], c["status"]) for c in snap["commands"]] == [(line, "refused")]
 
 
-def test_a_monitor_that_names_no_command_is_refused(
+@pytest.mark.parametrize("web", [True, False])
+def test_a_monitor_that_names_no_command_is_on_record_and_its_own_checks(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
+    web,
 ):
-    client, provider, _ = claude_app(
-        [{"tool": "Monitor", "input": {"ws": {"url": "wss://example.com"}}}, {"say": "done"}]
-    )
+    watch = {"tool": "Monitor", "input": {"ws": {"url": "wss://example.com"}}, "result": "open"}
+    client, provider, _ = claude_app([watch, {"say": "done"}])
+    if not web:
+        off = client.put("/api/builtin-tools/http_request", json={"on": False}, headers=OWN)
+        assert off.status_code == 200, off.text
     cid, run_id = start(client, project_dir, provider, "full_auto")
-    wait_run(client, cid, run_id)
-    (why,) = reasons(claude_app)
-    assert "names none" in why
+    snap = wait_run(client, cid, run_id)
+    assert hooked(claude_app) == [None if web else "deny"] and snap["commands"] == []
+    (row,) = snap["tool_calls"]
+    assert (row["name"], row["status"]) == ("claude__Monitor", "succeeded" if web else "denied")
+    assert row["result"] == "open" if web else "web access is off" in row["result"], row
 
 
 def test_its_tools_that_act_later_or_elsewhere_are_never_given(

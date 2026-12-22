@@ -24,7 +24,7 @@ skills its answer lists (none with --disable-slash-commands; KOLONİ's plugin's 
         its own check's reason, where the hook said nothing (`system/permission_denied`, then
         its failed result, as measured on 2.1.353). "unhooked": the hook is not asked (a
         tool it runs past it); "prompt": `can_use_tool` is sent after the hook's nothing; "no_id":
-        neither names the tool use; "cancel": seconds after `can_use_tool` it withdraws it
+        neither names the tool use; "says": the mode its hook names; "cancel": seconds after `can_use_tool` it withdraws it
         (control_cancel_request) and does not run the tool
     {"koloni": "spawn_agent", "args": {...}}   one of KOLONİ's own tools, over MCP ("parent",
         "agent_type": used in that sub-agent, where a hook's "ask" sends `can_use_tool`)
@@ -436,16 +436,17 @@ def control(request: dict, cancel: float | None = None) -> dict | None:
 
 
 def hooked(
-    name: str, given: dict, use_id: str | None, kind: str | None = None
+    name: str, given: dict, use_id: str | None, kind: str | None = None, says: str | None = None
 ) -> tuple[str | None, str | None]:
     """The hook's word on a tool: "allow", "deny" or none; and its reason. `kind`: the
-    sub-agent of its own (one of --agents) the tool is used in, as measured on 2.1.311."""
+    sub-agent of its own (one of --agents) the tool is used in, as measured on 2.1.311.
+    `says`: the mode it names ("" - none), else the one it runs in."""
     told = {
         "session_id": "fake-session",
         "transcript_path": "C:/Users/someone/.claude/x.jsonl",
         "cwd": str(cwd),
         "prompt_id": "fake-prompt",
-        "permission_mode": mode,
+        **({"permission_mode": mode if says is None else says} if says != "" else {}),
         "hook_event_name": "PreToolUse",
         "tool_name": name,
         "tool_input": given,
@@ -588,6 +589,7 @@ for number, action in enumerate(actions()):
                 given,
                 None if action.get("no_id") else use_id,
                 action.get("agent_type"),
+                action.get("says"),
             )
         )
         if decision == "deny":

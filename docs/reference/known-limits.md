@@ -86,9 +86,8 @@ messages.
   steers it, and gives every CLI the project's `AGENTS.md` (else `CLAUDE.md`). Put what matters there.
 - Claude Code run **Native** is on [its own check](../use/permissions.md#claude-codes-own-check): KOLONİ's judge does not
   look at its tools, and KOLONİ refuses only its own limits, read off a tool's words as for any command - a path a
-  script builds is not seen. Not measured yet: whether the mode it started in is kept in a session it goes on in (it is
-  looked at each time it starts), and whether it takes its check being turned on while it works (else its tools are
-  refused from then on). A file another agent is changing is refused to it at once, not waited for.
+  script builds is not seen. Not measured yet: whether the mode it started in is kept in a session it goes on in (KOLONİ
+  looks at it each time it starts and at each tool). A file another agent is changing is refused to it at once, not waited for.
 - Claude Code and agy run **Native** (and Copilot where it cannot sandbox its commands) have no
   sandbox of KOLONİ's: it can stop what they do only at their hook. For agy and Copilot, a write with their own file tools
   outside the project and the folders it also works in (or that you allowed) is asked about on a card at Full auto (in a working copy, refused: it may write only in the copy); one into a CLI's own folder (`.claude`, `.gemini`, `.codex` or `.copilot` in

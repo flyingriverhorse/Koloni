@@ -8,6 +8,7 @@ the user).
 
 import asyncio
 import contextlib
+import functools
 import hashlib
 import itertools
 import json
@@ -2891,8 +2892,7 @@ class ClaudeNativeClient(CodexNativeClient):
         own check decides (`_control_reply`) - an "allow" would skip it. A Claude Code that does not
         take the hook, or says it runs in another mode than asked, is stopped, never run without
         it; a tool it runs past the hook is on record as unasked."""
-        mode = argv[argv.index("--permission-mode") + 1]  # (as it runs: `checked`)
-        in_mode = False  # its init said so
+        running = own_check.Running(argv)
         # Where it was given KOLONİ's skills (`_skills_given`), its commands are on: those
         # skills, and the names of the user's own it must not have loaded (`own_names`).
         plugin = argv[argv.index("--plugin-dir") + 1] if "--plugin-dir" in argv else None
@@ -2932,7 +2932,6 @@ class ClaudeNativeClient(CodexNativeClient):
         own_word: tuple | None = None  # what its own word says a failure is (`own_error`)
         unhooked: str | None = None  # why it did not take the hook
         leaked: str | None = None  # the user's own plugins' commands it loaded
-        other_mode = False  # it runs in another mode than asked
         broke: BaseException | None = None  # what answering a request of its own ended in
         opened = False  # it took the hook and was given the prompt
         live = False  # its turn runs: a steer is read in it
@@ -3012,22 +3011,14 @@ class ClaudeNativeClient(CodexNativeClient):
                 deliveries.settle(sent, NOT_SENT)  # (its pipe is gone)
             return sent
 
-        async def checked() -> bool:
-            """Whether its own check looks at its tools: turned on where it was started at Full
-            access and that is over (its answer ended, the chat lowered).
-            shortcut: `set_permission_mode` as the Agent SDK sends it, not measured; where it does
-            not take it, each of its tools is refused (`own_check.FULL_ACCESS_OVER`)."""
-            nonlocal mode
-            if mode != own_check.OWN_CHECK:
-                number = f"mode_{next(measuring)}"
-                replies[number] = loop.create_future()
-                turned = {"subtype": "set_permission_mode", "mode": own_check.OWN_CHECK}
-                with contextlib.suppress(Exception):
-                    await send({"type": "control_request", "request_id": number, "request": turned})
-                    if (await asyncio.wait_for(replies[number], 10)).get("subtype") == "success":
-                        mode = own_check.OWN_CHECK
+        async def ask_it(request: dict) -> dict:
+            number = f"mode_{next(measuring)}"
+            replies[number] = loop.create_future()
+            try:
+                await send({"type": "control_request", "request_id": number, "request": request})
+                return await asyncio.wait_for(replies[number], 10)
+            finally:
                 replies.pop(number, None)
-            return mode == own_check.OWN_CHECK
 
         async def answer(number: object, request: dict) -> None:
             nonlocal heard, broke
@@ -3044,7 +3035,8 @@ class ClaudeNativeClient(CodexNativeClient):
                     roles_of,
                     asked,
                     report_schema,
-                    checked,
+                    running.mode,
+                    functools.partial(running.refuses, ask_it),
                 )
                 if reply is None:
                     with contextlib.suppress(BrokenPipeError, ConnectionResetError):
@@ -3070,6 +3062,8 @@ class ClaudeNativeClient(CodexNativeClient):
                             },
                         }
                     )
+                if running.other:
+                    end_now()
             except Exception as exc:  # a stop of KOLONİ's own, or a bug: its work ends here
                 broke = broke or exc
                 end_now()
@@ -3092,9 +3086,7 @@ class ClaudeNativeClient(CodexNativeClient):
                 late, \
                 measured, \
                 handed, \
-                session_id, \
-                in_mode, \
-                other_mode
+                session_id
             try:
                 async for raw in stdout:
                     heard = time.monotonic()
@@ -3124,12 +3116,7 @@ class ClaudeNativeClient(CodexNativeClient):
                             line.get("session_id"), str
                         ):
                             session_id = line["session_id"]
-                        if line.get("subtype") == "init":
-                            in_mode = line.get("permissionMode") == mode
-                        if not in_mode and (
-                            line.get("subtype") == "init" or line.get("type") == "control_request"
-                        ):  # (nor any tool before it said so)
-                            other_mode = True
+                        if not running.heard(line):
                             end_now()
                             return
                         if _control_line(line, replies, answering, answer):
@@ -3222,6 +3209,8 @@ class ClaudeNativeClient(CodexNativeClient):
                         "request_id": "init",
                         "request": {
                             "subtype": "initialize",
+                            # (No `timeout`: it waits - 75 s measured on 2.1.354 -; with one it
+                            # withdraws the hook and does not run the tool.)
                             "hooks": {"PreToolUse": [{"matcher": None, "hookCallbackIds": [HOOK]}]},
                         },
                     }
@@ -3345,8 +3334,8 @@ class ClaudeNativeClient(CodexNativeClient):
                 f"KOLONİ did not give ({leaked}): it was stopped before it acted. Its "
                 "next run has its commands and skills off"
             )
-        if other_mode:
-            raise OwnStop(own_check.NOT_IN_MODE[mode])
+        if running.other:
+            raise OwnStop(own_check.NOT_IN_MODE[running.mode])
         if not opened:
             why = unhooked or how_it_ended("it", process.returncode, reason)
             raise OwnStop(
@@ -3385,7 +3374,8 @@ class ClaudeNativeClient(CodexNativeClient):
         roles_of: dict[str, str],
         asked: set[str],
         report_schema: dict | None,
-        checked: Callable[[], Awaitable[bool]],
+        mode: str,
+        unlooked: Callable[[str, object], Awaitable[tuple[str, str] | None]],
     ) -> dict | None:
         # `_control`'s answer to a control request of its own; None: one it does not answer.
         given = _dict(request.get("input"))
@@ -3422,13 +3412,16 @@ class ClaudeNativeClient(CodexNativeClient):
                 await on_item("announced", {"id": use_id})
             asks = {"tool_name": tool, "input": given.get("tool_input"), "tool_use_id": use_id}
             asks |= {"agent_type": kind} if kind else {}
+            asks["permission_mode"] = given.get("permission_mode") or mode  # (its row says)
             verdict = _dict(json.loads((await call_tool("approve", json.dumps(asks)))[1]))
             if verdict.get("behavior") != "allow":
                 return own_check.says("deny", str(verdict.get("message") or "KOLONİ refused it"))
-            if not verdict.get("full_access") and not await checked():
-                told, why = asks["input"], own_check.NOT_TURNED_ON
-                await on_item("completed", own_check.refused(use_id, tool, told, said=why))
-                return own_check.says("deny", own_check.FULL_ACCESS_OVER)
+            if not verdict.get("full_access") and (
+                no := await unlooked(mode, given.get("permission_mode"))
+            ):
+                row = own_check.refused(use_id, tool, asks["input"], said=no[1])
+                await on_item("completed", row)
+                return own_check.says("deny", no[0])
             return {}  # (no word: its own check decides)
         if request.get("subtype") == "can_use_tool":  # (what its check would ask a person)
             use_id, tool = request.get("tool_use_id"), request.get("tool_name")
@@ -3524,7 +3517,7 @@ class ClaudeNativeClient(CodexNativeClient):
             if kind == "rate_limit_event":
                 return [event]  # what it says of its plan's limits: read in `_work`
             if kind == "system" and event.get("subtype") == "permission_denied":
-                use_id, why = str(event.get("tool_use_id")), event.get("decision_reason")
+                use_id, why = str(event.get("tool_use_id") or ""), event.get("decision_reason")
                 given = _dict(using.get(use_id)).get("input")
                 return [
                     own_check.refused(
@@ -3649,7 +3642,7 @@ def _tool_done(
         )
     subs.pop(use_id, None)  # refused, or it never started: a tool like any other
     item: dict
-    if name in CLAUDE_RUNS:
+    if name in CLAUDE_RUNS and given.get("command"):  # (a Monitor may watch another thing)
         # A failed one starts "Exit code N" (Bash and PowerShell alike); one that did
         # not fail says none - nothing is made up for it.
         code = CLAUDE_EXIT.match(said) if failed else None

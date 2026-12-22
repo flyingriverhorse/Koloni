@@ -243,8 +243,9 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
 - **Claude Code run Native is checked by Claude Code, not by KOLONİ.** KOLONİ's judge does not look at its own tools
   and no card asks: at Full auto its auto mode does, a check by a model of Claude's, which is no wall; at Full access
   nothing does. It can read your key folders and secret files, change files outside the project, change its own
-  settings and push, wherever its own check lets it; a permission rule in the project's own `.claude/settings.json` can
-  let a step past that check. KOLONİ's hook still sees each of its tools first and refuses what reaches KOLONİ's own
+  settings and push, wherever its own check lets it; a permission rule in the project's own `.claude/settings.json` may
+  let a step past that check where you have trusted the folder in Claude Code (not measured; in one you have not, Claude
+  Code 2.1.354 ignores such rules). KOLONİ's hook still sees each of its tools first and refuses what reaches KOLONİ's own
   data, a stop of KOLONİ, a tool its role does not have and a file outside its working copy
   ([its own check](../use/permissions.md#claude-codes-own-check)). For KOLONİ's judge, run it as a session.
 - **The browser's own profile is not the project's files.** KOLONİ's browser keeps its profile - its

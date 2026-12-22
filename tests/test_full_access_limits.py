@@ -318,18 +318,21 @@ def test_the_runtime_root_taken_whole_is_refused_at_full_access_alone(
         assert len(judge.calls) == 1 and ran["status"] == "exited", ran
 
 
-def test_a_clis_shell_never_takes_the_runtime_root_whole_at_full_access(
+@pytest.mark.parametrize("mode", ["full_auto", FULL])
+def test_a_shell_on_its_clis_own_check_never_takes_the_runtime_root_whole(
     claude_app,  # noqa: F811
     wait_run,
     project_dir,
     settings_env,
+    mode,
 ):
+    # (at Full auto too: no judge of KOLONİ's is told of it there)
     from app.config import load_settings
 
     runtime = load_settings(settings_env).runtime_root
     line = {"tool": "Bash", "input": {"command": f'cp -r "{runtime}" x'}, "result": "copied"}
     client, provider, _ = claude_app([line, {"say": "done"}])
-    cid, run_id = start_native(client, project_dir, provider, FULL)
+    cid, run_id = start_native(client, project_dir, provider, mode)
     wait_run(client, cid, run_id)
     assert hooked(claude_app) == ["deny"] and DATA_LIMIT in reasons(claude_app)[0]
 

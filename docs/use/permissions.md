@@ -199,7 +199,7 @@ why:
 | What | The row says |
 |---|---|
 | A line that reaches KOLONİ's own data, a read too, however the path is spelt: a path it names lands inside the `data` folder of KOLONİ's runtime folder (the database and its backups), the CLIs' and servers' home folders KOLONİ keeps (`cli-homes`, `agy-home`, `server-homes`), a restore's folders, the hooks folder its own git is handed, `local-server.json` (the program the Server tab starts), or the skills store (`skills`); KOLONİ's own variable `KOLONI_RUNTIME_ROOT` followed by such a name; the database's name hidden in a word the shell widens or in code handed to an interpreter. Not refused: a word or a commit message that merely holds its name, a `grep` that merely names `koloni.db`, the rest of the runtime folder - logs, attachments, a working copy in `copies/` - (each goes as any line); a skill's script run by the agent's own skill tool | "Not run: it reaches KOLONİ's own data folder, which no agent opens" |
-| At [Full access](#full-access) only (0.2.1): a line that takes KOLONİ's runtime folder itself whole - a recursive copy, search, archive, delete or move of it (through a link, by `KOLONI_RUNTIME_ROOT` or from inside it too) -, or code handed to an interpreter that names that folder. At Full auto the judge is told instead. Not refused: a folder that holds it (`cp -r ~ backup`), `ls` of it, a file written into it | "Not run: it reaches KOLONİ's own data folder, which no agent opens" |
+| At [Full access](#full-access) only, and for [Claude Code run Native](#claude-codes-own-check) at Full auto too (0.2.1): a line that takes KOLONİ's runtime folder itself whole - a recursive copy, search, archive, delete or move of it (through a link, by `KOLONI_RUNTIME_ROOT` or from inside it too) -, or code handed to an interpreter that names that folder. At Full auto the judge is told instead. Not refused: a folder that holds it (`cp -r ~ backup`), `ls` of it, a file written into it | "Not run: it reaches KOLONİ's own data folder, which no agent opens" |
 | A line that may change KOLONİ's own code folder (0.2.1; its checkout, its venv with it), by a path that lands there (a link too, a `cd` into it): anything KOLONİ cannot read as only a read of it - a write, a delete, a copy, a program run there, `git -C <KOLONİ's folder> reset --hard`, what it read handed on (`ls … \| xargs rm`) -, and code handed to an interpreter that names the folder (`python -c`, a here-document), if only to read it. A read of a secret there: its `.env`, its git config, a search of the whole folder. And its agents' browser profile in a project's `.koloni/browser/` (cookies, saved logins - its `shots/` are free). Not refused: a plain read of the code (`cat`, `ls`, `git log`, a search of a folder in it) - at Full auto it goes as any read outside the project -, a folder beside KOLONİ's, a word that merely holds its name | "Not run: it may change KOLONİ's own code, or opens a secret of it or its browser profile, which no agent does" |
 | A line that reaches KOLONİ's own address (0.2.1): its port on `127.0.0.1`, `localhost`, `[::1]`, `0.0.0.0` or this machine's name, in any spelling of the address (`127.1`, `0x7f000001`) - after `:` or as a word apart (`nc 127.0.0.1 8790`). Any other port is an agent's own server | "Not run: it reaches KOLONİ's own address (…), where its page and API answer" |
 | A command that reaches the internet while web access is off on the Tools page | "Not run: web access is off on the Tools page (… is off), and this reaches the internet: …" |
@@ -266,25 +266,29 @@ decides on them - KOLONİ's judge does not look at them, and no card asks you**:
 
 The level is the one the answer goes at: an answer that wakes by itself in a Full access chat, a To-do task's, or any
 while KOLONİ runs as administrator starts Claude Code in its auto mode. Where Full access ends while it works (its
-answer is over, you lower the chat), KOLONİ turns its own check on from its next tool; a Claude Code that does not take
-that has each further tool refused.
+answer is over, you lower the chat), KOLONİ turns its own check on at its next tool - that one is refused once, and
+Claude Code asks for it again on its check; a Claude Code that does not take that has each further tool refused.
 
 - **What its own check refuses** does not run: Claude Code tells its model why, and the tool's row says **"Not run:
   refused by Claude Code's own check: …"**. Ask again in your own words, naming the step - its check reads them too.
   There is no Allow button. What it would ask a person about is refused the same way: nobody is asked.
 - **What is its own now**: a read of a secret file or of your key folders, a read or a change outside the project, a
-  file that steers later work, its own settings (`.claude/`) and its own `git push` or pull request. KOLONİ neither
+  file that steers later work, its own settings (`.claude/`) and its own `git push` or pull request. A change in a
+  folder you added for reading only is its check's too: it is told to change nothing there, no more. KOLONİ neither
   refuses that push nor sends it to its git tool; the push question and the scan for secrets KOLONİ knows are for
   pushes made with KOLONİ's git tool.
-- **What KOLONİ still does at both levels**, before each tool runs: it puts it on record (a command's row says "not
-  judged by KOLONİ: left to Claude Code's own check"), and refuses a change of `.koloni/`, what [never
+- **What KOLONİ puts on record**: each command before it runs (its row says "not judged by KOLONİ: left to Claude Code's
+  own check") and each other tool of its; a change in the folder it works in once Claude Code reports it, read off the
+  disk. A look at a background command's output and its end have no row of their own.
+- **What KOLONİ still refuses at both levels**, before a tool runs: a change of `.koloni/`, what [never
   runs](#what-never-runs) - KOLONİ's own data and address, a change of its code, a stop of KOLONİ or of the machine, the
   web where you switched it off -, Claude Code's file tools in KOLONİ's code or runtime folder, a tool the role does not have, the
-  planted test key, and a file outside the agent's own working copy. A command that takes the runtime folder itself
-  whole is refused at Full access; at Full auto its own check decides, where KOLONİ's judge would be told.
+  planted test key, and a file outside the agent's own working copy. A command that takes KOLONİ's runtime folder itself
+  whole, and its **Grep** or **Glob** over a folder that holds KOLONİ's code or runtime folder, are refused at Full auto
+  too: KOLONİ's judge is not there to be told.
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
 - **Where its auto mode is not there** - an older Claude Code, a plan or a model server without it - the turn stops
-  before it acts: "Claude Code's own check is not available here: run it as a session (KOLONİ's judge), or use Full
+  before it acts, and it stops too where a tool of its comes in a mode with less of a check than that: "Claude Code's own check is not available here: run it as a session (KOLONİ's judge), or use Full
   access".
 
 A Claude Code run as a session, the default, has its own tools off and uses KOLONİ's: Full auto's judge looks, as for

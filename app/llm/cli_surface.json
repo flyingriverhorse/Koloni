@@ -20,7 +20,7 @@
       "permissionDecision", "updatedInput", "task_notification", "--input-format",
       "--permission-prompt-tool", "--disable-slash-commands", "--setting-sources",
       "--strict-mcp-config", "--no-session-persistence", "disableAllHooks", "--permission-mode",
-      "bypassPermissions", "permissionMode", "permission_denied", "decision_reason",
+      "bypassPermissions", "permissionMode", "permission_mode", "permission_denied", "decision_reason",
       "permissionDecisionReason", "set_permission_mode"
     ]
   },

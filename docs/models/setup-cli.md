@@ -48,8 +48,8 @@ Models page is left as it is.
   tool of Codex's own still ends the session.
 - **Native** uses the CLI's own tools in your folder; it is [experimental](#experimental-clis) since 0.1.10.
   **Claude Code** is checked by its own check since 0.2.1, not by KOLONİ's judge or a card: its auto mode in a Full auto
-  chat, no check in a Full access chat. KOLONİ records each tool before it runs and refuses only what reaches KOLONİ's
-  own data and records or what the role may not do; where its auto mode is not there, the turn stops and says so
+  chat, no check in a Full access chat. KOLONİ records its tools (a change in its folder once it reports it) and
+  refuses only what reaches KOLONİ's own data and records or what the role may not do; where its auto mode is not there, the turn stops and says so
   ([its own check](../use/permissions.md#claude-codes-own-check)). The others ask KOLONİ first: agy before every tool
   it uses; Codex before each command and patch, but not those its own allow rules cover, which it runs
   without asking; Copilot before every tool it uses (on its newer protocol, 1.0.114 on, through

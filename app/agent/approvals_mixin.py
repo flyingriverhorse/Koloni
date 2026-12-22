@@ -31,6 +31,7 @@ from app.agent.words import (
 from app.db.models import Command, Conversation, FileChange, now
 from app.extensions import mcp_client
 from app.judge import injection, push_judge, risk_judge
+from app.llm import own_check
 from app.llm.model_native import (
     CLAUDE_READS,
     CLAUDE_RUNS,
@@ -64,8 +65,12 @@ from app.teams.team import reads_only
 from app.toolbox.tools import WRITE_TOOLS, ToolError
 from app.workspace import (
     HARD_LINK,
+    OWN_CODE,
+    OWN_RECORD,
     Workspace,
     WorkspaceError,
+    _cased,
+    _never_places,
     browser_profile,
     copies,
     far_or_device,
@@ -165,6 +170,15 @@ def _searched(tool: str, given: dict) -> str:
         if start is None or Path(base).is_absolute() or base.startswith("~")
         else str(Path(start) / base)
     )
+
+
+def _koloni_in(folder: Path, runtime: Path) -> str | None:
+    """The first of KOLONİ's own places (its code, its record, `runtime`: this app's) a resolved
+    folder holds, by its full path, or None."""
+    places = [at for at, why in _never_places() if why in (OWN_RECORD, OWN_CODE)]
+    around = _cased(folder)
+    held = (at for at in (*places, runtime.resolve()) if _cased(at).is_relative_to(around))
+    return next((str(at) for at in held), None)
 
 
 def _profiles_reached(
@@ -449,7 +463,16 @@ class ApprovalsMixin:
             except (ValueError, OSError):
                 return target, None
 
-        if tool in CLAUDE_RUNS:
+        # (Its Monitor can watch other things than a command - a socket: its own check's to decide,
+        # on record as any other tool, where no web switch or KOLONİ's own address keeps it.)
+        if watches := ctx.own_check and tool == "Monitor" and not given.get("command"):
+            words = json.dumps(given, ensure_ascii=False)
+            urls = re.findall(r"\w+://[^\s\"]+", re.sub(r"\bws(?=s?://)", "http", words))
+            if (held := await self._limited(ctx, "", None, urls, root)) is not None:
+                name = f"{cli}__{tool}"
+                self._note(ctx, transcript, name, given, "denied", held["why"], parent=under)
+                return deny(refused_by_rule(held, words), fixed=True)
+        if tool in CLAUDE_RUNS and not watches:
             return await self._approve_command(
                 ctx,
                 transcript,
@@ -463,6 +486,7 @@ class ApprovalsMixin:
                 root=root,
                 copy=copy,
                 inside=inside,
+                checked=asked.get("permission_mode") != own_check.NO_CHECK,
             )
         if tool in CLAUDE_SHELL_OUTPUT and "run_command" in ctx.tools:
             return allow  # (what a command it was let run says, or its end: no new action)
@@ -548,6 +572,7 @@ class ApprovalsMixin:
         root: Path,
         copy: copies.Copy | None,
         inside: Callable[[str], tuple[Path, str | None]],
+        checked: bool = True,
     ) -> dict:
         """`_approve`'s answer to a command of the CLI's own (`CLAUDE_RUNS`): allow, or deny with
         the words the CLI is told. One that names no command (its Monitor watching something else)
@@ -618,7 +643,9 @@ class ApprovalsMixin:
         seen = copy.root if copy is not None else root
         judged = await self._limited(ctx, command, at, urls, seen)
         if judged is None and ctx.own_check:
-            why = levels.NOT_JUDGED if self._full_access(ctx) else LEFT_TO_ITS_CHECK
+            # (as it runs: one started before the chat was raised is on its own check still)
+            full = self._full_access(ctx) and not checked
+            why = levels.NOT_JUDGED if full else LEFT_TO_ITS_CHECK
             judged = {"kind": "risk", "verdict": "off", "why": why, "model": "", "looked": False}
         elif judged is None:
             facts = _cli_facts(given, root, inside)
@@ -1124,7 +1151,10 @@ class ApprovalsMixin:
             # shortcut: a glob that keeps the search off it is refused all the same; Codex's
             # own reads have no hook - refuse its searches too if it is ever given one.
             try:
-                held = Workspace(root).koloni_under(inside(_searched(tool, given))[0].resolve())
+                folder = inside(_searched(tool, given))[0].resolve()
+                held = Workspace(root).koloni_under(folder)
+                if held is None and ctx.own_check:  # (outside: no judge is told what it holds)
+                    held = _koloni_in(folder, self.settings.runtime_root)
             except (OSError, ValueError):
                 held = None
             if held is not None:

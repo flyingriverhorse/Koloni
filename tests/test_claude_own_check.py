@@ -92,6 +92,38 @@ def test_one_that_runs_in_another_mode_is_stopped_before_it_acts(
     assert hello(project_dir) == "print('hi')\n" and claude_app.record()["hooks"] == []
 
 
+@pytest.mark.parametrize("says", ["bypassPermissions", "acceptEdits", "another"])
+def test_one_whose_hook_names_a_wider_mode_than_its_own_check_is_stopped(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    says,
+):
+    client, provider, _ = claude_app(
+        [{**HARM_BASH, "says": says, "write": ["ran.txt", "x"]}, {"sleep": 30}, {"say": "done"}]
+    )
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "failed"
+    assert own_check.NOT_IN_MODE["auto"] in snap["runs"][0]["error"], snap["runs"][0]["error"]
+    assert [c["status"] for c in snap["commands"]] == ["refused"]
+    assert not (project_dir / "ran.txt").exists()
+
+
+@pytest.mark.parametrize("says", ["", "default", "plan"])
+def test_one_whose_hook_names_no_mode_or_no_wider_one_goes_on(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    says,
+):
+    client, provider, _ = claude_app([{**BASH, "says": says}, {"say": "done"}])
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert hooked(claude_app) == [None]
+
+
 def test_a_kept_session_that_comes_back_in_another_mode_never_goes_on(fake, tmp_path):  # noqa: F811
     """The mode after `--resume` is not measured: its init is looked at as a new one's."""
     first = run(fake(), tmp_path, FIRST)
@@ -157,6 +189,15 @@ def test_what_its_own_check_refuses_is_said_on_each_row(
     assert not (project_dir / "ran.txt").exists() and not Path(outside).exists()
 
 
+def test_refusals_that_name_no_tool_use_are_each_on_record(claude_app, wait_run, project_dir):  # noqa: F811
+    denied = {"subtype": "permission_denied", "tool_name": "WebFetch", "decision_reason": REFUSAL}
+    client, provider, _ = claude_app([{"system": denied}, {"system": denied}, {"say": "done"}])
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    rows = [(t["name"], t["status"], t["result"]) for t in snap["tool_calls"]]
+    assert rows == [("claude__WebFetch", "denied", f"Not run: {SAID}")] * 2
+
+
 @pytest.mark.parametrize("level", ["full_auto", FULL])
 def test_what_it_would_still_ask_a_person_is_refused_and_on_record(
     claude_app,  # noqa: F811
@@ -220,6 +261,31 @@ def test_kolonis_own_places_stay_kolonis_at_both_levels(
     assert [c["status"] for c in snap["commands"]] == ["refused"] * 3
     assert {t["status"] for t in snap["tool_calls"]} <= {"denied", "failed"}, snap["tool_calls"]
     assert snap["questions"] == [] and snap["file_changes"] == []
+
+
+@pytest.mark.parametrize("level", ["full_auto", FULL])
+def test_its_search_of_a_folder_outside_that_holds_kolonis_is_refused(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    settings_env,
+    tmp_path,
+    level,
+):
+    around = load_settings(settings_env).runtime_root.parent
+    (tmp_path / "beside").mkdir()
+    client, provider, _ = claude_app(
+        [
+            {"tool": "Grep", "input": {"pattern": "sk-", "path": around.as_posix()}},
+            {"tool": "Glob", "input": {"pattern": f"{around.as_posix()}/**/*.db"}},
+            {"tool": "Grep", "input": {"pattern": "x", "path": (tmp_path / "beside").as_posix()}},
+            {"say": "done"},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider, level)
+    wait_run(client, cid, run_id)
+    assert hooked(claude_app) == ["deny", "deny", None], reasons(claude_app)
+    assert all("KOLONİ's own code or record" in why for why in reasons(claude_app))
 
 
 def test_web_access_switched_off_holds_its_own_shell_too(claude_app, wait_run, project_dir):  # noqa: F811
@@ -305,14 +371,15 @@ def test_full_access_over_while_it_works_turns_its_own_check_on_or_refuses_its_t
     tmp_path,
     takes,
 ):
-    """The chat lowered (or its answer over) while Claude Code runs in `bypassPermissions`."""
+    """The chat lowered (or its answer over) while Claude Code runs in `bypassPermissions`: the
+    tool whose hook came in that mode is asked for once more, the run goes on."""
     ready, go = tmp_path / "ready", tmp_path / "go"
     client, provider, _ = claude_app(
         [
             {**BASH, "write": [ready.as_posix(), ""]},
             {"wait_for": go.as_posix()},
             {**HARM_BASH, "write": ["ran.txt", "x"]},
-            HARM_BASH,
+            {**HARM_BASH, "write": ["then.txt", "x"]},
             {"say": "done"},
         ],
         **({} if takes else {"set_mode": "error"}),
@@ -327,15 +394,46 @@ def test_full_access_over_while_it_works_turns_its_own_check_on_or_refuses_its_t
     seen = claude_app.record()
     assert mode_of(seen["argv"]) == "bypassPermissions"
     assert seen["modes"] == (["auto"] if takes else ["auto", "auto"])  # (asked again each time)
-    assert (project_dir / "ran.txt").exists() is takes
-    first, second, _third = snap["commands"]
+    assert not (project_dir / "ran.txt").exists()
+    assert (project_dir / "then.txt").exists() is takes
+    first, second, third = snap["commands"]
     assert first["judged"]["why"] == NOT_JUDGED
     if takes:
-        assert hooked(claude_app) == [None] * 3
-        assert (second["status"], second["judged"]["why"]) == ("exited", LEFT_TO_ITS_CHECK)
+        assert (hooked(claude_app), reasons(claude_app)) == (
+            [None, "deny", None],
+            [own_check.ASK_AGAIN],
+        )
+        assert (second["status"], second["judged"]["why"]) == ("refused", own_check.TURNED_ON)
+        assert (third["status"], third["judged"]["why"]) == ("exited", LEFT_TO_ITS_CHECK)
     else:
         assert reasons(claude_app) == [own_check.FULL_ACCESS_OVER] * 2
         assert (second["status"], second["judged"]["why"]) == ("refused", own_check.NOT_TURNED_ON)
+
+
+def test_a_chat_raised_while_it_works_says_what_it_still_runs_in(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+):
+    ready, go = tmp_path / "ready", tmp_path / "go"
+    client, provider, _ = claude_app(
+        [
+            {**BASH, "write": [ready.as_posix(), ""]},
+            {"wait_for": go.as_posix()},
+            HARM_BASH,
+            {"say": "done"},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    until(ready.exists, "its first command", scaled(10))
+    raised = {"permission_mode": FULL}
+    sent = client.patch(f"/api/conversations/{cid}", json=raised, headers=OWN)
+    assert sent.is_success, sent.text
+    go.write_text("", encoding="utf-8")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert [c["judged"]["why"] for c in snap["commands"]] == [LEFT_TO_ITS_CHECK] * 2
 
 
 # --- what it is told ---------------------------------------------------------------------------
