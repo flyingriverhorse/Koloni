@@ -72,6 +72,20 @@ def use(name, **args):
     return {"koloni": name, "args": args}
 
 
+def let_by(cli, seen):
+    """KOLONİ's tools its command line or session lets through without a check of the CLI's own."""
+    if cli == "claude":
+        rules = seen["argv"][seen["argv"].index("--allowedTools") + 1].split(",")
+        return {rule.removeprefix("mcp__koloni__") for rule in rules}
+    if cli == "copilot":
+        return {one.removeprefix("koloni-") for one in seen["create"]["tools"]["availableTools"]}
+    if cli == "agy":
+        return {one.removeprefix("mcp(koloni/").removesuffix(")") for one in seen["allowed"]}
+    # Codex: the whole server, once (its own review is not asked of one).
+    assert "mcp_servers.koloni.default_tools_approval_mode='approve'" in seen["argv"]
+    return set(seen["tools"])
+
+
 def pages(project_dir):
     (project_dir / "docs").mkdir(exist_ok=True)
     (project_dir / "docs" / "flow.drawio").write_text(FLOW.format(more=""), encoding="utf-8")
@@ -103,7 +117,7 @@ def test_it_looks_at_the_page_it_built_and_is_handed_the_picture_and_each_file_i
     )
     cid, run_id = go(client, project_dir, provider)
     snap = ended(wait_run, client, cid, run_id)
-    assert set(record()["tools"]) >= GIVEN
+    assert set(record()["tools"]) >= GIVEN and let_by(cli, record()) >= GIVEN
     ran = sorted((t["name"], t["status"], t["origin"]) for t in snap["tool_calls"])
     named = ["browser_open", "browser_screenshot", "diagram_image", "diagram_image", "show"]
     assert ran == [(name, "succeeded", "koloni") for name in named], snap["tool_calls"]

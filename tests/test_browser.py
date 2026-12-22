@@ -259,7 +259,13 @@ def test_what_is_not_this_machines_preview_is_refused(tmp_path):
     assert browser.allowed("http://127.0.0.1:5173/app", ws, closed) == "http://127.0.0.1:5173/app"
     assert browser.allowed("http://[::1]:5173/", ws, closed) == "http://[::1]:5173/"
     assert browser.allowed("http://localhost:5173", ws, closed) == "http://localhost:5173"
+    # A file by its whole path (as a native CLI names it; on Windows its drive is no scheme): by the
+    # same rules.
+    for name in ("secret.key", "../outside.html", ".koloni/browser/profile-a/Default/Cookies"):
+        with pytest.raises(browser.BrowserError, match=refused[name]):
+            browser.allowed(str(tmp_path / name), ws, closed)
     page = (tmp_path / "docs" / "index.html").resolve().as_uri()
+    assert browser.allowed(str(tmp_path / "docs" / "index.html"), ws, closed) == page
     assert browser.allowed("docs/index.html", ws, closed) == page
     assert browser.allowed(page, ws, closed) == page
     assert browser.allowed(browser.BLANK, ws, closed) == browser.BLANK
