@@ -22,6 +22,7 @@ test('how a command’s state reads, for every state', () => {
   expect(of('failed_to_start')).toBe('did not start / del')
   expect(of('blocked')).toBe('blocked: its read-only sandbox refused a write / del')
   expect(of('interrupted')).toBe('interrupted / warn')
+  expect(of('unknown')).toBe('how it ended is not known / muted')
   expect(of('interrupted', { started_at: null })).toBe('approved — the work ended before it ran / muted')
 })
 

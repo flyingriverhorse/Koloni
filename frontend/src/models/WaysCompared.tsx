@@ -7,7 +7,8 @@ const SESSION = [
   'Full access: no judge; KOLONİ’s own limits still hold.',
 ]
 
-// Each line is what the code does: `app.llm.own_check`, `app.llm.codex_own`, `app.llm.copilot_own`, `AgentRunner._approve`.
+// Each line is what the code does: `app.llm.own_check`, `app.llm.codex_own`, `app.llm.copilot_own`, `app.llm.agy_own`,
+// `AgentRunner._approve`.
 const NATIVE: Partial<Record<ProviderKind, string[]>> = {
   claude_cli: [
     'Works with its own tools.',
@@ -24,6 +25,12 @@ const NATIVE: Partial<Record<ProviderKind, string[]>> = {
     'Full auto: Copilot’s own check decides (its assisted mode: a check of each step by a model, no wall), in its own sandbox where this machine has one, not KOLONİ’s judge. KOLONİ sees each step first and refuses only its own limits, or what the role may not do.',
     'Full access: no check and no sandbox; those limits still hold.',
   ],
+  agy_cli: [
+    'Works with its own tools.',
+    'Full auto: agy’s own check decides (its auto mode: commands run in its sandbox and a model of its own looks at one that asks to leave it; its file tools are outside the sandbox), not KOLONİ’s judge. KOLONİ sees each step first and refuses only its own limits, or what the role may not do.',
+    'Full access: no check but those limits.',
+    'Of its other tools (MCP servers’, sub-agents, workflows) KOLONİ reads a command line and its own address, not a path or a sentence they are handed.',
+  ],
 }
 
 /** Under How it runs: a session and Native side by side, so they are compared before one is chosen. Nothing for a
@@ -35,7 +42,7 @@ export function WaysCompared({ id, kind, runs }: { id: string; kind: ProviderKin
     [
       kind === 'claude_cli' ? 'One session per agent, or one run per model step' : 'One session per agent',
       SESSION,
-      runs !== 'native',
+      runs !== 'native' && runs !== 'reads', // (an agy saved to read only runs in neither)
     ],
     ['Native', native, runs === 'native'],
   ]

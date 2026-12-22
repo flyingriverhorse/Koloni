@@ -360,7 +360,7 @@ class NativeMixin:
                 # Started read-only (Codex in its read-only sandbox, Copilot with view only).
                 ("read_only", not ro),
                 # Nor its own sub-agents (Claude Code's Agent), which would run on
-                # its model, where that is closed to agents. (agy's are refused anyway: AGY_NOT_YET)
+                # its model, where that is closed to agents. (agy's: refused by KOLONİ's hook.)
                 ("agents", not self._closed_here(ctx)),
             )
             if not has
@@ -510,7 +510,9 @@ class NativeMixin:
             try:
                 if asks:
                     with contextlib.suppress(Exception):
-                        await self._settle_watch(ctx, watch)
+                        # (agy alone was seen to end its turn well with steps it says no word of.)
+                        agy = getattr(model, "command", "") == "agy"
+                        await self._settle_watch(ctx, watch, ended and agy)
                 await self._native_work_last_look(ctx, transcript, watch, view, copy)
             finally:
                 self._last_looks.remove(watch)

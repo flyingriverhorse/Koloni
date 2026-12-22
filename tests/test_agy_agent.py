@@ -22,9 +22,7 @@ from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_talk import message
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
-from tests.test_claude_native import ORIGIN
 from tests.test_migration_0002 import _config
 from tests.test_model_cli import alive, gone
 from tests.test_spawn import role_id, spawn
@@ -1004,10 +1002,10 @@ def test_the_level_can_be_lowered_while_a_reads_agent_works(agy_app, wait_run, p
     wait_run(client, cid, run_id)
 
 
-def test_native_asks_first_so_it_runs_at_every_level_and_for_a_role_that_only_reads(
+def test_native_is_held_to_its_role_by_its_hook_so_it_runs_for_a_role_that_only_reads(
     agy_app, wait_run, project_dir
 ):
-    # (slice 89e: its hook asks KOLONİ before each tool - tests/test_agy_hook_scenarios.py)
+    # (its hook tells KOLONİ of each tool before it runs - tests/test_agy_hook_scenarios.py)
     client, provider, default = agy_app([{"say": "hello"}], mode="native")
     assert provider["mode"] == "native"
     cid, run_id = start(client, project_dir, provider, mode="full_auto")  # (below Full auto)
@@ -1034,7 +1032,7 @@ def test_native_asks_first_so_it_runs_at_every_level_and_for_a_role_that_only_re
     assert ("edit_file", "denied") in [(t["name"], t["status"]) for t in snap["tool_calls"]]
 
 
-def test_native_is_started_with_the_flag_and_what_it_did_is_on_record(
+def test_native_is_started_on_its_own_check_and_what_it_did_is_on_record(
     agy_app, wait_run, project_dir
 ):
     client, provider, _ = agy_app(
@@ -1070,15 +1068,15 @@ def test_native_is_started_with_the_flag_and_what_it_did_is_on_record(
     assert (change["path"], change["status"], change["origin"]) == ("hello.py", "applied", "cli")
     assert "+print('hello')" in change["diff"]
     (ran,) = snap["commands"]
-    # it reports no exit code and KOLONİ does not know where its shell stood
+    # KOLONİ does not know where its shell stood
     assert (ran["command"], ran["status"], ran["exit_code"], ran["cwd"], ran["origin"]) == (
         "python hello.py",
         "exited",
-        None,
+        0,
         None,
         "cli",
     )
-    assert ran["output"] == "hello\n"
+    assert ran["output"].endswith("hello\n")
     assert snap["agents"][0]["provider_mode"] == "native"
     argv = agy_app.record()["argv"]
     assert argv == [
@@ -1088,7 +1086,7 @@ def test_native_is_started_with_the_flag_and_what_it_did_is_on_record(
         "stream-json",
         "--output-format",
         "stream-json",
-        SKIP,
+        *("--mode", "auto"),
         "-p=",
     ]
     prompt = json.loads(agy_app.record()["stdin"])["message"]["content"]
@@ -1784,8 +1782,8 @@ def test_a_step_never_said_to_end_is_not_on_record_as_done_when_the_turn_ends(
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert calls(snap) == [("agy__view_file", "interrupted")]
-    assert "not known whether it finished" in snap["tool_calls"][0]["result"]
+    assert calls(snap) == [("agy__view_file", "unknown")]
+    assert "how it ended is not known" in snap["tool_calls"][0]["result"]
 
 
 def test_reading_only_an_error_that_is_no_refusal_is_not_known_to_have_done_nothing(
@@ -1908,7 +1906,7 @@ def test_reading_only_what_the_users_own_agy_settings_let_through_is_on_record_a
     assert snap["agents"][0]["provider_mode"] == "reads"
 
 
-def test_natively_a_write_outside_the_project_is_asked_about_and_a_no_writes_nothing(
+def test_natively_a_write_outside_the_project_is_its_own_checks_and_is_on_record(
     agy_app, wait_run, project_dir, tmp_path
 ):
     outside = tmp_path / "elsewhere" / "notes.txt"
@@ -1917,25 +1915,22 @@ def test_natively_a_write_outside_the_project_is_asked_about_and_a_no_writes_not
         [
             {
                 "tool": "write_to_file",
-                "parameters": {"TargetFile": str(outside)},
+                "parameters": {"TargetFile": str(outside), "CodeContent": "kept elsewhere"},
                 "touches": {str(outside): "kept elsewhere"},
                 "output": "written",
             },
-            {"say": "Left it."},
+            {"say": "Written."},
         ],
         mode="native",
     )
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    snap = wait_status(client, cid, "waiting_approval")  # outside: asked, as for Claude Code
-    (pending,) = [t for t in snap["tool_calls"] if t["status"] == "pending"]
-    assert json.loads(pending["arguments"]) == {"path": str(outside)}
-    client.post(f"/api/tool-calls/{pending['id']}/reject", headers={"Origin": ORIGIN})
-    snap = wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)  # (no card of KOLONİ's: as Claude Code run Native)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert not outside.exists() and snap["file_changes"] == []
+    (change,) = snap["file_changes"]
+    assert (change["path"], change["status"]) == (str(outside), "applied")
 
 
-def test_with_leave_for_everything_a_command_that_printed_permission_denied_ran_and_failed(
+def test_natively_a_command_that_printed_permission_denied_ran_and_failed(
     agy_app, wait_run, project_dir
 ):
     client, provider, _ = agy_app(
@@ -2006,13 +2001,13 @@ def test_only_these_models_holds_for_agy_too(agy_app, wait_run, project_dir):
 # --- the provider ----------------------------------------------------------------------
 
 
-def test_agy_runs_reading_unless_native_is_chosen(client):
+def test_a_new_agy_is_a_session_and_can_be_native(client):
     made = client.post("/api/providers", json={"name": "agy", "kind": "agy_cli"})
     assert made.status_code == 201, made.text
     body = made.json()
     assert (body["kind"], body["mode"], body["base_url"], body["has_key"], body["options"]) == (
         "agy_cli",
-        "reads",
+        "session",
         None,
         False,
         None,
@@ -2023,11 +2018,10 @@ def test_agy_runs_reading_unless_native_is_chosen(client):
         ).json()["mode"]
         == "native"
     )
-    for other in ("session", "step"):
-        refused = client.post(
-            "/api/providers", json={"name": "agy 3", "kind": "agy_cli", "mode": other}
-        )
-        assert refused.status_code == 422 and "agy cannot run" in refused.json()["detail"]
+    refused = client.post(
+        "/api/providers", json={"name": "agy 3", "kind": "agy_cli", "mode": "step"}
+    )
+    assert refused.status_code == 422 and "agy cannot run" in refused.json()["detail"]
     # and reading with its own tools is agy's way only
     assert (
         client.post(
@@ -2061,7 +2055,7 @@ def test_the_team_guide_says_how_agy_runs():
     # what is true of it: how it is started. Its own settings can let more through.
     assert [guide([row(mode)])[0].runs for mode in (None, "reads", "session", "native")] == [
         "reads with its own tools; started without leave to write or run"
-    ] * 3 + ["with its own tools, asks first"]  # (through its hook: slice 89e)
+    ] * 2 + ["as a session, KOLONİ's tools", "with its own tools, on its own check"]
     assert describe(guide([row("reads")])).splitlines()[1] == (
         '- "agy" (agy, reads with its own tools; started without leave to write or run). '
         "Default model: its own choice."
@@ -2183,16 +2177,16 @@ def test_an_exit_code_nobody_knows_is_not_called_zero():
 
 
 @pytest.mark.parametrize(
-    ("mode", "runs_as", "flag"),
+    ("mode", "runs_as", "flags"),
     [
-        (None, "reads", False),
-        ("reads", "reads", False),
-        ("session", "reads", False),
-        ("native", "native", True),
+        (None, "reads", ()),
+        ("reads", "reads", ()),
+        ("session", "session", ()),
+        ("native", "native", ("--mode", "auto")),
     ],
 )
-def test_a_providers_row_is_started_with_the_flag_only_when_it_says_native(
-    settings_env, tmp_path, project_dir, wait_run, monkeypatch, mode, runs_as, flag
+def test_a_providers_row_is_started_in_its_own_mode_only_when_it_says_native(
+    settings_env, tmp_path, project_dir, wait_run, monkeypatch, mode, runs_as, flags
 ):
     # No stand-in client here: the row goes the way a real one does, through
     # Providers._build, and the command it names is started.
@@ -2225,8 +2219,7 @@ def test_a_providers_row_is_started_with_the_flag_only_when_it_says_native(
             row.mode = mode
             session.commit()
             built = app.state.providers._build(row, "gemini-asked")
-        assert isinstance(built, AgyClient) and built.reads is not flag
-        assert (SKIP in built._agy_arguments()) is flag
+        assert isinstance(built, AgyClient) and built.reads is (runs_as == "reads")
         cid, run_id = start(client, project_dir, made, mode="full_auto")
         snap = wait_run(client, cid, run_id, timeout=30)
         assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -2238,7 +2231,7 @@ def test_a_providers_row_is_started_with_the_flag_only_when_it_says_native(
             "stream-json",
             "--output-format",
             "stream-json",
-            *([SKIP] if flag else []),
+            *flags,
             "-p=",
         ]
         assert snap["agents"][0]["provider_mode"] == runs_as

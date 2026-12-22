@@ -922,71 +922,29 @@ def _other_conversation(client, project_dir, provider):
     return cid, run["id"]
 
 
-def test_a_native_clis_write_waits_for_the_agent_that_holds_the_file_and_is_then_allowed(
+def test_a_write_of_a_cli_on_its_own_check_to_a_file_another_agent_holds_is_refused_at_once(
     hooked_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
+    # (its hook is not kept waiting: it is told to come back to the file, as Claude Code's)
     gate = Gate()
     client, provider = hooked_app(
-        [{"say": "I will fix it."}, write_file("hello.py", "print('hello')\n"), {"say": "Fixed."}],
+        [write_file("hello.py", "print('hello')\n"), {"say": "It is held."}],
         default_steps=[edit("'hi'", "'one'"), gate.step(text("done"))],
     )
     client.headers["Origin"] = ORIGIN
     first, one = start_on(client, project_dir, None, "full_auto")
     gate.wait_partial()
     second, other = _other_conversation(client, project_dir, provider)
-    snap = until(client, second, lambda s: waits(s, "Lead") is not None)
-    assert waits(snap, "Lead") == ("Lead", "hello.py")
-    assert agent(snap, "Lead")["status"] == "blocked"
-    # the request is on record as a call that has not returned
-    assert [(t["name"], t["status"], t["origin"]) for t in snap["tool_calls"]] == [
-        ("edit_file", "running", "cli")
-    ]
-    assert hello(project_dir) == "print('one')\n"
-    gate.release()
-    wait_run(client, first, one)
     snap = wait_run(client, second, other, timeout=15)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # the file was as it was when agy asked: allowed, and written by itself
-    assert decisions(hooked_app) == ["allow"]
-    assert hello(project_dir) == "print('hello')\n"
-    assert [(t["status"], t["result"]) for t in snap["tool_calls"]][0] == (
-        "succeeded",
-        'waited for Lead (of the conversation "fix the greeting") to finish with hello.py',
-    )
-    assert snap["claims"] == [] and waits(snap, "Lead") is None
-
-
-def test_a_native_clis_write_is_refused_after_the_wait_when_the_file_changed_meanwhile(
-    hooked_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    gate = Gate()
-    client, provider = hooked_app(
-        [write_file("hello.py", "print('hello')\n"), {"say": "It changed."}],
-        default_steps=[
-            edit("'hi'", "'one'"),
-            held(gate, edit("'one'", "'two'", "e2")),
-            text("done"),
-        ],
-    )
-    client.headers["Origin"] = ORIGIN
-    first, one = start_on(client, project_dir, None, "full_auto")
-    gate.wait_partial()
-    second, other = _other_conversation(client, project_dir, provider)
-    until(client, second, lambda s: waits(s, "Lead") is not None)
+    assert decisions(hooked_app) == ["deny"]
+    assert hello(project_dir) == "print('one')\n" and snap["file_changes"] == []
+    ((name, status, result),) = [(t["name"], t["status"], t["result"]) for t in snap["tool_calls"]]
+    assert (name, status) == ("edit_file", "failed") and "hello.py" in result, result
     gate.release()
     wait_run(client, first, one)
-    snap = wait_run(client, second, other, timeout=15)
-    assert decisions(hooked_app) == ["deny"]
-    assert hello(project_dir) == "print('two')\n"  # not written over
-    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("edit_file", "failed")]
-    assert "read it again" in snap["tool_calls"][0]["result"]
-    assert snap["file_changes"] == []
-    # it holds the file now, until its own work is over - which it is
-    assert snap["claims"] == []
 
 
 # --- a CLI that does not ask before it writes ----------------------------------------------------

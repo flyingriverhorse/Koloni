@@ -39,7 +39,7 @@ go to Full auto's judge where they leave the ordinary ([file steps](../use/permi
 | **Read earlier output again** | "Reads the whole output of an earlier command or tool in this chat that was cut short" |
 | **Diagram pictures** | "Draws a draw.io diagram of the project as a PNG or SVG picture beside it" |
 
-A tool switched off here is given to no agent, whatever its role says. Claude Code's and Codex's own
+A tool switched off here is given to no agent, whatever its role says. Claude Code's, Codex's and agy's own
 web tools switch off with **Search the web** and **Web requests**. GitHub Copilot CLI run **Native** has
 no web tool of its own here: it is given KOLONİ's **Search the web**, **Web requests** and **Read pages**
 where its role has them and they are on, and each is judged as for any agent ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). While either is off, a command that

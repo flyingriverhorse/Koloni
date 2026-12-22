@@ -37,6 +37,7 @@ IN_AN_UNATTENDED_TURN = {
     ("copilot_cli", "session"): "koloni",
     ("copilot_cli", "native"): "refused",
     ("agy_cli", "reads"): "refused",
+    ("agy_cli", "session"): "koloni",
     ("agy_cli", "native"): "refused",
 }
 

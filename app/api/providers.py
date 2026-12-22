@@ -353,15 +353,7 @@ def _mode(kind: str, mode: str | None) -> str | None:
     if not mode:
         return allowed[0]
     if mode not in allowed:
-        name = CLI_NAMES[kind]
-        if kind == "agy_cli":
-            raise HTTPException(
-                422,
-                "agy cannot run with KOLONİ's tools: it can be given a tool server only by "
-                "a change to your own agy settings. It runs with its own tools, reading "
-                "only or natively",
-            )
-        raise HTTPException(422, f"{name} cannot run in {mode!r} mode")
+        raise HTTPException(422, f"{CLI_NAMES[kind]} cannot run in {mode!r} mode")
     return mode
 
 

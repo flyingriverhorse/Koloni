@@ -1306,17 +1306,15 @@ class CodexNativeClient(CliStepClient):
         *,
         ready: Callable[[], Awaitable[str | None]] | None = None,
         translate: Callable[[dict], list[dict]] | None = None,
+        goes_on: bool = False,
     ) -> SessionResult:
-        """Run the CLI for one turn and hand on its events.
-        `ready`: awaited once it has started, before it is given the prompt - a CLI that must be
-        seen to hold itself to KOLONİ's rules first (native agy's hook); it may stop the run, or
-        give the prompt to send instead (agy whose bridge never came). `translate`: its stream's
-        translator for this run, if not a new one."""
+        """Run the CLI for one turn and hand on its events. `ready`: awaited once it has started,
+        before its prompt; it may stop the run, or give another prompt (agy). `translate`: its
+        stream's translator, if not a new one. `goes_on`: its stdin stays open for another turn."""
         try:
             process, job = await self._start(argv, shim, root, env)
         except OSError as exc:
-            reason = exc.strerror or exc
-            raise OwnStop(f"{self.label} could not be started: {reason}") from None
+            raise OwnStop(f"{self.label} could not be started: {exc.strerror or exc}") from None
         stdin, stdout, errors = process.stdin, process.stdout, process.stderr
         assert stdin is not None and stdout is not None and errors is not None  # all piped
         stderr = asyncio.ensure_future(complaints(errors, (server.key,)))
@@ -1345,7 +1343,8 @@ class CodexNativeClient(CliStepClient):
             with contextlib.suppress(BrokenPipeError, ConnectionResetError):
                 stdin.write(prompt.encode("utf-8"))
                 await stdin.drain()
-            stdin.close()
+            if not goes_on:
+                stdin.close()
             async for raw in stdout:
                 heard = time.monotonic()
                 written = raw.decode("utf-8", errors="replace")
@@ -1362,15 +1361,17 @@ class CodexNativeClient(CliStepClient):
                     if kind == "own_error":
                         own_word = event["failure"]
                         continue
-                    if kind == "text":
-                        # A piece of what it is saying, as it says it.
+                    if kind == "text":  # (a piece of what it is saying, as it says it)
                         await on_text(str(event.get("text") or ""))
                         continue
-                    if kind == "busy":
-                        # A tool of its own is at work (or done): that is not silence.
+                    if kind == "goes_on":
+                        with contextlib.suppress(BrokenPipeError, ConnectionResetError):
+                            stdin.write(event["text"].encode("utf-8"))
+                            await stdin.drain()
+                        continue
+                    if kind == "busy":  # (a tool of its own at work, or done: not silence)
                         (busy.add if event.get("on") else busy.discard)(str(event.get("id")))
-                        if event.get("on"):
-                            # It has said it wants this tool: leave may now be asked for it.
+                        if event.get("on"):  # (it wants this tool: leave may now be asked for it)
                             await on_item(
                                 "announced",
                                 {"id": str(event.get("id")), "parent": event.get("parent")},
@@ -1381,6 +1382,7 @@ class CodexNativeClient(CliStepClient):
                         failure = _brief(self._hide(str(error.get("message"))))
                         if event.get("result_text"):
                             limited = limited or RESULT_TEXT
+                        stdin.close()
                     elif kind == "turn.completed":
                         usage = _dict(event.get("usage"))
                         return  # it has finished; whatever lingers is ended below
@@ -1392,9 +1394,8 @@ class CodexNativeClient(CliStepClient):
 
         talking = asyncio.ensure_future(talk())
         try:
-            # The limit is on silence, and neither a tool KOLONİ is running for it nor a
-            # command of its own that is still going counts as silence. A CLI that is gone
-            # is not at work (`Exited`): said below as it ended.
+            # The limit is on silence: neither a tool KOLONİ runs for it nor a command of its own
+            # still going is any. A CLI that is gone is not at work (`Exited`): said below.
             gone = Exited(process, job)
             while not talking.done():
                 await asyncio.wait({talking}, timeout=min(1.0, self._timeout / 4))
@@ -1436,8 +1437,7 @@ class CodexNativeClient(CliStepClient):
             sent if isinstance(sent, int) else None,
             made if isinstance(made, int) else None,
             reported,
-            # Codex's own name for what of its input came from the cache. Of what it wrote
-            # there it says nothing: that is told for a CLI whose stream is translated.
+            # (Codex's names; what it wrote to the cache, only a translated stream says.)
             count_of(usage.get("cached_input_tokens")),
             count_of(usage.get("cache_creation_input_tokens")),
         )

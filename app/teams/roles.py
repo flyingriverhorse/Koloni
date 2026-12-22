@@ -83,9 +83,9 @@ EXPERT_TILES = ("ask_user", LEARN, LOOKUP)
 # A CLI working natively loses its own of the same kind (`withheld` "search" / "fetch"): Claude
 # Code's WebSearch / WebFetch, Codex's search. Copilot is given neither of its own: it has KOLONİ's
 # over its bridge (`native_mixin`), and one switched off is not offered there.
-# shortcut: agy's own web tools are not known by name - they are asked about as any tool of its
-# KOLONİ does not know; and a CLI session is offered KOLONİ's once as it starts (one switched
-# off later is refused when called). Name agy's when measured.
+# agy's own web tools are refused by KOLONİ's hook, by their names (`agy_tools.AGY_WITHHELD`).
+# shortcut: a CLI session is offered KOLONİ's once as it starts (one switched off later is refused
+# when called).
 SWITCHABLE = ("web_search", "http_request", "read_attachment", "recall_output", *DIAGRAM)
 # A Flag's name, before the tool's: there while the tool is off, so a missing row is on.
 OFF = "tool_off:"

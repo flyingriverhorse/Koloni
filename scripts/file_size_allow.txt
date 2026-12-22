@@ -17,8 +17,8 @@
 1847 frontend/src/state/store.ts
 
 # tests/
-2367 tests/test_agy_agent.py
-1633 tests/test_claims.py
+2360 tests/test_agy_agent.py
+1591 tests/test_claims.py
 1517 tests/test_claude_native.py
 1731 tests/test_coordination.py
 2577 tests/test_dal_takim.py

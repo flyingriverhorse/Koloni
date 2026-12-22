@@ -47,8 +47,7 @@ RUNS = {
     # can give leave for more, so "changes nothing" is not said as a fact.
     "reads": "reads with its own tools; started without leave to write or run",
 }
-RUNS_OWN_ASKS = "with its own tools, asks first"
-# (Claude Code, Codex and Copilot run Native: their own mode or sandbox decides, no card - 0.2.1)
+# (Claude Code, Codex, Copilot and agy run Native: their own check decides, no card - 0.2.1)
 RUNS_OWN_CHECK = "with its own tools, on its own check"
 RUNS_OWN = "with its own tools, needs Full auto"
 # The CLIs a role short of write and command tools may still have Native: what the role may not
@@ -113,15 +112,13 @@ class Entry:
 
 def _runs(provider: Provider) -> str:
     """How a provider works, in KOLONİ's fixed words.
-    They are `RUNS_API`, `RUNS`, `RUNS_OWN_CHECK`, `RUNS_OWN_ASKS` and `RUNS_OWN`."""
+    They are `RUNS_API`, `RUNS`, `RUNS_OWN_CHECK` and `RUNS_OWN`."""
     # As when its client is built: a mode this kind cannot run in is its default one.
     mode = mode_of(provider)
     if mode is None:
         return RUNS_API
     if mode == "native":
-        if provider.kind in ("claude_cli", "codex_cli", "copilot_cli"):
-            return RUNS_OWN_CHECK
-        return RUNS_OWN_ASKS if provider.kind in ASKS_FIRST else RUNS_OWN
+        return RUNS_OWN_CHECK if provider.kind in ASKS_FIRST else RUNS_OWN
     return RUNS[mode]
 
 

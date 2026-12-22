@@ -313,7 +313,7 @@ and, in the chat, the Orchestrator's name over its answer. No agent's window ope
   its working state, its tools, **Copy raw**, and **Every step as recorded** (the raw list of every call).
 
 While the agent works, its window's head has **Stop** and **Message** (for an agent the Orchestrator or
-one of its agents opened), and a Tell box at its foot sends your word into its work. An agy agent's box
+one of its agents opened), and a Tell box at its foot sends your word into its work. The box of an agy agent run Native
 says it can't hear messages while it works, and sends your word to the Orchestrator. An Orchestrator
 that shows its plan has it under **Plan (its own words)**. See [Talking while agents
 work](talk-while-agents-work.md#stop-and-message-on-one-agent).

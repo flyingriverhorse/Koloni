@@ -35,7 +35,7 @@ const MODE_LABEL: Record<Mode, string> = {
   native: 'Native: its own tools, in the project',
   reads: 'Reads with its own tools; started without leave to write or run',
 }
-// KOLONİ's tools in either way, from the agy version they were measured to reach (app/llm/model_agy.py BRIDGE_FROM).
+// KOLONİ's tools with its own on, from the agy version they were measured to reach (app/llm/model_agy.py BRIDGE_FROM).
 const AGY_TOOLS =
   'From agy 1.4.9 on, KOLONİ’s tools reach it through KOLONİ’s tool server in its home, so it can open sub-agents, ask you questions, write notes and use the project’s memory. An older agy runs the old way, without them: it takes a task, works and reports.'
 // Said of every way of running in which the CLI works with tools of its own (app/llm/providers.py, OWN_TOOLS).
@@ -44,9 +44,7 @@ const NATIVE_COPY =
   'A sub-agent works in a copy of the project of its own, and what it changed is taken into the project when it is done; the Orchestrator works in the project folder itself.'
 const modeLabel = (kind: ProviderKind, mode: Mode, server: boolean) => {
   const usual = mode === (newWay(kind, server) ?? 'session') ? ' (recommended)' : ''
-  // (agy has no comparison under the select: said here. The others': `WaysCompared`.)
-  const asks = mode === 'native' && kind === 'agy_cli' ? '; asks before every tool it uses' : ''
-  return `${MODE_LABEL[mode]}${usual}${asks}`
+  return `${MODE_LABEL[mode]}${usual}`
 }
 
 type Setter<T> = (value: T) => void
@@ -158,7 +156,7 @@ export function CliFields(props: CliProps) {
             id="provider-mode"
             className="input"
             value={runs ?? ''}
-            aria-describedby={kind === 'agy_cli' ? undefined : 'provider-ways'}
+            aria-describedby="provider-ways"
             onChange={e => setMode(e.target.value as Mode)}
           >
             {modes.map(mode => (
@@ -406,6 +404,8 @@ function ToolsHint({ kind, runs }: Pick<CliProps, 'kind' | 'runs'>) {
       {kind === 'codex_cli' &&
         runs === 'session' &&
         " Codex's own patch tool cannot be switched off, so KOLONİ refuses every patch it asks to make and it writes with KOLONİ's write_file and edit_file instead. Tried on short work so far."}
+      {kind === 'agy_cli' &&
+        " agy's own tools cannot be taken off its list, so a hook of KOLONİ's refuses each one. Needs agy 1.4.9 or newer; tried on one short run so far."}
     </Hint>
   )
 }
@@ -454,7 +454,7 @@ function CliNotes(props: CliProps) {
   )
 }
 
-/** agy's two ways: reading with its own tools, or native through KOLONİ's hook. */
+/** agy with tools of its own: reading only (a provider saved so), or Native. */
 function AgyNotes({ agy, runs }: Pick<CliProps, 'agy' | 'runs'>) {
   return (
     <>
@@ -470,13 +470,12 @@ function AgyNotes({ agy, runs }: Pick<CliProps, 'agy' | 'runs'>) {
       {agy && runs === 'native' && (
         <p role="note" className="composer-warning provider-note">
           Native: agy works with all its own tools, in a home of KOLONİ&apos;s, so your own agy settings, hooks and MCP
-          servers stay out. It is started with --dangerously-skip-permissions, and a hook of KOLONİ&apos;s asks KOLONİ
-          before each tool it uses: a command is held as any agent’s is, and a change in the project is made and
-          recorded. A card asks you about a secret file, a path outside the project and a change to a file that steers
-          agents. A read-only role stays read-only. If agy does not load that hook, or uses a tool without it, the run
-          is stopped. As a sub-agent it works in its own copy of the project, without the project&apos;s dependency
-          folders (node_modules, .venv), so what needs them does not run there; what it changed is taken into the
-          project when it is done. {AGY_TOOLS}
+          servers stay out. No card asks you: its reads of secret files, its work outside the project and its own git
+          push are its own. KOLONİ records each tool before it runs, through a hook in that home; a run without the hook
+          is stopped, and so is Full auto on an agy that has no check of its own (1.5.18 had none here, 1.6.2 has). What
+          its check refuses says so on its row, and agy is told to go on without it: ask again in your own words. A
+          read-only role stays read-only. {NATIVE_COPY} The project&apos;s dependency folders (node_modules, .venv) are
+          not in that copy. {AGY_TOOLS}
         </p>
       )}
     </>

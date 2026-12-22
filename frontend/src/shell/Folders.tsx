@@ -70,8 +70,8 @@ export function FoldersSection({ shared, sharedError }: Props) {
               KOLONİ’s own tools work there - no CLI is given the folder. At Full auto KOLONİ’s file tools never open a
               secret (.env, keys, credentials) outside the project; one inside it goes to Full auto’s judge, each time -
               no card. At Full access only KOLONİ’s own places stay closed. A script that does not name a secret is not
-              seen, and Claude Code and Codex run Native go by their own check, not by this list. The list is KOLONİ’s
-              own and cannot be changed here.
+              seen, and a CLI run Native goes by its own check, not by this list. The list is KOLONİ’s own and cannot be
+              changed here.
             </Hint>
           </span>
         </>

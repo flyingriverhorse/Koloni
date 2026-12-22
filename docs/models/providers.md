@@ -44,10 +44,10 @@ has **Server**.
 
 | Option | What it means |
 |---|---|
-| One session per agent, with KOLONİ's tools | One CLI session per agent, using KOLONİ's tools and cards. |
+| One session per agent, with KOLONİ's tools | One CLI session per agent, using KOLONİ's tools and cards. agy's recommended way. |
 | One run per model step, with KOLONİ's tools | Claude Code only: the CLI runs once per model step, slower, and the answer arrives all at once. |
-| Native: its own tools, in the project | The CLI uses its own tools in your folder. A new Claude Code, Codex or Copilot provider starts here: its own check looks, not KOLONİ's judge, and Codex's steps KOLONİ sees at Full auto only after they ran. agy asks KOLONİ before each tool. |
-| Reads with its own tools; started without leave to write or run | agy only: it reads, and cannot change anything. |
+| Native: its own tools, in the project | The CLI uses its own tools in your folder. A new Claude Code, Codex or Copilot provider starts here: its own check looks, not KOLONİ's judge, and Codex's steps KOLONİ sees at Full auto only after they ran. agy's own check looks too ([experimental](setup-cli.md#experimental-clis)). |
+| Reads with its own tools; started without leave to write or run | agy only, and only where it was saved so before 0.2.1: it reads, and cannot change anything. |
 
 - **New chats start at** (a saved provider that runs **Native**, 0.2.1), under How it runs: **Same as Settings** -
   the level Settings' **A new chat starts with** says, shown in brackets -, **Full auto** or **Full access**, saved

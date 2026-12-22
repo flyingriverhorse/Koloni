@@ -51,6 +51,8 @@ if TYPE_CHECKING:
 
 # A tool of a CLI's own that it said it started and never said it ended.
 NEVER_ENDED = "the CLI started this and never said how it ended: not known whether it finished"
+# ...where its turn ended by itself (status "unknown"): nothing was cut off.
+NOT_SAID = "how it ended is not known: the CLI did not say"
 
 # A native CLI's own tools its model looks at an image with (KOLONİ's view_image
 # is never bridged to one), and the arguments that name the file (`AgentRunner._own_look`).
@@ -590,6 +592,9 @@ class ObserveMixin:
     ) -> None:
         """Record the end of a tool the CLI asked leave for in words."""
         call_id = watch.asked_other.pop(use_id)
+        if item.get("status") == "unknown":
+            self._not_said(ctx, call_id)
+            return
         failed = bool(item.get("error")) or item.get("status") == "failed"
         name = f"{item.get('server')}__{item.get('tool')}"
         said = "".join(
@@ -639,10 +644,16 @@ class ObserveMixin:
                 parent=under,
             )
 
+    def _not_said(self: "AgentRunner", ctx: Ctx, call_id: str) -> None:
+        """A call whose CLI ended its turn by itself and never said how this ended."""
+        self._set_call(ctx.cid, call_id, status="unknown", result=NOT_SAID, ended_at=now())
+
     def _observe_mcp(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", watch: "_Watch", item: dict, under
     ) -> None:
         """Record a tool of an MCP server the CLI used, once done: refused, cut off, or ended."""
+        if item.get("status") in ("interrupted", "unknown") and item.get("id") in watch.commands:
+            return  # (a command on record since it was asked about: `_settle_watch` ends it)
         error = item.get("error")
         said = "".join(
             str(block.get("text") or "")
@@ -671,15 +682,15 @@ class ObserveMixin:
                 parent=under,
             )
             return
-        if item.get("status") == "interrupted":
+        if (how := item.get("status")) in ("interrupted", "unknown"):
             # It started, and the CLI never said how it ended: not put down as done.
             self._note(
                 ctx,
                 transcript,
                 name[:64],
                 _as_dict(item.get("arguments")),
-                "interrupted",
-                NEVER_ENDED,
+                how,
+                NOT_SAID if how == "unknown" else NEVER_ENDED,
                 parent=under,
             )
             return
@@ -792,6 +803,8 @@ class ObserveMixin:
                 if item.get("never_started")
                 else "blocked"
                 if item.get("blocked")
+                else "unknown"
+                if item.get("status") == "unknown"
                 else "exited"
             )
             row.ended_at, row.judged = now(), judged or row.judged
@@ -828,6 +841,8 @@ class ObserveMixin:
         unasked = f"{_unasked_note(ctx)}\n" if item.get("unasked") is True else ""
         result = f"{unasked}{ended}\n{shown}".rstrip()
         status = "failed" if failed else "succeeded"
+        if row.status == "unknown":
+            status, result = "unknown", f"{unasked}{NOT_SAID}"
         self._set_call(cid, call_id, status=status, ended_at=now(), result=result)
         self._counted(
             ctx,
@@ -984,21 +999,20 @@ class ObserveMixin:
             parent,
         )
 
-    async def _settle_watch(self: "AgentRunner", ctx: Ctx, watch: "_Watch") -> None:
-        """The CLI is done, or was stopped: say how things it was given leave for ended
-        when it never reported them. A change is read off the disk; a command KOLONİ did
-        not run itself cannot be known to have finished."""
+    async def _settle_watch(
+        self: "AgentRunner", ctx: Ctx, watch: "_Watch", ended: bool = False
+    ) -> None:
+        """The CLI is done, or was stopped: say how things it was given leave for ended when it
+        never reported them (`ended`: that is not known, nothing was cut off). A change is read off
+        the disk; a command KOLONİ did not run itself cannot be known to have finished."""
+        how, why = ("unknown", NOT_SAID) if ended else ("interrupted", UNFINISHED)
         # First what needs no look at the disk: a failure there must not leave these open.
         for call_id in list(watch.asked_other.values()):
-            self._set_call(
-                ctx.cid, call_id, status="interrupted", result=UNFINISHED, ended_at=now()
-            )
+            self._set_call(ctx.cid, call_id, status=how, result=why, ended_at=now())
         watch.asked_other.clear()
         # A sub-agent of its own that was never said to be done is not known to be.
         for use_id in list(watch.at_work):
-            self._set_call(
-                ctx.cid, watch.subs[use_id], status="interrupted", result=UNFINISHED, ended_at=now()
-            )
+            self._set_call(ctx.cid, watch.subs[use_id], status=how, result=why, ended_at=now())
         watch.at_work.clear()
         if watch.asked and watch.transcript is not None:
             # What is on disk now: the approved changes are closed by it and taken in,
@@ -1024,14 +1038,15 @@ class ObserveMixin:
         for call_id, command_id in list(watch.commands.values()):
             with self._factory() as session:
                 row = session.get_one(Command, command_id)
+                # (One approved that never ran was cut off by the turn's end.)
+                cut = row.started_at is None
+                state, said = ("interrupted", UNFINISHED) if cut else (how, why)
                 if row.status in ("proposed", "approved", "running"):
-                    row.status, row.ended_at = "interrupted", now()
+                    row.status, row.ended_at = state, now()
                     session.commit()
                 payload = command_event(row)
             self.bus.emit(ctx.cid, ctx.run_id, "command.updated", payload)
-            self._set_call(
-                ctx.cid, call_id, status="interrupted", result=UNFINISHED, ended_at=now()
-            )
+            self._set_call(ctx.cid, call_id, status=state, result=said, ended_at=now())
         watch.commands.clear()
 
     def _close_asked_change(

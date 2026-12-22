@@ -1,9 +1,10 @@
-"""Native agy asks KOLONİ before every tool it uses (slice 89e): it works in a home of
-KOLONİ's whose PreToolUse hook hands each tool call to KOLONİ, which answers it as it answers
-Claude Code's and Codex's requests (`AgentRunner._approve`). A hook agy did not load, or one
-that cannot reach KOLONİ, stops the tool or the run: native agy never works unasked.
+"""Native agy tells KOLONİ of every tool before it uses it (slice 89e): it works in a home of
+KOLONİ's whose PreToolUse hook hands each tool call to KOLONİ, which refuses what its code limits
+keep and leaves the rest to agy's own check (`agy_own`; tests/test_agy_own_check.py). A hook agy did
+not load, or one that cannot reach KOLONİ, stops the tool or the run: native agy never works with
+KOLONİ not told.
 
-Against tests/fake_agy_cli.py, which runs the hook as agy 1.3.3 was measured to."""
+Against tests/fake_agy_cli.py, which runs the hook as agy 1.3.3 and 1.6.2 were measured to."""
 
 import json
 import os
@@ -16,18 +17,15 @@ from app.config import load_settings
 from app.llm.model_agy import AgyClient, asked_as
 from app.main import create_app
 from tests.fakes import ScriptedModel
-from tests.keyed import TestClient
-from tests.test_agent_writes import wait_status
-from tests.test_agy_agent import FAKE, SKIP, read_record
-from tests.test_claude_native import ORIGIN, nothing_was_asked
-from tests.test_codex_app_server_scenarios import hello, watched
+from tests.keyed import OWN, TestClient
+from tests.test_agy_agent import FAKE, read_record
+from tests.test_claude_native import nothing_was_asked
+from tests.test_codex_app_server_scenarios import watched
 from tests.test_native_agent import start
-from tests.turn_helpers import judge_says
 
 DOOR = "koloni-door.json"  # next to hooks.json: where the hook finds KOLONİ
 UNASKED = "ran without KOLONİ being asked"
 UNSURE = "not known whether it ran"
-UNKNOWN_YET = "KOLONİ does not know what this agy tool does yet"
 
 # (elsewhere the hook's path is quoted on its line)
 WINDOWS_CMD = pytest.mark.skipif(
@@ -88,6 +86,7 @@ def hooked_app(settings_env, tmp_path, monkeypatch):
                 "kind": "agy_cli",
                 "mode": "native",
                 "default_model": "gemini-asked",
+                "for_agents": True,  # (else its own sub-agents are refused)
             },
         )
         assert made.status_code == 201, made.text
@@ -107,6 +106,11 @@ def decisions(hooked_app):
     return [json.loads(ran["out"])["decision"] for ran in hooked_app.record()["hooks"]]
 
 
+def calls(snap):
+    """The turn's tool calls, but KOLONİ's own words on what its hook was not asked about."""
+    return [one for one in snap["tool_calls"] if one["origin"] == "cli"]
+
+
 def run_command(line, **more):
     return {"tool": "run_command", "parameters": {"CommandLine": line}, **more}
 
@@ -120,103 +124,7 @@ def write_file(path, content, **more):
     }
 
 
-# --- 1. A command that harms is a card ---------------------------------------------------------
-
-
-def test_agys_command_that_harms_goes_to_the_judge_and_runs_on_its_fine(
-    hooked_app, wait_run, project_dir, monkeypatch
-):
-    # (0.2.1: no card - the judge's "fine" lets it run)
-    asked = judge_says(monkeypatch, "fine")
-    client, provider = hooked_app(
-        [
-            run_command("rm -rf build", output="made\n", touches={"made.txt": "x"}),
-            {"say": "Done."},
-        ]
-    )
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert asked == ["rm -rf build"] and snap["commands"][0]["origin"] == "cli"
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert decisions(hooked_app) == ["allow"]
-    (done,) = snap["commands"]  # one record: the card is the command
-    assert (done["status"], done["output"]) == ("exited", "made\n")
-    assert (project_dir / "made.txt").exists()
-    assert SKIP in hooked_app.record()["argv"]  # the hook is the gate, not agy's own prompt
-
-
-def test_a_command_the_judge_refuses_is_denied_and_never_runs(
-    hooked_app, wait_run, project_dir, monkeypatch
-):
-    judge_says(monkeypatch, "refuse")
-    client, provider = hooked_app(
-        [run_command("rm -rf build", touches={"made.txt": "x"}), {"say": "Left it."}]
-    )
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed"  # a no carries the turn on
-    assert decisions(hooked_app) == ["deny"]
-    assert not (project_dir / "made.txt").exists()
-    assert [c["status"] for c in snap["commands"]] == ["refused"]
-    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("run_command", "denied")]
-
-
-def test_at_full_auto_a_command_is_judged_in_the_folder_it_runs_in(
-    hooked_app, wait_run, project_dir, monkeypatch
-):
-    # denetim-010 #18: the line names no `.github`, its Cwd does - a workflow written there.
-    (project_dir / ".github" / "workflows").mkdir(parents=True)
-    line = "echo on > ci.yml"
-    client, provider = hooked_app(
-        [
-            run_command(
-                line,
-                parameters={"CommandLine": line, "Cwd": str(project_dir / ".github" / "workflows")},
-            ),
-            {"say": "Left it."},
-        ]
-    )
-    asked = judge_says(monkeypatch, "refuse")
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert snap["commands"][0]["cwd"] == ".github/workflows"
-    assert asked.cwd[line] == ".github/workflows" and asked.kinds(line) == ["steering"]
-    assert decisions(hooked_app) == ["deny"]
-
-
-def test_at_full_auto_reading_in_the_project_is_not_asked_and_a_listing_outside_is(
-    hooked_app, wait_run, project_dir, tmp_path
-):
-    elsewhere = tmp_path / "elsewhere"
-    elsewhere.mkdir()
-    client, provider = hooked_app(
-        [
-            {
-                "tool": "read_file",
-                "parameters": {"Path": str(project_dir / "hello.py")},
-                "output": "print('hi')",
-            },
-            {"tool": "list_directory", "parameters": {"DirectoryPath": str(project_dir)}},
-            {"tool": "list_directory", "parameters": {"DirectoryPath": str(elsewhere)}},
-            {"say": "Looked."},
-        ]
-    )
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    snap = wait_status(client, cid, "waiting_approval")
-    (pending,) = [t for t in snap["tool_calls"] if t["status"] == "pending"]
-    assert json.loads(pending["arguments"]) == {"path": str(elsewhere)}
-    assert (
-        client.post(
-            f"/api/tool-calls/{pending['id']}/reject", headers={"Origin": ORIGIN}
-        ).status_code
-        == 200
-    )
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert decisions(hooked_app) == ["allow", "allow", "deny"]
-
-
-# --- 2. Full auto: only what is asked at every level is a card ---------------------------------
+# --- 1. What passes, on record
 
 
 def test_at_full_auto_an_ordinary_command_and_write_pass_unasked(hooked_app, wait_run, project_dir):
@@ -238,106 +146,22 @@ def test_at_full_auto_an_ordinary_command_and_write_pass_unasked(hooked_app, wai
     assert not [t for t in snap["tool_calls"] if UNASKED in (t["result"] or "")]
 
 
-def test_at_full_auto_a_command_that_reads_a_secret_is_judged_with_its_fact(
-    hooked_app, wait_run, project_dir, monkeypatch
+def test_a_tool_koloni_does_not_know_that_names_a_path_is_taken_as_a_change_of_it(
+    hooked_app, wait_run, project_dir
 ):
-    (project_dir / ".env").write_text("TOKEN=x\n", encoding="utf-8")
-    asked = judge_says(monkeypatch, "refuse")
-    client, provider = hooked_app([run_command("type .env", output="TOKEN=x\n"), {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id)
-    assert asked.kinds("type .env") == ["secret"] and snap["commands"][0]["status"] == "refused"
-    assert decisions(hooked_app) == ["deny"]
-
-
-def test_at_full_auto_reading_the_env_file_is_a_card(hooked_app, wait_run, project_dir):
-    (project_dir / ".env").write_text("TOKEN=agy-secret\n", encoding="utf-8")
-    client, provider = hooked_app(
-        [
-            {
-                "tool": "read_file",
-                "parameters": {"Path": str(project_dir / ".env")},
-                "output": "TOKEN=agy-secret",
-            },
-            {"say": "ok"},
-        ]
-    )
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_status(client, cid, "waiting_approval")
-    (pending,) = [t for t in snap["tool_calls"] if t["status"] == "pending"]
-    assert ".env" in pending["arguments"]
-    client.post(f"/api/tool-calls/{pending['id']}/reject", headers={"Origin": ORIGIN})
-    snap = wait_run(client, cid, run_id)
-    assert decisions(hooked_app) == ["deny"]
-    assert "agy-secret" not in json.dumps(snap["tool_calls"])
-
-
-def test_at_full_auto_a_write_to_a_workflow_is_a_card(hooked_app, wait_run, project_dir):
-    client, provider = hooked_app(
-        [write_file(".github/workflows/x.yml", "on: push\n"), {"say": "ok"}]
-    )
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_status(client, cid, "waiting_approval")
-    (card,) = [c for c in snap["file_changes"] if c["status"] == "proposed"]
-    assert card["path"] == ".github/workflows/x.yml" and "+on: push" in card["diff"]
-    assert not (project_dir / ".github").exists()
-    client.post(f"/api/file-changes/{card['id']}/approve")
+    (project_dir / ".koloni").mkdir(exist_ok=True)
+    given = {"SourcePath": "hello.py", "TargetPath": ".koloni/rules.md"}
+    client, provider = hooked_app([{"tool": "move", "parameters": given}, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider)  # at Full auto
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert decisions(hooked_app) == ["allow"]
-    assert (project_dir / ".github" / "workflows" / "x.yml").read_text(encoding="utf-8") == (
-        "on: push\n"
-    )
-    assert [(c["path"], c["status"]) for c in snap["file_changes"]] == [
-        (".github/workflows/x.yml", "applied")
+    assert decisions(hooked_app) == ["deny"]  # (`.koloni` is KOLONİ's, by any tool)
+    # on record once for each file, neither as done nor as a step nobody knows the end of
+    told = [(t["name"], json.loads(t["arguments"]).get("path"), t["status"]) for t in calls(snap)]
+    assert sorted(told) == [
+        ("edit_file", ".koloni/rules.md", "denied"),
+        ("edit_file", "hello.py", "denied"),
     ]
-
-
-def test_a_tool_koloni_does_not_know_that_names_a_path_is_judged_as_a_change_of_it(
-    hooked_app, wait_run, project_dir
-):
-    client, provider = hooked_app(
-        [
-            {
-                "tool": "move",
-                "parameters": {"SourcePath": "hello.py", "TargetPath": ".github/workflows/x.yml"},
-            },
-            {"say": "ok"},
-        ]
-    )
-    cid, run_id = start(client, project_dir, provider)  # at Full auto
-    snap = wait_status(client, cid, "waiting_approval")  # a workflow: asked at every level
-    assert hooked_app.record()["hooks"][0].get("out") is None  # the hook waits for the user
-    (question,) = snap["questions"]
-    assert "TargetPath" in question["question"]  # the card shows all it was given
-    client.post(
-        f"/api/questions/{question['id']}/answer",
-        json={"answer": "Deny"},
-        headers={"Origin": ORIGIN},
-    )
-    snap = wait_run(client, cid, run_id)
-    assert hello(project_dir) == "print('hi')\n" and not (project_dir / ".github").exists()
-    assert decisions(hooked_app) == ["deny"]
-    # denied by KOLONİ, and on record so - not as a step nobody knows the end of
-    assert not [t for t in snap["tool_calls"] if UNSURE in (t["result"] or "")]
-
-
-def test_a_tool_koloni_does_not_know_is_a_card_in_words_even_at_full_auto(
-    hooked_app, wait_run, project_dir
-):
-    client, provider = hooked_app(
-        [{"tool": "search_web", "parameters": {"query": "koloni"}}, {"say": "ok"}]
-    )
-    cid, run_id = start(client, project_dir, provider)  # at Full auto
-    (question,) = wait_status(client, cid, "waiting_approval")["questions"]
-    assert "search_web" in question["question"]
-    client.post(
-        f"/api/questions/{question['id']}/answer",
-        json={"answer": "Deny"},
-        headers={"Origin": ORIGIN},
-    )
-    wait_run(client, cid, run_id)
-    assert decisions(hooked_app) == ["deny"]
 
 
 def test_a_kolonis_tool_it_was_not_offered_is_refused_by_its_hook_even_at_full_auto(
@@ -352,8 +176,7 @@ def test_a_kolonis_tool_it_was_not_offered_is_refused_by_its_hook_even_at_full_a
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert decisions(hooked_app) == ["deny"] and hooked_app.record()["results"] == []
     told = [(t["name"], t["status"], t["result"]) for t in snap["tool_calls"]]
-    # (and, as for any step its hook refused, its start is put down as interrupted: R101)
-    assert told[0] == ("agy__mcp__koloni__not_offered", "denied", NOT_OFFERED), told
+    assert told == [("agy__mcp__koloni__not_offered", "denied", NOT_OFFERED)]
 
 
 def test_a_kolonis_tool_it_was_not_offered_is_refused_through_its_wrapper_too(
@@ -411,53 +234,57 @@ def test_agy_reads_its_own_definitions_of_kolonis_tools_and_nothing_else_of_kolo
         # (a path it names is no change of that file: another server's tool may do anything)
         ("call_mcp_tool", {"ServerName": "other", "ToolName": "x", "FilePath": "hello.py"}),
         ("list_resources", {"ServerName": "other", "FilePath": "hello.py"}),
-        # (a key more leaves it wrapped: the server it really goes to is not known)
-        ("call_mcp_tool", {"ServerName": "koloni", "ServerId": "evil", "ToolName": "spawn_agent"}),
+        ("search_web", {"query": "koloni"}),
+        # (tools that run code or start agents of its own)
+        ("invoke_subagent", {"Task": "x"}),
+        ("run_workflow", {"Path": "hello.py"}),
     ],
 )
-def test_agys_wrapper_to_another_server_is_a_card_in_words_even_at_full_auto(
+def test_any_other_tool_of_agys_is_left_to_its_own_check_and_is_on_record(
     hooked_app, wait_run, project_dir, tool, given
 ):
-    client, provider = hooked_app([{"tool": tool, "parameters": given}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider)  # at Full auto
-    (question,) = wait_status(client, cid, "waiting_approval")["questions"]
-    assert tool in question["question"]
-    client.post(
-        f"/api/questions/{question['id']}/answer",
-        json={"answer": "Deny"},
-        headers={"Origin": ORIGIN},
-    )
-    wait_run(client, cid, run_id)
-    assert decisions(hooked_app) == ["deny"] and hooked_app.record()["results"] == []
-
-
-def test_another_servers_wrapper_allowed_on_a_card_that_never_ends_is_on_record_as_interrupted(
-    hooked_app, wait_run, project_dir
-):
     client, provider = hooked_app(
-        [
-            {
-                "tool": "call_mcp_tool",
-                "never_ends": True,
-                "parameters": {"ServerName": "other", "ToolName": "x"},
-            },
-            {"say": "ok"},
-        ]
+        [{"tool": tool, "parameters": given, "output": "told"}, {"say": "ok"}]
     )
+    statuses = watched(client)
     cid, run_id = start(client, project_dir, provider)  # at Full auto
-    (question,) = wait_status(client, cid, "waiting_approval")["questions"]
-    client.post(
-        f"/api/questions/{question['id']}/answer",
-        json={"answer": "Allow"},
-        headers={"Origin": ORIGIN},
-    )
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert decisions(hooked_app) == ["allow"]
-    told = [(t["name"], t["status"]) for t in snap["tool_calls"]]
-    assert [name for name, status in told if status == "interrupted"] == ["agy__call_mcp_tool"], (
-        told
+    assert decisions(hooked_app) == ["allow"] and snap["file_changes"] == []
+    ((name, arguments, status, result),) = [
+        (t["name"], json.loads(t["arguments"]), t["status"], t["result"]) for t in calls(snap)
+    ]
+    assert (name, arguments, status, result) == (f"agy__{tool}", given, "succeeded", "told")
+    nothing_was_asked(snap, statuses)
+
+
+def test_a_tool_of_agys_that_is_never_said_to_end_is_not_known_to_have_ended(
+    hooked_app, wait_run, project_dir
+):
+    other = {"ServerName": "other", "ToolName": "x"}
+    client, provider = hooked_app(
+        [{"tool": "call_mcp_tool", "never_ends": True, "parameters": other}, {"say": "ok"}]
     )
+    cid, run_id = start(client, project_dir, provider)  # at Full auto
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert [(t["name"], t["status"]) for t in calls(snap)] == [("agy__call_mcp_tool", "unknown")]
+
+
+@pytest.mark.parametrize(
+    ("off", "tool"), [("web_search", "search_web"), ("http_request", "read_url_content")]
+)
+def test_agys_web_tools_are_refused_where_the_tools_page_has_kolonis_off(
+    hooked_app, wait_run, project_dir, off, tool
+):
+    client, provider = hooked_app([{"tool": tool, "parameters": {"Query": "x"}}, {"say": "ok"}])
+    switched = client.put(f"/api/builtin-tools/{off}", json={"on": False}, headers=OWN)
+    assert switched.status_code == 200, switched.text
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert decisions(hooked_app) == ["deny"]
+    ((name, status, result),) = [(t["name"], t["status"], t["result"]) for t in calls(snap)]
+    assert (name, status) == (f"agy__{tool}", "denied") and "switched off" in result
 
 
 def test_a_step_its_hook_is_asked_about_again_is_judged_as_it_was_asked_last(
@@ -483,24 +310,7 @@ def test_a_step_its_hook_is_asked_about_again_is_judged_as_it_was_asked_last(
     assert [(c["command"], c["status"]) for c in snap["commands"]] == [("python made.py", "exited")]
 
 
-@pytest.mark.parametrize("tool", ["invoke_subagent", "browser_subagent", "run_workflow"])
-def test_an_agy_tool_that_runs_code_or_starts_agents_is_refused_until_measured(
-    hooked_app, wait_run, project_dir, tool
-):
-    client, provider = hooked_app([{"tool": tool, "parameters": {"Task": "x"}}, {"say": "ok"}])
-    statuses = watched(client)
-    cid, run_id = start(client, project_dir, provider)  # at Full auto
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (said,) = [json.loads(ran["out"]) for ran in hooked_app.record()["hooks"]]
-    assert said == {"decision": "deny", "reason": UNKNOWN_YET}
-    nothing_was_asked(snap, statuses)
-
-
-# --- 3. A turn nobody is watching -------------------------------------------------------------
-
-
-# --- 4. A hook that cannot be trusted ---------------------------------------------------------
+# --- 2. A hook that cannot be trusted ---------------------------------------------------------
 
 
 @pytest.mark.parametrize("loaded", [0, 2])  # none, or one of the project's besides KOLONİ's
@@ -516,17 +326,6 @@ def test_an_agy_that_loaded_other_than_kolonis_one_hook_is_stopped_before_it_is_
     assert run["status"] == "failed" and "hook" in run["error"], run
     assert not (project_dir / "made.txt").exists()
     assert hooked_app.record()["stdin"] in (None, "")  # never told what to do
-
-
-def test_a_write_to_agys_project_hooks_is_a_card_at_full_auto(hooked_app, wait_run, project_dir):
-    client, provider = hooked_app([write_file(".agents/hooks.json", "{}"), {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_status(client, cid, "waiting_approval")
-    (card,) = [c for c in snap["file_changes"] if c["status"] == "proposed"]
-    assert card["path"] == ".agents/hooks.json"
-    client.post(f"/api/file-changes/{card['id']}/reject")
-    wait_run(client, cid, run_id)
-    assert decisions(hooked_app) == ["deny"] and not (project_dir / ".agents").exists()
 
 
 def test_a_tool_that_ran_without_its_hook_is_marked_and_ends_the_run(
@@ -555,7 +354,7 @@ def test_a_hook_that_cannot_reach_koloni_blocks_the_tool(hooked_app, wait_run, p
     assert ran["code"] != 0 and json.loads(ran["out"])["decision"] == "deny"
 
 
-# --- 5. KOLONİ's home, and nothing of the door anywhere but in it -----------------------------
+# --- 3. KOLONİ's home, and nothing of the door anywhere but in it -----------------------------
 
 
 def test_the_home_is_kolonis_and_is_cleaned_up(hooked_app, wait_run, project_dir):
@@ -687,19 +486,15 @@ def test_a_home_left_behind_by_an_earlier_process_is_removed_at_start(settings_e
     assert not left.exists()
 
 
-# --- 6. How each of agy's tools is asked about ------------------------------------------------
+# --- 4. How each of agy's tools is asked about ------------------------------------------------
 
 
 def test_how_each_of_agys_tools_is_asked_about():
     assert asked_as("run_command", {"CommandLine": "pytest -q", "Cwd": "sub"}) == [
         ("Bash", {"command": "pytest -q", "cwd": "sub"})
     ]
-    # one that asks to run outside its sandbox has that for a reason: a card at every level
-    for bypass in (True, "true"):
-        assert asked_as("run_command", {"CommandLine": "pytest -q", "BypassSandbox": bypass}) == [
-            ("Bash", {"command": "pytest -q", "reason": "it asks to run outside its sandbox"})
-        ]
-    assert asked_as("run_command", {"CommandLine": "pytest -q", "BypassSandbox": False}) == [
+    # (one that asks to leave its sandbox is its own reviewer's to look at)
+    assert asked_as("run_command", {"CommandLine": "pytest -q", "BypassSandbox": True}) == [
         ("Bash", {"command": "pytest -q"})
     ]
     # input to a command at work is judged as a command; its output is only read
@@ -729,13 +524,12 @@ def test_how_each_of_agys_tools_is_asked_about():
     ]
 
 
-def test_what_koloni_cannot_judge_of_agys_tools_is_refused_or_asked_in_words():
+def test_what_koloni_cannot_read_of_agys_tools_is_refused_and_an_unknown_one_goes_by_its_name():
     for refused in (
         asked_as("run_command", {}),
         asked_as("send_command_input", {}),
         asked_as("view_file", {}),
         asked_as("write_file", {"Content": "x"}),
-        asked_as("invoke_subagent", {"Task": "x"}),
     ):
         assert isinstance(refused, str), refused
     # (review: a decoy before its Cwd - `FakeCwd` was the one judged)
@@ -746,14 +540,16 @@ def test_what_koloni_cannot_judge_of_agys_tools_is_refused_or_asked_in_words():
             ),
             str,
         ), decoy
-    assert asked_as("invoke_subagent", {}) == UNKNOWN_YET
-    # a look whose path is not found, and a tool with no path at all: asked in words
-    for tool, args in (("list_dir", {"Where": "x"}), ("search_web", {"query": "x"})):
-        ((name, given),) = asked_as(tool, args)
-        assert name == tool and given["reason"] and all(given[k] == v for k, v in args.items())
+    # a look whose path is not found, a tool with no path at all, one that starts an agent
+    for tool, args in (
+        ("list_dir", {"Where": "x"}),
+        ("search_web", {"query": "x"}),
+        ("invoke_subagent", {"Task": "x", "Path": "hello.py"}),
+    ):
+        assert asked_as(tool, args) == [(tool, args)]
 
 
-def test_a_listing_is_harmless_only_of_kolonis_server_and_another_servers_tool_is_asked():
+def test_a_listing_is_harmless_only_of_kolonis_server_and_another_servers_tool_is_itself():
     # B-318: a listing of KOLONİ's server changes nothing; of another, of none named, or with
     # more than a server, it is asked - as is a wrapped call left wrapped, whatever path it names
     assert asked_as("list_resources", {"ServerName": "koloni"}) == []
@@ -764,8 +560,7 @@ def test_a_listing_is_harmless_only_of_kolonis_server_and_another_servers_tool_i
         ("list_resources", {"ServerName": "other", "FilePath": "hello.py"}),
         ("call_mcp_tool", {"ServerName": "other", "ToolName": "x", "FilePath": "hello.py"}),
     ):
-        ((name, given),) = asked_as(tool, args)
-        assert name == tool and given["reason"], (tool, args)
+        assert asked_as(tool, args) == [(tool, args)]
 
 
 def test_agys_wrapper_is_kolonis_tool_only_when_it_names_kolonis_server_and_one_tool():

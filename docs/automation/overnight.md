@@ -76,9 +76,9 @@ woken for it.
 
 What waits for you is a card in its chat, and on [Ready for you](../use/ready.md): the Orchestrator's own
 question where **When you're away** says it waits ([When you are not at the screen](answering-for-you.md#when-you-are-not-at-the-screen)),
-a card of agy run **Native** for its own tools (a change to a file that steers agents, a path outside the project, a
-secret file), a secret an agent asks for, and finished work. Nothing KOLONİ's own tools do waits on a card since 0.2.1:
-Full auto's judge looks at it, and what it refuses the answer says - ask for it again in your own words. A card holds only its own agent. Answer it when you are back; the
+a secret an agent asks for, and finished work. Nothing an agent does with its tools waits on a card since 0.2.1. A
+CLI run **Native** has its own check for its own tools; at the rest
+Full auto's judge looks, and what is refused the answer says - ask for it again in your own words. A card holds only its own agent. Answer it when you are back; the
 agent goes on from there.
 
 ## When you're back

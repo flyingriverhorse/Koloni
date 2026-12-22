@@ -107,15 +107,23 @@ messages.
   on: such a command's row says **blocked**; run tests with a sub-agent, in a Full
   access chat, or with Copilot as a session. A step that
   ran past KOLONİ's hook would be seen only after it ran, and ends the run.
+- agy run **Native** is on [its own check](../use/permissions.md#agys-own-check): KOLONİ's judge does not look at its
+  tools, and KOLONİ refuses only its own limits, read off a tool's words; a file another agent is changing is refused to it at once, not waited for. Its check is a model's, no wall, and its file tools are
+  outside its sandbox. Of its tools that are no command, write or read of a file (MCP servers' tools, sub-agents, workflows, a
+  browser), KOLONİ reads only a command line and an address with KOLONİ's own port: a path, code or a sentence handed to one
+  is not read for KOLONİ's limits ([security](../security/model.md); Claude Code's the same, Copilot is given no such tool). What a sub-agent of its own does
+  is seen step by step before it runs, but agy never says how those steps ended, nor how the sub-agent did: their rows
+  say "how it ended is not known", and so does a command it cancelled beside one its check refused. **Web search** switched off on the
+  Tools page holds by the names of agy's web tools (`search_web`, as measured; its page reads and browser by the names agy lists,
+  as its models were offered none): one agy names anew is not refused before KOLONİ knows the name. Measured on 22 Dec 2026 with agy 1.6.2 on
+  Windows alone, in short runs, Native at both levels and as a session. Not measured: what its check costs on your plan, Linux and
+  macOS, a browser of its own, a long session, and whether its first words can come before KOLONİ knows it runs on its check
+  (no tool can).
 - Claude Code and agy run **Native** (and Copilot at Full access, or where it cannot sandbox its commands) have no
-  sandbox of KOLONİ's: it can stop what they do only at their hook. For agy, a write with their own file tools
-  outside the project and the folders it also works in (or that you allowed) is asked about on a card at Full auto (in a working copy, refused: it may write only in the copy); one into a CLI's own folder (`.claude`, `.gemini`, `.codex` or `.copilot` in
-  your home folder) or another place KOLONİ never opens (`.ssh`, browser profiles) is refused. (At [Full access](../use/permissions.md#full-access) both go with no
-  card, but for KOLONİ's own places.) agy's commands are judged by what they name: a command that writes outside the project, for example to the
-  Startup folder or a PowerShell profile, goes to Full auto's judge like any line and runs on its fine - or
-  unjudged where a CLI's own allow rule covers it.
-- With agy run **Native**, a card waits inside agy's own hook, which gives up after 30 minutes: a card
-  answered later approves a call agy has already dropped.
+  sandbox of KOLONİ's: it can stop what they do only at their hook. What they write outside the project - a
+  command's write to the Startup folder or a PowerShell profile too - their own check decides, and at
+  [Full access](../use/permissions.md#full-access) nobody; KOLONİ refuses its own places, and a file
+  their file tools name outside a working copy.
 - Claude Code run **Native** does not say where its commands run, so KOLONİ reads each one, for its limits, as
   run in the project folder. If the CLI keeps a `cd` from an earlier command, later relative paths are
   judged at the wrong place: after a `cd ..` ran, reading a file there by its name is taken for a
@@ -191,8 +199,8 @@ messages.
   an agy Orchestrator reads it in one more run of the same answer. A CLI run as a session reads it at
   its next run too. Where a CLI Orchestrator waits for its agents (an agent that works in
   the project itself) it reads their reports once all are back; in a chat whose agents
-  outlive its answer each report wakes a new run of its CLI - not agy's: a woken agy run is not measured
-  (reading only, it has no hook), so an agy Orchestrator waits for its agents.
+  outlive its answer each report wakes a new run of its CLI - not of an agy that only reads: it has no hook, so
+  that Orchestrator waits for its agents. A woken agy, as a session or Native, was not measured on the real CLI.
 - What came of a word written into a CLI at work - taken, not sent, unknown - is read from the CLI's
   own signs, measured on 27 Nov 2026 with short answers and tested with stand-ins only, not yet in a
   long live one: Claude Code's echo of the line before its result (`--replay-user-messages`; the

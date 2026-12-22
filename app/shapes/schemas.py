@@ -627,7 +627,7 @@ class ToolCallOut(Out):
     provider_call_id: str
     name: str
     arguments: str
-    status: Literal["pending", "running", "succeeded", "failed", "denied", "interrupted"]
+    status: Literal["pending", "running", "succeeded", "failed", "denied", "interrupted", "unknown"]
     origin: Literal["koloni", "cli"]
     # The call that started the CLI's own sub-agent this call was made in, if any.
     parent_call_id: str | None
@@ -779,10 +779,9 @@ class PartTestIn(BaseModel):
     command: str = Field(max_length=500, pattern=r"^[^\x00-\x1f]*$")
 
 
-# "approved": the user said yes, and its agent waits for a place among the agents at work before the
-# command runs. "rejected" is the user's own no (or nobody decided before the turn ended).
-# "interrupted": cut short - one that ran (a restart, a CLI that never reported its end), or, with
-# no `started_at`, one the user said yes to whose turn ended before it started.
+# "approved": the user said yes, its agent waits for a place among those at work. "rejected": the
+# user's own no, or nobody decided before the turn ended. "interrupted": cut short (a restart, a
+# Stop), or, with no `started_at`, approved as its turn ended. "unknown": its CLI never said how.
 CommandStatus = Literal[
     "proposed",
     "approved",
@@ -796,6 +795,7 @@ CommandStatus = Literal[
     "blocked",  # A CLI's own, its write refused by its sandbox (`model_native.WRITE_BLOCKED`)
     "refused",  # At Full auto a sentence of the user's forbids it - not asked, not run
     "parked",  # ☾ Away: a job's card while the user is away - not run, theirs to decide
+    "unknown",
 ]
 
 

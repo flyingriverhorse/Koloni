@@ -31,14 +31,12 @@ from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
-from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import (  # noqa: F401  (a fixture)
     begin,
     command_statuses,
-    judged_by_local,
     judging,
 )
 from tests.test_spawn import call, step
@@ -237,35 +235,6 @@ def test_the_refusals_are_counted_by_all_the_turns_agents(judging, wait_run, pro
     assert model.calls_of["Coder"][2][-1]["content"] == REFUSED and executor.started == []
 
 
-def cli_refused(client, cli, project_dir, wait_run):
-    """The CLI's command, judged risky by the default provider's model: refused, the turn over."""
-    judged_by_local(client, cli)
-    _, cid, run_id = go(client, project_dir, provider=cli, risky="refuse")
-    snap = wait_run(client, cid, run_id, 30)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (refused,) = snap["commands"]
-    assert (refused["status"], refused["origin"]) == ("refused", "cli")
-    assert (refused["judged"]["kind"], refused["judged"]["verdict"]) == ("risk", "refuse")
-    assert refused["judged"]["why"] == "It mails the logs."
-
-
-def test_agys_risky_run_command_is_refused(agy_app, wait_run, project_dir):  # noqa: F811
-    client, cli, _default = agy_app(
-        [
-            {
-                "tool": "run_command",
-                "asks": True,
-                "parameters": {"CommandLine": "python gen.py"},
-                "output": "",
-            },
-            {"say": "ok"},
-        ],
-        mode="native",
-        default_steps=RISKY,
-    )
-    cli_refused(client, cli, project_dir, wait_run)
-
-
 @pytest.mark.parametrize(
     "line",
     [
@@ -421,9 +390,6 @@ def test_a_to_do_tasks_turn_in_a_chat_at_full_auto_is_judged(judging, wait_run, 
 # --- a CLI's own commands go through the same gate ---------------------------------------------
 
 
-RISKY = [said("risky", "It mails the logs.")]
-
-
 @pytest.mark.parametrize("line", ["npm test", "npm.cmd run build"])
 @pytest.mark.parametrize("wrote", [False, True])
 def test_npm_scripts_are_ordinary_unless_an_agent_wrote_the_package_json(
@@ -487,25 +453,6 @@ def test_a_program_no_agent_wrote_is_judged_and_its_text_shown_only_as_an_agent_
     assert json.dumps("python tmp/x.py") in first and "FETCHED-7731" not in first
     shown = json.dumps({"path": "tmp/y.py", "text": "print('MINE-7731')\n"})
     assert shown in second
-
-
-def test_where_a_clis_folder_is_not_known_nothing_is_kept_for_the_line(
-    agy_app,  # noqa: F811
-    wait_run,
-    project_dir,
-):
-    # (agy's run_command names no folder: the same words may run elsewhere next time - its
-    # "fine" is not kept for the turn)
-    ask = {"tool": "run_command", "asks": True, "parameters": {"CommandLine": "python gen.py"}}
-    client, cli, default = agy_app(
-        [{**ask, "output": ""}, {**ask, "output": ""}, {"say": "done"}],
-        mode="native",
-        default_steps=[said("fine")] * 2,
-    )
-    judged_by_local(client, cli)
-    _, cid, run_id = go(client, project_dir, provider=cli)
-    wait_run(client, cid, run_id, 30)
-    assert len(default.calls) == 2
 
 
 # --- the review's findings (adversarial review of k-judge-1) ------------------------------------
