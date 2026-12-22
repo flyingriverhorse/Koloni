@@ -87,7 +87,7 @@ how they hang together.
   [The Orchestrator's own tools](../tools/built-in.md#the-orchestrators-own-tools).
 
 **Ready for you (cards)**
-: A card is a box that waits for your answer, such as a file change or a question (never a command since 0.2.1). Everything
+: A card is a box that waits for your answer, such as finished work or a question (never a command since 0.2.1). Everything
   that waits is listed on the **Work** page's **Ready for you** tab (the left rail's **Work**, with
   its count) and in the **Ready for you** panel the chat opens. See [Ready and approval cards](../use/ready.md).
 

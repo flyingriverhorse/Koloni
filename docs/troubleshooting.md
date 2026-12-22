@@ -103,13 +103,13 @@ and where the backup is.
   [Copilot on your GitHub account](models/copilot.md#models).
 
 **"{CLI} {version} could not be asked before it acts ({why}); run it as a session instead"**
-: KOLONİ runs a CLI with its own tools only when the CLI asks KOLONİ before each tool, and this one did
-  not, so nothing ran. Open the provider and set **How it runs** to **One session per agent, with KOLONİ's tools**. See
+: KOLONİ runs a CLI with its own tools only when the CLI asks KOLONİ before each tool (Codex at Full auto, on its own
+  sandbox and review, does not), and this one did not, so nothing ran. Open the provider and set **How it runs** to **One session per agent, with KOLONİ's tools**. See
   [Set up a CLI](models/setup-cli.md#how-it-runs).
 
-**"Claude Code's own check is not available here: …"** or **"Codex could not be started on its own sandbox and review here: …"**
-: The provider runs **Native**, as a new Claude Code or Codex one does, and this account, CLI version or model
-  server does not have the CLI's own check (Claude Code's auto mode, Codex's sandbox and review), so nothing
+**"Claude Code's own check is not available here: …"** (or Copilot's, or agy's), or **"Codex could not be started on its own sandbox and review here: …"**
+: The provider runs **Native**, as a new Claude Code, Codex or Copilot one does, and this account, CLI version or model
+  server does not have the CLI's own check (Claude Code's auto mode, Codex's sandbox and review, Copilot's assisted mode, agy's auto mode), so nothing
   ran. On the Models page open the provider, **Connection**, set **How it runs** to **One session per agent,
   with KOLONİ's tools** and **Save**: KOLONİ's judge looks then. Or use Full access in that chat. See
   [Set up a CLI](models/setup-cli.md#how-it-runs).

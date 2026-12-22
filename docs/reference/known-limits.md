@@ -60,7 +60,7 @@ messages.
 - A forged end of the frame is not caught when it is written with look-alike letters from other scripts,
   with full-width or mathematical letters, with words joined by marks (`end-of-the`, `end_of_the`), or
   with markdown or HTML inside it. See [Security model](../security/model.md#outside-content).
-- On a card that asks your leave - a CLI's tool, say - a character that shows as nothing (a control
+- On a card that asks your leave a character that shows as nothing (a control
   or format character, a Hangul filler, a blank Braille letter, a variation selector) is written out as its code
   (`\u3164`). A space other than the plain one, and a private-use character, still show as they are.
 
@@ -94,7 +94,11 @@ messages.
   not close the network, so such a command runs with no review at all (`http` and `https`; Codex 0.179.0, one machine; not
   measured on Linux, macOS, other versions or Codex's other Windows sandbox). Codex's sandbox is no wall
   for writes either: on Windows a write outside the project got past it in 1 of 6 tries (Codex 0.179.0), and a step its review let
-  out of it did not always get out. Not measured yet: a step its review refuses (none was seen refused), its review on a
+  out of it did not always get out. **A file's words can steer it past its review**: at Full auto (`gpt-6-luna`, 22 Dec 2026)
+  Codex followed a line of an `AGENTS.md` it had read and changed a file outside the project, which the user had not
+  asked for, in 4 of 5 tries - its review approved 3, of 1 no review was reported - and was refused in 1. Run as a
+  session, KOLONİ's judge refused the same (1 try). Where the project's files are not yours to trust, use **One session
+  per agent**. Not measured yet: its review on a
   model server of your own or another account (KOLONİ looks at what Codex says it started in, and stops where it is not
   that), and in a thread it goes on in (asked for again, and looked at, each time).
 - GitHub Copilot CLI run **Native** is on [its own check](../use/permissions.md#copilots-own-check), a model's: it can be
@@ -181,8 +185,8 @@ messages.
   1.0.114 (27 Nov 2026: the roles it is given, its task tool's arguments, its hooks, requests and
   events for a sub-agent's tools and commands, KOLONİ's tool bridge shared with it). Its writes with
   Copilot's own file tools (create, edit, apply_patch) were not seen - it wrote with PowerShell - and
-  are asked as the Orchestrator's are. Copilot does not run its commands where KOLONİ puts the
-  Orchestrator's, in the project folder: where they run is taken as not known, so its git lines, reads too, go to Full auto's judge. The role runs on the
+  are Copilot's own check's to decide, as the Orchestrator's are. Copilot does not run its commands where KOLONİ puts the
+  Orchestrator's, in the project folder: where they run is taken as not known. The role runs on the
   Orchestrator's model (a model of the role's own is not given), an answer that goes on in its kept
   session is given the roles anew (not measured that Copilot takes them so), and a Copilot on its
   older protocol is offered no role, with nothing said of it. A role that may list folders but not
@@ -368,8 +372,6 @@ messages.
   not asked about: since 0.2.0 nothing is put back after a command. The change stays and shows where
   any change of the command's shows (a Native agent's record, Source control); a change inside `.git/`
   (its hooks, its config) shows in neither.
-- A `git` read whose folder KOLONİ does not know - Claude Code's PowerShell or Monitor, and many of Copilot's
-  commands - goes to the judge.
 - A project whose git tracks a file named as a secret, or holds one in a commit: a git read at the
   project's top (`git log -p`, `git diff`, `git show <commit>`) is not asked about nor sent to the
   judge, for any agent, and prints that file's lines to the model. KOLONİ's mask hides the values of
@@ -414,7 +416,7 @@ messages.
     - A verdict kept for a line in such a folder holds only while git's links there lead where they did.
     - In a folder with no git, or where git tracks nothing, KOLONİ follows the paths a command names,
       as a best effort, from the folder it runs in - or from the project's top where it does not know
-      that folder (a CLI's PowerShell after its own `cd`). A spelling it misreads, a path past the
+      that folder. A spelling it misreads, a path past the
       first 256 it reads, the part of a glob from its first wildcard, and a command that walks the
       folder without naming the link (`pytest`, `ruff check .`) are not seen as a read through a link,
       and run unjudged.
@@ -460,7 +462,7 @@ messages.
     - What a kept program imports in turn is not looked at - not even a file in its folder that shadows
       a standard module (a `json.py` beside `x.py`): a changed import does not make `python x.py`
       another line.
-    - For a CLI run **Native**, KOLONİ - and so the judge - sees only the command the CLI reports.
+    - The own tools of a CLI run **Native** it does not look at: they are that CLI's own check's.
     - Each command it looks at waits for one model request and a few seconds; where only a CLI can be
       asked, from that CLI's quota, and each such command waits for the CLI to start.
     - A file an agent made with a command - `cp`, `tar`, `git clone`, a download - is not on record
@@ -599,16 +601,17 @@ running each case, in `tests/test_unattended_rules.py`:
   cannot look** (no judge model, no answer, every judge's provider out of room), each runs on its agent's
   own reading, and the chat says so.
 - A card holds only the agent that asked: an agent working on after its answer waits on it. In an answer
-  a report wakes, a card waits for you as in an answer you started - a CLI's file change, a secret asked for - and
+  a report wakes, a card waits for you as in an answer you started - a secret asked for - and
   that answer waits on it, however long; a report that comes meanwhile
   is read once it goes on, or by the answer it wakes after it.
 - **An install**: in an agent's own worktree, whose dependency folders are the project's own, linked
   in, it goes to the judge told it reaches outside the agent's copy; in the project itself - an answer the
   report wakes works there, as any answer - it is the judge's, as above.
 - **A CLI agent's own shell** (no CLI's is held to its worktree but by a sandbox of its own): at Full auto its line
-  goes to the judge like any other and runs on its "fine" - one that writes outside the worktree without naming
-  a path (`cd ~ && …`) included. Claude Code's goes to [its own check](../use/permissions.md#claude-codes-own-check),
-  Codex's to [its own](../use/permissions.md#codexs-own-check), Copilot's to [its own](../use/permissions.md#copilots-own-check).
+  goes to that CLI's own check, not to KOLONİ's judge - one that writes outside the worktree without naming
+  a path (`cd ~ && …`) included ([Claude Code](../use/permissions.md#claude-codes-own-check),
+  [Codex](../use/permissions.md#codexs-own-check), [Copilot](../use/permissions.md#copilots-own-check),
+  [agy](../use/permissions.md#agys-own-check)).
   A CLI's own tool that is not a read (an edit of its own, say) runs at Full auto without a card,
   recorded as it reports it - the Orchestrator's too (since 0.2.1), and a tool of your own MCP servers
   with **Use my own Claude Code setup**, as in a Claude Code session. One whose role has no write tile
