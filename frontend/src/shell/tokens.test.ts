@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import type { Run } from '../api/types'
-import { cached, spent, tokens } from './tokens'
+import { agent } from '../test-fixtures'
+import { cached, contextOf, spent, tokens } from './tokens'
 
 const run = (input: number | null, output: number | null) => ({ input_tokens: input, output_tokens: output }) as Run
 
@@ -22,7 +23,8 @@ test('what was read from a cache and written to it is told where known, and noth
 })
 
 test('what Copilot spent is told in AI credits where it said them, else in premium requests, and nothing where it said neither', () => {
-  const told = (nano: number | null, premium: number | null) => spent({ nano_aiu: nano, premium_requests: premium })
+  const told = (nano: number | null, premium: number | null) =>
+    spent({ nano_aiu: nano, premium_requests: premium, list_cost: null })
   expect(told(448558500, 2)).toBe('0.45 AI credits')
   expect(told(3_250_000_000, null)).toBe('3.25 AI credits')
   expect(told(5000, null)).toBe('< 0.01 AI credits')
@@ -30,6 +32,30 @@ test('what Copilot spent is told in AI credits where it said them, else in premi
   expect(told(null, 1)).toBe('1 premium request')
   expect(told(null, 0.33)).toBe('0.33 premium requests')
   expect(told(null, null)).toBeNull()
+})
+
+test('what Claude Code says it cost is its worth at list prices, never said as billed, and nothing where it said none', () => {
+  const told = (list_cost: number | null) => spent({ nano_aiu: null, premium_requests: null, list_cost })
+  expect(told(0.00180781)).toBe('worth ≈ 0.0018 USD at list prices')
+  expect(told(1.5)).toBe('worth ≈ 1.50 USD at list prices')
+  expect(told(0.00001)).toBe('worth < 0.0001 USD at list prices')
+  expect(told(null)).toBeNull()
+})
+
+test('what a context holds: its CLI’s word live, then on record; never a native or session CLI’s summed tokens in', () => {
+  const of = (over: Parameters<typeof agent>[2], live?: { used: number; window: number }) =>
+    contextOf(agent('r', 'completed', over), live && { context: live, plan: null })
+  const said = { cli_context_used: 8942, cli_context_window: 272000 }
+  // (Copilot's: its record's own window is KOLONİ's bound, 100,000, and its tokens in are its calls' added up.)
+  const copilot = { provider_mode: 'native', input_tokens: 350000, context_window: 100000 }
+  expect(of({ ...copilot, ...said })).toEqual({ used: 8942, window: 272000 })
+  expect(of({ ...copilot, ...said }, { used: 9, window: 10 })).toEqual({ used: 9, window: 10 })
+  expect(of(copilot)).toEqual({ used: null, window: 100000 })
+  expect(of({ ...copilot, provider_mode: 'session' })).toEqual({ used: null, window: 100000 })
+  // An API's, and a CLI's single step: what its last step sent.
+  expect(of({ input_tokens: 620, context_window: 1000 })).toEqual({ used: 620, window: 1000 })
+  expect(of({ provider_mode: 'step', input_tokens: 620, context_window: 1000 })).toEqual({ used: 620, window: 1000 })
+  expect(of({ provider_mode: 'step', input_tokens: 620 })).toEqual({ used: null, window: null })
 })
 
 test('K-r152: a turn where some agents said no tokens says what was said, at least, and how many did not', async () => {

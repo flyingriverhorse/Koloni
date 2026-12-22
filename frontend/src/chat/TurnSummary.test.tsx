@@ -113,6 +113,32 @@ test('a price written while its details are open reads its cost again (K-38f2)',
   expect(onUsage).toHaveBeenCalledTimes(2)
 })
 
+test('the known cost holds what its CLIs say themselves - Copilot’s credits, Claude Code’s worth - beside what is priced', async () => {
+  const onUsage = vi
+    .fn()
+    .mockResolvedValue(
+      usage([
+        row({ cost: { amount: 0.42, currency: 'USD' } }),
+        row({ model_id: 'luna', cost: null, nano_aiu: 602_273_000, premium_requests: null }),
+        row({ model_id: 'haiku', cost: null, list_cost: 0.00180781, list_cost_at_least: false }),
+        row({ model_id: 'gpt', cost: null }),
+      ]),
+    )
+  const state = convState({
+    runs: [run('r', 'completed')],
+    messages: said('r'),
+    agents: [agent('r', 'completed'), coder('r')],
+  })
+  render(
+    <MessageList state={state} onRemoveQueued={() => {}} onOpenChange={() => {}} onDecide={noop} onUsage={onUsage} />,
+  )
+  const line = screen.getByRole('region', { name: WORK })
+  await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
+  expect(
+    await within(line).findByText('≈ 0.42 USD · 0.6 AI credits · worth ≈ 0.0018 USD at list prices'),
+  ).toBeInTheDocument()
+})
+
 test('what is not known is left out of the line, and is a dash in the details - never a made-up zero', async () => {
   const state = convState({
     runs: [run('r', 'failed', { error: 'boom' })],

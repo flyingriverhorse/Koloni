@@ -6,9 +6,8 @@ import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { HowItWorks } from '../shell/HowItWorks'
 import { modelName } from '../shell/modelName'
-import { spent } from '../shell/tokens'
 import { BudgetSection } from './Budget'
-import { money, totalCost } from './cost'
+import { money, totalCost, unitsSaid } from './cost'
 import { Days } from './Days'
 import { type Period, PERIODS, since, stripFrom } from './period'
 import { PlanLimits } from './PlanLimits'
@@ -136,19 +135,12 @@ function Totals({ usage, prices, onPrices }: { usage: Usage; prices: Price[]; on
   )
 }
 
-/** What a model's row says in its Cost cell where it has no cost: "plan" for a subscription's, "–" else; Copilot's
- *  own unit beside either. */
+/** What a model's row says in its Cost cell where it has no cost: "plan" for a subscription's, "–" else; what its CLI
+ *  says it spent beside either (`unitsSaid`). */
 function costWords(row: Usage['by_model'][number], providers: Provider[]): string | undefined {
   const provider = providers.find(p => p.id === row.provider_id)
   const plan = provider && (paidOf(provider) === 'subscription' || provider.plan)
-  // shortcut: a sum some of whose agents said no unit is shown as is, not "≥"; say how many said none if Copilot's
-  // units are compared on the page.
-  const units = [
-    spent({ nano_aiu: row.nano_aiu ?? null, premium_requests: null }),
-    spent({ nano_aiu: null, premium_requests: row.premium_requests ?? null }),
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const units = unitsSaid([row])
   if (!units && (row.cost || !plan)) return undefined
   return [row.cost ? money(row.cost) : plan ? 'plan' : '–', units].filter(Boolean).join(' · ')
 }

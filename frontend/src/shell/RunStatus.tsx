@@ -3,7 +3,7 @@ import { WAITS } from '../agents/agentStatus'
 import type { Run } from '../api/types'
 import { pendingMerge } from '../changes/copies'
 import { TERMINAL, activeRun, type ConvState } from '../state/applyEvent'
-import { contextFull, partTokens, percentFull, tokens, turnTokens } from './tokens'
+import { contextFull, contextOf, partTokens, percentFull, tokens, turnTokens } from './tokens'
 import { usePanel } from './usePanel'
 
 // The words the agents and the turn list say these in, in capitals. (A turn queued behind another is
@@ -46,21 +46,17 @@ function atWorkIn(conv: ConvState, run: Run) {
 }
 
 /**
- * How full its lead's context is, as its window shows it; where the window is not known, what its last step sent -
- * not for a CLI, whose count is not what it holds. "–" where nothing was measured: the button is there all the same,
- * for its panel (Compact now, each agent's context).
+ * How full its lead's context is, as its window shows it (`contextOf`); where the window is not known, what its last
+ * step sent. "–" where nothing was measured: the button is there all the same, for its panel (Compact now, each agent's
+ * context).
  * shortcut: after a summary it still says what its last step sent, until a next step measures it again; say
  * "before its summary" there if that misleads.
  */
 function leadContext(conv: ConvState, run: Run) {
   const lead = conv.agents.find(a => a.run_id === run.id && a.depth === 0 && a.started_at)
-  return (
-    lead &&
-    (contextFull(lead.input_tokens, lead.context_window) ??
-      (lead.provider_mode || lead.input_tokens === null
-        ? 'context –'
-        : `context ${lead.input_tokens.toLocaleString('en-US')} tokens`))
-  )
+  if (!lead) return null
+  const { used, window } = contextOf(lead, conv.live[lead.id])
+  return contextFull(used, window) ?? (used === null ? 'context –' : `context ${used.toLocaleString('en-US')} tokens`)
 }
 
 /** The turn the bar reports on: its word (or, waiting, whom), its tokens, and its lead's context. */
@@ -106,7 +102,7 @@ const STEP_TRIMMED = 'each step is sent a trimmed history; not compacted'
 
 /**
  * The lead's context, as a button: it opens what each agent of the turn holds - its last step's input, of its model's
- * window - with Compact now for a lead KOLONİ compacts (`CompactNow` keeps to those), a CLI's too where it starts each
+ * window, or what its CLI says - with Compact now for a lead KOLONİ compacts (`CompactNow` keeps to those), a CLI's too where it starts each
  * turn anew. Only a CLI that keeps what it is sent itself (`compacts_itself`: its session goes on) compacts itself.
  */
 function Contexts({ conv, run, label }: { conv: ConvState; run: Run; label: string }) {
@@ -126,20 +122,21 @@ function Contexts({ conv, run, label }: { conv: ConvState; run: Run; label: stri
         <div ref={panel} tabIndex={-1} className="allow-list-panel" role="dialog" aria-label="Each agent’s context">
           <div className="kicker">Each agent’s context</div>
           <p className="muted context-note">
-            Its last step’s input, of its model’s window: after Compact now, until its next step.
+            Its last step’s input, of its model’s window: after Compact now, until its next step. A native CLI’s is what
+            the CLI last said itself.
           </p>
           <ul className="context-list">
             {/* (Not one that never started: proposed, rejected, or stopped before it began.) */}
             {conv.agents
               .filter(a => a.run_id === run.id && a.started_at)
-              .map(a => (
+              .map(a => ({ a, ...contextOf(a, conv.live[a.id]) }))
+              .map(({ a, used, window }) => (
                 <li key={a.id}>
                   <div className="context-row">
                     <span className="context-name">{a.name || a.role_name}</span>
-                    <span className="mono">{percentFull(a.input_tokens, a.context_window) ?? '–'}</span>
+                    <span className="mono">{percentFull(used, window) ?? '–'}</span>
                     <span className="mono muted">
-                      {/* A CLI's count without a window is not what it holds (its cache counted in): not said, as in the bar. */}
-                      {count(a.provider_mode && !a.context_window ? null : a.input_tokens)} / {count(a.context_window)}
+                      {count(used)} / {count(window)}
                     </span>
                   </div>
                   {a.compacts_itself ? (

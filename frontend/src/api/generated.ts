@@ -4668,6 +4668,10 @@ export interface components {
             chosen: boolean;
             /** Chosen Why */
             chosen_why: string | null;
+            /** Cli Context Used */
+            cli_context_used: number | null;
+            /** Cli Context Window */
+            cli_context_window: number | null;
             /** Compacts Itself */
             compacts_itself: boolean;
             /** Context Window */
@@ -4706,6 +4710,8 @@ export interface components {
             input_tokens: number | null;
             /** Last Event At */
             last_event_at: string | null;
+            /** List Cost */
+            list_cost: number | null;
             /** Mcp */
             mcp: string[];
             /** Model From */
@@ -8510,6 +8516,10 @@ export interface components {
             cost: components["schemas"]["CostOut"] | null;
             /** Input Tokens */
             input_tokens: number | null;
+            /** List Cost */
+            list_cost?: number | null;
+            /** List Cost At Least */
+            list_cost_at_least?: boolean | null;
             /** Model Id */
             model_id: string | null;
             /** Nano Aiu */
