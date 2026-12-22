@@ -21,13 +21,14 @@ import sys
 import tempfile
 import time
 import uuid
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from pathlib import Path, PureWindowsPath
 
 from app.checked.ledger import TESTS
 from app.llm import codex_listing, codex_own, copilot_own, mcp_bridge, own_check
 from app.llm.claude_skills import PLUGIN, claude_names, claude_plugin, own_names
+from app.llm.context_fill import _filled, ask_fill, last_fill, list_cost
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
 from app.llm.delivery import NOT_SENT, Deliveries, Delivery, steer_asked
 from app.llm.model_cli import (
@@ -587,14 +588,6 @@ NO_SHELL_RAN = (
     "Codex ran a command of its own though it was started without its shell (its "
     "role may not run commands), so the run is stopped"
 )
-
-
-def _filled(used: object, window: object) -> dict | None:
-    """How full its context is, as its own CLI counts it; None where either is no count."""
-    used, window = count_of(used), count_of(window)
-    if used is None or not window:
-        return None
-    return {"type": "live", "context": {"used": used, "window": window}}
 
 
 # shortcut: a plan's first 30 steps, 200 characters each; show more if a longer one is seen.
@@ -2880,6 +2873,10 @@ class ClaudeNativeClient(CodexNativeClient):
         asked_again = False  # its report was asked for once more
         settled = False  # what it handed back was said
         session_id: str | None = None  # its session, as it says it (kept nowhere else)
+        # What it last said it cost: its process's total so far.
+        # shortcut: that a second result of one run (a late steer's, a background sub-agent's) holds
+        # the first's, and a resumed session's only its own, is not measured: never added up here.
+        cost: float | None = None
 
         def end_now() -> None:
             if job:
@@ -3022,7 +3019,8 @@ class ClaudeNativeClient(CodexNativeClient):
                 late, \
                 measured, \
                 handed, \
-                session_id
+                session_id, \
+                cost
             try:
                 async for raw in stdout:
                     heard = time.monotonic()
@@ -3065,7 +3063,7 @@ class ClaudeNativeClient(CodexNativeClient):
                         ):
                             measured = _dict(line.get("message")).get("id")  # once a step
                             task = asyncio.ensure_future(
-                                self._measure(send, replies, loop, measuring, on_item)
+                                ask_fill(send, replies, f"context_{next(measuring)}", on_item)
                             )
                             measures.add(task)
                             task.add_done_callback(measures.discard)
@@ -3091,6 +3089,7 @@ class ClaudeNativeClient(CodexNativeClient):
                                 if event.get("result_text"):
                                     limited = limited or RESULT_TEXT
                             elif kind == "turn.completed":
+                                cost = event["list_cost"] or cost
                                 # Each result's usage is per turn, measured on 2.1.311 (27 Oct).
                                 told = _dict(event.get("usage"))
                                 told = {
@@ -3187,6 +3186,8 @@ class ClaudeNativeClient(CodexNativeClient):
                 if on_live:
                     on_live(steer)
                 await reading
+                if usage is not None:
+                    await last_fill(stdout, send, replies, "context_last", on_item)
             except (BrokenPipeError, ConnectionResetError):
                 return  # it is gone: how it ended is said below
             finally:
@@ -3297,6 +3298,7 @@ class ClaudeNativeClient(CodexNativeClient):
             count_of(usage.get("cached_input_tokens")),
             count_of(usage.get("cache_creation_input_tokens")),
             {"id": session_id} if session_id else None,
+            list_cost=None if self.server else cost,  # (a local model has no list price)
         )
 
     async def _control_reply(
@@ -3367,41 +3369,6 @@ class ClaudeNativeClient(CodexNativeClient):
             await on_item("completed", own_check.refused(use_id, tool, request.get("input"), why))
             return {"behavior": "deny", "message": own_check.ASKED_NOBODY}
         return None
-
-    async def _measure(
-        self,
-        send: Callable[[dict], Awaitable[None]],
-        replies: dict[str, asyncio.Future],
-        loop: asyncio.AbstractEventLoop,
-        measuring: Iterator[int],
-        on_item: OnItem,
-    ) -> None:
-        """How full its context is, by its own count (`get_context_usage`).
-        "summary" answers from its last response's usage, with no token-count call; never awaited
-        where its lines are read, and nothing is said where it does not answer."""
-        number = f"context_{next(measuring)}"
-        replies[number] = loop.create_future()
-        try:
-            await send(
-                {
-                    "type": "control_request",
-                    "request_id": number,
-                    "request": {"subtype": "get_context_usage", "detail": "summary"},
-                }
-            )
-            told = _dict((await asyncio.wait_for(replies[number], 10)).get("response"))
-        except Exception:
-            return
-        finally:
-            replies.pop(number, None)
-        # (`maxTokens`: what its own `percentage` is of.)
-        # shortcut: `detail` and these fields are read off 2.1.x's schema, not sent to a
-        # live CLI: one that refuses `detail` shows nothing - measure live. And a step
-        # asked about while the last ask is open is skipped, "summary" counting its last
-        # finished response: the fill can be a step behind.
-        filled = _filled(told.get("totalTokens"), told.get("maxTokens"))
-        if filled:
-            await on_item("live", filled)
 
     async def _control_item(
         self,
@@ -3730,6 +3697,7 @@ def _turn_result(event: dict, subs: dict[str, dict]) -> list[dict]:
             },
             "more": any(sub["background"] is True for sub in subs.values()),
             "structured": event.get("structured_output"),
+            "list_cost": list_cost(event),
         }
     ]
 

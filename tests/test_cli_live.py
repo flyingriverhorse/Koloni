@@ -1,5 +1,6 @@
 """89j: what an agent's CLI says of its context and plan while it works, shown on its node -
-the latest of it, sent at most every LIVE_SECONDS, never on record."""
+the latest of it, sent at most every LIVE_SECONDS; its last fill alone goes on record as it ends
+(`test_cli_said`)."""
 
 import time
 

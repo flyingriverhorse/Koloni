@@ -95,10 +95,12 @@ def copilot_tools(tools: list[str], withheld: tuple[str, ...] = ()) -> tuple[lis
 
 
 def with_own_calls(result: SessionResult) -> SessionResult:
-    """A Copilot turn's counts with its own sub-agents' spend (`own_calls`).
-    Each count is the larger of its turn's count by the checkpoint (a kept session's already less
-    what it spent before: `app.llm.model_session.copilot_since`) and its model calls' own usage
-    summed, its sub-agents' with them - never the two added; as they are where no sub-agent spent.
+    """A Copilot turn's counts, with what its model calls said themselves (`own_calls`).
+    A count its checkpoint did not say is its calls' (the checkpoint measured on 22 Dec 2026 says no
+    tokens). Where a sub-agent of its own spent, each is the larger of its turn's count by the
+    checkpoint (a kept session's already less what it spent before:
+    `app.llm.model_session.copilot_since`) and its model calls' own usage summed, its sub-agents'
+    with them. Never the two added; what neither said is None.
     shortcut: whether the checkpoint holds its sub-agents' spend is not measured: where it does, it
     stands; where not, the calls' sum does. Its AI credits (totalNanoAiu) are the checkpoint's alone
     (a call's `cost` and `copilotUsage` are not read: their form is not seen)."""
@@ -106,17 +108,20 @@ def with_own_calls(result: SessionResult) -> SessionResult:
         return result
     calls: dict = result.own_calls
 
-    def larger(field: str) -> int | None:
-        known = [one for one in (getattr(result, field), calls.get(field)) if one is not None]
-        return max(known) if known else None
+    def told(field: str) -> int | None:
+        said, summed = getattr(result, field), calls.get(field)
+        if said is None or summed is None:
+            return summed if said is None else said
+        return max(said, summed) if result.own_spent else said
 
     return replace(
         result,
-        input_tokens=larger("input_tokens"),
-        output_tokens=larger("output_tokens"),
-        cache_read=larger("cache_read"),
-        cache_write=larger("cache_write"),
+        input_tokens=told("input_tokens"),
+        output_tokens=told("output_tokens"),
+        cache_read=told("cache_read"),
+        cache_write=told("cache_write"),
         own_calls=None,
+        own_spent=False,
     )
 
 
@@ -186,11 +191,10 @@ class OwnAgents:
         return bool(agent) and kind not in SUB_KINDS
 
     def with_calls(self, result: SessionResult) -> SessionResult:
-        """Its run's result: its checkpoint's counts, with its model calls' own usage summed.
-        The sum is added only where a sub-agent of its own spent (`own_calls`): `with_own_calls`
-        counts the larger of each once its turn's are known. (A kept session's `spent` is kept from
-        the checkpoint's counts: `copilot_since`.)"""
-        return replace(result, own_calls=dict(self.calls)) if self.spent_inside else result
+        """Its run's result: its checkpoint's counts, with its model calls' own usage beside them,
+        summed: `with_own_calls` makes one of the two once its turn's are known. (A kept session's
+        `spent` is kept from the checkpoint's counts: `copilot_since`.)"""
+        return replace(result, own_calls=dict(self.calls), own_spent=self.spent_inside)
 
     def hooked(self, params: dict) -> dict:
         """Note whose tool call a preToolUse hook is, and return its params as they are.

@@ -810,7 +810,7 @@ class AgentRunner(
         # message id -> (conversation id, text so far) for messages still streaming
         self._live: dict[str, tuple[str, str]] = {}
         # Agent id -> (conversation id, what its CLI last said of its context and plan),
-        # while it works; kept nowhere else. And the agents whose latest is about to go out.
+        # while it works (`_keep_fill` after). And the agents whose latest is about to go out.
         self._cli_live: dict[str, tuple[str, dict]] = {}
         self._live_due: dict[str, asyncio.TimerHandle] = {}
         # file change id -> future resolved with "approve" or "reject"; and the id of a
@@ -1209,13 +1209,12 @@ class AgentRunner(
             self.bus.emit_transient(cid, "agent.live", dict(shown))
 
     def _end_live(self, ctx: "Ctx") -> None:
-        """Its CLI has ended: what it said live is shown no longer."""
-        # shortcut: on no record - a finished agent's last fill and plan are gone; keep them
-        # on its record if they are missed afterwards.
+        """Its CLI has ended: what it said live is shown no longer - its last fill is on record."""
         due = self._live_due.pop(ctx.agent_id, None)
         if due is not None:
             due.cancel()
-        if self._cli_live.pop(ctx.agent_id, None) is not None:
+        if (last := self._cli_live.pop(ctx.agent_id, None)) is not None:
+            self._keep_fill(ctx, last[1]["context"])
             self.bus.emit_transient(
                 ctx.cid,
                 "agent.live",

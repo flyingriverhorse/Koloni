@@ -980,6 +980,7 @@ class LoopMixin:
                 # (Copilot's: also when it speaks with `-p`, its talker)
                 nano_aiu=getattr(usage, "nano_aiu", None),
                 premium=getattr(usage, "premium_requests", None),
+                list_cost=getattr(usage, "list_cost", None),
             )
             self._ran_on(ctx, usage.model, getattr(usage, "picked_why", None))
         except (SessionStop, ModelUnavailable) as exc:

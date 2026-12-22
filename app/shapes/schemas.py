@@ -1320,8 +1320,7 @@ class AgentOut(Out):
     # "settings": the name was read from the CLI's own settings, not reported by it. "auto":
     # Copilot's auto picked it (the agent asked for auto; why is in `effort_note`).
     model_from: str | None
-    # How its provider ran when it was opened (a CLI's mode); None for an API, and for
-    # an agent from before this was put on record.
+    # How its provider ran when it was opened (a CLI's mode); None: an API's, or not on record.
     provider_mode: str | None
     # Its CLI keeps what it is sent itself (`Agent.compacts_itself`): no Compact now for it.
     compacts_itself: bool
@@ -1347,21 +1346,22 @@ class AgentOut(Out):
     failure_resets_at: datetime | None
     input_tokens: int | None
     output_tokens: int | None
-    # Of all its steps sent: what its provider said was read again from the cache and
-    # written to it. None where the provider said nothing of it - not a zero.
+    # Of all it sent: read again from its provider's cache, and written to it. None: not said.
     cache_read_tokens: int | None
     cache_write_tokens: int | None
     # What Copilot said it spent in its own units: AI credits in billionths, premium requests.
     nano_aiu: int | None
     premium_requests: float | None
+    # Its CLI's own word: its cost in USD at list prices, how much its context held, of what window.
+    list_cost: float | None
+    cli_context_used: int | None
+    cli_context_window: int | None
     created_at: datetime
     started_at: datetime | None
     ended_at: datetime | None
-    # The ids of the core records of the project's memory it was given when it started.
-    # None for an agent from before there was a memory: that is not on record.
+    # The ids of the project's core memory records it was given at its start. None: not on record.
     facts_given: list[str] | None
-    # The agent of an earlier turn of the same topic it goes on from (for a lead, the
-    # lead of the topic's turn before); None for one that starts clean.
+    # The agent of an earlier turn of its topic it goes on from; None: it starts clean.
     continues_id: str | None
     # Set while its status is "blocked": what it waits for. It asks nothing of the user.
     waiting_for: WaitingForOut | None

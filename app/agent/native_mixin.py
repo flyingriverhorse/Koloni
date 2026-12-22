@@ -476,7 +476,7 @@ class NativeMixin:
                 keep=keeps,
                 level=level,
             )
-            usage = with_own_calls(usage)  # (Copilot's own sub-agents' spend, its turn's)
+            usage = with_own_calls(usage)  # (Copilot's own model calls' spend, its turn's)
             self._heard(ctx)  # (the words sent to it are heard)
             self._slow_off(ctx)  # (what follows may wait for the user)
             left = usage.session
@@ -519,6 +519,7 @@ class NativeMixin:
             written=getattr(usage, "cache_write", None),
             nano_aiu=getattr(usage, "nano_aiu", None),
             premium=getattr(usage, "premium_requests", None),
+            list_cost=getattr(usage, "list_cost", None),
         )
         self._ran_on(ctx, usage.model, getattr(usage, "picked_why", None))
         return "completed", None
