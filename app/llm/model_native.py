@@ -779,12 +779,12 @@ class CodexNativeClient(CliStepClient):
         if resume and told:
             try:
                 spent = (kept or {}).get("spent") or {}
-                return self._kept(await conversed(told, None, resume, None, True), under, spent)
+                return self._kept(await conversed(told, None, resume, True), under, spent)
             except NotResumed as exc:
                 said = SESSION_ANEW.format(label=self.label, why=exc)
                 await on_item("completed", _copilot_line("session", said, server="codex"))
                 await anew()
-        return self._kept(await conversed(given, None, None, None, True), under, None)
+        return self._kept(await conversed(given, None, None, True), under, None)
 
     def _kept(self, result: SessionResult, under: str, spent: dict | None) -> SessionResult:
         """A kept thread's turn: its own counts - the thread's total less what it had spent
