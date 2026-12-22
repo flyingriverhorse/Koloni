@@ -40,16 +40,16 @@ OWN_REVIEW = Thread(
     "workspace-write",
     "workspaceWrite",
     # (whatever is not as asked: no such review, its sandbox made wider, a start that hangs)
-    "Codex could not be started on its own sandbox and review here: run it as a session (KOLONİ's "
-    "judge), or use Full access",
+    "Codex could not be started on its own sandbox and review here: "
+    f"{own_check.JUDGED}; or use Full access in this chat",
 )
 NO_CAGE = Thread(
     "untrusted",
     "user",
     "danger-full-access",
     "dangerFullAccess",
-    "Codex does not run at Full access here: run it as a session (KOLONİ's judge), or use Full "
-    "auto",
+    f"Codex does not run at Full access here: {own_check.AS_SESSION}; or use Full auto in this "
+    "chat",
 )
 # KOLONİ's own tools run with no review of Codex's: measured, else each call waits 2-3 s for one.
 OURS_APPROVED = ("-c", "mcp_servers.koloni.default_tools_approval_mode='approve'")
@@ -79,6 +79,8 @@ def not_as_asked(thread: dict, root: Path, also: tuple[str, ...], asked: Thread)
         return f"its sandbox would be {json.dumps(sandbox.get('type'))}, not {asked.sandbox}"
     if asked is NO_CAGE:
         return None
+    # What it says is not what holds: on Windows its sandbox reaches the internet while it says
+    # networkAccess false (`codex sandbox`, http and https; 0.179.0, 22 Dec 2026).
     if sandbox.get("networkAccess"):
         return "its sandbox would let its commands use the network"
     given = {Path(one).resolve() for one in (root, *also)}

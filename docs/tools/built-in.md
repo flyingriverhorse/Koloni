@@ -44,7 +44,9 @@ web tools switch off with **Search the web** and **Web requests**. GitHub Copilo
 no web tool of its own here: it is given KOLONİ's **Search the web**, **Web requests** and **Read pages**
 where its role has them and they are on, and each is judged as for any agent ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). While either is off, a command that
 reaches the internet (`curl`, `git clone`, an `https` address, bash's `/dev/tcp/`) is not run - its row says "Not
-run: web access is off on the Tools page …" ([What never runs](../use/permissions.md#what-never-runs)).
+run: web access is off on the Tools page …" ([What never runs](../use/permissions.md#what-never-runs)). Not so for
+Codex run **Native** at Full auto: it is only told, and on Windows its commands reach the internet
+([its own check](../use/permissions.md#codexs-own-check)).
 
 ## Every tool, by group
 

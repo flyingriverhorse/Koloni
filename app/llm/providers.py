@@ -68,13 +68,6 @@ IMAGE_CLIS = ("claude_cli", "codex_cli")
 SERVER_CLIS = ("claude_cli", "codex_cli")
 # Agents at work at once on a provider the user set no number for (`Providers.most_at_once`).
 CLI_AT_ONCE, SERVICE_AT_ONCE = 3, 8
-# agy and Native are offered only with Show
-# experimental features on (Settings › How agents work; a Flag of this name, which the Models
-# page reads). A provider already set so runs as before, tagged Experimental; nothing here
-# refuses it - nor a new one by the API (`POST /api/providers` takes agy and Native with the
-# switch off): the switch is what the page offers. shortcut: refuse a new one there (422)
-# if an API caller is to be held to it too - the tests' native providers then turn it on.
-EXPERIMENTAL_FLAG = "experimental_clis"
 # How each CLI can be run, the first being its default. A session needs the CLI's own
 # tools to be really off while KOLONİ's reach it over MCP: Codex's patch tool cannot be
 # switched off, so KOLONİ declines each patch it asks about (`CodexSessionClient`).
@@ -88,6 +81,9 @@ MODES = {
     "copilot_cli": ("session", "native"),
     "agy_cli": ("reads", "native"),
 }
+# The way a new provider starts where it is not the kind's default (0.2.1): that default stays
+# what a saved row naming none, or one its kind no longer has, runs as (`mode_of`).
+NEW_MODES = {"claude_cli": "native", "codex_cli": "native"}
 # What each kind may be told about its model server, with the value when nothing is said.
 COPILOT_TYPES = ("openai", "anthropic")
 MAX_TOKENS = 2_000_000
@@ -121,6 +117,16 @@ def mode_of(provider: Provider) -> str | None:
     return provider.mode if provider.mode in modes else modes[0]
 
 
+def new_mode(kind: str, has_server: bool) -> str | None:
+    """How a provider added now runs where none is named. On a model server of the user's own
+    Native is not the way: Claude Code's auto mode and Codex's review may not be there, and the
+    turn would stop. None for a kind that is not a CLI."""
+    modes = MODES.get(kind)
+    if modes is None:
+        return None
+    return modes[0] if has_server else NEW_MODES.get(kind, modes[0])
+
+
 def per_token(provider: Provider) -> bool:
     """Whether its requests are paid for one by one.
     That is an API key that is not a CLI, not on this machine and not a plan (as the knowledge Try
@@ -140,7 +146,8 @@ NOT_WATCHED: dict[tuple[str, str], tuple[str, ...]] = {
         # (`codex_own`: at Full auto it asks KOLONİ nothing. At Full access and read-only it asks
         # at "untrusted": 0.172.0 before reads of readme.txt and .env, measured 27 Nov 2026.)
         # shortcut: said also for a role that may not run commands (`_no_shell`) - the safe side.
-        "at Full auto, every step of its own: Codex's own sandbox and review look at it, KOLONİ "
+        "at Full auto, every step of its own: left to Codex's own sandbox and review (on Windows "
+        "its commands reach the internet unreviewed), KOLONİ "
         "only after it ran - its limits (KOLONİ's own data and code, web tools switched off) are "
         "told to Codex, not enforced, and the planted key is not looked for",
         "at Full access and where it only reads, commands its own allow rules cover, and plain "
@@ -182,8 +189,11 @@ def works_with_own_tools(provider: Provider) -> bool:
 def start_level(provider: Provider | None) -> str | None:
     """The level a chat the user opens from the page on this provider's model starts at - its
     own "level" (0.2.1, Full access; read once, as the chat is made: `conversations._made`) -
-    None: Settings' "A new chat starts with" says."""
-    return (provider.options or {}).get("level") if provider is not None else None
+    None: Settings' "A new chat starts with" says. It counts only while the provider runs
+    Native; kept in its options otherwise."""
+    if provider is None or mode_of(provider) != "native":
+        return None
+    return (provider.options or {}).get("level")
 
 
 def check_options(kind: str, options: dict | None, has_server: bool) -> dict | None:
@@ -772,7 +782,7 @@ def seed_providers(
 ) -> None:
     """On the very first start, offer what is at hand.
     That is the local server from the environment and, if `settings.detect_cli`, the CLIs that are
-    installed, except Copilot and agy (agy is experimental: `EXPERIMENTAL_FLAG`). After that the
+    installed, except Copilot and agy (agy is experimental). After that the
     list is the user's and is left alone."""
     if session.scalar(select(func.count()).select_from(Provider)):
         return
@@ -800,7 +810,7 @@ def seed_providers(
                         name=CLI_NAMES[kind],
                         kind=kind,
                         position=position,
-                        mode=MODES[kind][0],
+                        mode=new_mode(kind, False),
                     )
                 )
     session.commit()

@@ -430,8 +430,8 @@ def test_codex_may_run_natively_and_as_a_session(client):
     assert native.status_code == 201 and native.json()["mode"] == "native"
     assert (
         client.post("/api/providers", json={"name": "Codex", "kind": "codex_cli"}).json()["mode"]
-        == "session"
-    )  # the default
+        == "native"
+    )  # the default (0.2.1)
     # Since 7 Nov 2026 a session too, its patch tool declined (`CodexSessionClient`).
     assert (
         client.post(

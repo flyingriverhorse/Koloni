@@ -1201,31 +1201,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/experimental-clis": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Experimental Clis
-         * @description Whether experimental features are shown.
-         */
-        get: operations["experimental_clis_api_experimental_clis_get"];
-        /**
-         * Set Experimental Clis
-         * @description Show experimental features (Settings › How agents work) - the user's, from the app's
-         *     own page.
-         */
-        put: operations["set_experimental_clis_api_experimental_clis_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/file-changes/{change_id}/approve": {
         parameters: {
             query?: never;
@@ -6406,15 +6381,6 @@ export interface components {
             tasks: components["schemas"]["BacklogTaskIn"][];
             /** Title */
             title: string;
-        };
-        /**
-         * ExperimentalClis
-         * @description Whether the Models page offers what is experimental - agy, and Codex run one step
-         *     at a time (`providers.EXPERIMENTAL_FLAG`). Off by default; a provider already set so runs.
-         */
-        ExperimentalClis: {
-            /** Show */
-            show: boolean;
         };
         /**
          * ExpertIn
@@ -12822,59 +12788,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DiscussionPostOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    experimental_clis_api_experimental_clis_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExperimentalClis"];
-                };
-            };
-        };
-    };
-    set_experimental_clis_api_experimental_clis_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExperimentalClis"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExperimentalClis"];
                 };
             };
             /** @description Validation Error */

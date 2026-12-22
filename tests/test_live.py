@@ -14,6 +14,12 @@ from tests.test_questions import OWN
 pytestmark = pytest.mark.live
 
 MODEL_URL = "http://127.0.0.1:8080/v1"
+CLAUDE_SESSION = {
+    "name": "Claude",
+    "kind": "claude_cli",
+    "mode": "session",
+    "default_model": "sonnet",
+}
 
 
 def _stuck(snap):
@@ -758,10 +764,7 @@ def test_claude_codex_and_the_local_model_fix_a_bug_together(tmp_path):
     )
     with TestClient(create_app(settings), base_url="http://127.0.0.1:8790") as client:
         local = client.get("/api/providers").json()[0]
-        claude = client.post(
-            "/api/providers",
-            json={"name": "Claude", "kind": "claude_cli", "default_model": "sonnet"},
-        ).json()
+        claude = client.post("/api/providers", json=CLAUDE_SESSION).json()
         codex = client.post(
             "/api/providers", json={"name": "Codex", "kind": "codex_cli", "mode": "native"}
         ).json()
@@ -874,10 +877,7 @@ def test_claude_codex_and_the_local_model_discuss(tmp_path):
     )
     with TestClient(create_app(settings), base_url="http://127.0.0.1:8790") as client:
         local = client.get("/api/providers").json()[0]
-        claude = client.post(
-            "/api/providers",
-            json={"name": "Claude", "kind": "claude_cli", "default_model": "sonnet"},
-        ).json()
+        claude = client.post("/api/providers", json=CLAUDE_SESSION).json()
         codex = client.post(
             "/api/providers", json={"name": "Codex", "kind": "codex_cli", "mode": "native"}
         ).json()

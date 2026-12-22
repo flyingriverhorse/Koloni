@@ -2,7 +2,7 @@ import type { AppSettings, AppSettingsPatch } from '../../api/types'
 import { useApp } from '../../state/store'
 import { OwnCommands } from '../OwnCommands'
 import { useAdvisorModel } from './AdvisorModel'
-import { type AppRows, useExperimental, WholeRow } from './AppRows'
+import { type AppRows, WholeRow } from './AppRows'
 import { useFromWords } from './FromWords'
 import { useNewChatStart } from './NewChatStart'
 import { Legend, More, noSubmit, part, Said } from './part'
@@ -19,7 +19,7 @@ export const WHEN_AWAY: [value: AppSettings['when_away'], label: string][] = [
  * Settings › How agents work (0.1.11: every project's and chat's; This project's in 0.1.10, Answer in and the rest of
  * its More The app's Agents): the language agents write in, what a new chat starts with
  * (`useNewChatStart`);
- * under More, when a long context is summarised, the Advisor model, preferences from your words, experimental features and your slash commands - where the open chat has a folder (a command is kept for it, or for every project). `rows`:
+ * under More, when a long context is summarised, the Advisor model, preferences from your words and your slash commands - where the open chat has a folder (a command is kept for it, or for every project). `rows`:
  * the page's rows kept by their own endpoints (`useAppRows`). `more`: asked open (Ctrl+K's "Slash commands"), each time
  * with a new count.
  */
@@ -27,13 +27,12 @@ export function useAgents(settings: AppSettings, rows: AppRows, projectId: strin
   const { answerIn, compaction, advisorAsks } = rows
   const advisor = useAdvisorModel()
   const fromWords = useFromWords()
-  const experimental = useExperimental()
   const start = useNewChatStart(settings)
   // (Yours: what is saved - this project's own commands, not every project's.)
   const commands = useApp(s => s.ownCommands).filter(one => one.project_id === projectId).length
   const patch: AppSettingsPatch = start.patch
   const now = { answer_in: answerIn.now }
-  const yours = [compaction.set, advisor.set, advisorAsks.set, fromWords.set, experimental.set]
+  const yours = [compaction.set, advisor.set, advisorAsks.set, fromWords.set]
   if (projectId && commands) yours.push(times(commands, 'slash command'))
   return part(
     patch,
@@ -53,7 +52,7 @@ export function useAgents(settings: AppSettings, rows: AppRows, projectId: strin
       {answerIn.row}
       {start.view}
       <More
-        count={projectId ? 6 : 5}
+        count={projectId ? 5 : 4}
         set={yours.filter((one): one is string => one !== null)}
         bad={compaction.bad}
         asked={more}
@@ -68,7 +67,6 @@ export function useAgents(settings: AppSettings, rows: AppRows, projectId: strin
         <WholeRow setting={advisorAsks} />
         <div role="presentation" onKeyDown={noSubmit}>
           {fromWords.view}
-          {experimental.view}
           {projectId && <OwnCommands projectId={projectId} />}
         </div>
       </More>

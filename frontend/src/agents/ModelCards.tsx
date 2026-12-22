@@ -942,8 +942,8 @@ const picksNames = (providers: Provider[], picks: string[]) =>
     .join(', ') || 'No one'
 
 /**
- * 89g: run inside the CLI of the agent that opens it, where that is Claude Code run Native (experimental, 0.1.10) or
- * GitHub Copilot CLI run Native (0.1.11).
+ * 89g: run inside the CLI of the agent that opens it, where that is Claude Code run Native or
+ * GitHub Copilot CLI run Native (0.1.11; experimental).
  */
 function InsideCard({ values, set }: Pick<CardsProps, 'values' | 'set'>) {
   return (
@@ -958,8 +958,8 @@ function InsideCard({ values, set }: Pick<CardsProps, 'values' | 'set'>) {
         <span>Run inside the CLI of the agent that opens it</span>
       </label>
       <span className="choice-note">
-        Only when the agent opening it runs in Claude Code or GitHub Copilot CLI, Native - experimental: Show
-        experimental features in Settings › How agents work, under More.
+        Only when the agent opening it runs in Claude Code or GitHub Copilot CLI, Native (GitHub Copilot CLI’s is
+        experimental).
       </span>
       <div className="role-pros">
         <div>

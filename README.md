@@ -108,7 +108,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   outside the project, a file named like a secret, a line it cannot read, a file that steers agents): its fine runs
   it, its risky refuses it, the agent goes on and its answer says so - ask again in your own words to have it run; where it
   cannot look, the command runs on the agent's own reading and its row says so. A few things never run, whatever is
-  said, such as a change of `.koloni/`, a path inside KOLONİ's own data, a stop of KOLONİ itself, the internet with web access off. A push goes only on your
+  said, such as a change of `.koloni/`, a path inside KOLONİ's own data, a stop of KOLONİ itself, the internet with web access off (Codex run **Native** at Full auto is only told these). A push goes only on your
   word: a sentence you typed asking for this very push, as your judge model reads it - else it is refused, the agent
   told why. KOLONİ's other tools go the same way where a step leaves the ordinary - a file step outside the project, on a secret
   file or on one that steers agents, a web request that sends data, an MCP tool you have not let run, a form or a payment
@@ -155,8 +155,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 
 | Provider | How it runs | Sign in |
 |---|---|---|
-| Claude Code | session (KOLONİ's tools over MCP) or native (experimental; on its own check, not KOLONİ's judge; goes on in its session on its own sign-in) | `claude auth login` |
-| Codex | session (KOLONİ's tools over MCP) or native (experimental; on its own sandbox and review, not KOLONİ's judge; goes on in its thread on its own sign-in) | `codex login` |
+| Claude Code | native (a new provider's way: on its own check, not KOLONİ's judge; goes on in its session on its own sign-in) or session (KOLONİ's tools over MCP) | `claude auth login` |
+| Codex | native (a new provider's way: on its own sandbox and review, not KOLONİ's judge; KOLONİ itself sees a step only after it ran; goes on in its thread on its own sign-in) or session (KOLONİ's tools over MCP) | `codex login` |
 | GitHub Copilot CLI | session or native (experimental; goes on in its session; asks before its tools; from 1.0.114 on through KOLONİ's own hook); `fusion` picks the model, with a routing (Standard, High, Max, Fast); on GitHub's plan, only the models your Copilot plan lists | `gh auth login` |
 | agy (experimental) | reads (its default) or native | agy's own sign-in |
 | llama.cpp `llama-server` | OpenAI-compatible, started with `--jinja`; the Server tab starts and stops it | — |
