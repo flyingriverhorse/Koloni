@@ -75,7 +75,8 @@ of your own), a native run stops and says so ([its own check](../use/permissions
 goes to KOLONİ's judge, and no card asks you. In a Full auto chat its commands and patches run in Codex's own sandbox,
 and what asks to leave it is decided by Codex's own review (`auto_review`, a check by a model of OpenAI's); **KOLONİ sees
 its steps only after they ran**, so KOLONİ's own limits - its data folder, its code, web tools you switched off - are
-told to Codex, no longer enforced there. In a Full access chat Codex runs with no sandbox and no review, and asks KOLONİ
+told to Codex, no longer enforced there. On Windows that sandbox does not close the network: a command reaches the
+internet with no review (measured with Codex 0.179.0). In a Full access chat Codex runs with no sandbox and no review, and asks KOLONİ
 before its commands and patches, which refuses only its own limits: KOLONİ sees more of it there than at Full auto. Its
 `git push`, refused by KOLONİ before, is its own. If you want KOLONİ's judge to look, set **How it runs** to **One
 session per agent**. Where Codex does not offer its review (an older Codex, your account, a model server of

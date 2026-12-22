@@ -250,9 +250,11 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   data, a stop of KOLONİ, a tool its role does not have and a file outside its working copy
   ([its own check](../use/permissions.md#claude-codes-own-check)). For KOLONİ's judge, run it as a session.
 - **Codex run Native is checked by Codex, not by KOLONİ - and at Full auto KOLONİ sees its steps only after they ran.**
-  Its commands and patches run in Codex's own sandbox (it writes in its folder, no network); what asks to leave it is
-  decided by Codex's own review, a check by a model. Neither is a wall: on Windows a write outside the project got past
-  the sandbox in 1 of 6 tries. Inside the sandbox nobody looks, and it **can read what your account can: your key
+  Its commands and patches run in Codex's own sandbox (it writes in its folder; **on Windows it does not close the network**); what asks to leave it
+  is decided by Codex's own review, a check by a model. Neither is a wall: on Windows a write outside the project got
+  past the sandbox in 1 of 6 tries, and a command inside it reached the internet, over `http` and `https`, with no
+  review (Codex 0.179.0, one machine; not measured on Linux, macOS, other versions or Codex's other Windows sandbox).
+  Web access switched off on the Tools page is only told to Codex. Inside the sandbox nobody looks, and it **can read what your account can: your key
   folders, secret files and KOLONİ's own data folder** with its keys - Codex is told not to open KOLONİ's, and nothing
   holds it to that. At Full access it has no sandbox and no review, but it asks KOLONİ before its commands and patches,
   and KOLONİ refuses what reaches its own data, a change of its code, a stop of KOLONİ and what the role or the working
