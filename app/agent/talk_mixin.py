@@ -6,6 +6,7 @@ command_output and stop_command, and the turn's shared notebook (post_note; read
 """
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Collection
 from pathlib import Path
@@ -636,9 +637,14 @@ class TalkMixin:
             elif now_kind is None:
                 raise ToolError(f"{target.name} can no longer be messaged by you")
             else:
-                status, result = await lead_questions.reply_turn(
-                    self, ctx, call_id, target, now_kind, body
-                )
+                try:
+                    status, result = await lead_questions.reply_turn(
+                        self, ctx, call_id, target, now_kind, body
+                    )
+                except asyncio.CancelledError:
+                    with contextlib.suppress(Exception):
+                        await self._cut_with_call(ctx, target.agent_id)
+                    raise
                 if not self._is_above(target.agent_id, ctx):
                     return self._reply_read(ctx, call_id, status, result)
         return status, result

@@ -263,6 +263,16 @@ YOU_STOPPED_UNSEEN = (
     "by it."
 )
 USER_STOPPED = "KOLONİ: the user stopped {name}. Do not open it again unless the user asks."
+# An agent whose opener's CLI let go of the call it hung on (`_cut_with_call`): on its card, and
+# told its opener, whose CLI may never have heard its name.
+CALL_LET_GO = (
+    "The CLI of the agent it works for stopped waiting for the call it was opened or sent on with, "
+    "so it ended with that call. It can be opened again."
+)
+CUT_TOLD = (
+    "KOLONİ: {name} is not at work: your CLI stopped waiting for the call it was opened or sent on "
+    "with, so it ended with that call. Open it again if its work is still needed."
+)
 # The Orchestrator's stop_agent, as the user's lines are chosen (`_you_stopped`).
 STOP_DONE = (
     "Stopped {name}. Its work so far is kept for the user; nothing of it reached the project."

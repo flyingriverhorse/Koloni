@@ -396,7 +396,8 @@ class SpawnMixin:
         on (MCP's notifications/cancelled: `ToolServer`), its session over (its tool server
         closes with the call open), or Stop - is closed "interrupted" with what hangs on it, as
         Stop closes it: in a turn that completes no Stop comes (seen 20 Nov, Codex as the
-        Orchestrator: its run_command and message_agent stayed "running"). Not a
+        Orchestrator: its run_command and message_agent stayed "running") - an agent that hangs on
+        it too (`_cut_with_call`: 22 Dec, one in line stayed "queued" for good). Not a
         question or a read's card, which stays the user's (`asks_open`); meanwhile it only reads."""
         if (refused := asks_open.refused(self, ctx, call_id, request.name)) is not None:
             return "denied", refused
@@ -409,6 +410,11 @@ class SpawnMixin:
                 self._interrupt_open_calls(ctx.run_id, ctx.cid, ctx.agent_id, only={call_id})
             with contextlib.suppress(Exception):
                 self._at_work_again(ctx)
+            with contextlib.suppress(Exception):  # (the agent it was opening, or going on with)
+                with self._factory() as session:
+                    opened = session.scalar(select(Agent.id).where(Agent.tool_call_id == call_id))
+                if opened is not None:
+                    await self._cut_with_call(ctx, opened)
             raise
 
     def _at_work_again(self: "AgentRunner", ctx: Ctx) -> None:

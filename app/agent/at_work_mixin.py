@@ -27,10 +27,12 @@ from app.agent.questions_mixin import USER_TOLD
 from app.agent.spawn_mixin import INTERNAL, SPAWN_ENDED, SPAWN_ENDED_SEE
 from app.agent.words import (
     AGENT_TERMINAL,
+    CALL_LET_GO,
     COMMAND_ENDED,
     COMMAND_LATER,
     COMMAND_QUIET,
     COMMAND_STOPPED,
+    CUT_TOLD,
     NOT_HEARD,
     STEERED,
     STILL_AT_WORK,
@@ -521,15 +523,55 @@ class AtWorkMixin:
                 if why is not None:  # (its own Stop, then the turn's: kept as the turn's keeps it)
                     await self._through_any_stop(child.run_id, self._stopped_in_copy(child))
                 raise
-            line = {child.agent_id}  # (and what hangs on its helpers' calls: their cards)
-            while more := {a for a, one in self._ctxs.items() if one.parent_id in line} - line:
-                line |= more
-            for one in line:
-                self._interrupt_open_calls(child.run_id, child.cid, one)
+            self._line_ends(child)
             return ("cancelled" if why in (LEADS_STOP, USERS_STOP) else "failed"), why
         finally:
             self._own_work.pop(child.agent_id, None)
             self._stop_through(child.agent_id)
+
+    def _line_ends(self: "AgentRunner", child: Ctx) -> None:
+        """What hung on an agent that was stopped, its work over: its open calls and its helpers'
+        with their cards, closed - and the helpers it waited for, whose work went with it, ended
+        on record."""
+        line = {child.agent_id}
+        while more := {a for a, one in self._ctxs.items() if one.parent_id in line} - line:
+            line |= more
+        for one in line:
+            self._interrupt_open_calls(child.run_id, child.cid, one)
+        self._close_line(child.run_id, child.cid, child.agent_id)
+
+    async def _cut_with_call(self: "AgentRunner", ctx: Ctx, agent_id: str) -> None:
+        """An agent that hung on a call of `ctx`'s that was cut - its CLI let go of it
+        (`_run_from_cli`), or `ctx` itself was stopped - and whose work went with it, wherever it
+        stood (in line for a place, its copy being made, at work): ended on record as one stopped
+        is, what it left kept (`_take_in`). Left open there it held the turn for good
+        (`_still_at_work`), with nobody seeing it through. Not on the turn's Stop nor as KOLONİ
+        closes: the turn's end says how those ended."""
+        task, child = self._tasks.get(ctx.run_id), self._ctxs.get(agent_id)
+        if child is None or self._closing or (task is not None and task.cancelling()):
+            return
+        with self._factory() as session:
+            if session.get_one(Agent, agent_id).status in AGENT_TERMINAL:
+                return
+        # (its opener's own Stop: that is why)
+        stopped = self._halt_why.get(ctx.agent_id) or self._stopped_one.get(ctx.agent_id)
+        self._line_ends(child)
+        await self._through_any_stop(
+            ctx.run_id,
+            self._take_in(
+                child,
+                "cancelled",
+                lambda: self._set_agent(
+                    ctx.cid,
+                    agent_id,
+                    status="cancelled",
+                    error=stopped or CALL_LET_GO,
+                    ended_at=now(),
+                ),
+            ),
+        )
+        if stopped is None:
+            self._send(ctx, ctx, CUT_TOLD.format(name=child.name), delivered=False, koloni=True)
 
     async def _see_through_place(
         self: "AgentRunner", ctx: Ctx, child: Ctx
@@ -1067,8 +1109,8 @@ class AtWorkMixin:
             try:
                 await asyncio.wait((work, told), return_when=asyncio.FIRST_COMPLETED)
             except asyncio.CancelledError:
-                if not await lead_questions.stop_held(work, held):
-                    work.cancel()
+                # (waited for: what it held is given back before its call is closed)
+                await lead_questions.stop_held(work, True)
                 raise
             finally:
                 self._opening.pop(call_id, None)
