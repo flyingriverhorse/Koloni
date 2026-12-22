@@ -180,7 +180,7 @@ messages.
   calls; whether a session's is the same is not measured: its tokens may show as "–" there.
 - What Claude Code says an answer is worth at list prices is its last word of that run. An answer that took a second
   turn on its own (a word you sent late, a sub-agent of its own in the background) is taken to hold the first's in
-  it: not measured.
+  it, and one that goes on in an earlier answer's session to say that answer's worth alone: neither is measured.
 - Copilot's thinking levels on a model server of your own are not measured.
 - A role run inside GitHub Copilot CLI (**Run inside the CLI**) is built on measurements of Copilot
   1.0.114 (27 Nov 2026: the roles it is given, its task tool's arguments, its hooks, requests and
