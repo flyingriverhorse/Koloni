@@ -21,7 +21,6 @@ from app.agent.cards import (
     _links_in_copy,
     _needs_its_tools,
     _sandboxed,
-    sandbox_denied,
 )
 from app.agent.chain import busy_runs
 from app.agent.ctx import Ctx, _Hold, _NobodyToAsk, _Transcript, _Watch, inside_key
@@ -323,8 +322,6 @@ class NativeMixin:
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             pass_env = project.pass_env if project else None
-            # (A chat with no folder hides them always: Off is for a folder.)
-            hide = app_settings(session).hide_secrets if project else True
             findings = self._tells_findings(session, ctx)
         # The level its answer goes at, never the chat's own word (a woken answer's is Full auto).
         level = levels.FULL_ACCESS if self._full_access(ctx) else "full_auto"
@@ -385,10 +382,8 @@ class NativeMixin:
         # move with the cwd (another part's reads asked); start it there once measured.
         # shortcut: Codex - thread/start's cwd is its sandbox's writable root, and
         # `codex_own.not_as_asked` judges against it; move both once measured.
-        # shortcut: Copilot - its sandbox's paths are laid out from `root`; same.
         # shortcut: agy - its KOLONİ home and hooks are laid out from `root`; same.
         root = str(copy.root) if copy is not None else ctx.root
-        denied = await self._native_work_denied(ctx, root, hide)
         if copy is not None and owner:
             # Each run of it is a new process: told at its start, every time.
             self._told_copy.discard(ctx.agent_id)
@@ -468,7 +463,6 @@ class NativeMixin:
                 also=() if copy or ro else self._add_dirs(ctx),
                 git_env=partial(copies.git_env, copy.root) if copy else None,
                 pass_env=pass_env,
-                denied=denied,
                 planted=self._planted(ctx.run_id),
                 skills={skill.name: skill.folder for skill in self._skills(ctx)},
                 skills_told=self._skills_told(told, False) if claude else "",
@@ -628,26 +622,6 @@ class NativeMixin:
         for one in gone:
             forget_session(one, self.settings.runtime_root)
 
-    async def _native_work_denied(
-        self: "AgentRunner", ctx: Ctx, root: str, hide: bool
-    ) -> tuple[str, ...] | None:
-        """What Copilot's sandbox is to keep its commands from (`sandbox_denied`), where secret
-        files are hidden (`hide`); None for any other CLI or where they are not hidden."""
-        assert ctx.root is not None  # (as `_native_work` has it)
-        denied = None
-        if hide and getattr(ctx.model, "command", "") == "copilot":
-            # shortcut: a folder it also works in (`also`, its sandbox's readwritePaths) is
-            # not walked: its secret files are open to the commands; walk them too if needed.
-            denied = await asyncio.to_thread(
-                sandbox_denied,
-                Path(root),
-                Path(ctx.root),
-                self.settings.db_path.parent,
-                self.settings.runtime_root / "agy-home",  # (as `providers` names it for agy)
-                self.settings.runtime_root / CLI_HOMES,
-            )
-        return denied
-
     def _native_work_notes(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", who: str, collaborates: bool
     ) -> None:
@@ -714,13 +688,11 @@ class NativeMixin:
             # What changes in the project while it works is on record, as by a maker not known
             # (else a hand change beside a CLI that keeps to its copy would be on none). Looked
             # at while it works - after each command, one look over the project - for one whose
-            # commands can write there too: native agy, Claude Code, whose commands no sandbox
-            # holds (a file tool of its own is refused a write outside - `_approve`), Codex, whose
-            # sandbox holds none at Full access nor one its review let out of it, and
-            # Copilot until its session says it has a sandbox (`_Watch.unheld`).
+            # commands can write there too: native agy, Claude Code and Copilot, whose
+            # commands no sandbox holds (a file tool of its own is refused a write outside -
+            # `_approve`), and Codex, whose sandbox holds none at Full access nor one its review
+            # let out of it.
             watch.project = await asyncio.to_thread(ProjectView, ctx.root)
-            watch.unboxed = not _sandboxed(ctx.model)
-            watch.held = getattr(ctx.model, "commands_held", True)
         return view, watch
 
     async def _native_work_call(

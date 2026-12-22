@@ -689,8 +689,6 @@ class CodexNativeClient(CliStepClient):
     # Whether the CLI asks KOLONİ for leave before a tool of its own acts, or can be held to its
     # role's tools another way: Codex is, by how its thread is started (`_converse`).
     asks = True
-    # Nothing holds its commands' writes to a copy at Full access, nor once its review lets one out.
-    commands_held = False
     # Whether it looks at files only by running commands (Codex: measured on Windows, 24 Oct
     # 2026): asking first or not, it is of no use to a role that may not run them.
     looks_by_running = True
@@ -961,7 +959,6 @@ class CodexNativeClient(CliStepClient):
         also: tuple[str, ...] = (),
         effort: str | None = None,
         pass_env: str | None = None,
-        denied: tuple[str, ...] | None = None,
         planted: dict[str, str] | None = None,
         skills: dict[str, str] | None = None,
         skills_told: str = "",
@@ -996,9 +993,7 @@ class CodexNativeClient(CliStepClient):
         `git_env`: there too, what git is given, from the CLI's environment: how far up it may look
         for a repository, and no hook of the one it finds (`app.workspace.copy_git.git_env`).
         `also`: outside a copy, the folders outside the project it also works in. `pass_env`: the
-        secret variables its commands are given all the same (`Project.pass_env`).
-        `denied`: what its commands may not open, for a CLI with a sandbox that can be told
-        (Copilot's); None: nothing is hidden from them."""
+        secret variables its commands are given all the same (`Project.pass_env`)."""
         codex = self.command == "codex"
         # Codex and Copilot ask over a protocol of their own (`_converse`), Claude Code over
         # its control protocol (`_control`). (No approve tool is offered to any.)
@@ -1163,7 +1158,6 @@ class CodexNativeClient(CliStepClient):
                     sent: object,
                     home: Path | None = None,
                     resumed: str | None = None,
-                    heard_by: OnItem | None = None,
                     kept: bool = False,
                 ) -> Awaitable[SessionResult]:
                     return self._converse(
@@ -1173,14 +1167,13 @@ class CodexNativeClient(CliStepClient):
                         Path(root),
                         server,
                         on_text,
-                        heard_by or on_item,
+                        on_item,
                         {**env, "COPILOT_HOME": str(home)} if home else env,
                         call_tool,
                         also,
                         effort,
                         bridge_config,
-                        denied,
-                        on_live,
+                        on_live=on_live,
                         read_only="read_only" in withheld,
                         no_shell=_no_shell(withheld),
                         resume=resumed,
@@ -1489,7 +1482,6 @@ class CodexNativeClient(CliStepClient):
         also: tuple[str, ...],
         effort: str | None,
         bridge_config: Path | None = None,
-        denied: tuple[str, ...] | None = None,
         on_live: OnLive | None = None,
         read_only: bool = False,
         no_shell: bool = False,
@@ -1502,8 +1494,7 @@ class CodexNativeClient(CliStepClient):
         (its turn's input: `run_native`) as its one turn, has each request of its own answered by
         KOLONİ (`_decide`), and hands on what it does as `_work` hands on exec's events. A Codex
         that cannot be started so - its start or its thread's refused or never answered - is
-        stopped, never run with less of a check. (`denied` is Copilot's: Codex's sandbox is not
-        told it.)
+        stopped, never run with less of a check.
         `keep`: its thread is kept on disk (not `ephemeral`) for the topic's next turn, and its
         result names it ("kept": its turn did not outrun a call of KOLONİ's), with the window and
         size it said.
@@ -2357,11 +2348,8 @@ corrected since - recall it again before you rely on it."""
 # gives it): anything else, a planted `-...` say, is no session.
 SESSION_ID = re.compile(r"[0-9A-Za-z][0-9A-Za-z-]{7,63}")
 # Where a kept Copilot session's home is (`CopilotNativeClient._sessions`): in `cli-homes`, so that
-# its transcript is a secret by name (`commands.SECRET_NAMES`) and kept from Copilot's sandbox
-# (`cards.sandbox_denied`); one folder per session, named so (`_new_home`).
-# shortcut: that Copilot itself still writes its session there while its sandbox denies `cli-homes`
-# to its commands is read off its SDK (the sandbox is its commands'), not measured; check it on a
-# live Native turn with the sandbox on.
+# its transcript is a secret by name (`commands.SECRET_NAMES`); one folder per session, named so
+# (`_new_home`).
 COPILOT_SESSIONS = "copilot-sessions"
 COPILOT_HOME = re.compile(r"[0-9a-f]{32}")
 # Where Codex keeps a thread that is not `ephemeral`, in its CODEX_HOME: measured on 0.164.0
@@ -2623,9 +2611,6 @@ class ClaudeNativeClient(CodexNativeClient):
     asks = True
     # Its own check decides on its tools: no judge and no card of KOLONİ's (`AgentRunner._approve`).
     own_check = True
-    # No sandbox holds its Bash's writes to the copy it works in - a
-    # command can write into the project by a path it does not name (`_native_work_watch`).
-    commands_held = False
     # Measured on 14 Nov 2026 (Claude Code 2.1.325, Windows, `-p
     # --output-format stream-json`, 4 short runs): a `cd sub` in one Bash call does not carry to
     # the next - each result ends "Shell cwd was reset to <project>", the next `pwd` is the
@@ -3764,10 +3749,9 @@ COPILOT_FOLLOWS = ("read_powershell", "stop_powershell", "list_powershell")
 # project whatever Copilot's own shell does. Measured on 1.0.105: modifiedArgs is what runs, and
 # the permission request after it shows the modified command; on 1.0.129 it runs too, but the
 # request shows the arguments as Copilot's model wrote them (22 Dec 2026).
-# Where it cannot go there, nothing after it runs: 1.0.114 tells its model that its
-# sandboxed PowerShell may fail Set-Location on some Windows versions, and the command was read
-# as run in the project. `exit 1`, not a stopping error: a `trap` in the command would pass that
-# one; the module-qualified name, not an alias or function of that name.
+# Where it cannot go there, nothing after it runs: the command was read as run in the project.
+# `exit 1`, not a stopping error: a `trap` in the command would pass that one; the
+# module-qualified name, not an alias or function of that name.
 ROOT_PREFIX = (
     "if (-not (Microsoft.PowerShell.Management\\Set-Location -LiteralPath '{}' "
     "-PassThru -ErrorAction Ignore)) {{ exit 1 }}; "
@@ -3780,16 +3764,6 @@ COPILOT_QUIET = ("report_intent",)
 EXIT_CODE = re.compile(r"<shellId: \d+ completed with exit code (-?\d+)>\s*$")
 # ... and a shell id said without it: the command is still at work (not failed).
 STILL_RUNNING_SHELL = re.compile(r"<shellId: \d+(?!\d| completed with exit code)")
-# Seen live: its sandbox kept a uv-made venv's python.exe from starting the real one
-# (under AppData\Roaming\uv), and Copilot gave no exit code: the tests never ran. Blocked, as
-# a refused write is (`WRITE_REFUSED`), test runs too - here the failure is the test run's.
-# shortcut: this one message, measured once on Windows (Copilot as Orchestrator); a
-# command that only prints it is blocked too, and other sandboxes' words are not known.
-NO_PYTHON = re.compile(r"uv trampoline failed to spawn Python child process")
-NO_PYTHON_BLOCKED = (
-    "blocked: Copilot's sandbox could not start Python: run tests with a "
-    "sub-agent, in a Full access chat or in session mode"
-)
 # The protocols of Copilot headless KOLONİ speaks (3: measured on 1.0.91, 24 Oct 2026; 4: 1.0.114,
 # 20 Nov 2026, only through KOLONİ's preToolUse hook; `ping` and `status.get` say it). Any other
 # runs the old way (`cli_surface.checked`); 3 has no permission mode, and is stopped.
@@ -3801,10 +3775,6 @@ VERSION_SECONDS = 10.0
 # How long, its turn over, what it did may still take to be put on record (`keep`) before the run
 # fails saying so - a look over a large project takes seconds, never minutes.
 RECORD_SECONDS = 300.0
-# The run's first word where its commands cannot be kept from the secret files.
-NO_SANDBOX = (
-    "Copilot cannot sandbox commands on this machine: secret files are not hidden from them"
-)
 # The most a kept Copilot session may hold before it is not gone on in (`session_cap`): the
 # price step of its models (models.list's maxPromptTokens, 100,000 for claude-haiku-5.5 whose
 # session window is 872,000) - one 553,000-token message cost 34.6 AI credits (23 Nov 2026).
@@ -3838,8 +3808,8 @@ class NotResumed(OwnStop):
 
 
 def _copilot_line(tool: str, text: str, failed: bool = False, server: str = "copilot") -> dict:
-    """A line on the agent's record of what Copilot or its session did, in KOLONİ's words (its
-    sandbox, a session started anew, one it compacted) - or Codex's (`server`)."""
+    """A line on the agent's record of what Copilot or its session did, in KOLONİ's words (a
+    session started anew, one it compacted) - or Codex's (`server`)."""
     return {
         "type": "mcp_tool_call",
         "server": server,
@@ -3885,16 +3855,6 @@ def _sized(data: dict, kind: object, size: dict[str, int | None]) -> int | None:
     # (inputTokens holds its cache read and write: 7,129 = 2,757 + 4,369 + 3, live 24 Nov 2026)
     size["call"] = count_of(data.get("inputTokens"))
     return None
-
-
-def _without(on_item: OnItem, line: dict) -> OnItem:
-    """`on_item` that leaves out one line said already (`_kept_turn`: its sandbox's, once)."""
-
-    async def told(phase: str, item: dict) -> None:
-        if item != line:
-            await on_item(phase, item)
-
-    return told
 
 
 HEADLESS = ["--headless", "--no-auto-update", "--log-level", "error", "--stdio"]
@@ -4153,7 +4113,6 @@ class CopilotNativeClient(CodexNativeClient):
     looks_by_running = False  # it has a view tool of its own
     session_cap = COPILOT_SESSION_CAP
     own_copy = True  # (real CLI, 13 Dec 2026: works there; its apply_patch out declined)
-    commands_held = False  # (until its own session says it has a sandbox, `talk`)
     # Read-only it is given only its view tool; its commands have no read-only
     # sandbox here, so a role that runs them is not had read-only.
     read_only_commands = False
@@ -4243,7 +4202,9 @@ class CopilotNativeClient(CodexNativeClient):
         return hashlib.sha256(
             json.dumps(
                 [
-                    "copilot",
+                    # (0.2.1: one made before was given a sandbox, which session.resume keeps -
+                    # measured on 1.0.129: never gone on in, a new one is made once)
+                    "copilot, no sandbox",
                     self._provider,
                     session._base_url,
                     self._model,
@@ -4261,9 +4222,7 @@ class CopilotNativeClient(CodexNativeClient):
 
     async def _kept_turn(
         self,
-        conversed: Callable[
-            [object, Path | None, str | None, OnItem | None], Awaitable[SessionResult]
-        ],
+        conversed: Callable[[object, Path | None, str | None], Awaitable[SessionResult]],
         anew: Callable[[], Awaitable[None]],
         given: object,
         told: str,
@@ -4280,14 +4239,12 @@ class CopilotNativeClient(CodexNativeClient):
         by: another would not be told from it (`AgentRunner._forget_unkept`), and its own session
         forgotten."""
         valid = copilot_home(kept or {}, self._sessions) if self._sessions and told else None
-        heard_by = None  # (the run's own; once its sandbox's line is said, all but that)
         if kept and resume and valid:
             home = Path(str(kept["home"]))
             try:
                 if not valid.is_dir():  # (removed by hand, or not in a backup restored)
                     raise NotResumed("its home is gone")
-                heard_by = _without(on_item, _copilot_line("sandbox", NO_SANDBOX))
-                result = await conversed(told, home, resume, None)
+                result = await conversed(told, home, resume)
                 return self._keep(result, under, home, kept.get("spent") or {})
             except NotResumed as exc:
                 anew_said = SESSION_ANEW.format(label=self.label, why=exc)
@@ -4295,7 +4252,7 @@ class CopilotNativeClient(CodexNativeClient):
                 await anew()
         home = self._new_home()
         try:
-            return self._keep(await conversed(given, home, None, heard_by), under, home, None)
+            return self._keep(await conversed(given, home, None), under, home, None)
         except BaseException:
             shutil.rmtree(home, ignore_errors=True)
             raise
@@ -4446,11 +4403,6 @@ class CopilotNativeClient(CodexNativeClient):
                 done = [{"type": "busy", "id": call_id, "on": False}]
                 if name in COPILOT_RUNS:
                     code = _exit_code(said, data)
-                    # shortcut: toolTelemetry's sandboxApplied was seen live on 1.0.103; the MIT
-                    # SDK names a `sandboxed` - either counts, until one is seen live.
-                    boxed = data.get("sandboxed") is True or _dict(data.get("toolTelemetry")).get(
-                        "sandboxApplied"
-                    ) in (True, "true")
                     # Its shell ends what it ran with the code (EXIT_CODE): one it ran
                     # to its end with none did not end as it should, and is no success on
                     # record. One still running - started async, or past its first wait, its
@@ -4476,10 +4428,6 @@ class CopilotNativeClient(CodexNativeClient):
                                 if failed or (code is None and not running)
                                 else "completed",
                                 "unasked": unasked,
-                                "sandboxed": boxed,
-                                **(
-                                    {"blocked": NO_PYTHON_BLOCKED} if NO_PYTHON.search(said) else {}
-                                ),
                             },
                         },
                     ]
@@ -4527,7 +4475,6 @@ class CopilotNativeClient(CodexNativeClient):
         also: tuple[str, ...],
         effort: str | None,
         bridge_config: Path | None = None,
-        denied: tuple[str, ...] | None = None,
         on_live: OnLive | None = None,  # (its door while its turn runs: `steer`)
         read_only: bool = False,
         no_shell: bool = False,  # (read-only its shell is not among availableTools at all)
@@ -4543,8 +4490,7 @@ class CopilotNativeClient(CodexNativeClient):
         answered by KOLONİ's limits (`_permit`), then by its own check (`copilot_own.Step`), and its
         events read as `-p`'s were. One that cannot be started asking first - its start, ping or
         session refused, another protocol, or no answer -, or that is not in the `mode` asked
-        (`copilot_own.Running.start`), is stopped before its prompt is sent. `denied`: its commands
-        run in its sandbox, kept from these, where this machine has one - never at Full access.
+        (`copilot_own.Running.start`), is stopped before its prompt is sent.
         `resume`: the kept session it goes on in (`_kept_turn`), given all session.create would be;
         NotResumed where it does not. Its result names its session, to be gone on in, and the window
         it says it is held to."""
@@ -4895,8 +4841,7 @@ class CopilotNativeClient(CodexNativeClient):
             Measured on 1.0.114: it takes all session.create does, this turn's own tools, leave and
             KOLONİ's MCP server among them. And live through this client (24
             Nov 2026): the same id and home went on, it remembered, and no event of earlier turns
-            came again. shortcut: that its sandbox is applied anew is the SDK's, not measured; any
-            refusal starts anew (`_kept_turn`)."""
+            came again. Any refusal starts anew (`_kept_turn`)."""
             made, no = await ask("session.resume", {**given, "sessionId": resume})
             said = made.get("sessionId")
             if no is None and isinstance(said, str) and said != resume:
@@ -4926,12 +4871,8 @@ class CopilotNativeClient(CodexNativeClient):
                     no = f"it speaks protocol {str(protocol)[:20]}, not one KOLONİ knows"
                 if no is None:
                     running.speaks(protocol)
-                sandbox: dict = {}
-                if no is None and denied is not None and mode != copilot_own.ALLOW_ALL:
-                    sandbox = await self._sandbox(ask, denied, also, on_item)
-                await on_item("completed", {"type": "commands_held", "held": bool(sandbox)})
                 if no is None:
-                    flat = {**sandbox, **self._session_fields(root, bridge_config, read_only)}
+                    flat = self._session_fields(root, bridge_config, read_only)
                     given = own.given(copilot_own.grouped(flat), inside)
                     if resume is None:
                         made, no = await ask("session.create", given)
@@ -5058,53 +4999,6 @@ class CopilotNativeClient(CodexNativeClient):
             "enableHostGitOperations": False,
             "hooks": True,  # KOLONİ's preToolUse hook asks of every tool of its own
         }
-
-    async def _sandbox(
-        self,
-        ask: Callable[[str, dict], Awaitable[tuple[dict, str | None]]],
-        denied: tuple[str, ...],
-        also: tuple[str, ...],
-        on_item: OnItem,
-    ) -> dict:
-        # The sandbox `_converse` asks for its session, where this Copilot has one.
-        sandbox: dict = {}
-        # Where it cannot (a Copilot older than 1.0.101 has no such method) it
-        # runs all the same, and says so: the search card and the rule on secret files still hold.
-        # shortcut: the answer's shape is the MIT SDK's (SandboxHostSupport), not
-        # seen here; denied_paths was seen live as supported on 1.0.103.
-        host, refused = await ask("sandbox.getHostSupport", {})
-        able = host.get("capabilities")
-        if (
-            refused is None
-            and host.get("supported") is True
-            and any(
-                one.get("name") == "denied_paths" and one.get("supported") is True
-                for one in (able if isinstance(able, list) else [])
-                if isinstance(one, dict)
-            )
-        ):
-            sandbox = {
-                "sandboxConfig": {
-                    "enabled": True,
-                    "allowBypass": False,
-                    # KOLONİ's bridge reaches 127.0.0.1: it is not sandboxed. No network policy:
-                    # Copilot's default stays (a closed one breaks npm install).
-                    "sandboxMcpServers": False,
-                    "addCurrentWorkingDirectory": True,
-                    # Measured on 1.0.103 (24 Oct 2026): a write outside the folder
-                    # or to the home folder is denied unless in readwritePaths, TEMP
-                    # is writable, the network is as without a sandbox.
-                    "userPolicy": {
-                        "filesystem": {
-                            "deniedPaths": list(denied),
-                            **({"readwritePaths": list(also)} if also else {}),
-                        }
-                    },
-                }
-            }
-        else:
-            await on_item("completed", _copilot_line("sandbox", NO_SANDBOX))
-        return sandbox
 
     async def _session_result(
         self,

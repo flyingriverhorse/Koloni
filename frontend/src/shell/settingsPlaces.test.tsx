@@ -149,7 +149,6 @@ const WHERE: [string | RegExp, string][] = [
   ['When you’re away', 'When you’re asked'],
   ['Minutes before the Orchestrator goes on', 'When you’re asked'],
   ['Longest command (minutes)', 'When you’re asked'], // under More
-  [/^Hide secret files from commands/, 'When you’re asked'], // under More
   [/^Planted test key/, 'When you’re asked'], // under More
   ['Monthly budget', 'Limits and money'],
   ['Stop the work on a message over this many tokens', 'Limits and money'],

@@ -16,7 +16,6 @@ ONE_EACH = {
     "when_away": "waits",
     "away_minutes": 30,
     "longest_command": 45,
-    "hide_secrets": False,
     "canary": False,
     "monthly_budget": 12.5,
     "turn_token_limit": 5000,
@@ -41,7 +40,6 @@ SLICE_2 = {
     "when_away",
     "away_minutes",
     "longest_command",
-    "hide_secrets",
     "canary",
 }
 # Those that may be none, and what null leaves (none; fix rounds: until it passes). The search
@@ -76,7 +74,6 @@ def test_a_new_app_has_a_projects_defaults(client):
         "when_away": "lead",
         "away_minutes": 5,
         "longest_command": 0,
-        "hide_secrets": True,
         "canary": True,
         "monthly_budget": None,
         "turn_token_limit": None,
@@ -261,7 +258,7 @@ def test_an_answer_that_cannot_be_made_saves_nothing(client):
 @pytest.mark.parametrize(
     ("name", "value"),
     [("lead_work", "itself"), ("when_away", "lead")]
-    + [("full_auto_judge", False), ("hide_secrets", False)]
+    + [("full_auto_judge", False)]
     + [(name, value) for name, value in ONE_EACH.items() if name not in SLICE_2]
     + [("monthly_budget", None)],
 )

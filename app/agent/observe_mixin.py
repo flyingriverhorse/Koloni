@@ -142,7 +142,7 @@ class ObserveMixin:
         for watch in [watch for watches in list(self._watches.values()) for watch in watches]:
             if watch.project is None or watch.project.root != Path(root):
                 continue
-            if watch.unheld and watch.ctx is not None and watch.transcript is not None:
+            if watch.ctx is not None and watch.transcript is not None:
                 # What else is found there was found by no look yet, and is its own.
                 await self._look_at_project(watch.ctx, watch.transcript, watch, None, but=paths)
             else:
@@ -402,9 +402,6 @@ class ObserveMixin:
         kind = item.get("type")
         if kind == "live":  # (`run_native`: shown, on no record)
             self._show_live(ctx, item)
-            return
-        if kind == "commands_held":  # (Copilot's own session says if a sandbox holds its commands)
-            watch.held = item.get("held") is True
             return
         self._touch(ctx)
         if kind == "skill_not_given":  # (`run_native`: said once, as a skill refused)
@@ -833,8 +830,6 @@ class ObserveMixin:
         blocked = item.get("blocked")
         failed = bool(blocked) or row.exit_code is None and item.get("status") == "failed"
         ended = "no exit code reported" if row.exit_code is None else f"exit code {row.exit_code}"
-        if item.get("sandboxed") is True:  # in its sandbox, kept from the secret files
-            ended += ", sandboxed"
         if blocked:
             ended += f", {blocked}"
         # (One it never asked about - its own rules let it, say - is said to be.)
@@ -854,7 +849,7 @@ class ObserveMixin:
         )
         # A command can change files without saying so.
         await self._look(ctx, transcript, watch, "changed by a command the CLI ran", under)
-        if watch.unheld:
+        if watch.project is not None:
             await self._look_at_project(ctx, transcript, watch, under)
 
     async def _observe_changes(self: "AgentRunner", ctx, transcript, watch: "_Watch", item) -> None:

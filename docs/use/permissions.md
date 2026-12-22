@@ -67,8 +67,8 @@ before they do it. **Full access holds for an answer you start; an answer that w
   own, a path outside the project, a secret file - allowed, each on its row. What it writes into its own settings
   (`.claude/settings.local.json`, say) stays in the project for later chats there, at Full auto too: those are
   settings, not the level. Claude Code is started with its own check off (`bypassPermissions`). Codex is
-  started with no sandbox and no review ([its own check](#codexs-own-check)), Copilot in its `allow-all` mode, with no sandbox
-  and no check ([its own check](#copilots-own-check)), and agy with `--dangerously-skip-permissions`
+  started with no sandbox and no review ([its own check](#codexs-own-check)), Copilot in its `allow-all` mode, with
+  no check ([its own check](#copilots-own-check)), and agy with `--dangerously-skip-permissions`
   ([its own check](#agys-own-check)).
 
 **What stays kept at Full access too** - these are KOLONİ's record and your own switches, not a permission:
@@ -355,8 +355,8 @@ decides on them - KOLONİ's judge does not look at them, and no card asks you**:
 
 | Level | Copilot works in | Who looks |
 |---|---|---|
-| **Full auto** | its `assisted` mode, in its own sandbox where this machine has one | a model check of Copilot's own, at each step. It is a check by a model, not a wall |
-| **Full access** | its `allow-all` mode, with no sandbox | nobody |
+| **Full auto** | its `assisted` mode | a model check of Copilot's own, at each step. It is a check by a model, not a wall |
+| **Full access** | its `allow-all` mode | nobody |
 
 KOLONİ sees each step before it runs, at both levels: its own limits come first, then what Copilot's check said of it.
 It does so through a hook Copilot asks before each tool. If Copilot misses that hook and a step runs without KOLONİ having
@@ -364,15 +364,13 @@ been asked, the run is stopped - after that step ran.
 The level is the one the answer goes at: an answer that wakes by itself in a Full access chat, a To-do task's, or any
 while KOLONİ runs as administrator starts Copilot on its own check. Where Full access ends while it works (its answer is
 over, you lower the chat), KOLONİ turns its check on at its next step - that one is refused once, and Copilot asks for it
-again on its check; a Copilot that does not take that has each further step refused. Its sandbox cannot be put on in a
-session at work: it goes on with none until its next answer.
+again on its check; a Copilot that does not take that has each further step refused.
 
 - **What its own check refuses** does not run: Copilot's model is told why, and the row says **"Not run: refused by
   Copilot's own check: …"** with the reason. Ask again in your own words, naming the step. There is no Allow button.
   Only its "approve" is a yes: any other word it ends with is a no, shown on the row.
-- **A write outside the project** by a command is blocked by Copilot's sandbox at Full auto even when you asked for it and
-  its check approved it. Use [Full access](#full-access) for that. A step that asks to leave the sandbox is refused below
-  Full access: its check does not judge those.
+- **No sandbox holds its commands** (as Copilot itself has none unless it is asked for): one can read any file your account
+  can, write outside the project and reach the internet, unless that check refuses it.
 - **What a row says else**: "not judged by KOLONİ: Copilot's own check approved it", with its reason, or "… did not look
   at it", with what Copilot said instead: such a step runs. At Full access, "not judged: Full access".
 - **What is its own now**: a read of a secret file or of your key folders, a read or a change outside the project, a file
@@ -380,7 +378,7 @@ session at work: it goes on with none until its next answer.
   pushes made with KOLONİ's git tool.
 - **What KOLONİ still refuses at both levels**, before Copilot's check counts: a change of `.koloni/`, what [never
   runs](#what-never-runs), a tool the role does not have, the planted test key, and a file its file tools name outside the
-  agent's own working copy. A command that names one by its whole path is its check's and its sandbox's; at Full access
+  agent's own working copy. A command that names one by its whole path is its check's; at Full access
   nobody's. A command that takes KOLONİ's runtime folder itself whole is refused at Full auto too: KOLONİ's judge is not
   there to be told.
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules; its check

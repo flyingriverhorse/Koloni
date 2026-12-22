@@ -57,7 +57,7 @@ def test_each_level_puts_its_session_in_its_own_mode(copilot_native, wait_run, p
     fine(snap)
     seen = copilot_native.record()
     assert seen["modes"] == [MODE[level]]
-    assert ("sandbox" in seen["create"]["permissions"]) is (level == "full_auto")
+    assert "sandbox" not in seen["create"]["permissions"]
     # (its hook asks at either level: without it a step may come as no request at all)
     assert seen["hooks"][1]["answer"]["result"]["output"]["permissionDecision"] == "ask"
     assert why_of(snap) == [NOT_JUDGED if level == FULL else YES]
@@ -301,29 +301,6 @@ def test_a_look_that_ended_with_any_word_but_approve_is_a_no(
 
 # --- a second request for the same step ----------------------------------------------------------
 
-OUT = {  # (as 1.0.129 asked for the way out of its sandbox, `allowBypass` on: never KOLONİ's)
-    "more": {"requestSandboxBypass": True},
-    "native": {"assessed": {"status": "excluded", "reason": "sandbox-bypass"}},
-}
-
-
-@pytest.mark.parametrize("level", ["full_auto", FULL])
-def test_the_way_out_of_its_sandbox_is_let_by_at_full_access_alone(
-    copilot_native,  # noqa: F811
-    wait_run,
-    project_dir,
-    level,
-):
-    step = {"shell": "one", "touches": {"ran.txt": "x"}, "then_native": True, **OUT}
-    client, provider = copilot_native([step, {"say": "done"}])
-    cid, run_id = start(client, project_dir, provider, mode=level)
-    snap = wait_run(client, cid, run_id)
-    fine(snap)
-    full = level == FULL
-    assert answers(copilot_native) == [("hook", APPROVE), ("shell", APPROVE if full else REJECT)]
-    assert why_of(snap) == [NOT_JUDGED if full else copilot_own.BYPASS]
-    assert (project_dir / "ran.txt").exists() is full
-
 
 def test_a_second_request_that_says_nothing_of_its_check_keeps_the_first_word(
     copilot_native,  # noqa: F811
@@ -558,12 +535,12 @@ def test_full_access_over_while_it_works_turns_its_check_on_or_refuses_the_rest(
     if turns:
         # (the step that came with no check is asked for once more: its check looks at it then)
         assert seen["modes"] == ["allow-all", "assisted"]
-        assert told[1] == own_check.ASK_AGAIN + copilot_own.NO_SANDBOX
+        assert told[1] == own_check.ASK_AGAIN
         assert why_of(snap) == [NOT_JUDGED, own_check.TURNED_ON, YES]
         assert told[2] is None and told[3] == copilot_own.REFUSED_TOLD.format(why=NO["rationale"])
     else:
         assert seen["modes"] == ["allow-all"] + ["assisted"] * 3
-        assert told[1:] == [own_check.FULL_ACCESS_OVER + copilot_own.NO_SANDBOX] * 3
+        assert told[1:] == [own_check.FULL_ACCESS_OVER] * 3
         assert why_of(snap) == [NOT_JUDGED] + [own_check.NOT_TURNED_ON] * 2
 
 

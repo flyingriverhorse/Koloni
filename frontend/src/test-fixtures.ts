@@ -27,7 +27,6 @@ export const appSettings: AppSettings = {
   when_away: 'lead',
   away_minutes: 5,
   longest_command: 0,
-  hide_secrets: true,
   canary: true,
   monthly_budget: null,
   turn_token_limit: null,

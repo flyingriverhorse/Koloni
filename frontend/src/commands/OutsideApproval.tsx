@@ -92,8 +92,7 @@ function SecretAsked({ call, who, onDecide }: Props) {
       <div className="muted cmd-approval-note">
         A CLI’s own tools ask you for a secret file every time, Full auto too. KOLONİ’s own file tools ask Full auto’s
         judge instead, and a command that names one is told to it as a fact. agy started to only read does not ask. A
-        script that does not name the file can still read it, unless it runs in Copilot’s sandbox with secret files
-        hidden (Settings › When you’re asked, under More).
+        script that does not name the file can still read it.
       </div>
       {error && (
         <div role="alert" className="alert">

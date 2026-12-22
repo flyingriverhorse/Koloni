@@ -53,7 +53,7 @@ them. The page says which shell they run in. (Until 0.2.1 they could run in a Do
 |---|---|
 | **Secret variables commands may see** | Environment variables with secret names are held back from commands and CLIs. Name the ones they may see, separated by commas, for example `OPENAI_API_KEY, NPM_TOKEN`. The page lists what is held back. Copilot's commands never get `GH_TOKEN`, `GITHUB_TOKEN` or `COPILOT_*`, whatever you name here: it signs in its own way. |
 
-How long a command may take, whether secret files are hidden from commands and the planted test key stay in
+How long a command may take and the planted test key stay in
 Settings › [When you're asked › More](../settings.md#commands-and-secrets).
 
 ## Tests and git

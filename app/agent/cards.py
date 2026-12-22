@@ -1,12 +1,11 @@
-"""Card and permission helpers: what an agent on a model may do where (`sandbox_denied`,
-`_changes_nothing`), which folders a card covers (`folders_of`, `within`), and the words of a few
+"""Card and permission helpers: what an agent on a model may do where
+(`_changes_nothing`), which folders a card covers (`folders_of`, `within`), and the words of a few
 cards (`_cant_card`).
 """
 
 import contextlib
 import fnmatch
 import re
-import tempfile
 from collections.abc import Collection
 from pathlib import Path
 from typing import Any
@@ -14,7 +13,7 @@ from typing import Any
 from app.agent.ctx import Ctx
 from app.db.models import Conversation, Project, Provider
 from app.llm.model_native import ClaudeNativeClient
-from app.shell.commands import holds_a_key, secret_files
+from app.shell.commands import holds_a_key
 from app.teams.roles import can_change_things, shown_name
 from app.teams.team import reads_only
 from app.toolbox.tools import MAX_LINE_CHARS
@@ -152,33 +151,6 @@ def _needs_its_tools(model: object, tools: Collection[str]) -> bool:
     started read-only for these tools (Codex then reads with KOLONİ's tools)."""
     return _unasked(model) or (
         getattr(model, "looks_by_running", False) and not reads_only(model, tools)
-    )
-
-
-def sandbox_denied(
-    where: Path, project: Path, records: Path, homes: Path, logins: Path
-) -> tuple[str, ...]:
-    """What Copilot's sandbox keeps its commands from: the secret files where it works and,
-    from a copy, the project's own too (a command there can name the project's path); KOLONİ's
-    own records; and the providers' own sign-in folders (`logins`). Blocking.
-    shortcut: the secrets in the user's home (~/.ssh, ~/.aws) are not denied on purpose: git
-    push over ssh needs ~/.ssh.
-    Also the keys to the other runs' tool servers: the CLI runs' bridge files (its own is
-    written after this) and agy's doors in `homes` (`model_agy.DOOR`).
-    shortcut: those there as it starts, by their path - its sandbox takes no wildcard (measured
-    on 1.0.103), nor can the whole temp folder be denied; one made later is not (a bridge file is
-    gone once its bridge is in: `ToolServer`); one gone before its session.create is still named
-    (whether the sandbox minds a path that is gone is not measured): measure both live."""
-    tops = dict.fromkeys((where, project))
-    keys = [
-        *Path(tempfile.gettempdir()).glob("koloni-cli-*/bridge.json"),
-        *homes.glob("agy-*/.gemini/config/koloni-door.json"),
-    ]
-    return (
-        *(str(top / rel) for top in tops for rel in secret_files(top)),
-        str(records),
-        str(logins),
-        *map(str, keys),
     )
 
 

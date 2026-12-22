@@ -61,12 +61,11 @@ test('When you’re asked: the judge as it is set, and what the Orchestrator’s
 })
 
 test('When you’re asked › More: what of it is not its default, in words - said in the sentence too', () => {
-  const usual = { longest_command: 0, hide_secrets: true, canary: true } as const
+  const usual = { longest_command: 0, canary: true } as const
   expect(askedMore(usual)).toEqual([])
   // (0.1.11: where commands run and the secret variables they see are the Project page's, not under More)
-  expect(askedMore({ ...usual, longest_command: 30, hide_secrets: false, canary: false })).toEqual([
+  expect(askedMore({ ...usual, longest_command: 30, canary: false })).toEqual([
     'a command may take 30 minutes at most',
-    'secret files are not hidden from commands',
     'no planted test key',
   ])
   const now = {

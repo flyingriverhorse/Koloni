@@ -13,8 +13,8 @@ messages.
 - A command that names a secret file, or searches the whole folder when the folder holds one (`grep -r`,
   `rg`, `gci | gc`), goes to Full auto's judge, told it names a secret: its fine runs it, and what it prints
   reaches the model's provider. A script that opens a secret file
-  without naming it (it builds the name, say) is not caught. Only the sandbox Copilot run **Native** has at Full auto hides secret files
-  from commands; KOLONİ's own commands on this machine, Claude Code, Codex and agy do not.
+  without naming it (it builds the name, say) is not caught. Nothing hides secret files from commands, a CLI's
+  own among them.
 - When it runs **Native** at Full auto, Codex asks KOLONİ nothing: it reads a secret file, `.env` or KOLONİ's own
   data, where [its own sandbox and review](../use/permissions.md#codexs-own-check) let it, and KOLONİ records it after it
   ran. At Full access, and where it only reads, it asks before its commands (measured on 27 Nov
@@ -106,10 +106,8 @@ messages.
   and let by in another. It takes 2 to 3 seconds a step; what it costs of your Copilot plan was not measured. KOLONİ
   refuses its own limits before it, read off the step's words as for any command - a path a script builds is not seen.
   Not measured: Linux and macOS, a model server of your own, a step the check says it did not look at (KOLONİ lets it
-  run and its row says so). At Full auto its sandbox blocks a command's write outside the project even when you asked for
-  it and its check approved it: use Full access for that. That sandbox could not start Python on the machine it was tried
-  on: such a command's row says **blocked**; run tests with a sub-agent, in a Full
-  access chat, or with Copilot as a session. A step that
+  run and its row says so). No sandbox holds its commands (0.2.1): one can read any file your account can, write
+  outside the project and reach the internet, unless that check refuses it. A step that
   ran past KOLONİ's hook would be seen only after it ran, and ends the run.
 - agy run **Native** is on [its own check](../use/permissions.md#agys-own-check): KOLONİ's judge does not look at its
   tools, and KOLONİ refuses only its own limits, read off a tool's words; a file another agent is changing is refused to it at once, not waited for. Its check is a model's, no wall, and its file tools are
@@ -123,7 +121,7 @@ messages.
   Windows alone, in short runs, Native at both levels and as a session. Not measured: what its check costs on your plan, Linux and
   macOS, a browser of its own, a long session, and whether its first words can come before KOLONİ knows it runs on its check
   (no tool can).
-- Claude Code and agy run **Native** (and Copilot at Full access, or where it cannot sandbox its commands) have no
+- Claude Code, Copilot and agy run **Native** have no
   sandbox of KOLONİ's: it can stop what they do only at their hook. What they write outside the project - a
   command's write to the Startup folder or a PowerShell profile too - their own check decides, and at
   [Full access](../use/permissions.md#full-access) nobody; KOLONİ refuses its own places, and a file
@@ -146,8 +144,7 @@ messages.
 - A sub-agent on Claude Code run **Native** works in its branch's worktree, but its commands are not
   sandboxed: at Full auto, one that writes into your project by a path it does not spell out (`..\..`, a
   script) changes the project directly. So do those of a sub-agent on GitHub Copilot CLI run **Native**
-  (on its own branch since 0.2.0) where its session has no sandbox - Full access, this machine cannot give it one,
-  or the project does not hide its secret files. KOLONİ looks at the project after each of its
+  (on its own branch since 0.2.0). KOLONİ looks at the project after each of its
   commands and records such a change as made in the project by an unknown maker - one look over the project's files
   each time (some 0.1 s for 3,000 files, 0.4 s for 10,000, measured on Windows). With several such
   agents at work at once, a change can be recorded more than once - by each one's look that finds it,

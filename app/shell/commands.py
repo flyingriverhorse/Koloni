@@ -3849,8 +3849,7 @@ def searches_folder(command: str) -> bool:
     and a lister behind a wrapper in a block (`% { sudo ls -R $_ } | cat`) are not seen; a search in
     a block or a loop's body is, with no scope where it is fed (`for f in *; do cat $f; done`,
     `foreach ($f in 'a.py') { gc $f }` ask beside a secret file, as `gc $f` does). shortcut: a
-    script run (`python x.py`) reading .env is not seen - carding every script would end Full auto;
-    the OS-level answer is a sandbox (Copilot's)."""
+    script run (`python x.py`) reading .env is not seen."""
     return bool(_search_scopes(command))
 
 

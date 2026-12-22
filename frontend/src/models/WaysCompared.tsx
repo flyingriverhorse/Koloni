@@ -22,8 +22,8 @@ const NATIVE: Partial<Record<ProviderKind, string[]>> = {
   ],
   copilot_cli: [
     'Works with its own tools.',
-    'Full auto: Copilot’s own check decides (its assisted mode: a check of each step by a model, no wall), in its own sandbox where this machine has one, not KOLONİ’s judge. KOLONİ sees each step first and refuses only its own limits, or what the role may not do.',
-    'Full access: no check and no sandbox; those limits still hold.',
+    'Full auto: Copilot’s own check decides (its assisted mode: a look at each step by a model, no wall), not KOLONİ’s judge. A command can read any file and reach the internet unless it refuses. KOLONİ sees each step first and refuses only its own limits, or what the role may not do.',
+    'Full access: no check but those limits.',
   ],
   agy_cli: [
     'Works with its own tools.',
