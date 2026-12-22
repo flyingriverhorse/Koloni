@@ -13,18 +13,19 @@ import json
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from app.agent import ALONGSIDE, GIT_ON_BRANCH, GIT_UNREAD
-from app.agent.approvals_mixin import HELD_NOW
+from app.agent.approvals_mixin import HELD_NOW, _kept_from_a_copy
 from app.agent.ctx import ASKED_OUTSIDE
 from app.agent.words import linked_words
 from app.config import REPO_ROOT, load_settings
 from app.llm.model_agy import SKIP_PERMISSIONS as SKIP
 from app.llm.model_agy import AgyClient
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
-from app.workspace import copies
+from app.workspace import HARD_LINK, NUL_IN_PATH, copies
 from tests.conftest import Gate
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
@@ -223,26 +224,30 @@ def test_what_a_native_sub_agents_file_tool_may_write_outside_the_project(
         (away / "link").symlink_to(project_dir, target_is_directory=True)
     os.link(project_dir / "hello.py", away / "hard.py")
     runtime = load_settings(settings_env).runtime_root
-    refused = [
-        "PROJECT/new.py",
-        str(away / "link" / "new.py"),
-        str(away / ".." / project_dir.name / "new.py"),
-        "CWD/../../sibling/tree/new.py",  # (another agent's worktree)
-        "PROJECT/.koloni/rules.md",
-        "PROJECT/.git/hooks/pre-commit",
-        str(away / "other" / ".koloni" / "worktrees" / "x" / "tree" / "new.py"),
-        str(runtime / "data" / "new.txt"),
-        str(REPO_ROOT / "app" / "zz_new.py"),
-        str(home / ".ssh" / "config"),
-        "~/.ssh/config",
-        str(home / ".claude" / "settings.json"),
-        str(away / ".env"),
-        str(away / "hard.py"),
-        "//host/share/new.txt",
-        str(away / "nul\0.txt"),
-    ]
+    projects, never_opened = "outside your working copy", "is never opened"
+    refused = {
+        "PROJECT/new.py": projects,
+        str(away / "link" / "new.py"): projects,
+        str(away / ".." / project_dir.name / "new.py"): projects,
+        "CWD/../../sibling/tree/new.py": projects,  # (another agent's worktree)
+        "PROJECT/.koloni/rules.md": projects,
+        "PROJECT/.git/hooks/pre-commit": projects,
+        # (another project's agent's)
+        str(
+            away / "other" / ".koloni" / "worktrees" / "x" / "tree" / "new.py"
+        ): "another project's .koloni",
+        str(runtime / "data" / "new.txt"): never_opened,
+        str(REPO_ROOT / "app" / "zz_new.py"): never_opened,
+        str(home / ".ssh" / "config"): never_opened,
+        "~/.ssh/config": never_opened,
+        str(home / ".claude" / "settings.json"): never_opened,
+        str(away / ".env"): "it is a secret",
+        str(away / "hard.py"): HARD_LINK,
+        "//host/share/new.txt": never_opened,
+        str(away / "nul\0.txt"): NUL_IN_PATH,
+    }
     if sys.platform != "linux":  # (a disk with no case: the project by another one)
-        refused.append(str(project_dir).swapcase() + "/new.py")
+        refused[str(project_dir).swapcase() + "/new.py"] = projects
     client, provider, _ = claude_app(
         [
             *({"tool": "Write", "input": {"file_path": one, "content": "x"}} for one in refused),
@@ -260,12 +265,79 @@ def test_what_a_native_sub_agents_file_tool_may_write_outside_the_project(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
     went = hooked(claude_app)
-    assert [one for one, how in zip(refused, went, strict=False) if how != "deny"] == []
-    assert went[len(refused) :] == [None]
+    assert went == ["deny"] * len(refused) + [None]
+    said = zip(refused.items(), reasons(claude_app), strict=True)
+    assert [(one, told) for (one, why), told in said if why not in told] == []
     (change,) = snap["file_changes"]
     note = str((away / "note.txt").resolve())
     assert (change["path"], change["status"], change["origin"]) == (note, "applied", "cli")
     assert snap["merges"] == []
+
+
+def test_a_native_sub_agents_file_tools_read_outside_the_project_but_not_the_project(
+    claude_app,
+    wait_run,
+    project_dir,
+    settings_env,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+):
+    """As the Orchestrator's do, so that it can edit a file there (Claude Code reads it first): the
+    project itself, a folder that holds it, KOLONİ's own places and secrets stay closed."""
+    home, away = tmp_path / "home", tmp_path / "away"
+    (home / ".ssh").mkdir(parents=True)
+    away.mkdir()
+    (away / "note.txt").write_text("one\n", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    runtime = load_settings(settings_env).runtime_root
+    projects, never_opened = "outside your working copy", "is never opened"
+    above = project_dir.parent.as_posix()
+    refused = [
+        ("Read", {"file_path": "PROJECT/hello.py"}, projects),
+        ("Read", {"file_path": "CWD/../../sibling/tree/hello.py"}, projects),
+        # (the folder that holds the project, and here a home too)
+        ("Grep", {"pattern": "x", "path": above}, "KOLONİ never opens"),
+        ("Glob", {"pattern": f"{above}/{project_dir.name[:-1]}*/**"}, "KOLONİ never opens"),
+        ("Glob", {"path": str(away), "pattern": "PROJECT/**"}, projects),
+        ("Read", {"file_path": str(runtime / "data" / "koloni.db")}, never_opened),
+        ("Read", {"file_path": str(home / ".ssh" / "config")}, never_opened),
+        ("Read", {"file_path": str(away / ".env")}, "it is a secret"),
+    ]
+    note = str(away / "note.txt")
+    client, provider, _ = claude_app(
+        [
+            *({"tool": tool, "input": given} for tool, given, _why in refused),
+            {"tool": "Read", "input": {"file_path": note}},
+            {"tool": "Grep", "input": {"pattern": "one", "path": str(away)}},
+            {"tool": "Glob", "input": {"pattern": f"{away.as_posix()}/no*.txt"}},
+            {
+                "tool": "Edit",
+                "input": {"file_path": note, "old_string": "one", "new_string": "two"},
+                "write": [note, "two\n"],
+            },
+            {"say": "Done."},
+        ],
+        default_steps=LEAD,
+    )
+    cid, run_id = begin(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
+    assert hooked(claude_app) == ["deny"] * len(refused) + [None] * 4, reasons(claude_app)
+    said = zip(refused, reasons(claude_app), strict=True)
+    assert [(given, told) for (_tool, given, why), told in said if why not in told] == []
+    (change,) = snap["file_changes"]
+    assert (change["path"], change["status"]) == (str(Path(note).resolve()), "applied")
+
+
+def test_a_folder_that_holds_the_project_is_kept_from_a_copy_as_the_project_is(tmp_path):
+    copy = SimpleNamespace(project=tmp_path / "all" / "proj", root=tmp_path / "copy")
+    kept = {
+        at: bool(_kept_from_a_copy(at, tmp_path / at, copy))  # type: ignore[arg-type]
+        for at in ("all", "all/proj", "all/proj/a.py", "copy/a.py", "all/other.py", "else")
+    }
+    assert kept == {one: one not in ("all/other.py", "else") for one in kept}
 
 
 def test_a_native_sub_agents_glob_whose_pattern_leaves_its_copy_is_refused(
@@ -289,7 +361,8 @@ def test_a_native_sub_agents_glob_whose_pattern_leaves_its_copy_is_refused(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
     assert hooked(claude_app) == ["deny", "deny", None]
-    assert all("outside your working copy" in why for why in reasons(claude_app))
+    own, above = reasons(claude_app)
+    assert "outside your working copy" in own and "never opens" in above  # (it holds a home too)
 
 
 def test_a_folders_name_is_what_counts_for_what_a_native_sub_agent_may_write_in_its_copy(

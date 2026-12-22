@@ -247,8 +247,8 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   settings and push, wherever its own check lets it; a permission rule in the project's own `.claude/settings.json` may
   let a step past that check where you have trusted the folder in Claude Code (not measured; in one you have not, Claude
   Code 2.1.354 ignores such rules). KOLONİ's hook still sees each of its tools first and refuses what reaches KOLONİ's own
-  data, a stop of KOLONİ, a tool its role does not have and, by its file tools from its working copy, a read outside it or a
-  write into the project, another agent's copy or a secret file - not a command that names one ([its own check](../use/permissions.md#claude-codes-own-check)). For KOLONİ's judge, run it as a session.
+  data, a stop of KOLONİ, a tool its role does not have and, by its file tools from its working copy, a read or a write of the
+  project itself, another agent's copy or a [secret place](../use/workspace.md#working-copies) - not a command that names one ([its own check](../use/permissions.md#claude-codes-own-check)). For KOLONİ's judge, run it as a session.
 - **Codex run Native is checked by Codex, not by KOLONİ - and at Full auto KOLONİ sees its steps only after they ran.**
   Its commands and patches run in Codex's own sandbox (it writes in its folder; **on Windows its older one does not close the network**); what asks to leave it
   is decided by Codex's own review, a check by a model. Neither is a wall: on Windows a write outside the project got
@@ -259,7 +259,7 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   folders, secret files and KOLONİ's own data folder** with its keys - Codex is told not to open KOLONİ's, and nothing
   holds it to that. At Full access it has no sandbox and no review, but it asks KOLONİ before its commands and patches,
   and KOLONİ refuses what reaches its own data, a change of its code, a stop of KOLONİ, what the role may not do and a
-  patch from its working copy into the project, another agent's copy or a secret file (not a command that names one): **KOLONİ sees more of a native Codex at Full access than at Full auto**. (A command an allow
+  patch from its working copy into the project, another agent's copy or a secret place (not a command that names one): **KOLONİ sees more of a native Codex at Full access than at Full auto**. (A command an allow
   rule of Codex's own covers, or a plain read it counts as safe, may run unasked.) A role that only reads runs in Codex's read-only sandbox at both levels,
   and KOLONİ lets no command out of it ([its own check](../use/permissions.md#codexs-own-check)). For KOLONİ's judge, run
   it as a session.
@@ -269,7 +269,8 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   can read any file your account can (your key folders and secret files too), change files outside the project, reach the
   internet and push, wherever its own check lets them. KOLONİ sees each of its steps before it runs, at both
   levels, and refuses what reaches KOLONİ's own data, a stop of KOLONİ, a tool its role does not have and, by its file
-  tools from its working copy, a read outside it or a write into the project, another agent's copy or a secret file (not a
+  tools from its working copy, a read or a write of the
+  project itself, another agent's copy or a [secret place](../use/workspace.md#working-copies) (not a
   command that names one: that is its check's),
   before Copilot's check counts; a step that runs without KOLONİ having been asked, or comes in a mode with less of a
   check than its level's, stops the run ([its own check](../use/permissions.md#copilots-own-check)). For KOLONİ's

@@ -286,9 +286,9 @@ Claude Code asks for it again on its check; a Claude Code that does not take tha
 - **What KOLONİ still refuses at both levels**, before a tool runs: a change of `.koloni/`, what [never
   runs](#what-never-runs) - KOLONİ's own data and address, a change of its code, a stop of KOLONİ or of the machine, the
   web where you switched it off -, Claude Code's file tools in KOLONİ's code or runtime folder, a tool the role does not have, the
-  planted test key, and, by its file tools from the agent's own working copy, a read outside it or a write into the
-  project, another agent's copy or a secret file (a command that names one by its whole path is its check's; at Full
-  access nobody's; a file they write elsewhere is on record by its full path). A command that takes KOLONİ's runtime folder itself
+  planted test key, and, by its file tools from the agent's own working copy, a read or a write of the
+  project itself, another agent's copy or a [secret place](workspace.md#working-copies) (a command that names one by its whole path is its check's; at Full
+  access nobody's; a file they write elsewhere is on record by its full path, but for [a few](../reference/known-limits.md#clis)). A command that takes KOLONİ's runtime folder itself
   whole, and its **Grep** or **Glob** over a folder that holds KOLONİ's code or runtime folder, are refused at Full auto
   too: KOLONİ's judge is not there to be told.
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list, the browser) keep KOLONİ's
@@ -342,7 +342,7 @@ and tells it to say what is left. What it does not ask about (above) may still r
   as a session.
 - **What KOLONİ refuses at Full access and read-only**, before a step runs: a change of `.koloni/`, what [never
   runs](#what-never-runs), a tool the role does not have, the planted test key, and, from the agent's own working copy, a
-  patch into the project, another agent's copy or a secret file. A command that names one by its whole path is not held to the copy: at Full auto
+  patch into the project, another agent's copy or a secret place. A command that names one by its whole path is not held to the copy: at Full auto
   that is its sandbox's and its review's, at Full access nobody's.
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list, the browser) keep KOLONİ's
   rules: a browser step that is judged (a site marked **Ask first**, a form, a sign-in) goes to KOLONİ's judge. A site
@@ -386,7 +386,8 @@ again on its check; a Copilot that does not take that has each further step refu
   pushes made with KOLONİ's git tool.
 - **What KOLONİ still refuses at both levels**, before Copilot's check counts: a change of `.koloni/`, what [never
   runs](#what-never-runs), a tool the role does not have, the planted test key, and, by its file tools from the agent's
-  own working copy, a read outside it or a write into the project, another agent's copy or a secret file. A command that
+  own working copy, a read or a write of the
+  project itself, another agent's copy or a [secret place](workspace.md#working-copies). A command that
   names one by its whole path is its check's; at Full access nobody's. A command that takes KOLONİ's runtime folder itself whole is refused at Full auto too: KOLONİ's judge is not
   there to be told.
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list, the browser) keep KOLONİ's
@@ -442,7 +443,8 @@ lower the chat), agy cannot be put on its check: KOLONİ refuses each further to
 - **What KOLONİ still refuses at both levels**, before a tool runs: a change of `.koloni/`, what [never
   runs](#what-never-runs), a tool the role does not have (for a role that runs no commands, its sub-agents and all else of agy's that
   runs code), a web tool where you switched KOLONİ's off, sub-agents of its own where its model is closed to agents, the planted test key, and, by its file tools from the agent's own
-  working copy, a read outside it or a write into the project, another agent's copy or a secret file. Of a tool that is no
+  working copy, a read or a write of the
+  project itself, another agent's copy or a [secret place](workspace.md#working-copies). Of a tool that is no
   command, write or read of a file it reads a command line and an address with KOLONİ's own port, [no more](../security/model.md).
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list, the browser) keep KOLONİ's
   rules: a browser step that is judged goes to KOLONİ's judge.

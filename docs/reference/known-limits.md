@@ -137,9 +137,10 @@ messages.
   sandbox of KOLONİ's: it can stop what they do only at their hook. What they write outside the project - a
   command's write to the Startup folder or a PowerShell profile too - their own check decides, and at
   [Full access](../use/permissions.md#full-access) nobody; KOLONİ refuses its own places, and, by their file tools from a
-  working copy, a read outside it or a write into the project, another agent's copy or a secret file. Claude Code
-  edits an existing file only after it read it, so from a working copy one elsewhere can only be changed by a command,
-  which is not recorded.
+  working copy, a read or a write of the
+  project itself, another agent's copy or a [secret place](../use/workspace.md#working-copies). A change
+  elsewhere that KOLONİ cannot work out from the request (a notebook, an edit that does not match its file, a file over
+  1 MiB) is made with no record; any other is on record.
 - Claude Code run **Native** does not say where its commands run, so KOLONİ reads each one, for its limits, as
   run in the project folder. If the CLI keeps a `cd` from an earlier command, later relative paths are
   judged at the wrong place: after a `cd ..` ran, reading a file there by its name is taken for a
