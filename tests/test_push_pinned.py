@@ -30,9 +30,10 @@ def test_a_branch_whose_name_a_shell_would_run_is_its_card_and_runs_nothing(push
     commit(pushed, "c.txt", "c\n", "fix")
     seen: dict = {}
     why = refused(pushed, read(line).word, start, [], seen, False, False, True)
-    assert why == push_judge.NOT_PLAIN_NAME.format(
-        name=push_ask.shown_name(f"refs/heads/{INJECTED}")
+    assert why == push_judge.NAME_NOT_PUSHED.format(
+        name=push_ask.shown_name(INJECTED), why=push_ask.name_why(INJECTED)
     ), why
+    assert "it holds U+003B (SEMICOLON)" in why
     # (and were it ever run: an argv, no shell - git is given the name as a word, nothing runs)
     sha = git(pushed, "rev-parse", "HEAD")
     push_judge.run_pinned(pushed, ("origin", f"{sha}:refs/heads/{INJECTED}"))
