@@ -55,7 +55,7 @@ Under **How it runs** the Models page says both ways side by side:
 |---|---|---|---|
 | One session per agent, or one run per model step | KOLONİ's | KOLONİ's judge, while it is on, at risky steps | No judge; KOLONİ's own limits still hold |
 | Claude Code, Native | Its own | Claude Code's own check (auto mode: a model of Claude's, no wall). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
-| Codex, Native | Its own | Codex's own sandbox (no wall; on Windows its commands reach the internet unreviewed) and review. KOLONİ sees a step only after it ran: its limits are told to Codex, not enforced | No sandbox, no review. Codex asks KOLONİ before its commands and patches (a plain read may run unasked); KOLONİ refuses only its limits |
+| Codex, Native | Its own | Codex's own sandbox (no wall; on Windows its commands reach the internet unreviewed with its older sandbox, not in Windows' own) and review. KOLONİ sees a step only after it ran: its limits are told to Codex, not enforced | No sandbox, no review. Codex asks KOLONİ before its commands and patches (a plain read may run unasked); KOLONİ refuses only its limits |
 | Copilot, Native | Its own | Copilot's own check (its `assisted` mode: a model's look at each step, no wall): a command can read any file and reach the internet unless that check refuses it. KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 | agy, Native | Its own | agy's own check (its auto mode: a sandbox for its commands, a model of its own for one that asks to leave it; its file tools are outside the sandbox). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 
@@ -209,12 +209,12 @@ finish the login in your browser, then press **Check again**: the provider shows
 `codex login status` says so. KOLONİ never sees the token. Until it is logged in, that provider does not run.
 
 **Codex's sandbox.** Run **Native**, Codex writes and runs commands in a sandbox of its own. With **Sign-in: Its own
-for KOLONİ**:
+for KOLONİ**, or on a model server of your own:
 
 - **Windows 11, up to date** (24H2 from build 26100.9278, 25H2 from build 26200.9278, or later): nothing to set up.
   KOLONİ asks Codex for the sandbox Windows itself has (MXC, `features.prefer_mxc`). It needs no administrator, and
-  accounts do not share anything in it, so several work side by side. Your own sign-in (`~/.codex`) stays as you set
-  it up.
+  accounts do not share anything in it, so one's set up does not break another's (two at work at once, and an older
+  Codex that does not know the setting, are not tried). Your own sign-in (`~/.codex`) stays as you set it up.
 - **An older Windows**: Codex stops before it acts and says so. Update Windows 11, or set up Codex's older sandbox
   once for this account: the message holds the command with the account's folder filled in. Paste it in a PowerShell
   opened as administrator:
@@ -226,7 +226,8 @@ for KOLONİ**:
     It is for that one account's folder. A second account's setup, or your own Codex's, can make the first one need it
     again: each setup gives new passwords to two Windows accounts all of them share (read in Codex's source, not
     tried). The first command after it can take a minute or two, while Codex sets permissions on your temp folder
-    (86 seconds with 130,000 files in it).
+    (86 seconds with 130,000 files in it). On a model server of your own, run the provider as **One session per agent**
+    instead: its folder is a new one each time.
 - **macOS**: built in, nothing to set up.
 - **Linux**: install `bubblewrap` with your package manager.
 

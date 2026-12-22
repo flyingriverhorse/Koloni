@@ -316,7 +316,7 @@ its own review decide on them - KOLONİ's judge does not look at them, and no ca
     commands and patches, and what reaches a limit is refused. A command an allow rule of Codex's own covers, or a plain
     read it counts as safe, may run without asking.
 
-    **On Windows the sandbox does not close the network**: at Full auto a command of Codex's can reach the internet with
+    **On Windows Codex's older sandbox does not close the network**: at Full auto a command of Codex's can reach the internet with
     no review by anyone, web access switched off or not (measured with Codex 0.179.0 on one machine; not on Linux, macOS
     or other versions). With **Sign-in: Its own for KOLONİ** on an up-to-date Windows 11 Codex runs in [Windows' own
     sandbox](../models/setup-cli.md#codex), and there the internet was refused (22 Dec 2026, one machine).

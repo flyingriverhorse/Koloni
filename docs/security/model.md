@@ -250,7 +250,7 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   data, a stop of KOLONİ, a tool its role does not have and a file its file tools name outside its working copy - not a command
   that names one ([its own check](../use/permissions.md#claude-codes-own-check)). For KOLONİ's judge, run it as a session.
 - **Codex run Native is checked by Codex, not by KOLONİ - and at Full auto KOLONİ sees its steps only after they ran.**
-  Its commands and patches run in Codex's own sandbox (it writes in its folder; **on Windows it does not close the network**); what asks to leave it
+  Its commands and patches run in Codex's own sandbox (it writes in its folder; **on Windows its older one does not close the network**); what asks to leave it
   is decided by Codex's own review, a check by a model. Neither is a wall: on Windows a write outside the project got
   past the sandbox in 1 of 6 tries, and a command inside it reached the internet, over `http` and `https`, with no
   review (Codex 0.179.0, one machine; not measured on Linux, macOS or other versions). In [Windows' own

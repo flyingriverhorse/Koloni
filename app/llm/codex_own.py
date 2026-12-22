@@ -56,7 +56,8 @@ WINDOWS = sys.platform == "win32"
 # Windows' own sandbox (MXC), which Codex does not turn on by itself: no set up, no administrator,
 # nothing two sign-in folders share. Where Windows has none, Codex goes on with its older one, and
 # in a folder that was never set up for that answers "readOnly" (0.179.0, 22 Dec 2026).
-# shortcut: measured as `[features]` in config.toml, not yet on this line, nor on an older Codex.
+# shortcut: not measured on an older Codex that does not know the setting, nor with two accounts at
+# work at once; look at both if one is seen to fail.
 MXC = ("-c", "features.prefer_mxc=true")
 READ_ONLY = 'its sandbox would be "readOnly", not workspace-write'
 # (`home` between PowerShell's single quotes)
@@ -104,7 +105,7 @@ def not_as_asked(thread: dict, root: Path, also: tuple[str, ...], asked: Thread)
         return f"its sandbox would be {json.dumps(sandbox.get('type'))}, not {asked.sandbox}"
     if asked is NO_CAGE:
         return None
-    # What it says is not what holds: on Windows its sandbox reaches the internet while it says
+    # What it says is not what holds: on Windows its older one reaches the internet while it says
     # networkAccess false (`codex sandbox`, http and https; 0.179.0, 22 Dec 2026).
     if sandbox.get("networkAccess"):
         return "its sandbox would let its commands use the network"

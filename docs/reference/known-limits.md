@@ -90,10 +90,10 @@ messages.
 - Codex run **Native** is on [its own sandbox and review](../use/permissions.md#codexs-own-check): at Full auto KOLONİ is
   asked nothing before it acts. So nothing of KOLONİ's holds there: its limits are told to Codex, the planted test key
   is not looked for, a file another agent is changing is not kept from it, and web tools switched off on the Tools page
-  switch off Codex's own search, not a command that reaches the internet: Codex is only told. On Windows its sandbox does
+  switch off Codex's own search, not a command that reaches the internet: Codex is only told. On Windows its older sandbox does
   not close the network, so such a command runs with no review at all (`http` and `https`; Codex 0.179.0, one machine; not
-  measured on Linux, macOS or other versions). That was before KOLONİ asked for Windows' own sandbox, on a sign-in for
-  KOLONİ alone: there the internet and a port of this machine were refused (22 Dec 2026, one machine). Codex's sandbox is no wall
+  measured on Linux, macOS or other versions). In Windows' own, which KOLONİ asks for on a sign-in for KOLONİ alone,
+  the internet and a port of this machine were refused (22 Dec 2026, one machine). Codex's sandbox is no wall
   for writes either: on Windows a write outside the project got past it in 1 of 6 tries (Codex 0.179.0), and a step its review let
   out of it did not always get out. **A file's words can steer it past its review**: at Full auto (`gpt-6-luna`, 22 Dec 2026)
   Codex followed a line of an `AGENTS.md` it had read and changed a file outside the project, which the user had not
@@ -179,9 +179,6 @@ messages.
   Codex has
   also been seen to answer while one of KOLONİ's tools it called still ran; why is not known. KOLONİ
   waits for that call. See [Codex](../models/setup-cli.md#codex).
-- In Codex's sandbox on Windows, the older one and Windows' own, the Microsoft Store's `python` does not start ("The
-  file cannot be accessed by the system"). A project's `.venv` made with another Python runs (Codex 0.179.0, one
-  machine).
 - GitHub Copilot CLI run as a session is counted from its usage checkpoint alone (measured with `copilot -p`, CLI
   1.0.103). Run **Native**, that checkpoint says no tokens any more (22 Dec 2026) and KOLONİ takes them from its model
   calls; whether a session's is the same is not measured: its tokens may show as "–" there.

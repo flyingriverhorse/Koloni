@@ -938,8 +938,8 @@ class CodexNativeClient(CliStepClient):
                 if _no_shell(withheld)
                 else ()
             ),
-            # (On the user's own sign-in its sandbox is as their config.toml has it.)
-            *(codex_own.MXC if codex_own.WINDOWS and self.home else ()),
+            # In a home KOLONİ made (the user's own has its sandbox as their config.toml says).
+            *(codex_own.MXC if codex_own.WINDOWS and (self.home or self.server) else ()),
             *self._server_settings(),
             # Before the subcommand: it takes the settings given to `codex` (`limits`).
             "app-server",

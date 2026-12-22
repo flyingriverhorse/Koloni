@@ -121,6 +121,9 @@ and where the backup is.
   (`$env:CODEX_HOME='<the folder>'; codex sandbox setup --elevated --current-user`). Or run the provider as **One session per agent, with
   KOLONİ's tools** (**Connection**, **How it runs**), which needs none. See [Codex](models/setup-cli.md#codex).
 
+**`python` in a native Codex on Windows says "The file cannot be accessed by the system"**
+: Python is not installed, or only Windows' placeholder for it is found. Use the project's `.venv`, or install Python.
+
 **Tokens show as "–" or "unknown" for a CLI**
 : KOLONİ counts only what a CLI reports, and estimates none: where it said none (a run stopped before
   it did; Copilot on a model server of your own is not measured) the Usage page shows "–" and the
