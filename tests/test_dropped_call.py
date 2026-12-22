@@ -11,7 +11,7 @@ import pytest
 from app.agent.words import CALL_LET_GO, CUT_TOLD, UNFINISHED, USER_STOPPED
 from tests.conftest import Gate
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import agent, git_project, setup
+from tests.test_claim_scenarios import agent, git_project, setup, write
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as native_start
 from tests.test_parallel import statuses, until
@@ -19,6 +19,7 @@ from tests.test_session_agent import session_app, start  # noqa: F401  (a fixtur
 from tests.test_spawn import call, role_id, step
 from tests.test_stop_agent import stop
 from tests.test_take_in_scenarios import LONG, needs_git
+from tests.test_wake_scenarios import settled, woken_one
 from tests.turn_helpers import until as until_true
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
@@ -48,11 +49,11 @@ def ended(one):
 
 
 def nothing_left(client):
-    """No place, line, wait or claim of the turn's agents is left in the runner."""
+    """No agent, place, line, wait or work of the turns is left in the runner. (Looked at together:
+    an answer a report wakes may start between two looks.)"""
+    held = ("ctxs", "placed", "line_up", "away", "slots", "out", "later_work", "own_work", "copies")
     runner = client.app.state.runner
-    until_true(lambda: not runner._ctxs, "the turns tidied away", LONG)
-    assert (runner._placed, runner._line_up, runner._away) == (set(), [], set())
-    assert not any((runner._slots, runner._out, runner._later_work, runner._own_work))
+    until_true(lambda: not any(getattr(runner, f"_{one}") for one in held), "all given back", LONG)
 
 
 def answers_the_next(client, cid):
@@ -121,6 +122,9 @@ def test_the_live_one_a_researcher_beside_two_coders(
     snap = until(client, cid, lambda s: last(s, "Researcher")["status"] == "cancelled", timeout=30)
     assert ended(last(snap, "Researcher")) == CUT
     assert [t["result"] for t in snap["tool_calls"] if t["status"] == "interrupted"] == [UNFINISHED]
+    runner, researcher = client.app.state.runner, last(snap, "Researcher")["id"]
+    assert researcher not in runner._placed and researcher not in runner._own_work
+    assert not any(slots._waiters for slots in runner._slots.values())  # (its place in line)
     # The two at work are never touched by it: they end as they do.
     assert (statuses(snap)["Coder"], statuses(snap)["Coder 2"]) == ("running", "running")
     coders.release()
@@ -174,7 +178,7 @@ def test_one_whose_branch_is_being_made(
     assert ended(agent(snap, "Coder")) == CUT and agent(snap, "Coder")["started_at"] is None
     until(client, cid, lambda s: s["runs"][0]["status"] == "completed", timeout=60)
     nothing_left(client)
-    assert (runner._copies, snap["merges"]) == ({}, [])  # (no worktree, no branch, no card)
+    assert snap["merges"] == []  # (no worktree - `nothing_left` -, no card)
 
 
 @pytest.mark.parametrize("drop", [[{"cancel": True}], []], ids=["cancelled", "closed"])
@@ -252,6 +256,50 @@ def test_one_a_message_goes_on_with(
     assert last(snap, "Tester")["status"] == "completed"
     answers_the_next(client, cid)
     nothing_left(client)
+
+
+@needs_git
+def test_what_one_at_work_had_written_waits_on_its_branchs_card(
+    session_app,  # noqa: F811
+    project_dir,
+    tmp_path,
+    monkeypatch,
+):
+    git_project(project_dir, monkeypatch)
+    go, held = tmp_path / "go", Gate()
+    client, provider, _model = session_app(
+        [{"call": "spawn_agent", "args": {"role": "Coder", "task": "do A"}}, {"say": "Open."}],
+        default_steps={
+            "Coder": [text("A done"), step(write("a.txt", "A")), held.step(text("never"))]
+        },
+        later_script=[{"say": "Read."}],
+        later_when="A done",
+    )
+    on_the_other(client, provider, "Coder")
+    cid, _run = start(client, project_dir, provider)
+    woken_one(client, cid, LONG)  # (the Coder outlived the answer: its report woke one)
+    settled(client, cid, LONG)
+    nothing_left(client)
+    session_app.rescript(
+        [
+            {"send": "message_agent", "args": {"to": "Coder", "message": "once more"}},
+            {"wait_for": str(go)},
+            {"cancel": True},
+            {"say": "Went on."},
+        ]
+    )
+    client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}, headers=OWN)
+    until_true(held._partial_seen.is_set, "the Coder at work again, its file written", LONG)
+    session_app.rescript([{"say": "Read."}])
+    go.touch()
+    snap = until(client, cid, lambda s: last(s, "Coder")["status"] == "cancelled", timeout=LONG)
+    assert ended(last(snap, "Coder")) == CUT
+    snap = until(client, cid, lambda s: s["runs"][-1]["status"] == "completed", timeout=LONG)
+    (card,) = snap["merges"]
+    assert (card["status"], [f["path"] for f in card["files"]]) == ("kept", ["a.txt"]), card
+    assert not (project_dir / "a.txt").exists()
+    answers_the_next(client, cid)
+    until_true(lambda: not client.app.state.runner._ctxs, "the turns tidied away", LONG)
 
 
 def test_one_that_stands_in_line_is_stopped_by_its_button(make_client, wait_run, project_dir):
