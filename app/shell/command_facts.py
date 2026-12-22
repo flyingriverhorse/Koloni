@@ -52,12 +52,12 @@ from app.shell.own_data import as_shell_splits
 from app.shell.web_reach import reaches_network
 from app.workspace import INSTRUCTION_FILES
 
-# The kinds of fact (`line_facts`; the callers' own: "copy", "branch", "cli", "orders", "cut",
+# The kinds of fact (`line_facts`; the callers' own: "copy", "branch", "orders", "cut",
 # "written_cut") -
 # each with one sentence of guidance in the judge's prompt, said only with its fact
 # (`risk_judge.GUIDANCE`).
 KINDS = (
-    *("outside", "secret", "unread", "copy", "branch", "steering", "kills", "cli", "orders"),
+    *("outside", "secret", "unread", "copy", "branch", "steering", "kills", "orders"),
     *("lands", "own_data", "sweep"),
 )
 
