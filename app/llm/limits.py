@@ -779,11 +779,14 @@ _LIMIT = re.compile(
     r"|(?:[\w-]+ )?limit reached|(?:rate|usage) limit"
 )
 # Not signed in, or a key refused: a model server's 401, or a CLI's own words.
-# shortcut: the CLIs' words are not measured here (Claude Code's "Invalid API key · Please run
-# /login" is as it is commonly reported); add each one's as it is seen.
+# Codex never signed in: "unexpected status 401 Unauthorized: Missing bearer or basic
+# authentication in header", its own turn's error (seen live, 22 Dec 2026); a tool's or an MCP
+# server's 401 is on that call's record, never here.
+# shortcut: the other CLIs' words are not measured here (Claude Code's "Invalid API key · Please
+# run /login" is as it is commonly reported); add each one's as it is seen.
 _SIGNED_OUT = re.compile(
     r"invalid api key|not (?:logged|signed) in|please (?:run /?login|log ?in|sign in)"
-    r"|authentication (?:failed|required)"
+    r"|authentication (?:failed|required)|unexpected status 401 unauthorized"
 )
 # A plan key's quota used up (`model_client.USED_UP`).
 # shortcut: `_describe` keeps only `error.message` where there is one, so its code beside
@@ -1370,6 +1373,8 @@ class Limits:
         window the provider's last reading has as full. A plan key's quota used up is kept
         as its reading, with when it was seen: no API says what is left of such a plan."""
         failure, resets = classify(exc)
+        if failure == "signed_out" and provider is not None and _on_server(provider):
+            return "other", None  # (that server's 401: nothing of the CLI's sign-in is used there)
         if failure == "rate_limited" and resets is None and provider is not None:
             full = [
                 w["resets_at"]
