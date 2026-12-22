@@ -4,10 +4,11 @@ in, send its agent on from or discard. Until then a killed KOLONİ's work was a 
 user's alone, and "go on" ended with nothing in the project."""
 
 import os
+import time
 
 import pytest
 
-from app.agent.take_in_texts import USERS_CARD, USERS_TAKES, WAITS
+from app.agent.take_in_texts import DISCARDED, USERS_CARD, USERS_TAKES, WAITS
 from app.agent.waiting import CUT_OFF_FACT
 from tests.conftest import Gate
 from tests.test_chat_flow import text
@@ -120,6 +121,24 @@ def test_an_agent_sent_on_and_cut_off_again_waits_again(cut_off, project_dir, wa
     again(client, cid, "take it in", wait_run)
     assert result_of(model, "t").startswith("MERGED "), result_of(model, "t")
     assert [line(project_dir, n) for n in (1, 2)] == ["TWO-agent", "THREE-agent"]
+
+
+@ENDS
+def test_the_orchestrator_discards_it_and_nothing_ran_before_it_was_asked(
+    cut_off, project_dir, wait_run, end
+):
+    client, cid = cut_off(step(TWO))
+    runs = snap_of(client, cid)["runs"]
+    drop = step(call("take_in", {"agent": "Coder", "way": "discard"}, "t"))
+    client, model = cut_off.starts(client, end, [drop, text("left")])
+    folder = settled(client, cid)["kept_in"]
+    time.sleep(1)  # (what would be woken by its card is, by now)
+    assert model.calls_of == {} and len(snap_of(client, cid)["runs"]) == len(runs)
+    again(client, cid, "drop it", wait_run)
+    assert result_of(model, "t").startswith(DISCARDED.split("{name}")[0]), result_of(model, "t")
+    # (its worktree goes, its branch stays: `LEFT_ON_BRANCH` - as of any work it discards)
+    assert "koloni/coder-" in branches(project_dir) and not os.path.exists(folder)
+    assert line(project_dir) == "two" and cards(client, cid) == []
 
 
 @ENDS
