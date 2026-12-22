@@ -19,6 +19,7 @@ no only on the judge's own fields (`negated`, `taken_back`, a `condition` but no
 
 import json
 import re
+import unicodedata
 from collections.abc import Sequence
 from itertools import groupby
 from typing import NamedTuple
@@ -627,17 +628,46 @@ def _fields(push: dict) -> dict:
     }
 
 
-# A branch's, a tag's or a remote's name that stands as it is in KOLONİ's words. git allows quotes,
-# commas and no-break spaces in a ref's name, which could write words into the sentence the user is
-# told to say: any other name is data (`shown_name`), "that branch by its name" in that sentence.
-_PLAIN = re.compile(r"[A-Za-z0-9._/-]+")
+# A branch's, a tag's or a remote's name that stands as it is in KOLONİ's words (`_plain`). git
+# allows quotes, commas and no-break spaces in a ref's name, which could write words into the
+# sentence the user is told to say: any other name is data (`shown_name`), "that branch by its name"
+# in that sentence.
+_DIGITS, _MARKS = "0123456789", "._-/#@+"
+
+
+def _latin(char: str) -> bool:
+    """A Latin letter: no Cyrillic or Greek look-alike, no letter shown as nothing."""
+    cased = unicodedata.category(char) in ("Lu", "Ll", "Lt")
+    return cased and unicodedata.name(char, "").startswith("LATIN ")
+
+
+def _plain(name: str) -> bool:
+    """Latin letters (composed), digits and `_MARKS`; starting with a letter or a digit, not ending
+    in "."."""
+    return (
+        unicodedata.is_normalized("NFC", name)
+        and (_latin(name[:1] or " ") or name[:1] in tuple(_DIGITS))
+        and not name.endswith(".")
+        and all(_latin(one) or one in _DIGITS + _MARKS for one in name)
+    )
 
 
 def shown_name(name: object) -> str:
-    """A ref's or a remote's name as a refusal shows it: as it is where plain (`_PLAIN`), else
-    cleaned and quoted as JSON data."""
+    """A ref's or a remote's name as a refusal shows it: as it is where plain (`_plain`), else
+    quoted as JSON data, every character that does not show written out."""
     text = str(name or "")
-    return text if not text or _PLAIN.fullmatch(text) else _json(_clean(text, PATH_CHARS))
+    if not text or _plain(text):
+        return text
+    from app.extensions.mcp_client import visible  # (as `_clean`'s)
+
+    return visible(_json(text[:PATH_CHARS]))
+
+
+def _line_name(name: object) -> str:
+    """`shown_name` for a line: a plain name cut too (an odd one is cut inside)."""
+    text = str(name or "")
+    shown = shown_name(text)
+    return shown[: PATH_CHARS * 2] if shown == text else shown
 
 
 def _shown(push: dict) -> dict:
@@ -723,10 +753,11 @@ def _say_kinds(push: dict) -> str:
     if not kinds:
         return ""
     for key, kind in (("to", "branch"), ("tag", "tag"), ("remote", "remote")):
-        if fields[key] and not _PLAIN.fullmatch(fields[key]):
+        if fields[key] and not _plain(fields[key]):
             fields[key] = f"that {kind} by its name"
-        elif key == "tag":
-            fields[key] = f"the tag {fields[key]}"
+        elif key == "tag" or key == "remote" and fields[key] != "origin":
+            # (said as what it is: a remote named main reads as no "to main")
+            fields[key] = f"the {kind} {fields[key]}"
     if "tag" in kinds or "delete" in kinds:
         said = _SAY["tag" if "tag" in kinds else "delete"].format(**fields)
         return said + (f" to {fields['remote']}" if "tag" in kinds and "remote" in kinds else "")
@@ -738,11 +769,11 @@ def _say_kinds(push: dict) -> str:
     )
 
 
-def _those(push: dict, say: str) -> str:
-    """Which names a ready sentence means by "that ... by its name", said after it as data."""
-    fields = _fields(push)
+def _those(names: dict, say: str) -> str:
+    """Which names (`names`: "to", "tag", "remote") a ready sentence means by "that ... by its
+    name", said after it as data."""
     meant = [
-        f"that {kind} is {shown_name(fields[key])}"
+        f"that {kind} is {shown_name(names[key])}"
         for key, kind in (("to", "branch"), ("tag", "tag"), ("remote", "remote"))
         if f"that {kind} by its name" in say
     ]
@@ -756,7 +787,7 @@ def not_named(push: dict, named: Sequence[str] = ()) -> str:
     kinds, files = _missed(push, named)
     missed = [NOT_NAMED.format(needs=_needs(kinds, push))] if kinds else []
     say = _say(push)
-    can = CAN_SAY.format(say=say) + _those(push, say) if say else CAN_NAME
+    can = CAN_SAY.format(say=say) + _those(_fields(push), say) if say else CAN_NAME
     if not files:
         return f"{missed[0]}: {can}" if missed else ""
     goes, it = ("goes", "it") if len(push["secrets"]) == 1 else ("go", "them")
@@ -971,11 +1002,14 @@ def not_pushed(records: Sequence[tuple[object, bool]]) -> str | None:
         return None
     pushes = "; ".join(_one_not_pushed(one, why, bool(again)) for one, why, again in left.values())
     unread = [one for one, why, _ in left.values() if why == NO_SENTENCE]
-    say = next((one["say"] for one in unread if one.get("say")), "")
+    asking: dict = next((one for one in unread if one.get("say")), {})
+    say = asking.get("say", "")
     files = sum(one.get("secrets") or 0 for one in unread)
     asked = any(why in _REASONS for _one, why, _again in left.values())
     again = ASK_EACH if files > MOST_SAID else ASK_AGAIN if asked else ""
-    tail = ASK_NAMED.format(say=_clean(say)) if say else again
+    tag, to = asking.get("tag"), asking.get("to")  # (a record's "to" is a tag's name too)
+    names = {"to": "" if tag else to, "tag": to if tag else "", "remote": asking.get("remote")}
+    tail = ASK_NAMED.format(say=_clean(say) + _those(names, say)) if say else again
     tail += OR_TAKE_OUT.format(it="that file" if files == 1 else "those files") if files else ""
     return NOT_PUSHED.format(pushes=pushes) + tail
 
@@ -991,11 +1025,11 @@ def _clean(text: object, most: int = PATH_CHARS * 2) -> str:
 
 def _one_not_pushed(one: dict, why: str, way: bool = False) -> str:
     """One refused push as `NOT_PUSHED` lists it: what, where, and why in a few words."""
-    to, remote = (shown_name(_clean(one.get(key))) for key in ("to", "remote"))
+    to, remote = _line_name(one.get("to")), _line_name(one.get("remote"))
     what = (
         SOME_PUSH
         if not one
-        else f"a pull request of {to} into {shown_name(_clean(one['pr']))}"
+        else f"a pull request of {to} into {_line_name(one['pr'])}"
         if one.get("pr")
         else f"the tag {to} → {remote}"
         if one.get("tag")
@@ -1169,7 +1203,7 @@ def brought_names(push: dict, clean=None, most: int = 5) -> str:
     (`clean`; `shown_name` where none), how many more after them."""
     _count, names, total = brought(push)
     shown = ", ".join(
-        clean(one) or "" if clean else shown_name(_clean(one)) for one in names[:most]
+        (clean(shown_name(one)) if clean else _line_name(one)) or "" for one in names[:most]
     )
     return shown + (f" and {total - len(names[:most])} more" if total > len(names[:most]) else "")
 
