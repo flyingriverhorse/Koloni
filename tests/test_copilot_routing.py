@@ -4,8 +4,6 @@ Auto's Fast): set on the model's row, only on the user's GitHub account, sent as
 never both. Since 0.1.13 an `auto` typed by hand is saved with no routing (the page shows none for
 it); a stored one, from before, is still sent as it was."""
 
-import json
-
 import pytest
 
 from app.config import load_settings
@@ -15,6 +13,7 @@ from app.llm.model_native import CopilotNativeClient
 from app.llm.model_session import CopilotSessionClient
 from app.llm.providers import Providers
 from tests.keyed import NO_ORIGIN
+from tests.test_agy_agent import read_record
 from tests.test_copilot_agent import HEADLESS
 from tests.test_copilot_signin import plan, run_once
 
@@ -200,7 +199,7 @@ def test_natively_its_routing_goes_in_its_session(
     )
     run = run_once(settings_env, cli, project_dir, wait_run)
     assert run["status"] == "completed", run["error"]
-    seen = json.loads(record.read_text(encoding="utf-8"))
+    seen = read_record(record)
     made = seen["create"]
     assert {key: made[key] for key in ("capi", "github") if key in made} == sent
     capi = made.get("capi") or made.get("github", {}).get("capi") or {}

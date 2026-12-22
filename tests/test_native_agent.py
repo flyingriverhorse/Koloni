@@ -21,6 +21,7 @@ from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_talk import in_project
 from tests.test_agent_writes import wait_status
+from tests.test_agy_agent import read_record
 from tests.test_board import written
 from tests.test_chat_flow import text
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
@@ -66,7 +67,7 @@ def native_app(settings_env, tmp_path):
         return client, provider.json(), default
 
     make.rescript = write_plan
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    make.record = lambda: read_record(record)
     yield make
     for client in opened:
         client.__exit__(None, None, None)
@@ -1323,7 +1324,7 @@ def test_native_codex_speaks_in_a_discussion_step_by_step_and_then_works_nativel
         ("I would keep hi.", "said"),
         ("hello.", "said"),
     ]
-    asked = json.loads(step_record.read_text(encoding="utf-8"))
+    asked = read_record(step_record)
     assert "--sandbox" in asked["argv"] and "read-only" in asked["argv"]  # its tools were off
     assert "You are in a discussion with Lead" in asked["stdin"]
     sent = next(t for t in snap["tool_calls"] if t["name"] == "message_agent")
@@ -1410,12 +1411,11 @@ def test_native_codex_opens_a_discussion_and_speaks_in_it(
         (lead["id"], "Then hello it is.", "said"),
     ]
     # its turn to speak was not the native CLI: one step, its own tools off
-    spoke = json.loads(step_record.read_text(encoding="utf-8"))
+    spoke = read_record(step_record)
     assert "--sandbox" in spoke["argv"] and "read-only" in spoke["argv"]
     assert "You are in a discussion with Reviewer" in spoke["stdin"]
     # the native CLI was started once, got back what was said, and worked on
-    seen = json.loads(record.read_text(encoding="utf-8"))
-    finished, said = [r["content"][0]["text"] for r in seen["results"]]
+    finished, said = [r["content"][0]["text"] for r in read_record(record)["results"]]
     assert reported(finished) == "Reviewer finished.\n\nLooks fine."
     assert "I would say hello." in said and "Then hello it is." in said
     assert (project_dir / "hello.py").read_text() == "print('hello')\n"

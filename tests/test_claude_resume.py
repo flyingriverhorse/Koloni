@@ -23,6 +23,7 @@ from app.main import create_app
 from app.shell.commands import names_secret
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
+from tests.test_agy_agent import read_record
 from tests.test_claude_native import FAKE, WRITE, hello, hooked, start
 
 OWN = {"Origin": "http://127.0.0.1:8790"}  # (what is gone for good is asked from the app)
@@ -75,7 +76,7 @@ def fake(tmp_path):
         if (tmp_path / "record.json.starts").exists()
         else []
     )
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    make.record = lambda: read_record(record)
     make.stdin = lambda: make.record()["stdin"]
     return make
 

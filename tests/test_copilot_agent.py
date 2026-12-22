@@ -14,6 +14,7 @@ from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
+from tests.test_agy_agent import read_record
 from tests.test_migration_0002 import _config
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_copilot_cli.py"))]
@@ -65,7 +66,7 @@ def copilot_app(settings_env, tmp_path):
         assert made.status_code == 201, made.text
         return client, made.json()
 
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    make.record = lambda: read_record(record)
     make.record_path = str(record)
     yield make
     for client in opened:
@@ -475,7 +476,7 @@ def test_copilot_on_a_github_account_runs_with_a_token_and_a_home_of_its_own(
         cid, run_id = start(client, project_dir, body)
         run = wait_run(client, cid, run_id)["runs"][0]
     assert "exited with code 3" in run["error"] and token not in run["error"]
-    seen = json.loads(record.read_text(encoding="utf-8"))
+    seen = read_record(record)
     env, argv = seen["env"], seen["argv"]
     assert sorted(env) == ["COPILOT_GITHUB_TOKEN", "COPILOT_HOME"]
     assert env["COPILOT_GITHUB_TOKEN"] == token and seen["github_tokens"] == []
@@ -619,7 +620,7 @@ def copilot_native(settings_env, tmp_path):
         return client, made.json()
 
     make.rescript = write_plan
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    make.record = lambda: read_record(record)
     yield make
     for client in opened:
         client.__exit__(None, None, None)
@@ -1088,7 +1089,7 @@ async def test_copilot_is_given_its_level_flag_only_when_a_level_is_asked(tmp_pa
         await cli.run_session(
             "gpt-x", [{"role": "user", "content": "hi"}], [], no_tool, quiet, effort=effort
         )
-        argv = json.loads(record.read_text(encoding="utf-8"))["argv"]
+        argv = read_record(record)["argv"]
         assert (
             argv[:2] == ["--reasoning-effort", sent] if sent else ("--reasoning-effort" not in argv)
         )
@@ -1129,7 +1130,7 @@ async def test_copilot_auto_is_sent_no_level_as_a_session_or_natively(tmp_path):
     await cli.run_session(
         "auto", [{"role": "user", "content": "hi"}], [], no_tool, quiet, effort="medium"
     )
-    assert "--reasoning-effort" not in json.loads(record.read_text(encoding="utf-8"))["argv"]
+    assert "--reasoning-effort" not in read_record(record)["argv"]
     native = CopilotNativeClient(None, "auto", options={})
     line = native._native_arguments(tmp_path, tmp_path / "bridge.json")
     assert native.level_named and native.efforts == ()

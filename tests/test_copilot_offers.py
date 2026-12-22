@@ -32,6 +32,7 @@ from app.llm.limits import CHAT, PREMIUM, Limits, account, at_limit, copilot_quo
 from app.llm.model_client import ModelUnavailable
 from app.llm.model_session import CopilotSessionClient
 from app.llm.providers import Providers, list_providers
+from tests.test_agy_agent import read_record
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 FAKE_COPILOT = [sys.executable, str(Path(__file__).with_name("fake_copilot_headless.py"))]
@@ -245,7 +246,7 @@ async def test_one_headless_start_says_the_quota_and_what_the_account_offers(tmp
     told = await copilot_quota(None, "gho_provider", 20, launcher=FAKE_COPILOT)
     assert told["quotaSnapshots"] == MEASURED_QUOTA["quotaSnapshots"]
     assert offers_of(told["listed"]) == OFFERS
-    seen = json.loads(record.read_text("utf-8"))
+    seen = read_record(record)
     assert seen["models_asked"] and "create" not in seen and "prompt" not in seen
 
 

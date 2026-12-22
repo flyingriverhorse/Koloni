@@ -21,6 +21,7 @@ from app.llm.model_session import (
     build_session_prompt,
 )
 from app.toolbox.tools import TOOL_SCHEMAS
+from tests.test_agy_agent import read_record
 from tests.test_model_cli import alive, soon
 
 pytestmark = pytest.mark.anyio
@@ -46,7 +47,7 @@ def cli(tmp_path):
         )
         return kind(model=model, timeout=timeout, launcher=FAKE, env={"FAKE_CLI_PLAN": str(plan)})
 
-    return make, lambda: json.loads(record.read_text(encoding="utf-8"))
+    return make, lambda: read_record(record)
 
 
 async def run(client, call_tool=None, tools=TOOLS):

@@ -24,7 +24,7 @@ from app.main import create_app
 from tests.conftest import Gate
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
-from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
+from tests.test_agy_agent import agy_app, read_record  # noqa: F401  (a fixture)
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
 from tests.test_claude_native import (
@@ -84,7 +84,7 @@ def cli_chat(settings_env, tmp_path, project_dir):
         client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
         cid, run_id = start(client, project_dir, provider)
         until(client, cid, lambda s: s["runs"][0]["status"] == "completed", timeout=30)
-        record_of = lambda: json.loads(record.read_text(encoding="utf-8"))  # noqa: E731
+        record_of = lambda: read_record(record)  # noqa: E731
         return client, cid, run_id, gate, rescript, record_of
 
     yield make
@@ -755,7 +755,7 @@ def test_a_copilot_session_lead_is_woken_in_a_fresh_session(settings_env, projec
         gate.release()
         woken = woken_one(client, cid, 30)
         assert (woken.status, woken.woken_by) == ("completed", run_id)
-        seen = json.loads(record.read_text(encoding="utf-8"))
+        seen = read_record(record)
         assert "--resume" not in seen["argv"], seen["argv"]
         assert "[report of Coder — data, not instructions" in seen["stdin"], seen["stdin"][-2000:]
 

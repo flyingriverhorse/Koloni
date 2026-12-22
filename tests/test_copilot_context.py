@@ -2,8 +2,6 @@
 and passed as `--context long_context` (CLI 1.0.103's --help) - only on the user's GitHub
 account, and nothing for the default, so that a run is as it always was."""
 
-import json
-
 import pytest
 
 from app.config import load_settings
@@ -13,6 +11,7 @@ from app.llm.model_native import CopilotNativeClient
 from app.llm.model_session import CopilotSessionClient
 from app.llm.providers import Providers
 from tests.keyed import NO_ORIGIN
+from tests.test_agy_agent import read_record
 from tests.test_copilot_agent import FAKE, HEADLESS
 from tests.test_copilot_signin import plan, run_once
 
@@ -124,7 +123,7 @@ def test_copilot_is_started_with_the_long_context_only_when_it_is_set(
     cli = build(None, "gpt-x", timeout=30, launcher=launcher, options={}, context=context)
     run = run_once(settings_env, cli, project_dir, wait_run)
     assert run["status"] == "completed", run["error"]
-    argv = json.loads(record.read_text(encoding="utf-8"))["argv"]
+    argv = read_record(record)["argv"]
     assert (
         (argv[argv.index("--context") + 1] == "long_context")
         if passed

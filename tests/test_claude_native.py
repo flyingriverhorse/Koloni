@@ -56,9 +56,8 @@ def claude_app(settings_env, tmp_path, project_dir):
     def make(script, default_steps=(), timeout=30, own_setup=False, **more):
         # paths the CLI names are absolute, as the real one's are
         script = json.loads(json.dumps(script).replace("PROJECT", project_dir.as_posix()))
-        plan.write_text(
-            json.dumps({"record": str(record), "script": script, **more}), encoding="utf-8"
-        )
+        told = {"record": str(record), "script": script, **more}
+        plan.write_text(json.dumps(told), encoding="utf-8")
         cli = ClaudeNativeClient(
             launcher=FAKE, timeout=timeout, own_setup=own_setup, env={"FAKE_CLI_PLAN": str(plan)}
         )
@@ -77,7 +76,9 @@ def claude_app(settings_env, tmp_path, project_dir):
         assert provider.status_code == 201, provider.text
         return client, provider.json(), default
 
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    from tests.test_agy_agent import read_record  # (it imports this file)
+
+    make.record = lambda: read_record(record)
     make.ran = record.exists
     yield make
     for client in opened:
@@ -1173,8 +1174,7 @@ def test_a_model_picked_between_turns_runs_the_next_turn_with_the_whole_chat(
         snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
     seen = json.loads(record.read_text(encoding="utf-8"))
-    argv = seen["argv"]
-    assert argv[argv.index("--model") + 1] == "claude-sonnet-5-5"
+    assert seen["argv"][seen["argv"].index("--model") + 1] == "claude-sonnet-5-5"
     assert "fix the greeting" in seen["stdin"] and "now the tests" in seen["stdin"]
 
 

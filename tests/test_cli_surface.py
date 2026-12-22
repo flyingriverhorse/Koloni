@@ -16,6 +16,7 @@ from app.llm.model_agy import AgyClient
 from app.llm.model_cli import CodexCliClient
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient
 from app.llm.model_session import ClaudeSessionClient
+from tests.test_agy_agent import read_record
 from tests.test_attachment_agents import FAKE_CLAUDE, FAKE_CODEX, plan
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
 
@@ -83,7 +84,7 @@ async def test_claude_code_not_measured_is_asked_initialize_with_its_hook(tmp_pa
     claude = ClaudeNativeClient(launcher=FAKE_CLAUDE, **plan(tmp_path, version="2.9.0", **answer))
     chosen = await cli_surface.checked(claude)
     assert (chosen is claude) if native else type(chosen) is ClaudeSessionClient
-    seen = json.loads((tmp_path / "record.json").read_text("utf-8"))
+    seen = read_record(tmp_path / "record.json")
     assert seen["init"]["request"]["hooks"]["PreToolUse"][0]["hookCallbackIds"]
     assert seen["stdin"] == ""  # never given a prompt: no turn
     assert "--disable-slash-commands" in seen["argv"]  # with its run's own line

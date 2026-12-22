@@ -17,6 +17,7 @@ import app.llm.model_native
 from app.db.models import Provider
 from app.llm.limits import Limits, account, agy_quota, copilot_quota  # (the readers themselves:
 from app.llm.model_client import ModelUnavailable  # conftest stands both in once a test starts)
+from tests.test_agy_agent import read_record
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
 
 pytestmark = pytest.mark.anyio
@@ -171,7 +172,7 @@ async def test_agy_is_asked_its_quota_in_a_home_of_koloni_s_without_the_users_se
     homes = tmp_path / "agy-home"
     told = await agy_quota(None, homes, 20, launcher=FAKE_AGY)
     assert app.llm.limits.of_agy(told, NOW)["windows"][0]["used_percent"] == 7.84
-    seen = json.loads(record.read_text("utf-8"))
+    seen = read_record(record)
     # A list argv: "/quota" as it was written, never a path a shell made of it.
     assert seen["argv"] == ["-p", "/quota", "--output-format", "json"]
     home = Path(seen["env"]["USERPROFILE"])
@@ -199,7 +200,7 @@ async def test_copilot_is_asked_its_quota_after_a_ping_and_no_session_is_made(
     assert app.llm.limits.of_copilot(told, NOW)["windows"][0]["used_percent"] == 90.2
     # Whose account it is never leaves the reader.
     assert "someone" not in json.dumps(told)
-    seen = json.loads(record.read_text("utf-8"))
+    seen = read_record(record)
     assert seen["quota_asked"] == {} and "create" not in seen and "prompt" not in seen
     assert "--headless" in seen["argv"] and "--stdio" in seen["argv"]
     assert seen["env"]["COPILOT_GITHUB_TOKEN"] == "gho_provider"
@@ -224,7 +225,7 @@ async def test_a_copilot_without_a_token_reads_its_quota_by_the_users_own_sign_i
     monkeypatch.setenv("GH_TOKEN", "ghp_the_users_own")
     told = await copilot_quota(None, None, 20, launcher=FAKE_COPILOT)
     assert app.llm.limits.of_copilot(told, NOW)["windows"][0]["used_percent"] == 90.2
-    seen = json.loads(record.read_text("utf-8"))
+    seen = read_record(record)
     # KOLONİ's empty home and no token: Copilot signs in by gh's login itself.
     assert sorted(seen["env"]) == ["COPILOT_HOME"] and seen["github_tokens"] == []
     assert seen["home_was_empty"]

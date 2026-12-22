@@ -21,6 +21,7 @@ from app.llm.model_session import ClaudeSessionClient
 from app.llm.providers import Providers, check_options
 from app.shell.commands import names_secret
 from app.workspace import Workspace, WorkspaceError
+from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_cli_llama import DUMP, KEYS, PLANTED, nothing_of_the_users
 from tests.test_folders import start
@@ -168,7 +169,7 @@ async def test_its_short_limits_turn_runs_in_its_folder(tmp_path, keys):
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("FAKE_CLI_PLAN", str(planned))
         assert await claude_turn(None, 20.0, launcher=FAKE, home=folder) == {"status": "allowed"}
-    told = json.loads(record.read_text(encoding="utf-8"))["sign_in"]
+    told = read_record(record)["sign_in"]
     assert told["CLAUDE_CONFIG_DIR"] == str(folder) and not told["ANTHROPIC_API_KEY"]
 
 
