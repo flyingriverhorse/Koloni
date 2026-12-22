@@ -416,8 +416,8 @@ class FileChange(Base):
     status: Mapped[str] = mapped_column(String(12), default="proposed")
     created_at: Mapped[datetime] = mapped_column(default=now)
     decided_at: Mapped[datetime | None] = mapped_column(default=None)
-    # Who did it: "koloni" ran it for an agent, or "cli" - a CLI agent in native mode
-    # did it with a tool of its own and KOLONİ wrote it down afterwards.
+    # Who did it: "koloni" ran it for an agent; "cli" - a native CLI's own tool, seen in the folder
+    # afterwards; "cli_told" - so too, and exactly what that CLI said it wrote (`told_changes`).
     origin: Mapped[str] = mapped_column(String(8), default="koloni", server_default="koloni")
     # A file the user attached, saved into the project as it is: where KOLONİ
     # keeps its bytes. Its shas are of those bytes; `after_content` is its text, or a line

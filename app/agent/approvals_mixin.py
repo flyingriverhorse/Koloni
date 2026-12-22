@@ -681,6 +681,8 @@ class ApprovalsMixin:
                 parent=under,
             )
             return deny(str(exc), fixed=True)
+        if tool == "Write" and copy is None and not outside:
+            watch.over[use_id] = await asyncio.to_thread(copies.digest, target)
         if not outside:
             return allow  # Written by the CLI; recorded when it reports it done.
         planned = await asyncio.to_thread(_planned_edit, target, tool, given)

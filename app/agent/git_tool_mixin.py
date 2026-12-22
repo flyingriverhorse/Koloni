@@ -581,7 +581,8 @@ class GitToolMixin:
         (`git.Refused`, `ToolError`) by what no word opens. Blocking: it reads the repository.
         `ctx`: the answer, by whose chat's own writes a stage and a commit tell files apart."""
         if action in ("stage", "unstage"):
-            return self._git_staging(root, action, args, ctx.cid if ctx else None)
+            closed = ctx is not None and self._git_closed(ctx)
+            return self._git_staging(root, action, args, ctx.cid if ctx else None, closed)
         if action == "commit":
             return _filters_asked(root, action, args, self._git_commit(root, args, ctx))
         if action == "revert":
@@ -600,7 +601,12 @@ class GitToolMixin:
         return self._git_push(root, args)
 
     def _git_staging(
-        self: "AgentRunner", root: Path, action: str, args: dict, cid: str | None = None
+        self: "AgentRunner",
+        root: Path,
+        action: str,
+        args: dict,
+        cid: str | None = None,
+        closed: bool = False,
     ) -> tuple[str, bool | str, Callable[[], str]]:
         """Plan stage or unstage of `paths` (at most MOST_PATHS, as status lists them). A stage
         leaves out each hard link (`git.sorted_to_stage`), and is refused where none is left; a
@@ -609,7 +615,8 @@ class GitToolMixin:
         filters changed by the time it runs. What it staged that is not wholly the chat
         Orchestrator's own writes is said after it (`STAGED_NOT_YOURS`, G109): no refusal - and, of
         a file that holds its own changes too, how to stage those alone (`STAGED_OWN_FIRST`). With
-        `own` (G114): only the chat's own changes of each file (`own_stage.staged`)."""
+        `own` (G114): only the chat's own changes of each file (`own_stage.staged`; `closed`: its
+        shell cannot write `.git`, `_git_closed`)."""
         paths = args.get("paths")
         if (
             not isinstance(paths, list)
@@ -629,6 +636,8 @@ class GitToolMixin:
         # What it will not take is sorted out before anyone is asked: the card names only the
         # files that are staged by it. (Never `secrets_too`: that is the user's own yes.)
         take, left = git.sorted_to_stage(root, paths, names_too=True)
+        on = sorted({git._rel(one) for one in paths} - {*take, *left})
+        already = f"\n{git.STAGED_ALREADY.capitalize()}: {', '.join(on)}" if on else ""
         if not take:
             raise ToolError(
                 f"nothing was staged: each has another name elsewhere (a hard link) - "
@@ -641,7 +650,7 @@ class GitToolMixin:
         # The add runs with those alone: every other driver off (`git.stage`'s `filters`).
         own = args.get("own") is True  # (G114: its own changes alone - `own_stage`)
         # (with own, a file staged by parts is refused under a filter: only one staged whole asks)
-        whole = own_stage.whole(self._factory, cid, root, take) if own else take
+        whole = list(own_stage.whole(self._factory, cid, root, take)) if own else take
         filters = git.staging_filters(root, whole)
         why = f"its attributes run the filter {', '.join(filters)} on staging" if filters else False
         no_hooks = self.settings.runtime_root / "no-hooks"
@@ -651,15 +660,17 @@ class GitToolMixin:
                 # (the files staged whole as it runs: one that became wholly its own meanwhile
                 # may run a filter nobody was asked about)
                 now = own_stage.whole(self._factory, cid, root, take)
-                if git.staging_filters(root, now) != filters:
+                if git.staging_filters(root, list(now)) != filters:
                     raise git.Refused("a filter would run on staging now: call stage again")
                 said, later = own_stage.staged(
-                    self._factory, cid, root, take, filters, no_hooks, now
+                    self._factory, cid, root, take, filters, no_hooks, now, closed
                 )
                 named = _named_secrets(
                     [one for one in take if one not in later], NAMED_LIKE_SECRETS
                 )
-                return (said or "Nothing was staged.") + _left_out([*left, *later]) + named
+                return (
+                    (said or "Nothing was staged.") + _left_out([*left, *later]) + already + named
+                )
 
             # (its line as `git add` reads it: a stage of parts of the files, the index alone)
             return _line("git", "add", "--patch", "--", *take), why, own_parts
@@ -678,6 +689,7 @@ class GitToolMixin:
             return (
                 said
                 + _left_out([*left, *later])
+                + already
                 + _named_secrets(taken, NAMED_LIKE_SECRETS)
                 + (STAGED_NOT_YOURS.format(files=files) if others else "")
                 + (STAGED_OWN_FIRST.format(files=mixed) if mixed else "")

@@ -300,6 +300,10 @@ class _Watch:
         self.asked: dict[str, tuple[str, str]] = {}
         self.asked_other: dict[str, str] = {}
         self.denied: set[str] = set()
+        # What its CLI said it wrote in each file, as its tools ended (`_mark_told`), and the digest
+        # of what a file held as the CLI asked to write it whole, by the id of that tool use.
+        self.told: dict[str, list[dict]] = {}
+        self.over: dict[str, str | None] = {}
         # The tool uses the CLI has said it wants: leave is given for these and no others.
         self.announced: set[str] = set()
         # The CLI's own sub-agents: the call each is on record as, by the id of the tool

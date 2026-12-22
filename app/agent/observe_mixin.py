@@ -14,7 +14,7 @@ from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import literal_column, select
 
 from app.agent.cards import _changes_nothing, _unasked_note
 from app.agent.ctx import Ctx, _Transcript, _Watch
@@ -26,6 +26,7 @@ from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, UNFINISHED
 from app.db.models import Agent, Command, FileChange, now
 from app.judge import risk_judge
 from app.judge.masking import masked
+from app.llm import told_changes
 from app.llm.model_client import ToolCallRequest
 from app.llm.model_native import CLAUDE_WRITES
 from app.shapes.serialize import command_event, command_out, file_change_out
@@ -641,6 +642,7 @@ class ObserveMixin:
             await self._observe_command(ctx, transcript, watch, phase, item)
         elif kind == "file_change" and phase == "completed":
             await self._observe_changes(ctx, transcript, watch, item)
+            await self._mark_told(ctx, watch, item)
         elif kind == "mcp_tool_call" and phase == "completed":
             self._observe_mcp(ctx, transcript, watch, item, under)
         elif kind == "web_search" and phase == "completed":
@@ -939,6 +941,49 @@ class ObserveMixin:
                 f"changed by the CLI{looked}: {relative} ({why})",
                 parent=under,
             )
+
+    async def _mark_told(self: "AgentRunner", ctx: Ctx, watch: "_Watch", item: dict) -> None:
+        """Of the changes the looks found in the files this step of the CLI's names, those that are
+        exactly what the CLI said it wrote (`told_changes`) are marked as its own to the last line
+        (`TOLD`): the git tool's stage with `own` takes them. Any other stays as it was seen - it
+        can hold the user's own save. Not in a copy: its branch is committed whole."""
+        if watch.copy is not None or item.get("status") == "failed":
+            return
+        root, use_id = watch.view.root.resolve(), str(item.get("id") or "")
+        for n, change in enumerate(item.get("changes") or []):
+            relative = _within(root / str(change.get("path")), root)
+            if relative is None or change.get("said") is None:
+                continue
+            # (each file of a patch is asked about under an id of its own: `_permit`)
+            asked = next((one for one in (use_id, f"{use_id}:{n}") if one in watch.over), None)
+            if asked is not None:
+                change = {**change, "on": watch.over.pop(asked)}
+            said = watch.told.setdefault(relative, [])
+            said.append(change)
+            del said[: -told_changes.MOST_SAID]
+            await asyncio.to_thread(self._told_rows, ctx, relative, list(said))
+
+    def _told_rows(self: "AgentRunner", ctx: Ctx, relative: str, said: list[dict]) -> None:
+        """`_mark_told` of one file: its newest change alone, against what the CLI said
+        (`told_changes.is_told`) - on an older one, a save of the user's say, the same words can
+        give the same text. Blocking."""
+        with self._factory() as session:
+            row = session.scalar(
+                select(FileChange)
+                .where(
+                    FileChange.run_id == ctx.run_id,
+                    FileChange.agent_id == ctx.agent_id,
+                    FileChange.path == relative,
+                    FileChange.status == "applied",
+                )
+                .order_by(FileChange.created_at.desc(), literal_column("file_changes.rowid").desc())
+                .limit(1)
+            )
+            if row is None or row.origin != "cli" or row.kind == "delete":
+                return
+            if told_changes.is_told(row.before_content, row.after_content, said):
+                row.origin = told_changes.TOLD
+                session.commit()
 
     async def _changed_in_project(
         self: "AgentRunner",

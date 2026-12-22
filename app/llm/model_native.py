@@ -569,7 +569,7 @@ def _as_exec(method: str, params: dict, asked: _Asked, read_only: bool = False) 
                     "id": item_id,
                     "status": status,
                     "declined": declined,
-                    "changes": [{"path": path, "kind": how} for path, how, _diff in files],
+                    "changes": [{"path": p, "kind": how, "said": d} for p, how, d in files],
                     "parts": [ids[path] for path, _how, _diff in files if path in ids],
                     "unasked": []
                     if declined
@@ -3558,8 +3558,8 @@ def _tool_done(
             "status": "failed" if failed else "completed",
         }
     elif name in CLAUDE_WRITES and not failed:
-        path = given.get("file_path") or given.get("notebook_path")
-        item = {"type": "file_change", "id": use_id, "changes": [{"path": path, "kind": "update"}]}
+        change = {"path": given.get("file_path") or given.get("notebook_path"), "kind": "update"}
+        item = {"type": "file_change", "id": use_id, "changes": [{**change, "said": given}]}
     else:
         item = {
             "type": "mcp_tool_call",
@@ -3999,13 +3999,13 @@ def _written(name: str, call_id: str, given: object, failed: bool, unasked: bool
     tool or its create or edit failed. For its own apply_patch: each file its patch's text names,
     by the ids its files were asked under (`_permit`); declined, those approved are closed."""
     if name in COPILOT_WRITES and not failed:
-        path = _dict(given).get("path")
+        path, how = _dict(given).get("path"), "add" if name == "create" else "update"
         return {
             "type": "item.completed",
             "item": {
                 "type": "file_change",
                 "id": call_id,
-                "changes": [{"path": path, "kind": "add" if name == "create" else "update"}],
+                "changes": [{"path": path, "kind": how, "said": given}],
                 "unasked": [str(path)] if unasked and path else [],
             },
         }
@@ -4015,10 +4015,10 @@ def _written(name: str, call_id: str, given: object, failed: bool, unasked: bool
     # read so was asked by its fileEdits, and is named by its headers' lines.
     changes = _tool_patch(given, ".")
     named = (
-        [(path, how) for path, how, _diff in _files(changes)]
+        _files(changes)
         if changes
         else [
-            (header[2].strip(), header[1].lower())
+            (header[2].strip(), header[1].lower(), None)
             for header in (PATCH_FILE.fullmatch(line) for line in given.split("\n"))
             if header
         ]
@@ -4030,9 +4030,9 @@ def _written(name: str, call_id: str, given: object, failed: bool, unasked: bool
             "id": call_id,
             "declined": failed,
             "status": "failed" if failed else "completed",
-            "changes": [{"path": path, "kind": how} for path, how in named],
+            "changes": [{"path": path, "kind": how, "said": said} for path, how, said in named],
             "parts": [f"{call_id}:{n}" for n in range(len(named))],
-            "unasked": [path for path, _how in named] if unasked else [],
+            "unasked": [path for path, _how, _said in named] if unasked else [],
         },
     }
 

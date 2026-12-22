@@ -69,6 +69,10 @@ def native() -> None:  # noqa: C901
     each answer it got to a request of its own ("answers"). Steps of the script:
 
         {"say": "text"}                                  an agent message ("phase": its phase)
+                                                         ("diff": an update's, as it says it;
+                                                         "saved": what the user saves there
+                                                         right before it writes, "then": what
+                                                         stands there right after)
         {"run": "pytest", "output": "ok\\n", "exit": 0}   a command, done only when accepted
                                                          ("delta": what it prints first;
                                                          "hold": seconds; "touches" and
@@ -494,6 +498,8 @@ def native() -> None:  # noqa: C901
                 else cwd / (action.get("write") or action["delete"])
             )
             content = action.get("content", "")
+            if "saved" in action:
+                target.write_bytes(action["saved"].encode("utf-8"))
             kind = (
                 "delete"
                 if "delete" in action
@@ -509,7 +515,9 @@ def native() -> None:  # noqa: C901
                     "path": named,
                     "kind": {"type": how, **({"move_path": None} if how == "update" else {})},
                     # A new file's diff is what it will hold; the rest are a diff of sorts.
-                    "diff": content if how == "add" else f"@@ -1 +1 @@\n+{content}",
+                    "diff": content
+                    if how == "add"
+                    else action.get("diff", f"@@ -1 +1 @@\n+{content}"),
                 }
                 for _path, named, how in files
             ]
@@ -538,6 +546,8 @@ def native() -> None:  # noqa: C901
                 else:
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(content.encode("utf-8"))
+            if "then" in action:
+                target.write_bytes(action["then"].encode("utf-8"))
             item("completed", {**body, "status": "completed"})
         elif "mcp" in action:
             call = action["mcp"]

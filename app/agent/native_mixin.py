@@ -297,6 +297,12 @@ class NativeMixin:
                 watch.roles[name] = (shown_name(role.name), held)
         return given
 
+    def _git_closed(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether its CLI's own sandbox keeps `.git` closed to its shell: a native Codex below
+        Full access (there it has no sandbox)."""
+        codex = ctx.own_check and getattr(ctx.model, "command", "") == "codex"
+        return codex and not self._full_access(ctx)
+
     def _codex_limits(
         self: "AgentRunner",
         ctx: Ctx,
@@ -308,7 +314,7 @@ class NativeMixin:
         asked of KOLONİ before it acts. There, too, who commits (`codex_own.NO_COMMIT_*`)."""
         web_off = bool(off & {"web_search", "http_request"})  # (as `web_off_reason`)
         said = codex_own.limits(self.settings.runtime_root, self.settings.port, web_off)
-        if not self._full_access(ctx):  # (there it has no sandbox)
+        if self._git_closed(ctx):
             if copy is not None and copy.branch:
                 return f"{codex_own.NO_COMMIT_ON_BRANCH}\n\n{said}"
             if copy is None and any(one["function"]["name"] == "git" for one in offered):

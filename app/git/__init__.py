@@ -578,6 +578,7 @@ from app.git.control import (  # noqa: E402, F401
     NOTHING_STAGED,
     OTHER,
     PENDING,
+    STAGED_ALREADY,
     STAGED_FIRST,
     STASH_COUNTED,
     THE_ABORT,
