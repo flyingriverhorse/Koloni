@@ -1,8 +1,7 @@
-import { X } from '@phosphor-icons/react'
-import { type CSSProperties, type DragEvent, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, type DragEvent, useState } from 'react'
 import type { Category, Colour, Role } from '../api/types'
 import { fold } from '../shell/fold'
-import { BUILT_IN_CATEGORIES, COLOURS, colourVar, draggedRole, FROM_LIBRARY, groupsOf, canSwitch } from './chart'
+import { BUILT_IN_CATEGORIES, COLOURS, colourVar, draggedRole, FROM_LIBRARY, groupsOf } from './chart'
 
 /** What changes the roles' categories (the store's methods, by their names). Each throws ApiError. */
 export interface CategoryActions {
@@ -100,34 +99,66 @@ interface Props {
   onKind: (role: Role, key: string) => void
   actions?: CategoryActions
   act: (work: Promise<void> | undefined) => void
-  /** A narrow window's drawer (slice 63b): open over the page, and what closes it. */
-  open: boolean
-  onClose: () => void
 }
 
-/** The roles (slice 63b): each once, by category, folded or not; found by name or off; dragged onto a category. */
-export function RoleLibrary({
-  roles,
-  categories,
-  selected,
+/** What opens a role - its card's button, the Orchestrator's Open: the focus goes back to it as the role is closed. */
+export const openerId = (roleId: string) => `role-open-${roleId}`
+
+/** A role's card: all of it opens the role, but its grip and its switch (both beside the button, over its reach). */
+function RoleCard({
+  role,
+  colour,
+  chosen,
   onOpen,
   onSwitch,
-  onKind,
-  actions,
-  act,
-  open,
-  onClose,
-}: Props) {
+}: {
+  role: Role
+  colour: Colour
+  chosen: boolean
+} & Pick<Props, 'onOpen' | 'onSwitch'>) {
+  return (
+    <div
+      className={`lib-card${role.enabled ? '' : ' lib-card-off'}${chosen ? ' lib-card-chosen' : ''}`}
+      draggable
+      onDragStart={e => e.dataTransfer.setData('text/plain', `${FROM_LIBRARY} ${role.id}`)}
+    >
+      <button
+        id={openerId(role.id)}
+        type="button"
+        className="lib-card-open"
+        aria-current={chosen || undefined}
+        aria-describedby={`role-what-${role.id}`}
+        onClick={() => onOpen(role.id)}
+      >
+        <Avatar name={role.name} colour={colourVar(colour)} />
+        <span className="lib-card-name">{role.name}</span>
+      </button>
+      <span className="lib-grip" aria-hidden="true">
+        ⋮⋮
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        className="model-agents lib-switch"
+        aria-label={`${role.name} on`}
+        checked={role.enabled}
+        onChange={e => onSwitch(role, e.target.checked)}
+      />
+      <p id={`role-what-${role.id}`} className="muted lib-card-what">
+        {role.description}
+      </p>
+    </div>
+  )
+}
+
+/** The roles (slice 63b): each once, a card in its category, folded or not; found by name or off; dragged onto a category. */
+export function RoleLibrary({ roles, categories, selected, onOpen, onSwitch, onKind, actions, act }: Props) {
   const [words, setWords] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [shut, setShut] = useState<Set<string>>(new Set())
   const [menu, setMenu] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
-  const search = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    if (open) search.current?.focus()
-  }, [open])
   const wanted = fold(words.trim())
   const off = roles.filter(role => !role.enabled)
   const shown = (filter === 'off' ? off : roles).filter(
@@ -152,26 +183,10 @@ export function RoleLibrary({
     if (role.kind !== key) onKind(role, key)
   }
   return (
-    // A narrow window's drawer closes on Esc, and is gone into when opened (its search).
-    <aside
-      className={`role-lib${open ? ' role-lib-open' : ''}`}
-      aria-label="Roles"
-      onKeyDown={e => open && e.key === 'Escape' && onClose()}
-    >
-      {/* 0.1.0-ui: its head and filter stay at the top while its list scrolls under them. */}
+    <section className="role-lib" aria-label="Roles">
+      {/* 0.1.0-ui: its filter stays at the top while its cards scroll under it. */}
       <div className="role-lib-top">
-        <div className="role-lib-head">
-          <h3>Roles</h3>
-          <span className="muted">
-            {roles.length}
-            {off.length > 0 && ` · ${off.length} off`}
-          </span>
-          <button type="button" className="icon-btn role-lib-close" aria-label="Close the roles" onClick={onClose}>
-            <X size={13} />
-          </button>
-        </div>
         <input
-          ref={search}
           type="search"
           className="input role-lib-search"
           placeholder="Filter roles…"
@@ -179,10 +194,10 @@ export function RoleLibrary({
           value={words}
           onChange={e => setWords(e.target.value)}
         />
-        <div role="group" aria-label="Show" className="agents-pills role-lib-filters">
+        <div role="group" aria-label="Show" className="agents-pills">
           {(
             [
-              ['all', 'All'],
+              ['all', `All · ${roles.length}`],
               ['off', `Off · ${off.length}`],
             ] as const
           ).map(([one, title]) => (
@@ -224,7 +239,7 @@ export function RoleLibrary({
                 onCancel={() => setEditing(null)}
               />
             ) : (
-              <h4 className="cat-h">
+              <h3 className="cat-h">
                 <button type="button" className="cat-fold" aria-expanded={!folded} onClick={() => toggle(group.key)}>
                   <span className="cat-dot" aria-hidden="true" />
                   {group.name}
@@ -244,7 +259,7 @@ export function RoleLibrary({
                     ⋯
                   </button>
                 )}
-              </h4>
+              </h3>
             )}
             {/* What its key does beyond a label: app/agent.py tells a check role the findings' format. */}
             {group.key === 'check' && <p className="muted cat-note">Roles here report findings</p>}
@@ -255,7 +270,7 @@ export function RoleLibrary({
                 aria-label={`${group.name}'s menu`}
                 onKeyDown={e => {
                   if (e.key !== 'Escape') return
-                  // Its own: the drawer around it is not closed by it.
+                  // Its own: the tiers' preview over the page is not closed by it.
                   e.stopPropagation()
                   setMenu(null)
                 }}
@@ -291,39 +306,20 @@ export function RoleLibrary({
                 ))}
               </div>
             )}
-            {!folded &&
-              group.roles.map(role => (
-                <div
-                  key={role.id}
-                  className={`lib-row${role.enabled ? '' : ' lib-row-off'}${selected === role.id ? ' lib-row-chosen' : ''}`}
-                  draggable
-                  onDragStart={e => e.dataTransfer.setData('text/plain', `${FROM_LIBRARY} ${role.id}`)}
-                >
-                  <span className="lib-grip" aria-hidden="true">
-                    ⋮⋮
-                  </span>
-                  <button
-                    type="button"
-                    className="lib-row-open"
-                    aria-current={selected === role.id || undefined}
-                    onClick={() => onOpen(role.id)}
-                  >
-                    <Avatar name={role.name} colour={colourVar(group.colour)} />
-                    <span className="lib-row-name">{role.name}</span>
-                  </button>
-                  {/* The Lead is always there: no switch. */}
-                  {canSwitch(role) && (
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      className="model-agents lib-switch"
-                      aria-label={`${role.name} on`}
-                      checked={role.enabled}
-                      onChange={e => onSwitch(role, e.target.checked)}
-                    />
-                  )}
-                </div>
-              ))}
+            {!folded && (
+              <div className="lib-cards">
+                {group.roles.map(role => (
+                  <RoleCard
+                    key={role.id}
+                    role={role}
+                    colour={group.colour}
+                    chosen={selected === role.id}
+                    onOpen={onOpen}
+                    onSwitch={onSwitch}
+                  />
+                ))}
+              </div>
+            )}
           </section>
         )
       })}
@@ -340,8 +336,9 @@ export function RoleLibrary({
         </button>
       )}
       <p className="muted role-lib-foot">
-        Drag a role onto a category to move it there. Click one to open it. A category is a label to find roles by.
+        Drag a role onto a category to move it there, or open it and pick its Category. A category is a label to find
+        roles by.
       </p>
-    </aside>
+    </section>
   )
 }

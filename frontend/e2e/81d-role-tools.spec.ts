@@ -33,7 +33,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     // The Coder's tiles: what it may use solid, what it may not dashed.
     await page
-      .getByRole('complementary', { name: 'Roles' })
+      .getByRole('region', { name: 'Roles', exact: true })
       .getByRole('region', { name: 'Build' })
       .getByRole('button', { name: /^Coder/ })
       .click()
@@ -72,7 +72,7 @@ for (const theme of ['light', 'dark'] as const) {
     await panel.getByRole('button', { name: 'Close the role' }).click()
 
     // Slice 63b: the Translator dragged onto Check's heading is put in it at once, and said; its panel's Category puts it back.
-    const library = page.getByRole('complementary', { name: 'Roles' })
+    const library = page.getByRole('region', { name: 'Roles', exact: true })
     const check = library.getByRole('region', { name: 'Check' })
     await library.getByRole('button', { name: /^Translator/ }).dragTo(check.getByRole('heading'))
     await expect(page.getByText('Translator is in Check now.')).toBeVisible()

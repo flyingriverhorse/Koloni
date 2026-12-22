@@ -441,12 +441,12 @@ export async function story(page: Page, name: string) {
   return panel
 }
 
-/** On the Agents page (slice 63b): a role's row in the library, or the Lead's strip. */
+/** On the Agents page (slice 63b): a role's card, or the Lead's strip. */
 export const roleRow = (page: Page, name: string) =>
   name === 'Lead'
     ? page.getByRole('button', { name: 'Open the Lead' })
     : page
-        .getByRole('complementary', { name: 'Roles' })
+        .getByRole('region', { name: 'Roles', exact: true })
         .getByRole('button', { name: new RegExp(`^${name}`) })
         .first()
 

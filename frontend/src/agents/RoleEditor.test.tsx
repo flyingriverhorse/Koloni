@@ -834,7 +834,7 @@ test('a middle value of zero is a zero, never "–"', async () => {
 test('a long role name is whole in the library: never cut', () => {
   const name = 'A reviewer of everything the other agents wrote in the last turn and the one before'
   render(<AgentsPage roles={[role({ name })]} {...handlers()} />)
-  expect(card(name).querySelector('.lib-row-name')).toHaveTextContent(name)
+  expect(card(name).querySelector('.lib-card-name')).toHaveTextContent(name)
 })
 
 test("a role's record is folded, closed: its line says the gist, and opening it shows the table and its note; with no record there is none", async () => {
