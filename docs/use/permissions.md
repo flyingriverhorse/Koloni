@@ -277,9 +277,11 @@ that has each further tool refused.
   refuses that push nor sends it to its git tool; the push question and the scan for secrets KOLONİ knows are for
   pushes made with KOLONİ's git tool.
 - **What KOLONİ still does at both levels**, before each tool runs: it puts it on record (a command's row says "not
-  judged by KOLONİ: left to Claude Code's own check"), and refuses what reaches KOLONİ's own data - `.koloni/`, its
-  code, runtime folder, skills store and address -, a stop of KOLONİ or of the machine, the web where you switched it
-  off, a tool the role does not have, the planted test key, and a file outside the agent's own working copy.
+  judged by KOLONİ: left to Claude Code's own check"), and refuses a change of `.koloni/`, what [never
+  runs](#what-never-runs) - KOLONİ's own data and address, a change of its code, a stop of KOLONİ or of the machine, the
+  web where you switched it off -, Claude Code's file tools in KOLONİ's code or runtime folder, a tool the role does not have, the
+  planted test key, and a file outside the agent's own working copy. A command that takes the runtime folder itself
+  whole is refused at Full access; at Full auto its own check decides, where KOLONİ's judge would be told.
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
 - **Where its auto mode is not there** - an older Claude Code, a plan or a model server without it - the turn stops
   before it acts: "Claude Code's own check is not available here: run it as a session (KOLONİ's judge), or use Full

@@ -20,7 +20,7 @@ from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_agy_hook_scenarios import decisions, hooked_app  # noqa: F401
 from tests.test_chat_flow import text
-from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
+from tests.test_claude_native import claude_app, hooked, reasons  # noqa: F401  (a fixture)
 from tests.test_claude_native import start as start_native
 from tests.test_command_look_lands import linked, unlinked
 from tests.test_full_auto_judge import call_result, go, said
@@ -331,7 +331,7 @@ def test_a_clis_shell_never_takes_the_runtime_root_whole_at_full_access(
     client, provider, _ = claude_app([line, {"say": "done"}])
     cid, run_id = start_native(client, project_dir, provider, FULL)
     wait_run(client, cid, run_id)
-    assert [one["behavior"] for one in claude_app.record()["asked"]] == ["deny"]
+    assert hooked(claude_app) == ["deny"] and DATA_LIMIT in reasons(claude_app)[0]
 
 
 # --- 2: KOLONİ's own port ------------------------------------------------------------------
