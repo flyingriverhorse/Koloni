@@ -101,7 +101,7 @@ function patchOf(settings: AppSettings, now: Start): AppSettingsPatch {
 }
 
 const MODE_WHY =
-  'The level every chat you start begins at; a chat’s own is under its message box, and changing it there changes only that chat. A provider’s own level (Models page) goes first for a chat on its model. A chat KOLONİ opens itself - Plan it in a chat, a request from anywhere but this page - starts at Full auto. A chat that was at Auto-edit files, gone in 0.2.1, is at Full auto now.'
+  'The level every chat you start begins at; a chat’s own is under its message box, and changing it there changes only that chat. A Native provider’s own level (Models page) goes first for a chat on its model. A chat KOLONİ opens itself - Plan it in a chat, a request from anywhere but this page - starts at Full auto. A chat that was at Auto-edit files, gone in 0.2.1, is at Full auto now.'
 
 /** The level; at Full auto and Full access, that commands run unasked - Full access the first time with its confirm, and
  *  not offered where KOLONİ runs elevated. */

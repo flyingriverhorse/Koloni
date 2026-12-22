@@ -87,7 +87,8 @@ export type Start = Pick<Conversation, 'plan_first' | 'provider_id' | 'model_id'
  */
 export function startLevel(app: AppSettings | null, providers: Provider[], providerId: string | null) {
   if (!app) return null
-  const provider = providerId ? providers.find(p => p.id === providerId) : providers[0]
+  // (one switched off or gone is none to the server: the Models page's first, `conversations._made`)
+  const provider = providers.find(p => p.id === providerId && p.enabled !== false) ?? providers[0]
   const own =
     provider?.mode === 'native' ? (provider.options as { level?: PermissionMode } | null | undefined)?.level : null
   const level = own ?? app.new_chat_mode

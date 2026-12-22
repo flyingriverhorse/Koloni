@@ -2881,6 +2881,7 @@ fieldset.choice > label .choice-note {
 
 .role-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 

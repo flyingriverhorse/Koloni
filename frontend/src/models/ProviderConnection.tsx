@@ -109,6 +109,17 @@ interface CliProps extends CopilotProps {
   agy: boolean
 }
 
+/** A server of one's own may lack the CLI's own check: said where its address is, nothing switched. */
+function OwnCheckMayLack({ kind, runs, address }: { kind: ProviderKind; runs: Mode | null; address: string }) {
+  if (runs !== 'native' || !address.trim() || (kind !== 'claude_cli' && kind !== 'codex_cli')) return null
+  return (
+    <p className="provider-note">
+      Native’s own check may not exist on your own server: pick “One session per agent, with KOLONİ’s tools” in How it
+      runs.
+    </p>
+  )
+}
+
 /** A CLI's connection: its command, how it runs, whose sign-in, and what each way of running does. */
 export function CliFields(props: CliProps) {
   const {
@@ -194,6 +205,7 @@ export function CliFields(props: CliProps) {
         // Open while it holds an address (one typed for another kind too): never saved unseen.
         <details className="more provider-server" open={!!provider?.base_url || !!address.trim() || undefined}>
           <summary>Use a model server of your own instead (optional)</summary>
+          <OwnCheckMayLack kind={kind} runs={runs} address={address} />
           <div className="muted provider-note">
             With the address of your model server (llama-server) on this machine or your local network, it runs on that
             server&rsquo;s model: your sign-in and keys are not used and nothing counts against your plan. Start the
@@ -421,9 +433,8 @@ function CliNotes(props: CliProps) {
         <p role="note" className="composer-warning provider-note">
           Native: Codex works with its own shell and patch tool; your own Codex skills and MCP servers are switched off.{' '}
           {NATIVE_COPY} No card asks you. A role that only reads runs in Codex’s read-only sandbox. Each step’s row says
-          who looked, and why Codex’s review refused one: ask again in your own words. Its git push is its own. It reads
-          files by running commands, so its role has to be allowed to write and run them. It can open sub-agents and ask
-          you questions through KOLONİ.
+          who looked, and why Codex’s review refused one: ask again in your own words. Its git push is its own. It can
+          open sub-agents and ask you questions through KOLONİ.
         </p>
       )}
       {runs === 'native' && kind === 'copilot_cli' && (

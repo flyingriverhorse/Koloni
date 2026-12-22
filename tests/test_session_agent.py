@@ -57,7 +57,9 @@ def session_app(settings_env, tmp_path):
         client = TestClient(app, base_url="http://127.0.0.1:8790")
         client.__enter__()
         opened.append(client)
-        provider = client.post("/api/providers", json={"name": "Session", "kind": "claude_cli"})
+        provider = client.post(
+            "/api/providers", json={"name": "Session", "kind": "claude_cli", "mode": "session"}
+        )
         assert provider.status_code == 201, provider.text
         return client, provider.json(), default
 

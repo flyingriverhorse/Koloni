@@ -292,8 +292,7 @@ Claude Code asks for it again on its check; a Claude Code that does not take tha
   too: KOLONİ's judge is not there to be told.
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
 - **Where its auto mode is not there** - an older Claude Code, a plan or a model server without it - the turn stops
-  before it acts, and it stops too where a tool of its comes in a mode with less of a check than that: "Claude Code's own check is not available here: run it as a session (KOLONİ's judge), or use Full
-  access".
+  before it acts, and it stops too where a tool of its comes in a mode with less of a check than that: "Claude Code's own check is not available here: on the Models page open this provider, Connection, set "How it runs" to "One session per agent, with KOLONİ's tools" and save (KOLONİ's judge looks then); or use Full access in this chat".
 
 A Claude Code run as a session has its own tools off and uses KOLONİ's: Full auto's judge looks, as for
 any other model.
@@ -337,7 +336,7 @@ and tells it to say what is left. What it does not ask about (above) may still r
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list) keep KOLONİ's rules.
 - **Where it does not start so** - an older Codex, an account or a model server without its review, your own
   `config.toml` that says otherwise - the turn stops before it acts: "Codex could not be started on its own sandbox and
-  review here: run it as a session (KOLONİ's judge), or use Full access", and why.
+  review here: on the Models page open this provider, Connection, set "How it runs" to "One session per agent, with KOLONİ's tools" and save (KOLONİ's judge looks then); or use Full access in this chat", and why.
 
 A Codex run as a session uses KOLONİ's tools: Full auto's judge looks, as for any other model.
 

@@ -1,3 +1,4 @@
+import { GUIDE } from '../shell/guide'
 import type { Mode, ProviderKind } from './ModelsPage'
 
 const SESSION = [
@@ -10,13 +11,13 @@ const SESSION = [
 const NATIVE: Partial<Record<ProviderKind, string[]>> = {
   claude_cli: [
     'Works with its own tools.',
-    'Full auto: Claude Code’s own check decides (its auto mode: a check by a model of Claude’s, no wall), not KOLONİ’s judge. KOLONİ sees each step first and refuses only what reaches its own data and records, or what the role may not do.',
+    'Full auto: Claude Code’s own check decides (its auto mode: a check by a model of Claude’s, no wall), not KOLONİ’s judge. KOLONİ sees each step first and refuses only its own limits, or what the role may not do.',
     'Full access: no check but those limits.',
   ],
   codex_cli: [
     'Works with its own tools.',
-    'Full auto: Codex’s own sandbox and review decide, not KOLONİ’s judge (the sandbox is no wall: a write outside got past it once here, on Windows). KOLONİ sees a step only after it ran: its own limits (its data, its code, stopping it) are told to Codex, not enforced.',
-    'Full access: no sandbox and no review, but Codex asks KOLONİ before its commands and patches (a plain read it counts as safe may run unasked), and KOLONİ refuses only those limits, or what the role may not do.',
+    'Full auto: Codex’s own sandbox and review decide, not KOLONİ’s judge (the sandbox is no wall: a write outside got past it once here, on Windows). KOLONİ sees a step only after it ran: its own limits (its data, its code, stopping it, web you switched off) are told to Codex, not enforced.',
+    'Full access: no sandbox and no review, but Codex asks KOLONİ before its commands and patches (a plain read it counts as safe may run unasked), and KOLONİ refuses only its own limits, or what the role may not do.',
   ],
   copilot_cli: [
     'Works with its own tools.',
@@ -52,7 +53,10 @@ export function WaysCompared({ id, kind, runs }: { id: string; kind: ProviderKin
       </div>
       <p>
         A chat’s level is changed in its own menu; a new chat starts as Settings › How agents work › “A new chat starts
-        with” says. A saved Native provider can have its own, picked below.
+        with” says. Once saved as Native, a provider can have its own.{' '}
+        <a href={`/guide/${GUIDE.neverRuns}`} target="_blank" rel="noreferrer">
+          KOLONİ’s own limits
+        </a>
       </p>
     </div>
   )

@@ -65,8 +65,9 @@ with** says, or, for a Native provider, what you pick under it (**New chats star
   **Try it** - Codex sometimes lists MCP resources with a tool of its own: KOLONİ's own MCP server, the only
   one such a session has on, answers that it gives none, and up to three such listings go on. Any other
   tool of Codex's own still ends the session.
-- **Native** uses the CLI's own tools in your folder. It is less measured and tested than a session;
-  Copilot's and agy's are [experimental](#experimental-clis).
+- **Native** uses the CLI's own tools in your folder. It is (recommended) for Claude Code and Codex because the CLI
+  then works as it does on its own, though it has been tried live less than a session; Copilot's and agy's are
+  [experimental](#experimental-clis).
   **Claude Code** is checked by its own check since 0.2.1, not by KOLONİ's judge or a card: its auto mode in a Full auto
   chat, no check in a Full access chat. KOLONİ records its tools (a change in its folder once it reports it) and
   refuses only what reaches KOLONİ's own data and records or what the role may not do; where its auto mode is not there, the turn stops and says so
