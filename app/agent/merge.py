@@ -1090,9 +1090,12 @@ def _ran_in_project(session, run_id: str) -> bool:
     return any(copy is None or copy.get("state") in in_project for copy in copies_of)
 
 
-def _in_the_project(went: dict[str, tuple[int, int] | str | None]) -> str:
+def _in_the_project(
+    went: dict[str, tuple[int, int] | str | None], where: str = "In the project"
+) -> str:
     """ "In the project: a.py, b.py (deleted) and c.py: +3 −1 in all.": three named, the rest
-    counted, and the lines of those whose count is known; one file, "a.py (+3 −1)"."""
+    counted, and the lines of those whose count is known; one file, "a.py (+3 −1)". `where`: of
+    files written outside it ("Outside the project")."""
     names = [
         path if how is None or isinstance(how, tuple) else f"{path} ({how})"
         for path, how in went.items()
@@ -1100,8 +1103,8 @@ def _in_the_project(went: dict[str, tuple[int, int] | str | None]) -> str:
     counts = [how for how in went.values() if isinstance(how, tuple)]
     lines = f"+{sum(a for a, _ in counts)} −{sum(d for _, d in counts)}"
     if counts and len(went) == 1:
-        return f"In the project: {names[0]} ({lines})."
-    return f"In the project: {_named(names)}{f': {lines} in all' if counts else ''}."
+        return f"{where}: {names[0]} ({lines})."
+    return f"{where}: {_named(names)}{f': {lines} in all' if counts else ''}."
 
 
 def landed(session, run_id: str) -> str | None:
@@ -1151,7 +1154,11 @@ def landed(session, run_id: str) -> str | None:
             ):
                 waiting.append(one["path"])
                 buttons.add("Merge" if branch else "Take in")
-    said = [_in_the_project(went)] if went else []
+    # (a file outside the project is on record by its full path: F708 G129)
+    outside = {path: how for path, how in went.items() if Path(path).is_absolute()}
+    inside = {path: how for path, how in went.items() if path not in outside}
+    said = [_in_the_project(inside)] if inside else []
+    said += [_in_the_project(outside, "Outside the project")] if outside else []
     said += sent
     if waiting:  # (by the button their cards show - F636: a branch's said Take in)
         one, it, branch = len(waiting) == 1, "them" if waiting[1:] else "it", buttons == {"Merge"}

@@ -442,6 +442,25 @@ test('a read outside the project the judge let through: its path as code, its re
   expect(within(row).queryByRole('button', { name: 'OK' })).toBeNull()
 })
 
+test('a write outside the project the judge let through says its Revert takes it back, not that nothing can (F708 G129)', async () => {
+  const wrote: Decision = {
+    ...ran,
+    id: 'read:x2',
+    kind: 'read',
+    who: 'judge',
+    what: 'Let Orchestrator write a file outside the project without asking',
+    quote: 'C:\\work\\other\\out.md',
+    link: { kind: 'agent', id: 'a1' },
+    undo: 'revert',
+    undo_reason: null,
+    seen: null,
+  }
+  view({ rows: [wrote], judge_fine: 0 })
+  const row = await screen.findByRole('listitem')
+  expect(row).toHaveTextContent('Revert on its change takes it back')
+  expect(row).not.toHaveTextContent("can't be undone")
+})
+
 test('a turn’s commands run where Full auto’s judge could not look are one row: why, its count, its lines on unfold, one OK for all', async () => {
   const calls = server()
   const unasked: Decision = {

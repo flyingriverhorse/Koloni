@@ -149,12 +149,12 @@ class Conversation(Base):
     page_scripts: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The Lead's reasoning level in this conversation ("low" ... "max"); None: its role's.
     lead_effort: Mapped[str | None] = mapped_column(String(8), default=None)
-    # Folders outside the project this conversation also works in: its folder's at its
-    # start, named in the user's own messages, allowed from a CLI's card ("Allow this folder")
-    # or added in "This chat's folders". Its agents use these lists only.
+    # Folders outside the project this conversation also works in: its folder's at its start,
+    # allowed from a CLI's card or added in "This chat's folders". Its agents use these lists only.
     also_in: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
-    # Folders it may read in only: as above (an agent's ask_folder card, gone in 0.2.1, too).
+    # Folders it may read in only: as above - but those a message only named (`named_in`, too).
     read_in: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
+    named_in: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # The part of its folder's map its agents work in ("core/"); None: all of it.
     part: Mapped[str | None] = mapped_column(String(500), default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)

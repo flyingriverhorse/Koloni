@@ -36,6 +36,7 @@ from app.db.models import (
     BacklogTask,
     Command,
     Conversation,
+    FileChange,
     Merge,
     Question,
     Run,
@@ -47,6 +48,8 @@ from app.shapes.schemas_decisions import Decision, DecisionLine, DecisionLink, D
 from app.shell.commands import OutputMask
 from app.todo.backlog import ORCHESTRATOR
 from app.todo.stories import BLANK_LOOKING
+from app.toolbox.tools import WRITE_TOOLS
+from app.workspace import _cli_home
 
 SAID_MOST = 300  # characters of an agent's or a model's words a row shows
 # Rows, the newest: a night of a long To-do may have more (`DecisionLog.more`). Only those are
@@ -862,13 +865,27 @@ ACTION_WHAT = {
 # A step let through that went, then failed (a send timed out, an MCP tool said it failed).
 FAILED_AFTER = " - it failed after it was let through"
 PICKED = "the pick was made"  # (a pick on the Judge's word: nothing to undo here)
+# A file step that wrote, by its change's record (`FileChange.status`; F708 G129: "it was read"
+# was said of a write whose Revert worked).
+DONE, REVERTED = "it was done", "it was reverted"
+BY_HAND = "it is a CLI's settings file, changed back by hand"  # (`changes.NOT_HERE`: no Revert)
 
 
 def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
     """The reads outside the project Full auto's judge let through, and done: who read, where,
-    and the judge's sentence - each with no OK (seen None), nothing to undo. And a candidate
+    and the judge's sentence - each with no OK (seen None), nothing to undo but a write's change
+    (`_read_undo`). And a candidate
     a recipe's Judge picked with no card (`PICK`, before 0.2.1): KOLONİ's sentence of it, the
     Judge's on its work."""
+    changed = (
+        select(FileChange.status)
+        .where(
+            FileChange.run_id == JudgedRead.run_id,
+            FileChange.tool_call_id == JudgedRead.tool_call_id,
+        )
+        .limit(1)
+        .scalar_subquery()
+    )
     found = session.execute(
         select(
             JudgedRead,
@@ -877,6 +894,7 @@ def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
             Run.conversation_id,
             Conversation.title,
             ToolCall.status,
+            changed,
         )
         .join(Run, Run.id == JudgedRead.run_id)
         .join(Agent, Agent.id == JudgedRead.agent_id)
@@ -903,22 +921,42 @@ def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
         (
             utc(one.created_at),
             None,
-            partial(_read_row, one, name if parent else None, cid, title, status == "failed"),
+            partial(
+                _read_row, one, name if parent else None, cid, title, status == "failed", change
+            ),
         )
-        for one, name, parent, cid, title, status in found
+        for one, name, parent, cid, title, status, change in found
     ]
 
 
+def _read_undo(one: JudgedRead, change: str | None) -> tuple[Literal["revert", "none"], str | None]:
+    """How a judged step is undone, or why not - of a write, by the status of the change it made
+    (None: none on record)."""
+    if one.action == PICK:
+        return "none", PICKED
+    if one.action not in WRITE_TOOLS:
+        return "none", DONE if one.action in ACTION_WHAT else "it was read"
+    if change == "applied" and _cli_home(Path(one.path)) is None:
+        return "revert", None
+    return "none", {"applied": BY_HAND, "reverted": REVERTED}.get(change or "", DONE)
+
+
 def _read_row(
-    one: JudgedRead, sub: str | None, cid: str, title: str, failed: bool = False
+    one: JudgedRead,
+    sub: str | None,
+    cid: str,
+    title: str,
+    failed: bool = False,
+    change: str | None = None,
 ) -> Decision:
     """A row of a file step the judge let through - outside the project, or in it
     (`IN_PROJECT_WHAT`) - or one that ran where it could not look (its `why` says so: the
     agent's own reading: `who` the Orchestrator, or "agent" for a sub-agent's, `sub` its name); or
     of a pick on the Judge's word (`PICK`: KOLONİ's own sentence of it is the row's, linked to
-    the candidate picked). `failed`: a step let through that went and then failed - said so."""
+    the candidate picked). `failed`: a step let through that went and then failed - said so.
+    `change`: the status of the change a write made (`_read_undo`)."""
     picked = one.action == PICK
-    acted = one.action in ACTION_WHAT
+    undo, why_not = _read_undo(one, change)
     what = READ_WHAT if Path(one.path).is_absolute() else IN_PROJECT_WHAT
     what = {**what, **ACTION_WHAT}
     return Decision(
@@ -935,8 +973,8 @@ def _read_row(
         conversation_id=cid,
         chat=said(title),
         link=DecisionLink(kind="agent", id=one.agent_id),
-        undo="none",
-        undo_reason=PICKED if picked else "it was done" if acted else "it was read",
+        undo=undo,
+        undo_reason=why_not,
         seen=None,
     )
 

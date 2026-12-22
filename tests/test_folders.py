@@ -189,6 +189,30 @@ def test_codex_is_given_only_the_folder_to_write_in_and_told_of_the_one_to_read_
     )
 
 
+def test_a_native_cli_is_told_a_folder_the_message_names_and_never_that_it_is_read_only(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    shelf,
+):
+    # (F708 G125, live: "Write 'hello' into <folder>\\hello.txt" was not even tried, 2 of 2 - the
+    # CLI was told that very folder is open "for reading only: change nothing there")
+    asked = {"tool": "Write", "input": {"file_path": str(shelf / "out.md"), "content": "x"}}
+    client, provider, _ = claude_app([asked, {"say": "done"}])
+    pid = project(client, project_dir)
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    client.patch(f"/api/conversations/{cid}", json={"provider_id": provider["id"]}, headers=ORIGIN)
+    words = {"content": f"Write x into {shelf / 'out.md'}"}
+    sent = client.post(f"/api/conversations/{cid}/messages", json=words, headers=ORIGIN).json()
+    wait_run(client, cid, sent["run"]["id"])
+    said = claude_app.record()["stdin"]
+    document = json.loads(said[said.index('{"instructions"') :])["instructions"]
+    assert f"named these folders outside the project in a message: {shelf}" in document
+    assert "for reading only" not in document and "read only" not in document
+    # (nothing handed to it to write in: its own check decides, as anywhere outside)
+    assert hooked(claude_app) == [None] and added(claude_app.record()["argv"]) == []
+
+
 # --- a broad folder that holds a place never opened (the Desktop holding KOLONİ's runtime) ----
 
 

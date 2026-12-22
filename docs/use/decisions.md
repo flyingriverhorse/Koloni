@@ -41,8 +41,9 @@ Each row says who decided, in words and in a colour of its own:
 When the judge finds a command fine, it just runs. Those are not listed one by one: the list counts
 them in one line, "The judge let 12 commands run". A read outside the project it let through is
 listed, each one that was done (one that then failed - a file that is no text, say - is not): it has
-no **OK** (nothing waits for you) and nothing to undo ("can't be undone: it was read"); **The agent**
-opens its chat.
+no **OK** (nothing waits for you) and nothing to undo ("can't be undone: it was read"). A file it let an agent write
+there is listed too: "Revert on its change takes it back" while that change stands, "can't be undone: it was reverted"
+after. **The agent** opens its chat.
 
 ## The list
 

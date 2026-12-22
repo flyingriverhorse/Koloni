@@ -270,8 +270,11 @@ class ConversationOut(Out):
     # Folders outside the project it also works in: its folder's at its start, from the
     # user's messages, cards and "This chat's folders".
     also_in: list[str]
-    # Folders it may read in only: the same (an agent's ask_folder card, gone in 0.2.1, too).
+    # Folders it may read in only: the same (an agent's ask_folder card, gone in 0.2.1, too) -
+    # and those a message of the user's only named, read unasked but never listed as read only.
     read_in: list[str]
+    # Of `read_in`, those a message only named.
+    named_in: list[str]
     # The part of its folder's map its agents work in ("core/"); None: all of it.
     part: str | None
     created_at: datetime

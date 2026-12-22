@@ -787,6 +787,8 @@ def _change_folders(
         )
     if lists:  # (one in both lists is one to write in)
         conversation.read_in = [f for f in conversation.read_in if f not in conversation.also_in]
+        # (one taken off, or made one to write in: added to read in again, it is the user's listing)
+        conversation.named_in = [f for f in conversation.named_in if f in conversation.read_in]
 
 
 async def _change_part(
@@ -971,7 +973,8 @@ def _users_own_message(
     counts as the user's."""
     # A folder the user names in their own message is one this conversation reads in from here
     # on, with no card. (What anybody else names opens nothing.) A name in a message is no leave
-    # to change files there: a write is asked as anywhere outside.
+    # to change files there, nor a word that nobody may (`named_in`): a write is judged as anywhere
+    # outside.
     # shortcut: one KOLONİ never opens is left out without a word here (the agent's call says
     # why); say so under the message if that leaves the user guessing.
     # (Not in a plain chat: a folder named there opens nothing - a file named there is read on a
@@ -993,6 +996,7 @@ def _users_own_message(
             if not any(folder == f or folder.is_relative_to(f) for f in opened)
         ]
         conversation.read_in = list(dict.fromkeys([*conversation.read_in, *named]))
+        conversation.named_in = list(dict.fromkeys([*conversation.named_in, *named]))
     # The user writes in it again, from the app's own page: it is back.
     conversation.archived_at = None
     # A role named here is the user's word for it, though off.

@@ -157,7 +157,7 @@ Other things an agent does at Full auto:
 | Opening a site marked **Ask first**; on a site's page, a form, a password, a sign-in or a payment | [Judged](#a-web-send-an-mcp-call-a-sites-page-a-skill), told what it would do |
 | A skill an agent adds (`add_skill`) | [Judged](#a-web-send-an-mcp-call-a-sites-page-a-skill); its scripts are judged each run until you let them run unasked |
 | Reading a file, or listing or searching a folder, outside the project with a file tool | [Judged](#a-read-outside-the-project), told what kind of place it is; **risky** is not read, and the agent is told why |
-| Changing a file outside the project with a file tool, or a change in a folder added to the chat for reading only | [Judged](#a-file-step-outside-the-ordinary), told so |
+| Changing a file outside the project with a file tool, or a change in a folder added to the chat for reading only | [Judged](#a-file-step-outside-the-ordinary), told so - a folder you only named in a message is told as any folder outside the project, never as read only |
 
 Since 0.2.1 none of KOLONİ's own file tools, nor a web request, an MCP tool, a
 site's page or a skill an agent adds, waits for you on a card. What still waits on a card is listed
@@ -275,7 +275,8 @@ Claude Code asks for it again on its check; a Claude Code that does not take tha
   There is no Allow button. What it would ask a person about is refused the same way: nobody is asked.
 - **What is its own now**: a read of a secret file or of your key folders, a read or a change outside the project, a
   file that steers later work, its own settings (`.claude/`) and its own `git push` or pull request. A change in a
-  folder you added for reading only is its check's too: it is told to change nothing there, no more. KOLONİ neither
+  folder you added for reading only is its check's too: it is told to change nothing there, no more - and of a folder
+  you only named in a message, to change something there only where you ask for it. KOLONİ neither
   refuses that push nor sends it to its git tool; the push question and the scan for secrets KOLONİ knows are for
   pushes made with KOLONİ's git tool.
 - **What KOLONİ puts on record**: each command before it runs (its row says "not judged by KOLONİ: left to Claude Code's
@@ -843,7 +844,9 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   it in a new message." As in a Claude Code session, that is told, not enforced. Where the push is of
   a kind a plain "push it" does not ask for and no sentence asked for it, the why says what you would
   say, as the judge's reading: "it read no sentence of theirs naming main as where it goes: the user
-  can say "push it to main"" - for a force push the branch by its name ("force push feature/x"; a
+  can say "push it to main"" - and where the push sends a file named like a secret, that file: "it
+  sends .env, named like a secret, which goes only where their words name it: the user can say "push it
+  to main, .env included"" - for a force push the branch by its name ("force push feature/x"; a
   bare "Force push it." after another topic was once read as of another branch). The judge's own
   answer - its quote, why and the kinds it read named - is kept on the refused command's stored
   record (`judge_said`, in KOLONİ's database; the page does not show it yet), as a yes's is, so a
