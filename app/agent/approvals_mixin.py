@@ -55,6 +55,7 @@ from app.workspace import (
     OWN_CODE,
     OWN_RECORD,
     Workspace,
+    WorkspaceError,
     _cased,
     _never_places,
     browser_profile,
@@ -62,8 +63,10 @@ from app.workspace import (
     far_or_device,
     has_other_names,
     home_of,
+    is_secret,
     judged_in,
     not_written_as_named,
+    opened,
     secret_files,
     sha256_text,
     standing_names,
@@ -104,7 +107,7 @@ LEFT_TO = {"copilot": copilot_own.LEFT, "agy": agy_own.LEFT}
 
 OUTSIDE_THE_COPY = (
     "{path} is outside your working copy ({root}): you work on the copy of the project "
-    "there, and on nothing else - name the file by its path in the copy"
+    "there - name the file by its path in the copy"
 )
 
 KOLONI_IN_SEARCH = (
@@ -153,6 +156,22 @@ def koloni_tool(tool: str) -> bool:
     shortcut: which of the two servers Claude Code keeps under one name is not measured."""
     rest = tool.removeprefix(PREFIX)
     return rest != tool and rest[:1] not in ("", "_")
+
+
+def _kept_from_a_copy(named: str, target: Path, copy: copies.Copy) -> str | None:
+    """Why a CLI at work in a working copy may not write the path outside it that it names; None:
+    decided as the Orchestrator's own write there is. Kept from it: the project itself by any
+    spelling or link (the other agents' copies and worktrees in its `.koloni` with it), and what
+    KOLONİ's own file tools never open - a secret, a key folder, a share, KOLONİ's own places."""
+    try:
+        real = opened(str(target), judged=True)
+    except WorkspaceError as exc:
+        return str(exc)
+    if any(_cased(real).is_relative_to(_cased(at.resolve())) for at in (copy.project, copy.root)):
+        return OUTSIDE_THE_COPY.format(path=named, root=copy.root)
+    if is_secret(str(target)) or is_secret(str(real)):
+        return f"{named!r} is never opened: it is a secret"
+    return None
 
 
 def _searched(tool: str, given: dict) -> str:
@@ -589,9 +608,10 @@ class ApprovalsMixin:
     ) -> dict:
         """`_approve`'s answer to a write of the CLI's own (`CLAUDE_WRITES`): allow, or deny with
         the words the CLI is told. Refused: by the role (`_write_by_role`); in a working copy, a
-        path outside the copy, one the copy leaves out, one shared with the project or not of its
-        part - the user is asked once, for what is in the copy, when its work is over; outside the
-        project, KOLONİ's own places (`_native_outside`); a device, a stream, or a file with other
+        path of the project itself or a secret's (`_kept_from_a_copy`), one the copy leaves out,
+        one shared with the project or not of its part - the user is asked once, for what is in the
+        copy, when its work is over; outside the project, KOLONİ's own places
+        (`_native_outside`); a device, a stream, or a file with other
         hard links (as for KOLONİ's own write tools); a `.koloni`; a file another agent holds.
         Allowed, a change in the project is recorded when the CLI reports it done; one outside it
         at once - but one KOLONİ cannot work out as a diff, which has no record of its own."""
@@ -604,11 +624,10 @@ class ApprovalsMixin:
             return no
         target, relative = inside(named)
         if copy is not None:
-            # In a working copy only what will be taken into the project is written:
-            # nothing outside the copy (the project itself least of all), nothing in
-            # a folder it shares with the project or leaves out - as for KOLONİ's
-            # own write tools. Refused, not asked about: the user is asked once, for
-            # what is in the copy, when its work is over.
+            # Of the project only what will be taken into it is written, in the copy:
+            # nothing in the project itself, nothing in a folder the copy shares with
+            # it or leaves out - as for KOLONİ's own write tools. Refused, not asked
+            # about: the user is asked once, for what is in the copy, when its work is over.
             # (By the folders' names as Windows reads them: `dist./x` is in `dist`.)
             parts = (relative or "").split("/")
             left_out = copies.under(parts, copies.NOT_COPIED)
@@ -617,7 +636,7 @@ class ApprovalsMixin:
                 if left_out
                 else SHARED_WITH_PROJECT.format(path=relative or named)
                 if _shared(copy, target) or copies.under(parts, copies.LINKED)
-                else OUTSIDE_THE_COPY.format(path=named, root=root)
+                else _kept_from_a_copy(named, target, copy)
                 if relative is None
                 else NOT_IN_THE_PART.format(path=relative, part=copy.part, project=copy.project)
                 if not copy.holds(relative)
@@ -636,7 +655,7 @@ class ApprovalsMixin:
                 return deny(why, fixed=True)
         outside = relative is None
         if outside:
-            # (Not in a working copy: refused above.) On record by its full path.
+            # On record by its full path.
             why = await self._native_outside(ctx, transcript, under, "edit_file", named, target)
             if why:
                 return deny(why, fixed=True)

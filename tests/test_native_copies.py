@@ -11,14 +11,15 @@ Whole turns, with the stand-ins for the CLIs.
 
 import json
 import os
+import sys
 from pathlib import Path
 
 import pytest
 
-from app.agent import GIT_ON_BRANCH
+from app.agent import GIT_ON_BRANCH, GIT_UNREAD
 from app.agent.approvals_mixin import HELD_NOW
 from app.agent.words import linked_words
-from app.config import load_settings
+from app.config import REPO_ROOT, load_settings
 from app.llm.model_agy import SKIP_PERMISSIONS as SKIP
 from app.llm.model_agy import AgyClient
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
@@ -123,7 +124,7 @@ def test_a_native_claude_sub_agent_works_in_its_worktree_and_its_changes_wait_fo
     # hooks folder an empty one beside the tree), and it is told git works on its branch
     assert seen["git_ceiling"] == str(tree.parent.parent)
     assert f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'" in seen["git_config"]
-    assert GIT_ON_BRANCH.format(branch=coder["copy"]["on_branch"]) in seen["stdin"]
+    assert GIT_ON_BRANCH.format(branch=coder["copy"]["on_branch"]) + GIT_UNREAD in seen["stdin"]
     argv = seen["argv"]
     # the folders the worktree shares with the project, by where they really are
     assert [argv[i + 1] for i, a in enumerate(argv) if a == "--add-dir"] == [
@@ -193,6 +194,76 @@ def test_what_a_native_sub_agent_asks_for_outside_its_copy_is_refused(
     assert not (project_dir / "dist").exists() and snap["merges"] == []
     denied = [t["name"] for t in snap["tool_calls"] if t["status"] == "denied"]
     assert denied == ["edit_file", "claude__Read", "edit_file", "edit_file"]
+
+
+def test_what_a_native_sub_agents_file_tool_may_write_outside_the_project(
+    claude_app,
+    wait_run,
+    project_dir,
+    settings_env,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+):
+    """0.2.1: only the project itself is kept from it there, by any name or link, with what
+    KOLONİ's own file tools never open - its data and code, other agents' worktrees, secrets.
+    Elsewhere it writes as the Orchestrator does, on record by its full path."""
+    home = tmp_path / "home"
+    away = tmp_path / "away"
+    (home / ".ssh").mkdir(parents=True)
+    (away / "other" / ".koloni" / "worktrees" / "x" / "tree").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(project_dir), str(away / "link"))
+    else:
+        (away / "link").symlink_to(project_dir, target_is_directory=True)
+    os.link(project_dir / "hello.py", away / "hard.py")
+    runtime = load_settings(settings_env).runtime_root
+    refused = [
+        "PROJECT/new.py",
+        str(away / "link" / "new.py"),
+        str(away / ".." / project_dir.name / "new.py"),
+        "CWD/../../sibling/tree/new.py",  # (another agent's worktree)
+        "PROJECT/.koloni/rules.md",
+        "PROJECT/.git/hooks/pre-commit",
+        str(away / "other" / ".koloni" / "worktrees" / "x" / "tree" / "new.py"),
+        str(runtime / "data" / "new.txt"),
+        str(REPO_ROOT / "app" / "zz_new.py"),
+        str(home / ".ssh" / "config"),
+        "~/.ssh/config",
+        str(home / ".claude" / "settings.json"),
+        str(away / ".env"),
+        str(away / "hard.py"),
+        "//host/share/new.txt",
+        str(away / "nul\0.txt"),
+    ]
+    if sys.platform != "linux":  # (a disk with no case: the project by another one)
+        refused.append(str(project_dir).swapcase() + "/new.py")
+    client, provider, _ = claude_app(
+        [
+            *({"tool": "Write", "input": {"file_path": one, "content": "x"}} for one in refused),
+            {
+                "tool": "Write",
+                "input": {"file_path": str(away / "note.txt"), "content": "asked for\n"},
+                "write": [str(away / "note.txt"), "asked for\n"],
+            },
+            {"say": "Done."},
+        ],
+        default_steps=LEAD,
+    )
+    cid, run_id = begin(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
+    went = hooked(claude_app)
+    assert [one for one, how in zip(refused, went, strict=False) if how != "deny"] == []
+    assert went[len(refused) :] == [None]
+    (change,) = snap["file_changes"]
+    note = str((away / "note.txt").resolve())
+    assert (change["path"], change["status"], change["origin"]) == (note, "applied", "cli")
+    assert snap["merges"] == []
 
 
 def test_a_native_sub_agents_glob_whose_pattern_leaves_its_copy_is_refused(
