@@ -4,6 +4,7 @@ what its check says of a step; what the check said, on the step's row; and its F
 while it works. Only the stand-in (`fake_copilot_headless.py`) runs here."""
 
 import asyncio
+import json
 import os
 
 import pytest
@@ -171,7 +172,14 @@ def test_kolonis_own_tools_pass_at_its_hook_with_no_look_of_its_check(
 
 
 @pytest.mark.parametrize(
-    "name", ["koloni-read_note", "koloni-approve", "koloni_read_notes", "Koloni-read_notes"]
+    "name",
+    [
+        "koloni-read_note",
+        "koloni-approve",
+        "koloni_read_notes",
+        "Koloni-read_notes",
+        "koloni-more-read_notes",  # (another server's, called koloni-more)
+    ],
 )
 def test_a_name_that_only_looks_like_kolonis_is_asked_and_declined(
     copilot_native,  # noqa: F811
@@ -186,6 +194,81 @@ def test_a_name_that_only_looks_like_kolonis_is_asked_and_declined(
     hook = copilot_native.record()["hooks"][1]["answer"]["result"]["output"]
     assert hook == {"permissionDecision": "ask"} and answers(copilot_native) == [("hook", REJECT)]
     assert [t for t in snap["tool_calls"] if "KOLONİ declined" in (t["result"] or "")]
+
+
+@pytest.mark.parametrize("begun", ["before", "hooked"])
+def test_one_of_kolonis_own_it_asks_of_all_the_same_is_let_by(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+    begun,
+):
+    script = [{"koloni": "read_notes", "start": begun, "asks": True}, {"say": "ok"}]
+    client, provider = copilot_native(script)
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    fine(snap)
+    assert answers(copilot_native) == [("hook", APPROVE)]
+    assert copilot_native.record()["results"][0] is not None
+    assert not [t for t in snap["tool_calls"] if "KOLONİ declined" in (t["result"] or "")]
+
+
+def test_a_runs_own_kolonis_tools_stay_its_own_as_another_starts_on_the_same_client(
+    copilot,  # noqa: F811
+    tmp_path,
+):
+    """Live (22 Dec 2026): a sub-agent on the Orchestrator's provider started, given other tools,
+    and the Orchestrator's next agents_at_work was asked of KOLONİ and refused."""
+    go, plan, called = tmp_path / "go", tmp_path / "plan.json", []
+    call = {"koloni": "agents_at_work"}
+    cli = copilot(script=[{"wait_for": str(go)}, call, {"say": "ok"}])
+    lead = json.loads(plan.read_text(encoding="utf-8"))
+    sub = {**lead, "record": str(tmp_path / "sub.json"), "script": [call, {"say": "ok"}]}
+
+    async def one(*names, begun=None):
+        tools = [
+            {"type": "function", "function": {"name": n, "description": n, "parameters": {}}}
+            for n in names
+        ]
+
+        async def call_tool(name, _arguments):
+            called.append((names, name))
+            return True, "{}"
+
+        async def nothing(*_said):
+            return None
+
+        return await cli.run_native(
+            "gpt-6-luna",
+            FIRST,
+            tools,
+            str(tmp_path),
+            call_tool,
+            nothing,
+            nothing,
+            on_live=lambda _door: begun and begun.set(),
+        )
+
+    async def both():
+        begun = asyncio.Event()
+        first = asyncio.ensure_future(one("agents_at_work", "take_in", begun=begun))
+        await asyncio.wait_for(begun.wait(), scaled(20))
+        plan.write_text(json.dumps(sub), encoding="utf-8")
+        await one("post_note")
+        go.touch()
+        await first
+
+    asyncio.run(both())
+    seen = copilot.record()
+    assert seen["hooks"][1]["answer"]["result"]["output"] == {"permissionDecision": "allow"}
+    assert seen["answers"] == [] and called == [(("agents_at_work", "take_in"), "agents_at_work")]
+    own = json.loads((tmp_path / "sub.json").read_text(encoding="utf-8"))
+    assert [a["result"]["kind"] for a in own["answers"]] == ["reject"]  # (it was not given that)
+    offered = [
+        [t for t in one["create"]["tools"]["availableTools"] if t.startswith("koloni-")]
+        for one in (seen, own)
+    ]
+    assert offered == [["koloni-agents_at_work", "koloni-take_in"], ["koloni-post_note"]]
 
 
 @pytest.mark.parametrize("begun", ["before", "hooked"])

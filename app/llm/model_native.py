@@ -819,7 +819,6 @@ class CodexNativeClient(CliStepClient):
     logins: frozenset[str] | None = frozenset(
         {"OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN"}
     )
-    _offered: list[str] = []
 
     def _translator(self) -> Callable[[dict], list[dict]]:
         """Turns one line of this CLI's stream into the events read below (Codex's own).
@@ -998,7 +997,6 @@ class CodexNativeClient(CliStepClient):
         # Codex and Copilot ask over a protocol of their own (`_converse`), Claude Code over
         # its control protocol (`_control`). (No approve tool is offered to any.)
         conversing = self.command in ("codex", "copilot")
-        self._offered = [tool["function"]["name"] for tool in tools or []]
         # Claude Code goes on in the session its
         # last turn left only where started under all the same now (`_under`): resuming carries
         # the conversation, never the rights - those are this run's own line, hook and
@@ -1046,6 +1044,10 @@ class CodexNativeClient(CliStepClient):
                 self._native_arguments, Path(root), bridge_config, withheld, linked, also
             )
             if isinstance(self, ClaudeNativeClient):
+                # KOLONİ's own tools need no leave.
+                if server.describe():
+                    ours = ",".join(PREFIX + tool["name"] for tool in server.describe())
+                    arguments += ["--allowedTools", ours]
                 arguments += ["--permission-mode", own_check.mode_of(level)]
             thread = codex_own.thread_of(self.own_check, level, "read_only" in withheld)
             if codex and thread is codex_own.OWN_REVIEW:
@@ -2801,10 +2803,6 @@ class ClaudeNativeClient(CodexNativeClient):
         if not self._own_setup:
             arguments.append("--strict-mcp-config")  # only the server of --mcp-config
         arguments += ["--disallowedTools", ",".join(claude_without(withheld))]
-        # KOLONİ's own tools need no leave.
-        offered = [PREFIX + name for name in self._offered]
-        if offered:
-            arguments += ["--allowedTools", ",".join(offered)]
         if self._model:
             arguments += ["--model", self._model]
         return arguments  # the prompt comes on stdin
@@ -2854,7 +2852,7 @@ class ClaudeNativeClient(CodexNativeClient):
         replies: dict[str, asyncio.Future] = {}  # the ids of KOLONİ's requests -> answers
         answering: dict[object, asyncio.Future] = {}  # its requests' ids -> their answering
         writing = asyncio.Lock()
-        # KOLONİ's tools this run gave it: its tool server's, never the client's shared `_offered`.
+        # KOLONİ's tools this run gave it: its tool server's (the client is every run's).
         ours = frozenset(PREFIX + tool["name"] for tool in server.describe())
         asked: set[str] = set()  # the tool uses KOLONİ was asked about
         roles_of: dict[str, str] = {}  # tool uses inside a sub-agent of its -> its kind
@@ -4557,15 +4555,17 @@ class CopilotNativeClient(CodexNativeClient):
             return {}, _brief(self._hide(str(_dict(error).get("message") or error)))
 
         running = copilot_own.Running(mode, ask)
+        # KOLONİ's tools this run gave it, by the names Copilot gives an MCP server's: its tool
+        # server's, never kept on the client, which every run of its provider shares (live, 22 Dec
+        # 2026: a sub-agent started, and the Orchestrator's own were asked about and refused).
+        offered = [COPILOT_PREFIX + tool["name"] for tool in server.describe()]
 
         def kolonis(call: str, name: object) -> bool:
             """Whether a call is of a KOLONİ tool given to this run: by its exact name, and by its
             start where that was read (its hook may come before it: 1.0.129). Never a sub-agent's of
             its own."""
             return (
-                isinstance(name, str)
-                and name.startswith(COPILOT_PREFIX)
-                and name[len(COPILOT_PREFIX) :] in self._offered
+                name in offered
                 and bool(call)
                 and call not in own.hooks
                 and (call not in names or _kolonis(ours, call, name))
@@ -4869,7 +4869,7 @@ class CopilotNativeClient(CodexNativeClient):
                 if no is None:
                     running.speaks(protocol)
                 if no is None:
-                    flat = self._session_fields(root, bridge_config, read_only)
+                    flat = self._session_fields(root, bridge_config, read_only, offered)
                     given = own.given(copilot_own.grouped(flat), inside)
                     if resume is None:
                         made, no = await ask("session.create", given)
@@ -4962,9 +4962,11 @@ class CopilotNativeClient(CodexNativeClient):
             context_used=size["info"] if size["info"] is not None else size["call"],
         )
 
-    def _session_fields(self, root: Path, bridge_config: Path | None, read_only: bool) -> dict:
+    def _session_fields(
+        self, root: Path, bridge_config: Path | None, read_only: bool, offered: list[str]
+    ) -> dict:
         """What its session is made with, or goes on in, flat (`copilot_own.grouped`): its folder,
-        its model, its tools and KOLONİ's, and nothing of the repository's own."""
+        its model, its tools and KOLONİ's (`offered`), and nothing of the repository's own."""
         return {
             "workingDirectory": str(root),
             "requestPermission": True,  # every tool of its own is asked about
@@ -4982,7 +4984,7 @@ class CopilotNativeClient(CodexNativeClient):
             # of its own only view - no shell, no edit (`_approve` refuses them too).
             "availableTools": [
                 *(COPILOT_READS if read_only else COPILOT_TOOLS),
-                *(COPILOT_PREFIX + name for name in self._offered),
+                *offered,
             ],
             # None of a repository's own hooks (they act unasked), config or
             # skills. No additionalDirectories: it would give it those folders,

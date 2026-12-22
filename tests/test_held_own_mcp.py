@@ -143,11 +143,10 @@ def test_a_users_own_mcp_tool_let_go_unasked_is_one_row_however_it_ends(
 
 def test_the_record_tells_kolonis_own_tools_by_the_runs_own_not_the_shared_client():
     """`ours` is what this run's tool server offers (`_control`): the client is shared by every run
-    on one provider and model, so its `_offered` may be another run's by then."""
+    on one provider and model."""
     from app.llm.model_native import PREFIX, ClaudeNativeClient
 
     cli = ClaudeNativeClient(launcher=["x"], env={})
-    cli._offered = ["report"]  # (another run's, set meanwhile)
     translate = cli._translator(frozenset({PREFIX + "read_notes"}))
 
     def used(name):

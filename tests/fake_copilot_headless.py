@@ -598,14 +598,14 @@ def tool(
     if action.get("start") == "hooked":
         event("tool.execution_start", began)
     refused = "The user rejected this tool call."
-    if decision == "ask":
+    if decision == "ask" or action.get("asks"):  # ("asks": whatever the hook said)
         approved = permitted(
             call,
             {
                 "kind": "hook",
                 "toolName": name,
                 "toolArgs": ran if action.get("hook_shows") == "modified" else arguments,
-                "hookMessage": why or f"Allow {name}?",
+                "hookMessage": why or "No reason provided",  # (measured on 1.0.129)
                 "workingDirectory": str(cwd),
             },
             action,
