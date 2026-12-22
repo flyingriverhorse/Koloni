@@ -202,6 +202,18 @@ def test_a_file_staged_already_is_said_so_by_the_tool(repo, answer):  # noqa: F8
 
 
 @needs_git
+@pytest.mark.parametrize("own", [False, True])
+def test_beside_a_file_staged_already_the_other_is_staged(repo, answer, own):  # noqa: F811
+    held(repo, HEAD)
+    both = {"action": "stage", "paths": ["words.py", "new.py"], "own": own}
+    edits = [codex(HEAD, ONE), {"write": "new.py", "content": "n = 1\n"}]
+    (_, again), _ = answer("codex", edits, WHOLE, {"koloni": "git", "args": both})
+    assert again.startswith("Staged 1: new.py"), again
+    assert "Staged already, with nothing more of it to stage: words.py" in again, again
+    assert run(repo, "diff", "--cached", "--name-only").split() == ["new.py", "words.py"]
+
+
+@needs_git
 def test_a_file_written_whole_over_a_save_no_look_saw_is_not_its_own(repo, answer):  # noqa: F811
     # (Claude Code read the user's line and wrote it back: its Write's text alone fits the file)
     held(repo, HEAD)

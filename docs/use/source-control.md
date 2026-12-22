@@ -348,10 +348,13 @@ at Full auto it runs with no card. A file whose change is all its own is staged 
 Where it cannot be done exactly, nothing of that file is staged and it says why in one sentence:
 
 - the file is staged already (it unstages it first, then stages with `own` again);
+- the file was saved while git staged it: what git holds of it is put back as it was ("it changed while it was
+  staged: call stage again");
 - a change of its own touches a line you changed too, or stands inside your block (its line in your unfinished
   function, under a `}` like the `}` above it);
 - where a change of its own goes in git's copy cannot be told: the lines around it repeat beside your edits, so
-  it could belong in more than one place (places that differ in blank lines alone are one);
+  it could belong in more than one place (places that differ in blank lines alone are one,
+  where the blank lines inside its own text stay as it wrote them);
 - which lines a change of its own took out cannot be told: read one way, it takes out lines that are not as git
   holds them - yours, or a run across a line you took out (such a stage once took out git's own `}` too);
 - what it would stage adds or takes out lines its writes did not (lines it moved past yours can read as your line
@@ -376,8 +379,9 @@ Where it cannot be done exactly, nothing of that file is staged and it says why 
 
 Then the answer says what is left to do: it looks at the file's diff (a new file it reads whole) and, where all of
 it is its own, stages the whole file without `own`; where it is not, it stages a patch of its lines with a command
-(`git apply --cached`, which Full auto's judge looks at), or asks you. A native Codex at Full auto is not told of the patch: its sandbox keeps
-`.git` closed to its own commands. Where one call stages one file and refuses another, its answer says which stay
+(`git apply --cached`, which Full auto's judge looks at), or asks you. A native Codex at Full auto is not told of
+the patch: its sandbox keeps `.git` closed to its own commands. A file that is staged already, with nothing more to
+stage, is said to be so, and the others of the call are staged. Where one call stages one file and refuses another, its answer says which stay
 staged and that a patch must hold only the refused file - one that also covers a file staged there does not
 apply. A commit of what it staged so is no "staged only in part" one, and KOLONİ's line below says nothing of it.
 

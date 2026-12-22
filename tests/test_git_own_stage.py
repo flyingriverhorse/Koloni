@@ -325,6 +325,22 @@ def test_only_whose_blank_lines_are_whose_in_doubt_is_staged_and_said(repo, monk
         assert index(repo, name) == (base + div + end).encode()
 
 
+def test_a_blank_line_inside_its_own_string_is_never_dropped():
+    # (review: "whose blank line" was settled by one of the string's own - git got `one`, `two`)
+    text = "TEXT = '''one\n\ntwo'''\n"
+    for was, before, after in (
+        ("x = 1\n\n", "x = 1\n\n\n\n", f"x = 1\n\n\n{text}\n"),
+        (
+            "x = 1\n\ny = 2\n",
+            "x = 1\n\n\n\n# note\ny = 2\n",
+            f"x = 1\n\n\n\n{text}\n# note\ny = 2\n",
+        ),
+    ):
+        was, before, after = (one.splitlines(True) for one in (was, before, after))
+        got = own_stage._own(was, after, [(before, after)])
+        assert isinstance(got, str) or text in "".join(got), got
+
+
 def test_places_that_differ_in_more_than_blank_lines_are_refused_still():
     # (`WHY_PLACE`'s case below with blank lines at its end, one of them the user's)
     was = [*words("} { b b { b b b b"), "\n"]
@@ -343,6 +359,74 @@ def test_a_file_staged_already_with_nothing_more_to_stage_is_said_so(repo):  # n
         git.sorted_to_stage(repo, ["lib.js"])
     with pytest.raises(git.Refused, match=f"^{git.NOT_LISTED}: none.js$"):
         git.sorted_to_stage(repo, ["lib.js", "none.js"])
+
+
+def saved_as_git_reads(monkeypatch, save):
+    """`save` done right before git reads the files of the next add."""
+    done = git._done
+
+    def saved(project, exe, what, *given, **more):
+        if what == "add":
+            save()
+        return done(project, exe, what, *given, **more)
+
+    monkeypatch.setattr(git, "_done", saved)
+
+
+@pytest.mark.parametrize("was", ["changed", "new", "deleted", "conflict"])
+def test_a_save_as_git_reads_the_file_is_not_staged_as_its_own(repo, monkeypatch, was):  # noqa: F811
+    # (review: 0.3-0.4 s between the look that found the file its own and git's own reading of it)
+    if was != "new":
+        committed(repo, HEAD)
+    if was == "deleted":
+        (repo / "lib.js").unlink()
+        rows = [("delete", sha256_text(HEAD), None, HEAD, None, "koloni")]
+    else:
+        rows = [wrote(repo, None if was == "new" else HEAD, HEAD + OWN)]
+    if was == "conflict":
+        blob = run(repo, "rev-parse", ":lib.js").strip()
+        entries = "".join(f"100644 {blob} {n}\tlib.js\n" for n in (1, 2, 3))
+        lines = f"0 {'0' * len(blob)}\tlib.js\n{entries}".encode()
+        subprocess.run(["git", "update-index", "--index-info"], cwd=repo, input=lines, check=True)
+    other = [wrote(repo, None, "o\n", "other.js")]
+    before = run(repo, "ls-files", "-s", "--", "lib.js")
+    saved_as_git_reads(monkeypatch, lambda: users(repo, TODO + HEAD + OWN))
+    said = staged_own(
+        repo, monkeypatch, {"lib.js": rows, "other.js": other}, ["lib.js", "other.js"]
+    )
+    moved = own_stage.not_staged("lib.js", own_stage.WHY_MOVED)
+    assert said == f"Staged 1: other.js\n{moved}", said
+    assert run(repo, "ls-files", "-s", "--", "lib.js") == before
+    assert (repo / "lib.js").read_bytes() == (TODO + HEAD + OWN).encode()
+
+
+def test_a_save_back_to_gits_copy_or_a_refused_add_leaves_the_index_as_it_was(repo, monkeypatch):  # noqa: F811
+    committed(repo, HEAD)
+    rows = {"lib.js": [wrote(repo, HEAD, HEAD + OWN)]}
+    saved_as_git_reads(monkeypatch, lambda: users(repo, HEAD))
+    said = staged_own(repo, monkeypatch, rows)
+    assert said == own_stage.not_staged("lib.js", own_stage.WHY_MOVED), said
+
+    users(repo, HEAD + OWN)
+    monkeypatch.undo()
+    saved_as_git_reads(monkeypatch, lambda: users(repo, TODO + HEAD + OWN))
+
+    def refuses(*_given):
+        raise git.Refused("no")
+
+    monkeypatch.setattr(git, "_only_those", refuses)
+    with pytest.raises(git.Refused, match=rf"^no \(lib.js: {own_stage.WHY_MOVED}\)$"):
+        staged_own(repo, monkeypatch, rows)
+    assert index(repo) == HEAD.encode()
+
+
+@pytest.mark.parametrize("ends", ["\r\n", "mixed"])
+def test_what_git_turns_as_it_stages_is_still_its_own(repo, monkeypatch, ends):  # noqa: F811
+    committed(repo, HEAD)
+    run(repo, "config", "core.autocrlf", "true")
+    now = (HEAD + OWN).replace("\n", "\r\n", 2 if ends == "mixed" else -1)
+    said = staged_own(repo, monkeypatch, {"lib.js": [wrote(repo, HEAD, now)]})
+    assert said == "Staged 1: lib.js" and index(repo) == (HEAD + OWN).encode(), said
 
 
 def test_a_file_staged_already_and_a_write_kept_as_digests_only_are_refused(repo, monkeypatch):  # noqa: F811

@@ -288,7 +288,8 @@ def _done(project: Path, git: str, what: str, paths: list[str], *args: str, **mo
 def _listed_in(project: Path, paths: list[str], *lists: str) -> tuple[list[str], set[str]]:
     """These paths, each one a file `state` lists in one of `lists` - Refused otherwise, before
     anything is done: a folder would bring every file in it, a secret too. With them, the ones
-    that are secrets by their name (`_entry`)."""
+    that are secrets by their name (`_entry`). One with nothing left to stage is left out where
+    others have (`STAGED_ALREADY` where none has)."""
     paths = list(dict.fromkeys(core._rel(path) for path in paths))
     seen = core.state(project)
     if seen is None:
@@ -297,9 +298,11 @@ def _listed_in(project: Path, paths: list[str], *lists: str) -> tuple[list[str],
     known = {one[key] for one in entries for key in ("path", "from")}
     if strange := [path for path in paths if path not in known]:
         on = {one["path"] for one in seen["staged"]}  # (none is strange to an unstage)
-        off = [path for path in strange if path not in on]
-        why = core.NOT_LISTED if off else core.STAGED_ALREADY
-        raise core.Refused(f"{why}: {', '.join(off or strange)[:500]}")
+        if off := [path for path in strange if path not in on]:
+            raise core.Refused(f"{core.NOT_LISTED}: {', '.join(off)[:500]}")
+        paths = [path for path in paths if path in known]
+        if not paths:
+            raise core.Refused(f"{core.STAGED_ALREADY}: {', '.join(strange)[:500]}")
     return paths, {one["path"] for one in entries if one["secret"]}
 
 

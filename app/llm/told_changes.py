@@ -27,8 +27,7 @@ def edited(text: str, given: dict) -> str | None:
     if old not in text and "\r\n" in text:
         # Claude Code matches as if the file had plain line ends, and keeps the file's.
         old, new = (s.replace("\r\n", "\n").replace("\n", "\r\n") for s in (old, new))
-    at = text.find(old)
-    if at < 0 or not given.get("replace_all") and text.find(old, at + 1) >= 0:
+    if old not in text or not given.get("replace_all") and text.count(old) > 1:
         return None
     return text.replace(old, new)
 

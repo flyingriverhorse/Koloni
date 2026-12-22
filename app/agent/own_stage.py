@@ -17,6 +17,7 @@ equal to it. A line whose text only the user wrote is never staged.
 
 import contextlib
 import difflib
+import hashlib
 import os
 import re
 import time
@@ -52,6 +53,7 @@ MOST_WRITES = 50  # (writes followed since HEAD, each a whole replay: past it, `
 _UNTIL: ContextVar[float] = ContextVar("own_stage_until", default=float("inf"))
 # Why a file's own changes were not staged alone - after "{path}: nothing of it was staged - ".
 WHY_STAGED = "it is staged already: unstage it first (the git tool), then stage your own changes"
+WHY_MOVED = "it changed while it was staged: call stage again"
 WHY_GONE = "it is not in the folder"
 WHY_FOLDER_LINK = "it is a link in the folder, not a file"
 WHY_LINK = "git holds it as a link or a submodule, not as a file"
@@ -162,19 +164,111 @@ THEIRS = (
 _STAGED: dict[tuple[str, str], str] = {}
 
 
-def whole(factory, cid: str | None, root: Path, paths: list[str]) -> list[str]:
+def whole(factory, cid: str | None, root: Path, paths: list[str]) -> dict[str, str | None]:
     """Of `paths`, those whose change is wholly the chat's own writes (`waiting.whose`): `staged`
     stages them whole - not one where a write since HEAD was recorded by watching a CLI at work
-    (`WHY_WATCHED`: it can hold the user's own save; `built` says so). Blocking: it reads git."""
+    (`WHY_WATCHED`: it can hold the user's own save; `built` says so). Each with the digest of the
+    file that was looked at (`_whole_in`). Blocking: it reads git."""
     if cid is None:
-        return []
+        return {}
     writes = waiting.own_writes(factory, cid)
-    return [
-        path
+    return {
+        path: now
         for path in paths
-        if waiting.whose(root, path, writes.get(waiting.path_key(path))) == "yours"
+        for now in [copies.digest(root / path)]
+        if waiting.whose(root, path, writes.get(waiting.path_key(path)), now={now}) == "yours"
         and _since(root, path, waiting.own_texts(factory, cid, path)) != WHY_WATCHED
+    }
+
+
+def _whole_in(
+    root: Path, mine: dict[str, str | None], filters: list[str], no_hooks: Path
+) -> tuple[list[str], list[str]]:
+    """Stage `mine` (`whole`'s) whole: the files staged, and those `git.stage` left out. git reads
+    each file again, so a save of the user's since `whole` looked could go in as the chat's own:
+    what the index holds after must be the bytes that were looked at (`_holds`); one that is not
+    is put back as the index had it, and is in neither."""
+    exe, _folder = git.repository(root)
+    was = _entries(root, exe)
+    read = {path: copies._bytes(root / path) for path in mine}
+    same = [
+        path
+        for path, held in read.items()
+        if mine[path] == (None if held is None else hashlib.sha256(held).hexdigest())
     ]
+    later, refused = [], None
+    try:
+        if same:
+            later = git.stage(root, same, no_hooks=no_hooks, filters=filters, names_too=True)
+    except git.Refused as why:  # (it can have staged some of them)
+        refused = why
+    now = _entries(root, exe)
+    off = git._no_filters(root, exe, git.SHORT_SECONDS, filters)
+    taken = [
+        path
+        for path in same
+        if path not in later and _holds(root, exe, path, read[path], now.get(path, []), off)
+    ]
+    back = [path for path in same if path not in taken and now.get(path) != was.get(path)]
+    if back:
+        _put_back(root, exe, back, was, now, no_hooks)
+    if refused is not None:
+        words = f" ({', '.join(back)[:300]}: {WHY_MOVED})" if back else ""
+        raise git.Refused(f"{refused}{words}") from None
+    return taken, later
+
+
+def _put_back(
+    root: Path,
+    exe: str,
+    paths: list[str],
+    was: dict[str, list[str]],
+    now: dict[str, list[str]],
+    no_hooks: Path,
+) -> None:
+    """`paths` in the index as it held them (`was`; `now`: as it does - `_entries`').
+    shortcut: a file `git add -N` named goes back as an empty one; keep the flag if that is seen."""
+    lines = [
+        *(f"0 {'0' * len(now[path][0].split()[1])}\t{path}" for path in paths if path in now),
+        *(f"{one}\t{path}" for path in paths for one in was.get(path, [])),
+    ]
+    try:
+        fed = "".join(f"{line}\0" for line in lines).encode("utf-8", "surrogateescape")
+        _to_index(root, exe, fed, no_hooks)
+    except git.Refused as why:
+        raise git.Refused(
+            f"{', '.join(paths)[:300]}: it changed while it was staged, and could not be taken out "
+            f"again ({why}): it is staged with changes that may not be yours - unstage it"
+        ) from None
+
+
+def _entries(root: Path, exe: str) -> dict[str, list[str]]:
+    """What the index holds: a file's entries ("mode blob stage": more than one in a conflict)."""
+    code, out, said = git._in(root, exe, "ls-files", "-s", "-z")
+    if code != 0:
+        raise git.Refused(f"git ls-files failed: {git._text(out, said)[-git.TAIL :]}")
+    held: dict[str, list[str]] = {}
+    for one in out.decode("utf-8", "surrogateescape").split("\0")[:-1]:
+        entry, path = one.split("\t", 1)
+        held.setdefault(path, []).append(entry)
+    return held
+
+
+def _holds(
+    root: Path, exe: str, path: str, data: bytes | None, entries: list[str], off: dict
+) -> bool:
+    """Whether the index's `entries` of `path` are a file of these bytes - as they are, or as git
+    turns them on staging (line ends, a filter `off` leaves on); None: no file."""
+    if data is None:
+        return not entries
+    if len(entries) != 1 or not entries[0].startswith("100"):
+        return False
+    blob = entries[0].split()[1]
+    kind = "sha1" if len(blob) == 40 else "sha256"  # (git's names of a blob, by the repository)
+    if hashlib.new(kind, b"blob %d\0" % len(data) + data).hexdigest() == blob:
+        return True
+    turned = git._fed(root, exe, data, "hash-object", f"--path={path}", "--stdin", **off)
+    return turned[0] == 0 and turned[1].decode("ascii", "replace").strip() == blob
 
 
 def staged(
@@ -184,7 +278,7 @@ def staged(
     paths: list[str],
     filters: list[str],
     no_hooks: Path,
-    mine: list[str] | None = None,
+    mine: dict[str, str | None] | None = None,
     git_closed: bool = False,
 ) -> tuple[str, list[str]]:
     """The git tool's stage with `own`, of `paths` (as `git.sorted_to_stage` took them): a file
@@ -201,9 +295,10 @@ def staged(
     said, later, taken, patch = [], [], [], []
     mine = whole(factory, cid, root, paths) if mine is None else mine
     if mine:
-        later = git.stage(root, mine, no_hooks=no_hooks, filters=filters, names_too=True)
-        taken = [path for path in mine if path not in later]
+        taken, later = _whole_in(root, mine, filters, no_hooks)
         said.append(f"Staged {len(taken)}: {', '.join(taken)}" if taken else "")
+        moved = [path for path in mine if path not in taken and path not in later]
+        said += [not_staged(path, WHY_MOVED) for path in moved]
     on = {waiting.path_key(one["path"]) for one in seen["staged"]}
     for path in [one for one in paths if one not in mine]:
         # (a file it wrote whose look says "theirs" - the user's block there first, saved again
@@ -232,8 +327,8 @@ def staged(
 
 
 # (a file with nothing to stage another way: staged already - unstage, then stage with own -,
-# nothing of its own left, not in the folder, a link there)
-NO_PATCH = (WHY_STAGED, WHY_NONE, WHY_GONE, WHY_FOLDER_LINK)
+# changed as it was staged, nothing of its own left, not in the folder, a link there)
+NO_PATCH = (WHY_STAGED, WHY_MOVED, WHY_NONE, WHY_GONE, WHY_FOLDER_LINK)
 
 
 def not_staged(path: str, why: str, git_closed: bool = False) -> str:
@@ -309,7 +404,8 @@ def _but_blank(target: list[str], before: list[str], after: list[str]) -> list[s
     live, 22 Dec 2026: a function put between git's last line and the user's note, two blank lines
     above each): without the blank lines the change has one place (`_placed`), and of the ways it
     reads that have a place, all giving that text, the one is taken that best keeps the blank
-    lines above each line as `after` has them. None where more than blank lines is in doubt."""
+    lines above each line as `after` has them. None where more than blank lines is in doubt, or
+    those between two new lines next to each other are not as it wrote them (a string's, say)."""
     try:
         only = _placed(_full(target), _full(before), _full(after))
         pairs = _Longest(before, target)
@@ -317,7 +413,15 @@ def _but_blank(target: list[str], before: list[str], after: list[str]) -> list[s
         raise
     except Unclear:
         return None
-    form, made = Counter(_blanks(after)), []
+    new, made = set(Counter(after) - Counter(before)), []
+    form = Counter(one[1:] for one in _blanks(after))
+
+    def inside(lines: list[str]) -> Counter:
+        return Counter(one for one in _blanks(lines) if one[0] in new and one[2] in new)
+
+    def off(lines: list[str]) -> int:
+        return (Counter(one[1:] for one in _blanks(lines)) - form).total()
+
     for changes in _readings(before, after):
         edits = []
         for i1, i2, j1, j2 in changes:
@@ -332,18 +436,20 @@ def _but_blank(target: list[str], before: list[str], after: list[str]) -> list[s
         else:
             with contextlib.suppress(Unclear):
                 made.append(_put(target, edits))
-    if not made or any(_full(one) != only for one in made):
+    if any(_full(one) != only for one in made):
         return None
-    return min(made, key=lambda one: (Counter(_blanks(one)) - form).total())
+    kept = [one for one in made if inside(one) == inside(after)]
+    return min(kept, key=off) if kept else None
 
 
 def _blanks(lines: list[str]):
-    """Each line that holds text, with how many blank lines stand right above it."""
-    above = 0
-    for line in lines:
+    """Each line that holds text, after the one above that does ("" for none) and the blank lines
+    between the two."""
+    at = -1
+    for n, line in enumerate(lines):
         if line.strip():
-            yield line, above
-        above = 0 if line.strip() else above + 1
+            yield lines[at] if at >= 0 else "", tuple(lines[at + 1 : n]), line
+            at = n
 
 
 def _placed(
@@ -1045,11 +1151,19 @@ def put(root: Path, path: str, content: bytes, mode: str, no_hooks: Path) -> Non
         raise git.Refused(f"git hash-object failed: {git._text(out, said)[-git.TAIL :]}")
     blob = out.decode("ascii").strip()
     line = f"{mode} {blob}\t".encode() + path.encode("utf-8", "surrogateescape") + b"\0"
+    _to_index(root, exe, line, no_hooks)
+    _STAGED[(os.path.normcase(str(root.resolve())), waiting.path_key(path))] = blob
+
+
+def _to_index(root: Path, exe: str, lines: bytes, no_hooks: Path) -> None:
+    """Entries put into the index (`git update-index --index-info`'s lines), no filter and none of
+    the repository's hooks run. Refused with git's words."""
+    off = git._no_filters(root, exe, git.SHORT_SECONDS)
     with git._hookless(no_hooks) as hooks:
         code, out, said = git._fed(
             root,
             exe,
-            line,
+            lines,
             *hooks,
             "update-index",
             "-z",
@@ -1059,7 +1173,6 @@ def put(root: Path, path: str, content: bytes, mode: str, no_hooks: Path) -> Non
         )
     if code != 0:
         raise git.Refused(f"git update-index failed: {git._text(out, said)[-git.TAIL :]}")
-    _STAGED[(os.path.normcase(str(root.resolve())), waiting.path_key(path))] = blob
 
 
 def forget(root: Path, paths: list[str]) -> None:
