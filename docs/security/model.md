@@ -278,7 +278,7 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   lets it. KOLONİ's hook sees each of its tools first and refuses what reaches KOLONİ's own data, a stop of KOLONİ, a tool
   its role does not have and a file outside its working copy - each step of a sub-agent of agy's own too
   ([its own check](../use/permissions.md#agys-own-check)). For KOLONİ's judge, run it as a session.
-- **What the other tools of a native Claude Code, Copilot or agy are handed is read for two things only.** Of a tool that is no command,
+- **What a native Claude Code's or agy's other tools are handed is read for two things only** (Copilot is given none). Of a tool that is no command,
   write or read of a file (a page read, an MCP server's tool, a sub-agent, a workflow, a browser), KOLONİ's hook reads a
   command line it is given (`command`, `CommandLine`) as any command, and an address with KOLONİ's own port, and refuses
   what meets one of its limits. It does **not** read a path, code or a sentence there: such a tool could open KOLONİ's data

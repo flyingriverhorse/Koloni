@@ -111,7 +111,7 @@ messages.
   tools, and KOLONİ refuses only its own limits, read off a tool's words; a file another agent is changing is refused to it at once, not waited for. Its check is a model's, no wall, and its file tools are
   outside its sandbox. Of its tools that are no command, write or read of a file (MCP servers' tools, sub-agents, workflows, a
   browser), KOLONİ reads only a command line and an address with KOLONİ's own port: a path, code or a sentence handed to one
-  is not read for KOLONİ's limits ([security](../security/model.md); Claude Code's and Copilot's the same). What a sub-agent of its own does
+  is not read for KOLONİ's limits ([security](../security/model.md); Claude Code's the same, Copilot is given no such tool). What a sub-agent of its own does
   is seen step by step before it runs, but agy never says how those steps ended, nor how the sub-agent did: their rows
   say "how it ended is not known", and so does a command it cancelled beside one its check refused. **Web search** switched off on the
   Tools page holds by the names of agy's web tools (`search_web`, as measured; its page reads and browser by the names agy lists,
