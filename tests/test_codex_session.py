@@ -128,6 +128,21 @@ def test_its_patch_is_declined_and_it_writes_with_kolonis_tool(
     assert PATCH_REFUSED in seen["stdin"] and "temporary one of KOLONİ's" in seen["stdin"]
 
 
+@pytest.mark.parametrize(
+    ("handshake", "why"),
+    [("full", "dangerFullAccess"), ("wider", "writable"), ("network", "use the network")],
+)
+def test_a_sandbox_wider_than_asked_is_refused_and_a_session_never_sent_to_be_one(
+    codex_session, wait_run, project_dir, handshake, why
+):
+    client, provider = codex_session([{"say": "Hi."}], handshake=handshake)
+    cid, run_id = start(client, project_dir, provider)
+    run = wait_run(client, cid, run_id)["runs"][0]
+    assert run["status"] == "failed" and "could not be asked before it acts" in run["error"]
+    assert why in run["error"] and "as a session" not in run["error"]
+    assert "turn" not in codex_session.record()
+
+
 def test_its_own_tools_are_off_but_its_code_mode_host_and_the_users_servers_are(
     codex_session, wait_run, project_dir
 ):

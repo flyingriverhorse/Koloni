@@ -14,24 +14,30 @@ from pathlib import Path
 
 import pytest
 
+from app.agent import STARTED_AGAIN
 from app.config import load_settings
 from app.db.models import Agent
-from app.llm.model_client import ModelUnavailable
-from app.llm.model_native import (
+from app.llm.kept_sessions import (
     CODEX_COMPACTED,
     CODEX_ROLLOUTS,
     RESUMED,
     SESSION_ANEW,
-    CodexNativeClient,
     forget_session,
     sweep_codex_threads,
+)
+from app.llm.model_client import ModelUnavailable
+from app.llm.model_native import (
+    CodexNativeClient,
 )
 from app.main import create_app
 from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agy_agent import read_record
+from tests.test_chat_flow import text
 from tests.test_native_agent import start
+from tests.test_outlive_scenarios import until_true
+from tests.test_send_now import now
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
 TID = "01a20e24-a85d-7a31-a32d-16a0e50a9fbe"  # (a uuid v7, as Codex named a thread live)
@@ -172,8 +178,7 @@ def test_its_turns_count_what_each_spent_not_the_threads_total(codex, tmp_path):
         (500, 400, 50),
     ]
     assert third.session["spent"]["input_tokens"] == 9500
-    # Its size and window at its end, for KOLONİ's bound (`AgentRunner._kept_mark`).
-    assert (third.context_used, third.context_window) == (9000, 258400)
+    assert third.context_window == 258400
 
 
 @pytest.mark.parametrize("change", ["folder", "withheld", "model", "home"])
@@ -218,13 +223,6 @@ def test_a_thread_it_cannot_go_on_in_starts_anew_once_said_on_its_record(codex, 
     assert why in line
     # A new thread, counted whole (none of the refused one's spent).
     assert result.session["id"] == TID and result.input_tokens == 4000
-
-
-def test_a_thread_it_compacted_is_said_on_its_record_and_not_gone_on_in(codex, tmp_path):
-    # (What it knows of the earlier turns is then its own summary, unread: KOLONİ's history next.)
-    result, items = run(codex([{"compaction": True}, {"say": "Done."}]), tmp_path, FIRST)
-    assert said(items, "compaction") == [CODEX_COMPACTED]
-    assert result.session is None and codex.rollouts() == []
 
 
 def test_a_new_thread_whose_turn_failed_or_was_stopped_is_not_left_on_disk(codex, tmp_path):
@@ -431,9 +429,27 @@ def chat(settings_env, tmp_path, project_dir, wait_run):
             return snap
 
         turn.client, turn.cid, turn.db = client, cid, app.state.session_factory
-        turn.record = lambda: read_record(record)
+        turn.record, turn.cli, turn.rescript = lambda: read_record(record), cli, rescript
         turn.rollouts = lambda: sorted(home.glob(CODEX_ROLLOUTS.format(id="*")))
         yield turn
+
+
+def test_a_word_sent_now_codex_did_not_take_is_what_its_thread_goes_on_with(chat, wait_run):
+    chat.rescript(
+        script=[{"await_steer": True}, {"say": "Done."}],
+        steer="reject",
+        later_script=[{"say": "Read it."}],
+        later_when="also the zebra",
+    )
+    url = f"/api/conversations/{chat.cid}/messages"
+    run_id = chat.client.post(url, json={"content": "now the tests"}).json()["run"]["id"]
+    runner = chat.client.app.state.runner
+    until_true(lambda: (lead := runner._lead_of(run_id)) and lead.agent_id in runner._doors, 20)
+    assert now(chat.client, chat.cid, "also the zebra").json()["run"]["id"] == run_id
+    assert wait_run(chat.client, chat.cid, run_id, 30.0)["runs"][-1]["status"] == "completed"
+    seen = chat.record()
+    assert seen["thread_method"] == "thread/resume" and seen["stdin"].count("also the zebra") == 1
+    assert "now the tests" not in seen["stdin"]
 
 
 def leads(chat) -> list[Agent]:
@@ -449,8 +465,7 @@ def leads(chat) -> list[Agent]:
 def test_it_goes_on_within_its_topic_and_its_thread_goes_with_a_new_topic_and_the_chat(chat):
     (lead,) = leads(chat)
     assert lead.cli_session["id"] == TID and len(chat.rollouts()) == 1
-    # (KOLONİ holds it below where Codex was measured not to compact itself)
-    assert lead.context_window == 166_000
+    assert lead.context_window == 258_400  # (as it said)
     chat("now the tests", usage=usage(9000, 7000, 300))
     assert chat.record()["thread_method"] == "thread/resume"
     assert "now the tests" in chat.record()["stdin"]
@@ -472,17 +487,55 @@ def test_it_goes_on_within_its_topic_and_its_thread_goes_with_a_new_topic_and_th
     assert chat.rollouts() == []  # (gone with its conversation)
 
 
-def test_a_thread_past_its_bound_is_not_gone_on_in_and_its_record_says_why(chat):
-    # 75 % (Summarise a long context at) of 166,000 (its bound, under its 258,400).
-    snap = chat("now the tests", last_input=130_000)
-    assert chat.record()["thread_method"] == "thread/resume"
-    assert leads(chat)[-1].cli_session is None and chat.rollouts() == []
-    # What it says it holds, of the window it says it has, stays on its record beside its bound.
+def test_a_thread_is_gone_on_in_whatever_its_size_and_after_it_compacted_itself(chat):
+    chat("now the tests", last_input=250_000)
     lead = leads(chat)[-1]
-    assert (lead.cli_context_used, lead.cli_context_window) == (130_000, 258_400)
-    assert lead.context_window == 166_000
-    (line,) = [c["result"] for c in snap["tool_calls"] if c["name"] == "codex__session"]
-    assert "130,000 tokens, 75% or more of 166,000" in line and line.startswith("Codex's")
+    assert (lead.cli_context_used, lead.cli_context_window) == (250_000, 258_400)
+    snap = chat("and the docs", script=[{"compaction": True}, {"say": "Done."}])
+    assert chat.record()["thread_method"] == "thread/resume"
+    lines = [c["result"] for c in snap["tool_calls"] if c["name"].startswith("codex__")]
+    assert lines == [CODEX_COMPACTED]
+    chat("and the rest")
+    assert chat.record()["thread_method"] == "thread/resume" and len(chat.rollouts()) == 1
+
+
+# (Codex's own words, read in codex.exe 0.179.0.)
+FULL = (
+    "Codex ran out of room in the model's context window. Start a new thread or clear earlier "
+    "history before retrying."
+)
+
+
+def test_refused_for_its_size_in_its_thread_it_is_summarised_and_started_anew(chat, wait_run):
+    chat("now the tests")
+    summary = "SUMMARY: the greeting was fixed"
+
+    async def summarise(_on_delta):
+        chat.rescript()  # (its next start, the one after the summary, answers)
+        return text(summary)
+
+    chat.cli.talker = lambda: ScriptedModel([summarise])
+    chat.rescript(script=[{"error": FULL}])
+    run_id = chat.client.post(
+        f"/api/conversations/{chat.cid}/messages", json={"content": "and the docs"}
+    ).json()["run"]["id"]
+    snap = wait_run(chat.client, chat.cid, run_id, 30.0)
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    assert [m["content"] for m in snap["messages"] if m["role"] == "koloni"] == [STARTED_AGAIN]
+    assert chat.record()["thread_method"] == "thread/start"
+    told = chat.record()["stdin"]
+    assert summary in told and "and the docs" in told
+    assert leads(chat)[-1].cli_session is not None  # (and the next answer goes on in the new one)
+
+
+def test_after_a_turn_that_failed_in_its_thread_the_next_starts_a_new_one(chat, wait_run):
+    # (Whatever its words: no chat is stuck in a thread that Codex can go on in no more.)
+    chat.rescript(script=[{"error": "boom"}])
+    run_id = chat.client.post(
+        f"/api/conversations/{chat.cid}/messages", json={"content": "now the tests"}
+    ).json()["run"]["id"]
+    assert wait_run(chat.client, chat.cid, run_id, 30.0)["runs"][-1]["status"] == "failed"
+    assert chat.record()["thread_method"] == "thread/resume" and chat.rollouts() == []
     chat("and the docs")
     assert chat.record()["thread_method"] == "thread/start"
     assert "fix the greeting" in chat.record()["stdin"]

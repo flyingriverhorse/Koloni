@@ -114,6 +114,16 @@ and where the backup is.
   with KOLONİ's tools** and **Save**: KOLONİ's judge looks then. Or use Full access in that chat. See
   [Set up a CLI](models/setup-cli.md#how-it-runs).
 
+**"Codex could not be started: it has no sandbox here to write and run commands in. …"**
+: On Windows, a Codex provider run **Native** with **Sign-in: Its own for KOLONİ**: this Windows does not have the sandbox
+  Codex uses there, so nothing ran. Update Windows 11. Or set up Codex's older sandbox once for this account: copy the
+  command out of the message into a PowerShell opened as administrator
+  (`$env:CODEX_HOME='<the folder>'; codex sandbox setup --elevated --current-user`). Or run the provider as **One session per agent, with
+  KOLONİ's tools** (**Connection**, **How it runs**), which needs none. See [Codex](models/setup-cli.md#codex).
+
+**`python` in a native Codex on Windows says "The file cannot be accessed by the system"**
+: Python is not installed, or only Windows' placeholder for it is found. Use the project's `.venv`, or install Python.
+
 **Tokens show as "–" or "unknown" for a CLI**
 : KOLONİ counts only what a CLI reports, and estimates none: where it said none (a run stopped before
   it did; Copilot on a model server of your own is not measured) the Usage page shows "–" and the

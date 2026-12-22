@@ -10,13 +10,15 @@ import pytest
 
 from app.config import load_settings
 from app.db.models import Agent, Message, Question, ToolCall, now
+from app.llm.kept_sessions import (
+    RESUMED,
+    forget_session,
+)
 from app.llm.model_agy import AgyClient
 from app.llm.model_native import (
-    RESUMED,
     ClaudeNativeClient,
     CodexNativeClient,
     CopilotNativeClient,
-    forget_session,
     since_its_last_word,
 )
 from app.main import create_app

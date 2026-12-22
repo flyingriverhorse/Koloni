@@ -5,16 +5,22 @@ reads its prompt on stdin, starts the MCP server named in --additional-mcp-confi
 and prints one JSON event per line:
 
     {"say": "text"}                     an assistant message
-    {"call": "read_file", "args": {}}   ask for a KOLONİ tool, run it over MCP
+    {"call": "read_file", "args": {}}   ask for a KOLONİ tool, run it over MCP ("pending": its
+                                        answer never waited for: it goes on once the file "after"
+                                        names is there)
     {"own": "powershell"}               run a tool of its own (it must be stopped)
     {"find": "read_file"}               search for a tool with its own tool_search_tool, as its
                                         auto on a Claude model did live (B-410; shape assumed)
+    {"wait_for": "path"}                go on only once that file is there
     {"error": "message"}                report an error and give up
     {"exit": 3, "stderr": "..."}        crash
 
 The plan's "usage": the data of each session.usage_checkpoint it prints, in order, before its
 result (none: none printed). "picked": started with `--model auto` (or fusion), it picks that model
 and says so first, with "picked_why" (session.auto_mode_resolved, as measured on 1.0.105).
+"session_id": the id its result says (measured 22 Dec 2026), its session kept in its home:
+`--resume=<id>` goes on in it, or ends at once as measured where the home has none. "starts": a file
+each start adds its line and input to. "compaction": the data of a session.compaction_complete.
 """
 
 import json
@@ -64,6 +70,19 @@ def emit(kind: str, data: dict | None = None, **top) -> None:
 
 
 save()
+if plan.get("starts"):
+    with open(plan["starts"], "a", encoding="utf-8") as log:
+        log.write(json.dumps({"argv": argv, "cwd": record["cwd"], "stdin": stdin}) + "\n")
+number = plan.get("session_id")
+if home and number:
+    kept = Path(home) / "session-state"
+    wanted = next((one.split("=", 1)[1] for one in argv if one.startswith("--resume=")), None)
+    if wanted and not (kept / wanted).is_dir():
+        sys.stderr.write(f"Error: No session, task, or name matched '{wanted}'.\n")
+        sys.exit(1)
+    number = wanted or number
+    (kept / number).mkdir(parents=True, exist_ok=True)
+said = {"sessionId": number} if number else {}
 if home:
     (Path(home) / "session-state.json").write_text("{}", encoding="utf-8")  # it keeps state
 model = plan.get("model", os.environ.get("COPILOT_MODEL", "auto"))
@@ -75,7 +94,7 @@ bridge = subprocess.Popen(
 next_id = 0
 
 
-def rpc(method: str, params: dict) -> dict:
+def rpc(method: str, params: dict, after: str | None = None) -> dict:
     global next_id
     next_id += 1
     bridge.stdin.write(
@@ -84,6 +103,10 @@ def rpc(method: str, params: dict) -> dict:
         ).encode()
     )
     bridge.stdin.flush()
+    if after:
+        while not Path(after).exists():
+            time.sleep(0.02)
+        return {}
     line = bridge.stdout.readline()
     if not line:
         raise SystemExit("the tool server closed the connection")
@@ -143,7 +166,10 @@ for number, action in enumerate(plan.get("script", [])):
                 "mcpToolName": name,
             },
         )
-        answer = rpc("tools/call", {"name": name, "arguments": action.get("args", {})})
+        asked = {"name": name, "arguments": action.get("args", {})}
+        answer = rpc("tools/call", asked, action.get("after") if action.get("pending") else None)
+        if action.get("pending"):
+            continue
         record["results"].append(answer.get("result", answer))
         save()
         emit("tool.execution_complete", {"toolCallId": f"c{number}", "success": True})
@@ -201,6 +227,9 @@ for number, action in enumerate(plan.get("script", [])):
                 "result": {"content": f"koloni-{action['find']}"},
             },
         )
+    elif "wait_for" in action:
+        while not Path(action["wait_for"]).exists():
+            time.sleep(0.02)
     elif "own" in action:
         emit("tool.execution_start", {"toolCallId": f"c{number}", "toolName": action["own"]})
         time.sleep(60)
@@ -220,4 +249,6 @@ for number, action in enumerate(plan.get("script", [])):
 
 for checkpoint in plan.get("usage", []):
     emit("session.usage_checkpoint", checkpoint)
-emit("result", exitCode=0, usage={"premiumRequests": 0, "totalApiDurationMs": 10})
+if "compaction" in plan:
+    emit("session.compaction_complete", plan["compaction"])
+emit("result", exitCode=0, usage={"premiumRequests": 0, "totalApiDurationMs": 10}, **said)

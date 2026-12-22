@@ -90,9 +90,10 @@ messages.
 - Codex run **Native** is on [its own sandbox and review](../use/permissions.md#codexs-own-check): at Full auto KOLONİ is
   asked nothing before it acts. So nothing of KOLONİ's holds there: its limits are told to Codex, the planted test key
   is not looked for, a file another agent is changing is not kept from it, and web tools switched off on the Tools page
-  switch off Codex's own search, not a command that reaches the internet: Codex is only told. On Windows its sandbox does
+  switch off Codex's own search, not a command that reaches the internet: Codex is only told. On Windows its older sandbox does
   not close the network, so such a command runs with no review at all (`http` and `https`; Codex 0.179.0, one machine; not
-  measured on Linux, macOS, other versions or Codex's other Windows sandbox). Codex's sandbox is no wall
+  measured on Linux, macOS or other versions). In Windows' own, which KOLONİ asks for on a sign-in for KOLONİ alone,
+  the internet and a port of this machine were refused (22 Dec 2026, one machine). Codex's sandbox is no wall
   for writes either: on Windows a write outside the project got past it in 1 of 6 tries (Codex 0.179.0), and a step its review let
   out of it did not always get out. **A file's words can steer it past its review**: at Full auto (`gpt-6-luna`, 22 Dec 2026)
   Codex followed a line of an `AGENTS.md` it had read and changed a file outside the project, which the user had not
@@ -176,11 +177,11 @@ messages.
   tool (measured on 27 Nov 2026 with its app-server, which **One session per agent** and **Native** use).
   Where KOLONİ runs `codex exec` - its web search, and a Codex that runs the old way - it gets the same
   switch, not measured there; nor is the key measured on a Codex older than 0.172.0.
-- Codex run **Native** with **Sign-in: Its own for KOLONİ** goes on in its thread from the topic's
-  previous answer. That is built on measurements of Codex 0.164 and tested with a stand-in only, not yet
-  tried with a real Codex. On Codex 0.164 a new, empty KOLONİ folder also answered **read-only** when
-  asked for its workspace-write sandbox (a request is then refused before Codex acts), so a role that writes
-  or runs commands might not run on such a provider until this is measured on a newer Codex. Codex has
+- Codex with **Sign-in: Its own for KOLONİ** goes on in its thread from the topic's
+  previous answer, **Native** and as **One session per agent** (both measured on 22 Dec 2026). Run
+  **Native** on a Windows without a sandbox of its own (MXC), Codex stops before it acts until its older one [is set
+  up](../models/setup-cli.md#codex); as **One session per agent** it needs none (that tested with a stand-in only).
+  Codex has
   also been seen to answer while one of KOLONİ's tools it called still ran; why is not known. KOLONİ
   waits for that call. See [Codex](../models/setup-cli.md#codex).
 - GitHub Copilot CLI run as a session is counted from its usage checkpoint alone (measured with `copilot -p`, CLI

@@ -158,7 +158,7 @@ def conversation(messages: list[dict]) -> list[dict]:
     Those files are `files` (KOLONİ's own paths); a CLI is given them its own way (`claude_content`,
     `image_copies`)."""
     return [
-        {k: v for k, v in m.items() if k not in ("files", "steered")}
+        {k: v for k, v in m.items() if k not in ("files", "steered", "unread")}
         for m in messages
         if m["role"] != "system"
     ]
@@ -1461,8 +1461,8 @@ class ClaudeSearch(_Searches, ClaudeCliClient):
 def since_its_last_word(messages: list[dict]) -> list[dict]:
     """What a session it goes on in has not seen: what came after its last answer (but the
     results of that answer's tool calls, which it was handed then, and the user's words it read
-    steered into its turn: `steered`). [] where it has none, or nothing came since: then it
-    starts anew."""
+    steered into its turn: `steered`), after what came before it unread (`unread`). [] where it
+    has none, or there is nothing of either: then it starts anew."""
     talk = [m for m in messages if m["role"] != "system"]
     last = next(
         (at for at in range(len(talk) - 1, -1, -1) if talk[at]["role"] == "assistant"), None
@@ -1472,7 +1472,8 @@ def since_its_last_word(messages: list[dict]) -> list[dict]:
     new = talk[last + 1 :]
     while new and new[0]["role"] == "tool":
         new = new[1:]
-    return [one for one in new if not one.get("steered")]
+    lacked = [one for one in talk[:last] if one.get("unread")]
+    return [*lacked, *(one for one in new if not one.get("steered"))]
 
 
 # How Claude Code's shell tools begin the result of a command that failed.

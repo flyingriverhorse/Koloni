@@ -18,6 +18,7 @@ from app.levels import ELEVATED, FULL_ACCESS
 from app.llm import own_models
 from app.llm.agy_session import AgySessionClient
 from app.llm.copilot_offers import FUSION, fusion_routing
+from app.llm.kept_sessions import COPILOT_SESSIONS
 from app.llm.limits import CLI_HOMES, Limits, account, cli_home
 from app.llm.model_agy import AgyClient, AgySearch
 from app.llm.model_anthropic import AnthropicClient
@@ -38,7 +39,6 @@ from app.llm.model_client import (
     server_of,
 )
 from app.llm.model_native import (
-    COPILOT_SESSIONS,
     ClaudeNativeClient,
     CodexNativeClient,
     CodexSessionClient,
@@ -1056,15 +1056,9 @@ class Providers:
                 options=provider.options or {},
                 context=None if provider.base_url else row.get("context"),
                 routing=None if provider.base_url else routing_of(provider, model_id),
-                # Natively its session is kept for the topic's next turn, in a home there.
-                **(  # pyrefly: ignore[bad-argument-type]  # (Copilot's own keywords)
-                    {
-                        "sessions": settings.runtime_root / CLI_HOMES / COPILOT_SESSIONS,
-                        "provider": provider.id,
-                    }
-                    if build is CopilotNativeClient
-                    else {}
-                ),
+                # Its session is kept for the topic's next turn, in a home there.
+                sessions=settings.runtime_root / CLI_HOMES / COPILOT_SESSIONS,
+                provider=provider.id,
             )
             if build is CopilotNativeClient and not provider.base_url:
                 # On GitHub's plan its headless client says what is left of it.

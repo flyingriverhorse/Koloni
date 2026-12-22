@@ -55,7 +55,7 @@ Under **How it runs** the Models page says both ways side by side:
 |---|---|---|---|
 | One session per agent, or one run per model step | KOLONİ's | KOLONİ's judge, while it is on, at risky steps | No judge; KOLONİ's own limits still hold |
 | Claude Code, Native | Its own | Claude Code's own check (auto mode: a model of Claude's, no wall). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
-| Codex, Native | Its own | Codex's own sandbox (no wall; on Windows its commands reach the internet unreviewed) and review. KOLONİ sees a step only after it ran: its limits are told to Codex, not enforced | No sandbox, no review. Codex asks KOLONİ before its commands and patches (a plain read may run unasked); KOLONİ refuses only its limits |
+| Codex, Native | Its own | Codex's own sandbox (no wall; on Windows its commands reach the internet unreviewed with its older sandbox, not in Windows' own) and review. KOLONİ sees a step only after it ran: its limits are told to Codex, not enforced | No sandbox, no review. Codex asks KOLONİ before its commands and patches (a plain read may run unasked); KOLONİ refuses only its limits |
 | Copilot, Native | Its own | Copilot's own check (its `assisted` mode: a model's look at each step, no wall): a command can read any file and reach the internet unless that check refuses it. KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 | agy, Native | Its own | agy's own check (its auto mode: a sandbox for its commands, a model of its own for one that asks to leave it; its file tools are outside the sandbox). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 
@@ -105,24 +105,35 @@ provider, or where it is already ticked.
 
 ## Going on from the last answer { #going-on-from-the-last-turn }
 
-Claude Code and Codex, run **Native** with **Sign-in: Its own for KOLONİ**, and GitHub Copilot CLI, run
-**Native**, go on in their own session from one answer to the next: each is sent only what is new, and compacts
-that session itself (Codex's: see [Codex](#codex)). They go on only from the same topic's previous answer, run with the same model, folder, permission level
-and setup: **New topic** starts a new session ([Topics](../memory.md#topics)). Copilot's session is kept in a
-folder of its own under KOLONİ's runtime ([Data and privacy](../security/privacy.md#where-your-data-is));
-where Copilot cannot go on in it (the session is gone), it starts
-a new one sent the whole chat, and the agent's record says so once. When Copilot compacts its session, its
-record says so too, with the size before and after: from then on what it knows of the earlier messages is its
-own summary, so a brief should say again what matters. Its tokens and AI credits are counted per request, not as
-the session's growing total. A Copilot session costs more past its models' price step (100,000 tokens of prompt;
-one 553,000-token message cost 34.6 AI credits in a measurement), so KOLONİ does not let one grow that far: once
-it holds **Summarise a long context at (%)** of 100,000 tokens - or of the window set on its role, or with none
-set there of Copilot's own window, where that is smaller: a larger window on the role does not lift the bound - or
-did not say its size, the next answer starts a new
-session sent the chat as KOLONİ keeps it, which KOLONİ summarises - and the agent's record says so. How full Copilot, Codex or Claude Code says its context is shows in the top bar and the agent's details, while it
-works and after ([What each CLI says](../money/usage.md#what-each-cli-says)); that figure is of the CLI's own window,
-not of the 100,000 tokens above. Every other
-CLI Orchestrator starts each answer anew and is sent the whole chat. KOLONİ compacts that, as it does for an API model, past
+Claude Code and Codex with **Sign-in: Its own for KOLONİ**, and GitHub Copilot CLI on any sign-in, go on in their own
+session from one answer to the next, run **Native** or as **One session per agent**: each is sent only what is new, and
+compacts that session itself. On **Sign-in: My own**, the default, Claude Code and Codex start each answer anew, sent the
+whole chat, whichever way they run; agy and a CLI run **One run per model step** always do. They go on only from the same
+topic's previous answer, run the same way with the same model, folder, permission level and setup: **New topic**
+starts a new session ([Topics](../memory.md#topics)), and so does changing **How it runs**. KOLONİ keeps Copilot's
+session in a folder of its own under its runtime, and Claude Code's and Codex's in the provider's sign-in folder there
+([Data and privacy](../security/privacy.md#where-your-data-is)). Where the CLI cannot go on in it (the session is gone),
+it starts a new one sent the whole chat, and the agent's record says so once (Claude Code's only as One session per
+agent). Copilot's AI credits and Codex's tokens are counted per answer, not as the session's growing total.
+
+Measured with the real CLIs on 22 Dec 2026: Claude Code (haiku) and Codex, run either way, and Copilot as **One session
+per agent** went on in one session over several answers. Claude Code (run either way) and Codex (as **One session per
+agent**) did so past their own compaction too, and still knew the first message's word and rule; Codex no longer knew the
+details of files it had read earlier. Copilot past its own compaction is not measured.
+
+Such a session goes on for the whole topic, whatever its size: KOLONİ never ends it for that, and neither
+**Summarise a long context at (%)** nor the window set on its role bounds it. Near its window the CLI compacts it
+itself (Copilot's and Codex's record says so when it does, Copilot's with the size before and after): from then on
+what it knows of the earlier messages is its own summary, and details of them can be lost. So put a rule that must
+last in the project's `AGENTS.md`, and press **New topic** for other work: it starts fresh, and cheaper. In a long
+Copilot chat **New topic** saves credits: by Copilot's own price list (22 Dec 2026) some models cost more per token
+once a request's prompt passes a size - claude-haiku-5.5 five times as much past 100,000 tokens, gpt-6-luna twice as
+much for input past 272,000 - and others do not (claude-sonnet-5.6 costs the same throughout).
+
+How full Copilot, Codex or Claude Code says its context is shows in the top bar and the agent's details, while it
+works and after ([What each CLI says](../money/usage.md#what-each-cli-says)); that figure is of the CLI's own window.
+
+Every other CLI Orchestrator starts each answer anew and is sent the whole chat. KOLONİ compacts that, as it does for an API model, past
 **Summarise a long context at (%)** of the window set on its role, or with none set there, of the window the
 catalogue has for its model (Claude Code's, Codex's and Copilot's models; none for agy's, where it is summarised
 only against a window set on its role; **New topic** starts without it). Against a catalogued window this is seldom reached: what is measured is the chat
@@ -133,7 +144,7 @@ sent a trimmed history.
 
 When the context of an Orchestrator on a CLI fills during an answer in a chat you are in and it was working alone, KOLONİ
 summarises its earlier work and starts the answer again from the summary by itself, once, with a line in the chat
-saying so; **Stop** stops that too, and what the summary costs counts in the answer (the CLI's refused start reports
+saying so - one that goes on in its own session starts again in a new one; **Stop** stops that too, and what the summary costs counts in the answer (the CLI's refused start reports
 no tokens). If its context fills again, the answer fails and says so: start a **New topic** or set a smaller context
 window on the role. Where nothing of its earlier work is left to summarise - a single message larger than its
 model takes, say - nothing is started again, and the failure says that after the CLI's own line: send a shorter
@@ -147,9 +158,9 @@ CLI's wordings are known: one seen in a live refusal ("Request exceeds the model
 the others taken from its package and not yet seen live. That refusal gave Copilot's own limit for gpt-6-luna on
 the default context tier as 272,000 tokens of prompt; KOLONİ's catalogue has a larger window for that model
 (1,050,000). Run **Native**, Copilot says its session's own window as it works (272,000 for gpt-6-luna,
-872,000 for claude-haiku-5.5, measured): the agent keeps that one, at most 100,000 (its price step), from its
-start, where its role sets none, and it is what the agent's context is measured against; a kept session is
-held to 100,000 whatever the role's window. Run as a session, set the role's window to what your tier takes. Claude Code reports a
+872,000 for claude-haiku-5.5, measured), and the agent keeps that one where its role sets none. Run as a session, set
+the role's window to what your tier takes. Codex's wording ("Codex ran out of room in the model's context window") is
+taken from its program (0.179.0) and not yet seen live. Claude Code reports a
 failed request in a text that can be its model's words, so its is not recognised yet, and the other CLIs' own
 wordings are not known. Where the failure says nothing of a summary, start a **New topic** and send the message
 again.
@@ -172,10 +183,10 @@ chat runs on the default; and if it is your only provider, add another: the last
 **Sign-in** offers **My own** (the sign-in in your home folder) or **Its own for KOLONİ**: a sign-in
 folder for this provider alone, so that several accounts can run side by side. For its own, save the
 provider, then the window gives the command to log in to it in your own terminal. "KOLONİ never sees the
-token." Run **Native**, a provider on its own sign-in goes on in its session (Claude Code's) or thread (Codex's)
-from a topic's previous answer; on yours, the default, each answer starts anew and is sent the whole chat. An
+token." Run **Native** or as **One session per agent**, a provider on its own sign-in goes on in its session (Claude
+Code's) or thread (Codex's) from a topic's previous answer; on yours, the default, each answer starts anew and is sent the whole chat. An
 answer an agent's report wakes follows the same rule ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)):
-on its own sign-in Native it goes on in the session; on yours it starts anew, and KOLONİ starts it so that
+on its own sign-in it goes on in the session; on yours it starts anew, and KOLONİ starts it so that
 it keeps no session (Claude Code's `--no-session-persistence`, Codex's `ephemeral` thread). Each wake is a
 full run of the CLI on your plan.
 
@@ -185,8 +196,8 @@ address** on this machine or your network.
 ## Codex
 
 **Going on in its thread (only with Sign-in: Its own for KOLONİ).** **Sign-in: My own** stays the default and
-needs no sign-in of KOLONİ's: Codex runs Native as before, each answer a new thread that is not written to disk and
-is sent the whole chat. A Codex provider set to **Its own for KOLONİ** and run **Native** goes on in its own thread
+needs no sign-in of KOLONİ's: Codex runs as before, each answer a new thread that is not written to disk and
+is sent the whole chat. A Codex provider set to **Its own for KOLONİ** goes on in its own thread
 from the topic's previous answer, as Claude Code does: each answer starts a new `codex app-server` that resumes the
 thread with this answer's folder, permission level and sandbox given again, and is sent only what came since its
 last answer. The thread is kept by Codex itself in the provider's sign-in folder,
@@ -197,22 +208,39 @@ and run the command it gives in your own terminal (it sets `CODEX_HOME` to that 
 finish the login in your browser, then press **Check again**: the provider shows "signed in" once Codex's own
 `codex login status` says so. KOLONİ never sees the token. Until it is logged in, that provider does not run.
 
-**Not yet tried with a real Codex.** Going on in a thread is built on measurements of Codex 0.164 (a thread resumed
-in a new app-server remembers) and tested with a stand-in only. On Codex 0.164 a new, empty KOLONİ folder also
-answered **read-only** when asked for its workspace-write sandbox (a request is then refused before Codex acts), so a
-role that writes or runs commands might not run on such a provider until this is measured on a newer Codex.
+**Codex's sandbox.** Run **Native**, Codex writes and runs commands in a sandbox of its own. With **Sign-in: Its own
+for KOLONİ**, or on a model server of your own:
+
+- **Windows 11, up to date** (24H2 from build 26100.9278, 25H2 from build 26200.9278, or later): nothing to set up.
+  KOLONİ asks Codex for the sandbox Windows itself has (MXC, `features.prefer_mxc`). It needs no administrator, and
+  accounts do not share anything in it, so one's set up does not break another's (two at work at once, and an older
+  Codex that does not know the setting, are not tried). Your own sign-in (`~/.codex`) stays as you set it up.
+- **An older Windows**: Codex stops before it acts and says so. Update Windows 11, or set up Codex's older sandbox
+  once for this account: the message holds the command with the account's folder filled in. Paste it in a PowerShell
+  opened as administrator:
+
+    ```powershell
+    $env:CODEX_HOME='<the folder>'; codex sandbox setup --elevated --current-user
+    ```
+
+    It is for that one account's folder. A second account's setup, or your own Codex's, can make the first one need it
+    again: each setup gives new passwords to two Windows accounts all of them share (read in Codex's source, not
+    tried). The first command after it can take a minute or two, while Codex sets permissions on your temp folder
+    (86 seconds with 130,000 files in it). On a model server of your own, run the provider as **One session per agent**
+    instead: its folder is a new one each time.
+- **macOS**: built in, nothing to set up.
+- **Linux**: install `bubblewrap` with your package manager.
+
+Run as **One session per agent** Codex needs no sandbox: its own tools are off, and KOLONİ's tools write and run
+commands (where Codex has no sandbox, tested with a stand-in only).
 
 - A new topic, another model, folder, permission level or what the role may do (its sandbox's mode with it)
   starts a new thread. Where Codex cannot go on in the kept one (it is gone, or Codex refuses), it starts a new
   thread sent the whole chat, and the agent's record says so once.
 - Its tokens are counted per request: Codex reports its thread's running total, and each request counts the difference.
-- KOLONİ does not let a thread grow until Codex compacts it by itself, since Codex's summary is not readable:
-  once it holds **Summarise a long context at (%)** of 166,000 tokens (about 124,500 by default), or of the
-  window set on its role where that is smaller, the next answer starts a new thread sent the chat as KOLONİ keeps
-  it, which KOLONİ summarises - and the agent's record says so. 166,000 is the largest size a Codex thread was
-  measured to reach without compacting itself (on a 258,400-token window); where Codex compacts by itself is not
-  measured yet. When Codex does compact its thread, the agent's record says so, and the next answer starts a new
-  thread the same way.
+- The thread goes on for the whole topic, and Codex compacts it itself near its window; the agent's record says so
+  when it does. Where Codex compacts by itself is not measured: a thread grew to 166,000 tokens of a 258,400-token
+  window without it.
 - The thread of another topic is removed when an answer to your message starts in another topic, with its chat or
   project, and at KOLONİ's start for one no agent goes on in; so is one whose answer failed or was stopped,
   and one that is not gone on in.

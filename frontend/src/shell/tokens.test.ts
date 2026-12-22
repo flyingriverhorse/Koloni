@@ -46,7 +46,7 @@ test('what a context holds: its CLI’s word live, then on record; never a nativ
   const of = (over: Parameters<typeof agent>[2], live?: { used: number; window: number }) =>
     contextOf(agent('r', 'completed', over), live && { context: live, plan: null })
   const said = { cli_context_used: 8942, cli_context_window: 272000 }
-  // (Copilot's: its record's own window is KOLONİ's bound, 100,000, and its tokens in are its calls' added up.)
+  // (Copilot's: its record's own window is its role's, where set, and its tokens in are its calls' added up.)
   const copilot = { provider_mode: 'native', input_tokens: 350000, context_window: 100000 }
   expect(of({ ...copilot, ...said })).toEqual({ used: 8942, window: 272000 })
   expect(of({ ...copilot, ...said }, { used: 9, window: 10 })).toEqual({ used: 9, window: 10 })

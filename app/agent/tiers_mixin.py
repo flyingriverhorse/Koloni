@@ -189,8 +189,8 @@ class TiersMixin:
 
     def _keep_fill(self: "AgentRunner", ctx: Ctx, context: dict | None) -> None:
         """How full its CLI last said its context is, and of what window, kept on its record as it
-        ends (`_end_live`). Apart from `context_window`, which KOLONİ compacts and gives a kept
-        session up against. Nothing where it said none."""
+        ends (`_end_live`). Apart from `context_window`, which KOLONİ compacts against. Nothing
+        where it said none."""
         if context:
             with contextlib.suppress(Exception):  # (told only: it never breaks an agent's end)
                 self._set_agent(

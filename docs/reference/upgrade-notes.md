@@ -85,8 +85,8 @@ check](../use/permissions.md#agys-own-check)). agy stays experimental, and Googl
 goes to KOLONİ's judge, and no card asks you. In a Full auto chat its commands and patches run in Codex's own sandbox,
 and what asks to leave it is decided by Codex's own review (`auto_review`, a check by a model of OpenAI's); **KOLONİ sees
 its steps only after they ran**, so KOLONİ's own limits - its data folder, its code, web tools you switched off - are
-told to Codex, no longer enforced there. On Windows that sandbox does not close the network: a command reaches the
-internet with no review (measured with Codex 0.179.0). In a Full access chat Codex runs with no sandbox and no review, and asks KOLONİ
+told to Codex, no longer enforced there. On Windows Codex's older sandbox does not close the network: a command reaches the
+internet with no review (measured with Codex 0.179.0); in Windows' own, which a sign-in for KOLONİ alone uses, it does not. In a Full access chat Codex runs with no sandbox and no review, and asks KOLONİ
 before its commands and patches, which refuses only its own limits: KOLONİ sees more of it there than at Full auto. Its
 `git push`, refused by KOLONİ before, is its own. If you want KOLONİ's judge to look, set **How it runs** to **One
 session per agent**. Where Codex does not offer its review (an older Codex, your account, a model server of
@@ -107,6 +107,13 @@ refuses; and a session kept from before starts anew, once, told the whole chat. 
 commands**, which covered that sandbox alone, is gone with it (migration 0242). If you want KOLONİ's judge to look,
 set **How it runs** to **One session per agent**. A Copilot older than 1.0.114, or one without that mode, is stopped before it acts and says so:
 update it, or run it as a session ([its own check](../use/permissions.md#copilots-own-check)).
+
+**A CLI's session goes on for the whole topic, run as One session per agent too.** GitHub Copilot, and Claude Code and
+Codex on their own sign-in for KOLONİ, go on in their session from one answer of a topic to the next, run **Native** or
+as **One session per agent** (which started anew each answer before), and none is started anew once it is large: the CLI
+compacts it itself. On your own sign-in Claude Code and Codex start each answer anew, as before.
+A long Copilot chat can cost more credits; **New topic** starts fresh ([Going on from the last
+answer](../models/setup-cli.md#going-on-from-the-last-turn)).
 
 **No file tool of KOLONİ's waits on a card either**. A secret file read or written with a file
 tool, a file that steers agents, a read or a change outside the project (a folder listed to read in only too) and a

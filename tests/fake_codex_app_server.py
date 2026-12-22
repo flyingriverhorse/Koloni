@@ -309,6 +309,8 @@ def native() -> None:  # noqa: C901
         sandbox = {"type": "dangerFullAccess"}  # (asked for, "full" keeps it in its sandbox)
     elif thread["params"].get("sandbox") == "read-only" and handshake != "writable":
         sandbox = {"type": "readOnly", "networkAccess": False}  # (B-301: as its protocol names it)
+    if handshake == "read-only":  # (as measured on Windows where its sandbox is not set up)
+        sandbox = {"type": "readOnly", "networkAccess": False}
     say(
         {
             "id": thread["id"],

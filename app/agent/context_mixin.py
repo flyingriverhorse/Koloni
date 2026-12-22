@@ -29,6 +29,7 @@ from app.agent.summary import (
     _Summary,
     _theirs,
     _trim_to_budget,
+    _UserWords,
     compact_at,
 )
 from app.agent.words import (
@@ -1768,6 +1769,7 @@ class ContextMixin:
     def _history_user_row(self: "AgentRunner", h: _Said, row: Message) -> None:
         """The user's message, or an agent's that made no call."""
         ctx, messages = h.ctx, h.messages
+        before = len(messages)
         if row.role == "user" and row.id in h.told_files:
             told, parts = h.told_files[row.id]
             now = row.run_id == ctx.run_id
@@ -1799,6 +1801,9 @@ class ContextMixin:
                     **({"blocks": row.blocks} if h.replays and row.blocks else {}),
                 }
             )
+        if row.role == "user" and len(messages) > before:
+            messages[-1] = words = _UserWords(messages[-1])
+            words.message_id = row.id
         if row.role == "user" and row.run_id in h.told_of_rooms:
             messages.append({"role": "user", "content": h.told_of_rooms[row.run_id]})
 

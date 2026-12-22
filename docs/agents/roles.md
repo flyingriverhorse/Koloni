@@ -159,8 +159,7 @@ does). It has four tabs:
 
   **How much it reads** (the context window) says the window found for its model, and where from. Past the
   % set in **Settings › How agents work** ("Summarise a long context at (%)", under More) KOLONİ summarizes the older part, unless its CLI
-  keeps its own session: Claude Code compacts its own; Copilot's and Codex's start anew past that % of
-  their bound ([Going on from the last answer](../models/setup-cli.md#going-on-from-the-last-turn)). Where the window is unknown there is no fullness meter and
+  goes on in its own session, which that CLI compacts itself ([Going on from the last answer](../models/setup-cli.md#going-on-from-the-last-turn)). Where the window is unknown there is no fullness meter and
   nothing is summarized early - but a CLI lead that starts each answer anew, which is summarized after its answer
   against the catalogue's window for its model where there is one, which only a very long chat reaches
   ([Set up a CLI](../models/setup-cli.md#going-on-from-the-last-turn)). **Set by hand** takes a window of your own.

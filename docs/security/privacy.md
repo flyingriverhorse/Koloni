@@ -13,8 +13,9 @@ Everything KOLONİ keeps is under `runtime/` in its folder, or under `KOLONI_RUN
 | `logs/koloni.log` | KOLONİ's log. It rotates at 10 MB and keeps five old files. |
 | `attachments/`, `skills/` | Files you attached, and KOLONİ's copies of skills. |
 | `copies/` | Sub-agents' working copies. |
-| `cli-homes/<provider id>/` | The sign-in folder of a Claude Code or Codex provider set to **Sign-in: Its own for KOLONİ**: its login and its settings. Claude Code run **Native** keeps its sessions there (each one's `projects/…/<session>.jsonl` and `file-history/<session>`), for a topic's next answer to go on in ([Topics](../memory.md#topics)). A session no answer will go on in is removed; the last one of each topic stays until its chat is deleted. Codex run **Native** keeps its threads there too (each one's `sessions/…/rollout-…-<thread>.jsonl`, Codex's own record of it): one no answer will go on in is removed - when an answer starts a new thread instead, when the thread grows past its bound or Codex compacted it (see [Codex](../models/setup-cli.md#codex)), when its answer failed or was stopped, when an answer to your message starts in another topic, with its chat or project, and at KOLONİ's start for one no agent goes on in. Codex's own index of its threads in that folder is not read or cleared. |
-| `cli-homes/copilot-sessions/<id>/` | The home (`COPILOT_HOME`) of a GitHub Copilot session run **Native**, one folder per session: Copilot's own record of it (`session-state/`), kept for the topic's next answer to go on in ([Topics](../memory.md#topics)). Removed when an answer starts a new session instead, when the session grows past its bound (see [Going on from the last answer](../models/setup-cli.md#going-on-from-the-last-turn)), when an answer to your message starts in another topic (**New topic**, or back in an older one), with its chat or project, and at KOLONİ's start for one no agent goes on in (left by an answer KOLONİ was closed in). An agent's command that reaches it never runs, as one that reaches any of KOLONİ's own data ([What never runs](../use/permissions.md#what-never-runs)). |
+| `cli-homes/<provider id>/` | The sign-in folder of a Claude Code or Codex provider set to **Sign-in: Its own for KOLONİ**: its login and its settings. Claude Code, run **Native** or as **One session per agent**, keeps its sessions there (each one's `projects/…/<session>.jsonl` and `file-history/<session>`), for a topic's next answer to go on in ([Topics](../memory.md#topics)). A session no answer will go on in is removed; the last one of each topic stays until its chat is deleted (one run as One session per agent goes as Copilot's, next row). Codex, run either way, keeps its threads there too (each one's `sessions/…/rollout-…-<thread>.jsonl`, Codex's own record of it): one no answer will go on in is removed - when an answer starts a new thread instead, when its answer failed or was stopped, when an answer to your message starts in another topic, with its chat or project, and at KOLONİ's start for one no agent goes on in. Codex's own index of its threads in that folder is not read or cleared. |
+| `cli-homes/copilot-sessions/<id>/` | The home (`COPILOT_HOME`) of a GitHub Copilot session, run **Native** or as **One session per agent**, one folder per session: Copilot's own record of it (`session-state/`), kept for the topic's next answer to go on in ([Topics](../memory.md#topics)). Removed when an answer starts a new session instead, when an answer to your message starts in another topic (**New topic**, or back in an older one), with its chat or project, and at KOLONİ's start for one no agent goes on in (left by an answer KOLONİ was closed in). An agent's command that reaches it never runs, as one that reaches any of KOLONİ's own data ([What never runs](../use/permissions.md#what-never-runs)). |
+| `cli-homes/claude-sessions/<id>/` | The empty folder a Claude Code session run as **One session per agent** on its own sign-in for KOLONİ is started in, one per session: Claude Code finds a session only from the folder it began in. Its transcript is in the provider's sign-in folder (above). Both are removed when Copilot's is (the row above). KOLONİ writes nothing in it: each run's settings, pictures and the key to its tools are in the system's temp folder, removed when the run ends. |
 | `server-homes/` | Empty homes for Claude Code or Codex run on your own model server, so that none of your own sign-in or settings is used. They are not removed. |
 | `agy-home/` | agy's home for one run, removed after it and at each start. |
 
@@ -24,9 +25,9 @@ repository, the other working copies go to `%LOCALAPPDATA%\KOLONI\copies` on
 Windows, or `~/.local/share/KOLONI/copies` elsewhere. MCP servers start in KOLONİ's own folder in your
 cache (`%LOCALAPPDATA%\KOLONI\mcp` on Windows).
 
-GitHub Copilot never uses your own `~/.copilot`. Run **Native**, a new session starts in an empty home
-of its own under `cli-homes/copilot-sessions/` (above), kept while its topic goes on. Run as a session -
-and in a discussion, where a Native Copilot speaks as a session - its home is an empty `home` in a
+GitHub Copilot never uses your own `~/.copilot`. A new session starts in an empty home
+of its own under `cli-homes/copilot-sessions/` (above), kept while its topic goes on. In a discussion, and for a
+question KOLONİ asks it once, its home is an empty `home` in a
 `koloni-cli-…` folder in the system's temp folder (`koloni-limits-…`
 for KOLONİ's own short questions: its version, what is left of your plan), removed when its run ends. On
 GitHub's plan it signs in with the token you gave the provider, or else your own `gh` login.
@@ -78,7 +79,7 @@ Only these, and each only when you set it up or an agent is allowed to:
   Their messages, their agents' work and their usage go too, and the Claude Code sessions their agents
   kept under `cli-homes/` (each one's transcript and file history; anything else Claude Code keeps of a
   session stays), their Codex threads' records there, and their Copilot sessions' homes under
-  `cli-homes/copilot-sessions/`, whole.
+  `cli-homes/copilot-sessions/`, whole, as are Claude Code's folders under `cli-homes/claude-sessions/`.
 - **Providers, roles, skills, MCP servers, knowledge** and **To-do tasks** can
   each be deleted on their page. A provider's sign-in folder under `cli-homes/` goes with it, its login
   and kept sessions with it.

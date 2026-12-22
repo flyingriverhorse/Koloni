@@ -348,35 +348,35 @@ What each agent is given:
   an earlier answer - one it opened that finished by itself, or one stopped with its work kept on a
   branch of its own: an agent of the same name is opened again, and what the earlier ones did and said
   is its history. Never one of another topic.
-- **Claude Code** run **Native** with **Sign-in: Its own for KOLONİ** goes on in its own CLI session
-  from the topic's previous answer: it is sent only what is new, and compacts the session itself. A new
-  topic starts a new session, and so does an answer run with another model, folder, permission level or
-  setup.
-- **GitHub Copilot CLI** run **Native** does the same: it goes on in its own session from the topic's
+- **Claude Code** with **Sign-in: Its own for KOLONİ**, run **Native** or as **One session per agent**, goes on in
+  its own CLI session from the topic's previous answer: it is sent only what is new, and compacts the session itself.
+  A new topic starts a new session, and so does an answer run with another model, folder, permission level or
+  setup, or the other of those two ways.
+- **GitHub Copilot CLI**, run either way, does the same: it goes on in its own session from the topic's
   previous answer, sent only what is new, and compacts the session itself, with a line on the agent's
-  record when it does. Past a size, about 75,000 tokens by default, it is not gone on in, so that it
-  stays below Copilot's dearer price step: the next answer starts anew from the history KOLONİ keeps.
+  record when it does.
   Its session is kept in a folder of its own under KOLONİ's runtime, removed when you start a new
   topic or go back to another one, when an answer starts a new session, and when its chat is deleted ([Data and privacy](security/privacy.md#where-your-data-is)). Where Copilot cannot go on in
   it, it starts a new session sent the whole topic, and its record says so once.
-- **Codex** run **Native** with **Sign-in: Its own for KOLONİ** does the same with its own thread, kept
-  in its provider's sign-in folder (never your `~/.codex`). Past about 124,500 tokens by default (75%
-  of 166,000) it is not gone on in, so that KOLONİ's own summary comes before Codex's, which KOLONİ
-  cannot read; when Codex compacted its thread itself, a line on the agent's record says so and the
-  next answer starts anew too. On your own
-  sign-in, the default, each Codex answer starts anew, as before. Going on in its thread is not yet tried
-  with a real Codex ([Codex](models/setup-cli.md#codex)).
+- **Codex** with **Sign-in: Its own for KOLONİ**, run either way, does the same with its own thread, kept
+  in its provider's sign-in folder (never your `~/.codex`), and Codex compacts it itself, with a line on the
+  agent's record ([Codex](models/setup-cli.md#codex)).
+- **On your own sign-in**, the default, Claude Code and Codex still start each answer anew, sent the whole topic; so
+  does agy, and any CLI run **One run per model step**.
+- **Such a session goes on for the whole topic**: KOLONİ never ends one for its size. Near its window the CLI
+  puts a summary of its own in place of the earlier messages, and details of them can be lost: a rule that must last
+  belongs in the project's `AGENTS.md`, not in a message.
 - On any other model the Orchestrator is sent the topic's history in each answer, and KOLONİ summarises its older part
   past **Summarise a long context at (%)** of the window (75 by default; see
   [Going on from the last answer](models/setup-cli.md#going-on-from-the-last-turn)).
 
-[![Who remembers what: one chat's two topics with the line New topic draws between them, and where earlier messages are kept - an API model sent the topic's history by KOLONİ, which compacts it; every other CLI started anew and sent it again; Claude Code, Native on its own sign-in, and Copilot, Native, resuming their session from the topic's last answer; Codex, Native on its own sign-in, does too](diagrams/topics.svg)](diagrams/topics.svg)
+[![Who remembers what: one chat's two topics with the line New topic draws between them, and where earlier messages are kept - an API model sent the topic's history by KOLONİ, which compacts it; every other CLI started anew and sent it again; Copilot, and Claude Code and Codex on their own sign-in for KOLONİ, run Native or as one session per agent, resuming their session from the topic's last answer](diagrams/topics.svg)](diagrams/topics.svg)
 
 *Who remembers what, by topic and by kind of model.*
 
 **When to press New topic**: when the next message is about other work. The Orchestrator then starts
 with a short history - cheaper, and nothing of the other work leads it astray - and Claude Code,
-Copilot or Codex with a new session. Keep going in the topic when the message builds on what was just done: the Orchestrator
+Copilot or Codex with a new session. In a long Copilot chat it also saves AI credits ([why](models/setup-cli.md#going-on-from-the-last-turn)). Keep going in the topic when the message builds on what was just done: the Orchestrator
 sees that work, and can go on with the agents that did it.
 
 ## Sources to look things up in

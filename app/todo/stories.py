@@ -856,8 +856,8 @@ def for_lead(session: Session, run: Run) -> str:
     The names of the conversation's other topics, with how each that is a story's or a task's stands
     (`titled`); and, in a turn of the user's own in a story's topic (or a To-do task's), its
     notebook as it stood when the turn began (a task's turn has it in its message: `brief`). A CLI
-    that goes on in its own session (Claude Code, Copilot or Codex run Native) is given it too: a
-    resumed run is sent its instructions again with what is new (`model_native.RESUMED`)."""
+    that goes on in its own session (Claude Code, Copilot or Codex) is given it too: a resumed run
+    is sent its instructions again with what is new (`kept_sessions.RESUMED`)."""
     # shortcut: where a task's state changes while the turn runs, its Lead's instructions change
     # at its next step (a new prompt-cache prefix); keep them as the turn began if that costs.
     others = [titled(session, topic) for topic in topics.earlier_topics(session, run)]

@@ -58,7 +58,7 @@ from app.db.models import (
 from app.db.settings_models import app_settings
 from app.judge import injection, push_ask
 from app.levels import FULL_ACCESS, refuse_elevated
-from app.llm.model_native import forget_session
+from app.llm.kept_sessions import forget_session
 from app.llm.providers import list_providers, start_level
 from app.shapes.schemas import (
     ConversationIn,
@@ -643,7 +643,7 @@ def delete_conversations(
 
 
 def _cli_sessions(session: Session, ids: list[str]) -> list:
-    """The Claude Code sessions their agents kept, to go with them (`_forget_files`)."""
+    """The CLI sessions their agents kept, to go with them (`_forget_files`)."""
     return list(
         session.scalars(
             select(Agent.cli_session)

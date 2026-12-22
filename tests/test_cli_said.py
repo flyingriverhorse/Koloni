@@ -83,8 +83,7 @@ def test_copilots_tokens_and_context_are_on_record_with_no_snapshot_a_turn_at_a_
     assert (lead["input_tokens"], lead["output_tokens"]) == (17700, 108)  # (its two calls')
     assert (lead["cache_read_tokens"], lead["cache_write_tokens"]) == (6472, 11222)
     assert (lead["nano_aiu"], lead["premium_requests"]) == (602273000, 1)
-    # what the CLI says it has, beside the bound KOLONİ gives its session up at, as it was
-    assert held(lead) == (8942, 272000) and lead["context_window"] == 100000
+    assert held(lead) == (8942, 272000) and lead["context_window"] == 272000
     # its one spend, said in both units, is counted in one
     (row,) = usage(client)["by_model"]
     assert (row["nano_aiu"], row["premium_requests"]) == (602273000, None)

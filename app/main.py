@@ -101,10 +101,10 @@ from app.db.session import (
 from app.events import EventBus
 from app.extensions import mcp_client
 from app.llm import models_dev, raw
+from app.llm.kept_sessions import sweep_codex_threads, sweep_session_folders
 from app.llm.local_server import LocalServer
 from app.llm.model_agy import sweep_homes
 from app.llm.model_client import ModelClient
-from app.llm.model_native import sweep_codex_threads, sweep_copilot_homes
 from app.llm.providers import READERS, Providers, search_apis, search_clients, seed_providers
 from app.memory import earlier
 from app.shell import secret_set
@@ -425,11 +425,11 @@ def create_app(
         copies.register(settings.runtime_root, *session.scalars(select(Project.root_path)))
     recover_copies(factory, settings.runtime_root)
     sweep_homes(settings.runtime_root / "agy-home")  # (as `providers` names it for agy)
-    # (Copilot's session homes and Codex's threads no agent goes on in)
+    # (the kept sessions' own folders and Codex's threads no agent goes on in)
     with factory() as session:
         kept = list(session.scalars(select(Agent.cli_session).where(Agent.cli_session.isnot(None))))
         codex = list(session.scalars(select(Provider.id).where(Provider.kind == "codex_cli")))
-    sweep_copilot_homes(settings.runtime_root, kept)
+    sweep_session_folders(settings.runtime_root, kept)
     with contextlib.suppress(OSError):  # (a folder it cannot read never stops KOLONİ starting)
         sweep_codex_threads(settings.runtime_root, kept, codex)
     with factory() as session:

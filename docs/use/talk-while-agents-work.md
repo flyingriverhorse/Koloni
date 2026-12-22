@@ -176,9 +176,9 @@ Claude Code session does:
   on, and its report wakes an answer - handed to it framed, as data, in KOLONİ's conversation, never as a
   line of yours. On your own sign-in (**Sign-in: My own**, the default) the woken answer starts anew and is
   sent the chat, as your next message would be: KOLONİ starts Claude Code so that it keeps no session
-  (`--no-session-persistence`) and Codex with a thread kept nowhere (`ephemeral`). Claude Code or Codex run
-  **Native** and signed in for KOLONİ alone (the provider's own sign-in folder) go on in the same session
-  instead, and so does Copilot run **Native** on any sign-in (its sessions are kept in a folder of
+  (`--no-session-persistence`) and Codex with a thread kept nowhere (`ephemeral`). Claude Code or Codex
+  signed in for KOLONİ alone (the provider's own sign-in folder), run **Native** or as **One session per agent**, go on
+  in the same session instead, and so does Copilot on any sign-in (its sessions are kept in a folder of
   KOLONİ's). Codex run **Native** on your own sign-in runs the commands your own `~/.codex` rules allow
   without asking - in a woken answer too, as in any answer. In a woken answer a native Claude Code's tools
   of your own MCP servers (with **Use my own Claude Code setup**: a pull request, a chat post) go
