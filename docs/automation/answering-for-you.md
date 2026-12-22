@@ -85,8 +85,8 @@ asked again reads the same words at once, with no new card - until you write int
 it): then it is a card again. A sub-agent's question it passed on to you comes back the
 same way: it then answers the agent itself.
 
-The minutes count only the Orchestrator's own question. KOLONİ's cards - a CLI's own file change, folder or secret file
-that asks, a secret KOLONİ asks you for - wait for you at either choice; a command, a web request, an MCP tool, a
+The minutes count only the Orchestrator's own question. KOLONİ's cards - a secret an agent asks for, a plan, finished
+work - wait for you at either choice; a command, a file change, a web request, an MCP tool, a
 site's page and a skill never wait on a card (Full auto's judge decides them), an agent opens at once, and a push goes
 on [one key](../use/permissions.md#two-keys-for-a-push). The same holds in an answer your
 message did not start - a To-do task's, an answer a report woke: its question waits the minutes, then it goes on.

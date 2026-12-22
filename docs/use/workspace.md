@@ -92,10 +92,10 @@ no branch (a project with no git) at work as KOLONİ closes is such a kept card 
 normal close too.
 Such a card is merged whole: to take one file of it, ask the Orchestrator - it uses git. To take merged
 work back out, ask it too: the git tool reverts its commit.
-An agent on a CLI run **Native** with its own tools - Claude Code, Codex, and since 0.2.0 GitHub
+An agent on a CLI run **Native** with its own tools - Claude Code, Codex, agy, and since 0.2.0 GitHub
 Copilot CLI - works on its branch the same way: its own file tools' writes outside its worktree are refused (a
-shell command that writes there goes to Full auto's judge, as any command does - Claude Code's and Copilot's to their own checks; what Codex may
-write outside it at Full auto is its own sandbox's and review's to decide), and
+shell command that writes there goes to that CLI's own check at Full auto; what Codex may
+write outside it there is its own sandbox's and review's to decide), and
 the answer need not wait for it.
 
 Where git can hold no branch - the folder is not a git repository, has no commit yet, is on no branch
@@ -127,8 +127,8 @@ command, and a file it changes elsewhere in the project is on its branch's one c
 hold no branch it works in the project itself.
 
 So nothing an agent writes goes into your project without `take_in` or your click - where git holds a
-branch, and but for two exceptions: at Full auto, a command of Claude Code or GitHub Copilot CLI run
-**Native** with no sandbox that reaches your project by a path it does not spell out changes it directly;
+branch, and but for two exceptions: a command that reaches your project from the branch's worktree changes it
+directly, where Full auto's judge, the own check of a CLI run **Native** or a Full access chat lets it;
 and what a command writes in the linked `node_modules`, `.venv` or `venv` is your project's own and stays
 ([Known limits](../reference/known-limits.md#clis)). In a folder with no git (or none git can branch,
 above), every agent writes in the project itself, held as the Orchestrator's own writes are.

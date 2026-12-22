@@ -482,14 +482,19 @@ def test_a_push_names_to_the_judge_every_file_a_branchs_commit_calls_a_secret(tm
 def test_what_the_user_can_say_names_every_kind_of_the_push():
     cases = {
         # (the branch by its name where it does not go to main: k-push-3, G112)
-        "force push x to mirror": {"branch": "x", "force": True, "remote": "mirror"},
+        "force push x to the remote mirror": {"branch": "x", "force": True, "remote": "mirror"},
         "force push feature/last-word": {"branch": "feature/last-word", "force": True},
         "force push it to main": {"branch": "main", "to": "main", "main": True, "force": True},
-        "push the tag v1 to mirror": {"branch": "x", "tag": "v1", "remote": "mirror"},
+        "push the tag v1 to the remote mirror": {"branch": "x", "tag": "v1", "remote": "mirror"},
         "delete old on origin": {"branch": "x", "to": "old", "delete": True},
-        "push it to main on mirror": {"branch": "main", "to": "main", "main": True, "remote": "m"},
+        "push it to main on the remote mirror": {
+            "branch": "main",
+            "to": "main",
+            "main": True,
+            "remote": "m",
+        },
     }
-    cases["push it to main on m"] = cases.pop("push it to main on mirror")
+    cases["push it to main on the remote m"] = cases.pop("push it to main on the remote mirror")
     for said, push in cases.items():
         assert push_ask.not_named(push).endswith(f'the user can say "{said}"'), (said, push)
         assert push_ask.refused_push(push)["say"] == said
@@ -524,7 +529,10 @@ def test_the_not_pushed_line_shows_no_character_the_page_would_not():
     record = {"verdict": "refuse", "why": why, "refused_push": x, "not_pushed": True}
     said = push_ask.not_pushed([(record, False)])
     assert said is not None and "\u202e" not in said and "\x1b" not in said, ascii(said)
-    assert "x\\u202e → origin" in said and "fine. [2K\\u202e" in said, ascii(said)
+    assert (
+        f"{push_ask.shown_name(chr(120) + chr(0x202E))} \u2192 origin" in said
+        and "fine. [2K\\u202e" in said
+    ), ascii(said)
 
 
 def test_a_fenced_quoted_or_indented_line_of_an_answer_is_shown_never_an_ask():

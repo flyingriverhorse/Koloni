@@ -62,7 +62,7 @@ on a card's line, "2 more wait elsewhere" under the message box, and **Open the 
 
 <video src="../videos/ready.webm" poster="../../videos/ready.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: two chats wait; the line under the message box opens Ready for you, the panel answers this chat, the page lists the other, and Open chat answers it there"></video>
 
-*Ready for you: the panel answers this chat, the page goes to another. (Recorded before 0.2.1: the cards it answers are a command's **Run this command?**, which no longer exists - today such a card is a question or a file change.)*
+*Ready for you: the panel answers this chat, the page goes to another.*
 
 ### The page
 
@@ -84,7 +84,7 @@ Some ways in open a tab of their own:
 - **The greeting** and one line: how many things wait for your word. Over the greeting, "Ready for
   you · this project" while it shows the open project's.
 - **Waiting for your word**: everything that waits, oldest first, in one list. Each row starts with its cell and says what it is - **Question**, **File change**,
-  **Outside the folder**, **Plan**, **Take in**, **Ready to take in**, **Proposed task**, **Done?**, **Proposed change**, **Memory
+  **Secret**, **Plan**, **Take in**, **Ready to take in**, **Proposed task**, **Done?**, **Proposed change**, **Memory
   proposal** or **Suggestion** (**Command**, **Web request**, **New agent** and **New skill** are gone since 0.2.1: none of
   them waits on a card) - and whose: a chat's row names its agent, "Orchestrator asks" for its
   own question ("Coder asks" for a request of an agent's, and on a question an earlier version put to

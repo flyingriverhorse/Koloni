@@ -555,18 +555,20 @@ def _special_sends(
             raise git.Refused(DELETES_MAIN)
         return "", ""
     if push.remote != "origin" and not _ref_names(root, exe, f"refs/remotes/{push.remote}/"):
-        raise git.Refused(NOT_KNOWN.format(remote=push.remote))
+        raise git.Refused(NOT_KNOWN.format(remote=push_ask.shown_name(push.remote)))
     if _symbolic(root, exe, ref):  # (a tag that names a branch: git would push that branch)
         raise git.Refused(SYMBOLIC.format(ref=ref))
     if push.tag:
         return _tag_commit(root, exe, push.tag, needles)
     if push.word != _ref(root, exe, "HEAD", "refs/heads/"):
-        raise git.Refused(NOT_OPEN.format(remote=push.remote))
+        raise git.Refused(NOT_OPEN.format(remote=push_ask.shown_name(push.remote)))
     # (origin's default by another name than main or master, as it is now and as the answer began:
     # never sent to another remote - as before k-push-3, which nobody decided otherwise)
     default = {start["default"].casefold(), _default(root, exe).casefold()} - {""}
     if not push.main and push.word.casefold() in default:
-        raise git.Refused(DEFAULT_ELSEWHERE.format(name=push.word, remote=push.remote))
+        raise git.Refused(
+            DEFAULT_ELSEWHERE.format(name=push.word, remote=push_ask.shown_name(push.remote))
+        )
     if not (sends := _tip(root, exe, push.word)):
         raise git.Refused(NO_BRANCH.format(name=push.word))
     return sends, ""
@@ -837,7 +839,7 @@ def _plain_name(root: Path, exe: str, ref: str) -> None:
         root, exe, "check-ref-format", ref, seconds=git.SHORT_SECONDS, **git.UNASKED_ENV
     )
     if not _PLAIN_REF.fullmatch(ref) or ".." in ref or ref.endswith((".", "/", ".lock")) or code:
-        raise git.Refused(NOT_PLAIN_NAME.format(name=ref))
+        raise git.Refused(NOT_PLAIN_NAME.format(name=push_ask.shown_name(ref)))
 
 
 SYMBOLIC = "{ref} is a symbolic ref: git would push what it names"
@@ -898,7 +900,7 @@ def _remote_why(root: Path, exe: str, folder: Path, remote: str, url: str, start
     (`refused_special`)."""
     said = _config(root, exe, folder)
     if not said.get(f"remote.{remote}.url") or not url:
-        return f"git's config does not name one address of the remote {remote}"
+        return f"git's config does not name one address of the remote {push_ask.shown_name(remote)}"
     if why := _sends_more(said, remote):
         return why
     if config_digest(root) != start["config"] or remote == "origin" and url != start["url"]:
