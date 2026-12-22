@@ -89,7 +89,6 @@ const APP = new Set([
   'when_away',
   'away_minutes',
   'longest_command',
-  'hide_secrets',
   'canary',
   'monthly_budget',
   'turn_token_limit',
@@ -159,7 +158,6 @@ const APP_DEFAULTS = {
   // (Full auto's judge, 0.1.9: off - a command then runs with no look and no record (0.2.1: never a card); the specs
   // written before it read those chats; the judge's own, 109 and 02, turn it on with a Judge model - `judgeOn`.)
   full_auto_judge: false,
-  hide_secrets: true,
   // (slice 4: what a new chat starts with - as a new KOLONİ has it; `openFreshConversation` makes its chat after putting
   // them back)
   new_chat_mode: 'full_auto',

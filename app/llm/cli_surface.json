@@ -32,7 +32,7 @@
     "label": "GitHub Copilot CLI",
     "measured": ["1.0.129"],
     "names": [
-      "ping", "protocolVersion", "sandbox.getHostSupport", "session.create", "session.send",
+      "ping", "protocolVersion", "session.create", "session.send",
       "session.event", "session.permissions.handlePendingPermissionRequest",
       "permission.requested", "assistant.message", "tool.execution_start",
       "tool.execution_complete", "session.idle", "session.error", "model.call_start",

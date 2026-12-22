@@ -23,7 +23,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227 to 0241 ([the table](#021-migrations)), and going back to 0.2.0 does not
+upgrades the database with migrations 0227 to 0242 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files, nor your recipes,
 teams and team leads.
 
@@ -96,13 +96,16 @@ your own), a native run stops and says so ([its own check](../use/permissions.md
 you already have keeps the way it runs, and on a model server of your own a new one starts as a session. An agent on a
 Copilot provider run **Native** no longer goes to KOLONİ's judge, and no card asks you. In a Full auto chat Copilot's
 own check - its `assisted` mode, a check by a model, no wall - looks at each step; in a Full access chat it works with
-no check and no sandbox of its own. What asked on a card before (a secret file, a path outside the project, a file
+no check. What asked on a card before (a secret file, a path outside the project, a file
 that steers agents) is its own check's to decide, and so is its own `git push`, which KOLONİ refused before. KOLONİ
 still sees each step before it runs, records it, and refuses what reaches its own data, what the role may not do, and
-a file its file tools name outside the working copy (a command is its own check's and sandbox's); if a step ever runs
-past KOLONİ's hook, the run is stopped after it. At Full auto its sandbox blocks a command's write outside the project
-even when you asked for it: use Full access for that. If you want KOLONİ's judge to look, set **How it runs** to **One
-session per agent**. A Copilot older than 1.0.114, or one without that mode, is stopped before it acts and says so:
+a file its file tools name outside the working copy (a command is its own check's); if a step ever runs
+past KOLONİ's hook, the run is stopped after it. KOLONİ gives it no sandbox any more, at either
+level, as Copilot itself has none unless asked: a write outside the project was refused in it even when you asked for
+it, and a program kept outside the project may not run there. So its commands can read any file your account can and reach the internet, unless that check
+refuses; and a session kept from before starts anew, once, told the whole chat. Settings' **Hide secret files from
+commands**, which covered that sandbox alone, is gone with it (migration 0242). If you want KOLONİ's judge to look,
+set **How it runs** to **One session per agent**. A Copilot older than 1.0.114, or one without that mode, is stopped before it acts and says so:
 update it, or run it as a session ([its own check](../use/permissions.md#copilots-own-check)).
 
 **No file tool of KOLONİ's waits on a card either**. A secret file read or written with a file
@@ -214,8 +217,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
     - your MCP servers' tools are offered to its agents, a skill's scripts run, and a command may keep running
       (a dev server);
     - at Full auto a push goes on your word, as in any other project ([one key](../use/permissions.md#two-keys-for-a-push));
-    - its secret files are no longer emptied for commands: **Hide secret files from commands** covers
-      Copilot's sandbox alone;
+    - its secret files are no longer emptied for commands (**Hide secret files from commands** is gone);
     - a container a command of the older KOLONİ left running is not stopped at the first start; `docker ps`
       lists it as `koloni-…`.
 
@@ -439,6 +441,7 @@ Native Codex is only told KOLONİ's own limits, and KOLONİ sees its steps after
 | 0239 | An agent gets `paid`: KOLONİ's fact where it runs on a provider paid per token that its role's first model is not on ("Fast is paid per token, Local is not"), kept apart from the opener's own reason. An older agent's row has none. Going back drops it: what it held is not kept. |
 | 0240 | The old **Always run** rules (`allowed_commands`) and the lines marked **Don't ask about this line again here** (`judge_allowed`) are dropped with what they held: a command one covered is read like any other. Going back makes both tables again, empty. |
 | 0241 | A chat gets `named_in`: which of its folders to read in a message of yours only named, so that its agents are not told they are read only. Nothing on record says that of an older chat's folders: each stays as one you listed (take it off with × and name it again, or switch it to **read & write**). Going back drops it; the folders stay. |
+| 0242 | Settings' **Hide secret files from commands** (`app_settings.hide_secrets`) is dropped: only the sandbox KOLONİ gave Copilot run Native read it, and it gives none any more. Every other setting keeps its value. Going back adds it again, on: what it held is not kept. |
 
 ### 0.2.0
 

@@ -20,7 +20,7 @@ from app.agent.cards import _changes_nothing, _unasked_note
 from app.agent.ctx import Ctx, _Transcript, _Watch
 from app.agent.merge import (
     _as_dict,
-    _is_on_disk,
+    _file_now,
 )
 from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, UNFINISHED
 from app.db.models import Agent, Command, FileChange, now
@@ -37,6 +37,7 @@ from app.shell.commands import (
     secret_values,
 )
 from app.workspace import (
+    WorkspaceError,
     copies,
     far_or_device,
     koloni,
@@ -142,7 +143,7 @@ class ObserveMixin:
         for watch in [watch for watches in list(self._watches.values()) for watch in watches]:
             if watch.project is None or watch.project.root != Path(root):
                 continue
-            if watch.unheld and watch.ctx is not None and watch.transcript is not None:
+            if watch.ctx is not None and watch.transcript is not None:
                 # What else is found there was found by no look yet, and is its own.
                 await self._look_at_project(watch.ctx, watch.transcript, watch, None, but=paths)
             else:
@@ -403,9 +404,6 @@ class ObserveMixin:
         if kind == "live":  # (`run_native`: shown, on no record)
             self._show_live(ctx, item)
             return
-        if kind == "commands_held":  # (Copilot's own session says if a sandbox holds its commands)
-            watch.held = item.get("held") is True
-            return
         self._touch(ctx)
         if kind == "skill_not_given":  # (`run_native`: said once, as a skill refused)
             self._note(
@@ -462,7 +460,7 @@ class ObserveMixin:
             self.bus.emit(ctx.cid, ctx.run_id, "command.updated", payload)
         elif change := watch.asked.pop(use_id, None):
             call_id, change_id = change
-            self._close_asked_change(ctx, call_id, change_id, None, why)
+            self._close_asked_change(ctx, call_id, change_id, why)
         elif use_id in watch.asked_other:
             call_id = watch.asked_other.pop(use_id)
         else:
@@ -532,7 +530,7 @@ class ObserveMixin:
             # A change that was approved, and then the CLI's own tool failed.
             call_id, change_id = watch.asked.pop(use_id)
             reason = str(_as_dict(item.get("error")).get("message") or "the tool failed")
-            self._close_asked_change(ctx, call_id, change_id, None, reason[:500])
+            self._close_asked_change(ctx, call_id, change_id, reason[:500])
             return
         if use_id in watch.asked_other and phase == "completed":
             self._observe_other_end(ctx, watch, use_id, item)
@@ -833,8 +831,6 @@ class ObserveMixin:
         blocked = item.get("blocked")
         failed = bool(blocked) or row.exit_code is None and item.get("status") == "failed"
         ended = "no exit code reported" if row.exit_code is None else f"exit code {row.exit_code}"
-        if item.get("sandboxed") is True:  # in its sandbox, kept from the secret files
-            ended += ", sandboxed"
         if blocked:
             ended += f", {blocked}"
         # (One it never asked about - its own rules let it, say - is said to be.)
@@ -854,7 +850,7 @@ class ObserveMixin:
         )
         # A command can change files without saying so.
         await self._look(ctx, transcript, watch, "changed by a command the CLI ran", under)
-        if watch.unheld:
+        if watch.project is not None:
             await self._look_at_project(ctx, transcript, watch, under)
 
     async def _observe_changes(self: "AgentRunner", ctx, transcript, watch: "_Watch", item) -> None:
@@ -883,27 +879,14 @@ class ObserveMixin:
             if one in watch.asked
         ]
         if asked:
-            # The changes the user approved: each one's record is its proposal. Whatever
-            # else is found is written down; these files are taken in, not recorded twice.
-            with self._factory() as session:
-                paths = {
-                    change_id: session.get_one(FileChange, change_id).path
-                    for _call, change_id in asked
-                }
+            # Changes let be made outside the project: each one's record is its proposal.
+            # Whatever else is found, in it, is written down.
             async with watch.looking:
                 found = await asyncio.to_thread(watch.view.changes)
-                self._record_found(
-                    ctx,
-                    transcript,
-                    [c for c in found if c[0] not in paths.values()],
-                    "changed by the CLI",
-                    under,
-                    watch.copy,
-                )
+                self._record_found(ctx, transcript, found, "changed by the CLI", under, watch.copy)
             declined = "the patch it was part of was declined" if item.get("declined") else None
             for call_id, change_id in asked:
-                wrote = next((c for c in found if c[0] == paths[change_id]), None)
-                self._close_asked_change(ctx, call_id, change_id, wrote, declined)
+                self._close_asked_change(ctx, call_id, change_id, declined)
             return
         recorded = await self._look(ctx, transcript, watch, f"changed by the CLI{looked}", under)
         # A step that ended in an error is on record as failed: what the looks find is
@@ -1015,25 +998,10 @@ class ObserveMixin:
             self._set_call(ctx.cid, watch.subs[use_id], status=how, result=why, ended_at=now())
         watch.at_work.clear()
         if watch.asked and watch.transcript is not None:
-            # What is on disk now: the approved changes are closed by it and taken in,
-            # so that the last look does not write them down a second time.
             found = await watch.look(watch.view.changes)
-            with self._factory() as session:
-                paths = {
-                    change_id: session.get_one(FileChange, change_id).path
-                    for _call, change_id in watch.asked.values()
-                }
-            mine = set(paths.values())
-            self._record_found(
-                ctx,
-                watch.transcript,
-                [c for c in found if c[0] not in mine],
-                "changed by the CLI",
-                copy=watch.copy,
-            )
+            self._record_found(ctx, watch.transcript, found, "changed by the CLI", copy=watch.copy)
             for call_id, change_id in list(watch.asked.values()):
-                wrote = next((c for c in found if c[0] == paths[change_id]), None)
-                self._close_asked_change(ctx, call_id, change_id, wrote, None)
+                self._close_asked_change(ctx, call_id, change_id, None)
         watch.asked.clear()
         for call_id, command_id in list(watch.commands.values()):
             with self._factory() as session:
@@ -1054,16 +1022,27 @@ class ObserveMixin:
         ctx: Ctx,
         call_id: str,
         change_id: str,
-        wrote: tuple[str, str | None, str | None] | None,
         failure: str | None,
     ) -> None:
-        """A change that was approved before the CLI made it: say how it ended."""
+        """A change outside the project, let be made before the CLI made it: say how it ended. Its
+        file is read, as one in the project is looked at: what it holds is the record, should it
+        differ from what was shown (live: Copilot's writes there, made, were said to have failed;
+        in what the files differed is not measured)."""
         with self._factory() as session:
             change = session.get_one(FileChange, change_id)
-            if wrote is not None and wrote[2] is not None:
-                # What is on disk is the record, should it differ from what was shown.
-                change.after_content, change.after_sha = wrote[2], sha256_text(wrote[2])
-            applied = failure is None and (wrote is not None or _is_on_disk(session, change))
+            try:
+                # (`wide`: wherever it may write, `_native_outside`)
+                held = _file_now(session, change, wide=True)
+            except WorkspaceError:
+                held = None
+            sha = sha256_text(held)
+            applied = (
+                failure is None
+                and held is not None
+                and (sha == change.after_sha or sha != change.before_sha)
+            )
+            if applied and held is not None:
+                change.after_content, change.after_sha = held, sha
             failure = failure or "it was approved, and the CLI never made the change"
             change.status, change.decided_at = ("applied" if applied else "failed"), now()
             session.commit()

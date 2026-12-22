@@ -26,15 +26,15 @@ export interface Where {
  *  the section's sentence. (Where commands run, and the secret variables they may see, are the Project page's.) */
 export function useCommands(settings: AppSettings) {
   const longest = useLongest(settings)
-  const secrets = useSecrets(settings)
+  const canary = useCanary(settings)
   return {
-    patch: { ...longest.patch, ...secrets.patch },
+    patch: { ...longest.patch, ...canary.patch },
     valid: longest.valid,
-    now: { ...longest.now, ...secrets.now },
+    now: { ...longest.now, ...canary.now },
     view: (
       <>
         {longest.view}
-        {secrets.view}
+        {canary.view}
       </>
     ),
   }
@@ -99,33 +99,15 @@ function useLongest(settings: AppSettings) {
   }
 }
 
-/** What of your secret files commands see, and the planted test key: each sent only when changed. */
-function useSecrets(settings: AppSettings) {
-  const hidden = settings.hide_secrets
+/** The planted test key: sent only when changed. */
+function useCanary(settings: AppSettings) {
   const planted = settings.canary
-  const [hideSecrets, setHideSecrets] = useField(hidden)
   const [canary, setCanary] = useField(planted)
   return {
-    now: { hide_secrets: hideSecrets, canary },
-    patch: {
-      ...(hideSecrets !== hidden && { hide_secrets: hideSecrets }),
-      ...(canary !== planted && { canary }),
-    },
+    now: { canary },
+    patch: canary === planted ? {} : { canary },
     view: (
       <>
-        <Marked from={fromOf(hideSecrets, hidden, USUAL.hide_secrets)}>
-          <label className="choice">
-            <input type="checkbox" checked={hideSecrets} onChange={e => setHideSecrets(e.target.checked)} />
-            <span>
-              Hide secret files from commands
-              <span className="choice-note">
-                In the sandbox Copilot run Native has at Full auto, commands see secret files (.env, keys) as blocked.
-                Elsewhere, Full auto’s judge looks first at an agent’s read or search of one, and the own check of a CLI
-                run Native at its own tools. Turn off only if a command must read one.
-              </span>
-            </span>
-          </label>
-        </Marked>
         <Marked from={fromOf(canary, planted, USUAL.canary)}>
           <label className="choice">
             <input type="checkbox" checked={canary} onChange={e => setCanary(e.target.checked)} />

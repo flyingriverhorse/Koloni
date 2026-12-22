@@ -15,8 +15,7 @@ KOLONİ runs), else its "version". Its ping and `status.get` say the plan's "pro
 "models" (none: []) and its "auto" (Auto's tiers, as 1.0.114 said them on 24 Nov 2026: test_copilot_offers.MEASURED_AUTO;
 none: no "auto"), "models_error" refusing it, "models_hang" never answering it. Given no "koloni" MCP server in session.create, it opens no bridge. A
 step's "{cwd}" (in a shell's output, a path, a patch) is the folder it works in. Asked `account.getQuota`, at any point, it answers
-the plan's "quota" ("quota_hang": never); asked `auth.getStatus`, signed in by gh unless "signed_in" is false; asked
-`sandbox.getHostSupport`, the plan's "sandbox" (a shell step's "sandboxed": it ran in it). Its session
+the plan's "quota" ("quota_hang": never); asked `auth.getStatus`, signed in by gh unless "signed_in" is false. Its session
 made on auto (or fusion), "picked" is the model it picks, said with "picked_why" before its first step. Steps:
 
     {"say": "text"}                                   an assistant message
@@ -351,26 +350,6 @@ if told.get("method") == "auth.getStatus":
         }
     )
     expect("never")
-if told.get("method") == "sandbox.getHostSupport":
-    # What this machine can sandbox (1.0.103, 24 Oct 2026, by REA): the plan's "sandbox",
-    # else a sandbox that denies paths; "unknown": a Copilot that has no such method.
-    record["sandbox_asked"] = True
-    save()
-    support = plan.get(
-        "sandbox",
-        {"supported": True, "capabilities": [{"name": "denied_paths", "supported": True}]},
-    )
-    send(
-        {
-            "id": told["id"],
-            **(
-                {"error": {"code": -32601, "message": "Unhandled method"}}
-                if support == "unknown"
-                else {"result": support}
-            ),
-        }
-    )
-    told = heard()
 while told.get("method") not in ("session.create", "session.resume"):
     told = heard()
 create = told
@@ -619,20 +598,20 @@ def tool(
     if action.get("start") == "hooked":
         event("tool.execution_start", began)
     refused = "The user rejected this tool call."
-    if decision == "ask":
+    if decision == "ask" or action.get("asks"):  # ("asks": whatever the hook said)
         approved = permitted(
             call,
             {
                 "kind": "hook",
                 "toolName": name,
                 "toolArgs": ran if action.get("hook_shows") == "modified" else arguments,
-                "hookMessage": why or f"Allow {name}?",
+                "hookMessage": why or "No reason provided",  # (measured on 1.0.129)
                 "workingDirectory": str(cwd),
             },
             action,
         )
         # ("then_native": its tool's own request follows; "more": what else that one says, and
-        # "native": what its check says of it - the way out of its sandbox, measured on 1.0.129)
+        # "native": what its check says of it)
         if (approved or action.get("always")) and action.get("then_native") and request is not None:
             if request["kind"] == "shell":
                 request = {
@@ -673,14 +652,12 @@ def tool(
         save()
     if work:
         work()
-    # ("sandboxed": it ran in its sandbox, as REA saw 1.0.103 say it)
     event(
         "tool.execution_complete",
         {
             "toolCallId": call,
             "success": True,
             "result": {"content": result},
-            **({"toolTelemetry": {"sandboxApplied": True}} if action.get("sandboxed") else {}),
             **({"shellExecution": {"exitCode": shell}} if shell is not None else {}),
         },
     )
@@ -739,7 +716,7 @@ for number, action in enumerate(flat(plan.get("script", []))):
                 (cwd / touched).parent.mkdir(parents=True, exist_ok=True)
                 (cwd / touched).write_bytes(content.encode("utf-8"))
 
-        # ("no_code": its trailer left out, as B-377's command that could not start Python.)
+        # ("no_code": its trailer left out, as B-377's command)
         output = action.get("output", "").replace("{cwd}", str(cwd)) + (
             ""
             if action.get("no_code") or action.get("trailer") is False
@@ -788,12 +765,15 @@ for number, action in enumerate(flat(plan.get("script", []))):
         )
         after = None if "delete" in action else {"path": str(target), "content": content}
 
-        def write(target=target, content=content, gone="delete" in action) -> None:
+        # ("on_disk": it ends its lines its own way, say)
+        text = action.get("on_disk", content)
+
+        def write(target=target, text=text, gone="delete" in action) -> None:
             if gone:
                 target.unlink()
                 return
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(content.encode("utf-8"))
+            target.write_bytes(text.encode("utf-8"))
 
         # (The keys 1.0.91 sends, measured 24 Oct 2026: no fileEdits.)
         request = {

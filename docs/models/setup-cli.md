@@ -56,7 +56,7 @@ Under **How it runs** the Models page says both ways side by side:
 | One session per agent, or one run per model step | KOLONİ's | KOLONİ's judge, while it is on, at risky steps | No judge; KOLONİ's own limits still hold |
 | Claude Code, Native | Its own | Claude Code's own check (auto mode: a model of Claude's, no wall). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 | Codex, Native | Its own | Codex's own sandbox (no wall; on Windows its commands reach the internet unreviewed) and review. KOLONİ sees a step only after it ran: its limits are told to Codex, not enforced | No sandbox, no review. Codex asks KOLONİ before its commands and patches (a plain read may run unasked); KOLONİ refuses only its limits |
-| Copilot, Native | Its own | Copilot's own check (its `assisted` mode: a model's look at each step, no wall), in its own sandbox where this machine has one. KOLONİ sees each step first and refuses only its own limits | No check and no sandbox; those limits still hold |
+| Copilot, Native | Its own | Copilot's own check (its `assisted` mode: a model's look at each step, no wall): a command can read any file and reach the internet unless that check refuses it. KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 | agy, Native | Its own | agy's own check (its auto mode: a sandbox for its commands, a model of its own for one that asks to leave it; its file tools are outside the sandbox). KOLONİ sees each step first and refuses only its own limits | No check but those limits |
 
 A chat's level is changed in its own menu; a new chat starts as Settings › How agents work › **A new chat starts

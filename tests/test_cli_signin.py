@@ -11,7 +11,6 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
-from app.agent import sandbox_denied
 from app.config import load_settings
 from app.db.models import Provider
 from app.llm.limits import CLI_HOMES, Limits, account, claude_turn, cli_home, of_session
@@ -283,10 +282,6 @@ def test_agents_never_reach_the_folders(settings, project_dir, tmp_path, monkeyp
     # A command naming one is asked at every level, as a secret file is.
     assert names_secret(f"type {login}") and names_secret(f'dir "{login.parent}"')
     assert not names_secret("type notes.txt")
-    # And Copilot's sandbox keeps its commands out of them.
-    assert str(tmp_path / CLI_HOMES) in sandbox_denied(
-        project_dir, project_dir, tmp_path / "data", tmp_path / "agy-home", tmp_path / CLI_HOMES
-    )
 
 
 def test_an_agents_read_there_is_refused_without_a_card(

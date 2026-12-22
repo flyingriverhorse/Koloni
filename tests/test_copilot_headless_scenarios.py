@@ -506,33 +506,22 @@ def test_a_command_meets_kolonis_limits_in_the_folder_it_says_it_runs_in(
 # --- 12. A command that did not say how it ended ----------------------------------------------
 
 
-def test_a_command_with_no_exit_code_is_no_success_and_a_python_its_sandbox_kept_is_blocked(
+def test_a_command_with_no_exit_code_is_no_success(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    # B-377 (live): ".venv\Scripts\python.exe -m unittest" printed uv's trampoline error, Copilot
-    # gave no exit code, and KOLONİ had the run "succeeded, no exit code reported".
-    trampoline = (
-        "uv trampoline failed to spawn Python child process: permission denied (os error 5)"
-    )
+    # B-377 (live): Copilot gave no exit code of a command that failed, and KOLONİ had the run
+    # "succeeded, no exit code reported".
     client, provider = copilot_native(
-        [
-            {"shell": "python -m unittest", "output": trampoline, "no_code": True},
-            {"shell": "pytest -q", "output": "cut off", "no_code": True},
-            {"say": "ok"},
-        ]
+        [{"shell": "pytest -q", "output": "cut off", "no_code": True}, {"say": "ok"}]
     )
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
-    blocked, quiet = [t for t in snap["tool_calls"] if t["name"] == "run_command"]
-    assert blocked["status"] == quiet["status"] == "failed"
-    assert blocked["result"].startswith(
-        "no exit code reported, blocked: Copilot's sandbox could not start Python: run tests "
-        "with a sub-agent, in a Full access chat or in session mode\nuv trampoline failed"
-    ), blocked
+    (quiet,) = [t for t in snap["tool_calls"] if t["name"] == "run_command"]
+    assert quiet["status"] == "failed"
     assert quiet["result"].startswith("no exit code reported\ncut off")
-    assert [c["status"] for c in snap["commands"]] == ["blocked", "exited"]
+    assert [c["status"] for c in snap["commands"]] == ["exited"]
 
 
 # --- 11. A patch it sends as a bash command: each odd one stays a command (rev-r183) ---------

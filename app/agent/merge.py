@@ -990,8 +990,9 @@ def _recover_agents(session, *where) -> list[Agent]:
     return found
 
 
-def _is_on_disk(session, change: FileChange) -> bool:
-    """Whether the project file currently holds exactly this change's new content."""
+def _file_now(session, change: FileChange, wide: bool = False) -> str | None:
+    """What a change's file holds now, None where there is none; WorkspaceError where it is not
+    read (`wide`: `Workspace.resolve`'s)."""
     root = session.scalar(
         select(Project.root_path)
         .join(Conversation, Conversation.project_id == Project.id)
@@ -999,10 +1000,14 @@ def _is_on_disk(session, change: FileChange) -> bool:
         .where(Run.id == change.run_id)
     )
     if root is None:
-        return False
+        raise WorkspaceError("it is no project's")
+    return for_change(root, change.path, wide).read_text_or_none(change.path)
+
+
+def _is_on_disk(session, change: FileChange) -> bool:
+    """Whether the project file currently holds exactly this change's new content."""
     try:
-        held = for_change(root, change.path).read_text_or_none(change.path)
-        return sha256_text(held) == change.after_sha
+        return sha256_text(_file_now(session, change)) == change.after_sha
     except WorkspaceError:
         return False
 

@@ -442,7 +442,6 @@ class AgyClient(CodexNativeClient):
         also: tuple[str, ...] = (),
         effort: str | None = None,
         pass_env: str | None = None,
-        denied: tuple[str, ...] | None = None,
         planted: dict[str, str] | None = None,
         skills: dict[str, str] | None = None,
         skills_told: str = "",
@@ -464,9 +463,8 @@ class AgyClient(CodexNativeClient):
         reading ones included, and its own mode at `level` decides (`agy_own`). Started reading only
         (`reads`), no hook: its reading tools (web too) run unasked."""
         # shortcut: agy is not given `also` - no folder option of its is known (not tried against
-        # the real CLI); it starts in the project alone. Give them once one is. Nor `denied`: its
-        # sandbox cannot write to the project. Nor `skills` as its own (nor
-        # `skills_told`): they are in its instructions.
+        # the real CLI); it starts in the project alone. Give them once one is. Nor `skills`
+        # as its own (nor `skills_told`): they are in its instructions.
         # In a working copy, git there looks no higher than the copies' folder and runs no hook of
         # the repository (`git_env`); the secret variables the user passes (`pass_env`) go in too.
         env = {**self._inherited(pass_env), **(planted or {})}

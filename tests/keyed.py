@@ -23,7 +23,6 @@ APP_SETTINGS = {
     "when_away",
     "away_minutes",
     "longest_command",
-    "hide_secrets",
     "canary",
 }
 # Slice 3's, which the tests of before set through a project's PATCH: sent where Settings sends them.

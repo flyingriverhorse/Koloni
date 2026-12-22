@@ -4868,8 +4868,6 @@ export interface components {
             evolve_rounds: number;
             /** Full Auto Judge */
             full_auto_judge: boolean;
-            /** Hide Secrets */
-            hide_secrets: boolean;
             /** Longest Command */
             longest_command: number;
             /** Max Agents */
@@ -4932,8 +4930,6 @@ export interface components {
             evolve_rounds?: number | null;
             /** Full Auto Judge */
             full_auto_judge?: boolean | null;
-            /** Hide Secrets */
-            hide_secrets?: boolean | null;
             /** Longest Command */
             longest_command?: number | null;
             /** Max Agents */

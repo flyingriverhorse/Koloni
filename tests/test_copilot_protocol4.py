@@ -56,8 +56,7 @@ def test_at_protocol_4_its_session_is_grouped_with_kolonis_hook(
     cid, run_id = start(client, project_dir, provider)
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     made = copilot_native.record()["create"]
-    assert made["permissions"]["request"] is True
-    assert made["permissions"]["sandbox"]["enabled"] is True
+    assert made["permissions"] == {"request": True}  # (no sandbox)
     assert made["hooks"] == {"hasHandlers": True, "enableRepositoryHooks": False}
     assert made["tools"]["availableTools"][: len(BUILT_IN)] == BUILT_IN
     assert made["skills"] == {"enabled": False} and made["enableConfigDiscovery"] is False
@@ -67,7 +66,6 @@ def test_at_protocol_4_its_session_is_grouped_with_kolonis_hook(
     assert made["workingDirectory"] == str(project_dir)
     assert not {
         "requestPermission",
-        "sandboxConfig",
         "mcpServers",
         "availableTools",
         "enableFileHooks",

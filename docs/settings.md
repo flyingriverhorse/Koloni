@@ -96,8 +96,8 @@ mean:
 A row read from a setting of its own has no cell until it is read.
 
 The settings few change are under a section's **More** (**More limits** in Limits and money), closed until you open
-it. Its button says how many settings it holds and names those that are yours - "· 5 settings, 1 yours: secret files
-are not hidden from commands" - so a closed one never hides a setting of yours unsaid (When you're asked's sentence
+it. Its button says how many settings it holds and names those that are yours - "· 2 settings, 1 yours: no planted
+test key" - so a closed one never hides a setting of yours unsaid (When you're asked's sentence
 says them too, "Under More: …"). It stays open, and says so, while one of them holds a value that cannot be saved.
 
 ## Saving
@@ -182,7 +182,7 @@ away** and **More**. What runs without asking is on the [Project page](use/proje
 
 ### Commands { #asking-and-away }
 
-![Settings at When you're asked: the head "The same in every project and chat. A chat keeps only its own permission level, Plan first and model.", the sections on the left, and on the right its sentence, then under Commands Full auto's judge (on) and the Judge model, Fast tier's first; under While you're away When you're away (The Orchestrator decides what can be undone, after 5 min); then More, open, with Longest command (minutes), Hide secret files from commands and Planted test key (canary)](images/settings-project.png)
+![Settings at When you're asked: the head "The same in every project and chat. A chat keeps only its own permission level, Plan first and model.", the sections on the left, and on the right its sentence, then under Commands Full auto's judge (on) and the Judge model, Fast tier's first; under While you're away When you're away (The Orchestrator decides what can be undone, after 5 min); then More, open, with Longest command (minutes) and Planted test key (canary)](images/settings-project.png)
 
 *Settings at **When you're asked**; **Runs without asking** is on the [Project page](use/project-page.md#runs-without-asking).*
 
@@ -199,13 +199,12 @@ away** and **More**. What runs without asking is on the [Project page](use/proje
 
 ### More { #commands-and-secrets }
 
-Under **More**, closed until you open it: how long a command may take, and what of your secret files commands see (until 0.1.10 the section Commands and secrets). Where commands run and the secret variables they
+Under **More**, closed until you open it: how long a command may take, and the planted test key (until 0.1.10 the section Commands and secrets). Where commands run and the secret variables they
 may see are on the [Project page](use/project-page.md#commands).
 
 | Setting | What it does |
 |---|---|
 | **Longest command (minutes)** | No limit by default (the box empty, since 0.1.11; it was 10 minutes, at most 60). Set one to stop any command - an agent's or KOLONİ's own test run - that runs longer: 1 to 1440 minutes. With a limit set, it is also what an agent's command gets where it asks for none, and the most it may ask for; an agent may always give its own command a shorter one. Empty the box to take a limit away. A command that keeps running (a dev server) has no limit. A CLI working with its own tools (**Native**) runs its own commands under its own limits; Codex run Native ends its current answer when one of its own commands runs a minute past the limit you set (with none set, never for that). With no limit, a command that hangs is stopped by you, or, in a background agent's work, by **A background agent runs at most (hours)**: see [Known limits](reference/known-limits.md#a-command-that-hangs). |
-| **Hide secret files from commands** | On by default. Covers commands in the sandbox Copilot run **Native** has at Full auto; KOLONİ's own commands run on this machine, as you, and are not covered. |
 | **Planted test key (canary)** | On by default. Each message's commands get a made-up key that no agent is told of. A command, web request, browser or MCP call that would send it out is refused and the work stops: something the agent read may have told it to. |
 
 ## When the work is done (gone in 0.2.0) { #when-the-work-is-done }

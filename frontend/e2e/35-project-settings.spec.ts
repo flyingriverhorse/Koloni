@@ -14,7 +14,7 @@ async function putBack({ request }: { request: APIRequestContext }) {
   // (the app's: every project's since 0.1.11)
   await request.patch('/api/settings', {
     headers: OWN,
-    data: { hide_secrets: true, search_order: 'builtin', turn_token_limit: null },
+    data: { canary: true, search_order: 'builtin', turn_token_limit: null },
   })
 }
 test.beforeEach(putBack)
@@ -91,24 +91,24 @@ test('the canvas under the settings: new work that came meanwhile is in view whe
   expect(await lead.boundingBox()).toEqual(where)
 })
 
-test('secret files are hidden from commands until the box is cleared, and cleared it stays so', async ({ page }) => {
+test('a test key is planted until the box is cleared, and cleared it stays so', async ({ page }) => {
   await openFreshConversation(page)
   // (When you’re asked › More since 0.1.10; every project’s since 0.1.11)
   const settings = await appSettings(page, 'When you’re asked')
-  const hide = settings.getByLabel(/^Hide secret files from commands/)
+  const planted = settings.getByLabel(/^Planted test key/)
   await settings.getByRole('button', { name: /^More ·/ }).click()
-  await expect(hide).toBeChecked()
-  await hide.uncheck()
+  await expect(planted).toBeChecked()
+  await planted.uncheck()
   await settings.getByRole('button', { name: 'Save' }).click()
   await expect(settings.getByRole('status')).toHaveText('Saved')
   await page.reload()
   await appSettings(page, 'When you’re asked')
   // (Yours now: More says so before it is opened.)
   await expect(settings.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
-    'More · 3 settings, 1 yours: secret files are not hidden from commands',
+    'More · 2 settings, 1 yours: no planted test key',
   )
   await settings.getByRole('button', { name: /^More ·/ }).click()
-  await expect(hide).not.toBeChecked()
+  await expect(planted).not.toBeChecked()
 })
 
 for (const theme of ['light', 'dark'] as const) {
