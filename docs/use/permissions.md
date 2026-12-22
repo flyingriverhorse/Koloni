@@ -8,8 +8,8 @@ name; a click opens its menu - the two levels, [Full auto's judge](#full-autos-j
 runs at Full auto, a small model looks at it first: one that looks risky is refused, and its row says why - ask again
 in your own words to have it run") and **Plan first**. (Its **Test and review changes** switch is gone since 0.2.0: when to run the tests is the
 Orchestrator's - [its own tools](../tools/built-in.md#the-orchestrators-own-tools).) A chat you start begins at what
-Settings › How agents work › **A new chat starts with** says - or, on a model whose provider has its own level, at
-that ([Full access](#full-access)); one KOLONİ opens itself (**Plan it in a chat**) and one asked for by a request
+Settings › How agents work › **A new chat starts with** says - or, on a model whose Native provider has its own level,
+at that ([Full access](#full-access)); one KOLONİ opens itself (**Plan it in a chat**) and one asked for by a request
 that does not come from KOLONİ's own page start at Full auto, whatever any default says. KOLONİ takes a message only from its own page: one sent from anywhere else - a program on your
 machine, an agent's command - is refused
 ([what a request from elsewhere may do](../security/model.md#what-a-request-from-elsewhere-may-still-do)). Before
@@ -115,11 +115,12 @@ own work all go at Full auto, judged and with the push question. While KOLONİ r
 administrator (Windows) or root (Linux, macOS) Full access is not offered - the menu, Settings and the provider's row
 say why - and a chat already at it is judged as at Full auto: start KOLONİ as your own user.
 
-**A provider's own level.** On the Models page each provider has **A chat on its models starts at** (Full auto, or
-Full access with the same one-time confirm; none picked: as Settings says). It is read once: a chat you open from the page on that
-provider's model starts at it, over Settings' **A new chat starts with**. After that the chat's own menu is the only
-switch; changing the chat's model does not change its level, and agents on other providers in that chat follow the
-chat's level.
+**A provider's own level.** On the Models page a saved provider that runs **Native** has **New chats start at**:
+**Same as Settings**, **Full auto**, or **Full access** with the same one-time confirm. It is read once: a chat you
+open from the page on that provider's model starts at it, over Settings' **A new chat starts with**. After that the
+chat's own menu is the only switch; changing the chat's model does not change its level, and agents on other
+providers in that chat follow the chat's level. With any other way to run, and for an API or local model, Settings'
+level says; a level picked before is kept and counts again on Native.
 
 ## What happens to a command { #what-asks-at-each-level }
 

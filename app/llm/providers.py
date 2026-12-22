@@ -188,8 +188,11 @@ def works_with_own_tools(provider: Provider) -> bool:
 def start_level(provider: Provider | None) -> str | None:
     """The level a chat the user opens from the page on this provider's model starts at - its
     own "level" (0.2.1, Full access; read once, as the chat is made: `conversations._made`) -
-    None: Settings' "A new chat starts with" says."""
-    return (provider.options or {}).get("level") if provider is not None else None
+    None: Settings' "A new chat starts with" says. It counts only while the provider runs
+    Native; kept in its options otherwise."""
+    if provider is None or mode_of(provider) != "native":
+        return None
+    return (provider.options or {}).get("level")
 
 
 def check_options(kind: str, options: dict | None, has_server: bool) -> dict | None:

@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { api } from '../api/client'
 import type { ListedConversation, Project, Provider } from '../api/types'
 import { CommandRow } from '../commands/CommandRow'
+import { ModelsPage } from '../models/ModelsPage'
 import { ProviderLevel } from '../models/ProviderLevel'
 import { renderApp } from '../shell/appHarness'
 import { ConversationList } from '../shell/ConversationList'
@@ -74,13 +75,16 @@ const provider = (over: Partial<Provider>): Provider =>
   ({ id: 'x', name: 'X', kind: 'openai_compat', options: null, position: 0, ...over }) as Provider
 
 test('a new chat starts at its model’s provider’s own level, else Settings’ - never Full access where elevated', () => {
-  const first = provider({ id: 'first', options: { level: 'full_access' } })
+  const first = provider({ id: 'first', mode: 'native', options: { level: 'full_access' } })
   const other = provider({ id: 'other', position: 1 })
   const providers = [first, other]
   expect(startLevel(appSettings, providers, null)).toBe('full_access') // (the Models page's first)
   expect(startLevel(appSettings, providers, 'other')).toBe('full_auto')
   expect(startLevel({ ...appSettings, new_chat_mode: 'full_access' }, providers, 'other')).toBe('full_access')
   expect(startLevel({ ...appSettings, elevated: true }, providers, 'first')).toBe('full_auto')
+  // A level kept on a session's provider, or an API model's, does not count.
+  for (const mode of ['session', null] as const)
+    expect(startLevel(appSettings, [{ ...first, mode }], 'first')).toBe('full_auto')
   expect(startLevel(null, providers, 'first')).toBeNull() // (Settings not read: not known)
   expect(startOf(undefined, { ...appSettings, new_chat_provider_id: 'first' }, providers).permission_mode).toBe(
     'full_access',
@@ -149,31 +153,43 @@ test('Settings’ "A new chat starts with" has its level row again; Full access 
 
 test('a provider’s own level: saved at once with its other settings, Full access confirmed once', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
-  const claude = provider({ id: 'c', kind: 'claude_cli', options: { own_setup: true } })
+  const claude = provider({ id: 'c', kind: 'claude_cli', mode: 'native', options: { own_setup: true } })
+  act(() => useSettings.setState({ settings: appSettings }))
   const { rerender } = render(<ProviderLevel provider={claude} onSave={onSave} />)
-  const group = screen.getByRole('group', { name: 'A chat on its models starts at' })
-  expect(within(group).getByRole('radio', { name: /^Full auto/ })).toBeChecked()
-  await userEvent.click(within(group).getByRole('radio', { name: /^Full access/ }))
+  const select = screen.getByLabelText('New chats start at')
+  expect(select).toHaveDisplayValue('Same as Settings (Full auto)')
+  await userEvent.selectOptions(select, 'full_access')
   await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Use Full access' }))
   expect(onSave).toHaveBeenLastCalledWith('c', { options: { own_setup: true, level: 'full_access' } })
   rerender(<ProviderLevel provider={{ ...claude, options: { level: 'full_access' } }} onSave={onSave} />)
-  await userEvent.click(within(group).getByRole('radio', { name: /^Full auto/ }))
-  expect(onSave).toHaveBeenLastCalledWith('c', { options: { level: 'full_auto' } })
+  expect(select).toHaveValue('full_access')
+  await userEvent.selectOptions(select, '') // (Same as Settings: the kept level goes)
+  expect(onSave).toHaveBeenLastCalledWith('c', { options: { level: null } })
 })
 
-test('a provider’s level shown is what a new chat on it gets: its own, else Settings’', () => {
-  const checked = (options: Provider['options'], settings: Partial<typeof appSettings>) => {
-    act(() => useSettings.setState({ settings: { ...appSettings, ...settings } }))
-    const { unmount } = render(<ProviderLevel provider={provider({ options })} onSave={vi.fn()} />)
-    const names = screen.getAllByRole<HTMLInputElement>('radio').map(one => one.checked)
-    unmount()
-    return names // [Full auto, Full access]
-  }
-  expect(checked(null, { new_chat_mode: 'full_access' })).toEqual([false, true])
-  expect(checked(null, { new_chat_mode: 'full_auto' })).toEqual([true, false])
-  expect(checked({ level: 'full_auto' }, { new_chat_mode: 'full_access' })).toEqual([true, false])
-  expect(checked({ level: 'full_access' }, { new_chat_mode: 'full_auto' })).toEqual([false, true])
-  expect(checked(null, { new_chat_mode: 'full_access', elevated: true })).toEqual([true, false])
+test('Same as Settings says Settings’ level, or nothing where they are not read; elevated offers no Full access', () => {
+  act(() => useSettings.setState({ settings: null }))
+  const { rerender } = render(<ProviderLevel provider={provider({ mode: 'native' })} onSave={vi.fn()} />)
+  const select = screen.getByLabelText('New chats start at')
+  expect(select).toHaveDisplayValue('Same as Settings')
+  act(() => useSettings.setState({ settings: { ...appSettings, new_chat_mode: 'full_access', elevated: true } }))
+  rerender(
+    <ProviderLevel provider={provider({ mode: 'native', options: { level: 'full_access' } })} onSave={vi.fn()} />,
+  )
+  expect(select).toHaveValue('full_auto')
+  expect(screen.getByRole('option', { name: 'Same as Settings (Full auto)' })).toBeInTheDocument()
+  expect(screen.getByRole('option', { name: 'Full access' })).toBeDisabled()
+})
+
+test('the level is only a Native provider’s, and goes as soon as another way is picked', async () => {
+  const rest = { models: [], base_url: null, default_model: null, enabled: true }
+  const claude = provider({ id: 'c', name: 'Claude', kind: 'claude_cli', mode: 'native', ...(rest as object) })
+  const handlers = { onSave: vi.fn(), onCreate: vi.fn(), onDelete: vi.fn(), onTest: vi.fn() }
+  render(<ModelsPage providers={[claude]} picked="c" {...handlers} />)
+  await userEvent.click(screen.getByRole('tab', { name: 'Connection' }))
+  expect(screen.getByLabelText('New chats start at')).toBeInTheDocument()
+  await userEvent.selectOptions(screen.getByLabelText('How it runs'), 'session')
+  expect(screen.queryByLabelText('New chats start at')).toBeNull()
 })
 
 test('a push that went in a Full access chat says it was not judged - no "could not look"', () => {
@@ -206,7 +222,7 @@ test('a chat the box makes starts at its model’s provider’s own level, sent 
   useApp.setState({
     conv: null,
     projectId: 'p',
-    providers: [provider({ id: 'first', options: { level: 'full_access' } })],
+    providers: [provider({ id: 'first', mode: 'native', options: { level: 'full_access' } })],
     openConversation: vi.fn(async () => {}),
   })
   await pick({ plan_first: true })

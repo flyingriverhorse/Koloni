@@ -50,7 +50,10 @@ export function WaysCompared({ id, kind, runs }: { id: string; kind: ProviderKin
           </div>
         ))}
       </div>
-      <p>A chat’s level is changed in its own menu; a new chat starts as Settings › How agents work › “A new chat starts with” says.</p>
+      <p>
+        A chat’s level is changed in its own menu; a new chat starts as Settings › How agents work › “A new chat starts
+        with” says, or, Native, as chosen here.
+      </p>
     </div>
   )
 }

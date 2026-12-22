@@ -30,7 +30,6 @@ import {
   ServiceFields,
   TestResult,
 } from './ProviderConnection'
-import { ProviderLevel } from './ProviderLevel'
 import { MAX_MODELS, ProviderModels } from './ProviderModels'
 import { KeepFresh } from './RunIt'
 
@@ -551,6 +550,7 @@ export function ProviderEditor({
           modes={modes}
           runs={runs}
           setMode={setMode}
+          onSave={onSave}
           signs={signs}
           signIn={signIn}
           setSignIn={setSignIn}
@@ -611,7 +611,6 @@ export function ProviderEditor({
         most={most}
         onThisMachine={onThisMachine}
       />
-      {provider && <ProviderLevel provider={provider} onSave={onSave} />}
       {/* What agents are told of the provider as a whole, beside its models. */}
       <ProviderGuide
         rows={rows}

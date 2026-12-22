@@ -54,7 +54,6 @@ from app.llm.providers import (
     looked_down,
     mode_of,
     new_mode,
-    start_level,
 )
 from app.shapes.schemas import (
     AvailabilityOut,
@@ -566,7 +565,7 @@ def _change_server(provider: Provider, body: ProviderPatch) -> None:
         kept = None
         if told is not None and ("options" not in sent or "level" not in told):
             # (not said this time: as it was set, KOLONİ running elevated since or not)
-            kept = start_level(provider)
+            kept = (provider.options or {}).get("level")
             told = {name: value for name, value in told.items() if name != "level"}
         options = _options(provider.kind, told, provider.base_url)
         provider.options = {**(options or {}), "level": kept} if kept else options

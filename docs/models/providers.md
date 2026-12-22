@@ -40,11 +40,6 @@ has **Server**.
 
 - **Default model**: the model used when nothing else names one.
 - **At most this many agents at once**: how many agents may run on this provider at the same time.
-- **A chat on its models starts at** (every saved provider, 0.2.1): **Full auto** or **Full access** -
-  the first time with a one-time confirm, saved at once. Read once: a chat you open from the page on this provider's
-  model starts at it, over Settings' **A new chat starts with**; after that the chat's own menu is the only switch.
-  A provider you picked no level for follows Settings, and shows the level Settings gives.
-  Not offered while KOLONİ runs as administrator (root). See [Full access](../use/permissions.md#full-access).
 - **How it runs** (CLIs only):
 
 | Option | What it means |
@@ -54,6 +49,13 @@ has **Server**.
 | Native: its own tools, in the project | The CLI uses its own tools in your folder. A new Claude Code or Codex provider starts here: its own check looks, not KOLONİ's judge, and Codex's steps KOLONİ sees at Full auto only after they ran. Copilot and agy ask KOLONİ before each tool. Copilot's is under **Experimental** ([Experimental CLIs](setup-cli.md#experimental-clis)). |
 | Reads with its own tools; started without leave to write or run | agy only: it reads, and cannot change anything. |
 
+- **New chats start at** (a saved provider that runs **Native**, 0.2.1), under How it runs: **Same as Settings** -
+  the level Settings' **A new chat starts with** says, shown in brackets -, **Full auto** or **Full access**, saved
+  at once, the first Full access in a browser with a confirm. A chat you open from this page on the provider's model
+  starts at it; chats already open keep their own level, changed in their own menu. With any other way to run, and
+  for an API or local model, there is no such choice and Settings' level says; a level you picked is kept and counts
+  again on Native. Not offered while KOLONİ runs as administrator (root). See
+  [Full access](../use/permissions.md#full-access).
 - **Sign-in** (Claude Code and Codex): **My own** uses the sign-in in your home folder; **Its own for
   KOLONİ** keeps a separate one, and the window shows the command to log in to it. "KOLONİ never sees
   the token."

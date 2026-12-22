@@ -7,8 +7,17 @@ import { Hint } from '../shell/Hint'
 import { ModelNameInput } from './ModelNameInput'
 import { factsText, levelsKnown, namedLevel, takesOf } from './levels'
 import type { GuideRow } from './ModelRow'
-import type { CopilotOptions, ListedModel, Mode, Props as PageProps, ProviderKind, SignIn } from './ModelsPage'
+import type {
+  CopilotOptions,
+  ListedModel,
+  Mode,
+  Props as PageProps,
+  ProviderChange,
+  ProviderKind,
+  SignIn,
+} from './ModelsPage'
 import { newWay } from './ModelsPage'
+import { NativeLevel } from './ProviderLevel'
 import { WaysCompared } from './WaysCompared'
 import { Choices, isExperimental } from './experimental'
 import { LogIn, RunIt } from './RunIt'
@@ -87,6 +96,7 @@ interface CliProps extends CopilotProps {
   modes: Mode[]
   runs: Mode | null
   setMode: Setter<Mode>
+  onSave: (id: string, values: ProviderChange) => Promise<void>
   signs: boolean
   signIn: SignIn
   setSignIn: Setter<SignIn>
@@ -109,6 +119,7 @@ export function CliFields(props: CliProps) {
     modes,
     runs,
     setMode,
+    onSave,
     signs,
     claudeNative,
     ownSetup,
@@ -150,6 +161,7 @@ export function CliFields(props: CliProps) {
             />
           </select>
           <WaysCompared id="provider-ways" kind={kind} runs={runs} />
+          <NativeLevel provider={provider} runs={runs} onSave={onSave} />
         </div>
       )}
       {/* Said before it is added; its card says it after (`CardReading`). */}

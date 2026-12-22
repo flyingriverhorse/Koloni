@@ -58,7 +58,7 @@ Under **How it runs** the Models page says both ways side by side:
 | Copilot, Native | Its own | KOLONİ's judge: Copilot asks KOLONİ before its commands, writes and reads | No judge; KOLONİ's own limits still hold |
 
 A chat's level is changed in its own menu; a new chat starts as Settings › How agents work › **A new chat starts
-with** says.
+with** says, or, for a Native provider, what you pick under it (**New chats start at**).
 
 - **One session per agent** and **One run per model step** use KOLONİ's tools and cards, with the CLI's
   own tools off. Where KOLONİ asks Codex with no tools at all - a judge's question, a knowledge guide's

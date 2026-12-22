@@ -82,13 +82,14 @@ export type Start = Pick<Conversation, 'plan_first' | 'provider_id' | 'model_id'
 
 /**
  * The level a chat the user opens from this page on `providerId`'s model starts at (null: the Models page's first), as the
- * server makes it (`conversations._made`): that provider's own level (kept in its options - CLI plan §5a),
- * else Settings' - never Full access where KOLONİ runs elevated. Null: Settings not read, not known.
+ * server makes it (`conversations._made`): that provider's own level while it runs Native (kept in its
+ * options - CLI plan §5a), else Settings' - never Full access where KOLONİ runs elevated. Null: Settings not read, not known.
  */
 export function startLevel(app: AppSettings | null, providers: Provider[], providerId: string | null) {
   if (!app) return null
   const provider = providerId ? providers.find(p => p.id === providerId) : providers[0]
-  const own = (provider?.options as { level?: PermissionMode } | null | undefined)?.level
+  const own =
+    provider?.mode === 'native' ? (provider.options as { level?: PermissionMode } | null | undefined)?.level : null
   const level = own ?? app.new_chat_mode
   return level === 'full_access' && app.elevated ? 'full_auto' : level
 }
