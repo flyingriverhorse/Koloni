@@ -345,8 +345,8 @@ What each agent is given:
   and of the chat's other topics only their names (the last 20), with the words "what was said and
   done in them is not shown to you".
 - **A sub-agent** sees only its own work. Within a topic the Orchestrator can go on with an agent of
-  an earlier answer - one it opened that finished by itself, or one stopped with its work kept on a
-  branch of its own: an agent of the same name is opened again, and what the earlier ones did and said
+  an earlier answer - one it opened that finished by itself, or one stopped, or cut off as KOLONİ
+  closed, with its work kept on a branch of its own: an agent of the same name is opened again, and what the earlier ones did and said
   is its history. Never one of another topic.
 - **Claude Code** run **Native** with **Sign-in: Its own for KOLONİ** goes on in its own CLI session
   from the topic's previous answer: it is sent only what is new, and compacts the session itself. A new

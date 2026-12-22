@@ -518,7 +518,7 @@ at most (hours)** under Settings › Limits and money
 project's `.koloni/worktrees/`. What it changes is committed there and waits on a card, **Merge
 koloni/coder-3f2a91 into main?**, until you or the Orchestrator take it in. An agent you stop, or one at
 work as KOLONİ closes, leaves its work committed there, on that card (after a crash, its worktree is a kept
-card of yours instead: **Take in** or **Discard**). Such a card is merged whole: to take
+card of yours instead, **Take in** or **Discard**, until 0.2.1). Such a card is merged whole: to take
 one file of it, ask the Orchestrator. Two agents that change one file no longer wait for each other: they
 meet at the merge, and a branch that does not merge cleanly goes back to its agent. Where git can hold no
 branch - a repository with no commit yet, a subfolder of a repository, a detached HEAD, a path too long for
@@ -787,10 +787,16 @@ A saved choice stays in the database, read by nothing. A script that sends `git_
 chat's PATCH, is refused (422, naming it); so is a KOLONİ page left open from before the upgrade where it sends that
 row: reload it. Ctrl+K no longer lists the section; an old link to it opens Settings at its top.
 
+**Work a crash cut off is the Orchestrator's to take in too.** Where KOLONİ closed or died while an agent
+worked, the work is put on the agent's branch at the next start and waits on its card like a stopped agent's:
+**Merge** or **Discard** it, or tell the Orchestrator to go on. A kept card a crash of 0.2.0 left becomes such a card
+at the first start too - not one you took some files of already, nor one whose agent you gave a secret on a card.
+An agent cut off with nothing written leaves no `koloni/` branch any more; one left before the upgrade stays:
+delete it with git.
+
 **A kept card is Take in and Discard.** A card's side choice (**Take …'s file** / **Keep the project's file**),
 taking in some of its files, **Let an agent resolve the conflicts** and the commit step after a Take in are
-gone. A card kept from before the upgrade - and one 0.2.0 keeps, where a branch's worktree could not be read,
-on an error, when KOLONİ closed while the work was under way, or after a crash - offers **Take in** and
+gone. A card kept from before the upgrade - and one kept now, where a branch's worktree could not be read, or on an error - offers **Take in** and
 **Discard**: Take in writes every file your project did not change since the card was made, and lists the
 rest under **Copy by hand**, with the card's folder: copy what you want of them from there before you
 **Discard** it. A file such a card had put together line by line before the upgrade is copied by hand too.

@@ -86,11 +86,15 @@ change until then. An agent you stop, an answer you stop while it works, an agen
 one at work as KOLONİ closes leave the work committed on its branch and on that card too; a worktree
 that still holds what is not committed (a secret's file KOLONİ held back) stays behind its card, never
 removed unseen. Where KOLONİ did not close but stopped dead while an agent worked (a crash, the process
-killed, the machine off), nothing could commit it: at the next start its worktree is a
-[kept card](#taking-work-in) of yours - **Take in** or **Discard** - and the chat says so. A copy on
-no branch (a project with no git) at work as KOLONİ closes is such a kept card on a
-normal close too.
-Such a card is merged whole: to take one file of it, ask the Orchestrator - it uses git. To take merged
+killed, the machine off), KOLONİ commits it the same way as it starts again (since 0.2.1), and the chat says
+so. Either way the chat, the Orchestrator's list and `read_status` say "its agent was cut off as KOLONİ closed: the
+work so far may be half done": tell the Orchestrator to go on, and it sends the agent on in the same worktree, or
+takes the work in or discards it. No agent starts again by itself. An agent cut off, or stopped, before it wrote
+anything leaves no card and no branch. What stays a [kept card](#taking-work-in) of yours - **Take in** or
+**Discard**: work on no branch (a copy from before 0.2.0, or in a project with no git), a worktree KOLONİ
+cannot read, and, after a crash, the work of an agent you gave a secret on a card: its value went with the
+process, so KOLONİ cannot look for it.
+A branch's card is merged whole: to take one file of it, ask the Orchestrator - it uses git. To take merged
 work back out, ask it too: the git tool reverts its commit.
 An agent on a CLI run **Native** with its own tools - Claude Code, Codex, agy, and since 0.2.0 GitHub
 Copilot CLI - works on its branch the same way: its own file tools' writes outside its worktree are refused (a
@@ -211,10 +215,10 @@ KOLONİ takes nothing in by itself. See [Permission levels](permissions.md#sub-a
 
 A **kept card** - "…'s changes did not reach the project - take in what it had changed?", with **Take in**
 and **Discard** - holds work kept on disk instead: a card from before 0.2.0, or one kept now where a
-branch's worktree could not be read, on an error, when KOLONİ closed while the work was under way, or
-after a crash. Only your click takes it in; while it waits, the files it changed stay its own (see
-[Two agents and one file](#two-agents-and-one-file)). Where KOLONİ closed or crashed while the work was under
-way, the chat says so once at the next start ("KOLONİ closed while Coder 2 was at work: its changes so far are
+branch's worktree could not be read, or on an error. Only your click takes it in; while it waits, the files it changed stay its own (see
+[Two agents and one file](#two-agents-and-one-file)). Work KOLONİ's close or a crash cut off waits on its
+branch's card instead, like any stopped agent's ([above](#working-copies)); where it could not be put there, the
+chat says so once at the next start ("KOLONİ closed while Coder 2 was at work: its changes so far are
 kept on a card (…): Take in or Discard it there."), and the Orchestrator is told the card too - its `take_in` of
 that agent and its `read_status` say where the work is, how many files, and what only you can do with it.
 
@@ -492,8 +496,7 @@ branch: its earlier commits are there, and new work goes on top. Its merge is st
 branch was first made from: if the project is on another branch now, or that commit is gone from it, the
 merge waits for you, at Full auto too. Its work is still measured from your folder as the branch began.
 
-A branch's worktree kept on a kept card (KOLONİ crashed, or closed before its work could be committed, while its agent worked, or git could not
-read it) comes back as that card: its **Take in** takes the worktree's files your project did not change
+A branch's worktree kept on a kept card (KOLONİ or git could not read it) comes back as that card: its **Take in** takes the worktree's files your project did not change
 since, and says which to copy by hand ([Taking work in](#taking-work-in)). **Discard** deletes its branch
 and git's record of its worktree; so does a **Take in** that took all of it, unless the agent may still go
 on on that branch.
