@@ -5,7 +5,9 @@ reads its prompt on stdin, starts the MCP server named in --additional-mcp-confi
 and prints one JSON event per line:
 
     {"say": "text"}                     an assistant message
-    {"call": "read_file", "args": {}}   ask for a KOLONİ tool, run it over MCP
+    {"call": "read_file", "args": {}}   ask for a KOLONİ tool, run it over MCP ("pending": its
+                                        answer never waited for: it goes on once the file "after"
+                                        names is there)
     {"own": "powershell"}               run a tool of its own (it must be stopped)
     {"find": "read_file"}               search for a tool with its own tool_search_tool, as its
                                         auto on a Claude model did live (B-410; shape assumed)
@@ -91,7 +93,7 @@ bridge = subprocess.Popen(
 next_id = 0
 
 
-def rpc(method: str, params: dict) -> dict:
+def rpc(method: str, params: dict, after: str | None = None) -> dict:
     global next_id
     next_id += 1
     bridge.stdin.write(
@@ -100,6 +102,10 @@ def rpc(method: str, params: dict) -> dict:
         ).encode()
     )
     bridge.stdin.flush()
+    if after:
+        while not Path(after).exists():
+            time.sleep(0.02)
+        return {}
     line = bridge.stdout.readline()
     if not line:
         raise SystemExit("the tool server closed the connection")
@@ -159,7 +165,10 @@ for number, action in enumerate(plan.get("script", [])):
                 "mcpToolName": name,
             },
         )
-        answer = rpc("tools/call", {"name": name, "arguments": action.get("args", {})})
+        asked = {"name": name, "arguments": action.get("args", {})}
+        answer = rpc("tools/call", asked, action.get("after") if action.get("pending") else None)
+        if action.get("pending"):
+            continue
         record["results"].append(answer.get("result", answer))
         save()
         emit("tool.execution_complete", {"toolCallId": f"c{number}", "success": True})

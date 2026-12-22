@@ -132,7 +132,7 @@ def sweep_codex_threads(runtime_root: Path, kept: list, providers: list[str]) ->
 def forget_session(session: dict, runtime_root: Path) -> None:
     """A kept session's transcript gone: one that will not be resumed, or whose conversation is
     deleted. It is done only in a sign-in folder of KOLONİ's: one right inside this runtime's
-    `cli-homes` once resolved (`app.llm.limits.cli_home`; as a provider's folder is deleted) - or
+    `cli-homes` once resolved (`app.llm.limits.cli_home`; as a provider's folder is deleted) - and
     the folder it has of its own there, all of it (`drop_folder`). A Codex thread's rollout file
     there too (`CODEX_ROLLOUTS`).
     shortcut: where Claude Code keeps a session (`projects/<folder>/<id>.jsonl`, and
@@ -142,7 +142,6 @@ def forget_session(session: dict, runtime_root: Path) -> None:
     homes = (runtime_root / "cli-homes").resolve()  # (limits.CLI_HOMES: limits imports this)
     if own := session_folder(session, homes):
         drop_folder(own)
-        return
     home = Path(str(session.get("home"))).resolve()
     number = str(session.get("id"))
     if home.parent != homes or not SESSION_ID.fullmatch(number):

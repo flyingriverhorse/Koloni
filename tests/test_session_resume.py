@@ -25,6 +25,7 @@ from app.llm.kept_sessions import (
     sweep_session_folders,
 )
 from app.llm.model_native import (
+    CALLS_OUTLIVED,
     ClaudeNativeClient,
     CodexNativeClient,
     CodexSessionClient,
@@ -133,22 +134,23 @@ def stand(kind, tmp_path):
     return made
 
 
-def run(cli, messages, call=None, tools=(), **more):
+def run(cli, messages, call=None, tools=(), heard=None, **more):
     """One run of it as a session; what it left, and what it put on record."""
     lines: list[str] = []
 
     async def call_tool(name, arguments):
         return await call() if call else (True, "{}")
 
-    async def nothing(*_args):
-        return None
+    async def on_text(text):
+        if heard:
+            heard(text)
 
     async def on_line(_phase, item):
         lines.append(item["result"]["content"][0]["text"])
 
     result = asyncio.run(
         cli.run_session(
-            "a-model", messages, list(tools), call_tool, nothing, on_line=on_line, **more
+            "a-model", messages, list(tools), call_tool, on_text, on_line=on_line, **more
         )
     )
     return result, lines
@@ -182,26 +184,30 @@ def test_a_run_not_kept_leaves_nothing_and_goes_on_in_none(stand):
     assert said == "Done." and stand.resumed() is None and stand.kept() == before
 
 
-@pytest.mark.parametrize("kind", ["claude"])  # (Copilot's stream is read by the same code)
+@EVERY
 def test_a_run_that_outran_kolonis_call_keeps_no_session(stand, tmp_path):
     at_work = tmp_path / "at-work"
 
+    over = asyncio.Event()  # (Codex's turn waits for the call and says so; the others' cut it)
+
     async def call():
         at_work.write_text("", encoding="utf-8")
-        await asyncio.sleep(60)  # (cut as its session ends)
+        await over.wait()
         return True, "exit code 0"
 
+    def heard(text):
+        if CALLS_OUTLIVED.format(label="Codex") in text:
+            over.set()
+
     tool = {"name": "run_command", "description": "Run.", "parameters": {}}
-    stand.plan(
-        [
-            {"send": "run_command"},
-            {"wait_for": str(at_work)},
-            {"say": "It is still running."},
-        ]
-    )
-    result, _ = run(
-        stand.client(), FIRST, call, [{"type": "function", "function": tool}], keep=HELD
-    )
+    asks = {
+        "claude": [{"send": "run_command"}, {"wait_for": str(at_work)}],
+        "codex": [{"koloni": "run_command", "pending": True, "after": str(at_work)}],
+        "copilot": [{"call": "run_command", "pending": True, "after": str(at_work)}],
+    }
+    stand.plan([*asks[stand.kind], {"say": "It is still running."}])
+    offered = [{"type": "function", "function": tool}]
+    result, _ = run(stand.client(), FIRST, call, offered, heard, keep=HELD)
     assert result.session is None and stand.kept() == []
 
 
@@ -313,6 +319,8 @@ def test_new_topic_starts_anew_and_what_was_kept_goes_with_it_and_with_the_chat(
 @EVERY
 def test_a_session_that_is_gone_starts_anew_sent_everything_said_once(chat):
     chat.stand.lose()
+    anew = ID[:-1] + "0"
+    chat.stand.plan(**{"thread_id" if chat.stand.kind == "codex" else "session_id": anew})
     snap = chat("now the tests")
     told = chat.stand.record()["stdin"]
     assert chat.stand.resumed() is None and RESUMED not in told
@@ -321,7 +329,7 @@ def test_a_session_that_is_gone_starts_anew_sent_everything_said_once(chat):
     assert "could not go on in its session of earlier answers" in line
     why = {"claude": "No conversation found", "codex": "no rollout found", "copilot": "No session"}
     assert why[chat.stand.kind] in line
-    assert lines(chat("and the docs")) == [line] and chat.stand.resumed() == ID
+    assert lines(chat("and the docs")) == [line] and chat.stand.resumed() == anew
 
 
 @pytest.mark.parametrize("kind", ["claude", "codex"])
@@ -372,7 +380,7 @@ def test_a_resumed_session_that_says_another_id_keeps_its_folder(chat):
     chat("now the tests")
     (folder, _) = chat.stand.kept()
     lead = leads(chat)[-1]
-    assert lead.cli_session["folder"] == str(folder) and folder.is_dir()
+    assert Path(lead.cli_session["folder"]).samefile(folder)
     assert not lines(chat("and the docs"))
     assert chat.stand.resumed() == lead.cli_session["id"] != ID
 
