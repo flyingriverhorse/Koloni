@@ -17,6 +17,7 @@ from app.agent.words import (
     ANSWER_PREFIX,
     LEAD_TOLD_ABOUT,
     READY_FOR_YOU,
+    TOLD_UNREAD,
     WORD_MAYBE_UNREAD,
     WORD_NOT_SENT,
 )
@@ -282,7 +283,8 @@ class QuestionsMixin:
             name = ctx.name or ctx.role
             said = LEAD_TOLD_ABOUT.format(name=name, words=quoted(words))
             note = self._send(lead, lead, said, False, True, blocks={USER_TELL: words})
-            self._told_lead_word(lead, note, name, words)
+            unread = TOLD_UNREAD.format(name=name, words=quoted(words))
+            self._told_lead_word(lead, note, unread)
             return None
         told = USER_TOLD.format(words=quoted(words))
         door = agent_id in self._doors
