@@ -13,8 +13,8 @@ A step is one request to the agent's model. The model answers, and may call tool
 a command, open a sub-agent. The tools run, and the next step reads what they gave back.
 
 - A CLI run **One session per agent** takes one step for each message it writes.
-- A CLI working with its own tools (**Native**) takes steps KOLONİ does not see: it sees its calls of
-  KOLONİ's tools, and what it spent when it ends. See [Set up a CLI](../models/setup-cli.md#how-it-runs).
+- A CLI working with its own tools (**Native**) takes steps of its model KOLONİ does not count: it sees the
+  tools it uses (Codex's at Full auto after they ran), and what it spent when it ends. See [Set up a CLI](../models/setup-cli.md#how-it-runs).
 - The Orchestrator's `ask_advisor`, where the advisor is paid per token, has a limit for each answer: 3 asks
   unless you change **Advisor asks in one answer, where it is paid per token** (empty: no limit); past them a call is
   refused and it goes on. An advisor on a subscription is not counted. See
@@ -169,8 +169,8 @@ a speaker in a discussion have none.
 
 What neither the counts nor this clock sees:
 
-- **A CLI working with its own tools (Native)** has no such clock: KOLONİ does not see its own reads,
-  nor a long think without a word, so it could not tell honest work from none. What it spent counts
+- **A CLI working with its own tools (Native)** has no such clock: KOLONİ does not see
+  a long think without a word, so it could not tell honest work from none. What it spent counts
   when it ends.
 - **A model that goes round with small differences**: a call is the same only with the same
   arguments and the same result. One that searches another file each time, or edits a line back and

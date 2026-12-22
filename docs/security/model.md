@@ -124,8 +124,7 @@ Three hands are on a command:
   at every command that is no read nor ordinary work, with your words, the agent's earlier tool calls and what KOLONİ
   found on its own look ([the facts](../use/permissions.md#what-the-judge-decides-in-place-of-the-list)): a path
   outside the project, a secret's name, a line KOLONİ cannot read, a sub-agent reaching outside its copy, a branch
-  another agent's work stands on, a file that steers later answers, a program stopped by name, a CLI asking to leave
-  its sandbox. Its **fine** runs the command; its **risky** refuses it, the agent is told a general reason, and
+  another agent's work stands on, a file that steers later answers, a program stopped by name. Its **fine** runs the command; its **risky** refuses it, the agent is told a general reason, and
   nothing keeps the command for later: you ask for it again in your own words, and the judge reads them (a push has
   its own question). Where it cannot look - no judge model, a late, failed or unreadable answer, no room, past your token limit
   - the command runs on the agent's own reading; its row and one line in the chat say so. A look of KOLONİ's own that
@@ -173,7 +172,7 @@ Every delete is the judge's (0.2.1: Settings' disposable deletes, which let some
 Work you leave running - an agent that works on after its answer, an answer its report wakes - is held
 by the same code limits and Full auto's judge as when you are there
 ([Leaving work running](../automation/overnight.md)); no command waits on a card, nor a web request (0.2.1). A card
-that does wait (a CLI's file change) holds only its own agent. What those rules mean for a line that runs another program, an install, a CLI agent's own shell
+that does wait (a secret an agent asks for) holds only its own agent. What those rules mean for a line that runs another program, an install, a CLI agent's own shell
 and an MCP tool is listed in
 [Known limits](../reference/known-limits.md#work-while-youre-away). An agent's question goes to the Orchestrator,
 which answers it in its own words - never taken as yours - or asks you; it is never a card of its own: one nobody
@@ -219,7 +218,7 @@ plan you approve); an answer that wakes by itself (an agent's report), an agent 
 an answer once its Orchestrator went on without you, Change and redo, and a To-do task's own work go at Full auto. A level never changes while an agent of the
 chat works with a CLI's own tools. While KOLONİ runs as administrator (root) Full access is refused and an existing
 one is judged as Full auto. Codex run Native starts with no sandbox at Full access (`danger-full-access`) and asks KOLONİ
-before each step; Copilot run Native starts with no sandbox and no check there (`allow-all`), each step still coming to
+before its commands and patches (a plain read may run unasked); Copilot run Native starts with no sandbox and no check there (`allow-all`), each step still coming to
 KOLONİ for its own limits. A native
 CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ. What it writes into its own settings
 (`.claude/settings.local.json`) stays for later chats in the project.
@@ -227,10 +226,11 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
 ## Places agents never open
 
 - Your home folder, a drive's root and KOLONİ's own folder cannot be opened as a project. Settings ›
-  Your data › **Always blocked** lists the places no agent ever opens: where your secrets
-  are kept, KOLONİ itself and the system's folders.
+  Your data › **Always blocked** lists the places KOLONİ's own file tools never open at Full auto: where your secrets
+  are kept, KOLONİ itself and the system's folders. At Full access they keep out only of KOLONİ's own places, shares,
+  devices and the running system's own folders; and what a CLI run Native opens with its own tools is its own check's to decide (below).
 - **KOLONİ's own folder is never opened, even inside a project.** If you open a folder that holds
-  KOLONİ (your Desktop, say), KOLONİ's code and its data inside it are still refused to every agent's file tools. A
+  KOLONİ (your Desktop, say), KOLONİ's code and its data inside it are still refused to every agent's file tools (Codex run Native at Full auto is only told so). A
   command may read the code, never change it, and never reaches the data ([What never
   runs](../use/permissions.md#what-never-runs)).
 - Files outside the project go to [Full auto's judge](../use/permissions.md#a-read-outside-the-project) when
@@ -298,13 +298,13 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   secret-named file). The limits read a command's words: a path a script builds is not seen. A CLI's search kept to a glob of its
   `*.log`, `*.json` or `*.ldb` files (binary site storage, component manifests) is not held either;
   one naming its `Cookies`, `Login Data`, `Local State` and the like is.
-- A CLI's own **Grep** or **Glob** cannot search a folder that holds KOLONİ's own folder or data, at
+- The own **Grep** or **Glob** of Claude Code or agy run Native cannot search a folder that holds KOLONİ's own folder or data, at
   any level; it is refused and told which place to leave out. In a working copy, a **Glob** whose pattern
   reaches outside the copy is refused too.
-- On Windows, a network share or a device path (`\\host\share\x`, `\\.\C:\x`) is never opened or looked up: a CLI
-  run **Native** that reads, writes or searches one with its own tools is refused, and a command it says runs in one
-  goes to Full auto's judge, told it runs in a folder outside the project - KOLONİ does not look the folder up. The
-  judge reads a line that runs a file by such a path by its words alone.
+- On Windows, a network share or a device path (`\\host\share\x`, `\\.\C:\x`) is never opened or looked up by
+  KOLONİ: a CLI run **Native** that reads, writes or searches one with its own file tools is refused (not Codex at Full
+  auto), and a command of its own there is its own check's. Full auto's judge
+  reads a line that runs a file by such a path by its words alone.
 
 ## Files that steer later work { #files-that-steer-later-turns }
 
@@ -529,8 +529,8 @@ What is not framed:
   a command or a program, can still sway one. It reads the first 4 KB of a program an agent wrote, not a file that
   program imports, a tool an agent changed without writing it, nor a file an agent made by copying (`cp x.txt x.py`);
   test runners and build tools run an agent's `conftest.py`, test files, plugins or `build.rs` on an ordinary line it
-  is not asked about (since 0.1.11 also the project's own venv's `python -m pytest` by its path); for a CLI run
-  **Native** it sees only the command the CLI reports. KOLONİ looks at the disk on the way to what a delete names
+  is not asked about (since 0.1.11 also the project's own venv's `python -m pytest` by its path); at the own
+  tools of a CLI run **Native** it does not look at all. KOLONİ looks at the disk on the way to what a delete names
   before the judge is asked and again before it runs, not inside a folder it deletes. Nothing undoes a delete or a
   send. A refused agent is told a general reason, never the judge's sentence, and after 3 refusals in a row or 20 in
   an answer (a file step's, a send's, an MCP call's, a page step's or a skill's counted with commands') the rest of
@@ -551,7 +551,7 @@ What is not framed:
   shown is asked again, shown it), a line KOLONİ cannot read, git's settings or origin's
   address changed in the answer, a symbolic ref, an origin in the project, another branch than the one
   open where the judge cannot look (where it can, your words naming that branch are its question), an agent's push
-  of any branch but its own from its copy, a force push over a commit of origin's branch the question was not shown as one it drops (fetch first: once fetched, what it drops is a fact the judge reads), a CLI's own push, a push from an
+  of any branch but its own from its copy, a force push over a commit of origin's branch the question was not shown as one it drops (fetch first: once fetched, what it drops is a fact the judge reads), a push from an
   agent's copy where git holds none of its work - each refused, saying why; and what leaves is what was
   looked at (KOLONİ's own git sends that commit by its sha). The question's "no" refuses the push and
   tells the agent why and not to try it again another way - told, not enforced; **where the judge

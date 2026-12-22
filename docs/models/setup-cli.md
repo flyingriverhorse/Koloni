@@ -97,9 +97,9 @@ agy (since 0.1.8) is less measured and tested than the rest. The Models page lis
 Codex and GitHub Copilot CLI since 0.2.1. **Let agy search too** (Settings › Memory and web) shows where you have an agy
 provider, or where it is already ticked.
 
-[![How CLIs are driven: one run per model step, one session per agent, native, and agy's reads; KOLONİ's tool bridge (MCP); how each native CLI asks before its tools act; sign-in folders, going on from the last answer, and compaction](../diagrams/cli-modes.svg)](../diagrams/cli-modes.svg)
+[![How CLIs are driven: one run per model step, one session per agent, native, and agy's reads; KOLONİ's tool bridge (MCP); what KOLONİ sees of each native CLI's own tools and who decides on them; sign-in folders, going on from the last answer, and compaction](../diagrams/cli-modes.svg)](../diagrams/cli-modes.svg)
 
-*The modes, KOLONİ's tool bridge, and how each CLI asks. ([full size](../diagrams/cli-modes.svg))*
+*The modes, KOLONİ's tool bridge, and who decides on each CLI's own tools. ([full size](../diagrams/cli-modes.svg))*
 
 ## Going on from the last answer { #going-on-from-the-last-turn }
 
