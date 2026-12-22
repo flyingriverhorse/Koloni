@@ -53,6 +53,7 @@ from app.llm.model_cli import (
     classed,
     complaints,
     conversation,
+    error_words,
     level_in_name,
     levels_of,
     own_error,
@@ -821,6 +822,7 @@ class CliSessionClient(CliStepClient):
         picked_why: str | None = None  # why Copilot's auto picked it, where it said so
         limited = None  # what it said of its plan's limit, if it turned this run away
         own_word: tuple | None = None  # what its own word says a failure is (`own_error`)
+        held = ""  # its own words with that error: an answer only if it goes on after them
         heard = time.monotonic()  # when the CLI last said anything
         # The CLI says which tools it starts with before anything else. Until it has,
         # and they are all KOLONİ's, nothing it writes is taken and no tool is run.
@@ -859,7 +861,7 @@ class CliSessionClient(CliStepClient):
 
         async def talk() -> None:  # noqa: C901
             nonlocal result, counted, announced, heard, text_open, reported, limited, own_word
-            nonlocal picked_why, outran
+            nonlocal picked_why, outran, held
             with contextlib.suppress(BrokenPipeError, ConnectionResetError):
                 stdin.write(prompt.encode("utf-8"))
                 await stdin.drain()
@@ -903,8 +905,12 @@ class CliSessionClient(CliStepClient):
                             f"{self.label} did not say which tools it started with; "
                             "the session was stopped"
                         )
+                    if held and kind in ("assistant", "result") and not event.get("is_error"):
+                        await on_text(("\n\n" if text_open else "") + held)
+                        text_open, held = True, ""
+                    if (words := error_words(event)) is not None:
+                        own_word, held = own_error(event) or own_word, words
                     elif kind == "assistant":
-                        own_word = own_error(event) or own_word
                         message = _dict(event.get("message"))
                         if on_message:
                             # Claude Code writes one event for each piece of a message,
@@ -972,7 +978,9 @@ class CliSessionClient(CliStepClient):
             reason = _brief(self._hide(complaint.decode("utf-8", errors="replace")))
             code = process.returncode or 0
             failed = ModelUnavailable(
-                f"{self.label} exited with code {code}: {reason}"
+                f"{self.label} reported an error: {_reason(self._hide(held))}"
+                if held
+                else f"{self.label} exited with code {code}: {reason}"
                 if reason
                 else f"{self.label} ended without finishing (exit code {code})"
             )

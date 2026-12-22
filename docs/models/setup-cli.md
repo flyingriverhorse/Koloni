@@ -46,8 +46,10 @@ When all is done the box is one line, **✓ Ready**; click it to see the steps. 
 step then has **To sign in again, or with another account**, with the same command. Your browser may still be on
 another account - with several, look which one it is on before you run the command.
 
-When a chat's answer fails because its CLI is not signed in, **Open Setup** under the error opens this box. (An error
-that says the command was not found has no such button yet: open the provider on the Models page.)
+When a chat's answer fails because its CLI is not signed in, **Open Setup** under the error opens this box. KOLONİ
+knows it by the CLI's own words: Claude Code's and Codex's are tried; GitHub Copilot's and agy's are not, so the
+button may be missing there. (An error that says the command was not found has no such button yet either: open the
+provider on the Models page.)
 
 ## The CLIs
 

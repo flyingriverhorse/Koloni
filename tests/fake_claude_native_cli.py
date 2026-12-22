@@ -11,7 +11,8 @@ init and hooks say - or in the plan's "permission_mode" -, and `set_permission_m
 "die" | "flood" (it refuses, never answers, exits with a complaint, or says ~12 KB of other
 lines on each stream and never answers), "hooks_applied": false (it
 answers without taking the hook) and "account": {...} and "models": [...] (M1), given back in
-its answer. "version"
+its answer. "signed_out": true: never signed in - `auth status` says so, and its script is the one "fail"
+measured there. "version"
 is what its --version says (2.1.310 by default) and "commands" the user's own commands and
 skills its answer lists (none with --disable-slash-commands; KOLONİ's plugin's are added).
 
@@ -35,7 +36,9 @@ skills its answer lists (none with --disable-slash-commands; KOLONİ's plugin's 
     {"die": 7}                          it crashes with that exit code (`die`)
     {"sleep": 3}                        seconds of silence
     {"emit": {...}}                     any other line of its stream, as given
-    {"fail": "reason"}                  finish with an error result
+    {"fail": "reason", "error": "authentication_failed"}   finish with an error result, said
+        before it as the CLI's own message where "error" names its kind; it lives on until its
+        stdin is closed, then exit 1 (measured on 2.1.356, 22 Dec 2026)
     {"complain": "reason"}              exit 1 with that on stderr
     {"await_steer": 5}                  up to 5 seconds for a user line after the prompt (89d)
 
@@ -83,21 +86,26 @@ if sys.argv[1:] == ["--help"]:
     print("Commands:")
     print("  auth  Manage authentication")
     sys.exit(0)
+told = (
+    json.loads(Path(os.environ["FAKE_CLI_PLAN"]).read_text(encoding="utf-8"))
+    if os.environ.get("FAKE_CLI_PLAN")
+    else {}
+)
 if sys.argv[1:] == ["auth", "status"]:
-    print(json.dumps({"loggedIn": True, "authMethod": "claude.ai"}))
-    sys.exit(0)
+    out = bool(told.get("signed_out"))
+    print(json.dumps({"loggedIn": not out, "authMethod": "none" if out else "claude.ai"}))
+    sys.exit(int(out))
 if sys.argv[1:] == ["--version"]:
-    told = (
-        json.loads(Path(os.environ["FAKE_CLI_PLAN"]).read_text(encoding="utf-8"))
-        if os.environ.get("FAKE_CLI_PLAN")
-        else {}
-    )
     print(f"{told.get('version', '2.1.310')} (Claude Code)")
     sys.exit(0)
 
 argv = sys.argv[1:]
 plan = json.loads(Path(os.environ["FAKE_CLI_PLAN"]).read_text(encoding="utf-8"))
 cwd = Path.cwd()
+if plan.get("signed_out"):
+    plan["script"] = [
+        {"fail": "Not logged in · Please run /login", "error": "authentication_failed"}
+    ]
 # "CWD" in the script: the folder it was started in, which a test cannot always know; and
 # "PLUGIN_DIR" its --plugin-dir.
 plugged = argv[argv.index("--plugin-dir") + 1] if "--plugin-dir" in argv else "no-plugin"
@@ -305,7 +313,8 @@ def listen() -> None:
     lines.put(None)
 
 
-threading.Thread(target=listen, daemon=True).start()
+listening = threading.Thread(target=listen, daemon=True)
+listening.start()
 
 
 def next_line() -> dict:
@@ -722,7 +731,21 @@ for number, action in enumerate(actions()):
     elif "emit" in action:
         emit(action["emit"])  # any other line of its stream, as given
     elif "fail" in action:
-        emit({"type": "result", "is_error": True, "result": action["fail"]})
+        if "error" in action:
+            emit(
+                {
+                    "type": "assistant",
+                    "error": action["error"],
+                    "message": {
+                        "id": "msg_synthetic",
+                        "model": "<synthetic>",
+                        "content": [{"type": "text", "text": action["fail"]}],
+                    },
+                    "parent_tool_use_id": None,
+                }
+            )
+        emit({"type": "result", "subtype": "success", "is_error": True, "result": action["fail"]})
+        listening.join()
         sys.exit(1)
 
 

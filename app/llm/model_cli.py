@@ -418,13 +418,31 @@ def codex_skills_off(env: dict[str, str]) -> list[str]:
 RESULT_TEXT = ("other", None)
 
 # Claude Code's own word for why a message failed: the Agent SDK's assistant `error`
-# (documented 24 Oct 2026, not measured). A field the model does not write, unlike its text.
-_OWN_ERRORS = {"billing_error": ("credits_exhausted", None), "rate_limit": ("rate_limited", None)}
+# (documented 24 Oct 2026; "authentication_failed" measured on 2.1.356, never signed in, 22 Dec
+# 2026). A field the model does not write, unlike its text.
+_OWN_ERRORS = {
+    "billing_error": ("credits_exhausted", None),
+    "rate_limit": ("rate_limited", None),
+    "authentication_failed": ("signed_out", None),
+}
 
 
 def own_error(event: dict) -> tuple[str, None] | None:
     """What an assistant event's own `error` says a failure is; None for any other."""
     return _OWN_ERRORS.get(event.get("error")) if event.get("type") == "assistant" else None  # pyrefly: ignore[bad-argument-type]  # (a None key finds none)
+
+
+def error_words(event: dict) -> str | None:
+    """What an assistant event with an `error` of the CLI's says: the CLI's words, no answer of the
+    model's ("Not logged in · Please run /login", measured). None for any other."""
+    if event.get("type") != "assistant" or not event.get("error"):
+        return None
+    blocks = _dict(event.get("message")).get("content") or []
+    return "\n\n".join(
+        str(b["text"])
+        for b in blocks
+        if isinstance(b, dict) and b.get("type") == "text" and b.get("text")
+    )
 
 
 def classed(limited: tuple | None, own: tuple | None) -> tuple | None:
