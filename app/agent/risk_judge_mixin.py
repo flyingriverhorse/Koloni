@@ -840,7 +840,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
             or found[1] is not None
             or os.path.normcase(os.path.realpath(root)) != os.path.normcase(os.path.realpath(top))
         ):
-            return NOT_READ_TOOL_PUSH if tool and read is None else NOT_READ_PUSH
+            other = tool and read is None and ":" in command  # (`<branch>:<its upstream's name>`)
+            return NOT_READ_TOOL_PUSH if other else NOT_READ_PUSH
         start = (
             copy.push_at if copy is not None else (self._git_at.get(ctx.run_id) or {}).get("push")
         )

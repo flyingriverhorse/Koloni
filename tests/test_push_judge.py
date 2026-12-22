@@ -1012,12 +1012,9 @@ def test_the_commits_listed_are_those_the_remote_pushed_to_lacks(pushed):
     git(pushed, "remote", "add", "upstream", str(upstream))
     tip = git(pushed, "rev-parse", "HEAD")
     assert push_judge.subjects_here(pushed, tip, "origin") == []
-    # (nothing of upstream known here: it may send the branch's whole history - its card)
-    seen: dict = {}
-    why = push_judge.refused_special(
-        pushed, special(f"git push upstream {BRANCH}"), at_start(pushed), [], seen, False
-    )
-    assert why == push_judge.NOT_KNOWN.format(remote="upstream"), why
+    # (nothing of upstream known here: the question lists all it may send - tests/test_push_first)
+    everything = git(pushed, "log", "--format=%s").splitlines()
+    assert push_judge.subjects_here(pushed, tip, "upstream") == everything
     git(pushed, "push", "-q", "upstream", "main")
     assert push_judge.subjects_here(pushed, tip, "upstream") == ["more", "login"]
 

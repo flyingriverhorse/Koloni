@@ -564,7 +564,9 @@ def test_a_branch_of_digits_is_asked_by_its_head_never_as_a_number(make_client, 
 def test_a_branch_name_gh_is_not_given_is_refused_before_gh(make_client, wait_run, gh, repo):  # noqa: F811
     subprocess.run(["git", "switch", "-q", "-c", "feat(x)"], cwd=repo, check=True)
     _model, told, _snap = waited(make_client, wait_run, repo, {})
-    assert told == f"error: {ci_checks.ODD_BRANCH}"
+    assert told.startswith(
+        "error: the project's branch has a name gh is not given (it holds U+0028"
+    )
     assert not calls(gh.log, "pr") and not calls(gh.log, "run")
 
 

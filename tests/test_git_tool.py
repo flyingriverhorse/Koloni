@@ -16,12 +16,12 @@ from app import git
 from app.agent import risk_judge_mixin
 from app.agent.git_tool_mixin import (
     IN_A_COPY,
-    NOT_PLAIN,
     WENT_WRONG,
     _secret_in_push,
 )
 from app.agent.judge_mixin import NO_JUDGE
 from app.db.models import Command
+from app.judge import push_ask
 from app.judge.risk_judge import NOT_RUN
 from app.shell.command_facts import WEB_OFF
 from tests.test_background_spawn import tool_result
@@ -428,7 +428,7 @@ def test_a_secret_a_merge_brought_in_by_itself_is_found_in_what_a_push_would_sen
 
 
 @pytest.mark.judge
-def test_a_first_push_to_the_remote_for_pushes_is_read_and_held_till_it_is_fetched(
+def test_a_first_push_to_the_remote_for_pushes_is_read_and_asked(
     make_client,
     wait_run,
     repo,  # noqa: F811
@@ -448,10 +448,10 @@ def test_a_first_push_to_the_remote_for_pushes_is_read_and_held_till_it_is_fetch
     assert (to["remote"], to["to"], to["publish"]) == ("fork", "main", False)
     assert _secret_in_push(repo, to) == []
     client, model, cid, run_id = setup(make_client, repo, acts({"action": "push"}))
-    # (a remote this repository holds no ref of is refused before the question, saying why)
+    # (asked as any push is - tests/test_push_first -: here no judge looks)
     ran = refused_push(client, cid, run_id, wait_run)
     assert ran["command"] == "git push fork main"
-    assert ran["judged"]["why"].startswith("what fork holds is not known here"), ran
+    assert NO_JUDGE in ran["judged"]["why"], ran
     assert "main" not in run(fork, "branch", "--list")
     (repo / ".env").write_text("TOKEN=made-up\n")
     subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
@@ -470,7 +470,7 @@ def test_a_branch_named_like_an_option_is_not_pushed_by_the_tool(
     run(repo, "symbolic-ref", "HEAD", "refs/heads/--dry-run")
     client, model, cid, run_id = setup(make_client, repo, acts({"action": "push", "publish": True}))
     wait_run(client, cid, run_id)
-    assert NOT_PLAIN in told(model, 1)
+    assert push_ask.NO_SUCH_NAME in told(model, 1)
     assert commands(client) == []
 
 
@@ -717,8 +717,8 @@ def test_a_branch_that_is_no_plain_name_or_is_not_there_is_not_switched_to(
     )
     wait_run(client, cid, run_id)
     assert "reads as a remote's branch or a full ref" in told(model, 5)
-    assert "name: the branch's plain name" in told(model, 1)
-    assert "name: the branch's plain name" in told(model, 2)
+    assert push_ask.NO_SUCH_NAME in told(model, 1)
+    assert push_ask.NO_SUCH_NAME in told(model, 2)
     assert "not-there is not a branch of the project" in told(model, 3)
     assert "there is a branch main already" in told(model, 4)
     assert run(repo, "branch", "--show-current") == "main"

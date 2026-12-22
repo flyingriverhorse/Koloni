@@ -462,7 +462,8 @@ What no level and no word of yours opens for the tool:
   publish it. Published at Full auto, KOLONİ's own git sends the commit looked at, and git sets no
   upstream for a commit: KOLONİ sets it once the push went, as `git push -u` would, and tells the
   Orchestrator "KOLONİ set feature/x to track origin/feature/x, as -u asks." (before, none was set, and a model said it was). A push sends nothing where the branch, its commits or its target changed meanwhile, and
-  a branch or remote whose name is not a plain name is yours to push.
+  a branch whose name could be taken for another, or a remote whose name is not plain ASCII, is yours to push
+  ([which names](permissions.md#two-keys-for-a-push)).
 - In work done in a copy of the project (a To-do task's, say) the tool
   does nothing to your repository: "git is not available in a turn that works in a copy …".
 - A pull request is opened only of a branch that is on the remote as it stands here: the push is its
