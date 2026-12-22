@@ -10,7 +10,7 @@ from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_push_judge import BRANCH, SECRET, bare, commit, git, pushed  # noqa: F401
-from tests.test_push_leave import asked_of, day, measured  # noqa: F401
+from tests.test_push_leave import asked_of, day, measured, row_of  # noqa: F401
 from tests.test_take_in_scenarios import needs_git
 
 pytestmark = [needs_git, pytest.mark.judge, pytest.mark.no_po]
@@ -84,24 +84,32 @@ def test_a_secrets_name_the_old_origin_held_is_shown_before_a_new_empty_one_gets
     assert [".env" in one for one in asked] == [False, True], (ran["judged"], len(asked))
 
 
-def test_all_a_new_empty_origin_gets_is_shown_before_it_goes(measured, wait_run, pushed):  # noqa: F811
+@pytest.mark.parametrize("force", [False, True])
+def test_all_a_new_empty_origin_gets_is_shown_before_it_goes(measured, wait_run, pushed, force):  # noqa: F811
     # (by the old origin's refs the push is one commit; the new one holds nothing: it gets them all)
     (pushed / ".github" / "workflows").mkdir(parents=True)
     commit(pushed, ".github/workflows/ci.yml", "on: push\n", "the workflow")
     git(pushed, "push", "-q", "origin", BRANCH)
+    if force:  # (the old origin's branch holds a commit this push does not)
+        git(pushed, "commit", "-q", "--amend", "-m", "the workflow, reworded")
     commit(pushed, "more.py", "x = 1\n", "more")
     new = bare(pushed.parent / "new.git")
     git(pushed, "remote", "set-url", "origin", str(new))
+    line, words, named = "git push", "Push it.", []
+    if force:
+        line, words, named = f"git push -f origin {BRANCH}", "Force push it.", ["force"]
     client, _lead, judged, _executor = measured(
-        [cmd("git push"), text("x")], [day("yes", "Push it.")] * 2, []
+        [cmd(line), text("x")], [day("yes", words, named=named)] * 2, []
     )
-    _, cid, run_id = go(client, pushed, "Push it.")
+    pid, cid, run_id = go(client, pushed, words)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "exited", ran
     assert git(new, "rev-parse", BRANCH) == git(pushed, "rev-parse", "HEAD")
     first, second = asked_of(judged)[1]
-    assert ".github/workflows" not in first and "the workflow" not in first
     assert ".github/workflows/ci.yml" in second
+    assert (".github/workflows" in first, "it drops 1 commit" in first) == (force, force), first
+    row = row_of(client, pid, ran["id"]).what
+    assert "it drops" not in second and "dropped" not in row, (second, row)
     for subject in git(pushed, "log", "--format=%s").splitlines():
         assert subject in second, second
 

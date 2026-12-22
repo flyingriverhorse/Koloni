@@ -931,6 +931,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         sent = ("branch", "tip", "force", "main", "remote", "address", "to", "tag", "delete")
         if any(again.get(one) != pushed.get(one) for one in (*sent, "sends", "drops", "open")):
             return self._push_refused(MOVED_PUSH, push=pushed)
+        if again.get("empty"):  # (a force push drops nothing there, whatever the old address held)
+            again["drops"] = None
         # (the secrets it sends as origin itself says what it holds - this repository's refs of it
         # are files any script may write: one it was not shown is asked again, shown it; the s3a
         # fix round, the sibling's finding (b)) - and so are commits it was not shown where the

@@ -686,11 +686,11 @@ OTHER_LETTER = (
 )
 MIXED_WORD = "a word in it mixes {scripts} letters, which can look alike"
 READS_AS_MAIN = "it reads as {name}, but is not that branch"
-# The Latin, Greek and Cyrillic letters drawn as main's and master's (`casefold`ed; ΜΑΙΝ, маѕтег), a
-# dot set on an i taken off.
+# The Latin, Greek and Cyrillic letters drawn as main's and master's (`casefold`ed, accents that
+# stand as characters of their own taken off; ΜΑΙΝ, маѕтег).
 # shortcut: these three scripts alone (a Hangul or Chinese stroke for the i is let by: docs, known
 # limits); more where one is met.
-_AS_MAIN = str.maketrans("ıɩɪɑᴀɴᴍꜱᴛᴇʀμαινмаіпѕтег", "iiiaanmstermainmainster", "\u0307")
+_AS_MAIN = str.maketrans("ıɩɪɑᴀɴᴍꜱᴛᴇʀμαινмаіпѕтег", "iiiaanmstermainmainster")
 # An accent on a letter, of the letter's own script (Yoruba "ẹ́", which has no composed form).
 _ACCENTS = re.compile("(?<=.)[\u0300-\u034e\u0350-\u0362]")
 
@@ -738,8 +738,8 @@ def name_why(name: str) -> str:
             return _odd_why(odd)
         if len(scripts) > 1 and not _TOGETHER.issuperset(scripts):
             return MIXED_WORD.format(scripts=" and ".join(sorted(one.title() for one in scripts)))
-    folded = name.casefold()
-    if folded not in PROTECTED and (reads := folded.translate(_AS_MAIN)) in PROTECTED:
+    folded = _ACCENTS.sub("", name.casefold())
+    if name.casefold() not in PROTECTED and (reads := folded.translate(_AS_MAIN)) in PROTECTED:
         return READS_AS_MAIN.format(name=reads)
     return ""
 

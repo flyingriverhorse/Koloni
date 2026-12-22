@@ -61,6 +61,8 @@ REFUSED = [
     ("\u03bfrigin", "a word in it mixes Greek and Latin letters"),
     ("ma\u0131n", "it reads as main, but is not that branch"),
     ("mai\u0307n", "it reads as main, but is not that branch"),
+    ("main\u0358", "it reads as main, but is not that branch"),
+    ("m\u0335a\u0131n", "it reads as main, but is not that branch"),
     ("\u039c\u0391\u0399\u039d", "it reads as main, but is not that branch"),  # (all Greek)
     ("\u043c\u0430\u0455\u0442\u0435\u0433", "it reads as master, but"),  # (all Cyrillic)
     ("M\u0251in", "it reads as main, but is not that branch"),

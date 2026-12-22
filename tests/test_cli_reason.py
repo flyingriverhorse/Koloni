@@ -13,10 +13,10 @@ def test_a_short_one_is_shown_whole_on_one_line():
 
 def test_a_secret_koloni_knows_is_masked_before_the_cut(monkeypatch):
     monkeypatch.setattr(raw, "_source", lambda: ["made-up-secret-value"])
+    monkeypatch.setattr(raw, "_secrets", [])
     monkeypatch.setattr(raw, "_read_at", 0.0)
     said = _reason("x" * (ERROR_CHARS - 10) + " made-up-secret-value was refused")
     assert "made-up" not in said and "***" in said, said
-    raw.read_again()
 
 
 def test_an_error_of_many_lines_is_shown_from_its_start(agy_app, wait_run, project_dir):

@@ -176,8 +176,7 @@ def unshown_of(push: dict, asked: Asked) -> dict:
     if push.get("empty"):
         sends = push.get("sends") or push["tip"]
         if more or asked.count not in (None, count_here(Path(push["root"]), sends, None)):
-            # (nor does a force push drop there what the old address held)
-            return {"secrets": more or list(asked.secrets), "commits": None, "drops": None}
+            return {"secrets": more or list(asked.secrets), "commits": None}
     return {"secrets": more} if more else {}
 
 
