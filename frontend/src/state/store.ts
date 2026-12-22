@@ -450,8 +450,6 @@ export interface AppStore extends CategoryActions, MemoryActions {
     shown?: Record<string, (string | null)[]>,
     said?: BranchSaid,
   ): Promise<void>
-  /** Let a path outside the project a CLI's own tool asked for be opened once, for its folder, or not. Throws ApiError. */
-  decideRole(toolCallId: string, decision: 'approve' | 'reject', scope?: 'once' | 'folder'): Promise<void>
   /** The open chat's extra folders, as they are to be (slice 86b). Throws ApiError with why not. */
   setChatFolders(lists: { also_in: string[]; read_in: string[] }): Promise<void>
   /** The part of the folder's map the open chat's agents work in (K-buyuk-proje); null: all of it. Throws ApiError with why not. */
@@ -1744,10 +1742,6 @@ export const useApp = create<AppStore>()((set, get) => {
     async decideMerge(mergeId, decision, shown, said) {
       await api.post(`/merges/${mergeId}/${decision}`, decision === 'approve' ? { shown, ...said } : undefined)
       // (What comes of it - the files taken, the merge's commit - arrives as events.)
-    },
-
-    async decideRole(toolCallId, decision, scope) {
-      await api.post(`/tool-calls/${toolCallId}/${decision}`, scope && { scope })
     },
 
     async setChatFolders(lists) {

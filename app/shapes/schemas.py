@@ -640,11 +640,6 @@ class ToolCallOut(Out):
     ended_at: datetime | None
 
 
-class ToolCallDecision(BaseModel):
-    # For a path outside the project: this call only, or its whole folder from here on.
-    scope: Literal["once", "folder"] = "once"
-
-
 class SecretIn(BaseModel):
     """The value of an ask_secret card, or null for no."""
 
@@ -1862,7 +1857,7 @@ class QuestionOut(Out):
     tool_call_id: str | None  # (None: a card of the turn's own - its model is slow)
     question: str
     options: list[str]
-    # KOLONİ's own question, not the agent's: leave for a tool; its options are the only answers.
+    # KOLONİ's own question, not the agent's: leave for a tool (an older chat's, `Question.leave`).
     leave: bool
     # "went_on": the Orchestrator's own question, unanswered in Settings' minutes - it went on.
     status: Literal[

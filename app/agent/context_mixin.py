@@ -15,7 +15,7 @@ from sqlalchemy import Row, and_, literal_column, or_, select
 from sqlalchemy.orm import Session
 
 from app import memory as kept
-from app.agent.cards import _answer, _hands_back, _unasked, folders_of
+from app.agent.cards import _answer, _hands_back, folders_of
 from app.agent.ctx import Ctx, announce_memory
 from app.agent.summary import (
     _compacted,
@@ -435,11 +435,6 @@ READ_PROMPT = (
     "You may also read in these folders outside the project: {folders}. Give a path there "
     "in full (absolute). A change there is put to KOLONİ's judge every time where it is switched "
     "on, as a command that runs there or names the folder by its full path is."
-)
-# To a CLI that writes with its own tools without asking KOLONİ (agy, Copilot).
-READ_NOT_GIVEN = (
-    "The folders the user opened to read only ({folders}) are not given to you: you change "
-    "files with your own tools without KOLONİ asking first, so they stay closed to you."
 )
 # To a CLI with tools of its own: folders it is not given (`_native_work`).
 HELD_NOT_GIVEN = (
@@ -1354,7 +1349,7 @@ class ContextMixin:
     ) -> str:
         """`system` with its other folders said: those it works in, may only read, and a message
         named (not in a listed one to read: the list wins). A CLI with tools of its own is not given
-        one that holds a place never opened; one changing files unasked is told of none to read."""
+        one that holds a place never opened."""
         conversation = session.get_one(Conversation, ctx.cid)
         also = folders_of(project, conversation, "write")
         read = [f for f in folders_of(project, conversation, "read") if f not in also]
@@ -1370,8 +1365,7 @@ class ContextMixin:
         if held:
             system += "\n\n" + HELD_NOT_GIVEN.format(folders=", ".join(held))
         if read:
-            said = READ_NOT_GIVEN if _unasked(ctx.model) else look
-            system += "\n\n" + said.format(folders=", ".join(read))
+            system += "\n\n" + look.format(folders=", ".join(read))
         return system + (f"\n\n{NAMED_FOLDERS.format(folders=', '.join(named))}" if named else "")
 
     def _history_team(

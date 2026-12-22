@@ -3011,6 +3011,7 @@ button.turn-name:hover {
   color: var(--warn);
 }
 
+.composer-level-name,
 .composer-level-plan {
   min-width: 0;
   overflow: hidden;

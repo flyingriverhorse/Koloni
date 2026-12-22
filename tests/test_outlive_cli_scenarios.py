@@ -537,12 +537,10 @@ def typed(client, cid, words):
     )
 
 
-@pytest.mark.parametrize("level", ["full_auto"])
 def test_a_woken_answers_own_mcp_servers_tool_goes_as_in_your_own_answer(
     claude_app,  # noqa: F811
     project_dir,
     tmp_path,
-    level,
 ):
     """With the user's own Claude Code setup its own MCP servers load. A woken answer's tool of one
     was refused at once ("Not run: ... nobody is here"); since 14 Dec 2026 (the owner: "as in my own
@@ -553,11 +551,6 @@ def test_a_woken_answers_own_mcp_servers_tool_goes_as_in_your_own_answer(
     client, cid, _run_id, gate, rescript = native_chat(
         claude_app, project_dir, tmp_path, own_setup=True
     )
-    if level != "full_auto":
-        lowered = client.patch(
-            f"/api/conversations/{cid}", json={"permission_mode": level}, headers=OWN_PAGE
-        )
-        assert lowered.status_code == 200, lowered.text
     seen = []
     for answer in ("woken", "typed"):
         rescript([pr, {"say": "Done."}])
@@ -579,49 +572,25 @@ def test_a_woken_answers_own_mcp_servers_tool_goes_as_in_your_own_answer(
     assert seen[0] == seen[1] == (None, False), seen
 
 
-def answer_leave(client, cid, word="Allow"):
-    """`word` (Allow) on the card that asks leave for a tool, once it is there; the card."""
-    snap = until(
-        client,
-        cid,
-        lambda s: any(q["leave"] and q["status"] == "pending" for q in s["questions"]),
-        timeout=30,
-    )
-    (card,) = [q for q in snap["questions"] if q["leave"] and q["status"] == "pending"]
-    answered = client.post(
-        f"/api/questions/{card['id']}/answer", json={"answer": word}, headers=OWN_PAGE
-    )
-    assert answered.status_code == 200, answered.text
-    return card
-
-
 WEB = {
     "WebFetch": {"url": "https://example.com/csv"},
     "WebSearch": {"query": "csv export python"},
 }
 
 
-@pytest.mark.parametrize("level", ["full_auto"])
 @pytest.mark.parametrize("tool", sorted(WEB))
 def test_a_woken_answers_own_web_tool_goes_as_in_your_own_answer(
     claude_app,  # noqa: F811
     project_dir,
     tmp_path,
     tool,
-    level,
 ):
     """Claude Code's own built-in tools are not held in a woken answer: one goes the way it goes in
-    an answer the user typed for, at the same level - allowed at Full auto, its card at Auto edit
-    (a web request's card is waited on in a woken answer too) - and no row says it waits."""
+    an answer the user typed for, and no card asks about it."""
     call = {"tool": tool, "input": WEB[tool], "result": "<html>"}
     client, cid, _run_id, gate, rescript = native_chat(
         claude_app, project_dir, tmp_path, own_setup=True
     )
-    if level != "full_auto":
-        lowered = client.patch(
-            f"/api/conversations/{cid}", json={"permission_mode": level}, headers=OWN_PAGE
-        )
-        assert lowered.status_code == 200, lowered.text
     seen = []
     for answer in ("woken", "typed"):
         rescript([call, {"say": "Done."}])
@@ -633,14 +602,14 @@ def test_a_woken_answers_own_web_tool_goes_as_in_your_own_answer(
                 json={"content": "look it up"},
                 headers=OWN_PAGE,
             )
-        card = answer_leave(client, cid) if level != "full_auto" else None
         if answer == "woken":
             woken_one(client, cid, 30)
         else:
             settled(client, cid, 30)
         (said,) = hooked(claude_app)
-        seen.append((said, card is not None and tool in card["question"]))
-    assert seen[0] == seen[1] == (None, level != "full_auto"), seen
+        snap = client.get(f"/api/conversations/{cid}").json()
+        seen.append((said, any(q["leave"] for q in snap["questions"])))
+    assert seen[0] == seen[1] == (None, False), seen
 
 
 def test_an_orchestrators_web_tools_and_the_users_own_mcp_tools_go_at_full_auto(

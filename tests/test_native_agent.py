@@ -97,29 +97,29 @@ def start(client, project_dir, provider, mode="full_auto", content="fix the gree
 
 
 def test_what_codex_does_with_its_own_tools_is_recorded_as_its_own(
-    native_app, wait_run, project_dir
+    native_app, wait_run, project_dir, tmp_path
 ):
     client, provider, default = native_app(
         [
             {"say": "I will fix it."},
             {"write": "hello.py", "content": "print('hello')\n"},
-            {"pause": 0.3},
             {"run": "python hello.py", "output": "hello\n", "exit": 0},
-            {"pause": 0.3},
+            {"say": "It runs."},
+            {"wait_for": str(tmp_path / "go")},
             {"write": "notes/new.txt", "content": "done\n"},
-            {"pause": 0.3},
             {"say": "Fixed and checked."},
         ]
     )
     cid, run_id = start(client, project_dir, provider)
+    # (Written before KOLONİ's look at the first, the second file is that look's, its step a row more.)
+    until(client, cid, lambda s: any(m["content"] == "It runs." for m in s["messages"]), 30)
+    (tmp_path / "go").touch()
     snap = wait_run(client, cid, run_id)
 
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # (Not an old chat's Checked row, in the turn's foot: none is written since 0.2.1.)
-    assert [
-        m["content"] for m in snap["messages"][1:] if m["content"] and m["role"] != "checked"
-    ] == [
+    assert [m["content"] for m in snap["messages"][1:] if m["content"]] == [
         "I will fix it.",
+        "It runs.",
         "Fixed and checked.",
         "In the project: hello.py and notes/new.txt: +2 −1 in all.",
     ]  # (B-205: KOLONİ's line)

@@ -4,7 +4,6 @@ cards (`_cant_card`).
 """
 
 import contextlib
-import fnmatch
 import re
 import tempfile
 from collections.abc import Collection
@@ -90,15 +89,6 @@ def _shared(copy: copies.Copy, target: Path) -> bool:
     return False
 
 
-def _glob_could_take(glob: object, rel: str) -> bool:
-    """Whether a search held to `glob` (Claude Code's Grep takes ripgrep's) could open the
-    file at `rel`, by its name or its path: any file, without a glob or with one KOLONİ does
-    not read here (braces, `**`, a `!` that leaves files out)."""
-    if not isinstance(glob, str) or not glob or re.search(r"[{!]|\*\*", glob):
-        return True
-    return fnmatch.fnmatch(rel.rsplit("/", 1)[-1], glob) or fnmatch.fnmatch(rel, glob)
-
-
 def _places(root: str, paths: list[str]) -> list[str]:
     """Paths of a project as they are compared (`claims.place`); what is no path inside
     it is left out."""
@@ -129,14 +119,6 @@ def _unasked_note(ctx: Ctx) -> str:
     return UNASKED_BY_CLI.format(who=getattr(ctx.model, "label", "the CLI"))
 
 
-def _unasked(model: object) -> bool:
-    """Whether an agent on this model works with tools of its own that neither ask KOLONİ
-    first nor only read: what `team.cannot_pick` holds to the tools."""
-    return bool(getattr(model, "native", False)) and not (
-        getattr(model, "asks", False) or getattr(model, "reads", False)
-    )
-
-
 def _hands_back(ctx: Ctx) -> bool:
     """Whether an agent told the findings hands its report back in REPORT_SCHEMA.
     shortcut: Claude Code's only - agy's flag was measured with --output-format json, not the
@@ -147,12 +129,9 @@ def _hands_back(ctx: Ctx) -> bool:
 
 def _needs_its_tools(model: object, tools: Collection[str]) -> bool:
     """Whether an agent on this model must be allowed to write files and run commands: a
-    CLI at work with tools of its own that neither asks first nor only reads, or one that
-    asks but looks at files only by running commands (`looks_by_running`) - unless it is
+    CLI that looks at files only by running commands (`looks_by_running`) - unless it is
     started read-only for these tools (Codex then reads with KOLONİ's tools)."""
-    return _unasked(model) or (
-        getattr(model, "looks_by_running", False) and not reads_only(model, tools)
-    )
+    return getattr(model, "looks_by_running", False) and not reads_only(model, tools)
 
 
 def sandbox_denied(

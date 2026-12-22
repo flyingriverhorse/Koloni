@@ -720,8 +720,8 @@ class CodexNativeClient(CliStepClient):
     @property
     def own_check(self) -> bool:
         """Whether its own check decides on its tools: no judge and no card of KOLONİ's
-        (`AgentRunner._approve`). Codex's here, not that of the CLIs built on this class."""
-        return self.command == "codex" and self.native
+        (`AgentRunner._approve`). Each CLI's run Native; not as a session, nor agy reading only."""
+        return self.native and not self.reads
 
     @property
     def resumes(self) -> bool:
@@ -1932,7 +1932,7 @@ class CodexNativeClient(CliStepClient):
         if unasked is not None:
             raise OwnStop(
                 f"{self.label} {await self._version()} could not be asked before it "
-                f"acts ({unasked}); run it as a step instead"
+                f"acts ({unasked}); run it as a session instead"
             )
         if usage is None:
             reason = _brief(self._hide(complaint.decode("utf-8", errors="replace")))
@@ -2621,8 +2621,6 @@ class ClaudeNativeClient(CodexNativeClient):
     command = "claude"
     label = "Claude Code"
     asks = True
-    # Its own check decides on its tools: no judge and no card of KOLONİ's (`AgentRunner._approve`).
-    own_check = True
     # No sandbox holds its Bash's writes to the copy it works in - a
     # command can write into the project by a path it does not name (`_native_work_watch`).
     commands_held = False
@@ -4149,7 +4147,6 @@ class CopilotNativeClient(CodexNativeClient):
     command = "copilot"
     label = "GitHub Copilot CLI"
     asks = True
-    own_check = True  # (`app.llm.copilot_own`)
     looks_by_running = False  # it has a view tool of its own
     session_cap = COPILOT_SESSION_CAP
     own_copy = True  # (real CLI, 13 Dec 2026: works there; its apply_patch out declined)

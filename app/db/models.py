@@ -1043,8 +1043,8 @@ class UserPreferences(Base):
 
 
 class Question(Base):
-    """Something an agent asked the user in the middle of its work - or that KOLONİ asked
-    them for it: leave for a tool it cannot show as a change or a command (`leave`)."""
+    """Something an agent asked the user in the middle of its work - or, in a chat from before
+    0.2.1, that KOLONİ asked them for it (`leave`)."""
 
     __tablename__ = "questions"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -1054,8 +1054,8 @@ class Question(Base):
     tool_call_id: Mapped[str | None] = mapped_column(ForeignKey("tool_calls.id"))
     question: Mapped[str] = mapped_column(Text)
     options: Mapped[list] = mapped_column(JSON)  # choices offered; empty for a free answer
-    # KOLONİ's own question, not the agent's: may this tool run? Its options are all there
-    # is to say - any answer but the yes among them is a no.
+    # KOLONİ's own question, not the agent's: may this tool run? (None is asked since 0.2.1; an
+    # older chat's are still shown so.)
     leave: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # "pending" | "answered" | "cancelled" | "interrupted" | "superseded" (answered, but
     # the work it asked about changed since: asked again)

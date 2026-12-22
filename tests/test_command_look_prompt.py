@@ -30,7 +30,7 @@ def test_no_block_of_koloni_s_can_be_laid_by_an_agent():
 
 def test_the_facts_block_is_bounded():
     line = "rm -rf " + " ".join(f"../{'x' * 300}{at}" for at in range(50))
-    facts = [*line_facts(line), *[("cli", "y" * 5000)] * 10]
+    facts = [*line_facts(line), *[("skill", "y" * 5000)] * 10]
     asked = risk_judge.prompt(
         SAID, {"command": line[:4000], "where": ".", "by": "Orchestrator", "facts": facts}, [], None
     )
@@ -54,7 +54,7 @@ def test_the_facts_on_a_record_are_masked_and_cut():
     was = raw._source
     raw.use(lambda: [secret])
     try:
-        (kept,) = _facts_of([("cli", f"its reason: {secret} " + "x" * 5000)])["facts"]
+        (kept,) = _facts_of([("skill", f"its reason: {secret} " + "x" * 5000)])["facts"]
     finally:
         raw.use(was)
     assert secret not in kept and len(kept) <= risk_judge.FACT_CHARS

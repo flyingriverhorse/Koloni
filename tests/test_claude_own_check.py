@@ -329,6 +329,8 @@ def test_an_address_or_a_command_its_other_tools_are_handed_meets_kolonis_limits
         ({"url": "https://example.com/", "n": 8790}, ("", [])),
         ({"url": "http://localhost:5173/"}, ("", [])),
         ({"prompt": f"open {page} and echo x > .koloni/rules.md"}, ("", [])),
+        ({"query": page}, ("", [])),  # (words to search for: they open nothing)
+        ({"query": {"url": page}}, ("", [page])),
     ):
         assert approvals_mixin._reached(given, 8790) == found, given
     # (its Monitor's: every address, those in a text too)

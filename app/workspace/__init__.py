@@ -1202,11 +1202,6 @@ SECRET_NAMES = re.compile(
     r"|cli-homes",
     re.DOTALL,  # (`.` takes a line break too: `x\nsrc.pem` - a POSIX name may hold one - is a key)
 )
-# Why reading one in the project waits on the user's word, every time.
-SECRET_CARD = (
-    "This is a secret file (keys, passwords): reading it sends what it holds to the "
-    "model's provider."
-)
 # A file named as any other but for the folder it is in.
 SECRET_PAIRS = ([".git", "config"], [".kube", "config"], [".docker", "config.json"])
 

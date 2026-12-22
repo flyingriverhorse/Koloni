@@ -132,14 +132,14 @@ export function voiceSaid(now: Pick<VoiceSettings, 'autoRead' | 'mode' | 'langua
   return `Auto-read is ${now.autoRead ? 'on' : 'off'}; it reads ${reads}. Dictation listens for ${now.language}; reading aloud is ${voice}. Kept in this browser.`
 }
 
-/** Settings › Your data: what KOLONİ's data takes on this machine, once counted, and the places no agent opens. */
+/** Settings › Your data: what KOLONİ's data takes on this machine, once counted, and the places its own file tools never open. */
 export function dataSaid(storage: Storage | null, never: number | null) {
   const sizes = storage ? [storage.db_mb, storage.backups_mb, storage.copies_mb, storage.logs_mb] : []
   const counted = sizes.every(size => size !== null)
   const total = sizes.reduce<number>((sum, size) => sum + (size ?? 0), 0)
   return [
     storage && counted && `KOLONİ’s data takes ${amount(total)} MB on this machine.`,
-    never !== null && `${times(never, 'place')} no agent opens, in any project.`,
+    never !== null && `${times(never, 'place')} KOLONİ’s own file tools never open at Full auto, in any project.`,
   ]
     .filter(Boolean)
     .join(' ')

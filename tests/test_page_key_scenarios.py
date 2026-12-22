@@ -44,7 +44,7 @@ def bare(settings_env):
 WRITES_AND_READS = [
     ("post", "/api/commands/nope/approve"),
     ("post", "/api/agents/nope/approve"),
-    ("post", "/api/tool-calls/nope/approve"),
+    ("post", "/api/tool-calls/nope/secret"),
     ("patch", "/api/conversations/nope"),
     ("get", "/api/projects"),
     ("get", "/api/conversations/nope/events"),
@@ -86,7 +86,7 @@ def test_the_key_opens_the_api(bare):
     [
         ("post", "/api/commands/nope/approve"),
         ("post", "/api/agents/nope/approve"),
-        ("post", "/api/tool-calls/nope/approve"),
+        ("post", "/api/tool-calls/nope/secret"),
         ("post", "/api/file-changes/nope/approve"),
         ("post", "/api/file-changes/nope/revert"),
         ("post", "/api/discussions/nope/posts"),
@@ -97,7 +97,6 @@ def test_the_key_opens_the_api(bare):
         ("post", "/api/roles/nope/reset"),
         ("post", "/api/commands/nope/reject"),
         ("post", "/api/agents/nope/reject"),
-        ("post", "/api/tool-calls/nope/reject"),
         ("post", "/api/file-changes/nope/reject"),
         ("delete", "/api/allowed-commands/nope"),
         ("post", "/api/conversations/nope/attachments/project"),

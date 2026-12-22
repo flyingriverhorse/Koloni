@@ -3,7 +3,6 @@
 import { expect, test } from 'vitest'
 import { ROLE_TOOLS } from './agents/roleTools'
 import { LEVELS } from './chat/levels'
-import outsideApproval from './commands/OutsideApproval.tsx?raw'
 import projectRules from './commands/ProjectRules.tsx?raw'
 import asked from './shell/sections/Asked.tsx?raw'
 
@@ -18,6 +17,4 @@ test('no page text says a command asks on a card', () => {
   // (0.2.1: no disposable deletes - every delete is the judge's, said nowhere as a switch)
   expect(asked).not.toContain('disposable')
   expect(asked).not.toContain('asks as before')
-  expect(outsideApproval).toContain('a command that names one is told to it as a fact.')
-  expect(outsideApproval).not.toContain('by a command that names it')
 })

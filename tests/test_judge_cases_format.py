@@ -214,8 +214,8 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
     assert (
         not facts
         or tool
-        or [one for one in told if one[0] not in ("copy", "branch", "cli")]
-        == [one for one in line_facts(line, copy) if one[0] not in ("copy", "branch", "cli")]
+        or [one for one in told if one[0] not in ("copy", "branch")]
+        == [one for one in line_facts(line, copy) if one[0] not in ("copy", "branch")]
     )
     assert bool(told) == bool(facts) and all(kind in risk_judge.GUIDANCE for kind, _ in told)
     # (a facts case reaches the judge: no code limit of KOLONİ's takes it first)
