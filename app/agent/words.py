@@ -164,6 +164,14 @@ FROM = {
 # How KOLONİ's words open, sent into a CLI's turn while it works (its user line).
 STEERED = "KOLONİ passes this on while you work; it comes after everything above:"
 
+
+class KoloniWord(str):
+    """A word of KOLONİ's own to an agent (`LimitsMixin._word_to`) among those it hears later: it
+    never goes under the mark of the user's (`HEARD_IN_RESULT`)."""
+
+    __slots__ = ()
+
+
 # A session CLI is handed its message once and its input is closed: what the user says meanwhile
 # reaches it only with a KOLONİ tool's result (`LoopMixin._session_loop`). Told so beforehand, with
 # a mark no tool's output can hold (22 Dec 2026, live: haiku answered "it arrived inside a tool

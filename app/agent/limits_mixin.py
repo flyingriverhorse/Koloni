@@ -15,7 +15,7 @@ from sqlalchemy import false, func, select
 
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _Slow
-from app.agent.words import AGENT_TERMINAL, MINUTE, STOPPED_BY
+from app.agent.words import AGENT_TERMINAL, MINUTE, STOPPED_BY, KoloniWord
 from app.api.usage import month_spend
 from app.db.models import (
     Agent,
@@ -342,7 +342,7 @@ class LimitsMixin:
         shortcut: a native CLI that calls no KOLONİ tool again hears it only on a run again."""
         self._nudge(ctx, words)
         if getattr(ctx.model, "session", False) or getattr(ctx.model, "native", False):
-            self._heard_later.setdefault(ctx.agent_id, []).append(words)
+            self._heard_later.setdefault(ctx.agent_id, []).append(KoloniWord(words))
 
     def _arm_todo_deadline(self: "AgentRunner", run_id: str) -> None:
         """Start the clocks of a turn on a task's words: nobody may watch it, so the turn ends

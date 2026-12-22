@@ -278,6 +278,8 @@ def test_following_a_command_it_was_let_run_is_no_way_past_kolonis_hook(
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    rows = [(t["name"], t["status"]) for t in snap["tool_calls"]]  # (on record all the same)
+    assert rows[-1] == (f"copilot__{tool}", "succeeded"), rows
 
 
 @pytest.mark.parametrize(

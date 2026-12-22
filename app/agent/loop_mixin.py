@@ -25,7 +25,13 @@ from app.agent.context_mixin import _koloni_compacts, _older
 from app.agent.ctx import FLUSH_SECONDS, TERMINAL, Ctx, _Transcript, joined, sent_effort
 from app.agent.questions_mixin import USER_TOLD
 from app.agent.summary import _size, compact_at
-from app.agent.words import AGENT_TERMINAL, HEARD_IN_RESULT, NATIVE_NEEDS_A_FOLDER, STEERED
+from app.agent.words import (
+    AGENT_TERMINAL,
+    HEARD_IN_RESULT,
+    NATIVE_NEEDS_A_FOLDER,
+    STEERED,
+    KoloniWord,
+)
 from app.db.models import (
     Agent,
     Conversation,
@@ -942,8 +948,11 @@ class LoopMixin:
             notes = (
                 self._deliver(ctx)
                 + self._no_longer_given(ctx)
-                # (marked: its instructions say what the mark means, `_told_how_heard`)
-                + [f"[KOLONİ {mark}] {one}" for one in self._heard_later.pop(ctx.agent_id, [])]
+                # (the user's marked: its instructions say what the mark means, `_told_how_heard`)
+                + [
+                    one if isinstance(one, KoloniWord) else f"[KOLONİ {mark}] {one}"
+                    for one in self._heard_later.pop(ctx.agent_id, [])
+                ]
                 + [f"[KOLONİ {mark}] {one}" for one in self._word_on_result(ctx)]  # (G54)
             )
             # Told near its limit to report, each wording once (`_near_a_limit`). Its tokens are
