@@ -146,7 +146,8 @@ NOT_WATCHED: dict[tuple[str, str], tuple[str, ...]] = {
         # (`codex_own`: at Full auto it asks KOLONİ nothing. At Full access and read-only it asks
         # at "untrusted": 0.172.0 before reads of readme.txt and .env, measured 27 Nov 2026.)
         # shortcut: said also for a role that may not run commands (`_no_shell`) - the safe side.
-        "at Full auto, every step of its own: Codex's own sandbox and review look at it, KOLONİ "
+        "at Full auto, every step of its own: left to Codex's own sandbox and review (on Windows "
+        "its commands reach the internet unreviewed), KOLONİ "
         "only after it ran - its limits (KOLONİ's own data and code, web tools switched off) are "
         "told to Codex, not enforced, and the planted key is not looked for",
         "at Full access and where it only reads, commands its own allow rules cover, and plain "

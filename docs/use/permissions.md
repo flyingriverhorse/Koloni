@@ -95,7 +95,7 @@ before they do it. **Full access holds for an answer you start; an answer that w
   work on its card, what only your click takes in included ([Sub-agents](#sub-agents)).
 
 **Nothing here is a sandbox.** At either level a command runs on this machine as you. At Full auto a second model
-reads it first; at Full access nothing does. The limits above are kept by reading what agents run, not by a
+reads it first (not a native Codex's: [its own check](#codexs-own-check)); at Full access nothing does. The limits above are kept by reading what agents run, not by a
 wall: a command that takes a folder that holds KOLONİ's runtime folder whole (`cp -r ~ backup`) takes its data
 with it, and at Full access nothing stops it ([known limits](../reference/known-limits.md#commands)).
 
@@ -314,6 +314,10 @@ its own review decide on them - KOLONİ's judge does not look at them, and no ca
     its keys, and your key folders. **At Full access KOLONİ sees more of it than at Full auto**: Codex asks before its
     commands and patches, and what reaches a limit is refused. A command an allow rule of Codex's own covers, or a plain
     read it counts as safe, may run without asking.
+
+    **On Windows the sandbox does not close the network**: at Full auto a command of Codex's can reach the internet with
+    no review by anyone, web access switched off or not (measured with Codex 0.179.0 on one machine; not on Linux, macOS,
+    other versions or Codex's other Windows sandbox).
 
 The level is the one the answer goes at: an answer that wakes by itself in a Full access chat, a To-do task's, or any
 while KOLONİ runs as administrator starts Codex on its own review. Where Full access ends while it works (its answer is

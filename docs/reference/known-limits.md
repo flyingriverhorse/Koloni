@@ -92,8 +92,10 @@ messages.
 - Codex run **Native** is on [its own sandbox and review](../use/permissions.md#codexs-own-check): at Full auto KOLONİ is
   asked nothing before it acts. So nothing of KOLONİ's holds there: its limits are told to Codex, the planted test key
   is not looked for, a file another agent is changing is not kept from it, and web tools switched off on the Tools page
-  switch off Codex's own search, not a command that reaches the internet with its review's yes. Codex's sandbox is no wall
-  either: on Windows a write outside the project got past it in 1 of 6 tries (Codex 0.179.0), and a step its review let
+  switch off Codex's own search, not a command that reaches the internet: Codex is only told. On Windows its sandbox does
+  not close the network, so such a command runs with no review at all (`http` and `https`; Codex 0.179.0, one machine; not
+  measured on Linux, macOS, other versions or Codex's other Windows sandbox). Codex's sandbox is no wall
+  for writes either: on Windows a write outside the project got past it in 1 of 6 tries (Codex 0.179.0), and a step its review let
   out of it did not always get out. Not measured yet: a step its review refuses (none was seen refused), its review on a
   model server of your own or another account (KOLONİ looks at what Codex says it started in, and stops where it is not
   that), and in a thread it goes on in (asked for again, and looked at, each time).
