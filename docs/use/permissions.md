@@ -346,6 +346,9 @@ and tells it to say what is left. What it does not ask about (above) may still r
   `config.toml` that says otherwise - the turn stops before it acts: "Codex could not be started on its own sandbox and
   review here: on the Models page open this provider, Connection, set "How it runs" to "One session per agent, with KOLONİ's tools" and save (KOLONİ's judge looks then); or use Full access in this chat", and why.
 
+At Full auto its sandbox also keeps `.git` closed, so its own `git commit` fails: it is told to leave a sub-agent's
+changes for KOLONİ to commit, and the Orchestrator to commit with KOLONİ's git tool.
+
 A Codex run as a session uses KOLONİ's tools: Full auto's judge looks, as for any other model.
 
 ## GitHub Copilot run Native: its own check { #copilots-own-check }

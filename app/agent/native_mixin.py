@@ -297,6 +297,24 @@ class NativeMixin:
                 watch.roles[name] = (shown_name(role.name), held)
         return given
 
+    def _codex_limits(
+        self: "AgentRunner",
+        ctx: Ctx,
+        copy: "copies.Copy | None",
+        offered: list[dict],
+        off: frozenset[str],
+    ) -> str:
+        """What a Codex on its own check is told of KOLONİ's limits: at Full auto nothing of it is
+        asked of KOLONİ before it acts. There, too, who commits (`codex_own.NO_COMMIT_*`)."""
+        web_off = bool(off & {"web_search", "http_request"})  # (as `web_off_reason`)
+        said = codex_own.limits(self.settings.runtime_root, self.settings.port, web_off)
+        if not self._full_access(ctx):  # (there it has no sandbox)
+            if copy is not None and copy.branch:
+                return f"{codex_own.NO_COMMIT_ON_BRANCH}\n\n{said}"
+            if copy is None and any(one["function"]["name"] == "git" for one in offered):
+                return f"{codex_own.NO_COMMIT_IN_PROJECT}\n\n{said}"
+        return said
+
     async def _native_work(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo, hold: "_Hold"
     ) -> tuple[str, str | None]:
@@ -398,10 +416,8 @@ class NativeMixin:
                 told, instructions=told.instructions + self._told_of_copy(ctx, owner, reads)
             )
         if ctx.own_check and getattr(ctx.model, "command", "") == "codex" and not ro:
-            # At Full auto nothing of it is asked of KOLONİ before it acts: its limits are told.
-            web_off = bool(off & {"web_search", "http_request"})  # (as `web_off_reason`)
-            limits = codex_own.limits(self.settings.runtime_root, self.settings.port, web_off)
-            told = replace(told, instructions=f"{told.instructions}\n\n{limits}")
+            said = self._codex_limits(ctx, copy, offered, off)
+            told = replace(told, instructions=f"{told.instructions}\n\n{said}")
         transcript = _Transcript(self, ctx, held=False)
         self._native_work_notes(ctx, transcript, who, collaborates)
         view, watch = await self._native_work_watch(ctx, root, copy, transcript, hold)
