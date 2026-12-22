@@ -129,6 +129,10 @@ file edits are refused, and so are your own commands unless your role runs comma
 they run where nothing can be written). Read files with the koloni server's read_file,
 list_dir and search, and write a file only with its write_file or edit_file, where your role
 has them. A refused command of your own is no reason to stop: read with those tools."""
+# ...and where that role runs commands (22 Dec 2026, live: a Reviewer said it could run no test).
+READ_ONLY_RUNS = """Your role runs commands: run the project's tests, and any command that only
+looks, with your own shell. What fails there because it may write nothing says nothing about the
+code: say so in your report."""
 
 # Called for everything Codex does with tools of its own: the event's phase
 # ("started" or "completed") and the item as Codex reported it.
@@ -1103,6 +1107,8 @@ class CodexNativeClient(CliStepClient):
             )
             document = {"instructions": instructions, "conversation": conversation(messages)}
             rules = f"{self.rules}\n\n{READ_ONLY_RULES}" if "read_only" in withheld else self.rules
+            if "read_only" in withheld and "run" not in withheld:
+                rules += f" {READ_ONLY_RUNS}"
             prompt = f"{rules}\n\n{WHERE.format(root=root)}\n\n" + json.dumps(
                 document, ensure_ascii=False
             )
@@ -3620,7 +3626,10 @@ COPILOT_WRITES = ("edit", "create")
 # Its file tool on models other than Claude (measured on 1.0.105, 20 Nov 2026: mai-code-2-flash,
 # gpt-6-luna): its arguments are the patch's text, and it asks one write with a fileEdit a file.
 COPILOT_PATCH = "apply_patch"
-# Its tools that only read or end a shell it started: KOLONİ's limits keep nothing of them.
+# Its tools that only read, list or end a shell it started - a command asked about as it started:
+# KOLONİ's limits keep nothing of them, and one that ran unasked is no way past its hook (22 Dec
+# 2026, live: it moved its command to the background for the user's word sent now, and read it).
+# (Not write_powershell, which types into one: that is a step of its own, asked about.)
 COPILOT_FOLLOWS = ("read_powershell", "stop_powershell", "list_powershell")
 # What KOLONİ puts before each PowerShell command (`_hook_answer`): it starts in the
 # project whatever Copilot's own shell does. Measured on 1.0.105: modifiedArgs is what runs, and
@@ -3634,9 +3643,9 @@ ROOT_PREFIX = (
     "-PassThru -ErrorAction Ignore)) {{ exit 1 }}; "
 )
 COPILOT_RUNS = ("powershell", "bash", "shell")
-# Its tool that only says what it is about to do: not one that ran unasked.
+# ...and its tool that only says what it is about to do: none of these ran unasked.
 # shortcut: by its name as remembered, not measured; add any other that never acts.
-COPILOT_QUIET = ("report_intent",)
+COPILOT_QUIET = ("report_intent", *COPILOT_FOLLOWS)
 # The line Copilot ends a shell tool's output with; nothing before it is the exit code.
 EXIT_CODE = re.compile(r"<shellId: \d+ completed with exit code (-?\d+)>\s*$")
 # ... and a shell id said without it: the command is still at work (not failed).
@@ -4956,7 +4965,7 @@ class CopilotNativeClient(CodexNativeClient):
         ends a shell it started. Any other stays a hook's request: declined, on record."""
         name, args = request.get("toolName"), request.get("toolArgs")
         call = str(request.get("toolCallId") or "")
-        if name in COPILOT_QUIET or name in COPILOT_FOLLOWS:
+        if name in COPILOT_QUIET:
             return None
         given = _dict(args)
         command = given.get("command")

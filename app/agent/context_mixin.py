@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app import memory as kept
 from app.agent.cards import _answer, _hands_back, folders_of
 from app.agent.ctx import Ctx, announce_memory
+from app.agent.observe_mixin import read_it_all
 from app.agent.summary import (
     _compacted,
     _in_words,
@@ -1841,7 +1842,7 @@ class ContextMixin:
                         and call.status == "succeeded"
                         and call.result
                         and call.run_id != ctx.run_id
-                        else call.result
+                        else read_it_all(call.result)
                     )
                     or (STILL_RUNNING if call.status in ("pending", "running") else UNFINISHED),
                 }

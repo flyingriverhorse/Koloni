@@ -74,6 +74,17 @@ CHANGED_UNDER_YOU = (
 )
 
 OBSERVED_RESULT_CHARS = 4000
+# KOLONİ's word on an answer kept cut (`_kept`), as any reader of the record is told it - and as the
+# agent that read it is, in its own conversation (`read_it_all`: haiku took "the agent" for another,
+# and its whole reading for half of one, 4 of 4 live, 22 Dec 2026).
+KEPT_CUT = (
+    f"\n[KOLONİ kept only the first {OBSERVED_RESULT_CHARS:,} characters here; the agent was given "
+    "all of it then]"
+)
+KEPT_CUT_YOURS = (
+    f"\n[KOLONİ kept only the first {OBSERVED_RESULT_CHARS:,} characters of this in its record. "
+    "You were given all of it when you read it: your answer then was made from the whole.]"
+)
 MAX_CHANGES_PER_LOOK = 200
 
 
@@ -83,10 +94,14 @@ def _kept(said: str) -> str:
     the CLI's whole reading of a file for one cut off there."""
     if len(said) <= OBSERVED_RESULT_CHARS:
         return said
-    return (
-        f"{said[:OBSERVED_RESULT_CHARS]}\n[KOLONİ kept only the first {OBSERVED_RESULT_CHARS:,} "
-        "characters here; the agent was given all of it then]"
-    )
+    return said[:OBSERVED_RESULT_CHARS] + KEPT_CUT
+
+
+def read_it_all(result: str | None) -> str | None:
+    """A call's result as the agent that made the call reads it again (`_kept`'s note)."""
+    if result and result.endswith(KEPT_CUT):
+        return result.removesuffix(KEPT_CUT) + KEPT_CUT_YOURS
+    return result
 
 
 def _within(target: Path, root: Path) -> str | None:

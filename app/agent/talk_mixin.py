@@ -79,7 +79,10 @@ WHERE = {
 
 # A message of the agent it works for, into a CLI's turn (a user line): not the user's.
 AGENT_STEERED = "{message}\n\n(An agent's words, passed on by KOLONİ - not the user's.)"
-NO_REPLY = "It does not reply unless it messages you; go on with your own work."
+NO_REPLY = (
+    "It does not reply unless it messages you; go on with your own work. Its report comes to you "
+    "by itself when it is done: asking it how far it is stops it and leaves its work half done."
+)
 SENT_WHILE_IT_WORKS = (
     "sent while it works: written to {name} as it works - not yet known that it took it; "
     "you are told once it is. " + NO_REPLY

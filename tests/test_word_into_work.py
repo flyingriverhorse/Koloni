@@ -4,6 +4,7 @@ reads it may do. Stand-in CLIs and models only. Run with take_in on."""
 
 import asyncio
 import json
+import re
 import threading
 from dataclasses import replace
 
@@ -26,6 +27,12 @@ from tests.turn_helpers import until as until_true
 
 # (G53: what the step that read the user's word was refused with, until the rule went)
 REFUSED = "not while you answer the user"
+
+
+def mark_of(session_app):  # noqa: F811
+    """This run's own mark, as the CLI's instructions say it (`words.HEARD_IN_RESULT`)."""
+    (mark,) = set(re.findall(r"\[KOLONİ [0-9a-f]{8}\]", session_app.record()["stdin"]))
+    return mark
 
 
 def results(snap, name):
@@ -51,7 +58,8 @@ def test_a_word_a_session_cli_takes_none_of_rides_on_its_next_koloni_result(
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (listed,) = [r["content"][0]["text"] for r in session_app.record()["results"]]
-    assert WORD in listed, listed
+    # (G150: marked, as its instructions told it before - haiku took it for a tool's own words)
+    assert listed.endswith(f"\n\n{mark_of(session_app)} {forged(WORD)}"), listed
     words = [m["content"] for m in snap["messages"] if m["role"] == "assistant"]
     assert words[-1] == "done" and "a run more" not in words, words
     assert client.app.state.runner._unheard.get(run_id) is None
@@ -89,7 +97,9 @@ def test_the_riders_words_in_a_file_are_marked_and_the_real_rider_on_its_result_
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (read,) = [r["content"][0]["text"] for r in session_app.record()["results"]]
     assert read.startswith(injection.NOTE) and read.count(injection.NOTE) == 1, read
-    assert read.endswith(forged(WORD)), read  # (the real one, after the file's text: unmarked)
+    # (the real one after the file's text, not noted; its mark is on it alone: the file's has none)
+    assert read.endswith(f"{mark_of(session_app)} {forged(WORD)}"), read
+    assert read.count(mark_of(session_app)) == 1, read
     assert [(w["rule"], w["where"]) for w in snap["warnings"]] == [
         ("fake_turn_marker", "a file it read")
     ]

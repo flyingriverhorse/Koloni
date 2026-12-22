@@ -594,7 +594,10 @@ def tool(
     began = {"toolCallId": call, "toolName": name, "arguments": arguments, **start}
     if action.get("start") not in ("after", "none", "hooked"):
         event("tool.execution_start", began)
-    decision, ran, why = pre_tool(call, name, arguments)
+    # ("no_hook": it asked nobody of this one)
+    decision, ran, why = (
+        (None, arguments, "") if action.get("no_hook") else pre_tool(call, name, arguments)
+    )
     if action.get("start") == "hooked":
         event("tool.execution_start", began)
     refused = "The user rejected this tool call."
