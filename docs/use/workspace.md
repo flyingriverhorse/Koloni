@@ -332,7 +332,7 @@ but for invisible signs and a secret KOLONİ masks; left to it, KOLONİ titles t
 it goes in: the Orchestrator judges by the agent's report and runs the project's tests itself once it is in. Where the branch does not merge cleanly, `take_in` says so and what to do: the
 Orchestrator tells the agent to go on, KOLONİ merges your branch into the agent's branch first, the agent
 puts the files that clash together, and its next card merges. Told to go on, an agent goes on in its own worktree,
-nothing in it touched - its card is withdrawn until it is done.
+nothing in it touched where its branch still merges cleanly - KOLONİ looks again then, so a clash that came with another agent's work is brought in too - and its card is withdrawn until it is done.
 
 Where origin is on GitHub the branch waits on the same card, with **Open pull request** beside **Merge**.
 A pull request leaves your machine: your click opens one - or the Orchestrator's `take_in`, where your own words ask for it ([one key](permissions.md#two-keys-for-a-push)) - with every question 0.1.13's card asks first

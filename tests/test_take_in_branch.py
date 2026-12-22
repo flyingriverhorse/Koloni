@@ -1097,6 +1097,51 @@ def test_a_conflict_goes_back_to_its_agent_which_brings_its_branch_up_to_date(
     assert branches(project_dir) == "" and worktrees(project_dir) == 1
 
 
+@pytest.mark.parametrize("later", [False, True], ids=["same turn", "later turn"])
+@pytest.mark.parametrize("clashes", [True, False])
+def test_an_agent_called_back_before_any_take_in_of_its_own_is_brought_up_to_date(
+    make_client, wait_run, project_dir, clashes, later
+):
+    """Seen live (22 Dec 2026): the first piece taken in, the second's agent told to bring its branch
+    up to date with no take_in of it before - its card was from before the first went in and said
+    no clash, so nothing was brought into its copy and it was left to do git itself. Looked at
+    afresh; where nothing clashes its branch is left as it is."""
+    spawn2 = {"role": "Coder", "task": "more", "on_branch": "more", "background": False}
+    opened = step(call("spawn_agent", spawn2, "s2"))
+    up = step(call("message_agent", {"to": "Coder 2", "message": "bring it up to date"}, "m"))
+    then = [take(id="t"), up, take(agent="Coder 2", id="t2"), text("in")]
+    lead = [opened, text("both wait")] if later else [opened, *then]
+    client, _pid, cid, run_id = branched(make_client, project_dir, lead)
+    model = model_of(client)
+    old, new = ("two", "TWO-other") if clashes else ("six", "SIX-other")
+    both = LINES.replace("two", "TWO-both")
+    settled = [step(call("write_file", {"path": "lines.txt", "content": both}, "w"))]
+    model.by_agent["Coder 2"] = [
+        step(edit(old, new)),
+        text("done"),
+        step(call("read_file", {"path": "lines.txt"}, "r")),
+        *(settled if clashes else []),
+        text("up to date"),
+    ]
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    if later:
+        assert [m["branch"]["conflicts"] for m in snap["merges"]] == [[], []]
+        model.by_agent["Lead"] += then
+        snap = again(client, cid, "take both in", wait_run)
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    assert result_of(model, "t").startswith("MERGED "), result_of(model, "t")
+    read = result_of(model, "r", "Coder 2")
+    said = [str(m.get("content")) for m in model.calls_of["Coder 2"][-1]]
+    told = any("now hold git's conflict marks" in one and "lines.txt" in one for one in said)
+    assert told is clashes and ("<<<<<<<" in read) is clashes, read
+    assert clashes or "TWO-agent" not in read  # (nothing was merged into its copy)
+    assert result_of(model, "t2").startswith("MERGED "), result_of(model, "t2")
+    assert (line(project_dir), line(project_dir, 5)) == (
+        ("TWO-both", "six") if clashes else ("TWO-agent", "SIX-other")
+    )
+    assert branches(project_dir) == "" and worktrees(project_dir) == 1
+
+
 # --- the fourth review of the plain copies' slice ----------------------------------------------
 
 

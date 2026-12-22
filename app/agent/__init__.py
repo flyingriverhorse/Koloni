@@ -1770,7 +1770,7 @@ class AgentRunner(
         its kept cards - waiting, being decided, or turned down - are taken out of what it
         has seen, and told to it (`_told_of_copy`)."""
         copy, kept_id = self._kept_live.pop(owner, (None, None))
-        payload = update = None
+        payload, card = None, {}
         with self._factory() as session:
             kept = list(
                 session.scalars(
@@ -1796,7 +1796,7 @@ class AgentRunner(
             ):
                 copies.relink(copy)
                 # Withdrawn, not turned down: no files, so no card and no "not applied".
-                update = (mine.branch or {}).get("conflicts") and mine.branch["into"]
+                card = mine.branch or {}
                 mine.status, mine.files, mine.kept_in = "discarded", [], None
                 mine.check, mine.decided_at = None, now()
                 session.commit()
@@ -1808,7 +1808,7 @@ class AgentRunner(
         if payload is not None and copy is not None:
             known = self._ctxs[owner]
             self.bus.emit(known.cid, known.run_id, "merge.updated", payload)
-            self._bring_up(owner, copy, update)  # (its branch's clash: brought up to date)
+            self._bring_up(owner, copy, card)  # (its branch's clash: brought up to date)
             return copy
         if paths:
             folder = self._ctxs[owner].folder
