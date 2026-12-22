@@ -5,7 +5,7 @@ import { dayAndTime } from '../agents/failure'
 import type { Limits, Provider } from '../api/types'
 import { readingOf } from '../models/cards'
 import { ModelsPage } from '../models/ModelsPage'
-import { limitsLine } from './limitsText'
+import { limitsLine, stepsDown } from './limitsText'
 import { PlanLimits } from './PlanLimits'
 import { PlanUse } from './PlanUse'
 
@@ -108,8 +108,8 @@ test('Copilot’s chat requests and premium are said apart; premium of none is n
   ])
   expect(readingOf(copilot, { limits: both })).toEqual({
     share: 1,
-    value: '100%',
-    label: 'left of chat requests',
+    value: '200',
+    label: 'of 200 chat requests left',
     more: 'Premium requests: none on your plan',
   })
   expect(limitsLine(both)).toBe('0% of chat requests used (200 of 200 left) · premium requests: none on your plan')
@@ -117,6 +117,29 @@ test('Copilot’s chat requests and premium are said apart; premium of none is n
   const reset = '2026-12-01T00:00:00Z'
   const later = reading([{ ...both.windows[0], used_percent: 10, remaining: 180, resets_at: reset }])
   expect(limitsLine(later)).toBe(`10% of chat requests used (180 of 200 left), resets ${dayAndTime(reset)}`)
+})
+
+test('Copilot’s AI credits are said in number on its card’s face, with their reset, the bar kept; a step down reads them', () => {
+  // As `/api/providers/{id}/limits` answers an account billed by tokens (22 Dec 2026).
+  const resets_at = '2027-01-01T12:00:00Z'
+  const [credits] = reading([
+    { name: 'AI credits', minutes: null, used_percent: 6.8, resets_at, stale: false, limit: 1500, remaining: 1398 },
+  ]).windows
+  expect(readingOf(copilot, { limits: reading([credits]) })).toEqual({
+    share: 0.93,
+    value: '1,398',
+    label: 'of 1,500 AI credits left · resets 1 Jan',
+    more: undefined,
+  })
+  expect(stepsDown(credits)).toBe(true)
+  expect(limitsLine(reading([credits]))).toBe(
+    `6.8% of AI credits used (1,398 of 1,500 left), resets ${dayAndTime(resets_at)}`,
+  )
+  // How many are left not said: its share, as before.
+  expect(readingOf(copilot, { limits: reading([{ ...credits, remaining: null }]) })).toMatchObject({
+    value: '93%',
+    label: 'left of AI credits',
+  })
 })
 
 test('their cards and Usage’s Check now read them afresh: neither costs a turn', async () => {

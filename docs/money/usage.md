@@ -140,7 +140,7 @@ tab on the Models page. See [Limits](../models/limits.md).
 ## Plan meters
 
 For Claude Code, Codex, agy and Copilot, the top bar shows how much of the plan is used, from what each
-CLI last reported. Copilot's chat requests and premium requests show apart
+CLI last reported. Copilot's chat requests and its premium requests or AI credits show apart
 ([Copilot on your GitHub account](../models/copilot.md#plan-limits)). Near the limit (90%), KOLONİ tells you. A plan
 used up that your account's credits carry on says "on credits" beside its meter, how many are left on hover; its
 row of **Plan limits** says the number ("on credits: 15,476.37 left"). On the Usage page, **Plan limits** shows the
