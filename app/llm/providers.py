@@ -187,8 +187,9 @@ def start_level(provider: Provider | None) -> str | None:
 
 
 def check_options(kind: str, options: dict | None, has_server: bool) -> dict | None:
-    """`_kind_options`, and every kind's "level" (`start_level`): "full_access" kept, Full auto
-    - the default - not. ValueError says what is wrong (Full access while KOLONİ runs elevated)."""
+    """`_kind_options`, and every kind's "level" (`start_level`): kept as the user
+    chose it, Full auto too (none: Settings' says). ValueError says what is wrong (Full access while
+    KOLONİ runs elevated)."""
     told = dict(options or {})
     level = told.pop("level", None)
     if level not in (None, "full_auto", FULL_ACCESS):
@@ -196,7 +197,7 @@ def check_options(kind: str, options: dict | None, has_server: bool) -> dict | N
     if level == FULL_ACCESS and levels.elevated():
         raise ValueError(ELEVATED)
     checked = _kind_options(kind, told or None, has_server)
-    return {**(checked or {}), "level": level} if level == FULL_ACCESS else checked
+    return {**(checked or {}), "level": level} if level else checked
 
 
 def _kind_options(kind: str, options: dict | None, has_server: bool) -> dict | None:

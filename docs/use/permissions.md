@@ -115,8 +115,8 @@ own work all go at Full auto, judged and with the push question. While KOLONİ r
 administrator (Windows) or root (Linux, macOS) Full access is not offered - the menu, Settings and the provider's row
 say why - and a chat already at it is judged as at Full auto: start KOLONİ as your own user.
 
-**A provider's own level.** On the Models page each provider has **A chat on its models starts at** (Full auto, the
-default, or Full access - with the same one-time confirm). It is read once: a chat you open from the page on that
+**A provider's own level.** On the Models page each provider has **A chat on its models starts at** (Full auto, or
+Full access with the same one-time confirm; none picked: as Settings says). It is read once: a chat you open from the page on that
 provider's model starts at it, over Settings' **A new chat starts with**. After that the chat's own menu is the only
 switch; changing the chat's model does not change its level, and agents on other providers in that chat follow the
 chat's level.
