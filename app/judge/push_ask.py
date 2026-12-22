@@ -669,7 +669,10 @@ SENDS_SECRETS = "it sends {files}, which {goes} only where their words name {it}
 CAN_SAY = 'the user can say "{say}"'
 CAN_NAME = "the user can ask for it in their own words, naming each of those files they mean"
 TAKE_OUT = ", or have {it} taken out of what is pushed instead"
-UNSHOWN = " and {more} more not shown here (git log --name-only of these commits lists them)"
+UNSHOWN = (
+    "{shown} and {more} more not shown here ({like}; git log --name-only of the commits to push "
+    "lists them)"
+)
 MOST_SAID = 3  # (the files a ready sentence names; past them the user names those they mean)
 # The file names a ready sentence may hold, by these well-known names alone: any other is its
 # author's text, which could write the very sentence the user is told to say (a file named
@@ -688,8 +691,9 @@ def _files(push: dict) -> str:
     shown = ", ".join(_json(_clean(one, PATH_CHARS)) for one in names[:MOST_FILES])
     like = "named like a secret" if len(names) == 1 else "named like secrets"
     more = len(names) - MOST_FILES
-    rest = UNSHOWN.format(more=more) if more > 0 else ""
-    return f"{shown}{rest} ({like})" if names else ""
+    if more > 0:
+        return UNSHOWN.format(shown=shown, more=more, like=like)
+    return f"{shown} ({like})" if names else ""
 
 
 def _say(push: dict) -> str:
@@ -987,11 +991,11 @@ def _clean(text: object, most: int = PATH_CHARS * 2) -> str:
 
 def _one_not_pushed(one: dict, why: str, way: bool = False) -> str:
     """One refused push as `NOT_PUSHED` lists it: what, where, and why in a few words."""
-    to, remote = shown_name(one.get("to")), shown_name(one.get("remote"))
+    to, remote = (shown_name(_clean(one.get(key))) for key in ("to", "remote"))
     what = (
         SOME_PUSH
         if not one
-        else f"a pull request of {to} into {shown_name(one['pr'])}"
+        else f"a pull request of {to} into {shown_name(_clean(one['pr']))}"
         if one.get("pr")
         else f"the tag {to} → {remote}"
         if one.get("tag")
@@ -1164,7 +1168,9 @@ def brought_names(push: dict, clean=None, most: int = 5) -> str:
     """The branches of `push.brought` as a line names them: the first `most`, each cleaned
     (`clean`; `shown_name` where none), how many more after them."""
     _count, names, total = brought(push)
-    shown = ", ".join((clean or shown_name)(one) or "" for one in names[:most])
+    shown = ", ".join(
+        clean(one) or "" if clean else shown_name(_clean(one)) for one in names[:most]
+    )
     return shown + (f" and {total - len(names[:most])} more" if total > len(names[:most]) else "")
 
 

@@ -469,13 +469,16 @@ def test_a_push_of_many_secret_files_names_each_and_gives_no_ready_sentence():
     from app.judge import push_ask
 
     names = [f"key-number-{n}-of-the-server.pem" for n in range(push_ask.MOST_FILES + 3)]
-    unshown = " and 3 more not shown here (git log --name-only of these commits lists them)"
-    for count, more in ((5, ""), (len(names), unshown)):
+    unshown = (
+        " and 3 more not shown here (named like secrets; git log --name-only of the commits to "
+        "push lists them)"
+    )
+    for count, more in ((5, " (named like secrets)"), (len(names), unshown)):
         push = {"branch": "x", "to": "x", "secrets": names[:count]}
         told_it, line = push_ask.not_named(push), line_of(push)
         shown = ", ".join(f'"{one}"' for one in names[: min(count, push_ask.MOST_FILES)])
         for said in (told_it, line):  # (each one named: none only counted, unless past the most)
-            assert f"{shown}{more} (named like secrets)" in said, said
+            assert f"{shown}{more}" in said, said
         assert "naming each of those files they mean" in told_it and "can say" not in told_it
         assert "name there each of those files you mean" in line and "for example" not in line
 
