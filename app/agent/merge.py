@@ -49,6 +49,7 @@ from app.db.models import (
     now,
 )
 from app.judge import masking
+from app.llm.told_changes import edited
 from app.todo import backlog
 from app.toolbox import web
 from app.workspace import (
@@ -98,19 +99,8 @@ def _planned_edit(target: Path, tool: str, given: dict) -> tuple[str | None, str
         return None
     if tool == "Write" and isinstance(given.get("content"), str):
         return before, given["content"]
-    old, new = given.get("old_string"), given.get("new_string")
-    if tool == "Edit" and before is not None and isinstance(old, str) and isinstance(new, str):
-        if not old:
-            return None
-        if old not in before and "\r\n" in before:
-            # Claude Code matches as if the file had plain line ends, and keeps the file's.
-            old, new = (s.replace("\r\n", "\n").replace("\n", "\r\n") for s in (old, new))
-        if old not in before:
-            return None
-        if given.get("replace_all"):
-            return before, before.replace(old, new)
-        return before, before.replace(old, new, 1)
-    return None
+    after = edited(before, given) if tool == "Edit" and before is not None else None
+    return None if after is None else (before, after)
 
 
 def _as_dict(value: object) -> dict:

@@ -364,14 +364,18 @@ Where it cannot be done exactly, nothing of that file is staged and it says why 
   line repeats (a look at such a file took one and a half minutes before);
 - it wrote the file over 50 times since its last commit: too many writes to follow one by one;
 - KOLONİ keeps only digests of a write there, or a write of its deleted it;
-- a write KOLONİ recorded by watching the folder while a CLI Orchestrator worked (what it saw change then can hold
-  your own save too: such lines are never staged as its own);
+- a write KOLONİ recorded by watching the folder while a CLI Orchestrator worked, where it is not exactly what the
+  CLI said it wrote (a command of its changed the file, or you saved it at the same moment: what KOLONİ saw change
+  then can hold your own save too, and such lines are never staged as its own). An edit Claude Code, Codex or
+  Copilot reports with its text, and that alone makes the file what KOLONİ finds, is its own like any other;
 - its line ends in the folder and in git differ where git keeps them as they are (with `core.autocrlf` on, git
   turns them as it stages: that is done the same way - but a file with a CR that has no LF after it git keeps as it
   is, and it is not staged so).
 
-Then the old way stands: a patch of its lines staged with a command (`git apply --cached`, which Full auto's
-judge looks at), or a question to you. Where one call stages one file and refuses another, its answer says which stay
+Then the answer says what is left to do: it looks at the file's diff and, where all of it is its own, stages the
+whole file without `own`; where it is not, it stages a patch of its lines with a command (`git apply --cached`, which
+Full auto's judge looks at), or asks you. A native Codex at Full auto is not told of the patch: its sandbox keeps
+`.git` closed to its own commands. Where one call stages one file and refuses another, its answer says which stay
 staged and that a patch must hold only the refused file - one that also covers a file staged there does not
 apply. A commit of what it staged so is no "staged only in part" one, and KOLONİ's line below says nothing of it.
 
