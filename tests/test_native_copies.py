@@ -129,6 +129,10 @@ def test_a_native_claude_sub_agent_works_in_its_worktree_and_its_changes_wait_fo
         str((project_dir / "node_modules").resolve())
     ]
     assert f'The project folder is "{tree}"' in seen["stdin"]
+    # The project's files are its copy's. Nothing shuts a place outside: "keep every path you read
+    # or write inside it" stopped writes the user had asked for (live, 22 Dec 2026).
+    assert "the project's files are the ones in it: read and write those there" in seen["stdin"]
+    assert "inside it" not in seen["stdin"].split("\n\n{")[0]
     assert "your own branch's worktree" in seen["stdin"]
     assert LINKED_IN in seen["stdin"] and NOT_LINKED_IN not in seen["stdin"]
     # the write in the worktree is no limit of KOLONİ's, nobody having been asked

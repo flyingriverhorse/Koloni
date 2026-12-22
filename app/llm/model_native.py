@@ -85,7 +85,8 @@ log = logging.getLogger(__name__)
 # drive when it could not enter the project folder it was given, without saying so.
 WHERE = (
     'The project folder is "{root}". Your shell should start there; if it starts anywhere '
-    "else, go there first, and keep every path you read or write inside it."
+    "else, go there first. Relative paths are read from it, and the project's files are the ones "
+    "in it: read and write those there, also where another path to the project is named."
 )
 
 NATIVE_RULES = """You are working as an agent inside KOLONİ, a workspace where several agents
@@ -1117,9 +1118,8 @@ class CodexNativeClient(CliStepClient):
             prompt = f"{rules}\n\n{WHERE.format(root=root)}\n\n" + json.dumps(
                 document, ensure_ascii=False
             )
-            # Where it goes on in its session: only what came since its last answer there, with
-            # its rules and instructions as they stand now (they say this run's leave) - the rest
-            # is in its session.
+            # Going on in its session (it holds the rest): only what came since its last answer
+            # there, with its rules and instructions as they stand now (they say this run's leave).
             new = since_its_last_word(messages) if resume else []
             told = (
                 f"{rules}\n\n{RESUMED}\n\n{WHERE.format(root=root)}\n\n"
