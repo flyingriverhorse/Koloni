@@ -117,8 +117,9 @@ one 553,000-token message cost 34.6 AI credits in a measurement), so KOLONİ doe
 it holds **Summarise a long context at (%)** of 100,000 tokens - or of the window set on its role, or with none
 set there of Copilot's own window, where that is smaller: a larger window on the role does not lift the bound - or
 did not say its size, the next answer starts a new
-session sent the chat as KOLONİ keeps it, which KOLONİ summarises - and the agent's record says so. While it works, the agent's details show how full Copilot says its session is; once a
-Native CLI has finished no fill is shown, since its tokens in are its model calls of that answer added up. Every other
+session sent the chat as KOLONİ keeps it, which KOLONİ summarises - and the agent's record says so. How full Copilot, Codex or Claude Code says its context is shows in the top bar and the agent's details, while it
+works and after ([What each CLI says](../money/usage.md#what-each-cli-says)); that figure is of the CLI's own window,
+not of the 100,000 tokens above. Every other
 CLI lead starts each answer anew and is sent the whole chat. KOLONİ compacts that, as it does for an API model, past
 **Summarise a long context at (%)** of the window set on its role, or with none set there, of the window the
 catalogue has for its model (Claude Code's, Codex's and Copilot's models; none for agy's, where only
@@ -263,9 +264,9 @@ the whole chat.
 - **Changes on models other than Claude**: Copilot gives such models (gpt-6-luna, mai-code-2-flash) its
   `apply_patch` tool instead of `create` and `edit`. Run **Native**, each file of a patch is held to KOLONİ's limits as a write of its own, and has a row of its own; one
   file refused, the whole patch is.
-- **Usage**: Copilot's tokens and AI credits (or premium requests) are counted from its usage checkpoint,
-  run as a session as in **Native**. As a session that was measured with `copilot -p` (CLI 1.0.103), not yet
-  seen in a live session. See [Usage and budgets](../money/usage.md#the-usage-page).
+- **Usage**: Copilot's AI credits (or premium requests) are counted from its usage checkpoint, and its tokens from
+  there or, run **Native**, from its model calls where the checkpoint says none. See
+  [What each CLI says](../money/usage.md#what-each-cli-says).
 - **Web**: Copilot has no web search of its own (measured 13 Dec 2026), so it never searches for KOLONİ. It
   reads a page for **Read pages** - after Claude Code and Codex, as each read is one premium request
   ([Reading a page](../tools/built-in.md#reading-a-page)). Run **Native**, it is given KOLONİ's **Search the

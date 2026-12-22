@@ -117,9 +117,9 @@ and where the backup is.
 **Tokens show as "–" or "unknown" for a CLI**
 : KOLONİ counts only what a CLI reports, and estimates none: where it said none (a run stopped before
   it did; Copilot on a model server of your own is not measured) the Usage page shows "–" and the
-  agent's window "unknown". GitHub Copilot CLI reports its
-  tokens and AI credits (or premium requests) run **Native**, and run as a session too - measured
-  with `copilot -p`, not yet seen in a live session ([Set up a CLI](models/setup-cli.md)). A CLI on a plan never has a cost either. To see how much of your plan is
+  agent's window "unknown". [What each CLI says](money/usage.md#what-each-cli-says)
+  lists which numbers each gives. An answer from before 0.2.1 keeps its "–". A CLI on a plan never has a cost of
+  KOLONİ's counting either. To see how much of your plan is
   used, look at the provider's plan meter, which Copilot has on your GitHub account (not on a model
   server of your own). See [Usage and budgets](money/usage.md#plan-meters).
 

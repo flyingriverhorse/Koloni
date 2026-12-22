@@ -175,8 +175,12 @@ messages.
   or runs commands might not run on such a provider until this is measured on a newer Codex. Codex has
   also been seen to answer while one of KOLONİ's tools it called still ran; why is not known. KOLONİ
   waits for that call. See [Codex](../models/setup-cli.md#codex).
-- GitHub Copilot CLI's tokens and AI credits run as a session are counted from its usage checkpoint, as
-  in **Native**; measured with `copilot -p` (CLI 1.0.103), not yet seen in a live session.
+- GitHub Copilot CLI run as a session is counted from its usage checkpoint alone (measured with `copilot -p`, CLI
+  1.0.103). Run **Native**, that checkpoint says no tokens any more (22 Dec 2026) and KOLONİ takes them from its model
+  calls; whether a session's is the same is not measured: its tokens may show as "–" there.
+- What Claude Code says an answer is worth at list prices is its last word of that run. An answer that took a second
+  turn on its own (a word you sent late, a sub-agent of its own in the background) is taken to hold the first's in
+  it: not measured.
 - Copilot's thinking levels on a model server of your own are not measured.
 - A role run inside GitHub Copilot CLI (**Run inside the CLI**) is built on measurements of Copilot
   1.0.114 (27 Nov 2026: the roles it is given, its task tool's arguments, its hooks, requests and
