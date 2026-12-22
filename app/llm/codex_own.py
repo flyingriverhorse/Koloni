@@ -52,13 +52,20 @@ NO_CAGE = Thread(
     f"Codex does not run at Full access here: {own_check.AS_SESSION}; or use Full auto in this "
     "chat",
 )
-# On Windows, asked for "workspace-write" in a home where its sandbox was never set up, Codex
-# answers "readOnly" (0.179.0, 22 Dec 2026).
 WINDOWS = sys.platform == "win32"
+# Windows' own sandbox (MXC), which Codex does not turn on by itself: no set up, no administrator,
+# nothing two sign-in folders share. Where Windows has none, Codex goes on with its older one, and
+# in a folder that was never set up for that answers "readOnly" (0.179.0, 22 Dec 2026).
+# shortcut: not measured on an older Codex that does not know the setting, nor with two accounts at
+# work at once; look at both if one is seen to fail.
+MXC = ("-c", "features.prefer_mxc=true")
 READ_ONLY = 'its sandbox would be "readOnly", not workspace-write'
+# (`home` between PowerShell's single quotes)
 NOT_SET_UP = (
-    "Codex could not be started: its sandbox, which it writes and runs commands in, is not set up "
-    f"in this account's folder. Set it up there once, or {own_check.JUDGED}"
+    "Codex could not be started: it has no sandbox here to write and run commands in. Update "
+    "Windows 11, or set up Codex's older sandbox once for this account, in a PowerShell opened as "
+    "administrator: $env:CODEX_HOME='{home}'; codex sandbox setup --elevated --current-user - or "
+    f"{own_check.JUDGED}"
 )
 # KOLONİ's own tools run with no review of Codex's: measured, else each call waits 2-3 s for one.
 OURS_APPROVED = ("-c", "mcp_servers.koloni.default_tools_approval_mode='approve'")
@@ -73,11 +80,12 @@ def thread_of(own: bool, level: str | None, read_only: bool) -> Thread:
     return NO_CAGE if level == FULL_ACCESS else OWN_REVIEW
 
 
-def not_here(asked: Thread, why: str, own_home: bool) -> str:
-    """What its turn, stopped as its thread is not as asked (`why`), says to do; `own_home`: signed
-    in for KOLONİ alone."""
-    unready = WINDOWS and own_home and asked is OWN_REVIEW and why == READ_ONLY
-    return NOT_SET_UP if unready else asked.not_here
+def not_here(asked: Thread, why: str, home: Path | None) -> str:
+    """What its turn, stopped as its thread is not as asked (`why`), says to do; `home`: its sign-in
+    folder for KOLONİ alone."""
+    if WINDOWS and home and asked is OWN_REVIEW and why == READ_ONLY:
+        return NOT_SET_UP.format(home=str(home).replace("'", "''"))
+    return asked.not_here
 
 
 def not_as_asked(thread: dict, root: Path, also: tuple[str, ...], asked: Thread) -> str | None:
@@ -97,7 +105,7 @@ def not_as_asked(thread: dict, root: Path, also: tuple[str, ...], asked: Thread)
         return f"its sandbox would be {json.dumps(sandbox.get('type'))}, not {asked.sandbox}"
     if asked is NO_CAGE:
         return None
-    # What it says is not what holds: on Windows its sandbox reaches the internet while it says
+    # What it says is not what holds: on Windows its older one reaches the internet while it says
     # networkAccess false (`codex sandbox`, http and https; 0.179.0, 22 Dec 2026).
     if sandbox.get("networkAccess"):
         return "its sandbox would let its commands use the network"
