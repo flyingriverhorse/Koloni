@@ -107,8 +107,13 @@ class Running:
         if init:
             self.said = line.get("permissionMode") == self.mode
         if not self.said and (init or line.get("type") == "control_request"):
-            self.other = NOT_IN_MODE[self.mode]
+            self.other = self._not_in(line.get("permissionMode") if init else None)
         return not self.other
+
+    def _not_in(self, says: object) -> str:
+        """Why it is stopped where it says it works in the mode `says` (None: it names none)."""
+        known = says is None or says in (*NO_WIDER, *WIDER) or self.mode != OWN_CHECK
+        return NOT_IN_MODE[self.mode] if known else NOT_KNOWN.format(mode=says)
 
     async def refuses(
         self, ask: Callable[[dict], Awaitable[dict]], was: str, says: object
@@ -133,5 +138,5 @@ class Running:
             return None
         if self.started != OWN_CHECK:  # (asked for as it was turned on - or after it)
             return (ASK_AGAIN, TURNED_ON) if was != OWN_CHECK else (STILL_UNCHECKED, UNCHECKED)
-        self.other = NOT_IN_MODE[OWN_CHECK] if says in WIDER else NOT_KNOWN.format(mode=says)
+        self.other = self._not_in(says)
         return self.other, self.other

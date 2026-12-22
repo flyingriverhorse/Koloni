@@ -93,6 +93,17 @@ def test_one_that_runs_in_another_mode_is_stopped_before_it_acts(
     assert hello(project_dir) == "print('hi')\n" and claude_app.record()["hooks"] == []
 
 
+def test_one_whose_init_names_a_mode_koloni_does_not_know_says_so():
+    for asked, says, why in (
+        ("auto", "another", own_check.NOT_KNOWN.format(mode="another")),
+        ("auto", "default", own_check.NOT_IN_MODE["auto"]),
+        ("bypassPermissions", "another", own_check.NOT_IN_MODE["bypassPermissions"]),
+    ):
+        running = own_check.Running(["--permission-mode", asked])
+        assert not running.heard({"subtype": "init", "permissionMode": says})
+        assert running.other == why
+
+
 @pytest.mark.parametrize("says", ["bypassPermissions", "acceptEdits", "another"])
 def test_one_whose_hook_names_a_wider_mode_than_its_own_check_is_stopped(
     claude_app,  # noqa: F811
