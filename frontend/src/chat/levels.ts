@@ -2,19 +2,19 @@ import type { AppSettings, Conversation, PermissionMode, Provider } from '../api
 
 /** Each permission level: its name, its short name on the comb's button, what it does in a line, and its comb's cells (0.1.5;
  *  0.2.1: Auto-edit files is gone, Full access above Full auto - its cells are its rank, `firstChat.refreshed`). */
-export const LEVELS: Record<PermissionMode, { name: string; short: string; says: string; cells: 2 | 3 }> = {
+export const LEVELS: Record<PermissionMode, { name: string; short: string; says: string; cells: 1 | 2 }> = {
   full_auto: {
     name: 'Full auto',
     short: 'Full auto',
     // (0.2.1: no command card - the judge's "risky" is refused; the user asks for it again in words.)
     says: 'Changes and commands run; a command the judge finds risky is not run - ask again in your own words to have it run',
-    cells: 2,
+    cells: 1,
   },
   full_access: {
     name: 'Full access',
     short: 'Full access',
     says: 'No judge, no card, no push question in this chat: its agents do what your account can. KOLONİ’s own data and records are still kept from them',
-    cells: 3,
+    cells: 2,
   },
 }
 

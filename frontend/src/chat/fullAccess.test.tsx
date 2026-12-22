@@ -47,12 +47,12 @@ test('Full access is asked once in this browser, with a sentence that promises n
   expect(onMode).toHaveBeenCalledTimes(2)
 })
 
-test('at Full access the button wears it: three cells, its name, the warning; no judge switch under it', async () => {
+test('at Full access the button wears it: two cells, its name, the warning; no judge switch under it', async () => {
   render(<LevelMenu mode="full_access" onMode={vi.fn()} planFirst={false} judge onJudge={vi.fn()} warn />)
   const button = screen.getByRole('button', { name: 'Permission level: Full access' })
   expect(button).toHaveAttribute('data-level', 'full_access')
   expect(button).toHaveTextContent(/^Full access$/)
-  expect(button.querySelectorAll('[data-cell="on"]')).toHaveLength(3)
+  expect(button.querySelectorAll('[data-cell="on"]')).toHaveLength(2)
   expect(button.querySelector('.composer-level-warn')).not.toBeNull()
   const menu = await menuOf()
   expect(within(menu).getByRole('menuitemradio', { name: 'Full access' })).toBeChecked()

@@ -45,7 +45,7 @@ judge finds a command risky** are gone - what the card asked about is now told t
 
 ## Full access { #full-access }
 
-**Full access** is the level above Full auto, picked per chat in its level menu (the third comb cell). It is a
+**Full access** is the level above Full auto, picked per chat in its level menu (both comb cells filled; Full auto fills one). It is a
 Claude Code session that skips its permissions, or Codex's "Full Access": nothing looks at what that chat's agents do
 before they do it. **Full access holds for an answer you start; an answer that wakes by itself works at Full auto.**
 
