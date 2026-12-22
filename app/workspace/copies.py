@@ -15,6 +15,7 @@ running. Deleting is the careful part - a link is removed as a link, and what it
 never walked into."""
 
 import contextlib
+import errno
 import hashlib
 import json
 import logging
@@ -265,6 +266,17 @@ def digest(path: Path, follow: bool = False) -> str | None:
         return "unreadable"
 
 
+def shut(path: Path) -> bool:
+    """Whether a file is there and this account may not open it."""
+    try:
+        with open(path, "rb"):
+            return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
 def _bytes(path: Path) -> bytes | None:
     """What a file holds; None for one that is not there, or cannot be read."""
     try:
@@ -363,12 +375,27 @@ def _held(project: Path, part: str | None, listed: list[str] | None) -> list[str
         return [part, *(entry.name for entry in found if entry.is_file(follow_symlinks=False))]
 
 
+def _opened(top: Path, inside: str, unread: list[str] | None) -> list[os.DirEntry]:
+    """What a folder in `top` holds, by name; nothing of one that may not be opened - its path goes
+    into `unread` - but `top` itself: PermissionError."""
+    try:
+        with os.scandir(top / inside) as found:
+            return sorted(found, key=lambda entry: entry.name)
+    except PermissionError:
+        if not inside:
+            raise
+        if unread is not None:
+            unread.append(inside.rstrip("/"))
+        return []
+
+
 def _scan(
     top: Path,
     avoid: Path | None = None,
     held: list[str] | None = None,
     left: list[str] | None = None,
     stop: bool = False,
+    unread: list[str] | None = None,
 ) -> tuple[list[str], list[str], int]:
     """The files of a folder that belong in a copy, the folders that are linked instead,
     and the files' size - paths inside `top`, with forward slashes. No link is followed;
@@ -377,7 +404,8 @@ def _scan(
     `avoid`: a folder not gone into. `held`: where given (`git.listed`), only the files it
     names and all of a folder it names (a submodule) - a folder none of them is in is not
     gone into; the top name of what is so left out goes into `left`, once. `stop`: TooBig
-    as soon as the files are over `MAX_FILES` or `MAX_BYTES`, the rest not looked at."""
+    as soon as the files are over `MAX_FILES` or `MAX_BYTES`, the rest not looked at. A folder in
+    it that may not be opened (a CLI's sandbox leaves such) is passed by (`_opened`: `unread`)."""
     files: list[str] = []
     links: list[str] = []
     size = 0
@@ -388,9 +416,7 @@ def _scan(
     ours = Workspace(whole)  # (KOLONİ's own checkout or record in it: never copied)
     while todo:
         inside, every = todo.pop()
-        with os.scandir(top / inside) as found:
-            entries = sorted(found, key=lambda entry: entry.name)
-        for entry in entries:
+        for entry in _opened(top, inside, unread):
             name, path = entry.name, Path(entry.path)
             relative = f"{inside}{name}"
             link = _is_link(path)
@@ -497,6 +523,9 @@ class Copy:
     # first worktree, or a go-on's earlier card: a pull request's push asks where it changed
     # (`_pr_held`). None: not known.
     config_at: str | None = None
+    # What the last look (`_files`, `changes`) passed by: new folders and files that cannot be
+    # opened, by path - no work git could commit.
+    unread: tuple[str, ...] = field(default=(), repr=False, compare=False)
     # What a push from its branch's worktree goes by, read there as its work began
     # (`push_judge.at_start` of `root`: its config's digest is the worktree's own) - a sub-agent's
     # push is compared with it (`RiskJudgeMixin._push_takes`). None: not read, or no branch.
@@ -770,6 +799,27 @@ class Copy:
 
         return secret_set.checked(self.secrets())
 
+    def _files(self) -> list[str]:
+        """The copy's files, but for a folder that cannot be opened (`unread`) - PermissionError
+        where that one holds files the copy was made with, or git has: they are not gone."""
+        unread: list[str] = []
+        files, _links, _size = _scan(self.root, unread=unread)
+        self.unread = tuple(unread)
+        for path in unread:
+            if self._known([path], self.names.values()):
+                raise PermissionError(errno.EACCES, "Permission denied", str(self.root / path))
+        return files
+
+    def _known(self, paths: list[str], names: Iterable[str] = ()) -> bool:
+        """Whether one of `paths` is, or holds, a file of `names` or one the branch's git has."""
+        from app import git  # (here: git's executors import commands, which imports this)
+
+        try:
+            has = git.tracked(self.root, paths) if self.branch else []
+        except git.Refused:  # (not known: as if it had)
+            return bool(paths)
+        return bool(has or git.within(names, paths))
+
     def changes(
         self, base: dict[str, str] | None = None, names: dict[str, str] | None = None
     ) -> list[tuple[str, str, str]]:
@@ -779,13 +829,14 @@ class Copy:
         (`refresh`). A new file the project's git ignores (`ignored`: a generated data/clean.csv
         two agents each made) is "left_out": not offered, never a conflict, not kept with the
         copy. One the project has (`.env`, `.vscode/settings.json`) goes through Take in as any
-        other, with its cards - a conflict where the copy did not hold it (`git`).
+        other, with its cards - a conflict where the copy did not hold it (`git`). On a branch, a
+        new file that cannot be opened is passed by (`unread`), unless its git has it.
         shortcut: git is asked once a new file (`ignores`), on whatever thread looks - on the
         event loop too, for a file not seen before; a .gitignore changed meanwhile is not seen
         for it."""
         base = self.base if base is None else base
         names = self.names if names is None else names
-        files, _links, _size = _scan(self.root)
+        files = self._files()
         now = {_key(path): path for path in files}
         found = []
         for key in sorted(set(base) | set(now)):
@@ -793,6 +844,11 @@ class Copy:
             state = self.state(path, base)
             if state is not None and not _apart(path, self._projects, (self.project, self.root)):
                 found.append((path, *state))
+        if self.branch:
+            closed = [path for path, kind, _ in found if kind == "new" and shut(self.root / path)]
+            if closed and not self._known(closed):
+                self.unread = (*self.unread, *closed)
+                found = [one for one in found if one[0] not in closed]
         unknown = [
             path for path, kind, _state in found if kind == "new" and _key(path) not in self.ignores
         ]
@@ -845,14 +901,14 @@ class Copy:
         """The copy as it is, for `put_back`: every file of it with its digest, by its
         path, and what the files named in `keep` hold (None: no such file). The whole
         copy is read: for a thread."""
-        files, _links, _size = _scan(self.root)
+        files = self._files()
         kept = {path: _bytes(place) for path in keep if (place := self.here(path))}
         return {path: digest(self.root / path) for path in files}, kept
 
     def moved_since(self, was: dict[str, str | None]) -> list[str]:
         """The files of the copy that are not as a `snapshot` has them (`was`) - made,
         changed or gone since - in path order. The whole copy is read: for a thread."""
-        files, _links, _size = _scan(self.root)
+        files = self._files()
         return [
             path
             for path in sorted(set(was) | set(files))
@@ -931,11 +987,16 @@ def make(project: Path, runtime_root: Path, name: str, part: str | None = None) 
         with contextlib.suppress(OSError), open(held.parent / ".gitignore", "xb") as out:
             out.write(b"*\n")  # (all of the area, itself; never through one there - a folder too)
     project, root = Path(project).resolve(), held / _plain(name) / TREE
-    listed, left = None, []
+    listed, left, unread = None, [], []
     # A project that holds the copies folder does not copy the copies into themselves.
     try:
         files, links, _size = _scan(
-            project, avoid=held.resolve(), held=_held(project, part, None), left=left, stop=True
+            project,
+            avoid=held.resolve(),
+            held=_held(project, part, None),
+            left=left,
+            stop=True,
+            unread=unread,
         )
     except TooBig:
         listed, left = _git_listed(project), []
@@ -944,6 +1005,11 @@ def make(project: Path, runtime_root: Path, name: str, part: str | None = None) 
         files, links, _size = _scan(
             project, avoid=held.resolve(), held=_held(project, part, listed), left=left, stop=True
         )
+    from app import git  # (here: git's executors import commands, which imports this)
+
+    if _in_git(project) and (has := git.tracked(project, unread)):
+        # (Never a copy with files of the project's missing unsaid.)
+        raise PermissionError(errno.EACCES, "Permission denied", str(project / has[0]))
     copy = Copy(
         project, root, {}, {}, {}, git=listed is not None, left=tuple(sorted(left)), part=part
     )
@@ -1355,7 +1421,14 @@ def _unlink_links(copy: Path) -> None:
     afterwards, whatever is then done with the folder."""
     todo = [copy]
     while todo:
-        for entry in _entries(todo.pop()):
+        at = todo.pop()
+        try:
+            entries = _entries(at)
+        except PermissionError:
+            if at == copy:
+                raise
+            continue  # (one nobody can open keeps no other link in)
+        for entry in entries:
             path = Path(entry.path)
             if _is_link(path):
                 _unlink(path)

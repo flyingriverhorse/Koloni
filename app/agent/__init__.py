@@ -621,7 +621,7 @@ TAKEN_IN_FIRST = (
 MOST_TAKEN_IN = 20
 # What of the user's a branch's snapshot left out (`git._snapshot`): said quietly on its card.
 NOT_IN_BRANCH = (
-    "Not in its branch: {count} of your files ({files}) - a secret by its name, or through a link"
+    "Not in its branch: {count} of your files ({files}) - a secret's name, a link, or unreadable"
 )
 NAMED_LEFT = 3
 # A branch that began from the user's last commit, and why.

@@ -28,12 +28,14 @@ from app.agent.take_in_texts import (
     LEFT_IN_FOLDER,
     LEFT_OFF_BRANCH,
     LEFT_ON_BRANCH,
+    LEFT_STAYS,
     NAMED_TOLD,
     NOT_ALONE,
     PR_SHOWN,
     PUSHED_ONLY,
     PUSHED_ROW,
     WAITS,
+    WORKTREE_STAYS,
 )
 from app.agent.waiting import _unsaved_names
 from app.agent.words import PLAN_GO
@@ -293,6 +295,9 @@ class TakeInWaysMixin:
         )
         on = {"branch": branch["branch"], "tip": (tip or "?")[:12], "folder": shown}
         said_where = (LEFT_OFF_BRANCH if off else LEFT_BOTH) if kept else LEFT_ON_BRANCH
+        if not kept and folder and os.path.lexists(folder):
+            said_where = LEFT_STAYS
+            on["stays"] = WORKTREE_STAYS.format(folder=masking.masked(folder))
         return DISCARDED.format(name=name, where=said_where.format(**on))
 
 

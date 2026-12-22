@@ -136,7 +136,9 @@ def _first_made(project: Path, no_hooks: Path) -> str:
         place = {"GIT_DIR": str(probe), "GIT_WORK_TREE": str(project)}
         look = core._snapshot_git(project, git, until, own, {**core.UNASKED_ENV, **place})
         takes, left = core._first_taker(project)
-        listed = core._untracked(project, look, takes)
+        listed = core._untracked(project, look, takes, unopened := set())
+        if unopened:
+            left[core.LEFT_UNREAD] = sorted(unopened)
         if too := core._over(project, listed, (copies.MAX_FILES, copies.MAX_BYTES)):
             raise core.Refused(f"it is too big for KOLONİ to commit ({too}): commit it yourself")
         if not core._first_owned(project):

@@ -13,7 +13,7 @@ import unicodedata
 from collections.abc import Collection
 from pathlib import Path
 
-from sqlalchemy import literal_column, or_, select
+from sqlalchemy import func, literal_column, or_, select
 
 from app import git
 from app.agent.merge import _as_branch, _few, closed_gone
@@ -37,6 +37,7 @@ from app.agent.take_in_texts import (
     MERGED_OVER,
     NAMED_AGAIN,
     NAMED_FACT,
+    NOT_OPENED,
     NOTHING_WAITS,
     ON_BRANCH,
     ON_CARD,
@@ -48,6 +49,7 @@ from app.agent.take_in_texts import (
     USERS_DISCARDS,
     USERS_MERGE,
     USERS_TAKES,
+    USERS_WHY,
     WAITING_HEAD,
     WAITING_LINE,
     WAITS_FACTS,
@@ -153,14 +155,7 @@ def nothing_in(session, cid: str, name: tuple, at: tuple, handles: list[str]) ->
         for old in session.scalars(olds.where(Merge.id.startswith(handle)))
         if (old.taken or {}).get("waits")
     )
-    busy = session.scalars(
-        select(Agent.name).where(
-            or_(Agent.run_id.in_(at[0]), Agent.id.in_(at[1])),
-            Agent.depth > 0,
-            Agent.status.not_in(AGENT_TERMINAL),
-        )
-    )
-    busy = [one for one in dict.fromkeys(busy) if one.casefold() == key]
+    busy = _busy(session, key, at)
     kept = session.execute(
         select(Merge, Agent.name)
         .join(Run, Run.id == Merge.run_id)
@@ -171,7 +166,7 @@ def nothing_in(session, cid: str, name: tuple, at: tuple, handles: list[str]) ->
         .order_by(Merge.created_at)
     ).all()
     cards = [  # (the user's kept cards: never take_in's - `_waiting` lists those that wait)
-        (who.casefold(), users_card(who, card.files, card.kept_in))
+        (who.casefold(), users_card(who, card.files, card.kept_in, (card.taken or {}).get("why")))
         for card, who in kept
         if not (card.taken or {}).get("waits")
     ]
@@ -180,18 +175,76 @@ def nothing_in(session, cid: str, name: tuple, at: tuple, handles: list[str]) ->
     return nothing_named(named, went, busy, handles, (mine, others))
 
 
+def _busy(session, key: str, at: tuple) -> list[str]:
+    """The agents of that name (casefolded) at work, in `nothing_in`'s `at`."""
+    found = session.scalars(
+        select(Agent.name).where(
+            or_(Agent.run_id.in_(at[0]), Agent.id.in_(at[1])),
+            Agent.depth > 0,
+            Agent.status.not_in(AGENT_TERMINAL),
+        )
+    )
+    return [one for one in dict.fromkeys(found) if one.casefold() == key]
+
+
+def went_in(session, chain: list[str], key: str, handle: str | None = None) -> Merge | None:
+    """The newest card of an agent of that name (casefolded) - of that handle, where one names it -
+    the Orchestrator decided earlier in this turn's chain (taken in, sent, discarded); None for
+    none."""
+    found = session.execute(
+        select(Merge, Agent.name)
+        .join(Agent, Agent.id == Merge.agent_id)
+        .where(func.json_type(Merge.taken) == "object", Merge.status.in_(("applied", "discarded")))
+        .order_by(Merge.decided_at.desc())
+    ).tuples()
+    return next(
+        (
+            merge
+            for merge, name in found
+            if (merge.taken or {}).get("run") in chain
+            and (merge.taken or {}).get("by") == "orchestrator"
+            and name.casefold() == key
+            and (handle is None or merge.id.startswith(handle))
+        ),
+        None,
+    )
+
+
+def newer_than(session, cid: str, key: str, done: Merge, at: tuple) -> bool:
+    """Whether an agent of that name has work newer than its piece `done`: on a card - the user's
+    too, a worktree that could not be read - or under way (`at`, as `nothing_in`'s)."""
+    kept = session.execute(
+        select(Merge.created_at, Agent.name)
+        .join(Run, Run.id == Merge.run_id)
+        .join(Agent, Agent.id == Merge.agent_id)
+        .where(
+            Run.conversation_id == cid, Merge.status == "interrupted", Merge.kept_in.is_not(None)
+        )
+    ).tuples()
+    since = done.decided_at or done.created_at
+    return any(made > since and name.casefold() == key for made, name in kept) or bool(
+        _busy(session, key, at)
+    )
+
+
+def unopened(copy: copies.Copy) -> str:
+    """`NOT_OPENED` of what the last look at a finished agent's worktree passed by; "" for none."""
+    return NOT_OPENED.format(files=paths_said(list(copy.unread))) if copy.unread else ""
+
+
 def takes_in(files: list[dict]) -> bool:
     """Whether a kept card offers Take in: a file of it is ready (as the page's card counts)."""
     return any(one.get("state") == "ready" for one in counted(files))
 
 
-def users_card(name: str, files: list[dict], folder: str | None) -> str:
+def users_card(name: str, files: list[dict], folder: str | None, why: str | None = None) -> str:
     """`USERS_CARD` of a kept card that is no waiting branch's: its agent, files, folder (masked, as
-    read_status says it) and what the card offers."""
+    read_status says it) and what the card offers - and why it is there, where that is on record."""
     offers = USERS_TAKES if takes_in(files) else USERS_DISCARDS
-    return USERS_CARD.format(
+    card = USERS_CARD.format(
         name=name, files=files_said(files), folder=masking.masked(folder or ""), offers=offers
     )
+    return USERS_WHY.format(card=card, why=cleaned(why, 300)) if why else card
 
 
 def nothing_named(

@@ -190,6 +190,8 @@ LEFT_ON_BRANCH = (
     "removed, with what git ignores there. If you tell its agent to go on (message_agent), it "
     "works on that branch again."
 )
+# ...where that folder could not be deleted (`WORKTREE_STAYS`).
+LEFT_STAYS = "It is left on branch {branch} at commit {tip}: git keeps it. {stays}."
 LEFT_IN_FOLDER = "Its folder stays on disk as it was: {folder}"
 # ...where its worktree's HEAD is not the branch's tip: a commit on no branch, or another.
 LEFT_OFF_BRANCH = (
@@ -210,6 +212,10 @@ LEFT_BOTH = (
 USERS_CARD = (
     "{name}'s work is kept on a card of the user's ({files}, in {folder}): only the user {offers}"
 )
+# ...why it is kept there, where its worktree could not be read (`_branch_unread`).
+USERS_WHY = "{card} - {why}"
+# ...and of an agent whose earlier piece did go in this turn (its newer one is what is told of).
+WENT_BEFORE = " Its earlier work of this turn is in the project; this newer work is not."
 USERS_TAKES = "takes it in, with Take in on the card, or discards it"
 USERS_DISCARDS = "discards it, with Discard on the card: nothing on it can be taken in now"
 # ...and what a branch that moved since its card holds that the card did not show (after MOVED).
@@ -406,8 +412,12 @@ FROM_HEAD_FACT = (
     "{branch} began from the project's last commit, not the user's folder as it was ({why}): the "
     "user's uncommitted changes are not in it."
 )
+# What a look at a finished agent's worktree passed by (`Copy.unread`), after its facts.
+NOT_OPENED = "Not looked at, it cannot be opened: {files}."
 # ...on a merged card, where its worktree held what the merge did not take (the user's to look at).
 WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"
+# ...or could not be deleted (a folder in it nobody may open).
+WORKTREE_STAYS = "Its worktree folder could not be deleted: what is left of it stays in {folder}"
 # Open pull request clicked where git's config names no origin on GitHub (`_pr_now`: no gh asked).
 NOT_ON_GITHUB = "origin is not on GitHub"
 # git gave no digest of its config (`config_digest`): no push on a config nobody looked at.

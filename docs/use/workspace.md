@@ -417,9 +417,16 @@ data file in a `credentials` or `secrets` folder - [which names](../reference/kn
 `node_modules`,
 `.venv` and `venv` (linked in instead), a git repository inside your folder, KOLONİ's own `.koloni`
 folder, and every link or junction with what it leads to. Code named like a secret (`credentials.py`,
-`.env.example`) is taken as any file. The card says in one line which of your files were left out as a
-secret or a link: "Not in its branch: 2 of your files (.env, token.json) - a secret by its name, or
-through a link".
+`.env.example`) is taken as any file. A new folder or file of yours that cannot be opened (since 0.2.1; a
+CLI's sandbox can leave one, such as pytest's temp folder) is left out too, and the rest is taken; where git
+tracks what cannot be opened, the branch starts from your last commit, and the card says why. The card says in
+one line which of your files were left out as a secret, a link or not to be opened: "Not in its branch: 2 of
+your files (.env, token.json) - a secret's name, a link, or unreadable".
+
+A new folder or file in the agent's own worktree that cannot be opened holds back nothing else either (since
+0.2.1): the rest of its work is committed and waits on its card, and the Orchestrator is told "Not looked at, it
+cannot be opened: .pytest-tmp." Where the worktree then cannot be deleted, the work is taken in all the same and
+the card says where what is left of the folder stays; nothing is removed by force.
 
 The card, the merge and a pull request carry the agent's work alone, measured from that commit - never
 your uncommitted files. A merge waits for your commit:

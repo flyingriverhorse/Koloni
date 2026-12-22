@@ -24,6 +24,7 @@ from app.agent.merge import (
     closed_gone,
 )
 from app.agent.not_applied import gone_said
+from app.agent.take_in_texts import WORKTREE_STAYS
 from app.agent.waiting import gone_whole, paths_said
 from app.db.models import Agent, Conversation, Merge, Message, Project, Run, ToolCall
 from app.git import pr_words
@@ -132,6 +133,15 @@ class StoryBranchMixin:
             return
         if not shown and on_branch["branch"] not in self._keep_branches:
             self._koloni_line(ctx.cid, ctx.run_id, BRANCH_STAYS.format(branch=on_branch["branch"]))
+
+    def _worktree_stays(self: "AgentRunner", merge_id: str, folder: Path) -> None:
+        """A merged, or sent, card whose worktree could not be deleted says where it is."""
+        with self._factory() as session:
+            merge = session.get_one(Merge, merge_id)
+            step = merge.commit or {}
+            notes = [*(step.get("notes") or []), WORKTREE_STAYS.format(folder=folder)]
+            merge.commit = {**step, "notes": notes}
+            session.commit()
 
     def settle_cut_off(self: "AgentRunner") -> None:
         """As KOLONİ starts, beside everything else: the work its last end cut off, still a plain
@@ -326,6 +336,13 @@ class StoryBranchMixin:
             record = session.get_one(Agent, owner.agent_id).copy or {}
         self._set_agent(owner.cid, owner.agent_id, copy={**record, "shown": tip})
         self._keep_copy(owner.agent_id, why)
+        with self._factory() as session:  # (why it is there: what take_in says of it)
+            held = select(Merge).where(
+                Merge.kept_in == str(copy.root), Merge.status == "interrupted"
+            )
+            for merge in session.scalars(held):
+                merge.taken = {**(merge.taken or {}), "why": why}
+            session.commit()
         return KEPT.format(name=owner.name, why=why, folder=copy.root)
 
     def _gone_closed(self: "AgentRunner", session, ctx: Ctx) -> None:
