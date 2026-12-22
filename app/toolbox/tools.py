@@ -367,7 +367,7 @@ def skill_schemas(skills, run: bool) -> list[dict]:
                     "args": {
                         "type": "array",
                         "items": {"type": "string"},
-                        "description": "Optional: its arguments, handed to it as they are.",
+                        "description": "Optional: its arguments, as they are (.ps1 re-reads them).",
                     },
                 },
                 ["skill", "script"],

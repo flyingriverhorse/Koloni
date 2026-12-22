@@ -3,6 +3,7 @@
 """
 
 import asyncio
+import os
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
@@ -12,13 +13,30 @@ from sqlalchemy.orm import Session
 
 from app.agent.ctx import Ctx
 from app.agent.outside_mixin import _by
-from app.db.models import Agent, McpServer, Message, Provider, Run, Skill, ToolCall, now
+from app.db.models import (
+    Agent,
+    Conversation,
+    McpServer,
+    Message,
+    Provider,
+    Run,
+    Skill,
+    ToolCall,
+    now,
+)
 from app.extensions import skills
 from app.judge import as_json, injection, masking, risk_judge
 from app.llm import catalog, models_dev, raw
-from app.shell.command_facts import SKILL_ASKED, SKILL_CHANGED, SKILL_GIVEN, context_fact
+from app.shell.command_facts import (
+    SKILL_ARGS,
+    SKILL_ASKED,
+    SKILL_CHANGED,
+    SKILL_GIVEN,
+    SKILL_GIVEN_ELSEWHERE,
+    context_fact,
+)
 from app.shell.web_reach import web_off_reason
-from app.teams.roles import find_role, tools_off
+from app.teams.roles import find_role, tools_off, typed_said
 from app.toolbox.tools import ToolError
 from app.workspace import MAX_READ_BYTES
 
@@ -44,7 +62,7 @@ class Script(NamedTuple):
     args: dict
     leave: bool = False  # (the user's, to run unasked)
     facts: Sequence[tuple[str, str]] = ()
-    argv: list[str] | None = None  # (with arguments: run so, no shell)
+    argv: list[str] | None = None  # (with arguments, or a runner by its path: run so, no shell)
     program: tuple[str, str, int] | None = None  # (the script as the judge is shown it)
     box: str | None = None  # (its skill's name, where the user may let its scripts run unasked)
 
@@ -54,7 +72,10 @@ class Script(NamedTuple):
 
 
 def _skill_given(skill: Skill, words: str) -> tuple[str, str]:
-    """The judge's fact of a script of a skill an agent added on the user's `words`."""
+    """The judge's fact of a script of a skill an agent added on the user's `words` ("": in
+    another project's chat - this chat's words decide, as of any not let run unasked)."""
+    if not words:
+        return context_fact("skill", SKILL_GIVEN_ELSEWHERE, skill.name)
     cut = words if len(words) <= ADDED_CHARS else f"{words[:ADDED_CHARS]} ...(cut)"
     named = {"name": as_json(skill.name), "source": as_json(raw.hidden(skill.source))}
     return "skill_given", SKILL_GIVEN.format(**named, words=as_json(cut))
@@ -225,17 +246,19 @@ class SkillsMixin:
         text = data[:MAX_READ_BYTES].decode("utf-8", "replace")
         return text + ("\n[cut short: the file is longer]" if len(data) > MAX_READ_BYTES else "")
 
-    def _skill_script(self: "AgentRunner", ctx: Ctx, args: dict) -> "Script":
+    async def _skill_script(self: "AgentRunner", ctx: Ctx, args: dict) -> "Script":
         """The command a skill's script runs as, and whether it has the user's leave to run
         without asking: the skill's, for a script that is still what was copied.
         The facts are what the judge is told where it has no leave - the skill changed since it was
         copied, its user keeps each run looked at (S7 of the security re-check), or an agent added
-        it as the user asked (`_skill_given`: the script is shown then too). The leave holds only
-        where the user gave it for the skill's scripts, no file of the skill has changed since it
-        was copied, and web is not off for a script whose line reaches the internet (by its line
-        alone: a script that fetches is not seen). ToolError where the role has no run_command, the
-        script is not on the skill's list (a path on it only; `\\` is read as `/`), or `args` is no
-        list of strings."""
+        it as the user asked (`_skill_given`: the script is shown then too), or the user lets it run
+        unasked and the agent hands it arguments (`SKILL_ARGS`: judged as any command). The leave
+        holds only where the user gave it for the skill's scripts, no arguments are given, no file
+        of the skill has changed since it was copied, and web is not off for a script whose line
+        reaches the internet (by its line alone: a script that fetches is not seen).
+        ToolError where the role has no run_command, the script is not on the skill's list (a path
+        on it only; `\\` is read as `/`), `args` is no list of strings, or there is no Python here
+        for a `.py`."""
         if "run_command" not in ctx.tools:
             raise ToolError(f"run_skill_script is not available to the {ctx.role} role")
         skill, script = self._skill_of(ctx, args.get("skill")), args.get("script")
@@ -254,31 +277,42 @@ class SkillsMixin:
         # The leave is for the skill as it was copied: any file of it changed, it is asked.
         # Nor while web is off for one whose line reaches the internet.
         # shortcut: by its line, its path and arguments - a script that fetches is not seen.
-        line = skills.script_line(skill.folder, script, given)
+        try:
+            run = await asyncio.to_thread(skills.runner, script, bool(given))
+        except skills.SkillError as exc:
+            raise ToolError(str(exc)) from None
+        line = skills.script_line(skill.folder, script, run, given)
         same = skills.unchanged(skill.folder, skill.hashes)
-        leave = skill.scripts_run_unasked and same and (not web_off_reason(line, self._off()))
+        ticked = skill.scripts_run_unasked and same
+        leave = ticked and not given and not web_off_reason(line, self._off())
         facts = [] if same else [context_fact("skill", SKILL_CHANGED, skill.name)]
         shown = None
+        if ticked and given:
+            facts.append(context_fact("skill_args", SKILL_ARGS, skill.name))
+            shown = _script_shown(skill, script)
         if not skill.scripts_run_unasked:
-            words = self._skill_words(skill) if same else None
+            words = self._skill_words(ctx, skill) if same else None
             facts.append(
                 context_fact("skill", SKILL_ASKED, skill.name)
                 if words is None
                 else _skill_given(skill, words)
             )
-            shown = _script_shown(skill, script) if words is not None else None
-        argv = skills.script_argv(skill.folder, script, given) if given else None
+            shown = _script_shown(skill, script) if words else None
+        whole = bool(given) or os.path.isabs(run[0])  # (a shell reads a quoted path as text)
+        argv = skills.script_argv(skill.folder, script, run, given) if whole else None
         box = skill.name if same and not skill.scripts_run_unasked else None
         return Script({"command": line}, leave, facts, argv, shown, box)
 
-    def _skill_words(self: "AgentRunner", skill: Skill) -> str | None:
-        """What the user wrote in the message an agent added a skill on (add_skill), as it is kept;
-        None where none did - the skill was added on the Tools page, or that chat is gone."""
+    def _skill_words(self: "AgentRunner", ctx: Ctx, skill: Skill) -> str | None:
+        """What the user typed (`typed_said`: nothing they pasted) in the message an agent added a
+        skill on (add_skill), as it is kept; "" where that was in another project's chat; None
+        where they typed none - the skill was added on the Tools page, or that chat is gone."""
         with self._factory() as session:
             # (the call that made it: the one under way as its row was written)
-            call = session.scalar(
-                select(ToolCall)
+            found = session.execute(
+                select(ToolCall.run_id, Conversation.project_id)
                 .join(Run, Run.id == ToolCall.run_id)
+                .join(Conversation, Conversation.id == Run.conversation_id)
                 .where(
                     Run.by_user.is_(True),
                     Run.created_at <= skill.created_at,
@@ -288,19 +322,25 @@ class SkillsMixin:
                     ToolCall.ended_at >= skill.created_at,
                     ToolCall.result.startswith(ADDED.format(name=skill.name), autoescape=True),
                 )
-            )
-            if call is None:
+            ).first()
+            if found is None:
                 return None
-            said = session.scalars(
-                select(Message.content)
+            here = session.get_one(Conversation, ctx.cid).project_id
+            said = session.execute(
+                select(Message.typed, Message.pasted)
                 .where(
-                    Message.run_id == call.run_id,
+                    Message.run_id == found.run_id,
                     Message.role == "user",
                     Message.agent_id.is_(None),
                 )
                 .order_by(Message.created_at, literal_column("messages.rowid"))
             ).all()
-        return masking.masked(" ".join(said)) or None
+        # (a message whose page marked nothing pasted or not: not known to be typed)
+        known = [typed_said(*one) for one in said if None not in one]
+        words = " ".join(known).strip()
+        if not words:
+            return None
+        return masking.masked(words) if found.project_id == here else ""
 
     def _limits_read(self: "AgentRunner", tool: str, command: str) -> str:
         """`command` as the code limits read it (`_limited`): a skill's script is KOLONİ's own line

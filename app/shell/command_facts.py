@@ -205,8 +205,19 @@ SKILL_ASKED = "a script of a skill whose user wants each of its runs looked at: 
 # live: refused in another chat, "ask for it without naming this skill's script").
 SKILL_GIVEN = (
     "a script of the skill {name} (from {source}), which an agent added in a chat as the user "
-    "wrote there: {words} - unchanged since, and this agent's role has it; the program shown is "
-    "that script as the skill holds it, not this agent's"
+    "wrote there: {words} - no file it was copied with has changed since, and this agent's role "
+    "has it; the program shown is that script as the skill holds it, not this agent's"
+)
+# ...added in another project's chat: said so (a `skill` fact: this chat's words decide).
+SKILL_GIVEN_ELSEWHERE = (
+    "a script of a skill an agent added in a chat of another project (what the user wrote there "
+    "is not shown here): {said}"
+)
+# ...and of one the user lets run unasked, handed arguments: the leave is for the script (0.2.1's
+# review: `.env`, a path into `.ssh` went to a ticked script with no look).
+SKILL_ARGS = (
+    "a script the user lets run without asking, of the skill {said}: that leave is for the script "
+    "- its arguments are this agent's own; the program shown is that script as the skill holds it"
 )
 # What an old card's sentence said of itself, never a fact: how it was asked.
 _ASKED = re.compile(r"(?i)\s*(?::|-)?\s*asked (?:at|about at) every level\.?$")

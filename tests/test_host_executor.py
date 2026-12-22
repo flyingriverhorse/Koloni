@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -140,6 +141,65 @@ def test_a_program_is_found_on_path_alone_and_a_batch_file_is_not_handed_argumen
     batch.chmod(0o755)
     with pytest.raises(StartError, match="batch file"):
         program_argv(["shim.cmd", "x"], str(empty))
+
+
+def planted(folder: Path, *names: str) -> str:
+    """A folder of PATH with programs of these names, as Windows and the others name them."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        for at in (folder / name, folder / f"{name}.exe"):
+            at.write_text("")
+            at.chmod(0o755)
+    return str(folder)
+
+
+@pytest.mark.parametrize("windows", [True, False])
+def test_the_python_picked_for_a_script_is_one_that_starts(tmp_path, monkeypatch, windows):
+    # (live, 23 Dec: `python` on PATH was the Store's alias - "Python was not found", exit 9009)
+    works: set[str] = set()
+    monkeypatch.setattr(host, "_starts", lambda at, *_options: os.path.dirname(at) in works)
+
+    def words(*folders: str) -> list[str] | None:
+        return host.python_words(os.pathsep.join(folders), windows=windows)
+
+    def full(folder: str, name: str) -> str | None:
+        return shutil.which(os.path.join(folder, name))
+
+    alias = planted(tmp_path / "Microsoft" / "WindowsApps", "python", "python3", "py")
+    real = planted(tmp_path / "real", "python")
+    other = planted(tmp_path / "other", "py", "python3")
+    assert words(real, alias) == ["python"]  # (as before)
+    # (a bare name would be the alias's, or one an agent wrote where the line runs)
+    assert words(alias, real) == [full(real, "python")] == words(".", real)
+    base = getattr(sys, "_base_executable", "") or sys.executable
+    assert words(alias) == words(".") == words("") == [base]
+    if windows:
+        assert words(other) == [base]  # (a launcher with no Python to start)
+        works.add(other)
+        assert words(alias, other) == [full(other, "py"), "-3"] and words(other) == ["py", "-3"]
+        works.add(alias)  # (a Python from the Store starts by that alias)
+        assert words(alias, other) == ["python"]
+    else:
+        assert words(other) == ["python3"]
+    if sys.platform == "win32" and windows:  # (pyenv's: a batch file takes no arguments)
+        shims = tmp_path / "shims"
+        shims.mkdir()
+        (shims / "python.bat").write_text("")
+        assert words(str(shims), real) == ["python"]
+        with_args = host.python_words(os.pathsep.join([str(shims), real]), batch=False)
+        assert with_args == [full(real, "python")]
+    monkeypatch.setattr(sys, "_base_executable", str(tmp_path / "gone"), raising=False)
+    assert words("") is None
+
+
+def test_a_program_that_only_says_python_was_not_found_does_not_start():
+    host._starts.cache_clear()
+    assert host._starts(sys.executable) and not host._starts(sys.executable, "-c", "exit(49)")
+    assert not host._starts(str(Path(sys.executable).parent / "no-such-python"))
+
+
+def test_a_program_named_by_its_full_path_is_that_file_whatever_path_holds():
+    assert program_argv([sys.executable, "x"], "") == [sys.executable, "x"]
 
 
 def alive(pid: int) -> bool:

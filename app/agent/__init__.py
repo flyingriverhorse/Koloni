@@ -3149,7 +3149,7 @@ class AgentRunner(
         run_id, cid = ctx.run_id, ctx.cid
         # A skill's script is a command, with the leave the user gave the skill.
         of_skill = request.name == "run_skill_script"
-        script = self._skill_script(ctx, args) if of_skill else Script(args)
+        script = await self._skill_script(ctx, args) if of_skill else Script(args)
         args, unasked, told = script.args, script.leave, list(script.facts)
         # Where it runs: the project, or its working copy (made by its first command).
         owner = self._works_in(ctx)
@@ -3170,7 +3170,7 @@ class AgentRunner(
         ]
         judged = (
             None
-            if unasked and not script.argv  # (its arguments are the agent's: limited as any)
+            if unasked  # (never with arguments: those are the agent's, `_skill_script`)
             else await self._limited(
                 ctx,
                 self._limits_read(request.name, planned.command),

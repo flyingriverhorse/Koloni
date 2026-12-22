@@ -186,7 +186,7 @@ def test_a_skills_script_on_its_own_leave_is_not_run_while_web_is_off_if_its_lin
     monkeypatch.setattr(
         skills,
         "script_line",
-        lambda folder, script, args=(): f'python -B "{folder}/{script}" https://x.test',
+        lambda folder, script, run, args=(): f'python -B "{folder}/{script}" https://x.test',
     )
     executor = ScriptedExecutor([Script(["ok\n"])])
     client, _ = make_client(

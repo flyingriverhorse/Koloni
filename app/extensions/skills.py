@@ -18,6 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Skill, new_id
+from app.executors import host
 from app.extensions import package_look
 from app.judge import injection
 from app.teams.roles import BROWSER, READ, WEB, WRITE
@@ -73,13 +74,17 @@ SECRET_DIRS = frozenset(
 # shortcut: a .ps1 runs only where the execution policy lets it, and a .sh needs a bash on
 # the PATH (Git Bash's, or WSL's); say so on the card when users trip over it.
 RUNNERS = {
-    ".py": "python -B",
+    ".py": "python -B",  # (which Python: `runner`)
     ".js": "node",
     ".mjs": "node",
     ".cjs": "node",
     ".sh": "bash",
     ".ps1": "powershell -NoProfile -File",
 }
+NO_PYTHON = (
+    "KOLONİ found no Python on this computer that starts, so the script was not run: tell the user "
+    "(one from python.org, on the PATH, will do)"
+)
 # What a skill's card lists: files that run as programs though KOLONİ does not run them as its
 # scripts (by their ending, a #! line, or a Windows or ELF program's header), so an agent's
 # command would. shortcut: package.json scripts, a Makefile and an archive's insides are not
@@ -555,21 +560,45 @@ def keep(found: Found, folder: Path) -> dict[str, str]:
     return {rel: hashlib.sha256(data).hexdigest() for rel, data in found.contents.items()}
 
 
-def script_line(folder: str, script: str, args: Sequence[str] = ()) -> str:
-    """The command that runs a script of a kept skill: its runner and its full path, in quotes.
-    Its name is safe in a shell: `made` checks it. `args`, each quoted, are there to be read (the
-    record, the card, the judge): what runs with any is `script_argv`, no shell."""
-    path = Path(folder, script)
-    return " ".join([f'{RUNNERS[path.suffix.lower()]} "{path}"', *map(shlex.quote, args)])
+def runner(script: str, args: bool = False) -> list[str]:
+    """What a script is run with, as words: `RUNNERS`' - a `.py`'s Python the one that works here
+    (`host.python_words`; with `args`, one that takes them), by its full path where its bare name
+    is not it. SkillError where there is none. Blocking."""
+    suffix = Path(script).suffix.lower()
+    program, *options = RUNNERS[suffix].split()
+    if suffix != ".py":
+        return [program, *options]
+    if (found := host.python_words(os.environ.get("PATH", ""), batch=not args)) is None:
+        raise SkillError(NO_PYTHON)
+    return [*found, *options]
 
 
-def script_argv(folder: str, script: str, args: Sequence[str]) -> list[str]:
+def script_line(folder: str, script: str, run: Sequence[str], args: Sequence[str] = ()) -> str:
+    """The command that runs a script of a kept skill: its runner (`run`: `runner`'s) and its full
+    path, in quotes. Its name is safe in a shell: `made` checks it. `args`, each quoted, are there
+    to be read (the record, the card, the judge), what does not print written out (`_printed`):
+    what runs with any, or with a runner by its full path, is `script_argv`, no shell."""
+    words = [f'"{one}"' if os.path.isabs(one) else one for one in run]
+    return " ".join(
+        [*words, f'"{Path(folder, script)}"', *(shlex.quote(_printed(one)) for one in args)]
+    )
+
+
+def _printed(arg: str) -> str:
+    """An argument as its row shows it: a line break, an escape, a mark that turns text round
+    written out ("\\n", "\\x1b", "\\u202e"), so none of them draws a line of its own."""
+    return "".join(
+        ch if ch.isprintable() else ch.encode("unicode_escape").decode("ascii") for ch in arg
+    )
+
+
+def script_argv(folder: str, script: str, run: Sequence[str], args: Sequence[str]) -> list[str]:
     """`script_line` as a program and its arguments, run with no shell between: an argument is
-    handed over as it is, whatever it holds.
+    handed over as it is, whatever it holds - but to a .ps1, whose PowerShell reads them again
+    (`-File`: `-x:1` comes as two, `--%` not at all).
     shortcut: a .ps1 so started prints in the console's own code page (KOLONİ's shell asks for
     UTF-8): letters past ASCII may be lost; set it in a wrapper if that is seen."""
-    path = Path(folder, script)
-    return [*RUNNERS[path.suffix.lower()].split(), str(path), *args]
+    return [*run, str(Path(folder, script)), *args]
 
 
 def unchanged(folder: str, hashes: dict[str, str]) -> bool:
