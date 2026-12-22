@@ -694,7 +694,8 @@ async def provider_models(
     provider_id: str, request: Request, session: Session = Depends(get_session)
 ):
     """Model names worth offering for this provider: the user's own list first, then the
-    catalogue's (none being retired), then what the provider lists itself. Nothing is made
+    catalogue's (none being retired; of Copilot's and agy's only those they list: another ends in
+    their refusal), then what the provider lists itself. Nothing is made
     up: where there is no list at all, the answer is empty and says what to type instead."""
     provider = _provider(session, provider_id)
     own = [model["name"] for model in provider.models or []]
@@ -707,7 +708,8 @@ async def provider_models(
     ]
     listed, note, advice = await _own_list(provider, request.app.state.providers)
     listed = [name for name in listed if not dashed(name)]
-    if _offers(provider) is not None:  # (only what its account offers: not the catalogue's)
+    # (Only what its account, or agy itself where it listed any, offers: not the catalogue's.)
+    if _offers(provider) is not None or provider.kind == "agy_cli" and listed:
         known = [name for name in known if name in listed]
     # (Not one the user switched off: nobody may pick it.)
     off = {m["name"] for m in provider.models or [] if m.get("enabled") is False}

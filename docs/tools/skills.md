@@ -90,7 +90,8 @@ adds a skill from the GitHub repository "…" to KOLONİ for ["Coder"]: its inst
 scripts run as commands", and calls it risky unless you asked for this skill ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). Before it looks only the
 skill's listing, its `SKILL.md`, its licence and its scripts are read; the rest is downloaded only on its fine. Its
 fine adds the skill and gives it to the roles named; with the judge off, or where it cannot look, it is added too,
-its row saying so. A skill added so has **Run the scripts of … without asking** unticked: each run of a script goes to
+its row saying so. Added for no role, no agent uses it, and the agent is told so: say who it is for when you ask ("add
+it for the Coder"), or tick a role on its card ([Giving a skill to roles](#giving-a-skill-to-roles)). A skill added so has **Run the scripts of … without asking** unticked: each run of a script goes to
 the judge until you tick it here ([Scripts](#scripts)). A judge is a second model's reading, not a wall - read a
 skill an agent added, and delete it here if you do not want it.
 

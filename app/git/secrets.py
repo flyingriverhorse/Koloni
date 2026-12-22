@@ -73,6 +73,7 @@ def held_since(
     deadline: float = math.inf,
 ) -> bool:
     """Whether a commit from `start` to `tip`, or a file it wrote, holds one of `needles` (bytes).
+    `start` "": every commit `tip` holds, its root ones too (a first push, to an empty remote).
     The commits are the agents' steps a squashed branch keeps; with `branch`, a commit its reflog
     names (one amended away) counts too. A commit is read whole, as git keeps it (its message,
     author and committer). A file it wrote is one it added or changed (all of a root commit's, a
@@ -104,7 +105,7 @@ def held_since(
         git,
         *core.UNASKED,
         "rev-list",
-        f"^{start}",
+        *([f"^{start}"] if start else []),
         tip,
         *logged,
         seconds=core.SHORT_SECONDS,

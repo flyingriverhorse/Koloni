@@ -47,9 +47,9 @@ TAKE_IN_SCHEMA = _fn(
         },
         "said": {
             "type": "string",
-            "description": "Optional: the user's words in this chat that you rely on, as they "
-            'wrote them ("tamam, al"). Recorded beside the take-in, not checked. Leave it out '
-            "where you decide on your own.",
+            "description": "Optional: the user's words in this chat that you rely on, copied "
+            "exactly from what they wrote, in their language. Recorded beside the take-in only "
+            "where they stand there. Leave it out where you decide on your own.",
         },
         "way": {
             "type": "string",
@@ -153,6 +153,8 @@ MERGED_NOTHING = (
     "MERGED: {branch} brought nothing new - {into} holds all of its changes already, so no commit "
     "was made for it."
 )
+# ...after any of them, where the words it gave as the user's (`said`) are none they wrote here.
+NOT_THEIRS = "(The words in `said` were not recorded: the user wrote no such words in this chat.)"
 # (G72: its last order was obeyed alone - "it waits", the reason and the way out dropped)
 WAITS = (
     "WAITS: {why}. Nothing was done with it: it waits on its card - say why and what can be done "
@@ -242,6 +244,13 @@ NAMES_MORE = '"{name}" names more than one piece that waits: {handles} - call ta
 # k-al-dal: why a waiting branch's take_in did not merge it (`_merge_waiting`) - a clash with
 # what its branch is merged into, which its own agent puts right on its branch; its agent at work
 # again; the user's uncommitted files in the way.
+# Told an agent that goes on in a branch that clashes while it holds what is not committed:
+# KOLONİ merges nothing over that (`_bring_up`).
+COMMIT_FIRST = (
+    "Your branch {branch} does not merge cleanly into the project's {into}, and your working copy "
+    "holds changes not committed, so KOLONİ brought nothing in: commit them, then bring your "
+    "branch up to date (git merge {into})."
+)
 CONFLICTED = (
     "does not merge cleanly ({files}): tell {name} to bring its branch up to date with {into}, "
     "then take it in"
@@ -267,14 +276,14 @@ IN_THE_WAY_BOTH = (
 # the user's unfinished block with its own. Said as it is (`waiting.whose`: "mixed").
 # {holds}: "holds" for one file, "hold" for more (`waiting.in_the_way`).
 # G114 (live, a cheap model twice "corrupt patch at line 17"): the git tool's stage with own true
-# stages only what the chat wrote - offered first; a patch by a command only where it says why not.
+# stages only what the chat wrote - offered first; what is left where it cannot, its answer says
+# (`own_stage.OTHER_WAY`: by whether the reader's shell can write `.git`).
 IN_THE_WAY_MIXED = (
     "{files} {holds} both changes you made in this chat and uncommitted changes KOLONİ has no "
     "record of you making: commit only your own changes - look at the diff first, then stage them "
     "with the git tool's stage with own true (it stages only what you wrote in this chat and "
-    "leaves the rest uncommitted in the file); where it cannot, it says why - then stage a patch "
-    "of your lines with a command (git apply --cached - KOLONİ's judge looks at a patch) - or ask "
-    "the user what to do with theirs"
+    "leaves the rest uncommitted in the file); where it cannot, it says why and what is left to do "
+    "- or ask the user what to do with theirs"
 )
 # ...the git tool's stage and commit of such a file - or of one the chat never wrote -, said after
 # what was done (no refusal: the model judges what the user asked); {files}: `waiting.paths_said`'s.
@@ -286,9 +295,8 @@ STAGED_NOT_YOURS = (
 # file it never wrote has no lines of its to stage (F703: that was said of the user's own files).
 STAGED_OWN_FIRST = (
     " To commit only your own changes in {files}, unstage it and stage it again with own true "
-    "(the git tool: it stages only what you wrote in this chat); where it cannot, it says why - "
-    "then stage a patch of your lines with a command (git apply --cached - KOLONİ's judge looks "
-    "at a patch), or ask the user."
+    "(the git tool: it stages only what you wrote in this chat); where it cannot, it says why and "
+    "what is left to do."
 )
 COMMITTED_NOT_YOURS = (
     "\nThis commit holds uncommitted changes in {files} that KOLONİ has no record of you making - "

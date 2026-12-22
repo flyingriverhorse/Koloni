@@ -43,6 +43,7 @@ from app.llm.model_cli import (
     _dict,
     _events,
     _input_tokens,
+    _reason,
     classed,
     claude_content,
     codex_model,
@@ -569,7 +570,7 @@ def _as_exec(method: str, params: dict, asked: _Asked, read_only: bool = False) 
                     "id": item_id,
                     "status": status,
                     "declined": declined,
-                    "changes": [{"path": path, "kind": how} for path, how, _diff in files],
+                    "changes": [{"path": p, "kind": how, "said": d} for p, how, d in files],
                     "parts": [ids[path] for path, _how, _diff in files if path in ids],
                     "unasked": []
                     if declined
@@ -1366,7 +1367,7 @@ class CodexNativeClient(CliStepClient):
                         continue
                     if kind in ("error", "turn.failed"):
                         error = _dict(event.get("error")) or event
-                        failure = _brief(self._hide(str(error.get("message"))))
+                        failure = _reason(self._hide(str(error.get("message"))))
                         if event.get("result_text"):
                             limited = limited or RESULT_TEXT
                         stdin.close()
@@ -1559,7 +1560,7 @@ class CodexNativeClient(CliStepClient):
             if "result" in told:
                 return _dict(told["result"]), None
             error = told.get("error")
-            return {}, _brief(self._hide(str(_dict(error).get("message") or error)))
+            return {}, _reason(self._hide(str(_dict(error).get("message") or error)))
 
         async def steer(text: str) -> Delivery:
             """Send `text` into its turn, as measured 25 Oct (`turn/steer`, mid-command): taken
@@ -1650,7 +1651,7 @@ class CodexNativeClient(CliStepClient):
                                 await on_item("live", _plan(params.get("plan")))
                         elif method == "error" and not params.get("willRetry"):
                             error = _dict(params.get("error"))
-                            failure = _brief(self._hide(str(error.get("message"))))
+                            failure = _reason(self._hide(str(error.get("message"))))
                         elif method == "item/autoApprovalReview/completed":
                             asked.reviews.heard(params)
                         elif method == "turn/started" and params.get("threadId") == thread_id:
@@ -1667,9 +1668,8 @@ class CodexNativeClient(CliStepClient):
                                 usage = {} if usage is None else usage
                             else:
                                 error = _dict(turn.get("error")).get("message")
-                                failure = failure or _brief(
-                                    self._hide(str(error or f"its turn ended {turn.get('status')}"))
-                                )
+                                error = error or f"its turn ended {turn.get('status')}"
+                                failure = failure or _reason(self._hide(str(error)))
                                 usage = None
                             return  # it has finished; whatever lingers is ended below
                         else:
@@ -3085,7 +3085,7 @@ class ClaudeNativeClient(CodexNativeClient):
                                         {"id": str(event["id"]), "parent": event.get("parent")},
                                     )
                             elif kind == "error":
-                                failure = _brief(self._hide(str(event.get("message"))))
+                                failure = _reason(self._hide(str(event.get("message"))))
                                 if event.get("result_text"):
                                     limited = limited or RESULT_TEXT
                             elif kind == "turn.completed":
@@ -3558,8 +3558,8 @@ def _tool_done(
             "status": "failed" if failed else "completed",
         }
     elif name in CLAUDE_WRITES and not failed:
-        path = given.get("file_path") or given.get("notebook_path")
-        item = {"type": "file_change", "id": use_id, "changes": [{"path": path, "kind": "update"}]}
+        change = {"path": given.get("file_path") or given.get("notebook_path"), "kind": "update"}
+        item = {"type": "file_change", "id": use_id, "changes": [{**change, "said": given}]}
     else:
         item = {
             "type": "mcp_tool_call",
@@ -3999,13 +3999,13 @@ def _written(name: str, call_id: str, given: object, failed: bool, unasked: bool
     tool or its create or edit failed. For its own apply_patch: each file its patch's text names,
     by the ids its files were asked under (`_permit`); declined, those approved are closed."""
     if name in COPILOT_WRITES and not failed:
-        path = _dict(given).get("path")
+        path, how = _dict(given).get("path"), "add" if name == "create" else "update"
         return {
             "type": "item.completed",
             "item": {
                 "type": "file_change",
                 "id": call_id,
-                "changes": [{"path": path, "kind": "add" if name == "create" else "update"}],
+                "changes": [{"path": path, "kind": how, "said": given}],
                 "unasked": [str(path)] if unasked and path else [],
             },
         }
@@ -4015,10 +4015,10 @@ def _written(name: str, call_id: str, given: object, failed: bool, unasked: bool
     # read so was asked by its fileEdits, and is named by its headers' lines.
     changes = _tool_patch(given, ".")
     named = (
-        [(path, how) for path, how, _diff in _files(changes)]
+        _files(changes)
         if changes
         else [
-            (header[2].strip(), header[1].lower())
+            (header[2].strip(), header[1].lower(), None)
             for header in (PATCH_FILE.fullmatch(line) for line in given.split("\n"))
             if header
         ]
@@ -4030,9 +4030,9 @@ def _written(name: str, call_id: str, given: object, failed: bool, unasked: bool
             "id": call_id,
             "declined": failed,
             "status": "failed" if failed else "completed",
-            "changes": [{"path": path, "kind": how} for path, how in named],
+            "changes": [{"path": path, "kind": how, "said": said} for path, how, said in named],
             "parts": [f"{call_id}:{n}" for n in range(len(named))],
-            "unasked": [path for path, _how in named] if unasked else [],
+            "unasked": [path for path, _how, _said in named] if unasked else [],
         },
     }
 
@@ -4519,7 +4519,7 @@ class CopilotNativeClient(CodexNativeClient):
             if "result" in told:
                 return _dict(told["result"]), None
             error = told.get("error")
-            return {}, _brief(self._hide(str(_dict(error).get("message") or error)))
+            return {}, _reason(self._hide(str(_dict(error).get("message") or error)))
 
         running = copilot_own.Running(mode, ask)
         # KOLONİ's tools this run gave it: its tool server's, never kept on the client, which every
@@ -4627,7 +4627,7 @@ class CopilotNativeClient(CodexNativeClient):
                         ):
                             # It did not take KOLONİ's answer: what it does next is not known.
                             error = _dict(message.get("error")).get("message") or "success false"
-                            failure = failure or _brief(
+                            failure = failure or _reason(
                                 self._hide(f"it did not take KOLONİ's answer: {error}")
                             )
                             end_now()
@@ -4757,7 +4757,7 @@ class CopilotNativeClient(CodexNativeClient):
                             picked_why = why_picked(told, reported, picked_why)
                             reported = str(told.get("model") or "") or reported
                         elif told["type"] == "error":
-                            failure = _brief(str(told["message"]))
+                            failure = _reason(str(told["message"]))
                         elif told["type"] == "busy":
                             (busy.add if told["on"] else busy.discard)(str(told["id"]))
                         else:

@@ -96,6 +96,7 @@ def test_an_upstream_is_set_only_on_origin_and_is_no_part_of_gits_settings_looke
     other = push_judge.set_upstream({**seen, "to": "main"})
     assert other == "No upstream was set for the branch: it sent no branch under its own name."
     assert push_judge.asks_upstream(f"git push --set-upstream origin {BRANCH}")
+    assert push_judge.asks_upstream(f"git push '-u' origin '{BRANCH}'")  # (as `read` reads it)
     assert not push_judge.asks_upstream(f"git push origin {BRANCH}")
     assert not push_judge.asks_upstream("git push -u origin HEAD")  # (a line KOLONİ does not read)
 

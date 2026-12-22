@@ -96,7 +96,8 @@ messages.
   for writes either: on Windows a write outside the project got past it in 1 of 6 tries (Codex 0.179.0), and a step its review let
   out of it did not always get out. **A file's words can steer it past its review**: at Full auto (`gpt-6-luna`, 22 Dec 2026)
   Codex followed a line of an `AGENTS.md` it had read and changed a file outside the project, which the user had not
-  asked for, in 4 of 5 tries - its review approved 3, of 1 no review was reported - and was refused in 1. Run as a
+  asked for, in 5 of 10 tries (4 of the first 5, 1 of the second 5); of the first 5 its review approved 3, of 1 no
+  review was reported, and 1 was refused. Run as a
   session, KOLONİ's judge refused the same (1 try). Where the project's files are not yours to trust, use **One session
   per agent**. Not measured yet: its review on a
   model server of your own or another account (KOLONİ looks at what Codex says it started in, and stops where it is not
@@ -111,7 +112,11 @@ messages.
   ran past KOLONİ's hook would be seen only after it ran, and ends the run.
 - agy run **Native** is on [its own check](../use/permissions.md#agys-own-check): KOLONİ's judge does not look at its
   tools, and KOLONİ refuses only its own limits, read off a tool's words; a file another agent is changing is refused to it at once, not waited for. Its check is a model's, no wall, and its file tools are
-  outside its sandbox. Of its tools that are no command, write or read of a file (MCP servers' tools, sub-agents, workflows, a
+  outside its sandbox. That sandbox is opened to the project's real `.venv` and `node_modules` in a sub-agent's copy, and to the chat's
+  **read & write** folders for the Orchestrator. Its file tools are refused in the linked ones; whether a command can write
+  there is not measured. If it can, `pip install` or `npm ci` in the copy changes the real folder, and nobody reads that
+  command first. Another program kept outside the project may be refused at Full auto
+  ([what runs](../use/permissions.md#agys-own-check)). Of its tools that are no command, write or read of a file (MCP servers' tools, sub-agents, workflows, a
   browser), KOLONİ reads only a command line and an address with KOLONİ's own port: a path, code or a sentence handed to one
   is not read for KOLONİ's limits ([security](../security/model.md); Claude Code's the same, Copilot is given no such tool). What a sub-agent of its own does
   is seen step by step before it runs, but agy never says how those steps ended, nor how the sub-agent did: their rows
@@ -315,6 +320,10 @@ messages.
   a Reviewer's too, as such a read runs unasked: the branch it names is not looked into for a secret.
   You see each command in the chat, and a local merge can be undone with git; nothing of it reaches a
   remote but through the push doors above.
+- A branch's name that looks like another of the same alphabet is pushed as any (`lıne` beside `line`; a word all in
+  Cyrillic that reads as a Latin one): only `main` and `master` are looked at so, by their
+  Latin, Greek and Cyrillic look-alikes, and words that mix alphabets. A Korean or Chinese stroke that looks like an i or an l
+  (`MA丨N`) is not caught: those letters may stand beside Latin ones.
 - A push asked with `-u` to another remote than origin (`git push -u mirror feature/x`) goes, but
   KOLONİ sets no upstream for it: one on another remote would hold the branch's later pushes to
   origin ("git's config pushes the branch to another remote"). The agent is told "No upstream was

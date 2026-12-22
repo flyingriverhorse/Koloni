@@ -46,6 +46,7 @@ from app.llm.model_cli import (
     CodexCliClient,
     _brief,
     _dict,
+    _reason,
     codex_skills_off,
     when,
 )
@@ -442,7 +443,7 @@ async def _copilot_asked(
                     if told.get("id") == number and "method" not in told:
                         if "result" not in told:
                             error = told.get("error")
-                            why = _brief(client._hide(str(_dict(error).get("message") or error)))
+                            why = _reason(client._hide(str(_dict(error).get("message") or error)))
                             raise ModelUnavailable(f"Copilot would not say {saying}: {why}")
                         return told["result"]
                 raise ModelUnavailable(f"Copilot ended without saying {saying}")

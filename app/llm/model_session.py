@@ -33,6 +33,7 @@ from app.llm.model_cli import (
     _dict,
     _events,
     _input_tokens,
+    _reason,
     classed,
     complaints,
     conversation,
@@ -810,7 +811,7 @@ class CliSessionClient(CliStepClient):
             failed.model, failed.picked_why = reported, picked_why
             raise failed
         if result.get("is_error"):
-            reason = _brief(self._hide(str(result.get("result") or result.get("errors"))))
+            reason = _reason(self._hide(str(result.get("result") or result.get("errors"))))
             failed = ModelUnavailable(f"{self.label} reported an error: {reason}")
             # shortcut: refusal wording of Copilot's result not measured: a words-only refusal of
             # Full auto's judge is its card (`no_room.refused_for_room`), never "no room"; class

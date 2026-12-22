@@ -23,7 +23,7 @@ from app import levels
 from app.agent.cards import _answer
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.full_access import users_own
-from app.agent.judge_mixin import unshown_secrets
+from app.agent.judge_mixin import unshown_of
 from app.agent.judge_room_mixin import JudgeRoomMixin
 from app.checked import ledger, proof
 from app.db.judge_models import PICK, JudgedRead
@@ -830,7 +830,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
             or found[1] is not None
             or os.path.normcase(os.path.realpath(root)) != os.path.normcase(os.path.realpath(top))
         ):
-            return NOT_READ_TOOL_PUSH if tool and read is None else NOT_READ_PUSH
+            other = tool and read is None and ":" in command  # (`<branch>:<its upstream's name>`)
+            return NOT_READ_TOOL_PUSH if other else NOT_READ_PUSH
         start = (
             copy.push_at if copy is not None else (self._git_at.get(ctx.run_id) or {}).get("push")
         )
@@ -920,15 +921,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
         sent = ("branch", "tip", "force", "main", "remote", "address", "to", "tag", "delete")
         if any(again.get(one) != pushed.get(one) for one in (*sent, "sends", "drops", "open")):
             return self._push_refused(MOVED_PUSH, push=pushed)
+        if again.get("empty"):  # (a force push drops nothing there, whatever the old address held)
+            again["drops"] = None
         # (the secrets it sends as origin itself says what it holds - this repository's refs of it
         # are files any script may write: one it was not shown is asked again, shown it; the s3a
-        # fix round, the sibling's finding (b))
-        if (
-            not asked.no
-            and asked.not_looked != levels.NOT_JUDGED  # (Full access: no question to ask again)
-            and (more := await asyncio.to_thread(unshown_secrets, again, asked.secrets))
+        # fix round, the sibling's finding (b)) - and so are commits it was not shown where the
+        # remote says it holds none (origin at a new, empty address, the old one's refs still here)
+        if asked.not_looked != levels.NOT_JUDGED and (  # (Full access: no question to ask again)
+            more := await asyncio.to_thread(unshown_of, again, asked)
         ):
-            asked = await self._push_leave(ctx, {**again, "secrets": more})
+            asked = await self._push_leave(ctx, {**again, **more})
             if asked.no:
                 no, seen = not asked.held, {**again, "secrets": asked.secrets}
                 return self._push_refused(asked.no, asked.model, no, push=seen, said=asked.said)
