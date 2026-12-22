@@ -241,7 +241,7 @@ test('a subscription’s model costs "plan", not a dash; Copilot’s AI credits 
       provider_id: 'gh',
       model_id: 'auto',
       nano_aiu: 41_000_000_000,
-      premium_requests: 2,
+      premium_requests: 2, // (of its agents that said no credits: the server counts no spend in both)
     }),
     row({ provider_name: 'Key', provider_id: 'k', model_id: 'opus' }),
     row({ provider_name: 'Gone', provider_id: null, model_id: 'x' }),

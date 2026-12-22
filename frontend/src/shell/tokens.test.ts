@@ -52,6 +52,10 @@ test('what a context holds: its CLI’s word live, then on record; never a nativ
   expect(of({ ...copilot, ...said }, { used: 9, window: 10 })).toEqual({ used: 9, window: 10 })
   expect(of(copilot)).toEqual({ used: null, window: 100000 })
   expect(of({ ...copilot, provider_mode: 'session' })).toEqual({ used: null, window: 100000 })
+  // (A server not started again since the upgrade says none of the three.)
+  const older = { cli_context_used: undefined, cli_context_window: undefined }
+  expect(of({ input_tokens: 620, context_window: 1000, ...older })).toEqual({ used: 620, window: 1000 })
+  expect(spent({ nano_aiu: null, premium_requests: null, list_cost: undefined! })).toBeNull()
   // An API's, and a CLI's single step: what its last step sent.
   expect(of({ input_tokens: 620, context_window: 1000 })).toEqual({ used: 620, window: 1000 })
   expect(of({ provider_mode: 'step', input_tokens: 620, context_window: 1000 })).toEqual({ used: 620, window: 1000 })

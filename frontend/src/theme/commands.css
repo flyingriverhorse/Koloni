@@ -2844,6 +2844,11 @@ fieldset.choice > label .choice-note {
   white-space: nowrap;
 }
 
+/* What a CLI says it spent beside the cost is a line of words. */
+.tools-table td.usage-cost {
+  white-space: normal;
+}
+
 /* A tool's inputs as an agent is given them, opened under the server's description of it. */
 .tool-inputs {
   margin-top: 4px;

@@ -2873,9 +2873,9 @@ class ClaudeNativeClient(CodexNativeClient):
         asked_again = False  # its report was asked for once more
         settled = False  # what it handed back was said
         session_id: str | None = None  # its session, as it says it (kept nowhere else)
-        # What it last said it cost: its process's total so far.
-        # shortcut: that a second result of one run (a late steer's, a background sub-agent's) holds
-        # the first's, and a resumed session's only its own, is not measured: never added up here.
+        # What it last said it cost: a resumed session's turn says its own alone (22 Dec 2026).
+        # shortcut: that a second result of one run (a late steer's, a background sub-agent's)
+        # holds the first's is not measured: never added up here.
         cost: float | None = None
 
         def end_now() -> None:

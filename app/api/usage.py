@@ -38,7 +38,7 @@ class _Sum:
         self.premium: float | None = None
         # What Claude Code said it cost at list prices: shown, never in a `_cost` or a budget.
         self.listed: float | None = None
-        self.unlisted = 0  # (agents and requests that said none)
+        self.unlisted = 0  # (agents and requests that said none, or were cut short)
         # Of who started it, a chat or a day: the same, by model - what its cost is made of.
         self.models: dict[tuple, _Sum] = {}
 
@@ -69,12 +69,13 @@ class _Sum:
             ("read", read),
             ("written", written),
             ("nano", nano),
-            ("premium", premium),
+            # (Copilot says one spend in both units: the older counts where it said no credits.)
+            ("premium", premium if nano is None else None),
             ("listed", listed),
         ):
             if more is not None:
                 setattr(self, name, (getattr(self, name) or 0) + more)
-        self.unlisted += listed is None
+        self.unlisted += listed is None or cut
         self.cli = self.cli or cli
 
     def row(self) -> dict:
@@ -91,7 +92,6 @@ class _Sum:
             "nano_aiu": self.nano,
             "premium_requests": self.premium,
             "list_cost": self.listed,
-            "list_cost_at_least": self.listed is not None and self.unlisted > 0,
         }
 
 
@@ -149,6 +149,14 @@ def _catalogue_price(
     return SimpleNamespace(**told["price"], currency="USD", read_on=models_dev.read_on(copy))
 
 
+def _short(one: _Sum, provider: Provider | None) -> bool:
+    """Whether Claude Code's amount of a model is only the least: some of its agents said none - or
+    all, where it is Claude Code's by its provider now (on its own server it has no list price)."""
+    if one.listed is None:
+        return provider is not None and provider.kind == "claude_cli" and not provider.base_url
+    return one.unlisted > 0
+
+
 # Without what was not set: a cost that is whole has no `at_least` at all.
 @router.get("/usage", response_model=UsageOut, response_model_exclude_unset=True)
 def usage(
@@ -197,10 +205,16 @@ def usage(
     models, talks, starts, days = _sums(session, turns, own)
     cost = _coster(session)
     # Which provider a row is now (the record keeps the name, which follows a rename).
-    ids = {provider.name: provider.id for provider in session.scalars(select(Provider))}
+    now = {provider.name: provider for provider in session.scalars(select(Provider))}
+    ids = {name: provider.id for name, provider in now.items()}
     return {
         "by_model": [
-            {**one.row(), "provider_id": ids.get(one.named["provider_name"]), "cost": cost(one)}
+            {
+                **one.row(),
+                "provider_id": ids.get(one.named["provider_name"]),
+                "list_cost_at_least": _short(one, now.get(one.named["provider_name"])),
+                "cost": cost(one),
+            }
             for one in _most_first(models.values())
         ],
         "by_conversation": [

@@ -60,7 +60,10 @@ async def last_fill(
     on_item: OnItem,
 ) -> None:
     """`ask_fill` once its turn is over: a short turn's result comes before any answer is read.
-    Its lines are read here, only for that answer, for at most LAST_SECONDS."""
+    Its lines are read here, only for that answer, for at most LAST_SECONDS (measured 22 Dec 2026:
+    it answers after its result, with no delay seen).
+    shortcut: Stop pressed in that time stops a turn that was over; end the turn first and ask
+    after it if that is ever seen."""
 
     async def read() -> None:
         with contextlib.suppress(Exception):

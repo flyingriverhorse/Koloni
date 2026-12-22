@@ -81,7 +81,8 @@ export function spent({
  */
 export function contextOf(agent: Agent, live: AgentLive | undefined): { used: number | null; window: number | null } {
   if (live?.context) return live.context
-  if (agent.cli_context_used !== null) return { used: agent.cli_context_used, window: agent.cli_context_window }
+  // (`!= null`: a server not started again since the upgrade does not say it.)
+  if (agent.cli_context_used != null) return { used: agent.cli_context_used, window: agent.cli_context_window }
   const mode = agent.provider_mode
   const summed = mode === 'native' || mode === 'session' || (mode !== null && !agent.context_window)
   return { used: summed ? null : agent.input_tokens, window: agent.context_window }

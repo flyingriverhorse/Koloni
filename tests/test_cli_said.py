@@ -3,6 +3,7 @@
 
 import asyncio
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 
@@ -57,6 +58,15 @@ def held(agent):
     return agent["cli_context_used"], agent["cli_context_window"]
 
 
+def opened(client, run_id, **more):
+    """One more agent of the turn on record, that has said nothing."""
+    with client.app.state.session_factory() as session:
+        agent = Agent(run_id=run_id, role_name="Old", tools=[], **more)
+        session.add(agent)
+        session.commit()
+        return agent.id
+
+
 def test_copilots_tokens_and_context_are_on_record_with_no_snapshot_a_turn_at_a_time(
     copilot_native,
     wait_run,
@@ -75,6 +85,21 @@ def test_copilots_tokens_and_context_are_on_record_with_no_snapshot_a_turn_at_a_
     assert (lead["nano_aiu"], lead["premium_requests"]) == (602273000, 1)
     # what the CLI says it has, beside the bound KOLONİ gives its session up at, as it was
     assert held(lead) == (8942, 272000) and lead["context_window"] == 100000
+    # its one spend, said in both units, is counted in one
+    (row,) = usage(client)["by_model"]
+    assert (row["nano_aiu"], row["premium_requests"]) == (602273000, None)
+    # an API's Orchestrator that goes on from it takes no size from its added up tokens in
+    runner = client.app.state.runner
+    later = SimpleNamespace(agent_id=opened(client, run_id), continues_id=lead["id"])
+    assert runner._sent_before(later) is None
+    with client.app.state.session_factory() as session:
+        session.get_one(Agent, lead["id"]).provider_mode = "step"
+        session.commit()
+    assert runner._sent_before(later) == 17700  # (one step's: what it held)
+    with client.app.state.session_factory() as session:
+        session.get_one(Agent, lead["id"]).provider_mode = "native"
+        session.delete(session.get_one(Agent, later.agent_id))
+        session.commit()
     # the same session goes on: its calls of this turn alone
     sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "again"}).json()
     lead = the_lead(wait_run(client, cid, sent["run"]["id"]))
@@ -124,21 +149,25 @@ def test_claude_codes_context_and_its_own_amount_are_on_record_and_in_no_budget(
     assert client.put("/api/prices", json=price, headers=OWN).status_code == 200
     with client.app.state.session_factory() as session:
         app_settings(session).monthly_budget = 0.001
-        # one of before this was kept: the sum is then the least
-        session.add(
-            Agent(
-                run_id=run_id,
-                role_name="Old",
-                tools=[],
-                provider_name=row["provider_name"],
-                model_id=row["model_id"],
-                provider_mode="native",
-                started_at=datetime.now(UTC),
-            )
-        )
         session.commit()
         month = month_spend(session)
     assert (month["spent"], month["over"]) == (0, False)
+    # called back and cut short: what it said first is the least it cost
+    with client.app.state.session_factory() as session:
+        session.get_one(Agent, lead["id"]).cut_short = True
+        session.commit()
+    assert usage(client)["by_model"][0]["list_cost_at_least"] is True
+    with client.app.state.session_factory() as session:
+        session.get_one(Agent, lead["id"]).cut_short = False
+        session.commit()
+    # one of before this was kept: the sum is then the least; a model of which none said any too, but
+    # not another provider's, which says none ever
+    ran = {"provider_mode": "native", "started_at": datetime.now(UTC)}
+    opened(client, run_id, provider_name="Claude", model_id="silent", **ran)
+    opened(client, run_id, provider_name="Codex", model_id="gpt", **ran)
+    least = {one["model_id"]: one["list_cost_at_least"] for one in usage(client)["by_model"]}
+    assert least == {row["model_id"]: False, "silent": True, "gpt": False}
+    opened(client, run_id, provider_name="Claude", model_id=row["model_id"], **ran)
     told = usage(client)
     assert told["by_model"][0]["cost"] is None and told["by_day"][0]["cost"] is None
     assert told["by_model"][0]["list_cost_at_least"] is True
