@@ -268,7 +268,7 @@ ended for you. See [Known limits](reference/known-limits.md#a-command-that-hangs
 A script that opens `.env` without naming it (it builds the name, say) is not caught. A command that
 names it, or searches the whole folder, goes to Full auto's judge, told it names a secret - and the judge's fine runs
 it, where your words ask for that file. When it runs **Native**, Codex
-reads it on [its own sandbox and review](use/permissions.md#codexs-own-check), KOLONİ not asked, and agy reading with its own tools reads it without asking at any level. Only Copilot's sandbox hides secret files from commands. See
+reads it on [its own sandbox and review](use/permissions.md#codexs-own-check), KOLONİ not asked; Copilot, run **Native**, where [its own check](use/permissions.md#copilots-own-check) lets it; and agy reading with its own tools reads it without asking at any level. Only the sandbox Copilot run **Native** has at Full auto hides secret files from commands. See
 [Known limits](reference/known-limits.md#secrets) and [Permission levels](use/permissions.md).
 
 **At Full auto, why did a read outside the project still ask me?**

@@ -50,7 +50,7 @@ changes a chat's or a project's teams is refused by name: reload it.
 every chat is at Full auto after the upgrade - Settings' level for a new chat too, and a chat
 KOLONİ opens itself or one asked for from outside its page. An ordinary command runs without a card; Full auto's
 judge looks at the rest ([Permission levels](../use/permissions.md)) - no command waits on a card (below), nor a
-web request, an MCP tool, a site's page or a skill an agent adds (below). What still asks on a card at Full auto: the own tools of Copilot or agy run
+web request, an MCP tool, a site's page or a skill an agent adds (below). What still asks on a card at Full auto: the own tools of agy run
 **Native** and Plan first's plan (a sub-agent's opening and a paid model no longer: below). A sub-agent's question
 goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **Its question
 waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
@@ -80,6 +80,15 @@ before its commands and patches, which refuses only its own limits: KOLONİ sees
 `git push`, refused by KOLONİ before, is its own. If you want KOLONİ's judge to look, set **How it runs** to **One
 session per agent**, the default. Where Codex does not offer its review (an older Codex, your account, a model server of
 your own), a native run stops and says so ([its own check](../use/permissions.md#codexs-own-check)).
+
+**GitHub Copilot CLI run Native is checked by its own check now.** An agent on a Copilot provider run **Native** no longer
+goes to KOLONİ's judge, and no card asks you. In a Full auto chat Copilot's own check - its `assisted` mode, a check by a
+model, no wall - looks at each step; in a Full access chat it works with no check and no sandbox of its own. What asked
+on a card before (a secret file, a path outside the project, a file that steers agents) is its own check's to decide,
+and so is its own `git push`, which KOLONİ refused before. KOLONİ still sees each step before it runs, records it, and
+refuses what reaches its own data, a role's tools and the working copies. If you want KOLONİ's judge to look, set **How
+it runs** to **One session per agent**, the default. A Copilot older than 1.0.114, or one without that mode, is stopped
+before it acts and says so: update it, or run it as a session ([its own check](../use/permissions.md#copilots-own-check)).
 
 **No file tool of KOLONİ's waits on a card either**. A secret file read or written with a file
 tool, a file that steers agents, a read or a change outside the project (a folder listed to read in only too) and a
@@ -287,7 +296,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   push of the branch, or a pull request, goes on the Orchestrator's own reading of your words**, said plainly
   on its row and in Decided for you (a force push, main, a tag, a delete or another remote is refused); a
   newest message longer than the question reads whole is a no (ask in a short message). A push KOLONİ cannot
-  read and the own push of Copilot or agy run Native (use the git tool's push) are refused, saying why; a
+  read and the own push of agy run Native (use the git tool's push) are refused, saying why; a
   sub-agent's push from its own branch worktree, and one in an answer KOLONİ started, are asked the same
   question. `take_in`'s pull request and the git tool's go on the same question, of what is really sent, and keep
   their title and body on record as sent. **"Push it when the tests pass" is a plain yes now**: the Orchestrator runs
