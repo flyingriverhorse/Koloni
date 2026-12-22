@@ -117,8 +117,7 @@ it starts a new one sent the whole chat, and the agent's record says so once. Co
 are counted per answer, not as the session's growing total.
 
 Measured with the real CLIs on 22 Dec 2026: Claude Code (haiku), Codex and Copilot, run either way, went on in one
-session over several answers (Claude Code and Codex on **Its own for KOLONİ**; on **My own** tested with stand-ins
-only). Claude Code (run either way) and Codex (as **One session per agent**) did so past their own compaction too, and still knew the first message's word and rule; Codex no longer knew the
+session over several answers, Claude Code and Codex with either **Sign-in**. Claude Code (run either way) and Codex (as **One session per agent**) did so past their own compaction too, and still knew the first message's word and rule; Codex no longer knew the
 details of files it had read earlier. Copilot past its own compaction is not measured.
 
 Such a session goes on for the whole topic, whatever its size: KOLONİ never ends it for that, and neither
@@ -198,7 +197,8 @@ The sessions of KOLONİ's agents, sub-agents' too - your messages, what the agen
 
 - **KOLONİ never removes anything there**: not at **New topic**, not when you delete a chat, a project or the provider.
   It only forgets which session it went on in. They stay until you delete them in Claude Code or Codex, or the CLI
-  clears old ones itself. To keep KOLONİ's sessions apart, choose **Its own for KOLONİ**.
+  clears old ones itself. Nor are KOLONİ's projects written into your `~/.codex/config.toml` as trusted: KOLONİ tells
+  Codex so for the one run, unless your own settings already say something of that folder or its repository. To keep KOLONİ's sessions apart, choose **Its own for KOLONİ**.
 - **If you delete one**, or the CLI does not take it any more, the next answer starts a new one sent the whole chat,
   and says so.
 - **If you go on in one from a terminal**, KOLONİ's next answer goes on from there too (not tried).

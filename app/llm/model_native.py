@@ -53,6 +53,7 @@ from app.llm.model_cli import (
     Exited,
     _brief,
     _cache_tokens,
+    _codex_config,
     _dict,
     _events,
     _input_tokens,
@@ -1495,6 +1496,10 @@ class CodexNativeClient(CliStepClient):
         (measured: the first in a new app-server takes them; a second in the same does not, so one
         app-server is never asked twice); NotResumed where it refused it or the thread came back
         other than asked, before its turn started."""
+        if asks is not codex_own.READS:
+            config = None if self.server else _codex_config(self._env)
+            trust = await asyncio.to_thread(codex_own.trusted, root, config, shim)
+            argv = [*argv[:-1], *trust, argv[-1]]
         try:
             process, job = await self._start(argv, shim, root, env)
         except OSError as exc:
