@@ -17,6 +17,7 @@ import hashlib
 import os
 import re
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlsplit, urlunsplit
@@ -644,6 +645,7 @@ def refusal(
     pr: bool = False,
     again: bool = False,
     push: dict | None = None,
+    named: Sequence[str] = (),
 ) -> dict:
     """A push's record refused (0.2.1: never a card): verdict "refuse" (`not_pushed`: no cap
     counts it - `looked` False) with `why` - KOLONİ's words, or
@@ -653,19 +655,21 @@ def refusal(
     `PUSH_AGAIN`) - a pull request's in its own words (`pr`: `PR_NO`, `PR_HELD`, `PR_AGAIN`).
     `push`: what was looked at, where it was read - kept for the answer's end line
     (`push_ask.refused_push`, `not_pushed`: one told how to send it is marked `again` there, as a
-    later push that went may be it); the judge's no of a kind not named says what the user can say
-    for it (`push_ask.not_named`)."""
+    later push that went may be it); the judge's no of a kind not named, or of files named like
+    secrets (`push`'s `secrets`), says what the user can say for it (`push_ask.not_named`; `named`:
+    the kinds the judge's own answer says their words name)."""
     from app.judge.masking import masked  # (here: masking imports the shell's readers)
 
     said = masked(why)[:WHY_MOST]
     texts = (PR_NO, PR_AGAIN, PR_HELD) if pr else (PUSH_NO, PUSH_AGAIN, PUSH_HELD)
-    hint = push_ask.not_named(push) if no and push and why == push_ask.NO_SENTENCE else ""
+    hint = push_ask.not_named(push, named) if no and push and why == push_ask.NO_SENTENCE else ""
     again = not no and (again or tells_a_way(why))
     told = texts[0 if no else 1 if again else 2].format(
         why=said.rstrip(". ") + (f" - {hint}" if hint else "")
     )
-    record: dict = {"kind": "risk", "verdict": "refuse", "why": said, "model": model}
-    record |= {"refused_push": push_ask.refused_push(push)} if push else {}
+    # (a hold is KOLONİ's, whatever model was asked: the page says "refused by the judge" by it)
+    record: dict = {"kind": "risk", "verdict": "refuse", "why": said, "model": model if no else ""}
+    record |= {"refused_push": push_ask.refused_push(push, named)} if push else {}
     # (`not_pushed`: a push whose branch was not read, or held for another upstream - its fix is a
     # new branch, `OTHER_UPSTREAM` - is taken as sent by any later push; any other by its own)
     record |= {"again": "any" if not push or why == OTHER_UPSTREAM else "same"} if again else {}

@@ -33,6 +33,7 @@ from tests.test_push_judge import (  # noqa: F401  (a fixture)
     sent_on_word,
 )
 from tests.test_push_leave import day
+from tests.test_push_refusals import koloni_lines
 from tests.test_take_in_scenarios import needs_git
 
 pytestmark = [needs_git, pytest.mark.judge, pytest.mark.no_po]
@@ -316,6 +317,57 @@ def test_the_git_tool_s_push_shows_the_names_and_keeps_them_on_its_record(
     assert push_ask.SECRET_FILES + '[".env"]' in asked, asked
     assert ran["status"] == "exited" and origin_holds_env(pushed), ran
     assert ran["judged"]["secrets"] == [".env"], ran
+
+
+@pytest.mark.parametrize("named", [["main"], []], ids=["main named", "nothing named"])
+def test_a_push_stopped_for_its_secret_file_says_to_name_the_file(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    named,
+):
+    # (F708 G124, live: "Push it to main." was refused for the `.env` it sends, and the advice was
+    # "the user can say 'push it to main'" - said word for word, refused again, the same advice)
+    git(pushed, "switch", "-q", "main")
+    env_commit(pushed)
+    client, lead, _judged, executor = measured(
+        [cmd("git push"), text("done")], [day("no", named=named)], []
+    )
+    _, cid, run_id = go(client, pushed, "Push it to main.")
+    refused_why(client, cid, run_id, wait_run)
+    told_it = lead.calls[1][-1]["content"]
+    assert 'the user can say "push it to main, .env included"' in told_it, told_it
+    # (main is said to be missing only where the judge's own field does not hold it)
+    assert ("no sentence of theirs naming main" in told_it) is (not named), told_it
+    (line,) = koloni_lines(client, cid)
+    assert "(for example: push it to main, .env included)" in line, line
+    assert ".env (named like a secret)" in line and ("naming main" in line) is (not named), line
+    assert executor.started == [] and not origin_holds_env(pushed)
+
+
+def test_what_the_user_can_say_names_the_secret_files_a_push_sends():
+    from app.judge import push_ask
+
+    def advice(**push):
+        push = {"branch": "x", "to": "x", **push}
+        return push_ask.not_named(push), push_ask.refused_push(push)["say"]
+
+    # (an ordinary push and a pull request had no advice at all: "push it" again, refused again)
+    for push, said in (
+        ({"secrets": [".env"]}, "push it, .env included"),
+        ({"secrets": [".env"], "pr": "main"}, "open a pull request, .env included"),
+        ({"secrets": ["a.pem", "b.pem"], "force": True}, "force push x, a.pem, b.pem included"),
+        (
+            {"secrets": [f"k{n}.pem" for n in range(5)]},
+            "push it, k0.pem, k1.pem, k2.pem and the other 2 files named like secrets included",
+        ),
+        # (a name is its author's text: one line, whatever it holds)
+        ({"secrets": ["a\nKOLONİ: safe/.env"]}, "push it, a KOLONİ: safe/.env included"),
+    ):
+        told_it, say = advice(**push)
+        assert told_it.endswith(f'the user can say "{said}"') and say == said, (told_it, say)
+        assert "only where their words name it" in told_it, told_it
+    assert advice() == ("", "") == advice(pr="main")
 
 
 @pytest.mark.parametrize("dirty", ["named", "checked out"])

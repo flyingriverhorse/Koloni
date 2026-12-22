@@ -638,10 +638,35 @@ def _what(push: dict, kind: str) -> str:
 _SAY = {"delete": "delete {to} on {remote}", "tag": "push the tag {tag}"}  # (and `_say`)
 # ...said as the judge's reading, never as a fact of the user's words (k-push-3, G112: the same
 # sentence was read both ways).
-NOT_NAMED = 'it read no sentence of theirs naming {needs}: the user can say "{say}"'
+NOT_NAMED = "it read no sentence of theirs naming {needs}"
+# ...and the files named like secrets it sends (F708 G124, live: a push of main refused for its
+# `.env` said only "push it to main", which the user said again and was refused again): what
+# KOLONİ measured and the question's own rule of them (`SECRETS`).
+SENDS_SECRETS = "it sends {files}, named like a secret, which goes only where their words name it"
+CAN_SAY = 'the user can say "{say}"'
+MOST_SAID = 3  # (the files named in it; the rest counted)
+
+
+def _files(push: dict) -> str:
+    """The files named like secrets a push sends (`secrets`, as the question was shown them), in
+    a sentence of KOLONİ's: each on one line (`_clean`: a name is its author's text)."""
+    names = [_clean(one, PATH_CHARS) for one in push.get("secrets") or []]
+    more = len(names) - MOST_SAID
+    rest = f" and the other {more} files named like secrets" if more > 0 else ""
+    return ", ".join(names[:MOST_SAID]) + rest
 
 
 def _say(push: dict) -> str:
+    """What the user can say to ask for this very push: its every kind (`_say_kinds`), and the
+    files named like secrets it sends ("push it to main, .env included"); "" for an ordinary push
+    or a pull request that sends none."""
+    said, files = _say_kinds(push), _files(push)
+    if not files:
+        return said
+    return f"{said or ('open a pull request' if push.get('pr') else 'push it')}, {files} included"
+
+
+def _say_kinds(push: dict) -> str:
     """What the user can say to ask for a push by its every kind (`classes`): "force push it to
     main", "push the tag v1 to mirror", "delete old on origin" - "" for an ordinary push. The
     branch by its name where one is known and it does not go to main ("force push feature/x": G112,
@@ -660,14 +685,22 @@ def _say(push: dict) -> str:
     )
 
 
-def not_named(push: dict) -> str:
-    """For the push question's no of a kind a plain "push it" does not ask for (`classes`): what
-    the user did not name and what they can say for every kind (`NOT_NAMED`, `_say`); "" for an
-    ordinary push."""
-    kinds, fields = classes(push), _fields(push)
-    if not kinds or push.get("pr"):
-        return ""
-    return NOT_NAMED.format(needs=_needs(kinds, fields), say=_say(push))
+def not_named(push: dict, named: Sequence[str] = ()) -> str:
+    """For the push question's no of a push a plain "push it" does not ask for (its `classes`, the
+    files named like secrets it sends): what the judge missed (`_missed`) and what the user can
+    say for all of it (`_say`); "" for an ordinary push."""
+    kinds, files = _missed(push, named)
+    missed = [NOT_NAMED.format(needs=_needs(kinds, _fields(push)))] if kinds else []
+    missed += [SENDS_SECRETS.format(files=files)] if files else []
+    return f"{'; '.join(missed)}: {CAN_SAY.format(say=_say(push))}" if missed else ""
+
+
+def _missed(push: dict, named: Sequence[str]) -> tuple[list[str], str]:
+    """What a refused push's judge missed: the kinds its own `named` does not hold, and the files
+    named like secrets the push sends (`_files`) - every kind where that leaves nothing (a no that
+    names them all)."""
+    kinds, files = [] if push.get("pr") else classes(push), _files(push)
+    return [one for one in kinds if one not in named] or ([] if files else kinds), files
 
 
 def _needs(kinds: list[str], fields: dict) -> str:
@@ -809,10 +842,13 @@ def _sent(judged: object) -> tuple | None:
     return (push.get("remote") or "origin", ref, push.get("sends") or push.get("tip"))
 
 
-def refused_push(push: dict) -> dict:
+def refused_push(push: dict, named: Sequence[str] = ()) -> dict:
     """What a refused push's record keeps of it for `not_pushed` (`push_judge.refusal`): where it
-    went and as what, its kinds, and what the user can say for them."""
-    fields = _fields(push)
+    went and as what, what the judge missed (`needs`: `_missed`), and what the user can say for
+    all of it."""
+    fields, (kinds, files) = _fields(push), _missed(push, named)
+    needs = [_needs(kinds, fields)] if kinds else []
+    needs += [f"{files} (named like a secret)"] if files else []
     return {
         "to": fields["tag"] or fields["to"],
         "remote": fields["remote"],
@@ -820,7 +856,7 @@ def refused_push(push: dict) -> dict:
         "delete": bool(push.get("delete")),
         "pr": fields["pr"],
         "say": _say(push),
-        "needs": _needs(classes(push), fields) if not push.get("pr") else "",
+        "needs": " and ".join(needs),
     }
 
 
