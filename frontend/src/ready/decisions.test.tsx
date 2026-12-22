@@ -457,7 +457,7 @@ test('a write outside the project the judge let through says its Revert takes it
   }
   view({ rows: [wrote], judge_fine: 0 })
   const row = await screen.findByRole('listitem')
-  expect(row).toHaveTextContent('Revert on its change takes it back')
+  expect(row).toHaveTextContent('Revert on its change can take it back, unless the file changed since')
   expect(row).not.toHaveTextContent("can't be undone")
   expect(within(row).queryByRole('button', { name: /^(Change|OK)/ })).toBeNull()
 })

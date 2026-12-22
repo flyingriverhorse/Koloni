@@ -65,7 +65,7 @@ def test_the_rules_go_with_their_rows_the_rest_stays_and_going_back_makes_them_e
     before = _shape(db)
     assert set(GONE) <= set(before)
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0240")
 
     after = _shape(db)
     assert after == {table: one for table, one in before.items() if table not in GONE}
@@ -76,5 +76,5 @@ def test_the_rules_go_with_their_rows_the_rest_stays_and_going_back_makes_them_e
         for table in GONE:
             assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone() == (0,)
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0240")
     assert not set(GONE) & set(_shape(db))

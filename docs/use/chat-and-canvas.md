@@ -232,7 +232,8 @@ has messages keeps its folder; picking another opens a new chat there.
 (click to switch). **+ Add a folder** adds one, read only at first. A folder you name in a message is opened to
 read and marked **named in a message**: its agents are told they may read there and change something only where you
 ask for it - not that it is read only, as one you add is. **Keep for this project**, or switching it to **read &
-write** and back, lists it as read only. **Keep for this project** and **Save
+write** and back, or adding it here yourself, lists it as read only; kept for the project, it counts so in the
+project's other chats that only named it too. **Keep for this project** and **Save
 as this folder's default** keep the list.
 
 **⚙** right beside the folder button opens the main folder's [Project page](project-page.md) in a window over the

@@ -200,7 +200,7 @@ function AlsoInChat({ project, projects, conversation, onChange, onDefault, onAd
             >
               {said(row.access)}
             </button>
-            {conversation.named_in.includes(row.path) && (
+            {row.access === 'read' && conversation.named_in.includes(row.path) && (
               <span
                 className="muted"
                 title="Open to read because a message named it. Agents are not told it is read only: a change there is looked at as any step outside the project"

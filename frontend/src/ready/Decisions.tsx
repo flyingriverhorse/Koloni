@@ -345,7 +345,7 @@ function Changes({ row, busy, act }: { row: Decision; busy: boolean; act: Act })
 
 /** How a row with no Change is undone: by the Revert of the change it made, or not at all, and why; null: nothing said. */
 function undoSaid(row: Decision): string | null {
-  if (row.undo === 'revert') return 'Revert on its change takes it back'
+  if (row.undo === 'revert') return 'Revert on its change can take it back, unless the file changed since'
   if (row.undo !== 'none' || !row.undo_reason) return null
   // (a noted decision a later one replaced: no Change, and nothing to undo)
   return row.kind === 'noted' ? row.undo_reason : `can't be undone: ${row.undo_reason}`

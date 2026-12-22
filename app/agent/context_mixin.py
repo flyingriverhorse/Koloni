@@ -1352,10 +1352,9 @@ class ContextMixin:
     def _history_folders(
         self: "AgentRunner", session: Session, ctx: Ctx, project: Project | None, system: str
     ) -> str:
-        """`system` with the conversation's other folders said: those it works in, those it may
-        only read and those a message named. A CLI with tools of its own is not given a folder that
-        holds a place KOLONİ never opens (`never`), and one that changes files unasked is told its
-        read-only folders stay closed to it."""
+        """`system` with its other folders said: those it works in, may only read, and a message
+        named (not in a listed one to read: the list wins). A CLI with tools of its own is not given
+        one that holds a place never opened; one changing files unasked is told of none to read."""
         conversation = session.get_one(Conversation, ctx.cid)
         also = folders_of(project, conversation, "write")
         read = [f for f in folders_of(project, conversation, "read") if f not in also]
@@ -1364,6 +1363,7 @@ class ContextMixin:
         also, read = [f for f in also if f not in held], [f for f in read if f not in held]
         named = [f for f in read if f in conversation.named_in]
         read = [f for f in read if f not in named]
+        named = [f for f in named if self._read_only_over(ctx, Path(f)) is None]
         may, look = own_check.FOLDERS if ctx.own_check else (ALSO_PROMPT, READ_PROMPT)
         if also:
             system += "\n\n" + may.format(folders=", ".join(also))

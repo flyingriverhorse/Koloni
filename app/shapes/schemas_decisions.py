@@ -53,7 +53,8 @@ class Decision(BaseModel):
     # "change": today's Change still works (an answer while its agent works; a To-do choice).
     # "change_and_redo": an answer whose agent has finished, its work still there to go on with -
     # the user's answer in its place and a new turn of its chat (`app.nights.redo`).
-    # "revert": a file step whose change stands: that change's own Revert takes it back.
+    # "revert": a file step whose change stands: that change's own Revert can take
+    # it back - not where the file changed since, or another agent holds it (409, with why).
     undo: Literal["change", "change_and_redo", "revert", "none"]
     undo_reason: str | None  # (where it is "none": why, in plain words)
     # Whether the user said OK to it: a card's answer, a sub-agent opened or not, a command run or

@@ -764,6 +764,7 @@ def _change_folders(
     one to read in, needs the app's own page."""
     lists = [name for name in ("also_in", "read_in") if getattr(body, name) is not None]
     project = project_of(session, conversation) if lists else None
+    mine: list[str] = []  # (what this patch adds, one there already too: the user's own listing)
     for name in lists:
         given, had = getattr(body, name), getattr(conversation, name)
         added = [f for f in given if f not in had]
@@ -773,22 +774,17 @@ def _change_folders(
             # app's address. So is taking off one to read in: inside one to write in, it
             # would be written in. Taking off one to write in only narrows: anybody's.
             require_own_origin(request)
-        setattr(
-            conversation,
-            name,
-            list(
-                dict.fromkeys(
-                    [
-                        *(f for f in given if f in had),
-                        *checked_folders(added, project.root_path if project else None),
-                    ]
-                )
-            ),
-        )
+        checked = checked_folders(added, project.root_path if project else None)
+        # (the panel sends its lists whole, the one added after them: one there already is twice)
+        mine += [*checked, *(f for f in given if given.count(f) > 1)]
+        kept = [f for f in given if f in had]
+        setattr(conversation, name, list(dict.fromkeys([*kept, *checked])))
     if lists:  # (one in both lists is one to write in)
         conversation.read_in = [f for f in conversation.read_in if f not in conversation.also_in]
         # (one taken off, or made one to write in: added to read in again, it is the user's listing)
-        conversation.named_in = [f for f in conversation.named_in if f in conversation.read_in]
+        conversation.named_in = [
+            f for f in conversation.named_in if f in conversation.read_in and f not in mine
+        ]
 
 
 async def _change_part(
@@ -966,11 +962,11 @@ def queue_or_start(session: Session, run: Run) -> None:
 
 
 def _users_own_message(
-    project: Project | None, conversation: Conversation, run: Run, content: str
+    project: Project | None, conversation: Conversation, run: Run, typed: str
 ) -> None:
     """For a message from the user's own page (`require_own_page_message`): in a chat with a
-    folder, folders it names are read in from now on; the chat is no longer archived and its turn
-    counts as the user's."""
+    folder, folders their own words name (`typed`, `_typed`) are read in from now on; the chat is
+    no longer archived and its turn counts as the user's."""
     # A folder the user names in their own message is one this conversation reads in from here
     # on, with no card. (What anybody else names opens nothing.) A name in a message is no leave
     # to change files there, nor a word that nobody may (`named_in`): a write is judged as anywhere
@@ -992,7 +988,7 @@ def _users_own_message(
         ]
         named = [
             str(folder)
-            for folder in named_folders(content)
+            for folder in named_folders(typed)
             if not any(folder == f or folder.is_relative_to(f) for f in opened)
         ]
         conversation.read_in = list(dict.fromkeys([*conversation.read_in, *named]))
@@ -1219,7 +1215,7 @@ async def post_message(
         raise HTTPException(422, str(exc)) from None
     run, message, into, why = _users_turn(request, session, conversation, project, topic.id, body)
     _attached(session, added, message, body.save_to_project)
-    _users_own_message(project, conversation, run, content)
+    _users_own_message(project, conversation, run, _typed(body))
     message.typed, message.pasted = _typed(body), _pasted(body)
     conversation.updated_at = now()
     session.commit()

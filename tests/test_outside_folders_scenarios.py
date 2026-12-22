@@ -10,6 +10,7 @@ opened, by whatever name or link. Claude Code is given the folders with --add-di
 """
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -248,6 +249,62 @@ def test_a_named_folder_the_user_then_lists_is_one_to_read_in_only(
     ).json()
     wait_run(client, cid, sent["run"]["id"])
     assert conversation(client, cid)["named_in"] == []  # (listed: a name later changes nothing)
+
+
+@pytest.mark.parametrize("spelt", [str, lambda path: f"{path}{os.sep}"], ids=["same", "other"])
+def test_a_named_folder_the_user_adds_in_the_panel_is_listed_and_the_rest_stay_named(
+    make_client, wait_run, project_dir, other, tmp_path, spelt
+):
+    third = tmp_path / "third"
+    third.mkdir()
+    client, _model = make_client([text("ok")])
+    cid, run_id = converse(
+        client, project(client, project_dir), content=f"list {other} and {third}"
+    )
+    wait_run(client, cid, run_id)
+    named = conversation(client, cid)["named_in"]
+    assert sorted(named) == sorted([str(other), str(third)])
+    # (as "+ Add a folder" sends it: the lists whole, the one picked after them)
+    done = client.patch(
+        f"/api/conversations/{cid}",
+        json={"also_in": [], "read_in": [*named, spelt(other)]},
+        headers={"Origin": ORIGIN},
+    ).json()
+    assert done["named_in"] == [str(third)] and done["read_in"] == named
+
+
+def test_a_named_folder_in_a_listed_one_is_told_as_the_list_has_it(
+    make_client, wait_run, project_dir, other
+):
+    inner = other / "inner"
+    inner.mkdir()
+    client, model = make_client([text("ok"), text("ok")])
+    cid, run_id = converse(client, project(client, project_dir), content=f"list {inner}")
+    wait_run(client, cid, run_id)
+    lists = {"also_in": [], "read_in": [str(inner), str(other)]}
+    client.patch(f"/api/conversations/{cid}", json=lists, headers={"Origin": ORIGIN})
+    sent = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "go"}, headers={"Origin": ORIGIN}
+    ).json()
+    wait_run(client, cid, sent["run"]["id"])
+    told = model.calls[1][0]["content"]
+    assert f"You may also read in these folders outside the project: {other}" in told
+    assert "The user named these folders" not in told
+
+
+def test_words_the_page_wrote_around_the_users_open_no_folder(
+    make_client, wait_run, project_dir, other
+):
+    client, _model = make_client([text("ok")])
+    cid = client.post(f"/api/projects/{project(client, project_dir)}/conversations").json()["id"]
+    sent = client.post(
+        f"/api/conversations/{cid}/messages",
+        json={"content": f"The error names {other}. Fix it", "typed": "Fix it"},
+        headers={"Origin": ORIGIN},
+    ).json()
+    wait_run(client, cid, sent["run"]["id"])
+    chat = conversation(client, cid)
+    assert (chat["read_in"], chat["named_in"]) == ([], [])
 
 
 def test_a_named_folder_kept_for_the_project_is_listed_in_its_chat_too(

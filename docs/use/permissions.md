@@ -851,8 +851,9 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   a kind a plain "push it" does not ask for and no sentence asked for it, the why says what you would
   say, as the judge's reading: "it read no sentence of theirs naming main as where it goes: the user
   can say "push it to main"" - and where the push sends a file named like a secret, that file: "it
-  sends .env, named like a secret, which goes only where their words name it: the user can say "push it
-  to main, .env included"" - for a force push the branch by its name ("force push feature/x"; a
+  sends ".env" (named like a secret), which goes only where their words name it: the user can say "push it
+  to main, .env included", or have it taken out of what is pushed instead" (a file with a name of its own is "that
+  file by its name" there, and past three you are told to name each one you mean) - for a force push the branch by its name ("force push feature/x"; a
   bare "Force push it." after another topic was once read as of another branch). The judge's own
   answer - its quote, why and the kinds it read named - is kept on the refused command's stored
   record (`judge_said`, in KOLONİ's database; the page does not show it yet), as a yes's is, so a
