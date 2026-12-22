@@ -119,6 +119,20 @@ test('a stored key is never shown; typing replaces it and leaving it empty keeps
   expect(h.onSave).toHaveBeenLastCalledWith('p3', { api_key: '' })
 })
 
+test('a new Claude Code or Codex starts Native, or at a session on a model server of your own', async () => {
+  render(<ModelsPage providers={[provider({})]} {...handlers()} />)
+  await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  for (const kind of ['claude_cli', 'codex_cli']) {
+    await userEvent.selectOptions(screen.getByLabelText('Kind'), kind)
+    expect(screen.getByLabelText('How it runs')).toHaveValue('native')
+    expect(screen.getByRole('option', { name: /^Native: .*\(recommended\)/ })).toBeInTheDocument()
+  }
+  await userEvent.type(screen.getByLabelText('Model server address'), 'http://127.0.0.1:8080/v1')
+  expect(screen.getByLabelText('How it runs')).toHaveValue('session')
+  await userEvent.selectOptions(screen.getByLabelText('Kind'), 'copilot_cli')
+  expect(screen.getByLabelText('How it runs')).toHaveValue('session')
+})
+
 test('a new provider is created with the fields of its kind', async () => {
   const h = handlers()
   render(<ModelsPage providers={[provider({})]} {...h} />)
@@ -133,7 +147,7 @@ test('a new provider is created with the fields of its kind', async () => {
     kind: 'codex_cli',
     default_model: '',
     executable: '',
-    mode: 'session', // one of the ways with KOLONİ's tools is the default; native is a choice
+    mode: 'native', // (0.2.1: a new Claude Code or Codex starts Native)
   })
 })
 
@@ -397,7 +411,7 @@ test('Codex runs the ways it safely can: a session, or Native (0.1.10: one run p
   // A session since 7 Nov 2026 and its default since its live test, said plainly: its patch tool stays, and is refused.
   expect(screen.getByText(/KOLONİ refuses every patch it asks to make/)).toBeInTheDocument()
   expect(screen.getByLabelText('How it runs')).toHaveValue('session')
-  const session = screen.getByRole('option', { name: "One session per agent, with KOLONİ's tools (recommended)" })
+  const session = screen.getByRole('option', { name: "One session per agent, with KOLONİ's tools" })
   expect(session).toHaveValue('session')
   expect(screen.queryByRole('option', { name: /One run per model step/ })).not.toBeInTheDocument()
   expect(screen.getByRole('option', { name: /^Native/ }).closest('optgroup')).toBeNull()

@@ -81,6 +81,9 @@ MODES = {
     "copilot_cli": ("session", "native"),
     "agy_cli": ("reads", "native"),
 }
+# The way a new provider starts where it is not the kind's default (0.2.1): that default stays
+# what a saved row naming none, or one its kind no longer has, runs as (`mode_of`).
+NEW_MODES = {"claude_cli": "native", "codex_cli": "native"}
 # What each kind may be told about its model server, with the value when nothing is said.
 COPILOT_TYPES = ("openai", "anthropic")
 MAX_TOKENS = 2_000_000
@@ -112,6 +115,16 @@ def mode_of(provider: Provider) -> str | None:
     if modes is None:
         return None
     return provider.mode if provider.mode in modes else modes[0]
+
+
+def new_mode(kind: str, has_server: bool) -> str | None:
+    """How a provider added now runs where none is named. On a model server of the user's own
+    Native is not the way: Claude Code's auto mode and Codex's review may not be there, and the
+    turn would stop. None for a kind that is not a CLI."""
+    modes = MODES.get(kind)
+    if modes is None:
+        return None
+    return modes[0] if has_server else NEW_MODES.get(kind, modes[0])
 
 
 def per_token(provider: Provider) -> bool:
@@ -793,7 +806,7 @@ def seed_providers(
                         name=CLI_NAMES[kind],
                         kind=kind,
                         position=position,
-                        mode=MODES[kind][0],
+                        mode=new_mode(kind, False),
                     )
                 )
     session.commit()

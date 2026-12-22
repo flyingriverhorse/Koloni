@@ -34,12 +34,19 @@ Models page is left as it is.
 
 ## How it runs
 
-| CLI | Choices (the first is the default) |
+| CLI | Choices (a new provider starts at the first in bold) |
 |---|---|
-| Claude Code | One session per agent · One run per model step · Native |
-| Codex | One session per agent · Native. As a session its own patch tool cannot be switched off: KOLONİ refuses every patch it asks to make, and it writes with KOLONİ's write_file and edit_file instead. On a model server of your own its session is not yet measured. Codex's One run per model step was cut in 0.1.10: a Codex provider saved so runs as One session per agent. |
-| Copilot | One session per agent · Native ([experimental](#experimental-clis)) |
-| agy ([experimental](#experimental-clis)) | Reads with its own tools · Native |
+| Claude Code | **Native** · One session per agent · One run per model step |
+| Codex | **Native** · One session per agent. As a session its own patch tool cannot be switched off: KOLONİ refuses every patch it asks to make, and it writes with KOLONİ's write_file and edit_file instead. On a model server of your own its session is not yet measured. Codex's One run per model step was cut in 0.1.10: a Codex provider saved so runs as One session per agent. |
+| Copilot | **One session per agent** · Native ([experimental](#experimental-clis)) |
+| agy ([experimental](#experimental-clis)) | **Reads with its own tools** · Native |
+
+A new **Claude Code** or **Codex** provider starts at **Native** (0.2.1): one you add, and one KOLONİ adds at
+the first start. One already on the Models page keeps the way it runs. On a model server of your own a new one
+starts at **One session per agent**, as Claude Code's auto mode and Codex's review may not be there. Change it in
+the provider's **How it runs**, then **Save**. Know what Native gives up: the CLI's own check looks at its own
+tools, not KOLONİ's judge. Codex's above all: at Full auto KOLONİ's own limits are told to it, not enforced, and
+KOLONİ sees a step only after it ran ([Codex's own check](../use/permissions.md#codexs-own-check)).
 
 - **One session per agent** and **One run per model step** use KOLONİ's tools and cards, with the CLI's
   own tools off. Where KOLONİ asks Codex with no tools at all - a judge's question, a knowledge guide's

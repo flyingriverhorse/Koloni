@@ -53,6 +53,7 @@ from app.llm.providers import (
     list_providers,
     looked_down,
     mode_of,
+    new_mode,
     start_level,
 )
 from app.shapes.schemas import (
@@ -506,7 +507,7 @@ def create_provider(body: ProviderIn, session: Session = Depends(get_session)):
         api_key=_key(body.api_key) if body.kind in SERVED else None,
         default_model=_model(body.default_model, DEFAULT_HINT),
         executable=_text(body.executable) if body.kind not in HTTP_KINDS else None,
-        mode=_mode(body.kind, body.mode),
+        mode=_mode(body.kind, body.mode or new_mode(body.kind, bool(address))),
         options=_options(body.kind, body.options, address),
         position=len(list_providers(session)),
         for_agents=body.for_agents,

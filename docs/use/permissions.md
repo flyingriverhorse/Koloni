@@ -292,7 +292,7 @@ Claude Code asks for it again on its check; a Claude Code that does not take tha
   before it acts, and it stops too where a tool of its comes in a mode with less of a check than that: "Claude Code's own check is not available here: run it as a session (KOLONİ's judge), or use Full
   access".
 
-A Claude Code run as a session, the default, has its own tools off and uses KOLONİ's: Full auto's judge looks, as for
+A Claude Code run as a session has its own tools off and uses KOLONİ's: Full auto's judge looks, as for
 any other model.
 
 ## Codex run Native: its own sandbox and review { #codexs-own-check }
@@ -336,7 +336,7 @@ and tells it to say what is left. What it does not ask about (above) may still r
   `config.toml` that says otherwise - the turn stops before it acts: "Codex could not be started on its own sandbox and
   review here: run it as a session (KOLONİ's judge), or use Full access", and why.
 
-A Codex run as a session, the default, uses KOLONİ's tools: Full auto's judge looks, as for any other model.
+A Codex run as a session uses KOLONİ's tools: Full auto's judge looks, as for any other model.
 
 ## Always run rules are gone { #what-a-rule-never-covers }
 

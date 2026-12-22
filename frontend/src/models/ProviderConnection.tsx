@@ -8,6 +8,7 @@ import { ModelNameInput } from './ModelNameInput'
 import { factsText, levelsKnown, namedLevel, takesOf } from './levels'
 import type { GuideRow } from './ModelRow'
 import type { CopilotOptions, ListedModel, Mode, Props as PageProps, ProviderKind, SignIn } from './ModelsPage'
+import { newWay } from './ModelsPage'
 import { Choices, isExperimental } from './experimental'
 import { LogIn, RunIt } from './RunIt'
 
@@ -20,7 +21,7 @@ const COMMAND: Partial<Record<ProviderKind, string>> = {
   agy_cli: 'agy',
 }
 const MODE_LABEL: Record<Mode, string> = {
-  session: "One session per agent, with KOLONİ's tools (recommended)",
+  session: "One session per agent, with KOLONİ's tools",
   step: "One run per model step, with KOLONİ's tools",
   native: 'Native: its own tools, in the project',
   reads: 'Reads with its own tools; started without leave to write or run',
@@ -40,8 +41,11 @@ const AGY_TOOLS =
 // Since slice 19b: where a native sub-agent works.
 const NATIVE_COPY =
   'A sub-agent works in a copy of the project of its own, and what it changed is taken into the project when it is done; the Orchestrator works in the project folder itself.'
-const modeLabel = (kind: ProviderKind, mode: Mode) =>
-  mode !== 'native' || !NATIVE_ASKS[kind] ? MODE_LABEL[mode] : `${MODE_LABEL.native}; ${NATIVE_ASKS[kind]}`
+const modeLabel = (kind: ProviderKind, mode: Mode, server: boolean) => {
+  const usual = mode === (newWay(kind, server) ?? 'session') ? ' (recommended)' : ''
+  const asks = mode === 'native' && NATIVE_ASKS[kind]
+  return `${MODE_LABEL[mode]}${usual}${asks ? `; ${asks}` : ''}`
+}
 
 type Setter<T> = (value: T) => void
 
@@ -142,7 +146,10 @@ export function CliFields(props: CliProps) {
             onChange={e => setMode(e.target.value as Mode)}
           >
             <Choices
-              options={modes.map((mode): [Mode, string] => [mode, modeLabel(kind, mode)])}
+              options={modes.map((mode): [Mode, string] => [
+                mode,
+                modeLabel(kind, mode, ownServer && !!address.trim()),
+              ])}
               // (agy's ways are its own: its kind says it.)
               apart={mode => kind !== 'agy_cli' && isExperimental(kind, mode)}
             />

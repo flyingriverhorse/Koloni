@@ -281,7 +281,8 @@ test('each CLI says what running natively gives and takes', async () => {
 })
 
 test('the "How it runs" line itself says who checks each native CLI, or what it asks before', async () => {
-  const checked = 'Native: its own tools, in the project; checked by Claude Code’s own check, not KOLONİ’s judge'
+  const checked =
+    'Native: its own tools, in the project (recommended); checked by Claude Code’s own check, not KOLONİ’s judge'
   const { unmount } = render(
     <ModelsPage providers={[provider({ ...claude, mode: 'native' }), provider({})]} picked="cc" {...handlers} />,
   )
@@ -292,13 +293,13 @@ test('the "How it runs" line itself says who checks each native CLI, or what it 
   // (Codex is on its own check too, 0.2.1; Copilot asks KOLONİ, B-43)
   const codex = provider({ id: 'cx', name: 'Codex', kind: 'codex_cli', base_url: null, mode: 'native' })
   for (const [other, said] of [
-    [codex, 'checked by Codex’s own sandbox and review, not KOLONİ’s judge'],
-    [copilot, 'asks before each command, write and read'],
+    [codex, '(recommended); checked by Codex’s own sandbox and review, not KOLONİ’s judge'],
+    [copilot, '; asks before each command, write and read'],
   ] as const) {
     const shown = render(
       <ModelsPage providers={[provider({ ...other, mode: 'native' }), provider({})]} picked={other.id} {...handlers} />,
     )
-    expect(options().at(-1)).toBe(`Native: its own tools, in the project; ${said}`)
+    expect(options().at(-1)).toBe(`Native: its own tools, in the project${said.startsWith(';') ? '' : ' '}${said}`)
     shown.unmount()
   }
 })
