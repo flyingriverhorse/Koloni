@@ -360,8 +360,7 @@ What each agent is given:
   it, it starts a new session sent the whole topic, and its record says so once.
 - **Codex** with **Sign-in: Its own for KOLONİ**, run either way, does the same with its own thread, kept
   in its provider's sign-in folder (never your `~/.codex`), and Codex compacts it itself, with a line on the
-  agent's record. Going on in its thread is not yet tried
-  with a real Codex ([Codex](models/setup-cli.md#codex)).
+  agent's record ([Codex](models/setup-cli.md#codex)).
 - **On your own sign-in**, the default, Claude Code and Codex still start each answer anew, sent the whole topic; so
   does agy, and any CLI run **One run per model step**.
 - **Such a session goes on for the whole topic**: KOLONİ never ends one for its size. Near its window the CLI

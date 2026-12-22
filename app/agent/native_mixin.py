@@ -531,8 +531,9 @@ class NativeMixin:
         """Whether its CLI, run natively or as a session, keeps the session its run leaves, and the
         one it may go on in now, taken off the record (`_cli_session`). Neither in a discussion,
         whose history is the shared place's. `history`: what its run is sent, built before (the
-        notes handed with it are then the run's); what such a session has of it is marked."""
-        self._steered_marks(ctx, history)  # (not sent again to a session it goes on in)
+        notes handed with it are then the run's); what such a session has and lacks of it is
+        marked (`_session_marks`)."""
+        self._session_marks(ctx, history)
         keeps = getattr(model, "resumes", False) and not ctx.discussion
         return keeps, self._cli_session(ctx) if keeps else None
 

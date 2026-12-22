@@ -116,8 +116,10 @@ session in a folder of its own under its runtime, and Claude Code's and Codex's 
 it starts a new one sent the whole chat, and the agent's record says so once (Claude Code's only as One session per
 agent). Copilot's AI credits and Codex's tokens are counted per answer, not as the session's growing total.
 
-Going on as **One session per agent** is tested with stand-ins; only that Copilot remembers its session so (`copilot -p`,
-22 Dec 2026) is measured with a real CLI.
+Measured with the real CLIs on 22 Dec 2026: Claude Code (haiku) and Codex, run either way, and Copilot as **One session
+per agent** went on in one session over several answers. Claude Code (run either way) and Codex (as **One session per
+agent**) did so past their own compaction too, and still knew the first message's word and rule; Codex no longer knew the
+details of files it had read earlier. Copilot past its own compaction is not measured.
 
 Such a session goes on for the whole topic, whatever its size: KOLONİ never ends it for that, and neither
 **Summarise a long context at (%)** nor the window set on its role bounds it. Near its window the CLI compacts it
@@ -206,13 +208,11 @@ and run the command it gives in your own terminal (it sets `CODEX_HOME` to that 
 finish the login in your browser, then press **Check again**: the provider shows "signed in" once Codex's own
 `codex login status` says so. KOLONİ never sees the token. Until it is logged in, that provider does not run.
 
-**Not yet tried with a real Codex.** Going on in a thread is built on measurements of Codex 0.164 (a thread resumed
-in a new app-server remembers) and tested with a stand-in only.
-
 **Codex's sandbox on Windows.** In a new KOLONİ folder Codex's own sandbox is not set up yet, and Codex answers
 **read-only** when asked for one it can write in (measured on 0.179.0). Run **Native** it needs that sandbox: the answer
 stops before Codex acts and says to set it up once in this account's folder, or to run the provider as **One session per
-agent**. Run so it needs none: Codex's own tools are off, and KOLONİ's tools write and run commands.
+agent**. Run so it needs none: Codex's own tools are off, and KOLONİ's tools write and run commands (in a folder where
+the sandbox is not set up, tested with a stand-in only).
 
 - A new topic, another model, folder, permission level or what the role may do (its sandbox's mode with it)
   starts a new thread. Where Codex cannot go on in the kept one (it is gone, or Codex refuses), it starts a new

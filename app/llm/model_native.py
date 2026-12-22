@@ -2076,7 +2076,7 @@ class CodexSessionClient(CodexNativeClient):
     flag (openai/codex #8161) and is asked about first at "untrusted" - declined, Codex wrote with
     KOLONİ's write_file instead, and with no hint it never tried it. Every MCP tool call is asked
     first (`mcpServer/elicitation/request`).
-    shortcut: not measured - a long session of many steps, compaction inside its turn, a model
+    shortcut: not measured - a long session of many steps, a model
     server of the user's, a turn in the read-only sandbox Codex gives where its own is not set up
     (`codex_own.not_as_asked`; else it is `workspace-write` in KOLONİ's empty folder, as measured:
     Codex writes nothing there). Measure them live.
@@ -2241,9 +2241,9 @@ class CodexSessionClient(CodexNativeClient):
         """As `CliSessionClient.run_session`; its thread kept and gone on in as natively
         (`_kept_thread`).
         Each tool call is a step of its own (it names no message: `on_message` is not told).
-        shortcut: its thread goes on in another folder each time (a new empty one of KOLONİ's),
-        given in thread/resume; that Codex takes it is measured natively only (`resumes`) - where
-        it does not, a new thread is started, said on the record."""
+        Its thread goes on in another folder each time (a new empty one of KOLONİ's), given in
+        thread/resume (measured, 22 Dec 2026) - where Codex does not take it, a new thread is
+        started, said on the record."""
 
         async def run(
             sent: Any, _home: None = None, resume: str | None = None, kept: bool = False

@@ -36,6 +36,8 @@ from tests.keyed import TestClient
 from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_native_agent import start
+from tests.test_outlive_scenarios import until_true
+from tests.test_send_now import now
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
 TID = "01a20e24-a85d-7a31-a32d-16a0e50a9fbe"  # (a uuid v7, as Codex named a thread live)
@@ -430,6 +432,24 @@ def chat(settings_env, tmp_path, project_dir, wait_run):
         turn.record, turn.cli, turn.rescript = lambda: read_record(record), cli, rescript
         turn.rollouts = lambda: sorted(home.glob(CODEX_ROLLOUTS.format(id="*")))
         yield turn
+
+
+def test_a_word_sent_now_codex_did_not_take_is_what_its_thread_goes_on_with(chat, wait_run):
+    chat.rescript(
+        script=[{"await_steer": True}, {"say": "Done."}],
+        steer="reject",
+        later_script=[{"say": "Read it."}],
+        later_when="also the zebra",
+    )
+    url = f"/api/conversations/{chat.cid}/messages"
+    run_id = chat.client.post(url, json={"content": "now the tests"}).json()["run"]["id"]
+    runner = chat.client.app.state.runner
+    until_true(lambda: (lead := runner._lead_of(run_id)) and lead.agent_id in runner._doors, 20)
+    assert now(chat.client, chat.cid, "also the zebra").json()["run"]["id"] == run_id
+    assert wait_run(chat.client, chat.cid, run_id, 30.0)["runs"][-1]["status"] == "completed"
+    seen = chat.record()
+    assert seen["thread_method"] == "thread/resume" and seen["stdin"].count("also the zebra") == 1
+    assert "now the tests" not in seen["stdin"]
 
 
 def leads(chat) -> list[Agent]:

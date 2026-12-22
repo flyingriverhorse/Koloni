@@ -11,7 +11,6 @@ import contextlib
 import json
 import logging
 import time
-from collections import Counter
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -25,6 +24,7 @@ from app.agent.living_mixin import USERS_STOP, _opened_by
 from app.agent.message_modes import HOW_PROPERTY
 from app.agent.questions_mixin import USER_TOLD
 from app.agent.spawn_mixin import INTERNAL, SPAWN_ENDED, SPAWN_ENDED_SEE
+from app.agent.summary import _UserWords
 from app.agent.words import (
     AGENT_TERMINAL,
     COMMAND_ENDED,
@@ -142,7 +142,7 @@ class AtWorkMixin:
         self._listening: set[str] = set()
         self._seen_by: dict[str, list[str]] = {}
         # The user's words steered into its CLI's turn and taken there, or that may have been
-        # (`_word_went`), by chat - what a session it goes on in has (`_steered_marks`).
+        # (`_word_went`), by chat - what a session it goes on in has (`_session_marks`).
         self._steered_ids: dict[str, set[str]] = {}
         # The user's words to the Orchestrator about an agent that hears nothing (`to_lead`):
         # (its note's id, the agent's name, the words), by turn; and a word's spoken ask.
@@ -714,7 +714,7 @@ class AtWorkMixin:
         """A word of the user's steered into its Orchestrator's CLI turn - taken: heard;
         unknown: heard all the same, as it may have been read (never sent again), the user told
         so in the chat; not sent: unheard still - a step or run more reads it (`_door_closes`,
-        `_requeue`). Either heard one is marked for a session it goes on in (`_steered_marks`)."""
+        `_requeue`). Either heard one is marked for a session it goes on in (`_session_marks`)."""
         if outcome == NOT_SENT:
             return
         self._steered_ids.setdefault(lead.cid, set()).add(message_id)
@@ -724,23 +724,30 @@ class AtWorkMixin:
             told = WORD_MAYBE_UNREAD.format(name=name, words=quoted(words))
             self._koloni_line(lead.cid, lead.run_id, told)
 
-    def _steered_marks(self: "AgentRunner", ctx: Ctx, messages: list[dict]) -> None:
-        """The words of the user's its CLI read steered into a turn of its (`_heard`), marked
-        in what its run is sent (`steered`): a session it goes on in has them already, and is not
-        sent them again (`since_its_last_word`); a new one is.
-        shortcut: known by their text (`_history`'s rows carry no id), and while KOLONİ runs: a
-        word steered before a restart is sent again once; a steered row trimmed from the history,
-        or of another topic, can mark a later message of the same words, and one whose text
-        `_history` changed (files said under it) is sent again. Key them by the message's id in
-        `_history` if that is seen."""
-        if ctx.depth or not (ids := self._steered_ids.get(ctx.cid)):
+    def _session_marks(self: "AgentRunner", ctx: Ctx, messages: list[dict]) -> None:
+        """What its run is sent, marked for a session it goes on in (`since_its_last_word`); a new
+        one is sent it all. `steered`: the words of the user's its CLI read steered into a turn of
+        its (`_word_went`) - not sent again. `unread`: what stands before its last answer though it
+        never read it - the user's words sent now, and KOLONİ's own to it (`_heard_later`: handed
+        with this run, so no more with its next KOLONİ result) - sent.
+        shortcut: known while KOLONİ runs: a word steered before a restart is sent again once."""
+        if not ctx.depth:
+            steered = self._steered_ids.get(ctx.cid, ())
+            unread = () if ctx.answering or ctx.discussion else self._unheard.get(ctx.run_id, ())
+            for one in messages:
+                if isinstance(one, _UserWords):
+                    if one.message_id in steered:
+                        one["steered"] = True
+                    elif one.message_id in unread:
+                        one["unread"] = True
+        if ctx.answering or ctx.discussion:  # (beside its work, whose words they are)
             return
-        with self._factory() as session:
-            said = Counter(session.scalars(select(Message.content).where(Message.id.in_(ids))))
-        for one in messages:  # (oldest first: a later message of the same words is a new one)
-            if one.get("role") == "user" and said[one.get("content")] > 0:
-                said[one.get("content")] -= 1
-                one["steered"] = True
+        for words in self._heard_later.pop(ctx.agent_id, []):
+            told: dict = next((one for one in reversed(messages) if one["content"] == words), {})
+            if not told:
+                told |= {"role": "user", "content": words}
+                messages.append(told)
+            told["unread"] = True
 
     def _word_in(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether a word of the user's waits in this Orchestrator's turn, unread: one sent

@@ -11,6 +11,7 @@ and prints one JSON event per line:
     {"own": "powershell"}               run a tool of its own (it must be stopped)
     {"find": "read_file"}               search for a tool with its own tool_search_tool, as its
                                         auto on a Claude model did live (B-410; shape assumed)
+    {"wait_for": "path"}                go on only once that file is there
     {"error": "message"}                report an error and give up
     {"exit": 3, "stderr": "..."}        crash
 
@@ -226,6 +227,9 @@ for number, action in enumerate(plan.get("script", [])):
                 "result": {"content": f"koloni-{action['find']}"},
             },
         )
+    elif "wait_for" in action:
+        while not Path(action["wait_for"]).exists():
+            time.sleep(0.02)
     elif "own" in action:
         emit("tool.execution_start", {"toolCallId": f"c{number}", "toolName": action["own"]})
         time.sleep(60)

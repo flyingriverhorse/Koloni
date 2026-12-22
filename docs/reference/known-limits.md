@@ -172,9 +172,9 @@ messages.
   Where KOLONİ runs `codex exec` - its web search, and a Codex that runs the old way - it gets the same
   switch, not measured there; nor is the key measured on a Codex older than 0.172.0.
 - Codex with **Sign-in: Its own for KOLONİ** goes on in its thread from the topic's
-  previous answer, **Native** and as **One session per agent**. That is built on measurements of Codex 0.164 and tested with a stand-in only, not yet
-  tried with a real Codex. On Windows Codex's own sandbox is not set up in a new KOLONİ folder (measured on 0.179.0):
-  run **Native** there, Codex stops before it acts until it is; as **One session per agent** it needs none. Codex has
+  previous answer, **Native** and as **One session per agent** (both measured on 22 Dec 2026). On Windows Codex's own sandbox is not set up in a new KOLONİ folder (measured on 0.179.0):
+  run **Native** there, Codex stops before it acts until it is; as **One session per agent** it needs none (that tested with a
+  stand-in only). Codex has
   also been seen to answer while one of KOLONİ's tools it called still ran; why is not known. KOLONİ
   waits for that call. See [Codex](../models/setup-cli.md#codex).
 - GitHub Copilot CLI run as a session is counted from its usage checkpoint alone (measured with `copilot -p`, CLI

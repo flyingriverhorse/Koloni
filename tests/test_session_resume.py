@@ -38,6 +38,8 @@ from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agy_agent import read_record
 from tests.test_copilot_agent import PAGE, start
+from tests.test_outlive_scenarios import until_true
+from tests.test_send_now import now
 
 HERE = Path(__file__).parent
 FAKES = {
@@ -385,6 +387,69 @@ def test_a_session_whose_turn_failed_is_not_gone_on_in(chat):
     assert not lines(chat("and the docs"))
     assert chat.stand.resumed() is None
     assert "what does it print?" in chat.stand.record()["stdin"]
+
+
+def went_on(chat) -> str:
+    """What it was sent, going on in its session, after "conversation" (the rules name it too)."""
+    assert chat.stand.resumed() == ID
+    return chat.stand.record()["stdin"].rpartition('"conversation": ')[2]
+
+
+def begun(chat, words, tmp_path, *after, first=()):
+    """A turn of `words` at work, its CLI held (once it did `first`) till `go` is there, then doing
+    `after`: (its id, `go`)."""
+    go = tmp_path / "go"
+    chat.stand.plan([*first, {"wait_for": str(go)}, *after])
+    run = chat.client.post(f"/api/conversations/{chat.cid}/messages", json={"content": words})
+    until_true(lambda: words in chat.stand.record().get("stdin", ""), 20)
+    return run.json()["run"]["id"], go
+
+
+@EVERY
+def test_a_word_sent_now_it_did_not_read_is_what_it_goes_on_with_in_its_session(
+    chat, tmp_path, wait_run
+):
+    run_id, go = begun(chat, "now the tests", tmp_path, {"say": "Done with it."})
+    assert now(chat.client, chat.cid, "also the zebra").json()["run"]["id"] == run_id
+    go.write_text("", encoding="utf-8")
+    snap = wait_run(chat.client, chat.cid, run_id, 30.0)
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    sent = went_on(chat)
+    assert sent.count("also the zebra") == 1 and "now the tests" not in sent
+    assert "unread" not in sent and not lines(snap)
+    chat.stand.plan()
+    chat("and the docs")  # (heard: not once more)
+    assert "zebra" not in went_on(chat)
+
+
+@pytest.mark.parametrize("kind", ["claude"])
+def test_a_message_in_the_words_of_one_sent_now_before_is_sent(chat, tmp_path, wait_run):
+    run_id, go = begun(
+        chat, "now the tests", tmp_path, {"call": "list_dir", "args": {"path": "."}}, {"say": "."}
+    )
+    assert now(chat.client, chat.cid, "go on please").json()["run"]["id"] == run_id
+    go.write_text("", encoding="utf-8")
+    wait_run(chat.client, chat.cid, run_id, 30.0)
+    assert "go on please" in json.dumps(chat.stand.record()["results"])  # (read as it worked)
+    chat.stand.plan()
+    chat("other work", new_topic=True)
+    chat("go on please")
+    assert '"content": "go on please"' in went_on(chat)
+
+
+@pytest.mark.parametrize("kind", ["claude"])
+def test_kolonis_word_it_did_not_read_is_sent_as_it_goes_on(chat, tmp_path, wait_run):
+    first = [{"call": "list_dir", "args": {"path": "."}}]
+    run_id, go = begun(chat, "now the tests", tmp_path, {"say": "Done with it."}, first=first)
+    runner = chat.client.app.state.runner
+    lead = runner._lead_of(run_id)
+    until_true(lambda: chat.stand.record()["results"], 20)
+    chat.client.portal.call(runner._word_to, lead, "KOLONİ: you are going round.")
+    now(chat.client, chat.cid, "also the zebra")  # (what starts it once more)
+    go.write_text("", encoding="utf-8")
+    wait_run(chat.client, chat.cid, run_id, 30.0)
+    assert went_on(chat).count("KOLONİ: you are going round.") == 1
+    assert not runner._heard_later.get(lead.agent_id)
 
 
 @pytest.mark.parametrize("kind", ["claude"])
