@@ -66,7 +66,8 @@ so it is there after the answer and after a reload; what a CLI does not say stay
   context holds, and the two are shown apart: "context 5%" in the top bar and the agent's window is the CLI's own word.
 - **Claude Code's amount** is shown as "worth ≈ 0.0018 USD at list prices". It is no bill: on a subscription you pay
   your plan. It counts in no budget, no limit of spend and no sum of prices, and is left out where Claude Code does
-  not say it is by list prices, or runs on a model server of your own. "≥" means some of the runs added up said none.
+  not say it is by list prices, or runs on a model server of your own. "≥" means some of the runs added up said none, or
+  were cut short.
 - **Copilot's** tokens come from its session's usage checkpoint, or, where that says none (as today's does), from its
   model calls. Run as a session, only the checkpoint is read, so with today's Copilot its tokens may stay "–" there.
 - **Known cost** under an answer's **details** has these beside what is priced. They also show in the agent's window,

@@ -180,7 +180,9 @@ messages.
   calls; whether a session's is the same is not measured: its tokens may show as "–" there.
 - What Claude Code says an answer is worth at list prices is its last word of that run. An answer that took a second
   turn on its own (a word you sent late, a sub-agent of its own in the background) is taken to hold the first's in
-  it, and one that goes on in an earlier answer's session to say that answer's worth alone: neither is measured.
+  it: not measured. (One that goes on in an earlier answer's session says its own alone: measured on 22 Dec 2026.)
+- Claude Code was seen to say its context window two ways, 1,000,000 and 400,000 tokens, for the same model from one
+  answer to the next (22 Dec 2026). KOLONİ shows the last it said, so "context 5%" can become 2% by that alone.
 - Copilot's thinking levels on a model server of your own are not measured.
 - A role run inside GitHub Copilot CLI (**Run inside the CLI**) is built on measurements of Copilot
   1.0.114 (27 Nov 2026: the roles it is given, its task tool's arguments, its hooks, requests and

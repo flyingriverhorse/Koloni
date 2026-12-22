@@ -97,8 +97,8 @@ and where the backup is.
 
 **"not on your Copilot plan now: Copilot's own list does not offer it"**
 : Beside a model switched off on the Copilot provider's **Models** tab: your plan no longer lists that
-  model. With your premium requests used up it says "your Copilot plan has no premium requests now: its
-  named models are off until Copilot lists them again". KOLONİ switches it back on once your account
+  model. With your premium requests or AI credits used up it says "your Copilot plan has no premium
+  requests or AI credits left: its named models are off until Copilot lists them again". KOLONİ switches it back on once your account
   lists it again; a model you switched off yourself stays off. See
   [Copilot on your GitHub account](models/copilot.md#models).
 

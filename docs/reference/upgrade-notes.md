@@ -416,6 +416,12 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 ([Experimental CLIs](../models/setup-cli.md#experimental-clis)). **Let agy search too** shows where you have
 an agy provider.
 
+**GitHub Copilot CLI's tokens count in your token limits now.** Run **Native**, today's Copilot says them only with its
+model calls, and KOLONİ did not read them there: they were "–" and held by no limit. Now they count toward Settings ›
+Limits and money › **Stop the work on a message over this many tokens** and a role's **At most this many tokens**, so
+work on Copilot can stop where it did not before: raise a limit you set too low for it
+([What each CLI says](../money/usage.md#what-each-cli-says)).
+
 **A new Claude Code or Codex provider starts at Native.** One you add, and one KOLONİ adds at its first start,
 runs **Native**; one already on the Models page keeps the way it runs. On a model server of your own a new one
 starts at **One session per agent**. To change a provider, set **How it runs** and **Save**. At Full auto a
