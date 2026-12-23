@@ -68,6 +68,8 @@ How to write an entry (every release looks the same):
 
 ### Removed
 - **Settings**: **Breaking:** Gemini's reading is gone, and the Gemini API key saved for it is deleted from KOLONİ. If you use that key for nothing else, revoke it at Google. Gemini as a model provider stays ([docs](docs/reference/upgrade-notes.md#022)).
+- **Chat**: "Push this branch and open a pull request into main", said in one sentence, gets its pull request. Seen live: the push went, then KOLONİ's judge refused the pull request in 2 of 2 chats, because the sentence had "already carried a push". The push of the pull request's own branch is no longer held against it; a push of another branch or of main, and a second pull request, still are ([docs](docs/use/permissions.md#two-keys-for-a-push)).
+- **Agents**: the Orchestrator can settle a pull request that conflicts with `main`, on every CLI and API model: its git tool's `pull` takes another branch of the remote (`from`) and merges it into the open one. A conflict stays in the files; it settles them, stages and commits, or gives the merge up (`abort`). Nothing is sent by it, and uncommitted work in the way stops it before it begins. Seen live: Codex run **Native**, whose own commands may not write `.git`, was told of the conflict and could only say that it could not solve it ([docs](docs/use/source-control.md#a-pull-request-that-conflicts-with-main)).
 
 ## [0.2.1] - 2026-12-23
 

@@ -213,7 +213,10 @@ GIT_SCHEMA = _fn(
     "has. track: make the branch follow the remote's branch of its name, where it follows none "
     "(nothing is sent). pull: step the branch forward to its upstream (rebase true: put your "
     "commits onto it "
-    "instead). push: send the branch to its upstream, nothing forced; a branch that is on no "
+    "instead). To settle a pull request that conflicts with its base, pull with from, the base's "
+    "name (main): it merges that branch of the remote into yours and sends nothing; on a conflict "
+    "settle the files it names, stage them, commit - or pull with abort true, which gives the "
+    "merge up. push: send the branch to its upstream, nothing forced; a branch that is on no "
     "remote yet needs publish true. pull_request: open a pull request of the branch (pushed first) "
     "into `into` - the remote's default branch where none is given - with title and body, with "
     f"the user's own gh. {PR_WORDS} stash: with what save, set aside what changed "
@@ -260,6 +263,12 @@ GIT_SCHEMA = _fn(
         "new": {"type": "boolean", "description": "branch: make it, where the project stands."},
         "signoff": {"type": "boolean", "description": "commit: add a Signed-off-by line."},
         "rebase": {"type": "boolean", "description": "pull: rebase instead of a step forward."},
+        "from": {
+            "type": "string",
+            "description": "pull: another branch of the remote, by its name there (main), to merge "
+            "into the open one.",
+        },
+        "abort": {"type": "boolean", "description": "pull: give up the merge that is under way."},
         "publish": {
             "type": "boolean",
             "description": "push: the branch tracks none on the remote yet - send it to the "

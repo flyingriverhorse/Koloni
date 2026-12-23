@@ -105,10 +105,14 @@ UNPUSHED = (
     "watched is {commit}, the branch's last on origin."
 )
 NO_CHECK = "GitHub reports no check for it."
-CONFLICT_NONE = "This pull request conflicts with {base}, so GitHub started no checks of it."
+# (what settles it, named: G181)
+SETTLE = " The git tool can settle the conflict: pull with from {base}."
+CONFLICT_NONE = (
+    "This pull request conflicts with {base}, so GitHub started no checks of it." + SETTLE
+)
 CONFLICT = (
     "This pull request conflicts with {base}: while it does, GitHub starts no more checks that run "
-    "on pull requests."
+    "on pull requests." + SETTLE
 )
 NO_RUN = "GitHub lists no Actions run of that commit: not pushed, or no workflow runs on a push."
 AGAIN = (

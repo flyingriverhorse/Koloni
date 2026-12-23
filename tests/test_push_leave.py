@@ -1371,6 +1371,9 @@ def test_the_git_tool_s_pull_request_follows_its_own_push_in_one_turn(
     assert sent_on_word(pushed) and opened == [(BRANCH, "main")], told
     (pr,) = [one for one in snap["commands"] if one["command"].startswith("gh pr create")]
     assert pr["judged"]["quote"] == words and len(judged.calls) == 2
+    # (G180: the push that went is not held against the pull request)
+    question = asked_of(judged)[1][1]
+    assert push_ask.GONE not in question and push_ask.CARRIED not in question, question
     row = row_of(client, pid, pr["id"])
     assert (
         row.what

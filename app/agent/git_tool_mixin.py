@@ -369,6 +369,32 @@ def _filters_asked(
     return line, False, checked
 
 
+def _a_branch(root: Path, what: str, name: object) -> str:
+    """`name`, a branch's as git takes one (`check-ref-format`; never an option, nor two refs), as
+    it is shown; ToolError, beginning with the argument (`what`), for any other."""
+    if not isinstance(name, str) or not name:
+        raise ToolError(f"{what}: the branch's name")
+    exe, _folder = git.repository(root)
+    # (A NUL or half a character is no argument of a program's)
+    if (
+        name.startswith("-")
+        or re.search("[\0\ud800-\udfff]", name)
+        or git._in(root, exe, "check-ref-format", f"refs/heads/{name}")[0] != 0
+    ):
+        raise ToolError(f"{what}: {push_ask.shown_name(name)}: {push_ask.NO_SUCH_NAME}")
+    return push_ask.shown_name(name)
+
+
+def _merge_brought(root: Path) -> set[str]:
+    """The files a merge under way in the project brings (`git._merge_brings`): in its stage and
+    its commit they are the other branch's, nobody's uncommitted work. Empty with no merge, and
+    where git does not say (they are then said of as any file)."""
+    exe, folder = git.repository(root)
+    with contextlib.suppress(git.Refused):
+        return git._merge_brings(root, exe) if git._under_way(folder) == "a merge" else set()
+    return set()
+
+
 LOG_SHOWN = 30
 
 
@@ -528,7 +554,9 @@ class GitToolMixin:
             code, done = 0, stories.masked(said, passed)
         except git.Refused as refused:
             done = stories.masked(str(refused), passed)
-            if action in ("fetch", "pull", "push") and withheld:
+            # (a merge left open, or given up, is no sign-in that failed)
+            merging = isinstance(refused, git.Unfinished) or line.startswith("git merge ")
+            if action in ("fetch", "pull", "push") and withheld and not merging:
                 done += NOT_SIGNED_IN
         except Exception:  # (an error of KOLONİ's own: the call fails, not the turn)
             log.exception("run %s: the git tool's %s", ctx.run_id, action)
@@ -604,19 +632,38 @@ class GitToolMixin:
             line = _line("git", "branch", f"--set-upstream-to={there}", there.partition("/")[2])
             return line, False, lambda: git.track(root) or f"Tracks {there}."
         if action == "pull":
-            # (git's own words for it name no action of these)
-            if there := self._git_untracked(root):
-                raise ToolError(
-                    f"{there.partition('/')[2]} tracks no branch, though {there} is there: call "
-                    "track first, then pull again"
-                )
-            rebase = args.get("rebase") is True
-            how = "--rebase" if rebase else "--ff-only"
-            pulled = (_line("git", "pull", how), False, lambda: git.pull(root, rebase) or "Pulled.")
-            return _filters_asked(root, action, args, pulled)
+            return _filters_asked(root, action, args, self._git_pull(root, args))
         if action == "stash":
             return _filters_asked(root, action, args, self._git_stash(root, args))
         return self._git_push(root, args)
+
+    def _git_pull(
+        self: "AgentRunner", root: Path, args: dict
+    ) -> tuple[str, bool, Callable[[], str]]:
+        """Plan a pull (`git.pull`): of the branch's upstream; with `from`, another branch of the
+        remote merged into the open one (G181: how a pull request that conflicts with its base is
+        settled where the agent's own shell may not write `.git`); with `abort`, that merge given
+        up."""
+        if args.get("abort") is True:
+            gave = "Gave the merge up: the branch is as it was before it."
+            line = _line("git", "merge", "--abort")
+            return line, False, lambda: git.give_up_merge(root) or gave
+        rebase = args.get("rebase") is True
+        if of := args.get("from"):
+            shown = _a_branch(root, "from", of)
+            if rebase:
+                raise ToolError("from merges that branch in: leave rebase out")
+            remote = git._home_of(root, git.repository(root)[0])
+            line = _line("git", "pull", "--no-rebase", remote, of)
+            return line, False, lambda: git.pull(root, of=of) or f"Merged {shown}."
+        # (git's own words for it name no action of these)
+        if there := self._git_untracked(root):
+            raise ToolError(
+                f"{there.partition('/')[2]} tracks no branch, though {there} is there: call "
+                "track first, then pull again"
+            )
+        how = "--rebase" if rebase else "--ff-only"
+        return _line("git", "pull", how), False, lambda: git.pull(root, rebase) or "Pulled."
 
     def _git_staging(
         self: "AgentRunner",
@@ -697,12 +744,14 @@ class GitToolMixin:
             # (one an attribute or a setting named meanwhile, that nobody was asked about: not run)
             if git.staging_filters(root, take) != filters:
                 raise git.Refused("a filter would run on staging now: call stage again")
+            brought = _merge_brought(root)
             # (`later`: one that became a hard link meanwhile)
             later = git.stage(root, take, no_hooks=no_hooks, filters=filters, names_too=True)
             taken = [one for one in take if one not in later]
             said = f"Staged {len(taken)}: {', '.join(taken)}" if taken else "Nothing was staged."
-            # (a file named like a secret is said above: no diff of it to look at)
-            open_ = [one for one in taken if not is_secret(one)]
+            # (a file named like a secret is said above: no diff of it to look at; nor is one a
+            # merge brings, settled: unstaged, the commit would drop the other branch's side)
+            open_ = [one for one in taken if not is_secret(one) and one not in brought]
             others = waiting.not_yours(self._factory, cid, root, open_)
             files = waiting.paths_said([path for path, _whose in others])
             mixed = waiting.paths_said([path for path, whose in others if whose == "mixed"])
@@ -738,8 +787,11 @@ class GitToolMixin:
             now_staged = git.state(root)
             if now_staged is None:
                 raise git.Refused(git.NO_ANSWER_HERE)
-            secrets = [one["path"] for one in now_staged["staged"] if one["secret"]]
-            staged = [one["path"] for one in now_staged["staged"]]
+            # (what a merge brings is on its other branch already: no word to take the commit back)
+            brought = _merge_brought(root)
+            ours = [one for one in now_staged["staged"] if one["path"] not in brought]
+            secrets = [one["path"] for one in ours if one["secret"]]
+            staged = [one["path"] for one in ours]
             cid = ctx.cid if ctx else None
             others = [one for one, _ in waiting.not_yours(self._factory, cid, root, staged)]
             partly = {waiting.path_key(one["path"]) for one in now_staged["changed"]}
@@ -751,7 +803,7 @@ class GitToolMixin:
                 and not own_stage.ours(self._factory, cid, root, path)
             ]
             made = git.commit_own(root, message, signoff=signoff)
-            own_stage.forget(root, staged)
+            own_stage.forget(root, [one["path"] for one in now_staged["staged"]])
             said = [
                 *([COMMITTED_NOT_YOURS.format(files=waiting.paths_said(others))] if others else []),
                 *([COMMITTED_UNSEEN.format(files=waiting.paths_said(unseen))] if unseen else []),
@@ -789,20 +841,11 @@ class GitToolMixin:
         (`git.switch`: none of the repository's hooks, a file git ignores never written over).
         Its line is `git switch [-c] <name>`: where it would move the project under another's
         work it is asked about at every level (`_branch_asks`)."""
-        name, new = args.get("name"), args.get("new") is True
-        if not isinstance(name, str) or not name:
-            raise ToolError("name: the branch's name")
+        name, new = str(args.get("name") or ""), args.get("new") is True
         # (git's own rule alone: it stays here, and a click takes it back. A name one could take for
-        # another is held where it is pushed - `push_ask.name_why`. A NUL or half a character is no
-        # argument of a program's)
+        # another is held where it is pushed - `push_ask.name_why`)
+        shown = _a_branch(root, "name", args.get("name"))
         exe, _folder = git.repository(root)
-        shown, ref = push_ask.shown_name(name), f"refs/heads/{name}"
-        if (
-            name.startswith("-")
-            or re.search("[\0\ud800-\udfff]", name)
-            or git._in(root, exe, "check-ref-format", ref)[0] != 0
-        ):
-            raise ToolError(f"name: {shown}: {push_ask.NO_SUCH_NAME}")
         # (a local branch named as a remote's is - `origin/main` -, or as a full ref, would be
         # read for the other wherever a short name is read)
         code, out, _said = git._in(root, exe, "remote")
