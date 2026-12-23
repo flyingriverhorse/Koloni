@@ -56,6 +56,7 @@ from app.db.models import (
     project_of,
 )
 from app.db.settings_models import app_settings
+from app.db.turn_models import CiWatch
 from app.judge import injection, push_ask
 from app.levels import FULL_ACCESS, refuse_elevated
 from app.llm.kept_sessions import forget_session
@@ -80,6 +81,7 @@ from app.shapes.serialize import (
     attachment_out,
     board_post_out,
     channel_message_out,
+    ci_watch_out,
     command_out,
     conversation_out,
     discussion_out,
@@ -525,6 +527,14 @@ async def snapshot(
             )
         ],
         "warnings": injection.listed(session, conversation_id),
+        "ci_watches": [
+            ci_watch_out(one)
+            for one in session.scalars(
+                select(CiWatch)
+                .where(CiWatch.conversation_id == conversation_id, CiWatch.status == "watching")
+                .order_by(CiWatch.created_at)
+            )
+        ],
         "last_event_id": last_event_id,
         "older": older,
         "older_from": older_from,

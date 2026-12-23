@@ -916,7 +916,11 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   refused, that failed or was stopped, or one of what the remote held already ("Everything
   up-to-date"), is not listed, so the next is asked as the first was - a tag push that ended well
   is listed even where the remote held the tag;
-- **who started the answer**: your message; an agent's report or question in its chain (the message that began
+- **GitHub's checks**, where a [watch of them](../tools/built-in.md#waiting-for-githubs-checks) ended red in
+  this answer or its chain: that they did, at which commit, and that this is one more push, after
+  the one you asked for: a yes only where your words ask for the fix to be pushed too - "push it and tell me
+  how the tests went" does not, and a fix you want to see or have approved first waits;
+- **who started the answer**: your message; an agent's report or question, or GitHub's checks it had KOLONİ watch, in its chain (the message that began
   the work is marked, and only it can ask - a later message's lines are shown as words that can only
   take back); or KOLONİ itself - a To-do task's work, a job's run, a click of yours that carries no
   words you typed (a changed answer in Decided for you), work it went on with by itself -, said first: none of your messages is being
@@ -1158,7 +1162,8 @@ What the question shows as your words, and how they are marked:
   one). A pull request of the branch pushed is no second push.
 - **A condition**: "push it when the tests pass" is a plain yes since 0.2.1 - the Orchestrator runs the
   tests first, as its own step, as your own session would; nobody checks them apart from it. "When you
-  are done" is no condition either: an order of steps. A condition that may turn out false and that the
+  are done" is no condition either: an order of steps. Nor is "if GitHub's tests fail, fix it and push
+  each fix": the agent's own loop, asked for once for every fix of that work. A condition that may turn out false and that the
   agent does not settle itself ("after Ayşe reviews it", "push it if nothing is wrong", "tomorrow") is
   no yes: the push is refused.
 - **What leaves is what was looked at**: a push on your word is run by KOLONİ's own git, as a list of

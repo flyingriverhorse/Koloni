@@ -6,11 +6,15 @@ const ENDED: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cance
 
 /** "after Tester's report", "after Coder's question": what started an answer nobody wrote to (0.2.0, `Run.woken`) - null
  *  for any other turn. It is what the answer read first: an agent's report, or KOLONİ's note of an agent's question
- *  (`question`) - and the others of that kind, by name, in the order they came. */
+ *  (`question`) - and the others of that kind, by name, in the order they came -, or of how GitHub's checks it watched
+ *  ended (`ci_watch`). */
 export function wokeBy(conv: ConvState, run: Run | undefined): string | null {
   if (!run?.woken) return null
   const named = (id: string) => nameIn(conv, id)
-  const read = conv.messages.filter(m => m.run_id === run.id && m.role === 'agent' && (m.from_agent_id || m.question))
+  const read = conv.messages.filter(
+    m => m.run_id === run.id && m.role === 'agent' && (m.from_agent_id || m.question || m.ci_watch),
+  )
+  if (read[0]?.ci_watch) return `after GitHub’s checks of ${read[0].ci_watch}`
   const asked = !!read[0] && !read[0].from_agent_id
   const ids = read.map(m => (asked ? m.question?.asker_id : m.from_agent_id)).filter(id => !!id) as string[]
   const names = [...new Set(ids.map(named))]
@@ -21,7 +25,7 @@ export function wokeBy(conv: ConvState, run: Run | undefined): string | null {
 }
 
 /** The reports that wait for the chat's next answer: an agent's, left for the Orchestrator of an answer to your message
- *  (or one its agents woke) that ended, not read yet - as the next answer takes them (`_waiting_notes`). */
+ *  (or one its agents woke) that ended, or how GitHub's checks it had watched ended - not read yet - as the next answer takes them (`_waiting_notes`). */
 export function reportsWaiting(conv: ConvState): number {
   const plain = new Set(
     conv.runs
@@ -30,6 +34,11 @@ export function reportsWaiting(conv: ConvState): number {
   )
   const leads = new Set(conv.agents.filter(one => one.depth === 0).map(one => one.id))
   return conv.messages.filter(
-    m => m.role === 'agent' && m.from_agent_id && !m.delivered_at && plain.has(m.run_id) && leads.has(m.agent_id ?? ''),
+    m =>
+      m.role === 'agent' &&
+      (m.from_agent_id || m.ci_watch) &&
+      !m.delivered_at &&
+      plain.has(m.run_id) &&
+      leads.has(m.agent_id ?? ''),
   ).length
 }

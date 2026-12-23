@@ -114,7 +114,7 @@ def _described(root, start, word=""):
     seen: dict = {}
     why = push_judge.refused(root, word, start["push"], [], seen, False, remote=False)
     assert why == "", why
-    ctx, runner = SimpleNamespace(run_id="r"), SimpleNamespace()
+    ctx, runner = SimpleNamespace(run_id="r"), SimpleNamespace(_ci_red=lambda *_: "")
     runner._in_hand_facts = lambda *args: JudgeMixin._in_hand_facts(runner, *args)  # ty: ignore[invalid-argument-type]
     return asyncio.run(JudgeMixin._push_described(runner, ctx, seen, "r", start))  # ty: ignore[invalid-argument-type]
 

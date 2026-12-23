@@ -1143,6 +1143,7 @@ class AgentRunner(
             *self._telling,
             *(one[3] for every in self._later_work.values() for one in every),
             *self._run_ending,
+            *self._ci_watches.values(),
         ]
         for task in tasks:
             task.cancel()

@@ -4,7 +4,6 @@ from `AtWorkMixin._at_work_offered` and called through `AtWorkMixin._at_work_cal
 keep of a turn goes with it (`_lead_tools_forget`)."""
 
 import asyncio
-import contextlib
 import logging
 import os
 from pathlib import Path
@@ -15,10 +14,10 @@ from sqlalchemy import literal_column, select
 from app import git
 from app import memory as kept
 from app.agent.cards import _answer
+from app.agent.ci_watch_mixin import CiWatchMixin
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.take_in_mixin import TakeInMixin
-from app.checked import ci_checks
 from app.db.models import (
     Conversation,
     Memory,
@@ -65,7 +64,7 @@ from app.toolbox.tools_at_work import (
     SUGGESTED,
     TOO_LONG_SAID,
     UPDATE_PLAN_SCHEMA,
-    WAIT_FOR_CI_SCHEMA,
+    WATCH_CI_SCHEMA,
 )
 
 if TYPE_CHECKING:
@@ -73,13 +72,9 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("app.agent")
 LATE = "it did not answer in time, or could not be asked"
-CI_NOT_HERE = (
-    "wait_for_ci is the Orchestrator's of an API model, in a turn the user watches, where gh is "
-    "installed and the project's origin is on GitHub"
-)
 
 
-class LeadToolsMixin(GitToolMixin, TakeInMixin):
+class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
     """The Orchestrator's own tools of `AgentRunner` and the turn state they keep."""
 
     def _lead_tools_init(self: "AgentRunner") -> None:
@@ -90,6 +85,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin):
         self._advised: dict[str, int] = {}
         # Whether gh is installed and the project's origin is on GitHub, by the turn.
         self._on_github: dict[str, bool] = {}
+        self._ci_watch_init()
         self._take_in_init()
 
     def _lead_tools_forget(self: "AgentRunner", run_id: str) -> None:
@@ -120,8 +116,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin):
         if self._git_offered(ctx):  # (a repository's top folder: `_git_start`)
             # (a Full access chat's says no question looks at a push: `levels`)
             schemas.append(GIT_FULL_ACCESS_SCHEMA if self._full_access(ctx) else GIT_SCHEMA)
-        if self._wait_ci_offered(ctx):
-            schemas.append(WAIT_FOR_CI_SCHEMA)
+        if self._watch_ci_offered(ctx):
+            schemas.append(WATCH_CI_SCHEMA)
         self._take_in_offered(ctx, schemas)  # (in a plain chat turn the user started)
 
     async def _lead_tool(self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict) -> str:
@@ -135,8 +131,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin):
             return self._note_decision(ctx, call_id, args)
         if name == "suggest_preference":
             return self._suggest_preference(ctx, args)
-        if name == "wait_for_ci":
-            return await self._wait_for_ci(ctx, call_id, args)
+        if name == "watch_ci":
+            return await self._watch_ci(ctx, args)
         if name == "take_in":
             return await self._take_in_call(ctx, call_id, args)
         raise ToolError(f"unknown tool: {name}")
@@ -220,62 +216,6 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin):
             raise ToolError(str(refused)) from None
         # (anyone on the internet writes there: the user is warned, as of a page or an MCP tool)
         self._orders(ctx, "web", "a pull request's reviews and comments", said, call_id)
-        return text
-
-    # --- wait_for_ci -------------------------------------------------------------------------
-
-    def _answer_waits(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether somebody is there waiting for the answer: a turn the user watches - not a turn
-        on a task's words."""
-        return ctx.run_id not in self._todo_turns
-
-    def _wait_ci_offered(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether wait_for_ci is this agent's: the Orchestrator of an API model at its own work, in
-        a turn the user watches (not an Away job nor a To-do task's: no push waits there, and no
-        one waits for the answer), not one that works in a copy (the project's repository is not
-        its own: `IN_A_COPY`), where gh is installed and the project's origin is on GitHub
-        (`_git_start`) - the same all through the turn.
-        shortcut: not a CLI's - its tool's time limit is not measured for a 30-minute wait; offer it
-        there once each CLI's is."""
-        return (
-            self._background_offered(ctx)
-            and self._answer_waits(ctx)
-            and self._works_in(ctx) is None
-            and bool(self._on_github.get(ctx.run_id))
-        )
-
-    async def _wait_for_ci(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
-        """The wait_for_ci tool: GitHub's checks of a pull request waited for and read
-        (`ci_checks.waited`). Only an int reaches gh from the model; `timeout_minutes` is kept
-        between 1 and `ci_checks.MOST_MINUTES`. Refused, with why, where it is not offered or gh,
-        GitHub or the pull request is not there. While it waits the Orchestrator's place is free
-        (`_handing_over`, as `_held_for_work`) and a word of the user's ends the wait: its next
-        step answers it. What GitHub says that reads like orders warns the user, as pr_comments'
-        does. The turn's Stop ends the wait and its gh."""
-        if not self._wait_ci_offered(ctx):
-            raise ToolError(CI_NOT_HERE)
-        number, minutes = args.get("pull_request"), args.get("timeout_minutes")
-        if number is not None and (type(number) is not int or not 0 < number < 10**9):
-            raise ToolError("pull_request: the pull request's number, as 12")
-        if minutes is not None and type(minutes) is not int:
-            raise ToolError("timeout_minutes: whole minutes, 1 to 30")
-        most = ci_checks.MOST_MINUTES
-        minutes = most if minutes is None else min(max(minutes, 1), most)
-
-        async def nap(seconds: float) -> bool:
-            if not self._word_in(ctx):  # (looked at and armed with nothing awaited between)
-                with contextlib.suppress(TimeoutError):
-                    await asyncio.wait_for(self._word_comes(ctx), seconds)
-            return self._word_in(ctx)
-
-        try:
-            async with self._handing_over(ctx):
-                text, said = await ci_checks.waited(Path(ctx.root or "."), number, minutes, nap)
-                if self._word_in(ctx):  # (before its wait ends: it takes no place)
-                    self._listening.add(ctx.agent_id)  # (its next step answers the word)
-        except git.Refused as refused:
-            raise ToolError(str(refused)) from None
-        self._orders(ctx, "web", "a pull request's checks", said, call_id)
         return text
 
     # --- ask_advisor ---------------------------------------------------------------

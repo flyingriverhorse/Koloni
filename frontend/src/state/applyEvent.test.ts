@@ -77,6 +77,7 @@ const snapshot: Snapshot = {
   merges: [],
   attachments: [],
   warnings: [],
+  ci_watches: [],
   last_event_id: 0,
 }
 const base = (): ConvState => fromSnapshot(snapshot)
@@ -533,6 +534,16 @@ test('a turn’s, a message’s and a command’s events change their own slices
   expect(applyEvent(ran, null, 'command.updated', update).commands).toEqual([{ ...update, output: 'a' }])
   expect(applyEvent(s, null, 'command.updated', update).commands).toEqual([{ ...update, output: '' }])
   expect(applyEvent(ran, null, 'command.updated', { ...update, output: 'all' }).commands[0].output).toBe('all')
+})
+
+test('the checks KOLONİ watches: how far they are, and gone once they end', () => {
+  const s = base()
+  const one = { id: 'w1', what: '#12', status: 'watching', done: null, total: null }
+  const begun = applyEvent(s, 1, 'ci_watch.updated', one)
+  expect(changed(s, begun)).toEqual(['ciWatches', 'lastEventId'])
+  const on = applyEvent(begun, 2, 'ci_watch.updated', { ...one, done: 8, total: 49 })
+  expect(on.ciWatches).toEqual([{ ...one, done: 8, total: 49 }])
+  expect(applyEvent(on, 3, 'ci_watch.updated', { ...one, status: 'green' }).ciWatches).toEqual([])
 })
 
 test('files taken off, warnings, what was shown and who holds what', () => {

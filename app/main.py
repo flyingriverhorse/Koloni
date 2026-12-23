@@ -54,6 +54,7 @@ from app.api import (
     board,
     builtin_tools,
     categories,
+    ci_watches,
     commands,
     compares,
     conversations,
@@ -381,6 +382,7 @@ def create_app(
         # everything else, so that neither the start nor a request waits for them.
         indexing = asyncio.create_task(earlier.index_what_is_there(factory), name="earlier")
         app.state.runner.settle_cut_off()
+        app.state.runner.watch_ci_again()  # (GitHub's checks it watched as it closed)
         # A catalogue a week old is downloaded again, beside everything else, unless the
         # user said not to.
         with factory() as session:
@@ -529,6 +531,7 @@ def create_app(
         compares,
         local_server,
         categories,
+        ci_watches,
         attachments,
         builtin_tools,
         hold,
