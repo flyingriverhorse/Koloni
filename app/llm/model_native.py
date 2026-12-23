@@ -3693,7 +3693,7 @@ STILL_RUNNING_SHELL = re.compile(r"<shellId: \d+(?!\d| completed with exit code)
 # shell (EXIT_CODE: of these runs only its first words are kept, "<shellId: 0 co").
 # shortcut: "You will be automatically notified when it completes", it tells its model: that event
 # was not recorded, so one it never reads ends as not known; read its end there once measured.
-MOVED = re.compile(r"<command with shellId: (\d+) moved\b[^>\n]*>?\s*$")
+MOVED = re.compile(r"<command with shellId: (\d+) moved\b")
 MOVED_FOR = "for a new user message"
 MOVED_SAID = "Copilot moved it to the background{why}: it goes on there"
 MOVED_WHY = " as a message came in"
@@ -3900,6 +3900,13 @@ def _exit_code(said: str, data: dict) -> int | None:
     return int(code[1]) if code else told if type(told) is int else None
 
 
+def _moved_aside(said: str) -> re.Match[str] | None:
+    """The line `MOVED` begins, where it is the last of `said`, its `>` there or cut off. Found from
+    the end, in one pass: `said` is a command's own output, any characters, any length."""
+    line = said.rstrip().removesuffix(">")
+    return MOVED.search(line, max(line.rfind("\n"), line.rfind(">")) + 1)
+
+
 def _ran(
     call_id: str, given: dict, said: str, data: dict, unasked: bool, moved: dict[str, str]
 ) -> dict:
@@ -3907,9 +3914,9 @@ def _ran(
     on: its shell is kept in `moved`, for `_read_to_end`. Never one with an exit code: that line is
     then only what the command printed."""
     code = _exit_code(said, data)
-    if code is None and (aside := MOVED.search(said)):
+    if code is None and (aside := _moved_aside(said)):
         moved[aside[1]] = call_id
-        why = MOVED_WHY if MOVED_FOR in aside[0] else ""
+        why = MOVED_WHY if MOVED_FOR in said[aside.start() :] else ""
         said, status = said[: aside.start()] + MOVED_SAID.format(why=why), "background"
     else:
         # Its shell ends what it ran with the code (EXIT_CODE): one it ran to its end with none
