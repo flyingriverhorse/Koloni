@@ -2414,7 +2414,7 @@ Copyright (c) Aymeric Augustin and contributors
 ### KOLONİ bee logo
 
 - Licence: `the user's own work` (frontend/public/brand/README.md)
-- `frontend/public/brand/` (koloni-ari.webm, koloni_ari_vektor.png, koloni_ari_vektor.svg) is KOLONİ's bee, the user's own work; `frontend/public/favicon.svg`, `apple-touch-icon.png` and `icon-512.png` are made from it.
+- `frontend/public/brand/` (koloni-3d-256.png, koloni-3d-96.png, koloni-ari.webm, koloni_ari_vektor.png, koloni_ari_vektor.svg) is KOLONİ's bee, the user's own work; `frontend/public/favicon.svg`, `apple-touch-icon.png` and `icon-512.png` are made from it (the 3D ones by `scripts/brand/bee.py`).
 
 ### models.dev data trimmed copy
 

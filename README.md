@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="frontend/public/brand/koloni_ari_vektor.svg" width="96" alt="KOLONİ's bee">
+<img src="frontend/public/brand/koloni-3d-256.png" width="120" alt="KOLONİ's bee">
 
 # KOLONİ
 

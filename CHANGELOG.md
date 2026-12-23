@@ -21,6 +21,10 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+### Changed
+
+- **Install**: KOLONİ's bee is now 3D: in the app's side rail, the guide's header and the website, and on a white tile as the app's icon. The browser tab's small icon stays flat.
+
 ### Fixed
 - **Chat**: while the Orchestrator's own question waits, what you type in the message box and send with **Send now** (Enter) answers it, as its card does: the question closes at once and the work goes on. Seen live: "finalWord please." went as a message, the question stayed open, and five minutes later KOLONİ wrote that you had not answered. A message with files or pasted text, `/candidates`, `/evolve` or one in another topic stays a message, and **After this answer** queues yours as before ([docs](docs/use/talk-while-agents-work.md#a-question-waits-for-you)).
 - **CLIs**: GitHub Copilot run Native goes on after you answer its question. Told "ask me the name first and wait", it asked and you answered, but its own check refused the edit all the same: that check reads your messages, not what a tool brings back. Your answer now also goes into its work as your word, before it goes on ([docs](docs/use/permissions.md#copilots-own-check)).
