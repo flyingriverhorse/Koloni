@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 # The systems with a module here; elsewhere the tools are offered to nobody.
-SYSTEMS = ("win32",)
+SYSTEMS = ("win32", "darwin")
 FAKE = "KOLONI_COMPUTER_FAKE"  # (tests: a script run as the helper process)
 
 
@@ -95,6 +95,7 @@ KEEPERS = (
     "roboform",
     "stickypassword",
     "keychainaccess",
+    "passwords",
 )
 KOLONIS = "it shows KOLONİ's own page: only the user presses its cards and settings"
 KEEPER = "it is a password manager: no agent looks at one or uses it"

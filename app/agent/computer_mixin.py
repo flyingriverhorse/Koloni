@@ -5,6 +5,7 @@ may use and what a press may do unwatched, and that one agent uses it at a time 
 import asyncio
 import contextlib
 import re
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field, fields
 from typing import TYPE_CHECKING
@@ -68,6 +69,8 @@ NO_PASTE = (
 )
 NO_PUSH = "not done: push with run_command, where KOLONİ can look at what goes out"
 NO_ADDRESS = "not opened: a web address is opened with browser_open"
+MAC = sys.platform == "darwin"
+MAC_LEAVES = ("space", "tab", "q", "esc")
 ADDRESS = re.compile(r"^(?:[a-z][a-z0-9+.-]+:|www\.)", re.IGNORECASE)  # (never a drive: 1 letter)
 
 Shown = tuple[str, str]
@@ -205,10 +208,16 @@ def _target(said: dict) -> base.Target:
 
 
 def _leaves(step: dict) -> bool:
-    """Whether a key combination goes to the system and not to the window it is pressed in."""
+    """Whether a key combination goes to the system and not to the window it is pressed in. On a Mac
+    cmd is a program's own shortcut key (`MAC_LEAVES` are not), and cmd+q ends the whole program."""
     if "keys" not in step:
         return False
     mods, key = base.combo(step["keys"])
+    if MAC:
+        # (cmd+shift+3 … 6: a picture of the screen, the windows no agent sees with it)
+        return "meta" in mods and (
+            key in MAC_LEAVES or ("shift" in mods and key in ("3", "4", "5", "6"))
+        )
     return "meta" in mods or (key == "tab" and "alt" in mods) or (key == "esc" and bool(mods))
 
 
@@ -219,7 +228,10 @@ def _pastes(op: str, step: dict) -> bool:
     if op != "keys":
         return False
     mods, key = base.combo(step["keys"])
-    return (key == "v" and "ctrl" in mods) or (key == "insert" and "shift" in mods)
+    # (cmd+v is a Mac's; Windows' own is the system's, and never comes here)
+    return (key == "v" and bool({"ctrl", "meta"} & set(mods))) or (
+        key == "insert" and "shift" in mods
+    )
 
 
 class ComputerMixin:

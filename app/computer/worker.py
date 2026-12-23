@@ -161,6 +161,10 @@ def main() -> None:
         from app.computer import windows
 
         serve(windows.make)
+    elif sys.platform == "darwin":
+        from app.computer import macos
+
+        serve(macos.make)
     raise SystemExit("KOLONİ does not use the computer on this system")
 
 
