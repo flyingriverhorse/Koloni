@@ -79,7 +79,8 @@ COMPUTER_SCHEMAS = [
     ),
     fn(
         "computer_keys",
-        "Press a key or a combination in a window: enter, esc, ctrl+s, alt+f4, shift+tab, f5.",
+        "Press a key or a combination in a window: enter, esc, ctrl+s, alt+f4, shift+tab, f5 - on a "
+        "Mac cmd+s, cmd+w.",
         {
             "window": _WINDOW,
             "keys": {"type": "string"},
@@ -117,7 +118,7 @@ COMPUTER_SCHEMAS = [
     ),
     fn(
         "computer_open",
-        "Open a program (notepad, or a .exe of the project), or a file in its own program, behind "
+        "Open a program (notepad, TextEdit, or one of the project), or a file in its own, behind "
         "the user's window; then computer_windows shows it. It is held to what run_command is, and "
         "needs it. A web address is for browser_open.",
         {

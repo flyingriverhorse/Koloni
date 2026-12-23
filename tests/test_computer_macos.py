@@ -13,11 +13,14 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent import computer_mixin
+from app.api import builtin_tools
 from app.computer import base, glow_macos, macos, macos_calls
 from app.computer.client import Computer
 from app.computer.macos_calls import Process, Window
 from app.computer.worker import Worker
+from app.workspace import opening
 from tests.conftest import scaled
+from tests.keyed import OWN
 
 REAL = sys.platform == "darwin" and (
     os.environ.get("CI") == "true" or os.environ.get("KOLONI_REAL_DESKTOP") == "1"
@@ -278,6 +281,29 @@ def test_a_program_with_one_window_is_asked_to_quit_where_no_window_can_be_close
     mac.listed.append(Window(9, NOTES, "other", 0, True, True, (0.0, 0.0, 300.0, 300.0)))
     with pytest.raises(base.ComputerError, match="more than one window"):
         on(mac).window(1, "close", {})
+
+
+def test_the_tools_page_says_what_is_not_given_and_opens_only_those_two_settings(
+    make_client, monkeypatch
+):
+    client, _model = make_client([])
+    access, settings = "/api/builtin-tools/computer/access", "/api/builtin-tools/computer/settings"
+    started = []
+    monkeypatch.setattr(opening, "popen", lambda command, **_more: started.append(command))
+    monkeypatch.setattr(builtin_tools, "sys", SimpleNamespace(platform="win32"))
+    assert client.get(access).json() == {"experimental": False, "lacks": []}
+    assert client.post(f"{settings}/screen", headers=OWN).status_code == 404
+    monkeypatch.setattr(builtin_tools, "sys", SimpleNamespace(platform="darwin"))
+    lacks = macos.lacks((True, False), "Terminal")
+    monkeypatch.setattr(macos, "lacking", lambda: lacks)
+    said = client.get(access).json()
+    assert said["experimental"] and [one["permission"] for one in said["lacks"]] == ["screen"]
+    assert client.post(f"{settings}/screen", headers=OWN).status_code == 204
+    assert client.post(f"{settings}/https:evil", headers=OWN).status_code == 404
+    assert client.post(f"{settings}/screen", headers={"Origin": "http://x.test"}).status_code == 403
+    assert started == [["/usr/bin/open", macos.SETTINGS["screen"]]]
+    monkeypatch.setattr(macos, "lacking", lambda: None)
+    assert client.get(access).json()["lacks"] is None
 
 
 # --- what a window is ----------------------------------------------------------------------------
@@ -709,6 +735,11 @@ def test_the_users_keyboard_is_asked_where_its_characters_are():
     keys = macos_calls.layout()
     assert keys["a"] == (0, False) and keys["z"] == (6, False)  # (GitHub's is a US one)
     assert keys["1"] == (18, False) and keys["+"] == (24, True)
+
+
+@needs_a_mac
+def test_the_permissions_are_asked_of_macos():
+    assert macos.lacking() is not None
 
 
 @needs_a_mac

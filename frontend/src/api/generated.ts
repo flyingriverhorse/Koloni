@@ -541,6 +541,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/builtin-tools/computer/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Computer Access
+         * @description Whether the computer tools are experimental here (on a Mac), and which of macOS' permissions
+         *     KOLONİ has not. Only looked at: macOS asks the user nothing.
+         */
+        get: operations["computer_access_api_builtin_tools_computer_access_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/builtin-tools/computer/settings/{permission}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Settings
+         * @description Opens the page of System Settings where the user gives KOLONİ that permission; 404 for
+         *     another, or elsewhere than on a Mac.
+         */
+        post: operations["open_settings_api_builtin_tools_computer_settings__permission__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/builtin-tools/{name}": {
         parameters: {
             query?: never;
@@ -5815,6 +5857,27 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "running" | "waiting_approval" | "completed" | "failed" | "cancelled" | "interrupted";
+        };
+        /**
+         * ComputerAccessOut
+         * @description What the system lets KOLONİ do with the computer (`computer_*`).
+         */
+        ComputerAccessOut: {
+            /** Experimental */
+            experimental: boolean;
+            /** Lacks */
+            lacks: components["schemas"]["ComputerLackOut"][] | null;
+        };
+        /**
+         * ComputerLackOut
+         * @description A permission of macOS' KOLONİ has not: its name for the page that gives it, and what does not
+         *     go without it.
+         */
+        ComputerLackOut: {
+            /** Permission */
+            permission: string;
+            /** Why */
+            why: string;
         };
         /**
          * ConversationIn
@@ -11730,6 +11793,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BuiltinToolOut"][];
+                };
+            };
+        };
+    };
+    computer_access_api_builtin_tools_computer_access_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputerAccessOut"];
+                };
+            };
+        };
+    };
+    open_settings_api_builtin_tools_computer_settings__permission__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                permission: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

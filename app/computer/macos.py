@@ -11,15 +11,18 @@ Experimental: written with no Mac at hand; a real window is used on GitHub's Mac
 """
 
 import contextlib
+import json
 import os
 import shlex
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable, Generator, Iterator
 from dataclasses import dataclass
 from itertools import chain
+from pathlib import Path
 from typing import Any
 
 from app.computer import base, macos_calls
@@ -93,6 +96,30 @@ def lacks(access: tuple[bool, bool], who: str) -> dict[str, str]:
         for one, (what, name) in LACKS.items()
         if not given[one]
     }
+
+
+# Where each is given: the page of System Settings KOLONİ's own page opens.
+SETTINGS = {
+    ACCESSIBILITY: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+    SCREEN: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
+}
+
+
+def lacking() -> dict[str, str] | None:
+    """`lacks` as macOS has it now, for KOLONİ's own page: asked in a process of its own, since
+    macOS may keep its answer for as long as one runs. None where it could not be asked."""
+    try:
+        said = subprocess.run(  # noqa: S603
+            [sys.executable, "-m", "app.computer.macos_calls"],
+            capture_output=True,
+            timeout=20,
+            cwd=Path(__file__).resolve().parents[2],
+            check=True,
+        ).stdout
+        given = json.loads(said)
+        return lacks((given[ACCESSIBILITY], given[SCREEN]), given["who"])
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+        return None
 
 
 # --- pictures ----------------------------------------------------------------------------------

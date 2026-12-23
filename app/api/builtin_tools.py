@@ -1,14 +1,19 @@
 """KOLONİ's own tools switched on or off on the Tools page: one switched off is
 offered to no agent, whatever its role lists. Switching is taken only from the app's own page."""
 
+import sys
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_own_origin
+from app.computer import macos
 from app.db.models import Flag
-from app.shapes.schemas import BuiltinToolIn, BuiltinToolOut
+from app.shapes.schemas import BuiltinToolIn, BuiltinToolOut, ComputerAccessOut
 from app.teams.roles import OFF, switches, tools_off
+from app.workspace import opening
+from app.workspace.views import Refused
 
 router = APIRouter(prefix="/api/builtin-tools", tags=["builtin tools"])
 
@@ -18,6 +23,33 @@ def builtin_tools(session: Session = Depends(get_session)):
     """Each tool that can be switched here, and whether it is on."""
     off = tools_off(session)
     return [{"name": name, "on": name not in off} for name in switches()]
+
+
+@router.get("/computer/access", response_model=ComputerAccessOut)
+def computer_access():
+    """Whether the computer tools are experimental here (on a Mac), and which of macOS' permissions
+    KOLONİ has not. Only looked at: macOS asks the user nothing."""
+    if sys.platform != "darwin":
+        return {"experimental": False, "lacks": []}
+    lacks = macos.lacking()
+    said = None if lacks is None else [{"permission": k, "why": v} for k, v in lacks.items()]
+    return {"experimental": True, "lacks": said}
+
+
+@router.post(
+    "/computer/settings/{permission}",
+    status_code=204,
+    dependencies=[Depends(require_own_origin)],
+)
+def open_settings(permission: str):
+    """Opens the page of System Settings where the user gives KOLONİ that permission; 404 for
+    another, or elsewhere than on a Mac."""
+    if sys.platform != "darwin" or permission not in macos.SETTINGS:
+        raise HTTPException(404, "no such page of this system's settings")
+    try:
+        opening.start(["/usr/bin/open", macos.SETTINGS[permission]])
+    except Refused as refused:
+        raise HTTPException(refused.status, str(refused)) from None
 
 
 @router.put(

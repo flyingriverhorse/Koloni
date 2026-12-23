@@ -2181,6 +2181,19 @@ fieldset.choice > label .choice-note {
   min-width: 0;
 }
 
+/* What macOS lets the Computer tools do, under them. */
+.tools-access {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-note);
+}
+
+.tools-access p {
+  margin: 0 0 6px;
+}
+
 .tools-by-role {
   font-size: var(--text-meta);
 }
