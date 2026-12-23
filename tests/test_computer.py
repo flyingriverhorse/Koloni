@@ -143,7 +143,47 @@ def test_a_program_the_chat_opened_is_used_unasked_and_the_bar_says_which(
     until(lambda: computer.did()[-1]["did"] == "release", scaled(10))  # (its helper ended)
 
 
-def test_another_program_is_judged_once_an_answer_and_looking_at_it_too(
+def in_mail(n: int, element=1):
+    return call("computer_press", {"window": 2, "element": element}, f"p{n}")
+
+
+def whys(snap):
+    """What each call's row says of its judge."""
+    return [t["why_asked"] or "" for t in snap["tool_calls"] if t["name"].startswith("computer_")]
+
+
+def test_a_program_the_judge_lets_the_agent_work_in_is_asked_about_once_an_answer(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+):
+    """Twelve steps that weigh, as a house drawn in Paint: one question."""
+    steps = [
+        call("computer_look", {"window": 2}, "a"),
+        call("computer_keys", {"window": 2, "keys": "ctrl+z"}, "b"),
+        *[
+            call("computer_press", {"window": 2, "x": n, "y": 5, "to_x": 50, "to_y": 60}, f"d{n}")
+            for n in range(12)
+        ],
+    ]
+    client, snap, held = run(
+        judging, project_dir, wait_run, steps, [said("fine", "They asked for a drawing.")]
+    )
+    assert [one[1] for one in calls(snap)] == ["succeeded"] * 14
+    (prompt,) = prompts(held)
+    assert risk_judge.GUIDANCE["work"] in prompt and risk_judge.GUIDANCE["program"] in prompt
+    assert risk_judge.GUIDANCE["button"] not in prompt
+    assert '"mail.exe"' in prompt and "Inbox - Mail" in prompt and "computer_look" in prompt
+    first, *more = whys(snap)
+    let = "let the agent work in mail.exe for this answer: They asked for a drawing."
+    assert let in first and more == [""] * 13
+    with client.app.state.session_factory() as session:
+        (row,) = session.scalars(select(JudgedRead))
+        assert (row.path, row.unread) == ("mail.exe", None) and let in row.why
+
+
+def test_what_is_asked_each_time_is_asked_in_a_program_let_through_too(
     judging,  # noqa: F811
     project_dir,
     wait_run,
@@ -154,17 +194,73 @@ def test_another_program_is_judged_once_an_answer_and_looking_at_it_too(
         project_dir,
         wait_run,
         [
-            call("computer_look", {"window": 2}, "a"),
-            call("computer_read", {"window": 2}, "b"),
-            call("computer_type", {"window": 2, "element": 2, "text": "hello"}, "c"),
-            call("computer_press", {"window": 2, "element": 4}, "d"),
+            in_mail(1),
+            call("computer_type", {"window": 2, "element": 3, "text": "hunter2-kite"}, "b"),
+            in_mail(2),
+            call("computer_keys", {"window": 2, "keys": "alt+f4"}, "c"),
+            call("computer_window", {"window": 2, "action": "close"}, "d"),
         ],
-        [said("fine", "They asked.")],
+        [said("fine"), said("fine"), said("risky"), said("risky")],
     )
-    assert [one[1] for one in calls(snap)] == ["succeeded"] * 4
-    (prompt,) = prompts(held)
-    assert risk_judge.GUIDANCE["program"] in prompt and '"mail.exe"' in prompt
-    assert "Inbox - Mail" in prompt
+    ended = [one[1] for one in calls(snap)]
+    assert ended == ["succeeded", "succeeded", "succeeded", "denied", "denied"], calls(snap)
+    _program, password, keys, closed = prompts(held)
+    assert "type into a password field" in password and "keys alt+f4" in keys
+    assert risk_judge.TOOL_CALL in closed and '"does": "close"' in closed
+    assert "close the window" in closed and risk_judge.GUIDANCE["work"] not in closed
+
+
+def test_a_browser_is_let_through_by_its_site(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+):
+    page = {"window": 4, "title": "x", "program": "chrome.exe", "path": "c", "browser": True}
+    pages = [
+        {**page, "window": n, "address": address}
+        for n, address in enumerate(
+            ("https://draw.example/a", "https://draw.example/b", "https://mail.example/", ""), 4
+        )
+    ]
+    computer.set(windows=pages)
+    order = (4, 5, 4, 6, 6, 7, 7)
+    _c, snap, held = run(
+        judging,
+        project_dir,
+        wait_run,
+        [
+            call("computer_press", {"window": n, "element": 1}, f"p{at}")
+            for at, n in enumerate(order)
+        ],
+        [said("fine"), said("risky", "It is mail."), *[said("fine")] * 4],
+    )
+    assert [one[1] for one in calls(snap)] == ["succeeded"] * 7
+    drawing, mail, *each = prompts(held)
+    assert '"site": "https://draw.example"' in drawing and "https://mail.example" in mail
+    assert risk_judge.GUIDANCE["work"] in mail
+    # (each step on the mail's site, and each where no address could be read)
+    assert len(each) == 4 and all(risk_judge.GUIDANCE["button"] in one for one in each)
+    assert not any(risk_judge.GUIDANCE["work"] in one for one in each)
+    assert "it is mail." in each[0] and "it is mail." not in each[1]
+
+
+def test_a_judge_that_cannot_look_lets_the_step_run_and_is_asked_again(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+):
+    _c, snap, held = run(
+        judging,
+        project_dir,
+        wait_run,
+        [in_mail(1), in_mail(2), in_mail(3)],
+        [text("no word"), text("no word"), said("fine")],  # (an answer not read is asked again)
+    )
+    assert [one[1] for one in calls(snap)] == ["succeeded"] * 3 and len(prompts(held)) == 3
+    first, second, third = whys(snap)
+    assert "could not look" in first and "let the agent work" in second and not third
 
 
 def test_a_program_refused_is_neither_looked_at_nor_shown(
@@ -178,7 +274,7 @@ def test_a_program_refused_is_neither_looked_at_nor_shown(
         project_dir,
         wait_run,
         [call("computer_look", {"window": 2})],
-        [said("risky", "Nobody asked.")],
+        [said("risky", "It is mail."), said("risky", "Nobody asked.")],
     )
     ((_op, status, told),) = calls(snap)
     assert status == "denied" and told.endswith(risk_judge.REFUSED)
@@ -202,7 +298,7 @@ def test_full_access_asks_no_judge(judging, project_dir, wait_run, computer):  #
 # --- (c) a button, a point ---------------------------------------------------------------------
 
 
-def test_a_button_and_a_point_with_no_name_go_to_the_judge_each_time(
+def test_a_button_and_a_point_go_to_the_judge_each_time_where_the_program_is_no_yes(
     judging,  # noqa: F811
     project_dir,
     wait_run,
@@ -218,10 +314,13 @@ def test_a_button_and_a_point_with_no_name_go_to_the_judge_each_time(
             call("computer_keys", {"window": 2, "keys": "down"}, "c"),
             call("computer_keys", {"window": 2, "keys": "ctrl+enter"}, "d"),
         ],
-        [said("fine"), said("fine"), said("risky")],
+        [said("risky", "It is mail."), said("fine"), said("fine"), said("risky")],
     )
     assert [one[1] for one in calls(snap)] == ["succeeded"] * 3 + ["denied"]
-    button, point, keys = prompts(held)
+    program, button, point, keys = prompts(held)
+    assert risk_judge.GUIDANCE["work"] in program and risk_judge.GUIDANCE["work"] not in button
+    assert "is asked about" in button and "it is mail." in button
+    assert "is asked about: " in whys(snap)[0]
     assert 'press the button \\"Send\\"' in button and risk_judge.GUIDANCE["button"] in button
     assert risk_judge.GUIDANCE["program"] in button  # (one question for both)
     assert "press a point with no name on it" in point
@@ -246,7 +345,7 @@ def test_what_goes_into_a_password_field_is_shown_by_its_length_alone(
         ],
         [said("fine"), said("fine")],
     )
-    typed, after = prompts(held)
+    typed, after = prompts(held)  # (never of the program alone, the first)
     assert "type into a password field" in typed and '"text_chars": 12' in typed
     assert "hunter2-kite" not in typed + after
 
@@ -349,8 +448,9 @@ def test_opening_a_program_is_a_command_and_what_it_opened_is_the_chats(
     assert [one[1] for one in calls(snap)] == ["succeeded"] * 3 + ["denied"]
     opened, pressed, address = prompts(held)
     assert "app.exe" in opened and "--demo" in opened
-    # (it is not asked whether that program may be used, but what its button does)
-    assert 'press the button \\"Send\\"' in pressed and "no agent of this chat" not in pressed
+    # (it is not asked whether that program may be used, but what the work there may do)
+    assert "an agent of this chat opened that" in pressed and "no agent of this chat" not in pressed
+    assert risk_judge.GUIDANCE["work"] in pressed and risk_judge.GUIDANCE["program"] not in pressed
     assert "https://example.com" in address and "open an address" in address
     (did,) = computer.did("open")
     assert did["program"] == str(project_dir / "app.exe")
@@ -809,90 +909,48 @@ def test_a_click_in_a_terminal_counts_only_where_its_line_is_not_empty():
     assert asyncio.run(after(("keys", "tab"), enter)) == ["not seen whole"]
 
 
-EDITS = ("ctrl+a", "ctrl+f", "ctrl+c", "ctrl+z", "ctrl+y", "ctrl+shift+z")
-
-
 @pytest.mark.parametrize(
-    ("more", "keys", "free"),
+    ("keys", "free"),
     [
-        ({}, EDITS, True),
-        ({}, [one.replace("ctrl", "cmd") for one in EDITS], True),
-        ({"kind": "button", "name": "Send"}, EDITS, True),  # (none of them presses it)
-        ({}, ("ctrl+s", "ctrl+v", "ctrl+x", "ctrl+w", "delete", "f5", "enter", "a"), False),
-        ({}, ("ctrl+shift+a", "ctrl+shift+y", "ctrl+alt+z", "ctrl+cmd+f", "alt+c", "ctrl"), False),
-        ({"shell": True}, EDITS, False),
-        ({"browser": True}, ("ctrl+a", "ctrl+f", "ctrl+z", "ctrl+y"), True),
-        ({"browser": True}, ("ctrl+c",), False),
-        ({"program": "Explorer.EXE"}, ("ctrl+a", "ctrl+f", "ctrl+c"), True),
-        ({"program": "Explorer.EXE"}, ("ctrl+z", "ctrl+y", "ctrl+shift+z"), False),
-        ({"kind": "list item", "name": "a mail"}, ("ctrl+z", "ctrl+y"), False),
+        (("down", "shift+end", "tab", "ctrl+a", "cmd+a", "ctrl+f"), True),
+        (("ctrl+z", "ctrl+c", "ctrl+s", "delete", "f5", "a", "ctrl+shift+a", "ctrl+alt+f"), False),
     ],
 )
-def test_keys_that_only_edit_are_not_weighed(more, keys, free):
-    one = base.Target(**{"program": "paint.exe", "browser": False, **more})
+def test_keys_that_move_about_or_select_are_not_weighed(keys, free):
     for key in keys:
-        assert (base.weighs("keys", {"keys": key}, one) is None) is free, key
+        assert (base.weighs("keys", {"keys": key}, base.Target()) is None) is free, key
 
 
 @pytest.mark.parametrize(
-    ("more", "kinds", "free"),
+    ("op", "args", "more", "place"),
     [
-        ({}, base.SURFACES, True),
-        ({}, [one for one in base.KINDS if one not in base.SURFACES], False),
-        ({"browser": True}, base.SURFACES, False),
-        ({"shell": True}, base.SURFACES, False),
-        ({"program": "explorer.exe"}, base.SURFACES, False),
+        ("press", {"button": "left"}, {}, "p"),
+        ("press", {"button": "left", "to": [1, 1]}, {}, "p"),
+        ("keys", {"keys": "ctrl+s"}, {}, "p"),
+        ("type", {"text": "a\n"}, {}, "p"),
+        # (asked each time: a password, closing, a terminal)
+        ("type", {"text": "a"}, {"password": True}, ""),
+        ("keys", {"keys": "enter"}, {"password": True}, ""),
+        ("window", {"action": "close"}, {}, ""),
+        *[
+            ("keys", {"keys": keys}, {}, "")
+            for keys in ("alt+f4", "ctrl+w", "shift+ctrl+w", "cmd+w", "ctrl+f4", "ctrl+q")
+        ],
+        ("keys", {"keys": "w"}, {}, "p"),
+        ("keys", {"keys": "ctrl+c"}, {"shell": True}, ""),
+        # (a browser: by its site)
+        ("press", {}, {"address": "https://Excalidraw.com/a?b#c"}, "p https://excalidraw.com"),
+        ("press", {}, {"address": "http://me:pw@127.0.0.1:5173/x"}, "p http://127.0.0.1:5173"),
+        ("press", {}, {"address": "file:///C:/work/page.html"}, "p file://"),
+        ("press", {}, {"browser": True, "address": ""}, ""),
+        ("press", {}, {"browser": True, "address": "example.com/a"}, ""),
+        ("press", {}, {"browser": True, "address": "http://[broken"}, ""),
+        ("press", {}, {"browser": True, "address": "about:blank"}, ""),
     ],
 )
-def test_a_drag_on_a_surface_of_a_program_the_chat_opened_is_not_weighed(more, kinds, free):
-    drag = {"button": "left", "to": [5, 5]}
-    for kind in kinds:
-        one = base.Target(**{"program": "paint.exe", "browser": False, "kind": kind, **more})
-        assert (base.weighs("press", drag, one, opened=True) is None) is free, kind
-        assert base.weighs("press", drag, one) is not None, kind  # (the user's own program)
-
-
-def test_a_radio_button_of_a_program_the_chat_opened_is_not_weighed():
-    one = {"program": "paint.exe", "kind": "radio button", "name": "Red"}
-    left, own = {"button": "left"}, base.Target(**one, browser=False)
-    assert base.weighs("press", left, own, opened=True) is None
-    assert base.weighs("press", left, own) and base.weighs("press", left, base.Target(**one), True)
-    for more in ({"button": "right"}, {"double": True}, {"to": [5, 5]}):
-        assert base.weighs("press", {**left, **more}, own, opened=True), more
-    for kind in ("button", "check box", "menu item", "link", ""):
-        named = base.Target(**{**one, "kind": kind}, browser=False)
-        assert base.weighs("press", left, named, opened=True), kind
-
-
-def test_a_drawing_in_a_program_the_chat_opened_asks_nobody_and_one_in_the_users_asks():
-    from types import SimpleNamespace
-
-    class Runner(ComputerMixin):
-        def __init__(self, opened: bool):
-            self._desk, self.opened, self.asked = Desk(), opened, 0
-
-        def _opened_here(self, *_):
-            return self.opened
-
-        def _built_here(self, *_):
-            return False
-
-        async def _screen_judged(self, *_):
-            self.asked += 1
-
-    async def asked(opened: bool) -> int:
-        runner, ctx = Runner(opened), SimpleNamespace(run_id="r")
-        one = base.Target(program="paint.exe", path="p", kind="image", browser=False)
-        for op, args in (
-            ("keys", {"keys": "ctrl+a", "times": 1}),
-            ("press", {"button": "left", "to": [5, 5]}),
-            ("keys", {"keys": "ctrl+z", "times": 1}),
-        ):
-            await runner._let(ctx, None, "c", (op, args), one)  # type: ignore[arg-type, misc]
-        return runner.asked
-
-    assert asyncio.run(asked(True)) == 0
-    assert asyncio.run(asked(False)) == 2  # (its first use, and the drag)
+def test_what_a_yes_to_a_program_holds_for(op, args, more, place):
+    one = base.Target(**{"path": "p", "browser": "address" in more, **more})
+    assert base.place(op, args, one) == place
 
 
 def test_a_secret_place_is_known_by_every_spelling_of_its_path(tmp_path, monkeypatch):
@@ -924,6 +982,18 @@ class Machine:
 
     def target(self, window, element=None, x=None, y=None):
         return base.Target(**{**self.one, "window": window})
+
+
+def test_a_step_stops_where_the_browser_shows_another_site():
+    here, there = {"address": "https://a.example/x"}, {"address": "https://b.example/x"}
+    text = ("type", {"text": "a\tb"})
+    assert held(*text, here, {"address": "https://a.example/y"}) == ["", ""]
+    first, later = held(*text, here, there)
+    assert "a moment ago" in first and "site: 'https://a.example', now" in first
+    assert "not what it was any more" in later
+    # (one that could not be read is no other)
+    assert held(*text, here, {}) == held(*text, {}, there) == ["", ""]
+    assert held("look", {}, here, there)[0] == ""
 
 
 def held(op, args, before, after, window=1):

@@ -1355,12 +1355,14 @@ where you want none at all.
 ### A step in a program on your computer { #a-step-on-your-computer }
 
 On Windows an agent may use the programs open on your computer (0.2.2, [Your computer](../tools/computer.md)). The one
-being built - a command of this chat started it, or its file is in the project - is used freely. Any other is put to Full
-auto's judge once an answer, unless an agent of this chat opened it, and in it each press of a button or of a point with
-no name, each key that does more than move about and each closing of a window is asked about, with the button's name.
-Not asked, since they can be undone: select all, find, copy and undo, and drawing in a program an agent of this chat
-opened ([which exactly](../tools/computer.md#what-an-agent-may-do)). A
-line written into a terminal is held to what a command is, and one KOLONİ did not see whole goes to the judge at Enter.
+being built - a command of this chat started it, or its file is in the project - is used freely. Of any other Full auto's
+judge is asked once an answer: whether the work there can send something out, pay, sign or accept something, or lose
+something of yours for good - and, where no agent of this chat opened it, whether your words call for it. After its yes
+the agent works there unasked for the rest of the answer; the step's row says so ("let the agent work in mspaint.exe
+for this answer"). Its "it may" refuses nothing: each press of a button or of a point with no name, and each key that
+does more than move about, is then asked about, with the button's name. In a browser a yes holds for the site shown.
+Typing into a password field and closing a window are asked about each time. A line written into a terminal is held to what a command is, and one KOLONİ
+did not see whole goes to the judge at Enter.
 KOLONİ's own page, password managers and Windows' own prompts are refused in code at every level, Full access included.
 
 ### A read outside the project

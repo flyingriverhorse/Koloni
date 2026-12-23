@@ -707,8 +707,10 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   yours: the judge is asked. A program an agent copies into the project counts as the chat's: a browser copied there and
   started with your profile is used unasked, but for its pages of passwords.
 - A terminal inside another program (an editor's) is not known for one, so what is written there is not held to the
-  limits of a command: its Enter goes to the judge. Ctrl+C there goes to the judge too in an editor made as a browser (VS
-  Code), and unasked in another one once that is let through.
+  limits of a command: its Enter goes to the judge. Where the judge let the agent work in that program,
+  it is not asked about either; the judge is told to call a program that holds a terminal one where each step is asked.
+- In a program the judge let the agent work in, a button that deletes, a file saved over another one in its dialog, or
+  "Don't save" is not asked about: the judge answered for the program, from its name, its title and what you asked.
 - An agent's Ctrl+C puts its own text in your clipboard, in place of what you had copied.
 - What a terminal's line holds is known from what agents wrote there. What you typed on the same line is not in it.
 - In a file dialog a path is held to the file tools' limits only where it is written whole. A name with no folder, or a

@@ -666,7 +666,6 @@ KINDS = {
     50019: "tab",
     50020: "text",
     50024: "tree item",
-    50025: "custom",
     50026: "group",
     50029: "row",
     50030: "document",

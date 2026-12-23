@@ -60,8 +60,11 @@ class Worker:
         no key presses a button nobody was asked about."""
         one = self._used(window)
         was = self.expected or {}
-        if window == self.at["window"] and any(
-            getattr(one, key) != was.get(key, getattr(one, key)) for key in ("path", "shell")
+        if self._elsewhere(base.site(one), was) or (
+            window == self.at["window"]
+            and any(
+                getattr(one, key) != was.get(key, getattr(one, key)) for key in ("path", "shell")
+            )
         ):
             raise base.ComputerError("stopped part of the way: it is not what it was any more")
         if self.op == "type" and one.password and not was.get("password"):
@@ -71,6 +74,11 @@ class Worker:
             )
         if (one.kind, one.name) != (was.get("kind"), was.get("name")):
             self._no_button(one.kind, one.name)
+
+    @staticmethod
+    def _elsewhere(site: str, was: dict) -> bool:
+        """Whether a browser shows another site than the one the step was let through on."""
+        return bool(site and was.get("site") and site != was["site"])
 
     def _no_button(self, kind: str, name: str) -> None:
         if kind == "button" and base.presses(self.op, self.args):
@@ -85,9 +93,11 @@ class Worker:
         window behind may be known only once it is in front (Explorer names its list there, and its
         chosen file in front): a button is refused then, by name, to what would press it, a password
         field to a text, and a line that runs to both."""
-        now = {**now, "front": was["front"]}
         if self.op not in ("press", "type", "keys"):  # (of the window, whatever is chosen in it)
             return any(now[key] != was[key] for key in ("window", "path"))
+        if self._elsewhere(now["site"], was):
+            return True
+        now = {**now, "front": was["front"], "site": was["site"]}
         named = was["front"] and (was["kind"] or was["name"])
         if not named and self.at["element"] is self.at["x"] is None:
             if (now["kind"], now["name"]) != (was["kind"], was["name"]):
@@ -158,7 +168,7 @@ def _same(one: base.Target) -> dict:
     """What of a target must still be so when it is acted on (a title changes by itself)."""
     kept = asdict(one)
     keys = ("window", "path", "shell", "kind", "name", "password", "front")
-    return {key: kept[key] for key in keys}
+    return {key: kept[key] for key in keys} | {"site": base.site(one)}
 
 
 def serve(make: Callable[[Callable[[dict], None]], base.Backend]) -> None:

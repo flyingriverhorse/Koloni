@@ -49,7 +49,7 @@ class FakeBackend:
         found = next((one for one in scene["windows"] if one["window"] == window), None)
         if found is None:
             raise base.ComputerError(f"no window has the id {window}: call computer_windows again")
-        return base.Target(**{**found, **scene["elements"].get(str(element), {})})
+        return base.Target(**{"browser": False, **found, **scene["elements"].get(str(element), {})})
 
     def look(self, window, part, hide):
         hidden = [one["window"] for one in self.scene()["windows"] if hide(base.Target(**one))]

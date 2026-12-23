@@ -57,10 +57,10 @@ The keys work as long as the agent that used the computer is at work, also after
 | What | At Full auto |
 |---|---|
 | The program being built: one that a command of this chat started, or whose file is in the project or the agent's copy | Used freely |
-| Any other program, looking at it included, and the whole screen | Full auto's judge is asked once an answer for each program. Not for one an agent of this chat opened with **Open a program** (Notepad, a git client) |
-| In any program but the one being built: a press on a button, a link or a point with no name, a drag, a key that does more than move about, closing the window | The judge is asked each time, and told the name of the button |
-| Select all, find, copy, undo and redo (Ctrl+A, Ctrl+F, Ctrl+C, Ctrl+Z, Ctrl+Y) in a program already let through | Not asked. Undo and redo are asked in Explorer and in a list of files or mails, copy in a browser and in a program made as one (VS Code): there Ctrl+C can end a command |
-| In a program an agent of this chat opened, but no browser: a drag that starts on a canvas or an empty part, a choice between radio buttons | Not asked. A drag of a thing (a file, a list's row) is |
+| Any other program | Full auto's judge is asked about the program once an answer: can the work there send something out, pay, sign or accept something, or lose something of yours for good? Where not (a drawing program, a calculator, an editor), the agent works in it unasked for the rest of the answer. Where it may (mail, a chat, a shop, settings), each step that may not be taken back is asked about, with the button's name: a press on a button, a link or a point with no name, a drag, a key that does more than move about or select |
+| A program of yours, looking at it and at the whole screen included | The judge is also asked, once an answer, whether your words call for it. Its no refuses the step. Not for a program an agent of this chat opened with **Open a program** |
+| A browser | The judge's yes holds for the site shown, not for the browser. On a page whose address KOLONİ cannot read, each step is asked about |
+| Typing into a password field, closing a window or a tab | The judge is asked each time, in every program but the one being built |
 | Windows' own keys (Win+R, Alt+Tab) | The judge is asked each time |
 | Text into a terminal, the Run box or an address bar of Explorer | It is a command: [the limits of a command](../use/permissions.md#what-asks-at-each-level) and the judge apply, in the program being built too. A line written with its Enter in one step, where nothing stood before, is judged as that command. Any other Enter goes to the judge as one on a line not seen whole, with everything done there since the last. A paste there, a press in its menu and a `git push` are refused |
 | A file's new name, or a search, in Explorer | Text as in any other program, no command |
