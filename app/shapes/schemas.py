@@ -2359,21 +2359,6 @@ class BuiltinToolOut(BaseModel):
     on: bool
 
 
-class ComputerLackOut(BaseModel):
-    """A permission of macOS' KOLONİ has not: its name for the page that gives it, and what does not
-    go without it."""
-
-    permission: str
-    why: str
-
-
-class ComputerAccessOut(BaseModel):
-    """What the system lets KOLONİ do with the computer (`computer_*`)."""
-
-    experimental: bool
-    lacks: list[ComputerLackOut] | None  # None: it could not be asked
-
-
 class BuiltinToolIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

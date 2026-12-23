@@ -4,18 +4,34 @@ offered to no agent, whatever its role lists. Switching is taken only from the a
 import sys
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_own_origin
 from app.computer import macos
 from app.db.models import Flag
-from app.shapes.schemas import BuiltinToolIn, BuiltinToolOut, ComputerAccessOut
+from app.shapes.schemas import BuiltinToolIn, BuiltinToolOut
 from app.teams.roles import OFF, switches, tools_off
 from app.workspace import opening
 from app.workspace.views import Refused
 
 router = APIRouter(prefix="/api/builtin-tools", tags=["builtin tools"])
+
+
+class ComputerLackOut(BaseModel):
+    """A permission of macOS' KOLONİ has not: its name for the page that gives it, and what does not
+    go without it."""
+
+    permission: str
+    why: str
+
+
+class ComputerAccessOut(BaseModel):
+    """What the system lets KOLONİ do with the computer (`computer_*`)."""
+
+    experimental: bool
+    lacks: list[ComputerLackOut] | None  # None: it could not be asked
 
 
 @router.get("", response_model=list[BuiltinToolOut])

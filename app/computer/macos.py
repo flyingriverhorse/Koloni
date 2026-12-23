@@ -20,7 +20,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Generator, Iterator
+from collections.abc import Callable, Generator, Iterator, Sequence
 from dataclasses import dataclass
 from functools import partial
 from itertools import chain
@@ -206,7 +206,7 @@ class Hands:
         self._one = threading.Lock()  # (`release` comes from another thread, at any time)
         # What lets go of each thing that is down, the last one last. Whoever pressed it sends that
         # again from a list of its own: one let go of twice is up.
-        self._up: list[Callable[[], None]] = []
+        self._up: Sequence[Callable[[], None]] = []
         self._ours = 0.0  # when its own last input was: later input is the user's
         self._theirs = 0.0
 
@@ -235,7 +235,7 @@ class Hands:
 
     @contextlib.contextmanager
     def _held(
-        self, up: list[Callable[[], None]], down: list[Callable[[], None]]
+        self, up: Sequence[Callable[[], None]], down: Sequence[Callable[[], None]]
     ) -> Generator[None]:
         """`down` pressed, and let go of whatever happens."""
         try:
@@ -249,7 +249,7 @@ class Hands:
                 self._up = []
                 self._let_go(up)
 
-    def _let_go(self, up: list[Callable[[], None]]) -> None:
+    def _let_go(self, up: Sequence[Callable[[], None]]) -> None:
         for one in reversed(up):
             with contextlib.suppress(Exception):  # (the others go up all the same)
                 one()
