@@ -909,6 +909,42 @@ def test_the_projects_specs_and_plans_keep_their_full_path_in_a_task():
     assert _said_from_here("Read .koloni/plans/a.md", folders) == "Read .koloni/plans/a.md"
 
 
+def test_a_plan_named_by_a_relative_path_is_said_in_full_where_the_project_holds_it(tmp_path):
+    # (0.2.2, live: models write it so half the time)
+    from app.agent.spawn_mixin import _plans_in_full
+
+    proj, copy = tmp_path / "proj", tmp_path / "copy"
+    for held in (
+        proj / ".koloni/plans/a.md",
+        proj / ".koloni/specs/a.md",
+        copy / ".koloni/plans/a.md",
+    ):
+        held.parent.mkdir(parents=True)
+        held.write_text("x", encoding="utf-8")
+    plan = proj / ".koloni" / "plans" / "a.md"
+    for written, full in (
+        (".koloni/plans/a.md", plan.as_posix()),
+        ("./.koloni/plans/a.md", plan.as_posix()),
+        (r".koloni\plans\a.md", str(plan)),
+        (r".\.koloni\plans\a.md", str(plan)),
+    ):
+        for around in ("Read {}.", "Read `{}`; then go", "({}), step 1", "{}:12", "Plan: {}"):
+            said = around.format(written)
+            assert _plans_in_full(said, proj, None) == around.format(full)
+            assert _plans_in_full(said, proj, copy) == said  # (its opener's own copy holds it)
+    spec = (proj / ".koloni/specs/a.md").as_posix()
+    assert _plans_in_full("Read .koloni/specs/a.md", proj, copy) == f"Read {spec}"
+    for stays in (
+        ".koloni/plans/b.md",
+        "sub/.koloni/plans/a.md",
+        "../.koloni/plans/a.md",
+        str(plan),
+        ".koloni/plans/../plans/a.md",
+        "all of .koloni/plans/",
+    ):
+        assert _plans_in_full(stays, proj, None) == stays
+
+
 def test_line_breaks_a_model_wrote_out_are_real_ones():
     # B-352 (live): a Lead's task read "...before judging.\n\nYour job: ..." in Talk.
     from app.agent import _lines_written_out

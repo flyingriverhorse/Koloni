@@ -53,15 +53,17 @@ def test_a_coder_gets_a_branch_unasked(make_client, wait_run, project_dir):
     assert "two" in (project_dir / "lines.txt").read_text()  # (nothing in the project yet)
 
 
+@pytest.mark.parametrize("written", ["full", "relative"])
 def test_a_coder_on_a_branch_is_handed_the_plans_full_path_and_reads_it(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, written
 ):
     # (the plan is not committed: its branch does not hold it)
     ready(project_dir)
     plan = project_dir / ".koloni" / "plans" / "2026-12-23-a.md"
     plan.parent.mkdir(parents=True)
     plan.write_text("1. Change two.\n", encoding="utf-8")
-    task = f"Do step 1 of {plan} in {project_dir / 'lines.txt'}"
+    named = plan if written == "full" else plan.relative_to(project_dir)
+    task = f"Do step 1 of {named} in {project_dir / 'lines.txt'}"
     lead = [step(call("spawn_agent", {"role": "Coder", "task": task}, "s")), text("done")]
     coder = [step(edit("two", "TWO-agent")), step(call("read_file", {"path": str(plan)}, "r"))]
     client, _pid, cid, run_id = start(make_client, project_dir, [*coder, text("Done.")], lead=lead)
