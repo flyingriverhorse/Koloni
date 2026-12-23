@@ -1105,17 +1105,20 @@ def _users_turn(
 async def _as_answer(
     request: Request, session: Session, conversation: Conversation, body: MessageIn
 ) -> Run | None:
-    """The turn whose Orchestrator's own question (`question_here`) the user's words just answered,
-    as its card's answer does; None where they go as a message: no question waits in that topic, it
-    closed meanwhile, or the message carries what an answer has no place for - files, a wish, a new
-    topic, the user's word to go on over the budget, a paste's mark (an answer may ask for a push,
-    a pasted line may not: `push_ask`), a page's own text around their words (`typed`), more than
-    a card takes (`ANSWER_MOST`).
+    """The turn whose Orchestrator's own question (`question_here`) the user's words, sent now, just
+    answered, as its card's answer does; None where they go as a message: sent for after this
+    answer, no question waits in that topic, it closed meanwhile, or the message carries what an
+    answer has no place for - files, a wish, a new topic, the user's word to go on over the budget,
+    more than a card takes (`ANSWER_MOST`). And only words the page marked as all typed (`pasted`
+    []): an answer may ask for a push, and what is pasted, not marked (KOLONİ's own text of a
+    decision's Change) or put around their words by the page (`typed`) may not (`push_ask`).
     Whether they answer it is the Orchestrator's to read, never read here."""
     content = body.content.strip()
-    if not content or body.attachments or body.candidates or body.new_topic or body.over_budget:
+    if not body.now or not content or len(content) > ANSWER_MOST:
         return None
-    if body.typed is not None or body.pasted not in (None, []) or len(content) > ANSWER_MOST:
+    if body.attachments or body.candidates or body.new_topic or body.over_budget:
+        return None
+    if body.typed is not None or body.pasted != []:
         return None
     topic_id = body.topic_id
     if topic_id is None and (last := topics.latest_of_user(session, conversation.id)):
@@ -1203,8 +1206,8 @@ async def post_message(
     above the level the box showed (`shown_level`), or where KOLONİ is over its monthly budget
     or the Lead's provider over its limit, unless `over_budget` is set (which needs the app's
     own page). With `now` (the app's own page only) it goes into the turn at work where one
-    takes it. While the Orchestrator's own question waits in that topic, plain words answer it -
-    with `now` or without (`_as_answer`: no message of its own, `message` is null)."""
+    takes it - or, while the Orchestrator's own question waits in that topic, words typed (`pasted`
+    []) answer it (`_as_answer`: no message of its own, `message` is null)."""
     conversation = _conversation(session, conversation_id)
     require_own_page_message(request)
     refuse_above_shown(conversation, body.shown_level)  # (before anything is written or marked)

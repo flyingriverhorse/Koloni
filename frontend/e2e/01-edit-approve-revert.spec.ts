@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { openFreshConversation } from './helpers'
+import { openFreshConversation, answerAsk } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 const hello = () => readFileSync(path.join(PROJECT_DIR, 'hello.py'), 'utf8')
@@ -75,24 +75,26 @@ test('ask the agent for an edit, see it on disk at once, then revert it', async 
   expect(hello()).toBe("print('hi')\n")
 })
 
-test('words sent from the message box while the Orchestrator asks answer it, and the turn goes on', async ({
-  page,
-}) => {
+test('a message sent while the agent waits is queued, and answering lets it run', async ({ page }) => {
   // (The Orchestrator asks before it changes .github/AGENTS.md: the turn waits for the answer - 0.2.1's k-yol-kartsiz,
   // a file tool waits on no card; the first test shows the change a user sees now, written at once with its Revert.)
   const agents = path.join(PROJECT_DIR, '.github', 'AGENTS.md')
   const before = existsSync(agents)
   await openFreshConversation(page)
 
-  await page.getByLabel('Message', { exact: true }).fill('flip the agents file, answered from the box')
+  await page.getByLabel('Message', { exact: true }).fill('flip the agents file, queued behind it')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
 
+  await page.getByLabel('Message', { exact: true }).fill('hello there')
+  await page.getByRole('button', { name: 'After this answer' }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
-  await page.getByLabel('Message', { exact: true }).fill('Leave it')
-  await page.getByRole('button', { name: 'Send now' }).click()
-  await expect(chat.getByRole('form', { name: 'Orchestrator asks' })).toHaveCount(0)
+  await expect(chat.getByText('Queued', { exact: true })).toBeVisible()
+
+  await answerAsk(chat)
   await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
+  // The queued message runs next, on its own.
+  await expect(chat.getByText('Hello! Ask me to read or change a file.')).toBeVisible()
   await expect(chat.getByText('Queued', { exact: true })).toHaveCount(0)
   expect(existsSync(agents)).toBe(before)
 })

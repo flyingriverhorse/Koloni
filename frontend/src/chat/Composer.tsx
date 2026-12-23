@@ -238,7 +238,7 @@ export function Composer({
   /** `now` (D2, 0.1.11): while a turn runs, into it - Send now, Enter's - else After this turn, into the queue. */
   async function send(overBudget = false, now = running) {
     if (!canSend) return
-    const { content, pasted } = sentOf(draft, head, role, marksOf(key))
+    const { content, pasted } = sentOf(draft, head, role, useApp.getState().pastes[key] ?? [])
     const { wrong, into } = wishIn(role ? '' : content, candidates.most, now, files.length)
     if (wrong) return setError(wrong)
     const from = key // the user may be in another conversation by the time it has gone
@@ -392,7 +392,6 @@ export function Composer({
             warn={unasked}
             dictate={voice}
             running={running}
-            later={files.length > 0 || fresh || !answersIt(conv, sentOf(draft, head, role, marksOf(key)).pasted)}
             canSend={canSend}
             onSend={() => void send()}
             onLater={() => void send(false, false)}
@@ -472,12 +471,6 @@ function sentOf(draft: string, head: string, role: { name: string } | null | und
     : ''
   return { content: wrapper + task, pasted: sentRanges(draft, marks, head, wrapper) }
 }
-
-const marksOf = (key: string): Range[] => useApp.getState().pastes[key] ?? []
-
-/** Whether words with nothing `pasted` in them answer the Orchestrator's open question at once (the server's
- *  `_as_answer`): then there is no After this answer for them. */
-const answersIt = (conv: ConvState | null, pasted: Range[]) => !!conv && !!leadQuestion(conv) && !pasted.length
 
 /** Words or files to send, and nothing on its way (a send, a file going up, a video's frames). */
 const sendable = (text: string, files: number, busy: boolean) => (text.trim().length > 0 || files > 0) && !busy
@@ -767,7 +760,6 @@ function ComposerBar(p: {
   warn: boolean
   dictate: ReactNode
   running: boolean
-  later: boolean
   canSend: boolean
   onSend: () => void
   onLater: () => void
@@ -789,7 +781,7 @@ function ComposerBar(p: {
       <span className="composer-actions">
         <AutoRead />
         {p.dictate}
-        {p.running && p.later && (
+        {p.running && (
           <button
             type="button"
             className="btn composer-later"

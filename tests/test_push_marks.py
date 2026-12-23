@@ -720,7 +720,12 @@ def test_the_users_answer_on_the_page_lets_the_push_to_main_it_names_go(
     if where == "the card":
         answer_question(client, cid, CHOSEN)
     else:  # (plain words sent while it waits answer it: read as the card's, once)
-        assert _sent(client, cid, CHOSEN, []) == run_id
+        sent = client.post(
+            f"/api/conversations/{cid}/messages",
+            json={"content": CHOSEN, "now": True, "pasted": []},
+            headers=OWN,
+        )
+        assert sent.json()["message"] is None, sent.text
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "exited" and ran["judged"]["quote"] == CHOSEN, ran
     (asked,) = [one[0]["content"] for one in judge.calls]

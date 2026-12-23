@@ -1,6 +1,6 @@
-"""While the Orchestrator's own question waits, the plain words the user sends to that chat and
-topic answer it, as its card does (`conversations._as_answer`): sent now or not, the question closes
-at once and the turn goes on. (Seen live, 4 of 4: "finalWord please." was sent as a message, and
+"""While the Orchestrator's own question waits, the words the user types and sends now to that chat
+and topic answer it, as its card does (`conversations._as_answer`): the question closes at once and
+the turn goes on. (Seen live, 4 of 4: "finalWord please." was sent as a message, and
 five minutes later KOLONİ wrote that the user had not answered.) What an answer cannot carry goes as
 a message, as before; so does a word whose question closed meanwhile."""
 
@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.agent import push_words
 from app.api import conversations
 from app.db.models import Question
 from tests.conftest import Gate, asks_user
@@ -16,15 +17,15 @@ from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_question_to_orchestrator import asked, made, until
 from tests.test_questions import answer, ask
-from tests.test_spawn import begin, spawn
+from tests.test_spawn import begin, call, spawn, step
 
 WORDS = "finalWord please."
 
 
 def send(client, cid, content=WORDS, **more):
-    return client.post(
-        f"/api/conversations/{cid}/messages", json={"content": content, **more}, headers=OWN
-    )
+    """As the page sends typed words with Send now or Enter."""
+    body = {"content": content, "now": True, "pasted": [], **more}
+    return client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN)
 
 
 def snap_of(client, cid):
@@ -39,14 +40,11 @@ def waiting(client, cid):
     return wait_status(client, cid, "waiting_approval")["questions"][0]["id"]
 
 
-@pytest.mark.parametrize("more", [{"now": True}, {"now": False}, {"now": True, "pasted": []}])
-def test_words_sent_while_the_question_waits_are_its_answer(
-    make_client, wait_run, project_dir, more
-):
+def test_words_sent_while_the_question_waits_are_its_answer(make_client, wait_run, project_dir):
     client, model = make_client([ask(options=["lastWord", "finalWord"]), text("finalWord it is.")])
     cid, run_id = begin(client, project_dir)
     waiting(client, cid)
-    sent = send(client, cid, f"  {WORDS} ", **more)
+    sent = send(client, cid, f"  {WORDS} ")
     assert sent.status_code == 201, sent.text
     assert sent.json()["message"] is None and sent.json()["queued_why"] is None
     assert sent.json()["run"]["id"] == run_id
@@ -61,17 +59,19 @@ def test_words_sent_while_the_question_waits_are_its_answer(
 @pytest.mark.parametrize(
     "more",
     [
+        {"now": False},
         {"pasted": [[0, 9]]},
+        {"pasted": None},  # (not marked: a script's, an older page's)
         {"new_topic": True},
         {"over_budget": True},
         {"typed": "finalWord"},
         {"attachments": True},
         {"content": "x" * 4001},
     ],
-    ids=lambda more: next(iter(more)),
+    ids=str,
 )
 def test_what_an_answer_cannot_carry_goes_as_a_message(make_client, wait_run, project_dir, more):
-    client, _ = make_client([ask(), text("ok"), text("read")])
+    client, _ = make_client([ask(), text("ok"), text("read"), text("read")])
     cid, run_id = begin(client, project_dir)
     question = waiting(client, cid)
     if "attachments" in more:
@@ -81,7 +81,9 @@ def test_what_an_answer_cannot_carry_goes_as_a_message(make_client, wait_run, pr
         more = {"attachments": [added.json()["id"]]}
     sent = send(client, cid, **more)
     assert sent.status_code == 201, sent.text
-    assert sent.json()["run"]["status"] == "queued"
+    # (In its queue, or - sent now with nothing that keeps it out - in the turn, unread as yet.)
+    into = more.get("now", True) and "new_topic" not in more
+    assert sent.json()["run"]["status"] == ("waiting_approval" if into else "queued")
     snap = snap_of(client, cid)
     assert len(said(snap, more.get("content", WORDS))) == 1
     assert snap["questions"][0]["status"] == "pending"
@@ -91,9 +93,8 @@ def test_what_an_answer_cannot_carry_goes_as_a_message(make_client, wait_run, pr
     wait_run(client, cid, sent.json()["run"]["id"])
 
 
-@pytest.mark.parametrize("now", [True, False])
 def test_words_whose_question_closes_as_they_come_are_a_message_never_lost(
-    make_client, wait_run, project_dir, now
+    make_client, wait_run, project_dir
 ):
     client, model = make_client([ask(), text("read")])
     cid, run_id = begin(client, project_dir)
@@ -107,13 +108,37 @@ def test_words_whose_question_closes_as_they_come_are_a_message_never_lost(
         return delivered
 
     runner.answer_question = answer_then_stop
-    sent = send(client, cid, now=now)
+    sent = send(client, cid)
     assert sent.status_code == 201, sent.text
     assert sent.json()["message"]["content"] == WORDS
     assert sent.json()["run"]["id"] != run_id
     snap = wait_run(client, cid, sent.json()["run"]["id"])
     assert len(said(snap)) == 1 and snap["questions"][0]["answer"] is None
     assert model.calls[-1][-1]["content"] == WORDS
+
+
+def test_a_noted_decisions_change_answers_no_question(make_client, wait_run, project_dir):
+    # (Its text is KOLONİ's around the user's words, of another matter: as the answer to an open
+    # "Push to main?" it would have read as their ask for a push.)
+    note = call("note_decision", {"what": "Use SQLite", "why": "One user"}, "n1")
+    client, _ = make_client([step(note), ask("Push to main?"), text("ok"), text("ok")])
+    cid, run_id = begin(client, project_dir)
+    question = waiting(client, cid)
+    pid = snap_of(client, cid)["conversation"]["project_id"]
+    (row,) = client.get(f"/api/projects/{pid}/decisions", params={"unseen": True}).json()["rows"]
+    changed = client.post(
+        f"/api/decisions/{row['link']['id']}/change",
+        json={"words": "push it to main"},
+        headers=OWN,
+    )
+    assert changed.status_code == 201, changed.text
+    assert changed.json()["message"]["content"].startswith("I change your decision")
+    assert snap_of(client, cid)["questions"][0]["status"] == "pending"
+    with client.app.state.session_factory() as session:
+        said = push_words.timeline(session, cid)
+    assert not [one for one in said if "push it to main" in one.text and one.asks]
+    answer(client, question, "no")
+    wait_run(client, cid, run_id)
 
 
 def test_a_sub_agents_question_is_not_answered_by_a_word_to_the_orchestrator(

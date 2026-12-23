@@ -138,7 +138,8 @@ def test_a_question_codex_left_open_waits_and_codex_goes_on_with_the_answer(
         answer(client, question, "median")
     else:  # (seen live: it went as a message, and the question stayed open)
         sent = client.post(
-            f"/api/conversations/{cid}/messages", json={"content": "median", "now": True}
+            f"/api/conversations/{cid}/messages",
+            json={"content": "median", "now": True, "pasted": []},
         )
         assert sent.json()["message"] is None, sent.text
     snap = wait_run(client, cid, run_id)
