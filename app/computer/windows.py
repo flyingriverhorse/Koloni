@@ -49,14 +49,13 @@ from app.computer.windows_pictures import (  # noqa: E402
 from app.computer.windows_reading import (  # noqa: E402
     LAYOUT,
     NO_READING,
+    Listed,
     Reader,
-    element_line,
     in_front,
     short,
 )
 
 MOST_ELEMENTS = 350
-MOST_TYPED = 400  # characters typed one by one while the user waits for their keyboard: 13 s
 # s after each UTF-16 unit: Windows 11's Notepad garbled a sentence at 4 ms (3 of 3), not at 10 (1)
 # or 15 (5).
 PACE = 0.015
@@ -743,10 +742,11 @@ class Windows(base.Backend):
             raise
         except Exception as exc:
             raise ComputerError(f"that window cannot be read ({exc}): look at it") from None
+        listed = Listed(_title(window))
         for item in found:
             if self.stop.is_set():
                 raise Stopped("stopped")
-            line = element_line(item)
+            line = listed.line(item)
             if line is None:
                 continue
             if len(kept) >= MOST_ELEMENTS:
@@ -1020,7 +1020,10 @@ class Windows(base.Backend):
             front, worked = in_front(), _draws(window)
             pressed = False
             try:
-                pressed = item is not None and self.reader.pressed(item)
+                pressed = item is not None and self.reader.pressed(item, click=point is not None)
+                if not pressed and point is None:
+                    item = self._not_last(self.reader.holder(item))
+                    pressed = item is not None and self.reader.pressed(item, click=True)
             except ComputerError:
                 if element is not None:  # (at a point the mouse may still do it)
                     raise
@@ -1054,7 +1057,9 @@ class Windows(base.Backend):
         """What a point of a window is pressed through instead of with the mouse; None for none, and
         for what was pressed so last: it may not have answered."""
         about = self.reader.at(window, x, y)
-        item = about["item"] if about.get("whole") else None
+        return self._not_last(about["item"] if about.get("whole") else None)
+
+    def _not_last(self, item: Any) -> Any:
         with contextlib.suppress(Exception):
             if item is not None and self.last is not None:
                 same = self.reader.one.CompareElements(item, self.last)
@@ -1088,10 +1093,10 @@ class Windows(base.Backend):
             if self.reader.written(item, text):
                 self._pressed_in(front, worked)
                 return f"{said} into element {element}, the user's keyboard left alone"
-        if len(text) > MOST_TYPED:
+        if len(text) > base.MOST_TYPED:
             raise ComputerError(
-                f"over {MOST_TYPED} characters are not typed one by one while the user waits for "
-                "their keyboard: write into a field by its number, or into a file it opens"
+                f"over {base.MOST_TYPED} characters are not typed one by one while the user waits "
+                "for their keyboard: write into a field by its number, or into a file it opens"
             )
         with self._borrowed(window):
             if element is not None:

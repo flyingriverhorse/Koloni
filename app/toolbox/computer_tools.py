@@ -1,5 +1,7 @@
 """The computer_* tools as a model is offered them (`app.agent.computer_mixin` runs them)."""
 
+from app.computer.base import MOST_TYPED
+
 
 def fn(name: str, description: str, properties: dict, required: list[str]) -> dict:
     """A tool's schema, in the form a model takes it."""
@@ -103,7 +105,11 @@ COMPUTER_SCHEMAS = [
                         "to_y": {"type": "number"},
                         "button": {"type": "string", "enum": ["left", "right"]},
                         "double": {"type": "boolean"},
-                        "text": {"type": "string", "description": "Write this there."},
+                        "text": {
+                            "type": "string",
+                            "description": "Write this there: at most "
+                            f"{MOST_TYPED} characters where no element is given.",
+                        },
                         "keys": {"type": "string", "description": "Press these keys."},
                         "times": {"type": "integer"},
                         "dy": {"type": "integer", "description": "Scroll."},
@@ -121,11 +127,11 @@ COMPUTER_SCHEMAS = [
     fn(
         "computer_type",
         "Write text: into a field by its number (what it held is replaced), or where the keyboard "
-        "is in the window: there it is typed letter by letter while the user waits for their "
-        "keyboard, at most a few hundred. Write long text by number, or into a file the program "
-        "opens. A form's fields go in one call: computer_press with steps. What you write into a "
-        "terminal is a command, and is held to what "
-        "run_command is; run_command itself is better for one.",
+        f"is in the window: at most {MOST_TYPED} characters where no element is given, for there "
+        "it is typed letter by letter while the user waits for their keyboard. Write longer text "
+        "by number, or into a file the program opens. A form's fields go in one call: "
+        "computer_press with steps. What you write into a terminal is a command, and is held to "
+        "what run_command is; run_command itself is better for one.",
         {"window": _WINDOW, "element": _ELEMENT, "text": {"type": "string"}, "then": _THEN},
         ["window", "text"],
     ),

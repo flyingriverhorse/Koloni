@@ -3,6 +3,7 @@
 import contextlib
 import ctypes
 import importlib
+import re
 import sys
 from typing import Any
 
@@ -48,11 +49,31 @@ KINDS = {
     50037: "title bar",
 }
 # What a press on it, or on its own words, does whole: pressed through the program. Not a button of
-# two halves (50031), nor a row of a list, which may hold buttons that say no such thing.
+# two halves (50031).
 WHOLE = frozenset((50000, 50002, 50005, 50011, 50013, 50019))
-LAYOUT = frozenset((50006, 50020, 50025, 50026, 50027, 50033, 50038))  # (with no name: left out)
-NAME, KIND, BOUNDS, FOCUSED, ENABLED, CONTROL, PASSWORD, OFFSCREEN, VALUE = (
-    *(30005, 30003, 30001, 30008, 30010, 30016, 30019, 30022, 30045),
+ROWS = frozenset((50007, 50024))  # (of a list or a tree: so too, but for what is a button in it)
+INVOKE, SELECT, CHOSEN = 10000, 10010, 30079  # what a program lets be done; that a row is chosen
+LAYOUT = frozenset((50006, 50020, 50025, 50026, 50027, 50033, 50038))
+# What holds others, and does nothing itself (a list, a menu bar, a scroll bar, a window ...). With
+# no name these are left out, as those of LAYOUT are.
+FRAMES = frozenset(
+    (
+        *(50008, 50009, 50010, 50012, 50014, 50017, 50018, 50021, 50022, 50023, 50028, 50032),
+        *(50034, 50036, 50039, 50040),
+    )
+)
+# Windows' own names of its layers, no program's words.
+LAYERS = frozenset(
+    (
+        *("PopupHost", "DesktopWindowXamlSource", "Chrome Legacy Window"),
+        "Non Client Input Sink Window",
+    )
+)
+# What says its own words in its line: a combo box, a text field, a row of a table, a button of two
+# halves, a head of a column.
+SAYS = WHOLE | ROWS | {50003, 50004, 50029, 50031, 50035}
+NAME, KIND, BOUNDS, FOCUSED, ENABLED, CONTROL, PASSWORD, OFFSCREEN, VALUE, INVOKABLE = (
+    *(30005, 30003, 30001, 30008, 30010, 30016, 30019, 30022, 30045, 30031),
 )
 CHILDREN, DESCENDANTS = 2, 4
 BUSY = 0x80131505  # UIA_E_TIMEOUT
@@ -91,7 +112,7 @@ class Reader:
         """What is shown in a window, in one go, what is asked of each read with it."""
         one = self.ready()
         cache = one.CreateCacheRequest()
-        for number in (NAME, KIND, BOUNDS, FOCUSED, ENABLED, PASSWORD, VALUE):
+        for number in (NAME, KIND, BOUNDS, FOCUSED, ENABLED, PASSWORD, VALUE, INVOKABLE):
             cache.AddProperty(number)
         shown = one.CreateAndCondition(
             one.CreatePropertyCondition(OFFSCREEN, False),
@@ -157,10 +178,11 @@ class Reader:
 
     def at(self, window: int, x: int, y: int) -> dict:
         """The innermost element with a name at a point of a window, covered or not; of a button's
-        own words the button (`whole`: a press there does what a press of it does)."""
+        own words the button, of a row's the row (`whole`: a press there does what a press of it
+        does)."""
         if self.one is None:
             return {}
-        every, item, named = self.one.CreateTrueCondition(), None, {}
+        every, item, named, row = self.one.CreateTrueCondition(), None, {}, False
         with contextlib.suppress(Exception):  # (one that goes as it is read: what is known so far)
             item = self.one.ElementFromHandle(window)
             for _ in range(40):
@@ -178,10 +200,14 @@ class Reader:
                     break
                 about = self.about(item)
                 kind = item.CurrentControlType
-                if named.get("whole") and kind in LAYOUT:
+                own = named.get("whole") and kind in LAYOUT
+                if own and not (row and item.GetCurrentPattern(INVOKE)):
                     continue
                 if about["name"] or about["password"]:
-                    named = {**about, "whole": kind in WHOLE}
+                    named = {**about, "whole": bool(own) or kind in WHOLE or kind in ROWS}
+                    row = kind in ROWS
+                elif named:  # (one with no name in it, pressed by itself)
+                    named["whole"] = False
         return named
 
     def focused(self, window: int, thread: int) -> dict:
@@ -198,11 +224,32 @@ class Reader:
                 return self.about(self.one.ElementFromHandle(info.hwndFocus))
         return {}
 
-    def pressed(self, item: Any) -> bool:
+    def holder(self, item: Any) -> Any:
+        """The button, link or row whose own words an element is; None for none."""
+        with contextlib.suppress(Exception):
+            walker = self.one.ControlViewWalker
+            for _ in range(8):
+                if item.CurrentControlType not in LAYOUT:
+                    break
+                item = walker.GetParentElement(item)
+                if item and item.CurrentControlType in WHOLE | ROWS:
+                    return item
+        return None
+
+    def pressed(self, item: Any, click: bool = False) -> bool:
         """An element pressed through its own program, the mouse left alone; False for one that
         offers no such way. A button that opens a dialog may answer only once that closes: it is
-        not waited for."""
-        uia = self.uia
+        not waited for. `click`: as a click there does - a row is chosen, not opened (as Explorer
+        opens a file). A row chosen already is left to the mouse: choosing it does nothing."""
+        uia, row = self.uia, item.CurrentControlType in ROWS
+        ways = [
+            (INVOKE, uia.IUIAutomationInvokePattern, lambda one: one.Invoke()),
+            (10015, uia.IUIAutomationTogglePattern, lambda one: one.Toggle()),
+            (SELECT, uia.IUIAutomationSelectionItemPattern, lambda one: one.Select()),
+            (10005, uia.IUIAutomationExpandCollapsePattern, _opened_or_closed),
+        ]
+        if row and click:
+            ways = [ways[2], ways[0]]
         patient = None
         with contextlib.suppress(Exception):
             patient = self.one.QueryInterface(uia.IUIAutomation2)
@@ -210,13 +257,10 @@ class Reader:
         if patient:
             patient.TransactionTimeout = 3000
         try:
-            for number, kind, does in (
-                (10000, uia.IUIAutomationInvokePattern, lambda one: one.Invoke()),
-                (10015, uia.IUIAutomationTogglePattern, lambda one: one.Toggle()),
-                (10010, uia.IUIAutomationSelectionItemPattern, lambda one: one.Select()),
-                (10005, uia.IUIAutomationExpandCollapsePattern, _opened_or_closed),
-            ):
+            for number, kind, does in ways:
                 if way := item.GetCurrentPattern(number):
+                    if number == SELECT and row and item.GetCurrentPropertyValue(CHOSEN):
+                        return False
                     try:
                         does(way.QueryInterface(kind))
                     except Exception as exc:
@@ -251,7 +295,8 @@ def element_line(item: Any) -> str | None:
     secret = bool(item.CachedIsPassword)
     value = "" if secret else item.GetCachedPropertyValue(VALUE)
     value = value if isinstance(value, str) else ""
-    if not name.strip() and not value.strip() and not secret and kind in LAYOUT:
+    empty = not name.strip() and not value.strip() and not secret
+    if kind in LAYOUT | FRAMES and not item.CachedHasKeyboardFocus and (empty or name in LAYERS):
         return None
     line = f'{KINDS.get(kind, "item")} "{short(name, 160)}"'
     if value.strip() and value != name:
@@ -263,3 +308,53 @@ def element_line(item: Any) -> str | None:
     if item.CachedHasKeyboardFocus:
         line += ", has the keyboard"
     return line
+
+
+def _in(rect: Any, other: Any) -> bool:
+    """Whether the middle of an element lies in another."""
+    x, y = (rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2
+    return other.left <= x < other.right and other.top <= y < other.bottom
+
+
+class Listed:
+    """Which elements of a window get a line, asked in their order (each before what is in it): not
+    one that says again what stands there already. Every word of a program's stays in some line."""
+
+    def __init__(self, title: str) -> None:
+        self.title, self.titled = title.strip(), False
+        self.holders: list[tuple[Any, list[str]]] = []  # those it is in: where, words not said yet
+        self.buttons: dict[str, list[Any]] = {}
+
+    def line(self, item: Any) -> str | None:
+        line = element_line(item)
+        return None if line is None or self._again(item, line) else line
+
+    def _again(self, item: Any, line: str) -> bool:
+        kind, name = item.CachedControlType, (item.CachedName or "").strip()
+        rect = item.CachedBoundingRectangle
+        while self.holders and not _in(rect, self.holders[-1][0]):
+            self.holders.pop()
+        plain = name and not item.CachedHasKeyboardFocus and " holds " not in line
+        words = plain and kind in LAYOUT | FRAMES and not item.GetCachedPropertyValue(INVOKABLE)
+        if words and ((self.titled and name == self.title) or self._said(name)):
+            return True
+        if kind == 50000 and name:  # (a title bar's buttons, there twice in some programs)
+            twins = self.buttons.setdefault(name, [])
+            if plain and any(_in(rect, one) and _in(one, rect) for one in twins):
+                return True
+            twins.append(rect)
+        self.titled = self.titled or name == self.title
+        if kind in SAYS:
+            self.holders.append((rect, [line.partition(' "')[2]]))
+        return False
+
+    def _said(self, name: str) -> bool:
+        """Whether the button or row an element is in says its words; each is counted once."""
+        if not self.holders:
+            return False
+        words, left = " ".join(name.split()), self.holders[-1][1]
+        # (whole: the "9" of a "9:12" is another)
+        whole = rf'(?<![^\s"(]){re.escape(words)}(?=[",.;:…)]*(?:\s|$))'
+        parts = re.split(whole, left[0], maxsplit=1)
+        left[0] = "\0".join(parts)
+        return len(parts) > 1
