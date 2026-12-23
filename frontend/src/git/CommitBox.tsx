@@ -64,8 +64,8 @@ export function CommitBox({ git, actions, draft }: { git: GitState; actions: Act
 
 /**
  * The one main button, filled: Commit N staged (and what is ticked: "· signed off · no hooks"); with nothing staged,
- * Sync Changes where the branch is ahead or behind, Publish branch where it is on no remote and there is one; else
- * Commit, off - why, under it: where the histories have parted, that. ▾ beside it (`children`): more ways to commit,
+ * Sync Changes where the branch is ahead or behind, Publish branch where it is on no remote and there is one - or Track
+ * origin/x where it is there and only not tracked -; else Commit, off - why, under it: where the histories have parted, that. ▾ beside it (`children`): more ways to commit,
  * whichever it is.
  */
 function MainButton({
@@ -101,17 +101,7 @@ function MainButton({
           </button>
         )}
         {main === 'sync' && <SyncChanges git={git} actions={actions} />}
-        {main === 'publish' && (
-          <button
-            type="button"
-            className="btn scm-fill-btn"
-            disabled={actions.working}
-            title="git push: the branch goes to the remote for the first time - asked first"
-            onClick={() => actions.sync('push')}
-          >
-            Publish branch
-          </button>
-        )}
+        {main === 'publish' && <PublishBranch git={git} actions={actions} />}
         {children}
       </div>
       {said !== undefined && (
@@ -120,6 +110,25 @@ function MainButton({
         </small>
       )}
     </>
+  )
+}
+
+/** Publish branch - or, where the remote has a branch of its name already, Track origin/x: nothing is sent. */
+function PublishBranch({ git, actions }: { git: GitState; actions: Actions }) {
+  return (
+    <button
+      type="button"
+      className="btn scm-fill-btn"
+      disabled={actions.working}
+      title={
+        git.there
+          ? `git branch --set-upstream-to=${git.there}: nothing is sent; Pull and Push go by it then`
+          : 'git push: the branch goes to the remote for the first time - asked first'
+      }
+      onClick={() => actions.sync(git.there ? 'track' : 'push')}
+    >
+      {git.there ? `Track ${git.there}` : 'Publish branch'}
+    </button>
   )
 }
 

@@ -946,9 +946,11 @@ def drop_branch(
     force: bool = False,
     keep: bool = False,
     at: str | None = None,
+    held: tuple[str, str] | None = None,
 ) -> None:
     """A branch's worktree folder is gone: git's record of it goes, and the branch - `at`: only
-    while it is still at that commit, in one step (`update-ref -d <ref> <at>`), and no other
+    while it is still at that commit, and `held`, another branch, at that one (`tip_with`: it holds
+    this one's work), in one step (`update-ref`), and no other
     worktree has it checked out (it would stand on no branch); else only where
     it is merged, but for `force` (the user turned it down); never where the user said `keep`
     ("Keep this branch after merging"). Never a branch not KOLONİ's own
@@ -975,8 +977,10 @@ def drop_branch(
                 # (A record with no folder is no checkout: KOLONİ's own, its worktree gone by hand.)
                 if one["branch"] == branch and there != own and os.path.lexists(there):
                     raise core.Refused(f"{branch} is checked out in {one['path']}")
-            code, out, said = core._in(
-                project, git, *hooks, "update-ref", "-d", f"refs/heads/{branch}", at
+            steps = [f"verify refs/heads/{held[0]}", held[1]] if held else []
+            steps += [f"delete refs/heads/{branch}", at]
+            code, out, said = core._fed(
+                project, git, core._nul(steps), *hooks, "update-ref", "--stdin", "-z"
             )
         else:
             code, out, said = core._in(
@@ -984,6 +988,20 @@ def drop_branch(
             )
     if code != 0:
         raise core.Refused(f"git branch failed: {core._text(out, said)[-core.TAIL :]}")
+
+
+def tip_with(project: Path, branch: str, sha: str | None) -> str | None:
+    """The commit `branch` is at, where `sha` is in its history; None too where git does not say."""
+    if not sha:
+        return None
+    try:
+        git, _folder = core.repository(project)
+        asked = ("rev-parse", "-q", "--verify", f"refs/heads/{branch}")
+        tip = core._said_or_refused(project, git, None, *asked).decode("ascii", "replace").strip()
+        core._said_or_refused(project, git, None, "merge-base", "--is-ancestor", sha, tip)
+    except (core.Refused, OSError):
+        return None
+    return tip
 
 
 # --- an agent puts a conflict together in the branch's worktree ------------------------------

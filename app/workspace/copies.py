@@ -1147,7 +1147,7 @@ def make_branch(
         raise OSError(NO_PLACE)
     project, root = Path(project).resolve(), held / _plain(name) / TREE
     root.parent.mkdir(parents=True)
-    branch, again, why, left = None, short.startswith(git.BRANCH_PREFIX), None, []
+    branch, made, again, why, left = None, None, short.startswith(git.BRANCH_PREFIX), None, []
     try:
         if again:
             branch, into, sha = git.reopen_worktree(
@@ -1163,6 +1163,7 @@ def make_branch(
             branch, into, sha, snapshot, why, left = git.add_worktree(
                 project, root, short, root.parent / NO_HOOKS, (MAX_FILES, MAX_BYTES)
             )
+            made = snapshot or sha  # (the commit the new branch is at)
         files, _links, _size = _scan(root, stop=True)
         out: list[str] = []  # (what git ignores, by its top names)
         links = _to_link(project, held, out)
@@ -1198,10 +1199,9 @@ def make_branch(
             if not again:
                 (root / ".git").unlink(missing_ok=True)
         if branch is not None:
-            at = None if again else snapshot or sha
             with contextlib.suppress(git.Refused):
                 git.drop_branch(
-                    project, root, branch, Path(runtime_root) / "no-hooks", keep=again, at=at
+                    project, root, branch, Path(runtime_root) / "no-hooks", keep=again, at=made
                 )
         raise
     return copy

@@ -309,7 +309,8 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   one naming its `Cookies`, `Login Data`, `Local State` and the like is.
 - The own **Grep** or **Glob** of Claude Code or agy run Native cannot search a folder that holds KOLONİ's own folder or data, at
   any level; it is refused and told which place to leave out. In a working copy, a **Glob** whose pattern
-  reaches outside the copy is refused too.
+  reaches outside the copy is refused too. So is, anywhere, one that names more than about 40 folders (`{a,b,…}/*`), told
+  to use fewer, or one with a brace in square brackets after another brace, which cannot be read for sure.
 - On Windows, a network share or a device path (`\\host\share\x`, `\\.\C:\x`) is never opened or looked up by
   KOLONİ: a CLI run **Native** that reads, writes or searches one with its own file tools is refused (not Codex at Full
   auto), and a command of its own there is its own check's. Full auto's judge

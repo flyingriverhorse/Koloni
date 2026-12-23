@@ -260,18 +260,20 @@ def state(project: Path) -> dict | None:
             return None
         who = core.identity(project)
         # (a remote at all: where there is none, a branch has nowhere to be published)
-        remotes = bool((core._said(project, git, until, "remote") or "").split())
+        remotes = (core._said(project, git, until, "remote") or "").split()
+        seen, there = core._parsed(listed), ""
+        if remotes and seen["branch"] and not seen["upstream"]:
+            there = core._there(project, git, until, seen["branch"], remotes)
     except core.Refused:
         return None
-    seen = core._parsed(listed)
     if seen["stashes"] is None and core._version(git)[1] >= core.STASH_COUNTED:
         seen["stashes"] = 0
     return {
         **seen,
         "under_way": core._under_way(folder),
         "identity": who,
-        "remotes": remotes,
-        "there": (remotes and not seen["upstream"] and core.there(project)) or None,
+        "remotes": bool(remotes),
+        "there": there or None,
     }
 
 
