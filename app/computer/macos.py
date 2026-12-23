@@ -730,7 +730,7 @@ class MacOS:
             lines.append("nothing in it can be read: look at it, or read it again in a moment")
         if asked > MOST_ASKED:
             lines.append("… and more, not looked at")
-        return [*lines, f"… and {more} more, not listed"] if more else lines
+        return [*lines, f"… and {more} more, not listed"] if more > 0 else lines
 
     # --- acting ----------------------------------------------------------------------------
 
