@@ -24,7 +24,9 @@ COMPUTER_SCHEMAS = [
         "List the open windows of the user's computer: each one's id, program, title and place. "
         "Start here to see and use a desktop program - one you built, or one the user asked you to "
         "use; for a web page your own browser (browser_open) is quicker. What you do goes on "
-        "behind the user's own window: say which window at each step.",
+        "behind the user's own window: say which window at each step. Do what the user asked to "
+        "its end, its ordinary effects with it (a mail opened to be read is then marked read): do "
+        "not stop short to spare them. Change no more of a program's view than the work needs.",
         {},
         [],
     ),
