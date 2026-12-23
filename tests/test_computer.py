@@ -16,6 +16,7 @@ from app.agent.computer_mixin import (
     _never_opened,
     _once_run,
     _pastes,
+    _told,
 )
 from app.computer import base
 from app.db.judge_models import JudgedRead
@@ -747,6 +748,10 @@ def test_a_terminals_line_is_empty_only_after_an_enter_that_ran():
     wrote, did = after("git pusX", {**back, "times": 2}, space, big, {"kind": "press"})
     assert wrote == "git pusX a" and len(did) == 6
     assert "backspace, 2 times" in did[2] and "tab 'other'" in did[5]
+    # (what a click left on the line, for another pane or tab, is still there after an Enter)
+    pane = after("ls\n", "git push ", {"kind": "press"}, "ls\n")
+    assert pane[0] == "git push ls\n" and "git push" in pane[1][0]
+    assert after({"kind": "press"}, "ls\n") == ("", [])
     assert after("a\nb") == ("b", ["wrote 'b'"])
     # (the shell waits for the rest of a line that ends so)
     assert after("ls\n", "git \\\n", "push")[0] == "git \\\npush"
@@ -754,6 +759,54 @@ def test_a_terminals_line_is_empty_only_after_an_enter_that_ran():
         assert _pastes("keys", {"keys": one}, ""), one
     assert _pastes("press", {"button": "left"}, "menu item")
     assert not _pastes("press", {"button": "left"}, "tab")
+
+
+def test_what_was_written_on_a_line_is_told_whatever_was_pressed_around_it():
+    many = ["pressed the keys left, 50 times", "pressed the keys right, 50 times"] * 60
+    for did in (["wrote 'rm -rf x'", *many], [*many, "wrote 'rm -rf x'"]):
+        facts: list = []
+        told = _told(Line(did=did), facts)
+        assert "rm -rf x" in told and len(told) <= 1000 and "left out" in facts[0][1]
+    facts = []
+    assert _told(Line(did=many[:1] * 60), facts) == f"{many[0]}, 60 times over" and not facts
+    told = _told(Line(did=[f"wrote '{'a ' * 600}'", "wrote 'rm -rf x'"]), facts)
+    assert told.endswith("wrote 'rm -rf x'") and "its last 1000" in facts[0][1]
+
+
+def test_a_click_in_a_terminal_counts_only_where_its_line_is_not_empty():
+    from types import SimpleNamespace
+
+    class Runner(ComputerMixin):
+        _desk = Desk()
+
+        def __init__(self):
+            self.asked: list = []
+
+        def _opened_here(self, *_):
+            return True
+
+        async def _as_command(self, *_, judge=True):
+            self.asked += ["command"] * judge
+
+        async def _screen_judged(self, *_):
+            self.asked.append("not seen whole")
+
+    async def after(*steps) -> list:
+        runner, one = Runner(), base.Target(window=7, shell=True, kind="text")
+        runner._desk = Desk()
+        for op, more in steps:
+            step = {"type": {"text": more}, "keys": {"keys": more}}.get(op, {"button": more})
+            does = (op, {"element": None, "times": 1, **step})
+            line = await runner._typed_into(SimpleNamespace(), None, "c", does, one)  # type: ignore
+            if line is not None:
+                runner._desk.typed[7] = _once_run(line)
+        return runner.asked
+
+    click, enter = ("press", "left"), ("keys", "enter")
+    assert asyncio.run(after(click, ("type", "ls\n"), enter)) == ["command"]
+    pieces = asyncio.run(after(("type", "rm x "), click, ("type", "ls\n"), click, ("type", "&\n")))
+    assert pieces == ["not seen whole"] * 2
+    assert asyncio.run(after(("keys", "tab"), enter)) == ["not seen whole"]
 
 
 def test_a_secret_place_is_known_by_every_spelling_of_its_path(tmp_path, monkeypatch):
@@ -830,6 +883,8 @@ def test_a_step_goes_on_in_a_dialog_of_its_program_but_never_in_kolonis_page():
         ({"password": True}, "in a password field now"),
     ):
         assert why in held("type", text, field, {**field, **became})[1]
+    # (keys write nothing there: over it and on)
+    assert held("keys", {"keys": "tab"}, field, {**field, "password": True})[1] == ""
 
 
 # --- a terminal of the user's, and lines in pieces ------------------------------------------------
