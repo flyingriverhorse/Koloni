@@ -10,8 +10,18 @@ pytest`) - never a narrower one (a path, `-k`, `::`)."""
 import pytest
 
 from app.checked import ledger
-from app.db.models import Agent, Command, Conversation, Message, Project, Run, ToolCall
+from app.db.models import (
+    Agent,
+    Command,
+    Conversation,
+    FileChange,
+    Message,
+    Project,
+    Run,
+    ToolCall,
+)
 from app.db.session import make_engine, make_session_factory
+from app.llm.told_changes import BESIDE
 from tests.conftest import migrated_copy
 
 
@@ -532,6 +542,31 @@ def test_a_run_with_no_exit_code_reported_is_said_as_such_never_failed_or_passed
         )
         assert ledger.failed_line(ledger.failed_tests(s, "t")) == (
             "last test run failed (no exit code reported): pytest -q"
+        )
+
+
+def test_a_file_with_a_change_of_its_own_and_one_not_known_whose_is_counted_once(factory):
+    def change(path, origin, after):
+        return FileChange(
+            run_id="r",
+            agent_id="t",
+            path=path,
+            kind="create",
+            after_content=after,
+            after_sha=after.strip(),
+            status="applied",
+            origin=origin,
+        )
+
+    with factory() as s:
+        s.add_all(
+            [change("a.py", "koloni", "1\n"), change("a.py", BESIDE, "2\n")]
+            + [change("b.py", BESIDE, "3\n")]
+        )
+        s.commit()
+        assert ledger.of_turn(s, "r") == (
+            f'{ledger.HEAD}\n- files changed: "a.py" (+1 -0)\n'
+            '- changed in the project meanwhile, by whom is not known: "b.py"'
         )
 
 

@@ -29,6 +29,7 @@ How to write an entry (every release looks the same):
 - **Agents**: a file you save in the project while a CLI agent run **Native** works in its own copy is no longer said to be that agent's. Its "wrote …" counts only its copy, and the report, the line under the answer and the agent's window say the file apart: "Changed in the project meanwhile, by whom is not known: …". A file's **Last on this file** names nobody for it. `take_in` no longer tells the Orchestrator to commit, as its own, a file that KOLONİ only saw change while its CLI worked.
 - **CLIs**: a long output of a command GitHub Copilot runs no longer holds KOLONİ up for half a second or more while it looks for Copilot's word that the command went to the background.
 - **CLIs**: a command GitHub Copilot moves to the background after printing more than 1 MiB says that only the first part of its output is kept, to you and to an agent that reads it again. Before, the cut output read as whole.
+- **Agents**: in KOLONİ's record of an answer, a file an agent changed and somebody also saved meanwhile is counted once, with the agent's own changes, no longer on a second line too.
 
 ## [0.2.1] - 2026-12-23
 

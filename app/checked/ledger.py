@@ -145,7 +145,8 @@ def _files_changed(session: Session, run_id: str, whose) -> list[str]:
         counted = changed.setdefault(change.path, [0, 0])
         counted[0], counted[1] = counted[0] + added, counted[1] + removed
     said = [f"{_quoted(path)} (+{plus} -{minus})" for path, (plus, minus) in changed.items()]
-    unknown = list(dict.fromkeys(_quoted(one.path) for one in beside))
+    # (a file with a change of its own is counted there, once: as `merge.landed` says it)
+    unknown = list(dict.fromkeys(_quoted(one.path) for one in beside if one.path not in changed))
     lines = ["- files changed: " + _listed(said)] if said else []
     if unknown:
         lines.append(
