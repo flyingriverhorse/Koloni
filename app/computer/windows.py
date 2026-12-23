@@ -592,6 +592,9 @@ class Windows(base.Backend):
         one.front = in_front() == window
         if element is not None:
             about = self._about(window, element)
+            item = self.reader.stands_for(about["item"])
+            if item is not about["item"]:  # (a row's own words are the row)
+                about = self.reader.about(item)
         elif x is not None and y is not None:
             about = self.reader.at(window, *self._frame(window).point(x, y))
             about.pop("whole", None)
@@ -736,14 +739,8 @@ class Windows(base.Backend):
         self._late_back()
         self.elements[window] = kept = []
         lines, more = [], 0
-        try:
-            found = self.reader.all(window)
-        except ComputerError:
-            raise
-        except Exception as exc:
-            raise ComputerError(f"that window cannot be read ({exc}): look at it") from None
         listed = Listed(_title(window))
-        for item in found:
+        for item in self.reader.all(window):
             if self.stop.is_set():
                 raise Stopped("stopped")
             line = listed.line(item)
@@ -1014,16 +1011,18 @@ class Windows(base.Backend):
             point = self._frame(window).point(x, y)
         if button == "left" and not double and not to:
             what = f"element {element}" if element is not None else "what is at the point"
-            item = self._whole(window, *point) if point else self._item(window, element or 0)
+            if point:
+                item = self._whole(window, *point)
+            else:
+                listed = self._item(window, element or 0)
+                item = self.reader.stands_for(listed)
+                item = item if item is listed else self._not_last(item)
             if self.way == "front":
                 self._leads(window)
             front, worked = in_front(), _draws(window)
             pressed = False
             try:
-                pressed = item is not None and self.reader.pressed(item, click=point is not None)
-                if not pressed and point is None:
-                    item = self._not_last(self.reader.holder(item))
-                    pressed = item is not None and self.reader.pressed(item, click=True)
+                pressed = item is not None and self.reader.pressed(item)
             except ComputerError:
                 if element is not None:  # (at a point the mouse may still do it)
                     raise

@@ -282,6 +282,24 @@ def test_what_a_step_led_to_is_shown_once_it_stops_changing():
     assert settled(ticks, 0.3)[1] >= 0.3
 
 
+def test_a_window_being_drawn_anew_is_read_again_till_it_answers(monkeypatch):
+    class Anew(Loading):
+        fails = 3
+
+        def read(self, window):
+            self.fails -= 1
+            if self.fails >= 0:
+                raise OSError("an event was unable to invoke any of the subscribers")
+            return super().read(window)
+
+    worker = Worker(Anew(LINES), lambda _event: None)
+    assert worker.does("read", {"window": 1, "settle": scaled(5)})["lines"] == LINES
+    monkeypatch.setattr("app.computer.worker.REDRAWN", 0.2)
+    worker.backend.fails = 10**6
+    with pytest.raises(base.ComputerError, match="cannot be read now .* look at it"):
+        worker.does("read", {"window": 1})
+
+
 def test_a_program_that_just_started_is_shown_once_no_more_of_it_comes():
     """Its frame alone, however long, and a half of it that stands still a moment, are not it."""
     frame = [
