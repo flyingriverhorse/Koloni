@@ -102,6 +102,14 @@ folder is the one the instructions name.
 When the work is done, say briefly what you did and what you did not verify."""
 # (The temporary folder: a Lead once took it for the project.)
 
+# Where ask_user is offered, for Copilot (`CopilotSessionClient.asks`). Live, 23 Dec 2026: told "ask
+# me first and wait", its model said in 5 of 6 chats that it could not wait for an answer in this
+# session; the same model run natively asked (3 of 3).
+ASKING_WORKS = (
+    "You can ask in this session, and wait: ask_user works here, and its call waits for the "
+    "user's answer."
+)
+
 SYSTEM_LINE = "You are an agent run by KOLONİ. Follow the rules at the top of the input."
 
 # Called with a tool's short name and its arguments as JSON text; returns whether it
@@ -591,6 +599,8 @@ class CliSessionClient(CliStepClient):
     # What it says of a session it does not have, where measured: only that starts a new one
     # (`_lacks`); None: any failure before it said or did anything.
     NO_SESSION: re.Pattern | None = None
+    # What it is told besides SESSION_RULES where it is offered ask_user; "" for nothing.
+    asks = ""
 
     async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None, effort=None):
         """Always raises OwnStop: a session client runs a whole session (`run_session`), not one
@@ -757,7 +767,8 @@ class CliSessionClient(CliStepClient):
                 if folder:
                     line = self._kept_line(line, resume)
                     env |= {self.kept_env: str(folder)} if self.kept_env else {}
-                rules = f"{SESSION_RULES}\n\n{RESUMED}" if resume else SESSION_RULES
+                asks = self.asks if f"{PREFIX}ask_user" in allowed else ""
+                rules = "\n\n".join(filter(None, (SESSION_RULES, asks, resume and RESUMED)))
                 arguments, prompt = await asyncio.to_thread(  # (its pictures are read)
                     self._given,
                     self._leveled(line, effort),
@@ -1167,6 +1178,7 @@ class CopilotSessionClient(CliSessionClient):
     # docs/auth/authenticate.md) are the user's own set-up, never given (`_inherited`):
     # it is given KOLONİ's token, or finds gh's login. No other secret variable either.
     logins = frozenset()
+    asks = ASKING_WORKS
     kept_env = "COPILOT_HOME"  # (its sessions are in its home: measured natively, and with -p)
     # Measured with -p, 22 Dec 2026: "Error: No session, task, or name matched '<id>'.", exit code
     # 1, nothing on stdout and nothing sent to a model.

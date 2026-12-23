@@ -37,8 +37,9 @@ press them.
   **↻** (read git now), **⋯** (every git command of the bar, [below](#every-command-in)) and **✕**.
 - **The branch** - click it to [switch to another or make one](#branches) - and how far it is from its
   upstream as git knows here: `↑2 ↓0 · origin/main`. Nothing is fetched to say it. A branch with no upstream
-  says "not on a remote yet", one with no commit yet "origin/main (no commit yet)"; a HEAD on no branch says
-  "no branch (detached)".
+  says "not on a remote yet" - or, where the remote has a branch of its name (pushed once without `-u`, say),
+  "tracks no branch (origin/main is there)" -, one with no commit yet "origin/main (no commit yet)"; a HEAD on no
+  branch says "no branch (detached)".
 - **The message box**, with **✎** at its right where something is staged, and under it the one main button
   ([Stage and commit](#stage-and-commit), [Fetch, pull and push](#fetch-pull-and-push)).
 - **Staged changes**: what the next commit holds. **Changes**: what is not staged - changed, deleted and new
@@ -165,6 +166,8 @@ Under the message box is one main button. With something staged it is **✓ Comm
   Pull (rebase), then push."
 - **Publish branch**, where the branch is on no remote yet and the repository has a remote to publish it to: ⋯'s
   **Push**, which asks first. A repository with no remote at all is offered no Publish.
+- **Track origin/main**, where the remote has a branch of its name and the branch tracks none: it follows that one from
+  then on (`git branch --set-upstream-to`). Nothing is sent; the `↑ ↓` numbers, Pull, Push and Sync work after it.
 - Otherwise **Commit 0 staged**, off, with why under it: "Stage what the commit is to hold first."
 
 In **⋯**, under **Pull · Push**, four do what you would type in a terminal, with your remote, your
@@ -182,7 +185,8 @@ credentials and your hooks:
 - **Push** (`git push`) sends your branch to its upstream. Nothing is forced and no tag goes along:
   if the remote has moved on, git refuses and says so. Three pushes ask once more:
     - a branch that is on no remote yet - the main button reads **Publish branch**: "feat/halve is not on
-      origin yet. Publish it there? It leaves this machine.";
+      origin yet. Publish it there? It leaves this machine." Where it is there and only not tracked, nothing is
+      pushed: "main tracks no branch, though origin/main is there. Track it first? Push then goes to it.";
     - a push that goes elsewhere than a plain `git push` would - an upstream of another name, or a
       remote your settings name for pushes (`remote.pushDefault`, `branch.<name>.pushRemote`): "Push
       feature to develop on origin? A plain git push would not send it there.";

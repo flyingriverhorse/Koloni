@@ -7,6 +7,9 @@ import re
 from collections.abc import Iterable
 from io import StringIO
 
+from sqlalchemy import ColumnElement, and_, select
+from sqlalchemy.orm import aliased
+
 from app.db.models import FileChange
 from app.workspace import sha256_text
 
@@ -32,6 +35,19 @@ def apart(changes: Iterable[FileChange]) -> tuple[list[FileChange], list[FileCha
         unknown = one.origin == BESIDE or seen and (one.path, one.after_sha) in beside
         sides[unknown].append(one)
     return sides
+
+
+def on_record() -> ColumnElement[bool]:
+    """`apart`'s first side, as a condition on `FileChange` in a query."""
+    twin = aliased(FileChange)
+    beside = select(twin.id).where(
+        twin.run_id == FileChange.run_id,
+        twin.path == FileChange.path,
+        twin.after_sha == FileChange.after_sha,
+        twin.origin == BESIDE,
+    )
+    seen = and_(FileChange.origin == "cli", FileChange.status == "applied")
+    return and_(FileChange.origin != BESIDE, ~and_(seen, beside.correlate(FileChange).exists()))
 
 
 NUMBERED = re.compile(r"@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@")

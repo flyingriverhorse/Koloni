@@ -12,13 +12,14 @@ Whole turns, with the stand-ins for the CLIs.
 import json
 import os
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from app.agent import ALONGSIDE, GIT_ON_BRANCH, GIT_UNREAD
-from app.agent.approvals_mixin import HELD_NOW, _kept_from_a_copy
+from app.agent.approvals_mixin import HELD_NOW, _kept_from_a_copy, _searched
 from app.agent.ctx import ASKED_OUTSIDE
 from app.agent.words import linked_words
 from app.config import REPO_ROOT, load_settings
@@ -26,7 +27,7 @@ from app.llm.model_agy import SKIP_PERMISSIONS as SKIP
 from app.llm.model_agy import AgyClient
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
 from app.workspace import HARD_LINK, NUL_IN_PATH, copies
-from tests.conftest import Gate
+from tests.conftest import Gate, scaled
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, git_project
@@ -363,6 +364,115 @@ def test_a_native_sub_agents_glob_whose_pattern_leaves_its_copy_is_refused(
     assert hooked(claude_app) == ["deny", "deny", None]
     own, above = reasons(claude_app)
     assert "outside your working copy" in own and "never opens" in above  # (it holds a home too)
+
+
+@pytest.mark.parametrize("sep", ["/", "\\"])
+@pytest.mark.parametrize(
+    ("pattern", "reached"),
+    [
+        ("{P,Q}/**", {".", "P/", "Q/"}),
+        ("{x,{P,Q}}/a*", {".", "x/", "P/", "Q/"}),
+        ("src/{a,../../P}/*", {"src/", "src/a/", "src/../../P/"}),
+        ("[.][.]/[.][.]/*", {".", "../../"}),
+        ("[.]./*", {".", "../"}),
+        ("*/../../P/*", {".", "../../"}),
+        ("?a/b/../../../*", {".", "../../../"}),
+        ("**/../P/*", {".", "../"}),  # (`**`: no folder, or any - so what holds it too)
+        ("a/**/../../P/*", {"a/", "a/../../"}),
+        ("*/./x//../../../P*", {".", "../../../"}),
+        ("*/../b*.py", {".", "../"}),
+        # what is ordinary looks where it always did
+        ("**/*.py", {"."}),
+        ("*.{ts,tsx}", {"."}),
+        ("src/[a-z]*.py", {"src/"}),
+        ("src/**/[!.]*.py", {"src/"}),
+        ("[id]/page.tsx", {"."}),
+        ("src/*/../b*.py", {"src/", "src/../"}),
+        ("{src,tests}/**/*.{py,pyi}", {".", "src/", "tests/"}),
+        ("app/[locale]/{a,b}/[[...slug]]/page.tsx", {"app/"}),
+        ("src/{a,b}/*.ts", {"src/", "src/a/", "src/b/"}),  # (`\\{` on Windows: a folder's group)
+    ],
+)
+def test_a_globs_places_are_all_those_its_pattern_can_reach(pattern, reached, sep):
+    found = _searched("Glob", {"pattern": pattern.replace("/", sep)}, whole=True)
+    # (`\\{` is read as an escaped brace too: that `..` is then one after a wildcard)
+    either = {"src/../"} if sep == "\\" and pattern == "src/{a,../../P}/*" else set()
+    assert {one.replace("\\", "/") for one in found} == reached | either
+
+
+def test_a_glob_that_names_too_many_folders_is_refused_at_once():
+    # (GitHub's Linux, 23 Dec 2026: 35 s, nearly all of it on the open brackets - and what is let
+    # through is looked up on the disk a place at a time, 1-5 ms each: few of them, none endless)
+    many = ["{a,b}" * 3000, "{a}" * 5000, "{" + "a," * 8000 + "}", "**/../" * 2600]
+    many += ["{a,b}" * 6 + "/x" * 7900, "a/" * 8000 + "*", "a/*/../" * 2300]
+    many += ["{" + ",".join(f"d{n}" for n in range(41)) + "}/*"]
+    began = time.perf_counter()
+    for pattern in many:
+        with pytest.raises(ValueError, match="names too many folders: use fewer alternatives"):
+            _searched("Glob", {"pattern": pattern})
+    for pattern in (
+        "*/" * 8000,
+        "{" * 16_000,
+        "[" * 16_000,
+        "{" + "[" * 16_000,
+        "{" + "[:" * 8000,
+        "[a" * 8000,
+        "\\{" * 8000,
+        "**/{" + ",".join(f"src/a_module_of_some_name/f{n}.py" for n in range(150)) + "}",
+    ):
+        assert _searched("Glob", {"pattern": pattern}), pattern[:20]
+    assert time.perf_counter() - began < scaled(1)
+    # (as many folders whatever the project's own path is, whole or not)
+    names = {"pattern": "{" + ",".join(f"d{n}" for n in range(38)) + "}/*", "path": "x" * 200}
+    assert [len(_searched("Glob", names, whole=whole)) for whole in (True, False)] == [39, 39]
+
+
+@pytest.mark.parametrize("brace", ["[}]", "[{]", "[!}]", "[]}]", "[[:alpha:]}]", "[\\]}]"])
+def test_a_glob_with_a_brace_in_a_class_after_another_is_not_read_but_refused(brace):
+    # (`{[}],<project>}/**`: is the first `}` the group's end? What it hides was let through.)
+    with pytest.raises(ValueError, match="a brace in square brackets"):
+        _searched("Glob", {"pattern": f"{{{brace},../../P}}/**"})
+
+
+def test_a_glob_with_an_escaped_brace_is_read_either_way():
+    for brace in ("\\}", "\\{"):
+        assert "../../P/" in _searched("Glob", {"pattern": f"{{{brace},../../P}}/**"})
+    for free in ("src/\\{id\\}/*.ts", "app/[...slug]/*.tsx", "app/[[...slug]]/page.tsx"):
+        for one in _searched("Glob", {"pattern": free}, whole=True):
+            assert one.startswith(("src/", "app/")) and ".." not in one
+
+
+def test_a_native_sub_agents_glob_that_begins_with_a_wildcard_reads_no_name_of_the_project(
+    claude_app,
+    wait_run,
+    project_dir,
+    settings_env,  # noqa: F811
+    tmp_path,
+):
+    inside = project_dir.as_posix()
+    held = [
+        f"{{{inside},{tmp_path.as_posix()}/else}}/**",
+        "[.][.]/[.][.]/[.][.]/[.][.]/[.][.]/*",
+        "*/../../../../../../*",
+        "{a,b}" * 100,
+        f"{{[}}],{inside}}}/**",
+        f"{{\\}},{inside}}}/**",
+    ]
+    free = ["**/*.py", "*.{ts,tsx}", "src/[a-z]*.py", "{src,tests}/**/*.py"]
+    client, provider, _ = claude_app(
+        [
+            *({"tool": "Glob", "input": {"pattern": one}} for one in (*held, *free)),
+            {"say": "Done."},
+        ],
+        default_steps=LEAD,
+    )
+    cid, run_id = begin(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
+    went = hooked(claude_app)
+    assert went == ["deny"] * len(held) + [None] * len(free), reasons(claude_app)
+    assert "use fewer alternatives" in reasons(claude_app)[3]
 
 
 def test_a_folders_name_is_what_counts_for_what_a_native_sub_agent_may_write_in_its_copy(

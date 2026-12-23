@@ -13,6 +13,7 @@ along, a branch named to git by its full ref - never as a word git could read as
 """
 
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
 from app import git as core
@@ -20,6 +21,9 @@ from app import git as core
 NO_BRANCH = "HEAD is on no branch: switch to one first"
 NO_REMOTE = "the repository has no remote to reach"
 NO_UPSTREAM = "the branch is on no remote yet: publish it first"
+# The same with the remote's branch of its name there (`there`): pushed once without -u, say.
+NOT_TRACKED = "the branch tracks no branch, though {there} is there: track that one first"
+NOTHING_TO_TRACK = "the branch tracks one already, or no remote has a branch of its name"
 SYNC_SECONDS = 120.0
 # The names a push never goes to without the user being asked once more, beside the remote's own
 # default branch.
@@ -43,10 +47,24 @@ def _head_branch(project: Path, git: str) -> str:
     return ref.removeprefix("refs/heads/")
 
 
-def _setting(project: Path, git: str, key: str) -> str:
-    """The value of a git setting (`config --get`); "" where it is not set."""
-    code, out, _said = core._in(project, git, "config", "--get", key)
+def _setting(project: Path, git: str, key: str, until: float | None = None) -> str:
+    """The value of a git setting (`config --get`); "" where it is not set. `until`: when a
+    look's time is up."""
+    seconds = core.SHORT_SECONDS if until is None else core._left(until)
+    code, out, _said = core._in(project, git, "config", "--get", key, seconds=seconds)
     return out.decode("utf-8", "replace").strip() if code == 0 else ""
+
+
+def _followed(
+    project: Path, git: str, branch: str, until: float | None = None
+) -> tuple[str, str] | None:
+    """The remote and its branch that `branch` tracks, by git's settings; None where it tracks none
+    on a remote - also half set, or a branch of this repository's own (remote ".")."""
+    merged = core._setting(project, git, f"branch.{branch}.merge", until)
+    if not merged.startswith("refs/heads/"):
+        return None
+    remote = core._setting(project, git, f"branch.{branch}.remote", until)
+    return (remote, merged.removeprefix("refs/heads/")) if remote not in ("", ".") else None
 
 
 def _ran(project: Path, git: str, what: str, *args: str) -> str:
@@ -88,19 +106,18 @@ def target(project: Path) -> dict:
     the remote (`ls-remote --symref`) if that bites."""
     git, _folder = core.repository(project)
     branch = core._head_branch(project, git)
-    remote = core._setting(project, git, f"branch.{branch}.remote")
-    merged = core._setting(project, git, f"branch.{branch}.merge")
+    follows = core._followed(project, git, branch)
     pushes = core._setting(project, git, f"branch.{branch}.pushRemote") or core._setting(
         project, git, "remote.pushDefault"
     )
-    publish = not (remote and remote != "." and merged.startswith("refs/heads/"))
-    if publish:
+    publish = follows is None
+    if follows is None:
         code, out, _said = core._in(project, git, "remote")
         remotes = out.decode("utf-8", "replace").split() if code == 0 else []
         if not remotes:
             raise core.Refused(core.NO_REMOTE)
-        remote = "origin" if "origin" in remotes else remotes[0]
-    to = branch if publish else merged.removeprefix("refs/heads/")
+        follows = core._home(remotes), branch
+    remote, to = follows
     apart = bool(pushes) and pushes != remote
     if apart:  # (as git has it: to the remote for pushes, by the branch's own name)
         remote, to, publish = pushes, branch, False
@@ -112,6 +129,52 @@ def target(project: Path) -> dict:
         "protected": to.casefold() in core.PROTECTED or to == core._default(project, git, remote),
         "elsewhere": apart or to != branch,
     }
+
+
+def _home(remotes: Sequence[str]) -> str:
+    """The remote a branch that tracks none is published to."""
+    return "origin" if "origin" in remotes else remotes[0]
+
+
+def _there(project: Path, git: str, until: float, branch: str, remotes: Sequence[str]) -> str:
+    """The remote's branch of an open branch's name ("origin/main"), where this repository has it
+    though the open one tracks none on a remote; "" else. Refused once the look's time is spent."""
+    name = f"{core._home(remotes)}/{branch}"
+    ref = f"refs/remotes/{name}^{{commit}}"
+    if core._said(project, git, until, "rev-parse", "-q", "--verify", ref) is None:
+        return ""
+    return "" if core._followed(project, git, branch, until) else name
+
+
+def _open_there(project: Path) -> tuple[str, str]:
+    """The open branch, and its `_there`; both "" where HEAD is on none."""
+    git, until = core._looking(project)
+    try:
+        branch = core._head_branch(project, git)
+    except core.Refused:
+        return "", ""
+    remotes = (core._said(project, git, until, "remote") or "").split()
+    return branch, core._there(project, git, until, branch, remotes) if remotes else ""
+
+
+def there(project: Path) -> str:
+    """The remote's branch the open branch could track (`_there`)."""
+    return core._open_there(project)[1]
+
+
+def track(project: Path) -> str:
+    """The open branch follows the remote's branch of its name (`there`) from now on: what git
+    said. Nothing is sent or fetched and no commit moves: a push would be refused where that one is
+    ahead, and leave the branch tracking none."""
+    git, _folder = core.repository(project)
+    branch, there = core._open_there(project)  # (one read: a switch meanwhile changes neither)
+    if not there:
+        raise core.Refused(core.NOTHING_TO_TRACK)
+    asked = ("branch", f"--set-upstream-to=refs/remotes/{there}", branch)
+    code, out, said = core._in(project, git, *asked)
+    if code != 0:
+        raise core.Refused(f"git branch failed: {core._text(out, said)[-core.TAIL :]}")
+    return core._text(out, said)
 
 
 def fetch(project: Path) -> str:
@@ -152,11 +215,13 @@ def pull(project: Path, rebase: bool = False) -> str:
 def push(project: Path, publish: bool = False) -> str:
     """Push the branch HEAD is on to where `target` says, nothing forced, no tag along: what git
     said. A branch that is on no remote yet goes up only with `publish` (and follows it from
-    then on); without, Refused (`NO_UPSTREAM`). Whether a push to a `protected` branch, or one
-    that goes `elsewhere`, is asked about once more is the caller's (the route asks)."""
+    then on); without, Refused (`NO_UPSTREAM`, `NOT_TRACKED`). Whether a push to a `protected`
+    branch, or one that goes `elsewhere`, is asked about once more is the caller's (the route
+    asks)."""
     to = core.target(project)
     if to["publish"] and not publish:
-        raise core.Refused(core.NO_UPSTREAM)
+        there = core.there(project)
+        raise core.Refused(core.NOT_TRACKED.format(there=there) if there else core.NO_UPSTREAM)
     git, _folder = core.repository(project)
     spec = f"refs/heads/{to['branch']}:refs/heads/{to['to']}"
     follow = ["--set-upstream"] if to["publish"] else []

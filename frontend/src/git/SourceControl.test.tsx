@@ -44,6 +44,7 @@ const state = (over: Partial<GitState> = {}): GitState => ({
   under_way: null,
   identity: { name: 'The User', email: 'user@example.com' },
   remotes: true,
+  there: null,
   busy: null,
   discards: [],
   ...over,
@@ -828,6 +829,9 @@ describe("the bar's words", () => {
   it('says how far the branch is from its upstream, or that it has none', () => {
     expect(upstreamLine(state())).toBe('↑2 ↓0 · origin/feat/halve')
     expect(upstreamLine(state({ upstream: null, ahead: null, behind: null }))).toBe('not on a remote yet')
+    expect(upstreamLine(state({ upstream: null, ahead: null, behind: null, there: 'origin/feat/halve' }))).toBe(
+      'tracks no branch (origin/feat/halve is there)',
+    )
     expect(upstreamLine(state({ ahead: null, behind: null }))).toBe('origin/feat/halve (gone)')
     // (a branch with no commit yet has nothing to count: not "gone")
     expect(upstreamLine(state({ born: false, ahead: null, behind: null }))).toBe('origin/feat/halve (no commit yet)')
@@ -972,6 +976,37 @@ describe('fetch, pull and push in the bar', () => {
     const pull = screen.getByRole('menuitem', { name: 'Pull' })
     expect(pull).toHaveAttribute('aria-disabled', 'true')
     expect(pull).toHaveAccessibleDescription('The branch is on no remote yet.')
+  })
+
+  it('says of a branch that is on the remote and tracks none that it is there, not that it is on no remote', async () => {
+    shown(state({ staged: [], upstream: null, ahead: null, behind: null, there: 'origin/main' }))
+    const where = { branch: 'main', remote: 'origin', to: 'main' }
+    const tracked = { said: "branch 'main' set up to track 'origin/main'.", ask: null }
+    const post = vi
+      .spyOn(api, 'post')
+      .mockResolvedValueOnce(tracked)
+      .mockResolvedValueOnce({ said: null, ask: 'publish', there: 'origin/main', ...where })
+      .mockResolvedValueOnce(tracked)
+    // (the main button only follows it, nothing sent: a push would be refused where the remote is ahead)
+    await userEvent.click(await screen.findByRole('button', { name: 'Track origin/main' }))
+    expect(screen.queryByRole('button', { name: 'Publish branch' })).toBeNull()
+    expect(await screen.findByRole('status')).toHaveTextContent("set up to track 'origin/main'")
+    // (⋯'s Push, or Commit and push, offers the same)
+    await pick('Git commands', 'Push')
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('main tracks no branch, though origin/main is there. Track it first?')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Track origin/main' }))
+    await waitFor(() =>
+      expect(post.mock.calls.map(([path]) => path)).toEqual([
+        '/projects/p1/git/track',
+        '/projects/p1/git/push',
+        '/projects/p1/git/track',
+      ]),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Git commands' }))
+    expect(screen.getByRole('menuitem', { name: 'Pull' })).toHaveAccessibleDescription(
+      'The branch tracks no branch, though origin/main is there.',
+    )
   })
 
   it('pulls forward; a rebase only where the histories have parted; not under an agent’s work - each off with why', async () => {

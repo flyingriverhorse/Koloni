@@ -25,13 +25,16 @@ export function AskMenu({ git }: { git: GitState }) {
   )
 }
 
+const NOT_THERE = 'The branch is on no remote yet.'
+
 /**
  * Fetch, Pull and Push as you would type them, with your credentials and hooks - each with its existing questions.
  * (A fetch reads the remotes whatever HEAD is on: on no branch too, as the Graph's ⇣.)
  */
 function syncEntries(git: GitState, actions: Actions): Entry[] {
   const none = git.branch ? undefined : 'HEAD is on no branch.'
-  const pull = none ?? (git.upstream ? (git.busy ?? undefined) : 'The branch is on no remote yet.')
+  const untracked = git.there ? `The branch tracks no branch, though ${git.there} is there.` : NOT_THERE
+  const pull = none ?? (git.upstream ? (git.busy ?? undefined) : untracked)
   const parted = !!git.ahead && !!git.behind
   return [
     { name: 'Pull', why: pull, act: () => actions.sync('pull') },

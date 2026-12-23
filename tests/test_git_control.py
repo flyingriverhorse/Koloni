@@ -71,6 +71,7 @@ def test_a_clean_repository_is_its_branch_and_nothing_else(repo):
         "under_way": None,
         "identity": {"name": "The User", "email": "user@example.com"},
         "remotes": False,
+        "there": None,
     }
 
 
