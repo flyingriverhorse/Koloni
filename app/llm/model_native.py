@@ -3970,6 +3970,7 @@ class CopilotNativeClient(CodexNativeClient):
     asks = True
     looks_by_running = False  # it has a view tool of its own
     own_copy = True  # (real CLI, 13 Dec 2026: works there; its apply_patch out declined)
+    check_reads_user = True  # (its check reads the user's messages alone: `_answer_steered`)
     # Read-only it is given only its view tool; its commands have no read-only
     # sandbox here, so a role that runs them is not had read-only.
     read_only_commands = False

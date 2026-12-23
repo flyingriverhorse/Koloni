@@ -382,6 +382,9 @@ again on its check; a Copilot that does not take that has each further step refu
 - **What its own check refuses** does not run: Copilot's model is told why, and the row says **"Not run: refused by
   Copilot's own check: …"** with the reason. Ask again in your own words, naming the step. There is no Allow button.
   Only its "approve" is a yes: any other word it ends with is a no, shown on the row.
+- **Your answer to its question** counts for that check: it reads your messages, not what a tool brings back, so KOLONİ
+  also writes your answer - your words alone, not the question - into its answer at work as your word, before it goes
+  on. The chat shows it once, under the question. Not at Full access, where no check looks.
 - **No sandbox holds its commands** (as Copilot itself has none unless it is asked for): one can read any file your account
   can, write outside the project and reach the internet, unless that check refuses it.
 - **What a row says else**: "not judged by KOLONİ: Copilot's own check approved it", with its reason, or "… did not look
@@ -931,8 +934,8 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   your word to an agent at work (`[can only take back]`); your saved preferences and the project's
   rules apart, with the rule that a plain "push it" does not undo them. **Your answer to a question
   the Orchestrator asked you counts as your word**, as it does in a Claude Code session: where you
-  answered the Orchestrator's own question card on the page - clicked an option or typed, on the card or as
-  plain words in the message box - the
+  answered the Orchestrator's own question card on the page - clicked an option or typed, on the card or in
+  the message box with **Send now** - the
   question is shown in its place in time, marked as the Orchestrator's (`[the Orchestrator's
   question - never an ask]`), and what you chose or typed under it as your own line
   (`[may ask] [being answered] [their answer to the question above]` - "Commit on `main` and push to

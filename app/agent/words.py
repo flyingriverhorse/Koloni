@@ -163,6 +163,8 @@ FROM = {
 
 # How KOLONİ's words open, sent into a CLI's turn while it works (its user line).
 STEERED = "KOLONİ passes this on while you work; it comes after everything above:"
+# ...the user's answer to the agent's question, their words alone after it (`_answer_steered`).
+ANSWER_STEERED = "The user answers you - their own word:"
 
 
 class KoloniWord(str):

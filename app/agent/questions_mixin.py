@@ -17,6 +17,7 @@ from app.agent.push_words import USER_TELL
 from app.agent.words import (
     AGENT_TERMINAL,
     ANSWER_PREFIX,
+    ANSWER_STEERED,
     LEAD_TOLD_ABOUT,
     READY_FOR_YOU,
     TOLD_UNREAD,
@@ -44,6 +45,9 @@ log = logging.getLogger("app.agent")
 
 # How long an answer given is waited for on record (`take_answer`).
 ANSWER_SECONDS = 5.0
+# The most a question's result waits for the user's answer to be written into its CLI's turn
+# (`_answer_steered`): the CLI's sign that it has it comes at once, or is not waited for.
+STEERED_SECONDS = 1.0
 
 # Seen live: with its answer given at once, an agent asked the same question 20 times in 8
 # minutes for "a new answer". From the third time it is not asked: it is told the answer stands -
@@ -198,7 +202,25 @@ class QuestionsMixin:
         if went:  # (its card and the chat's line said so as the minutes ended: `_question_went_on`)
             said = f"{went[0]} minute" + ("" if went[0] == 1 else "s")
             return "succeeded", AWAY_LEFT.format(minutes=said, record=self._record_where(ctx))
+        await self._answer_steered(ctx, answer)
         return "succeeded", ANSWER_PREFIX + answer
+
+    async def _answer_steered(self: "AgentRunner", ctx: Ctx, answer: str) -> None:
+        """The user's answer to this agent's question written into its CLI's turn as their word,
+        before the question's result - where its own check reads the user's messages, never a
+        tool's result (`check_reads_user`), and looks at its steps. Live, 23 Dec 2026: told "ask me
+        X first and wait", Copilot asked, was answered, and its check refused the edit all the same
+        (3 of 3); with the answer in its turn as the user's word it approved. The answer's words
+        alone, never the question's, which an agent wrote. No record: the question holds it, and
+        its result brings it too, also where this could not be written."""
+        if not getattr(ctx.model, "check_reads_user", False) or self._full_access(ctx):
+            return
+        told = f"{ANSWER_STEERED} {quoted(answer)}"
+        sending = asyncio.ensure_future(self._steer_sent(ctx, told, kept=True))
+        done, _going = await asyncio.wait({sending}, timeout=STEERED_SECONDS)
+        for one in done:
+            if (exc := one.exception()) is not None:
+                log.warning("agent %s: its answer was not steered: %r", ctx.agent_id, exc)
 
     def _away_clock(
         self: "AgentRunner",

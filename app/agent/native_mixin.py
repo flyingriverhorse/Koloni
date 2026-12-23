@@ -25,6 +25,7 @@ from app.agent.chain import busy_runs
 from app.agent.ctx import Ctx, _Hold, _Transcript, _Watch, inside_key
 from app.agent.merge import _git_parts
 from app.agent.words import (
+    ANSWER_STEERED,
     FINDING_KINDS,
     IN_THE_PROJECT,
     NATIVE_NEEDS_A_FOLDER,
@@ -815,9 +816,11 @@ class NativeMixin:
     ) -> None:
         """Put on the agent's last message that a word steered into its turn may not have been read,
         where its delivery came out unknown; nothing for any other outcome, nor for agents' notes:
-        those are read later then (`_steer_notes`)."""
+        those are read later then (`_steer_notes`) - nor for the user's answer, which its question's
+        result brings too."""
         words = text.removeprefix(f"{STEERED}\n\n")
-        if outcome == UNKNOWN and not words.startswith((OWN_STEERED, NOTES_STEERED)):
+        told_too = (OWN_STEERED, NOTES_STEERED, ANSWER_STEERED)
+        if outcome == UNKNOWN and not words.startswith(told_too):
             said = STEER_UNKNOWN.format(name=title_of(ctx.name or ctx.role), words=words)
             # (on its last message: at its turn's end a new one would be an empty bubble)
             self._note(ctx, transcript, "steer", {}, "failed", said, transcript.said())
