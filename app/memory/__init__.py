@@ -1530,22 +1530,17 @@ def _last_change(session: Session, record: Memory) -> dict | None:
     """The last change an agent made to the file a record rests on, as far as on record."""
     if record.source_kind != "file" or not record.source_path:
         return None
-    wanted = record.source_path.casefold()
     rows = session.execute(
         select(FileChange.path, FileChange.agent_id, Agent.name, FileChange.created_at)
         .join(Run, Run.id == FileChange.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
         .join(Agent, Agent.id == FileChange.agent_id)
-        .where(
-            Conversation.project_id == record.project_id,
-            FileChange.status == "applied",
-            on_record(),  # (nobody is named for the others)
-        )
+        .where(Conversation.project_id == record.project_id, FileChange.status == "applied")
+        .where(on_record())  # (nobody is named for the others)
         .order_by(FileChange.created_at.desc())
     )
-    # The same file whatever the case it was written in, as `changed_in_turn` tells it.
-    for path, agent_id, name, at in rows:
-        if path.casefold() == wanted:
+    for path, agent_id, name, at in rows:  # (whatever its case, as `changed_in_turn` tells it)
+        if path.casefold() == record.source_path.casefold():
             return {"agent_id": agent_id, "agent_name": shown_name(name), "at": at}
     return None
 
