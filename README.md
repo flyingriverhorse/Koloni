@@ -1,47 +1,60 @@
 <div align="center">
 
-<img src="frontend/public/brand/koloni-3d-256.png" width="120" alt="KOLONİ's bee">
+<img src="docs/images/banner.png" width="100%" alt="KOLONİ. Your coding agents, working together in one chat on your own machine.">
 
-# KOLONİ
+<br>
 
-**Your coding agents, working together in one chat on your own machine.**
+**Write to one agent. It puts Claude Code, Codex, Copilot and local models to work.**
 
-[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE)
-[![Python 3.12 | 3.13 | 3.14](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue)](pyproject.toml)
+[![PR Check on main](https://img.shields.io/github/actions/workflow/status/flyingriverhorse/Koloni/pr-check.yml?branch=main&style=flat-square&label=PR%20Check)](https://github.com/flyingriverhorse/Koloni/actions/workflows/pr-check.yml)
+[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-F2A81D?style=flat-square)](LICENSE)
+[![Python 3.12, 3.13 and 3.14](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-F2A81D?style=flat-square)](pyproject.toml)
+[![Windows and Linux; macOS not yet tried on a real Mac](https://img.shields.io/badge/runs%20on-Windows%20%7C%20Linux%20%7C%20macOS%20(untried)-F2A81D?style=flat-square)](#limits-and-safety)
 
-**[Guide](https://koloni.skyulf.com/manual/)** ([in this repo](docs/index.md)) ·
+**[Website](https://koloni.skyulf.com)** ·
+**[Guide](https://koloni.skyulf.com/manual/)** ·
 **[Quick start](#quick-start)** ·
+**[Models](#models)** ·
 **[Security](#limits-and-safety)** ·
 **[Why KOLONİ](docs/getting-started/why-koloni.md)**
 
 </div>
 
-<p align="center">
-  <img src="docs/images/main-screen.png" width="100%"
-       alt="The chat on the left; on the canvas, your message, the Orchestrator and the Reviewer it opened">
-</p>
+<br>
 
-KOLONİ runs Claude Code, Codex, GitHub Copilot CLI, agy, and API or local models side by side.
-You write to one agent, the Orchestrator. It does small jobs itself and hands bigger ones to other
-agents, each on a git branch of its own. You see what each one did. The Orchestrator merges what it
-judges ready, or you merge or discard it yourself.
+<img src="docs/images/main-screen.png" width="100%" alt="The chat on the left; on the canvas, your message, the Orchestrator and the Reviewer it opened">
 
-## What you get
+You write to the Orchestrator. It does small jobs itself and hands bigger ones to other agents, each on a
+git branch of its own. It merges what it judges ready; say "I'll look first" and
+[it waits for your Merge](docs/use/workspace.md).
 
-- **One chat, many agents.** Coder, Reviewer, Tester: [each on the model you pick](docs/agents/roles.md).
-- **No waiting.** [Keep talking](docs/use/talk-while-agents-work.md) while agents work; stop any one of them.
-- **See what really happened.** [The canvas](docs/use/chat-and-canvas.md) shows every agent, command and changed file.
-- **Review first, if you like.** Say "I'll look first": [finished work waits](docs/use/workspace.md) for your Merge.
-- **Several tries, best one kept.** [`/candidates`](docs/use/candidates.md) has agents solve the same task separately.
-- **It remembers.** [Project memory](docs/memory.md) keeps your rules, your preferences and the facts you approve.
-- **Know what it costs.** [Usage](docs/money/usage.md) shows tokens, plan limits and a monthly budget.
+## What it does
+
+| What you get | How |
+|---|---|
+| 🐝 **One chat, many agents** | Coder, Reviewer, Tester: [each on the model you pick](docs/agents/roles.md) |
+| 💬 **No waiting** | [Keep talking](docs/use/talk-while-agents-work.md) while agents work; stop any one of them |
+| 🎙️ **Say it aloud** | [Talk](docs/use/voice.md) in Turkish or English; the speech models run on this computer |
+| 🔍 **See what happened** | [The canvas](docs/use/chat-and-canvas.md) shows every agent, command and changed file |
+| 📐 **Agree on it first** | [A plan, or a spec and a plan](docs/use/plan-first.md), before the work starts |
+| 🏁 **Several tries, one kept** | [`/candidates`](docs/use/candidates.md) has agents solve one task separately |
+| 🧠 **It remembers** | [Project memory](docs/memory.md) keeps your rules, preferences and approved facts |
+| 📊 **Know what it costs** | [Usage](docs/money/usage.md) shows tokens, plan limits and your budget |
+
+## See it
 
 <table>
 <tr>
 <td width="50%"><img src="docs/images/agent-window.png" alt="The Reviewer's window: its task, its report and the steps it took"><br><sub>What one agent did, step by step</sub></td>
 <td width="50%"><img src="docs/images/source-control.png" alt="Source Control: a file's diff, staged changes, the commit button and the branch graph"><br><sub>Your git repository, beside the chat</sub></td>
 </tr>
+<tr>
+<td width="50%"><img src="docs/images/chats.png" alt="The Chats page: what waits for your word on top, then each chat with how it stands"><br><sub>What is done and what waits for you</sub></td>
+<td width="50%"><img src="docs/images/usage.png" alt="The Usage page: this month's cost, the budget as ten cells, and the spend by day, model and chat"><br><sub>What was spent, and on which model</sub></td>
+</tr>
 </table>
+
+<sub>Pictured with a scripted test model.</sub>
 
 ## Quick start
 
