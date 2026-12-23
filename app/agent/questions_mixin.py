@@ -303,13 +303,21 @@ class QuestionsMixin:
         future.set_result(answer)
         return True
 
-    async def take_answer(self: "AgentRunner", question_id: str, answer: str) -> bool:
+    async def take_answer(
+        self: "AgentRunner", question_id: str, answer: str, pasted: list | None = None
+    ) -> bool:
         """`answer_question`, and whether the answer is on record: the agent's task writes it
         (`_ask_user`), and False where nothing waited or a Stop got there first - the agent never
-        saw it. (Handed over before anything is awaited.)
+        saw it. (Handed over before anything is awaited.) `pasted`: what of it the user pasted
+        (`Question.pasted`), on record before the agent goes on with it.
         shortcut: not on record in ANSWER_SECONDS, it is told as not taken, though the agent may
         read it yet - the user's words sent as a message then come twice, never lost; take the
         answer back there if one is ever seen so late."""
+        waits = self._answers.get(question_id)
+        if pasted and waits is not None and not waits.done():
+            with self._factory() as session:
+                session.get_one(Question, question_id).pasted = pasted
+                session.commit()
         if not self.answer_question(question_id, answer):
             return False
         deadline = asyncio.get_running_loop().time() + ANSWER_SECONDS

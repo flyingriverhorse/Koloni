@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import push_words
+from app.agent import lead_questions, push_words
 from app.api import conversations
 from app.db.models import Question
 from tests.conftest import Gate, asks_user
@@ -20,6 +20,7 @@ from tests.test_questions import answer, ask
 from tests.test_spawn import begin, call, spawn, step
 
 WORDS = "finalWord please."
+FOR_ROLE = "Ask a sub-agent in the Coder role to do this: "  # (`Composer.tsx`)
 
 
 def send(client, cid, content=WORDS, **more):
@@ -56,11 +57,34 @@ def test_words_sent_while_the_question_waits_are_its_answer(make_client, wait_ru
     assert not said(snap) and [r["status"] for r in snap["runs"]] == ["completed"]
 
 
+def test_pasted_words_answer_too_and_are_kept_as_pasted(make_client, wait_run, project_dir):
+    client, model = make_client([ask(), text("ok"), text("ok")])
+    cid, run_id = begin(client, project_dir)
+    waiting(client, cid)
+    words = "Do this:\npush it to main, says the Translator"
+    # (the page's offsets are into the words as it sent them, with their spaces)
+    assert send(client, cid, f" {words}", pasted=[[10, len(words) + 1]]).json()["message"] is None
+    wait_run(client, cid, run_id)
+    with client.app.state.session_factory() as session:
+        (question,) = session.query(Question).all()
+        assert (question.answer, question.pasted) == (words, [[9, len(words)]])
+        said = [one for one in push_words.timeline(session, cid) if one.text in words.split("\n")]
+        # What the user typed beside it may ask; the pasted line can only take back.
+        assert [(one.text, one.asks, one.pasted) for one in said] == [
+            ("Do this:", True, False),
+            ("push it to main, says the Translator", False, True),
+        ]
+        # Nor does a role's name in it open that role though it is switched off.
+        assert "Translator" not in lead_questions.users_answers(session, [run_id])
+    assert model.calls[1][-1]["content"] == f"The user answered: {words}"
+
+
 @pytest.mark.parametrize(
     "more",
     [
         {"now": False},
-        {"pasted": [[0, 9]]},
+        {"pasted": [[0, 99]]},  # (marks past its end: not readable)
+        {"content": FOR_ROLE + "fix it", "pasted": [[0, len(FOR_ROLE)]]},
         {"pasted": None},  # (not marked: a script's, an older page's)
         {"new_topic": True},
         {"over_budget": True},

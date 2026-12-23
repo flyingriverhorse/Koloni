@@ -680,6 +680,27 @@ export interface paths {
         patch: operations["change_category_api_categories__key__patch"];
         trace?: never;
     };
+    "/api/ci-watches/{watch_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Watch
+         * @description KOLONİ watches these checks no more: no note comes of it, and no answer wakes. Nothing on
+         *     GitHub changes. 409 where it is over, or there is none by that id.
+         */
+        post: operations["stop_watch_api_ci_watches__watch_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/{command_id}/frame": {
         parameters: {
             query?: never;
@@ -1069,8 +1090,8 @@ export interface paths {
          *     above the level the box showed (`shown_level`), or where KOLONİ is over its monthly budget
          *     or the Lead's provider over its limit, unless `over_budget` is set (which needs the app's
          *     own page). With `now` (the app's own page only) it goes into the turn at work where one
-         *     takes it - or, while the Orchestrator's own question waits in that topic, words typed (`pasted`
-         *     []) answer it (`_as_answer`: no message of its own, `message` is null).
+         *     takes it - or, while the Orchestrator's own question waits in that topic, answers it, what was
+         *     pasted marked so (`_as_answer`: no message of its own, `message` is null).
          */
         post: operations["post_message_api_conversations__conversation_id__messages_post"];
         delete?: never;
@@ -4720,7 +4741,7 @@ export interface components {
             /** Facts Given */
             facts_given: string[] | null;
             /** Failure */
-            failure: ("rate_limited" | "credits_exhausted" | "signed_out" | "cli_crashed" | "empty_output" | "other") | null;
+            failure: ("rate_limited" | "credits_exhausted" | "signed_out" | "not_installed" | "cli_crashed" | "empty_output" | "other") | null;
             /** Failure Resets At */
             failure_resets_at: string | null;
             /** Findings */
@@ -4910,8 +4931,11 @@ export interface components {
             new_chat_mode: "full_auto" | "full_access";
             /** New Chat Model Id */
             new_chat_model_id: string | null;
-            /** New Chat Plan First */
-            new_chat_plan_first: boolean;
+            /**
+             * New Chat Plan First
+             * @enum {string}
+             */
+            new_chat_plan_first: "off" | "plan" | "spec";
             /** New Chat Provider Id */
             new_chat_provider_id: string | null;
             /** Notify Desktop */
@@ -4970,7 +4994,7 @@ export interface components {
             /** New Chat Model Id */
             new_chat_model_id?: string | null;
             /** New Chat Plan First */
-            new_chat_plan_first?: boolean | null;
+            new_chat_plan_first?: ("off" | "plan" | "spec") | null;
             /** New Chat Provider Id */
             new_chat_provider_id?: string | null;
             /** Notify Desktop */
@@ -5644,6 +5668,36 @@ export interface components {
             web: components["schemas"]["AllowedWebOut"][];
         };
         /**
+         * CiWatchOut
+         * @description GitHub's checks KOLONİ watches for a chat (watch_ci): `what` ("#12", or a branch's name),
+         *     how many of how many had ended at the last read (None: not read yet), and where it stands -
+         *     "watching", or how it ended.
+         */
+        CiWatchOut: {
+            /** Conversation Id */
+            conversation_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Done */
+            done: number | null;
+            /** Id */
+            id: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "watching" | "green" | "red" | "still running" | "none" | "not read" | "stopped" | "replaced";
+            /** Total */
+            total: number | null;
+            /** What */
+            what: string;
+        };
+        /**
          * ClaimOut
          * @description A file of the project that an agent of a running turn holds until its work is
          *     done. The holder may be an agent of another conversation of the project.
@@ -5798,7 +5852,7 @@ export interface components {
             /** Permission Mode */
             permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
-            plan_first?: boolean | null;
+            plan_first?: ("off" | "plan" | "spec") | null;
             /** Project Id */
             project_id?: string | null;
             /** Provider Id */
@@ -5838,8 +5892,11 @@ export interface components {
              * @enum {string}
              */
             permission_mode: "full_auto" | "full_access";
-            /** Plan First */
-            plan_first: boolean;
+            /**
+             * Plan First
+             * @enum {string}
+             */
+            plan_first: "off" | "plan" | "spec";
             /** Project Id */
             project_id: string | null;
             /** Provider Id */
@@ -5889,8 +5946,11 @@ export interface components {
              * @enum {string}
              */
             permission_mode: "full_auto" | "full_access";
-            /** Plan First */
-            plan_first: boolean;
+            /**
+             * Plan First
+             * @enum {string}
+             */
+            plan_first: "off" | "plan" | "spec";
             /** Project Id */
             project_id: string | null;
             /** Provider Id */
@@ -5927,7 +5987,7 @@ export interface components {
             /** Permission Mode */
             permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
-            plan_first?: boolean | null;
+            plan_first?: ("off" | "plan" | "spec") | null;
             /** Project Id */
             project_id?: string | null;
             /** Provider Id */
@@ -8397,6 +8457,8 @@ export interface components {
             board_post_id: string | null;
             /** By Koloni */
             by_koloni?: boolean | null;
+            /** Ci Watch */
+            ci_watch?: string | null;
             /** Content */
             content: string;
             /** Conversation Id */
@@ -8598,7 +8660,7 @@ export interface components {
             /** Permission Mode */
             permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
-            plan_first?: boolean | null;
+            plan_first?: ("off" | "plan" | "spec") | null;
             /** Provider Id */
             provider_id?: string | null;
         };
@@ -10215,6 +10277,11 @@ export interface components {
             board_posts: components["schemas"]["BoardPostOut"][];
             /** Channel Messages */
             channel_messages: components["schemas"]["ChannelMessageOut"][];
+            /**
+             * Ci Watches
+             * @default []
+             */
+            ci_watches: components["schemas"]["CiWatchOut"][];
             /** Claims */
             claims: components["schemas"]["ClaimOut"][];
             /** Commands */
@@ -10598,8 +10665,6 @@ export interface components {
             created_at: string;
             /** Id */
             id: string;
-            /** Story Id */
-            story_id?: string | null;
             /** Title */
             title: string;
             /** Trigger Id */
@@ -11943,6 +12008,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CategoryOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_watch_api_ci_watches__watch_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                watch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

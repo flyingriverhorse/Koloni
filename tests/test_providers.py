@@ -77,9 +77,10 @@ def test_installed_clis_are_offered_on_the_first_start_only(settings_env, tmp_pa
     app = create_app(load_settings(settings_env), model=ScriptedModel([]), which=found.get)
     with TestClient(app, base_url="http://127.0.0.1:8790") as client:
         providers = client.get("/api/providers").json()
-        assert [(p["name"], p["kind"]) for p in providers] == [
-            ("Local", "openai_compat"),
-            ("Claude Code", "claude_cli"),
+        # (open to agents from the start, as one the user adds: 0.2.2)
+        assert [(p["name"], p["kind"], p["for_agents"]) for p in providers] == [
+            ("Local", "openai_compat", True),
+            ("Claude Code", "claude_cli", True),
         ]
         client.delete(f"/api/providers/{providers[1]['id']}")
     # The user removed it: a later start does not bring it back.

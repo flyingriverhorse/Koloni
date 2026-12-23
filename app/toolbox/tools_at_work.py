@@ -210,8 +210,13 @@ GIT_SCHEMA = _fn(
     "to its branch `name` - or, new true, make that branch where the project stands and switch to "
     "it (what is not committed comes along): work on a branch of its own, not on main. fetch: read "
     "what the remote "
-    "has. pull: step the branch forward to its upstream (rebase true: put your commits onto it "
-    "instead). push: send the branch to its upstream, nothing forced; a branch that is on no "
+    "has. track: make the branch follow the remote's branch of its name, where it follows none "
+    "(nothing is sent). pull: step the branch forward to its upstream (rebase true: put your "
+    "commits onto it "
+    "instead). To settle a pull request that conflicts with its base, pull with from, the base's "
+    "name (main): it merges that branch of the remote into yours and sends nothing; on a conflict "
+    "settle the files it names, stage them, commit - or pull with abort true, which gives the "
+    "merge up. push: send the branch to its upstream, nothing forced; a branch that is on no "
     "remote yet needs publish true. pull_request: open a pull request of the branch (pushed first) "
     "into `into` - the remote's default branch where none is given - with title and body, with "
     f"the user's own gh. {PR_WORDS} stash: with what save, set aside what changed "
@@ -235,6 +240,7 @@ GIT_SCHEMA = _fn(
                 "revert",
                 "branch",
                 "fetch",
+                "track",
                 "pull",
                 "push",
                 "pull_request",
@@ -257,6 +263,12 @@ GIT_SCHEMA = _fn(
         "new": {"type": "boolean", "description": "branch: make it, where the project stands."},
         "signoff": {"type": "boolean", "description": "commit: add a Signed-off-by line."},
         "rebase": {"type": "boolean", "description": "pull: rebase instead of a step forward."},
+        "from": {
+            "type": "string",
+            "description": "pull: another branch of the remote, by its name there (main), to merge "
+            "into the open one.",
+        },
+        "abort": {"type": "boolean", "description": "pull: give up the merge that is under way."},
         "publish": {
             "type": "boolean",
             "description": "push: the branch tracks none on the remote yet - send it to the "
@@ -369,28 +381,35 @@ READS_AS_ORDERS = (
     "pass for another's words): nothing was suggested"
 )
 
-# After a push: GitHub's checks of a pull request, waited for by KOLONİ (`app.checked.ci_checks`).
-WAIT_FOR_CI_SCHEMA = _fn(
-    "wait_for_ci",
-    "Wait for GitHub's checks of a pull request of this project and be told what they say - what "
-    "KOLONİ cannot run here (end-to-end tests, other systems and Python versions, steps with "
-    "secrets). KOLONİ asks GitHub every 30 seconds until no check is pending, at most 30 minutes; "
-    "you take no step meanwhile. The first line of the answer is `CI: green`, `CI: red` (then the "
-    "end of the failed jobs' logs, and what KOLONİ read of the failures), `CI: still running` (the "
-    "wait's minutes are over: what finished so far) or `CI: none`. Call it after a push of a "
-    "branch whose pull request is open.",
+# After a push: GitHub's checks, watched by KOLONİ in the background (`CiWatchMixin`).
+WATCH_CI_SCHEMA = _fn(
+    "watch_ci",
+    "Have KOLONİ watch GitHub's checks of this project in the background - what KOLONİ cannot run "
+    "here (end-to-end tests, other systems and Python versions, steps with secrets). It answers at "
+    "once: go on with other work or end your answer. KOLONİ asks GitHub every 30 seconds until no "
+    "check is pending, at most 3 hours; then the result comes to you as a note, or starts a new "
+    "answer of yours. Its first line says `CI: green`, `CI: red` (then the end of the failed jobs' "
+    "logs, and what KOLONİ read of the failures), `CI: still running`, `CI: none` or `CI: not "
+    "read`. Call it after a push - again after each: a new call for the same pull request or "
+    "branch takes the old one's place. Until the note comes, never say how the checks went, and do "
+    "not poll for them yourself. With neither input: the open pull request of the branch the "
+    "project is on, else the GitHub Actions runs of that branch's commit.",
     {
         "pull_request": {
             "type": "integer",
-            "description": "Optional: the pull request's number; else the one of the branch the "
-            "project is on.",
+            "description": "Optional: the pull request's number.",
         },
-        "timeout_minutes": {
-            "type": "integer",
-            "description": "Optional: how long to wait, 1 to 30 minutes (30 when not given).",
+        "branch": {
+            "type": "string",
+            "description": "Optional, in its place: a branch - its open pull request, else the "
+            "runs of its commit.",
         },
     },
     [],
+)
+WATCHING = (
+    "Watching GitHub's checks of {what} (commit {commit}) in the background. Go on with other work "
+    "or end your answer: when they end, the result comes to you as a note or starts a new answer."
 )
 
 # The Orchestrator's own tools beside its agents (`LeadToolsMixin._lead_tool`).
@@ -401,7 +420,7 @@ LEAD_TOOLS = frozenset(
         "note_decision",
         "git",
         "suggest_preference",
-        "wait_for_ci",
+        "watch_ci",
     }
 )
 # The tools above, by name, for `_tool_call_4`'s dispatch (`AtWorkMixin._at_work_call`).

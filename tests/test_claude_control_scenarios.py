@@ -192,7 +192,7 @@ def test_its_monitor_tool_is_held_to_the_limits_as_a_command(
     wait_run,
     project_dir,  # noqa: F811
 ):
-    line = "echo x > .koloni/rules.md"
+    line = "echo x > .koloni/copies/a.md"
     client, provider, _ = claude_app(
         [{"tool": "Monitor", "input": {"command": line, "description": "log"}}, {"say": "done"}]
     )

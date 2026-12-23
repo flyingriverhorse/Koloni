@@ -55,7 +55,7 @@ function held() {
 }
 
 /** What the box shows of Settings' Plan first (`appSettings`'), sent with a first chat. */
-const SHOWN = { plan_first: false }
+const SHOWN = { plan_first: 'off' }
 const made = () => asked.filter(([request]) => request === 'POST /api/conversations').map(([, body]) => body)
 /** The level each message posted carried: what the box showed as Send was pressed. */
 const carried = () => asked.filter(([request]) => request.endsWith('/messages')).map(([, body]) => body?.shown_level)
@@ -246,7 +246,7 @@ test('a level, Plan first and a model picked before the first chat, then Send: o
   hold = request => (request === 'POST /api/conversations' ? made1.answer : undefined)
   render(<ChatPanel />)
   await pickLevel('full_auto')
-  await userEvent.click(screen.getByRole('switch', { name: 'Plan first' }))
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Plan first' }))
   const model = act(() => useApp.getState().setModelChoice({ provider_id: 'p1', model_id: 'big' }))
   await write('do it')
   made1.go(201)
@@ -256,7 +256,7 @@ test('a level, Plan first and a model picked before the first chat, then Send: o
   expect(chats.size).toBe(1)
   expect(chats.get('c1')).toMatchObject({
     permission_mode: 'full_auto',
-    plan_first: true,
+    plan_first: 'plan',
     provider_id: 'p1',
     model_id: 'big',
   })
@@ -322,7 +322,7 @@ const failing = (field: string) => (request: string, body?: Record<string, unkno
   request.startsWith('PATCH ') && body && field in body ? Promise.resolve(500) : undefined
 const planFirstSwitch = async () => {
   if (!screen.queryByRole('dialog', { name: 'Permission level' })) await userEvent.click(levelButton())
-  await userEvent.click(screen.getByRole('switch', { name: 'Plan first' }))
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Plan first' }))
 }
 
 // Right, not a hole: once a pick that failed has been said over the box, the box shows the chat's real level and the
@@ -336,7 +336,7 @@ test('a level that could not be set, said over the box, and Plan first set since
   expect(await screen.findByText('PATCH /api/conversations/A failed')).toBeVisible()
   hold = () => undefined
   await planFirstSwitch()
-  await waitFor(() => expect(chats.get('A')?.plan_first).toBe(true))
+  await waitFor(() => expect(chats.get('A')?.plan_first).toBe('plan'))
   expect(levelButton()).toHaveAccessibleName(/^Permission level: Full auto/)
   await write('do it')
   await waitFor(() => expect(posted).toEqual([{ chat: 'A', content: 'do it', level: 'full_auto' }]))
@@ -440,12 +440,12 @@ for (const [status, said] of [
   })
 
 test('with no chat open the box’s Plan first goes with the first chat as shown - Settings changed elsewhere since', async () => {
-  useSettings.setState({ settings: { ...appSettings, new_chat_mode: 'full_auto', new_chat_plan_first: true } })
-  settings = { ...appSettings, new_chat_mode: 'full_auto', new_chat_plan_first: false }
+  useSettings.setState({ settings: { ...appSettings, new_chat_mode: 'full_auto', new_chat_plan_first: 'plan' } })
+  settings = { ...appSettings, new_chat_mode: 'full_auto', new_chat_plan_first: 'off' }
   render(<ChatPanel />)
   await write('do it')
   await waitFor(() => expect(posted).toHaveLength(1))
-  expect(made()).toEqual([{ project_id: 'p', permission_mode: 'full_auto', plan_first: true }])
+  expect(made()).toEqual([{ project_id: 'p', permission_mode: 'full_auto', plan_first: 'plan' }])
 })
 
 test('words written before the first chat go with it into its box when a level picked makes it', async () => {

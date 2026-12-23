@@ -83,9 +83,11 @@ You need not use the card: while the Orchestrator's question waits, **what you t
 send with Send now (Enter) answers it** - the question closes at once and the work goes on. The Orchestrator reads
 your words as your answer, also when they say something else ("forget it, do X instead"); the chat shows them under
 its question, not as a message too. Where it asked several, your words answer the one it asked first. A message an
-answer cannot carry stays a message, and the question stays open: one with files or pasted text (KOLONİ does not take
-a paste for your own word), a role picked for it, `/candidates` or `/evolve`, one in a **New topic** or another topic,
-one you sent on over the budget, one over 4,000 characters. **After this answer** queues your message as ever, and
+answer cannot carry stays a message, and the question stays open: one with files, a role picked for it, `/candidates`
+or `/evolve`, one in a **New topic** or another topic, one you sent on over the budget, one over 4,000 characters.
+Text you paste answers too (since 0.2.2), but is marked as pasted. A line that holds any of it never counts as your
+word for a push: type that on a line of its own. A role you switched off is not opened by its name in a paste; its
+name typed by you counts, on the same line as a paste too. **After this answer** queues your message as ever, and
 answers nothing.
 
 ### When an answer at work reads a report { #when-an-answer-at-work-reads-a-report }
@@ -197,7 +199,7 @@ Claude Code session does:
   reached and no credits to run on ("Reports wait: over Claude Code's plan: its limit is reached, as it last
   said."). Where the account has credits that carry its turns on (Codex says so), the woken answer runs on
   them as your own messages do. After a restart
-  nothing wakes by itself: the line over the message box says how many reports wait for your next message.
+  nothing wakes by itself but the end of [GitHub's checks it watches](../tools/built-in.md#waiting-for-githubs-checks): the line over the message box says how many reports wait for your next message.
   A card a woken answer was waiting on when KOLONİ closed is closed with it - nothing of it runs by itself: ask for it
   again in your next message.
 - <a id="a-cli-as-the-orchestrator"></a>**A CLI as the Orchestrator.** With Claude Code, Codex or Copilot as the Orchestrator, in any mode (one
@@ -411,8 +413,9 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   or for every project (added to Your preferences at once with **Undo** in the chat, or - with **New
   preferences from your words** at **Ask me first** - on the same card). See
   [Memory](../memory.md#who-writes-what).
-- **wait_for_ci** - an API model's, where `gh` is installed and the project's origin is on github.com:
-  after a push it waits for GitHub's checks of the pull request - "CI: green", "red" (with the end of
-  the failed jobs' logs), "still running" or "none" - at most 30 minutes, KOLONİ asking GitHub itself
-  every 30 seconds. A message you send meanwhile ends the wait: it answers you first. See
+- **watch_ci** - where `gh` is installed and the project's origin is on github.com: after a push KOLONİ watches
+  GitHub's checks of the pull request, or of the branch's commit, while the Orchestrator goes on or ends its
+  answer. When they end - "CI: green", "red" (with the end of the failed jobs' logs), "still running" after 3
+  hours, "none" or "not read" - the result wakes a new answer, as an agent's report does. The line "Watching
+  GitHub's checks of #12 · 8 of 49 done" has a **Stop**. See
   [Built-in tools](../tools/built-in.md#waiting-for-githubs-checks).

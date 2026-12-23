@@ -148,6 +148,7 @@ test('a new provider is created with the fields of its kind', async () => {
     default_model: '',
     executable: '',
     mode: 'native', // (0.2.1: a new Claude Code or Codex starts Native)
+    for_agents: true, // (0.2.2: a new CLI account is agents' too)
   })
 })
 

@@ -144,6 +144,8 @@ def test_a_new_file_still_shut_does_not_hold_back_the_others(
     assert NOT_OPENED.format(files="made.txt") in result_of(model, "s"), result_of(model, "s")
     said, stays = result_of(model, "t"), "it holds what the merge did not take (made.txt)"
     assert said.startswith("MERGED ") and stays in said, said
+    # (its last words: a cheap model left the file out of its own answer)
+    assert said.endswith(take_in_texts.TELL_SHUT.format(files="made.txt")), said
     assert line(project_dir) == "TWO-agent" and not (project_dir / "made.txt").exists()
     assert [(one["path"], one["state"]) for one in snap["merges"][0]["files"]] == [
         ("lines.txt", "applied"),

@@ -161,7 +161,7 @@ const APP_DEFAULTS = {
   // (slice 4: what a new chat starts with - as a new KOLONİ has it; `openFreshConversation` makes its chat after putting
   // them back)
   new_chat_mode: 'full_auto',
-  new_chat_plan_first: false,
+  new_chat_plan_first: 'off',
   new_chat_provider_id: null,
   new_chat_model_id: null,
 }

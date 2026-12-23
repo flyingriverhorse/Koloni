@@ -335,7 +335,10 @@ def at_start(root: Path) -> dict | None:
 
 # Why a push is refused where what it goes by is not what it was as the answer began (`refused`,
 # `project_moved`) - KOLONİ's words, which the record and the Orchestrator read.
-NOT_READ_AT_START = "what a push goes by was not read as the answer began"
+NOT_READ_AT_START = (
+    "what a push goes by was not read as the answer began, so none goes in this answer - ask "
+    "for it in a new message"
+)
 # (a branch made to track a remote's - `git switch -c <name> origin/main` - writes only its
 # upstream, no part of the digest since k-push-4: `OTHER_UPSTREAM` says that one)
 CONFIG_MOVED = "origin's address or git's config changed in this answer"

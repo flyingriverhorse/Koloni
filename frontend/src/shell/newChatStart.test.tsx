@@ -53,7 +53,7 @@ test('A new chat starts with: as a new KOLONİ has it - Full auto, no Plan first
   renderApp(vi.fn())
   // (0.2.1: Full auto and Full access - the level row is back)
   expect(within(group()).getByLabelText('Permission level')).toHaveDisplayValue('Full auto')
-  expect(within(group()).getByRole('checkbox', { name: /^Plan first/ })).not.toBeChecked()
+  expect(within(group()).getByRole('combobox', { name: 'Before the work starts' })).toHaveValue('off')
   expect(within(group()).getByLabelText('Model')).toHaveDisplayValue('Models page’s first (now: Local · small)')
   expect(within(group()).queryByRole('checkbox', { name: /^Orchestrator model: automatic/ })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
@@ -69,11 +69,11 @@ test('A new chat starts with: as a new KOLONİ has it - Full auto, no Plan first
 test('each of the two is sent when changed, the model as its provider and name; the Models page’s first sends both null', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave)
-  await userEvent.click(within(group()).getByRole('checkbox', { name: /^Plan first/ }))
+  await userEvent.selectOptions(within(group()).getByRole('combobox', { name: 'Before the work starts' }), 'Plan first')
   await userEvent.selectOptions(within(group()).getByLabelText('Model'), 'Second · big')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({
-    new_chat_plan_first: true,
+    new_chat_plan_first: 'plan',
     new_chat_provider_id: 'second',
     new_chat_model_id: 'big',
   })
@@ -96,7 +96,7 @@ test('a model that cannot be used now stays chosen and says so; a new chat start
 test('the section’s sentence says what a new chat starts with', () => {
   renderApp(vi.fn(), {
     new_chat_mode: 'full_auto',
-    new_chat_plan_first: true,
+    new_chat_plan_first: 'plan',
     new_chat_provider_id: 'second',
     new_chat_model_id: 'big',
   })
@@ -147,8 +147,11 @@ test('a model its provider does not run with stays chosen and says so', () => {
 })
 
 test('the sentence leaves out what a new chat does not start with', () => {
-  expect(newChatSaid({ mode: 'full_auto', planFirst: false, model: null })).toBe('A new chat starts at Full auto.')
-  expect(newChatSaid({ mode: 'full_auto', planFirst: false, model: 'Local · small' })).toBe(
+  expect(newChatSaid({ mode: 'full_auto', planFirst: 'off', model: null })).toBe('A new chat starts at Full auto.')
+  expect(newChatSaid({ mode: 'full_auto', planFirst: 'spec', model: null })).toBe(
+    'A new chat starts at Full auto, with a spec and a plan first.',
+  )
+  expect(newChatSaid({ mode: 'full_auto', planFirst: 'off', model: 'Local · small' })).toBe(
     'A new chat starts at Full auto, on Local · small.',
   )
 })

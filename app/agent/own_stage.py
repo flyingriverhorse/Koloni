@@ -24,6 +24,7 @@ from pathlib import Path
 
 from app import git
 from app.agent import own_lines, waiting
+from app.llm.told_changes import BESIDE
 from app.workspace import copies, is_secret, sha256_text
 
 MOST = 2**20  # (a write's text is kept up to 1 MiB: a bigger file is never built)
@@ -122,7 +123,7 @@ def watched(factory, cid: str, root: Path, path: str) -> bool:
     """Whether a write of `path` since HEAD is on record only as seen while a CLI worked: it can be
     the user's own save (`WHY_WATCHED`). Blocking: it reads git."""
     rows = _since(root, path, waiting.own_texts(factory, cid, path))[0]
-    return any(row[5] == "cli" for row in rows)
+    return any(row[5] in ("cli", BESIDE) for row in rows)
 
 
 def _whole_in(
@@ -483,7 +484,7 @@ def _write(row: tuple) -> tuple[str | None, str | None, str | None]:
     (None: not kept) and why it cannot be used where git does not hold it all (`WHY_*`)."""
     kind, before_sha, after_sha, before, after, origin = row[:6]
     # (a watched write can hold a save of the user's; `whose` may say "probably", this claims lines)
-    why = WHY_WATCHED if origin == "cli" else WHY_DELETED if kind == "delete" else None
+    why = WHY_WATCHED if origin in ("cli", BESIDE) else WHY_DELETED if kind == "delete" else None
     after = "" if kind == "delete" else after
     if sha256_text(before) != before_sha or kind != "delete" and sha256_text(after) != after_sha:
         return None, None, why or WHY_DIGESTS

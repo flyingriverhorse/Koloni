@@ -24,6 +24,8 @@ export const EVENT_TYPES = [
   'command.sync',
   // What an agent's CLI says of its context and plan while it works (89j): the latest, never stored.
   'agent.live',
+  // GitHub's checks KOLONİ watches for the chat (watch_ci): how far they are, and their end.
+  'ci_watch.updated',
   // What the conversation sends out without asking changed.
   'allowed_web.updated',
   'agent.created',

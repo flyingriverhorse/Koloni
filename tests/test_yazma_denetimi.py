@@ -65,12 +65,11 @@ def test_kolonis_own_runtime_inside_the_project_is_not_walked(tmp_path, monkeypa
     ]:
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_bytes(b"x")
-    assert sorted(standing(tmp_path)) == [".koloni/.gitignore", "other/runtime/.github/ci.yml"]
+    assert sorted(standing(tmp_path)) == ["other/runtime/.github/ci.yml"]
 
 
 def test_the_scratch_under_koloni_tmp_is_no_standing_file(tmp_path):
-    # K-koloni-klasor: what an agent puts in .koloni/tmp/ is not put back; .koloni's own is. The
-    # scratch is not walked at all: a standing name in it is a card only where a command or a
+    # K-koloni-klasor: the old scratch is not walked at all: a standing name in it is a card only where a command or a
     # file tool names it (the `standing` shortcut).
     for rel in [
         ".koloni/tmp/profile/Default/Cookies",
@@ -81,7 +80,7 @@ def test_the_scratch_under_koloni_tmp_is_no_standing_file(tmp_path):
     ]:
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_bytes(b"x")
-    assert sorted(standing(tmp_path)) == [".koloni/settings.json", "src/.koloni/tmp/.github/ci.yml"]
+    assert sorted(standing(tmp_path)) == ["src/.koloni/tmp/.github/ci.yml"]
 
 
 def test_the_folder_core_hookspath_names_is_watched_and_counts_as_hooks(tmp_path):

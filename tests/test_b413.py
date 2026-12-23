@@ -360,7 +360,7 @@ def test_an_unattended_turns_sub_agent_is_not_stopped_either(make_client, wait_r
     )
     pid, _ = backlog_setup(client, project_dir, "one")
     auto(client, pid, True)
-    assert worked(client, wait_run, pid, "one")["status"] == "review"
+    assert worked(client, wait_run, pid, "one")["status"] == "completed"
     cid, _run_id = first_run(client, pid)
     snap = client.get(f"/api/conversations/{cid}").json()
     assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")["error"]
@@ -562,7 +562,7 @@ def test_a_todo_task_that_keeps_changing_files_has_no_hour_its_clock_starts_agai
     )
     full_auto(client, pid)
     auto(client, pid, True)
-    assert worked(client, wait_run, pid, "one")["status"] == "review"
+    assert worked(client, wait_run, pid, "one")["status"] == "completed"
     stuck = [t for t in clock.set if t.delay == 30 * 60]
     # its 30 minutes start again at each file it changed; no hour holds it, only the ceiling
     assert len([t for t in stuck if t.cancelled]) >= 4
@@ -718,7 +718,7 @@ def test_a_slow_model_step_keeps_its_clock_from_ending_it(
     step_held.wait_partial()  # (a model step under way: its message is open)
     fire(client, lead_timers(clock, 30 * 60.0)[-1])
     step_held.release()
-    assert worked(client, wait_run, pid, "one")["status"] == "review"
+    assert worked(client, wait_run, pid, "one")["status"] == "completed"
 
 
 def test_a_todo_task_that_waits_for_the_user_is_spared_by_its_ceiling_too(
@@ -739,7 +739,7 @@ def test_a_todo_task_that_waits_for_the_user_is_spared_by_its_ceiling_too(
     assert snap["runs"][-1]["status"] == "waiting_approval"
     assert lead_timers(clock, 60.0)  # (looked at again a minute later)
     answer_question(client, cid)
-    assert worked(client, wait_run, pid, "one")["status"] == "review"
+    assert worked(client, wait_run, pid, "one")["status"] == "completed"
 
 
 def test_a_todo_task_that_waits_for_the_user_is_not_stuck(
@@ -761,7 +761,7 @@ def test_a_todo_task_that_waits_for_the_user_is_not_stuck(
     assert snap["runs"][-1]["status"] == "waiting_approval"
     assert lead_timers(clock, 30 * 60.0)  # (its clock starts again)
     answer_question(client, cid)
-    assert worked(client, wait_run, pid, "one")["status"] == "review"
+    assert worked(client, wait_run, pid, "one")["status"] == "completed"
 
 
 def test_the_ceiling_the_user_set_stops_a_turn_that_keeps_making_moves(
@@ -793,7 +793,6 @@ def test_the_ceiling_the_user_set_stops_a_turn_that_keeps_making_moves(
         "failed",
         "stopped after 2 hours, the longest a To-do task's turn works: what it did is kept",
     )
-    task_until(lambda: tasks(client, pid)["one"]["status"] == "todo")  # (its work kept, for you)
 
 
 def test_with_no_ceiling_a_todo_tasks_turn_has_none(
@@ -804,7 +803,7 @@ def test_with_no_ceiling_a_todo_tasks_turn_has_none(
     )
     assert client.put("/api/unattended", json={"turn_hours": None}).status_code == 200
     auto(client, pid, True)
-    assert worked(client, wait_run, pid, "one")["status"] == "review"
+    assert worked(client, wait_run, pid, "one")["status"] == "completed"
     assert not [t for t in clock.set if t.delay > 30 * 60]
 
 

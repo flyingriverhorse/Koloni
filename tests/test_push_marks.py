@@ -9,7 +9,7 @@ import json
 
 import pytest
 
-from app.agent.judge_mixin import PUSH_NO_SENTENCE
+from app.agent.judge_mixin import PUSH_NO_SENTENCE, gone_before
 from app.db.models import Message, Run, now
 from app.judge import push_ask
 from tests.fakes import Script
@@ -268,6 +268,27 @@ def test_gone_lists_only_what_ended_well_and_take_ins_push_and_pull_request_each
             "quote": "Open a PR.",
         },
     ], start
+
+
+OTHERS = [
+    {"branch": "feature/other"},
+    {"branch": "main", "main": True},
+    {"branch": BRANCH, "force": True},
+    {"branch": BRANCH, "remote": "fork"},
+    {"branch": BRANCH, "tag": "v1"},
+    {"branch": BRANCH, "pr": "main"},  # (a second pull request)
+]
+
+
+def test_a_pull_requests_question_leaves_out_its_own_branchs_plain_push_alone():
+    # (G180, live 23 Dec: "Push this branch, open a pull request ..." in one sentence - the push
+    # went, and shown as gone it made the judge refuse the pull request the sentence asks for)
+    went = [{"what": push_ask.named(one), "quote": "q"} for one in ({"branch": BRANCH}, *OTHERS)]
+    pr = {"branch": BRANCH, "to": BRANCH, "pr": "main"}
+    assert gone_before(pr, went) == went[1:]
+    # (a push asked about - after a pull request too - is shown all of it, as before)
+    assert gone_before({"branch": BRANCH, "to": BRANCH}, went) == went
+    assert len(went) == 7  # (the answer's own list is not touched: a later push is shown it)
 
 
 def test_a_push_that_sent_nothing_is_never_listed_as_gone(

@@ -6,6 +6,7 @@ page."""
 import asyncio
 import contextlib
 import os
+import re
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -56,6 +57,7 @@ from app.db.models import (
     project_of,
 )
 from app.db.settings_models import app_settings
+from app.db.turn_models import CiWatch
 from app.judge import injection, push_ask
 from app.levels import FULL_ACCESS, refuse_elevated
 from app.llm.kept_sessions import forget_session
@@ -80,6 +82,7 @@ from app.shapes.serialize import (
     attachment_out,
     board_post_out,
     channel_message_out,
+    ci_watch_out,
     command_out,
     conversation_out,
     discussion_out,
@@ -223,7 +226,7 @@ def _made(
 
 def _picked(session: Session, conversation: Conversation, body: NewChatIn, own: bool) -> None:
     """Apply what the page picked for a new chat; from elsewhere only Plan first on counts."""
-    if body.plan_first is not None and (own or body.plan_first):
+    if body.plan_first is not None and (own or body.plan_first == "plan"):
         conversation.plan_first = body.plan_first
     if not own:
         return
@@ -525,6 +528,14 @@ async def snapshot(
             )
         ],
         "warnings": injection.listed(session, conversation_id),
+        "ci_watches": [
+            ci_watch_out(one)
+            for one in session.scalars(
+                select(CiWatch)
+                .where(CiWatch.conversation_id == conversation_id, CiWatch.status == "watching")
+                .order_by(CiWatch.created_at)
+            )
+        ],
         "last_event_id": last_event_id,
         "older": older,
         "older_from": older_from,
@@ -701,7 +712,7 @@ def _delete_for_good(session: Session, ids: list[str]) -> None:
     """Delete the conversations and everything that hangs off them; a To-do task worked on in
     them is todo again, and what points at them by id alone is kept, pointing nowhere."""
     for task in session.scalars(select(BacklogTask).where(BacklogTask.conversation_id.in_(ids))):
-        if task.status == "doing" and task.away_run_id is None:
+        if task.status == "doing":
             task.status = "todo"
     runs = select(Run.id).where(Run.conversation_id.in_(ids))
     agents = select(Agent.id).where(Agent.run_id.in_(runs))
@@ -734,10 +745,10 @@ def _remove(session: Session, table, where) -> None:
 
 def _change_switches(request: Request, conversation: Conversation, body: ConversationPatch) -> None:
     """Apply Plan first and page scripts of a patch: Plan first needs the app's own page only to
-    turn it off, page scripts only to turn them on."""
+    leave it (off, or Spec and plan), page scripts only to turn them on."""
     if body.plan_first is not None:
-        if conversation.plan_first and not body.plan_first:
-            # Off, the next turns act unplanned: leave given, as a level raised is - the
+        if conversation.plan_first == "plan" and body.plan_first != "plan":
+            # Left, the next turns act unplanned: leave given, as a level raised is - the
             # user's from the app's own page, not an agent's command against its address.
             require_own_origin(request)
         conversation.plan_first = body.plan_first
@@ -930,7 +941,7 @@ def requeued(
     where the chat plans first, with what it asked of a spoken answer (`spoken`, by word), the
     user's own as the turn was (a word is sent now only from their own page). Not committed."""
     conversation = session.get_one(Conversation, turn.conversation_id)
-    plans = conversation.plan_first and project_of(session, conversation) is not None
+    plans = conversation.plan_first == "plan" and project_of(session, conversation) is not None
     runs = []
     for word, asked in zip(words, spoken, strict=True):
         run = Run(
@@ -1090,7 +1101,7 @@ def _users_turn(
         # approved plan never plan first - nor a plain chat, with no project to plan in, nor
         # `/evolve` (its candidates are measured); `/candidates` with Plan first on plans too,
         # its candidates each writing a plan (`chat_candidates`).
-        plan_turn=conversation.plan_first
+        plan_turn=conversation.plan_first == "plan"
         and project is not None
         and (body.candidates is None or _plans(conversation, body)),
     )
@@ -1102,6 +1113,11 @@ def _users_turn(
     return run, message, None, why
 
 
+# How the page begins a message to a role the user picked (`Composer.tsx`'s `sentOf`): its own
+# words, marked as pasted from the first character - a job for a sub-agent, no question's answer.
+FOR_A_ROLE = re.compile(r"Ask a sub-agent in the .+ role to do this:")
+
+
 async def _as_answer(
     request: Request, session: Session, conversation: Conversation, body: MessageIn
 ) -> Run | None:
@@ -1109,16 +1125,21 @@ async def _as_answer(
     answered, as its card's answer does; None where they go as a message: sent for after this
     answer, no question waits in that topic, it closed meanwhile, or the message carries what an
     answer has no place for - files, a wish, a new topic, the user's word to go on over the budget,
-    more than a card takes (`ANSWER_MOST`). And only words the page marked as all typed (`pasted`
-    []): an answer may ask for a push, and what is pasted, not marked (KOLONİ's own text of a
-    decision's Change) or put around their words by the page (`typed`) may not (`push_ask`).
-    Whether they answer it is the Orchestrator's to read, never read here."""
+    more than a card takes (`ANSWER_MOST`). What they pasted answers too, marked so on record
+    (`Question.pasted`): an answer may ask for a push, and what is pasted may not (`push_ask`). Not
+    words the page did not mark (KOLONİ's own text of a decision's Change), or put its own around
+    (`typed`; a role picked: `FOR_A_ROLE`). Whether they answer it is the Orchestrator's to read,
+    never read here."""
     content = body.content.strip()
     if not body.now or not content or len(content) > ANSWER_MOST:
         return None
     if body.attachments or body.candidates or body.new_topic or body.over_budget:
         return None
-    if body.typed is not None or body.pasted != []:
+    pasted = _pasted(body)
+    if body.typed is not None or pasted is None:
+        return None
+    role = FOR_A_ROLE.match(content)
+    if role and pasted and pasted[0][0] == 0 and pasted[0][1] >= role.end():
         return None
     topic_id = body.topic_id
     if topic_id is None and (last := topics.latest_of_user(session, conversation.id)):
@@ -1127,7 +1148,7 @@ async def _as_answer(
     asked = runner.question_here(conversation.id, topic_id) if topic_id else None
     if asked is None:
         return None
-    taken = await runner.take_answer(asked, content)
+    taken = await runner.take_answer(asked, content, pasted)
     session.rollback()  # (nothing written yet: what was read before the wait is read again)
     if taken:
         return session.get_one(Run, session.get_one(Question, asked).run_id)
@@ -1172,7 +1193,9 @@ def _plans(conversation: Conversation, body: MessageIn) -> bool:
     """Whether the wish's candidates write plans (Plan first on, `/candidates`): its turn plans
     (`candidates_plans`)."""
     return bool(
-        body.candidates and conversation.plan_first and body.candidates.kind == "candidates"
+        body.candidates
+        and conversation.plan_first == "plan"
+        and body.candidates.kind == "candidates"
     )
 
 
@@ -1206,8 +1229,8 @@ async def post_message(
     above the level the box showed (`shown_level`), or where KOLONİ is over its monthly budget
     or the Lead's provider over its limit, unless `over_budget` is set (which needs the app's
     own page). With `now` (the app's own page only) it goes into the turn at work where one
-    takes it - or, while the Orchestrator's own question waits in that topic, words typed (`pasted`
-    []) answer it (`_as_answer`: no message of its own, `message` is null)."""
+    takes it - or, while the Orchestrator's own question waits in that topic, answers it, what was
+    pasted marked so (`_as_answer`: no message of its own, `message` is null)."""
     conversation = _conversation(session, conversation_id)
     require_own_page_message(request)
     refuse_above_shown(conversation, body.shown_level)  # (before anything is written or marked)

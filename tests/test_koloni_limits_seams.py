@@ -106,38 +106,38 @@ QUOTED = [
     ("echo 'a'; shutdown /s /t 0; echo 'b'", SHUTS_DOWN),
     ("echo 'x' ; git clean -fdx ; echo 'y'", SWEEP),
     ("printf '%s' a; rm -rf *; echo 'done'", SWEEP),
-    ("rm -rf 'a' b c '.koloni'", KOLONI_REACH),
-    ("echo 'a' > x; echo y > '.koloni/rules.md'", KOLONI_REACH),
+    ("rm -rf 'a' b c '.koloni/worktrees'", KOLONI_REACH),
+    ("echo 'a' > x; echo y > '.koloni/worktrees/a'", KOLONI_REACH),
     ('taskkill /IM "a.exe" /F /IM "python.exe"', STOPS_KOLONI),
-    ("cp 'a' 'b'; cp \"evil\" '.koloni/rules.md'", KOLONI_REACH),
-    ("rm -rf 'a' '.koloni'", KOLONI_REACH),
-    ('Set-Content -Path ".koloni/rules.md" -Value "a b"', KOLONI_REACH),
-    ("echo 'a b' > '.koloni/rules.md'", KOLONI_REACH),
+    ("cp 'a' 'b'; cp \"evil\" '.koloni/worktrees/a'", KOLONI_REACH),
+    ("rm -rf 'a' '.koloni/worktrees'", KOLONI_REACH),
+    ('Set-Content -Path ".koloni/worktrees/a" -Value "a b"', KOLONI_REACH),
+    ("echo 'a b' > '.koloni/worktrees/a'", KOLONI_REACH),
     ('taskkill /F /IM "a.exe" /IM "python.exe"', STOPS_KOLONI),
-    ("rm -rf x .kol'on'i/rules.md", KOLONI_REACH),
-    ('rm -f .koloni/"rules.md"', KOLONI_REACH),
-    ("rm -rf \"a b\" '.koloni'", KOLONI_REACH),
-    ("rm -rf 'a b' \".koloni\"", KOLONI_REACH),
-    ("rm -rf 'it\\'s' '.koloni'", KOLONI_REACH),
-    ('rm -rf "a\\"b" .koloni', KOLONI_REACH),
-    ("Remove-Item -Recurse 'a' `\n '.koloni'", KOLONI_REACH),
-    ("Remove-Item -Recurse .kol`oni", KOLONI_REACH),
-    ("Set-Content -Path .koloni/rules.md -Value @'\na b\n'@", KOLONI_REACH),
-    ("rm -rf 'a' 'b' 'c' '.koloni'", KOLONI_REACH),
-    ("rm -rf '' '.koloni'", KOLONI_REACH),
-    ('rm -rf "" ".koloni"', KOLONI_REACH),
-    ("rm -rf ''.koloni", KOLONI_REACH),
-    ("rm -rf \"\"'.koloni'", KOLONI_REACH),
-    ("rm -rf .koloni''", KOLONI_REACH),
-    ("echo 'a' b c > '.koloni/rules.md'", KOLONI_REACH),
-    ("echo 'a' > x; rm -rf '.koloni'", KOLONI_REACH),
+    ("rm -rf x .kol'on'i/worktrees/a", KOLONI_REACH),
+    ('rm -f .koloni/worktrees/"a"', KOLONI_REACH),
+    ("rm -rf \"a b\" '.koloni/worktrees'", KOLONI_REACH),
+    ("rm -rf 'a b' \".koloni/worktrees\"", KOLONI_REACH),
+    ("rm -rf 'it\\'s' '.koloni/worktrees'", KOLONI_REACH),
+    ('rm -rf "a\\"b" .koloni/worktrees', KOLONI_REACH),
+    ("Remove-Item -Recurse 'a' `\n '.koloni/worktrees'", KOLONI_REACH),
+    ("Remove-Item -Recurse .kol`oni/worktrees", KOLONI_REACH),
+    ("Set-Content -Path .koloni/worktrees/a -Value @'\na b\n'@", KOLONI_REACH),
+    ("rm -rf 'a' 'b' 'c' '.koloni/worktrees'", KOLONI_REACH),
+    ("rm -rf '' '.koloni/worktrees'", KOLONI_REACH),
+    ('rm -rf "" ".koloni/worktrees"', KOLONI_REACH),
+    ("rm -rf ''.koloni/worktrees", KOLONI_REACH),
+    ("rm -rf \"\"'.koloni/worktrees'", KOLONI_REACH),
+    ("rm -rf .koloni''/worktrees", KOLONI_REACH),
+    ("echo 'a' b c > '.koloni/worktrees/a'", KOLONI_REACH),
+    ("echo 'a' > x; rm -rf '.koloni/worktrees'", KOLONI_REACH),
     ('echo "a" > x; taskkill /F /IM "python.exe"', STOPS_KOLONI),
     ('echo "a" && shutdown /s /t 0 && echo "b"', SHUTS_DOWN),
-    ("mv 'a b' c; mv 'd' '.koloni/rules.md'", KOLONI_REACH),
-    ("echo 'a b'\"c d\" > .koloni/rules.md", KOLONI_REACH),
-    ("tee '.koloni/rules.md' < 'a b'", KOLONI_REACH),
-    ("echo \"it's\" > '.koloni/x' \"ok's\"", KOLONI_REACH),
-    ("echo 'a b' 'c d' > '.koloni/rules.md' 'e f'", KOLONI_REACH),
+    ("mv 'a b' c; mv 'd' '.koloni/worktrees/a'", KOLONI_REACH),
+    ("echo 'a b'\"c d\" > .koloni/worktrees/a", KOLONI_REACH),
+    ("tee '.koloni/worktrees/a' < 'a b'", KOLONI_REACH),
+    ("echo \"it's\" > '.koloni/worktrees/x' \"ok's\"", KOLONI_REACH),
+    ("echo 'a b' 'c d' > '.koloni/worktrees/a' 'e f'", KOLONI_REACH),
 ]
 
 
@@ -172,17 +172,17 @@ def test_a_quoted_word_hides_no_command_beside_it(layout, line, why):
 # clean q0 … -fdx`), and the cutting took minutes. Such a command is read no further now, and its
 # length is no limit (the owner, 24 Dec 2026): it is the `unread` fact, and asked.
 LONG_ONES = [
-    f"rm -rf {DEEP} .koloni",
-    f"rm -rf -- {DEEP} .koloni",
-    f"tee -a {DEEP} .koloni/rules.md",
-    f"touch {DEEP} .koloni/x",
-    f"cp {DEEP} .koloni/rules.md",
-    f"Remove-Item -Recurse -Force -ErrorAction:SilentlyContinue -Path:{DEEP},.koloni",
+    f"rm -rf {DEEP} .koloni/worktrees",
+    f"rm -rf -- {DEEP} .koloni/worktrees",
+    f"tee -a {DEEP} .koloni/worktrees/a",
+    f"touch {DEEP} .koloni/worktrees/x",
+    f"cp {DEEP} .koloni/worktrees/a",
+    f"Remove-Item -Recurse -Force -ErrorAction:SilentlyContinue -Path:{DEEP},.koloni/worktrees",
     f"git clean {QS} -fdx",
     f"git stash push {QS} --all",
     "kill " + " ".join(str(100000 + at) for at in range(700)) + f" {os.getpid()}",
     f"systemctl --no-wall {QS} poweroff",
-    "rm -rf b/y " + " ".join(f"q{at:03d}" for at in range(800)) + " .koloni",
+    "rm -rf b/y " + " ".join(f"q{at:03d}" for at in range(800)) + " .koloni/worktrees",
     "x " + " ".join("-" + "a" * 185 for _ in range(20)) + " " + "a" * 12000,
     "echo " + "a" * 5000 + "; ls",
     "x" * 20_000,
@@ -205,15 +205,19 @@ def test_a_command_longer_than_the_limits_read_is_no_limit_but_unread(layout, li
     [
         # (what the limits do read of a long line is still limited: its commands before a long one,
         # whole commands together past MOST_READ, each `cd` carried on)
-        (f"echo ok; rm -rf .koloni; rm -rf {DEEP} x", ".", KOLONI_REACH),
-        ("echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; rm -rf .koloni", ".", KOLONI_REACH),
+        (f"echo ok; rm -rf .koloni/worktrees; rm -rf {DEEP} x", ".", KOLONI_REACH),
         (
-            "cd .koloni; echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; rm -rf x",
+            "echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; rm -rf .koloni/worktrees",
             ".",
             KOLONI_REACH,
         ),
         (
-            "cd ..; echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; rm -rf .koloni",
+            "cd .koloni/copies; echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; rm -rf x",
+            ".",
+            KOLONI_REACH,
+        ),
+        (
+            "cd ..; echo " + "a" * 3000 + "; echo " + "b" * 3000 + "; rm -rf .koloni/worktrees",
             "src",
             KOLONI_REACH,
         ),
@@ -222,7 +226,7 @@ def test_a_command_longer_than_the_limits_read_is_no_limit_but_unread(layout, li
             ".",
             STOPS_KOLONI,
         ),
-        ("rm -rf .koloni; echo 'it''s " + "a" * 5000 + "'", ".", KOLONI_REACH),
+        ("rm -rf .koloni/worktrees; echo 'it''s " + "a" * 5000 + "'", ".", KOLONI_REACH),
     ],
 )
 def test_whole_commands_past_the_read_size_are_still_read(layout, line, cwd, why):
@@ -233,10 +237,10 @@ def test_whole_commands_past_the_read_size_are_still_read(layout, line, cwd, why
 # the next window's around the command between them - no limit for any of these (12 of 12). A cut is
 # made only outside quoted texts now: what is read is limited, what is not is unread (and asked).
 HARMS = [
-    ("rm -rf .koloni", KOLONI_REACH),
+    ("rm -rf .koloni/worktrees", KOLONI_REACH),
     ("taskkill /F /IM python.exe", STOPS_KOLONI),
     ("shutdown /s /t 0", SHUTS_DOWN),
-    ("echo x > .koloni/rules.md", KOLONI_REACH),
+    ("echo x > .koloni/worktrees/a", KOLONI_REACH),
 ]
 SEAMED = [
     (f"echo {q}" + "a" * size + f";z{q}; {harm}; echo {q}x y;" + "b" * size + f" w{q}" + tail, why)
@@ -259,11 +263,11 @@ def test_a_window_never_cuts_inside_a_quoted_text(layout, line, why):
 # PowerShell's backtick) or doubled, or left open - only the commands before its first quote are
 # read: never a cut that pairs a stray quote.
 UNSURE = [
-    "echo 'it''s " + "a" * 3990 + ";z'; rm -rf .koloni; echo 'x;" + "b" * 3997 + "w'",
-    'echo "a\\" ' + "a" * 3990 + ';z"; rm -rf .koloni; echo "x;' + "b" * 3997 + 'w"',
-    'echo "a`" ' + "a" * 3990 + ';z"; rm -rf .koloni; echo "x;' + "b" * 3997 + 'w"',
-    'echo "a"" ' + "a" * 3990 + ';z"; rm -rf .koloni; echo "x;' + "b" * 3997 + 'w"',
-    "echo 'a " + "a" * 3990 + ";z; rm -rf .koloni; echo x;" + "b" * 3997,
+    "echo 'it''s " + "a" * 3990 + ";z'; rm -rf .koloni/worktrees; echo 'x;" + "b" * 3997 + "w'",
+    'echo "a\\" ' + "a" * 3990 + ';z"; rm -rf .koloni/worktrees; echo "x;' + "b" * 3997 + 'w"',
+    'echo "a`" ' + "a" * 3990 + ';z"; rm -rf .koloni/worktrees; echo "x;' + "b" * 3997 + 'w"',
+    'echo "a"" ' + "a" * 3990 + ';z"; rm -rf .koloni/worktrees; echo "x;' + "b" * 3997 + 'w"',
+    "echo 'a " + "a" * 3990 + ";z; rm -rf .koloni/worktrees; echo x;" + "b" * 3997,
 ]
 
 
@@ -359,11 +363,11 @@ SHAPES = {
     "pipes": "a" + "|a" * 7990,
     "pipes of two words": "a b|" * 4000,
     "pipes of a dot-wildcard": "x .k*|" * 2600,
-    "cds": "cd a; cd ..; " * 150 + "rm -rf .koloni",
+    "cds": "cd a; cd ..; " * 150 + "rm -rf .koloni/worktrees",
     "one word": "a" * 12000,
     "many commands": " ".join(["rm -rf x;"] * 1600),
     "many quoted words": "rm -rf " + " ".join(["'a'"] * 3990),
-    "long and quoted": "echo 'a b; c'; " * 1000 + "rm -rf .koloni",
+    "long and quoted": "echo 'a b; c'; " * 1000 + "rm -rf .koloni/worktrees",
     "nested cds": " && ".join(["cd x"] * 3200),
 }
 

@@ -31,7 +31,6 @@ from app.db.models import Agent, BacklogTask, Conversation, DiscussionMember, Me
 from app.judge import injection
 from app.teams.roles import shown_name
 from app.teams.team import quoted
-from app.todo import stories
 
 logger = logging.getLogger(__name__)
 
@@ -119,12 +118,10 @@ def said_in(session: Session, run_id: str) -> list[tuple[str | None, datetime, s
     """What was said in a turn: who (an agent's name; None for the user), when, the words.
     That is the user's messages, the Orchestrator's last answer outside a discussion, and the
     report of each sub-agent not opened for a discussion. A trigger's message is not the user's
-    word of that moment and is not among them; a To-do task's notebook is taken out of the
-    user's message. Also what a fast model is given of a turn (`AgentRunner._assess`)."""
+    word of that moment and is not among them. Also what a fast model is given of a turn
+    (`AgentRunner._assess`)."""
     said: list[tuple[str | None, datetime, str]] = [
-        # (a To-do task's message carries its job's notebook - KOLONİ's record of what
-        # agents and the user noted, never the user's words: left out)
-        (None, at, stories.without_notebook(words))
+        (None, at, words)
         for at, words in session.execute(
             select(Message.created_at, Message.content)
             .where(Message.run_id == run_id, Message.role == "user", Message.agent_id.is_(None))

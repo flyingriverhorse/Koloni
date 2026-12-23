@@ -255,15 +255,12 @@ def earlier_topics(session: Session, run: Run) -> list[Topic]:
     return [found[topic_id] for topic_id in others if topic_id in found]
 
 
-def titles_line(titles: list[tuple[str, str | None]], quoted: Callable[[str], str]) -> str:
-    """The one line a lead is told about the other topics, each (name, how it stands or None:
-    `stories.titled`); "" when there are none."""
+def titles_line(session: Session, run: Run, quoted: Callable[[str], str]) -> str:
+    """The one line a lead is told about the other topics (`earlier_topics`); "" when none."""
+    titles = [topic.title for topic in earlier_topics(session, run)]
     if not titles:
         return ""
-    shown = [
-        quoted(one_line(title)) + (f" ({how})" if how else "")
-        for title, how in titles[-TITLES_SHOWN:]
-    ]
+    shown = [quoted(one_line(title)) for title in titles[-TITLES_SHOWN:]]
     older = len(titles) - len(shown)
     listed = ", ".join(shown) + (f" (and {older} older)" if older else "")
     return EARLIER_TOPICS.format(titles=listed)
