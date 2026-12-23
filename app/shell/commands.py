@@ -2610,10 +2610,11 @@ def copy_reason(
     )
 
 
-# A view of some lines of a file, in the words agents write it: no look by its program's name.
+# A view of some lines of a file, in the words agents write it: no look by its program's name. None
+# with an option after them (`sed -n 1,5p a -i` writes).
 _SOME_LINES = re.compile(
     r"""(?i)(?:^|(?<=[;&|\s]))(?:sed\s+-n\s+(['"]?)\d+(?:,(?:\d+|\$))?p\1|nl(?:\s+-ba)?"""
-    r"""|select-object(?:\s+-(?:first|last|skip)\s+\d+)+)(?=\s|$)"""
+    r"""|select-object(?:\s+-(?:first|last|skip)\s+\d+)+)(?=\s|$)(?![^|;&\n]*\W-)"""
 )
 
 

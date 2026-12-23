@@ -46,6 +46,7 @@ from app.shell.commands import (
     _data_bodies,
     _filters,
     _looks_only,
+    _words,
     harms,
     may_be_shut,
     only_reads,
@@ -705,6 +706,8 @@ _CODE_SHUT = re.compile(rf"(?i)[\"'\\/]{_SHUT_NAMES}")
 _WRITTEN = re.compile(
     r"(?is)@'\r?\n.*?\n'@(?=\s*\|\s*(?:set-content|add-content|out-file|sc|ac)\b)"
 )
+# What keeps a here-document as text: a file, a message. Not `git apply`: it writes.
+_KEEPS_TEXT = re.compile(r"\s*(?:cat|tee|gh|git\s+(?:commit|tag|notes))\s")
 # What only says its words: a path among them is text, but what stands after a redirection.
 _SAYS = re.compile(r"(?i)^\s*(?:echo|printf|write-output|write-host)\s[^>]*")
 
@@ -715,12 +718,13 @@ _NOWHERE = Path(os.path.abspath(os.sep), "no-folder")
 
 def _done(line: str) -> str:
     """A line for the looks at `.koloni`, without the text it only writes: a here-document's body
-    handed to what reads it as data, unless it runs something in it, a here-string written to a
+    handed to what keeps it as text, unless it runs something in it, a here-string written to a
     file. shortcut: a script written so and run by the same line is not seen, as in two."""
     bodies = [
         (start, end)
         for start, end, quoted in _data_bodies(line)
-        if quoted or not _RUNS_IN.search(line[start:end])
+        if (quoted or not _RUNS_IN.search(line[start:end]))
+        and _KEEPS_TEXT.match(line, line.rfind("\n", 0, start - 1) + 1)
     ]
     return _blanked(line, [*bodies, *(found.span() for found in _WRITTEN.finditer(line))])
 
@@ -739,7 +743,8 @@ def _koloni_words(
         for part, word, spelt, landed in _places(read, root, own, really):
             if not spelt or landed is None or (part, word, landed) in seen or _CD.match(part):
                 continue
-            said = _SAYS.match(part) if says else None
+            runs = _RUNS_IN.search(part) or "(" in QUOTED.sub("", part)  # (`echo $(rm -rf x)`)
+            said = _SAYS.match(part) if says and not runs else None
             if said and word not in part[said.end() :]:
                 continue
             seen.add((part, word, landed))
@@ -783,7 +788,8 @@ _TAKES = re.compile(
     r"|git\s+add\s(?:.*\s)?(?:-\w*f\w*|--force))(?:\.exe)?(?=\s|$)|junction|symboliclink"
 )
 _COPIES = re.compile(r"(?i)^\s*(?:cp|copy|copy-item|cpi|mv|move|move-item|mi|scp)(?:\.exe)?\s")
-_INTO = re.compile(r"(?i)\s(?:-t|--target-directory|-des\w*)(?:[\s=]|$)")
+# (where it goes said apart: `cp -rt x .koloni`, `-Destination:x`, `x -Path .koloni`)
+_INTO = re.compile(r"(?i)\s(?:-\w*t|--target|-(?:literal)?path)")
 # What an archive or a copy is told to leave out.
 _LEFT_OUT = re.compile(r"(?i)\s(?:--exclude(?:-\w+)?|-exclude|/xd)[\s=:]+\S+|\s-x\s+[^\s-]\S*\s*$")
 
@@ -847,7 +853,8 @@ def taken_whole(part: str, word: str, landed: str, root: Path, piped: bool = Fal
         return bool(re.search(rf"(?i)(?:^|[\s({{])(?:{_DELETES})\s", part))
     if _looks_only(part):
         return piped
-    into = part.rstrip().endswith(word) and not _INTO.search(part)
+    last = (_words(part.strip()) or [""])[-1].strip("'\"")
+    into = last == word.strip("'\"") and not _INTO.search(part)  # (`mv .koloni ../.koloni` is none)
     if _COPIES.search(part) and into and len(part.split()) > 2 and after == [[]]:
         return False
     # (`cp .koloni/*/x`: files, no `-r`)
