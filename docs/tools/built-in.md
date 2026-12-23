@@ -38,8 +38,8 @@ go to Full auto's judge where they leave the ordinary ([file steps](../use/permi
 | **Read attached files** | "Reads the text of files you attach to a message: code, PDF, Word" |
 | **Read earlier output again** | "Reads the whole output of an earlier command or tool in this chat that was cut short" |
 | **Diagram pictures** | "Draws a draw.io diagram of the project as a PNG or SVG picture beside it" |
-| **Use this computer** (Windows, 0.2.2) | "Every tool of this group: agents see and use the programs open here; off, none is given to any agent" ([Your computer](computer.md)) |
-| **Light at the screen's edges** (Windows, 0.2.2) | "Shows while an agent uses the computer; the bar at the top with Stop always does" |
+| **Use this computer** (Windows; a Mac: Experimental; 0.2.2) | "Every tool of this group: agents see and use the programs open here; off, none is given to any agent" ([Your computer](computer.md)) |
+| **Light at the screen's edges** (Windows, Mac, 0.2.2) | "Shows while an agent uses the computer; the bar at the top with Stop always does" |
 
 A tool switched off here is given to no agent, whatever its role says. Claude Code's, Codex's and agy's own
 web tools switch off with **Search the web** and **Web requests**. GitHub Copilot CLI run **Native** has
@@ -50,7 +50,7 @@ run: web access is off on the Tools page …" ([What never runs](../use/permissi
 Codex run **Native** at Full auto: it is only told, and on Windows its commands reach the internet with
 its older sandbox, not in Windows' own ([its own check](../use/permissions.md#codexs-own-check)).
 
-Every CLI run **Native** (Claude Code, Codex, Copilot, agy) is given KOLONİ's browser, its [computer tools](computer.md) on Windows, **Diagram pictures** and `show`
+Every CLI run **Native** (Claude Code, Codex, Copilot, agy) is given KOLONİ's browser, its [computer tools](computer.md) on Windows and a Mac, **Diagram pictures** and `show`
 beside its own tools, by the same rules as any agent: only where its role has them and they are on (`show`: every agent
 of a chat with a folder). A screenshot comes back to it as a picture in the tool's answer. At Full auto a browser step
 KOLONİ asks about (a site marked **Ask first**, a form, a sign-in) goes to KOLONİ's judge, not to the CLI's own check. A
@@ -71,7 +71,7 @@ a [Full access](../use/permissions.md#full-access) chat none looks.
 | **Commands** | Run commands (no card since 0.2.1: Full auto's judge looks at the risky ones) |
 | **Web** | Search the web · Web requests (judged: only one that sends data) · Read pages |
 | **Browser** | Open a page (judged: a site marked Ask first; a form, sign-in or payment step too) · Screenshots (saved in the project too where the agent names a `.png` path) · Click · Type · Press keys · Scroll · Read the page · Console |
-| **Computer** (Windows only, 0.2.2) | Open windows · Look at a window · Read a window · Press · Write · Press keys · Scroll · Move windows · Open a program (each in a program of yours judged as [Your computer](computer.md#what-an-agent-may-do) says) |
+| **Computer** (Windows, and a Mac as Experimental, 0.2.2) | Open windows · Look at a window · Read a window · Press · Write · Press keys · Scroll · Move windows · Open a program (each in a program of yours judged as [Your computer](computer.md#what-an-agent-may-do) says) |
 | **Team** | Notify you · Open sub-agents · New roles (made at once since 0.2.1) · New skills (judged; its scripts judged each run until you let them run unasked) · Ask questions (the Orchestrator's come to you, an agent's go to the Orchestrator) · Message agents · Discussions · Leave notes · Read notes |
 | **To-do** | Read the To-do list · Add tasks · Change tasks |
 | **Memory** | Remember · Recall |

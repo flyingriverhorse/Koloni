@@ -701,7 +701,7 @@ Nothing stricter holds these either, you there or not - read from the code, not 
 
 Agents' use of [your computer](../tools/computer.md) (0.2.2):
 
-- Windows only. On a Mac and on Linux no agent is offered these tools.
+- Windows, and a Mac as Experimental. On Linux no agent is offered these tools.
 - Whether a program was opened by the chat is read from which process started it. A program whose starter ended first, a
   Store app, or one that hands its window to a copy you had open counts as yours: the judge is asked.
 - A terminal inside another program (an editor's) is not known for one, so what is written there is not held to the
@@ -712,6 +712,21 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
 - A program that runs as administrator cannot be used, nor can a locked screen.
 - Before Windows 10 version 2004 the light and the bar are in the pictures agents take.
 - Every step that is judged is one more call of the judge's model.
+
+On a Mac, beside these:
+
+- Never used on a Mac at a desk: a real window is tried on GitHub's Mac machine alone, by a test.
+- Nothing goes that macOS does not allow: see [the two permissions](../tools/computer.md#mac). They are given to the
+  program KOLONİ was started from, so to everything else run in it too.
+- Windows on another desktop (Space), and a program in full screen, are not listed. A program opened while you are in
+  full screen opens on another desktop.
+- A program opened with `open` in a command is started by macOS, not by the command: it counts as yours, and the judge is
+  asked. One opened with **Open a program** counts as the chat's, unless it was open already.
+- Two windows of one program that lie exactly over each other cannot always be told apart: neither is used then.
+- Of a program's menus the first level is listed, without the Apple menu; a terminal's are not listed at all.
+- The page of saved passwords in Safari's and System Settings' windows is known by its title in English and Turkish alone.
+- In a picture of the whole screen, what lies over a window no agent looks at is black too.
+- Without Accessibility, closing a window asks its whole program to quit; one with more windows, and any browser, is left.
 
 ## Systems
 
