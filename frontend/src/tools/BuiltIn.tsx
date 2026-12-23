@@ -1,7 +1,7 @@
 import { type CSSProperties, useState } from 'react'
 import { errorText } from '../api/client'
 import type { BuiltinTool } from '../api/types'
-import { ROLE_TOOLS, TOOL_GROUPS } from '../agents/roleTools'
+import { ROLE_TOOLS, groupsHere } from '../agents/roleTools'
 import { Cell } from '../shell/Cell'
 import { builtinRuns, runsCell } from './cells'
 
@@ -27,10 +27,23 @@ const BUILT_IN: Record<string, { label: string; line: string }> = {
     label: tileOf('diagram_image'),
     line: 'Draws a draw.io diagram of the project as a PNG or SVG picture beside it',
   },
+  computer: {
+    label: 'Use this computer',
+    line: 'Every tool of this group: agents see and use the programs open here; off, none is given to any agent',
+  },
+  computer_light: {
+    label: 'Light at the screen’s edges',
+    line: 'Shows while an agent uses the computer; the bar at the top with Stop always does',
+  },
 }
 
 /** Where a switchable tool no role's tile lists goes: with the tools it reads after. */
-const GROUP_OF: Record<string, string> = { read_attachment: 'Files', recall_output: 'Commands' }
+const GROUP_OF: Record<string, string> = {
+  read_attachment: 'Files',
+  recall_output: 'Commands',
+  computer: 'Computer',
+  computer_light: 'Computer',
+}
 
 /** A row of the tab: a role's tile, or a switchable tool no tile lists. */
 interface Row {
@@ -52,7 +65,9 @@ function groupsOf(tools: BuiltinTool[]): [string, Row[]][] {
         line: BUILT_IN[tool.name]?.line ?? '',
       })),
   ]
-  return [...TOOL_GROUPS, 'Other'].map(group => [group, rows(group)] as [string, Row[]]).filter(([, of]) => of.length)
+  return [...groupsHere(tools), 'Other']
+    .map(group => [group, rows(group)] as [string, Row[]])
+    .filter(([, of]) => of.length)
 }
 
 /**

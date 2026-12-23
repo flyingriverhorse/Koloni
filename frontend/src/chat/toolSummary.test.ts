@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { ToolCall } from '../api/types'
 import { toolCall } from '../test-fixtures'
-import { toolName, toolSummary } from './toolSummary'
+import { shotOf, toolName, toolSummary } from './toolSummary'
 
 const tc = (name: string, args: string) => toolCall('1', 'r', name, 'succeeded', args)
 
@@ -133,4 +133,29 @@ test('a test run of KOLONİ’s made aside says it runs in a temporary copy, nev
   const ran = { name: 'run_command', arguments: JSON.stringify({ command: 'pytest -q' }) }
   expect(toolSummary({ ...ran, provider_call_id: 'koloni_proof_aside_1a2b' })).toBe('run_command · in a temporary copy')
   expect(toolSummary({ ...ran, provider_call_id: 'koloni_proof_1a2b' })).toBe('run_command')
+})
+
+test('a step with the computer is in words, with the program it was in once it is done (0.2.2)', () => {
+  const done = (name: string, args: string, result: string) => toolSummary({ ...tc(name, args), result })
+  expect(done('computer_look', '{"window":7}', 'notes.exe, 800×600: it is shown to you')).toBe(
+    'looked at a window of notes.exe',
+  )
+  expect(done('computer_press', '{"window":7,"element":4}', 'notes.exe: pressed element 4')).toBe(
+    'pressed element 4 in notes.exe',
+  )
+  expect(toolSummary({ ...tc('computer_press', '{"window":7,"x":5,"y":6}'), status: 'denied' })).toBe('pressed at 5, 6')
+  expect(done('computer_keys', '{"window":7,"keys":"ctrl+s"}', 'notes.exe: pressed ctrl+s')).toBe(
+    'pressed ctrl+s in notes.exe',
+  )
+  // (a window's own words are never taken for the program)
+  expect(done('computer_read', '{"window":7}', 'bank.exe: x')).toBe('read a window')
+  expect(done('computer_open', '{"program":"notepad"}', 'opened notepad')).toBe('opened the program notepad')
+})
+
+test('a picture of a window is shown under its step, from its own call’s folder alone', () => {
+  const copy = '.koloni/images/lead-1/screen.png'
+  const looked = { ...tc('computer_look', '{}'), id: '1', agent_id: 'lead' }
+  const said = (path: string) => `notes.exe, 2×3: it is shown to you (the user sees it under the step: ${path})`
+  expect(shotOf({ ...looked, result: said(copy) })).toBe(copy)
+  expect(shotOf({ ...looked, result: said('.koloni/images/other-2/screen.png') })).toBeNull()
 })

@@ -39,7 +39,7 @@ export function shotOf(
   if (call.status !== 'succeeded') return null
   const name = `${call.agent_id.slice(0, 8)}-${call.id.slice(0, 8)}`
   if (call.name === 'browser_screenshot') return `.koloni/browser/shots/${name}.png`
-  if (call.name !== 'view_image' && call.origin !== 'cli') return null // (B-347: or a CLI's own look at one)
+  if (call.name !== 'view_image' && call.name !== 'computer_look' && call.origin !== 'cli') return null // (B-347: or a CLI's own look at one)
   const copy = /\(the user sees it under the step: (\.koloni\/images\/[^/]+(?:\/[^/]+)?\.(?:png|jpg|gif|webp))\)$/.exec(
     call.result ?? '',
   )?.[1]
@@ -58,7 +58,7 @@ export function toolName(call: Named): string {
   return mcp ? `${mcp[1]} · ${mcp[2]}` : call.name
 }
 
-type Summed = Named & Pick<ToolCall, 'arguments'> & Partial<Pick<ToolCall, 'status' | 'provider_call_id'>>
+type Summed = Named & Pick<ToolCall, 'arguments'> & Partial<Pick<ToolCall, 'status' | 'provider_call_id' | 'result'>>
 
 /** One line naming a tool call and its target, e.g. `read_file src/a.py`. */
 export function toolSummary(call: Summed): string {
@@ -66,10 +66,7 @@ export function toolSummary(call: Summed): string {
   const args = argsOf(call.arguments)
   if (!args) return name
   const said =
-    ownOrNotAsked(call, args) ??
-    agentCall(call.name, args) ??
-    lookupCall(call.name, args) ??
-    browserCall(call.name, args)
+    ownOrNotAsked(call, args) ?? agentCall(call.name, args) ?? lookupCall(call.name, args) ?? screenCall(call, args)
   if (said !== null) return said
   // A note is named by its subject; its words are in the call itself.
   if (call.name === 'remember')
@@ -147,6 +144,9 @@ function lookupCall(tool: string, args: Args): string | null {
   return null
 }
 
+/** What it did in its browser, or with your computer. */
+const screenCall = (call: Summed, args: Args): string | null => browserCall(call.name, args) ?? computerCall(call, args)
+
 // Slice 51: what the agent did in its browser, in words.
 function browserCall(tool: string, args: Args): string | null {
   if (tool === 'browser_open') return typeof args.url === 'string' ? `opened ${args.url}` : 'opened a page'
@@ -168,6 +168,37 @@ function clicked(args: Args): string {
 
 const scrolled = (args: Args) =>
   typeof args.dy === 'number' ? `scrolled ${args.dy > 0 ? 'down' : 'up'} ${Math.abs(args.dy)}` : 'scrolled'
+
+/** 0.2.2: what the agent did with your computer, in words, and in which program - as KOLONİ names it before a done step's result. */
+function computerCall(call: Summed, args: Args): string | null {
+  const does = COMPUTER_DID[call.name]?.(args)
+  if (!does) return null
+  const program = call.status === 'succeeded' ? /^([^:,\n]{1,80})[:,] /.exec(call.result ?? '')?.[1] : undefined
+  return program && call.name in IN_PROGRAM ? `${does} ${IN_PROGRAM[call.name]} ${program}` : does
+}
+
+const COMPUTER_DID: Record<string, (args: Args) => string> = {
+  computer_windows: () => 'listed the open windows',
+  computer_look: args => (args.window == null ? 'looked at the screen' : 'looked at a window'),
+  computer_read: () => 'read a window',
+  computer_press: args => (typeof args.element === 'number' ? `pressed element ${args.element}` : pointed(args)),
+  computer_type: args => (typeof args.element === 'number' ? `wrote into element ${args.element}` : 'wrote'),
+  computer_keys: args => `pressed ${typeof args.keys === 'string' ? args.keys : 'a key'}`,
+  computer_scroll: args => scrolled(args),
+  computer_window: args => (typeof args.action === 'string' ? `window: ${args.action}` : 'changed a window'),
+  computer_open: args => (typeof args.program === 'string' ? `opened the program ${args.program}` : 'opened a program'),
+}
+const IN_PROGRAM: Record<string, string> = {
+  computer_look: 'of',
+  computer_press: 'in',
+  computer_type: 'in',
+  computer_keys: 'in',
+  computer_scroll: 'in',
+  computer_window: 'of',
+}
+
+const pointed = (args: Args) =>
+  typeof args.to_x === 'number' ? 'dragged' : `pressed at ${String(args.x)}, ${String(args.y)}`
 
 /** Whether a call waits for you to type a secret (its card, `SecretWanted`): one not started yet, of a batch, does not. */
 export function asksSecret(call: ToolCall): boolean {

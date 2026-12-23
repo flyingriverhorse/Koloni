@@ -24,7 +24,7 @@ const holder = (wait: NonNullable<Agent['waiting_for']>, cid?: string) =>
 const sameFile = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 /**
- * What a call that waits for a file says in the chat: "waiting for Coder to finish with
+ * What a call that waits for a file, or for its turn at the computer, says in the chat: "waiting for Coder to finish with
  * cart.py". Null for every call that does not: the call is one that changes a file, it has
  * not returned, and its agent waits for a file - which is then the file of this call, as an
  * agent that waits does nothing else. (The path is the one the agent waits for: the call
@@ -35,7 +35,7 @@ export function callWaits(
   call: ToolCall,
 ): string | null {
   if (call.status !== 'running') return null
-  if (call.name !== 'write_file' && call.name !== 'edit_file') return null
+  if (call.name !== 'write_file' && call.name !== 'edit_file' && !call.name.startsWith('computer_')) return null
   const agent = state.agents.find(a => a.id === call.agent_id)
   const wait = agent?.status === 'blocked' ? agent.waiting_for : null
   if (!wait) return null

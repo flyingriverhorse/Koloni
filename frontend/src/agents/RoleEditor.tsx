@@ -119,6 +119,7 @@ export function RoleEditor({
   kind = 'build',
   categories = [],
   off,
+  groups,
 }: EditorProps) {
   // A copy is filled from its role (decision 6), named "<name> copy".
   const from = role ?? copyOf
@@ -236,7 +237,7 @@ export function RoleEditor({
         />
       </Section>
       <Section title="It may" id="role-part-tools">
-        <RoleTools values={values} pack={pack} toggle={toggle} at={at} off={off} />
+        <RoleTools values={values} pack={pack} toggle={toggle} at={at} off={off} groups={groups} />
       </Section>
       <RoleLimits at={at} tokens={tokens} setTokens={setTokens} maxTokens={maxTokens} />
       <Section title="This role will">
@@ -324,12 +325,14 @@ function RoleTools({
   toggle,
   at,
   off,
+  groups = TOOL_GROUPS,
 }: {
   values: RoleValues
   pack: (tools: string[], on: boolean) => void
   toggle: (tool: string) => void
   at: Part | undefined
   off: string[] | undefined
+  groups?: readonly string[]
 }) {
   return (
     <>
@@ -350,7 +353,7 @@ function RoleTools({
       </div>
       <details className="more" open={at === 'tools'}>
         <summary>Pick tools one by one</summary>
-        {TOOL_GROUPS.map(group => (
+        {groups.map(group => (
           <div key={group} className="tool-group">
             <h4>{group}</h4>
             {ROLE_TOOLS.filter(tool => tool.group === group).map(tool => (

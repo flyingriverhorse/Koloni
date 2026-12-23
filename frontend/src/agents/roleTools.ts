@@ -1,3 +1,5 @@
+import type { BuiltinTool } from '../api/types'
+
 /** What an expert made on the Agents page is given (roles.py EXPERT_TILES with the reads): tiles like any role's, the user's to change. */
 export const EXPERT_TOOLS = [
   'list_dir',
@@ -14,7 +16,7 @@ export const EXPERT_TOOLS = [
 ]
 
 /** The groups a role's tools are shown in, in this order. */
-export const TOOL_GROUPS = ['Files', 'Commands', 'Web', 'Browser', 'Team', 'To-do', 'Memory'] as const
+export const TOOL_GROUPS = ['Files', 'Commands', 'Web', 'Browser', 'Computer', 'Team', 'To-do', 'Memory'] as const
 
 export interface RoleTool {
   name: string
@@ -156,6 +158,70 @@ export const ROLE_TOOLS: RoleTool[] = [
     line: 'messages and errors',
     hint: "read the page's console messages and errors",
   },
+  // 0.2.2: your own computer - where KOLONİ can use one (`toolsHere`).
+  {
+    name: 'computer_windows',
+    group: 'Computer',
+    label: 'Open windows',
+    line: 'what is open',
+    hint: 'list the open windows of your computer',
+  },
+  {
+    name: 'computer_look',
+    group: 'Computer',
+    label: 'Look at a window',
+    line: 'see it; you too',
+    hint: 'take a picture of a window or the screen, shown to it and to you',
+  },
+  {
+    name: 'computer_read',
+    group: 'Computer',
+    label: 'Read a window',
+    line: 'buttons, fields, texts',
+    hint: 'read what is in a window, each button and field by a number',
+  },
+  {
+    name: 'computer_press',
+    group: 'Computer',
+    label: 'Press',
+    line: 'buttons, points',
+    hint: 'press a button of a window, or a point of its picture - in a program of yours Full auto’s judge looks first',
+  },
+  {
+    name: 'computer_type',
+    group: 'Computer',
+    label: 'Write',
+    line: 'into a field',
+    hint: 'write text into a field of a window; what goes into a terminal is held to what a command is',
+  },
+  {
+    name: 'computer_keys',
+    group: 'Computer',
+    label: 'Press keys',
+    line: 'Enter, ctrl+s',
+    hint: 'press a key or a combination in a window',
+  },
+  {
+    name: 'computer_scroll',
+    group: 'Computer',
+    label: 'Scroll',
+    line: 'up and down',
+    hint: 'turn the mouse wheel in a window',
+  },
+  {
+    name: 'computer_window',
+    group: 'Computer',
+    label: 'Move windows',
+    line: 'front, close, size',
+    hint: 'bring a window to the front, minimize, maximize, move or close it',
+  },
+  {
+    name: 'computer_open',
+    group: 'Computer',
+    label: 'Open a program',
+    line: 'or a file in its own',
+    hint: 'open a program, or a file in its own program; held to what a command is, and needs Run commands',
+  },
   {
     name: 'notify',
     group: 'Team',
@@ -266,6 +332,18 @@ export const ROLE_TOOLS: RoleTool[] = [
     hint: "look in the project's memory and in what was said in earlier messages",
   },
 ]
+
+/** The Tools page's switch for the Computer tools: the server lists it only where KOLONİ can use the computer. */
+const COMPUTER = 'computer'
+
+/** The tools switched off on the Tools page, by name; one switch turns every Computer tool off. */
+export const switchedOff = (tools: BuiltinTool[]): string[] =>
+  tools.filter(tool => !tool.on).flatMap(({ name }) => (name === COMPUTER ? ofComputer.map(tool => tool.name) : [name]))
+const ofComputer = ROLE_TOOLS.filter(tool => tool.group === 'Computer')
+
+/** The groups shown here: Computer's only where KOLONİ can use the computer. */
+export const groupsHere = (tools: BuiltinTool[]) =>
+  TOOL_GROUPS.filter(group => group !== 'Computer' || tools.some(tool => tool.name === COMPUTER))
 
 /** New role's "It may" (0.1.0-ui): each pack ticks its tools' tiles, and is ticked while all of them are. */
 export const PACKS: [string, string, string[]][] = [

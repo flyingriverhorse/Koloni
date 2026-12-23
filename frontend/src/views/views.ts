@@ -85,7 +85,7 @@ export function viewsStamp(conv: ConvState): string {
   return [
     ...conv.fileChanges.map(f => f.id + f.status),
     ...conv.toolCalls
-      .filter(c => ['show', 'browser_screenshot', 'view_image', 'diagram_image'].includes(c.name))
+      .filter(c => ['show', 'browser_screenshot', 'view_image', 'computer_look', 'diagram_image'].includes(c.name))
       .map(c => c.id + c.status),
     // (R161: what a command made is put there with no call of its own.)
     String(conv.shown),

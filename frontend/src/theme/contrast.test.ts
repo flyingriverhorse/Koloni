@@ -70,7 +70,7 @@ for (const [name, theme, layer] of [
 
   test(`a role's tool groups read on every ground, and the ground on them, in the ${name} theme`, () => {
     // The group's heading is in its colour; its mark and a tile's check are the ground on it.
-    for (const group of ['files', 'commands', 'web', 'browser', 'team', 'to-do', 'memory'])
+    for (const group of ['files', 'commands', 'web', 'browser', 'computer', 'team', 'to-do', 'memory'])
       for (const bg of flats)
         expect(ratio(theme[`--tool-${group}`], theme[bg]), `--tool-${group} on ${bg}`).toBeGreaterThanOrEqual(4.5)
   })

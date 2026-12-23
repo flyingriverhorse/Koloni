@@ -1106,6 +1106,32 @@ test('three tabs: a tablist the arrow keys move along, one tab stop; picked open
   expect(screen.getByRole('button', { name: /^rea/ })).toHaveAttribute('aria-expanded', 'true')
 })
 
+test('the Computer group is there only where KOLONİ can use the computer, with its switch and the light’s (0.2.2)', async () => {
+  const onSwitchTool = vi.fn().mockResolvedValue(undefined)
+  const page = (names: string[]) => (
+    <ToolsPage
+      servers={[]}
+      roles={[]}
+      {...handlers()}
+      builtin={names.map(name => ({ name, on: true }))}
+      onSwitchTool={onSwitchTool}
+      picked="builtin"
+    />
+  )
+  render(page(['web_search']))
+  expect(screen.queryByText('Use this computer')).toBeNull()
+  expect(screen.queryByText('Look at a window')).toBeNull()
+  cleanup()
+  render(page(['web_search', 'computer', 'computer_light']))
+  expect(screen.getByText('Look at a window')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('switch', { name: 'Use this computer' }))
+  await userEvent.click(screen.getByRole('switch', { name: 'Light at the screen’s edges' }))
+  expect(onSwitchTool.mock.calls).toEqual([
+    ['computer', false],
+    ['computer_light', false],
+  ])
+})
+
 test('with no server the common servers are the page, not put away and not taking the focus; picked for a tab not there opens Servers', () => {
   render(<ToolsPage servers={[]} roles={[]} {...handlers()} />)
   expect(screen.getByRole('heading', { name: 'A server, ready-made' })).not.toHaveFocus()
