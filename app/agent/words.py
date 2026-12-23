@@ -363,6 +363,8 @@ END_UNREAD = (
 # A word of the user's written into a CLI's turn (Send now, its window's box) that its CLI
 # showed no sign of taking before its turn ended - it may have read it, so it is not sent again.
 # ...and on the record of the agent it was written to, of any words written into its turn.
+# (Agents' notes to it go so too - `_steer_notes` -, but one not shown taken is read again later.)
+NOTES_STEERED = "What agents left for you, each one's words in quotes - none are the user's:"
 STEER_UNKNOWN = "{name} may not have read this before it finished; it is not sent again: {words}"
 WORD_MAYBE_UNREAD = (
     "{name} may not have read your word before it finished: {words} - it is not sent again; "

@@ -2561,6 +2561,10 @@ class ClaudeNativeClient(CodexNativeClient):
     def __init__(self, *args, own_setup: bool = False, **more):
         super().__init__(*args, **more)
         self._own_setup = own_setup
+        # Whether its run shows which steered lines it took (`_control`, `steer`).
+        # shortcut: its last started run's, shared by agents at once (they differ only by a prompt
+        # past REPLAY_AT_MOST); hand it with the door if a note is seen to be read twice.
+        self.echoes = False
         # It loaded commands KOLONİ did not give once (`_control`): no skill is given again.
         self._plugins_off = False
 
@@ -2757,7 +2761,8 @@ class ClaudeNativeClient(CodexNativeClient):
         own = await asyncio.to_thread(own_names, self._env) if plugin else set()
         # Its echo of each user line it takes (`steer`) - not where the prompt's own echo could
         # pass the line read (pictures), nor older than measured: what it is steered is unknown.
-        if len(json.dumps(prompt)) < REPLAY_AT_MOST and await self._from(REPLAY_FROM):
+        self.echoes = len(json.dumps(prompt)) < REPLAY_AT_MOST and await self._from(REPLAY_FROM)
+        if self.echoes:
             argv = [*argv, "--replay-user-messages"]
         try:
             process, job = await self._start(argv, shim, root, env)

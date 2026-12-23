@@ -205,6 +205,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **CLIs**: a CLI run as **One session per agent** is told beforehand how a **Send now** word reaches it, and the word carries a mark made for that run: Claude Code's haiku answered that it "arrived inside a tool result rather than from you".
 - **CLIs**: a read-only role on a Codex run **Native** that may run commands is told that it can run the tests.
 - **Chat**: the refusal of a push that sends a `.env` names only the file, no longer "no sentence of theirs naming main" where you had named it, and says when the file is only in an older commit. After a push that went, the Orchestrator is told the names of such files it sent, to name them to you.
+- **Agents**: an agent's report that comes while the Orchestrator still answers on Claude Code, Codex or Copilot run **Native** goes into that answer at once. Seen live: Copilot said "I'm waiting for its report" for minutes and spent credits while the report was already in the chat ([docs](use/talk-while-agents-work.md#when-an-answer-at-work-reads-a-report)).
 - **Chat**: the git tool no longer says a branch is "not on origin yet" where it is there and only tracks none: it says so, and how to push to it.
 - **Tools**: a skill's `.py` script runs where the `python` on the PATH is Windows' Microsoft Store shortcut ("Python was not found"): KOLONİ takes another Python that starts ([docs](tools/skills.md#scripts)).
 - **Chat**: the git tool no longer asks for a look at the diff of a file named like a secret, which was then refused.

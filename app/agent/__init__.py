@@ -1054,6 +1054,7 @@ class AgentRunner(
         # An agent at work in its CLI's own turn -> its run's steer (`delivery`); and
         # words for one in a CLI session, with its next KOLONİ tool result (`steer`).
         self._doors: dict[str, Steer] = {}
+        self._on_way: dict[str, set[str]] = {}  # (an agent -> notes written in: `_steer_notes`)
         self._heard_later: dict[str, list[str]] = {}
         # agent id -> the user's queued messages it was handed instead of asking
         self._read_first: dict[str, set[str]] = {}
