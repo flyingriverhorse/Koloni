@@ -50,7 +50,7 @@ from app.computer.windows_pictures import (  # noqa: E402
 )
 
 MOST_ELEMENTS = 350
-MOST_TYPED = 400  # characters typed one by one while the user waits for their keyboard: 11 s
+MOST_TYPED = 400  # characters typed one by one while the user waits for their keyboard: 13 s
 # s after each UTF-16 unit: Windows 11's Notepad garbled a sentence at 4 ms (3 of 3), not at 10 (1)
 # or 15 (5).
 PACE = 0.015
@@ -58,6 +58,8 @@ PAUSE = 2000  # ms the user has touched nothing
 PAUSE_MOST = 300.0  # s waited for it
 # ms the user has touched nothing, before a window comes to the front again after they took it back
 AWAY = base.AWAY * 1000
+TICK = 16  # ms, the steps of Windows' clock and of its time of the last input
+STAMP_WITHIN = 0.04  # s KOLONİ's own input is given to show in Windows' time of the last input
 LATE = 3.0  # s in which a program pressed may still bring its window to the front by itself
 
 # Programs a line typed into runs as a command.
@@ -267,20 +269,29 @@ def _is_its(window: int, app: str, process: int | None) -> bool:
     return path == _process(kernel32.GetProcessId(process))[0].casefold()
 
 
-def _began(came: list[Target], running: dict[int, int]) -> tuple[int, int] | None:
-    """The process of the windows that came, where Windows named none for what was opened: one that
-    started since - the opened program's by the Start menu's id, else the only one there is."""
+def _began(
+    app: str, process: tuple[int, int] | None, came: list[Target], running: dict[int, int]
+) -> tuple[int, int] | None:
+    """The process a program was opened as, and which of the windows that came are its
+    (`Target.opened`): by its id in the Start menu, or by the process Windows named. Where it named
+    none, the only one that started since - a guess, so no window is `opened` by it."""
+    if "!" in app:
+        for one in came:
+            one.opened = bool(one.line) and _app(one.line[0][0]).casefold() == app.casefold()
+        its = (one.line[0] for one in came if one.opened)
+        return next((line for line in its if line[0] not in running), None)
+    if process:
+        for one in came:
+            one.opened = process in one.line
+        return process
     new = {
-        one.line[0]: one.opened
+        one.line[0]
         for one in came
         if one.line
         and one.line[0][0] not in running
         and one.program.casefold().removesuffix(".exe") not in STARTERS
     }
-    its = [line for line, opened in new.items() if opened]
-    if its or any(one.opened for one in came):
-        return its[0] if its else None
-    return next(iter(new)) if len(new) == 1 else None
+    return new.pop() if len(new) == 1 else None
 
 
 # --- the user's mouse and keyboard -----------------------------------------------------------
@@ -353,12 +364,40 @@ class Hands:
         self.stop = stop
         self.down: list[Input] = []  # (what would let go of each)
         self._one = threading.Lock()  # (Stop comes on another thread, between any two lines)
-        self._ours = 0  # when its own last input was: later input is the user's
-        self._theirs = 0
+        self._stamp: int | None = None  # Windows' time of the last input, as it was last read
+        self._due = False  # KOLONİ's own last input has not been seen in it: the next change is it
+        self._ours = 0  # when KOLONİ last sent any
+        self._theirs = 0  # the last stamp KOLONİ did not cause
+
+    def _heard(self) -> int:
+        """The time of the last input, whoever's; one KOLONİ did not cause is kept as the user's."""
+        last = LastInput(cbSize=ctypes.sizeof(LastInput))
+        user32.GetLastInputInfo(ctypes.byref(last))
+        if last.dwTime != self._stamp:
+            if not self._due:
+                self._theirs = last.dwTime
+            self._stamp, self._due = last.dwTime, False
+        return last.dwTime
 
     def send(self, *inputs: Input) -> None:
+        """Its stamp is waited for, so that every other one is the user's. Two inputs in one TICK
+        have one stamp: one tick between two sends is left free of KOLONİ's, where the user's
+        shows.
+        shortcut: that a stamp is there within STAMP_WITHIN is not measured; a later one passes for
+        KOLONİ's only till the next send."""
+        while (kernel32.GetTickCount() - self._ours) % 2**32 <= TICK:
+            self._heard()
+            time.sleep(0.001)
+        same_tick = self._heard() == kernel32.GetTickCount()  # (the user's: seen already)
         sent = user32.SendInput(len(inputs), (Input * len(inputs))(*inputs), ctypes.sizeof(Input))
-        self._ours = kernel32.GetTickCount() or 1
+        self._due = bool(sent)
+        self._heard()
+        until = time.monotonic() + STAMP_WITHIN
+        while self._due and not same_tick and time.monotonic() < until:
+            time.sleep(0.001)
+            self._heard()
+        self._ours = kernel32.GetTickCount()
+        self.clicked()  # (its own click is not the user's)
         if sent != len(inputs):
             raise ComputerError(
                 "Windows blocked the input: the window may be of a program that runs as "
@@ -422,12 +461,13 @@ class Hands:
 
     def idle(self) -> int:
         """How long the user has touched neither, in ms."""
-        last = LastInput(cbSize=ctypes.sizeof(LastInput))
-        user32.GetLastInputInfo(ctypes.byref(last))
-        since = (last.dwTime - self._ours + 2**31) % 2**32 - 2**31
-        if not self._ours or since > 40:
-            self._theirs = last.dwTime
+        self._heard()
         return (kernel32.GetTickCount() - self._theirs) % 2**32
+
+    @staticmethod
+    def clicked() -> bool:
+        """Whether a mouse button is down, or was since this was last asked."""
+        return any([user32.GetAsyncKeyState(one) & 0x8001 for one in (0x01, 0x02)])
 
     @staticmethod
     def pressed() -> bool:
@@ -714,7 +754,7 @@ class Windows(base.Backend):
         return listed
 
     def beside(self, process: int) -> list[int]:
-        return [one for one in _listed() if _pid(one)[0] == process]
+        return [one for one in _listed() if _draws(one) == process]
 
     def _target(self, window: int, parents: dict[int, int] | None = None) -> Target:
         """A window, with nothing of what is in it."""
@@ -1023,10 +1063,27 @@ class Windows(base.Backend):
         if held is None or self.hands.idle() >= (time.monotonic() - held.since) * 1000:
             return False
         self.took = True
-        self._gives_back()
+        if self.hands.clicked() and self._under_mouse() == held.window:  # (they went there)
+            self.held = None
+            self.hands.release()
+        else:
+            self._gives_back()
         if self.way == "front":
             self.tell({"event": "touched"})
         return True
+
+    @staticmethod
+    def _under_mouse() -> int:
+        mouse = w.POINT()
+        user32.GetCursorPos(ctypes.byref(mouse))
+        return user32.GetAncestor(user32.WindowFromPoint(mouse), 2)
+
+    def _untouched(self) -> None:
+        if self._touched():
+            raise ComputerError(
+                "stopped part of the way: the user took the mouse and keyboard back, and the front "
+                "is theirs. Look before you go on"
+            )
 
     def _gives_back(self) -> None:
         held, self.held = self.held, None
@@ -1099,11 +1156,7 @@ class Windows(base.Backend):
         """Only while the keyboard goes to that program."""
         if self.stop.is_set():
             raise Stopped("stopped")
-        if self._touched():
-            raise ComputerError(
-                "stopped part of the way: the user took the mouse and keyboard back, and their "
-                "window is in front again. Look before you go on"
-            )
+        self._untouched()
         now = user32.GetForegroundWindow()
         if not now or _pid(now)[0] != _pid(window)[0]:
             raise ComputerError(
@@ -1213,6 +1266,7 @@ class Windows(base.Backend):
         with self.hands.held([self.hands.moved(*at), down], [*esc, up]):
             for step in range(1, 21):
                 self._nap(0.012)
+                self._untouched()
                 x, y = (a + (b - a) * step // 20 for a, b in zip(at, end, strict=True))
                 self.hands.move(x, y)
             self._nap(0.06)
@@ -1287,6 +1341,7 @@ class Windows(base.Backend):
         if action == "front":
             self._pause()
             self.took = False
+            # (else shown to the user, once: the work goes on behind)
             if not (self._leads(window) if self.way == "front" else self._front(window)):
                 raise ComputerError("Windows did not let that window come to the front")
             return "it is in front now"
@@ -1362,9 +1417,7 @@ class Windows(base.Backend):
         shown = [self._target(one) for one in came if user32.IsWindow(one)]
         for one in shown:
             one.before = one.window in before
-            if "!" in app and one.line:
-                one.opened = _app(one.line[0][0]).casefold() == app.casefold()
-        return said, process or _began(shown, running), shown
+        return said, _began(app, process, shown, running), shown
 
     def named(self, program: str) -> list[str]:
         self.menu = {program: start_menu.found(program)}

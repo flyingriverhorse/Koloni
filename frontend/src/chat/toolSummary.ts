@@ -172,22 +172,27 @@ const scrolled = (args: Args) =>
 
 /** 0.2.2: what the agent did with your computer, in words, and in which program - as KOLONİ names it before a done step's result. */
 function computerCall(call: Summed, args: Args): string | null {
-  const does = COMPUTER_DID[call.name]?.(args)
+  const does = stepsDid(call, args) ?? COMPUTER_DID[call.name]?.(args)
   if (!does) return null
   const program = call.status === 'succeeded' ? /^([^:,\n]{1,80})[:,] /.exec(call.result ?? '')?.[1] : undefined
   return program && call.name in IN_PROGRAM ? `${does} ${IN_PROGRAM[call.name]} ${program}` : does
+}
+
+/** Several steps in one call: what they did, as its result says it in its first frame ("pressed 7, +, 5, ="), or how many of them were done. */
+function stepsDid(call: Summed, args: Args): string | null {
+  if (call.name !== 'computer_press' || !Array.isArray(args.steps)) return null
+  const result = call.result ?? ''
+  const did = /^[^\n]*: did all \d+ steps\n\[[^\n]*\n([^\n]+)\n\[/.exec(result)?.[1]
+  const some = /^Of \d+ steps the first (\d+) are done/.exec(result)?.[1]
+  const all = `${args.steps.length} step${args.steps.length === 1 ? '' : 's'}`
+  return did ?? (some ? `did ${some} of ${all}` : `did ${all}`)
 }
 
 const COMPUTER_DID: Record<string, (args: Args) => string> = {
   computer_windows: () => 'listed the open windows',
   computer_look: args => (args.window == null ? 'looked at the screen' : 'looked at a window'),
   computer_read: () => 'read a window',
-  computer_press: args =>
-    Array.isArray(args.steps)
-      ? `did ${args.steps.length} step${args.steps.length === 1 ? '' : 's'}`
-      : typeof args.element === 'number'
-        ? `pressed element ${args.element}`
-        : pointed(args),
+  computer_press: args => (typeof args.element === 'number' ? `pressed element ${args.element}` : pointed(args)),
   computer_type: args => (typeof args.element === 'number' ? `wrote into element ${args.element}` : 'wrote'),
   computer_keys: args => `pressed ${typeof args.keys === 'string' ? args.keys : 'a key'}`,
   computer_scroll: args => scrolled(args),

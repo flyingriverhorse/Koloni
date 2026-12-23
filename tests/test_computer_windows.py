@@ -348,7 +348,30 @@ def test_the_program_of_the_one_window_that_came_is_the_one_opened(monkeypatch, 
     line = lambda one: base.Target(window=one, program=names[one], line=[(one * 10, 5)])  # noqa: E731
     monkeypatch.setattr(opening.machine, "_target", line)
     opening.after = came
-    assert opening.open("Outlook (classic)")[1] == ((70, 5) if came == [7, 1] else None)
+    _said, process, shown = opening.open("Outlook (classic)")
+    assert process == ((70, 5) if came == [7, 1] else None)
+    assert not any(one.opened for one in shown)  # (a guess: it settles nothing)
+    # (of a Store app Windows says which is its: no other is taken for it)
+    opening.asked.clear()
+    assert opening.open("Outlook")[1] is None
+
+
+def test_the_windows_of_a_store_app_are_found_by_what_draws_in_them(monkeypatch):
+    """Its windows are of one process of Windows' own, and of another in what draws there."""
+    machine = windows.Windows(lambda _event: None)
+    monkeypatch.setattr(windows, "_listed", lambda: [1, 2, 3])
+    monkeypatch.setattr(windows, "_pid", lambda _window: (9, 1))
+    monkeypatch.setattr(windows, "_draws", {1: 70, 2: 80, 3: 70}.__getitem__)
+    assert machine.beside(70) == [1, 3]
+
+
+def test_the_windows_of_the_process_windows_named_are_the_opened_programs(monkeypatch, opening):
+    monkeypatch.setattr(windows, "_own", lambda _process, _running: (70, 5))
+    line = lambda one: base.Target(window=one, line=[(one * 10, 5)])  # noqa: E731
+    monkeypatch.setattr(opening.machine, "_target", line)
+    opening.after, opening.process = [7, 8, 1], 5
+    _said, process, came = opening.open("mspaint")
+    assert process == (70, 5) and [one.opened for one in came] == [True, False]
 
 
 @pytest.mark.parametrize("known", ["a store app", "a file of the menu", "a program that ended"])

@@ -66,7 +66,7 @@ class Target:
     browser: bool = True
     outside: bool = False  # in a browser's own bars and prompts, as far as is known; not in a page
     # Of a window `open` gives: whether the system says it is the opened program's, one that ran
-    # before too (one whose process it gave is known by that).
+    # before too; never by a guess.
     opened: bool = False
     before: bool = False  # ...and one that was there before: no new one came
 

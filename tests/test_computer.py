@@ -1386,7 +1386,7 @@ def test_stop_reaches_the_agent_that_used_the_computer_last_between_its_steps():
 def test_an_agent_that_outlives_its_answer_keeps_the_helper_but_not_the_computer():
     class Runner(ComputerMixin):
         def __init__(self):
-            self._desk = Desk(line=["lead", "sub"], users=["lead", "sub"])
+            self._desk = Desk(line=["lead", "sub"], users=["lead", "sub"], last="sub", front=True)
             self._desk.helper = "its helper"  # type: ignore[assignment]
             self.over: list = []
 
@@ -1395,6 +1395,7 @@ def test_an_agent_that_outlives_its_answer_keeps_the_helper_but_not_the_computer
 
     runner = Runner()
     runner._computer_over("sub", lives_on=True)  # type: ignore[misc]
+    assert not runner._desk.front  # (its next answer may find the user at the computer)
     runner._computer_over("lead")  # type: ignore[misc]
     assert runner._desk.line == [] and runner._desk.helper and runner.over == [None, None]
     runner._computer_over("somebody")  # type: ignore[misc]

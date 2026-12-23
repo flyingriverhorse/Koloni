@@ -727,8 +727,8 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   Their browser extensions are known by the page's title.
 - KOLONİ's own terminal is known by the title KOLONİ gives it (Windows Terminal, only while KOLONİ's tab is in front) or
   by its process. Where KOLONİ was started in an editor's terminal, no agent uses that editor, its other windows too.
-- Text that cannot be put into a field at once is typed letter by letter, about 35 letters a second: some programs mix up
-  faster ones. You wait for your keyboard that long, 11 seconds at most for plain text (400 characters).
+- Text that cannot be put into a field at once is typed letter by letter, about 30 letters a second: some programs mix up
+  faster ones. You wait for your keyboard that long, 13 seconds at most for plain text (400 characters).
 - A rename box or a menu in a window behind yours closes after the call that opened it, as your window has the keyboard
   back: the agent has to give its steps in one call, or work in front.
 - Behind you, a window still comes to the front for a moment, once you pause, for: a right click, a double click, a drag,
@@ -742,11 +742,12 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   come is taken for none, and the program's earlier window is named.
 - A program whose process Windows does not name counts as opened by the chat if it is the only new one whose window
   comes within those seconds. One you started yourself in the same moment may be taken for it.
-- With **Behind you** set, an agent cannot bring a window to the front, so it cannot take a picture of one that does not
-  draw itself while it is behind others. It can still read it.
-- In front, a press of yours that falls between two looks (a fifth of a second) reaches the agent's window.
+- In front, a press of yours that falls between two looks (a fifth of a second) reaches the agent's window. Windows says
+  only when the last input was, in steps of 16 ms: a single one of yours in the same step as KOLONİ's own is not told
+  from it, but the next one is.
 - What a step led to is shown once the window has not changed for a tenth of a second, and after two seconds at the
-  latest (three for a program just opened). What comes later is seen at the next step.
+  latest (three for a program just opened). What comes later is seen at the next step. A window
+  that comes later is named at one of the next steps of the same call, else in the list of open windows alone.
 - In a call of several steps, an element that the step before it made anew is found again by its kind and name where it is
   the only one, and waited for a second. Whether a program's open menu can be read so was not tried in each.
 - After Enter, Tab or a repeated key the window is looked at again after a short moment. A program slower than that is seen

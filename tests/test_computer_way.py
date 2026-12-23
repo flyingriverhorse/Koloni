@@ -16,7 +16,7 @@ from app.db.models import Flag
 from tests.computer_fake import computer  # noqa: F401  (a fixture)
 from tests.keyed import OWN
 from tests.test_chat_flow import text
-from tests.test_computer import begin, calls, ours  # noqa: F401  (a fixture)
+from tests.test_computer import begin, calls, ours, say  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
 
 WAY = "/api/builtin-tools/computer/way"
@@ -76,21 +76,45 @@ def test_an_agent_chooses_the_front_and_goes_behind_again(
     assert words[1].endswith(", in front") and words[-1].endswith((", behind you", ""))
 
 
-@pytest.mark.parametrize(("way", "contrary"), [("behind", "front"), ("front", "behind")])
 def test_a_way_the_user_set_holds_the_agent_to_it(
     make_client,
     project_dir,
     wait_run,
     computer,  # noqa: F811
     ours,  # noqa: F811
-    way,
-    contrary,
 ):
     computer.set(idle=5)
-    done = go(make_client, project_dir, wait_run, [says(contrary), keys(1)], way)
-    assert done[0][1] == "failed" and f"the user set that agents work {way}"[:30] in done[0][2]
+    done = go(make_client, project_dir, wait_run, [says("behind"), keys(1)], "front")
+    assert done[0][1] == "failed" and "the user set that agents work in front" in done[0][2]
     assert done[1] == ("keys", "succeeded", "notes.exe: did keys")
-    assert ways(computer) == (["front"] if way == "front" else [])
+    assert ways(computer) == ["front"]
+
+
+def test_a_window_is_still_shown_to_the_user_who_set_behind_and_the_work_stays_there(
+    make_client,
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    ours,  # noqa: F811
+):
+    shown, on = go(make_client, project_dir, wait_run, [says("front"), keys(1)], "behind")
+    assert shown[1] == on[1] == "succeeded" and "You go on behind" in shown[2]
+    assert [one["action"] for one in computer.did("window")] == ["front"] and ways(computer) == []
+
+
+def test_the_choice_of_the_front_ends_with_the_answer(
+    make_client,
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    ours,  # noqa: F811
+):
+    client, _model = make_client([step(says("front")), text("done"), step(keys(1)), text("ok")])
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    wait_run(client, cid, say(client, cid, "press down once more"))
+    words = [one["words"] for one in computer.did("show") if one["words"]]
+    assert words[0].endswith("in front") and words[-1].endswith("behind you")
 
 
 def test_an_agent_is_told_when_the_user_last_touched_the_mouse_and_as_they_come_or_go(
@@ -118,7 +142,7 @@ def test_a_touch_that_takes_the_front_back_is_told_and_the_agent_goes_on_behind(
     computer.set(leads_to={"touches": True})
     steps = [says("front"), keys(1), keys(2)]
     _front, touched, on = go(make_client, project_dir, wait_run, steps)
-    assert "their window is in front again" in touched[2] and on[1] == "succeeded"
+    assert "the front is theirs again" in touched[2] and on[1] == "succeeded"
     assert ways(computer) == ["front", "behind"]
 
 
@@ -142,7 +166,7 @@ def test_a_touch_between_two_steps_is_told_in_the_list_of_windows_too(
     computer.set(idle=3)
     steps = [says("front"), call("computer_windows", {}, "w")]
     first, second, *_ = go(make_client, project_dir, wait_run, steps)[1][2].splitlines()
-    assert "their window is in front again" in first and "3 s ago" in second
+    assert "the front is theirs again" in first and "3 s ago" in second
 
 
 def test_the_steps_of_one_call_keep_the_front_they_need_and_give_it_back(
@@ -184,7 +208,7 @@ def test_a_program_asked_for_in_front_stays_behind_where_the_user_set_so(
     client.put(WAY, json={"way": "behind"}, headers=OWN)
     cid, run_id = begin(client, project_dir, mode="full_access")
     ((_op, status, result),) = calls(wait_run(client, cid, run_id))
-    assert status == "succeeded" and "worked in behind" in result and ways(computer) == []
+    assert status == "succeeded" and "You go on behind" in result and ways(computer) == []
 
 
 def test_a_window_held_in_front_is_looked_after_between_two_calls():
@@ -220,6 +244,7 @@ def machine(monkeypatch):
 
     one = windows.Windows(lambda event: seen.told.append(event["event"]))
     seen = types.SimpleNamespace(front=USERS, idle=10**7, did=[], told=[], at={}, takes=True)
+    seen.clicked, seen.under = False, USERS
 
     def fronted(window):
         seen.front = window
@@ -255,6 +280,8 @@ def machine(monkeypatch):
     monkeypatch.setattr(one.hands, "send", lambda *_inputs: seen.did.append("hands"))
     monkeypatch.setattr(one.hands, "idle", lambda: seen.idle)
     monkeypatch.setattr(one.hands, "pressed", lambda: False)
+    monkeypatch.setattr(one.hands, "clicked", lambda: seen.clicked)
+    monkeypatch.setattr(one, "_under_mouse", lambda: seen.under)
     monkeypatch.setattr(one.reader, "at", lambda *_at: dict(seen.at))
     monkeypatch.setattr(one.reader, "pressed", pressed)
     monkeypatch.setattr(
@@ -304,6 +331,113 @@ def test_in_front_a_window_stays_there_till_the_user_touches_anything(machine):
     assert fronts(seen) == [OURS, USERS] and "pause" in seen.did
     seen.idle = 61_000
     assert machine.leads("front")
+
+
+@pytest.mark.parametrize(("clicked", "under"), [(True, OURS), (True, USERS), (False, OURS)])
+def test_a_click_into_the_window_held_in_front_makes_it_the_users(machine, clicked, under):
+    seen = machine.seen
+    machine.leads("front")
+    machine.keys(OURS, "f2", 1)
+    machine.held.since -= 1
+    seen.idle, seen.clicked, seen.under = 0, clicked, under
+    assert not machine.watched() and seen.told == ["touched"] and machine.held is None
+    assert seen.front == (OURS if clicked and under == OURS else USERS)
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """Windows' clock and its stamp of the last input, both in its steps of 16 ms, for the real
+    `Hands`: KOLONİ's own input shows in the stamp `late` ms after it is sent."""
+    if sys.platform != "win32":
+        pytest.skip("Windows' own calls")
+    from app.computer import windows
+
+    # (`due`: when KOLONİ's own show; `theirs`: when the user touches something)
+    seen = types.SimpleNamespace(now=100_000.0, stamp=90_000, late=0, due=[], theirs=[])
+    tick = lambda: int(seen.now // 16 * 16)  # noqa: E731
+
+    def passes(seconds):
+        until = seen.now + seconds * 1000
+        for at in sorted(one for one in seen.due + seen.theirs if one <= until):
+            seen.now = max(seen.now, at)
+            seen.stamp = tick()
+            (seen.due if at in seen.due else seen.theirs).remove(at)
+        seen.now = until
+
+    def sent(count, *_inputs):
+        seen.due.append(seen.now + seen.late)
+        passes(0)
+        return count
+
+    def last(at):
+        at._obj.dwTime = seen.stamp
+        return True
+
+    calls = {"SendInput": sent, "GetLastInputInfo": last, "GetAsyncKeyState": lambda _key: 0}
+    monkeypatch.setattr(windows, "user32", types.SimpleNamespace(MapVirtualKeyW=max, **calls))
+    monkeypatch.setattr(windows, "kernel32", types.SimpleNamespace(GetTickCount=tick))
+    timed = types.SimpleNamespace(sleep=passes, monotonic=lambda: seen.now / 1000)
+    monkeypatch.setattr(windows, "time", timed)
+    seen.passes, seen.hands = passes, windows.Hands(threading.Event())
+    return seen
+
+
+@pytest.mark.parametrize("late", [0, 3, 14, 30])
+def test_kolonis_own_input_never_passes_for_the_users(clock, monkeypatch, late):
+    clock.late = late
+    hands = clock.hands
+    monkeypatch.setattr(hands, "key", lambda *_key: _input())
+    monkeypatch.setattr(hands, "moved", lambda *_at: _input())
+    rested = hands.idle()
+    since = clock.now
+    for n in range(200):
+        hands.letter("a")
+        hands.move(n, n)
+        if not n % 10:
+            hands.combination([9])
+        clock.passes(0.001 * (n % 23))
+        assert hands.idle() >= rested + clock.now - since - 16, n
+    clock.passes(1)
+    assert hands.idle() >= rested + clock.now - since - 16
+
+
+@pytest.mark.parametrize("after", range(0, 64, 3))
+def test_the_users_keys_among_kolonis_letters_are_seen(clock, after):
+    """A key of theirs is two inputs, its up some 80 ms after its down."""
+    hands = clock.hands
+    hands.idle()
+    for _letter in range(20):
+        hands.letter("a")
+    assert hands.idle() > 1000
+    down = clock.now + after
+    clock.theirs = [down, down + 80]
+    while hands.idle() > 1000 and clock.now < down + 500:
+        hands.letter("a")
+    assert clock.now < down + 150
+
+
+def test_a_drag_stops_where_the_user_takes_the_mouse(machine, monkeypatch):
+    machine.leads("front")
+    machine.keys(OURS, "f2", 1)
+    monkeypatch.setattr(machine.hands, "moved", lambda *_at: _input())
+    moves = []
+
+    def move(*_at):
+        moves.append(1)
+        if len(moves) == 5:
+            machine.held.since -= 1
+            machine.seen.idle = 0
+
+    monkeypatch.setattr(machine.hands, "move", move)
+    with pytest.raises(base.ComputerError, match="the user took the mouse"):
+        machine.press(OURS, None, 5, 5, "left", False, [50, 50])
+    assert len(moves) == 5 and machine.hands.down == [] and machine.seen.front == USERS
+
+
+def _input():
+    from app.computer import windows
+
+    return windows.Input()
 
 
 def test_once_the_work_is_over_its_window_stays_and_a_touch_moves_nothing(machine):

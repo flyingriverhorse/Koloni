@@ -41,13 +41,14 @@ On the **Tools** page, **KOLONİ's tools** tab, group **Computer**, **Where it w
 | Choice | What it does |
 |---|---|
 | **Its choice** (at first) | The agent says which. It is told how long ago you last touched the mouse or keyboard, and to work behind your windows while you are at the computer, in front while you are not and it is quicker, or where you ask to watch ("open Paint and draw a house, I want to see it") |
-| **Behind you** | Your window stays in front, but for the moments [below](#behind-you) |
+| **Behind you** | Your window stays in front, but for the moments [below](#behind-you). Ask to be shown a window ("show me that window") and it still comes to the front, that once |
 | **In front** | The window it works in comes to the front and stays there from step to step, with no wait for a pause. Quicker, for when you are away or want to watch |
 
 **Your own touch always wins.** Once you move the mouse or press a key while an agent's window is in front, your window is
 in front again and the mouse is yours. The agent is told, stops a text it was typing, and goes on behind you. With
 **In front** set it comes to the front again once you have touched nothing for a minute; with **Its choice** the agent
-has to ask for it anew. When its work ends the window stays where it is. The bar at the top of the screen says which it
+has to ask for it anew, and so it does in its next answer. If that first touch is a click into the agent's window, that
+window is yours and stays in front. When the work ends the window stays where it is too. The bar at the top of the screen says which it
 is: "KOLONİ is using notepad.exe, behind you".
 
 ### Behind you { #behind-you }
@@ -90,7 +91,7 @@ The keys work as long as the agent that used the computer is at work, also after
 | Text into a terminal, the Run box or an address bar of Explorer | It is a command: [the limits of a command](../use/permissions.md#what-asks-at-each-level) and the judge apply, in the program being built too. A line written with its Enter in one step, where nothing stood before, is judged as that command. Any other Enter goes to the judge as one on a line not seen whole, with everything done there since the last. A paste there, a press in its menu and a `git push` are refused |
 | A file's new name, or a search, in Explorer | Text as in any other program, no command |
 | A path written into a field, in any program | One that KOLONİ's file tools never open (a secret, KOLONİ's own data or code) is refused |
-| **Open a program** | It is a command too. The judge sees which program the Start menu opens by that name. It says in the same answer whether the agent may then work in that program unasked, so its first step there asks nothing more. A browser is asked about by its site and Explorer on its own; so is a window that Windows does not name as the opened program's |
+| **Open a program** | It is a command too. The judge sees which program the Start menu opens by that name. It says in the same answer whether the agent may then work in that program unasked, so its first step there asks nothing more. A program that was open before is yours, and is asked about on its own. A browser is asked about by its site and Explorer on its own; so is a window that Windows does not name as the opened program's |
 
 In a [Full access](../use/permissions.md#full-access) chat no judge is asked. Whatever the level, no agent uses:
 

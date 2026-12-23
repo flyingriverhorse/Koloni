@@ -262,8 +262,10 @@ class Worker:
             raise base.ComputerError(f"no such step: {op}")
         if op == "window" and args["action"] == "behind":  # (`leads`, just before, has done it)
             return {"said": "you work behind the user's windows", "idle": self.backend.idle()}
-        self.of = one.line[0][0] if one is not None and one.line else 0
-        self.before = {*self.backend.beside(self.of)} if self.of else set()
+        # (`later`, of one call: a window that comes late after a step is seen at one of the next)
+        if not args.pop("later", False):
+            self.of = one.line[0][0] if one is not None and one.line else 0
+            self.before = {*self.backend.beside(self.of)} if self.of else set()
         return {"said": getattr(self.backend, op)(**args), "idle": self.backend.idle()}
 
     def answer(self, asked: dict) -> dict:
