@@ -690,6 +690,12 @@ class MacOS:
         about = None
         if element is not None:
             about = self._about(window, element)
+            # (a terminal's screen: what is written into it goes on at its line, and replaces none)
+            if (
+                seen.shell
+                and self.mac.get(self._item(window, element)[0], "AXRole") == "AXTextArea"
+            ):
+                about.kind = "document"
         elif x is not None and y is not None:
             about = self._at(one, *self._frame(window).point(x, y))
         elif self._uses():
@@ -1055,7 +1061,9 @@ class MacOS:
     @contextlib.contextmanager
     def _made_main(self, one: Window) -> Generator[None]:
         """The window as its program's main one, which a command of a menu is for: looked at again
-        as that, and the one that was main before made it again after."""
+        as that, and the one that was main before made it again after.
+        shortcut: that this brings no program to the front, and that a command follows it, is from
+        Apple's documentation; correct it by what the first Mac shows."""
         app, item = self.mac.app(one.pid), self._window(one)
         was = self.mac.get(app, "AXMainWindow")
         if was != item and self.mac.front() == one.pid:  # (the user may be writing in that one)

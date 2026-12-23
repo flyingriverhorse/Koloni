@@ -545,6 +545,16 @@ def test_a_terminals_menus_are_not_listed_since_one_pastes():
     assert any("Paste" in line for line in on(mac).read(1))
 
 
+def test_a_terminals_screen_written_into_by_number_goes_on_at_its_line():
+    """Were it a text field, KOLONİ would take the piece for the whole line."""
+    mac = FakeMac()
+    for pid in (TERMINAL, NOTES):
+        mac.ax(pid).holds(Item("AXTextArea", mac.ax(pid).place, AXValue="$ git pu"))
+    one = on(mac)
+    kinds = {window: (one.read(window), one.target(window, 1).kind)[1] for window in (1, 2)}
+    assert kinds == {1: "text field", 2: "document"}
+
+
 def test_menus_that_name_other_windows_and_pages_are_not_listed():
     mac = FakeMac()
     titles = ("Apple", "View", "Window", "History", "Bookmarks", "Yer İmleri", "Pencere")
@@ -951,7 +961,8 @@ def test_a_drag_in_a_macs_terminal_is_a_paste(monkeypatch):
     assert not computer_mixin._pastes("press", step)
 
 
-def test_a_path_from_the_home_folder_is_held_to_the_same_limits(tmp_path):
+def test_a_path_from_the_home_folder_is_held_to_the_same_limits(monkeypatch, tmp_path):
+    monkeypatch.setattr(computer_mixin, "MAC", True)
     assert computer_mixin._never_opened("~/.ssh/id_rsa", tmp_path)
     assert not computer_mixin._never_opened("~ about 5", tmp_path)
 

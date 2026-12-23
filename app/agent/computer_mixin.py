@@ -304,7 +304,8 @@ def _never_opened(text: str, runtime: Path) -> str:
     KOLONİ's opens: its own data and code, a secret place. "" for any other text.
     shortcut: a name with no folder, a path written in pieces and one chosen with the mouse are not
     seen; docs/reference/known-limits.md says so."""
-    path = os.path.expanduser(text.strip().strip('"'))  # (a Mac's dialog knows "~")
+    path = text.strip().strip('"')
+    path = os.path.expanduser(path) if MAC else path  # (a Mac's dialog knows "~")
     if len(path) > 1000 or "\n" in path or not os.path.isabs(path):
         return ""
     try:

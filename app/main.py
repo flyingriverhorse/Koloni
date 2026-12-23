@@ -321,7 +321,8 @@ def name_window(port: int) -> Callable[[], None]:
     uses the window with that title (`app.computer.base.never`). A classic console is known by its
     line of processes too; one that Windows Terminal shows, or a tmux on a Mac, by this alone."""
     if sys.platform == "darwin" and sys.stdout.isatty():
-        # (xterm's way, which Terminal and iTerm know; an empty one gives their own back)
+        # shortcut: xterm's way, not measured in Terminal or iTerm, nor that an empty one gives them
+        # their own back; correct it by what the first Mac shows.
         def named(title: str) -> None:
             print(f"\x1b]0;{title}\x07", end="", flush=True)
 
