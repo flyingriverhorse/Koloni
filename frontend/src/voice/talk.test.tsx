@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ChatPanel } from '../chat/ChatPanel'
 import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
@@ -133,6 +133,9 @@ test('a microphone that gives plain silence is said so, with the others to choos
   expect(mic.closed).toBe(1)
   await speak()
   expect(line()).not.toHaveTextContent('Nothing comes')
+  // Heard once, it is the right one, however long the user is quiet then.
+  await speak({}, 0, 9)
+  expect(line()).not.toHaveTextContent('Nothing comes')
 })
 
 test('another chat ends the talk', async () => {
@@ -151,6 +154,23 @@ test('what did not go is in the box, after the draft, with why; the talk ends, a
   await waitFor(() => expect(screen.getByLabelText('Message')).toHaveValue('half a thought Run it. Then push.'))
   expect(screen.getByRole('alert')).toHaveTextContent('over this month’s budget')
   expect(talking()).toBe(false)
+})
+
+test('words still waiting to go when the user opens another chat are kept in the box of the chat they were said in', async () => {
+  await talk()
+  let answer = () => {}
+  const usual = fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/messages')) await new Promise<void>(resolve => (answer = resolve))
+    return usual(url, init)
+  })
+  await speak({ said: [...saying('Run it.').said!, ...saying('Then push.').said!] })
+  show({ ...opened, conversation: { ...opened.conversation, id: 'other' } })
+  await settle()
+  answer()
+  await settle()
+  expect(server.messages().map(body => body.content)).toEqual(['Run it.'])
+  expect(useApp.getState().drafts).toEqual({ c: 'Then push.' })
 })
 
 test('where another page listens, or the speech process fails, the talk ends and says why', async () => {

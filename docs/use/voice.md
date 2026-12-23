@@ -66,7 +66,7 @@ message when a short summary is to be read).
 
 ## When something is wrong
 
-- **"Nothing comes from this microphone"**: the chosen microphone gives plain silence, often because the browser
+- **"Nothing comes from this microphone"**: the chosen microphone has given plain silence since you started, often because the browser
   took another device than the one you speak into. Choose yours in the list beside the words. KOLONİ never changes
   it by itself.
 - **The first words take long**: the models are opened when you start, and the listening one is large. You can

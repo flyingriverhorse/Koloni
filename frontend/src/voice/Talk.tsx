@@ -49,13 +49,16 @@ export function useTalk(p: With) {
   // A message is on its way: the first of a chat makes the chat, and the talk goes on in it.
   const sending = useRef(false)
   const scope = useRef(p.scope)
+  const left = useRef(false) // (it ended because the user went to another chat)
 
   const end = () => talk.current?.stop()
   useEffect(() => {
     if (scope.current === p.scope) return
     const made = scope.current === '' && sending.current
     scope.current = p.scope
-    if (!made) talk.current?.stop()
+    if (made) return
+    left.current = true
+    talk.current?.stop()
   }, [p.scope])
   useEffect(() => () => talk.current?.stop(), [])
   // Another microphone chosen while it listens.
@@ -75,23 +78,22 @@ export function useTalk(p: With) {
     setMuted(false)
     setSilent(false)
     setOn(true)
+    left.current = false
     useVoice.setState({ talking: true, failed: null })
-    // What is said is sent one after the other; where one did not go, what was said after it waits in the box with it.
+    // What is said is sent one after the other; what did not go, or waited when the talk ended, is put into the box.
     let queue = Promise.resolve()
-    let [over, lost] = [false, false]
-    async function say(words: string, began: boolean) {
-      if (lost) return now.current.onKeep(words, began)
-      if (over) return
-      sending.current = true
+    let over = false
+    async function say(words: string, began: boolean, spokenIn: With) {
+      // (The box shown now is the chat's own, maybe just made - unless the user went to another meanwhile.)
+      const keep = (its: With, err?: unknown) => (left.current ? its : now.current).onKeep(words, began, err)
+      if (over) return keep(spokenIn)
       const asked = now.current
+      sending.current = true
       try {
         await asked.onSay(words, began)
       } catch (err) {
-        lost = true
-        // (The box shown now is the chat's own, maybe just made - unless the user went to another meanwhile.)
-        const box = over ? asked : now.current
         mine.stop()
-        box.onKeep(words, began, err)
+        keep(asked, err)
       } finally {
         sending.current = false
       }
@@ -105,7 +107,8 @@ export function useTalk(p: With) {
         if (now.current.running) now.current.onStop()
         return
       }
-      queue = queue.then(() => say(text, began))
+      const spokenIn = now.current
+      queue = queue.then(() => say(text, began, spokenIn))
     }
     const mine = listen({
       onHeard(came) {

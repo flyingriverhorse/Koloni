@@ -18,7 +18,7 @@ const NOTHING = 0.0004
 
 export interface Ears {
   onHeard: (heard: Heard) => void
-  /** The microphone gives plain silence, or no more. */
+  /** The microphone has given nothing but plain silence so far, or now it gives more. */
   onSilent?: (silent: boolean) => void
   /** It is over, once: null, or why. */
   onEnd: (error: string | null) => void
@@ -53,7 +53,10 @@ export function listen(ears: Ears, dictates = false): Listening {
   let waiting: Int16Array<ArrayBuffer>[] = []
   let close = () => {}
   let [over, busy, muted, last, silent] = [false, false, false, false, false]
+  // How long nothing at all came of this microphone. Heard once, it is the right one: the browser takes the noise out,
+  // so a user who is quiet may be plain silence too.
   let quiet = 0
+  let works = false
   let mic = 0 // (which opening of a microphone: one that comes late is closed)
 
   function end(error: string | null) {
@@ -66,7 +69,8 @@ export function listen(ears: Ears, dictates = false): Listening {
 
   function onSound(sound: Int16Array<ArrayBuffer>) {
     if (over || last) return
-    quiet = muted || level(sound) > NOTHING ? 0 : quiet + sound.length
+    works ||= !muted && level(sound) > NOTHING
+    quiet = muted || works ? 0 : quiet + sound.length
     if (silent !== quiet > SILENT) ears.onSilent?.((silent = !silent))
     waiting.push(muted ? new Int16Array(sound.length) : sound)
     void send()
@@ -102,6 +106,7 @@ export function listen(ears: Ears, dictates = false): Listening {
     close = () => {}
     const mineIs = ++mic
     quiet = 0
+    works = false
     try {
       const opened = await openMic(useVoice.getState().mic, onSound, () => end('The microphone is gone.'))
       if (over || last || mineIs !== mic) opened()

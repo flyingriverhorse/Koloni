@@ -224,7 +224,7 @@ class Run(Base):
     # was put on record without one.
     topic_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)
     # What the user's message asked of the lead's answer to be said aloud:
-    # {"language": ..., "style"?: ...}. None: nothing is said aloud.
+    # {"style": ...}. None: nothing is said aloud.
     spoken: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The user's own message, from the app's own page: a role it names opens though off. Never a
     # trigger's, a plan's, a task's, nor one an agent posted with a command.

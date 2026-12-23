@@ -2,7 +2,7 @@
 the page's microphone hears, and reading aloud. No sound is kept, and no word that was heard is
 logged."""
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from importlib.util import find_spec
 from typing import Literal
@@ -28,7 +28,7 @@ def _models(voice: Voice) -> dict:
 
 
 @contextmanager
-def _said_why() -> Iterator[None]:
+def _said_why() -> Generator[None]:
     """What the speech models cannot do, as an answer: 409 where a part is not downloaded or
     another page listens, 503 where their process fails."""
     try:
