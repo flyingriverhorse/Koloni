@@ -269,7 +269,7 @@ KOLONİ's own words, as they appear on screen.
   Tools page and give them to roles; one an agent adds goes to Full auto's judge first (0.2.1).
 
 **Spec and plan**
-: The choice beside Plan first: for a big or unclear job the Orchestrator first agrees with you on a design, written
+: The choice beside Plan first: for any job but a small, obvious one the Orchestrator first agrees with you on a design, written
   in `.koloni/specs/`, then writes the plan and works by it. No card. ([Spec and plan](../use/plan-first.md#spec-and-plan))
 
 **Stop everything**

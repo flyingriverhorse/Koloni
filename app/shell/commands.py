@@ -2610,6 +2610,34 @@ def copy_reason(
     )
 
 
+# A view of some lines of a file, in the words agents write it: no look by its program's name.
+_SOME_LINES = re.compile(
+    r"""(?i)(?:^|(?<=[;&|\s]))(?:sed\s+-n\s+(['"]?)\d+(?:,(?:\d+|\$))?p\1|nl(?:\s+-ba)?"""
+    r"""|select-object(?:\s+-(?:first|last|skip)\s+\d+)+)(?=\s|$)"""
+)
+
+
+def _past_plans(line: str, project: str) -> str:
+    """A line (one of `_path_lines`) with the full paths of the project's specs and plans blanked
+    in each command, its pipes with it, that only looks: a working copy may hold none, its agent is
+    told to read them there (Spec and plan). None with a `..` in it, nor a `cd` there."""
+    plans = re.compile(
+        _spellings(project).pattern
+        + r"""[\\/]\.koloni[\\/](?:specs|plans)(?![\w.-])(?!\S*\.\.)[^\s'"<>|;&()]*"""
+    )
+    if not plans.search(line):
+        return line
+    # (what goes nowhere is no write: `2>&1`, `2>/dev/null`)
+    line = re.sub(r"(?i)\d?>\s*(?:&\d|\$null|[\\/]dev[\\/]null|nul)(?![\w.\\/-])", " ", line)
+    line = _SOME_LINES.sub("cat", line)
+    return ";".join(
+        plans.sub(" ", one)
+        if _looks_only(one) and not any(_program(w[0]) in _GOES for w in _parts(one) if w)
+        else one
+        for one in _CHAIN.split(line)
+    )
+
+
 def _copy_reason(
     command: str,
     linked: bool,
@@ -2622,7 +2650,8 @@ def _copy_reason(
     """Why a command an agent runs in its working copy is asked at every level, Full auto too,
     and refused in a turn nobody watches; "" where there is none. It names `project`, the
     project's folder (KOLONİ's own `runtime` in it is not the project's: the copy, a skill's
-    script: KOLONİ on its own repository). It names a place outside its copy
+    script: KOLONİ on its own repository; a read of its specs and plans is none: `_past_plans`).
+    It names a place outside its copy
     (`_names_elsewhere`: `own`, the copy's tree, None before it is made; `cwd`, where in it the
     command runs, None not known; `worktrees`, the project's). It stops programs by their name
     (`KILLS_BY_NAME`), in any part. Or `linked`: the copy has the project's dependency folders
@@ -2642,7 +2671,7 @@ def _copy_reason(
         _spellings(project).search(
             _spellings(str(runtime)).sub("", _spellings(own).sub("", line) if own else line)
         )
-        for line in _path_lines(command)
+        for line in (_past_plans(one, project) for one in _path_lines(command))
     ):
         return NAMES_PROJECT.format(root=project)
     if elsewhere := _names_elsewhere(command, project, runtime, own, cwd, worktrees):

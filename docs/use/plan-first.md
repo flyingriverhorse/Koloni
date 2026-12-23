@@ -87,7 +87,7 @@ first.
 
 ## Spec and plan { #spec-and-plan }
 
-For a big or unclear job. With **Spec and plan** on, the Orchestrator is told, at every step of an answer, to work
+For a job you want to agree on before it is done. With **Spec and plan** on, the Orchestrator is told, at every step of an answer, to work
 like this:
 
 1. It reads the project, then asks you only what would change the result, one question at a time.
@@ -100,7 +100,9 @@ like this:
 5. At the end it says one line for each **Done when**: done and how that was shown, not done and why, or for you to
    look at.
 
-A small, clear job gets no document: it is just done. Say "don't ask me" and it decides itself, writes down what it
+Only a question and a job with one obvious result - a rename, a typo, a line changed as you said - go without a
+document. Any other job is agreed on first, one that is quickly done too: wherever the Orchestrator would choose
+something you will see or live with. Say "don't ask me" and it decides itself, writes down what it
 decided, and goes on. Change your mind and it updates the design and asks again.
 
 **It is the Orchestrator's to keep, not KOLONİ's.** There is no card and no stage, and your message is not a turn of
@@ -109,6 +111,8 @@ you said yes, or that a **Done when** is true: a model may skip a step - say so,
 change before your click, use Plan first.
 
 The two documents are files of your project: they show in **Workspace** and **Changes**, and in git as any new file
-(commit them or not). A sub-agent on a branch is given the plan's full path and may read it in the project; it cannot
-change it there. The choice holds whatever runs the Orchestrator - an API model, a CLI as a session or run Native - and
+(commit them or not). A sub-agent on a branch is given the plan's full path and may read it in the project, with its
+file tools or a command. It is told to work in its own copy: a file tool's write to the project's plan is refused, and
+a command that would change it there goes to Full auto's judge - at Full access, or in a CLI on its own check, KOLONİ
+does not stop it. The choice holds whatever runs the Orchestrator - an API model, a CLI as a session or run Native - and
 can be changed in the middle of a chat: the next step goes by it.

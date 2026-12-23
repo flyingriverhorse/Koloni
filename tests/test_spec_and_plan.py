@@ -1,6 +1,8 @@
 """Spec and plan (0.2.2): the third choice beside Plan first. Its answers are ordinary ones - no plan
 turn, no card - whose Orchestrator is told how to agree on the work first, the same whatever runs it."""
 
+from datetime import date
+
 import pytest
 
 from app.agent.words import SPEC_AND_PLAN
@@ -15,7 +17,7 @@ from tests.test_session_resume import (
 from tests.test_spawn import begin, spawn
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
-SAID = "The user has Spec and plan on in this chat"
+SAID = "The user turned Spec and plan on in this chat"
 WAYS = pytest.mark.parametrize(
     ("kind", "native"),
     [(kind, native) for kind in ("claude", "codex", "copilot") for native in (True, False)],
@@ -30,13 +32,17 @@ def test_its_orchestrator_is_told_and_no_plan_turn_is_made(make_client, wait_run
     client, model = make_client(
         {"Lead": [spawn("Coder", "look"), text("Done.")], "Coder": [text("Looked.")]}
     )
+    days = [date.today()]
     cid, run_id = begin(client, project_dir, plan_first="spec")
     snap = wait_run(client, cid, run_id)
     run = snap["runs"][-1]
     assert (run["status"], run["plan_turn"], run["plan"]) == ("completed", False, None), run
     assert snap["conversation"]["plan_first"] == "spec"
     lead = [call[0]["content"] for call in model.calls_of["Lead"]]
-    assert lead and all(one.count(SPEC_AND_PLAN) == 1 for one in lead)
+    # (with today's date, which its files are named by: no model knows it)
+    told = {SPEC_AND_PLAN.format(today=day) for day in (*days, date.today())}
+    assert lead and all(any(text_ in one for text_ in told) for one in lead)
+    assert all(one.count(SAID) == 1 for one in lead)
     assert all(SAID not in call[0]["content"] for call in model.calls_of["Coder"])
 
 

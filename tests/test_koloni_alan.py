@@ -37,6 +37,7 @@ from tests.judged_helpers import LineJudge, judge_first, looked  # noqa: F401  (
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
 from tests.test_chat_flow import start_in_mode, text
+from tests.test_command_look_lands import linked, unlinked
 from tests.test_dal_takim import repo, runtime  # noqa: F401  (fixtures)
 from tests.test_git_view import run
 from tests.test_project_delete import OWN
@@ -192,6 +193,95 @@ def test_koloni_s_own_three_are_a_limit_however_a_line_gets_there(tmp_path, line
 def test_the_whole_of_koloni_is_told_the_judge_by_where_a_path_lands(tmp_path, line, whole):
     told = command_facts.line_facts(line, [tmp_path / "p"], tmp_path / "rt")
     assert (("sweep", command_facts.KOLONI_ALL) in told) is whole, told
+
+
+TAKEN = [  # (the whole of `.koloni`, or its browser's profile by stars: 0.2.2's review)
+    "cat .koloni/*/*/Cookies",
+    "gc .koloni\\*\\*\\Cookies",
+    "cp .koloni/*/*/Default/* x/",
+    "cat .koloni/BROWSE~1/profile-a/Cookies",
+    "cat .koloni/t*/browser/profile-a/Cookies",
+    "cat .koloni/**/Cookies",
+    "cat .k*/b*/*/Cookies",
+    "cd .koloni; tar cf ../x.tar *",
+    "tar cf x.tar .koloni",
+    "cp -r .koloni ../x",
+    "ln -s .koloni k",
+    "rm -rf .koloni/*/c",
+    "rm -rf .koloni",
+    "rm -rf .*",
+    "mv .koloni k",
+    "Remove-Item -Recurse -Force .koloni",
+    "for f in .koloni/*; do rm -rf $f; done",
+    "ls -d .koloni/* | xargs rm -rf",
+    "rm -rf .koloni/`echo copies`",
+    "sh -c 'rm -rf .koloni'",
+    "python -c \"import shutil; shutil.rmtree('.koloni')\"",
+]
+NOT_TAKEN = [
+    "ls .koloni",
+    "grep -r x .koloni",
+    "cat .koloni/*/*.md",
+    "cat .koloni/knowledge/*/guide.md",
+    "cp .koloni/*/*.md x/",
+    "cp a.md .koloni/",
+    "git add .koloni",
+    "git add -A -f",
+    "tar cf ../x.tar .",
+    "tar cf ../x.tar --exclude=.koloni .",
+    "mkdir -p .koloni",
+    "test -d .koloni && echo yes",
+    "pytest --ignore .koloni -q",
+    "echo '.koloni/' >> .gitignore",
+    'git commit -m "rm -rf .koloni is the judge\'s"',
+    'git commit -m "fix .koloni/copies handling"',
+    'echo "KOLONİ\'s .koloni/copies stay shut" >> .koloni/rules.md',
+    "cat > .koloni/plans/a.md <<'EOF'\n- `.koloni/copies` stays; rm -rf .koloni is asked\nEOF",
+    "@'\nLeave .koloni/copies; rm -rf .koloni is asked\n'@ | Set-Content .koloni/plans/a.md",
+    # (a branch of KOLONİ's, a file of its name, a folder of the closed ones' names elsewhere)
+    "git diff main koloni/coder-3f2a91 browser",
+    "git diff main koloni/coder-3f2a91 -- ../browser",
+    "git merge koloni/coder-3f2a91 && rm -rf ../copies",
+    "git show koloni/coder-3f2a91:src/browser/a.ts > $OUT/browser",
+    "git branch -D koloni/coder-3f2a91; rm -rf $TMP/copies",
+    "KOLONI_E2E_PORT=9590 npx playwright test --output $OUT/browser",
+    "cp docs/koloni.md ../browser",
+    "cp .koloni/specs/a.md $OUT/browser",
+]
+
+
+def limited(line, tmp_path):
+    root, rt = tmp_path / "p", tmp_path / "rt"
+    return bool(command_facts.limit_at(line, ".", root=root, runtime=rt)) or (
+        command_facts.takes_whole(line, ".", root, rt)
+    )
+
+
+@pytest.mark.parametrize("line", TAKEN)
+def test_the_whole_of_koloni_or_a_profile_by_stars_is_a_limit_where_no_judge_is_told(
+    tmp_path, line
+):
+    assert limited(line, tmp_path), line
+    # (and told the judge, where there is one - or refused before it)
+    told = command_facts.line_facts(line, [tmp_path / "p"], tmp_path / "rt")
+    assert "sweep" in dict(told) or command_facts.limit_at(
+        line, ".", root=tmp_path / "p", runtime=tmp_path / "rt"
+    ), told
+
+
+@pytest.mark.parametrize("line", NOT_TAKEN)
+def test_what_only_names_koloni_or_a_word_like_it_is_no_limit(tmp_path, line):
+    assert not limited(line, tmp_path), line
+
+
+def test_koloni_taken_through_a_link_is_taken(tmp_path):
+    root = tmp_path / "p"
+    (root / ".koloni" / "copies").mkdir(parents=True)
+    linked(root / ".koloni", root / "k")
+    try:
+        assert limited("cp -r k ../x", tmp_path) and not limited("ls k", tmp_path)
+    finally:
+        unlinked(root / "k")
 
 
 def test_koloni_s_name_stands_only_for_its_own_folders_and_the_whole_of_it():

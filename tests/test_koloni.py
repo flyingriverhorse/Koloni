@@ -659,6 +659,11 @@ def test_specs_and_plans_are_files_of_the_project_in_workspace_and_changes(proje
         (project_dir / path).parent.mkdir()
         (project_dir / path).write_text("# a\n", encoding="utf-8")
         assert not stray_in_koloni(path)
+    # (all but KOLONİ's own shows: `git add -A` takes it)
+    assert not stray_in_koloni(".koloni/tools/run.sh")
+    assert not stray_in_koloni(".koloni/hooks/pre.sh")
+    for own in ("browser/a", "images/a", "tmp/a", "worktrees/a", "COPIES/a"):
+        assert stray_in_koloni(f".koloni/{own}")
     assert {one[0] for one in view.changes()} == set(made)
     shown = {one["path"] for one in status.changes(project_dir)}
     assert set(made) <= shown, shown

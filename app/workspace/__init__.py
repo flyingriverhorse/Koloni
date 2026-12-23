@@ -1409,25 +1409,15 @@ def is_kept_code(parts: Sequence[str]) -> bool:
     )
 
 
-# KOLONİ's own in `.koloni/`, kept in git with the folder: its rules and settings, recipes
-# (read no more since 0.2.1), experts' guides, shared notes, designs and plans, the ignore file.
-_KEPT_FOLDERS = ("recipes/", "knowledge/", "shared/", "specs/", "plans/")
-KOLONI_KEPT = ("rules.md", "settings.json", ".gitignore", *_KEPT_FOLDERS)
-
-
 def stray_in_koloni(rel: str) -> bool:
-    """Whether a path in the project is in `.koloni/` and none of KOLONİ's own (`KOLONI_KEPT`).
-    No change of the project's to list: a Chrome profile a CLI left in `.koloni/browser-smoke/`
-    once filled Workspace → Changes. A knowledge's kept code (`is_kept_code`) is stray too,
-    though `knowledge/` is KOLONİ's own, whatever its folder's .gitignore says."""
-    path = rel.replace("\\", "/").removeprefix("./")
-    if not path.casefold().startswith(".koloni/"):
-        return False
-    if is_kept_code(path.split("/")[:4]):
-        return True
-    rest = path[len(".koloni/") :].casefold()  # (`Rules.md` is the rules file on Windows)
-    return not any(
-        rest == kept or kept.endswith("/") and rest.startswith(kept) for kept in KOLONI_KEPT
+    """Whether a path in the project is KOLONİ's own in `.koloni/` (`OWN`, `TREES`, a knowledge's
+    kept code: `is_kept_code`), whatever the folder's .gitignore says: no change of the project's to
+    list. The rest of `.koloni/` is as any file of the project."""
+    parts = rel.replace("\\", "/").removeprefix("./").split("/")
+    return (
+        len(parts) > 1
+        and _name(parts[0]) == ".koloni"
+        and (_name(parts[1]) in (*OWN, *TREES) or is_kept_code(parts[:4]))
     )
 
 

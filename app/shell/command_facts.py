@@ -5,7 +5,6 @@ honestly claim - "it names a file named like a secret", never "it opens" one - a
 the code an interpreter is handed (`node -e "…process.env…"`, `child.kill()`) raises none: the judge
 reads that code whole, and KOLONİ's word look cannot tell what it does (`without_code`)."""
 
-import fnmatch
 import glob
 import itertools
 import os
@@ -35,7 +34,6 @@ from app.shell.commands import (
     _sweep,
     _words,
     harms,
-    names_koloni,
     names_koloni_key,
     only_reads,
     runs_another,
@@ -298,13 +296,7 @@ def line_facts(
     shell = as_shell_splits(line)
     if _sweeps_top(shell) or _lists_and_sweeps(shell):
         facts.append(("sweep", SWEEPS))
-    elif (
-        names_koloni(line)
-        or ".koloni" in standing_names(line)
-        or _globs_koloni(plain)
-        or "koloni" in plain.casefold()
-        and own_data.takes_koloni(plain, roots[0] if roots else None)
-    ):
+    elif own_data.takes_koloni(line, roots[0] if roots else None, runtime, searched=True):
         facts.append(("sweep", KOLONI_ALL))
     lost: list = []
     if found := own_data.holders(line, roots[0] if roots else None, runtime, lost):
@@ -682,6 +674,24 @@ def takes_root(
     )
 
 
+def takes_whole(command: str, cwd: str | None, root: Path, runtime: Path | None = None) -> bool:
+    """Whether a line takes a `.koloni` whole (`own_data.takes_koloni`), through a link too: a limit
+    where no judge is told of it, as `takes_root`. Blocking."""
+    if any(
+        own_data.takes_koloni(with_cwd(window, cwd), root, runtime) for window in _windows(command)
+    ):
+        return True
+    try:
+        landed = link_reads.landings(command, root, cwd or ".", root) or []
+    except Exception:  # noqa: BLE001  (as `lands_in_koloni`)
+        return False
+    top = root.resolve()
+    return any(
+        own_data.taken_whole(command, piece, _landed(top, piece, where), root)
+        for piece, where in landed
+    )
+
+
 def _cut(command: str) -> str:
     """`command` up to MOST_LIMITED, cut where a word ends."""
     return command if len(command) <= MOST_LIMITED else command[:MOST_LIMITED].rpartition(" ")[0]
@@ -790,33 +800,6 @@ def _sweeps_top(line: str) -> bool:
     if parts and in_folder_cd(parts[0]):
         return any(map(_CD.search, map(_as_read, parts[1:])))
     return True
-
-
-def _globs_koloni(line: str) -> bool:
-    """Whether a word of a line is a wildcard that takes `.koloni`: on a dot-name anywhere (`.k*`),
-    or at the folder's top one with no dot of its own (`*oloni`, `?koloni`, `[.]koloni`:
-    PowerShell's wildcards take a leading dot, sh's do not - fails closed). Not the top where the
-    line runs below it (run_command's folder: one plain `cd` first, none after - `_sweeps_top`)."""
-    parts = [part.strip() for part in _PARTS.split(line) if part.strip()]
-    below = bool(parts) and in_folder_cd(parts[0])
-    below = below and not any(map(_CD.search, map(_as_read, parts[1:])))
-    for word in re.split(r"[\s;&|(){}]+", line):
-        read = _as_read(word).replace("\\", "/")
-        pieces = read.split("/")
-        top = next((piece for piece in pieces if piece not in ("", ".")), "")
-        globbed = (
-            [piece for piece in pieces if piece.startswith(".")] if _DOT_GLOB.search(read) else []
-        )
-        # (a wildcard alone - `*`, `***` - is a sweep's, `_sweeps_top`, or a patch's text; a piece
-        # of a quoted text is none - `echo "* @x"` -, a whole quoted word is: PowerShell's -Path
-        # globs `'*oloni'`)
-        named = re.search(r"[*?\[]", top) and re.search(r"[A-Za-z]", top)
-        loose = word.count("'") % 2 or word.count('"') % 2
-        if not below and not loose and named:
-            globbed.append(top)
-        if any(fnmatch.fnmatchcase(".koloni", piece.casefold()) for piece in globbed):
-            return True
-    return False
 
 
 def in_folder_cd(part: str) -> bool:

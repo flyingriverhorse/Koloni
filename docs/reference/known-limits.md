@@ -571,8 +571,11 @@ messages.
 - KOLONİ's own folders in `.koloni/` (`worktrees/`, `copies/`, `browser/`) are told from the rest of it by a line's
   words and by where its paths land: a wildcard, a short name (`KOLONI~1`), a `..` or a variable after `.koloni/` that may
   lead into one counts as one, so an odd spelling of an open path (`.koloni/$name`) may not run either - the agent
-  spells it out. Stars alone (`.koloni/*/*/x`) stand for the whole folder: Full auto's judge decides, and at Full access
-  such a line runs. A line that builds the name `.koloni` itself, or a script that opens a path it makes, is not seen.
+  spells it out. A line that takes the whole folder (`rm -rf .koloni`, `.koloni/*`), or whose stars may
+  open the browser's profile (`.koloni/*/*/Cookies`), is for Full auto's judge; where no judge is told - Full access, a
+  CLI on its own check - it is not run. Not seen there: a search of all of it (`grep -r x .koloni`), a line that takes
+  the project's folder with `.koloni` in it (`tar cf x.tar .`, `git add -A -f`), a line that builds the name `.koloni`
+  itself, a script that opens a path it makes or that the same line writes first.
   And a `cd` into a worktree is free only plainly spelt, by a relative path, at the line's start -
   `git -C <a tree>` or `cd /d …` is not. A look into a worktree or copy from outside it is told from a write by the programs
   the line runs (readers, listers, searches, no redirection). An agent's own tree by its full path is

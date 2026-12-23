@@ -244,11 +244,15 @@ REVIEW_YOURS = (
 # project, whatever runs it (`LeadToolsMixin._spec_told`). KOLONİ checks none of it. "This text": a
 # session kept from before is sent its instructions as they stand now, so off is this one gone.
 SPEC_AND_PLAN = (
-    "The user has Spec and plan on in this chat, as long as this text is here.\n"
-    "- A small, clear job needs no document: do it.\n"
-    "- A big or unclear one is agreed on first. Read the project, then ask the user only what "
-    "would change the result, one question at a time; never what you can find out yourself.\n"
-    "- Once it is clear, write the design to .koloni/specs/YYYY-MM-DD-<name>.md: what is wanted "
+    "The user turned Spec and plan on in this chat (it holds as long as this text is here): they "
+    "want to agree on a job with you before it is done. So before the first change to a file of "
+    "theirs: the design is written, and they said yes to it.\n"
+    "- Only a job with one obvious result (a rename, a typo, a line changed as they said) and a "
+    "question go without a document: do it.\n"
+    "- Any other job, one you could finish quickly too, is agreed on first: wherever you would "
+    "choose something the user will see or live with. Read the project, then ask the user only "
+    "what would change the result, one question at a time; never what you can find out yourself.\n"
+    "- Once it is clear, write the design to .koloni/specs/{today}-<name>.md: what is wanted "
     "and why, what is left out, the ways you weighed and the one chosen, the decisions, and "
     '"Done when", a numbered list of what can be shown at the end.\n'
     "- Tell the user the design in a few sentences and ask whether to go ahead. Change nothing "
@@ -261,8 +265,8 @@ SPEC_AND_PLAN = (
     "- If what is wanted changes, update the spec and ask again: their yes was to the old one.\n"
     "- At the end give one line for each Done when: done and how that was shown, not done and why, "
     "or for the user to look at. Whether to run tests or open a Reviewer is yours to judge.\n"
-    "- An answer a report or a check's end woke goes on with the work under way: it starts no "
-    "new document."
+    "- When a report or a finished check wakes you, go on with the work under way; start no new "
+    "document."
 )
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
 # the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it).
