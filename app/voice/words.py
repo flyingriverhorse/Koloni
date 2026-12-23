@@ -144,16 +144,25 @@ def is_echo(heard: str, spoken: str) -> bool:
     return in_order >= len(words) * 0.7
 
 
+def begins_there(order: str, spoken: str) -> bool:
+    """Whether a word of `order` is in what was read, or begins one there: "dur" heard halfway may
+    be KOLONİ's own "duruyor"."""
+    return any(one.startswith(word) for word in plain(order) for one in plain(spoken))
+
+
 def order_after(heard: str, spoken: str) -> str:
     """The words to stop the user said after KOLONİ's own voice in one breath ("Testler geçti.
     Dur."); "" where there are none, or what it read goes on so itself."""
-    words, folded, read = plain(heard), _folded(heard), [word[:4] for word in plain(spoken)]
+    words, folded, read = plain(heard), _folded(heard), plain(spoken)
     at = len(words)
     while at and folded[at - 1] in STOPS:
         at -= 1
     if at in (0, len(words)) or not is_echo(" ".join(words[:at]), spoken):
         return ""
-    goes_on = (words[at - 1][:4], words[at][:4]) in zip(read, read[1:], strict=False)
+    goes_on = any(
+        one[:4] == words[at - 1][:4] and then.startswith(words[at])
+        for one, then in zip(read, read[1:], strict=False)
+    )
     return "" if goes_on else " ".join(words[at:])
 
 

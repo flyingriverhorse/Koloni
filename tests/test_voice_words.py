@@ -317,6 +317,26 @@ def test_a_speech_that_cut_with_a_word_to_stop_says_only_that(monkeypatch, whole
     ]
 
 
+@pytest.mark.parametrize(
+    ("read", "partial"),
+    [
+        ("Durum şöyle: testler geçti.", "Dur."),
+        (
+            "Değişiklik kendi dalında duruyor ve hiçbir şey gönderilmedi.",
+            "Değişiklik kendi dalında dur",
+        ),
+    ],
+)
+def test_a_word_of_its_own_heard_halfway_is_no_order(monkeypatch, read, partial):
+    monkeypatch.setitem(WORDS, READ, (partial, "tr"))
+    heard = Heard()
+    heard.read.add(read)
+    came = heard.hears(READ, 1.0, reading=True)
+    monkeypatch.setitem(WORDS, READ, (read, "tr"))
+    came += heard.hears(READ, 1.0, reading=True) + heard.hears(0, 1.0, reading=True)
+    assert said(came) == [] and not any(part["cut"] for part in came)
+
+
 def test_an_order_is_never_joined_to_what_is_said_after_it(monkeypatch):
     heard = Heard()
     heard.held = True

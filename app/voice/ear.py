@@ -9,7 +9,15 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from app.voice.words import cuts_in, is_echo, made_up, order_after, order_of, without_repeat
+from app.voice.words import (
+    begins_there,
+    cuts_in,
+    is_echo,
+    made_up,
+    order_after,
+    order_of,
+    without_repeat,
+)
 
 RATE = 16_000
 PART = 512  # the samples the voice detector takes at a time
@@ -333,7 +341,7 @@ class Ear:
         text = self._of_the_user(speech, words.text)
         orders = waits and self._orders(speech, text)
         # (a sentence it reads may begin with that word: whose it is shows once the speech is over)
-        unknown = orders and self._echo(speech, text)
+        unknown = orders and begins_there(text, self._read.said(speech.since))
         echo = waits and not orders and self._echo(speech, words.text)
         noise = not orders and (echo or made_up(words.text) or not words.sure)
         cuts = not noise and not unknown and (orders or self._may_cut(words.text, False))
