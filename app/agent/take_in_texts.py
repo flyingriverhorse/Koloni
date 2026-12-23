@@ -281,8 +281,7 @@ AT_WORK = "{name} is at work again: its work waits until it is done"
 IN_THE_WAY = "the user's uncommitted changes are in the way ({files}): they commit them first"
 # G98 (live): its own edits of this chat, told as "the user's", and a model asked the user for leave
 # to commit its own change - said whose they are, by KOLONİ's record (`waiting.in_the_way`).
-# (A CLI's writes are what KOLONİ saw change while it worked - the user's own save too: the model
-# looks at the diff and judges, as a session does with files it finds changed.)
+# (One only seen to change while its CLI worked, maybe the user's own save: `IN_THE_WAY_UNSURE`.)
 IN_THE_WAY_YOURS = (
     "uncommitted changes you made in this chat are in the way ({files}): look at their diff first, "
     "commit what you changed (the git tool) and call take_in again; a change there that is not "
@@ -307,10 +306,11 @@ IN_THE_WAY_MIXED = (
     "leaves the rest uncommitted in the file); where it cannot, it says why and what is left to do "
     "- or ask the user what to do with theirs"
 )
-# ...and one where whether HEAD holds all its own changes already is not known (`own_stage.left`):
-# not told to commit what may be none of its own.
+# ...and one where whether HEAD holds all its own changes already is not known (`own_stage.left`),
+# or that was only seen to change while its CLI worked - maybe the user's save
+# (`own_stage.watched`): not told to commit what may be none of its own.
 IN_THE_WAY_UNSURE = (
-    "in {files} there are uncommitted changes, and KOLONİ cannot tell whether any of them is still "
+    "in {files} there are uncommitted changes, and KOLONİ cannot tell whether any of them is "
     "yours: look at the diff first - commit only what is yours; the rest is the user's - leave it "
     "and tell them"
 )

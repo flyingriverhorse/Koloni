@@ -7,9 +7,10 @@ unknown.
 
 What each CLI shows, measured 27 Nov 2026: Claude Code 2.1.332 echoes the line it takes before its
 turn's result (`--replay-user-messages`; its echo carries no id of KOLONİ's, so the words are
-matched, oldest first); Codex 0.172 answers `turn/steer` with its turn's id, or -32600 "no active
-turn to steer"; Copilot 1.0.114 answers `session.send` with a messageId, then says a `user.message`
-with that id before its idle where it took it into its work.
+matched, oldest first - lines it takes together it may echo as one, so words joined are too: from a
+live case of 23 Dec 2026, that echo itself not recorded); Codex 0.172 answers `turn/steer` with its
+turn's id, or -32600 "no active turn to steer"; Copilot 1.0.114 answers `session.send` with a
+messageId, then says a `user.message` with that id before its idle where it took it into its work.
 """
 
 from __future__ import annotations
@@ -33,10 +34,9 @@ class Delivery:
         self.text = text
         self.outcome = outcome
         self.key: object = None  # what its CLI names it by, where it does (Copilot's messageId)
-        # Told where its CLI shows it took it only after the turn was over (Claude Code: it answers
-        # it in one turn more of the same run), the outcome said unknown by then.
-        self.late: Callable[[], None] | None = None
         self._waiting: list[Callable[[str], None]] = []
+        self._late: Callable[[str], None] | None = None
+        self._shown_late = False
 
     def then(self, do: Callable[[str], None]) -> None:
         """`do` is told the outcome once it is known: at once, where it is known already."""
@@ -44,6 +44,20 @@ class Delivery:
             self._waiting.append(do)
         else:
             _tell(do, self.outcome)
+
+    def then_late(self, do: Callable[[str], None]) -> None:
+        """`do` is told TAKEN where its CLI shows it took it only after the turn was over (Claude
+        Code: it answers it in one turn more of the same run), its outcome said unknown by then: at
+        once, where it was shown already."""
+        self._late = do
+        if self._shown_late:
+            _tell(do, TAKEN)
+
+    def shown_late(self) -> None:
+        """Its CLI showed it took it after the turn was over: tell, or remember for, `then_late`."""
+        self._shown_late = True
+        if self._late is not None:
+            _tell(self._late, TAKEN)
 
     def settle(self, outcome: str) -> None:
         """Set the outcome once and tell those waiting for it (`then`).
@@ -106,23 +120,36 @@ class Deliveries:
 
     def took(self, key: object = None, text: object = None) -> None:
         """Record a sign from the CLI that it took a word into its turn.
-        The word is found by the `key` it was answered with, else by its `text`: the oldest open one
-        with those words. A key must be a non-empty string: what else a CLI's line holds is no sign.
+        The word is found by the `key` it was answered with, else by its `text` (`_said`): one the
+        turn ended without is told so late (`then_late`). A key must be a non-empty string: what
+        else a CLI's line holds is no sign.
         A key shown before KOLONİ knows the word is remembered for it."""
         if (key is None and not isinstance(text, str)) or (key is not None and not _id(key)):
             return
-        one = next(
-            (one for one in self.open if (one.key == key if key is not None else one.text == text)),
-            None,
-        )
-        if one is not None:
+        if isinstance(text, str) and key is None:
+            for one in self._said(text):
+                if one in self.left:
+                    self.left.remove(one)
+                    one.shown_late()
+                else:
+                    self.settle(one, TAKEN)
+        elif (one := next((one for one in self.open if one.key == key), None)) is not None:
             self.settle(one, TAKEN)
-        elif key is not None:
+        else:
             self.seen.add(key)
-        elif (left := next((one for one in self.left if one.text == text), None)) is not None:
-            self.left.remove(left)
-            if (late := left.late) is not None:
-                _tell(lambda _outcome: late(), UNKNOWN)
+
+    def _said(self, text: str) -> list[Delivery]:
+        """The words an echo shows taken: the oldest with just those, else those it is made of,
+        whole, with nothing but space between them; none where anything else is in it."""
+        waiting = [*self.open, *self.left]
+        if (one := next((one for one in waiting if one.text == text), None)) is not None:
+            return [one]
+        found = []
+        for one in waiting:
+            if one.text in text:
+                text = text.replace(one.text, "", 1)
+                found.append(one)
+        return [] if text.strip() else found
 
     def answered(self, number: object, message: dict) -> None:
         """Settle the word sent by a request of `steer_asked` from the CLI's answer to it.

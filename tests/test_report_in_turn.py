@@ -320,6 +320,31 @@ def test_a_report_claude_code_takes_only_after_its_result_is_read_in_that_run(
     assert (read, where, len(snap["runs"])) == (True, run_id, 1)
 
 
+def test_two_reports_claude_code_takes_late_and_echoes_as_one_are_both_read_in_that_run(
+    claude_app,  # noqa: F811
+    project_dir,
+    tmp_path,
+):
+    # (live, 23 Dec 2026: both taken in, unread on record, and an answer woken for nothing)
+    go = tmp_path / "go"
+    client, cid, _run_id, gates = at_work(
+        claude_app,
+        project_dir,
+        [opens(), opens("Researcher"), {"wait_for": str(go)}],
+        {"Coder": "A done", "Researcher": "B done"},
+        version=ECHOES,
+        echo="joined",
+        second_turn_on_steer=True,
+    )
+    for count, gate in enumerate(gates.values(), 1):
+        gate.release()
+        until_true(lambda count=count: len(steered(claude_app)) == count, 30)
+    go.write_text("", encoding="utf-8")
+    snap = over(client, cid)
+    assert [read for _said, read, _run in reports_on(client, cid)] == [True, True]
+    assert len(snap["runs"]) == 1
+
+
 def test_two_reports_together_each_go_in_once_and_one_that_reads_like_orders_keeps_its_note(
     claude_app,  # noqa: F811
     project_dir,

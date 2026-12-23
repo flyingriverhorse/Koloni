@@ -233,7 +233,8 @@ messages.
 - What came of a word written into a CLI at work - taken, not sent, unknown - is read from the CLI's
   own signs, measured on 27 Nov 2026 with short answers and tested with stand-ins only, not yet in a
   long live one: Claude Code's echo of the line before its result (`--replay-user-messages`; the
-  echo names no id of KOLONİ's, so two words alike in one answer are matched oldest first), Codex's
+  echo names no id of KOLONİ's, so two words alike in one answer are matched oldest first, and one
+  echo of words it took together is read as theirs - that it joins them so is not measured), Codex's
   answer to `turn/steer`, Copilot's `user.message` naming the id its send was answered with, before
   its idle. Only Codex's "no active turn to steer" (-32600) is read as not sent; any other no of a
   CLI's is unknown. An unknown word of Send now, Tell or an agent's message is never sent again: one

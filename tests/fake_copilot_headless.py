@@ -21,7 +21,9 @@ made on auto (or fusion), "picked" is the model it picks, said with "picked_why"
     {"say": "text"}                                   an assistant message
     {"shell": "pytest -q", "output": "ok", "exit": 0} a command, run only once approved
                                                       ("touches": files it writes;
-                                                      "no_code": no exit code trailer)
+                                                      "no_code": no exit code trailer;
+                                                      "moved": moved to the background, as its
+                                                      line said it live, 23 Dec 2026)
     {"write": "a.py", "content": "x"}                 a file written once approved (its
                                                       tool "create", or "edit" if it is there)
     {"read": ".env", "result": "..."}                 its view tool, run once approved
@@ -721,7 +723,11 @@ for number, action in enumerate(flat(plan.get("script", []))):
 
         # ("no_code": its trailer left out, as B-377's command)
         output = action.get("output", "").replace("{cwd}", str(cwd)) + (
-            ""
+            "\n<command with shellId: 0 moved to background for a new user message. It is still"
+            " running. You will be automatically notified when it completes. Read the new message"
+            " and act on it; use read_powershell with shellId 0 if you need this command's output.>"
+            if action.get("moved")
+            else ""
             if action.get("no_code") or action.get("trailer") is False
             else f"\n<shellId: 0 completed with exit code {action.get('exit', 0)}>"
         )
@@ -754,7 +760,7 @@ for number, action in enumerate(flat(plan.get("script", []))):
             action,
             run,
             output,
-            None if action.get("no_code") else action.get("exit", 0),
+            None if action.get("no_code") or action.get("moved") else action.get("exit", 0),
             **({"parentToolCallId": action["parent"]} if "parent" in action else {}),
         )
     elif "write" in action or "delete" in action:

@@ -9,7 +9,6 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import Collection, Sequence
-from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -896,7 +895,7 @@ class TalkMixin:
 
         sent = await self._steer_sent(ctx, "\n\n".join(parts), kept=True)
         if isinstance(sent, Delivery):
-            sent.late = partial(went, TAKEN)
+            sent.then_late(went)
             sent.then(went)
         else:
             went(NOT_SENT)

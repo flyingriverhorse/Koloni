@@ -30,6 +30,7 @@ from app.db.models import (
 )
 from app.judge import injection
 from app.llm.model_native import CLAUDE_WRITES
+from app.llm.told_changes import BESIDE
 from app.teams.record import TURNED_DOWN
 from app.teams.roles import shown_name
 from app.teams.team import quoted
@@ -299,6 +300,8 @@ def _files(session: Session, root: str, agent: Agent) -> list[str]:
     # both if a next agent is misled.
     for path, change in list(last.items())[:MAX_FILES]:
         how = [_KIND.get(change.kind, change.kind), _TOLD.get(change.status, NOT_TAKEN)]
+        if change.origin == BESIDE:
+            how[1] = "in the project while it worked in its own copy: by whom is not known"
         if change.status == "applied":
             how.append(_as_now(root, change))
         # (The path is the model's or the file system's: in quotes, as `memory.shown` has it.)
@@ -474,7 +477,11 @@ def on_file(session: Session, project_id: str, rel: str) -> list[dict] | None:
         .join(Agent, Agent.id == FileChange.agent_id)
         .join(Run, Run.id == FileChange.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
-        .where(Conversation.project_id == project_id, FileChange.path == rel)
+        .where(
+            Conversation.project_id == project_id,
+            FileChange.path == rel,
+            FileChange.origin != BESIDE,  # (whose is not known: nobody is named for it)
+        )
         .order_by(FileChange.created_at.desc(), FileChange.id.desc())
         .limit(MOST)
     ).all()
@@ -514,6 +521,7 @@ def last_on(session: Session, project_id: str, paths: list[str]) -> dict[str, di
         .where(
             Conversation.project_id == project_id,
             FileChange.path.in_(asked),
+            FileChange.origin != BESIDE,  # (as in `on_file`)
             FileChange.status.in_(("applied", "merged")),
         )
         .order_by(FileChange.created_at.desc(), FileChange.id.desc())

@@ -103,6 +103,10 @@ It is handed over as that agent's words, in quotes, never as yours, and counts a
 shows it took it. One the CLI did not take - its answer was ending, say - stays unread and wakes the next
 answer.
 
+Copilot run **Native** moves a command it is running to the background when a message or a report comes in. Its
+row then says so and stays running. It ends with its exit code once Copilot reads that command to its end;
+if Copilot never says how it ended, the row says that is not known.
+
 ### What came of a word sent to a CLI at work { #what-came-of-a-word-sent-into-a-clis-turn }
 
 A word written into a CLI while it works - Send now to a CLI Orchestrator, an agent's Tell box, or

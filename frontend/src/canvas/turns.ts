@@ -1,5 +1,5 @@
 import type { Message, Run } from '../api/types'
-import { isKept } from '../changes/copies'
+import { isBeside, isKept } from '../changes/copies'
 import type { ConvState } from '../state/applyEvent'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 
@@ -103,7 +103,7 @@ export function workOf(
   runIds: string[],
 ): { agents: number; files: number } {
   const changed = state.fileChanges.filter(
-    f => runIds.includes(f.run_id) && (f.status === 'applied' || f.status === 'merged'),
+    f => runIds.includes(f.run_id) && !isBeside(f) && (f.status === 'applied' || f.status === 'merged'),
   )
   return {
     agents: state.agents.filter(a => runIds.includes(a.run_id) && a.depth > 0 && a.started_at).length,

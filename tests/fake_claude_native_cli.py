@@ -60,7 +60,8 @@ takes - the prompt as it reads it, a steered line where it takes it into its tur
 `await_steer` that heard one), `{"type": "user", "isReplay": true, "uuid": ...}` with the line's
 message; none without the flag. The plan's "echo": "after" leaves a steered line unechoed in its
 turn - with "second_turn_on_steer" it is echoed after its result, and one more turn taken on it,
-as measured; "none" never echoes it.
+as measured; "none" never echoes it; "joined" is "after" with the lines it takes together echoed
+as one, their words on lines of their own (from a live case, not measured).
 
 89m: given a Stop hook at `initialize`, at the script's end it sends that hook (with
 `stop_hook_active` true once it was sent back, as measured on 2.1.311); each answer goes in the
@@ -235,6 +236,9 @@ def echo_steered() -> None:
     with lock:
         taken = unechoed[:]
         del unechoed[:]
+    if plan.get("echo") == "joined" and taken:
+        said = "\n".join(one["message"]["content"] for one in taken)
+        taken = [{**taken[0], "message": {"role": "user", "content": said}}]
     for message in taken:
         echo(message)
 

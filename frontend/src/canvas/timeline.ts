@@ -273,7 +273,7 @@ function askedWaits({ state, here, laneOf, callOf }: Turn, wait: AddWait) {
     )
   // A change the CLI made was not asked about; one made in a working copy is asked about through its merge.
   const copied = new Set(here(state.merges).map(m => m.agent_id))
-  for (const f of here(state.fileChanges).filter(f => f.origin !== 'cli' && !copied.has(f.agent_id)))
+  for (const f of here(state.fileChanges).filter(f => f.origin === 'koloni' && !copied.has(f.agent_id)))
     wait(
       laneOf(f.agent_id, f.tool_call_id),
       f.created_at,
