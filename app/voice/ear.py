@@ -425,7 +425,8 @@ class Ear:
             if rest_is_own or made_up(text):
                 text = speech.order
         over = speech.aloud  # (at any moment of it: KOLONİ's own voice may be in it)
-        if order := order_of(text):
+        order = "" if speech.goes_on else order_of(text)  # (half of it: "Dur" of "Durum ne?")
+        if order:
             if not speech.over or speech.cut or self._orders(speech, text):
                 self._cut = self._cut or (over and not speech.cut)
                 self._say_held()  # (an order is no part of what was said before it)
@@ -461,5 +462,6 @@ class Ear:
         if self._held:
             over, unsure = (any(one[mark] for one in self._held) for mark in ("over", "unsure"))
             text = " ".join(one["text"] for one in self._held)
-            self._said.append({"text": text, "over": over, "order": "", "unsure": unsure})
+            order = "" if unsure else order_of(text)
+            self._said.append({"text": text, "over": over, "order": order, "unsure": unsure})
             self._held = []

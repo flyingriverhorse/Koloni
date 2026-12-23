@@ -722,3 +722,19 @@ def test_a_stop_as_the_reading_begins_stops():
         came += heard.hears(STOP if not rest else 0, 0.2, reading=True)
         came += heard.hears(0, 1.0, reading=True)
         assert [one["order"] for part in came for one in part["said"]] == ["stop"]
+
+
+@pytest.mark.parametrize(
+    ("rest", "text", "order"), [("Durum ne?", "Dur. Durum ne?", ""), (PUSH, "Dur.", "stop")]
+)
+def test_half_a_word_before_the_reading_is_no_order_until_its_rest_is_heard(
+    monkeypatch, rest, text, order
+):
+    monkeypatch.setitem(WORDS, MORE, (rest, "tr"))
+    monkeypatch.setitem(WORDS, HELLO, ("", "tr"))  # (what is in both parts)
+    heard = Heard()
+    heard.read.add(PUSH)
+    came = heard.hears(STOP, 0.3) + heard.hears(HELLO, 0.5)
+    came += heard.hears(MORE, 1.5, reading=True) + heard.hears(0, 1.0)
+    (one,) = [one for part in came for one in part["said"]]
+    assert (one["text"], one["order"]) == (text, order)
