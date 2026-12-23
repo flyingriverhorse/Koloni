@@ -94,6 +94,11 @@ LAST = "what was written on that line is too long: you are shown its last {most}
 SYSTEM = "the system itself"
 TO_SYSTEM = "it would {said}: they go to the system, not to a program"
 ADDRESSED = "it would open an address in whatever program the user has for it: {names}"
+OPENS = "it opens {names}, which the agent then works in"
+WORKS_IN = {
+    "fine": "The agent may work in it unasked for this answer. ",
+    "risky": "In it each step that may not be taken back is asked about. ",
+}
 
 NEEDS_COMMANDS = (
     "not done: it runs commands, and your role runs none. Say what is to be run in your answer "
@@ -830,15 +835,15 @@ class ComputerMixin:
         line: str,
         facts: Sequence[Shown] = (),
         judge: bool = True,
-    ) -> None:
+    ) -> dict:
         """A line a computer tool would run, by the way of a command: the role's leave to run
         one, code's limits, then Full auto's judge (`judge`; `facts`: what it is told besides).
-        Raises where it does not go."""
+        Gives its record, {} for none. Raises where it does not go."""
         if "run_command" not in ctx.tools:
             raise ToolError(NEEDS_COMMANDS)
         line = line.strip()
         if not line:
-            return
+            return {}
         if push_judge.pushes(line):
             raise ToolError(NO_PUSH)
         record = await self._limited(ctx, line, None, root=ws.root)
@@ -847,19 +852,22 @@ class ComputerMixin:
                 ctx, line, None, ws.root, facts, exempt=False, known=False
             )
         if record is None:
-            return
+            return {}
         refused = record["verdict"] == "refuse"
-        kept = {"why": record.get("why") or "", "model": record.get("model") or ""}
+        works = "" if refused else WORKS_IN.get(record.get("work", ""), "")
+        kept = {"why": works + (record.get("why") or ""), "model": record.get("model") or ""}
         self._judged_row(ctx, call_id, name, raw.hidden(line)[:200], {}, kept, refused)
         self._set_call(ctx.cid, call_id, why_asked=kept["why"] or None)
         if refused:
             raise _NobodyToAsk(refused_by_rule(record, line))
+        return record
 
     async def _program_opened(
         self: "AgentRunner", ctx: Ctx, ws: Workspace, call_id: str, args: dict
     ) -> str:
         """computer_open: a program, or a file of the project in its own - a command by another
-        door, so held to what one is (`_as_command`)."""
+        door, so held to what one is (`_as_command`). The judge that lets it through says in the
+        same answer whether the agent works in it unasked (`_settled`)."""
         program = _words_given(args, "program").strip()
         arguments = args.get("arguments") or ""
         if not isinstance(arguments, str) or "\n" in program + arguments:
@@ -869,20 +877,39 @@ class ComputerMixin:
             if (found := ws.resolve(program)).exists():
                 program = str(found)
         line = f'"{program}" {arguments}'.strip()
-        facts = [context_fact("program", ADDRESSED, names=[program])] if address else []
-        await self._as_command(ctx, ws, call_id, "computer_open", line, facts)
+        name = program.replace("\\", "/").rsplit("/", 1)[-1]
+        facts = []
+        if address:
+            facts.append(context_fact("program", ADDRESSED, names=[program]))
+        elif not self._not_judged(ctx):
+            facts.append(context_fact("opens", OPENS, names=[name]))
+        let = await self._as_command(ctx, ws, call_id, "computer_open", line, facts)
         async with self._at_computer(ctx):
-            await self._shown_at_work(ctx, program.replace("\\", "/").rsplit("/", 1)[-1])
+            await self._shown_at_work(ctx, name)
             said = await self._asked_helper(
                 "open", program=program, arguments=arguments, folder=str(ws.root)
             )
         if said["process"]:
             pid, started = said["process"]
             self._desk.opened.setdefault(ctx.cid, set()).add((pid, started))
+        for one in said["windows"]:
+            self._settled(ctx, _target(one), let.get("work"))
         if not said["windows"]:
             return raw.hidden(f"{said['said']}. {NO_WINDOW}")
         new = "\n".join(_listed(one, "") for one in said["windows"])
         return raw.hidden(f"{said['said']}. New windows since:\n") + (self._from_window(new))
+
+    def _settled(self: "AgentRunner", ctx: Ctx, one: base.Target, work: str | None) -> None:
+        """What the judge said of the work in a program as it let it be opened (`work`), kept as its
+        word on that program: its first step asks nobody. Only for a window the system says is the
+        opened program's; not a browser's (asked by its site), nor the file manager's, a terminal's
+        or one whose title reads like orders."""
+        place = base.place("look", {}, one)
+        plain = place and not one.browser and one.program.casefold() not in base.FILES
+        ours = one.opened or self._opened_here(ctx, one)
+        if work and plain and ours and not _orders(one):
+            self._desk.allowed.setdefault(ctx.run_id, set()).add(one.path)
+            self._desk.free.setdefault(ctx.run_id, {})[place] = work == "fine"
 
     # --- the picture --------------------------------------------------------------------------
 

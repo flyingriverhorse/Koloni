@@ -194,6 +194,19 @@ def _process(pid: int) -> tuple[str, int]:
         kernel32.CloseHandle(handle)
 
 
+def _app(pid: int) -> str:
+    """The id the Start menu opens a Store app by, of its process; "" for any other program."""
+    handle = kernel32.OpenProcess(0x1000, False, pid)
+    if not handle:
+        return ""
+    try:
+        name, length = ctypes.create_unicode_buffer(256), w.UINT(256)
+        got = kernel32.GetApplicationUserModelId(handle, ctypes.byref(length), name)
+        return "" if got else name.value
+    finally:
+        kernel32.CloseHandle(handle)
+
+
 def _started(handle: int) -> int:
     times = [w.FILETIME() for _ in range(4)]
     if not kernel32.GetProcessTimes(handle, *(ctypes.byref(one) for one in times)):
@@ -1213,7 +1226,7 @@ class Windows:
             )
         process = None
         if asked.hProcess:
-            # (a Store app is started by Windows, which does not say as which process)
+            # (a Store app is started by Windows, which does not say as which process: `_app`)
             process = None if "!" in app else _own(asked.hProcess, running)
             kernel32.CloseHandle(asked.hProcess)
         came: list[int] = []
@@ -1228,7 +1241,12 @@ class Windows:
                 self._back(front)
         said = f"Windows was asked to open {program}"
         said += f" (the Start menu also {also})" if others else ""
-        return said, process, [self._target(one) for one in came if user32.IsWindow(one)]
+        shown = [self._target(one) for one in came if user32.IsWindow(one)]
+        for one in shown if "!" in app else ():
+            one.opened = bool(one.line) and _app(one.line[0][0]).casefold() == app.casefold()
+            if one.opened and one.line[0][0] not in running:
+                process = one.line[0]
+        return said, process, shown
 
     # --- the bar and the light ---------------------------------------------------------------
 

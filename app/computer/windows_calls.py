@@ -191,6 +191,10 @@ for _dll, _name, _gives, _takes in (
     (kernel32, "OpenProcess", w.HANDLE, (w.DWORD, w.BOOL, w.DWORD)),
     (kernel32, "CloseHandle", w.BOOL, (w.HANDLE,)),
     (
+        *(kernel32, "GetApplicationUserModelId", w.LONG),
+        (w.HANDLE, ctypes.POINTER(w.UINT), w.LPWSTR),
+    ),
+    (
         kernel32,
         "QueryFullProcessImageNameW",
         w.BOOL,

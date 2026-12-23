@@ -703,8 +703,8 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
 
 - Windows only. On a Mac and on Linux no agent is offered these tools.
 - Whether a command of the chat started a program is read from the processes above it, and otherwise from where its file
-  is. A program whose starter ended first, a Store app, or one that hands its window to a copy you had open counts as
-  yours: the judge is asked. A program an agent copies into the project counts as the chat's: a browser copied there and
+  is. A program whose starter ended first, a Store app that ran already, or one that hands its window to a copy you had
+  open counts as yours: the judge is asked. A program an agent copies into the project counts as the chat's: a browser copied there and
   started with your profile is used unasked, but for its pages of passwords.
 - A terminal inside another program (an editor's) is not known for one, so what is written there is not held to the
   limits of a command: its Enter goes to the judge. Where the judge let the agent work in that program,
@@ -735,7 +735,10 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   at the next key.
 - A program that runs as administrator is not used, nor is a locked screen.
 - Before Windows 10 version 2004 the light and the bar are in the pictures agents take.
-- Every step that is judged is one more call of the judge's model.
+- Every step that is judged is one more call of the judge's model. A judge that runs as a CLI starts anew for each: about
+  9 seconds in one job measured on 23 Dec 2026.
+- What the judge says of a program as it lets it be opened has the same cases as its question about a program, but this
+  joined question was not measured on a small model yet.
 
 ## Systems
 

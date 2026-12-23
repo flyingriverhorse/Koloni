@@ -62,6 +62,9 @@ class Target:
     # A browser, or a program made as one: what is let through in it is let through by `site`.
     browser: bool = True
     outside: bool = False  # in a browser's own bars and prompts, as far as is known; not in a page
+    # Of a window `open` gives: whether the system says it is the opened program's, one that ran
+    # before too (one whose process it gave is known by that).
+    opened: bool = False
 
 
 # The kinds of element, in every system's list.

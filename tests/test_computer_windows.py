@@ -276,6 +276,7 @@ def opening(monkeypatch):
     monkeypatch.setattr(machine, "_back", seen.back.append)
     monkeypatch.setattr(machine, "_target", lambda one: base.Target(window=one))
     monkeypatch.setattr(machine.hands, "idle", lambda: seen.idle)
+    seen.machine = machine
     seen.open = lambda program, arguments="": machine.open(program, arguments, "C:/work")
     return seen
 
@@ -287,6 +288,20 @@ def test_a_start_menus_name_is_opened_by_its_id_and_the_window_that_came_is_told
     assert "also has: Outlook (classic)" in said and [one.window for one in came] == [2]
     # (its window took the front: the user's is there again. A Store app's process is not known)
     assert opening.back == [1] and process is None
+
+
+@pytest.mark.parametrize("ran_before", [False, True])
+def test_a_store_apps_window_is_known_by_the_id_it_was_opened_by(monkeypatch, opening, ran_before):
+    ids = {70: "new_8we!outlook", 80: "Paint_8we!App"}
+    monkeypatch.setattr(windows, "_app", ids.get)
+    monkeypatch.setattr(windows, "_parents", lambda: {70: 1} if ran_before else {})
+    monkeypatch.setattr(
+        opening.machine, "_target", lambda one: base.Target(window=one, line=[(one * 10, 5)])
+    )
+    opening.after = [7, 8, 1]  # (its own, and one of another program that came meanwhile)
+    _said, process, came = opening.open("Outlook")
+    assert [one.opened for one in came] == [True, False]
+    assert process == (None if ran_before else (70, 5))
 
 
 def test_what_is_no_name_there_is_opened_as_before_and_no_window_is_no_window(opening):

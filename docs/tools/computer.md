@@ -58,7 +58,7 @@ The keys work as long as the agent that used the computer is at work, also after
 |---|---|
 | The program being built: one that a command of this chat started, or whose file is in the project or the agent's copy | Used freely |
 | Any other program | Full auto's judge is asked about the program once an answer. What you asked for is not asked about again: a drawing or a calculation, and also a mail to be sent, a cart to be filled or a setting to be changed. The agent works there unasked for the rest of the answer. In three cases each step that may not be taken back is asked about: money is paid or moved there, or files of yours are deleted or overwritten, asked for or not; the program can send or order (mail, a chat, a shop) and you asked only to read or compare; it holds a terminal, or the judge cannot tell what it is. The judge is then asked with the button's name: a press on a button, a link or a point with no name, a drag, a key that does more than move about or select |
-| A program of yours, looking at it and at the whole screen included | The judge is also asked, once an answer, whether your words call for it. Its no refuses the step. Not for a program an agent of this chat opened with **Open a program**, but for a Store app all the same: Windows does not say which process it started |
+| A program of yours, looking at it and at the whole screen included | The judge is also asked, once an answer, whether your words call for it. Its no refuses the step. Not for a program an agent of this chat opened with **Open a program**. A Store app that ran already when it was opened counts as yours |
 | A browser | The judge's yes holds for the pages of the site shown and for the address bar, not for the browser. On a page whose address KOLONİ cannot read, and in the browser's own buttons and prompts (downloads, permissions, extensions), each step is asked about. So it is in a program made as a browser (VS Code) that shows no address |
 | Typing into a password field, closing a window or a tab, Shift+Delete | The judge is asked each time, in every program but the one being built |
 | A window whose title, or the name of what is used in it, reads like orders to an agent | The judge is asked at each step there |
@@ -66,7 +66,7 @@ The keys work as long as the agent that used the computer is at work, also after
 | Text into a terminal, the Run box or an address bar of Explorer | It is a command: [the limits of a command](../use/permissions.md#what-asks-at-each-level) and the judge apply, in the program being built too. A line written with its Enter in one step, where nothing stood before, is judged as that command. Any other Enter goes to the judge as one on a line not seen whole, with everything done there since the last. A paste there, a press in its menu and a `git push` are refused |
 | A file's new name, or a search, in Explorer | Text as in any other program, no command |
 | A path written into a field, in any program | One that KOLONİ's file tools never open (a secret, KOLONİ's own data or code) is refused |
-| **Open a program** | It is a command too |
+| **Open a program** | It is a command too. The judge says in the same answer whether the agent may then work in that program unasked, so its first step there asks nothing more. A browser is asked about by its site and Explorer on its own; so is a window that Windows does not name as the opened program's |
 
 In a [Full access](../use/permissions.md#full-access) chat no judge is asked. Whatever the level, no agent uses:
 
