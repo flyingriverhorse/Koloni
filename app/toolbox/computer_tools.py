@@ -1,0 +1,133 @@
+"""The computer_* tools as a model is offered them (`app.agent.computer_mixin` runs them)."""
+
+
+def fn(name: str, description: str, properties: dict, required: list[str]) -> dict:
+    """A tool's schema, in the form a model takes it."""
+    return {
+        "type": "function",
+        "function": {
+            "name": name,
+            "description": description,
+            "parameters": {"type": "object", "properties": properties, "required": required},
+        },
+    }
+
+
+_WINDOW = {"type": "integer", "description": "The window's id, from computer_windows."}
+_ELEMENT = {"type": "integer", "description": "An element's number in the last computer_read."}
+_X = {"type": "number", "description": "A pixel across the last computer_look of this window."}
+_Y = {"type": "number", "description": "A pixel down the last computer_look of this window."}
+
+COMPUTER_SCHEMAS = [
+    fn(
+        "computer_windows",
+        "List the open windows of the user's computer: each one's id, program, title and place. "
+        "Start here to see and use a desktop program - one you built, or one the user asked you to "
+        "use; for a web page your own browser (browser_open) is quicker. What you do goes on "
+        "behind the user's own window: say which window at each step.",
+        {},
+        [],
+    ),
+    fn(
+        "computer_look",
+        "Take a picture of one window, covered or not, or of the whole screen where no window is "
+        "given. It is shown to you if your model takes images - the result says so - and to the "
+        "user under the step. A pixel on it is a point for computer_press and computer_scroll.",
+        {
+            "window": _WINDOW,
+            "part": {
+                "type": "array",
+                "items": {"type": "number"},
+                "description": "Only this part of the last picture, larger: [left, top, width, "
+                "height] in its pixels. Points stay those of the whole picture.",
+            },
+        },
+        [],
+    ),
+    fn(
+        "computer_read",
+        "Read what is in a window: its buttons, fields, menus and texts, each with a number for "
+        "computer_press and computer_type. Prefer it to a picture where you want to press or write "
+        "something. A program that draws its own controls may show nothing: look at it then.",
+        {"window": _WINDOW},
+        ["window"],
+    ),
+    fn(
+        "computer_press",
+        "Press an element by its number from computer_read - this leaves the user's mouse alone - "
+        "or a point of the last picture, with the mouse once the user pauses. Give to_x and to_y "
+        "to drag there. Look or read again after it.",
+        {
+            "window": _WINDOW,
+            "element": _ELEMENT,
+            "x": _X,
+            "y": _Y,
+            "button": {"type": "string", "enum": ["left", "right"]},
+            "double": {"type": "boolean", "description": "A double click."},
+            "to_x": {"type": "number", "description": "Drag from the point to here."},
+            "to_y": {"type": "number", "description": "Drag from the point to here."},
+        },
+        ["window"],
+    ),
+    fn(
+        "computer_type",
+        "Write text: into a field by its number (what it held is replaced), or where the keyboard "
+        "is in the window. What you write into a terminal is a command, and is held to what "
+        "run_command is; run_command itself is better for one.",
+        {"window": _WINDOW, "element": _ELEMENT, "text": {"type": "string"}},
+        ["window", "text"],
+    ),
+    fn(
+        "computer_keys",
+        "Press a key or a combination in a window: enter, esc, ctrl+s, alt+f4, shift+tab, f5.",
+        {
+            "window": _WINDOW,
+            "keys": {"type": "string"},
+            "times": {"type": "integer", "description": "How many times (1 where not given)."},
+        },
+        ["window", "keys"],
+    ),
+    fn(
+        "computer_scroll",
+        "Turn the mouse wheel in a window, at a point of the last picture or in its middle.",
+        {
+            "window": _WINDOW,
+            "dy": {"type": "integer", "description": "Notches: down where positive, else up."},
+            "x": _X,
+            "y": _Y,
+        },
+        ["window", "dy"],
+    ),
+    fn(
+        "computer_window",
+        "Bring a window to the front, minimize, maximize, restore, move or close it. You work in "
+        "windows behind the user's: front is only for one the user should see now.",
+        {
+            "window": _WINDOW,
+            "action": {
+                "type": "string",
+                "enum": ["front", "minimize", "maximize", "restore", "move", "close"],
+            },
+            "left": {"type": "integer", "description": "For move, in the screen's pixels."},
+            "top": {"type": "integer", "description": "For move."},
+            "width": {"type": "integer", "description": "For move."},
+            "height": {"type": "integer", "description": "For move."},
+        },
+        ["window", "action"],
+    ),
+    fn(
+        "computer_open",
+        "Open a program (notepad, or a .exe of the project), or a file in its own program, behind "
+        "the user's window; then computer_windows shows it. It is held to what run_command is, and "
+        "needs it. A web address is for browser_open.",
+        {
+            "program": {
+                "type": "string",
+                "description": "A program's name, or a path from the project folder.",
+            },
+            "arguments": {"type": "string", "description": "What it is started with, if anything."},
+        },
+        ["program"],
+    ),
+]
+COMPUTER_TOOLS = tuple(schema["function"]["name"] for schema in COMPUTER_SCHEMAS)

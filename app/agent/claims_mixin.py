@@ -155,6 +155,55 @@ class ClaimsMixin:
             chain=", which is waiting for ".join([*between, "you"]),
         )
 
+    def _waiting_for(self: "AgentRunner", agent_id: str, path: str) -> dict:
+        """Where an agent waits for a file another agent holds, perhaps behind another chat's
+        Ready for you: the holder, its chat, and whether that chat waits for the user - whose
+        answer there frees the file."""
+        with self._factory() as session:
+            found = session.execute(
+                select(Conversation.id, Conversation.title, Run.status)
+                .join(Run, Run.conversation_id == Conversation.id)
+                .join(Agent, Agent.run_id == Run.id)
+                .where(Agent.id == agent_id)
+            ).first()
+        cid, title, status = found if found is not None else (None, None, None)
+        return {
+            "agent_id": agent_id,
+            "agent_name": self._name_of(agent_id),
+            "path": path,
+            "conversation_id": cid,
+            "conversation_title": title,
+            "asks_you": status == "waiting_approval",
+        }
+
+    def _waited(self: "AgentRunner", ctx: Ctx) -> None:
+        """One wait of an agent's for a file, or for the computer, has ended: it is not counted."""
+        self._held_up[ctx.agent_id] -= 1
+        if not self._held_up[ctx.agent_id]:
+            del self._held_up[ctx.agent_id]
+
+    async def _back_from_wait(self: "AgentRunner", ctx: Ctx) -> None:
+        """After such a wait the agent works on: its place is taken again and its row says so,
+        unless it waits for something else still."""
+        if self._held_up.get(ctx.agent_id):
+            pass  # still waiting for another file
+        elif self._out.get(ctx.agent_id, 0) > 0:
+            # It is also waiting for a sub-agent: `_back_to_work` takes its place.
+            self._set_agent(ctx.cid, ctx.agent_id, status="waiting", waiting_for=None)
+        else:
+            free = (
+                ctx.agent_id in self._placed
+                or self._asks.get(ctx.agent_id)
+                or not (self._slots[ctx.run_id].locked() or self._full(ctx))
+            )
+            self._set_agent(
+                ctx.cid,
+                ctx.agent_id,
+                status="running" if free else "queued",
+                waiting_for=None,
+            )
+            await self._settle(ctx, queued=False)
+
     def _work_over(self: "AgentRunner", agent_id: str) -> None:
         """An agent's work is over: the files it held are let go - unless it changed
         them in a working copy that is still to be taken into the project. Then they
@@ -171,7 +220,9 @@ class ClaimsMixin:
 
     def _close_browser(self: "AgentRunner", agent_id: str) -> None:
         """An agent's browser ends with it (or with its run), and its profile goes.
-        Nothing happens where the agent has none; the close runs as a task kept until done."""
+        Nothing happens where the agent has none; the close runs as a task kept until done.
+        The user's computer is free of it too (`_computer_over`)."""
+        self._computer_over(agent_id)
         one = self._browsers.pop(agent_id, None)
         if one is not None:
             task = asyncio.ensure_future(one.close())
@@ -189,3 +240,4 @@ class ClaimsMixin:
             self._close_browser(agent_id)
         for agent_id in mine:
             self._release(agent_id)
+        self._desk.allowed.pop(run_id, None)

@@ -1,0 +1,145 @@
+"""A computer for the tests: the real helper process and its line of JSON, with windows that are
+only written down (`scene.json`) - nothing of the machine is looked at or touched. What it is asked
+to do is in `did.jsonl`."""
+
+import json
+import threading
+from pathlib import Path
+
+import pytest
+
+from app.computer import base
+
+ROOT = Path(__file__).resolve().parents[1]
+PNG = b"\x89PNG\r\n\x1a\n" + b"\0\0\0\rIHDR" + b"\0\0\0\x02\0\0\0\x03" + bytes(5)
+
+NOTES = {"window": 1, "title": "todo - Notes", "program": "notes.exe", "path": "C:/notes.exe"}
+MAIL = {"window": 2, "title": "Inbox - Mail", "program": "mail.exe", "path": "C:/mail.exe"}
+TERMINAL = {"window": 3, "title": "shell", "program": "cmd.exe", "path": "cmd", "shell": True}
+ELEMENTS = {
+    "1": {"kind": "button", "name": "Send"},
+    "2": {"kind": "text field", "name": "Subject"},
+    "3": {"kind": "text field", "name": "Password", "password": True},
+    "4": {"kind": "tab", "name": "Drafts"},
+}
+
+
+class FakeBackend:
+    def __init__(self, folder: Path, tell):
+        self.folder, self.tell = folder, tell
+        self.stop = threading.Event()
+        self.again = lambda: None
+
+    def scene(self) -> dict:
+        return json.loads((self.folder / "scene.json").read_text(encoding="utf-8"))
+
+    def did(self, what: str, **more) -> None:
+        with (self.folder / "did.jsonl").open("a", encoding="utf-8") as out:
+            out.write(json.dumps({"did": what, **more}) + "\n")
+
+    def missing(self):
+        return self.scene().get("missing", [])
+
+    def windows(self):
+        return [(base.Target(**one), "0,0 800x600") for one in self.scene()["windows"]]
+
+    def target(self, window, element=None, x=None, y=None):
+        scene = self.scene()
+        found = next((one for one in scene["windows"] if one["window"] == window), None)
+        if found is None:
+            raise base.ComputerError(f"no window has the id {window}: call computer_windows again")
+        return base.Target(**{**found, **scene["elements"].get(str(element), {})})
+
+    def look(self, window, part, hide):
+        hidden = [one["window"] for one in self.scene()["windows"] if hide(base.Target(**one))]
+        self.did("look", window=window, part=part, hidden=hidden)
+        return base.Picture(PNG, 2, 3)
+
+    def read(self, window):
+        self.did("read", window=window)
+        return self.scene().get("lines", ['[1] button "Send"'])
+
+    def _act(self, what, **more):
+        scene = self.scene()
+        if scene.get("crash") == what:
+            (self.folder / "scene.json").write_text(json.dumps({**scene, "crash": None}))
+            import os
+
+            os._exit(3)
+        if scene.get("pressed_stop") == what:
+            self.tell({"event": "stop"})
+        if scene.get("wait") == what or scene.get("pressed_stop") == what:
+            self.stop.wait(30)
+            self.release()
+            raise base.Stopped("stopped")
+        self.did(what, **more)
+        return f"did {what}"
+
+    def press(self, window, element, x, y, button, double, to):
+        return self._act("press", window=window, element=element, x=x)
+
+    def type(self, window, element, text):
+        return self._act("type", window=window, element=element, text=text)
+
+    def keys(self, window, keys, times):
+        return self._act("keys", window=window, keys=keys)
+
+    def scroll(self, window, x, y, dy):
+        return self._act("scroll", window=window, dy=dy)
+
+    def window(self, window, action, place):
+        return self._act("window", window=window, action=action, place=place)
+
+    def open(self, program, arguments, folder):
+        self._act("open", program=program, arguments=arguments)
+        return f"opened {program}", self.scene().get("started")
+
+    def show(self, words, light):
+        self.did("show", words=words, light=light)
+
+    def forget(self):
+        self.did("forget")
+
+    def release(self):
+        self.did("release")
+
+
+class Computer:
+    """What a test sets and sees of it."""
+
+    def __init__(self, folder: Path):
+        self.folder = folder
+        self.set(windows=[NOTES, MAIL, TERMINAL], elements=ELEMENTS)
+
+    def set(self, **scene) -> None:
+        path = self.folder / "scene.json"
+        old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        path.write_text(json.dumps({**old, **scene}), encoding="utf-8")
+
+    def did(self, *what: str) -> list[dict]:
+        """What it did, in order; only `what`, where given."""
+        path = self.folder / "did.jsonl"
+        lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+        every = [json.loads(line) for line in lines]
+        return [one for one in every if not what or one["did"] in what]
+
+
+@pytest.fixture
+def computer(tmp_path, monkeypatch) -> Computer:
+    """KOLONİ with a computer that is only written down."""
+    folder = tmp_path / "computer"
+    folder.mkdir()
+    script = folder / "helper.py"
+    script.write_text(
+        f"import sys\nsys.path.insert(0, {str(ROOT)!r})\n"
+        f"from tests.computer_fake import main\nmain({str(folder)!r})\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv(base.FAKE, str(script))
+    return Computer(folder)
+
+
+def main(folder: str) -> None:
+    from app.computer.worker import serve
+
+    serve(lambda tell: FakeBackend(Path(folder), tell))

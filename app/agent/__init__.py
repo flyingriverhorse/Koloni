@@ -11,6 +11,7 @@ What is here, by module (what other code takes from them is importable from `app
 - `<topic>_mixin`: `AgentRunner`'s methods by topic, a mixin class each (`AgentRunner` derives
   from them; each method there takes `self: "AgentRunner"`):
   - `browser_mixin`: the agent's own browser and view_image.
+  - `computer_mixin`: the user's computer: whose turn it is, and what is let through.
   - `claims_mixin`: who holds which file, and the release of claims.
   - `aside_mixin`: a finished agent's copy kept for the user.
   - `skills_mixin`: skills.
@@ -78,6 +79,7 @@ from app.agent.cards import folders_of as folders_of
 from app.agent.chain import branch_held as branch_held
 from app.agent.chat_rows_mixin import ChatRowsMixin
 from app.agent.claims_mixin import ClaimsMixin
+from app.agent.computer_mixin import ComputerMixin, Desk
 from app.agent.context_mixin import ASK_NOT_REPORT as ASK_NOT_REPORT
 from app.agent.context_mixin import BRIEF_PROMPT as BRIEF_PROMPT
 from app.agent.context_mixin import CHARS_PER_TOKEN as CHARS_PER_TOKEN
@@ -287,6 +289,7 @@ from app.shell.web_reach import web_off_reason
 from app.teams import handoff
 from app.teams.roles import (
     ALL_TOOLS,
+    COMPUTER,
     LEAD,
     LEARN,
     LOOKUP,
@@ -344,7 +347,9 @@ log = logging.getLogger(__name__)
 # A chat's title before a message names it.
 NEW_CONVERSATION = "New conversation"
 # The tools that send something out, where the planted test key is looked for (MCP's too, by "__").
-CANARY_WATCHED = frozenset(("run_command", "run_skill_script", *WEB_SCHEMAS, *BROWSER_TOOLS))
+CANARY_WATCHED = frozenset(
+    ("run_command", "run_skill_script", *WEB_SCHEMAS, *BROWSER_TOOLS, *COMPUTER)
+)
 CANARY_COMMANDS = frozenset(("run_command", "run_skill_script"))
 # An agent's question while a message of the user's waits behind its turn.
 USER_WROTE = (
@@ -395,6 +400,7 @@ WEB_WHERE = {
 # What a page in the agent's own browser says - its text, its console, its title in
 # every tool's answer - scanned whole (it has no frame).
 BROWSER_WHERE = dict.fromkeys(BROWSER_TOOLS, "a page in the agent's browser")
+BROWSER_WHERE |= dict.fromkeys(COMPUTER, "a window on the user's computer")
 AGENT_WHERE = {"spawn_agent": "a sub-agent's report"}  # (a reply: `_message`)
 
 
@@ -752,6 +758,7 @@ class AgentRunner(
     AsideMixin,
     ClaimsMixin,
     BrowserMixin,
+    ComputerMixin,
     JudgeMixin,
     RiskJudgeMixin,
     ReviewMixin,
@@ -883,6 +890,7 @@ class AgentRunner(
         # Agent id -> its headless browser, from its first browser tool to its end.
         self._browsers: dict[str, browser.Browser] = {}
         self._browser_closing: set[asyncio.Task] = set()
+        self._desk = Desk()  # (the user's computer: `ComputerMixin`)
         # agent id -> what its history was summarised to (`_compact`): applied to what it
         # is sent at every step from then on (`_history`); the record is not changed.
         self._summaries: dict[str, _Summary] = {}
@@ -1155,6 +1163,7 @@ class AgentRunner(
             return_exceptions=True,
         )
         self._browsers.clear()
+        await self._computer_closed()
 
     def _closed_ports(self) -> set[int]:
         """The ports no preview is opened on: KOLONİ's own, and every model server's on this
@@ -1214,6 +1223,7 @@ class AgentRunner(
         t = _LeadTurn()
         try:
             ctx, cid = self._lead_turn(run_id, t)
+            self._starts_kept(cid)
             if t.todo_turn:  # (it ends where nothing moves - its chat's rules else)
                 self._todo_turns.add(run_id)
                 self._arm_todo_deadline(run_id)
@@ -2841,27 +2851,6 @@ class AgentRunner(
                 tools = tuple(tool for tool in tools if tool != "notify")
         return tuple(tools)
 
-    def _waiting_for(self, agent_id: str, path: str) -> dict:
-        """Where an agent waits for a file another agent holds, perhaps behind another chat's
-        Ready for you: the holder, its chat, and whether that chat waits for the user - whose
-        answer there frees the file."""
-        with self._factory() as session:
-            found = session.execute(
-                select(Conversation.id, Conversation.title, Run.status)
-                .join(Run, Run.conversation_id == Conversation.id)
-                .join(Agent, Agent.run_id == Run.id)
-                .where(Agent.id == agent_id)
-            ).first()
-        cid, title, status = found if found is not None else (None, None, None)
-        return {
-            "agent_id": agent_id,
-            "agent_name": self._name_of(agent_id),
-            "path": path,
-            "conversation_id": cid,
-            "conversation_title": title,
-            "asks_you": status == "waiting_approval",
-        }
-
     async def _claim(
         self,
         ctx: Ctx,
@@ -2944,30 +2933,11 @@ class AgentRunner(
             raise
         finally:
             self.claims.leave(wait)
-            self._held_up[ctx.agent_id] -= 1
-            if not self._held_up[ctx.agent_id]:
-                del self._held_up[ctx.agent_id]
+            self._waited(ctx)
             # Also when the wait was stopped: nobody is shown as waiting who is not.
             with contextlib.suppress(Exception):
                 self._claims_changed(ctx.root, ctx.cid)
-        if self._held_up.get(ctx.agent_id):
-            pass  # still waiting for another file
-        elif self._out.get(ctx.agent_id, 0) > 0:
-            # It is also waiting for a sub-agent: `_back_to_work` takes its place.
-            self._set_agent(ctx.cid, ctx.agent_id, status="waiting", waiting_for=None)
-        else:
-            free = (
-                ctx.agent_id in self._placed
-                or self._asks.get(ctx.agent_id)
-                or not (self._slots[ctx.run_id].locked() or self._full(ctx))
-            )
-            self._set_agent(
-                ctx.cid,
-                ctx.agent_id,
-                status="running" if free else "queued",
-                waiting_for=None,
-            )
-            await self._settle(ctx, queued=False)
+        await self._back_from_wait(ctx)
         if wait.state != "held":  # ("refused": it would never end)
             raise ToolError(self._never_ends(wait.through, path))
         return self._told_of(ctx, waited_for)
@@ -3313,6 +3283,8 @@ class AgentRunner(
             status, output = await self._at_work_call(ctx, call_id, request)
         elif request.name in BROWSER_TOOLS:
             status, output = "succeeded", await self._browser(ctx, ws, call_id, request.name, args)
+        elif request.name in COMPUTER:
+            status, output = "succeeded", await self._computer(ctx, ws, call_id, request.name, args)
         elif request.name in WEB_SCHEMAS:
             status, output = await self._web(ctx, call_id, request.name, args)
         elif (found := self._mcp(ctx).get(request.name)) is not None:

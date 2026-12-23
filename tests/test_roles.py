@@ -4,6 +4,7 @@ from app.teams.roles import (
     ALL_TOOLS,
     BROWSER,
     BUILTIN_ROLES,
+    COMPUTER,
     DIAGRAM,
     can_change_things,
     effective_tools,
@@ -91,6 +92,7 @@ def test_built_in_roles_match_the_design():
         *DIAGRAM,
         "run_command",
         *BROWSER,
+        *COMPUTER,
         "spawn_agent",
         "ask_user",
         "message_agent",
@@ -100,6 +102,7 @@ def test_built_in_roles_match_the_design():
     assert tools["Tester"] == READ + [
         "run_command",
         *BROWSER,
+        *COMPUTER,
         "ask_user",
         "message_agent",
         *NOTEBOOK,
@@ -119,6 +122,7 @@ def test_built_in_roles_match_the_design():
         "http_request",
         "read_page",
         *BROWSER,
+        *COMPUTER,
         "ask_user",
         "message_agent",
         *NOTEBOOK,
@@ -132,6 +136,7 @@ def test_built_in_roles_match_the_design():
         "edit_file",
         "run_command",
         *BROWSER,
+        *COMPUTER,
         "spawn_agent",
         *talk,
     ]
@@ -141,7 +146,7 @@ def test_built_in_roles_match_the_design():
     assert tools["Refactorer"] == READ + ["write_file", "edit_file", "run_command", *talk]
     # slice 43: the nine new roles, each with only what its work needs
     write, run = ["write_file", "edit_file"], ["run_command"]
-    assert tools["UI designer"] == READ + write + ["show", *DIAGRAM, *BROWSER, *talk]
+    assert tools["UI designer"] == READ + write + ["show", *DIAGRAM, *BROWSER, *COMPUTER, *talk]
     assert tools["Data analyst"] == READ + write + ["show", *run, *talk]
     assert tools["DevOps"] == READ + write + run + ["web_search", "spawn_agent", *talk]
     assert tools["Dependency keeper"] == READ + write + run + ["web_search", *talk]
@@ -171,7 +176,7 @@ def test_built_in_roles_match_the_design():
     # K-takim-duzen: each takes an existing role's tools as they are - slice 51's browser aside,
     # which only the six roles that try a page hold, and K-drawio's diagrams, the five's
     def without_browser(name):
-        return [tool for tool in tools[name] if tool not in (*BROWSER, *DIAGRAM)]
+        return [tool for tool in tools[name] if tool not in (*BROWSER, *COMPUTER, *DIAGRAM)]
 
     assert tools["Data engineer"] == tools["ML engineer"] == without_browser("Coder")
     assert tools["Data scientist"] == without_browser("Researcher")
@@ -179,8 +184,12 @@ def test_built_in_roles_match_the_design():
     assert tools["MLOps engineer"] == tools["DevOps"]
     assert set(tools["Designer"]) == set(tools["UI designer"])  # K-belge-ciktilari
     # K-site-roller: the two who write change files and look at the page; the reviewer only looks
-    assert tools["SEO specialist"] == tools["Copywriter"] == READ + write + [*BROWSER, *talk]
-    assert tools["Accessibility reviewer"] == READ + [*BROWSER, *talk]
+    assert (
+        tools["SEO specialist"]
+        == tools["Copywriter"]
+        == READ + write + [*BROWSER, *COMPUTER, *talk]
+    )
+    assert tools["Accessibility reviewer"] == READ + [*BROWSER, *COMPUTER, *talk]
     # slice 81b: no tier (the Lead picks one for each job), and the group each is drawn in
     assert {name: spec.kind for name, spec in BUILTIN_ROLES.items()} == {
         "Lead": "plan",

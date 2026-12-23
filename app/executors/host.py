@@ -3,6 +3,7 @@
 import asyncio
 import codecs
 import contextlib
+import contextvars
 import functools
 import os
 import shutil
@@ -23,6 +24,10 @@ CHUNK = 4096
 # job (`_job_for`): one put there after it started could start children first, outside it,
 # and they outlived Stop. (CREATE_SUSPENDED; Popen refuses creationflags off Windows.)
 SUSPENDED: dict = {"creationflags": 0x4} if sys.platform == "win32" else {}
+
+# The commands and CLIs started in the work under way, kept for whoever set a list: a program one
+# of them opened is that chat's own (`ComputerMixin._opened_here`).
+STARTED: contextvars.ContextVar[list | None] = contextvars.ContextVar("started", default=None)
 
 # Windows PowerShell writes program and cmdlet output in the OEM code page unless told
 # otherwise, which turns "ş" into "s" or "?". Ask for UTF-8 before anything runs.
@@ -413,6 +418,8 @@ def _job_for(process: asyncio.subprocess.Process) -> Job | None:
     started SUSPENDED is let run from here on - inside its job where it has one - so whoever
     starts one so calls this at once, with no await between. Where its handle cannot be read, or
     Windows will not let it run, the process is killed: it is never left suspended."""
+    if (started := STARTED.get()) is not None:
+        started.append(process)
     if sys.platform != "win32":
         return None
     try:

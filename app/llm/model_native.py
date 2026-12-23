@@ -120,7 +120,8 @@ The "koloni" MCP server gives you what your own tools cannot:
 - spawn_agent hands a separate part of the job to another agent and returns its report;
 - ask_user asks and waits (the Orchestrator asks the user; any other agent, the Orchestrator);
 - create_role adds a role agents can be opened in;
-- the browser_* tools, where you have them, show you a page you built: look before you say it works.
+- the browser_* tools, where you have them, show you a page you built: look before you say it works;
+- the computer_* tools, where you have them, do the same for a desktop program.
 Use them when the instructions call for it. Where the instructions or the conversation
 mention tools such as read_file, edit_file or run_command, use your own equivalents.
 

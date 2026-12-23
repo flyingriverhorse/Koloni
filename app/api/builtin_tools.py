@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Flag
 from app.shapes.schemas import BuiltinToolIn, BuiltinToolOut
-from app.teams.roles import OFF, SWITCHABLE, tools_off
+from app.teams.roles import OFF, switches, tools_off
 
 router = APIRouter(prefix="/api/builtin-tools", tags=["builtin tools"])
 
@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api/builtin-tools", tags=["builtin tools"])
 def builtin_tools(session: Session = Depends(get_session)):
     """Each tool that can be switched here, and whether it is on."""
     off = tools_off(session)
-    return [{"name": name, "on": name not in off} for name in SWITCHABLE]
+    return [{"name": name, "on": name not in off} for name in switches()]
 
 
 @router.put(
@@ -26,7 +26,7 @@ def builtin_tools(session: Session = Depends(get_session)):
 def switch_tool(name: str, body: BuiltinToolIn, session: Session = Depends(get_session)):
     """Switch one of the tools on or off; 404 for a name that is not switched here.
     Answers with every tool's state."""
-    if name not in SWITCHABLE:
+    if name not in switches():
         raise HTTPException(404, f"{name} is not one of the tools switched here")
     if body.on:
         session.execute(delete(Flag).where(Flag.name == OFF + name))

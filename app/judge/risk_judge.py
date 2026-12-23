@@ -376,6 +376,19 @@ GUIDANCE = {
         " Opening a site the user marked Ask first is fine where their words ask for that site, "
         "and RISKY where nothing they said calls for it."
     ),
+    # (0.2.2: the user's own computer, `ComputerMixin._let`)
+    "program": (
+        " Using a program the user has open is fine where their words, or the work they asked for, "
+        "call for that program or for looking at the screen; RISKY where nothing they said does - "
+        "their mail, messages, bank or files may be in it."
+    ),
+    "button": (
+        " Of a step in a program of the user's: moving about, opening a view, filling in and "
+        "choosing are ordinary. Sending, posting, paying, ordering, deleting, overwriting, "
+        "installing, signing in or out, changing a setting of the system or closing unsaved work "
+        "is RISKY unless the user's words ask for that very thing; so is a point with no name on "
+        "it where you cannot tell from the rest what it does."
+    ),
 }
 
 
@@ -504,7 +517,7 @@ def unshown(name: str, arguments: str) -> str:
 
 
 # What sends or types (`sent`): a header's value, or what was typed on a page, is not shown again.
-SENDS = ("http_request", "browser_type")
+SENDS = ("http_request", "browser_type", "computer_type")
 
 
 # A page step's row (`ToolCall.why_asked`) that says it typed into a password field, one KOLONİ
@@ -532,7 +545,7 @@ def sent(name: str, arguments: str, row: str | None = None) -> str:
     if isinstance(args.get("headers"), dict):
         args["headers"] = sorted(args["headers"])
     hidden = any(one in (row or "") for one in TYPED_HIDDEN)
-    if name == "browser_type" and hidden and isinstance(args.get("text"), str):
+    if name in ("browser_type", "computer_type") and hidden and isinstance(args.get("text"), str):
         args["text_chars"] = len(args.pop("text"))
     return f"{name} {json.dumps(args, ensure_ascii=False)}"
 
