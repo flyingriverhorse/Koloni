@@ -133,7 +133,13 @@ def test_a_screenshot_is_also_saved_in_the_project_where_asked_and_never_in_kolo
 ):
     # (the fix round's SHOULD 2: `.koloni/browser/shots/` is no agent's to copy out of - KOLONİ
     # saves the picture where it is asked, through the door a drawn diagram goes)
-    asked = ["docs/page.png", ".koloni/rules.png", "../out.png", ".github/x.png", "docs/page.txt"]
+    asked = [
+        "docs/page.png",
+        ".koloni/browser/rules.png",
+        "../out.png",
+        ".github/x.png",
+        "docs/page.txt",
+    ]
     client, _model = make_client(
         [
             step(call("browser_open", {"url": served}, "b1")),
@@ -159,7 +165,7 @@ def test_a_screenshot_is_also_saved_in_the_project_where_asked_and_never_in_kolo
     assert (project_dir / "docs" / "page.png").read_bytes().startswith(b"\x89PNG")
     for one in ("s1", "s2", "s3", "s4"):
         assert "not saved at" in said[one] and "also saved" not in said[one], said[one]
-    assert not (project_dir / ".koloni" / "rules.png").exists()
+    assert not (project_dir / ".koloni" / "browser" / "rules.png").exists()
     assert not (project_dir.parent / "out.png").exists()
     assert "saved at" not in said["s9"].split("; ", 1)[1]  # (no path: as before)
     shown = [v["path"] for v in client.get(f"/api/conversations/{cid}/views").json()]

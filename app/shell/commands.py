@@ -8,7 +8,7 @@ import posixpath
 import re
 import shlex
 import sys
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from pathlib import Path, PureWindowsPath
 from typing import Literal
 from urllib.parse import quote
@@ -30,6 +30,7 @@ from app.shell.read_edges import (
     sets_git_config,
 )
 from app.workspace import (
+    CLOSED,
     INSTRUCTION_FILES,
     NOT_WRITTEN_UNATTENDED,
     TREES,
@@ -2667,12 +2668,9 @@ def _copy_reason(
 
 
 SECRET_FILE = "Opens a secret file (keys, passwords)."
-KOLONI_FILES = "Names .koloni, the folder's KOLONİ rules and settings, which agents do not change."
-# Said where the line climbs out of KOLONİ's trees (`_CLIMBS`) rather than naming `.koloni`.
-CLIMBS_OUT = (
-    "Climbs out of KOLONİ's .koloni/worktrees/ or .koloni/copies/ into .koloni - the folder's "
-    "KOLONİ rules and settings, which agents do not change (by `..`, a change of folder other "
-    "than one plain `cd` into a tree at the line's start, or a path built or looked up)."
+KOLONI_FILES = (
+    "Names all of .koloni, or KOLONİ's own in it: its agents' working copies (worktrees/, copies/) "
+    "and their browser's profile (browser/), which agents do not change."
 )
 STANDING_FILE = "Names {name}: such a file tells later turns what they may do, or runs by itself."
 # A commit on a machine with no git identity fails; this is what the agent then asks.
@@ -2798,26 +2796,8 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
     # (none where a join may be no join to the shell: `cp a\;grep --exclude=x .koloni/rules.md`)
     parts = _PARTS.split(quoting.filtered_out(command))
     kept = " ".join(parts if quoting.unseen_join(command) else map(_passed_by, parts))
-    # KOLONİ's trees (`TREES`) are no standing name to a line that only reads (`_looks_only`) -
-    # their `.koloni` is left out, the rest of the path judged as any. Not where the line can
-    # climb back out of one or build a path from it (`_climbs`: `cd .koloni/worktrees/x; cat
-    # ../../rules.md`), nor on a git line: there it is `.koloni`, and asked. shortcut: by that
-    # spelling - `.koloni/w*` and `KOLONI~1/worktrees` are still `.koloni`, and asked.
-    # (`..` split by quotes, a caret or a backtick is `..` to the shell: judged without them.)
-    # (A git that only reads - `_git_looks`, by its bare name - is no such line; but one run
-    # inside a tree, `_ENTERS`: a repository shaped there could set what git runs, as
-    # `risk_judge.git_below` has it.)
-    entered = bool(_ENTERS.match(command))
-    free = TREES if _looks_only(command) else ()
-    scratch = (
-        bool(free)
-        and not _climbs(command)
-        and not any(
-            _git_sub(words)[0]
-            and (entered or re.search(r"[\\/]", words[0]) or not _git_looks(words[1:]))
-            for words in _parts(command)
-        )
-    )
+    # `.koloni` is named only where the path is KOLONİ's own there, or may be (`_names_shut`).
+    looks: tuple[bool, bool] | None = None  # (read once, where a word names it)
     parts: list[str] = []
     # (PowerShell's typographic quotes too: `gc ‘.koloni/rules.md’` reads it)
     for word in re.split(r"[\s=:<>,;|&()]", re.sub(r"[`^'\"‘-„]", "", kept)):
@@ -2825,45 +2805,57 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
         # to Git Bash) - and a short option's value stuck to it (`-o.git/x`, sh's `\-o.git/x`)
         for split in read_edges.path_splits(word, sh):
             pieces = [_name(piece) for piece in split]
-            if scratch:
-                pieces = [
-                    piece
-                    for at, piece in enumerate(pieces)
-                    if not (piece == ".koloni" and (pieces[at + 1 : at + 2] or [""])[0] in free)
-                ]
+            if ".koloni" in pieces:
+                if looks is None:  # (`ls .koloni` lists it; `grep -r x .koloni` reads all of it)
+                    look = _looks_only(command)
+                    looks = look, look and not searches_folder(command)
+                if not _names_shut(split, *looks):
+                    pieces = [piece for piece in pieces if piece != ".koloni"]
             parts += pieces
     return parts
 
 
-_FREE = "(?:" + "|".join(TREES) + ")"  # (`workspace.TREES`, in a pattern)
-# What can climb out of a tree or reach `.koloni` from it: `..`, a change of folder, a
-# path built or resolved, `-C <dir>` (git's, tar's).
-_CLIMBS = re.compile(
-    r"\.\.|(?<![\w-])(?i:cd|chdir|pushd|popd|sl|set-location|push-location|pop-location"
-    r"|split-path|join-path|resolve-path)(?![\w-])|(?<!\S)-C(?!\S)"
-)
-# One change of folder into one of KOLONİ's trees at the line's start, plainly spelt (no quote,
-# variable, wildcard, `..` or dot-name), then `;`, `&&` or a newline: run_command's `cwd` there
-# (`with_cwd`) - no climb by itself, to a line that only reads (`_looks_only`).
-_ENTERS = re.compile(
-    r"\s*(?:cd|chdir|pushd|sl|set-location|push-location)[ \t]+(?:\./)?\.koloni[/\\]"
-    + _FREE
-    + r"(?![\w.-])(?:[/\\][\w-][\w.-]*)*[/\\]?[ \t]*(?:;|&&|\r?\n)",
-    re.IGNORECASE,
-)
+# What no reading here can tell of the part after `.koloni`: a variable, a brace, a short name.
+_BUILT_NAME = re.compile(r"[${}%!@+]|~\d|\?$")
+
+
+def may_be_shut(piece: str) -> bool:
+    """Whether the part of a path after `.koloni` (as `_name` gives it) is one of KOLONİ's own
+    folders there (`workspace.CLOSED`), or may be: a wildcard one of them matches, or a name the
+    shell builds or shortens (fails closed)."""
+    return bool(_BUILT_NAME.search(piece)) or any(
+        fnmatch.fnmatchcase(name, piece) for name in CLOSED
+    )
+
+
+def _names_shut(split: Sequence[str], look: bool, whole: bool) -> bool:
+    """Whether a path in a command, by its parts and past its `..`, names all of `.koloni` or
+    KOLONİ's own in it (`may_be_shut`). Not in a line that only looks (`look`: `_looks_only`) at a
+    working copy, or (`whole`) lists the folder: those are read as any file."""
+    named = [piece if piece in (".", "..") else _name(piece) for piece in split]
+    path = [*posixpath.normpath("/".join(named)).split("/"), ""]
+    after = [path[at + 1] for at, piece in enumerate(path) if piece == ".koloni"]
+    return any(
+        not whole if not one else not look if one in TREES else may_be_shut(one) for one in after
+    )
+
+
+# A change of folder, which by itself only looks.
+_GOES = frozenset({"cd", "chdir", "pushd", "popd", "sl", "set-location", "push-location"})
 
 
 def _looks_only(command: str) -> bool:
-    """Whether a line, past one `_ENTERS`, only reads, lists or searches (a search writing
-    nothing) and redirects nothing: such a line may name KOLONİ's trees from outside (`TREES`)."""
-    entered = _ENTERS.match(command)
-    rest = command[entered.end() :] if entered else command
-    lines = [words for words in _parts(rest) if words]
-    looks = _LOOKERS | _SEARCHERS - {"ag", "ack"} | {"find"}  # (theirs take `--pag=`)
+    """Whether a line only reads, lists or searches (a search writing nothing) or changes folder,
+    and redirects nothing: such a line may name KOLONİ's working copies (`TREES`). Not git's
+    reads: a repository there sets what git runs."""
+    lines = [words for words in _parts(command) if words]
+    looks = _GOES | _LOOKERS | _SEARCHERS - {"ag", "ack"} | {"find"}  # (theirs take `--pag=`)
     return (
         bool(lines)  # (an option as the shell joins it too: `-fpr""intf`, `$'-de\x6cete'`)
-        and not (re.search(r"[<>$]", rest) or SEARCH_DOES.search(_as_word(rest) + " " + rest))
-        and not globs_an_option(rest)  # (`ls *`: a file named `-x` there is an option)
+        and not (
+            re.search(r"[<>$]", command) or SEARCH_DOES.search(f"{_as_word(command)} {command}")
+        )
+        and not globs_an_option(command)  # (`ls *`: a file named `-x` there is an option)
         and all(_program(words[0]) in looks for words in lines)
     )
 
@@ -2871,34 +2863,6 @@ def _looks_only(command: str) -> bool:
 def _as_word(text: str) -> str:
     """Text as the shell joins a word: `_as_read`, and with no backslash (sh's `-de\\lete`)."""
     return _as_read(text).replace("\\", "")
-
-
-# ...but from inside it `.koloni` is the folder above, reached with no `..` by a line that learns
-# where it is or hands a path on: `$(dirname "$PWD")`, `(gi .).Parent`, `%cd%`, `.?/x`.
-# shortcut: by these words, each a word of its own (`test_parent.py`, `--parents` are none), as the
-# rest here - code or a script that builds the path, or cmd's `%~dpi`, is not seen (a path built
-# from pieces is not from the project's folder either: `names_standing`).
-# (`parents` not after a `-`: pathlib's `.parents[0]`, not `mkdir --parents`.)
-_WHERE = re.compile(
-    r"\.[?*\[]|(?<!\w)(?i:pwd|oldpwd|cwd|getcwd|dirname|parent|location|gl"
-    r"|realpath|abspath|xargs|pardir|getparent|psparentpath|getdirectoryname"
-    r"|convert-path|(?<!-)parents)(?!\w)"
-)
-
-
-def _climbs(command: str) -> bool:
-    """Whether a line can climb out of a tree (`_CLIMBS`, read as the shell reads it) - its one
-    leading change of folder into one (`_ENTERS`) left out, and what follows that held to
-    `_WHERE` too (sh's `p\\wd` is `pwd`: judged without backslashes as well)."""
-    entered = _ENTERS.match(command)
-    if not entered:
-        return bool(_CLIMBS.search(_as_read(command)))
-    rest = command[entered.end() :]
-    read = _as_read(rest)
-    # (nothing after it: a shell that keeps its folder would run the next line there)
-    return not rest.strip() or any(
-        found.search(text) for found in (_CLIMBS, _WHERE) for text in (read, read.replace("\\", ""))
-    )
 
 
 def _as_read(command: str) -> str:
@@ -2910,18 +2874,11 @@ def _as_read(command: str) -> str:
 
 def with_cwd(command: str, cwd: object) -> str:
     """A command as it is judged with the folder it is run in (run_command's `cwd`): `cd
-    <cwd>; <command>` - so that `cwd=.claude` names what it reaches (a `cwd` in one of KOLONİ's
-    trees alone is no climb: `_ENTERS`). What runs is the command alone. `cwd` None: where it
-    runs is not known - a CLI that names none and may keep its shell's folder (a sub-agent's of
-    Copilot's own; Codex or agy without one), so its `cd .koloni/worktrees/x; ls` is
-    read as one more change of folder: it names `.koloni`. "." is the root, known: KOLONİ's own
-    run_command, a CLI's report, Claude Code's Bash tool, whose every call starts there
-    (`ClaudeNativeClient.cwd_from`, measured), and a Copilot command KOLONİ's hook put there
-    (`model_native._at_root`). Whose word a CLI's cwd is: `cwd_from`.
+    <cwd>; <command>` - so that `cwd=.claude` names what it reaches. What runs is the command
+    alone. `cwd` None: where it runs is not known - a CLI that names none and may keep its shell's
+    folder -, read as the root. Whose word a CLI's cwd is: `cwd_from`.
     shortcut: Codex is trusted to name the folder its shell stands in for each command;
     measure it if it is seen to keep a `cd` unnamed."""
-    if cwd is None and _ENTERS.match(command):
-        return f"cd .; {command}"
     return f"cd {cwd}; {command}" if isinstance(cwd, str) and cwd not in ("", ".") else command
 
 
@@ -2981,8 +2938,9 @@ def names_koloni_key(command: str) -> bool:
 
 
 def names_koloni(command: str) -> bool:
-    """Whether a command names the folder's `.koloni`, as any part of a path, in any case, as
-    Windows opens the name (`_path_parts`). It is asked at every level, Full auto too.
+    """Whether a command names all of the folder's `.koloni`, or KOLONİ's own in it (`_names_shut`:
+    a file of its other folders is any file), as any part of a path, in any case, as Windows opens
+    the name (`_path_parts`). It is asked at every level, Full auto too.
     shortcut: by the name it is given; a wildcard (`.kolon?`, `.koloni*`, `[.]koloni`), a brace
     expansion, the short name (`KOLONI~1`) or a script that writes it is not seen."""
     return ".koloni" in _path_names(command)
@@ -3038,13 +2996,9 @@ def standing_names(command: str) -> set[str]:
     }
     rest = _INLINE_CODE.sub(lambda found: found[0][: found.start(1) - found.start()], command)
     parts = read_edges.split(_CHAIN, rest, only_searches)
-    # (A line that enters one of KOLONİ's trees is judged whole: its `cd` alone would name
-    # `.koloni` - and with its inline code, which may learn where it is: `_WHERE`.)
-    entered = _ENTERS.match(rest)
-    # (and where a join may be none to the shell: `cp a\;grep -v .git/hooks/pre-commit` copies)
-    if "$(" in rest or entered or not all(map(_balanced, parts)) or quoting.unseen_join(rest):
+    # (Whole where a join may be none to the shell: `cp a\;grep -v .git/hooks/pre-commit` copies)
+    if "$(" in rest or not all(map(_balanced, parts)) or quoting.unseen_join(rest):
         parts = [rest]
-    named |= {".koloni"} if entered and names_koloni(command) else set()
     named |= {
         key
         for part in parts
@@ -3699,10 +3653,7 @@ def _harm(command: str) -> str:
         return BASETEMP
     if names_secret(command):
         return SECRET_FILE
-    if not names_koloni(command):
-        return ""
-    climbs = _TREE_NAMED.search(command) and _climbs(command)
-    return CLIMBS_OUT if climbs else KOLONI_FILES
+    return KOLONI_FILES if names_koloni(command) else ""
 
 
 # Pytest empties the folder it is given as --basetemp before it runs - on its line, in `-o
@@ -3715,10 +3666,6 @@ _BASETEMP = re.compile(r"--basetemp(?:=|\s+)['\"]?([^\s'\";&|()]+)")
 def _deletes_basetemp(command: str) -> bool:
     """Whether a pytest line names a `--basetemp` (`BASETEMP`)."""
     return bool(re.search(r"(?i)pytest", command) and _BASETEMP.search(command))
-
-
-# One of KOLONİ's trees by its name, climbed out of (`CLIMBS_OUT`).
-_TREE_NAMED = re.compile(r"\.koloni[\\/]" + _FREE + r"\b", re.IGNORECASE)
 
 
 # Programs that read every file below the folder they are in; those that read what they are
@@ -4632,6 +4579,12 @@ def _read_spellings(word: str) -> list[str]:
     return list(dict.fromkeys((_dequoted(word), read_edges.unescaped(word))))
 
 
+_ENTERS = re.compile(
+    r"\s*(?:cd|chdir|pushd|sl|set-location|push-location)\s+\S*\.koloni[/\\][^\s;&]*\s*(?:;|&&|\n)",
+    re.I,
+)
+
+
 def search_reason(command: str, root: Path, cwd: str = ".") -> str:
     """What Full auto's judge is told of a command that searches the whole folder where `root` holds
     a secret file - "" when not. `cwd`: where in
@@ -4640,7 +4593,7 @@ def search_reason(command: str, root: Path, cwd: str = ".") -> str:
     A search kept to paths or globs (`sls -Path tests/*.py`, `git grep x -- tests`,
     `rg x src -g '*.py'`) asks only where one of the folder's secret files is in its reach
     (`_reaches`); one whose scope is not read off the line reaches every one. A line that begins by
-    entering one of KOLONİ's trees (`_ENTERS`) is also judged as if that `cd` failed - sh's
+    going into `.koloni` (`_ENTERS`) is also judged as if that `cd` failed - sh's
     `cd .koloni\\worktrees\\x; grep -r KEY .` and `sl .koloni/worktrees/x; ...` run the search
     where the line began."""
     entered = _ENTERS.match(command)
@@ -5154,14 +5107,12 @@ def harms(command: str, instructions: bool = True) -> str:
 
 def _reasons(command: str, instructions: bool) -> Iterator[str]:
     """A line's harm sentences, "" among them: its `danger`, then each part's or its `_sends`."""
-    # (Its parts apart, but for a leading `cd` into a tree - `_ENTERS`, judged above with
-    # the whole line: alone it would name `.koloni`.) A filter's pattern is none (`filtered_out`).
+    # (Its parts apart.) A filter's pattern is none (`filtered_out`).
     command = quoting.filtered_out(command)
-    entered = _ENTERS.match(command)
     yield danger(command, instructions)
     # (A part's stop is judged with its line: the line may have started what it stops.)
     stops = _stops_by_name(command)
-    for words in _commands_in(command[entered.end() if entered else 0 :], at=_BLOCKS):
+    for words in _commands_in(command, at=_BLOCKS):
         if words and (said := danger(read_edges.rejoined(words), instructions)) == KILLS_BY_NAME:
             yield said if stops else ""
         elif words:

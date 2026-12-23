@@ -103,8 +103,7 @@ NOT_WRITTEN_UNATTENDED = {
     "gemini.md": "instructions every later Gemini or agy agent reads as the user's own",
     ".gemini": "Gemini's and agy's settings, hooks and MCP servers: what they may do unasked",
     ".copilot": "GitHub Copilot's settings and MCP servers: what it may do without asking",
-    ".koloni": "KOLONİ's rules and settings for the folder: what later agents are told, and "
-    "where their commands run",
+    ".koloni": "KOLONİ's own folders: its agents' working copies and browser profile",  # (`CLOSED`)
 }
 # A Python environment's `.pth` files run at every start of its Python. Bounded:
 # one environment folder deep in the project, never a walk of it. (Not node_modules/.bin: every
@@ -1328,7 +1327,7 @@ def secret_files(root: Path) -> list[str]:
     return found
 
 
-# KOLONİ's own folders in a project's `.koloni/`, which no agent writes (`koloni.own_folder`): its
+# KOLONİ's own folders in a project's `.koloni/`, which KOLONİ makes (`koloni.own_folder`): its
 # browser's profiles and screenshots, and the copies of images agents looked at - and `tmp`, where a
 # KOLONİ before 0.2.1 kept them. No look of the project walks or copies one (`project_view`,
 # `copies`). shortcut: `tmp` for what older KOLONİs left in users' projects (a browser profile with
@@ -1337,10 +1336,12 @@ OWN = ("browser", "images", "tmp")
 # The folders of `.koloni/` where KOLONİ keeps its worktrees and a project's copies where it has no
 # git (`copies.in_project`): they hold whole checkouts, each its own agent's: no look of the
 # project walks, copies, lists or searches them (as Claude Code's own `.claude/worktrees/`), and
-# from outside them they are only read - a write or a delete there is `.koloni`'s, asked at every
-# level (`standing_names`, `commands._looks_only`). Their own agent
-# works in one as its folder (`Workspace.root`), and by its full path as well (`OWN_TREE`).
+# from outside them they are only read (`CLOSED`). Their own agent works in one as its folder
+# (`Workspace.root`), and by its full path as well (`OWN_TREE`).
 TREES = ("worktrees", "copies")
+# What of `.koloni/` no agent changes, whatever is said (a code limit): the agents' working copies
+# and their browser's profile. The rest (rules.md, specs/, plans/, guides) is as any project file.
+CLOSED = (*TREES, "browser")
 # The tree of the agent whose command is judged now, where it is one of KOLONİ's in `.koloni/`
 # (`judged_in`, set where its command is judged: `_command_call`, `_approve_command`): its own
 # files by their full path are its own, as by their relative ones (`as_own`).
@@ -1409,9 +1410,9 @@ def is_kept_code(parts: Sequence[str]) -> bool:
 
 
 # KOLONİ's own in `.koloni/`, kept in git with the folder: its rules and settings, recipes
-# (read no more since 0.2.1, the project's to keep or delete), experts' guides, shared notes,
-# and the ignore file of KOLONİ's own folders there.
-KOLONI_KEPT = ("rules.md", "settings.json", ".gitignore", "recipes/", "knowledge/", "shared/")
+# (read no more since 0.2.1), experts' guides, shared notes, designs and plans, the ignore file.
+_KEPT_FOLDERS = ("recipes/", "knowledge/", "shared/", "specs/", "plans/")
+KOLONI_KEPT = ("rules.md", "settings.json", ".gitignore", *_KEPT_FOLDERS)
 
 
 def stray_in_koloni(rel: str) -> bool:
@@ -1431,9 +1432,12 @@ def stray_in_koloni(rel: str) -> bool:
 
 
 def standing_names(parts: Sequence[str]) -> list[str]:
-    """The names of `NOT_WRITTEN_UNATTENDED` among a path's parts (as `_name` gives them), in order.
-    (KOLONİ's worktrees and copies are `.koloni`'s to a write from outside: `TREES`.)"""
-    return [_name(part) for part in parts if _name(part) in NOT_WRITTEN_UNATTENDED]
+    """The names of `NOT_WRITTEN_UNATTENDED` among a path's parts (as `_name` gives them), in order:
+    `.koloni` only as the folder itself, or where one of `CLOSED` follows it."""
+    names = [_name(part) for part in parts]
+    after = zip(names, [*names[1:], ""], strict=True)
+    kept = [name for name, sub in after if name != ".koloni" or sub in ("", *CLOSED)]
+    return [name for name in kept if name in NOT_WRITTEN_UNATTENDED]
 
 
 def stands_over_later_turns(ws: Workspace, rel: object) -> str | None:

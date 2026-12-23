@@ -227,7 +227,7 @@ def test_its_own_request_naming_something_else_after_its_hook_meets_kolonis_limi
     wait_run,
     project_dir,  # noqa: F811
 ):
-    other = "pytest -q; Set-Content .koloni/rules.md x"
+    other = "pytest -q; Set-Content .koloni/copies/a.md x"
     script = [{"shell": "pytest -q", "then_native": True, "native_command": other}, {"say": "ok"}]
     client, provider = copilot_native(script)
     cid, run_id = start(client, project_dir, provider)
@@ -508,7 +508,7 @@ def test_a_patch_with_one_file_koloni_keeps_does_none_of_it(
 ):
     patch = (
         "*** Begin Patch\n*** Add File: a.txt\n+x\n*** Update File: hello.py\n"
-        "*** Move to: .koloni/x.py\n@@\n-print('hi')\n+print('hello')\n*** End Patch"
+        "*** Move to: .koloni/copies/x.py\n@@\n-print('hi')\n+print('hello')\n*** End Patch"
     )
     client, provider = copilot_native([{"patch": patch}, {"say": "ok"}])
     cid, run_id = start(client, project_dir, provider)

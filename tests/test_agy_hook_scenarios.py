@@ -150,16 +150,16 @@ def test_a_tool_koloni_does_not_know_that_names_a_path_is_taken_as_a_change_of_i
     hooked_app, wait_run, project_dir
 ):
     (project_dir / ".koloni").mkdir(exist_ok=True)
-    given = {"SourcePath": "hello.py", "TargetPath": ".koloni/rules.md"}
+    given = {"SourcePath": "hello.py", "TargetPath": ".koloni/copies/a.md"}
     client, provider = hooked_app([{"tool": "move", "parameters": given}, {"say": "ok"}])
     cid, run_id = start(client, project_dir, provider)  # at Full auto
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert decisions(hooked_app) == ["deny"]  # (`.koloni` is KOLONİ's, by any tool)
+    assert decisions(hooked_app) == ["deny"]  # (a working copy is KOLONİ's, by any tool)
     # on record once for each file, neither as done nor as a step nobody knows the end of
     told = [(t["name"], json.loads(t["arguments"]).get("path"), t["status"]) for t in calls(snap)]
     assert sorted(told) == [
-        ("edit_file", ".koloni/rules.md", "denied"),
+        ("edit_file", ".koloni/copies/a.md", "denied"),
         ("edit_file", "hello.py", "denied"),
     ]
 
@@ -536,7 +536,8 @@ def test_what_koloni_cannot_read_of_agys_tools_is_refused_and_an_unknown_one_goe
     for decoy in ("FakeCwd", "fake_cwd", "CWD"):
         assert isinstance(
             asked_as(
-                "run_command", {decoy: ".", "CommandLine": "echo x > rules.md", "Cwd": ".koloni"}
+                "run_command",
+                {decoy: ".", "CommandLine": "echo x > rules.md", "Cwd": ".koloni/copies"},
             ),
             str,
         ), decoy

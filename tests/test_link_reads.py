@@ -112,16 +112,16 @@ def test_a_link_made_here_and_not_added_does_not_flag_the_tree(repo, outside):
 
 def test_a_tracked_link_inside_the_project_flags_it_only_onto_a_secret_or_koloni(repo):
     # (monorepos link packages to each other)
-    for folder in ("pkg", ".ssh", ".koloni"):
-        (repo / folder).mkdir()
+    for folder in ("pkg", ".ssh", ".koloni/browser"):
+        (repo / folder).mkdir(parents=True)
     tracked(repo, "shared", repo / "pkg")
     assert link_reads.tracked_away(repo) == link_reads.Tree("", "")
     tracked(repo, "neutral", repo / ".ssh")
-    tracked(repo, "k", repo / ".koloni")
+    tracked(repo, "k", repo / ".koloni" / "browser")
     tree = link_reads.tracked_away(repo)
     assert tree is not None and tree.said == link_reads.LISTED + (
         '"neutral" leads to ".ssh", a secret\'s path; '
-        '"k" leads to ".koloni", a path asked about by its name'
+        '"k" leads to ".koloni/browser", a path asked about by its name'
     )
 
 
@@ -275,17 +275,19 @@ def test_a_read_through_a_link_says_where_it_lands(tmp_path, outside):
 
 def test_a_link_onto_a_secret_or_koloni_says_so(tmp_path):
     project = tmp_path / "proj"
-    for folder in (".ssh", ".koloni"):
+    for folder in (".ssh", ".koloni/browser", ".koloni/specs"):
         (project / folder).mkdir(parents=True)
         (project / folder / "a.txt").write_text("k", encoding="utf-8")
     link(project / "neutral", project / ".ssh")
-    link(project / "k", project / ".koloni")
+    link(project / "k", project / ".koloni" / "browser")
+    link(project / "s", project / ".koloni" / "specs")
     assert link_reads.leads_away("cat neutral/a.txt", project) == (
         '"neutral/a.txt" leads to ".ssh/a.txt", a secret\'s path'
     )
     assert link_reads.leads_away("cat k/a.txt", project) == (
-        '"k/a.txt" leads to ".koloni/a.txt", a path asked about by its name'
+        '"k/a.txt" leads to ".koloni/browser/a.txt", a secret\'s path'
     )
+    assert link_reads.leads_away("cat s/a.txt", project) == ""  # (open, as by its name)
 
 
 def test_a_file_link_out_of_the_project_says_where(tmp_path, outside):

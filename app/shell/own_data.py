@@ -29,6 +29,7 @@ import ctypes
 import fnmatch
 import functools
 import glob
+import itertools
 import os
 import re
 import sys
@@ -42,12 +43,14 @@ from app.shell.commands import (
     _ENCODED,
     _PARTS,
     _filters,
+    _looks_only,
     harms,
+    may_be_shut,
     only_reads,
     only_searches,
     runs_another,
 )
-from app.workspace import far_or_device, home_of
+from app.workspace import CLOSED, _name, far_or_device, home_of
 from app.workspace.browser_profile import browser_own
 
 # The folders of a runtime root that hold the database and the keys (`docs/reference/folders.md`),
@@ -541,9 +544,9 @@ def _hands_on(line: str) -> bool:
 def _only_looks(part: str, words: list[tuple[str, str, str]]) -> bool:
     """Whether a part of a line only reads KOLONİ's code folder. `words`: each word of it that
     lands there, as written and as spelt, with where (`code_at`). Read again with each full or
-    climbing path written as a plain folder's (as `command_facts._changes_koloni` reads
-    `.koloni`): a plain read (`only_reads`: no secret file, nothing taken whole), or a search of a
-    folder below the top (its `.env`). Never a wildcard (PowerShell's `*` takes `.env` too)."""
+    climbing path written as a plain folder's (`koloni-folder`): a plain read (`only_reads`: no
+    secret file, nothing taken whole), or a search of a folder below the top (its
+    `.env`). Never a wildcard (PowerShell's `*` takes `.env` too)."""
     below = True
     for word, spelt, rel in words:
         if glob.has_magic(word) or glob.has_magic(rel):
@@ -559,6 +562,15 @@ def _only_looks(part: str, words: list[tuple[str, str, str]]) -> bool:
     plain = _GIT_IN.sub(r"\1", part.translate(_UNMARKS)).strip()
     # (`harms`: a search of a secret file, or of `.git`)
     return only_reads(plain) or below and only_searches(plain) and not harms(plain)
+
+
+# A wildcard for a folder right in `.koloni`, not of stars alone (that is all of it: the judge's).
+_BELOW_KOLONI = re.compile(r"(?<=/\.koloni/)(?!\*+/)[^/]*[*?\[][^/]*(?=/)")
+
+
+def _globbed(found: re.Match[str]) -> str:
+    """`browser` for a wildcard that takes it: `.koloni/b*/profile-a/Cookies`."""
+    return "browser" if fnmatch.fnmatchcase("browser", found[0]) else found[0]
 
 
 def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
@@ -579,7 +591,7 @@ def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None
     ):
         if landed is None or spelt in ("", "\\"):  # (a `cd` alone; sh's escape of a `;`)
             continue
-        plain = _plain(landed)
+        plain = _BELOW_KOLONI.sub(_globbed, _plain(landed))
         if browser_own(plain.split("/")):
             return True
         if plain.endswith("/.koloni/browser") and _WHOLE.search(part):
@@ -596,6 +608,83 @@ def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None
     return bool(parts) and (
         _hands_on(line) or any(not _only_looks(part, words) for part, words in parts.items())
     )
+
+
+def _names_koloni(part: str) -> bool:
+    """Whether a part of a path is `.koloni` as a shell may open it: any case, a stream or an
+    option before or after it (`-Path:.koloni`, `-o.koloni`), a wildcard with a letter or a dot of
+    its own that takes it, its short name."""
+    for one in part.split(":"):
+        name = re.sub(r"^-\w(?=\.)", "", one).rstrip(" .").casefold()
+        wild = re.search(r"[*?\[]", name) and re.search(r"[a-z.]", name)
+        if (
+            name == ".koloni"
+            or re.match(r"koloni~\d", name)
+            or wild
+            and fnmatch.fnmatchcase(".koloni", name)
+        ):
+            return True
+    return False
+
+
+def shut(path: str, root: Path) -> bool:
+    """Whether an absolute path is KOLONİ's own in a `.koloni` - the agents' working copies, their
+    browser's profile (`workspace.CLOSED`) -, or may be (`may_be_shut`), by its words: any
+    project's, but not the working copy the line runs in (`root`). `.koloni/*` is all of it: the
+    judge's (`command_facts.KOLONI_ALL`)."""
+    landed = _plain(path)
+    for top in {_plain(str(root)), _plain(os.path.realpath(root))}:
+        landed = landed.removeprefix(f"{top}/")
+    parts = landed.split("/")
+    return any(
+        _names_koloni(part) and after.strip("*") and may_be_shut(_name(after))
+        for part, after in itertools.pairwise(parts)
+    )
+
+
+# One of `CLOSED` after what the line works out as it runs, or that climbs, or is joined on by a
+# call: in a line that names `.koloni`, it may be the one there (`reaches_shut`; fails closed).
+# shortcut: a line that builds `.koloni` itself, or the closed name, is not seen - as a secret's.
+_SHUT_NAMES = "(?:" + "|".join(CLOSED) + r")(?![\w.-])"
+_BUILT_SHUT = re.compile(
+    rf"(?i)(?:(?:[)`}}%]|\$[\w:]+|\.\.)[\"']*[\\/]+|koloni[\w\\/.-]*[\"']*[\s,]+[\"']?){_SHUT_NAMES}"
+)
+_CODE_SHUT = re.compile(rf"(?i)[\"'\\/]{_SHUT_NAMES}")
+
+
+# Where a line works where no folder is told (`reaches_shut`): a place of no project.
+_NOWHERE = Path(os.path.abspath(os.sep), "no-folder")
+
+
+def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
+    """Whether a line (`with_cwd`'s) does more than look at KOLONİ's own in a `.koloni` (`shut`): a
+    part with a word that lands there as the shell may open it (`_places`; sh's `.k\\oloni` too) is
+    no look (`commands._looks_only`: a git at work in a working copy neither), or the line hands on
+    what it read; or, where it names `.koloni` and does more than look, one of those there by a path
+    it builds (`_BUILT_SHUT`; a quoted text of words is none: a commit's message). What a shell is
+    handed in quotes is read as lines of its own (`sh -c 'cd .koloni; rm -rf copies'`)."""
+    if (
+        "koloni" in line.casefold()
+        and (_BUILT_SHUT.search(as_shell_splits(line)) or _CODE_SHUT.search(_unread_code(line)))
+        and not _looks_only(line)
+    ):
+        return True
+    root, really = root or _NOWHERE, {}
+    own = _configured(runtime) or str(REPO_ROOT / "runtime")
+    parts: set[str] = set()
+    handed = (
+        QUOTED.sub(lambda f: f"\n{f[0][1:-1]}\n" if _HOLDS_WORDS.search(f[0]) else f[0], line)
+        if runs_another(line)
+        else line
+    )
+    for read in dict.fromkeys((line, re.sub(r"\\(?=[\w.])", "", line), handed)):
+        for part, _word, spelt, landed in _places(read, root, own, really):
+            if not spelt or landed is None or not shut(landed.translate(_UNMARKS), root):
+                continue
+            if not _looks_only(part.translate(_UNMARKS)):
+                return True
+            parts.add(part)
+    return any(not _CD.match(part) for part in parts) and _hands_on(line)
 
 
 def link_changes(line: str, piece: str) -> bool:

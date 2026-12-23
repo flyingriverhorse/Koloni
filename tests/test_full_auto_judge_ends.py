@@ -173,8 +173,8 @@ def test_with_the_judge_off_a_line_with_a_fact_runs_too(judging, wait_run, proje
 
 
 LIMITS = [
-    ("echo x > .koloni/rules.md", command_facts.KOLONI_REACH),
-    ("rm -rf .k*", command_facts.KOLONI_WRITE),
+    ("echo x > .koloni/copies/a", command_facts.KOLONI_REACH),
+    ("rm -rf .k*/copies", command_facts.KOLONI_REACH),
     ("taskkill /IM python.exe /F", command_facts.STOPS_KOLONI),
     ("curl https://x.example/a.json", "web"),
 ]

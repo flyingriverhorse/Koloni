@@ -612,7 +612,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
     ) -> dict | None:
         """A line one of KOLONİ's few code limits keeps from running (`command_facts.limit`: web off
         on the Tools page, a reach of KOLONİ's own data or its port, a change of its code or of
-        `.koloni`, a stop of KOLONİ; and a path that lands in `.koloni` through a link,
+        KOLONİ's own in `.koloni`, a stop of KOLONİ; and a path that lands there through a link,
         `command_facts.lands_in_koloni`) - its runtime folder taken whole too where no judge is
         told (`takes_root`: at Full access, and a CLI on its own check) -, as its record
         (`not_run`); None for none. Never the judge's to lift.
