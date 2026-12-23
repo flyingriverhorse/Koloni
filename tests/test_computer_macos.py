@@ -735,6 +735,39 @@ def test_a_point_macos_names_nothing_at_is_of_the_window_on_top_whatever_its_lay
     assert not mac.did("mouse")
 
 
+def test_what_a_window_behind_named_as_having_the_keyboard_is_no_difference_in_front():
+    """A button named only in front is refused all the same, to a key that presses it."""
+    mac = FakeMac()
+    mac.in_front, app = BROWSER, mac.apps[NOTES].said
+    worker = Worker(on(mac), lambda _event: None)
+
+    def named(role, name):
+        app["AXFocusedUIElement"] = Item(role, AXTitle=name, AXWindow=mac.ax(NOTES))
+
+    def asked(op, **args):
+        return worker.answer({"id": 1, "op": op, "args": {"window": 1, **args}, "port": 8790})
+
+    put = mac.put
+
+    def comes_front(item, name, value):
+        if name == "AXFrontmost" and item is mac.apps[NOTES]:
+            named(*there)
+        return put(item, name, value)
+
+    mac.put = comes_front
+    there = []
+    for role, name, goes in (("AXRow", "a.txt", True), ("AXButton", "Delete", False)):
+        there[:] = role, name
+        named("AXList", "Files")
+        seen = asked("target")["ok"]
+        assert not seen["front"] and seen["name"] == "Files"
+        did = asked("keys", keys="enter", times=1, expect=seen["expect"])
+        assert ("ok" in did) is goes, did
+        assert bool(mac.did("key")) is goes
+        mac.log.clear()
+    assert mac.in_front == BROWSER and asked("target", window=3)["error"]
+
+
 def test_a_character_is_where_the_users_keyboard_has_it():
     hands = macos.Hands(FakeMac(), threading.Event())
     assert hands.codes("cmd+s") == (["meta"], 1) and hands.codes("?") == (["shift"], 44)
@@ -1159,9 +1192,9 @@ def test_a_real_window_is_seen_read_written_into_pressed_and_closed(tmp_path):
             raise AssertionError(now)
 
         async def press(**what) -> str:
-            how = {"button": "left", "double": False, "to": None}
-            at = {"element": None, "x": None, "y": None, **what}
-            return (await helper.call("press", window=number, **at, **how))["said"]
+            step = {"button": "left", "double": False, "to": None}
+            step |= {"element": None, "x": None, "y": None, **what}
+            return (await helper.call("press", window=number, **step))["said"]
 
         try:
             window = None
@@ -1202,6 +1235,12 @@ def test_a_real_window_is_seen_read_written_into_pressed_and_closed(tmp_path):
             await helper.call("keys", window=number, keys="shift+1", times=1)
             await press(element=numbered('button "Finish"'))
             await titled(": çay!!")
+            # (all of it chosen by a real drag, and written over at the pace of real letters)
+            sentence = "Kahve 🙂 içelim mi, yoksa çay mı?"
+            await press(x=390 * across, y=down, to=[5 * across, down])
+            await helper.call("type", window=number, element=None, text=sentence)
+            await press(element=numbered('button "Finish"'))
+            await titled(f"window: {sentence}")
             await helper.call("window", window=number, action="move", place={"left": 60})
             await helper.call("window", window=number, action="close", place={})
         finally:

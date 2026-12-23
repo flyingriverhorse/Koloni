@@ -36,6 +36,9 @@ MOST_EDGE = 1400  # a picture's longer side
 MOST_ELEMENTS = 350
 MOST_ASKED = 3000  # elements looked at for them
 MOST_TYPED = 400  # characters typed one by one while the user waits for their keyboard
+# s after each letter. shortcut: what Windows 11's Notepad needs, not measured on a Mac; change it
+# by what a Mac's editors show.
+PACE = 0.015
 PAUSE = 2.0  # s the user has touched nothing
 PAUSE_MOST = 300.0  # s waited for it
 ACCESS_KEPT = 3  # s an answer of macOS' about the permissions is good for (`lacking`)
@@ -689,7 +692,7 @@ class MacOS:
         assert window is not None
         one = self._found(window)
         seen = self._target(one, self.mac.processes())
-        program = seen.program.casefold()
+        program, seen.front = seen.program.casefold(), self.mac.front() == one.pid
         about = None
         if element is not None:
             about = self._about(window, element)
@@ -1125,7 +1128,7 @@ class MacOS:
                     self.hands.combination([], CODES["tab" if letter == "\t" else "enter"])
                 else:
                     self.hands.letter(letter)
-                time.sleep(0.004)
+                time.sleep(PACE)
             self._nap(0.08)
         return said
 
