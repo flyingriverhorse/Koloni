@@ -752,7 +752,7 @@ def test_none_once_none_is_listed_for_a_while(make_client, wait_run, gh, repo): 
     gh.answer((0, []))
     _model, note, _snap = ended(make_client, wait_run, repo, {"pull_request": 8})
     assert note == f"{ci_checks.NONE} - pull request #8 of owner/repo.\n{ci_checks.NO_CHECK}"
-    assert len(calls(gh.log, "pr", "checks")) == 2  # (listed late, right after a push: waited for)
+    assert len(calls(gh.log, "pr", "checks")) == 3  # (listed late: a minute, 30 s apart)
 
 
 def test_the_previous_pushs_head_is_waited_past(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811
