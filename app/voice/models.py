@@ -155,11 +155,20 @@ PARTS = {
 
 # The library for the graphics card (`app/voice/card`), by system and processor, from a release of
 # KOLONİ's: the files of one run of voice-card.yml, with the sizes and sums it says. Size 0: not
-# released, so not offered. (The tag does not begin with "v": those are KOLONİ's own versions.)
+# released, so not offered. (The tag must not begin with "v": release.yml and the upgrade rehearsal
+# take such a tag for a version of KOLONİ.)
 LIBRARY_FROM = "https://github.com/flyingriverhorse/Koloni/releases/download/card-1"
 LIBRARIES = {
-    ("win32", "AMD64"): File(graphics.LIBRARY["win32"], 0, ""),
-    ("darwin", "arm64"): File(graphics.LIBRARY["darwin"], 0, ""),
+    ("win32", "AMD64"): File(
+        graphics.LIBRARY["win32"],
+        44_321_792,
+        "dcfff20d3aedfaecd2be7a1d5969688d5868a19da01a5b28def6600411c13d14",
+    ),
+    ("darwin", "arm64"): File(
+        graphics.LIBRARY["darwin"],
+        7_458_648,
+        "4bce0ecd1de1195e091cf19ffbafd6a329f84ca69ef7aefe4de8333963a8153b",
+    ),
 }
 CARD_MODEL = File(
     graphics.MODEL,

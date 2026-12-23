@@ -161,6 +161,8 @@ class Voice:
 
     async def choose(self, writer: Writer) -> None:
         """What writes down from now on. The process ends: the next thing to hear starts it so."""
+        # shortcut: who talks at that moment may read STARTED_AGAIN; wait for their words' end
+        # if that bothers anyone
         async with self._lock:
             self.models.folder.mkdir(parents=True, exist_ok=True)
             self._kept.write_text(writer, "ascii")
@@ -209,6 +211,8 @@ class Voice:
             if self._process is None or self._process.ended:
                 if (old := self._process) is not None:
                     await old.end()  # (it ended by itself: nothing of it is left)
+                    # shortcut: a crash of the reading voice during a talk counts as the card's
+                    # too; have the process say what it was at if that is seen
                     if old.card and old.listens and not self._why:
                         self._card, self._why, self._crashed = "", CRASHED, True
                 if card := self._wants_card():

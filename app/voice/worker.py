@@ -370,8 +370,8 @@ class Worker:
 def main(made: Callable[[Path, bool], Engine] = Sherpa) -> None:
     """The process: frames alone go to its stdout - what a library prints there goes to stderr,
     which KOLONİ does not read. They are read from a copy of its stdin: on Windows a library that
-    is loaded (the graphics driver's are, one after the other) looks at stdin itself, and would
-    wait there till the next frame came."""
+    is loaded in another thread looks at stdin itself and waits there till the next frame comes
+    (measured with numpy; a graphics driver loads several)."""
     out, source = os.fdopen(os.dup(1), "wb"), os.fdopen(os.dup(0), "rb")
     os.dup2(2, 1)
     os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
