@@ -7,7 +7,7 @@ import queue
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.voice.words import (
     agrees,
@@ -39,6 +39,8 @@ SHORTEST = int(RATE * 0.16)  # less voice than this is a click or a cough
 BEFORE = int(RATE * 0.45)  # kept from before the voice: the first syllable is not cut
 # Whisper reads 30 s at most: longer is written down in parts, cut where the voice rests.
 LONG, LONGEST = RATE * 22, RATE * 28
+# A part with no more voice than this is looked at alone too: it may be a word to stop.
+ORDER = int(RATE * 1.5)
 # After KOLONİ's reading ends, what the microphone hears may still be it.
 ECHO = int(RATE * 0.9)
 KNOWN = ("tr", "en")
@@ -50,19 +52,25 @@ NEAR = 3
 @dataclass
 class Job:
     """Sound to write down: which speech, how much of it as it was then, and where it goes.
-    `language`: that of what KOLONİ reads aloud, or just read; "" where it reads nothing."""
+    `language`: that of what KOLONİ reads aloud, or just read; "" where it reads nothing.
+    `before`: the sound of the held part `joins`, which it goes on from: they are written down as
+    one. `alone`: it may be a word to stop by itself."""
 
     speech: int
     version: int
     sound: bytes
     language: str
     done: "queue.Queue[Written | Exception]"
+    before: bytes = b""
+    joins: int = 0
+    alone: bool = False
 
 
 @dataclass
 class Written:
     """A job's words. `sure`: Whisper took them for Turkish or English by itself. `other`: the same
-    sound in the other of the two, where it was not in the language KOLONİ reads."""
+    sound in the other of the two, where it was not in the language KOLONİ reads. `joins`: the held
+    part whose words it has as well; 0: none."""
 
     speech: int
     version: int
@@ -71,6 +79,7 @@ class Written:
     used: int
     took: float
     other: str = ""
+    joins: int = 0
 
 
 @dataclass
@@ -95,6 +104,7 @@ class Speech:
     shorn: bool = False  # KOLONİ's own voice was taken off its start: some may be left
     aloud: bool = False  # KOLONİ read aloud during it, not only before
     goes_on: bool = False  # too long for one job: the next one is the rest of it
+    joins: int = 0  # the held part whose words `text` has as well
 
 
 @dataclass
@@ -135,8 +145,19 @@ class Read:
 def write_down(engine, job: Job) -> Written:
     """`job`'s words. A short word's language is easily mistaken ("Dur" is heard as Russian), and
     an echo's: what is in neither of the two is heard again as what KOLONİ reads (Turkish where it
-    reads nothing), and over a reading in the other of the two as well."""
+    reads nothing), and over a reading in the other of the two as well.
+    What goes on from a held part is written down with it: apart, each half's end is guessed, and
+    of the user's own sentences with a pause 56 % of the words were wrong - joined 16 % (measured
+    23 Dec 2026; Whisper reads a window of 30 s whatever is in it, so that takes no longer)."""
     began = time.monotonic()
+    if job.before:
+        if job.alone:
+            alone = write_down(engine, replace(job, before=b"", joins=0))
+            if order_of(alone.text):
+                return alone
+        whole = replace(job, sound=job.before + job.sound, before=b"")
+        words = write_down(engine, whole)
+        return replace(words, used=len(job.sound), took=time.monotonic() - began)
     text, language = engine.hear(job.sound, "")
     sure = language in KNOWN
     read, other = job.language or "tr", ""
@@ -152,6 +173,7 @@ def write_down(engine, job: Job) -> Written:
         len(job.sound),
         time.monotonic() - began,
         without_repeat(other),
+        job.joins,
     )
 
 
@@ -181,6 +203,7 @@ class Ear:
         self._took = 0.0
         self._count = 0
         self._partial = ""
+        self._partial_joins = 0  # the held part whose words it has as well
         self._said: list[dict] = []
         self._cut = False
 
@@ -238,7 +261,8 @@ class Ear:
         state = "hearing" if self._speech else "writing" if self._closing else "quiet"
         if state == "quiet" and self._held:
             state = "waiting"
-        parts = [one["text"] for one in self._held if not one["unsure"]]
+        again = self._partial_joins if self._partial else 0
+        parts = [one["text"] for one in self._held if not one["unsure"] and one["number"] != again]
         partial = " ".join(filter(None, (*parts, self._partial)))
         return {"state": state, "partial": partial, "said": said, "cut": cut}
 
@@ -293,10 +317,31 @@ class Ear:
             self._before = speech.sound[-BEFORE * WIDE :]
         self._close(speech)
 
+    def _goes_on_from(self, speech: Speech) -> dict | None:
+        """The held part it is written down with, their sounds one after the other: the last one,
+        where both are the user's own voice alone and it is not too long for that. (The silence
+        between them is as it was, but for what is over a second of it: `PAUSE` is in the first
+        part, `BEFORE` in the next.)"""
+        last = self._held[-1] if self._held else None
+        if last is None or not last["sound"] or speech.over or speech.aloud:
+            return None
+        whole = len(last["sound"]) + len(speech.sound)
+        return last if whole <= (LONGEST + PART) * WIDE else None
+
+    def _settled(self, speech: Speech) -> bool:
+        """Whether its words are those of the held part before it too, as it is now - or a word to
+        stop, which stands alone."""
+        held = self._goes_on_from(speech)
+        if speech.joins == (held["number"] if held else 0):
+            return True
+        return not speech.goes_on and speech.text is not None and bool(order_of(speech.text[1]))
+
     def _write(self, speech: Speech) -> None:
         speech.asked, speech.asked_at = speech.version, self._at
         # (to its end, cut or not: the word that cut it is to be heard so again)
         read = self._read.said(speech.since) if speech.over or speech.aloud else ""
+        held = self._goes_on_from(speech)
+        rests = speech.quiet_since is not None or speech is not self._speech
         self._ask(
             Job(
                 speech.number,
@@ -304,6 +349,9 @@ class Ear:
                 bytes(speech.sound),
                 language_of(read) if read else "",
                 self._done,
+                held["sound"] if held else b"",
+                held["number"] if held else 0,
+                rests and not speech.goes_on and speech.voiced <= ORDER,
             )
         )
 
@@ -315,11 +363,14 @@ class Ear:
             return
         if speech.quiet_since is None:
             speech.version += 1  # (what was written of it is not all of it)
-        if speech.asked != speech.version:
+        here = speech.text is not None and speech.text[0] == speech.version
+        if speech.asked == speech.version and here:
+            if not self._closing and self._settled(speech):
+                self._finish(speech, new=False)
+                return
             self._write(speech)
-        elif speech.text is not None and speech.text[0] == speech.version:
-            self._finish(speech, new=False)
-            return
+        elif speech.asked != speech.version:
+            self._write(speech)
         self._closing.append(speech)
 
     def _decide(self) -> None:
@@ -328,7 +379,8 @@ class Ear:
         if speech is None:
             self._let_go()
             return
-        length = len(speech.sound) // WIDE
+        held = self._goes_on_from(speech)
+        length = (len(speech.sound) + (len(held["sound"]) if held else 0)) // WIDE
         if length >= LONGEST or (length >= LONG and speech.quiet_since is not None):
             speech.goes_on = True
             self._close(speech)
@@ -401,12 +453,19 @@ class Ear:
         self._took = words.took
         for speech in self._closing:
             if (speech.number, speech.version) == (words.speech, words.version):
-                self._closing.remove(speech)
                 speech.text = (words.version, self._taken(speech, words))
+                speech.joins = words.joins
+                if speech is not self._closing[0] or not self._settled(speech):
+                    self._write(speech)  # (what is before it came since: again, with that)
+                    return
+                self._closing.remove(speech)
                 self._finish(speech)
                 return
         speech = self._speech
         if speech is None or speech.number != words.speech:
+            return
+        if words.joins and speech.over:  # (KOLONİ began to read since: it is looked at alone)
+            speech.asked = None
             return
         waits = speech.over and not speech.cut  # (may be KOLONİ's own voice)
         heard = self._taken(speech, words)
@@ -432,7 +491,7 @@ class Ear:
             and not made_up(heard)
             and not (speech.over and self._reading and not speech.cut)
         ):
-            self._partial = heard
+            self._partial, self._partial_joins = heard, words.joins
         if waits and self._reading and noise and (not echo or len(heard.split()) >= 3):
             # So far it was KOLONİ's own voice: not part of what is said after it. (A word or two of
             # it may begin a sentence of the user's.)
@@ -440,7 +499,7 @@ class Ear:
             speech.shorn = speech.shorn or old > 0
             del speech.sound[:old]
             speech.voiced = max(0, speech.voiced - old // WIDE)
-        speech.text = (words.version, heard)
+        speech.text, speech.joins = (words.version, heard), words.joins
         if echo:
             self._let_go(now=True)  # (what the user said before does not wait for its end)
 
@@ -465,19 +524,33 @@ class Ear:
                 self._said.append({"text": text, "over": over, "order": order, "unsure": False})
         elif not made_up(text) and (kept := self._kept(speech, text, near, new)):
             unsure = kept == "unsure"
-            last = self._held[-1] if self._held else None
-            if (over or unsure) and last and not (last["over"] or last["goes_on"]):
-                self._say_held()  # (whole, and the user's own: it is not marked with this one)
-            self._held.append(
-                {
-                    "text": text,
-                    "over": over or unsure,
-                    "unsure": unsure,
-                    "goes_on": speech.goes_on,
-                }
-            )
-            self._held_at = self._at if speech.quiet_since is None else speech.quiet_since
+            self._hold(speech, text, over, unsure)
         self._let_go(now=not speech.goes_on and (unsure or near == "own"))
+
+    def _hold(self, speech: Speech, text: str, over: bool, unsure: bool) -> None:
+        """Its words wait for what the user may still say - in place of the held part's they were
+        written down with. What adds no word to those is a noise: they wait no longer for it."""
+        joined = bytes(speech.sound)
+        if speech.joins:
+            if plain(text) == plain(self._held[-1]["text"]):
+                return
+            joined = self._held.pop()["sound"] + joined
+        last = self._held[-1] if self._held else None
+        if (over or unsure) and last and not (last["over"] or last["goes_on"]):
+            self._say_held()  # (whole, and the user's own: it is not marked with this one)
+        full = speech.goes_on or len(joined) >= LONG * WIDE
+        self._held.append(
+            {
+                "text": text,
+                "over": over or unsure,
+                "unsure": unsure,
+                "goes_on": speech.goes_on,
+                "number": speech.number,
+                # (what may hold KOLONİ's own voice, or is full, is written down with no other)
+                "sound": b"" if over or unsure or full else joined,
+            }
+        )
+        self._held_at = self._at if speech.quiet_since is None else speech.quiet_since
 
     def _kept(self, speech: Speech, text: str, near: str, new: bool) -> str:
         """What becomes of a speech's words: "said"; "unsure", told so, where they may be KOLONİ's

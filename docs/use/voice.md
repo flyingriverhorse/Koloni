@@ -25,7 +25,8 @@ over https.
 **Talk** is in the message box's row, beside **Dictate**. While it is on:
 
 - What you say goes to the Orchestrator as a message once you are quiet for a second and a half, marked **Spoken** in
-  the chat. Till then your words stand in the line over the box, and what you add belongs to the same message. **Send**
+  the chat. Till then your words stand in the line over the box, and what you add belongs to the same message. It is
+  written down anew together with what you said before the pause, so the words in the line may still change. **Send**
   or Enter with nothing in the box sends it at once. Settings › **Voice** has a shorter and a longer wait.
 - Where your words do not end a sentence as they were written down ("Now go online and"), it waits for four seconds.
   What was sent in mid-sentence all the same, the Orchestrator leaves unanswered: the chat says **Go on: waiting for the

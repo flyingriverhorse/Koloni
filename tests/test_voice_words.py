@@ -218,22 +218,127 @@ def test_a_short_rest_does_not_end_it():
     assert said(heard.hears(0, 1.0)) == [f"{WORDS[FILES][0]} {WORDS[MORE][0]}"]
 
 
-def test_a_pause_within_the_users_own_is_one_message_its_halves_in_order_each_written_once():
+def test_a_pause_within_the_users_own_is_one_message_its_halves_in_order_written_down_together():
     heard = Heard()
     heard.pause = 1.5
     came = heard.hears(FILES, 1.0) + heard.hears(0, 1.2)
     assert said(came) == []
     assert (came[-1]["state"], came[-1]["partial"]) == ("waiting", WORDS[FILES][0])
-    writes = len(heard.engine.heard)  # (the first half is not written down again)
+    writes = len(heard.engine.heard)
     came = heard.hears(MORE, 0.5)
     assert came[-1]["partial"].startswith(WORDS[FILES][0])
     came += heard.hears(0, 1.25)
-    assert said(came) == [] and len(heard.engine.heard) == writes + 1
+    # (the second alone, as it may be a word to stop, then both halves and the silence between)
+    alone, whole = (seconds for seconds, _ in heard.engine.heard[writes:])
+    assert said(came) == [] and alone < 1.3 and 2.9 < whole < 3.1
     both = f"{WORDS[FILES][0]} {WORDS[MORE][0]}"
     assert came[-1]["partial"] == both
     came = heard.hears(0, 0.5)
     assert said(came) == [both]
     assert (came[-1]["state"], came[-1]["partial"]) == ("quiet", "")
+
+
+def test_the_words_of_both_halves_written_together_take_the_place_of_the_firsts(monkeypatch):
+    # (as the user's own, 23 Dec 2026: "kaydet Ama geniş gibi", each half written down apart)
+    monkeypatch.setitem(WORDS, MORE, ("ama geniş gibi", "tr"))
+    heard = Heard()
+    heard.pause = 1.5
+    hear = heard.engine.hear
+
+    def joined(sound, language):
+        text, spoken = hear(sound, language)
+        both = text == f"{WORDS[FILES][0]} ama geniş gibi"
+        return ("Değişiklikleri kaydet ama henüz gönderme.", "tr") if both else (text, spoken)
+
+    monkeypatch.setattr(heard.engine, "hear", joined)
+    came = heard.hears(FILES, 1.0) + heard.hears(0, 1.0) + heard.hears(MORE, 1.0)
+    came += heard.hears(0, 1.0)
+    assert came[-1]["partial"] == "Değişiklikleri kaydet ama henüz gönderme."  # (once)
+    assert said(came) == []
+    assert said(heard.hears(0, 1.0)) == ["Değişiklikleri kaydet ama henüz gönderme."]
+    # Its sound is gone with it: what is said next is written down alone.
+    writes = len(heard.engine.heard)
+    assert said(heard.hears(FILES, 1.0) + heard.hears(0, 2.0)) == [WORDS[FILES][0]]
+    assert max(seconds for seconds, _ in heard.engine.heard[writes:]) < 2
+
+
+@pytest.mark.parametrize("ends", ["wait", "send", "end"])
+def test_halves_whose_words_come_late_are_written_down_together_all_the_same(ends):
+    heard = Heard()
+    heard.pause, heard.held = 2.5, True
+    heard.hears(FILES, 1.0) + heard.hears(0, 1.0) + heard.hears(MORE, 1.0) + heard.hears(0, 1.0)
+    heard.held = False
+    heard.writes()
+    both = [f"{WORDS[FILES][0]} {WORDS[MORE][0]}"]
+    if ends == "end":
+        assert heard.ear.end(1) and said([heard.ear.take()]) == both
+    else:
+        heard.now = ends == "send"
+        assert said(heard.hears(0, 0.25 if ends == "send" else 2.0)) == both
+    assert heard.engine.heard[-1][0] > 3
+
+
+def test_halves_too_long_for_one_writing_are_said_whole_and_in_order():
+    heard = Heard()
+    heard.pause = 1.5
+    came = []
+    for value, seconds in ((HELLO, 15), (FILES, 12), (MORE, 12)):
+        came += heard.hears(value, seconds) + heard.hears(0, 1.0)
+    came += heard.hears(0, 1.0)
+    assert said(came) == [" ".join(WORDS[one][0] for one in (HELLO, FILES, MORE))]
+    assert max(seconds for seconds, _ in heard.engine.heard) < 29
+
+
+def test_a_word_to_stop_alone_after_held_words_is_met_as_quickly_also_where_those_come_late():
+    for late in (False, True):
+        heard = Heard()
+        heard.pause, heard.held = 2.5, late
+        came = heard.hears(FILES, 1.0) + heard.hears(0, 1.0) + heard.hears(STOP, 0.4)
+        came += heard.hears(0, 0.75)
+        if late:
+            assert said(came) == []
+            heard.held = False
+            heard.writes()
+            came = heard.hears(0, 0.25)
+        assert [(one["text"], one["order"]) for part in came for one in part["said"]] == [
+            (WORDS[FILES][0], ""),
+            ("Dur.", "stop"),
+        ]
+
+
+def test_a_noise_after_held_words_does_not_hold_them(monkeypatch):
+    monkeypatch.setitem(WORDS, NOISE, ("", ""))  # (joined, Whisper writes the words before it)
+    heard = Heard()
+    heard.pause = 2.5
+    came = heard.hears(FILES, 1.0)
+    for _ in range(3):
+        came += heard.hears(0, 0.8) + heard.hears(NOISE, 0.2)
+    assert said(came + heard.hears(0, 1.0)) == [WORDS[FILES][0]]
+
+
+def test_what_is_heard_over_a_reading_is_never_written_down_with_the_users_own():
+    heard = Heard()
+    heard.pause = 2.5
+    heard.hears(FILES, 1.0) + heard.hears(0, 0.9)
+    heard.read.add(ALOUD)
+    heard.hears(MORE, 1.5, reading=True) + heard.hears(0, 1.0, reading=True)
+    assert max(seconds for seconds, _ in heard.engine.heard) < 3
+    came = heard.hears(0, 3.0) + heard.hears(HELLO, 1.0) + heard.hears(0, 3.0)
+    assert said(came)[-1] == WORDS[HELLO][0]
+
+
+def test_a_reading_that_begins_in_the_second_half_is_not_taken_for_the_users_words():
+    heard = Heard()
+    heard.pause = 2.5
+    heard.hears(FILES, 1.0) + heard.hears(0, 1.0)
+    heard.hears(READ, 0.25)  # (too short to be known; its first words come joined, and late)
+    heard.held = True
+    heard.read.add(WORDS[READ][0])
+    came = heard.hears(READ, 0.5, reading=True)
+    heard.held = False
+    heard.writes()
+    came += heard.hears(READ, 2.0, reading=True) + heard.hears(0, 3.0, reading=True)
+    assert said(came) == [WORDS[FILES][0]] and not any(part["cut"] for part in came)
 
 
 @pytest.mark.parametrize(
