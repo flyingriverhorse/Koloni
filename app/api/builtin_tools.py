@@ -2,6 +2,7 @@
 offered to no agent, whatever its role lists. Switching is taken only from the app's own page."""
 
 import sys
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -12,7 +13,7 @@ from app.api.deps import get_session, require_own_origin
 from app.computer import macos
 from app.db.models import Flag
 from app.shapes.schemas import BuiltinToolIn, BuiltinToolOut
-from app.teams.roles import OFF, switches, tools_off
+from app.teams.roles import COMPUTER_WAY, OFF, computer_way, switches, tools_off
 from app.workspace import opening
 from app.workspace.views import Refused
 
@@ -66,6 +67,30 @@ def open_settings(permission: str):
         opening.start(["/usr/bin/open", macos.SETTINGS[permission]])
     except Refused as refused:
         raise HTTPException(refused.status, str(refused)) from None
+
+
+class ComputerWay(BaseModel):
+    """Where agents work at the computer: behind the user's windows, in front, or each time as the
+    agent judges ("own")."""
+
+    way: Literal["own", "behind", "front"]
+
+
+@router.get("/computer/way", response_model=ComputerWay)
+def way_at_the_computer(session: Session = Depends(get_session)):
+    """Where agents work at the computer."""
+    return {"way": computer_way(session) or "own"}
+
+
+@router.put("/computer/way", response_model=ComputerWay, dependencies=[Depends(require_own_origin)])
+def set_way_at_the_computer(body: ComputerWay, session: Session = Depends(get_session)):
+    """Say where agents work at the computer, from their next step on."""
+    if body.way == "own":
+        session.execute(delete(Flag).where(Flag.name == COMPUTER_WAY))
+    else:
+        session.merge(Flag(name=COMPUTER_WAY, value=body.way))
+    session.commit()
+    return body
 
 
 @router.put(

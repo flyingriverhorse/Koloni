@@ -23,17 +23,42 @@ as you would any other.
 | **Write** | Puts text into a field, or where the keyboard is in that window |
 | **Press keys** | Enter, Esc, Ctrl+S and the like |
 | **Scroll** | Turns the mouse wheel in a window |
-| **Move windows** | To the front, minimize, maximize, restore, move, close |
-| **Open a program** | A program by its name in the Start menu ("Outlook" and "Outlook (classic)" are two), on a Mac in the Applications folder, a file in its own program, or an address (on a Mac a web address alone: http or https). The step's result names the window that came, or says that none did yet. Only a role with **Run commands** has it |
+| **Move windows** | Work in front or behind from here on; minimize, maximize, restore, move, close |
+| **Open a program** | A program by its name in the Start menu ("Outlook" and "Outlook (classic)" are two), on a Mac in the Applications folder, a file in its own program, or an address. The step's result names the window that came. If the program was open already and shows no new one, it names the window it has. If several entries of the Start menu have that name, the first is opened, and the result says so. Only a role with **Run commands** has it |
+
+**Each step shows what it led to.** The step's own result has the window as it is once it stops changing: read again
+where the agent pressed by number, as a picture where it pressed a point, or neither where the agent says so. A dialog
+that opened is named and read with it. So the agent goes on from one step to the next without a look between them. What it knows
+the steps of - a form, a calculation, a drawing, a way through a menu - it gives in one call of **Press**, up to 100
+steps in one window. Each of them is checked and judged as it would be alone. The call stops at the first that fails, is
+refused or finds another window than it expects, and says which were done.
 
 Every agent uses the same tools by the same rules, on an API model or a CLI, run as **One session** or **Native**.
 
-## You go on working
+## Behind you, or in front { #behind-or-in-front }
 
-An agent works behind your window. A button is pressed and a field is filled through the program itself, and a window
+On the **Tools** page, **KOLONİ's tools** tab, group **Computer**, **Where it works** has three choices:
+
+| Choice | What it does |
+|---|---|
+| **Its choice** (at first) | The agent says which. It is told how long ago you last touched the mouse or keyboard, and to work behind your windows while you are at the computer, in front while you are not and it is quicker, or where you ask to watch ("open Paint and draw a house, I want to see it") |
+| **Behind you** | Your window stays in front, but for the moments [below](#behind-you). Ask to be shown a window ("show me that window") and it still comes to the front, that once |
+| **In front** | The window it works in comes to the front and stays there from step to step, with no wait for a pause. Quicker, for when you are away or want to watch |
+
+**Your own touch always wins.** Once you move the mouse or press a key while an agent's window is in front, your window is
+in front again and the mouse is yours. The agent is told, stops a text it was typing, and goes on behind you. With
+**In front** set it comes to the front again once you have touched nothing for a minute; with **Its choice** the agent
+has to ask for it anew, and so it does in its next answer. If that first touch is a click into the agent's window, that
+window is yours and stays in front. When the work ends the window stays where it is too. The bar at the top of the screen says which it
+is: "KOLONİ is using notepad.exe, behind you".
+
+### Behind you { #behind-you }
+
+A button is pressed and a field is filled through the program itself, and a window
 draws its own picture, so your mouse and keyboard stay yours. Some programs draw their own controls and offer no such
 way. There the agent needs the real mouse or keyboard: KOLONİ waits until you have touched neither for two seconds,
-brings the window to the front, does the one step, and puts your window and your mouse back. Meanwhile the bar and the
+brings the window to the front, does the one step, or the steps of one call, and puts your window and your mouse back. A
+point an agent presses goes through the program too, where a button, a link or a tick box lies there. Meanwhile the bar and the
 step in the chat say that it waits for you to pause. If you do not for five minutes, the step fails and the agent is told
 to find another way.
 
@@ -43,7 +68,7 @@ taken no step there for a minute; its next step takes a turn again.
 
 ## What you see, and Stop { #stop }
 
-While an agent uses the computer, a bar at the top of the screen says so - "KOLONİ is using notepad.exe" - and a warm
+While an agent uses the computer, a bar at the top of the screen says so - "KOLONİ is using notepad.exe, behind you" - and a warm
 light glows at the edges of every screen. Clicks go through the light. Neither is in the pictures agents take. With
 Windows' **Animation effects** off, or a Mac's **Reduce motion** on, the light stands still. A minute after the last
 step both go. The bar moves to the bottom of the screen where an agent has to press something under it (on a Mac it goes
@@ -58,8 +83,8 @@ The keys work as long as the agent that used the computer is at work, also after
 | What | At Full auto |
 |---|---|
 | The program being built: one that a command of this chat started, or whose file is in the project or the agent's copy | Used freely |
-| Any other program | Full auto's judge is asked about the program once an answer. What you asked for is not asked about again: a drawing or a calculation, and also a mail to be sent, a cart to be filled or a setting to be changed. The agent works there unasked for the rest of the answer. In three cases each step that may not be taken back is asked about: money is paid or moved there, or files of yours are deleted or overwritten, asked for or not; the program can send or order (mail, a chat, a shop) and you asked only to read or compare; it holds a terminal, or the judge cannot tell what it is. The judge is then asked with the button's name: a press on a button, a link or a point with no name, a drag, a key that does more than move about or select |
-| A program of yours, looking at it and at the whole screen included | The judge is also asked, once an answer, whether your words call for it. Its no refuses the step. Not for a program an agent of this chat opened with **Open a program**, but for a Store app all the same: Windows does not say which process it started |
+| Any other program | Full auto's judge is asked about the program once an answer. What you asked for is not asked about again: a drawing or a calculation, and also a mail to be sent, a cart to be filled or a setting to be changed. The agent works there unasked for the rest of the answer, or until you write again: after "don't send it" the judge is asked anew. In three cases each step that may not be taken back is asked about: money is paid or moved there, or files of yours are deleted or overwritten, asked for or not; the program can send or order (mail, a chat, a shop) and you asked only to read or compare; it holds a terminal, or the judge cannot tell what it is. The judge is then asked with the button's name: a press on a button, a link or a point with no name, a drag, a key that does more than move about or select |
+| A program of yours, looking at it and at the whole screen included | The judge is also asked, once an answer, whether your words call for it. Its no refuses the step. Not for a program an agent of this chat opened with **Open a program**. A Store app that ran already when it was opened counts as yours |
 | A browser | The judge's yes holds for the pages of the site shown and for the address bar, not for the browser. On a page whose address KOLONİ cannot read, and in the browser's own buttons and prompts (downloads, permissions, extensions), each step is asked about. So it is in a program made as a browser (VS Code) that shows no address |
 | Typing into a password field, closing a window or a tab, Shift+Delete | The judge is asked each time, in every program but the one being built |
 | A window whose title, or the name of what is used in it, reads like orders to an agent | The judge is asked at each step there |
@@ -67,7 +92,7 @@ The keys work as long as the agent that used the computer is at work, also after
 | Text into a terminal, the Run box or an address bar of Explorer | It is a command: [the limits of a command](../use/permissions.md#what-asks-at-each-level) and the judge apply, in the program being built too. A line written with its Enter in one step, where nothing stood before, is judged as that command. Any other Enter goes to the judge as one on a line not seen whole, with everything done there since the last. A paste there, a press in its menu and a `git push` are refused |
 | A file's new name, or a search, in Explorer | Text as in any other program, no command |
 | A path written into a field, in any program | One that KOLONİ's file tools never open (a secret, KOLONİ's own data or code) is refused |
-| **Open a program** | It is a command too |
+| **Open a program** | It is a command too. The judge sees which program the Start menu opens by that name. It says in the same answer whether the agent may then work in that program unasked, so its first step there asks nothing more. A program that was open before is yours, and is asked about on its own. A browser is asked about by its site and Explorer on its own; so is a window that Windows does not name as the opened program's |
 
 In a [Full access](../use/permissions.md#full-access) chat no judge is asked. Whatever the level, no agent uses:
 
@@ -125,7 +150,7 @@ Different on a Mac:
 ## Where the pictures go
 
 A picture, and what is read in a window, goes to the provider of the model the agent uses, with everything visible in
-that window. KOLONİ says so once, in the chat where it first happens. A copy of each picture is kept in the project's
+that window. That holds for what a step brings back too. KOLONİ says so once, in the chat where it first happens. A copy of each picture is kept in the project's
 `.koloni/images/` for a week, shown under the step.
 
 ## Switching it off
@@ -133,6 +158,7 @@ that window. KOLONİ says so once, in the chat where it first happens. A copy of
 On the **Tools** page, **KOLONİ's tools** tab, group **Computer**:
 
 - **Use this computer** - off, no agent is given any of these tools.
+- **Where it works** - [behind you, in front, or as the agent judges](#behind-or-in-front).
 - **Light at the screen's edges** - off, only the light goes. The bar with Stop always shows.
 
 ## If something does not work
@@ -149,6 +175,8 @@ On the **Tools** page, **KOLONİ's tools** tab, group **Computer**:
 - *"it is one colour from end to end"*: the window does not draw itself while it is behind others. The agent brings it to
   the front and looks again.
 - *"another window covers that point"*: the agent moves on by element number, or asks for the window to be moved.
+- *"a prompt of the browser's covers that point"*: the browser asks for something itself (your location, the camera, to
+  open another program). The agent has to read it and press by number, and the judge is asked about that press.
 - A program that shows nothing when read draws its own controls: the agent looks at its picture instead.
 
 More is under [Known limits](../reference/known-limits.md#your-computer).

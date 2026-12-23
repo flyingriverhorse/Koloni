@@ -75,6 +75,7 @@ export type McpServer = Schemas['McpServerOut']
 export type McpTool = Schemas['McpToolOut']
 export type BuiltinTool = Schemas['BuiltinToolOut']
 export type ComputerAccess = Schemas['ComputerAccessOut']
+export type ComputerWay = Schemas['ComputerWay']
 /** A server after its tools were read, and the names of the tools that reading found new, changed and gone. */
 export type McpRead = Schemas['McpReadOut']
 /** What is sent to add a server, and to change one: its command, variables to set (null: to take away), marks of its tools. */

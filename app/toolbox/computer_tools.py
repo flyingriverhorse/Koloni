@@ -17,16 +17,31 @@ _WINDOW = {"type": "integer", "description": "The window's id, from computer_win
 _ELEMENT = {"type": "integer", "description": "An element's number in the last computer_read."}
 _X = {"type": "number", "description": "A pixel across the last computer_look of this window."}
 _Y = {"type": "number", "description": "A pixel down the last computer_look of this window."}
+THEN = ("read", "look", "nothing")
+_THEN = {
+    "type": "string",
+    "enum": [*THEN],
+    "description": "How the window comes back with this step, as it is after it: read (its "
+    "elements with new numbers), look (a picture) or nothing. Left out: the way you used it last.",
+}
+_WEB = (
+    "What is on the public web you find and read with web_search and read_page where you have "
+    "them, quicker and whole, and a page you built with browser_open: the user's own browser is "
+    "for what needs their sign-in, or what they want to see done there."
+)
 
 COMPUTER_SCHEMAS = [
     fn(
         "computer_windows",
         "List the open windows of the user's computer: each one's id, program, title and place. "
         "Start here to see and use a desktop program - one you built, or one the user asked you to "
-        "use; for a web page your own browser (browser_open) is quicker. What you do goes on "
-        "behind the user's own window: say which window at each step. Do what the user asked to "
-        "its end, its ordinary effects with it (a mail opened to be read is then marked read): do "
-        "not stop short to spare them. Change no more of a program's view than the work needs.",
+        f"use. {_WEB} Say which window at each step. Work behind the user's windows while they "
+        "are at the computer; in front (computer_window) where they are not and it is quicker or "
+        "the program needs it, or where they ask to watch. This list says when they last touched "
+        "mouse or keyboard. Each step's answer shows the "
+        "window as it is after it: go on from that, without looking again. Do what the user asked "
+        "to its end, its ordinary effects with it (a mail opened to be read is then marked read): "
+        "do not stop short to spare them. Change no more of a program's view than the work needs.",
         {},
         [],
     ),
@@ -58,7 +73,9 @@ COMPUTER_SCHEMAS = [
         "computer_press",
         "Press an element by its number from computer_read - this leaves the user's mouse alone - "
         "or a point of the last picture, with the mouse once the user pauses. Give to_x and to_y "
-        "to drag there. Look or read again after it.",
+        "to drag there. Its answer shows the window after it. What you already know the steps of - "
+        "a form, a calculation, a drawing, a way through a menu - give in one call as `steps`: "
+        "quicker than one by one.",
         {
             "window": _WINDOW,
             "element": _ELEMENT,
@@ -68,6 +85,36 @@ COMPUTER_SCHEMAS = [
             "double": {"type": "boolean", "description": "A double click."},
             "to_x": {"type": "number", "description": "Drag from the point to here."},
             "to_y": {"type": "number", "description": "Drag from the point to here."},
+            "steps": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "element": _ELEMENT,
+                        "name": {
+                            "type": "string",
+                            "description": "The words on an element, in place of its number: for "
+                            "one that comes with an earlier step.",
+                        },
+                        "x": _X,
+                        "y": _Y,
+                        "to_x": {"type": "number"},
+                        "to_y": {"type": "number"},
+                        "button": {"type": "string", "enum": ["left", "right"]},
+                        "double": {"type": "boolean"},
+                        "text": {"type": "string", "description": "Write this there."},
+                        "keys": {"type": "string", "description": "Press these keys."},
+                        "times": {"type": "integer"},
+                        "dy": {"type": "integer", "description": "Scroll."},
+                    },
+                },
+                "description": "Several steps in this window, in order, in place of element or x "
+                'and y: [{"element": 4}, {"element": 7, "text": "tea"}, {"keys": "enter"}]. It '
+                "stops at the first that fails, or that opens another window, and says which were "
+                "done.",
+            },
+            "then": _THEN,
         },
         ["window"],
     ),
@@ -76,21 +123,23 @@ COMPUTER_SCHEMAS = [
         "Write text: into a field by its number (what it held is replaced), or where the keyboard "
         "is in the window: there it is typed letter by letter while the user waits for their "
         "keyboard, at most a few hundred. Write long text by number, or into a file the program "
-        "opens. What you write into a terminal is a command, and is held to what "
+        "opens. A form's fields go in one call: computer_press with steps. What you write into a "
+        "terminal is a command, and is held to what "
         "run_command is; run_command itself is better for one.",
-        {"window": _WINDOW, "element": _ELEMENT, "text": {"type": "string"}},
+        {"window": _WINDOW, "element": _ELEMENT, "text": {"type": "string"}, "then": _THEN},
         ["window", "text"],
     ),
     fn(
         "computer_keys",
         "Press a key or a combination in a window: enter, esc, ctrl+s, alt+f4, shift+tab, f5 - on "
-        "a Mac cmd+s, cmd+w. The user's window has the keyboard back after each step: for what "
-        "closes then (a rename box, a menu), bring the window to the front first "
-        "(computer_window), then press and type.",
+        "a Mac cmd+s, cmd+w. Where you work behind, the user's window has the keyboard back after "
+        "each step: for what closes then (a rename box, a menu) give the steps in one call "
+        "(computer_press).",
         {
             "window": _WINDOW,
             "keys": {"type": "string"},
             "times": {"type": "integer", "description": "How many times (1 where not given)."},
+            "then": _THEN,
         },
         ["window", "keys"],
     ),
@@ -102,32 +151,35 @@ COMPUTER_SCHEMAS = [
             "dy": {"type": "integer", "description": "Notches: down where positive, else up."},
             "x": _X,
             "y": _Y,
+            "then": _THEN,
         },
         ["window", "dy"],
     ),
     fn(
         "computer_window",
-        "Bring a window to the front, minimize, maximize, restore, move or close it. You work in "
-        "windows behind the user's: front is only for one the user should see now, or one that "
-        "must keep the keyboard between steps.",
+        "Minimize, maximize, restore, move or close a window, or say where you work from now on: "
+        "front - the window you work in comes to the front and stays there between steps, till the "
+        "user touches mouse or keyboard; behind - the user's windows stay in front (so it is till "
+        "you say front).",
         {
             "window": _WINDOW,
             "action": {
                 "type": "string",
-                "enum": ["front", "minimize", "maximize", "restore", "move", "close"],
+                "enum": ["front", "behind", "minimize", "maximize", "restore", "move", "close"],
             },
             "left": {"type": "integer", "description": "For move, in the screen's pixels."},
             "top": {"type": "integer", "description": "For move."},
             "width": {"type": "integer", "description": "For move."},
             "height": {"type": "integer", "description": "For move."},
+            "then": _THEN,
         },
         ["window", "action"],
     ),
     fn(
         "computer_open",
-        "Open a program (Notepad, TextEdit, or one of the project), or a file in its own, behind "
-        "the user's window; the answer names the window that came. It is held to what "
-        "run_command is, and needs it. A web page of your own work is quicker in browser_open.",
+        "Open a program (Notepad, TextEdit, or one of the project), or a file in its own program; "
+        "the answer names the window that came and shows it. It is held to what "
+        f"run_command is, and needs it. {_WEB}",
         {
             "program": {
                 "type": "string",
@@ -135,6 +187,12 @@ COMPUTER_SCHEMAS = [
                 "Applications folder), or a path from the project folder.",
             },
             "arguments": {"type": "string", "description": "What it is started with, if anything."},
+            "front": {
+                "type": "boolean",
+                "description": "Work in front from here on, as computer_window's front does; not "
+                "given: as before, at first behind the user's windows.",
+            },
+            "then": _THEN,
         },
         ["program"],
     ),

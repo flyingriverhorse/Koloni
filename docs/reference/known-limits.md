@@ -703,8 +703,8 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
 
 - Windows, and a Mac as Experimental. On Linux no agent is offered these tools.
 - Whether a command of the chat started a program is read from the processes above it, and otherwise from where its file
-  is. A program whose starter ended first, a Store app, or one that hands its window to a copy you had open counts as
-  yours: the judge is asked. A program an agent copies into the project counts as the chat's: a browser copied there and
+  is. A program whose starter ended first, a Store app that ran already, or one that hands its window to a copy you had
+  open counts as yours: the judge is asked. A program an agent copies into the project counts as the chat's: a browser copied there and
   started with your profile is used unasked, but for its pages of passwords.
 - A terminal inside another program (an editor's) is not known for one, so what is written there is not held to the
   limits of a command: its Enter goes to the judge. Where the judge let the agent work in that program,
@@ -727,16 +727,37 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   Their browser extensions are known by the page's title.
 - KOLONİ's own terminal is known by the title KOLONİ gives it (Windows Terminal, only while KOLONİ's tab is in front) or
   by its process. Where KOLONİ was started in an editor's terminal, no agent uses that editor, its other windows too.
-- Text that cannot be put into a field at once is typed letter by letter, about 35 letters a second: some programs mix up
-  faster ones. You wait for your keyboard that long, 11 seconds at most for plain text (400
-  characters); on a Mac longer, not measured.
-- A rename box or a menu in a window behind yours closes after the step that opened it, as your window has the keyboard
-  back: the agent has to bring that window to the front first.
+- Text that cannot be put into a field at once is typed letter by letter, about 30 letters a second: some programs mix up
+  faster ones. You wait for your keyboard that long, 13 seconds at most for plain text (400 characters).
+- A rename box or a menu in a window behind yours closes after the call that opened it, as your window has the keyboard
+  back: the agent has to give its steps in one call, or work in front.
+- Behind you, a window still comes to the front for a moment, once you pause, for: a right click, a double click, a drag,
+  the mouse wheel, keys, text into a field that takes none through its program, and a point with no button, link, menu
+  item, tab or tick box under it. Maximizing one brings it to the front, and so do some programs by themselves as they
+  open or are pressed: your window is put back at once, or within three seconds. A link that opens in another program (a
+  browser) is not put back.
+- A program that is open already and answers **Open a program** with no new window is known at once if it is a Store app,
+  if its Start menu entry names its file, or if what was started hands over to it and ends. Of any other the agent waits
+  five seconds and then looks through the open windows. A second window that takes longer than a second and a half to
+  come is taken for none, and the program's earlier window is named.
+- A program whose process Windows does not name counts as opened by the chat if it is the only new one whose window
+  comes within those seconds. One you started yourself in the same moment may be taken for it.
+- In front, a press of yours that falls between two looks (a fifth of a second) reaches the agent's window. Windows says
+  only when the last input was, in steps of 16 ms: a single one of yours in the same step as KOLONİ's own is not told
+  from it, but the next one is.
+- What a step led to is shown once the window has not changed for a tenth of a second, and after two seconds at the
+  latest (three for a program just opened). What comes later is seen at the next step. A window
+  that comes later is named at one of the next steps of the same call, else in the list of open windows alone.
+- In a call of several steps, an element that the step before it made anew is found again by its kind and name where it is
+  the only one, and waited for a second. Whether a program's open menu can be read so was not tried in each.
 - After Enter, Tab or a repeated key the window is looked at again after a short moment. A program slower than that is seen
   at the next key.
 - A program that runs as administrator is not used, nor is a locked screen.
 - Before Windows 10 version 2004 the light and the bar are in the pictures agents take.
-- Every step that is judged is one more call of the judge's model.
+- Every step that is judged is one more call of the judge's model. A judge that runs as a CLI starts anew for each: about
+  9 seconds in one job measured on 23 Dec 2026.
+- What the judge says of a program as it lets it be opened has the same cases as its question about a program, but this
+  joined question was not measured on a small model yet.
 
 On a Mac, beside these:
 
@@ -747,6 +768,7 @@ On a Mac, beside these:
   full screen opens on another desktop.
 - A program opened with `open` in a command is started by macOS, not by the command: it counts as yours, and the judge is
   asked. One opened with **Open a program** counts as the chat's, unless it was open already.
+- Letters are typed one by one there too, slower than on Windows: how long was not measured.
 - Two windows of one program that lie exactly over each other cannot always be told apart: neither is used then.
 - Of a program's menus the first level is listed, without the Apple menu, and without Window, History and Bookmarks - these
   known by their names in English and Turkish alone. A terminal's are not listed at all.

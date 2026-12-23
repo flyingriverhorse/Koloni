@@ -1067,12 +1067,14 @@ def test_an_app_is_opened_by_the_name_finder_shows_and_the_window_that_came_is_t
     since = time.monotonic()
     said, _process, windows = on(mac).open("posta", "", str(tmp_path))
     assert mac.did("open") == [("open", str(mail), [])]
-    assert "the Applications folder also has: Posta (eski)" in said
+    # (names anybody's app may have: never among KOLONİ's own words, on the first line)
+    assert said.splitlines()[1:] == ["The Applications folder also has: Posta (eski)"]
     assert [(one.window, one.program) for one in windows] == [(1, "Notes")]
-    assert time.monotonic() - since < base.COMES_WITHIN  # (no longer than it takes)
+    assert time.monotonic() - since < macos.COMES_WITHIN  # (no longer than it takes)
     assert mac.in_front == BROWSER  # (it had taken the front)
-    with pytest.raises(base.ComputerError, match=r"folder has: Posta, Posta \(eski\)$"):
+    with pytest.raises(base.ComputerError, match="folder has other names$") as none:
         on(mac).open("post", "", str(tmp_path))
+    assert none.value.seen == "Posta, Posta (eski)"
 
 
 @pytest.mark.parametrize(("since", "front"), [(0.0, TERMINAL), (100.0, BROWSER)])
@@ -1087,23 +1089,36 @@ def test_a_user_who_went_elsewhere_while_a_program_opens_is_left_there(
     assert on(mac).open("x", "", str(tmp_path))[2] == [] and mac.in_front == front
 
 
-def test_only_a_web_address_is_opened_in_the_users_browser(monkeypatch):
+def test_what_the_judge_was_told_of_a_name_is_what_opens(tmp_path, monkeypatch):
+    monkeypatch.setattr(macos, "COMES_WITHIN", 0.1)
+    mac, first = FakeMac(), tmp_path / "Mail.app"
+    first.mkdir()
+    mac.named = [("Mail", str(first)), ("Mail", APPS[NOTES])]
+    one = on(mac)
+    assert one.named("Mail") == [str(first), APPS[NOTES]]
+    mac.named = [("Mail", APPS[NOTES])]  # (put there meanwhile)
+    said = one.open("Mail", "", str(tmp_path))[0]
+    assert mac.did("open") == [("open", str(first), [])]
+    assert said == "macOS was asked to open Mail (the first of 2 apps of that name in " + (
+        f"{macos.APPS})"
+    )
+    assert one.named("Notes") == [APPS[NOTES]]  # (by its file's name)
+    assert one.named("mailto:a@b.example") == one.named("/work/a.txt") == []
+
+
+def test_an_address_is_opened_whatever_its_kind(monkeypatch):
     monkeypatch.setattr(macos, "COMES_WITHIN", 0.1)
     mac = FakeMac()
     said, _process, _came = on(mac).open("HTTPS://a.example/x?y=~#z", "", ".")
     assert mac.did("open") == [("open", "HTTPS://a.example/x?y=~#z", [])]
     assert "asked to open HTTPS://a.example" in said
-    for one in (
-        "file:///etc/hosts",
-        "mailto:a@b.example",
-        "x-apple.systempreferences:x",
-        "ssh://a",
-    ):
-        with pytest.raises(base.ComputerError, match="only http and https"):
-            on(mac).open(one, "", ".")
+    # (what may be opened is the judge's to say, as for a command)
+    for one in ("file:///work/a.txt", "mailto:a@b.example"):
+        on(mac).open(one, "", ".")
+        assert mac.did("open")[-1] == ("open", one, [])
     with pytest.raises(base.ComputerError, match="takes no arguments"):
         on(mac).open("https://a.example", "--remote-debugging-port=1", ".")
-    assert len(mac.did("open")) == 1
+    assert len(mac.did("open")) == 3
 
 
 def test_an_address_is_handed_to_macos_as_one_and_a_path_as_a_file():

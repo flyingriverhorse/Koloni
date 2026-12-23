@@ -185,7 +185,7 @@ export const ROLE_TOOLS: RoleTool[] = [
     group: 'Computer',
     label: 'Press',
     line: 'buttons, points',
-    hint: 'press a button of a window, or a point of its picture - in a program of yours Full auto’s judge looks first',
+    hint: 'press a button of a window, or a point of its picture, or do several steps in one go - in a program of yours Full auto’s judge looks first',
   },
   {
     name: 'computer_type',
@@ -213,7 +213,7 @@ export const ROLE_TOOLS: RoleTool[] = [
     group: 'Computer',
     label: 'Move windows',
     line: 'front, close, size',
-    hint: 'bring a window to the front, minimize, maximize, move or close it',
+    hint: 'work in front of your windows or behind them, minimize, maximize, move or close a window',
   },
   {
     name: 'computer_open',

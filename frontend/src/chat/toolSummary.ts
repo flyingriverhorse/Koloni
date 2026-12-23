@@ -39,7 +39,8 @@ export function shotOf(
   if (call.status !== 'succeeded') return null
   const name = `${call.agent_id.slice(0, 8)}-${call.id.slice(0, 8)}`
   if (call.name === 'browser_screenshot') return `.koloni/browser/shots/${name}.png`
-  if (call.name !== 'view_image' && call.name !== 'computer_look' && call.origin !== 'cli') return null // (B-347: or a CLI's own look at one)
+  // (B-347: or a CLI's own look at one; a computer_* step brings the picture of what it led to)
+  if (call.name !== 'view_image' && !call.name.startsWith('computer_') && call.origin !== 'cli') return null
   const copy = /\(the user sees it under the step: (\.koloni\/images\/[^/]+(?:\/[^/]+)?\.(?:png|jpg|gif|webp))\)$/.exec(
     call.result ?? '',
   )?.[1]
@@ -171,10 +172,20 @@ const scrolled = (args: Args) =>
 
 /** 0.2.2: what the agent did with your computer, in words, and in which program - as KOLONİ names it before a done step's result. */
 function computerCall(call: Summed, args: Args): string | null {
-  const does = COMPUTER_DID[call.name]?.(args)
+  const does = stepsDid(call, args) ?? COMPUTER_DID[call.name]?.(args)
   if (!does) return null
   const program = call.status === 'succeeded' ? /^([^:,\n]{1,80})[:,] /.exec(call.result ?? '')?.[1] : undefined
   return program && call.name in IN_PROGRAM ? `${does} ${IN_PROGRAM[call.name]} ${program}` : does
+}
+
+/** Several steps in one call: what they did, as its result says it in its first frame ("pressed 7, +, 5, ="), or how many of them were done. */
+function stepsDid(call: Summed, args: Args): string | null {
+  if (call.name !== 'computer_press' || !Array.isArray(args.steps)) return null
+  const result = call.result ?? ''
+  const did = /^[^\n]*: did all \d+ steps\n\[[^\n]*\n([^\n]+)\n\[/.exec(result)?.[1]
+  const some = /^Of \d+ steps the first (\d+) are done/.exec(result)?.[1]
+  const all = `${args.steps.length} step${args.steps.length === 1 ? '' : 's'}`
+  return did ?? (some ? `did ${some} of ${all}` : `did ${all}`)
 }
 
 const COMPUTER_DID: Record<string, (args: Args) => string> = {

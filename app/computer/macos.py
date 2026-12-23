@@ -28,8 +28,8 @@ from itertools import chain
 from pathlib import Path
 from typing import Any
 
-from app.computer import base, macos_calls
-from app.computer.base import COMES_WITHIN, ComputerError, Picture, Stopped, Target
+from app.computer import base, macos_calls, start_menu
+from app.computer.base import ComputerError, Picture, Stopped, Target
 from app.computer.glow_macos import BAR_HIGH, Light
 from app.computer.macos_calls import Process, Rect, Window
 
@@ -42,6 +42,7 @@ MOST_TYPED = 400  # characters typed one by one while the user waits for their k
 PACE = 0.015
 PAUSE = 2.0  # s the user has touched nothing
 PAUSE_MOST = 300.0  # s waited for it
+COMES_WITHIN = 5.0  # s a program opened is given to show a window
 ACCESS_KEPT = 3  # s an answer of macOS' about the permissions is good for (`lacking`)
 
 # Programs a line typed into runs as a command, or opens: by the name of the app or of its file.
@@ -559,20 +560,22 @@ def _stem(path: str) -> str:
     return path.rstrip("/").rsplit("/", 1)[-1].removesuffix(".app")
 
 
-class MacOS:
+class MacOS(base.Backend):
     """`base.Backend` on a Mac. `mac`: the calls (`macos_calls.Mac`)."""
 
     def __init__(self, tell: Callable[[dict], None], mac: Any):
         self.tell, self.mac = tell, mac
         self.stop = threading.Event()
         self.again: Callable[[], object] = lambda: None
-        self.onward: Callable[[int], object] = lambda _window: None
+        self.onward: Callable[..., object] = lambda _window: None
         self.reader, self.hands = Reader(mac), Hands(mac, self.stop)
         # (each with the name it was read by)
         self.elements: dict[int, list[tuple[Any, str]]] = {}
         self.frames: dict[int | None, Frame] = {}
         self.before: dict[int, Rect] = {}  # where a window was before it was maximized
         self.over: dict[int, bool] = {}  # (`_keyboard`)
+        # What the Applications folder has under a name, as the judge was told it (`named`).
+        self.menu: dict[str, tuple[list[str], list[str]]] = {}
         self.light = Light(self._stopped, self._unshown)
         known = mac.processes()
         self.above = {pid for pid, _ in macos_calls.line(os.getpid(), known)}
@@ -1298,24 +1301,22 @@ class MacOS:
             raise ComputerError(f"the arguments cannot be read ({exc})") from None
         front, running = self.mac.front(), self.mac.processes()
         before, since = {one.id for one in self.mac.windows()}, time.monotonic()
-        path, others = os.path.expanduser(program), []
+        path, ids, others = os.path.expanduser(program), [], []
         if web := WEB.match(program):
-            if web[1].casefold() not in ("http:", "https:"):
-                raise ComputerError(f"not opened: on a Mac only http and https are, not {web[1]}")
             if words:
                 raise ComputerError("not opened: an address takes no arguments")
         elif not os.path.isabs(path):
-            name = program.removesuffix(".app")
-            path, others = base.named(name, self.mac.programs)
-            # (an app's file may have another name than Finder shows: "Notes")
-            path = path or self.mac.app_named(name) or shutil.which(program) or ""
+            ids, others = self.menu.pop(program, None) or self._listed(program)
+            path = ids[0] if ids else ""
+        also = ", ".join(others[:8])
+        has = f"; {APPS} has other names" if others else ""
         if not web and not os.path.exists(path):
-            raise base.not_opened(program, "macOS could not find it", APPS, others)
+            raise ComputerError(f"{program}: macOS could not find it{has}", also)
         ran, pid, why = None if web else _started(path, words, folder), 0, ""
         if ran is None:
             pid, why = self.mac.open(path, words)
         if why:
-            raise base.not_opened(program, why, APPS, others)
+            raise ComputerError(f"{program}: {why}{has}", also)
         came: list[Window] = []
         try:
             until = time.monotonic() + COMES_WITHIN
@@ -1336,9 +1337,27 @@ class MacOS:
         # (one that was open already is the user's; so is one macOS does not name)
         pid, known = ran.pid if ran is not None else pid, self.mac.processes()
         new = known.get(pid) if pid not in running else None
-        said = base.asked_to_open("macOS", program, APPS, others)
+        said = f"macOS was asked to open {program}"
+        if len(ids) > 1:
+            said += f" (the first of {len(ids)} apps of that name in {APPS})"
+        said += f"\n{APPS[0].upper()}{APPS[1:]} also has: {also}" if others else ""
         opened = [self._target(one, known) for one in came]
         return said, (pid, new.started) if new else None, opened
+
+    def named(self, program: str) -> list[str]:
+        self.menu = {program: self._listed(program)}
+        return self.menu[program][0]
+
+    def _listed(self, program: str) -> tuple[list[str], list[str]]:
+        """The apps of that name, by their paths, the one that is opened first; the names beside
+        them that hold it."""
+        if "/" in program or ":" in program:  # (a path, an address)
+            return [], []
+        name = program.removesuffix(".app")
+        ids, others = start_menu.found(name, self.mac.programs)
+        # (an app's file may have another name than Finder shows: "Notes")
+        path = "" if ids else self.mac.app_named(name) or shutil.which(program)
+        return [path] if path else ids, others
 
     def _came(self, before: set[int]) -> list[Window]:
         """The windows on the screen that were not there before: an app that was open with none, or
@@ -1387,13 +1406,13 @@ def _started(path: str, words: list[str], folder: str) -> subprocess.Popen | Non
         return None
 
 
-class Without:
+class Without(base.Backend):
     """A Mac with no PyObjC beside KOLONİ: it says so, and does nothing."""
 
     def __init__(self, why: str):
         self.stop = threading.Event()
         self.again: Callable[[], object] = lambda: None
-        self.onward: Callable[[int], object] = lambda _window: None
+        self.onward: Callable[..., object] = lambda _window: None
         self.why = why
 
     def missing(self) -> list[str]:

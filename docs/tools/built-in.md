@@ -39,6 +39,7 @@ go to Full auto's judge where they leave the ordinary ([file steps](../use/permi
 | **Read earlier output again** | "Reads the whole output of an earlier command or tool in this chat that was cut short" |
 | **Diagram pictures** | "Draws a draw.io diagram of the project as a PNG or SVG picture beside it" |
 | **Use this computer** (Windows; a Mac: Experimental; 0.2.2) | "Every tool of this group: agents see and use the programs open here; off, none is given to any agent" ([Your computer](computer.md)) |
+| **Where it works** (Windows, Mac, 0.2.2) | **Its choice**, **Behind you** or **In front** ([what each does](computer.md#behind-or-in-front)) |
 | **Light at the screen's edges** (Windows, Mac, 0.2.2) | "Shows while an agent uses the computer; the bar at the top with Stop always does" |
 
 A tool switched off here is given to no agent, whatever its role says. Claude Code's, Codex's and agy's own

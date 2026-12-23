@@ -14,227 +14,53 @@ import struct
 import sys
 import threading
 import time
-import zlib
 from collections.abc import Callable, Generator
 from ctypes import wintypes as w
 from dataclasses import dataclass
 from typing import Any
 
 from app.computer import base, start_menu
-from app.computer.base import COMES_WITHIN, ComputerError, Picture, Stopped, Target
+from app.computer.base import ComputerError, Picture, Stopped, Target
 
 assert sys.platform == "win32"  # (a type checker for another system reads no further)
 
-user32 = ctypes.WinDLL("user32", use_last_error=True)
-gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
-kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-dwmapi = ctypes.WinDLL("dwmapi")
-shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+from app.computer.windows_calls import (  # noqa: E402
+    EACH_WINDOW,
+    GuiThread,
+    Input,
+    KeyInput,
+    LastInput,
+    MouseInput,
+    ProcessEntry,
+    ShellExecute,
+    dwmapi,
+    gdi32,
+    kernel32,
+    shell32,
+    user32,
+)
+from app.computer.windows_pictures import (  # noqa: E402
+    COPY,
+    NOT_DRAWN,
+    Frame,
+    _black,
+    _paint_window,
+    _screen,
+    _taken,
+)
 
-
-class MouseInput(ctypes.Structure):
-    _fields_ = [
-        ("dx", w.LONG),
-        ("dy", w.LONG),
-        ("mouseData", w.DWORD),
-        ("dwFlags", w.DWORD),
-        ("time", w.DWORD),
-        ("dwExtraInfo", ctypes.c_size_t),
-    ]
-
-
-class KeyInput(ctypes.Structure):
-    _fields_ = [
-        ("wVk", w.WORD),
-        ("wScan", w.WORD),
-        ("dwFlags", w.DWORD),
-        ("time", w.DWORD),
-        ("dwExtraInfo", ctypes.c_size_t),
-    ]
-
-
-class _Either(ctypes.Union):
-    _fields_ = [("mi", MouseInput), ("ki", KeyInput)]
-
-
-class Input(ctypes.Structure):
-    """Windows' INPUT."""
-
-    _anonymous_ = ("either",)
-    _fields_ = [("type", w.DWORD), ("either", _Either)]
-
-
-class LastInput(ctypes.Structure):
-    _fields_ = [("cbSize", w.UINT), ("dwTime", w.DWORD)]
-
-
-class GuiThread(ctypes.Structure):
-    """Windows' GUITHREADINFO."""
-
-    _fields_ = [
-        ("cbSize", w.DWORD),
-        ("flags", w.DWORD),
-        ("hwndActive", w.HWND),
-        ("hwndFocus", w.HWND),
-        ("hwndCapture", w.HWND),
-        ("hwndMenuOwner", w.HWND),
-        ("hwndMoveSize", w.HWND),
-        ("hwndCaret", w.HWND),
-        ("rcCaret", w.RECT),
-    ]
-
-
-class BitmapInfo(ctypes.Structure):
-    """Windows' BITMAPINFOHEADER, with room for the colours it may be followed by."""
-
-    _fields_ = [
-        ("biSize", w.DWORD),
-        ("biWidth", w.LONG),
-        ("biHeight", w.LONG),
-        ("biPlanes", w.WORD),
-        ("biBitCount", w.WORD),
-        ("biCompression", w.DWORD),
-        ("biSizeImage", w.DWORD),
-        ("biXPelsPerMeter", w.LONG),
-        ("biYPelsPerMeter", w.LONG),
-        ("biClrUsed", w.DWORD),
-        ("biClrImportant", w.DWORD),
-        ("colours", w.DWORD * 3),
-    ]
-
-
-class ProcessEntry(ctypes.Structure):
-    """Windows' PROCESSENTRY32W."""
-
-    _fields_ = [
-        ("dwSize", w.DWORD),
-        ("cntUsage", w.DWORD),
-        ("th32ProcessID", w.DWORD),
-        ("th32DefaultHeapID", ctypes.c_size_t),
-        ("th32ModuleID", w.DWORD),
-        ("cntThreads", w.DWORD),
-        ("th32ParentProcessID", w.DWORD),
-        ("pcPriClassBase", w.LONG),
-        ("dwFlags", w.DWORD),
-        ("szExeFile", w.WCHAR * 260),
-    ]
-
-
-class ShellExecute(ctypes.Structure):
-    """Windows' SHELLEXECUTEINFOW."""
-
-    _fields_ = [
-        ("cbSize", w.DWORD),
-        ("fMask", w.ULONG),
-        ("hwnd", w.HWND),
-        ("lpVerb", w.LPCWSTR),
-        ("lpFile", w.LPCWSTR),
-        ("lpParameters", w.LPCWSTR),
-        ("lpDirectory", w.LPCWSTR),
-        ("nShow", ctypes.c_int),
-        ("hInstApp", w.HINSTANCE),
-        ("lpIDList", ctypes.c_void_p),
-        ("lpClass", w.LPCWSTR),
-        ("hkeyClass", w.HKEY),
-        ("dwHotKey", w.DWORD),
-        ("hIcon", w.HANDLE),
-        ("hProcess", w.HANDLE),
-    ]
-
-
-EACH_WINDOW = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
-_RECT = ctypes.POINTER(w.RECT)
-_INT = ctypes.c_int
-
-# Every call that takes or gives a handle is told so: ctypes would cut one to 32 bits.
-for _dll, _name, _gives, _takes in (
-    (user32, "EnumWindows", w.BOOL, (EACH_WINDOW, w.LPARAM)),
-    (user32, "FindWindowExW", w.HWND, (w.HWND, w.HWND, w.LPCWSTR, w.LPCWSTR)),
-    (user32, "IsWindow", w.BOOL, (w.HWND,)),
-    (user32, "IsWindowVisible", w.BOOL, (w.HWND,)),
-    (user32, "IsIconic", w.BOOL, (w.HWND,)),
-    (user32, "IsZoomed", w.BOOL, (w.HWND,)),
-    (user32, "IsHungAppWindow", w.BOOL, (w.HWND,)),
-    (user32, "GetWindowTextW", _INT, (w.HWND, w.LPWSTR, _INT)),
-    (user32, "GetClassNameW", _INT, (w.HWND, w.LPWSTR, _INT)),
-    (user32, "GetWindowLongW", w.LONG, (w.HWND, _INT)),
-    (user32, "GetWindowRect", w.BOOL, (w.HWND, _RECT)),
-    (user32, "GetWindowThreadProcessId", w.DWORD, (w.HWND, ctypes.POINTER(w.DWORD))),
-    (user32, "GetGUIThreadInfo", w.BOOL, (w.DWORD, ctypes.POINTER(GuiThread))),
-    (user32, "GetForegroundWindow", w.HWND, ()),
-    (user32, "SetForegroundWindow", w.BOOL, (w.HWND,)),
-    (user32, "BringWindowToTop", w.BOOL, (w.HWND,)),
-    (user32, "AttachThreadInput", w.BOOL, (w.DWORD, w.DWORD, w.BOOL)),
-    (user32, "ShowWindow", w.BOOL, (w.HWND, _INT)),
-    (user32, "PostMessageW", w.BOOL, (w.HWND, w.UINT, w.WPARAM, w.LPARAM)),
-    (user32, "MoveWindow", w.BOOL, (w.HWND, _INT, _INT, _INT, _INT, w.BOOL)),
-    (user32, "GetAncestor", w.HWND, (w.HWND, w.UINT)),
-    (user32, "WindowFromPoint", w.HWND, (w.POINT,)),
-    (user32, "GetCursorPos", w.BOOL, (ctypes.POINTER(w.POINT),)),
-    (user32, "SetCursorPos", w.BOOL, (_INT, _INT)),
-    (user32, "GetSystemMetrics", _INT, (_INT,)),
-    (user32, "GetDC", w.HDC, (w.HWND,)),
-    (user32, "ReleaseDC", _INT, (w.HWND, w.HDC)),
-    (user32, "PrintWindow", w.BOOL, (w.HWND, w.HDC, w.UINT)),
-    (user32, "SendInput", w.UINT, (w.UINT, ctypes.POINTER(Input), _INT)),
-    (user32, "MapVirtualKeyW", w.UINT, (w.UINT, w.UINT)),
-    (user32, "VkKeyScanW", ctypes.c_short, (w.WCHAR,)),
-    (user32, "GetAsyncKeyState", ctypes.c_short, (_INT,)),
-    (user32, "GetLastInputInfo", w.BOOL, (ctypes.POINTER(LastInput),)),
-    (user32, "SetProcessDpiAwarenessContext", w.BOOL, (ctypes.c_void_p,)),
-    (gdi32, "CreateCompatibleDC", w.HDC, (w.HDC,)),
-    (gdi32, "CreateCompatibleBitmap", w.HBITMAP, (w.HDC, _INT, _INT)),
-    (gdi32, "SelectObject", w.HGDIOBJ, (w.HDC, w.HGDIOBJ)),
-    (gdi32, "DeleteObject", w.BOOL, (w.HGDIOBJ,)),
-    (gdi32, "DeleteDC", w.BOOL, (w.HDC,)),
-    (gdi32, "BitBlt", w.BOOL, (w.HDC, _INT, _INT, _INT, _INT, w.HDC, _INT, _INT, w.DWORD)),
-    (
-        gdi32,
-        "StretchBlt",
-        w.BOOL,
-        (w.HDC, _INT, _INT, _INT, _INT, w.HDC, _INT, _INT, _INT, _INT, w.DWORD),
-    ),
-    (gdi32, "SetStretchBltMode", _INT, (w.HDC, _INT)),
-    (
-        gdi32,
-        "GetDIBits",
-        _INT,
-        (w.HDC, w.HBITMAP, w.UINT, w.UINT, ctypes.c_void_p, ctypes.POINTER(BitmapInfo), w.UINT),
-    ),
-    (gdi32, "CreateRectRgn", w.HRGN, (_INT, _INT, _INT, _INT)),
-    (gdi32, "CombineRgn", _INT, (w.HRGN, w.HRGN, w.HRGN, _INT)),
-    (gdi32, "FillRgn", w.BOOL, (w.HDC, w.HRGN, w.HBRUSH)),
-    (gdi32, "GetStockObject", w.HGDIOBJ, (_INT,)),
-    (dwmapi, "DwmGetWindowAttribute", w.LONG, (w.HWND, w.DWORD, ctypes.c_void_p, w.DWORD)),
-    (kernel32, "OpenProcess", w.HANDLE, (w.DWORD, w.BOOL, w.DWORD)),
-    (kernel32, "CloseHandle", w.BOOL, (w.HANDLE,)),
-    (
-        kernel32,
-        "QueryFullProcessImageNameW",
-        w.BOOL,
-        (w.HANDLE, w.DWORD, w.LPWSTR, ctypes.POINTER(w.DWORD)),
-    ),
-    (kernel32, "GetProcessTimes", w.BOOL, (w.HANDLE, *[ctypes.POINTER(w.FILETIME)] * 4)),
-    (kernel32, "GetProcessId", w.DWORD, (w.HANDLE,)),
-    (kernel32, "GetTickCount", w.DWORD, ()),
-    (kernel32, "GetCurrentThreadId", w.DWORD, ()),
-    (kernel32, "GetCurrentProcessId", w.DWORD, ()),
-    (kernel32, "CreateToolhelp32Snapshot", w.HANDLE, (w.DWORD, w.DWORD)),
-    (kernel32, "Process32FirstW", w.BOOL, (w.HANDLE, ctypes.POINTER(ProcessEntry))),
-    (kernel32, "Process32NextW", w.BOOL, (w.HANDLE, ctypes.POINTER(ProcessEntry))),
-    (shell32, "ShellExecuteExW", w.BOOL, (ctypes.POINTER(ShellExecute),)),
-):
-    _call = getattr(_dll, _name)
-    _call.restype, _call.argtypes = _gives, _takes
-
-MOST_EDGE = 1400  # a picture's longer side
 MOST_ELEMENTS = 350
-MOST_TYPED = 400  # characters typed one by one while the user waits for their keyboard: 11 s
+MOST_TYPED = 400  # characters typed one by one while the user waits for their keyboard: 13 s
 # s after each UTF-16 unit: Windows 11's Notepad garbled a sentence at 4 ms (3 of 3), not at 10 (1)
 # or 15 (5).
 PACE = 0.015
 PAUSE = 2000  # ms the user has touched nothing
 PAUSE_MOST = 300.0  # s waited for it
+# ms the user has touched nothing, before a window comes to the front again after they took it back
+AWAY = base.AWAY * 1000
+TICK = 16  # ms, the steps of Windows' clock and of its time of the last input
+STAMP_WITHIN = 0.04  # s KOLONİ's own input is given to show in Windows' time of the last input
+LATE = 3.0  # s in which a program pressed may still bring its window to the front by itself
 
 # Programs a line typed into runs as a command.
 TERMINALS = frozenset(
@@ -265,6 +91,9 @@ STARTERS = frozenset(
         *("backgroundtaskhost", "openwith"),
     )
 )
+COMES_WITHIN = 5.0  # s a program opened is given to show a window
+# ...where it has one already. shortcut: not measured; longer if a second window is missed.
+COMES_AGAIN = 1.5
 
 
 # --- the windows -----------------------------------------------------------------------------
@@ -378,6 +207,25 @@ def _process(pid: int) -> tuple[str, int]:
         kernel32.CloseHandle(handle)
 
 
+def _app(pid: int) -> str:
+    """The id the Start menu opens a Store app by, of its process; "" for any other program."""
+    handle = kernel32.OpenProcess(0x1000, False, pid)
+    if not handle:
+        return ""
+    try:
+        name, length = ctypes.create_unicode_buffer(256), w.UINT(256)
+        got = kernel32.GetApplicationUserModelId(handle, ctypes.byref(length), name)
+        return "" if got else name.value
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def _draws(window: int) -> int:
+    """The process that draws in a window: a Store app's window is a frame's of Windows' own."""
+    inner = user32.FindWindowExW(window, None, "Windows.UI.Core.CoreWindow", None)
+    return _pid(inner or window)[0]
+
+
 def _started(handle: int) -> int:
     times = [w.FILETIME() for _ in range(4)]
     if not kernel32.GetProcessTimes(handle, *(ctypes.byref(one) for one in times)):
@@ -403,6 +251,47 @@ def _own(process: int, before: dict[int, int]) -> tuple[int, int] | None:
     pid = kernel32.GetProcessId(process)
     stem = _process(pid)[0].rsplit("\\", 1)[-1].casefold().removesuffix(".exe")
     return None if pid in before or not stem or stem in STARTERS else (pid, _started(process))
+
+
+def _is_its(window: int, app: str, process: int | None) -> bool:
+    """Whether a window that was there is of the program opened, which hands itself to the one that
+    runs: by its id in the Start menu, or by the file of what was started, once that ended."""
+    pid = _draws(window)
+    if "!" in app:
+        return _app(pid).casefold() == app.casefold()
+    path = _process(pid)[0].casefold()
+    if app.startswith("{"):  # (a known folder's id, then the path in it)
+        return path.endswith(app.partition("}")[2].casefold())
+    if not process or not path or kernel32.WaitForSingleObject(process, 0):
+        return False
+    if path.rsplit("\\", 1)[-1].removesuffix(".exe") in STARTERS:  # (another folder's window)
+        return False
+    return path == _process(kernel32.GetProcessId(process))[0].casefold()
+
+
+def _began(
+    app: str, process: tuple[int, int] | None, came: list[Target], running: dict[int, int]
+) -> tuple[int, int] | None:
+    """The process a program was opened as, and which of the windows that came are its
+    (`Target.opened`): by its id in the Start menu, or by the process Windows named. Where it named
+    none, the only one that started since - a guess, so no window is `opened` by it."""
+    if "!" in app:
+        for one in came:
+            one.opened = bool(one.line) and _app(one.line[0][0]).casefold() == app.casefold()
+        its = (one.line[0] for one in came if one.opened)
+        return next((line for line in its if line[0] not in running), None)
+    if process:
+        for one in came:
+            one.opened = process in one.line
+        return process
+    new = {
+        one.line[0]
+        for one in came
+        if one.line
+        and one.line[0][0] not in running
+        and one.program.casefold().removesuffix(".exe") not in STARTERS
+    }
+    return new.pop() if len(new) == 1 else None
 
 
 # --- the user's mouse and keyboard -----------------------------------------------------------
@@ -475,12 +364,40 @@ class Hands:
         self.stop = stop
         self.down: list[Input] = []  # (what would let go of each)
         self._one = threading.Lock()  # (Stop comes on another thread, between any two lines)
-        self._ours = 0  # when its own last input was: later input is the user's
-        self._theirs = 0
+        self._stamp: int | None = None  # Windows' time of the last input, as it was last read
+        self._due = False  # KOLONİ's own last input has not been seen in it: the next change is it
+        self._ours = 0  # when KOLONİ last sent any
+        self._theirs = 0  # the last stamp KOLONİ did not cause
+
+    def _heard(self) -> int:
+        """The time of the last input, whoever's; one KOLONİ did not cause is kept as the user's."""
+        last = LastInput(cbSize=ctypes.sizeof(LastInput))
+        user32.GetLastInputInfo(ctypes.byref(last))
+        if last.dwTime != self._stamp:
+            if not self._due:
+                self._theirs = last.dwTime
+            self._stamp, self._due = last.dwTime, False
+        return last.dwTime
 
     def send(self, *inputs: Input) -> None:
+        """Its stamp is waited for, so that every other one is the user's. Two inputs in one TICK
+        have one stamp: one tick between two sends is left free of KOLONİ's, where the user's
+        shows.
+        shortcut: that a stamp is there within STAMP_WITHIN is not measured; a later one passes for
+        KOLONİ's only till the next send."""
+        while (kernel32.GetTickCount() - self._ours) % 2**32 <= TICK:
+            self._heard()
+            time.sleep(0.001)
+        same_tick = self._heard() == kernel32.GetTickCount()  # (the user's: seen already)
         sent = user32.SendInput(len(inputs), (Input * len(inputs))(*inputs), ctypes.sizeof(Input))
-        self._ours = kernel32.GetTickCount() or 1
+        self._due = bool(sent)
+        self._heard()
+        until = time.monotonic() + STAMP_WITHIN
+        while self._due and not same_tick and time.monotonic() < until:
+            time.sleep(0.001)
+            self._heard()
+        self._ours = kernel32.GetTickCount()
+        self.clicked()  # (its own click is not the user's)
         if sent != len(inputs):
             raise ComputerError(
                 "Windows blocked the input: the window may be of a program that runs as "
@@ -544,129 +461,19 @@ class Hands:
 
     def idle(self) -> int:
         """How long the user has touched neither, in ms."""
-        last = LastInput(cbSize=ctypes.sizeof(LastInput))
-        user32.GetLastInputInfo(ctypes.byref(last))
-        since = (last.dwTime - self._ours + 2**31) % 2**32 - 2**31
-        if not self._ours or since > 40:
-            self._theirs = last.dwTime
+        self._heard()
         return (kernel32.GetTickCount() - self._theirs) % 2**32
+
+    @staticmethod
+    def clicked() -> bool:
+        """Whether a mouse button is down, or was since this was last asked."""
+        return any([user32.GetAsyncKeyState(one) & 0x8001 for one in (0x01, 0x02)])
 
     @staticmethod
     def pressed() -> bool:
         """Whether the user holds a button or a modifier down."""
         held = (0x01, 0x02, VK["ctrl"], VK["shift"], VK["alt"])
         return any(user32.GetAsyncKeyState(one) < 0 for one in held)
-
-
-# --- pictures --------------------------------------------------------------------------------
-
-
-@dataclass
-class Frame:
-    """Where on the screen a picture is of, and how many of its pixels one of the picture's is."""
-
-    left: int
-    top: int
-    width: int
-    height: int
-    scale_x: float = 1.0
-    scale_y: float = 1.0
-
-    def point(self, x: float, y: float) -> tuple[int, int]:
-        """A pixel of the picture as a point of the screen (its middle)."""
-        if not (0 <= x < self.width / self.scale_x and 0 <= y < self.height / self.scale_y):
-            raise ComputerError("that point is outside the last picture")
-        return (
-            self.left + int((x + 0.5) * self.scale_x),
-            self.top + int((y + 0.5) * self.scale_y),
-        )
-
-
-def fitted(width: int, height: int) -> tuple[int, int]:
-    """A picture's size with its longer side at most MOST_EDGE."""
-    most = max(width, height)
-    if most <= MOST_EDGE:
-        return width, height
-    return max(1, width * MOST_EDGE // most), max(1, height * MOST_EDGE // most)
-
-
-def png(width: int, height: int, pixels: bytes) -> bytes:
-    """Windows' pixels (blue, green, red, one unused; rows from the top) as a PNG."""
-    rgb = bytearray(width * height * 3)
-    rgb[0::3], rgb[1::3], rgb[2::3] = pixels[2::4], pixels[1::4], pixels[0::4]
-    row = width * 3
-    rows = b"".join(b"\0" + rgb[at : at + row] for at in range(0, len(rgb), row))
-
-    def chunk(kind: bytes, data: bytes) -> bytes:
-        return (
-            struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-        )
-
-    head = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    return (
-        b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", head)
-        + chunk(b"IDAT", zlib.compress(rows, 6))
-        + chunk(b"IEND", b"")
-    )
-
-
-@contextlib.contextmanager
-def _canvas(width: int, height: int) -> Generator[tuple[int, int, int]]:
-    """A bitmap of that size to paint on: its device context, the bitmap, and what that context
-    held before it (Windows reads a bitmap's pixels only once it is out of every context)."""
-    screen = user32.GetDC(None)
-    if not screen:
-        raise ComputerError("the screen cannot be read now: is it locked?")
-    memory = gdi32.CreateCompatibleDC(screen)
-    bitmap = gdi32.CreateCompatibleBitmap(screen, width, height)
-    user32.ReleaseDC(None, screen)
-    before = gdi32.SelectObject(memory, bitmap)
-    try:
-        yield memory, bitmap, before
-    finally:
-        gdi32.SelectObject(memory, before)
-        gdi32.DeleteObject(bitmap)
-        gdi32.DeleteDC(memory)
-
-
-def _pixels(memory: int, bitmap: int, width: int, height: int) -> bytes:
-    about = BitmapInfo(biSize=40, biWidth=width, biHeight=-height, biPlanes=1, biBitCount=32)
-    data = ctypes.create_string_buffer(width * height * 4)
-    if not gdi32.GetDIBits(memory, bitmap, 0, height, data, ctypes.byref(about), 0):
-        raise ComputerError("the picture could not be read")
-    return data.raw
-
-
-def _screen() -> tuple[int, int, int, int]:
-    """All the screens as one: left, top, width, height."""
-    left, top, width, height = (user32.GetSystemMetrics(one) for one in (76, 77, 78, 79))
-    return left, top, width, height
-
-
-COPY = 0x00CC0020  # SRCCOPY
-
-
-NOT_DRAWN = (
-    "it is one colour from end to end: the window is empty, or does not draw itself for a picture "
-    "while it is behind others. Bring it to the front (computer_window) and look again"
-)
-
-
-def _taken(frame: Frame, paint: Callable[[int], None]) -> tuple[Picture, bool]:
-    """What `paint` paints of `frame`, made to fit; and whether it is one colour from end to end."""
-    width, height = fitted(frame.width, frame.height)
-    with (
-        _canvas(frame.width, frame.height) as (full, _, _),
-        _canvas(width, height) as (out, bitmap, before),
-    ):
-        paint(full)
-        gdi32.SetStretchBltMode(out, 4)  # HALFTONE
-        gdi32.StretchBlt(out, 0, 0, width, height, full, 0, 0, frame.width, frame.height, COPY)
-        gdi32.SelectObject(out, before)
-        pixels = _pixels(out, bitmap, width, height)
-    plain = pixels == pixels[:4] * (width * height)
-    return Picture(png(width, height, pixels), width, height), plain
 
 
 # --- UI Automation ---------------------------------------------------------------------------
@@ -694,6 +501,9 @@ KINDS = {
     50033: "pane",
     50037: "title bar",
 }
+# What a press on it, or on its own words, does whole: pressed through the program. Not a button of
+# two halves (50031), nor a row of a list, which may hold buttons that say no such thing.
+WHOLE = frozenset((50000, 50002, 50005, 50011, 50013, 50019))
 LAYOUT = frozenset((50006, 50020, 50025, 50026, 50027, 50033, 50038))  # (with no name: left out)
 NAME, KIND, BOUNDS, FOCUSED, ENABLED, CONTROL, PASSWORD, OFFSCREEN, VALUE = (
     *(30005, 30003, 30001, 30008, 30010, 30016, 30019, 30022, 30045),
@@ -800,7 +610,8 @@ class Reader:
         return ""
 
     def at(self, window: int, x: int, y: int) -> dict:
-        """The innermost element with a name at a point of a window, covered or not."""
+        """The innermost element with a name at a point of a window, covered or not; of a button's
+        own words the button (`whole`: a press there does what a press of it does)."""
         if self.one is None:
             return {}
         every, item, named = self.one.CreateTrueCondition(), None, {}
@@ -820,8 +631,11 @@ class Reader:
                 if item is None:
                     break
                 about = self.about(item)
+                kind = item.CurrentControlType
+                if named.get("whole") and kind in LAYOUT:
+                    continue
                 if about["name"] or about["password"]:
-                    named = about
+                    named = {**about, "whole": kind in WHOLE}
         return named
 
     def focused(self, window: int, thread: int) -> dict:
@@ -887,7 +701,17 @@ def _opened_or_closed(one: Any) -> None:
 # --- the module's own ------------------------------------------------------------------------
 
 
-class Windows:
+@dataclass
+class Held:
+    """A window kept in front between steps, and what to give back."""
+
+    window: int
+    front: int | None  # the user's window
+    mouse: w.POINT
+    since: float
+
+
+class Windows(base.Backend):
     """`base.Backend` on Windows."""
 
     def __init__(self, tell: Callable[[dict], None]):
@@ -896,12 +720,20 @@ class Windows:
         self.tell = tell
         self.stop = threading.Event()
         self.again: Callable[[], object] = lambda: None
-        self.onward: Callable[[int], object] = lambda _window: None
+        self.onward: Callable[..., object] = lambda _window: None
         self.reader = Reader()
         self.hands = Hands(self.stop)
         self.elements: dict[int, list[Any]] = {}
         self.frames: dict[int | None, Frame] = {}
         self.light: Any = None
+        self.way = "behind"
+        self.held: Held | None = None
+        self.took = False  # the user took the front back: it is theirs till they are away
+        # What a press may still bring to the front: the user's window, the one pressed in, when.
+        self.late: tuple[int | None, int, float] | None = None
+        # What the Start menu has under a name, as the judge was told it (`named`).
+        self.menu: dict[str, tuple[list[str], list[str]]] = {}
+        self.last: Any = None  # the element last pressed through its program
         self.above = {pid for pid, _ in _line(kernel32.GetCurrentProcessId(), _parents())}
 
     def missing(self) -> list[str]:
@@ -921,13 +753,12 @@ class Windows:
             )
         return listed
 
+    def beside(self, process: int) -> list[int]:
+        return [one for one in _listed() if _draws(one) == process]
+
     def _target(self, window: int, parents: dict[int, int] | None = None) -> Target:
         """A window, with nothing of what is in it."""
-        pid = _pid(window)[0]
-        # (a Store app's window is a frame's; the program is the one that draws in it)
-        inner = user32.FindWindowExW(window, None, "Windows.UI.Core.CoreWindow", None)
-        if inner:
-            pid = _pid(inner)[0]
+        pid = _draws(window)
         path = _process(pid)[0]
         name = path.rsplit("\\", 1)[-1]
         stem, kind = name.casefold().removesuffix(".exe"), _class(window)
@@ -968,6 +799,7 @@ class Windows:
             about = self._about(window, element)
         elif x is not None and y is not None:
             about = self.reader.at(window, *self._frame(window).point(x, y))
+            about.pop("whole", None)
         else:
             about = self.reader.focused(window, _pid(window)[1])
         item = about.pop("item", None)
@@ -1014,6 +846,7 @@ class Windows:
     def look(
         self, window: int | None, part: list[float] | None, hide: Callable[[Target], bool]
     ) -> Picture:
+        self._late_back()
         frame = self._place(window)
         if part is not None:
             whole = self._frame(window)
@@ -1081,7 +914,31 @@ class Windows:
             elif not _style(window) & 0x80000:  # (WS_EX_LAYERED: what is behind may show through)
                 over.append(area)
 
+    def find(self, window: int, element: int | None, name: str | None) -> int:
+        known = self.elements.setdefault(window, [])
+        was = None if element is None else self._item(window, element)
+        wanted = _short((was.CachedName if was else name) or "", 160).casefold()
+        found = [
+            one
+            for one in self.reader.all(window)
+            if _short(one.CachedName or "", 160).casefold() == wanted
+            and (was is None or one.CachedControlType == was.CachedControlType)
+        ]
+        if was is None:  # (a button's own words are a text of the same name)
+            found = [one for one in found if one.CachedControlType not in LAYOUT] or found
+        if len(found) != 1:
+            raise ComputerError(
+                f"{len(found) or 'no'} elements there have that name: call computer_read, and give "
+                "the number"
+            )
+        if element is not None:
+            known[element - 1] = found[0]
+            return element
+        known.append(found[0])
+        return len(known)
+
     def read(self, window: int) -> list[str]:
+        self._late_back()
         self.elements[window] = kept = []
         lines, more = [], 0
         try:
@@ -1139,7 +996,17 @@ class Windows:
     @contextlib.contextmanager
     def _borrowed(self, window: int) -> Generator[None]:
         """The real mouse and keyboard, with that window in front: once the user pauses, what is
-        aimed at looked at again, and all of it given back after."""
+        aimed at looked at again, and all of it given back after - or, where windows are worked in
+        in front (`leads`), kept there."""
+        if self.way == "call" and self.held is None:
+            self._pause()
+        if self._leads(window):
+            try:
+                self.again()
+                yield
+            finally:
+                self.hands.release()
+            return
         self._pause()
         mouse, front = w.POINT(), user32.GetForegroundWindow()
         user32.GetCursorPos(ctypes.byref(mouse))
@@ -1156,6 +1023,101 @@ class Windows:
             self._back(front)
             if self.hands.idle() > 500:  # (else the user has the mouse already)
                 user32.SetCursorPos(mouse.x, mouse.y)
+
+    def leads(self, way: str) -> bool:
+        if way == "behind":
+            self._gives_back()
+        elif not way:  # (the work is over: its window is left where it is)
+            self.held = None
+        self.way = way
+        return way == "front" and (self.held is not None or self._free())
+
+    def _free(self) -> bool:
+        """Whether the front may be taken unasked: the user's hands rest."""
+        needs = AWAY if self.took and self.way == "front" else PAUSE
+        return self.hands.idle() >= needs and not self.hands.pressed()
+
+    def _leads(self, window: int, front: int | None = None) -> bool:
+        """The window brought to the front and kept there (`way`), the first time with what was in
+        front before it (`front`, else what is now). False where it is worked in behind: so it is
+        set, or the user is at the computer."""
+        if self.way == "behind" or self._touched():
+            return False
+        if self.held is None:
+            if not self._free():
+                return False
+            mouse = w.POINT()
+            user32.GetCursorPos(ctypes.byref(mouse))
+            was = front or user32.GetForegroundWindow()
+            self.held = Held(window, was, mouse, time.monotonic())
+        if not self._front(window):
+            self._gives_back()
+            return False
+        self.held.window, self.took, self.late = window, False, None
+        return True
+
+    def _touched(self) -> bool:
+        """Whether the user used the mouse or keyboard since a window is held in front: then it is
+        given back at once."""
+        held = self.held
+        if held is None or self.hands.idle() >= (time.monotonic() - held.since) * 1000:
+            return False
+        self.took = True
+        if self.hands.clicked() and self._under_mouse() == held.window:  # (they went there)
+            self.held = None
+            self.hands.release()
+        else:
+            self._gives_back()
+        if self.way == "front":
+            self.tell({"event": "touched"})
+        return True
+
+    @staticmethod
+    def _under_mouse() -> int:
+        mouse = w.POINT()
+        user32.GetCursorPos(ctypes.byref(mouse))
+        return user32.GetAncestor(user32.WindowFromPoint(mouse), 2)
+
+    def _untouched(self) -> None:
+        if self._touched():
+            raise ComputerError(
+                "stopped part of the way: the user took the mouse and keyboard back, and the front "
+                "is theirs. Look before you go on"
+            )
+
+    def _gives_back(self) -> None:
+        held, self.held = self.held, None
+        if held is not None:
+            self.hands.release()
+            if user32.GetForegroundWindow() == held.window:
+                self._back(held.front)
+            else:  # (another window of that program's; one of the user's choice stays)
+                self._behind_again(held.front, held.window)
+            if self.hands.idle() > 500:  # (else the user has the mouse already)
+                user32.SetCursorPos(held.mouse.x, held.mouse.y)
+
+    def watched(self) -> bool:
+        return not self._touched() and self.held is not None
+
+    def idle(self) -> float:
+        return self.hands.idle() / 1000
+
+    def _pressed_in(self, front: int | None, window: int) -> None:
+        """After a press through a program: where that brought it to the front, the user's window is
+        there again - also where it comes a moment later (`_late_back`)."""
+        if self.held is None:
+            self._behind_again(front, window)
+            self.late = (front, window, time.monotonic())
+
+    def _late_back(self) -> None:
+        if self.late is None:
+            return
+        front, window, since = self.late
+        gone = time.monotonic() - since
+        if gone > LATE or self.hands.idle() < gone * 1000:  # (the user may have gone there)
+            self.late = None
+        else:
+            self._behind_again(front, window)
 
     def _front(self, window: int) -> bool:
         """The window brought to the front. Windows leaves that to whoever had the last input."""
@@ -1194,6 +1156,7 @@ class Windows:
         """Only while the keyboard goes to that program."""
         if self.stop.is_set():
             raise Stopped("stopped")
+        self._untouched()
         now = user32.GetForegroundWindow()
         if not now or _pid(now)[0] != _pid(window)[0]:
             raise ComputerError(
@@ -1223,7 +1186,7 @@ class Windows:
                 "number (computer_read)"
             )
         if top != window:
-            self.onward(top)
+            self.onward(top, self.reader.at(top, x, y).get("kind", ""))
 
     def _middle(self, window: int, element: int) -> tuple[int, int]:
         rect = self._item(window, element).CurrentBoundingRectangle
@@ -1241,17 +1204,28 @@ class Windows:
         double: bool,
         to: list[float] | None,
     ) -> str:
-        if element is not None and button == "left" and not double and not to:
-            front = user32.GetForegroundWindow()
-            if self.reader.pressed(self._item(window, element)):
-                self._nap(0.15)
-                self._behind_again(front, window)
-                return f"pressed element {element}, the user's mouse left alone"
+        point = None
         if element is None:
             assert x is not None and y is not None
-            at = self._frame(window).point(x, y)
-        else:
-            at = self._middle(window, element)
+            point = self._frame(window).point(x, y)
+        if button == "left" and not double and not to:
+            what = f"element {element}" if element is not None else "what is at the point"
+            item = self._whole(window, *point) if point else self._item(window, element or 0)
+            if self.way == "front":
+                self._leads(window)
+            front = user32.GetForegroundWindow()
+            pressed = False
+            try:
+                pressed = item is not None and self.reader.pressed(item)
+            except ComputerError:
+                if element is not None:  # (at a point the mouse may still do it)
+                    raise
+            if pressed:
+                self.last = item
+                self._nap(0.15)
+                self._pressed_in(front, window)
+                return f"pressed {what}, the user's mouse left alone"
+        at = point or self._middle(window, element or 0)
         end = self._frame(window).point(*to) if to else None
         with self._borrowed(window):
             self._reach(window, *at)
@@ -1272,6 +1246,17 @@ class Windows:
         what = f"element {element}" if element is not None else "the point"
         return f"{'double ' if double else ''}clicked {what} with the {button} button"
 
+    def _whole(self, window: int, x: int, y: int) -> Any:
+        """What a point of a window is pressed through instead of with the mouse; None for none, and
+        for what was pressed so last: it may not have answered."""
+        about = self.reader.at(window, x, y)
+        item = about["item"] if about.get("whole") else None
+        with contextlib.suppress(Exception):
+            if item is not None and self.last is not None:
+                same = self.reader.one.CompareElements(item, self.last)
+                item = None if same else item
+        return item
+
     def _dragged(self, at: tuple[int, int], end: tuple[int, int]) -> None:
         self.hands.move(*at)
         self._nap(0.06)
@@ -1281,6 +1266,7 @@ class Windows:
         with self.hands.held([self.hands.moved(*at), down], [*esc, up]):
             for step in range(1, 21):
                 self._nap(0.012)
+                self._untouched()
                 x, y = (a + (b - a) * step // 20 for a, b in zip(at, end, strict=True))
                 self.hands.move(x, y)
             self._nap(0.06)
@@ -1292,7 +1278,11 @@ class Windows:
         said = f"wrote {len(text)} characters"
         if element is not None:
             item = self._item(window, element)
+            if self.way == "front":
+                self._leads(window)
+            front = user32.GetForegroundWindow()
             if self.reader.written(item, text):
+                self._pressed_in(front, window)
                 return f"{said} into element {element}, the user's keyboard left alone"
         if len(text) > MOST_TYPED:
             raise ComputerError(
@@ -1350,9 +1340,14 @@ class Windows:
         front = user32.GetForegroundWindow()
         if action == "front":
             self._pause()
-            if not self._front(window):
+            self.took = False
+            # (else shown to the user, once: the work goes on behind)
+            if not (self._leads(window) if self.way == "front" else self._front(window)):
                 raise ComputerError("Windows did not let that window come to the front")
             return "it is in front now"
+        if self.way == "front" and action in ("maximize", "restore", "move"):
+            self._leads(window)
+            front = user32.GetForegroundWindow()
         if action == "close":
             user32.PostMessageW(window, 0x10, 0, 0)  # WM_CLOSE
         elif action == "move":
@@ -1367,7 +1362,7 @@ class Windows:
         else:  # (restored as the user's stays in front: SW_SHOWNOACTIVATE)
             user32.ShowWindow(window, {"minimize": 7, "maximize": 3, "restore": 4}[action])
         self._nap(0.25)
-        self._behind_again(front, window)
+        self._pressed_in(front, window)
         gone = action == "close" and not user32.IsWindow(window)
         left = "it was asked to close: it may ask something first" if action == "close" else "done"
         return "closed" if gone else left
@@ -1375,9 +1370,10 @@ class Windows:
     def open(
         self, program: str, arguments: str, folder: str
     ) -> tuple[str, tuple[int, int] | None, list[Target]]:
-        app, others = start_menu.found(program)
+        ids, others = self.menu.pop(program, None) or start_menu.found(program)
         # shortcut: whether arguments reach a program opened by its id is not measured
-        app = "" if arguments else app
+        app = ids[0] if ids and not arguments else ""
+        also = ", ".join(others[:8])
         front, before, running = user32.GetForegroundWindow(), {*_listed()}, _parents()
         since = time.monotonic()
         asked = ShellExecute(
@@ -1391,24 +1387,41 @@ class Windows:
         if not shell32.ShellExecuteExW(ctypes.byref(asked)):
             code = ctypes.get_last_error()
             why = start_menu.NOT_OPENED.get(code, f"Windows could not open it (code {code})")
-            raise base.not_opened(program, why, start_menu.WHERE, others)
-        process = None
-        if asked.hProcess:
-            # (a Store app is started by Windows, which does not say as which process)
-            process = None if "!" in app else _own(asked.hProcess, running)
-            kernel32.CloseHandle(asked.hProcess)
-        came: list[int] = []
+            raise ComputerError(
+                f"{program}: {why}" + ("; the Start menu has other names" if others else ""), also
+            )
+        process, came, had = None, [], []
         try:
-            while not came and time.monotonic() - since < COMES_WITHIN:
+            if asked.hProcess and "!" not in app:
+                # (a Store app is started by Windows, which does not say as which process: `_app`)
+                process = _own(asked.hProcess, running)
+            while not came and time.monotonic() - since < (COMES_AGAIN if had else COMES_WITHIN):
                 self._nap(0.2)
                 came = [one for one in _listed() if one not in before]
+                if not came and not had:
+                    had = [one for one in before if _is_its(one, app, asked.hProcess)]
             self._nap(0.4)
+            had = [one for one in _listed() if one in had][:1]  # (the one that is in front most)
+            came = came or had
         finally:  # (some programs come to the front all the same; the user may have gone elsewhere)
             untouched = self.hands.idle() > (time.monotonic() - since) * 1000
-            if untouched or user32.GetForegroundWindow() in came:
+            led = bool(came) and self.way == "front" and self._leads(came[0], front)
+            if not led and (untouched or user32.GetForegroundWindow() in came):
                 self._back(front)
-        said = base.asked_to_open("Windows", program, start_menu.WHERE, others)
-        return said, process, [self._target(one) for one in came if user32.IsWindow(one)]
+            if asked.hProcess:
+                kernel32.CloseHandle(asked.hProcess)
+        said = f"Windows was asked to open {program}"
+        if app and len(ids) > 1:
+            said += f" (the first of {len(ids)} entries of that name in the Start menu)"
+        said += f"\nThe Start menu also has: {also}" if others else ""
+        shown = [self._target(one) for one in came if user32.IsWindow(one)]
+        for one in shown:
+            one.before = one.window in before
+        return said, _began(app, process, shown, running), shown
+
+    def named(self, program: str) -> list[str]:
+        self.menu = {program: start_menu.found(program)}
+        return self.menu[program][0]
 
     # --- the bar and the light ---------------------------------------------------------------
 
@@ -1437,32 +1450,6 @@ class Windows:
     def release(self) -> None:
         with contextlib.suppress(ComputerError):
             self.hands.release()
-
-
-def _paint_window(dc: int, window: int, frame: Frame) -> None:
-    """The window's own picture of itself, covered or not."""
-    rect = w.RECT()
-    user32.GetWindowRect(window, ctypes.byref(rect))
-    width, height = rect.right - rect.left, rect.bottom - rect.top
-    if width <= 0 or height <= 0:
-        return
-    with _canvas(width, height) as (whole, _, _):
-        user32.PrintWindow(window, whole, 2)  # PW_RENDERFULLCONTENT: what the card draws too
-        gdi32.BitBlt(
-            *(dc, 0, 0, frame.width, frame.height),
-            *(whole, frame.left - rect.left, frame.top - rect.top, COPY),
-        )
-
-
-def _black(dc: int, area: tuple[int, ...], over: list[tuple[int, ...]]) -> None:
-    """An area painted black, but where a window in front of it (`over`) shows."""
-    left = gdi32.CreateRectRgn(*area)
-    for one in over:
-        cut = gdi32.CreateRectRgn(*one)
-        gdi32.CombineRgn(left, left, cut, 4)  # RGN_DIFF
-        gdi32.DeleteObject(cut)
-    gdi32.FillRgn(dc, left, gdi32.GetStockObject(4))  # BLACK_BRUSH
-    gdi32.DeleteObject(left)
 
 
 def _element_line(item: Any) -> str | None:

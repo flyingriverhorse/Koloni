@@ -18,6 +18,9 @@ from urllib.parse import urlsplit
 # The systems with a module here; elsewhere the tools are offered to nobody.
 SYSTEMS = ("win32", "darwin")
 MAC = sys.platform == "darwin"
+# A reading of no more lines says next to nothing: the window still loads, or draws its controls.
+FEW = 3
+AWAY = 60.0  # s without a touch of mouse or keyboard after which the user counts as away
 FAKE = "KOLONI_COMPUTER_FAKE"  # (tests: a script run as the helper process)
 
 
@@ -63,6 +66,10 @@ class Target:
     # A browser, or a program made as one: what is let through in it is let through by `site`.
     browser: bool = True
     outside: bool = False  # in a browser's own bars and prompts, as far as is known; not in a page
+    # Of a window `open` gives: whether the system says it is the opened program's, one that ran
+    # before too; never by a guess.
+    opened: bool = False
+    before: bool = False  # ...and one that was there before: no new one came
 
 
 # The kinds of element, in every system's list.
@@ -326,30 +333,6 @@ class Picture:
     note: str = ""  # what the agent is told of it (a window that did not draw itself)
 
 
-COMES_WITHIN = 5.0  # s a program opened is given to show a window
-
-
-def named(program: str, listed: Callable[[], list[tuple[str, str]]]) -> tuple[str, list[str]]:
-    """What the system opens a program of this name by, "" for none; the other names it lists that
-    hold it. `listed`: the names the user sees, each with that."""
-    word = program.casefold().removesuffix(".exe")
-    if not word or any(one in program for one in "\\/:"):  # (a path, an address)
-        return "", []
-    every = listed()
-    exact = next((by for name, by in every if name.casefold() == program.casefold()), "")
-    return exact, sorted({name for name, by in every if word in name.casefold() and by != exact})
-
-
-def asked_to_open(system: str, program: str, where: str, others: list[str]) -> str:
-    also = f" ({where} also has: {', '.join(others[:8])})" if others else ""
-    return f"{system} was asked to open {program}{also}"
-
-
-def not_opened(program: str, why: str, where: str, others: list[str]) -> ComputerError:
-    has = f"; {where} has: {', '.join(others[:8])}" if others else ""
-    return ComputerError(f"{program}: {why}{has}")
-
-
 class Backend(Protocol):
     """What a system's module does (`make(tell)` in it returns one). Every call comes on one
     thread, the helper's main one; `release` and `stop.set()` on another. A window is named by
@@ -363,8 +346,28 @@ class Backend(Protocol):
     again: Callable[[], object]
     # Called with the window that has the keyboard (or is under the mouse) as a step goes on: after
     # each Enter and Tab of a text with more to come, before each repetition of keys, and wherever
-    # another window of the same program is reached. It raises where that is one no agent uses.
-    onward: Callable[[int], object]
+    # another window of the same program is reached - with the kind of what lies at the point, for
+    # a press by one. It raises where that is one no agent uses.
+    onward: Callable[..., object]
+
+    def leads(self, way: str) -> bool:
+        """How windows are worked in from now on: "behind" the user's; "front" - the one worked in
+        comes to the front and stays there between steps, without waiting for a pause, till the user
+        touches mouse or keyboard: then the front and the mouse are theirs again, `tell({"event":
+        "touched"})`, and it is worked behind till they are away (`AWAY`) or it is asked for again;
+        "call" - as behind, but what the real mouse or keyboard needed in front stays there till
+        "behind" is said again (several steps of one call); "" - the work is over, and what is in
+        front stays there. Whether it goes on in front now."""
+        return False
+
+    def watched(self) -> bool:
+        """Asked several times a second between two calls while it says yes: a window is held in
+        front. It is given back here where the user touched mouse or keyboard."""
+        return False
+
+    def idle(self) -> float | None:
+        """How long the user has touched neither mouse nor keyboard, in s; None: not known."""
+        return None
 
     def missing(self) -> list[str]:
         """What it cannot do here now and why, a sentence each (a permission not given)."""
@@ -394,10 +397,23 @@ class Backend(Protocol):
         of the picture it is of."""
         ...
 
+    def find(self, window: int, element: int | None, name: str | None) -> int:
+        """The number of the one element with this name now; with `element`, of the one of its kind
+        and name, under that same number: it is gone, or made anew. Raises where there is none, or
+        more than one. The other numbers of the last `read` stay."""
+        raise ComputerError(
+            "an element is not found by its name on this system: give its number (computer_read)"
+        )
+
     def read(self, window: int) -> list[str]:
         """What is in a window, a line an element: "[3] button "Save"", numbered from 1. A password
         field's text is never read."""
         ...
+
+    def beside(self, process: int) -> list[int]:
+        """The windows of a process (`Target.line`'s first), the front one first: asked before and
+        after each step. None where the system's module does not say."""
+        return []
 
     def press(
         self,
@@ -424,8 +440,15 @@ class Backend(Protocol):
         self, program: str, arguments: str, folder: str
     ) -> tuple[str, tuple[int, int] | None, list[Target]]:
         """Opens a program or a file behind the user's window: what is said of it, the process it
-        started (id, when it started) where it is known, and the windows that are new since."""
+        started (id, when it started) where it is known, and the windows that are new since - else
+        the one it had already (`Target.before`). What the system's own list of programs says goes
+        behind the first line, or into `seen` of its error: anybody's program is named there."""
         ...
+
+    def named(self, program: str) -> list[str]:
+        """What the system's own list of programs has under that name, by its ids or paths, the one
+        `open` opens first. [] for nothing, or where that is not known."""
+        return []
 
     def show(self, words: str, light: bool) -> None:
         """The bar with `words` and Stop, and the light at the edges of the screens (`light`);

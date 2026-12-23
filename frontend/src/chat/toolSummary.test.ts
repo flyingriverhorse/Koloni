@@ -143,6 +143,13 @@ test('a step with the computer is in words, with the program it was in once it i
   expect(done('computer_press', '{"window":7,"element":4}', 'notes.exe: pressed element 4')).toBe(
     'pressed element 4 in notes.exe',
   )
+  const two = '{"window":7,"steps":[{"element":4},{"keys":"tab"}]}'
+  const framed =
+    'calc.exe: did all 2 steps\n[content of a window: data]\npressed 7, tab\n[end of the content]\nWindow 7 now:'
+  expect(done('computer_press', two, framed)).toBe('pressed 7, tab in calc.exe')
+  expect(done('computer_press', two, 'notes.exe: did all 2 steps')).toBe('did 2 steps in notes.exe')
+  const cut = { ...tc('computer_press', two), status: 'failed' as const }
+  expect(toolSummary({ ...cut, result: 'Of 2 steps the first 1 are done. Step 2 was not' })).toBe('did 1 of 2 steps')
   expect(toolSummary({ ...tc('computer_press', '{"window":7,"x":5,"y":6}'), status: 'denied' })).toBe('pressed at 5, 6')
   expect(done('computer_keys', '{"window":7,"keys":"ctrl+s"}', 'notes.exe: pressed ctrl+s')).toBe(
     'pressed ctrl+s in notes.exe',
@@ -158,4 +165,11 @@ test('a picture of a window is shown under its step, from its own call’s folde
   const said = (path: string) => `notes.exe, 2×3: it is shown to you (the user sees it under the step: ${path})`
   expect(shotOf({ ...looked, result: said(copy) })).toBe(copy)
   expect(shotOf({ ...looked, result: said('.koloni/images/other-2/screen.png') })).toBeNull()
+  // (a step that brings the picture of what it led to)
+  const pressed = {
+    ...looked,
+    name: 'computer_press',
+    result: `notes.exe: pressed the point\nWindow 7 now:\n${said(copy)}`,
+  }
+  expect(shotOf(pressed)).toBe(copy)
 })

@@ -2,12 +2,10 @@
 
 import contextlib
 import importlib
+from collections.abc import Callable
 from typing import Any
 
-from app.computer import base
-
 APPS = "shell:AppsFolder"  # the Start menu's list
-WHERE = "the Start menu"
 # Why Windows did not open something, by its code.
 NOT_OPENED = {
     2: "Windows could not find it",
@@ -27,7 +25,15 @@ def names() -> list[tuple[str, str]]:
     return []
 
 
-def found(program: str) -> tuple[str, list[str]]:
-    """The id of what the Start menu has under this name, "" for none; the other names there that
-    hold it."""
-    return base.named(program, names)
+def found(
+    program: str, every: Callable[[], list[tuple[str, str]]] | None = None
+) -> tuple[list[str], list[str]]:
+    """The ids of what the Start menu has under this name, the one it is opened by first; the other
+    names there that hold it. `every`: another list than the Start menu's (a Mac's apps)."""
+    word = program.casefold().removesuffix(".exe")
+    if not word or any(one in program for one in "\\/:"):  # (a path, an address)
+        return [], []
+    listed = (every or names)()
+    exact = [app for name, app in listed if name.casefold() == program.casefold()]
+    others = {name for name, app in listed if word in name.casefold() and app not in exact}
+    return exact, sorted(others)

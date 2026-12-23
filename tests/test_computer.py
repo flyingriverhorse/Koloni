@@ -136,7 +136,7 @@ def test_a_program_the_chat_opened_is_used_unasked_and_the_bar_says_which(
     assert prompts(held) == []
     assert computer.did("show")[0] == {
         "did": "show",
-        "words": "KOLONİ is using notes.exe",
+        "words": "KOLONİ is using notes.exe, behind you",
         "light": True,
     }
     assert computer.did("type")[0]["text"] == "tea"
@@ -1058,6 +1058,32 @@ class Machine:
         return base.Target(**{**self.one, "window": window})
 
 
+@pytest.mark.parametrize("free", [False, True])
+def test_a_press_by_a_point_never_reaches_a_prompt_of_the_browsers_unasked(free):
+    """Its bubble is a window of its own, with no address; so is a list that a page drops down."""
+    from app.computer.worker import Worker, _same
+
+    page = {"address": "https://shop.example/x", "browser": True}
+
+    def reached(kind, was=page, now=None, allowed=free):
+        worker = Worker(Machine(**(now or {"browser": True})), lambda _said: None)  # type: ignore[arg-type]
+        worker.port, worker.op, worker.args = 8790, "press", {"button": "left"}
+        worker.at = {"window": 1, "element": None, "x": 5, "y": 5}
+        worker.expected = {**_same(Machine(**was).target(1)), "free": allowed}
+        try:
+            worker.onward(2, kind)
+        except base.ComputerError as exc:
+            return str(exc)
+        return ""
+
+    assert "a prompt of the browser's covers that point" in reached("button")
+    assert reached("list item") == reached("") == ""
+    assert "not what it was" in reached("link", now={**page, "address": "https://b.example/"})
+    # (a dialog of any other program goes on, and so does all that is let through whole)
+    assert reached("button", {"browser": False}, {"browser": False}) == ""
+    assert reached("button", {"browser": True}, allowed=True) == ""
+
+
 def test_a_step_stops_where_the_browser_shows_another_site():
     here, there = {"address": "https://a.example/x"}, {"address": "https://b.example/x"}
     text = ("type", {"text": "a\tb"})
@@ -1128,6 +1154,8 @@ def test_keys_to_a_button_nobody_named_are_refused_only_where_they_would_press_i
         assert "on a button" in first and first.endswith('|the button "Delete all"') and later
     assert held("type", {"text": "word"}, {}, button) == ["", ""]
     assert all(held("type", {"text": "two words"}, {}, button))
+    # (in a program let through whole, a text goes on where it leads)
+    assert held("type", {"text": "a\tb c"}, {}, button, free=True)[1] == ""
     # (asked about by name, it is pressed as often as was asked)
     assert held("keys", {"keys": "enter"}, button, button) == ["", ""]
 
@@ -1368,7 +1396,7 @@ def test_stop_reaches_the_agent_that_used_the_computer_last_between_its_steps():
 def test_an_agent_that_outlives_its_answer_keeps_the_helper_but_not_the_computer():
     class Runner(ComputerMixin):
         def __init__(self):
-            self._desk = Desk(line=["lead", "sub"], users=["lead", "sub"])
+            self._desk = Desk(line=["lead", "sub"], users=["lead", "sub"], last="sub", front=True)
             self._desk.helper = "its helper"  # type: ignore[assignment]
             self.over: list = []
 
@@ -1377,6 +1405,7 @@ def test_an_agent_that_outlives_its_answer_keeps_the_helper_but_not_the_computer
 
     runner = Runner()
     runner._computer_over("sub", lives_on=True)  # type: ignore[misc]
+    assert not runner._desk.front  # (its next answer may find the user at the computer)
     runner._computer_over("lead")  # type: ignore[misc]
     assert runner._desk.line == [] and runner._desk.helper and runner.over == [None, None]
     runner._computer_over("somebody")  # type: ignore[misc]

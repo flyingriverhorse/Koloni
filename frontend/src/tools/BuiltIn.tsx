@@ -5,6 +5,7 @@ import { ROLE_TOOLS, groupsHere } from '../agents/roleTools'
 import { Cell } from '../shell/Cell'
 import { builtinRuns, runsCell } from './cells'
 import { ComputerAccess } from './ComputerAccess'
+import { ComputerWay } from './ComputerWay'
 
 /** Its name as a role's tile says it. */
 const tileOf = (name: string) => ROLE_TOOLS.find(tool => tool.name === name)?.label ?? name
@@ -138,6 +139,7 @@ export function BuiltIn({
               )
             })}
             {group === 'Computer' && <ComputerAccess />}
+            {group === 'Computer' && <ComputerWay />}
           </div>
         ))}
       </div>

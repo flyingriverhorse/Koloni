@@ -14,8 +14,10 @@ import os
 import queue
 import sys
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import asdict
+from typing import Any
 
 from app.computer import base
 
@@ -24,6 +26,12 @@ FRONT = (
     "What has the keyboard in a window behind the user's is known only once it is in front: bring "
     "it there first (computer_window), or write into a field by its number (computer_read)"
 )
+
+# What a step led to is shown once two looks this far apart are alike; where nothing has changed yet
+# it is given this long to. (s)
+LOOKS, QUIET = 0.1, 0.6
+WATCHES = 0.2  # s between two looks for the user's touch, while a window is held in front
+FINDS = 1.0  # s an element is given to come (a menu just opened)
 
 
 class Worker:
@@ -36,6 +44,8 @@ class Worker:
         self.op = ""
         self.args: dict = {}
         self.at: dict = {}
+        self.seen: dict[tuple[int | None, str], object] = {}  # what its agent last saw of a window
+        self.of, self.before = 0, set[int]()  # the last step's process and the windows it had
         backend.again, backend.onward = self.checked, self.onward
 
     def checked(self) -> base.Target | None:
@@ -60,12 +70,23 @@ class Worker:
             raise base.ComputerError(f"KOLONİ does not use this window: {why}")
         return one
 
-    def onward(self, window: int) -> None:
+    def onward(self, window: int, at: str = "") -> None:
         """A step goes on in `window`: the one it was let through for, or another of its program (a
         dialog it opened) - what is in it has moved with the keys, but no agent uses it still, and
-        no key presses a button nobody was asked about."""
+        no key presses a button nobody was asked about. `at`: the kind of what a press by a point
+        reaches there."""
         one = self._used(window)
         was = self.expected or {}
+        asked = not was.get("free") or was["site"]  # (else each step there is let through)
+        other = one.browser and window != self.at["window"] and not base.site(one)
+        if self.op == "press" and other and asked:
+            # (a list a page drops down is a window of its own as well, and goes on)
+            if at == "button":
+                raise base.ComputerError(
+                    "a prompt of the browser's covers that point: read it (computer_windows has "
+                    "its window) and press by an element's number"
+                )
+            return
         if self._elsewhere(base.site(one), was) or (
             window == self.at["window"]
             and any(
@@ -78,7 +99,7 @@ class Worker:
                 "stopped part of the way: the keyboard is in a password field now. Write into it "
                 "in a step of its own"
             )
-        if (one.kind, one.name) != (was.get("kind"), was.get("name")):
+        if not was.get("free") and (one.kind, one.name) != (was.get("kind"), was.get("name")):
             self._no_button(one.kind, one.name)
 
     @staticmethod
@@ -130,15 +151,28 @@ class Worker:
         """One call; what it gives back."""
         backend = self.backend
         if op == "show":
-            backend.show(args["words"], args["light"])
+            leads = backend.leads(args["way"])
+            words = args["words"] and f"{args['words']}, {'in front' if leads else 'behind you'}"
+            backend.show(words, args["light"])
+        elif op == "way":
+            backend.leads(args["way"])
         elif op == "forget":
             backend.forget()
+            self.seen.clear()
+        elif op == "came":
+            return self._came(args["window"])
         elif op == "windows":
-            return {"missing": backend.missing(), "windows": self._windows()}
+            listed = self._windows()
+            return {"missing": backend.missing(), "windows": listed, "idle": backend.idle()}
+        elif op == "named":
+            return {"ids": backend.named(args["program"])}
+        elif op == "find":
+            return {"element": self._found(**args)}
         elif op == "open":
             said, process, came = backend.open(args["program"], args["arguments"], args["folder"])
             listed = [{**asdict(one), "never": base.never(one, self.port)} for one in came]
-            return {"said": said, "process": process, "windows": listed}
+            about = {"said": said, "process": process, "windows": listed}
+            return {**about, "idle": backend.idle()}
         else:
             self.expected = args.pop("expect", None)
             self.op, self.args = op, args
@@ -147,8 +181,14 @@ class Worker:
             if op == "target":
                 assert one is not None
                 return {**asdict(one), "expect": _same(one)}
-            return self._acts(op, args)
+            return self._acts(op, args, one)
         return {}
+
+    def watched(self) -> bool:
+        try:
+            return self.backend.watched()
+        except Exception:  # (a window gone as it was given back: never the end of the helper)
+            return False
 
     def _windows(self) -> list[dict]:
         return [
@@ -156,19 +196,77 @@ class Worker:
             for one, where in self.backend.windows()
         ]
 
-    def _acts(self, op: str, args: dict) -> dict:
+    def _found(self, window: int, element: int | None, name: str | None) -> int:
+        until = time.monotonic() + FINDS
+        while True:
+            self._used(window)
+            try:
+                return self.backend.find(window, element, name)
+            except base.Stopped:
+                raise
+            except base.ComputerError:
+                if time.monotonic() > until:
+                    raise
+            if self.backend.stop.wait(LOOKS):
+                raise base.Stopped("stopped")
+
+    def _came(self, window: int) -> dict:
+        """The windows of the last step's program that were not there before it - where the one it
+        was done in is gone (`gone`), else all that program has."""
+        now = self.backend.beside(self.of) if self.of else []
+        gone = window in self.before and window not in now
+        new = [one for one in now if one not in self.before] or (now if gone else [])
+        listed = [
+            {**asdict(one), "never": base.never(one, self.port)}
+            for one in (self.backend.target(each) for each in new)
+        ]
+        return {"gone": gone, "windows": listed}
+
+    def _settled(self, op: str, window: int | None, take: Callable[[], Any], most: float) -> Any:
+        """What a window shows (`take`) after a step, once it stopped changing: two looks alike, and
+        other than what its agent last saw. `most` s at the longest: a clock in it never stops."""
+        since, before, now = time.monotonic(), None, take()
+        last = self.seen.get((window, op))
+        while (took := time.monotonic() - since) < most:
+            loading = last is None and op == "read" and len(now) <= base.FEW
+            if now == before and not loading and (now != last or took >= QUIET):
+                break
+            if self.backend.stop.wait(LOOKS):
+                raise base.Stopped("stopped")
+            self.checked()
+            before, now = now, take()
+        return now
+
+    def _acts(self, op: str, args: dict, one: base.Target | None) -> dict:
+        window, most = args["window"], args.pop("settle", 0)
         if op == "look":
-            shown = self.backend.look(
-                args["window"], args.get("part"), lambda one: bool(base.never(one, self.port))
+            part = args.get("part")
+            shown = self._settled(
+                op,
+                window,
+                lambda: self.backend.look(
+                    window, part, lambda one: bool(base.never(one, self.port))
+                ),
+                most,
             )
+            if part is None:
+                self.seen[window, op] = shown
             png = base64.b64encode(shown.png).decode()
             about = {"width": shown.width, "height": shown.height, "note": shown.note}
             return {"png": png, **about}
         if op == "read":
-            return {"lines": self.backend.read(args["window"])}
+            lines = self._settled(op, window, lambda: self.backend.read(window), most)
+            same, self.seen[window, op] = self.seen.get((window, op)) == lines, lines
+            return {"lines": lines, "same": same}
         if op not in ("press", "type", "keys", "scroll", "window"):
             raise base.ComputerError(f"no such step: {op}")
-        return {"said": getattr(self.backend, op)(**args)}
+        if op == "window" and args["action"] == "behind":  # (`leads`, just before, has done it)
+            return {"said": "you work behind the user's windows", "idle": self.backend.idle()}
+        # (`later`, of one call: a window that comes late after a step is seen at one of the next)
+        if not args.pop("later", False):
+            self.of = one.line[0][0] if one is not None and one.line else 0
+            self.before = {*self.backend.beside(self.of)} if self.of else set()
+        return {"said": getattr(self.backend, op)(**args), "idle": self.backend.idle()}
 
     def answer(self, asked: dict) -> dict:
         """The line a call is answered with: whatever fails is said, never the end of the helper."""
@@ -227,7 +325,11 @@ def serve(make: Callable[[Callable[[dict], None]], base.Backend]) -> None:
 
     threading.Thread(target=hear, daemon=True).start()
     while True:
-        tell(worker.answer(calls.get()))
+        try:
+            asked = calls.get(timeout=WATCHES if worker.watched() else None)
+        except queue.Empty:
+            continue
+        tell(worker.answer(asked))
 
 
 def main() -> None:
