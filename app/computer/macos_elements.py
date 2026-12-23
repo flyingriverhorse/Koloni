@@ -1,5 +1,6 @@
 """What is in a window on a Mac: a program's elements, as macOS' Accessibility says them."""
 
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
@@ -57,6 +58,8 @@ WHOLE = frozenset(
 # picture.
 PRESSED = frozenset(("button", "link", "menu item", "tab", "check box", "radio button"))
 ON_IT = frozenset(("text", "image", "group", "item"))
+# A window's own buttons: `computer_window` does what they do, and they are there before anything.
+FRAME = frozenset(("AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton"))
 # (a long list says which of its rows show)
 LISTS = {"AXTable": "AXVisibleRows", "AXOutline": "AXVisibleRows", "AXList": "AXVisibleChildren"}
 SECURE = "AXSecureTextField"
@@ -85,6 +88,7 @@ class Element:
     name: str
     password: bool
     value: Any = None
+    said: bool = False  # words that the row they stand in says already
 
 
 class Reader:
@@ -123,15 +127,20 @@ class Reader:
 
     def all(self, window: Any, place: Rect) -> Iterator[tuple[Any, Element | None]]:
         """What shows in a window, from its top; None for a thing in it that does not."""
-        waiting = list(reversed(self.parts(window)))
+        waiting = [(part, "") for part in reversed(self.parts(window))]
         while waiting:
-            item = waiting.pop()
+            item, row = waiting.pop()
             at = self.mac.place(item)
             out = at is not None and at[2] > 0 and at[3] > 0 and not meet(at, place)
             about = None if out else self.about(item)
+            if about is not None and about.kind == "button":
+                about = None if self.mac.get(item, "AXSubrole") in FRAME else about
+            if about is not None and about.kind == "text" and about.name:
+                about.said = _says(row, about.name) and "AXPress" not in self.mac.actions(item)
             yield item, about
             if about is not None and not (about.name and about.kind in WHOLE):
-                waiting += reversed(self.parts(item))
+                row = about.name if about.kind == "row" else row
+                waiting += [(part, row) for part in reversed(self.parts(item))]
 
     def menus(self, app: Any) -> Iterator[tuple[Any, Element]]:
         """What the program's menus hold, one deep: a press on one opens nothing on the screen. The
@@ -161,28 +170,51 @@ class Reader:
         return None
 
     def whole(self, item: Any) -> Any:
-        """The button, link, menu item, tab or box that a thing at a point is, or is on; None for
-        none."""
-        for _ in range(6):
+        """The button, link, menu item, tab or box that a thing at a point is, or is on - or the row
+        of a list, but for a thing in it that is pressed by itself; None for none."""
+        own = False
+        for _ in range(8):
             about = self.about(item) if item is not None else None
             if about is None or about.kind in PRESSED:
                 return item if about is not None else None
+            if about.kind == "row":
+                return None if own or self._list(item) is None else item
             if about.kind not in ON_IT:
                 return None
+            own = own or "AXPress" in self.mac.actions(item)
             item = self.mac.get(item, "AXParent")
+        return None
+
+    def _list(self, row: Any) -> Any:
+        """The list a row is chosen in through its program; None where it lets nobody (a web page's
+        table)."""
+        for _ in range(3):
+            row = self.mac.get(row, "AXParent")
+            if row is None or self.mac.can_put(row, "AXSelectedRows"):
+                return row
         return None
 
     def reached(self, item: Any) -> tuple[Any, Element | None]:
         """What a press at a point reaches, by what lies there: of a button's own words the button;
         else that, by the nearest name around it."""
         if (whole := self.whole(item)) is not None:
-            return whole, self.about(whole)
+            about = self.about(whole)
+            if about is not None and about.kind == "row" and not about.name:
+                about.name = getattr(self.named(item), "name", "")  # (macOS names few rows)
+            return whole, about
         return item, None if item is None else self.named(item)
 
-    def pressed(self, item: Any) -> bool:
+    def pressed(self, item: Any, click: bool = False) -> bool:
         """An element pressed through its own program, the mouse left alone; False for one that
-        offers no such way."""
-        if "AXPress" in self.mac.actions(item):
+        offers no such way. `click`: as a click there does - a row is chosen, not opened. A row
+        chosen already is left to the mouse: choosing it does nothing."""
+        presses = "AXPress" in self.mac.actions(item)
+        row = self.mac.get(item, "AXRole") == "AXRow" and (click or not presses)
+        if row and (of := self._list(item)) is not None:
+            # (it alone: AXSelected of its own may add it to those chosen)
+            chosen = self.mac.get(item, "AXSelected")
+            return not chosen and self.mac.put(of, "AXSelectedRows", [item])
+        if presses:
             # (one that opens a dialog may answer only once that closes: it is not waited for)
             if (failed := self.mac.do(item, "AXPress")) in (0, WAITS):
                 return True
@@ -211,6 +243,11 @@ class Reader:
         if not (self.mac.can_put(item, "AXValue") and self.mac.put(item, "AXValue", text)):
             return False
         return secure or self.mac.get(item, "AXValue") == text
+
+
+def _says(words: str, name: str) -> bool:
+    """Whether they are among a row's words, whole (the "9" of a "9:12" is another)."""
+    return bool(words and re.search(rf"(?<!\S){re.escape(name)}(?=[,.;…]*(?:\s|$))", words))
 
 
 def element_line(one: Element, enabled: bool, chosen: bool) -> str | None:

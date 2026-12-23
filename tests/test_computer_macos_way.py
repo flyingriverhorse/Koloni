@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from app.computer import base, macos, macos_hands
+from app.computer import base, macos, macos_hands, worker
 from app.computer.macos_calls import Window
 from app.computer.worker import Worker
 from tests.test_computer_macos import (
@@ -120,27 +120,40 @@ def test_a_click_into_the_window_held_in_front_makes_it_the_users(mac, clicked, 
     assert mac.in_front == front and events == [{"event": "touched"}]
 
 
-def test_a_touch_in_the_middle_of_a_text_stops_it(mac, monkeypatch):
-    monkeypatch.setattr(macos_hands, "SLACK", 0.0)
-    one, events = told(mac)
-    one.leads("front")
-    typed, letter = [], one.hands.letter
+# (held in front, for one step alone, for the steps of a call, in front already)
+PATHS = [("front", BROWSER), ("behind", BROWSER), ("call", BROWSER), ("behind", NOTES)]
 
-    def write(what):
-        letter(what)
-        typed.append(what)
-        if what == "b":
+
+@pytest.mark.parametrize(("way", "front"), PATHS)
+@pytest.mark.parametrize("does", ["type", "keys", "drag"])
+def test_a_touch_in_the_middle_stops_it_on_every_path(mac, monkeypatch, does, way, front):
+    one, events = looked(mac), []
+    one.tell = events.append
+    mac.in_front = front
+    one.leads(way)
+    name = {"type": "letter", "keys": "combination", "drag": "move"}[does]
+    done, real = [], getattr(one.hands, name)
+
+    def second(*args, **more):
+        real(*args, **more)
+        done.append(args)
+        if len(done) == 2:
             time.sleep(0.03)
             touch(mac)
 
-    monkeypatch.setattr(one.hands, "letter", write)
+    monkeypatch.setattr(one.hands, name, second)
     with pytest.raises(base.ComputerError, match="took the mouse and keyboard back"):
-        one.type(1, None, "abcd")
-    assert typed == ["a", "b"] and mac.in_front == BROWSER and events == [{"event": "touched"}]
+        {
+            "type": lambda: one.type(1, None, "abcd"),
+            "keys": lambda: one.keys(1, "down", 4),
+            "drag": lambda: one.press(1, None, 5, 5, "left", False, [200, 200]),
+        }[does]()
+    assert len(done) == 2 and mac.in_front == front and one.held is None
+    assert events == ([{"event": "touched"}] if way == "front" else [])
+    assert not mac.did("warp")  # (the mouse is in the user's hand)
 
 
 def test_a_drag_stops_where_the_user_takes_the_mouse(mac, monkeypatch):
-    monkeypatch.setattr(macos_hands, "SLACK", 0.0)
     one = looked(mac)
     mac.in_front = BROWSER
     one.leads("front")
@@ -233,9 +246,49 @@ def test_a_program_that_comes_to_the_front_a_moment_late_goes_behind_again(mac):
     one.read(1)
     assert mac.in_front == BROWSER
     time.sleep(0.05)
-    mac.in_front, mac.since = NOTES, 0.0  # (the user went there)
+    mac.in_front, mac.since = NOTES, 0.0  # (a key, typed on in their own window)
+    assert one.watched() and mac.in_front == BROWSER
+    one.late = (*one.late[:2], one.late[2] - macos.LATE, one.late[3])
+    mac.in_front = NOTES
+    assert not one.watched() and mac.in_front == NOTES
+
+
+def pressed_behind(mac):
+    """A button of Notes pressed through its program, the user in the browser."""
+    mac.ax(NOTES).holds(Item("AXButton", AXTitle="Save", actions=["AXPress"]))
+    one, _events = told(mac)
     one.read(1)
-    assert mac.in_front == NOTES
+    one.press(1, 1, None, None, "left", False, None)
+    assert one.watched()
+    time.sleep(0.03)
+    return one
+
+
+@pytest.mark.parametrize(("at", "stays"), [(TERMINAL, True), (NOTES, True), (BROWSER, False)])
+def test_a_click_outside_the_users_own_program_is_their_going_there(mac, at, stays):
+    one = pressed_behind(mac)
+    touch(mac, clicked=True)
+    mac.under = Item("AXGroup", AXWindow=mac.ax(at))
+    mac.under.pid = at
+    assert one.watched() is not stays
+    mac.in_front = NOTES  # (a moment after the click)
+    one.watched()
+    assert mac.in_front == (NOTES if stays else BROWSER)
+
+
+def test_a_switch_by_the_keys_stays_though_macos_goes_there_after_a_look(mac):
+    one = pressed_behind(mac)
+    mac.since = mac.modifier = 0.0  # (Cmd let go of)
+    assert one.watched()  # (their program is in front still)
+    mac.in_front = NOTES
+    assert not one.watched() and mac.in_front == NOTES
+
+
+def test_kolonis_own_modifier_key_is_no_switch_of_the_users(mac):
+    one = pressed_behind(mac)
+    one.hands.combination(["meta"], 1)
+    mac.in_front = NOTES
+    assert one.watched() and mac.in_front == BROWSER
 
 
 def test_a_press_through_its_program_keeps_a_window_held_in_front_there(mac):
@@ -250,15 +303,103 @@ def test_a_press_through_its_program_keeps_a_window_held_in_front_there(mac):
 # --- whose an input was ----------------------------------------------------------------------
 
 
-def test_kolonis_own_input_and_click_are_not_the_users():
-    mac = FakeMac()
+def test_kolonis_own_input_and_click_are_not_the_users(mac):
     hands = on(mac).hands
     began = time.monotonic()
-    with hands.button("left", (1.0, 1.0)):
-        mac.since = mac.click = 0.0
+    for _ in range(3):
+        with hands.button("left", (1.0, 1.0)):
+            pass
+        hands.letter("a")
     assert hands.idle() > 50 and not hands.clicked(began)
     time.sleep(macos_hands.SLACK + 0.02)
-    assert hands.idle() < 1 and hands.clicked(began)
+    mac.since = mac.click = 0.0
+    time.sleep(macos_hands.SLACK + 0.02)
+    hands.letter("b")  # (KOLONİ's own after it does not hide it)
+    assert hands.idle() < 5 and hands.clicked(began)
+
+
+def test_a_mac_that_does_not_count_kolonis_input_is_waited_for_three_times_alone(monkeypatch):
+    mac = FakeMac()
+    mac.counts = False
+    monkeypatch.setattr(macos_hands, "STAMP_WITHIN", 0.02)
+    hands = on(mac).hands
+    for _ in range(4):
+        hands.letter("a")
+    assert hands._misses == macos_hands.MISSES and hands.idle() > 50
+    mac.since = 0.0
+    assert hands.idle() < 5
+
+
+# --- the rows of a list ----------------------------------------------------------------------
+
+
+def a_list(mac, *cell, settable=("AXSelectedRows",), row=(), **said):
+    """A list in Notes as Apple's tables are: a row, a cell in it, and what that holds."""
+    first = Item("AXRow", actions=row, **said).holds(Item("AXCell").holds(*cell))
+    table = Item("AXTable", settable=settable).holds(first)
+    mac.ax(NOTES).holds(table)
+    table.said["AXParent"] = mac.ax(NOTES)
+    for it in (*cell, first, table):
+        it.pid = NOTES
+        it.said["AXWindow"] = mac.ax(NOTES)
+    one = looked(mac)
+    mac.under, mac.in_front = cell[0], BROWSER
+    return one, table, first
+
+
+def test_a_point_on_a_row_chooses_the_row_through_its_program(mac):
+    one, table, row = a_list(mac, Item("AXStaticText", AXValue="Anna"), row=["AXPress"])
+    seen = one.target(1, x=5, y=5)
+    assert (seen.kind, seen.name) == ("row", "Anna")  # (what the judge is told)
+    assert "what is at the point" in one.press(1, None, 5, 5, "left", False, None)
+    assert table.said["AXSelectedRows"] == [row] and row.done == [] and not mac.did("mouse")
+    assert mac.in_front == BROWSER
+
+
+def test_a_rows_words_by_their_number_choose_the_row(mac):
+    one, table, row = a_list(mac, Item("AXStaticText", AXValue="Anna"))
+    assert one.read(1) == ['[1] text "Anna"']
+    assert "element 1" in one.press(1, 1, None, None, "left", False, None)
+    assert table.said["AXSelectedRows"] == [row] and not mac.did("mouse")
+
+
+@pytest.mark.parametrize(
+    ("part", "more"),
+    [
+        (Item("AXStaticText", AXValue="Anna"), {"AXSelected": True}),  # (chosen already)
+        (Item("AXStaticText", AXValue="Anna"), {"settable": ()}),  # (a web page's table)
+        (Item("AXImage", actions=["AXPress"], AXDescription="a flag"), {}),
+        (Item("AXTextField", AXValue="Anna"), {}),
+    ],
+)
+def test_what_is_no_plain_part_of_a_row_is_clicked(mac, part, more):
+    one, table, _row = a_list(mac, part, **more)
+    assert "clicked the point" in one.press(1, None, 5, 5, "left", False, None)
+    assert "AXSelectedRows" not in table.said and mac.did("mouse")
+
+
+def test_a_button_in_a_row_is_pressed_not_the_row(mac):
+    button = Item("AXButton", AXTitle="Delete", actions=["AXPress"])
+    one, table, _row = a_list(mac, button)
+    one.press(1, None, 5, 5, "left", False, None)
+    assert button.done == ["AXPress"] and "AXSelectedRows" not in table.said
+
+
+def test_a_reading_leaves_out_what_a_row_says_already_and_the_windows_own_buttons(mac):
+    words = [Item("AXStaticText", AXValue=one) for one in ("Anna", "9", "new")]
+    one, _table, _row = a_list(mac, *words, AXDescription="Anna, 9:12, unread")
+    close = Item("AXButton", AXSubrole="AXCloseButton")
+    mac.ax(NOTES).said["AXChildren"].insert(0, close)
+    lines = one.read(1)
+    assert lines == ['[1] row "Anna, 9:12, unread"', '[2] text "9"', '[3] text "new"']
+    assert one._item(1, one.find(1, None, "Anna"))[0] is words[0]
+
+
+def test_a_program_that_starts_has_nothing_to_use_while_only_its_menus_are_there(monkeypatch):
+    menus = ['[1] text "Loading"', '[2] menu item "File › Save"']
+    monkeypatch.setattr(base, "MAC", True)
+    assert worker._still_empty(menus)
+    assert not worker._still_empty([*menus, '[3] text field "Body"'])
 
 
 # --- a point, a name, the windows beside -----------------------------------------------------
@@ -309,13 +450,13 @@ def test_a_browsers_own_prompt_over_the_point_is_not_pressed_unasked(role, refus
     mac.listed[2] = Window(3, BROWSER, "a page", 0, True, page.place)
     prompt = mac.also(9, BROWSER, "", (0.0, 40.0, 300.0, 200.0))
     one = on(mac)
-    worker = Worker(one, lambda _event: None)
+    asks = Worker(one, lambda _event: None)
     mac.under = Item(role, AXTitle="Allow", AXWindow=prompt)
     mac.under.pid = BROWSER
     one.look(3, None, lambda _one: False)
 
     def asked(op, **args):
-        return worker.answer({"id": 1, "op": op, "args": args, "port": 8790})
+        return asks.answer({"id": 1, "op": op, "args": args, "port": 8790})
 
     at = {"window": 3, "element": None, "x": 5, "y": 5}
     expect = asked("target", **at)["ok"]["expect"]

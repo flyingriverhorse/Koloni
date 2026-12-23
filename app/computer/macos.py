@@ -37,7 +37,6 @@ from app.computer.macos_hands import CODES, WHEEL_LINES, Hands
 MOST_EDGE = 1400  # a picture's longer side
 MOST_ELEMENTS = 350
 MOST_ASKED = 3000  # elements looked at for them
-MOST_TYPED = 400  # characters typed one by one while the user waits for their keyboard
 # s after each letter. shortcut: what Windows 11's Notepad needs, not measured on a Mac; change it
 # by what a Mac's editors show.
 PACE = 0.015
@@ -45,6 +44,7 @@ PAUSE = 2.0  # s the user has touched nothing
 PAUSE_MOST = 300.0  # s waited for it
 COMES_WITHIN = 5.0  # s a program opened is given to show a window
 COMES_AGAIN = 1.5  # ...where it has one already (as on Windows; not measured)
+SWITCHES = 1.0  # s back a modifier key counts as a switch to the program that is in front now
 LATE = 3.0  # s in which a program pressed through may still come to the front by itself
 ACCESS_KEPT = 3  # s an answer of macOS' about the permissions is good for (`lacking`)
 
@@ -230,7 +230,7 @@ Front = tuple[int, Any]  # the program in front, and the window of it that has t
 
 @dataclass
 class Held:
-    """A window kept in front between steps, and what to give back."""
+    """A window kept in front, for a step or between them, and what to give back."""
 
     window: Window
     front: Front
@@ -257,8 +257,9 @@ class MacOS(base.Backend):
         self.way = "behind"
         self.held: Held | None = None
         self.took = False  # the user took the front back: it is theirs till they are away
-        # What a press may still bring to the front: the user's, the program pressed in, when.
-        self.late: tuple[Front, int, float] | None = None
+        # What a press may still bring to the front: the user's, the program pressed in, when that
+        # was, when it was last looked for.
+        self.late: tuple[Front, int, float, float] | None = None
         self.last: Any = None  # the element last pressed through its program
         self.light = Light(self._stopped, self._unshown)
         known = mac.processes()
@@ -588,7 +589,7 @@ class MacOS(base.Backend):
             asked += 1
             if asked > MOST_ASKED:
                 break
-            if about is None:
+            if about is None or about.said:
                 continue
             menu = about.kind == "menu item"
             line = element_line(
@@ -636,6 +637,7 @@ class MacOS(base.Backend):
         ]
         if was is None:  # (a button's own words are a text of the same name)
             found = [one for one in found if one[1].kind not in LAYOUT] or found
+            found = [one for one in found if not one[1].said] or found  # (nor its row's)
         if len(found) != 1:
             raise ComputerError(
                 f"{len(found) or 'no'} elements there have that name: call computer_read, and give "
@@ -694,15 +696,18 @@ class MacOS(base.Backend):
             return
         self._pause()
         mouse, front = self.mac.cursor(), self._fronted()
+        self.held = Held(one, front, mouse, time.monotonic())  # (a touch takes it back at once)
         try:
             self._to_front(one)
             self.again()
             yield
         finally:
             self.hands.release()
-            self._back(front)
-            if self.hands.idle() > 0.5:  # (else the user has the mouse already)
-                self.mac.warp(*mouse)
+            if not self._touched() and self.held is not None:
+                self.held = None
+                self._back(front)
+                if self.hands.idle() > 0.5:  # (else the user has the mouse already)
+                    self.mac.warp(*mouse)
 
     def leads(self, way: str) -> bool:
         if way == "behind":
@@ -768,7 +773,8 @@ class MacOS(base.Backend):
                 self.mac.warp(*held.mouse)
 
     def watched(self) -> bool:
-        return not self._touched() and self.held is not None
+        self._late_back()
+        return (not self._touched() and self.held is not None) or self.late is not None
 
     def idle(self) -> float:
         return self.hands.idle()
@@ -778,14 +784,22 @@ class MacOS(base.Backend):
         again - also where it comes a moment later (`_late_back`)."""
         if self.held is None:
             self._behind_again(front, worked)
-            self.late = (front, worked, time.monotonic())
+            self.late = (front, worked, time.monotonic(), time.monotonic())
 
     def _late_back(self) -> None:
         if self.late is None:
             return
-        front, worked, since = self.late
-        gone = time.monotonic() - since
-        if gone > LATE or self.hands.idle() < gone:  # (the user may have gone there)
+        front, worked, since, looked = self.late
+        now = time.monotonic()
+        self.late = (front, worked, since, now)
+        # (they click in it or on the Dock, or switch by the keys: it is their choice. What they
+        # type or click in their own program is not.)
+        went = self.hands.clicked(looked) and front[0] not in self._under(*self.mac.cursor())[0]
+        # (macOS goes there only as the key is up already: looked for a moment back)
+        went = went or (
+            self.mac.front() == worked and self.hands.switched(max(since, now - SWITCHES))
+        )
+        if went or now - since > LATE:
             self.late = None
         else:
             self._behind_again(front, worked)
@@ -890,25 +904,27 @@ class MacOS(base.Backend):
     def _reaches(self, one: Window, x: float, y: float) -> list[int] | None:
         """What a press at the point reaches: [] for that window, others of its program for those,
         None for another program."""
+        over, window, top = self._under(x, y)
+        if one.pid not in over:
+            return None
+        if top is not None:
+            return [] if top.id == one.id else [top.id]
+        return self._others(one, window) if window is not None else []
+
+    def _under(self, x: float, y: float) -> tuple[set[int], Any, Window | None]:
+        """The programs a point of the screen is of, and its window there as Accessibility has it;
+        else, where macOS names nothing, the one on top."""
         item = self.mac.at(self.mac.all, x, y)
         over = {self.mac.pid(item)} if item is not None else set()
         # (a page's part is of the browser's helper process; its window is of the browser)
         window = self.mac.get(item, "AXWindow") if item is not None else None
         if window is not None:
             over.add(self.mac.pid(window))
-        others = self._others(one, window) if window is not None and one.pid in over else []
-        if not over - {0, self.light.pid}:  # (clicks go through the light)
-            top = next(
-                (
-                    w
-                    for w in self.mac.windows()
-                    if w.pid != self.light.pid and _holds(w.place, x, y)
-                ),
-                None,
-            )
-            over = {top.pid} if top else set()
-            others = [top.id] if top and top.id != one.id else []
-        return others if one.pid in over else None
+        if over - {0, self.light.pid}:  # (clicks go through the light)
+            return over, window, None
+        shown = (one for one in self.mac.windows() if one.pid != self.light.pid)
+        top = next((one for one in shown if _holds(one.place, x, y)), None)
+        return ({top.pid} if top else set()), None, top
 
     @contextlib.contextmanager
     def _clear(self, *points: tuple[float, float]) -> Generator[None]:
@@ -956,6 +972,10 @@ class MacOS(base.Backend):
                 item = None if item == self.last else item
             if item is not None and self._pressed(one, item, point is not None):
                 return f"pressed {what}, the user's mouse left alone"
+            # (the words of a row, by their number: the row)
+            up = self.reader.whole(item) if point is None else None
+            if up not in (None, item, self.last) and self._pressed(one, up, True):
+                return f"pressed {what}, the user's mouse left alone"
         at = point or self._middle(window, element or 0)
         end = self._frame(window).point(*to) if to else None
         with self._borrowed(one), self._clear(at, *([end] if end else [])):
@@ -975,20 +995,20 @@ class MacOS(base.Backend):
         what = f"element {element}" if element is not None else "the point"
         return f"{'double ' if double else ''}clicked {what} with the {button} button"
 
-    def _pressed(self, one: Window, item: Any, by_mouse: bool) -> bool:
-        """An element pressed through its program; False where it offers no way. `by_mouse`: one
-        that fails so may still be pressed with the mouse."""
+    def _pressed(self, one: Window, item: Any, click: bool) -> bool:
+        """An element pressed through its program; False where it offers no way. `click`: as a click
+        there does, and one that fails so may still be pressed with the mouse."""
         if self.way == "front":
             self._leads(one)
         front, menu = self._fronted(), self.mac.get(item, "AXRole") == "AXMenuItem"
         try:
             with self._made_main(one) if menu else contextlib.nullcontext():
-                pressed = self.reader.pressed(item)
+                pressed = self.reader.pressed(item, click)
                 self._nap(0.15 if pressed else 0)
         except Stopped:
             raise
         except ComputerError:
-            if by_mouse:
+            if click:
                 return False
             raise
         if pressed:
@@ -1046,10 +1066,10 @@ class MacOS(base.Backend):
             if self.reader.written(item, text, self._about(window, element).password):
                 self._pressed_in(front, one.pid)
                 return f"{said} into element {element}, the user's keyboard left alone"
-        if len(text) > MOST_TYPED:
+        if len(text) > base.MOST_TYPED:
             raise ComputerError(
-                f"over {MOST_TYPED} characters are not typed one by one while the user waits for "
-                "their keyboard: write into a field by its number, or into a file it opens"
+                f"over {base.MOST_TYPED} characters are not typed one by one while the user waits "
+                "for their keyboard: write into a field by its number, or into a file it opens"
             )
         with self._borrowed(one):
             if element is not None:
@@ -1108,7 +1128,7 @@ class MacOS(base.Backend):
         if action == "front":
             self._pause()
             self._touched()  # (one held till now is given back first)
-            self.took = False
+            self.took, self.late = False, None
             # (else shown to the user, once: the work goes on behind)
             if self.way != "front" or not self._leads(one):
                 self._to_front(one)
@@ -1202,9 +1222,8 @@ class MacOS(base.Backend):
         finally:  # (some programs come to the front all the same; the user may have gone elsewhere)
             untouched = self.hands.idle() > time.monotonic() - since
             led = bool(came) and self.way == "front" and self._leads(came[0], front)
-            its = self.mac.front() in {one.pid for one in came}
-            if not led and self._uses() and (untouched or its):
-                self._back(front)
+            if not led and self._uses():
+                self._came_behind(front, came, untouched)
         # (one that was open already is the user's; so is one macOS does not name)
         known = self.mac.processes()
         new = known.get(pid) if pid not in running else None
@@ -1223,6 +1242,12 @@ class MacOS(base.Backend):
             one.opened = asked and pid in (each for each, _started in line)
             one.before = one.window in there
         return said, (pid, new.started) if new else None, opened
+
+    def _came_behind(self, front: Front, came: list[Window], untouched: bool) -> None:
+        if untouched or self.mac.front() in {one.pid for one in came}:
+            self._back(front)
+        if came:
+            self._pressed_in(front, came[0].pid)
 
     def _waited(
         self,

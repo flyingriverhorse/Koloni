@@ -776,8 +776,15 @@ On a Mac, beside these:
 - A program opened with `open` in a command is started by macOS, not by the command: it counts as yours, and the judge is
   asked. One opened with **Open a program** counts as the chat's, unless it was open already.
 - How your touch takes the front back was tried on stand-ins for macOS' calls alone. macOS says when the mouse or
-  keyboard was last used, not by whom: a touch of yours within a twentieth of a second of KOLONİ's own input counts as
-  KOLONİ's. So one while it types a text or drags is seen only if you go on after it.
+  keyboard was last used, not by whom: KOLONİ waits till its own input shows there, and takes every other for yours. One
+  of yours in the few thousandths of a second around its own is not told from it, but the next one is. Whether macOS
+  counts KOLONİ's own input, and how soon, was not measured: if later than a quarter of a second, a text or a drag would
+  stop though you touched nothing.
+- For the three seconds in which a program may come to the front after a press, a Cmd, Shift, Option or Ctrl key of yours
+  in the second before it comes counts as your switching to it: also a Shift for a capital letter. Your window is not
+  put back then.
+- A row of a list is chosen through the program where the list lets itself be told so. A page's table, and a file's name
+  in a row that can be edited there, are clicked with the real mouse.
 - A dialog that hangs on its window (a sheet) is a window of its own in a picture, but macOS reads it with the window it
   hangs on: a step that opened one names both, and says of the dialog alone that it cannot be read.
 - Which program a file or an address was opened in is macOS' own word. Where it gives none, or chose one
