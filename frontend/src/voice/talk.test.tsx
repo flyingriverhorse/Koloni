@@ -6,7 +6,7 @@ import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, assistantMessage, convState, question, run, userMessage } from '../test-fixtures'
 import { reader, useVoice } from './voice'
-import { gone, mic, modelsOf, playing, saying, server, settle, speak, standIn } from './voiceStandIn'
+import { gone, mic, modelsOf, playing, readToTheEnd, saying, server, settle, speak, standIn } from './voiceStandIn'
 
 beforeEach(() => {
   localStorage.clear()
@@ -267,6 +267,24 @@ test('without both models Talk opens their window and no microphone', async () =
   await talk()
   expect(screen.getByRole('dialog', { name: 'Talk with KOLONİ' })).toBeInTheDocument()
   expect(mic.opened).toEqual([])
+})
+
+test('a tab that reads aloud says so to the others till its sound ends; one that said so long ago is not believed', async () => {
+  await talk()
+  show(working())
+  show(working('completed', 'It passed.'))
+  await settle()
+  expect(parseInt(localStorage.getItem('koloni-reads')!)).toBeGreaterThan(Date.now())
+  await readToTheEnd()
+  expect(localStorage.getItem('koloni-reads')).toBeNull()
+
+  const readsNow = async (until: number) => {
+    localStorage.setItem('koloni-reads', `${until} another tab`)
+    await speak()
+    return server.requests.at(-1)!.path.includes('reading=true')
+  }
+  expect(await readsNow(Date.now() + 60_000)).toBe(true)
+  expect(await readsNow(Date.now() - 1)).toBe(false)
 })
 
 test('each piece of sound says whether KOLONİ read aloud as it was taken, however late it goes', async () => {

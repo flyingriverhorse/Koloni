@@ -11,6 +11,30 @@ export interface SpeakHow {
   rate: number
 }
 
+// The tabs of this browser share the speakers: one that reads aloud says so to the others, till when at most.
+// shortcut: two that read at once are one to them, and a tab that crashed as it read counts for five minutes; a mark for
+// each tab if that bites. Another browser's reading is not known.
+const READS = 'koloni-reads'
+const AT_MOST = 5 * 60_000
+let mark = ''
+function tellTabs(reads: boolean) {
+  try {
+    if (reads) localStorage.setItem(READS, (mark = `${Date.now() + AT_MOST} ${Math.random()}`))
+    else if (localStorage.getItem(READS) === mark) localStorage.removeItem(READS)
+  } catch {
+    // no storage: a tab knows of its own reading alone
+  }
+}
+
+/** Whether a tab of this browser reads aloud now, as it says. */
+export function tabReads(): boolean {
+  try {
+    return parseInt(localStorage.getItem(READS) ?? '0') > Date.now()
+  } catch {
+    return false
+  }
+}
+
 /** The most the app takes in one text (schemas_voice.VoiceSayIn). */
 export const MOST = 4000
 
@@ -72,8 +96,13 @@ export function makeReader(onFail: (why: string) => void) {
   let played: Promise<unknown> = Promise.resolve()
   let started: Promise<unknown> = Promise.resolve()
   let round = new AbortController()
+  const sounds = (on: boolean) => {
+    self.sounding = on
+    tellTabs(on)
+  }
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', () => tellTabs(false))
   const self = {
-    /** A sound of its comes out of the speakers now: what is heard meanwhile may be it. */
+    /** A sound of its comes out of the speakers now, or is about to: what is heard meanwhile may be it. */
     sounding: false,
     speak(text: string, how: SpeakHow, onEnd?: () => void) {
       const { signal } = round
@@ -85,18 +114,17 @@ export function makeReader(onFail: (why: string) => void) {
       played = played.then(async () => {
         try {
           const blob = await coming
-          if (blob && !signal.aborted)
-            await play(blob, signal, () => {
-              self.sounding = !signal.aborted
-              begun()
-            })
+          if (blob && !signal.aborted) {
+            sounds(true)
+            await play(blob, signal, begun)
+          }
         } catch (err) {
           if (!signal.aborted) {
             self.cancel()
             onFail(err instanceof Error ? err.message : String(err))
           }
         } finally {
-          self.sounding = false
+          sounds(false)
           begun()
           onEnd?.()
         }
@@ -107,7 +135,7 @@ export function makeReader(onFail: (why: string) => void) {
       round.abort()
       round = new AbortController()
       started = Promise.resolve()
-      self.sounding = false
+      sounds(false)
     },
   }
   return self

@@ -647,3 +647,78 @@ def test_its_last_words_are_to_agree_not_only_those_before(monkeypatch):
     came += heard.hears(0, 1.0)
     (one,) = [one for part in came for one in part["said"]]
     assert (one["text"], one["unsure"]) == ("Avery very Jim.", True)
+
+
+PUSH = "Push this branch to origin."
+
+
+@pytest.mark.parametrize(
+    ("spoken", "rest", "own"),
+    [
+        (1.0, 0.3, True),  # (over, but for the pause that ends it: what the user said is theirs)
+        (0.4, 0.3, True),
+        (1.5, 0.0, False),  # (KOLONİ's voice comes over the user's last word)
+        (0.3, 0.0, False),
+    ],
+)
+def test_what_is_read_into_the_users_words_is_never_their_own(monkeypatch, spoken, rest, own):
+    monkeypatch.setitem(WORDS, HELLO, ("Okay, good.", "en"))
+    monkeypatch.setitem(WORDS, READ, (PUSH, "en"))
+    heard = Heard()
+    heard.read.add(PUSH)
+    came = heard.hears(HELLO, spoken) + heard.hears(0, rest)
+    came += heard.hears(READ, 2.0, reading=True) + heard.hears(0, 1.5)
+    out = [(one["text"], one["over"]) for part in came for one in part["said"]]
+    assert not any("Push" in text for text, over in out if not over)
+    if own:
+        assert out == [("Okay, good.", False)]
+
+
+def test_a_reading_that_starts_on_the_users_last_word_leaves_their_words_alone(monkeypatch):
+    for value, words in ((HELLO, "Okay,"), (MORE, "good."), (READ, PUSH)):
+        monkeypatch.setitem(WORDS, value, (words, "en"))
+    heard = Heard()
+    heard.read.add(PUSH)
+    came = heard.hears(HELLO, 1.0) + heard.hears(MORE, 0.5)
+    came += heard.hears(READ, 2.0, reading=True) + heard.hears(0, 1.5)
+    assert [(one["text"], one["over"]) for part in came for one in part["said"]] == [
+        ("Okay, good.", False)
+    ]
+
+
+def test_what_the_user_said_does_not_wait_for_the_end_of_the_reading(monkeypatch):
+    monkeypatch.setitem(WORDS, READ, (PUSH, "en"))
+    heard = Heard()
+    heard.read.add(PUSH)
+    came = heard.hears(HELLO, 1.0) + heard.hears(0, 0.3) + heard.hears(READ, 1.5, reading=True)
+    assert said(came) == [WORDS[HELLO][0]]
+
+
+def test_a_push_asked_for_with_nothing_read_is_the_users_own_word(monkeypatch):
+    monkeypatch.setitem(WORDS, HELLO, ("Push et.", "tr"))
+    heard = Heard()
+    heard.read.add("Shall I push this branch to origin?")
+    came = heard.hears(0, 2.0, reading=True) + heard.hears(0, 1.5) + heard.hears(HELLO, 1.0)
+    came += heard.hears(0, 1.0) + heard.hears(READ, 2.0, reading=True)  # (its answer)
+    (one,) = [one for part in came for one in part["said"] if "Push et" in one["text"]]
+    assert (one["text"], one["over"], one["unsure"]) == ("Push et.", False, False)
+
+
+def test_a_reading_that_ends_before_the_words_do_or_overlaps_one_part_of_them_marks_all():
+    for before, after in ((1.0, 1.5), (1.0, 25.0)):  # (the longer one is written in parts)
+        heard = Heard()
+        heard.read.add(WORDS[READ][0])
+        came = heard.hears(FILES, before, reading=True) + heard.hears(FILES, after)
+        came += heard.hears(0, 1.0)
+        out = [one for part in came for one in part["said"]]
+        assert out and all(one["over"] for one in out), out
+
+
+def test_a_stop_as_the_reading_begins_stops():
+    for spoken, rest in ((0.3, 0.0), (0.4, 0.3)):
+        heard = Heard()
+        heard.read.add(PUSH)
+        came = heard.hears(STOP, spoken) + heard.hears(0, rest)
+        came += heard.hears(STOP if not rest else 0, 0.2, reading=True)
+        came += heard.hears(0, 1.0, reading=True)
+        assert [one["order"] for part in came for one in part["said"]] == ["stop"]

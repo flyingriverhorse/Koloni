@@ -65,6 +65,7 @@ def test_the_users_manner_stays_inside_its_quotes(make_client, wait_run, project
     [
         ("It adds the tax once.", "**Say:** Twenty percent, once.", "Twenty percent, once."),
         ("It adds the tax once.", "Say: " + "x" * 450, "x" * 400),
+        ("", "Say: Twenty percent.", "Twenty percent."),  # (that line alone is the answer, too)
     ],
 )
 def test_the_line_to_say_is_found_bold_too_and_a_long_one_is_cut_only_in_what_is_said(
@@ -72,7 +73,7 @@ def test_the_line_to_say_is_found_bold_too_and_a_long_one_is_cut_only_in_what_is
 ):
     client, _model, cid = start(make_client, project_dir, {"Lead": [text(f"{written}\n\n{line}")]})
     answer = say(client, wait_run, cid, "how?", {})["messages"][-1]
-    assert (answer["content"], answer["spoken"]) == (written, spoken)
+    assert (answer["content"], answer["spoken"]) == (written or spoken, spoken)
 
 
 def test_a_last_answer_with_no_words_leaves_the_line_in_the_one_before_it(

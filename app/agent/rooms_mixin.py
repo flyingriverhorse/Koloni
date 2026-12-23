@@ -144,8 +144,10 @@ class RoomsMixin:
             said = SAY_LINE.match(lines[-1].strip())
             if said is None:
                 return
-            message.content = "\n".join(lines[:-1]).rstrip()
-            message.spoken = said[1].strip()[:400]  # (what is said is cut; the answer is not)
+            line = said[1].strip()
+            # (An Orchestrator that wrote that line alone: it is its answer, too.)
+            message.content = "\n".join(lines[:-1]).rstrip() or line
+            message.spoken = line[:400]  # (what is said is cut; the answer is not)
             session.commit()
             self.bus.emit(ctx.cid, run_id, "message.completed", message_out(message))
 

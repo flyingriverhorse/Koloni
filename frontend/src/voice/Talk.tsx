@@ -17,7 +17,7 @@ interface With {
   /** The Orchestrator's question waits: what is said answers it. */
   asks: boolean
   onStop: () => void
-  /** Sends what was said; `over`: KOLONİ read aloud as it began. Answers the turn it went into; throws where it did not go. */
+  /** Sends what was said; `over`: KOLONİ read aloud at some moment of it. Answers the turn it went into; throws where it did not go. */
   onSay: (words: string, over: boolean) => Promise<string>
   /** Stops a turn, where it still goes on. */
   onStopTurn: (turn: string) => void

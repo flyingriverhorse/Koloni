@@ -198,8 +198,6 @@ export function Composer({
   // A paste's text comes as the next change of the box - from the fence below as typing is (`pastedMarks`).
   const pasting = useRef(false)
   // Read aloud while the user dictated (`Dictate`): from then on, what is dictated counts as pasted.
-  // shortcut: looked at as dictation starts and as each piece is heard - a reading that plays and ends wholly between two
-  // pieces is not seen; follow `useVoice`'s `speaking` through the dictation if that bites.
   // shortcut: else dictation counts as typed whatever sound the microphone heard (another voice in the room too).
   const heard = useRef(false)
 
@@ -313,8 +311,8 @@ export function Composer({
         }
       }}
       // (what the microphone took while KOLONİ read aloud may be its own voice: pasted, not typed)
-      onText={said => {
-        heard.current ||= useVoice.getState().speaking !== null
+      onText={(said, over) => {
+        heard.current ||= over || useVoice.getState().speaking !== null
         setDraft(head + said, !heard.current)
       }}
       onError={setError}

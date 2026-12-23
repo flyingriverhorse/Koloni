@@ -6,6 +6,7 @@
 import { api, errorText } from '../api/client'
 import type { Heard } from '../api/types'
 import { openMic, RATE } from './mic'
+import { tabReads } from './reader'
 import { reader, useVoice } from './voice'
 
 const PIECE = RATE / 4
@@ -76,7 +77,7 @@ export function listen(ears: Ears, dictates = false): Listening {
     works ||= !muted && loud > NOTHING
     quiet = muted || works ? 0 : quiet + sound.length
     if (silent !== quiet > SILENT) ears.onSilent?.((silent = !silent))
-    waiting.push({ sound: muted ? new Int16Array(sound.length) : sound, reading: reader.sounding })
+    waiting.push({ sound: muted ? new Int16Array(sound.length) : sound, reading: reader.sounding || tabReads() })
     void send()
   }
 

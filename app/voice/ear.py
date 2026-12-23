@@ -71,7 +71,7 @@ class Speech:
     """Something being said, or waiting for its words."""
 
     number: int
-    over: bool  # it began while KOLONİ read aloud, or just after
+    over: bool  # KOLONİ read aloud as it began, or just before: it may be its voice
     since: int  # the first of the texts it can be the echo of
     sound: bytearray
     version: int = 0
@@ -218,6 +218,8 @@ class Ear:
         self._at += PART
         if self._reading:
             self._read_at = self._at
+            if self._speech is not None and not self._speech.over:
+                self._read_into(self._speech)
         if voiced:
             self._voice_at = self._at
             if self._speech is None:
@@ -246,6 +248,18 @@ class Ear:
         elif speech.quiet_since is None:
             speech.quiet_since = self._at
             speech.version += 1
+
+    def _read_into(self, speech: Speech) -> None:
+        """KOLONİ begins to read while something is said: what came before is the user's own and is
+        taken by itself, what comes now may be KOLONİ's voice. A sentence still going on is said
+        with its rest; its last syllable is in both."""
+        speech.goes_on = speech.quiet_since is None
+        if speech.goes_on and speech.voiced < BEFORE:  # (too short to cut: "Dur" stays whole)
+            speech.over, speech.goes_on = True, False
+            return
+        if speech.goes_on:
+            self._before = speech.sound[-BEFORE * WIDE :]
+        self._close(speech)
 
     def _write(self, speech: Speech) -> None:
         speech.asked, speech.asked_at = speech.version, self._at
@@ -396,6 +410,8 @@ class Ear:
             del speech.sound[:old]
             speech.voiced = max(0, speech.voiced - old // WIDE)
         speech.text = (words.version, heard)
+        if echo:
+            self._let_go()  # (what the user said before it does not wait for the reading's end)
 
     def _finish(self, speech: Speech, new: bool = True) -> None:
         """A speech with its words: said, unless it is noise or KOLONİ's own voice. Whether it is an
@@ -408,14 +424,15 @@ class Ear:
             rest_is_own = words_there(text, self._read.said(speech.since)) >= 0.7
             if rest_is_own or made_up(text):
                 text = speech.order
-        over = speech.over and speech.aloud
+        over = speech.aloud  # (at any moment of it: KOLONİ's own voice may be in it)
         if order := order_of(text):
             if not speech.over or speech.cut or self._orders(speech, text):
                 self._cut = self._cut or (over and not speech.cut)
                 self._say_held()  # (an order is no part of what was said before it)
                 self._said.append({"text": text, "over": over, "order": order, "unsure": False})
         elif not made_up(text) and (kept := self._kept(speech, text, near, new)):
-            self._held.append({"text": text, "over": over, "unsure": kept == "unsure"})
+            unsure = kept == "unsure"
+            self._held.append({"text": text, "over": over or unsure, "unsure": unsure})
         if not speech.goes_on:
             self._let_go()
 

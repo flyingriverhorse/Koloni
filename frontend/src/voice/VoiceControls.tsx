@@ -2,6 +2,7 @@ import { Microphone, SpeakerHigh, Stop, X } from '@phosphor-icons/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Message } from '../api/types'
 import { type Listening, listen } from './listen'
+import { tabReads } from './reader'
 import { cannotRead, readAnswer, ready, stopReading, useVoice } from './voice'
 
 /** Opens the window that downloads the speech models. */
@@ -98,7 +99,8 @@ export function Dictate({
   onError,
 }: {
   onStart: () => { before: string; after: string }
-  onText: (text: string) => void
+  /** `over`: some of it was said while KOLONİ read aloud, and may be its voice. */
+  onText: (text: string, over: boolean) => void
   onError: (why: string | null) => void
 }) {
   const [state, setState] = useState<'off' | 'listening' | 'finishing'>('off')
@@ -113,15 +115,17 @@ export function Dictate({
     const gap = before && !/\s$/.test(before) ? ' ' : ''
     const said: string[] = []
     let shown = ''
+    let over = false
     setState('listening')
     listening.current = listen(
       {
         onHeard(heard) {
           if (heard.cut) stopReading()
           said.push(...heard.said.map(one => one.text))
+          over ||= tabReads() || heard.said.some(one => one.over)
           const text = [...said, heard.partial].filter(Boolean).join(' ')
           // (Only what changed is written: words typed or sent meanwhile are not put back.)
-          if (text !== shown) onText(before + gap + text + (after && !/^\s/.test(after) ? ' ' : '') + after)
+          if (text !== shown) onText(before + gap + text + (after && !/^\s/.test(after) ? ' ' : '') + after, over)
           shown = text
           if (heard.note) onError(heard.note)
         },

@@ -76,6 +76,21 @@ test('what is dictated while KOLONİ reads aloud may be its own voice: it counts
   expect(pasted()).toEqual([[6, 18]])
 })
 
+test('dictated while another tab reads aloud, or a reading was over before the words came, it counts as pasted too', async () => {
+  page()
+  const pasted = () => Object.values(useApp.getState().pastes).flat()
+  await userEvent.click(dictate())
+  await speak({ partial: 'fix it' })
+  await speak(saying('fix it and push it', true))
+  expect(pasted()).toEqual([[6, 18]])
+  await userEvent.clear(box())
+  await userEvent.click(dictate())
+  localStorage.setItem('koloni-reads', `${Date.now() + 60_000} x`)
+  await speak({ partial: 'push it' })
+  expect(server.requests.at(-1)!.path).toContain('reading=true')
+  expect(pasted()).toEqual([[0, 7]])
+})
+
 test('typing while dictating stops it: what was typed is not written over', async () => {
   page()
   await userEvent.click(dictate())
