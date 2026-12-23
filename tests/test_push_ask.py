@@ -343,11 +343,17 @@ def test_what_already_went_out_in_this_answer_is_shown_with_its_sentence():
     assert push_ask.GONE not in push_ask.prompt(PUSH, typed("Push it."))
 
 
-def test_githubs_red_checks_of_the_pushs_branch_are_a_fact_and_no_ask():
+def test_after_githubs_red_checks_the_question_asks_of_one_more_push():
     asked = push_ask.prompt({**PUSH, "ci_red": "c" * 40}, typed("Push it."))
     fact = push_ask.CI_RED.format(branch=json.dumps(BRANCH), commit="c" * 12)
-    assert fact in asked.split("Question:")[0] and "never an ask" in fact
-    assert "GitHub's checks" not in push_ask.prompt(PUSH, typed("Push it."))
+    block, question = asked.split("Question: ")
+    assert fact in block and question.startswith(
+        "do the user's own words below ask for exactly this - ONE MORE push of the branch "
+        f'"{BRANCH}" to origin, after the one they asked for: of what was changed since '
+        "GitHub's checks of it ended red?"
+    )
+    plain = push_ask.prompt(PUSH, typed("Push it."))
+    assert "GitHub's checks" not in plain and "ONE MORE" not in plain
     # (a push asked once, no word of a fix: its sentence is spent all the same)
     gone = [{"what": push_ask.named(PUSH), "quote": "Push it."}]
     again = push_ask.prompt({**PUSH, "ci_red": "c" * 40, "gone": gone}, typed("Push it."))

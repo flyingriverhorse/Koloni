@@ -917,8 +917,9 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   up-to-date"), is not listed, so the next is asked as the first was - a tag push that ended well
   is listed even where the remote held the tag;
 - **GitHub's checks**, where a [watch of them](../tools/built-in.md#waiting-for-githubs-checks) ended red in
-  this answer or its chain: that they did, at which commit, and that this push goes to that same branch -
-  a fact, never an ask;
+  this answer or its chain: that they did, at which commit, and that this is one more push, after
+  the one you asked for: a yes only where your words ask for the fix to be pushed too - "push it and tell me
+  how the tests went" does not, and a fix you want to see or have approved first waits;
 - **who started the answer**: your message; an agent's report or question, or GitHub's checks it had KOLONİ watch, in its chain (the message that began
   the work is marked, and only it can ask - a later message's lines are shown as words that can only
   take back); or KOLONİ itself - a To-do task's work, a job's run, a click of yours that carries no

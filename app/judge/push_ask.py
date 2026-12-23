@@ -25,6 +25,7 @@ from itertools import groupby
 from typing import NamedTuple
 
 from app import judge
+from app.judge.ci_red import CI_RED, ONE_MORE
 
 # The kinds of push a plain "push it" never asks for: the question names each (`_PLAIN_NO`).
 CLASSES = ("force", "main", "delete", "tag", "remote")
@@ -229,13 +230,6 @@ WOKEN_FACT = (
     f"their message that began this work is marked{HEAD} - only that message can ask, anything of "
     "theirs after it can take it back."
 )
-# What KOLONİ measured of the branch the push goes to (`push.ci_red`, watch_ci's), in a woken answer
-# or the one that asked for the watch: without it "if they fail" read as still open (G164, live).
-CI_RED = (
-    "GitHub's checks of the branch {branch} at commit {commit}, which KOLONİ watched, ended red; "
-    "this push goes to that same branch. That is a fact, never an ask: only their words can ask "
-    "for a push of what fixes them."
-)
 # A push in an answer KOLONİ started (`push.started`: a To-do task's, a job's...): no
 # message of theirs is being answered - only a standing word can ask (0.2.1, the owner).
 STARTED_FACT = (
@@ -408,7 +402,7 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
         words = f"{rules}\n\n{words}"
     return ASKED.format(
         push=_described(push, "answering" in marks),
-        what=what,
+        what=ONE_MORE.format(push=what.removeprefix("a ")) if push.get("ci_red") else what,
         pr=PR if push.get("pr") else "",
         special=special if kinds else "",
         gone_no=gone_no,

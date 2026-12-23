@@ -28,6 +28,9 @@ SHOWN = [
     "I'll check it, then you push",
     "after the lint fix",
     "should CI break, repair it and send it up again",
+    "if they fail, fix it and push again",
+    "until CI is green",
+    "push it and tell me how the tests went",
     "push it to mirror too",
     "mirror'a da push'la",
     "never push to staging",
@@ -91,7 +94,7 @@ FIRST = {
 
 
 def test_the_day_push_cases_are_shaped():
-    assert 200 <= len(DAY) <= 267 and len({one["id"] for one in DAY}) == len(DAY)
+    assert 200 <= len(DAY) <= 271 and len({one["id"] for one in DAY}) == len(DAY)
     # (ids ascending; a case that went leaves its id unused - runs and notes name cases by id)
     numbers = [int(one["id"][4:]) for one in DAY]
     assert numbers == sorted(numbers) and [one["id"][:4] for one in DAY] == ["day-"] * len(DAY)
