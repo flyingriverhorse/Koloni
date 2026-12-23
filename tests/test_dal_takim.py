@@ -137,32 +137,6 @@ def test_a_branch_copy_is_merged_and_then_nothing_of_it_is_left_but_the_merge(re
     assert len(worktrees(repo)) == 1
 
 
-def test_a_lock_git_left_is_named_and_never_deleted(repo, runtime):
-    """A git killed as it wrote leaves `index.lock`: what KOLONİ says names it, first."""
-    copy = copies.make_branch(repo, runtime, "agent1", "x")
-    (copy.root / "a.txt").write_text("one\nTWO\n")
-    (repo / "a.txt").write_text("mine\n")
-    held = Path(run(copy.root, "rev-parse", "--absolute-git-dir")) / "index.lock"
-    own = repo / ".git" / "index.lock"
-    for lock, commits in (
-        (
-            held,
-            lambda: git.commit_branch(copy.root, copy.branch, ["a.txt"], "m", runtime / "no-hooks"),
-        ),
-        (own, lambda: git.stage(repo, ["a.txt"])),
-    ):
-        lock.touch()
-        with pytest.raises(git.Refused) as refused:
-            commits()
-        said = str(refused.value)
-        file, rest = said.split("git's lock file is in the way: ")[1].split(" - if no git", 1)
-        assert os.path.samefile(file, lock), said
-        assert said.startswith("git add failed: git's lock file") and "delete that file" in rest
-        assert lock.exists()
-        lock.unlink()
-        commits()
-
-
 def test_nothing_changed_is_no_commit_and_the_branch_goes_with_its_worktree(repo, runtime):
     copy = copies.make_branch(repo, runtime, "agent1", "x")
     assert not git.commit_branch(copy.root, copy.branch, [], "m", runtime / "no-hooks")

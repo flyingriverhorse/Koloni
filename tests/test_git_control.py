@@ -5,10 +5,12 @@ to git. Every repository here is made by the test, in its own folder, with real 
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 from app import git
+from app.workspace import copies
 from tests.test_git_view import run
 from tests.test_take_in_scenarios import needs_git, repository
 
@@ -1014,3 +1016,30 @@ def test_the_identity_is_this_repository_s_alone(repo, tmp_path):
     git.set_identity(repo, "Ada L.", "ada@example.com")
     assert run(repo, "config", "--local", "user.name") == "Ada L."
     assert (tmp_path / "gitconfig").read_text() == ""
+
+
+def test_a_lock_git_left_is_named_and_never_deleted(repo, tmp_path):
+    """A git killed as it wrote leaves `index.lock`: what KOLONİ says names it, first."""
+    runtime = tmp_path / "runtime"
+    copy = copies.make_branch(repo, runtime, "agent1", "x")
+    (copy.root / "a.txt").write_text("one\nTWO\n")
+    (repo / "a.txt").write_text("mine\n")
+    held = Path(run(copy.root, "rev-parse", "--absolute-git-dir")) / "index.lock"
+    own = repo / ".git" / "index.lock"
+    for lock, commits in (
+        (
+            held,
+            lambda: git.commit_branch(copy.root, copy.branch, ["a.txt"], "m", runtime / "no-hooks"),
+        ),
+        (own, lambda: git.stage(repo, ["a.txt"])),
+    ):
+        lock.touch()
+        with pytest.raises(git.Refused) as refused:
+            commits()
+        said = str(refused.value)
+        file, rest = said.split("git's lock file is in the way: ")[1].split(" - if no git", 1)
+        assert os.path.samefile(file, lock), said
+        assert said.startswith("git add failed: git's lock file") and "delete that file" in rest
+        assert lock.exists()
+        lock.unlink()
+        commits()
