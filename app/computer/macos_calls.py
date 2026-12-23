@@ -284,8 +284,9 @@ class Mac:
 
     def drawn(
         self, width: int, height: int, images: list[tuple[Any, Rect]], black: list[Rect]
-    ) -> bytes:
-        """A PNG of that size: each image at its place in it, then what is black."""
+    ) -> tuple[bytes, bool]:
+        """A PNG of that size: each image at its place in it, then what is black; and whether all
+        of it is."""
         quartz = self.quartz
 
         def turned(rect: Rect) -> Any:  # (Quartz counts from the bottom)
@@ -301,10 +302,11 @@ class Mac:
         quartz.CGContextSetRGBFillColor(paper, 0, 0, 0, 1)
         for rect in black:
             quartz.CGContextFillRect(paper, turned(rect))
-        made = self.kit.NSBitmapImageRep.alloc().initWithCGImage_(
-            quartz.CGBitmapContextCreateImage(paper)
-        )
-        return bytes(made.representationUsingType_properties_(4, {}))  # NSBitmapImageFileTypePNG
+        image = quartz.CGBitmapContextCreateImage(paper)
+        made = self.kit.NSBitmapImageRep.alloc().initWithCGImage_(image)
+        png = bytes(made.representationUsingType_properties_(4, {}))  # NSBitmapImageFileTypePNG
+        pixels = bytes(quartz.CGDataProviderCopyData(quartz.CGImageGetDataProvider(image)))
+        return png, not any(max(pixels[colour::4]) for colour in range(3))
 
     # --- the mouse and the keyboard ----------------------------------------------------------
 

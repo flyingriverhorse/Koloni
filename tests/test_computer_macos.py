@@ -3,12 +3,14 @@ every system, on a stand-in for the calls to macOS (`FakeMac`); the calls themse
 GitHub's Mac, or where KOLONI_REAL_DESKTOP=1 says nobody sits at this one."""
 
 import asyncio
+import contextlib
 import os
 import subprocess
 import sys
 import threading
 import time
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -71,6 +73,7 @@ class FakeMac:
         self.in_front, self.log, self.under, self.asked = NOTES, [], None, []
         self.since, self.opened = 100.0, (0, "")
         self.at_mouse = (5.0, 5.0)
+        self.dark = False
 
     def ax(self, pid):
         return self.apps[pid].said["AXWindows"][0]
@@ -170,7 +173,7 @@ class FakeMac:
 
     def drawn(self, width, height, images, black):
         self.log.append(("drawn", width, height, [rect for _, rect in images], black))
-        return b"png"
+        return b"png", self.dark
 
     def key(self, code, down, flags=0, text=""):
         self.log.append(("key", text or code, down, flags))
@@ -333,6 +336,36 @@ def test_a_terminal_spotlight_a_prompt_and_the_password_app_are_known():
     assert base.never(listed[6][0], 8790) == base.KEEPER
 
 
+def test_only_the_terminal_window_that_says_koloni_is_refused_where_one_does():
+    mac = FakeMac()
+    mac.listed.append(Window(9, TERMINAL, "app - KOLONİ - 80x24", 0, True, False, (0, 0, 90, 90)))
+    listed = on(mac)
+    assert not listed.target(2).hosts_koloni and listed.target(9).hosts_koloni
+
+
+def test_a_window_whose_program_cannot_be_told_is_for_nobody():
+    mac = FakeMac((False, True))
+    mac.listed.append(Window(9, 4321, "?", 0, True, True, (0.0, 0.0, 300.0, 300.0)))
+    assert base.never(on(mac).target(9), 8790)
+
+
+@pytest.mark.parametrize(
+    ("said", "refused"),
+    [
+        ({"AXDocument": "chrome://password-manager/passwords"}, True),
+        ({"AXDocument": "edge://settings/passwords"}, True),
+        ({"AXDocument": "http://127.0.0.1:8790/api/health"}, True),
+        ({"AXDocument": "https://example.com/passwords"}, False),
+        ({"AXChildren": [Item("AXGroup").holds(Item("AXWebArea", AXURL="about:logins"))]}, True),
+    ],
+)
+def test_a_browsers_page_of_saved_passwords_is_known_by_its_address(said, refused):
+    mac = FakeMac()
+    mac.listed[2] = Window(**{**vars(mac.listed[2]), "title": "a page"})
+    mac.ax(BROWSER).said.update({"AXTitle": "a page", **said})
+    assert bool(base.never(on(mac).target(3), 8790)) is refused
+
+
 def test_two_windows_that_cannot_be_told_apart_are_not_used():
     mac = FakeMac((True, False))
     mac.apps[NOTES].said["AXWindows"].append(Item("AXWindow", mac.listed[0].place, AXTitle="b"))
@@ -409,8 +442,9 @@ def test_a_window_is_read_as_a_list_and_a_password_is_not_asked_for():
     with pytest.raises(base.ComputerError, match="call computer_read"):
         one.target(1, 10)
     one.elements[1][0][0].said["AXTitle"] = "Delete"
-    with pytest.raises(base.ComputerError, match='was "Save" and is "Delete"'):
+    with pytest.raises(base.ComputerError, match="not what it was when read") as said:
         one.target(1, 1)
+    assert "Delete" not in str(said.value)  # (a window's words are data, never an error's)
 
 
 def test_a_terminals_menus_are_not_listed_since_one_pastes():
@@ -528,7 +562,45 @@ def test_stop_lets_go_of_what_is_down_and_nothing_more_is_pressed():
     with pytest.raises(base.Stopped):
         one.press(1, None, 5, 5, "left", False, [900, 500])
     kinds = [one[1] for one in mac.did("mouse")]
-    assert kinds.count(1) == kinds.count(2) == 1 and told == [{"event": "stop"}]
+    # (let go of by Stop, and once more by the press itself)
+    assert kinds.count(1) == 1 and kinds[-1] == 2 and told == [{"event": "stop"}]
+
+
+@pytest.mark.parametrize(
+    "does", [lambda one: one.type(1, None, "a\nb"), lambda one: one.keys(1, "enter", 3)]
+)
+def test_after_each_key_that_may_change_the_window_it_is_looked_at_again(does):
+    mac = FakeMac()
+    one = on(mac)
+
+    def again():
+        if ("key", 36, True, 0) in mac.log:
+            raise base.ComputerError(base.KOLONIS)
+
+    one.again = again
+    with pytest.raises(base.ComputerError, match="KOLONİ's own page"):
+        does(one)
+    assert mac.did("key")[-1] == ("key", 36, False, 0)  # (nothing after the first Enter)
+
+
+def test_the_bar_steps_aside_for_a_press_under_it():
+    mac = FakeMac()
+    one = looked(mac)
+    away = []
+
+    @contextlib.contextmanager
+    def gone():
+        away.append(len(mac.did("mouse")))
+        yield
+        away.append(len(mac.did("mouse")))
+
+    one.light = SimpleNamespace(pid=999, away=gone)
+    mac.listed.insert(0, Window(50, 999, "", 1000, True, True, (0.0, 30.0, 400.0, 34.0)))
+    one.press(1, None, 1000, 900, "left", False, None)
+    assert away == []
+    before = len(mac.did("mouse"))
+    one.press(1, None, 5, 5, "left", False, None)
+    assert away == [before, len(mac.did("mouse"))]
 
 
 def test_the_user_is_waited_for_and_koloni_says_it_waits(monkeypatch):
@@ -573,6 +645,15 @@ def test_a_picture_of_a_sharp_screen_is_made_to_fit_and_its_points_are_the_scree
     mac.move(mac.ax(NOTES), (11.0, 30.0, 800.0, 600.0))
     with pytest.raises(base.ComputerError, match="moved since"):
         one.target(1, x=5, y=5)
+
+
+def test_a_picture_that_is_all_black_is_said_and_not_shown():
+    mac = FakeMac()
+    mac.dark = True
+    one = on(mac)
+    with pytest.raises(base.ComputerError, match="black from end to end"):
+        one.look(1, None, never)
+    assert not one.frames
 
 
 def test_the_whole_screen_is_black_where_a_window_no_agent_looks_at_is():
@@ -696,6 +777,43 @@ def test_the_bars_stop_reaches_the_helper_and_the_bar_is_away_for_a_picture(monk
 def test_the_lights_strips_go_round_a_screen():
     places = [place for place, _angle in glow_macos.strips((100.0, 50.0, 800.0, 600.0))]
     assert sum(width * high for _l, _b, width, high in places) == 800 * 600 - (800 - 52) * 548
+
+
+def test_the_bar_and_the_light_go_for_a_picture_and_come_back(monkeypatch):
+    def rect(x, y, width, height):
+        return SimpleNamespace(
+            origin=SimpleNamespace(x=x, y=y), size=SimpleNamespace(width=width, height=height)
+        )
+
+    kit = MagicMock()
+    screen = SimpleNamespace(
+        frame=lambda: rect(0, 0, 800, 600), visibleFrame=lambda: rect(0, 60, 800, 500)
+    )
+    kit.NSScreen.screens.return_value = [screen]
+    kit.NSTextField.labelWithString_.return_value.frame.return_value = rect(0, 0, 200, 16)
+    kit.NSPanel.alloc.return_value.initWithContentRect_styleMask_backing_defer_ = MagicMock(
+        side_effect=lambda *_: MagicMock()
+    )
+    monkeypatch.setattr(glow_macos, "stop_key", lambda _pressed: None)
+    monkeypatch.setattr(glow_macos, "_classes", lambda *_: (MagicMock(), MagicMock()))
+    said = []
+    shown = glow_macos.Shown(kit, said.append)
+    shown.asked = {"words": "KOLONİ is using Notes", "light": True, "away": False}
+    shown.turn()
+    lights, bar = shown.lights, shown.bar
+    assert len(lights) == 4 and all(one.orderFrontRegardless.called for one in (*lights, bar))
+    assert all(one.setIgnoresMouseEvents_.called for one in lights)
+    assert not bar.setIgnoresMouseEvents_.called  # (its Stop is pressed)
+    # (in the middle, under the menu bar; Stop at its right)
+    kit.NSMakeRect.assert_called_with(201, 518, 398, 34)
+    shown.stop.setFrameOrigin_.assert_called_with((228, 0))
+    shown.asked = {**shown.asked, "away": True}
+    shown.turn()
+    shown.turn()
+    assert said == ["away"] and all(one.orderOut_.call_count == 1 for one in (*lights, bar))
+    shown.asked = {**shown.asked, "away": False, "light": False}
+    shown.turn()
+    assert shown.lights == [] and bar.orderFrontRegardless.call_count == 2
 
 
 # --- a real Mac ----------------------------------------------------------------------------------

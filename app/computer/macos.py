@@ -13,6 +13,7 @@ Experimental: written with no Mac at hand; a real window is used on GitHub's Mac
 import contextlib
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -21,13 +22,14 @@ import threading
 import time
 from collections.abc import Callable, Generator, Iterator
 from dataclasses import dataclass
+from functools import partial
 from itertools import chain
 from pathlib import Path
 from typing import Any
 
 from app.computer import base, macos_calls
 from app.computer.base import ComputerError, Picture, Stopped, Target
-from app.computer.glow_macos import Light
+from app.computer.glow_macos import BAR_HIGH, Light
 from app.computer.macos_calls import Process, Rect, Window
 
 MOST_EDGE = 1400  # a picture's longer side
@@ -53,6 +55,18 @@ PROMPTS = frozenset(
         *("usernotificationcenter", "universalaccessauthwarn"),
     )
 )
+
+# A browser's own page of saved passwords, by its address; and the windows of Apple's that show
+# them, by the program and the title.
+# shortcut: Safari's and System Settings' are known by their title in English and Turkish alone;
+# add a language when it is seen. Passwords.app is `base.KEEPERS`'.
+SAVED = re.compile(
+    r"about:logins|(?!http)[a-z-]+://(password-manager|wallet/passwords|settings/(passwords|autofill))",
+    re.IGNORECASE,
+)
+SAVED_IN = ("Safari", "System Settings", "System Preferences")
+SAVED_TITLES = ("Passwords", "Parolalar")
+KOLONIS = "KOLONİ"  # in the title of the terminal it runs in, where that is given one
 
 # --- the two permissions -----------------------------------------------------------------------
 
@@ -190,7 +204,9 @@ class Hands:
     def __init__(self, mac: Any):
         self.mac = mac
         self._one = threading.Lock()  # (`release` comes from another thread, at any time)
-        self._up: list[Callable[[], None]] = []  # what lets go of each thing down, the last last
+        # What lets go of each thing that is down, the last one last. Whoever pressed it sends that
+        # again from a list of its own: one let go of twice is up.
+        self._up: list[Callable[[], None]] = []
         self._ours = 0.0  # when its own last input was: later input is the user's
         self._theirs = 0.0
 
@@ -206,22 +222,38 @@ class Hands:
         return [*mods, *(["shift"] if shift and "shift" not in mods else [])], code
 
     def combination(self, mods: list[str], code: int | None) -> None:
-        flags = 0
+        flags, keys = 0, []
+        for one in mods:
+            number, flag = MODIFIERS[one]
+            flags |= flag
+            keys.append((number, flags))
+        if code is not None:
+            keys.append((code, flags))
+        up = [partial(self.mac.key, number, False) for number, _ in keys]
+        with self._held(up, [partial(self.mac.key, number, True, flag) for number, flag in keys]):
+            time.sleep(0.025)
+
+    @contextlib.contextmanager
+    def _held(
+        self, up: list[Callable[[], None]], down: list[Callable[[], None]]
+    ) -> Generator[None]:
+        """`down` pressed, and let go of whatever happens."""
         try:
             with self._one:
-                for one in mods:
-                    number, flag = MODIFIERS[one]
-                    flags |= flag
-                    self._down(number, flags)
-                if code is not None:
-                    self._down(code, flags)
-            time.sleep(0.025)
+                self._up = up
+                for one in down:
+                    one()
+            yield
         finally:
-            self.release()
+            with self._one:
+                self._up = []
+                self._let_go(up)
 
-    def _down(self, code: int, flags: int) -> None:
-        self._up.append(lambda: self.mac.key(code, False))
-        self.mac.key(code, True, flags)
+    def _let_go(self, up: list[Callable[[], None]]) -> None:
+        for one in reversed(up):
+            with contextlib.suppress(Exception):  # (the others go up all the same)
+                one()
+        self._ours = time.monotonic()
 
     def letter(self, one: str) -> None:
         self.mac.key(0, True, text=one)
@@ -232,13 +264,11 @@ class Hands:
     def button(self, which: str, at: tuple[float, float], clicks: int = 1) -> Generator[None]:
         """A button held down, and let go of where the mouse is then, whatever happens."""
         number, down, up, _dragged = BUTTONS[which]
-        with self._one:
-            self._up.append(lambda: self.mac.mouse(up, *self.mac.cursor(), number, clicks))
-            self.mac.mouse(down, *at, number, clicks)
-        try:
+        with self._held(
+            [lambda: self.mac.mouse(up, *self.mac.cursor(), number, clicks)],
+            [partial(self.mac.mouse, down, *at, number, clicks)],
+        ):
             yield
-        finally:
-            self.release()
 
     def move(self, x: float, y: float, dragged: bool = False) -> None:
         self.mac.mouse(BUTTONS["left"][3] if dragged else MOVED, x, y)
@@ -250,11 +280,8 @@ class Hands:
 
     def release(self) -> None:
         with self._one:
-            up, self._up = self._up, []
-            for one in reversed(up):
-                one()
-            if up:
-                self._ours = time.monotonic()
+            if self._up:
+                self._let_go(self._up)
 
     def idle(self) -> float:
         """How long the user has touched neither, in s."""
@@ -446,6 +473,10 @@ class Program:
     names: set[str]  # the app's and its file's, for the lists above
 
     @property
+    def known(self) -> bool:
+        return bool(self.names - {""})
+
+    @property
     def terminal(self) -> bool:
         return bool(self.names & TERMINALS)
 
@@ -574,24 +605,50 @@ class MacOS:
     def _target(self, one: Window, known: dict[int, Process]) -> Target:
         """A window, with nothing of what is in it."""
         program = self._program(one.pid, known)
-        title, address = one.title, ""
+        title, address, name = one.title, "", program.name
         if self._uses() and len(found := self._matching(one)) == 1:
             said = self.mac.get(found[0], "AXTitle")
             title = said if isinstance(said, str) and said else title
-            where = self.mac.get(found[0], "AXDocument")  # (a browser's: the page's address)
-            address = where if isinstance(where, str) else ""
+            address = self._address(found[0], program)
+        if SAVED.match(address) or (name in SAVED_IN and title in SAVED_TITLES):
+            name = f"Passwords in {name}"  # (`base.KEEPERS`)
         return Target(
             window=one.id,
             title=_short(title, 200),
-            program=program.name,
+            program=name,
             path=program.path,
             line=macos_calls.line(one.pid, known),
             shell=program.terminal or program.spotlight,
-            system=program.prompt,
-            # (all of a terminal's windows are one process: each counts as the one KOLONİ is in)
-            hosts_koloni=program.terminal and one.pid in self.above,
+            # (one whose program cannot be told may be such a prompt)
+            system=program.prompt or not program.known,
+            hosts_koloni=program.terminal
+            and one.pid in self.above
+            and (KOLONIS in title or not self._titled(one.pid)),
             address=address,
         )
+
+    def _titled(self, pid: int) -> bool:
+        """Whether a window of the terminal KOLONİ runs in says so: the others are the user's to let
+        an agent use. All of them are one process, so with none that says it each may be it."""
+        titles = [one.title for one in self.mac.windows(shown=False) if one.pid == pid]
+        if self._uses():
+            shown = self.mac.get(self.mac.app(pid), "AXWindows") or ()
+            titles += [str(self.mac.get(one, "AXTitle") or "") for one in shown]
+        return any(KOLONIS in one for one in titles)
+
+    def _address(self, window: Any, program: Program) -> str:
+        """The address of the page a browser's window shows; "" where it does not say."""
+        if program.path not in self.mac.browsers():
+            return ""
+        said = self.mac.get(window, "AXDocument")
+        waiting = [] if said else [window]
+        for item in waiting:  # (grows as it goes)
+            if self.mac.get(item, "AXRole") == "AXWebArea":
+                said = self.mac.get(item, "AXURL")
+                break
+            if len(waiting) < 300:
+                waiting += self.mac.get(item, "AXChildren") or ()
+        return str(said or "")
 
     def target(
         self,
@@ -645,9 +702,10 @@ class MacOS:
         if about.kind == "menu item" and was.rsplit(" › ", 1)[-1] == about.name:
             about.name = was
         if about.name != was and about.kind in ("button", "menu item", "link"):
+            # (not what it says now: a window's words come to an agent as data alone)
             raise ComputerError(
-                f'element {element} was "{was}" and is "{about.name}" now: call computer_read on '
-                "the window again"
+                f"element {element} is not what it was when read: call computer_read on the window "
+                "again"
             )
         return about
 
@@ -696,10 +754,16 @@ class MacOS:
             left, top = (place[0] - area[0]) * across, (place[1] - area[1]) * across
             return left, top, place[2] * across, place[3] * across
 
-        png = self.mac.drawn(
+        png, dark = self.mac.drawn(
             *(width, height),
             *([(image, drawn(place)) for image, place in images], [drawn(one) for one in black]),
         )
+        if dark:
+            raise ComputerError(
+                "the picture is black from end to end, so it is not shown: the screen may be "
+                "locked, the program may let nobody take a picture of it, or only windows no "
+                "agent looks at are there"
+            )
         if part is None:
             self.frames[window] = Frame(whole, 1 / across)
         return Picture(png, width, height)
@@ -853,6 +917,12 @@ class MacOS:
                 "stopped part of the way: another window came to the front. Look before you go on"
             )
 
+    def _looked_again(self, one: Window) -> None:
+        """After a key that may have made another of the window (a page that is KOLONİ's own)."""
+        self._nap(0.04)
+        self._still(one)
+        self.again()
+
     def _reach(self, one: Window, x: float, y: float) -> None:
         """Only where a press at the point reaches that program."""
         item = self.mac.at(self.mac.all, x, y)
@@ -871,6 +941,21 @@ class MacOS:
                 "another window covers that point: move one of them, or press by an element's "
                 "number (computer_read)"
             )
+
+    @contextlib.contextmanager
+    def _clear(self, *points: tuple[float, float]) -> Generator[None]:
+        """KOLONİ's bar out of the way of a press under it: its Stop is the user's to press."""
+        bar = [
+            one.place
+            for one in self.mac.windows()
+            if one.pid == self.light.pid and one.place[3] == BAR_HIGH
+        ]
+        if not any(_holds(place, *point) for place in bar for point in points):
+            yield
+            return
+        with self.light.away():
+            self._nap(0.1)
+            yield
 
     def _middle(self, window: int, element: int) -> tuple[float, float]:
         at = self.mac.place(self._item(window, element)[0])
@@ -902,7 +987,7 @@ class MacOS:
         else:
             at = self._middle(window, element)
         end = self._frame(window).point(*to) if to else None
-        with self._borrowed(one):
+        with self._borrowed(one), self._clear(at, *([end] if end else [])):
             self._reach(one, *at)
             if end:
                 self._reach(one, *end)
@@ -958,6 +1043,7 @@ class MacOS:
                     raise Stopped("stopped")
                 if letter in "\n\r\t":
                     self.hands.combination([], CODES["tab" if letter == "\t" else "enter"])
+                    self._looked_again(one)
                 else:
                     self.hands.letter(letter)
                 time.sleep(0.004)
@@ -967,10 +1053,11 @@ class MacOS:
     def keys(self, window: int, keys: str, times: int) -> str:
         one, pressed = self._found(window), self.hands.codes(keys)
         with self._borrowed(one):
-            for _ in range(times):
+            for count in range(times):
+                if count:
+                    self._looked_again(one)
                 self._still(one)
                 self.hands.combination(*pressed)
-                time.sleep(0.04)
             self._nap(0.1)
         return f"pressed {keys}{f' {times} times' if times > 1 else ''}"
 
@@ -981,7 +1068,7 @@ class MacOS:
         else:
             left, top, width, height = self._place(window)
             at = (left + width / 2, top + height / 2)
-        with self._borrowed(one):
+        with self._borrowed(one), self._clear(at):
             self._reach(one, *at)
             self.hands.move(*at)
             for _ in range(abs(dy)):

@@ -52,8 +52,8 @@ class Light:
 
     @contextlib.contextmanager
     def away(self) -> Generator[None]:
-        """Neither on the screen, while a picture of it is taken. (Both are marked as in no picture
-        too, which newer systems do not hold every program to.)"""
+        """Neither on the screen, while a picture of it is taken or a point under the bar pressed.
+        (Both are marked as in no picture too, which newer systems do not hold every program to.)"""
         self._gone.clear()
         if self._say({"away": True}):
             self._gone.wait(AWAY_MOST)
@@ -148,6 +148,7 @@ class Shown:
         self.lights: list[Any] = []
         self.bar: Any = None
         self.words: Any = None
+        self.stop: Any = None
         self.beat = 0
         # (Settings › Accessibility › Display › Reduce motion, as a page's prefers-reduced-motion)
         self.still = bool(
@@ -219,12 +220,11 @@ class Shown:
             stop = self.button.alloc().initWithFrame_(kit.NSMakeRect(0, 0, STOP_WIDE, BAR_HIGH))
             stop.setTitle_(STOP if self.key else STOP_ALONE)
             stop.setBordered_(False)
-            stop.setWantsLayer_(True)
-            stop.layer().setBackgroundColor_(_colour(kit, COLOUR).CGColor())
+            stop.cell().setBackgroundColor_(_colour(kit, COLOUR))
             stop.setContentTintColor_(_colour(kit, (0x1A / 255, 0x1C / 255, 0x22 / 255)))
             stop.setTarget_(stop)
             stop.setAction_("pressed:")
-            stop.setAutoresizingMask_(1)  # (its left side gives: it stays at the right)
+            self.stop = stop
             self.bar.contentView().addSubview_(self.words)
             self.bar.contentView().addSubview_(stop)
         self.words.setStringValue_(words)
@@ -235,6 +235,7 @@ class Shown:
         _, low, _, tall = _flat(shown.visibleFrame())  # (without the menu bar)
         width = min(28 + size.width + STOP_WIDE, across)
         self.words.setFrameOrigin_((14, (BAR_HIGH - size.height) / 2))
+        self.stop.setFrameOrigin_((width - STOP_WIDE, 0))
         place = (left + (across - width) / 2, low + tall - BAR_HIGH - 8, width, BAR_HIGH)
         self.bar.setFrame_display_(kit.NSMakeRect(*place), True)
 

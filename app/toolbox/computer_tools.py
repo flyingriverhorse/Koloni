@@ -79,8 +79,8 @@ COMPUTER_SCHEMAS = [
     ),
     fn(
         "computer_keys",
-        "Press a key or a combination in a window: enter, esc, ctrl+s, alt+f4, shift+tab, f5 - on a "
-        "Mac cmd+s, cmd+w.",
+        "Press a key or a combination in a window: enter, esc, ctrl+s, alt+f4, shift+tab, f5 - on "
+        "a Mac cmd+s, cmd+w.",
         {
             "window": _WINDOW,
             "keys": {"type": "string"},
