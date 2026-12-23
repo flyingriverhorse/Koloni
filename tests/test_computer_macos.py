@@ -1087,6 +1087,42 @@ def test_a_user_who_went_elsewhere_while_a_program_opens_is_left_there(
     assert on(mac).open("x", "", str(tmp_path))[2] == [] and mac.in_front == front
 
 
+def test_only_a_web_address_is_opened_in_the_users_browser(monkeypatch):
+    monkeypatch.setattr(macos, "COMES_WITHIN", 0.1)
+    mac = FakeMac()
+    said, _process, _came = on(mac).open("HTTPS://a.example/x?y=~#z", "", ".")
+    assert mac.did("open") == [("open", "HTTPS://a.example/x?y=~#z", [])]
+    assert "asked to open HTTPS://a.example" in said
+    for one in (
+        "file:///etc/hosts",
+        "mailto:a@b.example",
+        "x-apple.systempreferences:x",
+        "ssh://a",
+    ):
+        with pytest.raises(base.ComputerError, match="only http and https"):
+            on(mac).open(one, "", ".")
+    with pytest.raises(base.ComputerError, match="takes no arguments"):
+        on(mac).open("https://a.example", "--remote-debugging-port=1", ".")
+    assert len(mac.did("open")) == 1
+
+
+def test_an_address_is_handed_to_macos_as_one_and_a_path_as_a_file():
+    kit = MagicMock()
+    kit.NSURL.URLWithString_.return_value = None
+    calls = SimpleNamespace(kit=kit)
+    assert "cannot read" in macos_calls.Mac.open(calls, "https://[", [])[1]  # type: ignore
+    kit.NSURL.URLWithString_.return_value = "address"
+    kit.NSURL.fileURLWithPath_.return_value = "file"
+    opens = kit.NSWorkspace.sharedWorkspace.return_value
+    opens.openURL_configuration_completionHandler_.side_effect = lambda url, _how, done: done(
+        SimpleNamespace(processIdentifier=lambda: 7), None
+    )
+    for path, url in (("https://a.example", "address"), ("/work/a.txt", "file")):
+        assert macos_calls.Mac.open(calls, path, []) == (7, "")  # type: ignore
+        assert opens.openURL_configuration_completionHandler_.call_args[0][0] == url
+    kit.NSWorkspaceOpenConfiguration.configuration().setActivates_.assert_called_with(False)
+
+
 def test_what_cannot_be_opened_is_said(tmp_path):
     mac = FakeMac()
     one = on(mac)

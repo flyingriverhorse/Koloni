@@ -14,6 +14,7 @@ import contextlib
 import functools
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -78,6 +79,7 @@ BROWSERS = frozenset(
     )
 )
 ENGINES = ("Electron Framework.framework", "Chromium Embedded Framework.framework")
+WEB = re.compile(r"([a-z][a-z0-9+.-]+:)", re.IGNORECASE)  # (an address of any kind)
 APPS = "the Applications folder"  # (what Finder calls it; Launchpad shows the same)
 # The title KOLONİ gives its terminal (`app.main.name_window`), anywhere in one: Terminal puts the
 # folder's name before it.
@@ -1297,14 +1299,19 @@ class MacOS:
         front, running = self.mac.front(), self.mac.processes()
         before, since = {one.id for one in self.mac.windows()}, time.monotonic()
         path, others = os.path.expanduser(program), []
-        if not os.path.isabs(path):
+        if web := WEB.match(program):
+            if web[1].casefold() not in ("http:", "https:"):
+                raise ComputerError(f"not opened: on a Mac only http and https are, not {web[1]}")
+            if words:
+                raise ComputerError("not opened: an address takes no arguments")
+        elif not os.path.isabs(path):
             name = program.removesuffix(".app")
             path, others = base.named(name, self.mac.programs)
             # (an app's file may have another name than Finder shows: "Notes")
             path = path or self.mac.app_named(name) or shutil.which(program) or ""
-        if not os.path.exists(path):
+        if not web and not os.path.exists(path):
             raise base.not_opened(program, "macOS could not find it", APPS, others)
-        ran, pid, why = _started(path, words, folder), 0, ""
+        ran, pid, why = None if web else _started(path, words, folder), 0, ""
         if ran is None:
             pid, why = self.mac.open(path, words)
         if why:

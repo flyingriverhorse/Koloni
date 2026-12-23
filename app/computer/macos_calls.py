@@ -213,13 +213,16 @@ class Mac:
         ]
 
     def open(self, path: str, arguments: list[str]) -> tuple[int, str]:
-        """An app, or a file in its own, opened behind the user's window: its process (0 where that
-        is not known), and why it could not be."""
+        """An app, a file in its own or a web address in the user's browser, opened behind the
+        user's window: its process (0 where that is not known), and why it could not be."""
         workspace = self.kit.NSWorkspace.sharedWorkspace()
         how = self.kit.NSWorkspaceOpenConfiguration.configuration()
         how.setActivates_(False)
         how.setArguments_(arguments)
-        url, over, got = self.kit.NSURL.fileURLWithPath_(path), threading.Event(), [0, ""]
+        over, got, make = threading.Event(), [0, ""], self.kit.NSURL
+        url = make.fileURLWithPath_(path) if path[0] == "/" else make.URLWithString_(path)
+        if url is None:
+            return 0, "macOS cannot read that address"
 
         def done(app: Any, error: Any) -> None:
             got[:] = [
