@@ -24,7 +24,7 @@ from sqlalchemy.exc import OperationalError
 from app import git
 from app.agent import AgentRunner, ci_watch_mixin, lead_tools_mixin
 from app.agent.ci_watch_mixin import CI_NOT_HERE, ENDED, MOST_WATCHES, TOLD_ALREADY, CiWatchMixin
-from app.agent.living_mixin import WOKEN_CI
+from app.agent.living_mixin import WOKEN
 from app.checked import ci_checks, failures
 from app.config import load_settings
 from app.db.models import Message, Run, now
@@ -550,7 +550,7 @@ def test_the_tool_answers_at_once_and_the_end_wakes_an_answer(make_client, wait_
     assert "- pytest (3.12) · PR Check · passed · 4m 12s" in note and ci_checks.FIX not in note
     # The woken answer reads KOLONİ's note, and why it was started; no message of the user's.
     first = "\n".join(str(one["content"]) for one in model.calls_of["Lead"][2])
-    assert "CI: green - pull request #7" in first and WOKEN_CI in first
+    assert "CI: green - pull request #7" in first and WOKEN in first
     with client.app.state.session_factory() as session:
         assert not session.query(Message).filter_by(run_id=woken.id, role="user").all()
     assert snap["ci_watches"] == [] and rows(client)[0].status == "green"
