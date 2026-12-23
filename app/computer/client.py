@@ -29,11 +29,12 @@ def command() -> list[str]:
 
 
 class Computer:
-    """The helper and the calls to it. `on_stop`: the user pressed Stop on the bar, or the keys.
-    `port`: KOLONİ's own, whose page no agent uses (`base.never`)."""
+    """The helper and the calls to it. `hears`: what it says between its answers
+    (`base.Backend.show`: the user's Stop, that it waits for them). `port`: KOLONİ's own, whose
+    page no agent uses (`base.never`)."""
 
-    def __init__(self, on_stop: Callable[[], None], port: int):
-        self.on_stop, self.port = on_stop, port
+    def __init__(self, hears: Callable[[dict], None], port: int):
+        self.hears, self.port = hears, port
         self._process: asyncio.subprocess.Process | None = None
         self._reader: asyncio.Task | None = None
         self._one = asyncio.Lock()
@@ -69,8 +70,8 @@ class Computer:
             while line := await process.stdout.readline():
                 said = json.loads(line)
                 self._heard = time.monotonic()
-                if said.get("event") == "stop":
-                    self.on_stop()
+                if "event" in said:
+                    self.hears(said)
                 elif said.get("id") == self._count:
                     self._answered(said)
         if self._process is process:  # (not one a later call has started)
@@ -110,7 +111,7 @@ class Computer:
                 raise
             said = answer.result()
         if "error" in said:
-            raise base.ComputerError(said["error"])
+            raise base.ComputerError(said["error"], said.get("seen") or "")
         return said["ok"]
 
     @staticmethod

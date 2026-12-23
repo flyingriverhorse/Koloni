@@ -2,7 +2,7 @@ import { titleOf } from '../agents/agentStatus'
 import type { Agent } from '../api/types'
 import { pendingMerge } from '../changes/copies'
 import type { ConvState } from '../state/applyEvent'
-import { heldBy } from './claims'
+import { heldBy, waitsForPause } from './claims'
 
 /**
  * The files an agent holds now, and the one it waits for when another agent holds that:
@@ -21,7 +21,12 @@ export function AgentFiles({ state, agent }: { state: Pick<ConvState, 'claims' |
   const who = wait ? titleOf(wait.agent_name) : ''
   return (
     <div className="agent-files">
-      {wait && (
+      {wait && waitsForPause(wait) && (
+        <p role="note" className="agent-files-wait">
+          Waits for you to leave {wait.path} for a moment: it needs them for one step.
+        </p>
+      )}
+      {wait && !waitsForPause(wait) && (
         <p role="note" className="agent-files-wait">
           Waits for {who || 'an agent of another conversation'} to finish with <span className="mono">{wait.path}</span>
           .{' '}

@@ -3,6 +3,7 @@ only written down (`scene.json`) - nothing of the machine is looked at or touche
 to do is in `did.jsonl`."""
 
 import json
+import re
 import threading
 from pathlib import Path
 
@@ -28,7 +29,7 @@ class FakeBackend:
     def __init__(self, folder: Path, tell):
         self.folder, self.tell = folder, tell
         self.stop = threading.Event()
-        self.again = lambda: None
+        self.again = self.onward = lambda *_: None
 
     def scene(self) -> dict:
         return json.loads((self.folder / "scene.json").read_text(encoding="utf-8"))
@@ -53,7 +54,7 @@ class FakeBackend:
     def look(self, window, part, hide):
         hidden = [one["window"] for one in self.scene()["windows"] if hide(base.Target(**one))]
         self.did("look", window=window, part=part, hidden=hidden)
-        return base.Picture(PNG, 2, 3)
+        return base.Picture(PNG, 2, 3, self.scene().get("note", ""))
 
     def read(self, window):
         self.did("read", window=window)
@@ -62,27 +63,47 @@ class FakeBackend:
     def _act(self, what, **more):
         scene = self.scene()
         if scene.get("crash") == what:
-            (self.folder / "scene.json").write_text(json.dumps({**scene, "crash": None}))
+            self.write({**scene, "crash": None})
             import os
 
             os._exit(3)
         if scene.get("pressed_stop") == what:
-            self.tell({"event": "stop"})
+            for _twice in range(2):  # (a double click on it is one Stop)
+                self.tell({"event": "stop"})
         if scene.get("wait") == what or scene.get("pressed_stop") == what:
             self.stop.wait(30)
             self.release()
             raise base.Stopped("stopped")
+        if scene.get("pauses") == what:  # (it waits for the user, till the scene says otherwise)
+            self.tell({"event": "waiting"})
+            while self.scene().get("pauses") == what and not self.stop.wait(0.02):
+                pass
+            self.tell({"event": "resumed"})
         self.did(what, **more)
+        if scene.get("leads_to"):  # (what is there once something was done)
+            self.write(scene | scene["leads_to"])
         return f"did {what}"
+
+    def write(self, scene: dict) -> None:
+        (self.folder / "scene.json").write_text(json.dumps(scene), encoding="utf-8")
 
     def press(self, window, element, x, y, button, double, to):
         return self._act("press", window=window, element=element, x=x)
 
     def type(self, window, element, text):
-        return self._act("type", window=window, element=element, text=text)
+        # (as a system's module does: looked at again after each Enter and Tab)
+        for n, part in enumerate(re.split(r"(?<=[\n\t])(?=.)", text, flags=re.S)):
+            if n:
+                self.onward(window)
+            self._act("type", window=window, element=element, text=part)
+        return "did type"
 
     def keys(self, window, keys, times):
-        return self._act("keys", window=window, keys=keys)
+        for n in range(times):
+            if n:
+                self.onward(window)
+            self._act("keys", window=window, keys=keys)
+        return "did keys"
 
     def scroll(self, window, x, y, dy):
         return self._act("scroll", window=window, dy=dy)
@@ -96,6 +117,8 @@ class FakeBackend:
 
     def show(self, words, light):
         self.did("show", words=words, light=light)
+        if self.scene().get("unshown"):
+            self.tell({"event": "unshown", "why": "no window"})
 
     def forget(self):
         self.did("forget")

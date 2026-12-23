@@ -1,12 +1,12 @@
 """The helper process that uses the computer for KOLONİ: `python -m app.computer.worker`.
 
 A line of JSON in ({"id", "op", "args", "port"}), a line out ({"id", "ok"} or {"id", "error"});
-between them events: {"event": "stop"} (the user pressed Stop on the bar, or the keys) and
-{"event": "waiting"} (it waits for the user to pause). {"op": "stop"} stops the call under way.
-KOLONİ gone (stdin at its end) ends it, with no key or button left down. A process of its own, since
-a window that hangs, or a fault in a system call, ends this and never KOLONİ - and so the elements
-of a window stay on one thread. Every look and every act passes `never` here, just before it,
-whatever KOLONİ asked."""
+between them events (`base.Backend.show`): {"event": "stop"} (the user pressed Stop on the bar, or
+the keys), "waiting" and "resumed" (for the user to pause), "unshown" (no bar or light).
+{"op": "stop"} stops the call under way. KOLONİ gone (stdin at its end) ends it,
+with no key or button left down. A process of its own, since a window that hangs, or a fault in a
+system call, ends this and never KOLONİ - and so the elements of a window stay on one thread. Every
+look and every act passes `never` here, just before it, whatever KOLONİ asked."""
 
 import base64
 import json
@@ -28,34 +28,58 @@ class Worker:
         self.port = 0
         self.expected: dict | None = None
         self.op = ""
+        self.args: dict = {}
         self.at: dict = {}
-        backend.again = self.checked
+        backend.again, backend.onward = self.checked, self.onward
 
     def checked(self) -> base.Target | None:
         """What the call under way is aimed at, as it is now: refused where no agent uses it, or
         where it is not what KOLONİ let through any more."""
         if self.at.get("window") is None:
             return None
-        one = self.backend.target(**self.at)
-        if why := base.never(one, self.port):
-            raise base.ComputerError(f"KOLONİ does not use this window: {why}")
+        one = self._used(**self.at)
         if self.expected is not None and self._differs(_same(one), self.expected):
             raise base.ComputerError(
                 "not done: it is not what it was a moment ago. Look at the window again first"
             )
         return one
 
+    def _used(self, window: int, **more) -> base.Target:
+        """What is there; refused where no agent uses it."""
+        one = self.backend.target(window, **more)
+        if why := base.never(one, self.port):
+            raise base.ComputerError(f"KOLONİ does not use this window: {why}")
+        return one
+
+    def onward(self, window: int) -> None:
+        """A step goes on in `window`: the one it was let through for, or another of its program (a
+        dialog it opened) - what is in it has moved with the keys, but no agent uses it still, and
+        no key presses a button nobody was asked about."""
+        one = self._used(window)
+        was = self.expected or {}
+        if window == self.at["window"] and any(
+            getattr(one, key) != was.get(key, getattr(one, key)) for key in ("path", "shell")
+        ):
+            raise base.ComputerError("stopped part of the way: it is not what it was any more")
+        if (one.kind, one.name) != (was.get("kind"), was.get("name")):
+            self._no_button(one.kind, one.name)
+
+    def _no_button(self, kind: str, name: str) -> None:
+        if kind == "button" and base.presses(self.op, self.args):
+            raise base.ComputerError(
+                "stopped: the keyboard is on a button there, which this would press. Press a "
+                "button by its number, or write into a field by its number (computer_read)",
+                f'the button "{name}"',
+            )
+
     def _differs(self, now: dict, was: dict) -> bool:
         """Whether what is reached now is not what was let through. What has the keyboard in a
-        window behind may be known only once it is in front: a button is refused then, by name."""
+        window behind may be known only once it is in front: a button is refused then, by name, to
+        what would press it."""
         if self.op not in ("press", "type", "keys"):  # (of the window, whatever is chosen in it)
             return any(now[key] != was[key] for key in ("window", "path"))
         if not was["kind"] and not was["name"] and self.at["element"] is self.at["x"] is None:
-            if now["kind"] == "button":
-                raise base.ComputerError(
-                    f'not done: the keyboard is on the button "{now["name"]}" there. Press a '
-                    "button by its number, or write into a field by its number (computer_read)"
-                )
+            self._no_button(now["kind"], now["name"])
             now = {**now, "kind": "", "name": ""}
         return now != was
 
@@ -73,7 +97,7 @@ class Worker:
             return {"said": said, "process": process}
         else:
             self.expected = args.pop("expect", None)
-            self.op = op
+            self.op, self.args = op, args
             self.at = {key: args.get(key) for key in ("window", "element", "x", "y")}
             one = self.checked()
             if op == "target":
@@ -94,7 +118,8 @@ class Worker:
                 args["window"], args.get("part"), lambda one: bool(base.never(one, self.port))
             )
             png = base64.b64encode(shown.png).decode()
-            return {"png": png, "width": shown.width, "height": shown.height}
+            about = {"width": shown.width, "height": shown.height, "note": shown.note}
+            return {"png": png, **about}
         if op == "read":
             return {"lines": self.backend.read(args["window"])}
         if op not in ("press", "type", "keys", "scroll", "window"):
@@ -107,7 +132,7 @@ class Worker:
         try:
             return {"id": asked["id"], "ok": self.does(asked["op"], dict(asked.get("args") or {}))}
         except base.ComputerError as exc:
-            return {"id": asked["id"], "error": str(exc)}
+            return {"id": asked["id"], "error": str(exc), "seen": exc.seen}
         except Exception as exc:  # (a system call's own fault: a window gone while it was read)
             return {
                 "id": asked["id"],

@@ -149,7 +149,7 @@ def test_it_uses_the_computer_and_is_handed_the_picture(
         ],
     )
     # (a program of this chat's own: nothing is judged)
-    monkeypatch.setattr(AgentRunner, "_opened_here", lambda _self, _ctx, _target: True)
+    monkeypatch.setattr(AgentRunner, "_built_here", lambda _self, _ctx, _target: True)
     cid, run_id = go(client, project_dir, provider)
     snap = ended(wait_run, client, cid, run_id)
     assert set(record()["tools"]) >= {*COMPUTER} and let_by(cli, record()) >= {*COMPUTER}

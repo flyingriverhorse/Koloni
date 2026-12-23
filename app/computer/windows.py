@@ -240,6 +240,12 @@ TERMINALS = frozenset(
         *("conhost", "wsl", "bash", "mintty", "wezterm-gui", "alacritty"),
     )
 )
+BROWSERS = frozenset(
+    (
+        *("chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "chromium", "arc", "zen"),
+        *("librewolf", "waterfox", "iexplore"),
+    )
+)
 # Windows' own search and Start: what is typed there is opened by Enter.
 LAUNCHERS = frozenset(("searchhost", "searchapp", "startmenuexperiencehost"))
 # Windows' prompts for a password or an administrator's yes, and its lock screen.
@@ -423,14 +429,19 @@ def codes(keys: str) -> list[int]:
     code = user32.VkKeyScanW(key)
     if code == -1:
         raise ComputerError(f"the keyboard has no key for {key!r}: write it with computer_type")
-    return [*found, *([VK["shift"]] if code >> 8 & 1 and "shift" not in mods else []), code & 0xFF]
+    # (what the key takes on this keyboard: "@" is AltGr, which is ctrl+alt, and Q on a Turkish one)
+    takes = [VK[one] for n, one in enumerate(("shift", "ctrl", "alt")) if code >> 8 & 1 << n]
+    return [*found, *(one for one in takes if one not in found), code & 0xFF]
 
 
 class Hands:
-    """The real mouse and keyboard, and what of them is down now."""
+    """The real mouse and keyboard, and what of them is down now. With `stop` set nothing more goes
+    down."""
 
-    def __init__(self) -> None:
+    def __init__(self, stop: threading.Event) -> None:
+        self.stop = stop
         self.down: list[Input] = []  # (what would let go of each)
+        self._one = threading.Lock()  # (Stop comes on another thread, between any two lines)
         self._ours = 0  # when its own last input was: later input is the user's
         self._theirs = 0
 
@@ -455,17 +466,21 @@ class Hands:
     @contextlib.contextmanager
     def held(self, down: list[Input], up: list[Input]) -> Generator[None]:
         """`down` pressed, and let go of whatever happens (`release`, from another thread too)."""
-        self.down = [*up]
         try:
-            self.send(*down)
+            with self._one:
+                if self.stop.is_set():
+                    raise Stopped("stopped")
+                self.down = [*up]
+                self.send(*down)
             yield
         finally:
             self.release()
 
     def release(self) -> None:
-        up, self.down = self.down, []
-        if up:
-            self.send(*up)
+        with self._one:
+            up, self.down = self.down, []
+            if up:
+                self.send(*up)
 
     def combination(self, keys: list[int]) -> None:
         up = [self.key(code, True) for code in reversed(keys)]
@@ -590,6 +605,12 @@ def _screen() -> tuple[int, int, int, int]:
 COPY = 0x00CC0020  # SRCCOPY
 
 
+NOT_DRAWN = (
+    "it is one colour from end to end: the window is empty, or does not draw itself for a picture "
+    "while it is behind others. Bring it to the front (computer_window) and look again"
+)
+
+
 def _taken(frame: Frame, paint: Callable[[int], None]) -> tuple[Picture, bool]:
     """What `paint` paints of `frame`, made to fit; and whether it is one colour from end to end."""
     width, height = fitted(frame.width, frame.height)
@@ -689,6 +710,21 @@ class Reader:
             "password": bool(item.CurrentIsPassword),
         }
 
+    def address(self, window: int) -> str:
+        """The address of the page a browser's window shows, "" where it could not be read.
+        shortcut: a browser gives its page's address as the value of the document, else of its first
+        field, the address bar - from their documentation, not measured in each."""
+        if self.one is None or user32.IsHungAppWindow(window) or user32.IsIconic(window):
+            return ""
+        with contextlib.suppress(Exception):
+            top = self.one.ElementFromHandle(window)
+            for kind in (50030, 50004):  # (a document, a text field)
+                found = top.FindFirst(DESCENDANTS, self.one.CreatePropertyCondition(KIND, kind))
+                value = found.GetCurrentPropertyValue(VALUE) if found else ""
+                if isinstance(value, str) and value.strip():
+                    return value.strip()[:2000]
+        return ""
+
     def at(self, window: int, x: int, y: int) -> dict:
         """The innermost element with a name at a point of a window, covered or not."""
         if self.one is None:
@@ -786,8 +822,9 @@ class Windows:
         self.tell = tell
         self.stop = threading.Event()
         self.again: Callable[[], object] = lambda: None
+        self.onward: Callable[[int], object] = lambda _window: None
         self.reader = Reader()
-        self.hands = Hands()
+        self.hands = Hands(self.stop)
         self.elements: dict[int, list[Any]] = {}
         self.frames: dict[int | None, Frame] = {}
         self.light: Any = None
@@ -826,19 +863,18 @@ class Windows:
         return Target(
             window=window,
             title=_short(_title(window), 200),
-            # (one that cannot be looked at runs as administrator, or is the system's)
+            # (one that cannot be opened runs as administrator, or is the system's: `base.never`)
             program=name or "a program run as administrator",
-            path=path or f"administrator:{pid}",
+            path=path,
             line=_line(pid, _parents() if parents is None else parents),
             # shortcut: a terminal inside a program (an editor's) is not known for one: Enter there
             # is the judge's in a program of the user's, nobody's in one the chat opened; ask UI
             # Automation what has the keyboard if one is seen misused.
             shell=terminal or stem in LAUNCHERS or (stem == "explorer" and kind == "#32770"),
             system=stem in PROMPTS,
-            # (`address` is left out: a browser's title carries KOLONİ's name on its page, and the
-            # address itself on a page with no title, as its API's)
-            # shortcut: a Windows Terminal that took KOLONİ's console over (its default terminal)
-            # is not above it: that one counts as the user's program.
+            address=self.reader.address(window) if stem in BROWSERS else "",
+            # (a Windows Terminal that took KOLONİ's console over is not above it: it is known by
+            # the title KOLONİ gives its console, `app.main.name_window`)
             hosts_koloni=terminal and pid in self.above,
         )
 
@@ -881,8 +917,8 @@ class Windows:
         was = _short(item.CachedName or "", 120)
         if about["name"] != was and about["kind"] in ("button", "menu item", "link"):
             raise ComputerError(
-                f'element {element} was "{was}" and is "{about["name"]}" now: call computer_read '
-                "on the window again"
+                f"element {element} is not the one it was: call computer_read on the window again",
+                f'it was "{was}" and is "{about["name"]}" now',
             )
         return about
 
@@ -917,7 +953,9 @@ class Windows:
                 shown, plain = _taken(frame, lambda dc: _paint_window(dc, window, frame))
             if plain and user32.GetForegroundWindow() == window:
                 # (it did not draw itself: in front, the screen shows it)
-                shown, _ = _taken(frame, lambda dc: self._paint_screen(dc, frame, hide))
+                shown, plain = _taken(frame, lambda dc: self._paint_screen(dc, frame, hide))
+            if plain:
+                shown.note = NOT_DRAWN
         if part is None:
             frame.scale_x = frame.width / shown.width
             frame.scale_y = frame.height / shown.height
@@ -995,19 +1033,29 @@ class Windows:
             raise Stopped("stopped")
 
     def _pause(self) -> None:
-        """Till the user has touched neither mouse nor keyboard for a moment."""
-        since = told = time.monotonic()
-        while self.hands.idle() < PAUSE or self.hands.pressed():
-            now = time.monotonic()
-            if now - since > PAUSE_MOST:
-                raise ComputerError(
-                    "the user kept using the mouse and keyboard: press by an element's number "
-                    "(computer_read), which needs neither, or say what is left to do"
-                )
-            if now - told > 10:
-                told = now
-                self.tell({"event": "waiting"})
-            self._nap(0.1)
+        """Till the user has touched neither mouse nor keyboard for a moment; the bar and the chat
+        say that it is waited for."""
+        since, told = time.monotonic(), 0.0
+        try:
+            while self.hands.idle() < PAUSE or self.hands.pressed():
+                now = time.monotonic()
+                if now - since > PAUSE_MOST:
+                    raise ComputerError(
+                        "the user kept using the mouse and keyboard: press by an element's number "
+                        "(computer_read), which needs neither, or say what is left to do"
+                    )
+                if now - told > 10:
+                    told = now
+                    self._waits(True)
+                self._nap(0.1)
+        finally:
+            if told:
+                self._waits(False)
+
+    def _waits(self, on: bool) -> None:
+        self.tell({"event": "waiting" if on else "resumed"})
+        if self.light is not None:
+            self.light.waits(on)
 
     @contextlib.contextmanager
     def _borrowed(self, window: int) -> Generator[None]:
@@ -1042,7 +1090,7 @@ class Windows:
             theirs = _pid(front)[1] if front else 0
             joined = bool(theirs) and user32.AttachThreadInput(mine, theirs, True)
             try:
-                if attempt == 1:  # (an empty Alt is input enough)
+                if attempt == 1 and not self.stop.is_set():  # (an empty Alt is input enough)
                     self.hands.combination([VK["alt"]])
                 user32.BringWindowToTop(window)
                 user32.SetForegroundWindow(window)
@@ -1072,15 +1120,31 @@ class Windows:
             raise ComputerError(
                 "stopped part of the way: another window came to the front. Look before you go on"
             )
+        if now != window:  # (another of that program's: a dialog, or a page of KOLONİ's)
+            self.onward(now)
+
+    def _goes_on(self, window: int) -> None:
+        """After a key that may lead elsewhere (another tab, a dialog): what has the keyboard now is
+        looked at again, once the program had a moment to go there.
+        shortcut: one slower than that is seen at the next key alone."""
+        self._nap(0.06)
+        self._still(window)
+        if user32.GetForegroundWindow() == window:  # (else `_still` has)
+            self.onward(window)
 
     def _reach(self, window: int, x: int, y: int) -> None:
-        """Only where a press at the point reaches that program."""
+        """Only where a press at the point reaches that program. KOLONİ's own bar goes out of its
+        way."""
+        if self.light is not None:
+            self.light.aside(x, y)
         top = user32.GetAncestor(user32.WindowFromPoint(w.POINT(x, y)), 2)
         if not top or (top != window and _pid(top)[0] != _pid(window)[0]):
             raise ComputerError(
                 "another window covers that point: move one of them, or press by an element's "
                 "number (computer_read)"
             )
+        if top != window:
+            self.onward(top)
 
     def _middle(self, window: int, element: int) -> tuple[int, int]:
         rect = self._item(window, element).CurrentBoundingRectangle
@@ -1162,10 +1226,13 @@ class Windows:
                 # (an old text box knows no ctrl+a)
                 self.hands.combination(codes("ctrl+home"))
                 self.hands.combination(codes("ctrl+shift+end"))
+            moved = False
             for count, one in enumerate(text.replace("\r\n", "\n")):
-                if count % 16 == 0:
+                if moved:
+                    self._goes_on(window)
+                elif count % 16 == 0 or self.stop.is_set():
                     self._still(window)
-                if one in "\n\r\t":
+                if moved := one in "\n\r\t":
                     self.hands.combination([VK["tab" if one == "\t" else "enter"]])
                 else:
                     self.hands.letter(one)
@@ -1176,10 +1243,9 @@ class Windows:
     def keys(self, window: int, keys: str, times: int) -> str:
         pressed = codes(keys)
         with self._borrowed(window):
-            for _ in range(times):
-                self._still(window)
+            for count in range(times):
+                self._goes_on(window) if count else self._still(window)
                 self.hands.combination(pressed)
-                time.sleep(0.04)
             self._nap(0.1)
         return f"pressed {keys}{f' {times} times' if times > 1 else ''}"
 
@@ -1259,9 +1325,13 @@ class Windows:
 
     def show(self, words: str, light: bool) -> None:
         if self.light is None:
+            if not words:
+                return
             from app.computer.glow_windows import Glow
 
-            self.light = Glow(self._stopped)
+            self.light = Glow(
+                self._stopped, lambda why: self.tell({"event": "unshown", "why": why})
+            )
         self.light.show(words, light)
 
     def _stopped(self) -> None:
