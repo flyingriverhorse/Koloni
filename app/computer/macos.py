@@ -41,11 +41,13 @@ PAUSE_MOST = 300.0  # s waited for it
 ACCESS_KEPT = 3  # s an answer of macOS' about the permissions is good for (`lacking`)
 
 # Programs a line typed into runs as a command, or opens: by the name of the app or of its file.
+# `FIELDS`: those with fields of their own, where a click may go into what is written already.
+FIELDS = ("spotlight", "raycast", "alfred", "script editor", "automator", "shortcuts")
 TERMINALS = frozenset(
     (
         *("terminal", "iterm", "iterm2", "ghostty", "kitty", "alacritty", "wezterm", "wezterm-gui"),
-        *("warp", "hyper", "tabby", "rio", "raycast", "alfred"),
-        *("script editor", "automator", "shortcuts"),  # (what is written there runs)
+        *("warp", "hyper", "tabby", "rio"),
+        *FIELDS,
     )
 )
 SPOTLIGHT = "spotlight"
@@ -687,6 +689,7 @@ class MacOS:
         assert window is not None
         one = self._found(window)
         seen = self._target(one, self.mac.processes())
+        program = seen.program.casefold()
         about = None
         if element is not None:
             about = self._about(window, element)
@@ -695,6 +698,9 @@ class MacOS:
         elif self._uses():
             about = self._chosen(one)
         if about is not None:
+            # (a terminal's screen is a text area to macOS: a click on it chooses no field)
+            if seen.shell and about.kind == "text field" and program not in FIELDS:
+                about.kind = "document"
             seen.kind, seen.name, seen.password = about.kind, about.name, about.password
         return seen
 

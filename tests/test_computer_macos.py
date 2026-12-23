@@ -545,6 +545,16 @@ def test_a_terminals_menus_are_not_listed_since_one_pastes():
     assert any("Paste" in line for line in on(mac).read(1))
 
 
+@pytest.mark.parametrize(("name", "own"), [("iTerm", True), ("Script Editor", False)])
+def test_a_click_on_a_terminals_screen_is_nothing_done_on_its_line(monkeypatch, name, own):
+    monkeypatch.setitem(APPS, NOTES, f"/Applications/{name}.app")
+    mac = FakeMac()
+    one = looked(mac)
+    mac.under = Item("AXTextArea", AXDescription="shell", AXWindow=mac.ax(NOTES))
+    seen = one.target(1, x=5, y=5)
+    assert seen.shell and base.is_line("press", {"to": None}, seen) is own
+
+
 def test_a_push_in_two_pieces_is_seen_in_a_macs_terminal_written_by_number_too():
     """A terminal's screen is a text field to macOS: what is written into it goes on at its line."""
     line, one = computer_mixin.Line(), base.Target(shell=True, kind="text field")
