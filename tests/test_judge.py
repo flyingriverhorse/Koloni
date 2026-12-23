@@ -36,7 +36,7 @@ def test_a_continued_delete_is_read_as_written_too():
     "command",
     [
         "cat .env",
-        "rm -rf .koloni/x",
+        "rm -rf .koloni/copies/x",
         "git apply x.patch",
         "ln -s .. x",
         "git worktree add ../x",
@@ -179,7 +179,7 @@ def test_an_instruction_file_alone_is_judged_only_at_full_auto():
     [
         "rm -rf build && cat .env",
         "rm -rf build; ln -s .. x",
-        "git push origin main; rm .koloni/rules.md",
+        "git push origin main; rm .koloni/copies/a.md",
     ],
 )
 def test_a_soft_harm_beside_an_always_asked_part_is_always(command):

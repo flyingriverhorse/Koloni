@@ -112,8 +112,13 @@ whose tiles are each role's own. Every tool's description is
 sent to the model at every step, so a server with many tools makes each step bigger: the page says by
 about how much.
 
-No server's tool - one that runs without asking neither - is offered to CLIs that work with their own
-tools, or to an agent that works only to answer another agent's message.
+A CLI that works with its own tools (**Native**: Claude Code, Codex, GitHub Copilot, agy) is offered them too, its
+sub-agents opened by KOLONİ as well: KOLONİ runs each call by the marks above, and the CLI is given neither the server's
+command nor its variables. (Tried on 23 December 2026 with Claude Code, Codex and Copilot; not with agy.) Only an agy older
+than 1.4.9 gets none: no tool of KOLONİ's reaches it, and its record says so.
+
+No server's tool - one that runs without asking neither - is offered to an agent that works only to answer another
+agent's message.
 
 ## Switching off and deleting
 

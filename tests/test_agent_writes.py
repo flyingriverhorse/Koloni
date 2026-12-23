@@ -177,16 +177,12 @@ def test_an_instruction_file_in_the_path_hides_no_other_standing_name(project_di
     assert stands_over_later_turns(ws, "x/CLAUDE.md/../../.git/hooks/pre-commit") == ".git"
     assert stands_over_later_turns(ws, "docs/AGENTS.md") == "agents.md"
     assert stands_over_later_turns(ws, "docs/notes.md") is None
-    # K-koloni-klasor: the scratch `.koloni/tmp/` was no standing name until 0.2.1; since
-    # k-tmp-sil it is `.koloni` as the rest, and a path that climbs out is seen where it leads.
-    assert stands_over_later_turns(ws, ".koloni/tmp/profile/x.log") == ".koloni"
-    assert stands_over_later_turns(ws, ".koloni\\TMP\\x") == ".koloni"
-    assert stands_over_later_turns(ws, ".koloni/settings.json") == ".koloni"
-    assert stands_over_later_turns(ws, ".koloni/tmp/../settings.json") == ".koloni"
-    assert stands_over_later_turns(ws, ".koloni/tmp/.claude/settings.json") in (
-        ".koloni",
-        ".claude",
-    )
+    # `.koloni` (0.2.2): KOLONİ's own three in it, seen where a path that climbs leads.
+    for shut in ("copies/x", "../.koloni/WORKTREES/x", "tmp/../browser/shots/x"):
+        assert stands_over_later_turns(ws, f".koloni/{shut}") == ".koloni", shut
+    for free in ("rules.md", "specs/a.md", "tmp/../plans/a.md", "copies.md"):
+        assert stands_over_later_turns(ws, f".koloni/{free}") is None, free
+    assert stands_over_later_turns(ws, ".koloni/tmp/.claude/settings.json") == ".claude"
 
 
 @pytest.mark.parametrize(

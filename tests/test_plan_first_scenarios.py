@@ -6,7 +6,7 @@ or edited), the work starts in a new turn that carries the plan; turned down, no
 The decision is the user's, from the app's own page.
 
 Contract:
-- `ConversationOut.plan_first` / `ConversationPatch.plan_first` (bool, default false).
+- `ConversationOut.plan_first` / `ConversationPatch.plan_first` ("off", "plan" or, since 0.2.2, "spec"; default "off").
 - `RunOut.plan`: `{text, status: "proposed" | "approved" | "rejected", model_id}` or null.
 - `POST /api/runs/{id}/plan/approve` {text?} (own origin) → `{run_id}` of the work turn;
   `POST /api/runs/{id}/plan/reject` {why?} (own origin).
@@ -53,7 +53,7 @@ def test_off_by_default(make_client, project_dir):
     client, _model = make_client([])
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert client.get(f"/api/conversations/{cid}").json()["conversation"]["plan_first"] is False
+    assert client.get(f"/api/conversations/{cid}").json()["conversation"]["plan_first"] == "off"
 
 
 def test_the_plan_turn_only_reads_and_its_answer_is_a_plan_put_before_the_user(

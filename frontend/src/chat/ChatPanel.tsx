@@ -37,6 +37,7 @@ import { Earlier } from './Earlier'
 import { MessageList, type RequestHandlers } from './MessageList'
 import { ChatStoryStrip } from './StoryStrip'
 import { AtWorkLine } from './AtWorkLine'
+import { CiLines } from './CiLine'
 import { PreferenceAsk } from './PreferenceAsk'
 import { DecidedChip } from './DecidedLine'
 import { toFront } from '../shell/move'
@@ -604,6 +605,7 @@ export function ChatPanel({ onSetup }: PanelProps) {
         </ChatTabs>
         <ChatStoryStrip conv={conv} tab={tab} />
         <AtWorkLine conv={open ? conv : null} />
+        <CiLines conv={conv} />
         {/* The tab's own content scrolls in what the tabs and the message box leave (base.css .chat-pane). */}
         {/* (B-142: its tabs' panel, by name, for a screen reader) */}
         <div className="chat-pane" role="tabpanel" id="chat-tabpanel" aria-labelledby={tabId(tab)}>
@@ -643,7 +645,7 @@ export function ChatPanel({ onSetup }: PanelProps) {
         onStop={() => void useApp.getState().stop()}
         onPermissionMode={mode => useApp.getState().setPermissionMode(mode)}
         planFirst={start.plan_first}
-        onPlanFirst={on => useApp.getState().setPlanFirst(on)}
+        onPlanFirst={to => useApp.getState().setPlanFirst(to)}
         judge={appSettings?.full_auto_judge}
         onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
         ownCheck={whoLooks(chosen)}

@@ -54,6 +54,11 @@ export function asData(content: string): { said: string; label: string; quoted: 
 /** KOLONİ's frame of a part handed on as data: only of a message the server says KOLONİ wrote (`by_koloni`). */
 const koloniData = (message: Message) => (message.by_koloni ? asData(message.content) : null)
 
+/** Whether it is folded: a report, long or with KOLONİ's record - KOLONİ's own words are not, but for how GitHub's checks
+ *  it watched ended (`ci_watch`). */
+const folds = (message: Message, did: boolean) =>
+  !!(message.from_agent_id || message.ci_watch) && (did || message.content.trim().split('\n').length > FOLD_LINES)
+
 /** A folded row's head: a caret, then what it says. */
 function FoldHead({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
@@ -108,7 +113,7 @@ export function AgentSaid({ message, from, agent }: { message: Message; from: st
       </div>
     )
   }
-  if (!message.from_agent_id || (!did && message.content.trim().split('\n').length <= FOLD_LINES)) {
+  if (!folds(message, !!did)) {
     return (
       <div className="msg msg-from">
         <div className="asked-by mono">from {from}</div>

@@ -109,6 +109,18 @@ def test_no_command_is_asked_less_than_650e22a_asked_it(tmp_path, monkeypatch):
     )
 
 
+def test_a_line_let_into_koloni_is_as_it_would_be_in_any_folder(tmp_path):
+    """0.2.2: `.koloni` but KOLONİ's own three is a folder of the project like another: a line
+    allowed for it has the verdict of the same line with `docs` there."""
+    let = [line for line, why in GATE["allow"].items() if why.startswith("0.2.2: `.koloni` but")]
+    assert len(let) == 146
+    values = tokens(tmp_path)
+    for line in let:
+        named = re.sub(r"<[a-z_]+(?:\|[a-z]+)?>", lambda m: values.get(m[0], m[0]), line)
+        docs = re.sub(r"""(?i)\.k\^?o(?:""|`)?loni""", "docs", named)
+        assert docs != named and verdict(named, tmp_path) == verdict(docs, tmp_path), line
+
+
 def test_the_gate_holds_its_lines_once_and_every_allowed_line_has_a_reason():
     names = [row[0] for row in GATE["lines"]]
     assert len(names) == len(set(names))

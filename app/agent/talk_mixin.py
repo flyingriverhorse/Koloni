@@ -59,7 +59,6 @@ from app.toolbox.tools import (
     ToolError,
     capped,
     earlier_line,
-    skill_schemas,
     tool_schemas_for,
     who_line,
 )
@@ -286,10 +285,6 @@ class TalkMixin:
             if "message_agent" in tools
             else []
         )
-        # shortcut: a CLI working with its own tools is given its skills whole in its
-        # instructions (`_skills_told`), not use_skill; measure the CLIs' own skill folders
-        # with the real CLIs.
-        known = [] if getattr(ctx.model, "native", False) else self._skills(ctx)
         schemas = tool_schemas_for(
             tools,
             roles,
@@ -339,7 +334,7 @@ class TalkMixin:
             ctx,
             schemas
             + [mcp_client.schema(server.name, tool) for server, tool in self._mcp(ctx).values()]
-            + skill_schemas(known, "run_command" in tools),
+            + self._skills_offered(ctx),
         )
 
     def _offered_files(self: "AgentRunner", schemas: list[dict], off: frozenset[str]) -> list[dict]:
@@ -513,6 +508,7 @@ class TalkMixin:
             raise ToolError(f"a message has at most {MAX_MESSAGE_CHARS} characters")
         if to.casefold() == ctx.name.casefold():
             raise ToolError("you cannot message yourself")
+        body = self._plans_said(ctx, body)
         handed_files = self._named_files(ctx, args.get("attachments"))
         if (given := lead_questions.answered(self, ctx, to, body, handed_files)) is not None:
             return "succeeded", given  # (its answer to a question it read, which waits for it)

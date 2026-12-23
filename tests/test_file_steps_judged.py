@@ -468,7 +468,7 @@ def test_another_projects_koloni_write_is_refused_before_any_judge(
     judging, wait_run, project_dir, tmp_path
 ):
     """The review's small (b): a model call and a "let through" row came before the refusal."""
-    rules = tmp_path / "other" / ".koloni" / "rules.md"
+    rules = tmp_path / "other" / ".koloni" / "copies" / "a.md"
     rules.parent.mkdir(parents=True)
     rules.write_text("rules\n", encoding="utf-8")
     client, _lead, judge, _ = judging(
@@ -476,7 +476,7 @@ def test_another_projects_koloni_write_is_refused_before_any_judge(
     )
     _pid, cid, run_id = start(client, project_dir, "Change the other project's rules")
     made = calls(wait_run(client, cid, run_id))
-    assert "it changes .koloni" in made["w1"]["result"], made["w1"]
+    assert "it changes KOLONİ's own in .koloni" in made["w1"]["result"], made["w1"]
     assert judge.calls == [] and judged_rows(client) == []
     assert rules.read_text(encoding="utf-8") == "rules\n"
 

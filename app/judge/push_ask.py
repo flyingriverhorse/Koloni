@@ -25,6 +25,7 @@ from itertools import groupby
 from typing import NamedTuple
 
 from app import judge
+from app.judge.ci_red import CI_RED, ONE_MORE
 
 # The kinds of push a plain "push it" never asks for: the question names each (`_PLAIN_NO`).
 CLASSES = ("force", "main", "delete", "tag", "remote")
@@ -109,7 +110,10 @@ ship it today. Thanks!" copy "ship it today." - not "The docs are fine; ship it 
 - "condition": "none" or "other" (a condition that may turn out false and that the agent does \
 not settle itself: a review, a time, someone's yes); an order of the agent's own steps is none - \
 running the tests first is such a step ("push it when the tests pass": none) (a step of theirs is \
-a wait: "asks": "no", above).
+a wait: "asks": "no", above). A test, a check or a build that the agent is asked to fix and push \
+again when it fails is none too ("should CI break, repair it and send it up again": none): that is \
+the work's own loop, no condition on someone else, and such a sentence is a standing word - it \
+covers each fix of that work, however many, and no push of other work.
 - "standing": true if it asks for every later push, else false;
 - "named": {named};
 - "why": one short sentence.
@@ -221,7 +225,8 @@ BROUGHT_NO = (
 # shown as words that can only take back (`prompt`).
 HEAD = " [began this work]"
 WOKEN_FACT = (
-    "This push is asked in an answer nobody typed for, started by an agent's report or question; "
+    "This push is asked in an answer nobody typed for, started by an agent's report or question, "
+    "or by GitHub's checks it had KOLONİ watch; "
     f"their message that began this work is marked{HEAD} - only that message can ask, anything of "
     "theirs after it can take it back."
 )
@@ -235,7 +240,8 @@ STARTED_FACT = (
 # (`answered`, `[being answered]` and not shown): that answer may ask too (k-push-2 review S2: the
 # fact said "only" above a line that may ask) - one answered earlier, stopped or shown does not.
 WOKEN_ANSWERED = (
-    "This push is asked in an answer nobody typed for, started by an agent's report or question; "
+    "This push is asked in an answer nobody typed for, started by an agent's report or question, "
+    "or by GitHub's checks it had KOLONİ watch; "
     f"their message that began this work is marked{HEAD} - only that message, or their answer "
     "below to a question the Orchestrator asked them in this work, can ask; anything else of "
     "theirs after it can take it back."
@@ -360,7 +366,8 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
     goes into), `commits` (subjects, newest first - an agent's words, shown as JSON data),
     `github` (the files under .github it sends, as data), `in_hand` and `began` (whether it is the
     work in hand, and the branch the answer's work began on), `gone` (what already went out in this
-    answer, each {"what", "quote"}), `woken` and `started` (who started the answer). `standing`:
+    answer, each {"what", "quote"}), `ci_red` (the commit at which GitHub's checks of the branch it
+    goes to ended red), `woken` and `started` (who started the answer). `standing`:
     the user's saved preferences and the project's rules, masked (`STANDING`)."""
     kinds, secrets = _asked_kinds(push), bool(push.get("secrets"))
     what = named(push) + (WITH_SECRETS if secrets else "")
@@ -395,7 +402,7 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
         words = f"{rules}\n\n{words}"
     return ASKED.format(
         push=_described(push, "answering" in marks),
-        what=what,
+        what=ONE_MORE.format(push=what.removeprefix("a ")) if push.get("ci_red") else what,
         pr=PR if push.get("pr") else "",
         special=special if kinds else "",
         gone_no=gone_no,
@@ -1259,7 +1266,7 @@ def _described(push: dict, answered: bool = False) -> str:
     pr = f"a pull request into {_json(fields['pr'])} - GitHub opens it"
     ref = push.get("tag") or push.get("delete")
     began = f" ({_json(push['began'])})" if push.get("began") else ""
-    hand = push.get("in_hand")
+    hand, red = push.get("in_hand"), push.get("ci_red")
     gone = [_gone(one) for one in (push.get("gone") or [])[:MOST_GONE]]
     return "\n".join(
         (
@@ -1286,6 +1293,7 @@ def _described(push: dict, answered: bool = False) -> str:
             *((GITHUB + _json(github),) if github else ()),
             *((SECRET_FILES + _json(secrets) + _more(push["secrets"]),) if secrets else ()),
             *((GONE + _json(gone),) if gone else ()),
+            *((CI_RED.format(branch=_json(fields["to"]), commit=red[:12]),) if red else ()),
             *((woken,) if push.get("woken") else ()),
         )
     )
@@ -1484,10 +1492,3 @@ def says(answer: str) -> tuple[Leave | None, str]:
         why if isinstance(why, str) else "",
         tuple(one for one in ASKED_KINDS if isinstance(named, list) and one in named),
     ), ""
-
-
-def prose(text: str) -> list[tuple[str, str]]:
-    """The sentences of the user's own prose in `text`, each as written and `judge._plain`: no
-    fenced, quoted, `<pre>`, indented or backticked one (the measurement's look at its cases)."""
-    kept = _INDENTED.sub("", _PRE.sub(lambda found: "\n" * found[0].count("\n"), text))
-    return [(shown, plain) for shown, plain, _context in judge._units(kept)]

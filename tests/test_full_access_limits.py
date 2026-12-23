@@ -318,6 +318,29 @@ def test_the_runtime_root_taken_whole_is_refused_at_full_access_alone(
         assert len(judge.calls) == 1 and ran["status"] == "exited", ran
 
 
+@pytest.mark.judge
+@pytest.mark.parametrize("mode", ["full_auto", FULL])
+def test_koloni_taken_whole_is_refused_at_full_access_and_told_the_judge_at_full_auto(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    mode,
+):
+    lines = ["rm -rf .koloni", "cat .koloni/*/*/Cookies"]
+    steps = [*(cmd(line, id=f"k{at}") for at, line in enumerate(lines)), text("left")]
+    ran_ok = [Script(["ok\n"]) for _ in lines]
+    client, _lead, judge, executor = judging(steps, [said("fine")] * 2, ran_ok)
+    _, cid, run_id = go(client, project_dir, mode=mode)
+    ran = wait_run(client, cid, run_id)["commands"]
+    assert [one["command"] for one in ran] == lines
+    if mode == FULL:
+        assert {one["status"] for one in ran} == {"refused"}, ran
+        assert {one["judged"]["why"] for one in ran} == {command_facts.KOLONI_REACH}
+        assert judge.calls == [] and executor.started == []
+    else:
+        assert len(judge.calls) == 2 and {one["status"] for one in ran} == {"exited"}, ran
+
+
 @pytest.mark.parametrize("mode", ["full_auto", FULL])
 def test_a_shell_on_its_clis_own_check_never_takes_the_runtime_root_whole(
     claude_app,  # noqa: F811

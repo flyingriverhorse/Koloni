@@ -2,6 +2,7 @@ import { Check, Warning } from '@phosphor-icons/react'
 import { type KeyboardEvent, useId } from 'react'
 import type { PermissionMode } from '../api/types'
 import { useConfirm } from '../shell/Confirm'
+import { GUIDE } from '../shell/guide'
 import { usePanel } from '../shell/usePanel'
 import { useSettings } from '../state/settings'
 import {
@@ -12,10 +13,12 @@ import {
   LEVELS,
   levelOf,
   PLAN_FIRST,
+  type PlanFirst,
   RUNS_UNASKED,
 } from './levels'
 
 const MODES = Object.keys(LEVELS) as PermissionMode[]
+const PLANS = Object.keys(PLAN_FIRST) as PlanFirst[]
 
 /** The arrows move the focus to the level before or after, no further than the first and the last. */
 function moveBetween(event: KeyboardEvent<HTMLDivElement>) {
@@ -45,9 +48,9 @@ interface Props {
   /** null: not known yet (before the first chat, Settings not read). */
   mode: PermissionMode | null
   onMode: (mode: PermissionMode) => void
-  planFirst: boolean
-  /** Turn Plan first on or off; without it there is no conversation to set it on. */
-  onPlanFirst?: (on: boolean) => void
+  planFirst: PlanFirst
+  /** Choose Off, Plan first or Spec and plan; without it there is no conversation to set it on. */
+  onPlanFirst?: (to: PlanFirst) => void
   /** 0.1.9: Full auto's judge, the app's (0.1.11: every project's) - and its setter, none in a plain chat. */
   judge?: boolean
   onJudge?: (on: boolean) => void
@@ -113,6 +116,43 @@ function ProjectSwitches(p: { id: string; judge: boolean; onJudge?: (on: boolean
   )
 }
 
+/** One choice of a menu here: its name and what it does. */
+function ChoiceRow(p: {
+  id: string
+  name: string
+  says: string
+  chosen: boolean
+  level?: PermissionMode
+  shut?: boolean
+  onPick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitemradio"
+      className="level-row"
+      data-level={p.level}
+      aria-checked={p.chosen}
+      aria-disabled={p.shut || undefined}
+      aria-labelledby={p.id}
+      aria-describedby={`${p.id}-says`}
+      onClick={() => p.shut || p.onPick()}
+    >
+      <span className="level-mark" aria-hidden>
+        {p.chosen && <Check size={12} />}
+      </span>
+      <span className="level-words">
+        <span id={p.id} className="level-name">
+          {p.name}
+        </span>
+        <span id={`${p.id}-says`} className="level-says">
+          {p.says}
+        </span>
+      </span>
+    </button>
+  )
+}
+
 /** One level of the menu: Full access is not offered where KOLONİ runs elevated (but to leave it). */
 function LevelRow(p: {
   id: string
@@ -121,46 +161,57 @@ function LevelRow(p: {
   elevated: boolean
   onPick: (m: PermissionMode) => void
 }) {
-  const { id, m, mode } = p
+  const { m, mode } = p
   const shut = p.elevated && m === 'full_access' && m !== mode
   return (
-    <button
-      type="button"
-      role="menuitemradio"
-      className="level-row"
-      data-level={m}
-      aria-checked={m === mode}
-      aria-disabled={shut || undefined}
-      aria-labelledby={`${id}-${m}`}
-      aria-describedby={`${id}-${m}-says`}
-      onClick={() => shut || p.onPick(m)}
-    >
-      <span className="level-mark" aria-hidden>
-        {m === mode && <Check size={12} />}
-      </span>
-      <span className="level-words">
-        <span id={`${id}-${m}`} className="level-name">
-          {LEVELS[m].name}
-        </span>
-        <span id={`${id}-${m}-says`} className="level-says">
-          {shut ? ELEVATED_SAID : LEVELS[m].says}
-        </span>
-      </span>
-    </button>
+    <ChoiceRow
+      id={`${p.id}-${m}`}
+      name={LEVELS[m].name}
+      says={shut ? ELEVATED_SAID : LEVELS[m].says}
+      chosen={m === mode}
+      level={m}
+      shut={shut}
+      onPick={() => p.onPick(m)}
+    />
+  )
+}
+
+/** Whether the work is agreed on first: Off, Plan first or Spec and plan. */
+function PlanRows(p: { id: string; planFirst: PlanFirst; onPlanFirst: (to: PlanFirst) => void }) {
+  return (
+    <>
+      <hr className="level-sep" />
+      <div className="kicker">Before the work starts</div>
+      <div role="menu" aria-label="Before the work starts" className="level-list" onKeyDown={moveBetween}>
+        {PLANS.map(one => (
+          <ChoiceRow
+            key={one}
+            id={`${p.id}-plan-${one}`}
+            name={PLAN_FIRST[one].name}
+            says={PLAN_FIRST[one].says}
+            chosen={one === p.planFirst}
+            onPick={() => p.onPlanFirst(one)}
+          />
+        ))}
+      </div>
+    </>
   )
 }
 
 /** The control's name: its level, and what is on beside it. */
-const nameOf = (mode: PermissionMode | null, planFirst: boolean) =>
-  `Permission level: ${levelOf(mode).name}${planFirst ? ', Plan first on' : ''}`
+const nameOf = (mode: PermissionMode | null, planFirst: PlanFirst) =>
+  `Permission level: ${levelOf(mode).name}${planFirst === 'off' ? '' : `, ${PLAN_FIRST[planFirst].name} on`}`
 
 /** The control's title: that commands run unasked first, where they do; then its level and Plan first. */
-const titleOf = (mode: PermissionMode | null, planFirst: boolean, warn?: boolean) =>
-  `${warn ? `${RUNS_UNASKED} ` : ''}${levelOf(mode).name}: ${levelOf(mode).says}${planFirst ? `. Plan first on: ${PLAN_FIRST.toLowerCase()}` : ''}`
+const titleOf = (mode: PermissionMode | null, planFirst: PlanFirst, warn?: boolean) => {
+  const { name, says } = PLAN_FIRST[planFirst]
+  const plan = planFirst === 'off' ? '' : `. ${name} on: ${says[0].toLowerCase()}${says.slice(1)}`
+  return `${warn ? `${RUNS_UNASKED} ` : ''}${levelOf(mode).name}: ${levelOf(mode).says}${plan}`
+}
 
 /**
  * The permission level in the message box's row (0.1.5): its comb and its short name - with Plan first on, " · plan"
- * after it -; a click opens each level with a line on what it does, and Plan first (0.2.0: the chat's own Test and review
+ * after it, with Spec and plan " · spec" -; a click opens each level with a line on what it does, and those two (0.2.0: the chat's own Test and review
  * changes is gone - whether to run the checks is the Orchestrator's). Esc closes it, the focus back on its button. Where
  * commands run on this machine without asking (`warn`), a warning mark stands on it, and the sentence is its title, its
  * description and a line of its menu.
@@ -208,10 +259,10 @@ export function LevelMenu({ mode, onMode, planFirst, onPlanFirst, judge = true, 
         <Comb cells={level.cells} />
         <span className="composer-level-name">{level.short}</span>
         {warnId && <Warning size={12} weight="fill" className="composer-level-warn" aria-hidden />}
-        {planFirst && (
+        {planFirst !== 'off' && (
           <>
             {' '}
-            <span className="composer-level-plan">· plan</span>
+            <span className="composer-level-plan">· {PLAN_FIRST[planFirst].short}</span>
           </>
         )}
       </button>
@@ -231,17 +282,15 @@ export function LevelMenu({ mode, onMode, planFirst, onPlanFirst, judge = true, 
               <LevelRow key={m} id={id} m={m} mode={mode} elevated={elevated} onPick={pick} />
             ))}
           </div>
+          <a className="hint-more" href={`/guide/${GUIDE.permissionLevels}`} target="_blank" rel="noopener noreferrer">
+            What agents may do →
+          </a>
           {confirm.shown()}
           {warnId && <p className="level-says level-warn">{RUNS_UNASKED}</p>}
           {/* (who looks at Full auto: KOLONİ's judge, or the CLI's own check - at Full access nobody does) */}
           {ownCheck && mode !== 'full_access' && <p className="level-says level-who">{ownCheck}</p>}
           {mode !== 'full_access' && <ProjectSwitches id={id} judge={judge} onJudge={onJudge} />}
-          {onPlanFirst && (
-            <>
-              <hr className="level-sep" />
-              <SwitchRow id={`${id}-plan`} name="Plan first" says={PLAN_FIRST} on={planFirst} onChange={onPlanFirst} />
-            </>
-          )}
+          {onPlanFirst && <PlanRows id={id} planFirst={planFirst} onPlanFirst={onPlanFirst} />}
         </div>
       )}
     </div>

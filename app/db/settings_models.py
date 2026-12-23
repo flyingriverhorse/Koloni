@@ -65,15 +65,14 @@ class AppSettings(Base):
     # Notifications: whether `notify` shows on the user's desktop.
     notify_desktop: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # A new chat starts with (`app.db.models.new_chat`): its permission level ("full_auto", the
-    # one since 0228 - only where the user opened it from the app's own page), Plan first (a plain
-    # chat plans once moved into a folder), its model (None: the Models page's first; one that
-    # cannot be used now is none). A chat then keeps its own.
+    # one since 0228 - only where the user opened it from the app's own page), Plan first or Spec
+    # and plan ("off", "plan", "spec"; a plain chat's from when it is moved into a folder), its
+    # model (None: the Models page's first; one that cannot be used now is none). A chat then keeps
+    # its own.
     new_chat_mode: Mapped[str] = mapped_column(
         String(12), default="full_auto", server_default="full_auto"
     )
-    new_chat_plan_first: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default=false()
-    )
+    new_chat_plan_first: Mapped[str] = mapped_column(String(4), default="off", server_default="off")
     new_chat_provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     new_chat_model_id: Mapped[str | None] = mapped_column(String(200), default=None)
     # Where the projects had different values: {setting: {"kept", "why", "projects": {id: value

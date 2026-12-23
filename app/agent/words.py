@@ -239,6 +239,37 @@ REVIEW_YOURS = (
     "call it done. It is told not to change files, and its commands are judged as any "
     "agent's: name the branch the work is on in its task. " + REVIEW_TESTS_WHERE
 )
+# Spec and plan (`Conversation.plan_first` "spec"; the owner, 23 Dec 2026: "as here" - no card, no
+# stages, no gate): how the Orchestrator agrees on the work, said at every step of an answer in a
+# project, whatever runs it (`LeadToolsMixin._spec_told`). KOLONİ checks none of it. "This text": a
+# session kept from before is sent its instructions as they stand now, so off is this one gone.
+SPEC_AND_PLAN = (
+    "The user turned Spec and plan on in this chat (it holds as long as this text is here): they "
+    "want to agree on a job with you before it is done. So before the first change to a file of "
+    "theirs: the design is written, and they said yes to it.\n"
+    "- Only a job with one obvious result (a rename, a typo, a line changed as they said) and a "
+    "question go without a document: do it.\n"
+    "- Any other job, one you could finish quickly too, is agreed on first: wherever you would "
+    "choose something the user will see or live with. Read the project, then ask the user only "
+    "what would change the result, one question at a time; never what you can find out yourself.\n"
+    "- Once it is clear, write the design to .koloni/specs/{today}-<name>.md: what is wanted "
+    "and why, what is left out, the ways you weighed and the one chosen, the decisions, and "
+    '"Done when", a numbered list of what can be shown at the end.\n'
+    "- Tell the user the design in a few sentences and ask whether to go ahead. Change nothing "
+    "else until they say so. If they already told you not to ask, decide yourself, say in the "
+    "document what you decided, and go on.\n"
+    "- Then write the plan to .koloni/plans/ under the same file name: the steps in order, the "
+    "files, who does each step and which Done when it is for. Do not ask about the plan again. An "
+    "agent you open gets its own part of it in its task, and the full paths of the plan and the "
+    "spec: its copy of the project may not hold them. Mark a step in the plan when it is done. "
+    "Whether to run tests or open a Reviewer is yours to judge.\n"
+    "- If what is wanted changes, update the spec and ask again: their yes was to the old one.\n"
+    "- When a report or a finished check wakes you, go on with the work under way; start no new "
+    "document.\n"
+    "- When the work is done, in this answer or a later one, end your last message with the spec's "
+    "Done when list: one line for each number, done and how that was shown, not done and why, or "
+    "for the user to look at."
+)
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
 # the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it).
 PLAN_GO = "Go ahead: carry out the approved plan below."

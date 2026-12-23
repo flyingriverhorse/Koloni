@@ -23,6 +23,7 @@ from app.extensions.skills import needs as skill_needs
 from app.llm.raw import MIN_SECRET
 from app.shapes.judge_schemas import Judged
 from app.shapes.schemas_models import ModelState
+from app.shapes.schemas_notes import CiWatchOut, QuestionNoteOut
 from app.shell.commands import held_back
 from app.workspace import copies
 
@@ -241,6 +242,15 @@ LEVEL_GONE_SAID = (
 )
 # A chat's permission level (0.2.1: Full auto, and Full access above it - `app.levels`).
 PermissionMode = Annotated[Literal["full_auto", "full_access"], BeforeValidator(_level_gone)]
+
+
+def _plan_was(value: object) -> object:
+    """Plan first as it was sent before 0.2.2, on or off (a page left open, a script)."""
+    return {True: "plan", False: "off"}[value] if isinstance(value, bool) else value
+
+
+# How a chat's messages start: at once, with a plan to approve, or Spec and plan.
+PlanFirst = Annotated[Literal["off", "plan", "spec"], BeforeValidator(_plan_was)]
 # How strong the user says a model is (`app.teams.team.TIERS`).
 Tier = Literal["fast", "balanced", "strongest"]
 # What a model may take besides text (`app.llm.providers.INPUTS`).
@@ -260,8 +270,8 @@ class ConversationOut(Out):
     permission_mode: PermissionMode
     provider_id: str | None
     model_id: str | None
-    # Each new message starts with a plan turn the user approves first.
-    plan_first: bool
+    # "plan": each new message starts with a plan turn the user approves first.
+    plan_first: PlanFirst
     # A page shown in the Workspace runs its scripts without asking ("Always run in
     # this chat"); off, each page asks.
     page_scripts: bool
@@ -312,7 +322,7 @@ class NewChatIn(BaseModel):
     elsewhere only what narrows is taken (`conversations._made`)."""
 
     permission_mode: PermissionMode | None = None
-    plan_first: bool | None = None
+    plan_first: PlanFirst | None = None
     # As a chat's own choice (`ConversationPatch`): a null provider is the Models page's first.
     provider_id: str | None = None
     model_id: str | None = Field(default=None, max_length=200)
@@ -371,7 +381,7 @@ class ConversationPatch(BaseModel):
     # Sent as null to go back to the default; left out to keep what is chosen.
     provider_id: str | None = None
     model_id: str | None = Field(default=None, max_length=200)
-    plan_first: bool | None = None
+    plan_first: PlanFirst | None = None
     page_scripts: bool | None = None
     # Sent as null to go back to the Lead role's level; left out to keep it.
     lead_effort: Effort | None = None
@@ -548,22 +558,6 @@ class AttachmentTextOut(BaseModel):
     text: str | None
 
 
-class QuestionNoteOut(BaseModel):
-    """What the page draws of KOLONİ's note of a sub-agent's question (`lead_questions._mark`):
-    "asked" the question's note, "reminder" and "ended" KOLONİ's later notes of it, "line" its chat
-    line where it was never put to the Orchestrator. `row`: its Talk row; `outcome` once it ended -
-    on any of its notes -, and `answer_row` the answer's Talk row, once the asker's ask_user
-    returned with it."""
-
-    part: Literal["asked", "reminder", "ended", "line"]
-    asker_id: str
-    text: str
-    options: list[str] = []
-    row: str | None = None
-    outcome: Literal["answered", "unanswered", "in_reply"] | None = None
-    answer_row: str | None = None
-
-
 class MessageOut(Out):
     """One message of a chat as the API gives it; `role` says whose it is."""
 
@@ -613,6 +607,8 @@ class MessageOut(Out):
     created_at: datetime
     # KOLONİ's note or line of a sub-agent's question to the Orchestrator; None for every other.
     question: QuestionNoteOut | None = None
+    # On KOLONİ's note of how GitHub's checks it watched ended: what was watched ("#12", a branch).
+    ci_watch: str | None = None
 
 
 class ToolCallOut(Out):
@@ -1918,6 +1914,7 @@ class SnapshotOut(BaseModel):
     merges: list[MergeOut]  # its agents' working copies taken into the project, or to be
     attachments: list[AttachmentOut] = []  # its messages' files, and the next one's not sent yet
     warnings: list[WarningOut] = []
+    ci_watches: list[CiWatchOut] = []  # GitHub's checks KOLONİ watches for it now
     last_event_id: int
     # Of `?turns=N` (a long chat's page): how many turns before these were not sent, and the run to
     # read the page before from (`before=`) - 0 or None: every turn is here.

@@ -106,6 +106,7 @@ async def stop_everything(request: Request, session: Session = Depends(get_sessi
         if run.status not in TERMINAL:  # (read again: it may have ended meanwhile)
             stop(session, request, run)
     session.commit()  # (nothing held open while the turns end)
+    runner.end_watches()  # (GitHub's checks it watches: none wakes an answer later)
     # Shielded: given up at the time, the wait must not cancel the turns a second time - in
     # the middle of their own cleanup (a copy's folder, a CLI's processes).
     # (and every agent at work after its answer ended: `_outlives`)
