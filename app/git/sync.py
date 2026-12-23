@@ -47,10 +47,24 @@ def _head_branch(project: Path, git: str) -> str:
     return ref.removeprefix("refs/heads/")
 
 
-def _setting(project: Path, git: str, key: str) -> str:
-    """The value of a git setting (`config --get`); "" where it is not set."""
-    code, out, _said = core._in(project, git, "config", "--get", key)
+def _setting(project: Path, git: str, key: str, until: float | None = None) -> str:
+    """The value of a git setting (`config --get`); "" where it is not set. `until`: when a
+    look's time is up."""
+    seconds = core.SHORT_SECONDS if until is None else core._left(until)
+    code, out, _said = core._in(project, git, "config", "--get", key, seconds=seconds)
     return out.decode("utf-8", "replace").strip() if code == 0 else ""
+
+
+def _followed(
+    project: Path, git: str, branch: str, until: float | None = None
+) -> tuple[str, str] | None:
+    """The remote and its branch that `branch` tracks, by git's settings; None where it tracks none
+    on a remote - also half set, or a branch of this repository's own (remote ".")."""
+    merged = core._setting(project, git, f"branch.{branch}.merge", until)
+    if not merged.startswith("refs/heads/"):
+        return None
+    remote = core._setting(project, git, f"branch.{branch}.remote", until)
+    return (remote, merged.removeprefix("refs/heads/")) if remote not in ("", ".") else None
 
 
 def _ran(project: Path, git: str, what: str, *args: str) -> str:
@@ -92,19 +106,18 @@ def target(project: Path) -> dict:
     the remote (`ls-remote --symref`) if that bites."""
     git, _folder = core.repository(project)
     branch = core._head_branch(project, git)
-    remote = core._setting(project, git, f"branch.{branch}.remote")
-    merged = core._setting(project, git, f"branch.{branch}.merge")
+    follows = core._followed(project, git, branch)
     pushes = core._setting(project, git, f"branch.{branch}.pushRemote") or core._setting(
         project, git, "remote.pushDefault"
     )
-    publish = not (remote and remote != "." and merged.startswith("refs/heads/"))
-    if publish:
+    publish = follows is None
+    if follows is None:
         code, out, _said = core._in(project, git, "remote")
         remotes = out.decode("utf-8", "replace").split() if code == 0 else []
         if not remotes:
             raise core.Refused(core.NO_REMOTE)
-        remote = core._home(remotes)
-    to = branch if publish else merged.removeprefix("refs/heads/")
+        follows = core._home(remotes), branch
+    remote, to = follows
     apart = bool(pushes) and pushes != remote
     if apart:  # (as git has it: to the remote for pushes, by the branch's own name)
         remote, to, publish = pushes, branch, False
@@ -123,27 +136,30 @@ def _home(remotes: Sequence[str]) -> str:
     return "origin" if "origin" in remotes else remotes[0]
 
 
-def _there(project: Path, git: str, branch: str, remotes: Sequence[str]) -> str:
-    """`there`, of a branch known to track none, in a repository whose remotes are known: one ref
-    looked up."""
+def _there(project: Path, git: str, until: float, branch: str, remotes: Sequence[str]) -> str:
+    """The remote's branch of an open branch's name ("origin/main"), where this repository has it
+    though the open one tracks none on a remote; "" else. Refused once the look's time is spent."""
     name = f"{core._home(remotes)}/{branch}"
     ref = f"refs/remotes/{name}^{{commit}}"
-    return name if core._in(project, git, "rev-parse", "-q", "--verify", ref)[0] == 0 else ""
+    if core._said(project, git, until, "rev-parse", "-q", "--verify", ref) is None:
+        return ""
+    return "" if core._followed(project, git, branch, until) else name
+
+
+def _open_there(project: Path) -> tuple[str, str]:
+    """The open branch, and its `_there`; both "" where HEAD is on none."""
+    git, until = core._looking(project)
+    try:
+        branch = core._head_branch(project, git)
+    except core.Refused:
+        return "", ""
+    remotes = (core._said(project, git, until, "remote") or "").split()
+    return branch, core._there(project, git, until, branch, remotes) if remotes else ""
 
 
 def there(project: Path) -> str:
-    """The remote's branch of the open branch's name ("origin/main"), where this repository has it
-    though the open branch tracks none; "" else."""
-    git, _folder = core.repository(project)
-    try:
-        branch = core._head_branch(project, git)
-    except core.Refused:  # (on no branch)
-        return ""
-    if core._setting(project, git, f"branch.{branch}.merge"):
-        return ""
-    code, out, _said = core._in(project, git, "remote")
-    remotes = out.decode("utf-8", "replace").split() if code == 0 else []
-    return core._there(project, git, branch, remotes) if remotes else ""
+    """The remote's branch the open branch could track (`_there`)."""
+    return core._open_there(project)[1]
 
 
 def track(project: Path) -> str:
@@ -151,9 +167,9 @@ def track(project: Path) -> str:
     said. Nothing is sent or fetched and no commit moves: a push would be refused where that one is
     ahead, and leave the branch tracking none."""
     git, _folder = core.repository(project)
-    if not (there := core.there(project)):
+    branch, there = core._open_there(project)  # (one read: a switch meanwhile changes neither)
+    if not there:
         raise core.Refused(core.NOTHING_TO_TRACK)
-    branch = core._head_branch(project, git)
     asked = ("branch", f"--set-upstream-to=refs/remotes/{there}", branch)
     code, out, said = core._in(project, git, *asked)
     if code != 0:

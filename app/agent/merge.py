@@ -652,7 +652,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
     whose worktree goes here goes too, still at the commit it began from, as where an agent ends
     with nothing written, or at the one its merge took in (`_drop_empty`). (What a close or a
     crash cut off is put on its branch once the app has started: `AgentRunner.settle_cut_off`.)"""
-    empty: list[tuple[Path, Path, dict | None]] = []
+    empty: list[tuple[str, Path, dict | None]] = []
     with session_factory() as session:
         # (C18's cards, looked at before the sweep below deletes anything: their lines stay too)
         still, kept = _on_ref(session)
@@ -687,7 +687,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
                     else _kept_files(copy, run.unattended)
                 )
                 if fresh == {}:
-                    empty.append((copy.project, copy.root, record))
+                    empty.append((project.root_path, copy.root, record))
                     return False  # all it held is in the project
             except Exception:
                 # Whatever is wrong with this copy, the app starts: it is kept, only to discard.
@@ -698,7 +698,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             folder = copy.root if copy else tree or (held / copies.TREE if noted else held)
             found = kept_on_record(session, folder, line, "interrupted by a restart", always=noted)
             if found is None:
-                empty.append((Path(project.root_path), held / copies.TREE, record))
+                empty.append((project.root_path, held / copies.TREE, record))
                 return False
             shown_on(agent, copy)  # (a branch's: the commit its card shows, for its Discard)
             if (
@@ -755,7 +755,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
         session.commit()
 
 
-def _drop_empty(session, empty: list[tuple[Path, Path, dict | None]], runtime_root: Path) -> None:
+def _drop_empty(session, empty: list[tuple[str, Path, dict | None]], runtime_root: Path) -> None:
     """The branches of copies that went (`recover_copies`: project, tree, `_kept_branch`), each
     once its worktree is gone and only at a commit with no work of its own: the one it began from,
     or one its merge took in (`_merged_tips`) - a merge whose worktree could not be deleted then
@@ -764,29 +764,45 @@ def _drop_empty(session, empty: list[tuple[Path, Path, dict | None]], runtime_ro
         if record is None or os.path.lexists(tree):
             continue
         began = record["snapshot"] or record["start"][1]
-        for at in (began, *_merged_tips(session, project, record["branch"])):
+        for at, held in ((began, None), *_merged_tips(session, project, record["branch"])):
             with contextlib.suppress(git.Refused, OSError):
-                git.drop_branch(project, tree, record["branch"], runtime_root / "no-hooks", at=at)
+                git.drop_branch(
+                    Path(project),
+                    tree,
+                    record["branch"],
+                    runtime_root / "no-hooks",
+                    at=at,
+                    held=held,
+                )
 
 
-def _merged_tips(session, project: Path, branch: str) -> list[str]:
-    """The commits at which a branch was merged, by its cards, where git still has the merge's
-    commit in the branch it went into: taken back since (a reset, an undo), the branch alone holds
-    the work. But for a merge that kept it (the user's "Keep this branch after merging": its card
-    says so) or sent it as a pull request."""
+def _merged_tips(session, project: str, branch: str) -> list[tuple[str, tuple[str, str]]]:
+    """The commits at which a branch was merged, by this project's cards, where git still has the
+    merge's commit in the branch it went into (each with that branch and where it is): taken back
+    since (a reset, an undo), the branch alone holds the work. But for a merge that kept it (the
+    user's "Keep this branch after merging": its card says so) or sent it as a pull request."""
     from app.agent import BRANCH_KEPT_HERE, BRANCH_KEPT_TOLD  # (here: it imports this)
 
     kept = {said.format(branch=branch) for said in (BRANCH_KEPT_HERE, BRANCH_KEPT_TOLD)}
     cards = session.scalars(
-        select(Merge).where(Merge.status == "applied", Merge.branch["name"].as_string() == branch)
+        select(Merge)
+        .join(Run, Run.id == Merge.run_id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .join(Project, Project.id == Conversation.project_id)
+        .where(
+            Project.root_path == project,
+            Merge.status == "applied",
+            Merge.branch["name"].as_string() == branch,
+        )
     )
     return [
-        tip
+        (tip, (into, at))
         for one in cards
         if (step := one.commit or {}).get("state") == "committed"
         and not kept.intersection(step.get("notes") or [])
         and isinstance(tip := one.branch.get("tip"), str)
-        and git.has_commit(project, one.branch.get("into"), step.get("sha"))
+        and (into := one.branch.get("into"))
+        and (at := git.tip_with(Path(project), into, step.get("sha")))
     ]
 
 

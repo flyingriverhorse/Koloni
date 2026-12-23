@@ -30,6 +30,7 @@ from tests.test_dal_takim import (
     pr_run,
     pushed_main,
     run,
+    stopped_on,
     worktrees,
 )
 from tests.test_parallel import until
@@ -858,3 +859,21 @@ def test_a_live_copy_given_back_gets_no_link_to_a_folder_that_leads_out_by_now(
     copies.relink(made)
     assert made.links == {"node_modules": (repo / "node_modules").resolve()}
     assert not os.path.lexists(made.root / ".venv") and (made.root / "node_modules").is_dir()
+
+
+def test_a_merged_branch_goes_only_while_the_one_it_went_into_is_where_it_was_seen(repo, runtime):
+    """In one step: a reset between the look and the deletion leaves the branch, alone with it."""
+    copy = stopped_on(repo, runtime)
+    began, tip = run(repo, "rev-parse", "HEAD"), run(repo, "rev-parse", copy.branch)
+    run(repo, "merge", "-q", "--no-ff", "-m", "in", copy.branch)
+    seen = git.tip_with(repo, "main", tip)
+    assert seen == run(repo, "rev-parse", "main")
+    run(repo, "reset", "-q", "--hard", began)
+    assert git.tip_with(repo, "main", tip) is None
+    gone = (repo, copy.root, copy.branch, runtime / "no-hooks")
+    with pytest.raises(git.Refused):
+        git.drop_branch(*gone, at=tip, held=("main", seen))
+    assert run(repo, "rev-parse", copy.branch) == tip
+    run(repo, "reset", "-q", "--hard", seen)
+    git.drop_branch(*gone, at=tip, held=("main", seen))
+    assert not run(repo, "branch", "--list", copy.branch)
