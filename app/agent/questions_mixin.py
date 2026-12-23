@@ -191,6 +191,7 @@ class QuestionsMixin:
             with self._factory() as session:
                 question = session.get_one(Question, question_id)
                 question.status, question.answer, question.answered_at = ("answered", answer, now())
+                question.by_voice = isinstance(answer, ByVoice)
                 session.commit()
                 payload = question_out(question)
             self.bus.emit(ctx.cid, ctx.run_id, "question.updated", payload)

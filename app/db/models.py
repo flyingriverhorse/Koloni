@@ -1063,6 +1063,8 @@ class Question(Base):
     # did not. `seen_at`: when the user looked at that and said OK.
     lead_why: Mapped[str | None] = mapped_column(Text, default=None)
     seen_at: Mapped[datetime | None] = mapped_column(default=None)
+    # The answer was said aloud: a speech model wrote it down (`words.ByVoice`).
+    by_voice: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class Provider(Base):

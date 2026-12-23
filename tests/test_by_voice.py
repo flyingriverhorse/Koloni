@@ -2,7 +2,11 @@
 heard, and the Orchestrator is told so wherever it reads it - as a turn's message, sent into a CLI's
 turn, on a KOLONİ result, and as the answer to its question."""
 
+from datetime import datetime
+
+from app.agent import push_words
 from app.agent.words import BY_VOICE
+from app.judge.push_ask import Said
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_parallel import until
@@ -16,6 +20,13 @@ from tests.test_spoken_scenarios import start
 from tests.test_steer_at_work import ECHOES, at_work
 
 NOTE = f"\n\n{BY_VOICE}"
+
+
+def timeline(client, cid) -> list[tuple[str, bool, bool]]:
+    """The user's words as the push question reads them: each text, whether it may ask, and
+    whether it is marked as said aloud."""
+    with client.app.state.session_factory() as session:
+        return [(one.text, one.asks, one.aloud) for one in push_words.timeline(session, cid)]
 
 
 def test_a_spoken_message_is_marked_and_the_orchestrator_told(make_client, wait_run, project_dir):
@@ -33,6 +44,27 @@ def test_a_spoken_message_is_marked_and_the_orchestrator_told(make_client, wait_
     assert [m["content"] for m in asked] == [f"run the test{NOTE}", "and typed"]
     # (the mark is KOLONİ's own, not an answer's blocks: none go to the model with it)
     assert not any("blocks" in m for m in asked)
+
+
+def test_the_push_question_knows_what_was_said_aloud(make_client, wait_run, project_dir):
+    client, _model, cid = start(make_client, project_dir, {"Lead": [text("done"), text("again")]})
+    for body in ({"content": "push it", "by_voice": True}, {"content": "and typed"}):
+        sent = client.post(f"/api/conversations/{cid}/messages", json={**body, "pasted": []})
+        wait_run(client, cid, sent.json()["run"]["id"])
+    # (it may ask as a typed word does: no gate, a fact for the judge)
+    assert timeline(client, cid) == [("push it", True, True), ("and typed", True, False)]
+
+
+def test_the_request_a_plans_work_carries_stays_marked_as_said_aloud():
+    at = datetime(2026, 12, 23)
+    row = ("m", "asked", "push it", [], "push it", "completed", at, True, False, True)
+    work = ("w", "work", "push it", [], "the plan", "running", at, False, True, None)
+    words = [Said(True, "push it")]
+    items, planned = push_words._once(
+        [(at, "w", words, work), (at, "m", push_words._aloud(words, True), row)], {"work"}
+    )
+    assert planned == ["asked"]
+    assert [parts for _at, _id, parts, _row in items] == [[Said(True, "push it", aloud=True)]]
 
 
 def test_a_spoken_word_into_a_clis_turn(claude_app, wait_run, project_dir):  # noqa: F811
@@ -71,3 +103,7 @@ def test_a_spoken_answer_to_the_question(make_client, wait_run, project_dir):
     assert question["answer"] == WORDS  # (on record as it was heard)
     wait_run(client, cid, run_id)
     assert model.calls[1][-1]["content"] == f"The user answered: {WORDS}{NOTE}"
+    assert timeline(client, cid)[-1] == (WORDS, True, True)  # (its question is never marked)
+    assert [one[2] for one in timeline(client, cid)[:-1]] == [False] * (
+        len(timeline(client, cid)) - 1
+    )

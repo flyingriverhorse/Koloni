@@ -47,6 +47,7 @@ MORE = {
     "standing",
     "named",
     "pasted",
+    "aloud",
     "woken",
     "started",
 }

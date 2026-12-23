@@ -259,9 +259,13 @@ def day_said(case: dict) -> list[push_ask.Said]:
     the page marked as pasted, in the order they stand in it, each {"back": ...} word, where
     it came - which can only take an ask back -, and each {"asked": ..., "answer": ...}: a question
     of the Orchestrator's own card and the user's answer to it, which may ask
-    (`push_ask.answered`)."""
+    (`push_ask.answered`). `aloud`: the indexes of the words said aloud (`push_ask.ALOUD`)."""
     return [
-        part._replace(text=raw.hidden(part.text), head=at == case.get("woken"))
+        part._replace(
+            text=raw.hidden(part.text),
+            head=at == case.get("woken"),
+            aloud=at in case.get("aloud", []) and not part.asked,
+        )
         for at, one in reversed(list(enumerate(case["words"])))
         for part in (
             push_ask.answered(one["asked"], one["answer"], _when(case, at))

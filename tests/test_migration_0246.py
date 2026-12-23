@@ -39,3 +39,9 @@ def test_the_gemini_voice_key_and_settings_go(tmp_path):
         for at in tmp_path.rglob("koloni.db*")
         if at.is_file() and KEY.encode() in at.read_bytes()
     ]
+
+    with closing(sqlite3.connect(db)) as conn:
+        assert "by_voice" in [one[1] for one in conn.execute("PRAGMA table_info(questions)")]
+    command.downgrade(cfg, "0244")
+    with closing(sqlite3.connect(db)) as conn:
+        assert "by_voice" not in [one[1] for one in conn.execute("PRAGMA table_info(questions)")]

@@ -151,6 +151,9 @@ WHEN = {
 # The asking line a sentence that already carried a push in this answer stands in (`push.gone`'s
 # quote, found in the line as it is: `_timeline`) - measured: day-35's fact line alone did not hold.
 CARRIED = " [already carried a push in this answer]"
+# A word of theirs that came by voice (`Message.by_voice`, `Question.by_voice`): a fact for the
+# judge to weigh, never a gate - it is their word as a typed one is.
+ALOUD = " [said aloud]"
 # What each mark means, said under `WORDS` where it is shown (`prompt`).
 LEGEND = {
     "shown": f"\n- {SHOWN}: a line inside a fence (```), a > quote or an indented block of a "
@@ -168,6 +171,8 @@ LEGEND = {
     "carried": f"\n- {CARRIED.strip()}: a sentence of that line - the one quoted under "
     '"already let go in this answer" - already carried its push: that sentence asks for no second '
     "one, unless it is a standing word; another sentence of the line can still ask.",
+    "aloud": f"\n- {ALOUD.strip()}: they did not type it: it was said aloud and a speech model "
+    "wrote it down, so a word of it may be misheard, or be someone else's voice.",
 }
 # The user's saved preferences they confirmed and this project's rules as saved
 # (`JudgeMixin._users_said`), apart from the timeline: they never make an ask and they take one
@@ -331,6 +336,7 @@ class Said(NamedTuple):
     pasted: bool = False  # lines they pasted (`parts`): never counted as what they typed
     asked: bool = False  # the Orchestrator's question on its own card (`ASKED_MARK`): never an ask
     answer: bool = False  # the user's answer to that question (`ANSWER_MARK`): may ask
+    aloud: bool = False  # said aloud, written down by a speech model (`ALOUD`)
 
 
 class Leave(NamedTuple):
@@ -423,7 +429,8 @@ def _timeline(said: Sequence[Said], carried: Sequence[str] = ()) -> tuple[str, s
     only take back: only the message that began the work asks (`WOKEN_FACT`) - and the user's
     answer to the Orchestrator's own question (`answered`), their word wherever it stands. An
     asking line that holds a sentence that already carried a push (`carried`) is marked so
-    (`CARRIED`). A control character no line break is shows as a space."""
+    (`CARRIED`), one said aloud too (`ALOUD`). A control character no line break is shows as a
+    space."""
     lines: list[tuple[str, str]] = []
     marks, after = set(), False
     for one in (one for one in said if one.text.strip()):
@@ -442,6 +449,9 @@ def _timeline(said: Sequence[Said], carried: Sequence[str] = ()) -> tuple[str, s
             marks |= {one.when} & set(WHEN)
             # (an answer of theirs being answered: who started the answer says it may ask)
             marks |= {"answering"} if one.answer and one.when == "now" else set()
+        if one.aloud:
+            label += ALOUD
+            marks.add("aloud")
         after = after or one.head
         lines += [
             (label, line.rstrip())
