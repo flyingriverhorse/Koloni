@@ -11,6 +11,19 @@ from app.toolbox.tools import READ_TOOLS
 
 ANSWER_PREFIX = "The user answered: "
 
+# Told to the Orchestrator after words of the user's that a speech model wrote down
+# (`Message.by_voice`, `ByVoice`) - where it reads them, never in what is on record.
+BY_VOICE = (
+    "(KOLONİ: the user said this aloud and a speech model wrote it down, so a word may be wrong. "
+    "Where it asks for something that cannot be undone, like a push or a delete, say what you "
+    "heard and ask before you do it.)"
+)
+
+
+class ByVoice(str):
+    """An answer to a question that the user said aloud, on its way to who asked."""
+
+
 # Told after it to a sub-agent whose role's kind of work is "check": its findings
 # are read from the report, each to be handed to the role it names (`_findings`).
 FINDING_KINDS = ("code", "ui", "security", "docs", "test", "data")

@@ -34,6 +34,7 @@ from app.agent.summary import (
     compact_at,
 )
 from app.agent.words import (
+    BY_VOICE,
     FINDING_KINDS,
     FROM,
     IMAGE_HERE,
@@ -1315,9 +1316,8 @@ class ContextMixin:
             # (Not in a discussion, nor answering a sub-agent: only its answer is said.)
             if turn is not None and turn.spoken and not ctx.in_turn:
                 # (in "Answer in" where set - one language for all it writes.)
-                system += "\n\n" + SAY_PROMPT.format(
-                    language=kept.answer_in(session) or turn.spoken["language"]
-                )
+                language = kept.answer_in(session) or "of the user's message"
+                system += "\n\n" + SAY_PROMPT.format(language=language)
                 if turn.spoken.get("style"):
                     system += " " + SAY_STYLE.format(style=quoted(turn.spoken["style"]))
         if "ask_user" in ctx.tools:
@@ -1769,8 +1769,8 @@ class ContextMixin:
 
     def _history_user_row(self: "AgentRunner", h: _Said, row: Message) -> None:
         """The user's message, or an agent's that made no call."""
-        ctx, messages = h.ctx, h.messages
-        before = len(messages)
+        ctx, messages, before = h.ctx, h.messages, len(h.messages)
+        content = f"{row.content}\n\n{BY_VOICE}" if row.by_voice else row.content
         if row.role == "user" and row.id in h.told_files:
             told, parts = h.told_files[row.id]
             now = row.run_id == ctx.run_id
@@ -1790,16 +1790,16 @@ class ContextMixin:
             messages.append(
                 {
                     "role": "user",
-                    "content": (f"{row.content}\n\n{said}" if row.content else said),
+                    "content": (f"{content}\n\n{said}" if content else said),
                     **({"files": parts} if parts else {}),
                 }
             )
-        elif row.content:
+        elif content:
             messages.append(
                 {
                     "role": row.role,
-                    "content": row.content,
-                    **({"blocks": row.blocks} if h.replays and row.blocks else {}),
+                    "content": content,
+                    **({"blocks": row.blocks} if h.replays and row.agent_id and row.blocks else {}),
                 }
             )
         if row.role == "user" and len(messages) > before:

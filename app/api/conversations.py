@@ -16,7 +16,7 @@ from app import git, levels
 from app.agent import NEW_CONVERSATION, TERMINAL, chat_candidates, folders_of, prune_commit_sides
 from app.agent.chain import busy_runs, outlived
 from app.agent.living_mixin import reports_waiting
-from app.agent.words import AGENT_TERMINAL
+from app.agent.words import AGENT_TERMINAL, ByVoice
 from app.api.deps import (
     get_session,
     is_own_page,
@@ -1095,7 +1095,7 @@ def _users_turn(
         conversation.id,
         topic_id,
         content,
-        spoken=body.spoken.model_dump(exclude_none=True) if body.spoken else None,
+        spoken=body.spoken.model_dump() if body.spoken else None,
         # Only here, from the user's own message: a trigger's turn and the work turn of an
         # approved plan never plan first - nor a plain chat, with no project to plan in, nor
         # `/evolve` (its candidates are measured); `/candidates` with Plan first on plans too,
@@ -1137,7 +1137,7 @@ async def _as_answer(
     asked = runner.question_here(conversation.id, topic_id) if topic_id else None
     if asked is None:
         return None
-    taken = await runner.take_answer(asked, content)
+    taken = await runner.take_answer(asked, ByVoice(content) if body.by_voice else content)
     session.rollback()  # (nothing written yet: what was read before the wait is read again)
     if taken:
         return session.get_one(Run, session.get_one(Question, asked).run_id)
@@ -1264,6 +1264,7 @@ async def post_message(
     _attached(session, added, message, body.save_to_project)
     _users_own_message(project, conversation, run, _typed(body))
     message.typed, message.pasted = _typed(body), _pasted(body)
+    message.blocks = {"by_voice": True} if body.by_voice else None
     conversation.updated_at = now()
     session.commit()
 
@@ -1278,7 +1279,7 @@ async def post_message(
         bus.emit(conversation_id, run.id, "attachment.updated", attachment_out(one))
     bus.emit(conversation_id, None, "conversation.updated", conversation_out(conversation))
     if into is not None:  # (in the same block as its record - nothing awaited since)
-        spoken = body.spoken.model_dump(exclude_none=True) if body.spoken else None
+        spoken = body.spoken.model_dump() if body.spoken else None
         request.app.state.runner.word_came(into, message.id, content, spoken)
     elif run.status == "running":
         request.app.state.runner.start(run.id)

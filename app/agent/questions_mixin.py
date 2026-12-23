@@ -18,15 +18,18 @@ from app.agent.words import (
     AGENT_TERMINAL,
     ANSWER_PREFIX,
     ANSWER_STEERED,
+    BY_VOICE,
     LEAD_TOLD_ABOUT,
     READY_FOR_YOU,
     TOLD_UNREAD,
     WORD_MAYBE_UNREAD,
     WORD_NOT_SENT,
+    ByVoice,
 )
 from app.db.models import (
     Agent,
     FileChange,
+    Message,
     Question,
     Run,
     now,
@@ -204,7 +207,8 @@ class QuestionsMixin:
             said = f"{went[0]} minute" + ("" if went[0] == 1 else "s")
             return "succeeded", AWAY_LEFT.format(minutes=said, record=self._record_where(ctx))
         await self._answer_steered(ctx, answer)
-        return "succeeded", ANSWER_PREFIX + answer
+        note = f"\n\n{BY_VOICE}" if isinstance(answer, ByVoice) else ""
+        return "succeeded", ANSWER_PREFIX + answer + note
 
     async def _answer_steered(self: "AgentRunner", ctx: Ctx, answer: str) -> None:
         """The user's answer to this agent's question written into its CLI's turn as their word,
@@ -344,6 +348,11 @@ class QuestionsMixin:
             ).all()
         waits = (one for one in pending if (wait := self._answers.get(one)) and not wait.done())
         return next(waits, None)
+
+    def _how_said(self: "AgentRunner", message_id: str) -> str:
+        """What goes after a word of the user's that a speech model wrote down; "" for others."""
+        with self._factory() as session:
+            return f"\n\n{BY_VOICE}" if session.get_one(Message, message_id).by_voice else ""
 
     async def tell_at_work(
         self: "AgentRunner", agent_id: str, words: str, to_lead: bool = False
