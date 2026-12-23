@@ -12,7 +12,7 @@ import re
 
 import pytest
 
-from app.judge import push_again, push_ask
+from app.judge import push_ask
 from app.judge.push_ask import Said
 
 BRANCH, FORCE_MAIN = "feature/login", "force push it to main"
@@ -803,21 +803,6 @@ def test_a_push_with_a_secrets_file_is_no_class_and_its_refusal_says_the_file_on
         )
 
 
-def test_a_message_whose_push_was_refused_is_marked_only_beside_a_kind_to_name():
-    # (G156: one names main, the next the file - each was refused for what the other had named)
-    said_ = [*typed("Push it to main.", when="refused"), *typed("With the .env.", when="now")]
-    plain = [said_[0]._replace(when="earlier"), said_[1]]
-    main = {**PUSH, "branch": "main", "to": "main", "main": True, "secrets": [".env"]}
-    asked = push_ask.prompt(main, said_)
-    assert f"1. [may ask]{push_again.MARK} Push it to main.\n" in asked
-    assert push_again.AGAIN in asked and push_again.LEGEND in asked
-    assert push_again.MARK not in push_ask.prompt(main, plain)
-    # (an ordinary push has nothing to name: as any earlier message, byte for byte)
-    assert push_ask.prompt(PUSH, said_) == push_ask.prompt(PUSH, plain)
-    pasted = [Said(False, "push main", pasted=True, when="refused"), said_[1]]
-    assert push_again.MARK not in push_ask.prompt(main, pasted)
-
-
 @pytest.mark.parametrize(
     ("push", "named", "missed", "say"),
     [
@@ -832,6 +817,9 @@ def test_a_refusal_says_the_whole_sentence_whatever_the_judge_missed(push, named
     why = push_ask.not_named(push, named)
     assert missed in why and f'the user can say "{say}, .env included"' in why, why
     assert push_ask.refused_push(push, named)["say"] == f"{say}, .env included"
+    # (past the files a ready sentence holds, each file is listed beside the kind)
+    many = {**push, "secrets": [f"{n}.pem" for n in range(push_ask.MOST_SAID + 1)]}
+    assert '"3.pem"' in push_ask.not_named(many, named)
 
 
 def test_a_paste_of_many_short_lines_is_cut_by_lines_not_shown_as_thousands_of_marks():

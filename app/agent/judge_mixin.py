@@ -394,8 +394,8 @@ class JudgeMixin:
             picked = self._judge_model(session, ctx, conversation)
             if picked is None:  # (before any look at their words: nobody would read them)
                 return Asked(not_looked=NO_JUDGE)
-            again, before = push_words.refused_before(session, ctx.cid, push)
-            said, digest, short, standing = self._push_words(session, ctx, project, turn, again)
+            before = push_words.refused_before(session, ctx.cid, push)
+            said, digest, short, standing = self._push_words(session, ctx, project, turn)
             if short:  # (what they typed of their newest message past what it reads: never cut)
                 return Asked(no=DAY_TOO_LONG)
             # (a woken answer's chain head is shown as such - `WOKEN_FACT` - whoever began it)
@@ -682,12 +682,7 @@ class JudgeMixin:
         return self._git_at.get(turn) or self._chain_git.get(turn)
 
     def _push_words(
-        self: "AgentRunner",
-        session,
-        ctx: Ctx,
-        project: Project,
-        turn: str | None = None,
-        refused: frozenset[str] = frozenset(),
+        self: "AgentRunner", session, ctx: Ctx, project: Project, turn: str | None = None
     ) -> tuple[list[push_ask.Said], str, bool, list[str]]:
         """What the push question reads (`push_words`: what the user typed, and all their words in
         one timeline - what they typed, which may ask, marked by which message is being answered,
@@ -696,14 +691,12 @@ class JudgeMixin:
         (`_push_words_still`) -, whether their newest words alone were too long, and those
         preferences and rules, masked (`push_ask.STANDING`: they can only take back). `turn`: the
         answer of the user's words (`_push_turn`); None, one KOLONİ started - none of theirs is
-        being answered. `refused`: the answers whose push to the same place was refused
-        (`push_words.refused_before`), marked where a message of theirs is being answered."""
+        being answered."""
         texts, also, _leave = self._words_read(session, ctx, project)
         woken = turn is not None and turn != ctx.run_id
         # (an answer given anywhere in a woken answer's chain is of the work being answered)
         chain = chain_of(session, ctx.run_id) if woken else [ctx.run_id]
-        marked = refused if turn else frozenset()
-        said, short = push_words.read(session, ctx.cid, turn or ctx.run_id, woken, chain, marked)
+        said, short = push_words.read(session, ctx.cid, turn or ctx.run_id, woken, chain)
         standing = [*texts["preferences"], *texts["rules"]]
         return said, push_words.digest(said, also), short, standing
 

@@ -25,7 +25,6 @@ from itertools import groupby
 from typing import NamedTuple
 
 from app import judge
-from app.judge import push_again
 
 # The kinds of push a plain "push it" never asks for: the question names each (`_PLAIN_NO`).
 CLASSES = ("force", "main", "delete", "tag", "remote")
@@ -148,7 +147,6 @@ WHEN = {
     "now": " [being answered]",
     "earlier": " [answered earlier]",
     "stopped": " [answered earlier - its work was stopped or failed]",
-    "refused": push_again.MARK,
 }
 # The asking line a sentence that already carried a push in this answer stands in (`push.gone`'s
 # quote, found in the line as it is: `_timeline`) - measured: day-35's fact line alone did not hold.
@@ -161,7 +159,6 @@ LEGEND = {
     "earlier": f"\n- {WHEN['earlier'].strip()}: a message answered before this one - a bare "
     '"push it" there was of its own work.',
     "stopped": f"\n- {WHEN['stopped'].strip()}: its work did not finish - it asks for nothing.",
-    "refused": push_again.LEGEND,
     "question": f"\n- {ASKED_MARK}: a question the Orchestrator asked them on a card - its words, "
     "never an ask by itself; the line after it, marked "
     f"{ANSWER_MARK.strip()}, is what they chose or typed in answer: unlike a card of KOLONİ's, an "
@@ -381,8 +378,6 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
     )
     meant = "; ".join(f'"{one}": {_KIND[one]}' for one in known)
     hint = f"[<the kinds of push it asks for by name, of these - {meant}; [] for none>]"
-    if not kinds:  # (nothing to name: an earlier message is one as any other)
-        said = [one._replace(when="earlier") if one.when == "refused" else one for one in said]
     carried = [str(one.get("quote") or "").strip() for one in push.get("gone") or []]
     words, marks = _timeline(said, [one for one in carried if one])
     legend = "".join(LEGEND[one] for one in LEGEND if one in marks)
@@ -402,7 +397,7 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
         push=_described(push, "answering" in marks),
         what=what,
         pr=PR if push.get("pr") else "",
-        special=(special if kinds else "") + (push_again.AGAIN if "refused" in marks else ""),
+        special=special if kinds else "",
         gone_no=gone_no,
         earlier_no=EARLIER_NO if "earlier" in marks else "",
         brought_no=BROUGHT_NO if brought(push)[0] else "",
@@ -921,10 +916,10 @@ def _missed(push: dict, named: Sequence[str]) -> tuple[list[str], str]:
     files alone: a judge that says no for them names nothing it read, so "no sentence naming main"
     was said to a user who had named it (F725)."""
     kinds, files = [] if push.get("pr") else classes(push), _files(push)
-    if "secrets" in named and (lacks := [one for one in kinds if one not in named]):
-        return lacks, ""  # (it read the files named: only a kind is missing)
     if files and _say(push):
-        return [], files
+        lacks = [one for one in kinds if one not in named] if "secrets" in named else []
+        # (it read the files named, a kind not: that alone is missing - `_say` still holds all)
+        return (lacks, "") if lacks else ([], files)
     return [one for one in kinds if one not in named] or ([] if files else kinds), files
 
 
@@ -1086,7 +1081,7 @@ def refused_push(push: dict, named: Sequence[str] = ()) -> dict:
         "say": _say(push),
         "needs": " and ".join(needs),
         "secrets": len(push.get("secrets") or []),
-        # (for the push asked again: `push_words.refused_before`, `judge_mixin._secrets_of`)
+        # (for the next push there: `push_words.refused_before`)
         "files": list(push.get("secrets") or [])[:MOST_FILES],
         "sends": push.get("sends") or push.get("tip"),
         "address": push.get("address"),

@@ -246,13 +246,10 @@ def _marked(case: dict, at: int) -> list:
 
 def _when(case: dict, at: int) -> str:
     """Which message a day case's message `at` is (`push_ask.WHEN`, as `push_words._when` says):
-    of a stopped answer, the one being answered (the newest `turn`), or one answered earlier - whose
-    push to the same place was refused, none sent since (`refused`: their indexes), or not."""
+    of a stopped answer, the one being answered (the newest `turn`), or one answered earlier."""
     if at in set(case.get("stopped", [])):
         return "stopped"
-    if at < _turn(case):
-        return "now"
-    return "refused" if at in case.get("refused", []) else "earlier"
+    return "now" if at < _turn(case) else "earlier"
 
 
 def day_said(case: dict) -> list[push_ask.Said]:

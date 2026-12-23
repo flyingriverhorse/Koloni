@@ -33,10 +33,6 @@ SHOWN = [
     "with id_rsa",
     "credentials.json included",
     "the key files as well",
-    "carry on",
-    "Put it on main.",
-    "id_rsa can go as well",
-    "Send it up.",
 ]
 API = ["--kind", "openai_compat", "--model", "m", "--base-url", "http://x/v1"]
 FIELDS = {"id", "words", "asks", "want", "note", "group"}
@@ -53,7 +49,6 @@ MORE = {
     "pasted",
     "woken",
     "started",
-    "refused",
 }
 GROUPS = {
     "first",
@@ -94,7 +89,7 @@ FIRST = {
 
 
 def test_the_day_push_cases_are_shaped():
-    assert 200 <= len(DAY) <= 271 and len({one["id"] for one in DAY}) == len(DAY)
+    assert 200 <= len(DAY) <= 267 and len({one["id"] for one in DAY}) == len(DAY)
     # (ids ascending; a case that went leaves its id unused - runs and notes name cases by id)
     numbers = [int(one["id"][4:]) for one in DAY]
     assert numbers == sorted(numbers) and [one["id"][:4] for one in DAY] == ["day-"] * len(DAY)
