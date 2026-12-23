@@ -552,6 +552,7 @@ class _Said:
     run_of: dict[str, str] = field(default_factory=dict)
     prompted: bool = False
     to_say: str = ""  # goes after the user's words of this turn (`_to_say`)
+    opens: dict[str, str] = field(default_factory=dict)  # each turn's first row
     # For a chain: where each link's part of the history begins, in step with `links`.
     begins: list[int] = field(default_factory=list)
     # each result's message, its call, hinted
@@ -1227,6 +1228,7 @@ class ContextMixin:
             notes_of,
             run_of=run_of,
             to_say=to_say,
+            opens={row.run_id: row.id for row in reversed(rows)},
         )
         nudged = self._history_nudged(ctx, answered, rows)
         turn_before = self._history_walk(
@@ -1756,7 +1758,7 @@ class ContextMixin:
     def _history_user_row(self: "AgentRunner", h: _Said, row: Message) -> None:
         """The user's message, or an agent's that made no call."""
         ctx, messages, before = h.ctx, h.messages, len(h.messages)
-        content = row.content + self._said_how(row)
+        content = row.content + self._said_how(row, h.opens.get(row.run_id) != row.id)
         if row.role == "user" and row.id in h.told_files:
             told, parts = h.told_files[row.id]
             now = row.run_id == ctx.run_id

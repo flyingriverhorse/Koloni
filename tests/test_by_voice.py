@@ -6,7 +6,7 @@ from datetime import datetime
 
 from app.agent import push_words
 from app.agent.lead_questions import users_answers
-from app.agent.words import ANSWERED_BY_VOICE, BY_VOICE, GOES_ON
+from app.agent.words import ANSWERED_BY_VOICE, BY_VOICE, GOES_ON, GOES_ON_HERE
 from app.judge import push_ask
 from app.judge.push_ask import Said
 from tests.conftest import Gate
@@ -107,7 +107,7 @@ def test_he_goes_on_before_an_answer_was_read_and_one_answer_covers_both(
     assert second["run"]["id"] == first["run"]["id"] and second["queued_why"] is None
     gate.release()
     wait_run(client, cid, first["run"]["id"])
-    assert model.calls_of["Lead"][1][-1]["content"] == f"and list it{NOTE}\n\n{GOES_ON}"
+    assert model.calls_of["Lead"][1][-1]["content"] == f"and list it{NOTE}\n\n{GOES_ON_HERE}"
     assert timeline(client, cid)[-1] == ("and list it", False, True)
     # Its turn just over, its answer not read: a turn of its own, told the same.
     third = client.post(path, json=more).json()

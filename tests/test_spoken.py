@@ -118,8 +118,24 @@ def test_a_line_to_say_written_out_of_habit_loses_its_label(make_client, wait_ru
         assert (answer["content"], answer["spoken"]) == (written, None)
 
 
+LONG = "It adds tax. " * 200  # (cut at 1,500 with the last text's whole)
+
+
+@pytest.mark.parametrize(
+    ("first", "marks", "spoken"),
+    [
+        ("Two fruits.", [{}, {}], "Three fruits."),  # (an ordinary turn: its last alone)
+        # (something was read or stopped before that one: a new first half)
+        ("Two fruits.", [{}, {"goes_on": True}], "A third. Three fruits."),
+        ("Two fruits.", [{"goes_on": True}, {}], "Three fruits."),
+        ("Two fruits.", [{"goes_on": True}] * 2, "Two fruits. A third. Three fruits."),
+        # (its last wrote no line)
+        ("Two fruits.", [{"goes_on": True}] * 2, "Two fruits. A third."),
+        (LONG, [{"goes_on": True}] * 2, "It adds tax. " * 114 + "Three fruits."),
+    ],
+)
 def test_he_goes_on_and_no_text_of_the_turn_keeps_its_line_to_say(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, first, marks, spoken
 ):
     gates = [Gate(), Gate()]
     client, _model, cid = start(
@@ -127,22 +143,23 @@ def test_he_goes_on_and_no_text_of_the_turn_keeps_its_line_to_say(
         project_dir,
         {
             "Lead": [
-                gates[0].step(text("Elma, armut.\n\nSay: Two fruits.")),
+                gates[0].step(text(f"Elma, armut.\n\nSay: {first}")),
                 gates[1].step(text("**Say:** A third.")),
-                text("Muz.\n\nSay: Three fruits."),
+                text("Muz." + "\n\nSay: Three fruits." * ("Three" in spoken)),
             ]
         },
     )
     path = f"/api/conversations/{cid}/messages"
-    run_id = client.post(path, json={"content": "two", "spoken": {}}).json()["run"]["id"]
-    for gate, more in zip(gates, ("a third", "and its name"), strict=True):
+    body = {"by_voice": True, "now": True, "spoken": {}}
+    run_id = client.post(path, json={**body, "content": "two"}).json()["run"]["id"]
+    for gate, mark in zip(gates, marks, strict=True):
         gate.wait_partial()
-        sent = client.post(path, json={"content": more, "now": True, "spoken": {}}).json()
+        sent = client.post(path, json={**body, **mark, "content": "a third"}).json()
         assert sent["run"]["id"] == run_id
         gate.release()
     snap = wait_run(client, cid, run_id)
     said = [(m["content"], m["spoken"]) for m in snap["messages"] if m["role"] == "assistant"]
-    assert said == [("Elma, armut.", None), ("A third.", None), ("Muz.", "Three fruits.")]
+    assert said == [("Elma, armut.", None), ("A third.", None), ("Muz.", spoken)]
 
 
 def test_a_last_answer_with_no_words_leaves_the_line_in_the_one_before_it(

@@ -24,6 +24,7 @@ from app.agent.words import (
     ANSWERED_BY_VOICE,
     BY_VOICE,
     GOES_ON,
+    GOES_ON_HERE,
     LEAD_TOLD_ABOUT,
     READY_FOR_YOU,
     SAY_AS_ASKED,
@@ -367,12 +368,14 @@ class QuestionsMixin:
         """What goes after a word of the user's into a CLI's turn: `_said_how`, `_to_say`."""
         with self._factory() as session:
             word = session.get_one(Message, message_id)
-            return self._said_how(word) + self._to_say(session, session.get(Run, word.run_id))
+            return self._said_how(word, True) + self._to_say(session, session.get(Run, word.run_id))
 
     @staticmethod
-    def _said_how(word: Message) -> str:
-        """What goes after words of the user's that a speech model wrote down; "" for others."""
-        notes = (BY_VOICE if word.by_voice else "", GOES_ON if word.goes_on else "")
+    def _said_how(word: Message, into: bool) -> str:
+        """What goes after words of the user's that a speech model wrote down; "" for others.
+        `into`: they came into a turn at work, they did not start it."""
+        goes_on = GOES_ON_HERE if into else GOES_ON
+        notes = (BY_VOICE if word.by_voice else "", goes_on if word.goes_on else "")
         return "".join(f"\n\n{note}" for note in notes if note)
 
     @staticmethod

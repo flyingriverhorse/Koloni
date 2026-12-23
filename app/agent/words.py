@@ -27,6 +27,13 @@ GOES_ON = (
     "(KOLONİ: no answer to what the user said just before this has been read to them yet. Let "
     "this answer cover both.)"
 )
+# ...the same into a turn at work, whose earlier lines to say are read too (`_unheard`): told only
+# to cover both, haiku took the first for answered and said none of it (4 of 6).
+GOES_ON_HERE = (
+    "(KOLONİ: no answer to what the user said just before this has been read to them yet. Let "
+    "this answer cover both. If you have written the answer to that already, what you gave there "
+    "to say aloud is read before this one's: say only the rest here.)"
+)
 
 # Told to the Orchestrator only, after the user's words of a turn that asked for it
 # (`_to_say`): the user listens. With the words, not in its instructions: there a CLI's session

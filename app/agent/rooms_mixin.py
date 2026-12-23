@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
 from pydantic import ValidationError
-from sqlalchemy import Select, literal_column, select, text
+from sqlalchemy import Select, literal_column, or_, select, text
 from sqlalchemy.orm import Session
 
 from app import memory as kept
@@ -58,12 +58,32 @@ SAY_MOST = 1500
 _SENTENCE_END = re.compile(r"[.!?…][\"'”’)\]]*(?=\s)")
 
 
-def _as_said(line: str) -> str:
-    """A line to say, cut past `SAY_MOST` at the end of its last whole sentence, if it has one."""
-    if len(line) <= SAY_MOST:
+def _as_said(line: str, most: int = SAY_MOST) -> str:
+    """A line to say, cut past `most` at the end of its last whole sentence, if it has one."""
+    if len(line) <= most:
         return line
-    ends = [found.end() for found in _SENTENCE_END.finditer(line[: SAY_MOST + 1])]
-    return line[: ends[-1] if ends else SAY_MOST]
+    ends = [found.end() for found in _SENTENCE_END.finditer(line[: most + 1])]
+    return line[: ends[-1] if ends else most]
+
+
+def _unheard(session: Session, texts: list[Message]) -> list[str]:
+    """The ids of those of a turn's `texts` that answer a first half the user went on after
+    (`goes_on`) before anything was read to them, in order; [] in a turn where they did not.
+    shortcut: "no wait, do not do that" does not take back a line already written - what is said
+    is then as old as what stands in the chat; have the model say it all anew if that misleads."""
+    ids = [one.id for one in texts]
+    rows = select(Message).where(
+        Message.run_id == texts[0].run_id, or_(Message.role == "user", Message.id.in_(ids))
+    )
+    found, goes_on = [], False
+    for row in session.scalars(rows.order_by(Message.created_at, literal_column("messages.rowid"))):
+        if row.goes_on:
+            goes_on = True
+        elif row.by_voice:  # (a new first half: what was before it was read, or stopped)
+            found, goes_on = [], False
+        elif row.role != "user":
+            found.append(row.id)
+    return found if goes_on else []
 
 
 def _answers(run_id: str, agent_id: str) -> Select[tuple[Message]]:
@@ -155,7 +175,8 @@ class RoomsMixin:
     def _take_say(self: "AgentRunner", run_id: str, ctx: Ctx) -> None:
         """In a turn whose message asked for it, the `Say:` line that ends the Orchestrator's last
         answer is taken off the written answer into the message's `spoken` (`_as_said`). Off its
-        texts before that one too (the user went on speaking): nobody read those aloud.
+        texts before that one too: nobody read those aloud. Where the user went on before they
+        could be read (`_unheard`), they are said first.
         Not asked for, in a chat where one was taken before, a model goes on writing it: only the
         label goes, the words stay in the answer (nothing was said aloud).
         Only a last line: nothing is cut out of the middle, and an Orchestrator that wrote none
@@ -165,8 +186,9 @@ class RoomsMixin:
             run = session.get(Run, run_id)
             if run is None:
                 return
-            taken = []
-            for at, message in enumerate(session.scalars(_answers(run_id, ctx.agent_id)).all()):
+            taken, says = [], {}
+            texts = list(session.scalars(_answers(run_id, ctx.agent_id)))
+            for message in texts:
                 lines = message.content.rstrip().split("\n")
                 said = SAY_LINE.match(lines[-1].strip())
                 if said is None or not (run.spoken or self._says_by_habit(session, run, lines)):
@@ -175,14 +197,19 @@ class RoomsMixin:
                 # (An Orchestrator that wrote that line alone: it is its answer, too.)
                 if run.spoken:
                     message.content = "\n".join(lines[:-1]).rstrip() or line
-                    if at == 0:  # (what is said is cut; the answer is not)
-                        message.spoken = _as_said(line)
+                    says[message.id] = line
                 else:
                     message.content = "\n".join([*lines[:-1], line])
                 taken.append(message)
+            if says:  # (what is said is cut, the last text's the last; the answers are not)
+                own = _as_said(says.pop(texts[0].id, ""))
+                before = " ".join(says[one] for one in _unheard(session, texts) if one in says)
+                before = _as_said(before, max(0, SAY_MOST - len(own) - 1))
+                texts[0].spoken = " ".join(filter(None, (before, own))) or None
             session.commit()
-            for message in reversed(taken):
-                self.bus.emit(ctx.cid, run_id, "message.completed", message_out(message))
+            for message in reversed(texts):
+                if message in taken or message.spoken:
+                    self.bus.emit(ctx.cid, run_id, "message.completed", message_out(message))
 
     def _last_text(
         self: "AgentRunner", agent_id: str, final_only: bool, after: str | None = None
