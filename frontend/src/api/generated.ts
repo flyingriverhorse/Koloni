@@ -680,6 +680,27 @@ export interface paths {
         patch: operations["change_category_api_categories__key__patch"];
         trace?: never;
     };
+    "/api/ci-watches/{watch_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Watch
+         * @description KOLONİ watches these checks no more: no note comes of it, and no answer wakes. Nothing on
+         *     GitHub changes. 409 where it is over, or there is none by that id.
+         */
+        post: operations["stop_watch_api_ci_watches__watch_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/commands/{command_id}/frame": {
         parameters: {
             query?: never;
@@ -5623,6 +5644,36 @@ export interface components {
             web: components["schemas"]["AllowedWebOut"][];
         };
         /**
+         * CiWatchOut
+         * @description GitHub's checks KOLONİ watches for a chat (watch_ci): `what` ("#12", or a branch's name),
+         *     how many of how many had ended at the last read (None: not read yet), and where it stands -
+         *     "watching", or how it ended.
+         */
+        CiWatchOut: {
+            /** Conversation Id */
+            conversation_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Done */
+            done: number | null;
+            /** Id */
+            id: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "watching" | "green" | "red" | "still running" | "none" | "not read" | "stopped" | "replaced";
+            /** Total */
+            total: number | null;
+            /** What */
+            what: string;
+        };
+        /**
          * ClaimOut
          * @description A file of the project that an agent of a running turn holds until its work is
          *     done. The holder may be an agent of another conversation of the project.
@@ -8370,6 +8421,8 @@ export interface components {
             board_post_id: string | null;
             /** By Koloni */
             by_koloni?: boolean | null;
+            /** Ci Watch */
+            ci_watch?: string | null;
             /** Content */
             content: string;
             /** Conversation Id */
@@ -10188,6 +10241,11 @@ export interface components {
             board_posts: components["schemas"]["BoardPostOut"][];
             /** Channel Messages */
             channel_messages: components["schemas"]["ChannelMessageOut"][];
+            /**
+             * Ci Watches
+             * @default []
+             */
+            ci_watches: components["schemas"]["CiWatchOut"][];
             /** Claims */
             claims: components["schemas"]["ClaimOut"][];
             /** Commands */
@@ -11916,6 +11974,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CategoryOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_watch_api_ci_watches__watch_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                watch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

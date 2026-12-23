@@ -4,6 +4,7 @@ import type {
   Attachment,
   BoardPost,
   ChannelMessage,
+  CiWatch,
   Claim,
   Command,
   Conversation,
@@ -59,6 +60,8 @@ export interface ConvState {
   attachments: Attachment[]
   /** Where text from outside read like orders to an agent (93-A4), oldest first. */
   warnings: InjectionWarning[]
+  /** GitHub's checks KOLONİ watches for it now (watch_ci), oldest first. */
+  ciWatches: CiWatch[]
   lastEventId: number
   thinkingRunId: string | null
   thinkingAgentId: string | null
@@ -134,7 +137,7 @@ function sharedOf(s: Snapshot) {
   }
 }
 
-/** What is held and kept beside the work: files held, working copies, attachments, cards and warnings. */
+/** What is held and kept beside the work: files held, working copies, attachments, cards, warnings and watches. */
 function keptOf(s: Snapshot) {
   return {
     // (A server from before files were held sends none.)
@@ -143,6 +146,7 @@ function keptOf(s: Snapshot) {
     merges: s.merges ?? [],
     attachments: s.attachments ?? [],
     warnings: s.warnings ?? [],
+    ciWatches: s.ci_watches ?? [],
   }
 }
 
@@ -391,6 +395,10 @@ function keptEvent(state: ConvState, type: string, payload: unknown): ConvState 
       return { ...state, attachments: upsert(state.attachments, payload as Attachment) }
     case 'attachment.deleted':
       return { ...state, attachments: state.attachments.filter(one => one.id !== (payload as { id: string }).id) }
+    case 'ci_watch.updated': {
+      const ciWatches = upsert(state.ciWatches, payload as CiWatch).filter(one => one.status === 'watching')
+      return { ...state, ciWatches }
+    }
     case 'agent.live': {
       // The latest, whole; nothing in it: its CLI has ended.
       const { agent_id, ...shown } = payload as AgentLive & { agent_id: string }

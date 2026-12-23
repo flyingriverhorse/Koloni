@@ -375,6 +375,7 @@ export function convState(over: Partial<ConvState> = {}): ConvState {
     merges: [],
     attachments: [],
     warnings: [],
+    ciWatches: [],
     lastEventId: 0,
     thinkingRunId: null,
     thinkingAgentId: null,

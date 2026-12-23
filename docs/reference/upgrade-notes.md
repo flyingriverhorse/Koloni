@@ -18,6 +18,14 @@ put one back in place of `runtime/data/koloni.db`.
 
 Only what needs your attention after an update; everything else is in the [Changelog](../changelog.md).
 
+### 0.2.2
+
+#### Migrations { #022-migrations }
+
+| Migration | What it does to your data |
+|---|---|
+| 0244 | A new table, `ci_watches`: GitHub's checks KOLONİ watches for a chat, and how each watch ended. Nothing you have changes. Going back drops it: nothing is watched any more, and what was is not kept. |
+
 ### 0.2.1
 
 #### Before you upgrade

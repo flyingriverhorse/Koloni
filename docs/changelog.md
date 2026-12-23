@@ -6,6 +6,12 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
 
+### Added
+- **Chat**: KOLONİ watches GitHub's checks while you go on. After a push the Orchestrator - on an API model or a CLI - asks for it and its answer ends; when the checks end, a new answer starts by itself with the result, and on red it finds out why, fixes and commits. It pushes again where your message asked for that ("fix it until GitHub is green and push each fix"), else the push waits for your word. A line in the chat says how far they are - "Watching GitHub's checks of #12 · 8 of 49 done" - with its own **Stop**. It watches a pull request or, where there is none, the GitHub Actions runs of the branch's commit, for at most 3 hours, and goes on after a restart ([docs](tools/built-in.md#waiting-for-githubs-checks)).
+
+### Changed
+- **Tools**: the Orchestrator's `wait_for_ci`, which held its answer for up to 30 minutes and which only an API model had, is gone: `watch_ci` takes its place and holds nothing ([docs](tools/built-in.md#waiting-for-githubs-checks)).
+
 ### Fixed
 - **Chat**: while the Orchestrator's own question waits, what you type in the message box and send with **Send now** (Enter) answers it, as its card does: the question closes at once and the work goes on. Seen live: "finalWord please." went as a message, the question stayed open, and five minutes later KOLONİ wrote that you had not answered. A message with files or pasted text, `/candidates`, `/evolve` or one in another topic stays a message, and **After this answer** queues yours as before ([docs](use/talk-while-agents-work.md#a-question-waits-for-you)).
 - **CLIs**: GitHub Copilot run Native goes on after you answer its question. Told "ask me the name first and wait", it asked and you answered, but its own check refused the edit all the same: that check reads your messages, not what a tool brings back. Your answer now also goes into its work as your word, before it goes on ([docs](use/permissions.md#copilots-own-check)).
