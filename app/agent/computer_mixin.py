@@ -10,13 +10,14 @@ import sys
 import time
 from collections.abc import AsyncGenerator, Callable, Sequence
 from dataclasses import dataclass, field, fields
+from itertools import groupby
 from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
 from app.agent.cards import _who
 from app.agent.ctx import Ctx, _NobodyToAsk
-from app.agent.outside_mixin import TOOL_ORDERS, _by, _shown_cut
+from app.agent.outside_mixin import SHOWN_CHARS, TOOL_ORDERS, _by, _shown_cut
 from app.agent.words import IMAGE_HERE, IMAGE_SHOWN, STOP_FINISHED
 from app.computer import base
 from app.computer.client import Computer, picture
@@ -76,6 +77,8 @@ UNSEEN_LINE = (
 PIECES = "what KOLONİ knows of that line, in order: {said}"
 BEFORE = "what was on it already, not known"
 CUT = "that step stopped part of the way"
+LEFT_OUT = "{n} of the steps on that line that wrote nothing are left out, the oldest"
+LAST = "what was written on that line is too long: you are shown its last {most} characters"
 SYSTEM = "the system itself"
 TO_SYSTEM = "it would {said}: they go to the system, not to a program"
 ADDRESSED = "it would open an address in whatever program the user has for it: {names}"
@@ -288,18 +291,43 @@ def _line_with(step: dict, line: Line, one: base.Target) -> Line:
         text = {"space": " ", "plus": "+"}.get(key, key)
         text = "\n" if enter else text if len(text) == 1 and not {*mods} - {"shift"} else ""
         text, did = text * step["times"], f"pressed the keys {step['keys']}, {step['times']} times"
+        if text.strip("\n"):
+            did = "wrote " + (f"{len(text)} characters" if one.password else repr(text))
+            did += f" with the keys {step['keys']}"
     else:
-        text, did = "", f"pressed the {one.kind or 'point'} {one.name!r}"
+        text, did = "", f"clicked the {one.kind or 'point'} {one.name!r}"
     return Line(line.text + text, [*line.did, did])
 
 
 def _once_run(line: Line) -> Line:
     """What stands on a terminal's line after a step: what was written after its last Enter; all of
-    it where the shell waits for the line's rest."""
+    it where the shell waits for the line's rest, or a click may have left it for another pane or
+    tab, where what was written still stands."""
     ran, enter, rest = line.text.rpartition("\n")
-    if not enter or ran.endswith(("\\", "`", "^")):
+    did = [one.partition(" ")[0] for one in line.did]
+    left = "wrote" in did and "clicked" in did[did.index("wrote") :]
+    if not enter or left or ran.endswith(("\\", "`", "^")):
         return line
     return Line(rest, [f"wrote {rest!r}"] if rest else [])
+
+
+def _told(line: Line, facts: list[Shown]) -> str:
+    """What was done on a line as its judge is shown it, in SHOWN_CHARS: a step done again and again
+    once; then what wrote nothing left out, the oldest first; then the last of what was written.
+    What is not shown is said, in `facts`."""
+    every = [(one, len([*same])) for one, same in groupby(line.did)]
+    every = [f"{one}, {times} times over" if times > 1 else one for one, times in every]
+    kept = [*every]
+    for one in every:
+        if len("; ".join(kept)) > SHOWN_CHARS and not one.startswith("wrote"):
+            kept.remove(one)
+    if len(kept) < len(every):
+        facts.append(("program", LEFT_OUT.format(n=len(every) - len(kept))))
+    said = hide_keys(raw.hidden("; ".join(kept)))
+    if len(said) > SHOWN_CHARS:
+        facts.append(("program", LAST.format(most=SHOWN_CHARS)))
+        said = f"cut… {said[-SHOWN_CHARS:]}"
+    return said
 
 
 def _never_opened(text: str, runtime: Path) -> str:
@@ -681,25 +709,26 @@ class ComputerMixin:
         paste is refused: nobody sees what it runs. Text with its Enter in one step, on a line that
         is empty (an agent's Enter ran the last, or computer_open just opened the window), is judged
         as that command. Any other Enter goes to the judge as one on a line KOLONİ did not see
-        whole, told all that was done there since the last. Gives the line with the step; None for
-        a step that does nothing to it."""
+        whole, told all that was done there since the last; one on an empty line runs nothing. Gives
+        the line with the step; None for a step that does nothing to it."""
         op, step = does
         if _pastes(op, step, one.kind):
             raise ToolError(NO_PASTE)
-        if op not in ("type", "keys", "press") or op == "press" and base.is_line(op, step, one):
-            return None
         new = Line(did=[] if self._opened_here(ctx, one) else [BEFORE])
         was = self._desk.typed.get(one.window, new)
+        # (a click on the terminal's own text may go to another pane of it)
+        own = op == "press" and base.is_line(op, step, one) and not was.did
+        if own or op not in ("type", "keys", "press"):
+            return None
         line = _line_with(step, was, one)
         added = line.text[len(was.text) :]
         whole = op == "type" and not was.did and step["element"] is None and "\t" not in added
         whole = whole and "\n" in added and bool(added.strip())
         if added:
             await self._as_command(ctx, ws, call_id, f"computer_{op}", line.text, judge=whole)
-        if "\n" in added and not whole:
+        if "\n" in added and not whole and (was.did or added.strip("\n")):
             facts = [context_fact("button", UNSEEN_LINE, names=[one.program])]
-            done = _shown_cut("program", "line", "; ".join(line.did), facts)
-            facts.append(context_fact("button", PIECES, done))
+            facts.append(context_fact("button", PIECES, _told(line, facts)))
             await self._screen_judged(ctx, call_id, does, one, facts)
         return line
 
