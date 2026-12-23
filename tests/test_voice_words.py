@@ -257,6 +257,14 @@ def test_a_stop_word_left_of_its_own_voice_cuts_nothing():
     assert said(came) == [] and not any(part["cut"] for part in came)
 
 
+def test_its_own_sentence_that_begins_with_a_stop_word_cuts_nothing():
+    heard = Heard()
+    heard.read.add(f"{WORDS[STOP_EN][0]} {WORDS[MORE][0]}")
+    came = heard.hears(STOP_EN, 0.75, reading=True) + heard.hears(MORE, 1.5, reading=True)
+    came += heard.hears(0, 1.0, reading=True)
+    assert said(came) == [] and not any(part["cut"] for part in came)
+
+
 def test_its_own_voice_is_known_however_long_its_sound_took_to_make(monkeypatch):
     clock = [1000.0]
     monkeypatch.setattr(ear.time, "monotonic", lambda: clock[0])

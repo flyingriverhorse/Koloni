@@ -307,9 +307,12 @@ class Ear:
             return
         waits = speech.over and not speech.cut  # (may be KOLONİ's own voice)
         orders = waits and self._orders(speech, words.text)
+        # (a sentence it reads may begin with that word: whose it is shows once the speech is over)
+        unknown = orders and self._echo(words.text)
         echo = waits and not orders and self._echo(words.text)
         noise = not orders and (echo or made_up(words.text) or not words.sure)
-        if waits and self._reading and not noise and (orders or self._may_cut(words.text)):
+        cuts = not noise and not unknown and (orders or self._may_cut(words.text))
+        if waits and self._reading and cuts:
             self._cut = speech.cut = True
         if (
             not echo
