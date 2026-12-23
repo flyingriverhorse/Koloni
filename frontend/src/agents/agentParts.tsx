@@ -5,7 +5,7 @@ import { findingsLine } from '../canvas/deriveGraph'
 import { when as clock } from '../canvas/turns'
 import { Markdown } from '../chat/Markdown'
 import { CHANGE_LABEL } from '../changes/changeLabel'
-import { cardMerges, copyLine, isKept } from '../changes/copies'
+import { BESIDE, cardMerges, copyLine, isBeside, isBesideCall, isKept } from '../changes/copies'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
 import { CopyCounts, counted, useWorkingCopy } from '../changes/WorkingCopy'
 import { AgentFiles } from '../claims/AgentFiles'
@@ -453,11 +453,12 @@ export function KeyNumbers({ state, agent }: { state: ConvState; agent: Agent })
     t =>
       t.agent_id === agent.id &&
       t.name !== 'run_command' &&
+      !isBesideCall(state.fileChanges, t.id) &&
       homeOf(t, stepped.subAgents) === null &&
       !state.commands.some(c => c.tool_call_id === t.id),
   )
   const made = new Set(
-    state.fileChanges.filter(f => f.agent_id === agent.id && f.status !== 'discarded').map(f => f.path),
+    state.fileChanges.filter(f => f.agent_id === agent.id && f.status !== 'discarded' && !isBeside(f)).map(f => f.path),
   ).size
   const show = (n: number | null) => (n === null ? '–' : n.toLocaleString('en-US'))
   const units = spent(agent)
@@ -495,7 +496,9 @@ export function AgentChanges({
   onToggle: (open: boolean) => void
   onOpenChange: (changeId: string) => void
 }) {
-  const changes = state.fileChanges.filter(f => f.agent_id === agent.id)
+  const all = state.fileChanges.filter(f => f.agent_id === agent.id)
+  const changes = all.filter(f => !isBeside(f))
+  const beside = all.filter(isBeside)
   // What of its changes did not reach the project, with why: also a file no change record shows.
   const unapplied = state.merges.filter(
     m =>
@@ -516,6 +519,10 @@ export function AgentChanges({
       {changes.length === 0 && unapplied.length === 0 && <p className="muted">No changes by this agent.</p>}
       {/* shortcut: a file changed twice has two lines, each with its own diff; make it one line per file if that reads as noise. */}
       {changes.map(change => (
+        <ChangeRow key={change.id} change={change} labelled onOpenChange={onOpenChange} />
+      ))}
+      {beside.length > 0 && <p className="muted">{BESIDE}:</p>}
+      {beside.map(change => (
         <ChangeRow key={change.id} change={change} labelled onOpenChange={onOpenChange} />
       ))}
     </Fold>

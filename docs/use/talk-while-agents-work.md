@@ -79,6 +79,15 @@ closes it unanswered, and the chat says so: *Orchestrator's question was closed 
 was decided by it: "Median or mean?"*. The agent is told the same - it never reads a closed
 question as your yes.
 
+You need not use the card: while the Orchestrator's question waits, **what you type in the message box and
+send with Send now (Enter) answers it** - the question closes at once and the work goes on. The Orchestrator reads
+your words as your answer, also when they say something else ("forget it, do X instead"); the chat shows them under
+its question, not as a message too. Where it asked several, your words answer the one it asked first. A message an
+answer cannot carry stays a message, and the question stays open: one with files or pasted text (KOLONİ does not take
+a paste for your own word), a role picked for it, `/candidates` or `/evolve`, one in a **New topic** or another topic,
+one you sent on over the budget, one over 4,000 characters. **After this answer** queues your message as ever, and
+answers nothing.
+
 ### When an answer at work reads a report { #when-an-answer-at-work-reads-a-report }
 
 An agent's report, or its message, that comes while the Orchestrator answers is read in that answer where
@@ -93,6 +102,10 @@ its model can be handed it:
 It is handed over as that agent's words, in quotes, never as yours, and counts as read only once the CLI
 shows it took it. One the CLI did not take - its answer was ending, say - stays unread and wakes the next
 answer.
+
+Copilot run **Native** moves a command it is running to the background when a message or a report comes in. Its
+row then says so and stays running. It ends with its exit code once Copilot reads that command to its end;
+if Copilot never says how it ended, the row says that is not known.
 
 ### What came of a word sent to a CLI at work { #what-came-of-a-word-sent-into-a-clis-turn }
 

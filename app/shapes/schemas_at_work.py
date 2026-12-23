@@ -8,6 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 from app.shapes.schemas import MessageOut, PermissionMode, RunOut
 
 INT = {"type": "integer"}
+# The longest message that is taken as a question's answer: what its card takes (`AnswerIn`).
+ANSWER_MOST = 4000
 
 
 class SpokenIn(BaseModel):
@@ -71,10 +73,11 @@ class MessageIn(BaseModel):
 
 
 class PostMessageOut(BaseModel):
-    """What posting a message gives back: the stored `message` and the `run` it started or joined,
-    and `queued_why`, the reason a message sent now was queued instead (None if it was not)."""
+    """What posting a message gives back: the stored `message` and the `run` it started or joined -
+    `message` None where the words answered the Orchestrator's question of that run -, and
+    `queued_why`, the reason a message sent now was queued instead (None if it was not)."""
 
-    message: MessageOut
+    message: MessageOut | None
     run: RunOut
     # Why a message sent now waits in the queue instead (`AtWorkMixin.takes_word`).
     queued_why: str | None = None

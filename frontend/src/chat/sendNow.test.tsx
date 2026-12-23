@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { resetStoreForTests, useApp } from '../state/store'
-import { convState, run } from '../test-fixtures'
+import { agent, convState, question, run } from '../test-fixtures'
 import { Composer } from './Composer'
 
 afterEach(() => {
@@ -40,6 +40,23 @@ test('while a turn runs, Send now is Enter’s and goes into the turn; After thi
   expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'After this answer' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull()
+})
+
+test('while the Orchestrator’s question is open, Enter sends the words now - its answer - and After this answer still queues', async () => {
+  useApp.setState({
+    conv: convState({
+      runs: [run('r', 'waiting_approval')],
+      agents: [agent('r', 'waiting')],
+      questions: [question('q', 'r')],
+    }),
+  })
+  const onSend = vi.fn().mockResolvedValue(null)
+  render(<Composer {...props} scope="c" onSend={onSend} />)
+  await userEvent.type(screen.getByLabelText('Message'), 'finalWord please.{Enter}')
+  expect(onSend).toHaveBeenLastCalledWith('finalWord please.', false, undefined, undefined, true)
+  await userEvent.type(screen.getByLabelText('Message'), 'then the docs')
+  await userEvent.click(screen.getByRole('button', { name: 'After this answer' }))
+  expect(onSend).toHaveBeenLastCalledWith('then the docs', false)
 })
 
 test('a word sent now that the turn does not take waits in the queue, and the box says why under it', async () => {

@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import type { Price, Run, Usage } from '../api/types'
 import { workOf, workText } from '../canvas/turns'
-import { isKept } from '../changes/copies'
+import { isBeside, isKept } from '../changes/copies'
 import { partTokens, turnTokens } from '../shell/tokens'
 import type { ConvState } from '../state/applyEvent'
 import { knownCost } from '../usage/cost'
@@ -63,7 +63,7 @@ export function TurnSummary({ state, run, onOpenChange, onUsage, prices = [] }: 
   }, [open, onUsage, run.id, priced])
 
   const changed = state.fileChanges.filter(
-    f => f.run_id === run.id && (f.status === 'applied' || f.status === 'merged'),
+    f => f.run_id === run.id && !isBeside(f) && (f.status === 'applied' || f.status === 'merged'),
   )
   const work = workOf(state, [run.id])
   const { input_tokens: sent, output_tokens: wrote } = turnTokens(state, run)

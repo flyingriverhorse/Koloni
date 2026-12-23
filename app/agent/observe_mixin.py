@@ -372,7 +372,7 @@ class ObserveMixin:
                     after_sha=sha256_text(after) or DELETED_SHA,
                     status="in_copy" if copy else "applied",
                     decided_at=None if copy else now(),
-                    origin="cli",
+                    origin=told_changes.BESIDE if how == IN_THE_PROJECT else "cli",
                 )
                 session.add(row)
                 session.commit()
@@ -777,7 +777,9 @@ class ObserveMixin:
     ) -> None:
         """Record a command the CLI ran with its own tool when it is first seen; once it completes,
         its output (the environment's secret values hidden) and how it ended, and then a look at
-        what it changed. `looked`: who looked at it, where KOLONİ was not asked (`codex_own`)."""
+        what it changed. `looked`: who looked at it, where KOLONİ was not asked (`codex_own`). One
+        its CLI moved to the background goes on, its row running, till it is said how it ended
+        (`_settle_watch`: not known where it never is)."""
         cid, run_id = ctx.cid, ctx.run_id
         # Without an id a start and its end cannot be told to belong together.
         item_id = str(item.get("id") or f"anonymous-{phase}-{uuid.uuid4().hex}")
@@ -810,7 +812,10 @@ class ObserveMixin:
             self.bus.emit(cid, run_id, "command.created", payload)
         if phase != "completed":
             return
-        call_id, command_id = watch.commands.pop(item_id)
+        goes_on = item.get("status") == "background"
+        call_id, command_id = watch.commands[item_id]
+        if not goes_on:
+            del watch.commands[item_id]
         # Hidden as KOLONİ's own commands' is, for the screen, the record and other agents.
         # (The CLI's own model has read it whole already.)
         mask = OutputMask(secret_values(os.environ))
@@ -823,6 +828,13 @@ class ObserveMixin:
             )
         with self._factory() as session:
             row = session.get_one(Command, command_id)
+            output = f"{row.output}\n{output}".strip() if row.output else output  # (moved aside)
+            if item.get("unasked") is True:
+                watch.unasked.add(command_id)
+            if goes_on:
+                row.judged, row.output = judged or row.judged, output[:MAX_STORED_OUTPUT]
+                session.commit()
+                return
             # (one its CLI was let run and never said a word of: `CodexNativeClient`.)
             row.status = (
                 "failed_to_start"
@@ -862,7 +874,7 @@ class ObserveMixin:
         if blocked:
             ended += f", {blocked}"
         # (One it never asked about - its own rules let it, say - is said to be.)
-        unasked = f"{_unasked_note(ctx)}\n" if item.get("unasked") is True else ""
+        unasked = f"{_unasked_note(ctx)}\n" if command_id in watch.unasked else ""
         result = f"{unasked}{ended}\n{shown}".rstrip()
         status = "failed" if failed else "succeeded"
         if row.status == "unknown":
@@ -1080,6 +1092,9 @@ class ObserveMixin:
                 # (One approved that never ran was cut off by the turn's end.)
                 cut = row.started_at is None
                 state, said = ("interrupted", UNFINISHED) if cut else (how, why)
+                if not cut and row.output:  # (moved to the background: `_observe_command`)
+                    unasked = f"{_unasked_note(ctx)}\n" if command_id in watch.unasked else ""
+                    state, said = "unknown", f"{unasked}{NOT_SAID}"
                 if row.status in ("proposed", "approved", "running"):
                     row.status, row.ended_at = state, now()
                     session.commit()

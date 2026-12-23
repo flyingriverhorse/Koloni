@@ -9,7 +9,7 @@ never sent again."""
 import pytest
 
 from app.agent import STEERED, USER_TOLD
-from app.agent.words import WORD_MAYBE_UNREAD
+from app.agent.words import ANSWER_STEERED, WORD_MAYBE_UNREAD
 from app.llm import model_native
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
@@ -24,7 +24,7 @@ WORD = "use blue"
 TOLD = f"{STEERED}\n\n{USER_TOLD.format(words=f'"{WORD}"')}"
 
 
-def started(client, project_dir, provider):
+def started(client, project_dir, provider, mode="full_auto"):
     """A chat on the CLI, its first message the user's own (a word sent now enters only such a
     turn)."""
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
@@ -32,7 +32,7 @@ def started(client, project_dir, provider):
     client.patch(
         f"/api/conversations/{cid}",
         json={
-            "permission_mode": "full_auto",
+            "permission_mode": mode,
             "provider_id": provider["id"],
         },
         headers=OWN,
@@ -176,6 +176,83 @@ def test_send_now_to_copilot_in_its_running_work(copilot_native, wait_run, proje
     # (C2: its user.message named the send before its idle - taken: no run more)
     assert WORD not in copilot_native.record()["prompt"]
     assert not [m for m in snap["messages"] if m["role"] == "koloni"]
+
+
+ASKS = {"koloni": "ask_user", "args": {"question": "ZZQ: which name?", "options": ["a", "b"]}}
+
+
+@pytest.mark.parametrize("where", ["the card", "the message box"])
+@pytest.mark.parametrize("taken", [True, False], ids=["taken", "no sign"])
+def test_the_users_answer_is_copilots_users_word_before_the_questions_result(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+    where,
+    taken,
+):
+    # Live (23 Dec 2026): Copilot's own check reads the user's messages, never a tool's result, and
+    # refused the edit the user had asked to be asked about first, though they had answered.
+    client, provider = copilot_native(
+        [ASKS, {"await_send": True, "taken": taken}, {"say": "done"}],
+    )
+    runner, order = client.app.state.runner, []
+    steer, ran = runner._steer_sent, runner._run_from_cli
+
+    async def steered(*args, **more):
+        order.append("the word")
+        return await steer(*args, **more)
+
+    async def result(*args, **more):
+        got = await ran(*args, **more)
+        order.append("the result")
+        return got
+
+    monkeypatch.setattr(runner, "_steer_sent", steered)
+    monkeypatch.setattr(runner, "_run_from_cli", result)
+    cid, run_id = started(client, project_dir, provider)
+    asked = until(client, cid, lambda s: s["questions"])["questions"][0]
+    if where == "the card":
+        path, body = f"/api/questions/{asked['id']}/answer", {"answer": WORD}
+        assert client.post(path, json=body, headers=OWN).status_code == 200
+    else:
+        assert now(client, cid, WORD, pasted=[]).json()["message"] is None
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (sent,) = copilot_native.record()["sent"]  # once, the user's words alone
+    told = f'{STEERED}\n\n{ANSWER_STEERED} "{WORD}"'
+    assert (sent["prompt"], sent["mode"]) == (told, "immediate")
+    assert order == ["the word", "the result"]
+    assert f"The user answered: {WORD}" in str(copilot_native.record()["results"])
+    # Nothing of it in the chat but the question's answer - also where Copilot never showed it.
+    assert [m["content"] for m in snap["messages"] if m["role"] == "user"] == ["fix it"]
+    assert not [m for m in snap["messages"] if m["role"] in ("koloni", "agent")]
+    assert [t["name"] for t in snap["tool_calls"]] == ["ask_user"]
+
+
+@pytest.mark.parametrize("why", ["nobody answered", "no check at Full access"])
+def test_no_word_is_written_for_what_the_user_did_not_say_or_no_check_reads(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+    why,
+):
+    client, provider = copilot_native([ASKS, {"say": "done"}])
+    minutes = 0 if why == "nobody answered" else 5
+    kept = client.patch("/api/settings", json={"when_away": "lead", "away_minutes": minutes})
+    assert kept.status_code == 200, kept.text
+    mode = "full_auto" if why == "nobody answered" else "full_access"
+    steered, steer = [], client.app.state.runner._steer_sent
+    client.app.state.runner._steer_sent = lambda *a, **k: steered.append(a) or steer(*a, **k)
+    cid, run_id = started(client, project_dir, provider, mode)
+    if why != "nobody answered":
+        asked = until(client, cid, lambda s: s["questions"])["questions"][0]
+        path = f"/api/questions/{asked['id']}/answer"
+        assert client.post(path, json={"answer": WORD}, headers=OWN).status_code == 200
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert snap["questions"][0]["status"] == ("answered" if minutes else "went_on")
+    assert not steered and "sent" not in copilot_native.record()
 
 
 def until_sent(copilot):

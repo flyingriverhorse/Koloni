@@ -1134,7 +1134,9 @@ class SpawnMixin:
         # still at work has none - add it there if replies are seen to claim what was not done.
         with self._factory() as session:
             did = ledger.did(session, child.agent_id, handoff.counted_on(child.model))
+            beside = ledger.did_beside(session, child.agent_id)
         counted += f"\n\n{did}" if did else ""
+        counted += f"\n{beside}" if beside else ""
         self._did[child.agent_id] = did  # (and as data for a note left for it: `_comes_later`)
         if status == "completed":
             report = self._said_unchanged(ctx, child, report, left_out)

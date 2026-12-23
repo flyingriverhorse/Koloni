@@ -26,6 +26,30 @@ def test_words_are_matched_oldest_first_and_settled_once():
     assert told == [TAKEN, UNKNOWN] and first.outcome == TAKEN
 
 
+def test_words_taken_together_are_found_in_the_one_echo_of_them_and_nothing_else_is():
+    deliveries = Deliveries()
+    first, second, third = (deliveries.sent(one) for one in ("use blue", "and red", "stop"))
+    deliveries.took(text="use blue\nand red\nthen green")  # (more than KOLONİ's words: no sign)
+    assert first.outcome is second.outcome is None
+    deliveries.took(text="use blue\nand red")
+    assert (first.outcome, second.outcome, third.outcome) == (TAKEN, TAKEN, None)
+
+
+@pytest.mark.parametrize("listens", ["before the sign", "after the sign"])
+def test_a_sign_after_the_turn_is_told_whenever_its_listener_comes(listens):
+    # (a full pipe: the turn's result and the late echo are read while the word is being written)
+    deliveries, told = Deliveries(), []
+    one = deliveries.sent("use blue")
+    if listens == "before the sign":
+        one.then_late(told.append)
+    deliveries.over()
+    deliveries.took(text="use blue")
+    if listens == "after the sign":
+        one.then_late(told.append)
+    deliveries.took(text="use blue")
+    assert (one.outcome, told) == (UNKNOWN, [TAKEN])
+
+
 def test_one_sent_once_its_turn_is_over_is_not_sent_and_a_failing_listener_is_only_logged(
     caplog,
 ):

@@ -654,7 +654,7 @@ class FileChangeOut(BaseModel):
     id: str
     run_id: str
     agent_id: str
-    origin: Literal["koloni", "cli"]
+    origin: Literal["koloni", "cli", "beside"]  # "beside": not known whose
     # None: no agent's call made it - a room's copy brought it into the project (before 0.1.10).
     tool_call_id: str | None
     path: str

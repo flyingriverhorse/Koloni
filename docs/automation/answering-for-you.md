@@ -83,7 +83,7 @@ place among the agents at work; in a [Full access](../use/permissions.md#full-ac
 chat the rest of that answer goes at Full auto; an answer you send to the closed card is not taken: tell the Orchestrator in a
 message - words you were typing on it as it closed move into the message box, after what is there. The same question
 asked again reads the same words at once, with no new card - until you write into that answer (a message sent into
-it): then it is a card again. A sub-agent's question it passed on to you comes back the
+it, or your answer to another question of it): then it is a card again. A sub-agent's question it passed on to you comes back the
 same way: it then answers the agent itself.
 
 The minutes count only the Orchestrator's own question. KOLONİ's cards - a secret an agent asks for, a plan, finished

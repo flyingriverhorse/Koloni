@@ -25,6 +25,7 @@ import type {
 } from '../api/types'
 import { commandSeconds, commandStatus, placeLabel, timeLimit, TONE_COLOR } from '../commands/commandStatus'
 import { CHANGE_LABEL } from '../changes/changeLabel'
+import { BESIDE, isBeside } from '../changes/copies'
 import { CommandRow } from '../commands/CommandRow'
 import { TOOL_STATUS, ToolRow } from '../chat/ToolRow'
 import { toolSummary } from '../chat/toolSummary'
@@ -518,10 +519,19 @@ function filePanel({ kind, change, roleOf, onClose, renderChange }: Shown): Reac
       />
       <div className="insp-body">
         <dl className="facts">
-          <dt>Agent</dt>
-          <dd className="mono">{roleOf(change.agent_id)}</dd>
-          <dt>Made by</dt>
-          <dd className="mono">{change.origin === 'cli' ? 'the CLI itself, with a tool of its own' : 'KOLONİ'}</dd>
+          {isBeside(change) ? (
+            <>
+              <dt>Made by</dt>
+              <dd>{BESIDE}</dd>
+            </>
+          ) : (
+            <>
+              <dt>Agent</dt>
+              <dd className="mono">{roleOf(change.agent_id)}</dd>
+              <dt>Made by</dt>
+              <dd className="mono">{change.origin === 'cli' ? 'the CLI itself, with a tool of its own' : 'KOLONİ'}</dd>
+            </>
+          )}
           <dt>Kind</dt>
           <dd className="mono">
             {change.kind === 'create' ? 'new file' : change.kind === 'delete' ? 'deleted file' : 'edit'}

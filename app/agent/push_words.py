@@ -298,7 +298,8 @@ def _users_own():
     depth 0 - a sub-agent's question is a note to the Orchestrator, never a card: `lead_questions`),
     not KOLONİ's own card (`leave`: may a tool run, a step's Stop), answered - not one that went on
     unanswered (`went_on`), nor asked again (`superseded`) - and the answer the page sent
-    (`api/questions.answer`, the app's own page alone: `require_own_origin`), never one the
+    (`api/questions.answer`, or their typed words sent now, `conversations._as_answer`:
+    the app's own page alone, `require_own_origin`), never one the
     Orchestrator gave for them (`lead_why`, left out above) nor one a Change and redo put in
     (`seen_at`: that click is never their word)."""
     return and_(

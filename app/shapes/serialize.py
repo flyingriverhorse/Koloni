@@ -87,7 +87,8 @@ def file_change_out(change: FileChange) -> dict:
             "id": change.id,
             "run_id": change.run_id,
             "agent_id": change.agent_id,
-            "origin": "koloni" if change.origin == "koloni" else "cli",  # ("cli_told" too)
+            # ("cli_told" is a CLI's; `told_changes.BESIDE` is not known whose)
+            "origin": change.origin if change.origin in ("koloni", "beside") else "cli",
             "tool_call_id": change.tool_call_id,
             "path": change.path,
             "kind": change.kind,

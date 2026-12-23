@@ -3687,6 +3687,16 @@ COPILOT_QUIET = ("report_intent", *COPILOT_FOLLOWS)
 EXIT_CODE = re.compile(r"<shellId: \d+ completed with exit code (-?\d+)>\s*$")
 # ... and a shell id said without it: the command is still at work (not failed).
 STILL_RUNNING_SHELL = re.compile(r"<shellId: \d+(?!\d| completed with exit code)")
+# ... and one it moved aside as a word came into its turn, still at work: its result's line, as four
+# live runs had it (22 and 23 Dec 2026: MOVED_FOR, whoever's the word was - KOLONİ's record says it
+# in its own words, MOVED_SAID). Its end may be cut off. How it ended is said by a read of that
+# shell (EXIT_CODE: of these runs only its first words are kept, "<shellId: 0 co").
+# shortcut: "You will be automatically notified when it completes", it tells its model: that event
+# was not recorded, so one it never reads ends as not known; read its end there once measured.
+MOVED = re.compile(r"<command with shellId: (\d+) moved\b[^>\n]*>?\s*$")
+MOVED_FOR = "for a new user message"
+MOVED_SAID = "Copilot moved it to the background{why}: it goes on there"
+MOVED_WHY = " as a message came in"
 # The protocols of Copilot headless KOLONİ speaks (3: measured on 1.0.91, 24 Oct 2026; 4: 1.0.114,
 # 20 Nov 2026, only through KOLONİ's preToolUse hook; `ping` and `status.get` say it). Any other
 # runs the old way (`cli_surface.checked`); 3 has no permission mode, and is stopped.
@@ -3890,6 +3900,67 @@ def _exit_code(said: str, data: dict) -> int | None:
     return int(code[1]) if code else told if type(told) is int else None
 
 
+def _ran(
+    call_id: str, given: dict, said: str, data: dict, unasked: bool, moved: dict[str, str]
+) -> dict:
+    """A shell call of Copilot's as its tool returned. One moved to the background (`MOVED`) goes
+    on: its shell is kept in `moved`, for `_read_to_end`. Never one with an exit code: that line is
+    then only what the command printed."""
+    code = _exit_code(said, data)
+    if code is None and (aside := MOVED.search(said)):
+        moved[aside[1]] = call_id
+        why = MOVED_WHY if MOVED_FOR in aside[0] else ""
+        said, status = said[: aside.start()] + MOVED_SAID.format(why=why), "background"
+    else:
+        # Its shell ends what it ran with the code (EXIT_CODE): one it ran to its end with none
+        # did not end as it should, and is no success on record. One still running - started
+        # async, or past its first wait, its shell id said without "completed" - is not known
+        # yet, so not failed.
+        # shortcut: async and "still running" are read off the SDK's `mode` and a bare
+        # `<shellId: N` trailer, not measured; measure them live.
+        running = (
+            given.get("mode") == "async"
+            or bool(given.get("detach"))
+            or (code is None and STILL_RUNNING_SHELL.search(said) is not None)
+        )
+        failed = data.get("success") is False or (code is None and not running)
+        status = "failed" if failed else "completed"
+    return {
+        "type": "item.completed",
+        "item": {
+            "type": "command_execution",
+            "id": call_id,
+            "command": str(given.get("command") or ""),
+            "aggregated_output": EXIT_CODE.sub("", said),
+            "exit_code": code,
+            "status": status,
+            "unasked": unasked,
+        },
+    }
+
+
+def _read_to_end(name: str, given: dict, said: str, moved: dict[str, str]) -> list[dict]:
+    """The end of a command Copilot moved to the background (`_ran`), where this is its read of that
+    shell and says its exit code; [] for anything else."""
+    shell, end = str(given.get("shellId", "")), EXIT_CODE.search(said)
+    if name not in COPILOT_FOLLOWS or shell not in moved or end is None:
+        return []
+    if not end[0].startswith(f"<shellId: {shell} "):
+        return []
+    return [
+        {
+            "type": "item.completed",
+            "item": {
+                "type": "command_execution",
+                "id": moved.pop(shell),
+                "aggregated_output": EXIT_CODE.sub("", said),
+                "exit_code": int(end[1]),
+                "status": "completed",
+            },
+        }
+    ]
+
+
 def _written(name: str, call_id: str, given: object, failed: bool, unasked: bool) -> dict:
     """A file tool of Copilot's as it ended, on record as the change it is. {} where it is no file
     tool or its create or edit failed. For its own apply_patch: each file its patch's text names,
@@ -3970,6 +4041,7 @@ class CopilotNativeClient(CodexNativeClient):
     asks = True
     looks_by_running = False  # it has a view tool of its own
     own_copy = True  # (real CLI, 13 Dec 2026: works there; its apply_patch out declined)
+    check_reads_user = True  # (its check reads the user's messages alone: `_answer_steered`)
     # Read-only it is given only its view tool; its commands have no read-only
     # sandbox here, so a role that runs them is not had read-only.
     read_only_commands = False
@@ -4151,6 +4223,7 @@ class CopilotNativeClient(CodexNativeClient):
         `ours`: its calls of KOLONİ's own tools, by id, under the name their start said
         (`_kolonis`)."""
         using: dict[str, dict] = {}  # tool call id -> what was started
+        moved: dict[str, str] = {}  # its shell id -> the call of the command moved aside (MOVED)
         ours = {} if ours is None else ours
 
         def translate(event: dict) -> list[dict]:
@@ -4189,36 +4262,9 @@ class CopilotNativeClient(CodexNativeClient):
                     said = str(_dict(data.get("error")).get("message") or "")
                 unasked = call_id not in asked and name not in COPILOT_QUIET
                 done = [{"type": "busy", "id": call_id, "on": False}]
+                done += _read_to_end(name, given, said, moved)
                 if name in COPILOT_RUNS:
-                    code = _exit_code(said, data)
-                    # Its shell ends what it ran with the code (EXIT_CODE): one it ran
-                    # to its end with none did not end as it should, and is no success on
-                    # record. One still running - started async, or past its first wait, its
-                    # shell id said without "completed" - is not known yet, so not failed.
-                    # shortcut: async and "still running" are read off the SDK's `mode` and a
-                    # bare `<shellId: N` trailer, not measured; measure them live.
-                    running = (
-                        given.get("mode") == "async"
-                        or bool(given.get("detach"))
-                        or (code is None and STILL_RUNNING_SHELL.search(said) is not None)
-                    )
-                    return [
-                        *done,
-                        {
-                            "type": "item.completed",
-                            "item": {
-                                "type": "command_execution",
-                                "id": call_id,
-                                "command": str(given.get("command") or ""),
-                                "aggregated_output": EXIT_CODE.sub("", said),
-                                "exit_code": code,
-                                "status": "failed"
-                                if failed or (code is None and not running)
-                                else "completed",
-                                "unasked": unasked,
-                            },
-                        },
-                    ]
+                    return [*done, _ran(call_id, given, said, data, unasked, moved)]
                 if wrote := _written(name, call_id, started.get("arguments"), failed, unasked):
                     return [*done, wrote]
                 return [

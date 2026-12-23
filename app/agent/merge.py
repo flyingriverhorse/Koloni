@@ -49,7 +49,7 @@ from app.db.models import (
     WebRequest,
     now,
 )
-from app.llm.told_changes import edited
+from app.llm.told_changes import BESIDE, apart, edited
 from app.todo import backlog
 from app.toolbox import web
 from app.workspace import (
@@ -1029,7 +1029,7 @@ def _is_on_disk(session, change: FileChange) -> bool:
     try:
         return sha256_text(_file_now(session, change)) == change.after_sha
     except TooLarge:
-        return change.origin == "cli"
+        return change.origin in ("cli", BESIDE)
     except (WorkspaceError, OSError):
         return False
 
@@ -1157,6 +1157,9 @@ def _in_the_project(
     return f"{where}: {_named(names)}{f': {lines} in all' if counts else ''}."
 
 
+BESIDE_LANDED = "Changed in the project meanwhile, by whom is not known"
+
+
 def landed(session, run_id: str) -> str | None:
     """One line of where a turn's work is - in the project, sent as a pull request, waiting
     in Ready for you, or nowhere - from its file changes and merges. None for a turn that changed
@@ -1175,7 +1178,10 @@ def landed(session, run_id: str) -> str | None:
     drawn = _drawn_in_project(session, run_id)
     if not changes and not merges and not drawn:
         return None
+    # (what was found there beside an agent in its own copy is said apart: `told_changes.BESIDE`)
+    changes, beside = apart(changes)
     went, waiting, sent = request_kept.as_on_disk(session, run_id, _went_in(changes)), [], []
+    unknown = request_kept.as_on_disk(session, run_id, _went_in(beside))
     buttons: set[str] = set()  # (on the cards of what waits: a kept branch's too is Take in)
     recorded = {change.path for change in changes if change.status == "applied"}
     went |= {path: None for path in drawn if path not in recorded}
@@ -1211,6 +1217,8 @@ def landed(session, run_id: str) -> str | None:
     inside = {path: how for path, how in went.items() if path not in outside}
     said = [_in_the_project(inside)] if inside else []
     said += [_in_the_project(outside, "Outside the project")] if outside else []
+    unknown = {path: how for path, how in unknown.items() if path not in went}  # (said once)
+    said += [_in_the_project(unknown, BESIDE_LANDED)] if unknown else []
     said += sent
     if waiting:  # (by the button their cards show - F636: a branch's said Take in)
         one, it, branch = len(waiting) == 1, "them" if waiting[1:] else "it", buttons == {"Merge"}

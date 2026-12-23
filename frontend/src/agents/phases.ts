@@ -1,4 +1,5 @@
 import type { Agent, Command, Message, ToolCall } from '../api/types'
+import { BESIDE, isBesideCall } from '../changes/copies'
 import { commandStatus } from '../commands/commandStatus'
 import { toolName } from '../chat/toolSummary'
 import type { ConvState } from '../state/applyEvent'
@@ -15,6 +16,7 @@ import { stepsOf } from './AgentSteps'
 export type PhaseKind =
   | 'read'
   | 'change'
+  | 'beside'
   | 'command'
   | 'opened'
   | 'own'
@@ -70,7 +72,7 @@ const WRITES = new Set([
 ])
 const ASKS = new Set(['ask_user', 'create_role'])
 /** Phases that take the next call of their kind; the others stand alone (each has a row to act on). */
-const GROUPS = new Set<PhaseKind>(['read', 'change', 'command', 'talked', 'tool'])
+const GROUPS = new Set<PhaseKind>(['read', 'change', 'beside', 'command', 'talked', 'tool'])
 
 const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`
 
@@ -87,6 +89,7 @@ function kindOf(state: ConvState, call: ToolCall, subAgents: Set<string>): Phase
   if (state.agents.some(a => a.tool_call_id === call.id)) return 'opened'
   if (subAgents.has(call.id)) return 'own'
   if (state.commands.some(c => c.tool_call_id === call.id) || call.name === 'run_command') return 'command'
+  if (isBesideCall(state.fileChanges, call.id)) return 'beside'
   if (state.fileChanges.some(f => f.tool_call_id === call.id) || WRITES.has(call.name)) return 'change'
   if (call.name === 'message_agent') return 'talked'
   if (ASKS.has(call.name)) return 'asked'
@@ -317,6 +320,10 @@ const LINES: Record<PhaseKind, (state: ConvState, phase: Phase) => { title: stri
       result: [lines, working(calls) && 'now…', callMarks(calls)].filter(Boolean).join(' · ') || null,
     }
   },
+  beside: (_, { calls }) => ({
+    title: BESIDE,
+    result: [...new Set(calls.map(targetOf))].join(', '),
+  }),
   command: (state, { calls }) => commandLine(state, calls),
   opened: (state, { calls }) => {
     const child = state.agents.find(a => a.tool_call_id === calls[0].id)

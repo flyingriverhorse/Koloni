@@ -11,7 +11,9 @@ from pathlib import Path
 import pytest
 
 from app.agent.words import IN_THE_PROJECT
+from app.checked import ledger
 from app.config import load_settings
+from app.teams import handoff
 from app.workspace import copies
 from tests.conftest import Gate
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
@@ -128,10 +130,16 @@ def test_a_hand_change_in_the_project_while_an_asking_cli_works_in_its_copy_is_o
 ):
     """B4-04 (live, 25 Oct): a CLI that asks first and keeps to its copy (Codex, Claude Code)
     had the project watched by no look - a file changed there by hand was on no record, and
-    nothing said it. Now it is, as one whose maker is not known (K-70-kimin)."""
+    nothing said it. Now it is, as one whose maker is not known (K-70-kimin) - and no record says
+    the agent wrote it (G158, live: "wrote 4 ("my-notes.txt", …)", "In the project: my-notes.txt")."""
     go = project_dir.parent / "go"
-    client, provider, _ = native_app(
-        [{"say": "Looking."}, {"wait_for": str(go)}, {"say": "Done."}],
+    client, provider, default = native_app(
+        [
+            {"write": "mine.py", "content": "x = 1\n"},
+            {"say": "Looking."},
+            {"wait_for": str(go)},
+            {"say": "Done."},
+        ],
         default_steps=LEAD,
     )
     cid, run_id = begin(client, project_dir, provider, "full_auto")
@@ -141,6 +149,23 @@ def test_a_hand_change_in_the_project_while_an_asking_cli_works_in_its_copy_is_o
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert any(said.startswith(f"{IN_THE_PROJECT}: notes.md") for said in by_the_cli(snap))
+    report = default.calls[1][-1]["content"]
+    assert 'wrote 1 ("mine.py")' in report
+    assert ledger.DID_BESIDE.format(files='"notes.md"') in report
+    (line,) = [m["content"] for m in snap["messages"] if m["role"] == "landed"]
+    assert line.startswith(
+        "Changed in the project meanwhile, by whom is not known: notes.md (+1 −0)."
+    )
+    assert "In the project:" not in line and "mine.py waits" in line
+    assert ("notes.md", "applied", "beside") in changes(snap)
+    with client.app.state.session_factory() as session:
+        turn = ledger.of_turn(session, run_id)
+        # (nobody is named for it as the last on the file)
+        pid = snap["conversation"]["project_id"]
+        assert handoff.last_on(session, pid, ["notes.md"]) == {}
+        assert handoff.on_file(session, pid, "notes.md") is None
+    assert '- files changed: "mine.py" (+1 -0)\n' in turn
+    assert '- changed in the project meanwhile, by whom is not known: "notes.md"' in turn
     assert (project_dir / "notes.md").read_text(encoding="utf-8") == "by hand\n"
 
 
@@ -202,12 +227,12 @@ def test_what_a_command_of_native_claude_code_writes_into_the_project_is_found_a
         lambda s: s["file_changes"] and any(m["content"] == "Looking." for m in s["messages"]),
         timeout=20,
     )
-    assert changes(snap) == [("hello.py", "applied", "cli")], by_the_cli(snap)
+    assert changes(snap) == [("hello.py", "applied", "beside")], by_the_cli(snap)
     assert f"{IN_THE_PROJECT}: hello.py (+1 -1)" in by_the_cli(snap)
     go.write_text("", encoding="utf-8")
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert changes(snap) == [("hello.py", "applied", "cli")]
+    assert changes(snap) == [("hello.py", "applied", "beside")]
     assert by_the_cli(snap).count(f"{IN_THE_PROJECT}: hello.py (+1 -1)") == 1
     assert hello(project_dir) == "print('straight in')\n"
 
@@ -546,7 +571,7 @@ def test_what_a_command_of_native_agy_writes_into_the_project_is_on_record_as_th
     cid, run_id = begin(client, project_dir, provider)
     # found by the look after the command, while it is still at work
     snap = until(client, cid, lambda s: s["file_changes"], timeout=20)
-    assert changes(snap) == [("hello.py", "applied", "cli")]
+    assert changes(snap) == [("hello.py", "applied", "beside")]
     (direct,) = snap["file_changes"]
     assert direct["agent_id"] == agent(snap, "Coder")["id"]
     # who changed it is not known: the user, or another agent, may have (K-70-kimin)
@@ -555,7 +580,7 @@ def test_what_a_command_of_native_agy_writes_into_the_project_is_on_record_as_th
     go.touch()
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert changes(snap) == [("hello.py", "applied", "cli")]
+    assert changes(snap) == [("hello.py", "applied", "beside")]
     # taking it back is the user's to do, on its own row
     assert hello(project_dir) == "print('straight in')\n"
     assert client.post(f"/api/file-changes/{direct['id']}/revert").status_code == 200
@@ -624,7 +649,10 @@ def test_what_another_agents_merge_brings_into_the_project_is_not_put_down_to_na
             (c["path"], c["status"], c["origin"], by[c["agent_id"]]) for c in snap["file_changes"]
         )
 
-    both = [("other.txt", "merged", "koloni", "Writer"), ("sneaky.txt", "applied", "cli", "Coder")]
+    both = [
+        ("other.txt", "merged", "koloni", "Writer"),
+        ("sneaky.txt", "applied", "beside", "Coder"),
+    ]
     assert on_record(snap) == both
     go.touch()
     snap = wait_run(client, cid, run_id, timeout=20)
@@ -683,7 +711,7 @@ def test_what_native_agy_changes_in_the_project_by_a_step_that_names_nothing_is_
     )
     cid, run_id = begin(client, project_dir, provider)
     snap = wait_run(client, cid, run_id, timeout=20)
-    assert changes(snap) == [("sneaky.txt", "applied", "cli")]
+    assert changes(snap) == [("sneaky.txt", "applied", "beside")]
     assert snap["file_changes"][0]["agent_id"] == agent(snap, "Coder")["id"]
 
 

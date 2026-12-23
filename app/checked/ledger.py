@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.checked.finish_tests import did_not_start
 from app.db.models import Agent, Command, FileChange, Merge, ShownFile, ToolCall
+from app.llm.told_changes import BESIDE, apart
 from app.shell.commands import RECALL_HINT, OutputMask, plain, recallable, secret_values
 from app.workspace import in_trees, stray_in_koloni, unified_diff
 
@@ -124,19 +125,18 @@ def agents_own():
     return or_(Command.tool_call_id.is_(None), Command.tool_call_id.not_in(koloni))
 
 
-def of_turn(session: Session, run_id: str, agents: Collection[str] | None = None) -> str | None:
-    """The record of a turn that is over, as one short block - of `agents` only, where given
-    (a sub-agent's own work); None where it did nothing of the kind."""
-
-    def mine(column):
-        return column.in_(agents) if agents is not None else true()
-
+def _files_changed(session: Session, run_id: str, whose) -> list[str]:
+    """`of_turn`'s lines of the files changed (`whose`: a condition on the change's agent), those
+    not known whose apart (`told_changes.BESIDE`)."""
+    own, beside = apart(
+        session.scalars(
+            select(FileChange)
+            .where(FileChange.run_id == run_id, FileChange.status.in_(KEPT), whose)
+            .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
+        )
+    )
     changed: dict[str, list[int]] = {}
-    for change in session.scalars(
-        select(FileChange)
-        .where(FileChange.run_id == run_id, FileChange.status.in_(KEPT), mine(FileChange.agent_id))
-        .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
-    ):
+    for change in own:
         if in_trees(change.path):
             continue
         _, added, removed = unified_diff(
@@ -144,6 +144,23 @@ def of_turn(session: Session, run_id: str, agents: Collection[str] | None = None
         )
         counted = changed.setdefault(change.path, [0, 0])
         counted[0], counted[1] = counted[0] + added, counted[1] + removed
+    said = [f"{_quoted(path)} (+{plus} -{minus})" for path, (plus, minus) in changed.items()]
+    unknown = list(dict.fromkeys(_quoted(one.path) for one in beside))
+    lines = ["- files changed: " + _listed(said)] if said else []
+    if unknown:
+        lines.append(
+            "- changed in the project meanwhile, by whom is not known: " + _listed(unknown)
+        )
+    return lines
+
+
+def of_turn(session: Session, run_id: str, agents: Collection[str] | None = None) -> str | None:
+    """The record of a turn that is over, as one short block - of `agents` only, where given
+    (a sub-agent's own work); None where it did nothing of the kind."""
+
+    def mine(column):
+        return column.in_(agents) if agents is not None else true()
+
     read: dict[str, None] = {}
     for name, arguments in session.execute(
         select(ToolCall.name, ToolCall.arguments)
@@ -192,14 +209,7 @@ def of_turn(session: Session, run_id: str, agents: Collection[str] | None = None
             else ""
         )
 
-    lines = []
-    if changed:
-        lines.append(
-            "- files changed: "
-            + _listed(
-                [f"{_quoted(path)} (+{plus} -{minus})" for path, (plus, minus) in changed.items()]
-            )
-        )
+    lines = _files_changed(session, run_id, mine(FileChange.agent_id))
     if read:
         lines.append("- files read: " + _listed(list(read)))
     if commands:
@@ -993,13 +1003,39 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
     return DID.format(under=under) + ", ".join(parts.values()) + "." if parts else None
 
 
+# The project's files that changed while an agent worked in its own copy (`told_changes.BESIDE`): on
+# a line of their own - `DID`'s is of its work, and the page reads that one by its parts.
+DID_BESIDE = (
+    "Changed in the project itself while it worked in its own copy, by it or by someone else - by "
+    "whom is not known: {files}."
+)
+
+
+def did_beside(session: Session, agent_id: str) -> str | None:
+    """`DID_BESIDE` of an agent and those it opened; None where there is none."""
+    run_id, ids = _family(session, agent_id)
+    paths = session.scalars(
+        select(FileChange.path)
+        .where(
+            FileChange.run_id == run_id,
+            FileChange.agent_id.in_(ids),
+            FileChange.origin == BESIDE,
+        )
+        .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
+    )
+    named = list(dict.fromkeys(_quoted(path) for path in paths))
+    more = f", +{len(named) - NAMED} more" if len(named) > NAMED else ""
+    return DID_BESIDE.format(files=", ".join(named[:NAMED]) + more) if named else None
+
+
 def did_parts(session: Session, agent_id: str, seen: bool = True) -> dict[str, str]:
     """`did`'s parts by what each says - "read", "wrote", "ran", "test" (its last test run and how
     it ended), "web" -, in its order, and "under" (the agents it opened, for `DID`); {}: nothing
     to say. "wrote": each file
     it wrote, and where not all stand, how many are kept (a candidate not picked: none) - never
-    "wrote 0" of work let go after. `seen`: its reads and web calls are on record
-    (`handoff.counted_on`); where not, only what it is known to have done is said (no zero).
+    "wrote 0" of work let go after, nor what is not known to be its (`did_beside`). `seen`: its
+    reads and web calls are on record (`handoff.counted_on`); where not, only what it is
+    known to have done is said (no zero).
     shortcut: `seen` is the agent's own model's; an agent under it on a CLI whose reads KOLONİ does
     not see adds none. Judge each by its own model if that is seen to mislead."""
     run_id, ids = _family(session, agent_id)
@@ -1022,6 +1058,7 @@ def did_parts(session: Session, agent_id: str, seen: bool = True) -> dict[str, s
         .where(
             FileChange.run_id == run_id,
             FileChange.agent_id.in_(ids),
+            FileChange.origin != BESIDE,
             FileChange.status.not_in(NOT_WRITTEN)
             | FileChange.status.in_(LET_GO) & (ToolCall.status == "succeeded"),
         )

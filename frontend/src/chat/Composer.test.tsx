@@ -56,23 +56,14 @@ test('while the Orchestrator asks, the message box says to answer above - open, 
     }),
   })
   const { rerender } = render(<Composer {...props} running scope="c" />)
-  expect(screen.getByLabelText('Message')).toHaveAttribute(
-    'placeholder',
-    'Answer the question above, or write to the Orchestrator…',
-  )
+  expect(screen.getByLabelText('Message')).toHaveAttribute('placeholder', 'Answer the question above…')
   // (Closed, nothing above the box asks: its line says what the Orchestrator asks.)
   rerender(<Composer {...props} running scope="c" compact />)
-  expect(screen.getByLabelText('Message')).not.toHaveAttribute(
-    'placeholder',
-    'Answer the question above, or write to the Orchestrator…',
-  )
+  expect(screen.getByLabelText('Message')).not.toHaveAttribute('placeholder', 'Answer the question above…')
   // Nor on the Talk or Notes tab, over which the same box stands: the question is on the Chat tab.
   act(() => useApp.getState().showChatTab('Notes'))
   rerender(<Composer {...props} running scope="c" />)
-  expect(screen.getByLabelText('Message')).not.toHaveAttribute(
-    'placeholder',
-    'Answer the question above, or write to the Orchestrator…',
-  )
+  expect(screen.getByLabelText('Message')).not.toHaveAttribute('placeholder', 'Answer the question above…')
 })
 
 test('while running, Stop is a square with no words on the status line over the box, Send now in Send’s place; More keeps its name', () => {
@@ -889,10 +880,7 @@ test('the placeholder says what a message does now: ask, write into this turn, a
     }),
   })
   rerender(<Composer {...props} scope="c" running />)
-  expect(screen.getByLabelText('Message')).toHaveAttribute(
-    'placeholder',
-    'Answer the question above, or write to the Orchestrator…',
-  )
+  expect(screen.getByLabelText('Message')).toHaveAttribute('placeholder', 'Answer the question above…')
 })
 
 test('/mode opens the level’s menu', async () => {

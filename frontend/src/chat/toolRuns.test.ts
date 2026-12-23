@@ -54,6 +54,20 @@ test('a call that stands alone - a card, a row that waits - splits a run, so it 
   ])
 })
 
+test('G158: a change in the project not known whose is not said as edited', () => {
+  const calls = [
+    toolCall('1', 'r', 'write_file', 'succeeded', '{"path":"a.py"}'),
+    toolCall('2', 'r', 'write_file', 'succeeded', '{"path":"my-notes.txt"}'),
+  ]
+  const fileChanges = [
+    fileChange('f1', 'r', { tool_call_id: '1', origin: 'cli' }),
+    fileChange('f2', 'r', { tool_call_id: '2', origin: 'beside' }),
+  ]
+  expect(runHead(calls, { commands: [], fileChanges }).what).toBe(
+    'Edited 1 file (+3 −1), saw 1 file change in the project, by whom is not known',
+  )
+})
+
 test('the head counts what was done by kind, a run of a kind together, whatever came first', () => {
   const calls = [
     toolCall('1', 'r', 'list_dir', 'succeeded'),

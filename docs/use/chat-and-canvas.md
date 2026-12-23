@@ -132,7 +132,8 @@ unread and how many things wait for you.
   one's reason is a line under it ("↳ …"), so why something did not happen is in sight. Sub-agents, discussions,
   a server that still runs and every card that waits for you stay outside it, in sight.
 - The Orchestrator's question waits just above the message box: numbered options, your own answer and
-  **Submit**; keys 1-9 pick an option and Enter sends it; "‹ 1/2 ›" when it asks two. In its answer one line
+  **Submit**; keys 1-9 pick an option and Enter sends it; "‹ 1/2 ›" when it asks two. Words you type in
+  the message box and send with **Send now** while it waits [answer it too](talk-while-agents-work.md#a-question-waits-for-you). In its answer one line
   says it asks (a click goes to the card) and, once answered, "Question: … / Answered: …" opens to its
   options with the one given ticked. KOLONİ's own cards stay in the answer; a sub-agent's question goes to
   the Orchestrator, a row between the two ([Answering for you](../automation/answering-for-you.md)).
