@@ -310,8 +310,11 @@ watch them, and goes on or ends its answer: nobody waits. You can write on and g
 - **When they end** the result comes into the chat as KOLONİ's note. An answer at work reads it; else it wakes a new
   one ("after GitHub's checks of #12"), bounded as an answer
   [an agent's report wakes](../use/talk-while-agents-work.md#agents-in-the-background) is.
-- **A later call** for the same pull request or branch (a new push) takes the earlier one's place. A chat has at
-  most five at once.
+- **A later call** for the same pull request or branch after a new push takes the earlier one's place; for the same
+  commit, for the same message of yours, the watch goes on with the time it has left. A chat has at most five at once.
+- **A commit not pushed yet** has no checks: KOLONİ then watches the branch's last commit on origin - a watch
+  already running on it goes on - and tells the Orchestrator which one that is. Where nothing of the branch is on
+  origin it says so, and leaves the watches it has.
 - **No round without a push**: asked again about a commit whose result it was already told, for the same message of
   yours, it gets that result at once: no new watch, no new answer. A new push can be watched, and so can the same
   commit once a check of it was run again on GitHub. What could not be read is told once too, till `gh` reads it again.

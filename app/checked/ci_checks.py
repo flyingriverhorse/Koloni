@@ -94,6 +94,14 @@ NO_COMMIT = (
     "no open pull request of the branch {branch} on {repo}, and no such branch here or on origin "
     "as last fetched: give the pull request's number, or push the branch"
 )
+NOT_PUSHED = (
+    "nothing of the branch {branch} is on origin, so GitHub has no checks of it: push it, then "
+    "call watch_ci. Any watch already running goes on."
+)
+UNPUSHED = (
+    "The branch's commit here, {local}, is not pushed, so GitHub has no checks of it: the one "
+    "watched is {commit}, the branch's last on origin."
+)
 NO_CHECK = "GitHub reports no check for it."
 NO_RUN = "GitHub lists no Actions run of that commit: not pushed, or no workflow runs on a push."
 AGAIN = (
@@ -140,12 +148,14 @@ _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 class Target:
     """What a watch reads: the checks of the pull request `number` of `repo`, or (None) the Actions
     runs of `commit`, `branch`'s. A pull request's `commit`: its branch's here as the watch was
-    asked for (what is committed after it is not of this watch), else its head then."""
+    asked for (what is committed after it is not of this watch), else its head then. `unpushed`: the
+    branch's commit here where origin does not hold it - `commit` is then the one it does."""
 
     repo: str
     number: int | None
     branch: str
     commit: str
+    unpushed: str = ""
 
     @property
     def shown(self) -> str:
@@ -154,6 +164,12 @@ class Target:
         if self.number is not None:
             return f"pull request #{self.number} of {self.repo}"
         return f"branch {self.branch} of {self.repo} at {self.commit[:12]}"
+
+    @property
+    def ahead(self) -> str:
+        """The line of the tool's answer that says so where the branch here is not pushed."""
+        said = UNPUSHED.format(local=self.unpushed[:12], commit=self.commit[:12])
+        return f"\n{said}" if self.unpushed else ""
 
 
 def _masked(text: str) -> str:
@@ -464,6 +480,46 @@ def _local(project: Path, branch: str, where: str = "refs/heads/") -> str | None
     return out.decode("ascii", "replace").strip() if code == 0 else None
 
 
+def _holds(project: Path, tip: str, commit: str) -> bool:
+    """Whether `commit` is `tip` or below it; False too where `tip` is not in this repository."""
+    if tip == commit:
+        return True
+    try:
+        exe, _folder = git.repository(project)
+    except git.Refused:
+        return False
+    return git._in(project, exe, "merge-base", "--is-ancestor", commit, tip)[0] == 0
+
+
+def _on_origin(project: Path) -> dict[str, str]:
+    """Each branch of origin's and its commit, as origin itself says. Refused where it does not."""
+    exe, _folder = git.repository(project)
+    if not (url := git.push_address(project)):
+        raise git.Refused(git.NO_ADDRESS)
+    return git._origin_holds(project, exe, url)[0]
+
+
+def _pushed(project: Path, branch: str, here: str, head: str = "") -> tuple[str, str]:
+    """The commit of `branch` to watch, and - where that is not `here`, its commit here - `here`,
+    not pushed: a commit only here has no checks. The ref of origin's branch here may be stale or
+    missing (a push by address writes none), so where it does not hold `here` origin itself is
+    asked; where that does not answer, what this ref, or `head` (the pull request's on GitHub),
+    says. Refused where origin has no such branch, nor any at `here`."""
+    there = _local(project, branch, "refs/remotes/origin/")
+    if here == head or (there and _holds(project, there, here)):
+        return here, ""
+    try:
+        tips = _on_origin(project)
+    except git.Refused:
+        if not (there or head):
+            raise
+        tips = {branch: there or head}
+    tip = tips.get(branch) or head
+    if not tip and here not in tips.values():  # (at `here` by another name: its checks are there)
+        raise git.Refused(NOT_PUSHED.format(branch=branch))
+    return (here, "") if not tip or _holds(project, tip, here) else (tip, here)
+
+
 async def _head(project: Path, repo: str, number: int) -> tuple[str, str]:
     """The pull request's head commit, as GitHub has it now, and its branch's name ("" for a fork's:
     never a branch here, whatever its name). Refused where GitHub does not say it."""
@@ -479,8 +535,9 @@ async def _head(project: Path, repo: str, number: int) -> tuple[str, str]:
 
 async def target(project: Path, number: int | None, branch: str | None) -> Target:
     """What watch_ci is asked to watch: the pull request `number`, else the open one of `branch`
-    (None: the branch the project is on), else that branch's commit. Refused, with why: gh not
-    installed or logged in, origin not GitHub's repository, no such branch, gh failed."""
+    (None: the branch the project is on), else that branch's commit - the one on origin where its
+    commit here is not pushed (`_pushed`). Refused, with why: gh not installed or logged in, origin
+    not GitHub's repository, no such branch, none of it on origin, gh failed."""
     if number is None:
         branch = branch or (await asyncio.to_thread(git.target, project))["branch"]
         if why := name_why(branch):
@@ -491,13 +548,17 @@ async def target(project: Path, number: int | None, branch: str | None) -> Targe
     if number is None and branch is not None:
         number = await _of_branch(project, repo, branch)
         if number is None:
-            for where in ("refs/heads/", "refs/remotes/origin/"):
-                if commit := await asyncio.to_thread(_local, project, branch, where):
-                    return Target(repo, None, branch, commit)
+            if here := await asyncio.to_thread(_local, project, branch):
+                pushed = await asyncio.to_thread(_pushed, project, branch, here)
+                return Target(repo, None, branch, *pushed)
+            if there := await asyncio.to_thread(_local, project, branch, "refs/remotes/origin/"):
+                return Target(repo, None, branch, there)
             raise git.Refused(NO_COMMIT.format(branch=branch, repo=repo))
     assert number is not None
     head, name = await _head(project, repo, number)
-    return Target(repo, number, name, await asyncio.to_thread(_local, project, name) or head)
+    here = await asyncio.to_thread(_local, project, name)
+    pushed = await asyncio.to_thread(_pushed, project, name, here, head) if here else (head,)
+    return Target(repo, number, name, *pushed)
 
 
 async def _rows(project: Path, target: Target) -> list[dict]:

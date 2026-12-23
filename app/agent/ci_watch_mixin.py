@@ -78,29 +78,25 @@ class CiWatchMixin:
     async def _watch_ci(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The watch_ci tool: what is asked for looked up on GitHub (`ci_checks.target`: of the
         model only an int, or a branch's name `name_why` passes, reaches gh) and watched from now
-        on, in place of an earlier watch of the same. Where its chain was told how the same commit's
+        on, in place of an earlier watch of the same - but one of the same commit goes on, where
+        this answer's chain asked for it or the branch's commit here is not pushed (the answer
+        says so then: `ci_checks.UNPUSHED`). Where its chain was told how the same commit's
         checks ended and nothing of them changed since, that is the answer (`_told_already`): a
         watch and the answer it wakes never go round with no push. Refused, with why, where it is
         not offered or gh, GitHub, the pull request or the branch is not there."""
         if not self._watch_ci_offered(ctx):
             raise ToolError(CI_NOT_HERE)
-        number, branch = args.get("pull_request"), args.get("branch")
-        if number is not None and (type(number) is not int or not 0 < number < 10**9):
-            raise ToolError("pull_request: the pull request's number, as 12")
-        if branch is not None and (not isinstance(branch, str) or not branch):
-            raise ToolError("branch: a branch's name")
-        if number is not None and branch is not None:
-            raise ToolError("give pull_request or branch, not both")
+        number, branch = _named(args)
         try:
             target = await ci_checks.target(Path(ctx.root or "."), number, branch)
             if known := self._told_already(ctx, target):
                 try:
                     if known[0] == await ci_checks.mark_now(Path(ctx.root or "."), target):
-                        return f"{TOLD_ALREADY}\n{known[1]}"
+                        return f"{TOLD_ALREADY}{target.ahead}\n{known[1]}"
                 except git.Refused:
                     if known[0] != ci_checks.UNREAD:
                         raise
-                    return f"{STILL_UNREAD}\n{known[1]}"
+                    return f"{STILL_UNREAD}{target.ahead}\n{known[1]}"
         except git.Refused as refused:
             raise ToolError(str(refused)) from None
         with self._factory() as session:
@@ -113,6 +109,9 @@ class CiWatchMixin:
                 )
             ).all()
             same = [one.id for one in watched if _same(one, target)]
+            chain = chain_of(session, ctx.run_id)
+            if any(_goes_on(one, target, chain) for one in watched):
+                return _watching(target)
             others = [one.what for one in watched if one.id not in same]
             if len(others) >= MOST_WATCHES:
                 raise ToolError(TOO_MANY.format(n=len(others), what=", ".join(others)))
@@ -128,12 +127,12 @@ class CiWatchMixin:
             )
             session.add(watch)
             session.commit()
-            watch_id, what, payload = watch.id, watch.what, ci_watch_out(watch)
+            watch_id, payload = watch.id, ci_watch_out(watch)
             self._keep_start(session, ctx.run_id)  # (a push of the answer it wakes rests on it)
         self.end_watches(CiWatch.id.in_(same), status="replaced")
         self.bus.emit(ctx.cid, ctx.run_id, "ci_watch.updated", payload)
         self._watch_on(watch_id)
-        return WATCHING.format(what=what, commit=target.commit[:12])
+        return _watching(target)
 
     def _told_already(
         self: "AgentRunner", ctx: Ctx, target: ci_checks.Target
@@ -322,6 +321,32 @@ async def _till_done(step: Callable[[], object]) -> bool:
 def _of(target: ci_checks.Target) -> str:
     """What a watch is of, commit and all, in one word for its note."""
     return f"{target.repo}#{target.number or target.branch}@{target.commit}"
+
+
+def _named(args: dict) -> tuple[int | None, str | None]:
+    """The pull request's number or the branch's name a call gives, or neither. ToolError for any
+    other value, and for both."""
+    number, branch = args.get("pull_request"), args.get("branch")
+    if number is not None and (type(number) is not int or not 0 < number < 10**9):
+        raise ToolError("pull_request: the pull request's number, as 12")
+    if branch is not None and (not isinstance(branch, str) or not branch):
+        raise ToolError("branch: a branch's name")
+    if number is not None and branch is not None:
+        raise ToolError("give pull_request or branch, not both")
+    return number, branch
+
+
+def _watching(target: ci_checks.Target) -> str:
+    """The tool's answer: what is watched, and that a newer commit here is not."""
+    what = f"#{target.number}" if target.number is not None else target.branch
+    return WATCHING.format(what=what, commit=target.commit[:12]) + target.ahead
+
+
+def _goes_on(watch: CiWatch, target: ci_checks.Target, chain: list[str]) -> bool:
+    """Whether `watch` goes on as it is, with the time it has left: it reads the same checks of the
+    same commit, and `chain` asked for it - or a commit not pushed is what brought the call."""
+    reads = (watch.pull_request, watch.commit) == (target.number, target.commit)
+    return _same(watch, target) and reads and bool(target.unpushed or watch.run_id in chain)
 
 
 def _same(watch: CiWatch, target: ci_checks.Target) -> bool:

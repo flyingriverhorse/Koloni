@@ -12,6 +12,7 @@ import itertools
 import json
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -28,6 +29,7 @@ from app.agent.ci_watch_mixin import (
     STILL_UNREAD,
     TOLD_ALREADY,
     CiWatchMixin,
+    _goes_on,
     _same,
 )
 from app.agent.living_mixin import WOKEN
@@ -196,6 +198,8 @@ def gh(repo, tmp_path, monkeypatch):  # noqa: F811
     monkeypatch.setattr(ci_checks, "clock", lambda: next(ticks) * 30.0)
     # (a slow machine's start of the fake gh is no gh that hangs: watch_ci would refuse)
     monkeypatch.setattr(ci_checks, "SECONDS", scaled(ci_checks.SECONDS))
+    # (origin is never asked: it holds each branch as it is here, unless a test says otherwise)
+    monkeypatch.setattr(ci_checks, "_on_origin", heads)
     monkeypatch.setenv("FAKE_GH_LOG", str(log))
     monkeypatch.setenv("FAKE_GH_CHECKS", str(answers))
     monkeypatch.setenv("FAKE_GH_RUNLOG", str(runlog))
@@ -210,6 +214,19 @@ def gh(repo, tmp_path, monkeypatch):  # noqa: F811
         answers.write_text(json.dumps([[code, json.dumps(rows), ""] for code, rows in said]))
 
     return SimpleNamespace(log=log, answer=answer, runlog=runlog)
+
+
+def heads(project):
+    """The project's branches, each with its commit."""
+    said = run_git(project, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads")
+    return dict(line.split() for line in said.splitlines())
+
+
+def commit_here(project):
+    """A commit more on the project's branch: its id."""
+    who = ("-c", "user.name=a", "-c", "user.email=a@b")
+    run_git(project, *who, "commit", "-qm", "on", "--allow-empty")
+    return run_git(project, "rev-parse", "HEAD")
 
 
 def calls(log, *head):
@@ -524,17 +541,90 @@ def test_a_result_left_just_before_its_answer_ended_wakes_one(make_client, wait_
     assert woken_one(client, cid, 30).woken_by == run_id
 
 
-def test_a_later_call_for_the_same_takes_its_place(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811
+def on_again(make_client, wait_run, project, first, between, *later):
+    """An answer that calls watch_ci with `first`, waits while `between` runs, then calls it with
+    each of `later`: (client, model, cid), its answer over."""
+    hold = Gate()
+    more = [step(call("watch_ci", one, f"w{n}")) for n, one in enumerate(later, 2)]
+    more[0] = hold.step(more[0])
+    steps = [step(call("watch_ci", first, "w1")), *more, text("GitHub's checks run."), text("x")]
+    client, model, cid, run_id = setup(make_client, project, {"Lead": steps})
+    reached(hold)
+    between()
+    hold.release()
+    wait_run(client, cid, run_id, 60)
+    return client, model, cid
+
+
+def test_a_new_push_takes_the_earlier_watchs_place_and_the_same_commit_does_not(  # noqa: F811
+    make_client,
+    wait_run,
+    gh,
+    repo,  # noqa: F811
+    monkeypatch,
+):
     monkeypatch.setattr(ci_checks, "POLL_SECONDS", 600.0)
     gh.answer((8, PENDING))
+    first = run_git(repo, "rev-parse", "HEAD")
     client, model, cid, _run_id = asked(
         make_client, wait_run, repo, {"pull_request": 7}, {"branch": "main"}, {"pull_request": 8}
     )
-    found = [(one.what, one.status) for one in rows(client)]
-    expected = [("#7", "replaced"), ("#7", "watching"), ("#8", "watching")]
-    assert found == expected, (told(model, "w2"), told(model, "w3"), notes(client, cid))
-    assert notes(client, cid) == [] and told(model, "w2").startswith("Watching GitHub's checks")
-    until_true(lambda: len(client.app.state.runner._ci_watches) == 2, 20)
+    # (the pushed commit is the one watched already: it goes on, its hours with it)
+    found = [(one.what, one.commit, one.status) for one in rows(client)]
+    assert found == [("#7", first, "watching"), ("#8", first, "watching")], told(model, "w2")
+    assert notes(client, cid) == [] and told(model, "w2") == told(model, "w1")
+
+    pushed_since = []
+    client, model, cid = on_again(
+        make_client, wait_run, repo, {}, lambda: pushed_since.append(commit_here(repo)), {}
+    )
+    found = [(one.commit, one.status) for one in rows(client) if one.conversation_id == cid]
+    assert found == [(first, "replaced"), (pushed_since[0], "watching")], told(model, "w2")
+    assert "is not pushed" not in told(model, "w2")
+
+
+@pytest.mark.parametrize("pr", ["7", ""])
+def test_a_commit_not_pushed_leaves_the_pushed_ones_watch(  # noqa: F811
+    make_client,
+    wait_run,
+    gh,
+    repo,  # noqa: F811
+    monkeypatch,
+    pr,
+):
+    """G172, live: the watch of a commit only here took the pushed one's place, and its red never
+    came."""
+    monkeypatch.setattr(ci_checks, "POLL_SECONDS", 600.0)
+    monkeypatch.setenv("FAKE_PR", pr)
+    gh.answer((8, PENDING))
+    monkeypatch.setenv("FAKE_RUNS", json.dumps([run_of(status="in_progress", conclusion="")]))
+    pushed_one, local = run_git(repo, "rev-parse", "HEAD"), []
+    monkeypatch.setenv("FAKE_HEAD", pushed_one)
+    monkeypatch.setattr(ci_checks, "_on_origin", lambda _project: {"main": pushed_one})
+
+    def more():
+        local.append(commit_here(repo))
+        run_git(repo, "switch", "-q", "-c", "new", "main~1")
+        local.append(commit_here(repo))
+        monkeypatch.setenv("FAKE_PR", "")  # (none of `new`; main's is asked by its number)
+
+    again = {"pull_request": 7} if pr else {"branch": "main"}
+    client, model, _cid = on_again(make_client, wait_run, repo, {}, more, again, {"branch": "new"})
+    (row,) = rows(client)
+    assert (row.commit, row.status) == (pushed_one, "watching")
+    said = ci_checks.UNPUSHED.format(local=local[0][:12], commit=pushed_one[:12])
+    assert told(model, "w2") == f"{told(model, 'w1')}\n{said}"
+    assert told(model, "w3") == "error: " + ci_checks.NOT_PUSHED.format(branch="new")
+
+
+def test_another_messages_watch_goes_on_only_where_the_commit_here_is_not_pushed():
+    watch = CiWatch(repo="o/r", pull_request=7, branch="a", commit="c", run_id="r1")
+    target = ci_checks.Target("o/r", 7, "a", "c")
+    assert _goes_on(watch, target, ["r1", "r2"]) and not _goes_on(watch, target, ["r3"])
+    assert _goes_on(watch, replace(target, unpushed="d"), ["r3"])
+    assert not _goes_on(watch, replace(target, commit="d"), ["r1"])
+    # (the pull request opened since: its checks are more than the branch's runs)
+    assert not _goes_on(CiWatch(repo="o/r", branch="a", commit="c", run_id="r1"), target, ["r1"])
 
 
 def test_the_same_number_or_branch_of_another_repository_is_another_target():
@@ -935,9 +1025,7 @@ def test_a_restart_goes_on_watching(settings_env, gh, repo, wait_run, monkeypatc
         wait_run(client, cid, run_id)
         until_true(lambda: rows(client)[0].total, 20)
     # (a commit made since is not what is watched: the head on GitHub is still the one asked for)
-    run_git(
-        repo, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-qm", "on", "--allow-empty"
-    )
+    commit_here(repo)
     with opened([text("It is green."), text("x")]) as client:
         (row,) = rows(client)
         assert row.status == "watching"  # (closing left it so)

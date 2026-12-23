@@ -14,6 +14,8 @@ from app import git
 from app.checked import ci_checks, failures
 from app.judge import injection
 from tests.conftest import scaled
+from tests.test_push_judge import BRANCH, commit, pushed  # noqa: F401  (a fixture)
+from tests.test_push_judge import git as run_git
 from tests.test_watch_ci import (
     GREEN,
     JOB,
@@ -382,3 +384,42 @@ def test_gh_is_started_off_the_loop_and_a_stop_meanwhile_ends_it(monkeypatch, tm
     asyncio.run(stopped())
     ((process, _job),) = started
     assert process.wait(scaled(10)) is not None
+
+
+def test_the_commit_of_a_branch_that_is_watched_is_the_one_on_origin(pushed):  # noqa: F811
+    def tip():
+        return run_git(pushed, "rev-parse", "HEAD")
+
+    def of_origin(*more):
+        return ci_checks._pushed(pushed, BRANCH, tip(), *more)
+
+    first = tip()
+    with pytest.raises(git.Refused, match=f"nothing of the branch {BRANCH} is on origin"):
+        of_origin()
+    # (GitHub's word of the pull request's head, where origin does not list its branch)
+    assert of_origin("f" * 40) == ("f" * 40, first)
+    # Pushed by its address: no ref here says so (or an older one does), origin itself does.
+    address = run_git(pushed, "remote", "get-url", "origin")
+    run_git(pushed, "push", "-q", address, BRANCH)
+    run_git(pushed, "update-ref", "-d", f"refs/remotes/origin/{BRANCH}")
+    assert of_origin() == (first, "") and of_origin("0" * 40) == (first, "")
+    commit(pushed, "login.py", "def login(): return 1\n", "more")
+    assert of_origin() == (first, tip())
+    run_git(pushed, "push", "-q", "origin", BRANCH)
+    assert of_origin() == (tip(), "")
+    # Origin does not answer: what its branch's ref here says; with none, no guess.
+    pushed_since = tip()
+    run_git(pushed, "remote", "set-url", "origin", str(pushed.parent / "gone.git"))
+    assert of_origin() == (pushed_since, "")
+    commit(pushed, "login.py", "def login(): return 2\n", "yet more")
+    assert of_origin() == (pushed_since, tip())
+    run_git(pushed, "update-ref", "-d", f"refs/remotes/origin/{BRANCH}")
+    with pytest.raises(git.Refused, match="origin did not say what it holds"):
+        of_origin()
+    assert of_origin("f" * 40) == ("f" * 40, tip())
+
+
+def test_a_new_branch_at_a_commit_origin_holds_by_another_name_is_watched(pushed):  # noqa: F811
+    run_git(pushed, "switch", "-q", "-c", "fresh", "main")
+    here = run_git(pushed, "rev-parse", "HEAD")
+    assert ci_checks._pushed(pushed, "fresh", here) == (here, "")
