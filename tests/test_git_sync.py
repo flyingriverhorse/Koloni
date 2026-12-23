@@ -138,6 +138,16 @@ def test_a_branch_that_is_on_no_remote_goes_up_only_when_it_is_published(repo, o
     assert git.target(repo)["publish"] is False
 
 
+def test_a_branch_on_the_remote_that_tracks_none_is_there_not_on_no_remote(repo, origin):
+    assert (git.there(repo), git.state(repo)["there"]) == ("", None)  # (it tracks origin/main)
+    run(repo, "branch", "--unset-upstream")
+    assert (git.there(repo), git.state(repo)["there"]) == ("origin/main", "origin/main")
+    assert refused(git.push, repo) == git.NOT_TRACKED.format(there="origin/main")
+    run(repo, "switch", "-q", "-c", "feat/halve")
+    assert (git.there(repo), git.state(repo)["there"]) == ("", None)
+    assert refused(git.push, repo) == git.NO_UPSTREAM
+
+
 def test_the_remote_s_own_default_branch_is_protected_whatever_its_name(repo, tmp_path):
     bare = tmp_path / "trunk.git"
     run(tmp_path, "init", "-q", "--bare", "-b", "trunk", str(bare))

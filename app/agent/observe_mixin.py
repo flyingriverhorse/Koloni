@@ -829,6 +829,8 @@ class ObserveMixin:
         with self._factory() as session:
             row = session.get_one(Command, command_id)
             output = f"{row.output}\n{output}".strip() if row.output else output  # (moved aside)
+            # (by the whole of it: what an earlier part was cut to says nothing of the rest)
+            row.output_truncated = row.output_truncated or len(output) > MAX_STORED_OUTPUT
             if item.get("unasked") is True:
                 watch.unasked.add(command_id)
             if goes_on:
@@ -848,7 +850,6 @@ class ObserveMixin:
             row.ended_at, row.judged = now(), judged or row.judged
             row.exit_code = code if isinstance(code, int) else None
             row.output = output[:MAX_STORED_OUTPUT]
-            row.output_truncated = len(output) > MAX_STORED_OUTPUT
             session.commit()
             payload = command_event(row)
         self.bus.emit(cid, run_id, "command.updated", payload)

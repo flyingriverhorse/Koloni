@@ -880,6 +880,7 @@ from app.git.sync import (  # noqa: E402, F401
     NO_BRANCH,
     NO_REMOTE,
     NO_UPSTREAM,
+    NOT_TRACKED,
     PROTECTED,
     SYNC_SECONDS,
     _default,
@@ -890,4 +891,5 @@ from app.git.sync import (  # noqa: E402, F401
     pull,
     push,
     target,
+    there,
 )

@@ -226,8 +226,10 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
         sync(path, { ...body, [to]: true, branch: answer.branch, remote: answer.remote, to: answer.to })
       if (answer.ask === 'publish')
         ask(
-          `${answer.branch} is not on ${answer.remote} yet. Publish it there? It leaves this machine.`,
-          'Publish',
+          answer.there
+            ? `${answer.branch} tracks no branch, though ${answer.there} is there. Push to it and track it?`
+            : `${answer.branch} is not on ${answer.remote} yet. Publish it there? It leaves this machine.`,
+          answer.there ? 'Push and track' : 'Publish',
           yes('publish'),
           'Not now',
         )

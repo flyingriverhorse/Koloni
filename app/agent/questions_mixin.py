@@ -46,8 +46,9 @@ log = logging.getLogger("app.agent")
 # How long an answer given is waited for on record (`take_answer`).
 ANSWER_SECONDS = 5.0
 # The most a question's result waits for the user's answer to be written into its CLI's turn
-# (`_answer_steered`): the CLI's sign that it has it comes at once, or is not waited for.
-STEERED_SECONDS = 1.0
+# (`_answer_steered`), whatever goes in before it: past `STEER_SECONDS` for each, so only a CLI that
+# hangs meets it.
+STEERED_SECONDS = 30.0
 
 # Seen live: with its answer given at once, an agent asked the same question 20 times in 8
 # minutes for "a new answer". From the third time it is not asked: it is told the answer stands -
@@ -211,16 +212,27 @@ class QuestionsMixin:
         tool's result (`check_reads_user`), and looks at its steps. Live, 23 Dec 2026: told "ask me
         X first and wait", Copilot asked, was answered, and its check refused the edit all the same
         (3 of 3); with the answer in its turn as the user's word it approved. The answer's words
-        alone, never the question's, which an agent wrote. No record: the question holds it, and
+        alone, never the question's, which an agent wrote. The result waits till it is written -
+        after another word on its way there (`_changing`) - or can be no more, the CLI's turn over
+        (a Stop ends this wait too), STEERED_SECONDS at most. No record: the question holds it, and
         its result brings it too, also where this could not be written."""
         if not getattr(ctx.model, "check_reads_user", False) or self._full_access(ctx):
             return
         told = f"{ANSWER_STEERED} {quoted(answer)}"
-        sending = asyncio.ensure_future(self._steer_sent(ctx, told, kept=True))
-        done, _going = await asyncio.wait({sending}, timeout=STEERED_SECONDS)
-        for one in done:
-            if (exc := one.exception()) is not None:
+
+        async def send() -> None:
+            while ctx.agent_id in self._changing:  # (one at a time, as `_steer_notes` waits)
+                await asyncio.sleep(0.05)
+            await self._steer_sent(ctx, told, kept=True)
+
+        def over(one: asyncio.Future) -> None:  # (also once nobody waits for it any more)
+            self._telling.discard(one)
+            if not one.cancelled() and (exc := one.exception()) is not None:
                 log.warning("agent %s: its answer was not steered: %r", ctx.agent_id, exc)
+
+        self._telling.add(sending := asyncio.ensure_future(send()))
+        sending.add_done_callback(over)
+        await asyncio.wait({sending}, timeout=STEERED_SECONDS)
 
     def _away_clock(
         self: "AgentRunner",

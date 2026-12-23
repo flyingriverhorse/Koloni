@@ -47,6 +47,7 @@ const repo: GitState = {
   under_way: null,
   identity: { name: 'The User', email: 'user@example.com' },
   remotes: true,
+  there: null,
   busy: null,
   discards: [],
 }

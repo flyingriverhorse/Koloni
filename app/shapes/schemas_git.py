@@ -52,7 +52,8 @@ class GitStateOut(BaseModel):
     """The repository as the Source Control bar shows it (`git.state`). `born` False: the branch
     has no commit yet. `busy`: why nothing is discarded now, and a commit asks first - a turn of
     the project at work, a Take in that waits. `remotes`: whether `git remote` lists any - where
-    none does, there is nowhere to publish a branch to."""
+    none does, there is nowhere to publish a branch to. `there`: the remote's branch of its name
+    ("origin/main"), where the branch has no upstream though that one is there."""
 
     branch: str | None
     detached: bool
@@ -68,6 +69,7 @@ class GitStateOut(BaseModel):
     under_way: str | None
     identity: GitIdentity | None
     remotes: bool
+    there: str | None
     busy: str | None
     discards: list[GitDiscardOut]
 
@@ -162,13 +164,15 @@ class GitSyncOut(BaseModel):
     branch is on no remote yet ("publish"), it would go to a branch of another name or to a
     remote set for pushes ("elsewhere"), or to main, master or the remote's default branch
     ("protected"); ask, and send again with the yes and what was asked about. `branch`,
-    `remote`, `to`: what a push is of and where it goes."""
+    `remote`, `to`: what a push is of and where it goes; `there`, of a "publish": the branch is
+    there already ("origin/main"), only not tracked."""
 
     said: str | None
     ask: Literal["publish", "elsewhere", "protected"] | None = None
     branch: str | None = None
     remote: str | None = None
     to: str | None = None
+    there: str | None = None
 
 
 class GitStashOut(BaseModel):
