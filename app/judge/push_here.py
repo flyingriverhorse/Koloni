@@ -325,6 +325,15 @@ def _ancestor(root: Path, exe: str, sha: str, tip: str) -> bool:
     return code == 0
 
 
+def still_holds(root: Path, sha: str, tip: str) -> bool:
+    """Whether commit `sha`, an earlier push's, is in `tip`'s history (`judge_mixin._secrets_of`);
+    False where git does not say (rewritten and gone). Blocking."""
+    try:
+        return _ancestor(root, git.repository(root)[0], sha, tip)
+    except git.Refused:
+        return False
+
+
 def _a_sha(word: str) -> bool:
     return bool(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", word))
 

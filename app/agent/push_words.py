@@ -19,7 +19,7 @@ from collections.abc import Sequence
 from sqlalchemy import and_, literal_column, or_, select
 
 from app import judge
-from app.db.models import Agent, Message, Question, Run
+from app.db.models import Agent, Command, Message, Question, Run
 from app.judge import push_ask
 from app.llm import raw
 
@@ -313,6 +313,37 @@ def digest(said: list[push_ask.Said], also: str) -> str:
     """One digest of what the question was asked on - the timeline it shows, each line with which
     message it is of and whether it may ask - and `also` (`_words_read`'s)."""
     return hashlib.sha256(json.dumps([said, also]).encode()).hexdigest()
+
+
+def _place(push: dict) -> tuple:
+    """Where a push goes and as what: a gate's, or a refused one's (`push_ask.refused_push`)."""
+    tag = push.get("tag")
+    to = tag if isinstance(tag, str) and tag else push.get("to") or push.get("branch")
+    kinds = tuple(bool(push.get(one)) for one in ("tag", "delete", "pr"))
+    return push.get("remote") or "origin", push.get("address"), to, *kinds
+
+
+def refused_before(session, cid: str, push: dict) -> dict:
+    """The newest record in chat `cid` of a refused push to where `push` goes (`_place`) that sent
+    files named like secrets, where none of the same went since; {} for none. By the commands'
+    records alone (`judge_mixin._secrets_of`), never a word of the user's."""
+    last: dict = {}
+    for judged, status, code in session.execute(
+        select(Command.judged, Command.status, Command.exit_code)
+        .join(Run, Run.id == Command.run_id)
+        .where(Run.conversation_id == cid, Command.judged.is_not(None))
+        .order_by(literal_column("commands.rowid"))
+    ):
+        record = judged if isinstance(judged, dict) else {}
+        no, went, pr = (record.get(one) for one in ("refused_push", "push", "pr"))
+        if isinstance(no, dict) and _place(no) == _place(push):
+            last = no if no.get("files") else last
+        elif record.get("verdict") == "fine" and status == "exited" and code == 0:
+            # (a pull request that went pushed its branch too, and keeps no address)
+            sent = isinstance(went, dict) and _place(went) == _place(push)
+            if sent or isinstance(pr, dict) and pr.get("branch") == _place(push)[2]:
+                last = {}
+    return last
 
 
 def _typed_chars(parts: list[push_ask.Said]) -> int:

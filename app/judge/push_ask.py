@@ -798,7 +798,6 @@ NOT_NAMED = "it read no sentence of theirs naming {needs}"
 # ...and the files named like secrets it sends (F708 G124, live: a push of main refused for its
 # `.env` said only "push it to main", which the user said again and was refused again): what
 # KOLONİ measured and the question's own rule of them (`_NEEDS`).
-# shortcut: that a judge says yes to the words advised is not measured yet: day-258, day-259.
 SENDS_SECRETS = "it sends {files}, which {goes} only where their words name {it}"
 CAN_SAY = 'the user can say "{say}"'
 CAN_NAME = "the user can ask for it in their own words, naming each of those files they mean"
@@ -918,7 +917,9 @@ def _missed(push: dict, named: Sequence[str]) -> tuple[list[str], str]:
     was said to a user who had named it (F725)."""
     kinds, files = [] if push.get("pr") else classes(push), _files(push)
     if files and _say(push):
-        return [], files
+        lacks = [one for one in kinds if one not in named] if "secrets" in named else []
+        # (it read the files named, a kind not: that alone is missing - `_say` still holds all)
+        return (lacks, "") if lacks else ([], files)
     return [one for one in kinds if one not in named] or ([] if files else kinds), files
 
 
@@ -1080,6 +1081,10 @@ def refused_push(push: dict, named: Sequence[str] = ()) -> dict:
         "say": _say(push),
         "needs": " and ".join(needs),
         "secrets": len(push.get("secrets") or []),
+        # (for the next push there: `push_words.refused_before`)
+        "files": list(push.get("secrets") or [])[:MOST_FILES],
+        "sends": push.get("sends") or push.get("tip"),
+        "address": push.get("address"),
     }
 
 

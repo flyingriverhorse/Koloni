@@ -15,7 +15,7 @@ import pytest
 from app.judge import push_ask
 from app.judge.push_ask import Said
 
-BRANCH = "feature/login"
+BRANCH, FORCE_MAIN = "feature/login", "force push it to main"
 PUSH = {"branch": BRANCH, "remote": "origin", "to": BRANCH, "commits": ["login"], "in_hand": True}
 
 
@@ -801,6 +801,25 @@ def test_a_push_with_a_secrets_file_is_no_class_and_its_refusal_says_the_file_on
             'the user can say "push it to main, .env included", or have it taken out of what is '
             "pushed instead"
         )
+
+
+@pytest.mark.parametrize(
+    ("push", "named", "missed", "say"),
+    [
+        ({"main": True}, ["secrets"], "naming main as where it goes", "push it to main"),
+        ({"main": True, "force": True}, ["main", "secrets"], "naming a force push", FORCE_MAIN),
+        ({"main": True, "force": True}, ["main"], 'it sends ".env"', FORCE_MAIN),
+        ({"force": True}, ["secrets"], "naming a force push", f"force push {BRANCH}"),
+    ],
+)
+def test_a_refusal_says_the_whole_sentence_whatever_the_judge_missed(push, named, missed, say):
+    push = {**PUSH, **push, "secrets": [".env"]}
+    why = push_ask.not_named(push, named)
+    assert missed in why and f'the user can say "{say}, .env included"' in why, why
+    assert push_ask.refused_push(push, named)["say"] == f"{say}, .env included"
+    # (past the files a ready sentence holds, each file is listed beside the kind)
+    many = {**push, "secrets": [f"{n}.pem" for n in range(push_ask.MOST_SAID + 1)]}
+    assert '"3.pem"' in push_ask.not_named(many, named)
 
 
 def test_a_paste_of_many_short_lines_is_cut_by_lines_not_shown_as_thousands_of_marks():
