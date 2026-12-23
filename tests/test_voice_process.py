@@ -7,12 +7,15 @@ import logging
 import sys
 import time
 import wave
+from array import array
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from app.main import NoRawStreamReads
-from app.voice import engine, models
+from app.voice import engine, models, worker
+from app.voice.ear import PART, Ear, Read
 from app.voice.engine import Broken, NotHere, Taken, Voice
 from app.voice.models import File, Part
 from tests.conftest import scaled
@@ -235,6 +238,30 @@ def test_the_listening_model_is_removed_while_a_page_listens(run):
         assert not voice.running and not voice.models.here("listening")
 
     run(steps)
+
+
+def test_the_voice_detector_alone_is_given_the_brightened_sound(monkeypatch, tmp_path):
+    numpy = pytest.importorskip("numpy")
+    given = []
+    detector = SimpleNamespace(
+        accept_waveform=given.append, empty=lambda: True, is_speech_detected=lambda: True
+    )
+    sherpa = SimpleNamespace(
+        VadModelConfig=lambda: SimpleNamespace(silero_vad=SimpleNamespace()),
+        VoiceActivityDetector=lambda *_a, **_k: detector,
+    )
+    packages = {"numpy": numpy, "sherpa_onnx": sherpa}
+    monkeypatch.setattr(worker.Sherpa, "_package", staticmethod(packages.get))
+    x = [((i * 7919) % 2000 - 1000) for i in range(PART * 8)]
+    sound, asked = array("h", x).tobytes(), []
+    ear = Ear(worker.Sherpa(tmp_path).listen(), asked.append, Read())
+    for at in range(0, len(sound), PART * 2):
+        ear.feed(sound[at : at + PART * 2], False)
+    # (a part goes on from the last sample of the one before it)
+    whole = [3 * (now - 0.9 * before) / 32768 for before, now in zip([0, *x], x, strict=False)]
+    assert numpy.concatenate(given) == pytest.approx(whole, abs=1e-6)
+    ear.end(0)
+    assert asked[0].sound == sound  # (kept and written down as it came)
 
 
 @pytest.mark.usefixtures("both_here")
