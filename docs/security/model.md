@@ -29,7 +29,7 @@ way, and where that ends.
   [Full auto's judge](../use/permissions.md#full-autos-judge), a second, small model you choose. Its **fine** runs
   the command, its **risky** refuses it (its row says why; you ask again in your own words), and where it cannot look the command runs on
   the agent's own reading and its row and the chat say so. A few things code refuses whatever is said
-  ([What never runs](../use/permissions.md#what-never-runs)): the web with web access off, a change of `.koloni/`,
+  ([What never runs](../use/permissions.md#what-never-runs)): the web with web access off, a change of KOLONİ's own folders in `.koloni/`,
   a reach of KOLONİ's own data or address, a change of its own code, shutting the machine down, a stop of KOLONİ itself. That works against an honest model; it
   is no wall against a deliberate one ([Who decides a command](#cards-and-rules)). Nothing ties a command running on
   this machine to the project folder; what remains is the record, git and **Stop**. A push is not the judge's: it goes on
@@ -45,7 +45,7 @@ way, and where that ends.
 - The judge also decides an agent's read **outside the project** - a file read, a folder listed or searched -
   told what kind of place it is: programs' data, a store of logins by its name, a line shaped like a key, a
   folder of the system or of installed programs, another user's home or ProgramData, another project's
-  `.koloni/`, a folder that holds a great deal, a chat with no folder. What an agent reads goes to its model's
+  agents' working copies or browser, a folder that holds a great deal, a chat with no folder. What an agent reads goes to its model's
   provider, and with web tools on (a GET at Full auto runs unasked) it can leave the machine from there: a file
   the judge wrongly calls fine can be sent on, and where the judge cannot look (no model, a failure) the read
   runs on the agent's own reading - its row says so. A read cannot be taken back. The judge sees the path, a
@@ -132,8 +132,8 @@ Three hands are on a command:
   Switched off, it looks at nothing, and a command that harms or that KOLONİ found a fact about says on its row "not
   judged: Full auto's judge is off".
 - **Code** holds what a model cannot be trusted with ([What never runs](../use/permissions.md#what-never-runs)): what
-  reaches the internet while web access is off, a change of `.koloni/` (KOLONİ's rules and record in the folder,
-  all of it), a path that lands inside KOLONİ's own data (its database and backups, the CLIs' and
+  reaches the internet while web access is off, a change of KOLONİ's own folders in `.koloni/` (its agents'
+  working copies and their browser's profile), a path that lands inside KOLONİ's own data (its database and backups, the CLIs' and
   servers' homes it keeps, restore folders, its git hooks folder, the Server tab's program, its skills store; a read
   too - naming the runtime folder itself, or a `cd` into it, is not), a change of KOLONİ's own code or a read of a
   secret there, its agents' browser profile, its own address, shutting the machine or the session down, a stop that may stop
@@ -196,8 +196,9 @@ key and credential folders, the CLIs' logins, browser profiles, the system's key
 folder; a CLI's own tools raise no card. Each step is on its row, "not judged: Full access"
 ([Permission levels](../use/permissions.md#full-access)).
 
-What it keeps is record, not permission: `.koloni/` is never changed by an agent; KOLONİ's own code and
-runtime folder, another project's `.koloni/` and KOLONİ's working copies stay shut to the file tools; a command, at
+What it keeps is record, not permission: KOLONİ's own folders in `.koloni/` (`worktrees/`, `copies/`, `browser/`) are
+never changed by an agent; KOLONİ's own code and
+runtime folder, another project's agents' browser and KOLONİ's working copies stay shut to the file tools; a command, at
 every level, never reaches KOLONİ's own data (its database, CLI homes, skills store), a read neither, nor changes its
 code - it may read that code, and the rest of the runtime folder (logs, attachments) is free to it; a command that reaches KOLONİ's own address (its port on `127.0.0.1`, `localhost`, `[::1]`, this
 machine's name, in any spelling of the address) never runs - the page's key sits in your browser's storage, which a
@@ -286,7 +287,7 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   write or read of a file (a page read, an MCP server's tool, a sub-agent, a workflow, a browser), KOLONİ's hook reads a
   command line it is given (`command`, `CommandLine`) as any command, and an address with KOLONİ's own port, and refuses
   what meets one of its limits. It does **not** read a path, code or a sentence there: such a tool could open KOLONİ's data
-  or change `.koloni` by a path it is handed, where the CLI's own check lets it. A sub-agent's task is not read, but its
+  or change KOLONİ's own in `.koloni/` by a path it is handed, where the CLI's own check lets it. A sub-agent's task is not read, but its
   steps are, each as it comes.
 - **KOLONİ's browser in a CLI run Native is KOLONİ's to check.** It is given to all four (where the role has it): its
   judged steps (a site marked **Ask first**, a form, a sign-in) go to KOLONİ's judge at Full auto and to none at Full
@@ -299,10 +300,10 @@ CLI's own `git push` is its own at Full access: no question, no scan by KOLONİ.
   listing of its folder (a Grep of `.koloni/browser`, say) is refused at either level; Codex's, run Native, is not held
   at Full auto (it is told not to); Copilot is given no search of its own. A command's search of the whole project (`grep -r`) is no such limit: at Full
   auto the judge looks at it, told the folder holds secrets.
-  Its screenshots beside it, in `shots/`, are no secret, but they are `.koloni`'s: a command that reads one goes
-  to the judge told it reads `.koloni`, and one that copies it out is not run - an agent saves a screenshot in the
+  Its screenshots beside it, in `shots/`, are no secret, but they are in KOLONİ's folder: a command may look at one, and
+  one that copies it out is not run - an agent saves a screenshot in the
   project by `browser_screenshot`'s `path` instead (KOLONİ writes it there as a new file, where the agent's
-  `write_file` would write, for a role that writes files - never over a file, into `.koloni` or a steering or
+  `write_file` would write, for a role that writes files - never over a file, into KOLONİ's own in `.koloni/` or a steering or
   secret-named file). The limits read a command's words: a path a script builds is not seen. A CLI's search kept to a glob of its
   `*.log`, `*.json` or `*.ldb` files (binary site storage, component manifests) is not held either;
   one naming its `Cookies`, `Login Data`, `Local State` and the like is.
@@ -322,8 +323,10 @@ told so - risky unless your words ask for it: `.claude/`, `.codex/`, `.gemini/`,
 `.devcontainer/` (and `.devcontainer.json`), `.husky/`, `.gitmodules`, `.cargo/`, `.mvn/`, Gradle's wrapper
 (`gradle-wrapper.properties`, `gradle-wrapper.jar`), `.bazelrc`, `.bazelversion`, `.mcp.json`,
 commit-hook settings (`.pre-commit-config.yaml`, `lefthook.yml`, `.lintstagedrc`), Python's `.pth` files
-in `site-packages`, and `.koloni/` (a change there - by a command or a file tool - is not run at all: [What never
-runs](../use/permissions.md#what-never-runs)). `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` do not ask. A command that
+in `site-packages`. KOLONİ's own folders in `.koloni/` (`worktrees/`, `copies/`, `browser/`) are not changed at all, by a
+command or a file tool ([What never runs](../use/permissions.md#what-never-runs)); the rest of `.koloni/` is as any
+file of the project (since 0.2.2). Its `rules.md` steers later agents as `AGENTS.md` does: they are given it in quotes,
+as the folder's rules, not as your words, and Full auto's judge goes only by the rules you saved. `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` do not ask. A command that
 sets git's settings is told to the judge the same way (`git config` with a value), and since 0.1.11 a `git remote` that
 changes `origin` - `add`, `set-url`, `remove` / `rm`, `rename`, `set-head`, `set-branches` -, where a
 push of your feature branch goes ([one key](../use/permissions.md#a-push-of-your-feature-branch));

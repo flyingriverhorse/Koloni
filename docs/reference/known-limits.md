@@ -390,7 +390,7 @@ messages.
       Full access, where nothing looks, the runtime folder itself taken whole is refused, a folder that holds it is not;
       nor is a mirror onto it (`robocopy x <runtime> /MIR`), or code that reads its place from `KOLONI_RUNTIME_ROOT`. A search or a walk with no path (`rg foo`) is not told.
     - A delete of the whole folder or of git's ignored files (`rm -rf *`, `git clean -fdx`) is no
-      limit: the judge is told it takes `.koloni` with it.
+      limit, nor is one of `.koloni` alone (`rm -rf .koloni`): the judge is told it takes `.koloni` with it.
     - A line longer than KOLONİ's limits read (past 16,000 characters, past a command longer than
       4,000, or past its first quote where its quoting cannot be read surely) is not limited beyond
       that: the judge is told it was not read whole.
@@ -568,9 +568,11 @@ messages.
 - What you write while a judge reads is gathered again once it answers (since 0.1.11), but not while
   KOLONİ then acts on it: a word sent between that second look and the command's start is read by
   the next judge asked, not by this one.
-- `.koloni/`'s two folders an agent may look into (`worktrees/`, `copies/`; `tmp/` is none since 0.2.1) are told apart by
-  how a path is spelt: `.koloni/w*`, a short name (`KOLONI~1`) or `.koloni/./copies` is `.koloni` - a change there is not run, a read
-  goes to the judge; and a `cd` into one is free only plainly spelt, by a relative path, at the line's start -
+- KOLONİ's own folders in `.koloni/` (`worktrees/`, `copies/`, `browser/`) are told from the rest of it by a line's
+  words and by where its paths land: a wildcard, a short name (`KOLONI~1`), a `..` or a variable after `.koloni/` that may
+  lead into one counts as one, so an odd spelling of an open path (`.koloni/$name`) may not run either - the agent
+  spells it out. A line that builds the name `.koloni` itself, or a script that opens a path it makes, is not seen.
+  And a `cd` into a worktree is free only plainly spelt, by a relative path, at the line's start -
   `git -C <a tree>` or `cd /d …` is not. A look into a worktree or copy from outside it is told from a write by the programs
   the line runs (readers, listers, searches, no redirection). An agent's own tree by its full path is
   known by how it is spelt there (a short name is not). A link inside a free folder is written through
