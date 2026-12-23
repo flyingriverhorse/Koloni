@@ -72,7 +72,9 @@ COMPUTER_SCHEMAS = [
     fn(
         "computer_type",
         "Write text: into a field by its number (what it held is replaced), or where the keyboard "
-        "is in the window. What you write into a terminal is a command, and is held to what "
+        "is in the window: there it is typed letter by letter while the user waits for their "
+        "keyboard, at most a few hundred. Write long text by number, or into a file the program "
+        "opens. What you write into a terminal is a command, and is held to what "
         "run_command is; run_command itself is better for one.",
         {"window": _WINDOW, "element": _ELEMENT, "text": {"type": "string"}},
         ["window", "text"],

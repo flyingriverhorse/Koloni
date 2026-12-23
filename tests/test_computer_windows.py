@@ -129,7 +129,11 @@ def test_what_is_typed_and_pressed_again_stops_where_the_window_is_refused(monke
     def refused(_window) -> None:
         raise base.ComputerError("KOLONİ's page")
 
-    assert machine.type(7, None, "ab\n") and did == ["a", "b", "keys [13]"]
+    with monkeypatch.context() as patch:
+        patch.setattr(windows.time, "sleep", lambda s: did.append(f"{s * 1000:.0f} ms"))
+        # (faster, Windows 11's Notepad mixes the letters up)
+        assert machine.type(7, None, "ab\n")
+    assert did == ["a", "15 ms", "b", "15 ms", "keys [13]", "15 ms"]
     machine.onward = refused
     for does in (lambda: machine.type(7, None, "a\tb"), lambda: machine.keys(7, "tab", 3)):
         did.clear()

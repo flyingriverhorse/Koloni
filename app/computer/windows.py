@@ -229,7 +229,9 @@ for _dll, _name, _gives, _takes in (
 
 MOST_EDGE = 1400  # a picture's longer side
 MOST_ELEMENTS = 350
-MOST_TYPED = 400  # characters typed one by one while the user waits for their keyboard
+MOST_TYPED = 400  # characters typed one by one while the user waits for their keyboard: 11 s
+# s after each: Windows 11's Notepad garbled a sentence at 4 ms (3 of 3), not at 10 (1) or 15 (5).
+PACE = 0.015
 PAUSE = 2000  # ms the user has touched nothing
 PAUSE_MOST = 300.0  # s waited for it
 
@@ -1256,7 +1258,7 @@ class Windows:
                     self.hands.combination([VK["tab" if one == "\t" else "enter"]])
                 else:
                     self.hands.letter(one)
-                time.sleep(0.004)
+                time.sleep(PACE)
             self._nap(0.08)
         return said
 
