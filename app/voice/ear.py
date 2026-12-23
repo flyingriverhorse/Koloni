@@ -18,6 +18,7 @@ from app.voice.words import (
     order_after,
     order_of,
     plain,
+    sentence_ends,
     whose,
     without_repeat,
     words_there,
@@ -30,6 +31,10 @@ WIDE = 2  # bytes a sample
 # A word to stop alone acts then. Any other words wait for the rest of the user's `pause`
 # (`Ear.feed`): what they say within it is one message, its parts in order.
 PAUSE, HURRY = int(RATE * 0.65), int(RATE * 0.22)
+# ...and for so long where Whisper wrote no end of a sentence: they paused to think. Measured on 24
+# recordings (23 Dec 2026): 12 of 12 whole ones ended in one, 7 of 12 cut ones did not.
+# shortcut: a cut one may end in a full stop (5 of 12): the Orchestrator settles those (`MAY_GO_ON`)
+UNFINISHED = RATE * 4
 SHORTEST = int(RATE * 0.16)  # less voice than this is a click or a cough
 BEFORE = int(RATE * 0.45)  # kept from before the voice: the first syllable is not cut
 # Whisper reads 30 s at most: longer is written down in parts, cut where the voice rests.
@@ -167,6 +172,7 @@ class Ear:
         self._held: list[dict] = []  # what is written so far of what may still go on
         self._held_at = 0  # where the last of it ended
         self._pause = PAUSE  # so long a silence after it, and it is said
+        self._thinks = PAUSE  # ...where it does not end as a sentence
         self._at_once = False  # ...or at once: the user pressed Send
         self._at = 0  # the samples heard so far
         self._reading = False
@@ -188,9 +194,11 @@ class Ear:
     ) -> None:
         """The next piece of 16 kHz, 16-bit sound; `reading`: KOLONİ reads aloud in the page.
         `interrupt`: any words may cut that; else only those to stop. `pause`: the seconds of
-        silence that end what the user says (PAUSE at least); `now`: it is over with this piece."""
+        silence that end what the user says (PAUSE at least; UNFINISHED within a sentence), 0 for
+        parts that need not be whole; `now`: it is over with this piece."""
         self._reading, self._interrupt = reading, interrupt
         self._pause = max(PAUSE, int(RATE * pause))
+        self._thinks = max(self._pause, UNFINISHED if pause else 0)
         # (what began over the reading is known by it, however late its words come)
         waits = any(one.over for one in (self._speech, *self._closing) if one)
         if not reading and not self._just_read() and not waits:
@@ -489,11 +497,14 @@ class Ear:
 
     def _let_go(self, now: bool = False) -> None:
         """What is held is said, all its parts as one: `now`, or once the user was quiet for
-        `_pause` after it - till now, or till what they are saying now began."""
+        `_pause` after it (`_thinks` where its last words do not end a sentence) - till now, or
+        till what they are saying now began."""
         if self._closing:
             return
         until = self._speech.began if self._speech is not None else self._at
-        if now or self._at_once or until - self._held_at >= self._pause:
+        whole = not self._held or sentence_ends(self._held[-1]["text"])
+        pause = self._pause if whole else self._thinks
+        if now or self._at_once or until - self._held_at >= pause:
             self._say_held()
         self._at_once = False
 

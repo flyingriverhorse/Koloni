@@ -247,6 +247,48 @@ def test_what_is_said_goes_after_the_pause_the_user_chose(pause, before, after):
     assert said(heard.hears(0, after - before)) == [WORDS[HELLO][0]]
 
 
+@pytest.mark.parametrize(
+    ("words", "pause", "goes"),
+    [
+        ("Show me the files.", 1.5, 1.5),
+        ("Hangi dosya?", 1.5, 1.5),
+        ("Şimdi senden internete girip", 1.5, 4),  # (as the user's own was cut, 23 Dec 2026)
+        ("Show me the files,", 1.5, 4),
+        ("Bence bu...", 1.5, 4),
+        ("Bence bu…", 1.5, 4),
+        ("Bence bu", 5.0, 5),  # (never under their own)
+        ("Bence bu", 0.0, 0.65),  # (dictated: its parts need not be whole)
+    ],
+)
+def test_words_that_end_no_sentence_wait_longer(monkeypatch, words, pause, goes):
+    monkeypatch.setitem(WORDS, FILES, (words, "tr"))
+    heard = Heard()
+    heard.pause = pause
+    heard.hears(FILES, 1.0)
+    waited = goes - goes % 0.25 - 0.25
+    came = heard.hears(0, waited)
+    assert said(came) == [] and (waited < 1 or came[-1]["state"] == "waiting")
+    assert said(heard.hears(0, 0.5)) == [words]
+
+
+def test_an_unfinished_part_goes_with_its_rest_and_what_ends_a_wait_ends_that_one(monkeypatch):
+    half = "Şimdi senden internete girip"
+    monkeypatch.setitem(WORDS, FILES, (half, "tr"))
+    heard = Heard()
+    heard.pause = 1.5
+    came = heard.hears(FILES, 1.0) + heard.hears(0, 3.5) + heard.hears(MORE, 1.0)
+    assert said(came) == []
+    assert said(heard.hears(0, 1.75)) == [f"{half} {WORDS[MORE][0]}"]
+    # Send, a word to stop and the end of the talk do not wait for it.
+    heard.hears(FILES, 1.0) + heard.hears(0, 1.0)
+    heard.now = True
+    assert said(heard.hears(0, 0.25)) == [half]
+    heard.hears(FILES, 1.0) + heard.hears(0, 1.0)
+    assert said(heard.hears(STOP, 0.4) + heard.hears(0, 0.75)) == [half, "Dur."]
+    heard.hears(FILES, 1.0) + heard.hears(0, 1.0)
+    assert heard.ear.end(1) and said([heard.ear.take()]) == [half]
+
+
 def test_words_written_late_wait_no_longer_and_a_cough_does_not_hold_them():
     heard = Heard()
     heard.pause, heard.held = 1.5, True

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { Message, Run } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
-import { firstTwo, sentences, speakable } from './speakable'
+import { firstTwo, sentences, speakable, WORDS } from './speakable'
 import { loadModels, read, useVoice } from './voice'
 
 /** Read to its end, or stopped: nothing more of it is read by itself. */
@@ -74,7 +74,7 @@ function readWhole(k: Known, message: Message, off: boolean) {
   }
   const writing = message.status === 'streaming'
   const { done, rest } = sentences(speakable(message.content, writing))
-  const parts = writing ? done : [...done, rest].filter(Boolean)
+  const parts = (writing ? done : [...done, rest]).filter(part => WORDS.test(part))
   for (const part of parts.slice(k.queued.get(message.id) ?? 0)) read(message.id, part, true)
   k.queued.set(message.id, writing ? parts.length : DONE)
 }
@@ -89,6 +89,7 @@ function readSummary(k: Known, run: Run, answers: Message[], off: boolean) {
   // shortcut: the line to say shows in the answer while the turn runs, without its label, and is taken off at the
   // turn's end; upgrade to hiding the line itself if it distracts.
   const said = last.spoken ?? firstTwo(last.content)
+  if (!said) return // (dots alone: it waits for the rest of what the user says)
   if (!last.spoken) useVoice.setState(s => ({ fromStart: { ...s.fromStart, [last.id]: said } }))
   read(last.id, said)
 }

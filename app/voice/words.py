@@ -120,6 +120,13 @@ def order_of(text: str) -> str:
     return "hush" if ENDING.isdisjoint(words) else "stop"
 
 
+def sentence_ends(text: str) -> bool:
+    """Whether Whisper wrote the end of a sentence there: a full stop, "?" or "!" - not "...", a
+    comma or nothing."""
+    text = text.rstrip(" \"'”’)")
+    return text.endswith((".", "?", "!")) and not text.endswith("..")
+
+
 def _no_numbers(text: str) -> list[str]:
     """Its words but for numbers: Whisper writes "üç" as "3", and echo as "3-4-3-3"."""
     return [word for word in _folded(text) if not word.isdigit()]

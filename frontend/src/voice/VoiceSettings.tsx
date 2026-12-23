@@ -175,7 +175,9 @@ export function VoiceSettings() {
               </option>
             ))}
           </select>
-          <span className="choice-note">In a talk: after it, what you said is sent.</span>
+          <span className="choice-note">
+            In a talk: after it, what you said is sent. In the middle of a sentence it waits 4 seconds.
+          </span>
         </label>
         <label className="voice-style" htmlFor="voice-style">
           How the Orchestrator speaks

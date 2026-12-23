@@ -19,7 +19,7 @@ WORDS = {
     SHORT: ("sim", "pt"),  # (a short "evet", its language mistaken)
     NOISE: ("Thanks for watching!", "en"),
     READ: ("Dosyaları şimdi okuyorum.", "tr"),  # what KOLONİ reads aloud
-    MORE: ("and then run the tests", "en"),
+    MORE: ("and then run the tests.", "en"),
     STOP_NL: ("Dur.", "nl"),  # (its language mistaken)
     STOP_EN: ("Stop.", "en"),
     BANG: ("*BANG*", "en"),

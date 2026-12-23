@@ -42,6 +42,7 @@ import { CallCommands, commandsOf } from '../commands/CallCommands'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { discussionLine } from '../discussion/discussionText'
 import { MemoryTold } from '../memory/MemoryTold'
+import { onlyWaits } from '../voice/speakable'
 import { withoutLabel } from '../voice/useAutoRead'
 import { SaidAloud } from '../voice/VoiceControls'
 import type { BranchSaid } from '../state/store'
@@ -657,6 +658,10 @@ const answerLook = (message: Message, answer: Message | undefined, run: Run | un
 const answerText = (message: Message, run: Run | undefined) =>
   run && !TERMINAL.has(run.status) ? withoutLabel(message.content) : message.content
 
+/** Dots alone, in a turn with words said aloud: no answer, it waits for the rest of them (`MAY_GO_ON`, app/agent/words.py). */
+const waitsForRest = (message: Message, all: Message[]) =>
+  onlyWaits(withoutLabel(message.content)) && all.some(m => m.run_id === message.run_id && m.by_voice)
+
 /** A turn's groups end with its answer's words: nothing - no call, no card - after them. */
 const endsInWords = (inside: Group[], answer: Message | undefined) => {
   const last = inside.at(-1)
@@ -983,7 +988,10 @@ export function MessageList({
   const rowsOf = (calls: ToolCall[]) =>
     calls.flatMap(callPiece).map(piece => <Fragment key={piece.key}>{piece.node}</Fragment>)
   // Each turn's answer: its last message of the Lead's with words. It opens with its point, and its foot copies and reads it.
-  const answerOf = new Map(ordered.filter(m => m.role === 'assistant' && m.content).map(m => [m.run_id, m]))
+  const answerOf = new Map(
+    ordered.filter(m => m.role === 'assistant' && m.content && !waitsForRest(m, ordered)).map(m => [m.run_id, m]),
+  )
+  const lastWords = ordered.findLast(m => m.role === 'user' || m.role === 'assistant')
   // The chat's newest turn: a comparison or a turn with no Lead as the newest leaves no older card "latest".
   const latestRun = newestTurn(state)
   /**
@@ -1084,6 +1092,16 @@ export function MessageList({
     </>
   )
 
+  /** The Lead's words - a quiet line where they only wait for the rest of the user's. */
+  const wordsOf = (message: Message, run: Run | undefined) =>
+    waitsForRest(message, ordered) ? (
+      <div className="msg-status">{message === lastWords ? 'Go on: waiting for the rest' : 'Waited for the rest'}</div>
+    ) : (
+      <div className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}>
+        <AnswerMarkdown written={message.status === 'complete'}>{answerText(message, run)}</AnswerMarkdown>
+      </div>
+    )
+
   /** What the message says, as its kind is drawn; `folds`: a step of its turn, not a line that stays in sight. */
   const messageBody = (
     message: Message,
@@ -1134,9 +1152,7 @@ export function MessageList({
       folds: true,
       node: (
         <>
-          <div className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}>
-            <AnswerMarkdown written={message.status === 'complete'}>{answerText(message, run)}</AnswerMarkdown>
-          </div>
+          {wordsOf(message, run)}
           <SaidAloud message={message} />
         </>
       ),

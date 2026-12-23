@@ -26,6 +26,7 @@ from app.agent.words import (
     GOES_ON,
     GOES_ON_HERE,
     LEAD_TOLD_ABOUT,
+    MAY_GO_ON,
     READY_FOR_YOU,
     SAY_AS_ASKED,
     SAY_IN,
@@ -375,8 +376,9 @@ class QuestionsMixin:
         """What goes after words of the user's that a speech model wrote down; "" for others.
         `into`: they came into a turn at work, they did not start it."""
         goes_on = GOES_ON_HERE if into else GOES_ON
-        notes = (BY_VOICE if word.by_voice else "", goes_on if word.goes_on else "")
-        return "".join(f"\n\n{note}" for note in notes if note)
+        notes = [BY_VOICE, MAY_GO_ON] if word.by_voice else []
+        notes += [goes_on] if word.goes_on else []
+        return "".join(f"\n\n{note}" for note in notes)
 
     @staticmethod
     def _to_say(session: Session, turn: Run | None) -> str:

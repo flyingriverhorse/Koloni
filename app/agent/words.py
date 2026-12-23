@@ -18,6 +18,17 @@ BY_VOICE = (
     f"({HEARD} Where it asks for something that cannot be undone, like a push or a delete, say "
     "what you heard and ask before you do it.)"
 )
+# ...and that it may be half of what they mean to say: a short pause sends it. Measured on haiku
+# (23 Dec 2026): it waited for the rest of 14 of 16 cut ones and answered 16 of 16 whole ones.
+MAY_GO_ON = (
+    "(KOLONİ: the user spoke this; it was sent because they paused, which may have been in "
+    "mid-sentence, and a full stop here means nothing. Before anything else: does it break off "
+    "where more words must come - after `and`, `but`, `ve sonra`, `ama`, a `-ip` or `-ken` form, "
+    "a thing named with nothing said about it (`the changes that we made`)? Then your whole "
+    "answer is `...`: no question, no guess, no tool, no `Say:` line; they are still speaking and "
+    "the rest reaches you next. A yes, a choice, an order or a question that stands by itself is "
+    "whole: answer it.)"
+)
 # After an answer to its question that alone: told to ask, haiku asked the same again (2 of 4).
 ANSWERED_BY_VOICE = f"({HEARD})"
 

@@ -190,6 +190,14 @@ test('the whole answer in a chat whose Lead was once asked for a line to say: th
   expect(server.read()).toEqual(['One.', 'Say: is how it begins.', 'Okay.'])
 })
 
+test('dots after an answer are not read', async () => {
+  useVoice.setState({ autoRead: true, mode: 'whole' })
+  page()
+  show(going('It passed.\n\n...', 'complete'))
+  await readToTheEnd()
+  expect(server.read()).toEqual(['It passed.'])
+})
+
 test('typing stops the reading, and what is still being written of that answer is not read after it', async () => {
   useVoice.setState({ autoRead: true, mode: 'whole' })
   page()

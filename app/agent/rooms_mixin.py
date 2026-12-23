@@ -55,6 +55,11 @@ if TYPE_CHECKING:
 SAY_LINE = re.compile(r"^\*{0,2}Say:\*{0,2}\s*(.+)$")
 # The most characters of it that are said (`_as_said`).
 SAY_MOST = 1500
+# A line at an answer's end that says nothing, or only waits for the rest of what the user is saying
+# (`MAY_GO_ON`), as models write it: dots, a `Say:` line of dots or of nothing.
+# The page has the same (`onlyWaits`, frontend/src/voice/speakable.ts).
+_DOTS = re.compile(r"(?:\*{0,2}Say:\*{0,2} *)?(?:[\"'`*]{0,3}(?:\.\.|…)[.…]*[\"'`*]{0,3})?")
+WAITS = "..."
 _SENTENCE_END = re.compile(r"[.!?…][\"'”’)\]]*(?=\s)")
 
 
@@ -64,6 +69,29 @@ def _as_said(line: str, most: int = SAY_MOST) -> str:
         return line
     ends = [found.end() for found in _SENTENCE_END.finditer(line[: most + 1])]
     return line[: ends[-1] if ends else most]
+
+
+def _without_dots(answer: str) -> str:
+    """`answer` without its end that only waits for the rest: "" where it is that alone; as it
+    is where nothing of it does (`_DOTS`)."""
+    lines = answer.rstrip().split("\n")
+    kept = len(lines)
+    while kept and _DOTS.fullmatch(lines[kept - 1].strip()):
+        kept -= 1
+    waits = any("." in line or "…" in line for line in lines[kept:])
+    return "\n".join(lines[:kept]).rstrip() if waits else answer
+
+
+def _waiting(session: Session, run_id: str, texts: list[Message]) -> list[Message]:
+    """In a turn with words said aloud, those of its `texts` that waited for the rest: the dots
+    are taken off what stands before them, and an answer that is they alone is `WAITS`."""
+    said = session.scalars(select(Message).where(Message.run_id == run_id, Message.role == "user"))
+    if not any(one.by_voice for one in said):
+        return []
+    found = [one for one in texts if _without_dots(one.content) != one.content]
+    for message in found:
+        message.content = _without_dots(message.content) or WAITS
+    return found
 
 
 def _unheard(session: Session, texts: list[Message]) -> list[str]:
@@ -181,13 +209,13 @@ class RoomsMixin:
         label goes, the words stay in the answer (nothing was said aloud).
         Only a last line: nothing is cut out of the middle, and an Orchestrator that wrote none
         leaves it empty. Not taken, it is not lost: the turn is over all the same, the line in the
-        answer."""
+        answer. One that only waits for the rest of what the user says has none (`_waiting`)."""
         with contextlib.suppress(Exception), self._factory() as session:
             run = session.get(Run, run_id)
             if run is None:
                 return
-            taken, says = [], {}
-            texts = list(session.scalars(_answers(run_id, ctx.agent_id)))
+            texts, says = list(session.scalars(_answers(run_id, ctx.agent_id))), {}
+            taken = _waiting(session, run_id, texts)
             for message in texts:
                 lines = message.content.rstrip().split("\n")
                 said = SAY_LINE.match(lines[-1].strip())

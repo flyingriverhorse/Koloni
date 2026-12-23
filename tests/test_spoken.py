@@ -162,6 +162,56 @@ def test_he_goes_on_and_no_text_of_the_turn_keeps_its_line_to_say(
     assert said == [("Elma, armut.", None), ("A third.", None), ("Muz.", spoken)]
 
 
+@pytest.mark.parametrize(
+    ("written", "content", "spoken"),
+    [
+        ("...", "...", None),
+        ("…", "...", None),
+        ("`...`\n\n**Say:** ...", "...", None),
+        ("...\n\nSay:", "...", None),
+        ("Say: ...", "...", None),
+        # (Claude Code's turn more, on words that came late: its answer to those before them stands)
+        ("It passed.\n\nSay: Passed.\n\n...", "It passed.", "Passed."),
+        ("It goes on...", "It goes on...", None),
+        ("```\n...\n```", "```\n...\n```", None),
+    ],
+)
+def test_an_answer_that_waits_for_the_rest_is_dots_and_says_nothing(
+    make_client, wait_run, project_dir, written, content, spoken
+):
+    client, _model, cid = start(make_client, project_dir, {"Lead": [text(written)]})
+    path = f"/api/conversations/{cid}/messages"
+    body = {"content": "and", "spoken": {}, "by_voice": True}
+    snap = wait_run(client, cid, client.post(path, json=body).json()["run"]["id"])
+    said = snap["messages"][-1]
+    assert (said["content"], said["spoken"]) == (content, spoken)
+
+
+def test_typed_dots_stay_as_they_were_written(make_client, wait_run, project_dir):
+    client, _model, cid = start(make_client, project_dir, {"Lead": [text("So.\n\n…")]})
+    assert say(client, wait_run, cid, "and", None)["messages"][-1]["content"] == "So.\n\n…"
+
+
+def test_an_answer_not_read_yet_is_said_though_the_words_after_it_waited_for_their_rest(
+    make_client, wait_run, project_dir
+):
+    gate = Gate()
+    client, _model, cid = start(
+        make_client,
+        project_dir,
+        {"Lead": [gate.step(text("Two.\n\nSay: Two.")), text("...\n\nSay: ...")]},
+    )
+    path = f"/api/conversations/{cid}/messages"
+    body = {"by_voice": True, "now": True, "spoken": {}}
+    run_id = client.post(path, json={**body, "content": "how many?"}).json()["run"]["id"]
+    gate.wait_partial()
+    client.post(path, json={**body, "content": "and", "goes_on": True})
+    gate.release()
+    snap = wait_run(client, cid, run_id)
+    said = [(m["content"], m["spoken"]) for m in snap["messages"] if m["role"] == "assistant"]
+    assert said == [("Two.", None), ("...", "Two.")]
+
+
 def test_a_last_answer_with_no_words_leaves_the_line_in_the_one_before_it(
     make_client, wait_run, project_dir
 ):

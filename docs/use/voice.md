@@ -27,6 +27,10 @@ over https.
 - What you say goes to the Orchestrator as a message once you are quiet for a second and a half, marked **Spoken** in
   the chat. Till then your words stand in the line over the box, and what you add belongs to the same message. **Send**
   or Enter with nothing in the box sends it at once. Settings › **Voice** has a shorter and a longer wait.
+- Where your words do not end a sentence as they were written down ("Now go online and"), it waits for four seconds.
+  What was sent in mid-sentence all the same, the Orchestrator leaves unanswered: the chat says **Go on: waiting for the
+  rest**, nothing is read, and its next answer covers both. That is the model's own judgement: now and then it answers half a sentence. If you had
+  said it all, say so.
 - While an answer is being made what you say goes into that work, as **Send now** does; where the Orchestrator asked
   you something, it is the answer. The question itself is not read aloud.
 - The answer is read to you, as [Auto-read](#reading-answers-aloud) would, whether Auto-read is on or not.
@@ -85,7 +89,7 @@ Settings › **Voice**: the models, for every browser, and this browser's own ch
 - **Let me interrupt while it reads**: on, any words of yours cut in. Off, only the words to stop do, and what else you
   say over the reading is not heard: for loud speakers whose sound the microphone hears.
 - **How long it waits when you pause**, in a talk: **Short** (0.8 seconds), **Normal** (1.5) or **Long** (2.5). Then what
-  you said is sent. A word to stop acts sooner, whichever you choose, and **Dictate** sends nothing, so it does not wait.
+  you said is sent; in the middle of a sentence it waits for four seconds. A word to stop acts sooner, whichever you choose, and **Dictate** sends nothing, so it does not wait.
 - **How the Orchestrator speaks**: up to 300 characters, sent with your message when a short summary is to be read.
 
 ## When something is wrong

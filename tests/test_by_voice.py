@@ -6,7 +6,7 @@ from datetime import datetime
 
 from app.agent import push_words
 from app.agent.lead_questions import users_answers
-from app.agent.words import ANSWERED_BY_VOICE, BY_VOICE, GOES_ON, GOES_ON_HERE
+from app.agent.words import ANSWERED_BY_VOICE, BY_VOICE, GOES_ON, GOES_ON_HERE, MAY_GO_ON
 from app.judge import push_ask
 from app.judge.push_ask import Said
 from tests.conftest import Gate
@@ -22,7 +22,7 @@ from tests.test_spawn import begin
 from tests.test_spoken_scenarios import start
 from tests.test_steer_at_work import ECHOES, at_work
 
-NOTE = f"\n\n{BY_VOICE}"
+NOTE = f"\n\n{BY_VOICE}\n\n{MAY_GO_ON}"
 
 
 def timeline(client, cid) -> list[tuple[str, bool, bool]]:

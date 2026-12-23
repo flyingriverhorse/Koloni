@@ -230,6 +230,38 @@ test('an answer does not begin to be read over the user, who goes on: the next o
   expect(server.messages().at(-1)).not.toHaveProperty('goes_on')
 })
 
+test('an answer that only waits for the rest is a quiet line, nothing is read, and the next words go on from it', async () => {
+  await talk()
+  await speak(saying('Run the test and'))
+  const waits = working('completed')
+  waits.messages.at(-1)!.content = '...'
+  show(waits)
+  await settle()
+  expect(screen.getByText('Go on: waiting for the rest')).toBeInTheDocument()
+  expect(screen.queryByText('...')).toBeNull()
+  expect(server.read()).toEqual([])
+  expect(line()).toHaveTextContent('Listening')
+  // (However long after.)
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 90_000)
+  await speak(saying('then list the files.'))
+  expect(server.messages().at(-1)).toMatchObject({ content: 'then list the files.', now: true, goes_on: true })
+  // Its rest came: the line says it waited.
+  const rest = working('completed')
+  rest.messages.at(-1)!.content = '...'
+  rest.runs.push(run('r2', 'running'))
+  rest.messages.push({ ...userMessage('r2', 'then list the files.'), by_voice: true })
+  show(rest)
+  expect(screen.getByText('Waited for the rest')).toBeInTheDocument()
+})
+
+test('dots that answer a typed message stand as they were written', async () => {
+  const typed = working('completed')
+  typed.messages.at(-2)!.by_voice = false
+  typed.messages.at(-1)!.content = '...'
+  await talk(typed)
+  expect(screen.getByText('...')).toBeInTheDocument()
+})
+
 test('what is said after the answer was stopped stands alone', async () => {
   await talk()
   await speak(saying('Run the test.'))
