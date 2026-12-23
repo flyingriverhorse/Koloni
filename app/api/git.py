@@ -316,7 +316,8 @@ async def git_push(project_id: str, body: GitPushIn, session: Session = Depends(
     same = where == {"branch": body.branch, "remote": body.remote, "to": body.to}
     for ask in ("publish", "elsewhere", "protected"):
         if to[ask] and not (getattr(body, ask) and same):
-            return {"said": None, "ask": ask, **where}
+            there = await _done(git.there, root) if ask == "publish" else ""
+            return {"said": None, "ask": ask, "there": there or None, **where}
     return {"said": await _done(git.push, root, body.publish), **where}
 
 

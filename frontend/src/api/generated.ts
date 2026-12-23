@@ -6985,7 +6985,8 @@ export interface components {
          * @description The repository as the Source Control bar shows it (`git.state`). `born` False: the branch
          *     has no commit yet. `busy`: why nothing is discarded now, and a commit asks first - a turn of
          *     the project at work, a Take in that waits. `remotes`: whether `git remote` lists any - where
-         *     none does, there is nowhere to publish a branch to.
+         *     none does, there is nowhere to publish a branch to. `there`: the remote's branch of its name
+         *     ("origin/main"), where the branch has no upstream though that one is there.
          */
         GitStateOut: {
             /** Ahead */
@@ -7013,6 +7014,8 @@ export interface components {
             staged: components["schemas"]["GitEntryOut"][];
             /** Stashes */
             stashes: number | null;
+            /** There */
+            there: string | null;
             /** Under Way */
             under_way: string | null;
             /** Untracked */
@@ -7039,7 +7042,8 @@ export interface components {
          *     branch is on no remote yet ("publish"), it would go to a branch of another name or to a
          *     remote set for pushes ("elsewhere"), or to main, master or the remote's default branch
          *     ("protected"); ask, and send again with the yes and what was asked about. `branch`,
-         *     `remote`, `to`: what a push is of and where it goes.
+         *     `remote`, `to`: what a push is of and where it goes; `there`, of a "publish": the branch is
+         *     there already ("origin/main"), only not tracked.
          */
         GitSyncOut: {
             /** Ask */
@@ -7050,6 +7054,8 @@ export interface components {
             remote?: string | null;
             /** Said */
             said: string | null;
+            /** There */
+            there?: string | null;
             /** To */
             to?: string | null;
         };

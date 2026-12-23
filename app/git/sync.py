@@ -20,6 +20,8 @@ from app import git as core
 NO_BRANCH = "HEAD is on no branch: switch to one first"
 NO_REMOTE = "the repository has no remote to reach"
 NO_UPSTREAM = "the branch is on no remote yet: publish it first"
+# The same with the remote's branch of its name there (`there`): pushed once without -u, say.
+NOT_TRACKED = "the branch tracks no branch, though {there} is there: publish it to track that one"
 SYNC_SECONDS = 120.0
 # The names a push never goes to without the user being asked once more, beside the remote's own
 # default branch.
@@ -114,6 +116,21 @@ def target(project: Path) -> dict:
     }
 
 
+def there(project: Path) -> str:
+    """The remote's branch a publish of the open branch would go to ("origin/main"), where this
+    repository has it already though the open branch tracks none; "" else."""
+    try:
+        to = core.target(project)
+    except core.Refused:  # (on no branch, or no remote)
+        return ""
+    if not to["publish"]:
+        return ""
+    git, _folder = core.repository(project)
+    name = f"{to['remote']}/{to['branch']}"
+    ref = f"refs/remotes/{name}^{{commit}}"
+    return name if core._in(project, git, "rev-parse", "-q", "--verify", ref)[0] == 0 else ""
+
+
 def fetch(project: Path) -> str:
     """`git fetch`, of the branch's remote (or origin): what git said. The working tree and the
     branches are not touched; what `state` says of ahead and behind is up to date afterwards."""
@@ -152,11 +169,13 @@ def pull(project: Path, rebase: bool = False) -> str:
 def push(project: Path, publish: bool = False) -> str:
     """Push the branch HEAD is on to where `target` says, nothing forced, no tag along: what git
     said. A branch that is on no remote yet goes up only with `publish` (and follows it from
-    then on); without, Refused (`NO_UPSTREAM`). Whether a push to a `protected` branch, or one
-    that goes `elsewhere`, is asked about once more is the caller's (the route asks)."""
+    then on); without, Refused (`NO_UPSTREAM`, `NOT_TRACKED`). Whether a push to a `protected`
+    branch, or one that goes `elsewhere`, is asked about once more is the caller's (the route
+    asks)."""
     to = core.target(project)
     if to["publish"] and not publish:
-        raise core.Refused(core.NO_UPSTREAM)
+        there = core.there(project)
+        raise core.Refused(core.NOT_TRACKED.format(there=there) if there else core.NO_UPSTREAM)
     git, _folder = core.repository(project)
     spec = f"refs/heads/{to['branch']}:refs/heads/{to['to']}"
     follow = ["--set-upstream"] if to["publish"] else []
