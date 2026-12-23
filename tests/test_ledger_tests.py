@@ -636,12 +636,20 @@ def test_a_change_two_clis_saw_is_not_said_to_be_the_work_of_the_one_that_report
         s.add_all([change("t", "a.py", "cli"), change("t", "b.py", "cli")])
         s.add(change("o", "b.py", BESIDE))
         s.commit()
-        assert ledger.did_parts(s, "t")["wrote"] == 'wrote 1 ("a.py")'
-        assert ledger.did_beside(s, "t") == ledger.DID_BESIDE.format(files='"b.py"')
+        # (a.py is its own as far as KOLONİ knows: seen while it worked - no "wrote 0" either)
+        assert "wrote" not in ledger.did_parts(s, "t")
+        both = [ledger.DID_BESIDE.format(files='"b.py"'), ledger.DID_SEEN.format(files='"a.py"')]
+        assert ledger.did_beside(s, "t") == "\n".join(both)
         assert ledger.did_beside(s, "o") == ledger.DID_BESIDE.format(files='"b.py"')
         own, beside = sorted(handoff._files(s, str(tmp_path), s.get_one(Agent, "t")))
         assert own.startswith('"a.py"') and "by whom is not known" not in own
         assert beside.startswith('"b.py" (update, in the project: by whom is not known'), beside
+        # What it said it wrote is counted, and what was only seen named apart, each one.
+        s.add_all([change("t", f"seen{n}.py", "cli") for n in range(5)])
+        s.add_all([change("t", "c.py", "cli_told"), change("t", "d.py", "koloni")])
+        s.commit()
+        assert ledger.did_parts(s, "t")["wrote"] == 'wrote 2 ("c.py", "d.py")'
+        assert '"seen4.py". What it was asked for' in (ledger.did_beside(s, "t") or "")
 
 
 def test_a_masked_run_is_said_to_give_no_verdict(factory):

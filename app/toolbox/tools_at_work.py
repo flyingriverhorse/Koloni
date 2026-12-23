@@ -210,7 +210,9 @@ GIT_SCHEMA = _fn(
     "to its branch `name` - or, new true, make that branch where the project stands and switch to "
     "it (what is not committed comes along): work on a branch of its own, not on main. fetch: read "
     "what the remote "
-    "has. pull: step the branch forward to its upstream (rebase true: put your commits onto it "
+    "has. track: make the branch follow the remote's branch of its name, where it follows none "
+    "(nothing is sent). pull: step the branch forward to its upstream (rebase true: put your "
+    "commits onto it "
     "instead). push: send the branch to its upstream, nothing forced; a branch that is on no "
     "remote yet needs publish true. pull_request: open a pull request of the branch (pushed first) "
     "into `into` - the remote's default branch where none is given - with title and body, with "
@@ -235,6 +237,7 @@ GIT_SCHEMA = _fn(
                 "revert",
                 "branch",
                 "fetch",
+                "track",
                 "pull",
                 "push",
                 "pull_request",

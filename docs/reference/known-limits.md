@@ -164,6 +164,8 @@ messages.
   each time (some 0.1 s for 3,000 files, 0.4 s for 10,000, measured on Windows). With several such
   agents at work at once, a change can be recorded more than once - by each one's look that finds it,
   under its own agent; only the record changes, not your files.
+- A file you save in the project while an Orchestrator on Codex run **Native** works, or waits for a sub-agent, can
+  stand on record under the Orchestrator's name. KOLONİ undoes nothing of yours by itself for it.
 - A GitHub Copilot CLI agent run **Native** works on its own branch, in its worktree, since 0.2.0 -
   measured with the real CLI on 13 Dec 2026 (Windows, model `fusion`): its work waited on its card, the
   answer ended while it worked, and two shell commands it tried outside its worktree were cards (at Auto-edit
