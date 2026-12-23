@@ -396,9 +396,11 @@ class Backend(Protocol):
 
     def window(self, window: int, action: str, place: dict[str, int]) -> str: ...
 
-    def open(self, program: str, arguments: str, folder: str) -> tuple[str, tuple[int, int] | None]:
-        """Opens a program or a file behind the user's window: what is said of it, and the process
-        it started (id, when it started) where it is known."""
+    def open(
+        self, program: str, arguments: str, folder: str
+    ) -> tuple[str, tuple[int, int] | None, list[Target]]:
+        """Opens a program or a file behind the user's window: what is said of it, the process it
+        started (id, when it started) where it is known, and the windows that are new since."""
         ...
 
     def show(self, words: str, light: bool) -> None:

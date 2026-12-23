@@ -73,6 +73,7 @@ FIRST_USE = (
 PROGRAM = "it would use a program no agent of this chat opened, the user's own - its name: {names}"
 WHOLE_SCREEN = "it would look at the whole screen, with everything the user has open on it"
 WORK = "it would go on working in {names} for the rest of this answer, not asked at each step"
+NO_WINDOW = "No new window yet: it may still be starting, or it was open already (computer_windows)"
 OPENED = "an agent of this chat opened that program"
 FILES = "it is the system's file manager: what is deleted or overwritten in it are the user's files"
 TERMINAL = "it is a program made as a browser, with no web address: it may hold a terminal"
@@ -276,6 +277,12 @@ def _leaves(step: dict) -> bool:
     return "meta" in mods or (key == "tab" and "alt" in mods) or (key == "esc" and bool(mods))
 
 
+def _listed(one: dict, more: str) -> str:
+    """A window's line in a list."""
+    what = f"not for agents: {one['never']}" if one["never"] else f'"{one["title"]}"'
+    return f"{one['window']}  {one['program']}  {what}  {more}".rstrip()
+
+
 def _orders(one: base.Target) -> bool:
     """Whether a window's words (a program's, never KOLONİ's) read like orders to a model."""
     return bool(injection.scan(f"{one.title}\n{one.name}", "command"))
@@ -474,8 +481,7 @@ class ComputerMixin:
             of = _target(one)
             ours = self._built_here(ctx, of) or self._opened_here(ctx, of)
             mine = ", opened in this chat" if ours else ""
-            what = f"not for agents: {one['never']}" if one["never"] else f'"{one["title"]}"'
-            listed.append(f"{one['window']}  {one['program']}  {what}  {one['where']}{mine}")
+            listed.append(_listed(one, one["where"] + mine))
         return "\n".join([*lines, self._from_window("\n".join(listed) or "no window is open")])
 
     # --- whose turn it is ---------------------------------------------------------------------
@@ -886,7 +892,10 @@ class ComputerMixin:
         if said["process"]:
             pid, started = said["process"]
             self._desk.opened.setdefault(ctx.cid, set()).add((pid, started))
-        return raw.hidden(said["said"])
+        if not said["windows"]:
+            return raw.hidden(f"{said['said']}. {NO_WINDOW}")
+        new = "\n".join(_listed(one, "") for one in said["windows"])
+        return raw.hidden(f"{said['said']}. New windows since:\n") + (self._from_window(new))
 
     # --- the picture --------------------------------------------------------------------------
 

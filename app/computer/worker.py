@@ -136,8 +136,9 @@ class Worker:
         elif op == "windows":
             return {"missing": backend.missing(), "windows": self._windows()}
         elif op == "open":
-            said, process = backend.open(args["program"], args["arguments"], args["folder"])
-            return {"said": said, "process": process}
+            said, process, came = backend.open(args["program"], args["arguments"], args["folder"])
+            listed = [{**asdict(one), "never": base.never(one, self.port)} for one in came]
+            return {"said": said, "process": process, "windows": listed}
         else:
             self.expected = args.pop("expect", None)
             self.op, self.args = op, args

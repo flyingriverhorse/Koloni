@@ -113,7 +113,9 @@ class FakeBackend:
 
     def open(self, program, arguments, folder):
         self._act("open", program=program, arguments=arguments)
-        return f"opened {program}", self.scene().get("started")
+        scene = self.scene()
+        came = [self.target(one) for one in scene.get("came", [])]
+        return f"Windows was asked to open {program}", scene.get("started"), came
 
     def show(self, words, light):
         self.did("show", words=words, light=light)

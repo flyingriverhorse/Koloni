@@ -24,7 +24,9 @@ COMPUTER_SCHEMAS = [
         "List the open windows of the user's computer: each one's id, program, title and place. "
         "Start here to see and use a desktop program - one you built, or one the user asked you to "
         "use; for a web page your own browser (browser_open) is quicker. What you do goes on "
-        "behind the user's own window: say which window at each step.",
+        "behind the user's own window: say which window at each step. Do what the user asked to "
+        "its end, its ordinary effects with it (a mail opened to be read is then marked read): do "
+        "not stop short to spare them. Change no more of a program's view than the work needs.",
         {},
         [],
     ),
@@ -123,13 +125,14 @@ COMPUTER_SCHEMAS = [
     ),
     fn(
         "computer_open",
-        "Open a program (notepad, TextEdit, or one of the project), or a file in its own, behind "
-        "the user's window; then computer_windows shows it. It is held to what run_command is, and "
-        "needs it. A web page of your own work is quicker in browser_open.",
+        "Open a program (Notepad, or a .exe of the project), or a file in its own program, behind "
+        "the user's window; the answer names the window that came. It is held to what "
+        "run_command is, and needs it. A web page of your own work is quicker in browser_open.",
         {
             "program": {
                 "type": "string",
-                "description": "A program's name, or a path from the project folder.",
+                "description": "A program's name as the Start menu has it, or a path from the "
+                "project folder.",
             },
             "arguments": {"type": "string", "description": "What it is started with, if anything."},
         },
