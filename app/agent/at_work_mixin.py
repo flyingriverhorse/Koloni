@@ -1005,7 +1005,8 @@ class AtWorkMixin:
                 for key, one in busy.items()
                 if one.status != "blocked"
                 or (
-                    self.claims.cycle(ctx.agent_id, key) is None
+                    one.waiting_for is not None  # (else nothing would ever let it go on)
+                    and self.claims.cycle(ctx.agent_id, key) is None
                     # ("": for no file, but the computer or the user's hands - that ends)
                     and any(map(lets_go, [w.holder for w in self.claims.waiting(key)] or [""]))
                 )
