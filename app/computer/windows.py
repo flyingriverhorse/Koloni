@@ -230,7 +230,8 @@ for _dll, _name, _gives, _takes in (
 MOST_EDGE = 1400  # a picture's longer side
 MOST_ELEMENTS = 350
 MOST_TYPED = 400  # characters typed one by one while the user waits for their keyboard: 11 s
-# s after each: Windows 11's Notepad garbled a sentence at 4 ms (3 of 3), not at 10 (1) or 15 (5).
+# s after each UTF-16 unit: Windows 11's Notepad garbled a sentence at 4 ms (3 of 3), not at 10 (1)
+# or 15 (5).
 PACE = 0.015
 PAUSE = 2000  # ms the user has touched nothing
 PAUSE_MOST = 300.0  # s waited for it
@@ -493,12 +494,14 @@ class Hands:
             time.sleep(0.025)
 
     def letter(self, one: str) -> None:
+        """(an emoji is two units or more: with no wait between them Notepad broke it)"""
         raw = one.encode("utf-16-le")
         for unit in struct.unpack(f"<{len(raw) // 2}H", raw):
             self.send(
                 Input(type=1, ki=KeyInput(wScan=unit, dwFlags=UNICODE)),
                 Input(type=1, ki=KeyInput(wScan=unit, dwFlags=UNICODE | KEY_UP)),
             )
+            time.sleep(PACE)
 
     def move(self, x: int, y: int) -> None:
         if not user32.SetCursorPos(x, y):
@@ -1256,9 +1259,9 @@ class Windows:
                 self._goes_on(window) if moved else self._still(window)
                 if moved := one in "\n\r\t":
                     self.hands.combination([VK["tab" if one == "\t" else "enter"]])
+                    time.sleep(PACE)
                 else:
                     self.hands.letter(one)
-                time.sleep(PACE)
             self._nap(0.08)
         return said
 

@@ -124,7 +124,7 @@ def test_what_is_typed_and_pressed_again_stops_where_the_window_is_refused(monke
     did: list[str] = []
     monkeypatch.setattr(machine, "_borrowed", lambda _window: contextlib.nullcontext())
     monkeypatch.setattr(machine.hands, "combination", lambda keys: did.append(f"keys {keys}"))
-    monkeypatch.setattr(machine.hands, "letter", did.append)
+    monkeypatch.setattr(machine.hands, "send", lambda down, _up: did.append(f"{down.ki.wScan:04x}"))
 
     def refused(_window) -> None:
         raise base.ComputerError("KOLONİ's page")
@@ -132,8 +132,8 @@ def test_what_is_typed_and_pressed_again_stops_where_the_window_is_refused(monke
     with monkeypatch.context() as patch:
         patch.setattr(windows.time, "sleep", lambda s: did.append(f"{s * 1000:.0f} ms"))
         # (faster, Windows 11's Notepad mixes the letters up)
-        assert machine.type(7, None, "ab\n")
-    assert did == ["a", "15 ms", "b", "15 ms", "keys [13]", "15 ms"]
+        assert machine.type(7, None, "a🙂\n")
+    assert did == ["0061", "15 ms", "d83d", "15 ms", "de42", "15 ms", "keys [13]", "15 ms"]
     machine.onward = refused
     for does in (lambda: machine.type(7, None, "a\tb"), lambda: machine.keys(7, "tab", 3)):
         did.clear()
