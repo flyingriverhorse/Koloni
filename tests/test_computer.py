@@ -8,6 +8,7 @@ import base64
 import pytest
 from sqlalchemy import select
 
+from app.agent import computer_mixin
 from app.agent.computer_mixin import (
     ComputerMixin,
     Desk,
@@ -961,15 +962,20 @@ def test_text_a_failing_step_left_on_the_line_is_not_taken_for_known(
     assert "echo hello" in asked and "stopped part of the way" in asked
 
 
+@pytest.mark.parametrize("mac", [False, True])
 def test_what_ends_a_terminals_work_is_judged_too_and_the_systems_keys_are_no_programs(
     judging,  # noqa: F811
     project_dir,
     wait_run,
     computer,  # noqa: F811
+    monkeypatch,
+    mac,
 ):
+    """Win+Space (Cmd+Space) is the system's on both; a drag in a Mac's terminal is a paste."""
+    monkeypatch.setattr(computer_mixin, "MAC", mac)
     keys = [
         call("computer_keys", {"window": 3, "keys": one}, f"k{n}")
-        for n, one in enumerate(("ctrl+c", "alt+f4", "win+r"))
+        for n, one in enumerate(("ctrl+c", "alt+f4", "win+space"))
     ]
     drag = {"window": 3, "x": 1, "y": 1, "to_x": 5, "to_y": 5}
     _c, snap, held_ = run(
@@ -985,11 +991,13 @@ def test_what_ends_a_terminals_work_is_judged_too_and_the_systems_keys_are_no_pr
         ],
         [said("fine")] * 6,
     )
-    assert [one[1] for one in calls(snap)] == ["succeeded"] * 7
-    _read, stop, close, run_box, dragged, closed = prompts(held_)
+    drags = "failed" if mac else "succeeded"
+    assert [one[1] for one in calls(snap)] == [*["succeeded"] * 5, drags, "succeeded"]
+    _read, stop, close, systems, *dragged, closed = prompts(held_)
     assert "press the keys ctrl+c" in stop and "press the keys alt+f4" in close
-    assert "press the keys win+r" in run_box and "go to the system" in run_box
-    assert "cmd.exe" not in run_box and "drag from" in dragged and "close the window" in closed
+    assert "press the keys win+space" in systems and "go to the system" in systems
+    assert "cmd.exe" not in systems and "close the window" in closed
+    assert ["drag from" in one for one in dragged] == ([] if mac else [True])
 
 
 def test_keys_pressed_again_and_again_stop_where_the_window_became_kolonis_page(

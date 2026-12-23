@@ -266,7 +266,7 @@ def _pastes(op: str, step: dict, kind: str = "") -> bool:
     """Whether a step puts the clipboard into a terminal, or opens a menu of it that can."""
     if op == "press":
         # (a Mac's terminals write what is chosen in them where it is dropped; Windows' only choose)
-        drags = MAC and bool(step["to"])
+        drags = MAC and bool(step.get("to"))
         return step["button"] == "right" or kind == "menu item" or drags
     if op != "keys":
         return False
