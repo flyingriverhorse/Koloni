@@ -70,11 +70,29 @@ def test_a_repeat_is_dropped(text, once):
 
 
 def test_what_cuts_in_and_what_is_an_echo():
-    assert cuts_in("dur", False) and not cuts_in("peki dur", False) and cuts_in("peki dur", True)
-    assert not cuts_in("üç dosya var", False) and cuts_in("üç dosya var mı", False)
-    assert not cuts_in("şey", True) and cuts_in("tamam", True)
+    assert cuts_in("dur", False, False) and not cuts_in("peki dur", False, True)
+    assert cuts_in("peki dur", True, False)
+    assert not cuts_in("şey", True, True) and cuts_in("tamam", True, False)
+    # (four words are enough once they are all that was said; numbers are not words)
+    assert cuts_in("üç dosya var mı", False, True) and not cuts_in("üç dosya var mı", False, False)
+    assert not cuts_in("üç dosya var", False, True) and not cuts_in("3-4-3-3", True, True)
     assert is_echo("three files changed", "I changed three files today")
     assert not is_echo("push it now", "I changed three files today")
+    assert is_echo("bu", "Bu tamam") and not is_echo("bu", "Bulut tamam")
+    assert not is_echo("3", "Üç yol var") and is_echo("3", "1, 2 ya da 3")
+    assert is_echo("Dosyaları", "Üç dosya") and is_echo("Dosyada", "Dosyayı açtım")
+
+
+ALOUD = (
+    "Testler geçti, üç dosya değişti. Şimdi rehberi güncelliyorum, sonra da değişiklik notunu "
+    "yazıyorum."
+)
+# What Whisper made of it from the speakers (measured, with no or a weak echo canceller).
+OWN = (
+    "Testler geçti, 3 dosyayı...",
+    "Testler geçti 3 dosyada.",
+    "Testler geçti. 3-4-3-3-3-3-3-3",
+)
 
 
 @pytest.mark.parametrize(
@@ -206,6 +224,28 @@ def test_its_own_voice_is_not_the_users():
     assert said(came) == [] and not any(part["cut"] for part in came)
 
 
+@pytest.mark.parametrize("before", [0, 5.0])
+@pytest.mark.parametrize("text", OWN)
+def test_its_own_voice_misheard_cuts_nothing(monkeypatch, text, before):
+    monkeypatch.setitem(WORDS, READ, (text, "tr"))
+    heard = Heard()
+    heard.read.add(ALOUD)
+    came = heard.hears(0, before, reading=True) + heard.hears(READ, 2.8, reading=True)
+    came += heard.hears(0, 1.0, reading=True)
+    assert said(came) == [] and not any(part["cut"] for part in came)
+
+
+def test_a_sentence_with_words_of_the_reading_cuts_once_it_is_over(monkeypatch):
+    text = "Testler hangi dosyada, onu söyle"
+    monkeypatch.setitem(WORDS, HELLO, (text, "tr"))
+    heard = Heard()
+    heard.read.add(ALOUD)
+    came = heard.hears(HELLO, 2.0, reading=True)
+    assert not any(part["cut"] for part in came)
+    came = heard.hears(0, 1.0, reading=True)
+    assert said(came) == [text] and any(part["cut"] for part in came)
+
+
 def test_stop_cuts_the_reading_at_once_and_a_sentence_once_the_echo_is_learnt():
     heard = Heard()
     heard.read.add(WORDS[READ][0])
@@ -217,7 +257,7 @@ def test_stop_cuts_the_reading_at_once_and_a_sentence_once_the_echo_is_learnt():
     heard.read.add(WORDS[READ][0])
     came = heard.hears(HELLO, 1.5, reading=True) + heard.hears(0, 1.0, reading=True)
     assert said(came) == [] and not any(part["cut"] for part in came)
-    came = heard.hears(FILES, 1.5, reading=True) + heard.hears(0, 1.0)
+    came = heard.hears(FILES, 1.5, reading=True) + heard.hears(0, 1.0, reading=True)
     assert said(came) == [WORDS[FILES][0]] and any(part["cut"] for part in came)
     heard = Heard()
     heard.read.add(WORDS[READ][0])

@@ -23,7 +23,7 @@ LONG, LONGEST = RATE * 22, RATE * 28
 # After KOLONİ's reading ends, what the microphone hears may still be it.
 ECHO = int(RATE * 0.9)
 # The browser's echo canceller learns the room first: until then only "dur" and its like, or a
-# whole sentence, cut in.
+# whole sentence once it is over, cut in.
 LEARNS = RATE * 4
 KNOWN = ("tr", "en")
 
@@ -280,8 +280,8 @@ class Ear:
             except queue.Empty:
                 return
 
-    def _may_cut(self, text: str) -> bool:
-        return cuts_in(text, self._heard_reading > LEARNS)
+    def _may_cut(self, text: str, whole: bool) -> bool:
+        return cuts_in(text, self._heard_reading > LEARNS, whole)
 
     def _echo(self, text: str) -> bool:
         return is_echo(text, self._read.said())
@@ -311,7 +311,7 @@ class Ear:
         unknown = orders and self._echo(words.text)
         echo = waits and not orders and self._echo(words.text)
         noise = not orders and (echo or made_up(words.text) or not words.sure)
-        cuts = not noise and not unknown and (orders or self._may_cut(words.text))
+        cuts = not noise and not unknown and (orders or self._may_cut(words.text, False))
         if waits and self._reading and cuts:
             self._cut = speech.cut = True
         if (
@@ -346,7 +346,7 @@ class Ear:
         if self._echo(text) or not speech.sure:
             return False
         if self._reading:
-            if not self._may_cut(text):
+            if not self._may_cut(text, True):
                 return False
             self._cut = True
         return True

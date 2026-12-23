@@ -113,22 +113,31 @@ def order_of(text: str) -> str:
     return "hush" if ENDING.isdisjoint(words) else "stop"
 
 
+def _no_numbers(text: str) -> list[str]:
+    """Its words but for numbers: Whisper writes "üç" as "3", and echo as "3-4-3-3"."""
+    return [word for word in plain(text) if not word.isdigit()]
+
+
 def is_echo(heard: str, spoken: str) -> bool:
     """Whether what was heard is KOLONİ's own voice from the speakers: most of its words are in
-    what it just read."""
-    words, read = plain(heard), set(plain(spoken))
-    return not words or sum(word in read for word in words) / len(words) >= 0.6
+    what it just read, whatever their ending ("dosya", "dosyada": the last one heard is a guess).
+    Numbers alone are taken as they are: "3" may be the user's answer."""
+    words, read = _no_numbers(heard) or plain(heard), plain(spoken)
+    # shortcut: four letters alike are one word ("commit", "command"), till a sentence is lost by it
+    known = {word if len(word) < 4 else word[:4] for word in read}
+    return not words or sum(word[:4] in known for word in words) / len(words) >= 0.6
 
 
-def cuts_in(heard: str, anything: bool) -> bool:
+def cuts_in(heard: str, anything: bool, whole: bool) -> bool:
     """Whether the words are enough to cut the reading: a single one may be noise, "dur" is not.
-    `anything`: any two words are, not a word to stop alone; four always are."""
-    words = plain(heard)
+    `anything`: any two words are, not a word to stop alone. `whole`: it is all that was said, not
+    a guess as it goes: then four words always are."""
+    words = _no_numbers(heard)
     if not words:
         return False
     return (
         words[0] in STOPS
-        or len(words) >= 4
+        or (whole and len(words) >= 4)
         or (anything and (len(words) >= 2 or words[0] in SHORT))
     )
 

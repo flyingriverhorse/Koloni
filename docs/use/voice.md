@@ -28,7 +28,8 @@ over https.
   is being made it goes into that work, as **Send now** does; where the Orchestrator asked you something, it is the
   answer. The question itself is not read aloud.
 - The answer is read to you, as [Auto-read](#reading-answers-aloud) would, whether Auto-read is on or not.
-- **Cut in** by talking: the reading stops at once, and KOLONİ listens on.
+- **Cut in** by talking: the reading stops, and KOLONİ listens on. In its first four seconds of reading, only a word to
+  stop does so at once; a sentence of four words or more does once you have said it.
 - A word said alone can be an order, and is not sent: "**Dur**", "**Stop**", "**Yeter**", "**Enough**", "**İptal**" or
   "**Cancel**" stops the reading and the answer, as **Stop** does; "**Sus**", "**Bekle**" or "**Wait**" stops the reading
   alone; "**Sesi kapat**" or "**Stop listening**" ends the talk. In a sentence they are words as any other.
