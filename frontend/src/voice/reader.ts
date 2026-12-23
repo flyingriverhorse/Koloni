@@ -152,6 +152,11 @@ export function makeReader(onFail: (why: string) => void) {
       round = new AbortController()
       started = Promise.resolve()
       sounds(false)
+      if (held) {
+        // (what waited for the user is over; what comes next waits anew)
+        self.hold(false)
+        self.hold(true)
+      }
     },
   }
   return self

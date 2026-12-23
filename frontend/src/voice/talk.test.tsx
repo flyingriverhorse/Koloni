@@ -230,6 +230,17 @@ test('an answer does not begin to be read over the user, who goes on: the next o
   expect(server.messages().at(-1)).not.toHaveProperty('goes_on')
 })
 
+test('what is said after the answer was stopped stands alone', async () => {
+  await talk()
+  await speak(saying('Run the test.'))
+  const stopped = working('completed')
+  stopped.runs.push(run('new', 'cancelled'))
+  show(stopped)
+  await speak(saying('List the files.'))
+  expect(server.messages()).toHaveLength(2)
+  expect(server.messages()[1]).not.toHaveProperty('goes_on')
+})
+
 test('a noise holds the reading back only till it is over, and for four seconds at most where no word comes of it', async () => {
   await talk()
   await speak({ state: 'hearing' })

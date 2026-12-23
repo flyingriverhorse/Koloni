@@ -1,6 +1,7 @@
 import { ChatCircleDots, Microphone, MicrophoneSlash, X } from '@phosphor-icons/react'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { Heard } from '../api/types'
+import { useApp } from '../state/store'
 import { type Listening, listen } from './listen'
 import { reader, ready, stopReading, useVoice } from './voice'
 import { askForModels } from './VoiceControls'
@@ -80,7 +81,12 @@ export function useTalk(p: With) {
     let queue = Promise.resolve()
     let over = false
     let stops = 0 // (“Dur” so far: what was said before one and has not gone yet does not go)
-    let asked: number | null = null // (what was read out as the last words went: still the same, no answer was)
+    // The turn the last words went into, and how much was read out then.
+    let asked: { turn: string; count: number } | null = null
+    /** Whether nothing of an answer to them was read to the user yet, nor stopped by them. */
+    const unheard = () =>
+      asked?.count === reader.count &&
+      useApp.getState().conv?.runs.find(one => one.id === asked?.turn)?.status !== 'cancelled'
     let waits = '' // (heard, and not sent yet)
     let then = now.current // (...where)
     let since = 0 // (since when a voice is heard)
@@ -92,8 +98,8 @@ export function useTalk(p: With) {
       const here = now.current
       sending.current = true
       try {
-        const turn = await here.onSay(words, began, asked === reader.count)
-        if (before === stops) asked = reader.count
+        const turn = await here.onSay(words, began, unheard())
+        if (before === stops) asked = { turn, count: reader.count }
         else here.onStopTurn(turn)
       } catch (err) {
         mine.stop()

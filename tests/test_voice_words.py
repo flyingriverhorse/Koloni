@@ -307,6 +307,16 @@ def test_a_word_to_stop_and_a_voice_that_cuts_in_are_as_quick_however_long_the_p
     assert any(one["cut"] for one in came)
 
 
+def test_what_was_said_before_a_reading_began_in_the_wait_stays_the_users_own():
+    heard = Heard()
+    heard.pause = 2.5
+    came = heard.hears(FILES, 1.0) + heard.hears(0, 1.0)
+    heard.read.add(ALOUD)
+    came += heard.hears(MORE, 1.5, reading=True) + heard.hears(0, 3.0)
+    out = [(one["text"], one["over"]) for part in came for one in part["said"]]
+    assert out == [(WORDS[FILES][0], False), (WORDS[MORE][0], True)]
+
+
 def test_the_users_words_and_what_may_be_the_readings_after_them_are_two(monkeypatch):
     monkeypatch.setitem(WORDS, READ, ("dosyalar burada", "tr"))
     heard = Heard()

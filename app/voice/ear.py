@@ -457,8 +457,9 @@ class Ear:
                 self._said.append({"text": text, "over": over, "order": order, "unsure": False})
         elif not made_up(text) and (kept := self._kept(speech, text, near, new)):
             unsure = kept == "unsure"
-            if unsure and self._held and not self._held[-1]["goes_on"]:
-                self._say_held()  # (whole, and the user's own)
+            last = self._held[-1] if self._held else None
+            if (over or unsure) and last and not (last["over"] or last["goes_on"]):
+                self._say_held()  # (whole, and the user's own: it is not marked with this one)
             self._held.append(
                 {
                     "text": text,
