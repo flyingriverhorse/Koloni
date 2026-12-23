@@ -8,6 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 from app.shapes.schemas import MessageOut, PermissionMode, RunOut
 
 INT = {"type": "integer"}
+# The longest message that is taken as a question's answer: what its card takes (`AnswerIn`).
+ANSWER_MOST = 4000
 
 
 class SpokenIn(BaseModel):

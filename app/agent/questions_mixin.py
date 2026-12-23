@@ -275,7 +275,10 @@ class QuestionsMixin:
     async def take_answer(self: "AgentRunner", question_id: str, answer: str) -> bool:
         """`answer_question`, and whether the answer is on record: the agent's task writes it
         (`_ask_user`), and False where nothing waited or a Stop got there first - the agent never
-        saw it. (Handed over before anything is awaited.)"""
+        saw it. (Handed over before anything is awaited.)
+        shortcut: not on record in ANSWER_SECONDS, it is told as not taken, though the agent may
+        read it yet - the user's words sent as a message then come twice, never lost; take the
+        answer back there if one is ever seen so late."""
         if not self.answer_question(question_id, answer):
             return False
         deadline = asyncio.get_running_loop().time() + ANSWER_SECONDS

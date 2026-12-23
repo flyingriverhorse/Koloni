@@ -43,7 +43,7 @@ test('while a turn runs, Send now is Enter’s and goes into the turn; After thi
   expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull()
 })
 
-test('while the Orchestrator’s question is open, words answer it: no After this answer - but for a message with files', () => {
+test('while the Orchestrator’s question is open, words answer it: no After this answer - but for a message with files, or a paste', async () => {
   const asks = {
     runs: [run('r', 'waiting_approval')],
     agents: [agent('r', 'waiting')],
@@ -52,6 +52,13 @@ test('while the Orchestrator’s question is open, words answer it: no After thi
   useApp.setState({ conv: convState(asks) })
   render(<Composer {...props} scope="c" />)
   expect(screen.getByRole('button', { name: 'Send now' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'After this answer' })).toBeNull()
+  await userEvent.click(screen.getByLabelText('Message'))
+  await userEvent.type(screen.getByLabelText('Message'), 'use ')
+  expect(screen.queryByRole('button', { name: 'After this answer' })).toBeNull()
+  await userEvent.paste('finalWord')
+  expect(screen.getByRole('button', { name: 'After this answer' })).toBeInTheDocument()
+  await userEvent.clear(screen.getByLabelText('Message'))
   expect(screen.queryByRole('button', { name: 'After this answer' })).toBeNull()
   act(() =>
     useApp.setState({

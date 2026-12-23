@@ -83,9 +83,9 @@ You need not use the card: while the Orchestrator's question waits, **what you w
 it**, sent from the page with **Send now** - the question closes at once and the work goes on. The Orchestrator reads
 your words as your answer, also when they say something else ("forget it, do X instead"); the chat shows them under
 its question, not as a message too. Where it asked several, your words answer the one it asked first. A message an
-answer cannot carry stays a message, and the question stays open: one with files or pasted text, `/candidates` or
-`/evolve`, one in a **New topic** or another topic, one you sent on over the budget. **After this answer** is there
-again once a file is added.
+answer cannot carry stays a message, and the question stays open: one with files or pasted text, a role picked for it,
+`/candidates` or `/evolve`, one in a **New topic** or another topic, one you sent on over the budget, one over 4,000
+characters. **After this answer** is there for those with files, pasted text, a role or a new topic only.
 
 ### When an answer at work reads a report { #when-an-answer-at-work-reads-a-report }
 

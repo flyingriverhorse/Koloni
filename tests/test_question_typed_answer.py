@@ -66,6 +66,7 @@ def test_words_sent_while_the_question_waits_are_its_answer(
         {"over_budget": True},
         {"typed": "finalWord"},
         {"attachments": True},
+        {"content": "x" * 4001},
     ],
     ids=lambda more: next(iter(more)),
 )
@@ -82,7 +83,8 @@ def test_what_an_answer_cannot_carry_goes_as_a_message(make_client, wait_run, pr
     assert sent.status_code == 201, sent.text
     assert sent.json()["run"]["status"] == "queued"
     snap = snap_of(client, cid)
-    assert len(said(snap)) == 1 and snap["questions"][0]["status"] == "pending"
+    assert len(said(snap, more.get("content", WORDS))) == 1
+    assert snap["questions"][0]["status"] == "pending"
     if "attachments" in more:
         assert snap["attachments"][0]["message_id"] == sent.json()["message"]["id"]
     assert answer(client, question, "yes").status_code == 200

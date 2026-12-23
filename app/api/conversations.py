@@ -73,7 +73,7 @@ from app.shapes.schemas import (
     TopicPatch,
     WarningOut,
 )
-from app.shapes.schemas_at_work import MessageIn, PostMessageOut
+from app.shapes.schemas_at_work import ANSWER_MOST, MessageIn, PostMessageOut
 from app.shapes.serialize import (
     agent_out,
     allowed_web_out,
@@ -1109,12 +1109,13 @@ async def _as_answer(
     as its card's answer does; None where they go as a message: no question waits in that topic, it
     closed meanwhile, or the message carries what an answer has no place for - files, a wish, a new
     topic, the user's word to go on over the budget, a paste's mark (an answer may ask for a push,
-    a pasted line may not: `push_ask`), a page's own text around their words (`typed`).
+    a pasted line may not: `push_ask`), a page's own text around their words (`typed`), more than
+    a card takes (`ANSWER_MOST`).
     Whether they answer it is the Orchestrator's to read, never read here."""
     content = body.content.strip()
     if not content or body.attachments or body.candidates or body.new_topic or body.over_budget:
         return None
-    if body.typed is not None or body.pasted not in (None, []):
+    if body.typed is not None or body.pasted not in (None, []) or len(content) > ANSWER_MOST:
         return None
     topic_id = body.topic_id
     if topic_id is None and (last := topics.latest_of_user(session, conversation.id)):

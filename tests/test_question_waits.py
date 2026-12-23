@@ -114,11 +114,13 @@ def waits_for_the_user(client, cid, runs):
     )
 
 
+@pytest.mark.parametrize("where", ["the card", "the message box"])
 def test_a_question_codex_left_open_waits_and_codex_goes_on_with_the_answer(
     native_app,  # noqa: F811
     wait_run,  # noqa: F811
     project_dir,
     tmp_path,
+    where,
 ):
     client, provider, runs, go = codex_left_it_open(native_app, tmp_path)
     cid, run_id = native_start(client, project_dir, provider)
@@ -132,7 +134,13 @@ def test_a_question_codex_left_open_waits_and_codex_goes_on_with_the_answer(
     assert snap["runs"][0]["status"] == "waiting_approval"
     assert lines(snap) == []
     assert _runs_of(runs) == ["start", "end"]
-    answer(client, question, "median")
+    if where == "the card":
+        answer(client, question, "median")
+    else:  # (seen live: it went as a message, and the question stayed open)
+        sent = client.post(
+            f"/api/conversations/{cid}/messages", json={"content": "median", "now": True}
+        )
+        assert sent.json()["message"] is None, sent.text
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # Started once more, with the answer in what it reads.
