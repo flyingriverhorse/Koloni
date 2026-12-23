@@ -209,7 +209,7 @@ def asked(make_client, wait_run, project, *args, lead=()):
     calls_ = [call("watch_ci", one, f"w{n}") for n, one in enumerate(args, 1)]
     steps = [*(step(one) for one in calls_), text("GitHub's checks run."), *lead, text("Read.")]
     client, model, cid, run_id = setup(make_client, project, {"Lead": [*steps, text("x")]})
-    snap = wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id, 60)  # (some starts of gh a call)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     return client, model, cid, run_id
 
@@ -1216,7 +1216,7 @@ def test_a_sub_agent_is_neither_offered_nor_given_it(make_client, wait_run, gh, 
             "Coder": [step(call("watch_ci", {"pull_request": 7}, "sub")), text("done")],
         },
     )
-    snap = wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id, 60)  # (some starts of gh a call)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (sub,) = [one for one in snap["tool_calls"] if one["name"] == "watch_ci"]
     assert sub["status"] == "failed" and NOT_OPEN in sub["result"]

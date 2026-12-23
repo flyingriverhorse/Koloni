@@ -15,10 +15,11 @@ with an empty `workflow`. `gh pr list --head=<b> --state=open --json=number` giv
 is none, `gh pr view N --json=headRefOid,headRefName` both; `gh run list --commit=<full sha>` a list
 whose rows have `status` ("completed", "in_progress") and `conclusion` ("" till it ends) - a short
 sha gives `[]`.
-Not green too early: a green is taken only NONE_SECONDS after the watch began (right after a push
-GitHub may list a quick check alone) and, where the project has GitHub Actions workflows that run on
-pull requests, once one of their jobs is listed; and only once the pull request's head is the commit
-the branch has here (`_heads`): until then its checks may be the previous push's.
+Not green too early: a green is taken only NONE_SECONDS after the first read of the commit's checks
+(right after a push GitHub may list a quick check alone) and, where the project has GitHub Actions
+workflows that run on pull requests, once one of their jobs is listed; and only once the pull
+request's head is the commit the branch has here (`_heads`): until then its checks may be the
+previous push's.
 `gh run view --job=<id> --log-failed` gives the failed job's whole log (6.5 s, 114 KB) and `gh run
 view <run id> --log-failed` that of each failed job of a run, for a branch's (5.6 s, 537 KB, five
 jobs): lines `job<TAB>UNKNOWN STEP<TAB>time text`, a BOM before a job's first time; `##[error]`
@@ -181,6 +182,8 @@ async def _gh(project: Path, *args: str, tail: int | None = None) -> tuple[int, 
             asyncio.to_thread(git._started, argv, project, no_input, said_to, "gh", env)
         )
         stopped = await _through_stops(starting)
+        if stopped and starting.exception() is not None:  # (nothing started: the Stop stands)
+            raise asyncio.CancelledError
         process, job = starting.result()
         try:
             if stopped:
