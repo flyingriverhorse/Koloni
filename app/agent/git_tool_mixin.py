@@ -922,12 +922,9 @@ class GitToolMixin:
     def _git_there(self: "AgentRunner", root: Path) -> str:
         """The remote's branch of the open branch's name ("origin/main") as this repository has
         it, where the open branch tracks none; "" where it tracks one, or none is there."""
-        try:
-            to = git.target(root)
-        except git.Refused:  # (on no branch, or no remote)
-            return ""
-        there = to["publish"] and self._git_remote_ref(root, to)
-        return f"{to['remote']}/{to['branch']}" if there else ""
+        there = git.there(root)
+        remote, _, branch = there.partition("/")
+        return "" if push_ask.name_why(branch) or not _REMOTE.fullmatch(remote) else there
 
     def _git_pr_words(self: "AgentRunner", root: Path, args: dict) -> dict:
         """A pull request of the branch HEAD is on, as it stands on origin, into `into` (the

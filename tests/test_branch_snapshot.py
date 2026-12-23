@@ -30,6 +30,7 @@ from tests.test_dal_takim import (
     pr_run,
     pushed_main,
     run,
+    stopped_on,
     worktrees,
 )
 from tests.test_parallel import until
@@ -697,6 +698,41 @@ def test_a_branch_copy_starts_from_what_it_was_made_of_and_both_changed_is_a_con
     assert copy.started_from("nine.txt") is None
 
 
+@pytest.mark.parametrize("folder", ["goes", "held open"])
+def test_a_copy_that_failed_while_it_was_made_leaves_no_branch(repo, tmp_path, monkeypatch, folder):
+    def fails(*_args, **_more):
+        raise OSError("held open")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(copies.Copy, "save", fails)
+        if folder == "held open":
+            patched.setattr(copies, "_delete", fails)
+        with pytest.raises(OSError):
+            copies.make_branch(repo, tmp_path / "runtime", "one", "x")
+    assert run(repo, "branch", "--list", "koloni/*") == ""
+    # (git's record of a folder that stays holds the name: the next one gets a free one)
+    copy = copies.make_branch(repo, tmp_path / "runtime", "two", "x")
+    assert copy.branch == ("koloni/x" if folder == "goes" else "koloni/x-2")
+    copies.clear(tmp_path / "runtime")  # (the next start)
+    assert [one for held in copies.folders(tmp_path / "runtime") for one in held.glob("*")] == []
+
+
+def test_a_worktree_git_took_too_long_over_leaves_no_branch(repo, tmp_path, monkeypatch):
+    real = git._worktree_add
+
+    def late(*args):
+        real(*args)
+        raise git.Refused("git took too long")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(git, "_worktree_add", late)
+        with pytest.raises(git.Refused):
+            copies.make_branch(repo, tmp_path / "runtime", "one", "x")
+    assert run(repo, "branch", "--list", "koloni/*") == ""
+    copy = copies.make_branch(repo, tmp_path / "runtime", "two", "x")  # (git's record names it yet)
+    assert copy.branch == "koloni/x-2"
+
+
 # --- a kept branch copy after a restart (W-1 Task 5) ---------------------------------------------
 
 
@@ -823,3 +859,21 @@ def test_a_live_copy_given_back_gets_no_link_to_a_folder_that_leads_out_by_now(
     copies.relink(made)
     assert made.links == {"node_modules": (repo / "node_modules").resolve()}
     assert not os.path.lexists(made.root / ".venv") and (made.root / "node_modules").is_dir()
+
+
+def test_a_merged_branch_goes_only_while_the_one_it_went_into_is_where_it_was_seen(repo, runtime):
+    """In one step: a reset between the look and the deletion leaves the branch, alone with it."""
+    copy = stopped_on(repo, runtime)
+    began, tip = run(repo, "rev-parse", "HEAD"), run(repo, "rev-parse", copy.branch)
+    run(repo, "merge", "-q", "--no-ff", "-m", "in", copy.branch)
+    seen = git.tip_with(repo, "main", tip)
+    assert seen == run(repo, "rev-parse", "main")
+    run(repo, "reset", "-q", "--hard", began)
+    assert git.tip_with(repo, "main", tip) is None
+    gone = (repo, copy.root, copy.branch, runtime / "no-hooks")
+    with pytest.raises(git.Refused):
+        git.drop_branch(*gone, at=tip, held=("main", seen))
+    assert run(repo, "rev-parse", copy.branch) == tip
+    run(repo, "reset", "-q", "--hard", seen)
+    git.drop_branch(*gone, at=tip, held=("main", seen))
+    assert not run(repo, "branch", "--list", copy.branch)

@@ -4,14 +4,24 @@ what it does is on record as with `-p`; it is never started with leave for every
 (`--allow-all-tools`)."""
 
 import json
+import time
 
 import pytest
 
 import app.llm.model_native
+from app.agent import observe_mixin
 from app.agent.observe_mixin import NOT_SAID
 from app.agent.tiers_mixin import REFUSED_LAST
 from app.llm import cli_surface, raw
-from app.llm.model_native import MOVED_SAID, MOVED_WHY, _edits_patch, _heredoc_patch, _ran
+from app.llm.model_native import (
+    MOVED_SAID,
+    MOVED_WHY,
+    _edits_patch,
+    _heredoc_patch,
+    _moved_aside,
+    _ran,
+)
+from tests.conftest import scaled
 from tests.kept_helpers import patch_role, spawn
 from tests.test_chat_flow import text
 from tests.test_codex_app_server_scenarios import heredoc
@@ -580,6 +590,34 @@ def test_a_command_moved_to_the_background_goes_on_and_its_end_is_what_copilot_s
     assert moved_said in command["output"] and "new user message" not in command["output"]
 
 
+@pytest.mark.parametrize("read", ["to its end, no more said", "never"])
+def test_a_command_moved_to_the_background_with_a_long_output_says_only_part_of_it_is_kept(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+    monkeypatch,
+    read,
+):
+    monkeypatch.setattr(observe_mixin, "MAX_STORED_OUTPUT", 100)
+    follow = {
+        "tool_call": "read_powershell",
+        "args": {"shellId": 0},
+        "no_hook": True,
+        "result": "<shellId: 0 completed with exit code 0>",
+    }
+    client, provider = copilot_native(
+        [
+            {"shell": "pytest -q", "output": "x" * 200, "moved": True},
+            *([] if read == "never" else [follow]),
+            {"say": "ok"},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    (command,) = wait_run(client, cid, run_id)["commands"]
+    assert command["status"] == ("unknown" if read == "never" else "exited")
+    assert (command["output"], command["output_truncated"]) == ("x" * 100, True)
+
+
 def test_a_command_moved_to_the_background_that_ran_unasked_is_still_said_to_have(
     copilot_native,
     wait_run,
@@ -616,7 +654,20 @@ def test_only_a_command_with_no_exit_code_is_moved_and_the_reason_is_said_where_
     ):
         said = MOVED_SAID.format(why="")
         assert ran(f"out\n{other}") == ("background", None, f"out\n{said}", {"4": "c1"})
-    assert ran(f"{line}\nmore")[0] == "failed"  # (not its last words)
+    # not its last words, or no notice of Copilot's: ordinary text that only begins as one
+    begun = "<command with shellId: 4 moved"
+    for other in (f"{line}\nmore", f"{line} more", f"{begun} on, said the log", f"{begun} it>"):
+        assert ran(f"out\n{other}")[0] == "failed", other
+
+
+@pytest.mark.parametrize("filled", [" ", "\n", "<command with shellId: 4 moved "])
+def test_a_long_output_that_only_looks_like_a_move_is_read_at_once(filled):
+    # (measured: 0.5 s for one of 16,000 spaces, four times that for twice as many)
+    said = ("<command with shellId: 4 moved" + filled * 16_000)[:16_000] + ">x"
+    began = time.perf_counter()
+    for _ in range(20):
+        assert _moved_aside(said) is None
+    assert time.perf_counter() - began < scaled(1)
 
 
 # --- 11. A patch it sends as a bash command: each odd one stays a command (rev-r183) ---------

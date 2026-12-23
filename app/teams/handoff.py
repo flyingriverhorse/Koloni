@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, load_only
 
 from app import git
 from app import memory as kept
@@ -30,7 +30,7 @@ from app.db.models import (
 )
 from app.judge import injection
 from app.llm.model_native import CLAUDE_WRITES
-from app.llm.told_changes import BESIDE
+from app.llm.told_changes import on_record
 from app.teams.record import TURNED_DOWN
 from app.teams.roles import shown_name
 from app.teams.team import quoted
@@ -294,14 +294,15 @@ def _files(session: Session, root: str, agent: Agent) -> list[str]:
     ):
         if not in_trees(change.path):
             last[change.path] = change
+    unknown = ledger.not_known_whose(session, agent.run_id)
     lines = []
     # shortcut: a path's last change speaks for it - one rejected after an earlier one of the
     # agent's was applied reads "turned down" though the file holds the earlier change; say
     # both if a next agent is misled.
     for path, change in list(last.items())[:MAX_FILES]:
         how = [_KIND.get(change.kind, change.kind), _TOLD.get(change.status, NOT_TAKEN)]
-        if change.origin == BESIDE:
-            how[1] = "in the project while it worked in its own copy: by whom is not known"
+        if change.id in unknown:
+            how[1] = "in the project: by whom is not known"
         if change.status == "applied":
             how.append(_as_now(root, change))
         # (The path is the model's or the file system's: in quotes, as `memory.shown` has it.)
@@ -480,7 +481,12 @@ def on_file(session: Session, project_id: str, rel: str) -> list[dict] | None:
         .where(
             Conversation.project_id == project_id,
             FileChange.path == rel,
-            FileChange.origin != BESIDE,  # (whose is not known: nobody is named for it)
+            on_record(),  # (nobody is named for the others)
+        )
+        .options(
+            load_only(FileChange.created_at, FileChange.kind, FileChange.status),
+            load_only(Agent.role_name, Agent.name),
+            load_only(Conversation.title),
         )
         .order_by(FileChange.created_at.desc(), FileChange.id.desc())
         .limit(MOST)
@@ -513,23 +519,31 @@ def last_on(session: Session, project_id: str, paths: list[str]) -> dict[str, di
     asked = [path for path in paths[:LAST_ON_MOST] if not in_trees(path)]
     if not asked:
         return {}
-    rows = session.execute(
-        select(FileChange.path, FileChange.created_at, Agent.name, Agent.role_name, Conversation.id)
+    newest = (FileChange.created_at.desc(), FileChange.id.desc())
+    ranked = (
+        select(
+            FileChange.path,
+            FileChange.created_at,
+            func.coalesce(func.nullif(Agent.name, ""), Agent.role_name).label("agent"),
+            Conversation.id.label("cid"),
+            func.row_number().over(partition_by=FileChange.path, order_by=newest).label("n"),
+        )
         .join(Agent, Agent.id == FileChange.agent_id)
         .join(Run, Run.id == FileChange.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
         .where(
             Conversation.project_id == project_id,
             FileChange.path.in_(asked),
-            FileChange.origin != BESIDE,  # (as in `on_file`)
+            on_record(),  # (as in `on_file`)
             FileChange.status.in_(("applied", "merged")),
         )
-        .order_by(FileChange.created_at.desc(), FileChange.id.desc())
-    ).all()
-    found: dict[str, dict] = {}
-    for path, at, name, role, cid in rows:  # (newest first: the first of a path is its last)
-        found.setdefault(path, {"agent": name or role, "at": at, "conversation_id": cid})
-    return found
+        .subquery()
+    )
+    rows = session.execute(select(ranked).where(ranked.c.n == 1))
+    return {
+        one.path: {"agent": one.agent, "at": one.created_at, "conversation_id": one.cid}
+        for one in rows
+    }
 
 
 def commits(root: str) -> str:

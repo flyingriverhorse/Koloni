@@ -534,6 +534,11 @@ def add_worktree(
         f"refs/heads/{core.BRANCH_PREFIX}",
     )
     taken = set(out.decode("utf-8", "replace").split()) if code == 0 else set()
+    # (nor one git's record of a worktree still names - a copy that failed, its folder left or git
+    # cut short: git gives that name to no other, its branch gone or not, until the next start)
+    code, out, _said = core._in(project, git, "worktree", "list", "--porcelain")
+    if code == 0:
+        taken |= {one["branch"] for one in core._worktrees(out.decode("utf-8", "replace"))}
     try:
         name = core.branch_name(name)
     except ValueError as exc:
@@ -549,14 +554,18 @@ def add_worktree(
     except (core.Refused, OSError) as exc:  # (no branch lost for it: from HEAD, and said)
         snapshot, why, left = None, core.NOT_TAKEN.format(why=core._cut(str(exc))), []
     core.vouch(tree, project)  # (every git in it held to this project's: `_pinned`)
-    code, out, said = core._worktree_add(
-        project, git, no_hooks, "-b", branch, str(tree), snapshot or sha
-    )
-    if code != 0:
+    code = 1  # (raised: git took too long)
+    try:
+        code, out, said = core._worktree_add(
+            project, git, no_hooks, "-b", branch, str(tree), snapshot or sha
+        )
+    finally:
         # (git made the branch before the worktree failed: KOLONİ's own, a moment old - it goes,
         # only while it is at the very commit it was made at: `update-ref -d <ref> <that>`)
-        with contextlib.suppress(core.Refused, OSError):
-            core.drop_branch(project, tree, branch, no_hooks, at=snapshot or sha)
+        if code != 0:
+            with contextlib.suppress(core.Refused, OSError):
+                core.drop_branch(project, tree, branch, no_hooks, at=snapshot or sha)
+    if code != 0:
         said = core._text(out, said)
         if core.LONG_PATH.search(said):  # (Windows: ~160 characters of project path, measured)
             raise core.Refused(core.PATH_TOO_LONG)
