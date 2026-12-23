@@ -153,6 +153,10 @@ function runsOf(kind: ProviderKind, mode: Mode | null, provider: Provider | null
   return { modes, runs }
 }
 
+/** Until the user says it, a new CLI account is agents' (user's decision, 23 Dec 2026); an API or a server - a CLI's
+ * too -, which may cost money per token, is not. */
+const agentsFromStart = (kind: ProviderKind, address: string) => isCli(kind) && !address.trim()
+
 export function ProviderEditor({
   provider,
   onlyOne,
@@ -261,10 +265,8 @@ export function ProviderEditor({
     }))
   const [rows, setRows] = useState(() => savedRows())
   // A provider with no list says it of itself (a CLI or a server on its default model): on Connection.
-  // Until the user says it, a new CLI account is agents' (user's decision, 23 Dec 2026); an API or a server - a CLI's
-  // too -, which may cost money per token, is not.
   const [saidForAgents, setForAgents] = useState(start.forAgents)
-  const forAgents = saidForAgents ?? (isCli(kind) && !address.trim())
+  const forAgents = saidForAgents ?? agentsFromStart(kind, address)
   // A model added joins the provider's way: agents may use it when they may use one of the others already (or,
   // with none listed yet, the provider itself).
   const usual = rows.length ? rows.some(row => row.agents) : provider ? provider.for_agents : forAgents

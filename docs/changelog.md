@@ -4,14 +4,6 @@
 
 All notable changes to KOLONİ are listed here, newest first. English only.
 
-### Changed
-- **Models**: where an answer fails because its CLI is not installed, the error says so with a next step, and **Open Setup** opens that CLI's Setup box, as for one not signed in. A sub-agent whose CLI is not installed goes on with the next model of its role's list or tier, as after any failure of a provider ([docs](models/setup-cli.md#the-setup-box)).
-- **Models**: a CLI account you add (Claude Code, Codex, GitHub Copilot CLI, agy) starts with **Agents may use this provider** on, and so does each model you put on its list; one click turns it off, before or after you add it. Accounts you already have keep what they had, and an API key or a model server, a CLI on one too, still starts off ([docs](models/tiers.md#agents-may-use)).
-
-### Fixed
-- **Agents**: where a file of an agent's work could not be opened and stayed out as the rest went into the project, the Orchestrator is told, as the last words of `take_in`'s answer, to name it to you. Seen live: Codex's cheap model left it out of its answer, though the card said it.
-- **Git**: where a lock file git left behind (`index.lock`, after a git that was cut off) stops a commit, what KOLONİ says begins with it: which file it is, and that you can delete it if no git is running there. KOLONİ never deletes it ([docs](troubleshooting.md#taking-work-in)).
-
 ## [Unreleased]
 
 ### Added
@@ -19,6 +11,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Changed
 - **Tools**: the Orchestrator's `wait_for_ci`, which held its answer for up to 30 minutes and which only an API model had, is gone: `watch_ci` takes its place and holds nothing ([docs](tools/built-in.md#waiting-for-githubs-checks)).
+- **Models**: where an answer fails because its CLI is not installed, the error says so with a next step, and **Open Setup** opens that CLI's Setup box, as for one not signed in. A sub-agent whose CLI is not installed goes on with the next model of its role's list or tier, as after any failure of a provider ([docs](models/setup-cli.md#the-setup-box)).
+- **Models**: a CLI account you add (Claude Code, Codex, GitHub Copilot CLI, agy) starts with **Agents may use this provider** on, and so does each model you put on its list; one click turns it off, before or after you add it. Accounts you already have keep what they had, and an API key or a model server, a CLI on one too, still starts off ([docs](models/tiers.md#agents-may-use)).
 
 ### Fixed
 - **Chat**: while the Orchestrator's own question waits, what you type in the message box and send with **Send now** (Enter) answers it, as its card does: the question closes at once and the work goes on. Seen live: "finalWord please." went as a message, the question stayed open, and five minutes later KOLONİ wrote that you had not answered. Text you paste answers too, marked as pasted: it never counts as your word for a push. A message with files, `/candidates`, `/evolve` or one in another topic stays a message, and **After this answer** queues yours as before ([docs](use/talk-while-agents-work.md#a-question-waits-for-you)).
@@ -35,6 +29,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **CLIs**: your answer to a question of GitHub Copilot run **Native** also reaches its own check when another message is on its way to it at the same moment, and the question's result waits for it: before, the check could refuse what you had just allowed.
 - **Source Control**: a branch that follows no remote branch though the remote has one of its name (pushed once without `-u`, say) is no longer said to be on no remote: the bar says **tracks no branch (origin/main is there)**, and **Publish branch** asks whether to push to it and track it.
 - **Git**: the `koloni/…` branch of merged work whose working copy could only be deleted at the next start goes with it, and an agent whose working copy failed while it was being made leaves no empty branch. A branch with work of its own, or one you chose to keep, stays.
+- **Agents**: where a file of an agent's work could not be opened and stayed out as the rest went into the project, the Orchestrator is told, as the last words of `take_in`'s answer, to name it to you. Seen live: Codex's cheap model left it out of its answer, though the card said it.
+- **Git**: where a lock file git left behind (`index.lock`, after a git that was cut off) stops a commit, what KOLONİ says begins with it: which file it is, and that you can delete it if no git is running there. KOLONİ never deletes it ([docs](troubleshooting.md#taking-work-in)).
 
 ## [0.2.1] - 2026-12-23
 
