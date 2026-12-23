@@ -106,7 +106,7 @@ def test_it_listens_and_reads_in_a_process_of_its_own(run):
         assert not voice.running  # (nothing is opened before it is needed)
         listener = await voice.listen()
         assert await said_by(voice, listener, HELLO) == WORDS[HELLO][0]
-        wav = await voice.say("Tamam, açtım.", 3, 1.5)
+        wav = await voice.say("Tamam, açtım.", 3)
         with wave.open(io.BytesIO(wav)) as heard:
             assert (heard.getframerate(), heard.getnchannels(), heard.getsampwidth()) == (
                 8000,
@@ -114,7 +114,7 @@ def test_it_listens_and_reads_in_a_process_of_its_own(run):
                 2,
             )
             rows = memoryview(heard.readframes(9)).cast("h")
-        assert list(rows) == [13, 3, 15, 1]
+        assert list(rows) == [13, 3, 1]
         return voice._process._process
 
     process = run(steps)
@@ -154,8 +154,8 @@ def test_a_crash_is_told_and_the_next_word_is_heard(run):
         assert await said_by(voice, listener, HELLO) == WORDS[HELLO][0]
 
         with pytest.raises(Broken, match="ended as it read"):
-            await voice.say("crash", 0, 1.0)
-        assert await voice.say("Fine again.", 0, 1.0)
+            await voice.say("crash", 0)
+        assert await voice.say("Fine again.", 0)
 
     run(steps)
 
@@ -308,6 +308,32 @@ def test_two_voice_detectors_hear_the_sound_as_it_is_and_brightened(monkeypatch,
     assert asked[0].sound == sound  # (kept and written down as it came)
 
 
+@pytest.mark.parametrize(
+    ("made", "kept"),
+    [
+        # 0.05 s before the first sound and 0.2 s after the last stay (at 1,000 a second).
+        ([0.005] * 390 + [0.5, 0, -0.5] + [0.0] * 510, [0.005] * 50 + [0.5, 0, -0.5] + [0.0] * 200),
+        ([0.0] * 10 + [0.5] + [0.0] * 20, [0.0] * 10 + [0.5] + [0.0] * 20),
+        ([0.0] * 300, [0.0] * 300),
+    ],
+)
+def test_the_quiet_around_what_is_read_is_cut(monkeypatch, tmp_path, made, kept):
+    numpy = pytest.importorskip("numpy")
+    asked = []
+
+    def generate(_text, how):
+        asked.append((how.sid, how.speed))
+        return SimpleNamespace(samples=made, sample_rate=1000)
+
+    packages = {"numpy": numpy, "sherpa_onnx": SimpleNamespace(GenerationConfig=SimpleNamespace)}
+    monkeypatch.setattr(worker.Sherpa, "_package", staticmethod(packages.get))
+    sherpa = worker.Sherpa(tmp_path)
+    sherpa._mouth = SimpleNamespace(generate=generate)
+    sound, rate = sherpa.say("Done.", "en", 3)
+    assert (list(array("h", sound)), rate) == ([int(one * 32767) for one in kept], 1000)
+    assert asked == [(3, 1.1)]  # (its natural pace)
+
+
 @pytest.mark.usefixtures("both_here")
 def test_the_process_goes_before_others_on_windows(run, monkeypatch):
     given, start = [], asyncio.create_subprocess_exec
@@ -317,7 +343,7 @@ def test_the_process_goes_before_others_on_windows(run, monkeypatch):
         return await start(*args, **how)
 
     monkeypatch.setattr(asyncio, "create_subprocess_exec", started)
-    run(lambda voice: voice.say("Done.", 0, 1.0))
+    run(lambda voice: voice.say("Done.", 0))
     how = engine.started_with()
     assert how.items() <= given[0].items()
     # (Windows alone: raised, and still held till it is in its job)
@@ -333,12 +359,12 @@ def test_it_ends_by_itself_when_nothing_is_asked_of_it(run, monkeypatch):
     monkeypatch.setattr(engine, "IDLE", 0.2)
 
     async def steps(voice):
-        await voice.say("Done.", 0, 1.0)
+        await voice.say("Done.", 0)
         until = time.monotonic() + scaled(20)
         while voice.running or voice._process:
             assert time.monotonic() < until
             await asyncio.sleep(0.02)
-        assert await voice.say("Here again.", 0, 1.0)
+        assert await voice.say("Here again.", 0)
 
     run(steps)
 
@@ -348,7 +374,7 @@ def test_without_its_models_nothing_is_started(run):
         with pytest.raises(NotHere):
             await voice.listen()
         with pytest.raises(NotHere):
-            await voice.say("Done.", 0, 1.0)
+            await voice.say("Done.", 0)
         assert not voice.running
 
     run(steps)
@@ -363,7 +389,7 @@ def test_a_missing_package_is_said_plainly(run, monkeypatch):
     async def steps(voice):
         voice.command = [sys.executable, "-m", "app.voice.worker"]
         with pytest.raises(Broken, match="is not installed"):
-            await voice.say("Done.", 0, 1.0)
+            await voice.say("Done.", 0)
 
     run(steps)
 
@@ -383,7 +409,7 @@ worker.main(One)"""
     async def steps(voice):
         voice.command = [sys.executable, "-c", script]
         async with asyncio.timeout(scaled(15)):
-            assert await voice.say("Done.", 0, 1.0)
+            assert await voice.say("Done.", 0)
 
     run(steps)
 
@@ -498,7 +524,7 @@ def test_the_speech_process_gets_no_secret(run, both_here, monkeypatch, tmp_path
     async def steps(voice):
         voice.command = [sys.executable, str(script)]
         with pytest.raises(Broken):
-            await voice.say("Done.", 0, 1.0)
+            await voice.say("Done.", 0)
 
     run(steps)
     assert "not-for-it" not in Path(told).read_text()

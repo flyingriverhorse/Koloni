@@ -10952,11 +10952,6 @@ export interface components {
          * @description A text to be read aloud, in one of the ten voices.
          */
         VoiceSayIn: {
-            /**
-             * Rate
-             * @default 1
-             */
-            rate: number;
             /** Text */
             text: string;
             /**

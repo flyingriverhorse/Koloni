@@ -6,7 +6,19 @@ import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, assistantMessage, convState, question, run, userMessage } from '../test-fixtures'
 import { read, reader, stopReading, useVoice } from './voice'
-import { gone, mic, modelsOf, playing, readToTheEnd, saying, server, settle, speak, standIn } from './voiceStandIn'
+import {
+  gone,
+  mic,
+  modelsOf,
+  playing,
+  rates,
+  readToTheEnd,
+  saying,
+  server,
+  settle,
+  speak,
+  standIn,
+} from './voiceStandIn'
 
 beforeEach(() => {
   localStorage.clear()
@@ -145,6 +157,7 @@ test('the reading stands still as a voice begins over it, and “Dur” stops it
 
 test('after a cough the reading goes on from where it stood, and its next text follows', async () => {
   await talk()
+  useVoice.setState({ rate: 1.4 })
   act(() => read('a0', 'Hello there. And more.'))
   await settle()
   const asked = server.read().length
@@ -154,6 +167,7 @@ test('after a cough the reading goes on from where it stood, and its next text f
   await speak()
   expect(playing()).toBe(1)
   expect(server.read()).toHaveLength(asked) // (the same sound, not a new one)
+  expect(rates()).toEqual([1.4])
   await readToTheEnd()
   expect(server.read()).toEqual(['Hello there.', 'And more.'])
   expect(useVoice.getState().speaking).toBeNull()

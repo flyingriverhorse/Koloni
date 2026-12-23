@@ -138,5 +138,5 @@ async def hear(
 async def say(body: VoiceSayIn, request: Request):
     """Read a text aloud, in Turkish or English as it is written, as WAV."""
     with _said_why():
-        wav = await request.app.state.voice.say(body.text, body.voice, body.rate)
+        wav = await request.app.state.voice.say(body.text, body.voice)
     return Response(wav, media_type="audio/wav")

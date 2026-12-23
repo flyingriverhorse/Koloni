@@ -250,8 +250,8 @@ def test_a_card_that_fails_is_told_and_tried_again_by_the_next_process(run):
 def test_a_crash_as_it_reads_aloud_is_not_the_cards(run):
     async def steps(voice):
         with pytest.raises(engine.Broken):
-            await voice.say("crash", 0, 1.0)
-        assert await voice.say("Fine again.", 0, 1.0)
+            await voice.say("crash", 0)
+        assert await voice.say("Fine again.", 0)
         assert voice.writes()["by"] == "card"
 
     run(steps)
