@@ -60,7 +60,7 @@ def test_what_runs_is_still_read_whole(line, why):
 
 
 # G186: a regular expression in quotes whose `.*?^\}` was a wildcard for `.koloni` and a built name
-# in it - where the line is read whole (piped into a block, `| wc`), its loose words too.
+# in it - where the line is read whole (piped into a block), its loose words too.
 FUNCTIONS = r"(?ms)^function (\w+)\(.*?^\}"
 
 
@@ -73,10 +73,6 @@ FUNCTIONS = r"(?ms)^function (\w+)\(.*?^\}"
         f"$m = [regex]::Matches((Get-Content a.js -Raw), '{FUNCTIONS}') | % {{ $_.Value }}",
         "(Get-Content a.js -Raw) -match '.*\\{'",
         f"Get-Content a.js | Where-Object {{ $_ -match '{FUNCTIONS}' }}",
-        f"Select-String -Path a.js -Pattern '{FUNCTIONS}' | % {{ $_.Matches[0].Value }}",
-        f"grep -nP '{FUNCTIONS}' a.js | head -5",
-        f"rg -nU '{FUNCTIONS}' lib | head",
-        "git grep -nE '.*\\{' -- lib",
     ],
 )
 def test_a_quoted_regular_expression_is_no_path(line):
@@ -126,3 +122,28 @@ def test_a_quoted_regular_expression_is_no_path(line):
 )
 def test_a_quoted_wildcard_a_program_opens_is_still_no_look(line, wild):
     assert limit(line.format(wild)) == command_facts.KOLONI_REACH
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # (a search's quoted text may be a file, or be handed on: the review of G186)
+        "sls '.k*/w*/*/*' -Pattern x | % { Remove-Item $_.Path }",
+        "grep -c '.k*/w*' </dev/null; rm -rf $_",
+        "grep() (rm -rf $@); grep '.k*/w*'",
+        "grep -L '.k'*/w*/* | xargs rm -f",
+        "grep -e -n '.k*/w*/*' | xargs x",
+        # (sh's escaped `|`, a function by the block's name; cmd, to which `;` and `(` are words)
+        r"git clean -fdx -- \| ? { $_ -match '.k*/w*' }",
+        "where() (git clean -fdx -- $@); a | where { $_ -match '.k*/w*' }",
+        'git clean -fdx -- ;[regex]::Match(a, ".k*/w*"',
+        'git clean -fdx -- ((x) -match ".k*/w*"',
+    ],
+)
+def test_what_may_open_a_quoted_wildcard_is_no_pattern(line):
+    assert limit(line) == command_facts.KOLONI_REACH
+
+
+def test_a_search_of_every_copy_by_a_quoted_wildcard_takes_them_whole(tmp_path):
+    # (a look, so no `limit`: the limit at Full access, a fact for the judge elsewhere)
+    assert command_facts.takes_whole("sls -List '.k*/w*/*/*' -Pattern x", None, tmp_path)

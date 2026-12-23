@@ -728,45 +728,36 @@ _SAYS = re.compile(r"(?i)^\s*(?:echo|printf|write-output|write-host)\s[^>]*")
 _NOWHERE = Path(os.path.abspath(os.sep), "no-folder")
 
 
-# What stands right before a quoted regular expression (G186), where sh and PowerShell both read it
-# as no path - never an argument of another command, nor of a variable, which sh runs as one
-# (`$x -match '.k*'`), as PowerShell's `&` does: .NET's `[regex]::Matches($x, `, PowerShell's
-# operators after a value in brackets or after `$_` in a pipe's block, Select-String's pattern, a
-# grep's or rg's first word (options before it that take no value, `-e` last). Never a second text,
-# which may be handed on. shortcut: `$text -match`, sed's, awk's and inline code's own are still
-# read as words, and a line with an empty `''` or an escaped quote whole - add if refused live.
+# What stands right before a quoted regular expression that is no path in any shell (G186): .NET's
+# `[regex]::Matches($x, `, PowerShell's operators after a value in brackets, or after `$_` in a
+# pipe's block. Never a second text, which may be handed on. Not grep's nor Select-String's: their
+# quoted text may be a file (`sls '.k*/w*' -Pattern x`; sh's `$_`, a function, text glued to it).
 _PATTERN_NEXT = re.compile(
-    r"""(?i)(?:(?:^|(?<![\\`^>&])(?:[|;({]|&&))\s*"""
-    r"""(?:\$[\w.:]{1,100}(?:\s*\+?=|\s+in\s)\s*)?(?:"""
+    r"""(?i)(?<![\\`^>&])(?:(?:^|[|;({]|&&)\s*(?:\$[\w.:]{1,100}(?:\s*\+?=|\s+in\s)\s*)?(?:"""
     r"""\[(?:system\.text\.regularexpressions\.)?regex\]::(?:ismatch|match|matches|replace|split)"""
     r"""\([^,'"]{0,200},\s*"""
     r"""|\([^()'"|;&{}\n]{0,200}\)\s+-[ic]?(?:match|notmatch|replace|split)\s+)"""
-    r"""|(?:^|(?<![\\`^>&])(?:[|;(]|&&))\s*(?:(?:select-string|sls)\s(?:[^|;&\n(){}'"]{0,200}\s-pattern\s+"""
-    r"""|\s*(?:-(?:pattern|allmatches|casesensitive|list|notmatch|quiet|raw)\s+)*)"""
-    r"""|(?:(?:git\s+)?grep|egrep|rg)(?:\.exe)?"""
-    r"""(?:\s+-(?-i:[0FHILNPSUabchilnopqsuvwxz]*[Ee]?))*\s+)"""
     r"""|\|\s*(?:where-object|where|foreach-object|foreach|[?%])\s*\{\s*\$_[\w.]{0,100}"""
     r"""\s+-[ic]?(?:match|notmatch|replace|split)\s+)$"""
 )
-# ...what keeps such a text read as before: a name of what is held, anything a shell fills in, or a
-# command after a join (a shell to which these quotes are none: cmd's `'`)...
-_NO_PATTERN = re.compile(rf"(?i)koloni|{'|'.join(CLOSED)}|[`\n]|\$[\w({{]|[;&|]\s*[^\s;&|]+\s")
-# ...and what keeps every one of a line's: a name that may run something else (sh's
-# function or assignment), a line that goes on in the next.
-_OTHER_NAMES = re.compile(r"\(\s*\)\s*\{|(?:^|[\s;&|(])\w+\+?=|[\\`^]\s*\n")
+# ...what keeps such a text read as before: a name of what is held, a command after a join (cmd's
+# `'` is no quote), and, in the line, sh's function or assignment (it may be the block's name).
+_NO_PATTERN = re.compile(rf"(?i)koloni|{'|'.join(CLOSED)}|[;&|\n]\s*[^\s;&|]+\s")
+_OTHER_NAMES = re.compile(r"(?:^|[\s;&|('\"])[\w%?-]+(?:\s*\(\s*\)|\+?=)")
 
 
 def _patterns(line: str) -> list[tuple[int, int]]:
-    """Where in a line quoted regular expressions stand (`_PATTERN_NEXT`): text no shell opens and
-    no program there reads as a path - its `.*?^\\}` was a wildcard for `.koloni` and a built name
-    in it. None in a line whose quotes do not pair surely, or that may rename a command."""
-    bare = QUOTED.sub("''", line)
-    if quotes_unsure(line) or _RENAMES.search(bare) or _OTHER_NAMES.search(bare):
+    """Where in a line regular expressions in single quotes stand (`_PATTERN_NEXT`; a double quote
+    is one to cmd too, to which the rest is words): their `.*?^\\}` was a wildcard for `.koloni` and
+    a built name in it. None in a line whose quotes do not pair surely, or that may rename one."""
+    renames = _RENAMES.search(QUOTED.sub("''", line)) or _OTHER_NAMES.search(line)
+    if renames or quotes_unsure(line):
         return []
     return [
         (found.start() + 1, found.end() - 1)
         for found in QUOTED.finditer(line)
-        if _PATTERN_NEXT.search(line, max(0, found.start() - 400), found.start())
+        if found[0][0] == "'"
+        and _PATTERN_NEXT.search(line, max(0, found.start() - 400), found.start())
         and not _NO_PATTERN.search(found[0])
     ]
 
