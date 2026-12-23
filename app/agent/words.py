@@ -22,10 +22,14 @@ BY_VOICE = (
 ANSWERED_BY_VOICE = f"({HEARD})"
 
 # Told to the Orchestrator only, in a turn whose message asked for it: the user listens.
+# As long as the answer calls for: "at most two sentences" told one of an answer of 4,000
+# characters; so, haiku told four, and still one where the answer was short.
 SAY_PROMPT = (
     "The user listens to your answer. End your final answer with one line of its own that "
     "starts with `Say:` and gives what to say aloud: in the language {language}, as people "
-    "speak, at most two sentences, with no code, lists or addresses."
+    "speak, with no code, lists or addresses. As long as the answer calls for: a sentence for a "
+    "short one; for a long one tell its main points one after the other, up to about eight "
+    "sentences."
 )
 # Measured on haiku, 4 styles x 2 questions: heard in 8 of 8 ("Say it as the user asked": 2-3).
 SAY_STYLE = (

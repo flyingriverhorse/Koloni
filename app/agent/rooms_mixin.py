@@ -53,6 +53,17 @@ if TYPE_CHECKING:
 
 # The line, as the lead writes it: plain or in bold.
 SAY_LINE = re.compile(r"^\*{0,2}Say:\*{0,2}\s*(.+)$")
+# The most characters of it that are said (`_as_said`).
+SAY_MOST = 1500
+_SENTENCE_END = re.compile(r"[.!?…][\"'”’)\]]*(?=\s)")
+
+
+def _as_said(line: str) -> str:
+    """A line to say, cut past `SAY_MOST` at the end of its last whole sentence, if it has one."""
+    if len(line) <= SAY_MOST:
+        return line
+    ends = [found.end() for found in _SENTENCE_END.finditer(line[: SAY_MOST + 1])]
+    return line[: ends[-1] if ends else SAY_MOST]
 
 
 def _taken(session: Session, role: Role) -> str:
@@ -139,7 +150,7 @@ class RoomsMixin:
 
     def _take_say(self: "AgentRunner", run_id: str, ctx: Ctx) -> None:
         """In a turn whose message asked for it, the `Say:` line that ends the Orchestrator's last
-        answer is taken off the written answer into the message's `spoken`, cut to 400 characters.
+        answer is taken off the written answer into the message's `spoken` (`_as_said`).
         Not asked for, in a chat where one was taken before, a model goes on writing it: only the
         label goes, the words stay in the answer (nothing was said aloud).
         Only a last line: nothing is cut out of the middle, and an Orchestrator that wrote none
@@ -160,7 +171,7 @@ class RoomsMixin:
             # (An Orchestrator that wrote that line alone: it is its answer, too.)
             if run.spoken:
                 message.content = "\n".join(lines[:-1]).rstrip() or line
-                message.spoken = line[:400]  # (what is said is cut; the answer is not)
+                message.spoken = _as_said(line)  # (what is said is cut; the answer is not)
             else:
                 message.content = "\n".join([*lines[:-1], line])
             session.commit()

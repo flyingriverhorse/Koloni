@@ -93,7 +93,7 @@ export function VoiceSettings() {
               [
                 'summary',
                 'Short summary',
-                'A sentence or two the Orchestrator adds to be said, read when the work ends',
+                'What the Orchestrator adds to be said, longer for a long answer; read when the work ends',
               ],
               ['whole', 'Whole answer', 'Sentence by sentence, as it is written'],
             ] as const

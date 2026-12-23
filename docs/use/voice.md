@@ -62,8 +62,9 @@ stop; typing stops it too, and so does opening another chat.
 - **Read aloud**, under an answer, reads all of that answer; **Stop reading** stops. Code is not read out: it is
   said to be there.
 - **Auto-read**, in the message box's row, reads each answer as it comes; it is lit while it is on.
-- **What is read**, in Settings › **Voice**: a **Short summary** (a sentence or two the Orchestrator adds to be
-  said, read when the work ends and shown under the answer; where it added none, the first two sentences) or the
+- **What is read**, in Settings › **Voice**: a **Short summary** (what the Orchestrator adds to be said: a
+  sentence for a short answer, the main points for a long one. It is read when the work ends and shown under the answer;
+  where it added none, the first two sentences are read) or the
   **Whole answer**, sentence by sentence as it is written.
 
 Typing, sending a message and **Stop** end the reading.

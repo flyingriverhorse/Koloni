@@ -66,7 +66,9 @@ def test_the_users_manner_stays_inside_its_quotes(make_client, wait_run, project
     ("written", "line", "spoken"),
     [
         ("It adds the tax once.", "**Say:** Twenty percent, once.", "Twenty percent, once."),
-        ("It adds the tax once.", "Say: " + "x" * 450, "x" * 400),
+        ("It adds the tax once.", "Say: " + "x" * 1600, "x" * 1500),
+        # (cut at the end of a sentence)
+        ("Long.", "Say: " + "It adds tax. " * 200, ("It adds tax. " * 115).strip()),
         ("", "Say: Twenty percent.", "Twenty percent."),  # (that line alone is the answer, too)
     ],
 )
