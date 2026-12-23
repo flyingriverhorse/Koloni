@@ -885,8 +885,18 @@ def test_what_has_the_keyboard_in_a_window_behind_is_known_once_it_is_in_front()
     ):
         told = held(*does, {}, became)[0]
         assert "not what it was a moment ago" in told and what in told, (does, became)
-    # (known before, another one is a difference)
-    assert "name: 'eski', now 'yeni'" in held(*f2, {**item, "name": "eski"}, item)[0]
+    # (Explorer behind the user's window names its list, in front the file chosen in it)
+    seen = {"kind": "list", "name": "Items View"}
+    behind, button = {**seen, "front": False}, {"kind": "button", "name": "Delete all"}
+    enter = ("keys", {"keys": "enter"})
+    for does in (f2, text, enter):
+        assert held(*does, behind, item)[0] == "", does
+        assert "name: 'Items View', now 'yeni'" in held(*does, seen, item)[0], does
+    assert "on a button" in held(*enter, behind, button)[0]
+    assert held(*enter, {**button, "front": False}, button)[0] == ""  # (asked about by name)
+    assert "shell: False, now True" in held(*f2, behind, line)[0]
+    assert "password: False, now True" in held(*text, behind, secret)[0]
+    assert "path: 'p', now 'other'" in held(*f2, behind, {**item, "path": "other"})[0]
 
 
 def test_a_step_goes_on_in_a_dialog_of_its_program_but_never_in_kolonis_page():

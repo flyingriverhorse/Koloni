@@ -81,7 +81,9 @@ COMPUTER_SCHEMAS = [
     ),
     fn(
         "computer_keys",
-        "Press a key or a combination in a window: enter, esc, ctrl+s, alt+f4, shift+tab, f5.",
+        "Press a key or a combination in a window: enter, esc, ctrl+s, alt+f4, shift+tab, f5. The "
+        "user's window has the keyboard back after each step: for what closes then (a rename box, "
+        "a menu), bring the window to the front first (computer_window), then press and type.",
         {
             "window": _WINDOW,
             "keys": {"type": "string"},
@@ -103,7 +105,8 @@ COMPUTER_SCHEMAS = [
     fn(
         "computer_window",
         "Bring a window to the front, minimize, maximize, restore, move or close it. You work in "
-        "windows behind the user's: front is only for one the user should see now.",
+        "windows behind the user's: front is only for one the user should see now, or one that "
+        "must keep the keyboard between steps.",
         {
             "window": _WINDOW,
             "action": {

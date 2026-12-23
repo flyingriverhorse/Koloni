@@ -925,6 +925,7 @@ class Windows:
     ) -> Target:
         assert window is not None
         one = self._target(_found(window))
+        one.front = user32.GetForegroundWindow() == window
         if element is not None:
             about = self._about(window, element)
         elif x is not None and y is not None:

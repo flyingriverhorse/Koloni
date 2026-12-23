@@ -56,6 +56,8 @@ class Target:
     kind: str = ""  # the element's kind (`KINDS`), "" where there is none or it is not known
     name: str = ""  # the words on it
     password: bool = False
+    # Whether the window is in front: of one behind, what has the keyboard may be named wrongly.
+    front: bool = True
 
 
 # The kinds of element, in every system's list.
