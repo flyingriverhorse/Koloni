@@ -3,8 +3,9 @@ user's words ask for - every commit of the branch is counted, listed and looked 
 
 import pytest
 
-from app.judge import push_judge
+from app.judge import push_again, push_ask, push_judge
 from app.judge.push_judge import at_start, refused, special
+from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go
@@ -82,6 +83,61 @@ def test_a_secrets_name_the_old_origin_held_is_shown_before_a_new_empty_one_gets
     asked = asked_of(judged)[1]
     assert ran["status"] == "refused" and git(new, "branch", "--list") == "", ran
     assert [".env" in one for one in asked] == [False, True], (ran["judged"], len(asked))
+
+
+def test_a_push_asked_again_after_its_refusal_is_shown_what_was_refused(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+):
+    # (G156, live: "Push main there." refused for the .env, "... with the .env." for main - by this
+    # repository's refs, the old origin's, the push brought no .env -, and the advice, "push it to
+    # main", for the .env again)
+    git(pushed, "switch", "-q", "main")
+    (pushed / ".env").write_text("TOKEN=made-up\n")
+    git(pushed, "add", "-f", ".env")
+    git(pushed, "commit", "-q", "-m", "the env")
+    git(pushed, "push", "-q", "origin", "main")
+    commit(pushed, "more.py", "x = 1\n", "more")
+    new = bare(pushed.parent / "new.git")
+    git(pushed, "remote", "set-url", "origin", str(new))
+    words = ["Push main there.", "Push it with the .env.", "Go on, push it, .env too.", "Push it."]
+    both = ["main", "secrets"]
+    client, lead, judged, _executor = measured(
+        [one for _ in words for one in (cmd("git push origin main"), text("x"))],
+        [
+            *(day("yes", words[0], named=["main"]), day("no", named=["main"])),
+            day("no", named=["secrets"]),
+            *[day("yes", words[2], named=both)] * 2,
+            day("no"),
+        ],
+        [],
+    )
+    _, cid, run_id = go(client, pushed, words[0])
+    wait_run(client, cid, run_id, 30)
+    for one in words[1:]:
+        sent = client.post(
+            f"/api/conversations/{cid}/messages", json={"content": one, "pasted": []}, headers=OWN
+        )
+        assert sent.status_code < 300, sent.text
+        wait_run(client, cid, sent.json()["run"]["id"], 30)
+    asked = asked_of(judged)[1]
+    files = [push_ask.SECRET_FILES + '[".env"]' in one for one in asked]
+    # (the second message's first look is shown the file; the first's was not, by the old refs)
+    assert files[:4] == [False, True, True, True], (files, len(asked))
+    mark = f"[may ask]{push_again.MARK} "
+    marked = [[one for one in words if f"{mark}{one}\n" in ask] for ask in asked]
+    assert marked[:4] == [[], [], words[:1], words[:2]], marked
+    assert [push_again.AGAIN in one for one in asked[:4]] == [False, False, True, True]
+    # (the second's no missed main alone: the sentence to say holds the file all the same)
+    told = [one for call in lead.calls for one in call if one["role"] == "tool"]
+    second = next(
+        one["content"] for one in told if "naming main as where it goes" in one["content"]
+    )
+    assert 'the user can say "push it to main, .env included"' in second, second
+    assert git(new, "rev-parse", "main") == git(pushed, "rev-parse", "main")
+    # (once it went, nothing of the refused ones holds)
+    assert push_again.MARK not in asked[-1] and words[1] in asked[-1], asked[-1]
 
 
 @pytest.mark.parametrize("force", [False, True])

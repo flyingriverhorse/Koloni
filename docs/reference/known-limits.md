@@ -318,7 +318,8 @@ messages.
   [one key](../use/permissions.md#two-keys-for-a-push) - and since 20 Dec 2026 such files are a fact
   the push question shows its judge ("files it sends whose names look like secrets: .env"), not a
   hold: a plain "push it" or "push it to main" does not ask to publish one, a sentence that names the
-  file, or says such files go too, does - the judge's reading, and the push's row and Decided for you name the files it sent (the judge is
+  file, or says such files go too, does (a push asked again after its refusal still names the files the refused one sent, also
+  where origin got them since by another way) - the judge's reading, and the push's row and Decided for you name the files it sent (the judge is
   shown 20 and how many more). Since 21 Dec 2026 nothing is refused for such a name in code: a push
   that sends files named like secrets is the judge's to read, and where no judge can look (no judge
   model, a failed request, an answer that says neither) an ordinary one goes as any other does -

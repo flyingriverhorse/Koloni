@@ -19,7 +19,8 @@ from collections.abc import Sequence
 from sqlalchemy import and_, literal_column, or_, select
 
 from app import judge
-from app.db.models import Agent, Message, Question, Run
+from app.agent.chain import chain_of
+from app.db.models import Agent, Command, Message, Question, Run
 from app.judge import push_ask
 from app.llm import raw
 
@@ -75,7 +76,12 @@ def _rows(session, cid: str, most: int | None = judge.MOST_MESSAGES) -> list:
 
 
 def read(
-    session, cid: str, run_id: str, woken: bool = False, chain: Sequence[str] = ()
+    session,
+    cid: str,
+    run_id: str,
+    woken: bool = False,
+    chain: Sequence[str] = (),
+    refused: frozenset[str] = frozenset(),
 ) -> tuple[list[push_ask.Said], bool]:
     """What the question reads of chat `cid` (`JudgeMixin._push_words`): all their words in one
     timeline (`timeline`), `run_id`'s message marked as the one being answered - of ONE window,
@@ -90,7 +96,8 @@ def read(
     (`push_ask.answered`), of the message being answered where it was given in `run_id`'s answer
     or in one of `chain` (a woken answer's chain: its head, each answer its reports woke -
     `JudgeMixin._push_words`) - or in the plan whose request `run_id` (or one of `chain`) carries
-    (`_once`: the request reads as typed in that plan's turn, so do the answers given in it)."""
+    (`_once`: the request reads as typed in that plan's turn, so do the answers given in it).
+    `refused`: the answers whose push to where this one goes was refused (`refused_before`)."""
     items, planned = _once(
         [
             (
@@ -101,7 +108,7 @@ def read(
                     pasted,
                     content,
                     bool(by_user) and status != "queued",
-                    _when(status, turn == run_id),
+                    _when(status, turn == run_id, turn in refused),
                 ),
                 row,
             )
@@ -111,7 +118,10 @@ def read(
         {run_id, *chain},
     )
     now = [*chain, *planned]
-    items += [(at, id_, parts, None) for at, id_, parts in _others(session, cid, run_id, now)]
+    items += [
+        (at, id_, parts, None)
+        for at, id_, parts in _others(session, cid, run_id, now, refused=refused)
+    ]
     kept, size, short = [], 0, False
     for item in sorted(items, key=lambda one: (one[0], one[1]), reverse=True):
         # (the Orchestrator's question beside their answer is a model's words: it counts nothing)
@@ -184,6 +194,7 @@ def _others(
     run_id: str = "",
     chain: Sequence[str] = (),
     most: int | None = judge.MOST_MESSAGES,
+    refused: frozenset[str] = frozenset(),
 ) -> list:
     """Their answers to questions in chat `cid` (not the Orchestrator's for them) and their words
     to an agent at work, newest first, at most `most` (None: all) of each: (at, id, the parts
@@ -228,7 +239,9 @@ def _others(
                 at,
                 id_,
                 push_ask.answered(
-                    asked, text or "", _when(status, turn == run_id or turn in chain)
+                    asked,
+                    text or "",
+                    _when(status, turn == run_id or turn in chain, turn in refused),
                 ),
             )
             if own
@@ -311,8 +324,46 @@ def _users_own():
 
 def digest(said: list[push_ask.Said], also: str) -> str:
     """One digest of what the question was asked on - the timeline it shows, each line with which
-    message it is of and whether it may ask - and `also` (`_words_read`'s)."""
+    message it is of and whether it may ask - and `also` (`_words_read`'s). A refused push's mark is
+    left out: it is of the push asked, not of their words."""
+    said = [one._replace(when="earlier") if one.when == "refused" else one for one in said]
     return hashlib.sha256(json.dumps([said, also]).encode()).hexdigest()
+
+
+def _place(push: dict) -> tuple:
+    """Where a push goes and as what (`refused_push`): a gate's push, or a refused one's record."""
+    tag = push.get("tag")
+    to = tag if isinstance(tag, str) and tag else push.get("to") or push.get("branch")
+    kinds = tuple(bool(push.get(one)) for one in ("tag", "delete", "pr"))
+    return push.get("remote") or "origin", push.get("address"), to, *kinds
+
+
+def refused_before(session, cid: str, push: dict) -> tuple[frozenset[str], dict]:
+    """The answers of chat `cid` whose push to where `push` goes (`_place`) was refused and none
+    of the same went since - each with its whole chain, so the message it was of -, and the newest
+    of those records that holds files named like secrets ({} none). By the commands' records alone,
+    never a word of theirs; not one the judge refused for a word against it or a condition."""
+    turns: set[str] = set()
+    last: dict = {}
+    against = (push_ask.SAYS_NO, push_ask.OTHER_CONDITION)
+    for run_id, judged, status, code in session.execute(
+        select(Command.run_id, Command.judged, Command.status, Command.exit_code)
+        .join(Run, Run.id == Command.run_id)
+        .where(Run.conversation_id == cid, Command.judged.is_not(None))
+        .order_by(literal_column("commands.rowid"))
+    ):
+        record = judged if isinstance(judged, dict) else {}
+        no, went, pr = (record.get(one) for one in ("refused_push", "push", "pr"))
+        if isinstance(no, dict) and _place(no) == _place(push):
+            if record.get("why") not in against:
+                turns |= set(chain_of(session, run_id))
+                last = no if no.get("files") else last
+        elif record.get("verdict") == "fine" and status == "exited" and code == 0:
+            # (a pull request that went pushed its branch too, and keeps no address)
+            sent = isinstance(went, dict) and _place(went) == _place(push)
+            if sent or isinstance(pr, dict) and pr.get("branch") == _place(push)[2]:
+                turns, last = set(), {}
+    return frozenset(turns), last
 
 
 def _typed_chars(parts: list[push_ask.Said]) -> int:
@@ -321,10 +372,12 @@ def _typed_chars(parts: list[push_ask.Said]) -> int:
     return sum(len(one.text) for one in parts if one.asks and one.text.strip())
 
 
-def _when(status: str, now: bool) -> str:
+def _when(status: str, now: bool, refused: bool = False) -> str:
     """Which message a row is for the question (`push_ask.WHEN`): of an answer stopped or failed,
-    the one being answered (`now`), or one answered earlier."""
-    return "stopped" if status in NO_LEAVE else "now" if now else "earlier"
+    the one being answered (`now`), or one answered earlier - its push `refused` or not."""
+    if status in NO_LEAVE:
+        return "stopped"
+    return "now" if now else "refused" if refused else "earlier"
 
 
 def _parts_of(

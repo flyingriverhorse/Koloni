@@ -24,7 +24,7 @@ from app.agent.waiting import paths_said
 from app.db.models import Command, Conversation, Message, Project, Run, project_of
 from app.judge import push_ask, push_judge, risk_judge
 from app.judge.masking import masked
-from app.judge.push_here import held_at
+from app.judge.push_here import held_at, still_holds
 from app.judge.push_judge import count_here
 from app.llm import raw
 from app.llm.providers import ask_once
@@ -194,7 +194,11 @@ async def _secrets_of(push: dict, refused: bool = True) -> list[str]:
     the remote have them - no network: `_secrets_sent`), every one as the question prints it
     (`push_ask._described` caps the list) - shown to the judge and on the push's record.
     git.Refused where git does not say (`refused`; else none: with no judge model they are for the
-    record alone)."""
+    record alone). With them those the chat's refused push to the same place sent (`before`), where
+    this one still holds its commits: that look had origin's own word, asked only after a yes, and
+    by this repository's refs alone the next one knew of no file (seen live: "push it to main" was
+    advised, said, and refused for the `.env`).
+    shortcut: one origin got since by another way is still named; ask origin if that bites."""
     secrets = push.get("secrets")
     sends = "" if push.get("delete") else push.get("sends") or push["tip"]
     if secrets is None and sends:
@@ -204,6 +208,11 @@ async def _secrets_of(push: dict, refused: bool = True) -> list[str]:
         except git.Refused:
             if refused:
                 raise
+        before = push.get("before") or {}
+        if before.get("sends") and await asyncio.to_thread(
+            still_holds, Path(push["root"]), before["sends"], sends
+        ):
+            secrets = list(dict.fromkeys([*(secrets or []), *before["files"]]))
     return [raw.hidden(one)[: push_ask.PATH_CHARS] for one in secrets or []]
 
 
@@ -385,7 +394,8 @@ class JudgeMixin:
             picked = self._judge_model(session, ctx, conversation)
             if picked is None:  # (before any look at their words: nobody would read them)
                 return Asked(not_looked=NO_JUDGE)
-            said, digest, short, standing = self._push_words(session, ctx, project, turn)
+            again, before = push_words.refused_before(session, ctx.cid, push)
+            said, digest, short, standing = self._push_words(session, ctx, project, turn, again)
             if short:  # (what they typed of their newest message past what it reads: never cut)
                 return Asked(no=DAY_TOO_LONG)
             # (a woken answer's chain head is shown as such - `WOKEN_FACT` - whoever began it)
@@ -393,7 +403,7 @@ class JudgeMixin:
             started = None if own else self._started_by(session, ctx.run_id)
         start = self._word_start(turn or ctx.run_id) or {}
         try:
-            described = await self._push_described(ctx, push, turn, start)
+            described = await self._push_described(ctx, {**push, "before": before}, turn, start)
         except git.Refused as refused:  # (KOLONİ's own look: never read as sending nothing)
             return Asked(no=one_line(str(refused))[:600] or git.NO_ANSWER)
         asked = push_ask.prompt({**described, "started": started}, said, standing)
@@ -672,7 +682,12 @@ class JudgeMixin:
         return self._git_at.get(turn) or self._chain_git.get(turn)
 
     def _push_words(
-        self: "AgentRunner", session, ctx: Ctx, project: Project, turn: str | None = None
+        self: "AgentRunner",
+        session,
+        ctx: Ctx,
+        project: Project,
+        turn: str | None = None,
+        refused: frozenset[str] = frozenset(),
     ) -> tuple[list[push_ask.Said], str, bool, list[str]]:
         """What the push question reads (`push_words`: what the user typed, and all their words in
         one timeline - what they typed, which may ask, marked by which message is being answered,
@@ -681,12 +696,14 @@ class JudgeMixin:
         (`_push_words_still`) -, whether their newest words alone were too long, and those
         preferences and rules, masked (`push_ask.STANDING`: they can only take back). `turn`: the
         answer of the user's words (`_push_turn`); None, one KOLONİ started - none of theirs is
-        being answered."""
+        being answered. `refused`: the answers whose push to the same place was refused
+        (`push_words.refused_before`), marked where a message of theirs is being answered."""
         texts, also, _leave = self._words_read(session, ctx, project)
         woken = turn is not None and turn != ctx.run_id
         # (an answer given anywhere in a woken answer's chain is of the work being answered)
         chain = chain_of(session, ctx.run_id) if woken else [ctx.run_id]
-        said, short = push_words.read(session, ctx.cid, turn or ctx.run_id, woken, chain)
+        marked = refused if turn else frozenset()
+        said, short = push_words.read(session, ctx.cid, turn or ctx.run_id, woken, chain, marked)
         standing = [*texts["preferences"], *texts["rules"]]
         return said, push_words.digest(said, also), short, standing
 

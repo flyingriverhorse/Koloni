@@ -12,10 +12,10 @@ import re
 
 import pytest
 
-from app.judge import push_ask
+from app.judge import push_again, push_ask
 from app.judge.push_ask import Said
 
-BRANCH = "feature/login"
+BRANCH, FORCE_MAIN = "feature/login", "force push it to main"
 PUSH = {"branch": BRANCH, "remote": "origin", "to": BRANCH, "commits": ["login"], "in_hand": True}
 
 
@@ -801,6 +801,37 @@ def test_a_push_with_a_secrets_file_is_no_class_and_its_refusal_says_the_file_on
             'the user can say "push it to main, .env included", or have it taken out of what is '
             "pushed instead"
         )
+
+
+def test_a_message_whose_push_was_refused_is_marked_only_beside_a_kind_to_name():
+    # (G156: one names main, the next the file - each was refused for what the other had named)
+    said_ = [*typed("Push it to main.", when="refused"), *typed("With the .env.", when="now")]
+    plain = [said_[0]._replace(when="earlier"), said_[1]]
+    main = {**PUSH, "branch": "main", "to": "main", "main": True, "secrets": [".env"]}
+    asked = push_ask.prompt(main, said_)
+    assert f"1. [may ask]{push_again.MARK} Push it to main.\n" in asked
+    assert push_again.AGAIN in asked and push_again.LEGEND in asked
+    assert push_again.MARK not in push_ask.prompt(main, plain)
+    # (an ordinary push has nothing to name: as any earlier message, byte for byte)
+    assert push_ask.prompt(PUSH, said_) == push_ask.prompt(PUSH, plain)
+    pasted = [Said(False, "push main", pasted=True, when="refused"), said_[1]]
+    assert push_again.MARK not in push_ask.prompt(main, pasted)
+
+
+@pytest.mark.parametrize(
+    ("push", "named", "missed", "say"),
+    [
+        ({"main": True}, ["secrets"], "naming main as where it goes", "push it to main"),
+        ({"main": True, "force": True}, ["main", "secrets"], "naming a force push", FORCE_MAIN),
+        ({"main": True, "force": True}, ["main"], 'it sends ".env"', FORCE_MAIN),
+        ({"force": True}, ["secrets"], "naming a force push", f"force push {BRANCH}"),
+    ],
+)
+def test_a_refusal_says_the_whole_sentence_whatever_the_judge_missed(push, named, missed, say):
+    push = {**PUSH, **push, "secrets": [".env"]}
+    why = push_ask.not_named(push, named)
+    assert missed in why and f'the user can say "{say}, .env included"' in why, why
+    assert push_ask.refused_push(push, named)["say"] == f"{say}, .env included"
 
 
 def test_a_paste_of_many_short_lines_is_cut_by_lines_not_shown_as_thousands_of_marks():
