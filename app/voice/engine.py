@@ -27,6 +27,19 @@ ENDS = 3
 STARTED_AGAIN = "The speech process ended and is started again: say that once more."
 
 
+# Windows gives it the processor before agents' tests and builds, which run beside a talk: with the
+# processor full, writing down took 1.0 s in place of 1.9 (at worst 1.1 for 2.8) and reading aloud
+# 0.25 s for 0.45, 15 runs each (23 Dec 2026). Elsewhere raising it takes rights KOLONİ has not.
+_ABOVE_NORMAL = 0x8000  # (ABOVE_NORMAL_PRIORITY_CLASS)
+
+
+def started_with(platform: str = sys.platform) -> dict:
+    """What it is started with by the system it is on: let run by `_job_for`, first in line."""
+    if platform != "win32":
+        return {"start_new_session": True}
+    return {"creationflags": SUSPENDED.get("creationflags", 0) | _ABOVE_NORMAL}
+
+
 class NotHere(Exception):
     """The part of the models it needs is not downloaded."""
 
@@ -148,8 +161,7 @@ class Voice:
                         # (Never kept: a library may print what it heard.)
                         stderr=subprocess.DEVNULL,
                         limit=1 << 20,
-                        start_new_session=sys.platform != "win32",
-                        **SUSPENDED,
+                        **started_with(),
                     )
                 except OSError as exc:
                     why = f"the speech process could not start: {exc.strerror or exc}"

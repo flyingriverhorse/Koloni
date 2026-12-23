@@ -238,6 +238,26 @@ def test_the_listening_model_is_removed_while_a_page_listens(run):
 
 
 @pytest.mark.usefixtures("both_here")
+def test_the_process_goes_before_others_on_windows(run, monkeypatch):
+    given, start = [], asyncio.create_subprocess_exec
+
+    async def started(*args, **how):
+        given.append(how)
+        return await start(*args, **how)
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", started)
+    run(lambda voice: voice.say("Done.", 0, 1.0))
+    how = engine.started_with()
+    assert how.items() <= given[0].items()
+    # (Windows alone: raised, and still held till it is in its job)
+    windows, others = (engine.started_with(one) for one in ("win32", "linux"))
+    assert windows["creationflags"] & 0x8000 and "start_new_session" not in windows
+    assert others == {"start_new_session": True}
+    if sys.platform == "win32":
+        assert how["creationflags"] == 0x8004
+
+
+@pytest.mark.usefixtures("both_here")
 def test_it_ends_by_itself_when_nothing_is_asked_of_it(run, monkeypatch):
     monkeypatch.setattr(engine, "IDLE", 0.2)
 
