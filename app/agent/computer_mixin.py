@@ -248,7 +248,7 @@ def _leaves(step: dict) -> bool:
     return "meta" in mods or (key == "tab" and "alt" in mods) or (key == "esc" and bool(mods))
 
 
-def _pastes(op: str, step: dict, kind: str) -> bool:
+def _pastes(op: str, step: dict, kind: str = "") -> bool:
     """Whether a step puts the clipboard into a terminal, or opens a menu of it that can."""
     if op == "press":
         return step["button"] == "right" or kind == "menu item"
