@@ -94,8 +94,8 @@ TOOL_SCHEMAS = [
     ),
     _fn(
         "write_file",
-        "Create a file or replace its whole content. A file it replaces keeps its line "
-        "endings (CRLF or LF) and its BOM: write plain \\n. There is no need to read its bytes "
+        "Create a file or replace its whole content. A file it replaces keeps its line endings "
+        "(CRLF or LF) and its BOM: write plain \\n. There is no need to read a file's bytes "
         "first. In .koloni, worktrees/, copies/ and browser/ are KOLONİ's own: never write there.",
         {"path": _PATH, "content": {"type": "string"}},
         ["path", "content"],
