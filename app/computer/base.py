@@ -20,6 +20,7 @@ SYSTEMS = ("win32", "darwin")
 MAC = sys.platform == "darwin"
 # A reading of no more lines says next to nothing: the window still loads, or draws its controls.
 FEW = 3
+MOST_TYPED = 400  # characters typed one by one while the user waits for their keyboard: 13 s
 AWAY = 60.0  # s without a touch of mouse or keyboard after which the user counts as away
 FAKE = "KOLONI_COMPUTER_FAKE"  # (tests: a script run as the helper process)
 
@@ -362,7 +363,8 @@ class Backend(Protocol):
 
     def watched(self) -> bool:
         """Asked several times a second between two calls while it says yes: a window is held in
-        front. It is given back here where the user touched mouse or keyboard."""
+        front, or one just pressed in may still come there by itself. It is given back here where
+        the user touched mouse or keyboard, or did not go to it."""
         return False
 
     def idle(self) -> float | None:

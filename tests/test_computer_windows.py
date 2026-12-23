@@ -25,7 +25,14 @@ if sys.platform != "win32":
 
 from ctypes import wintypes
 
-from app.computer import base, glow_windows, start_menu, windows, windows_pictures
+from app.computer import (
+    base,
+    glow_windows,
+    start_menu,
+    windows,
+    windows_pictures,
+    windows_reading,
+)
 from app.computer.client import Computer, picture
 
 REAL = os.environ.get("KOLONI_REAL_DESKTOP") == "1" or os.environ.get("GITHUB_ACTIONS") == "true"
@@ -46,7 +53,7 @@ def test_the_structures_are_windows_own_sizes():
         assert ctypes.sizeof(windows.Input) == 40
         assert ctypes.sizeof(windows.ProcessEntry) == 568
         assert ctypes.sizeof(windows.ShellExecute) == 112
-        assert ctypes.sizeof(windows.GuiThread) == 72
+        assert ctypes.sizeof(windows_reading.GuiThread) == 72
 
 
 def test_a_picture_is_a_png_of_its_pixels():
@@ -266,6 +273,10 @@ def opening(monkeypatch):
         windows.ctypes.set_last_error(seen.code)
         return not seen.code
 
+    def back(window):
+        seen.back.append(window)
+        seen.front = window
+
     monkeypatch.setattr(start_menu, "names", lambda: MENU)
     monkeypatch.setattr(windows, "COMES_WITHIN", 0.1)
     monkeypatch.setattr(windows, "_listed", lambda: seen.after if seen.asked else [1])
@@ -275,7 +286,7 @@ def opening(monkeypatch):
     monkeypatch.setattr(windows.user32, "GetForegroundWindow", front)
     monkeypatch.setattr(windows.user32, "IsWindow", lambda _window: True)
     monkeypatch.setattr(machine, "_nap", lambda _seconds: time.sleep(0.02))
-    monkeypatch.setattr(machine, "_back", seen.back.append)
+    monkeypatch.setattr(machine, "_back", back)
     monkeypatch.setattr(machine, "_target", lambda one: base.Target(window=one))
     monkeypatch.setattr(machine.hands, "idle", lambda: seen.idle)
     monkeypatch.setattr(windows, "_draws", lambda window: window * 10)
@@ -461,6 +472,68 @@ def test_an_element_is_found_by_its_name_where_it_is_the_only_one(monkeypatch):
     for element, name in ((3, None), (None, "ok"), (None, "nothing")):
         with pytest.raises(base.ComputerError, match="elements there have that name"):
             machine.find(1, element, name)
+
+
+def test_a_reading_says_each_word_once_and_nothing_that_no_step_can_use(monkeypatch):
+    """A mail program as Windows' reading gives it: (kind, name, left, top, right, bottom)."""
+
+    def item(kind, name, *at, **more):
+        about = {"value": "", "invoke": False, "focus": False, **more}
+        return types.SimpleNamespace(
+            CachedControlType=kind,
+            CachedName=name,
+            CachedIsPassword=False,
+            CachedIsEnabled=True,
+            CachedHasKeyboardFocus=about["focus"],
+            CachedBoundingRectangle=types.SimpleNamespace(
+                **dict(zip(("left", "top", "right", "bottom"), at, strict=True))
+            ),
+            GetCachedPropertyValue=lambda number: about["value" if number == 30045 else "invoke"],
+        )
+
+    button, row, text, pane, whole = 50000, 50007, 50020, 50033, (0, 0, 900, 600)
+    shown = [
+        item(50037, "Mail", 0, 0, 900, 30),
+        item(button, "Close", 860, 0, 900, 30),
+        item(pane, "Mail", *whole),
+        item(pane, "PopupHost", *whole),
+        item(button, "Close", 862, 0, 900, 28),
+        item(50008, "", 0, 40, 300, 600),
+        item(50012, "", 0, 40, 300, 44, value="40 %"),
+        item(row, "Unread Ada Lunch? 9:12 Are you free", 0, 40, 300, 100),
+        item(50026, "", 0, 40, 300, 100),
+        item(button, "Flag", 270, 40, 290, 60),
+        item(text, "Ada", 10, 40, 60, 60),
+        item(text, "Lunch?", 10, 60, 60, 80),
+        item(text, "Are you free at noon", 10, 80, 280, 100),
+        item(text, "9", 200, 60, 210, 80),  # (not the row's, which says 9:12)
+        item(text, "Undo", 230, 60, 260, 80, invoke=True),
+        item(row, "Bo Hi", 0, 100, 300, 160),
+        item(text, "Ada", 10, 110, 60, 130),
+        item(text, "Mail", 400, 40, 500, 60),
+        item(50030, "", 300, 40, 900, 600),
+        item(pane, "", 300, 40, 900, 600, focus=True),
+    ]
+    machine = windows.Windows(lambda _event: None)
+    monkeypatch.setattr(machine.reader, "all", lambda _window: shown)
+    monkeypatch.setattr(windows, "_title", lambda _window: "Mail")
+    lines = machine.read(1)
+    assert [one.partition("] ")[2] for one in lines] == [
+        'title bar "Mail"',
+        'button "Close"',
+        'item "" holds "40 %"',
+        'list item "Unread Ada Lunch? 9:12 Are you free"',
+        'button "Flag"',
+        'text "Are you free at noon"',
+        'text "9"',
+        'text "Undo"',
+        'list item "Bo Hi"',
+        'text "Ada"',
+        'document ""',
+        'pane "", has the keyboard',
+    ]
+    # (a number is still the element of its line)
+    assert [one.CachedName for one in machine.elements[1][4:6]] == ["Flag", "Are you free at noon"]
 
 
 def test_a_light_that_fails_is_told_and_the_stop_keys_still_work(monkeypatch):

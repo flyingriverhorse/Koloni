@@ -282,6 +282,49 @@ def test_what_a_step_led_to_is_shown_once_it_stops_changing():
     assert settled(ticks, 0.3)[1] >= 0.3
 
 
+def test_a_program_that_just_started_is_shown_once_no_more_of_it_comes():
+    """Its frame alone, however long, and a half of it that stands still a moment, are not it."""
+    frame = [
+        *('[1] title bar "Mail"', '[2] button "Minimize"', '[3] button "Maximize"'),
+        *('[4] button "Close"', '[5] text "Mail"', '[6] image "Mail"'),
+    ]
+    half = [*frame, '[7] button "New mail"']
+    new = [*half, '[8] list item "Ada, 9:12"']
+    worker = Worker(Loading(*[frame] * 9, *[half] * 3, new), lambda _event: None)
+    since = time.monotonic()
+    said_ = worker.does("read", {"window": 1, "settle": scaled(5), "starts": True})
+    assert said_["lines"] == new and time.monotonic() - since < scaled(5)
+    # (one that has nothing to use is shown in the end)
+    worker = Worker(Loading(frame), lambda _event: None)
+    said_ = worker.does("read", {"window": 1, "settle": 0.3, "starts": True})
+    assert said_["lines"] == frame
+
+
+@pytest.mark.parametrize("before", [False, True])
+def test_only_a_window_that_was_not_there_is_waited_for_as_it_starts(
+    make_client,
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    monkeypatch,
+    before,
+):
+    from app.agent import AgentRunner
+
+    asked, helper = [], AgentRunner._asked_helper
+
+    async def heard(self, op, **args):
+        asked.append((op, args.get("starts")))
+        return await helper(self, op, **args)
+
+    monkeypatch.setattr(AgentRunner, "_asked_helper", heard)
+    computer.set(windows=[{**CALCULATOR, "opened": True, "before": before}], came=[7], lines=LINES)
+    client, _model = make_client([step(opens()), text("done")])
+    cid, run_id = begin(client, project_dir, mode="full_access")
+    wait_run(client, cid, run_id)
+    assert [starts for op, starts in asked if op == "read"] == [not before]
+
+
 # --- several steps in one call -----------------------------------------------------------------
 
 

@@ -9,7 +9,6 @@ Carried from Kovan (`desktop/win.rs`; AGPL-3.0, the same owner). Runs in the hel
 
 import contextlib
 import ctypes
-import importlib
 import struct
 import sys
 import threading
@@ -26,7 +25,6 @@ assert sys.platform == "win32"  # (a type checker for another system reads no fu
 
 from app.computer.windows_calls import (  # noqa: E402
     EACH_WINDOW,
-    GuiThread,
     Input,
     KeyInput,
     LastInput,
@@ -48,9 +46,16 @@ from app.computer.windows_pictures import (  # noqa: E402
     _screen,
     _taken,
 )
+from app.computer.windows_reading import (  # noqa: E402
+    LAYOUT,
+    NO_READING,
+    Listed,
+    Reader,
+    in_front,
+    short,
+)
 
 MOST_ELEMENTS = 350
-MOST_TYPED = 400  # characters typed one by one while the user waits for their keyboard: 13 s
 # s after each UTF-16 unit: Windows 11's Notepad garbled a sentence at 4 ms (3 of 3), not at 10 (1)
 # or 15 (5).
 PACE = 0.015
@@ -59,6 +64,7 @@ PAUSE_MOST = 300.0  # s waited for it
 # ms the user has touched nothing, before a window comes to the front again after they took it back
 AWAY = base.AWAY * 1000
 TICK = 16  # ms, the steps of Windows' clock and of its time of the last input
+LATE_IN_TICK = 0.01  # s
 STAMP_WITHIN = 0.04  # s KOLONİ's own input is given to show in Windows' time of the last input
 LATE = 3.0  # s in which a program pressed may still bring its window to the front by itself
 
@@ -171,11 +177,6 @@ def _found(window: int) -> int:
     return window
 
 
-def _short(text: str, most: int) -> str:
-    line = " ".join(text.split())
-    return line if len(line) <= most else f"{line[:most]}…"
-
-
 # --- the processes ---------------------------------------------------------------------------
 
 
@@ -224,6 +225,10 @@ def _draws(window: int) -> int:
     """The process that draws in a window: a Store app's window is a frame's of Windows' own."""
     inner = user32.FindWindowExW(window, None, "Windows.UI.Core.CoreWindow", None)
     return _pid(inner or window)[0]
+
+
+def _same_program(one: int, other: int) -> bool:
+    return one == other or _draws(one) == _draws(other)
 
 
 def _started(handle: int) -> int:
@@ -382,12 +387,17 @@ class Hands:
     def send(self, *inputs: Input) -> None:
         """Its stamp is waited for, so that every other one is the user's. Two inputs in one TICK
         have one stamp: one tick between two sends is left free of KOLONİ's, where the user's
-        shows.
-        shortcut: that a stamp is there within STAMP_WITHIN is not measured; a later one passes for
-        KOLONİ's only till the next send."""
+        shows, and the next is sent late in its tick: what the user touches before it there shows
+        too. (Measured 23 Dec 2026, 40 sends: a stamp is there after 0.6 ms, at worst 5.8.)
+        shortcut: one input of theirs right after KOLONİ's, in the last ms of a tick, is not seen;
+        a hook would (a key's down and up, or a mouse that moves, are several)."""
+        soon = False
         while (kernel32.GetTickCount() - self._ours) % 2**32 <= TICK:
+            soon = True
             self._heard()
             time.sleep(0.001)
+        if soon:
+            time.sleep(LATE_IN_TICK)
         same_tick = self._heard() == kernel32.GetTickCount()  # (the user's: seen already)
         sent = user32.SendInput(len(inputs), (Input * len(inputs))(*inputs), ctypes.sizeof(Input))
         self._due = bool(sent)
@@ -397,7 +407,7 @@ class Hands:
             time.sleep(0.001)
             self._heard()
         self._ours = kernel32.GetTickCount()
-        self.clicked()  # (its own click is not the user's)
+        self.clicked(), self.switched()  # (its own click or Alt is not the user's)
         if sent != len(inputs):
             raise ComputerError(
                 "Windows blocked the input: the window may be of a program that runs as "
@@ -470,232 +480,16 @@ class Hands:
         return any([user32.GetAsyncKeyState(one) & 0x8001 for one in (0x01, 0x02)])
 
     @staticmethod
+    def switched() -> bool:
+        """The same of the keys that lead to another window: Alt (not AltGr, which writes) and the
+        Windows keys."""
+        return any([user32.GetAsyncKeyState(one) & 0x8001 for one in (0xA4, 0x5B, 0x5C)])
+
+    @staticmethod
     def pressed() -> bool:
         """Whether the user holds a button or a modifier down."""
         held = (0x01, 0x02, VK["ctrl"], VK["shift"], VK["alt"])
         return any(user32.GetAsyncKeyState(one) < 0 for one in held)
-
-
-# --- UI Automation ---------------------------------------------------------------------------
-
-KINDS = {
-    50000: "button",
-    50002: "check box",
-    50003: "combo box",
-    50004: "text field",
-    50005: "link",
-    50006: "image",
-    50007: "list item",
-    50008: "list",
-    50010: "menu bar",
-    50011: "menu item",
-    50013: "radio button",
-    50015: "slider",
-    50019: "tab",
-    50020: "text",
-    50024: "tree item",
-    50026: "group",
-    50029: "row",
-    50030: "document",
-    50031: "button",
-    50033: "pane",
-    50037: "title bar",
-}
-# What a press on it, or on its own words, does whole: pressed through the program. Not a button of
-# two halves (50031), nor a row of a list, which may hold buttons that say no such thing.
-WHOLE = frozenset((50000, 50002, 50005, 50011, 50013, 50019))
-LAYOUT = frozenset((50006, 50020, 50025, 50026, 50027, 50033, 50038))  # (with no name: left out)
-NAME, KIND, BOUNDS, FOCUSED, ENABLED, CONTROL, PASSWORD, OFFSCREEN, VALUE = (
-    *(30005, 30003, 30001, 30008, 30010, 30016, 30019, 30022, 30045),
-)
-CHILDREN, DESCENDANTS = 2, 4
-BUSY = 0x80131505  # UIA_E_TIMEOUT
-NO_READING = (
-    "it cannot read what is in a window, nor press by an element's number: {why}. Look at the "
-    "window, and press a point of the picture"
-)
-
-
-class Reader:
-    """UI Automation: the elements of a window."""
-
-    def __init__(self) -> None:
-        self.why = ""
-        self.uia: Any = None
-        self.one: Any = None
-        try:
-            setattr(sys, "coinit_flags", 0)  # noqa: B010  (comtypes reads it: no message loop here)
-            client: Any = importlib.import_module("comtypes.client")
-            client.GetModule("UIAutomationCore.dll")
-            self.uia = importlib.import_module("comtypes.gen.UIAutomationClient")
-            self.one = client.CreateObject(
-                "{ff48dba4-60ef-4201-aa87-54103eef594e}", interface=self.uia.IUIAutomation
-            )
-        except ImportError:
-            self.why = "the Python package comtypes is not installed beside KOLONİ"
-        except Exception as exc:  # (COM's own refusals)
-            self.why = f"Windows' UI Automation did not start ({exc})"
-
-    def ready(self) -> Any:
-        if self.one is None:
-            raise ComputerError(NO_READING.format(why=self.why))
-        return self.one
-
-    def all(self, window: int) -> list[Any]:
-        """What is shown in a window, in one go, what is asked of each read with it."""
-        one = self.ready()
-        cache = one.CreateCacheRequest()
-        for number in (NAME, KIND, BOUNDS, FOCUSED, ENABLED, PASSWORD, VALUE):
-            cache.AddProperty(number)
-        shown = one.CreateAndCondition(
-            one.CreatePropertyCondition(OFFSCREEN, False),
-            one.CreatePropertyCondition(CONTROL, True),
-        )
-        found = one.ElementFromHandle(window).FindAllBuildCache(DESCENDANTS, shown, cache)
-        return [found.GetElement(n) for n in range(found.Length)] if found else []
-
-    def about(self, item: Any) -> dict:
-        """An element as it is now: its kind, its name, whether it holds a password."""
-        return {
-            "kind": KINDS.get(item.CurrentControlType, "item"),
-            "name": _short(item.CurrentName or "", 120),
-            "password": bool(item.CurrentIsPassword),
-            "item": item,
-        }
-
-    def runs_a_line(self, item: Any) -> bool:
-        """Whether a field of Explorer's is its address bar, whose line runs: none in a list (a
-        file's new name) and none of its search. One that cannot be told counts as it.
-        shortcut: read by the elements above it and their ids, as measured on Windows 11 (the
-        address bar in PART_AutoSuggestBox, the search in FileExplorerSearchBox, a rename in its
-        list item); look at them again where another Windows is seen to differ."""
-        with contextlib.suppress(Exception):
-            walker = self.one.ControlViewWalker
-            for _ in range(12):
-                if not item or item.CurrentControlType in (50007, 50008, 50024):  # (list, tree)
-                    return not item
-                if "search" in f"{item.CurrentAutomationId} {item.CurrentClassName}".casefold():
-                    return False
-                item = walker.GetParentElement(item)
-        return True
-
-    def outside(self, item: Any) -> bool:
-        """Whether an element of a browser's is in none of its pages, and is no field (the address
-        bar). shortcut: by the elements above it, from their documentation, not measured; one that
-        cannot be told counts as the page's."""
-        with contextlib.suppress(Exception):
-            walker = self.one.ControlViewWalker
-            if not item or item.CurrentControlType == 50004:
-                return False
-            for _ in range(200):
-                if item.CurrentControlType == 50030:  # (a document)
-                    return False
-                if not (item := walker.GetParentElement(item)):
-                    return True
-        return False
-
-    def address(self, window: int) -> str:
-        """The address of the page a browser's window shows, "" where it could not be read.
-        shortcut: a browser gives its page's address as the value of the document, else of its first
-        field, the address bar - from their documentation, not measured in each."""
-        if self.one is None or user32.IsHungAppWindow(window) or user32.IsIconic(window):
-            return ""
-        with contextlib.suppress(Exception):
-            top = self.one.ElementFromHandle(window)
-            for kind in (50030, 50004):  # (a document, a text field)
-                found = top.FindFirst(DESCENDANTS, self.one.CreatePropertyCondition(KIND, kind))
-                value = found.GetCurrentPropertyValue(VALUE) if found else ""
-                if isinstance(value, str) and value.strip():
-                    return value.strip()[:2000]
-        return ""
-
-    def at(self, window: int, x: int, y: int) -> dict:
-        """The innermost element with a name at a point of a window, covered or not; of a button's
-        own words the button (`whole`: a press there does what a press of it does)."""
-        if self.one is None:
-            return {}
-        every, item, named = self.one.CreateTrueCondition(), None, {}
-        with contextlib.suppress(Exception):  # (one that goes as it is read: what is known so far)
-            item = self.one.ElementFromHandle(window)
-            for _ in range(40):
-                parts = item.FindAll(CHILDREN, every)
-                item = next(
-                    (
-                        part
-                        for part in (parts.GetElement(n) for n in range(parts.Length))
-                        if (r := part.CurrentBoundingRectangle).left <= x < r.right
-                        and r.top <= y < r.bottom
-                    ),
-                    None,
-                )
-                if item is None:
-                    break
-                about = self.about(item)
-                kind = item.CurrentControlType
-                if named.get("whole") and kind in LAYOUT:
-                    continue
-                if about["name"] or about["password"]:
-                    named = {**about, "whole": kind in WHOLE}
-        return named
-
-    def focused(self, window: int, thread: int) -> dict:
-        """What has the keyboard in a window; {} where that is not known (of a window behind, only
-        a classic control's is)."""
-        if self.one is None:
-            return {}
-        with contextlib.suppress(Exception):
-            if user32.GetForegroundWindow() == window:
-                return self.about(self.one.GetFocusedElement())
-            info = GuiThread(cbSize=ctypes.sizeof(GuiThread))
-            user32.GetGUIThreadInfo(thread, ctypes.byref(info))
-            if info.hwndFocus and info.hwndFocus != window:
-                return self.about(self.one.ElementFromHandle(info.hwndFocus))
-        return {}
-
-    def pressed(self, item: Any) -> bool:
-        """An element pressed through its own program, the mouse left alone; False for one that
-        offers no such way. A button that opens a dialog may answer only once that closes: it is
-        not waited for."""
-        uia = self.uia
-        patient = None
-        with contextlib.suppress(Exception):
-            patient = self.one.QueryInterface(uia.IUIAutomation2)
-        before = patient.TransactionTimeout if patient else 0
-        if patient:
-            patient.TransactionTimeout = 3000
-        try:
-            for number, kind, does in (
-                (10000, uia.IUIAutomationInvokePattern, lambda one: one.Invoke()),
-                (10015, uia.IUIAutomationTogglePattern, lambda one: one.Toggle()),
-                (10010, uia.IUIAutomationSelectionItemPattern, lambda one: one.Select()),
-                (10005, uia.IUIAutomationExpandCollapsePattern, _opened_or_closed),
-            ):
-                if way := item.GetCurrentPattern(number):
-                    try:
-                        does(way.QueryInterface(kind))
-                    except Exception as exc:
-                        if getattr(exc, "hresult", 0) & 0xFFFFFFFF != BUSY:
-                            raise ComputerError(f"it could not be pressed: {exc}") from None
-                    return True
-            return False
-        finally:
-            if patient:
-                patient.TransactionTimeout = before
-
-    def written(self, item: Any, text: str) -> bool:
-        """A field given `text` through its own program; False where it takes none so."""
-        with contextlib.suppress(Exception):
-            if way := item.GetCurrentPattern(10002):
-                way.QueryInterface(self.uia.IUIAutomationValuePattern).SetValue(text)
-                return True
-        return False
-
-
-def _opened_or_closed(one: Any) -> None:
-    if one.CurrentExpandCollapseState == 1:  # expanded
-        one.Collapse()
-    else:
-        one.Expand()
 
 
 # --- the module's own ------------------------------------------------------------------------
@@ -703,7 +497,7 @@ def _opened_or_closed(one: Any) -> None:
 
 @dataclass
 class Held:
-    """A window kept in front between steps, and what to give back."""
+    """A window kept in front, for a step or between them, and what to give back."""
 
     window: int
     front: int | None  # the user's window
@@ -729,7 +523,8 @@ class Windows(base.Backend):
         self.way = "behind"
         self.held: Held | None = None
         self.took = False  # the user took the front back: it is theirs till they are away
-        # What a press may still bring to the front: the user's window, the one pressed in, when.
+        # What a press may still bring to the front: the user's window, the process of the one
+        # pressed in, when.
         self.late: tuple[int | None, int, float] | None = None
         # What the Start menu has under a name, as the judge was told it (`named`).
         self.menu: dict[str, tuple[list[str], list[str]]] = {}
@@ -742,7 +537,7 @@ class Windows(base.Backend):
     # --- looking ---------------------------------------------------------------------------
 
     def windows(self) -> list[tuple[Target, str]]:
-        parents, front = _parents(), user32.GetForegroundWindow()
+        parents, front = _parents(), in_front()
         listed = []
         for one in _listed():
             rect = _bounds(one)
@@ -766,7 +561,7 @@ class Windows(base.Backend):
         browser = stem in BROWSERS or kind in BROWSER_WINDOWS
         return Target(
             window=window,
-            title=_short(_title(window), 200),
+            title=short(_title(window), 200),
             # (one that cannot be opened runs as administrator, or is the system's: `base.never`)
             program=name or "a program run as administrator",
             path=path,
@@ -794,7 +589,7 @@ class Windows(base.Backend):
     ) -> Target:
         assert window is not None
         one = self._target(_found(window))
-        one.front = user32.GetForegroundWindow() == window
+        one.front = in_front() == window
         if element is not None:
             about = self._about(window, element)
         elif x is not None and y is not None:
@@ -825,7 +620,7 @@ class Windows(base.Backend):
             raise ComputerError(
                 "that element is gone: call computer_read on the window again"
             ) from None
-        was = _short(item.CachedName or "", 120)
+        was = short(item.CachedName or "", 120)
         if about["name"] != was and about["kind"] in ("button", "menu item", "link"):
             raise ComputerError(
                 f"element {element} is not the one it was: call computer_read on the window again",
@@ -863,7 +658,7 @@ class Windows(base.Backend):
             if plain:  # (one just opened may not be drawn yet)
                 self._nap(0.3)
                 shown, plain = _taken(frame, lambda dc: _paint_window(dc, window, frame))
-            if plain and user32.GetForegroundWindow() == window:
+            if plain and in_front() == window:
                 # (it did not draw itself: in front, the screen shows it)
                 shown, plain = _taken(frame, lambda dc: self._paint_screen(dc, frame, hide))
             if plain:
@@ -917,11 +712,11 @@ class Windows(base.Backend):
     def find(self, window: int, element: int | None, name: str | None) -> int:
         known = self.elements.setdefault(window, [])
         was = None if element is None else self._item(window, element)
-        wanted = _short((was.CachedName if was else name) or "", 160).casefold()
+        wanted = short((was.CachedName if was else name) or "", 160).casefold()
         found = [
             one
             for one in self.reader.all(window)
-            if _short(one.CachedName or "", 160).casefold() == wanted
+            if short(one.CachedName or "", 160).casefold() == wanted
             and (was is None or one.CachedControlType == was.CachedControlType)
         ]
         if was is None:  # (a button's own words are a text of the same name)
@@ -947,10 +742,11 @@ class Windows(base.Backend):
             raise
         except Exception as exc:
             raise ComputerError(f"that window cannot be read ({exc}): look at it") from None
+        listed = Listed(_title(window))
         for item in found:
             if self.stop.is_set():
                 raise Stopped("stopped")
-            line = _element_line(item)
+            line = listed.line(item)
             if line is None:
                 continue
             if len(kept) >= MOST_ELEMENTS:
@@ -1008,8 +804,9 @@ class Windows(base.Backend):
                 self.hands.release()
             return
         self._pause()
-        mouse, front = w.POINT(), user32.GetForegroundWindow()
+        mouse, front = w.POINT(), in_front()
         user32.GetCursorPos(ctypes.byref(mouse))
+        self.held = Held(window, front, mouse, time.monotonic())  # (a touch takes it back at once)
         try:
             if not self._front(window):
                 raise ComputerError(
@@ -1020,9 +817,11 @@ class Windows(base.Backend):
             yield
         finally:
             self.hands.release()
-            self._back(front)
-            if self.hands.idle() > 500:  # (else the user has the mouse already)
-                user32.SetCursorPos(mouse.x, mouse.y)
+            if not self._touched() and self.held is not None:
+                self.held = None
+                self._back(front)
+                if self.hands.idle() > 500:  # (else the user has the mouse already)
+                    user32.SetCursorPos(mouse.x, mouse.y)
 
     def leads(self, way: str) -> bool:
         if way == "behind":
@@ -1048,7 +847,7 @@ class Windows(base.Backend):
                 return False
             mouse = w.POINT()
             user32.GetCursorPos(ctypes.byref(mouse))
-            was = front or user32.GetForegroundWindow()
+            was = front or in_front()
             self.held = Held(window, was, mouse, time.monotonic())
         if not self._front(window):
             self._gives_back()
@@ -1089,35 +888,39 @@ class Windows(base.Backend):
         held, self.held = self.held, None
         if held is not None:
             self.hands.release()
-            if user32.GetForegroundWindow() == held.window:
+            if in_front() == held.window:
                 self._back(held.front)
             else:  # (another window of that program's; one of the user's choice stays)
-                self._behind_again(held.front, held.window)
+                self._behind_again(held.front, _draws(held.window))
             if self.hands.idle() > 500:  # (else the user has the mouse already)
                 user32.SetCursorPos(held.mouse.x, held.mouse.y)
 
     def watched(self) -> bool:
-        return not self._touched() and self.held is not None
+        self._late_back()
+        return (not self._touched() and self.held is not None) or self.late is not None
 
     def idle(self) -> float:
         return self.hands.idle() / 1000
 
-    def _pressed_in(self, front: int | None, window: int) -> None:
-        """After a press through a program: where that brought it to the front, the user's window is
-        there again - also where it comes a moment later (`_late_back`)."""
+    def _pressed_in(self, front: int | None, worked: int) -> None:
+        """After a press through a program (its process: `_draws`): where that brought it to the
+        front, the user's window is there again - also where it comes later (`_late_back`)."""
         if self.held is None:
-            self._behind_again(front, window)
-            self.late = (front, window, time.monotonic())
+            self._behind_again(front, worked)
+            self.late = (front, worked, time.monotonic())
+            self.hands.clicked(), self.hands.switched()  # (what was before is no going there)
 
     def _late_back(self) -> None:
         if self.late is None:
             return
-        front, window, since = self.late
-        gone = time.monotonic() - since
-        if gone > LATE or self.hands.idle() < gone * 1000:  # (the user may have gone there)
+        front, worked, since = self.late
+        # (they click in it or on the taskbar, or switch by the keys: it is their choice. What they
+        # type or click in their own window is not.)
+        went = self.hands.switched() or (self.hands.clicked() and self._under_mouse() != front)
+        if went or time.monotonic() - since > LATE:
             self.late = None
         else:
-            self._behind_again(front, window)
+            self._behind_again(front, worked)
 
     def _front(self, window: int) -> bool:
         """The window brought to the front. Windows leaves that to whoever had the last input."""
@@ -1125,7 +928,7 @@ class Windows(base.Backend):
             user32.ShowWindow(window, 9)  # SW_RESTORE
         mine = kernel32.GetCurrentThreadId()
         for attempt in range(3):
-            front = user32.GetForegroundWindow()
+            front = in_front()
             if front == window:
                 return True
             theirs = _pid(front)[1] if front else 0
@@ -1139,17 +942,18 @@ class Windows(base.Backend):
                 if joined:
                     user32.AttachThreadInput(mine, theirs, False)
             time.sleep(0.12)
-        return user32.GetForegroundWindow() == window
+        return in_front() == window
 
     def _back(self, front: int | None) -> None:
         """The window the user had in front, in front again."""
-        if front and user32.IsWindow(front) and user32.GetForegroundWindow() != front:
+        if front and user32.IsWindow(front) and in_front() != front:
             self._front(front)
 
     def _behind_again(self, front: int | None, worked: int) -> None:
-        """Where a press brought its own program to the front, the user's window is again."""
-        now = user32.GetForegroundWindow()
-        if now and front and now != front and _pid(now)[0] == _pid(worked)[0] != _pid(front)[0]:
+        """Where a press brought its own program (`worked`) to the front, the user's window is
+        again."""
+        now = in_front()
+        if now and front and now != front and _draws(now) == worked != _draws(front):
             self._back(front)
 
     def _still(self, window: int) -> None:
@@ -1157,8 +961,8 @@ class Windows(base.Backend):
         if self.stop.is_set():
             raise Stopped("stopped")
         self._untouched()
-        now = user32.GetForegroundWindow()
-        if not now or _pid(now)[0] != _pid(window)[0]:
+        now = in_front()
+        if not now or not _same_program(now, window):
             raise ComputerError(
                 "stopped part of the way: another window came to the front. Look before you go on"
             )
@@ -1171,7 +975,7 @@ class Windows(base.Backend):
         shortcut: one slower than that is seen at the next key alone."""
         self._nap(0.06)
         self._still(window)
-        if user32.GetForegroundWindow() == window:  # (else `_still` has)
+        if in_front() == window:  # (else `_still` has)
             self.onward(window)
 
     def _reach(self, window: int, x: int, y: int) -> None:
@@ -1180,7 +984,7 @@ class Windows(base.Backend):
         if self.light is not None:
             self.light.aside(x, y)
         top = user32.GetAncestor(user32.WindowFromPoint(w.POINT(x, y)), 2)
-        if not top or (top != window and _pid(top)[0] != _pid(window)[0]):
+        if not top or not _same_program(top, window):
             raise ComputerError(
                 "another window covers that point: move one of them, or press by an element's "
                 "number (computer_read)"
@@ -1213,17 +1017,20 @@ class Windows(base.Backend):
             item = self._whole(window, *point) if point else self._item(window, element or 0)
             if self.way == "front":
                 self._leads(window)
-            front = user32.GetForegroundWindow()
+            front, worked = in_front(), _draws(window)
             pressed = False
             try:
-                pressed = item is not None and self.reader.pressed(item)
+                pressed = item is not None and self.reader.pressed(item, click=point is not None)
+                if not pressed and point is None:
+                    item = self._not_last(self.reader.holder(item))
+                    pressed = item is not None and self.reader.pressed(item, click=True)
             except ComputerError:
                 if element is not None:  # (at a point the mouse may still do it)
                     raise
             if pressed:
                 self.last = item
                 self._nap(0.15)
-                self._pressed_in(front, window)
+                self._pressed_in(front, worked)
                 return f"pressed {what}, the user's mouse left alone"
         at = point or self._middle(window, element or 0)
         end = self._frame(window).point(*to) if to else None
@@ -1250,7 +1057,9 @@ class Windows(base.Backend):
         """What a point of a window is pressed through instead of with the mouse; None for none, and
         for what was pressed so last: it may not have answered."""
         about = self.reader.at(window, x, y)
-        item = about["item"] if about.get("whole") else None
+        return self._not_last(about["item"] if about.get("whole") else None)
+
+    def _not_last(self, item: Any) -> Any:
         with contextlib.suppress(Exception):
             if item is not None and self.last is not None:
                 same = self.reader.one.CompareElements(item, self.last)
@@ -1280,14 +1089,14 @@ class Windows(base.Backend):
             item = self._item(window, element)
             if self.way == "front":
                 self._leads(window)
-            front = user32.GetForegroundWindow()
+            front, worked = in_front(), _draws(window)
             if self.reader.written(item, text):
-                self._pressed_in(front, window)
+                self._pressed_in(front, worked)
                 return f"{said} into element {element}, the user's keyboard left alone"
-        if len(text) > MOST_TYPED:
+        if len(text) > base.MOST_TYPED:
             raise ComputerError(
-                f"over {MOST_TYPED} characters are not typed one by one while the user waits for "
-                "their keyboard: write into a field by its number, or into a file it opens"
+                f"over {base.MOST_TYPED} characters are not typed one by one while the user waits "
+                "for their keyboard: write into a field by its number, or into a file it opens"
             )
         with self._borrowed(window):
             if element is not None:
@@ -1337,17 +1146,17 @@ class Windows(base.Backend):
         return f"scrolled {'down' if dy > 0 else 'up'} {abs(dy)}"
 
     def window(self, window: int, action: str, place: dict[str, int]) -> str:
-        front = user32.GetForegroundWindow()
+        front, worked = in_front(), _draws(window)
         if action == "front":
             self._pause()
-            self.took = False
+            self.took, self.late = False, None
             # (else shown to the user, once: the work goes on behind)
             if not (self._leads(window) if self.way == "front" else self._front(window)):
                 raise ComputerError("Windows did not let that window come to the front")
             return "it is in front now"
         if self.way == "front" and action in ("maximize", "restore", "move"):
             self._leads(window)
-            front = user32.GetForegroundWindow()
+            front = in_front()
         if action == "close":
             user32.PostMessageW(window, 0x10, 0, 0)  # WM_CLOSE
         elif action == "move":
@@ -1362,7 +1171,7 @@ class Windows(base.Backend):
         else:  # (restored as the user's stays in front: SW_SHOWNOACTIVATE)
             user32.ShowWindow(window, {"minimize": 7, "maximize": 3, "restore": 4}[action])
         self._nap(0.25)
-        self._pressed_in(front, window)
+        self._pressed_in(front, worked)
         gone = action == "close" and not user32.IsWindow(window)
         left = "it was asked to close: it may ask something first" if action == "close" else "done"
         return "closed" if gone else left
@@ -1374,7 +1183,7 @@ class Windows(base.Backend):
         # shortcut: whether arguments reach a program opened by its id is not measured
         app = ids[0] if ids and not arguments else ""
         also = ", ".join(others[:8])
-        front, before, running = user32.GetForegroundWindow(), {*_listed()}, _parents()
+        front, before, running = in_front(), {*_listed()}, _parents()
         since = time.monotonic()
         asked = ShellExecute(
             cbSize=ctypes.sizeof(ShellExecute),
@@ -1406,8 +1215,10 @@ class Windows(base.Backend):
         finally:  # (some programs come to the front all the same; the user may have gone elsewhere)
             untouched = self.hands.idle() > (time.monotonic() - since) * 1000
             led = bool(came) and self.way == "front" and self._leads(came[0], front)
-            if not led and (untouched or user32.GetForegroundWindow() in came):
+            if not led and (untouched or in_front() in came):
                 self._back(front)
+            if came and not led:
+                self._pressed_in(front, _draws(came[0]))
             if asked.hProcess:
                 kernel32.CloseHandle(asked.hProcess)
         said = f"Windows was asked to open {program}"
@@ -1450,27 +1261,6 @@ class Windows(base.Backend):
     def release(self) -> None:
         with contextlib.suppress(ComputerError):
             self.hands.release()
-
-
-def _element_line(item: Any) -> str | None:
-    """An element as `read` lists it; None for one that is there for layout alone. A password
-    field's text is not asked for."""
-    kind, name = item.CachedControlType, item.CachedName or ""
-    secret = bool(item.CachedIsPassword)
-    value = "" if secret else item.GetCachedPropertyValue(VALUE)
-    value = value if isinstance(value, str) else ""
-    if not name.strip() and not value.strip() and not secret and kind in LAYOUT:
-        return None
-    line = f'{KINDS.get(kind, "item")} "{_short(name, 160)}"'
-    if value.strip() and value != name:
-        line += f' holds "{_short(value, 300)}"'
-    if secret:
-        line += ", a password field"
-    if not item.CachedIsEnabled:
-        line += ", disabled"
-    if item.CachedHasKeyboardFocus:
-        line += ", has the keyboard"
-    return line
 
 
 def make(tell: Callable[[dict], None]) -> Windows:

@@ -244,14 +244,17 @@ def machine(monkeypatch):
 
     one = windows.Windows(lambda event: seen.told.append(event["event"]))
     seen = types.SimpleNamespace(front=USERS, idle=10**7, did=[], told=[], at={}, takes=True)
-    seen.clicked, seen.under = False, USERS
+    seen.clicked, seen.switched, seen.under = False, False, USERS
 
     def fronted(window):
         seen.front = window
         seen.did.append(("front", window))
         return True
 
-    def pressed(_item):
+    def pressed(item, click=False):
+        seen.click = click
+        if item == "words":
+            return False
         seen.did.append("through")
         if seen.takes == "raises":
             seen.front = OURS
@@ -281,9 +284,11 @@ def machine(monkeypatch):
     monkeypatch.setattr(one.hands, "idle", lambda: seen.idle)
     monkeypatch.setattr(one.hands, "pressed", lambda: False)
     monkeypatch.setattr(one.hands, "clicked", lambda: seen.clicked)
+    monkeypatch.setattr(one.hands, "switched", lambda: seen.switched)
     monkeypatch.setattr(one, "_under_mouse", lambda: seen.under)
     monkeypatch.setattr(one.reader, "at", lambda *_at: dict(seen.at))
     monkeypatch.setattr(one.reader, "pressed", pressed)
+    monkeypatch.setattr(one.reader, "holder", lambda item: "row" if item == "words" else None)
     monkeypatch.setattr(
         one.reader, "one", types.SimpleNamespace(CompareElements=lambda a, b: a == b)
     )
@@ -416,6 +421,76 @@ def test_the_users_keys_among_kolonis_letters_are_seen(clock, after):
     assert clock.now < down + 150
 
 
+def test_a_single_tap_among_kolonis_letters_is_seldom_missed(clock):
+    """One input alone, wherever it falls in the two ticks a letter takes: KOLONİ's own of the same
+    tick hides it, so KOLONİ sends late in its tick."""
+    hands, missed = clock.hands, 0
+    for after in range(32):
+        for _letter in range(3):
+            hands.letter("a")
+        clock.passes(1.1)
+        for _letter in range(3):
+            hands.letter("a")
+        clock.theirs = [clock.now + after]
+        since = clock.now
+        for _letter in range(4):
+            hands.letter("a")
+        missed += hands.idle() > clock.now - since + 16
+    assert missed <= 6
+
+
+@pytest.fixture
+def whole(machine, clock, monkeypatch):
+    """The module with its real `Hands` and its real wait for the user, on the clock above."""
+    from app.computer import windows
+
+    seen = machine.seen
+    for name, does in {
+        "GetCursorPos": lambda _point: True,
+        "SetCursorPos": lambda *_at: True,
+        "IsWindow": lambda _window: True,
+        "GetAncestor": lambda window, _how: window,
+        "FindWindowExW": lambda *_more: None,
+    }.items():
+        setattr(windows.user32, name, does)
+    monkeypatch.setattr(windows, "in_front", lambda: seen.front)
+    seen.typed, clock.hands.stop, letter = [], machine.stop, clock.hands.letter
+
+    def typed(one):
+        seen.typed.append(one)
+        letter(one)
+
+    monkeypatch.setattr(clock.hands, "letter", typed)
+    monkeypatch.setattr(machine, "hands", clock.hands)
+    monkeypatch.setattr(machine, "_nap", clock.passes)
+    monkeypatch.setattr(machine, "_pause", types.MethodType(windows.Windows._pause, machine))
+    monkeypatch.setattr(machine, "onward", lambda *_at: None)
+    return machine
+
+
+PATHS = ["held in front", "in front already", "in front, after a touch", "of one call", "behind"]
+
+
+@pytest.mark.parametrize("path", PATHS)
+def test_a_text_stops_at_the_users_key_whichever_way_it_goes(whole, clock, path):
+    way = {"of one call": "call", "behind": "behind"}.get(path, "front")
+    for after in range(0, 40, 7):
+        clock.passes(40 if "after" in path else 100)  # (away, or not yet)
+        whole.leads("")
+        whole.seen.front = OURS if path == "in front already" else USERS
+        whole.took = path == "in front, after a touch"
+        clock.theirs, whole.seen.typed = [], []
+        whole.leads(way)
+        assert whole.type(OURS, None, "a" * 60)  # (nobody touches anything: to its end)
+        clock.theirs = [clock.now + 5000 + after, clock.now + 5000 + after + 90]
+        whole.seen.typed.clear()
+        with pytest.raises(base.ComputerError, match="the user took the mouse and keyboard back"):
+            whole.type(OURS, None, "a" * 400)
+        assert len(whole.seen.typed) < 175
+        assert whole.held is None and clock.hands.down == []
+        assert whole.seen.front == (OURS if path == "in front already" else USERS)
+
+
 def test_a_drag_stops_where_the_user_takes_the_mouse(machine, monkeypatch):
     machine.leads("front")
     machine.keys(OURS, "f2", 1)
@@ -486,7 +561,7 @@ def test_the_steps_of_a_call_wait_once_and_give_back_at_its_end(machine):
 def test_a_point_over_a_button_is_pressed_through_its_program_the_mouse_left_alone(machine):
     seen = machine.seen
     seen.at = {"kind": "button", "name": "Save", "whole": True, "item": "save"}
-    assert "mouse left alone" in point(machine) and seen.did == ["through"]
+    assert "mouse left alone" in point(machine) and seen.did == ["through"] and seen.click
     point(machine)  # (it may not have answered: the mouse, this time)
     assert "hands" in seen.did
     for more in ({"button": "right"}, {"double": True}):
@@ -494,9 +569,79 @@ def test_a_point_over_a_button_is_pressed_through_its_program_the_mouse_left_alo
         seen.did.clear()
         point(machine, **more)
         assert "through" not in seen.did and "hands" in seen.did
-    seen.at, seen.did[:] = {"kind": "list item", "name": "a mail", "whole": False, "item": 1}, []
+    seen.at, seen.did[:] = {"kind": "text", "name": "a mail", "whole": False, "item": 1}, []
     point(machine)
     assert "through" not in seen.did
+
+
+def test_a_rows_own_words_are_pressed_by_number_as_the_row_and_again_with_the_mouse(
+    machine, monkeypatch
+):
+    monkeypatch.setattr(machine, "_item", lambda _window, _element: "words")
+    monkeypatch.setattr(machine, "_middle", lambda _window, _element: (5, 5))
+    number(machine)
+    assert machine.seen.did == ["through"] and machine.last == "row"
+    number(machine)
+    assert "hands" in machine.seen.did
+
+
+def test_a_row_is_chosen_by_a_click_and_a_chosen_one_is_left_to_the_mouse():
+    """Explorer opens a file by its Invoke, which a click there does not."""
+    if sys.platform != "win32":
+        pytest.skip("Windows' own calls")
+    from app.computer import windows_reading as reading
+
+    did = []
+
+    class Way:
+        def QueryInterface(self, kind):  # noqa: N802
+            return self
+
+        Invoke = lambda _self: did.append("opened")  # noqa: E731
+        Select = lambda _self: did.append("chosen")  # noqa: E731
+
+    def item(kind, *ways, chosen=False):
+        return types.SimpleNamespace(
+            CurrentControlType=kind,
+            GetCurrentPattern=lambda number: Way() if number in ways else None,
+            GetCurrentPropertyValue=lambda _number: chosen,
+        )
+
+    class Every:
+        def __getattr__(self, _name):
+            return None
+
+    reader = reading.Reader.__new__(reading.Reader)
+    reader.uia, reader.one = Every(), types.SimpleNamespace()
+    both, row, button = (reading.INVOKE, reading.SELECT), 50007, 50000
+    for one, click, says_, does in (
+        (item(row, *both), True, True, ["chosen"]),
+        (item(row, *both, chosen=True), True, False, []),
+        (item(row, reading.INVOKE), True, True, ["opened"]),
+        (item(row, *both), False, True, ["opened"]),
+        (item(row, reading.SELECT, chosen=True), False, False, []),
+        (item(row), True, False, []),
+        (item(button, *both), True, True, ["opened"]),
+    ):
+        did.clear()
+        assert reader.pressed(one, click) is says_ and did == does
+
+
+def test_the_holder_of_words_is_the_nearest_button_or_row():
+    if sys.platform != "win32":
+        pytest.skip("Windows' own calls")
+    from app.computer import windows
+
+    def item(*kinds):
+        return types.SimpleNamespace(CurrentControlType=kinds[0], up=kinds[1:]) if kinds else None
+
+    reader = windows.Reader.__new__(windows.Reader)
+    walker = types.SimpleNamespace(GetParentElement=lambda one: item(*one.up))
+    reader.one = types.SimpleNamespace(ControlViewWalker=walker)
+    words, group, row, field, window = 50020, 50026, 50007, 50004, 50032
+    assert reader.holder(item(words, group, row, 50008)).CurrentControlType == row
+    for kinds in ((words, group, window), (words, field, row), (row, 50008), (words,)):
+        assert reader.holder(item(*kinds)) is None
 
 
 def test_a_program_that_comes_to_the_front_a_moment_late_goes_behind_again(machine, monkeypatch):
@@ -508,10 +653,54 @@ def test_a_program_that_comes_to_the_front_a_moment_late_goes_behind_again(machi
     seen.front = OURS
     machine.read(OURS)
     assert seen.front == USERS
-    seen.front, seen.idle = OURS, 0  # (the user went there)
-    machine.late = (USERS, OURS, time.monotonic() - 1)
-    machine.read(OURS)
-    assert seen.front == OURS
+
+
+@pytest.mark.parametrize(
+    ("how", "goes"),
+    [
+        ({}, False),  # (they type in their own window)
+        ({"clicked": True}, False),  # (or click in it)
+        ({"clicked": True, "under": OURS}, True),
+        ({"clicked": True, "under": 99}, True),  # (the taskbar)
+        ({"switched": True}, True),
+    ],
+)
+def test_a_program_that_comes_late_stays_in_front_only_where_the_user_went_there(
+    machine, how, goes
+):
+    seen = machine.seen
+    seen.idle = 0
+    number(machine)
+    seen.front = OURS
+    vars(seen).update(how)
+    assert machine.watched() is not goes  # (looked after between two calls too)
+    assert seen.front == (OURS if goes else USERS) and seen.told == []
+    seen.front, seen.clicked, seen.switched = OURS, False, False
+    if not goes:
+        machine.late = (*machine.late[:2], time.monotonic() - 60)
+    assert not machine.watched() and seen.front == OURS
+
+
+def test_a_store_app_is_known_by_what_draws_in_its_frame(machine, monkeypatch):
+    """All their frames are of one process of Windows' own."""
+    from app.computer import windows
+
+    draws = {USERS: 1, OURS: 5, OTHER: 6, 99: 5}
+    monkeypatch.setattr(windows, "_pid", lambda _window: (7, 0))
+    monkeypatch.setattr(windows, "_draws", draws.get)
+    monkeypatch.setattr(machine, "onward", lambda *_at: None)
+    seen = machine.seen
+    number(machine)
+    seen.front = 99
+    machine.watched()
+    assert seen.front == USERS
+    seen.front = OTHER  # (another Store app the user went to)
+    machine.watched()
+    assert seen.front == OTHER
+    with pytest.raises(base.ComputerError, match="another window came to the front"):
+        machine._still(OURS)
+    seen.front = 99
+    machine._still(OURS)
 
 
 def test_a_buttons_own_words_are_the_button(monkeypatch):
@@ -519,7 +708,7 @@ def test_a_buttons_own_words_are_the_button(monkeypatch):
         pytest.skip("Windows' own calls")
     from app.computer import windows
 
-    def item(kind, name, *parts):
+    def item(kind, name, *parts, invoke=False):
         rect = types.SimpleNamespace(left=0, top=0, right=9, bottom=9)
         found = types.SimpleNamespace(Length=len(parts), GetElement=lambda n: parts[n])
         return types.SimpleNamespace(
@@ -527,6 +716,7 @@ def test_a_buttons_own_words_are_the_button(monkeypatch):
             CurrentName=name,
             CurrentIsPassword=False,
             CurrentBoundingRectangle=rect,
+            GetCurrentPattern=lambda _number: invoke or None,
             FindAll=lambda _how, _what: found,
         )
 
@@ -543,7 +733,12 @@ def test_a_buttons_own_words_are_the_button(monkeypatch):
     words = item(50020, "Save it")
     assert at(item(50000, "Save", item(50026, "", words))) == ("button", "Save", True)
     assert at(item(50031, "Save", words)) == ("text", "Save it", False)  # (two halves)
-    assert at(item(50007, "a mail", words)) == ("text", "Save it", False)
+    # (of a row the row, but for what can be pressed by itself in it)
+    assert at(item(50007, "a mail", item(50026, "", words))) == ("list item", "a mail", True)
+    assert at(item(50007, "a mail", item(50000, "Delete"))) == ("button", "Delete", True)
+    assert at(item(50007, "a mail", item(50000, ""))) == ("list item", "a mail", False)
+    assert at(item(50007, "a mail", item(50020, "Undo", invoke=True))) == ("text", "Undo", True)
+    assert at(item(50007, "a mail", item(50006, "", invoke=True))) == ("list item", "a mail", False)
     assert at(item(50000, "Open", item(50000, "Close"))) == ("button", "Close", True)
 
 

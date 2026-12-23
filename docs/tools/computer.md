@@ -27,7 +27,8 @@ as you would any other.
 | **Open a program** | A program by its name in the Start menu ("Outlook" and "Outlook (classic)" are two), on a Mac in the Applications folder, a file in its own program, or an address. The step's result names the window that came. If the program was open already and shows no new one, it names the window it has. If several entries of the Start menu have that name, the first is opened, and the result says so. Only a role with **Run commands** has it |
 
 **Each step shows what it led to.** The step's own result has the window as it is once it stops changing: read again
-where the agent pressed by number, as a picture where it pressed a point, or neither where the agent says so. A dialog
+where the agent pressed by number, as a picture where it pressed a point, or neither where the agent says so. A program
+that just started is shown once it has something to use and no more of it comes. A dialog
 that opened is named and read with it. So the agent goes on from one step to the next without a look between them. What it knows
 the steps of - a form, a calculation, a drawing, a way through a menu - it gives in one call of **Press**, up to 100
 steps in one window. Each of them is checked and judged as it would be alone. The call stops at the first that fails, is
@@ -57,9 +58,11 @@ is: "KOLONİ is using notepad.exe, behind you".
 A button is pressed and a field is filled through the program itself, and a window
 draws its own picture, so your mouse and keyboard stay yours. Some programs draw their own controls and offer no such
 way. There the agent needs the real mouse or keyboard: KOLONİ waits until you have touched neither for two seconds,
-brings the window to the front, does the one step, or the steps of one call, and puts your window and your mouse back. A
-point an agent presses goes through the program too, where a button, a link or a tick box lies there. Meanwhile the bar and the
-step in the chat say that it waits for you to pause. If you do not for five minutes, the step fails and the agent is told
+brings the window to the front, does the one step, or the steps of one call, and puts your window and your mouse back.
+Touch the mouse or a key while it types or drags there, and it stops part of the way: your window is back at once, and
+the agent is told. A point an agent presses goes through the program too, where a button, a link, a tick box or a row of
+a list lies there. A program that comes to the front by itself after a press goes behind your window again, unless you
+click there or switch to it. While the agent waits for you to pause, the bar and the step in the chat say so. If you do not for five minutes, the step fails and the agent is told
 to find another way.
 
 **One agent at a time** uses the computer, in all of KOLONİ. Another one waits, and its row says for whom: "waiting for

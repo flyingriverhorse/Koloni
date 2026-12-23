@@ -702,13 +702,14 @@ class ComputerMixin:
         how: str,
         settle: float,
         pictures: bool = True,
+        starts: bool = False,
     ) -> tuple[list[str], tuple[base.Target, dict] | None]:
         """A window once it stopped changing: its reading, and its picture where that is asked for
         or the reading shows next to nothing - to an agent whose model takes one."""
         with self._factory() as session:
             sees = pictures and "image" in self._takes(session, ctx, self._in_results(ctx))[0]
         parts, shot, few = [], None, False
-        step = {"window": window, "settle": settle}
+        step = {"window": window, "settle": settle, "starts": starts}
         try:
             if how == "read" or not sees:
                 _seen, said = await self._step_done(ctx, ws, call_id, "read", {**step})
@@ -1276,11 +1277,12 @@ class ComputerMixin:
             for one in said["windows"]:
                 self._settled(ctx, _target(one), let.get("work"))
             told = held_to + self._idle_said(ctx, said, always=True)
-            first = next((one["window"] for one in said["windows"] if not one["never"]), None)
+            first = next((one for one in said["windows"] if not one["never"]), None)
             led = ""
             if first is not None and then != "nothing":
                 parts, shot = await self._window_now(
-                    ctx, ws, call_id, first, then or "read", STARTS
+                    *(ctx, ws, call_id, first["window"], then or "read", STARTS),
+                    starts=not first["before"],
                 )
                 led = self._joined(ctx, call_id, parts, shot)
         done, _, names = said["said"].partition("\n")  # (the rest: `base.Backend.open`)

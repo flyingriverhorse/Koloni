@@ -22,7 +22,7 @@ dependencies = [
   "pypdf==6.21.4",
   # The project's CI workflows, read for the end check's commands (kanıtlı bitiş S8): MIT.
   "pyyaml>=6,<7",
-  # What is in a window, read through Windows' UI Automation (app/computer/windows.py): MIT, pinned.
+  # What is in a window, read through Windows' UI Automation (app/computer/windows_reading.py): MIT, pinned.
   "comtypes==1.5.0 ; sys_platform == 'win32'",
   # The same on a Mac, its Accessibility and Quartz (app/computer/macos_calls.py): MIT, pinned.
   "pyobjc-core==13.1 ; sys_platform == 'darwin'",

@@ -733,9 +733,15 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   back: the agent has to give its steps in one call, or work in front.
 - Behind you, a window still comes to the front for a moment, once you pause, for: a right click, a double click, a drag,
   the mouse wheel, keys, text into a field that takes none through its program, and a point with no button, link, menu
-  item, tab or tick box under it. Maximizing one brings it to the front, and so do some programs by themselves as they
-  open or are pressed: your window is put back at once, or within three seconds. A link that opens in another program (a
-  browser) is not put back.
+  item, tab, tick box or row of a list under it. Maximizing one brings it to the front, and so do some programs by
+  themselves as they open or are pressed: your window is put back at once, or where the program comes later, for three
+  seconds after the press. A click outside your own window, Alt or the Windows key in that time counts as your going
+  there, and it stays. A link that opens in another program (a browser) is not put back.
+- A press at a point of a list's row chooses the row, as a click does; a row that is chosen already, or was pressed so
+  just before, is clicked with the real mouse. A part of a row that a click would act on, but which the program does not
+  say can be pressed, is taken for the row's own words the first time.
+- A window's reading leaves out what no step can use: containers without a name, Windows' own layers, a title bar's
+  buttons where the program names them twice, and words that the button or the row they stand in says already.
 - A program that is open already and answers **Open a program** with no new window is known at once if it is a Store app,
   if its Start menu entry names its file, or if what was started hands over to it and ends. Of any other the agent waits
   five seconds and then looks through the open windows. A second window that takes longer than a second and a half to
@@ -743,10 +749,11 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
 - A program whose process Windows does not name counts as opened by the chat if it is the only new one whose window
   comes within those seconds. One you started yourself in the same moment may be taken for it.
 - In front, a press of yours that falls between two looks (a fifth of a second) reaches the agent's window. Windows says
-  only when the last input was, in steps of 16 ms: a single one of yours in the same step as KOLONİ's own is not told
-  from it, but the next one is.
+  only when the last input was, in steps of 16 ms: a single one of yours in the few thousandths of a second between
+  KOLONİ's own and the end of that step is not told from it, but the next one is (a key gives two, down and up).
 - What a step led to is shown once the window has not changed for a tenth of a second, and after two seconds at the
-  latest (three for a program just opened). What comes later is seen at the next step. A window
+  latest. A program that just started is shown once it has a control to use and no more came for 0.6 seconds, after
+  three seconds at the latest. What comes later is seen at the next step. A window
   that comes later is named at one of the next steps of the same call, else in the list of open windows alone.
 - In a call of several steps, an element that the step before it made anew is found again by its kind and name where it is
   the only one, and waited for a second. Whether a program's open menu can be read so was not tried in each.
