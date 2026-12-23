@@ -518,7 +518,11 @@ def parts(text: str, pasted: Sequence[Sequence[int]], when: str = "") -> list[Sa
     (`_shown_lines`: never an ask) - each line marked on its own (`_timeline`). A pasted or shown
     run longer than `RUN_CHARS` or `RUN_LINES` lines is shown cut (`_run_cut`): what they typed is
     shown whole."""
-    lines = _lines(text, pasted)
+    return _runs(_lines(text, pasted), when)
+
+
+def _runs(lines: list[tuple[str, bool]], when: str) -> list[Said]:
+    """`parts` of a text's `lines`, each with whether it holds a pasted character (`_lines`)."""
     shown = _shown_lines([line for line, _marked in lines])
     kinds = [
         ("pasted" if marked else "shown" if seen else "typed", line)
@@ -550,18 +554,21 @@ def cut_words(text: str) -> str:
     return _run_cut(LINE_BREAK.split(text), True)
 
 
-def answered(question: str, answer: str, when: str = "") -> list[Said]:
+def answered(
+    question: str, answer: str, when: str = "", pasted: Sequence[Sequence[int]] = ()
+) -> list[Said]:
     """The Orchestrator's own question and the user's answer to it, as the timeline shows them
     (`push_words._others`, the measurement's cases): the question its words - never an ask, cut as
     a card's answer is (`cut_words`) -, then what the user chose or typed, their own line that may
     ask (of `when`'s message, `WHEN`). Both as the page shows them: each character that does not
     show written out, line by line (`mcp_client.visible_lines`; the card's are stored so -
-    `tools.plan_question` - and a typed answer may hold one pasted)."""
+    `tools.plan_question` - and a typed answer may hold one pasted). A line that holds what they
+    pasted (`pasted`: `Question.pasted`) can only take back, as a message's (`parts`)."""
     from app.extensions.mcp_client import visible_lines  # (a heavy module: only where shown)
 
     # (its lines inside a fence, a > quote or an indented block are what they show, as a typed
     # message's are - `parts`: `[shown - never an ask]`)
-    shown = parts(visible_lines(answer), [], when)
+    shown = _runs([(visible_lines(one), hit) for one, hit in _lines(answer, pasted)], when)
     return [
         Said(False, cut_words(visible_lines(question)), asked=True),
         *(one._replace(answer=one.asks) for one in shown),

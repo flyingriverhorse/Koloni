@@ -25,6 +25,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 | Migration | What it does to your data |
 |---|---|
 | 0244 | A new table, `ci_watches`: GitHub's checks KOLONİ watches for a chat, and how each watch ended. Nothing you have changes. Going back drops it: nothing is watched any more, and what was is not kept. |
+| 0245 | A question of the Orchestrator's gets `pasted`: which characters of your answer you pasted into the message box. Empty for the answers you gave before. Going back drops it: an answer you pasted since then reads as typed. |
 
 ### 0.2.1
 

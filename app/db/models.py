@@ -1058,6 +1058,9 @@ class Question(Base):
     # the work it asked about changed since: asked again)
     status: Mapped[str] = mapped_column(String(12), default="pending")
     answer: Mapped[str | None] = mapped_column(Text, default=None)
+    # What of `answer` the user pasted into the message box (`push_ask.ranges`): it asks for no push
+    # and names no role. None: nothing of it - a card's answer too, which is not marked.
+    pasted: Mapped[list | None] = mapped_column(JSON, default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
     answered_at: Mapped[datetime | None] = mapped_column(default=None)
     # The Lead answered it for the user, who was away, and said why; None: it

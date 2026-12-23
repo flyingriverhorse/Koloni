@@ -35,6 +35,7 @@ from app.db.models import Agent, Message, Question, Run, now
 from app.judge import injection
 from app.shapes.serialize import message_out
 from app.shell.commands import OutputMask
+from app.teams.roles import typed_said
 from app.teams.team import quoted
 from app.toolbox.tools import ASK_USER_SCHEMA, ToolError, parse_arguments
 from app.toolbox.waits import _data
@@ -711,9 +712,10 @@ def users_answers(session, runs: list[str]) -> str:
     """G115: the user's own answers to the Orchestrator's own questions in turns `runs` (an answer's
     chain), as the push question reads them (`push_words._users_own`): what they chose or typed -
     never the question, which the model wrote, an answer that went on unanswered, a sub-agent's
-    question or one the Orchestrator answered for them (`lead_why`). One a line."""
-    found = session.scalars(
-        select(Question.answer)
+    question or one the Orchestrator answered for them (`lead_why`), nor what they pasted of one
+    (`typed_said`, as of a message). One a line."""
+    found = session.execute(
+        select(Question.answer, Question.pasted)
         .join(Agent, Agent.id == Question.agent_id)
         .where(
             Question.run_id.in_(runs),
@@ -722,4 +724,4 @@ def users_answers(session, runs: list[str]) -> str:
             _users_own(),
         )
     )
-    return "\n".join(one for one in found if one)
+    return "\n".join(typed_said(one, pasted or []) for one, pasted in found if one)

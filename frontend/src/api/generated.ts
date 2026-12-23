@@ -1090,8 +1090,8 @@ export interface paths {
          *     above the level the box showed (`shown_level`), or where KOLONİ is over its monthly budget
          *     or the Lead's provider over its limit, unless `over_budget` is set (which needs the app's
          *     own page). With `now` (the app's own page only) it goes into the turn at work where one
-         *     takes it - or, while the Orchestrator's own question waits in that topic, words typed (`pasted`
-         *     []) answer it (`_as_answer`: no message of its own, `message` is null).
+         *     takes it - or, while the Orchestrator's own question waits in that topic, answers it, what was
+         *     pasted marked so (`_as_answer`: no message of its own, `message` is null).
          */
         post: operations["post_message_api_conversations__conversation_id__messages_post"];
         delete?: never;
