@@ -44,6 +44,7 @@ from app.checked import failures
 from app.judge import injection
 from app.judge.push_ask import name_why
 from app.shell.commands import OutputMask
+from app.stops import _through_stops
 
 POLL_SECONDS = 30.0  # between two reads of the checks
 MOST_SECONDS = 3 * 3600.0  # a watch, at most
@@ -171,10 +172,14 @@ async def _gh(project: Path, *args: str, tail: int | None = None) -> tuple[int, 
     with tempfile.TemporaryDirectory(prefix="no-hooks-") as empty:
         env = await asyncio.to_thread(git._gh_env, project, empty)
         said_to = subprocess.PIPE if tail is None else subprocess.DEVNULL
-        process, job = git._started(
-            [*command, *args], project, subprocess.DEVNULL, said_to, "gh", env
-        )
+        # (off the loop: a start takes a moment on Windows. A Stop meanwhile ends what it started)
+        begin = (git._started, [*command, *args], project, subprocess.DEVNULL, said_to, "gh", env)
+        starting = asyncio.create_task(asyncio.to_thread(*begin))
+        stopped = await _through_stops(starting)
+        process, job = starting.result()
         try:
+            if stopped:
+                raise asyncio.CancelledError
             async with asyncio.timeout(SECONDS):
                 if tail is None:
                     out, said = await asyncio.to_thread(process.communicate)

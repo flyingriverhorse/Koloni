@@ -494,6 +494,35 @@ def test_a_full_list_of_runs_is_read_on_before_it_is_green(monkeypatch):
     assert found.said == ci_checks.FAILED and "Actions runs" in found.text
 
 
+def test_gh_is_started_off_the_loop_and_a_stop_meanwhile_ends_it(monkeypatch, tmp_path):
+    """A start takes a moment on Windows: the page answers meanwhile - and a Stop in it leaves no gh
+    behind that no one waits for."""
+    loop_goes_on, started = threading.Event(), []
+    real = ci_checks.git._started
+
+    def slow(_command, *rest):
+        assert loop_goes_on.wait(scaled(10)), "the loop stood still"
+        started.append(real([sys.executable, "-c", "import time; time.sleep(600)"], *rest))
+        return started[-1]
+
+    monkeypatch.setattr(ci_checks.git, "gh", lambda: ["gh"])
+    monkeypatch.setattr(ci_checks.git, "_gh_env", lambda *_: dict(os.environ))
+    monkeypatch.setattr(ci_checks.git, "_started", slow)
+
+    async def stopped():
+        asked = asyncio.create_task(ci_checks._gh(tmp_path, "pr", "checks"))
+        while not started:
+            await asyncio.sleep(0.05)
+            asked.cancel()
+            loop_goes_on.set()
+        with pytest.raises(asyncio.CancelledError):
+            await asked
+
+    asyncio.run(stopped())
+    ((process, _job),) = started
+    assert process.wait(scaled(10)) is not None
+
+
 # --- a watch with gh ---------------------------------------------------------------------------
 
 
