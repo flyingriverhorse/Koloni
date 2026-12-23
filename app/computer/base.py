@@ -370,6 +370,14 @@ class Backend(Protocol):
         of the picture it is of."""
         ...
 
+    def find(self, window: int, element: int | None, name: str | None) -> int:
+        """The number of the one element with this name now; with `element`, of the one of its kind
+        and name, under that same number: it is gone, or made anew. Raises where there is none, or
+        more than one. The other numbers of the last `read` stay."""
+        raise ComputerError(
+            "an element is not found by its name on this system: give its number (computer_read)"
+        )
+
     def read(self, window: int) -> list[str]:
         """What is in a window, a line an element: "[3] button "Save"", numbered from 1. A password
         field's text is never read."""

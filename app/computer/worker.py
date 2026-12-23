@@ -30,6 +30,7 @@ FRONT = (
 # What a step led to is shown once two looks this far apart are alike; where nothing has changed yet
 # it is given this long to. (s)
 LOOKS, QUIET = 0.1, 0.6
+FINDS = 1.0  # s an element is given to come (a menu just opened)
 
 
 class Worker:
@@ -146,6 +147,8 @@ class Worker:
             return self._came(args["window"])
         elif op == "windows":
             return {"missing": backend.missing(), "windows": self._windows()}
+        elif op == "find":
+            return {"element": self._found(**args)}
         elif op == "open":
             said, process, came = backend.open(args["program"], args["arguments"], args["folder"])
             listed = [{**asdict(one), "never": base.never(one, self.port)} for one in came]
@@ -166,6 +169,20 @@ class Worker:
             {**asdict(one), "where": where, "never": base.never(one, self.port)}
             for one, where in self.backend.windows()
         ]
+
+    def _found(self, window: int, element: int | None, name: str | None) -> int:
+        until = time.monotonic() + FINDS
+        while True:
+            self._used(window)
+            try:
+                return self.backend.find(window, element, name)
+            except base.Stopped:
+                raise
+            except base.ComputerError:
+                if time.monotonic() > until:
+                    raise
+            if self.backend.stop.wait(LOOKS):
+                raise base.Stopped("stopped")
 
     def _came(self, window: int) -> dict:
         """The windows of the last step's program that were not there before it - where the one it

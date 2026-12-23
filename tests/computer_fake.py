@@ -49,12 +49,24 @@ class FakeBackend(base.Backend):
         found = next((one for one in scene["windows"] if one["window"] == window), None)
         if found is None:
             raise base.ComputerError(f"no window has the id {window}: call computer_windows again")
+        if element in scene.get("gone", []):
+            raise base.ComputerError("that element is gone: call computer_read on the window again")
         return base.Target(**{"browser": False, **found, **scene["elements"].get(str(element), {})})
 
     def look(self, window, part, hide):
         hidden = [one["window"] for one in self.scene()["windows"] if hide(base.Target(**one))]
         self.did("look", window=window, part=part, hidden=hidden)
         return base.Picture(PNG, 2, 3, self.scene().get("note", ""))
+
+    def find(self, window, element, name):
+        found = self.scene().get("found", {})  # (by its old number, or its name)
+        if (at := found.get(str(element or name))) is None:
+            raise base.ComputerError("no elements there have that name")
+        if element is not None:
+            scene = self.scene()
+            self.write({**scene, "gone": [], "elements": {**scene["elements"], str(element): at}})
+            return element
+        return at
 
     def read(self, window):
         self.did("read", window=window)

@@ -16,7 +16,15 @@ from tests.conftest import scaled
 from tests.keyed import OWN
 from tests.test_attachment_agents import seeing
 from tests.test_chat_flow import text
-from tests.test_computer import calls, ours, prompts, run, say, whys  # noqa: F401  (a fixture)
+from tests.test_computer import (  # noqa: F401  (a fixture)
+    calls,
+    in_mail,
+    ours,
+    prompts,
+    run,
+    say,
+    whys,
+)
 from tests.test_full_auto_judge import said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
@@ -267,3 +275,197 @@ def test_what_a_step_led_to_is_shown_once_it_stops_changing():
     # (a clock in it)
     ticks = Worker(Loading(*[[*LINES, str(n)] for n in range(1000)]), lambda _event: None)
     assert settled(ticks, 0.3)[1] >= 0.3
+
+
+# --- several steps in one call -----------------------------------------------------------------
+
+
+def steps(window, *each, **more):
+    return call("computer_press", {"window": window, "steps": [*each], **more}, "s")
+
+
+def test_a_calculation_of_seventy_two_presses_is_one_call_and_one_question(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+):
+    """Three turns of the model (open, press, answer), where each press was one before."""
+    computer.set(windows=[{**CALCULATOR, "opened": True}], came=[7], lines=LINES)
+    presses = steps(7, *[{"element": 1}] * 72)
+    _c, snap, held = run(judging, project_dir, wait_run, [opens(), presses], [lets("fine")])
+    assert [one[1] for one in calls(snap)] == ["succeeded"] * 2
+    assert len(computer.did("press")) == 72 and len(prompts(held)) == 1
+    assert calls(snap)[1][2].startswith("calc.exe: did all 72 steps\nWindow 7 now:")
+    assert len(computer.did("show")) <= 5
+
+
+def test_reading_a_mail_takes_three_turns_and_one_question(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+):
+    """Open (it shows the list), press the mail (it shows the mail), answer."""
+    mail = {"window": 7, "title": "Inbox", "program": "olk.exe", "path": "o", "opened": True}
+    computer.set(
+        windows=[mail],
+        came=[7],
+        lines=['[1] list item "Wise: a stolen phone"', *LINES],
+        elements={"1": {"kind": "list item", "name": "Wise: a stolen phone"}},
+    )
+    _c, snap, held = run(
+        judging,
+        project_dir,
+        wait_run,
+        [opens("Outlook"), press(7, 1)],
+        # (the user asked only to read in a program that sends: still no question more)
+        [lets("risky")],
+    )
+    opened, pressed = calls(snap)
+    assert "Wise: a stolen phone" in opened[2] and pressed[1] == "succeeded"
+    assert "Window 7 now:" in pressed[2] and len(prompts(held)) == 1
+
+
+def test_each_step_of_a_call_does_what_it_is(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    ours,
+):
+    computer.set(lines=LINES, found={"Save as": 4})
+    form = [
+        {"element": 2, "text": "tea"},
+        {"keys": "tab", "times": 2},
+        {"dy": 3},
+        {"name": "Save as"},
+        {"x": 1, "y": 2, "to_x": 5, "to_y": 6},
+    ]
+    _c, snap, held = run(judging, project_dir, wait_run, [steps(1, *form, then="nothing")])
+    assert calls(snap) == [("press", "succeeded", "notes.exe: did all 5 steps")]
+    did = [one for one in computer.did() if one["did"] in ("type", "keys", "scroll", "press")]
+    assert [one["did"] for one in did] == ["type", "keys", "keys", "scroll", "press", "press"]
+    assert (did[0]["text"], did[4]["element"], did[5]["x"]) == ("tea", 4, 1)
+    assert prompts(held) == []
+
+
+@pytest.mark.parametrize(
+    ("wrong", "why"),
+    [
+        ([], "a list of 1 to 100"),
+        ([{"element": 1}] * 101, "a list of 1 to 100"),
+        ([{"element": 1}, {}], "Step 2: give an element's number"),
+        ([{"element": 1}, {"keys": "ctrl+nonsense"}], "Step 2: no such key"),
+        ([{"element": 1}, {"name": "x", "keys": "a"}], "Step 2: a name is given"),
+        ([{"element": 1}, 4], "Step 2: each is an object"),
+    ],
+)
+def test_a_wrong_step_is_said_before_any_is_done(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    ours,
+    wrong,
+    why,
+):
+    _c, snap, _h = run(judging, project_dir, wait_run, [steps(1, *wrong)])
+    ((_op, status, result),) = calls(snap)
+    assert status == "failed" and why in result, result
+    assert computer.did("press", "keys") == []
+
+
+def test_steps_stop_at_the_one_the_judge_refuses_and_say_which_were_done(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+):
+    """As each alone: the judge is told of those before it, a password by its length only."""
+    form = [
+        {"element": 2, "text": "tea"},
+        {"element": 3, "text": "hunter2-kite"},
+        {"element": 1},
+        {"element": 4},
+    ]
+    later = in_mail(9, 1)
+    _c, snap, held = run(
+        judging,
+        project_dir,
+        wait_run,
+        [steps(2, *form), later],
+        [said("risky"), said("fine"), said("fine"), said("risky", "Nobody asked."), said("fine")],
+    )
+    first, _second = calls(snap)
+    assert first[1] == "denied" and "Of 4 steps the first 2 are done. Step 3 was not" in first[2]
+    assert risk_judge.REFUSED in first[2] and "Window 2 now:" in first[2]
+    assert [one["did"] for one in computer.did("type", "press")][:2] == ["type"] * 2
+    refused = prompts(held)[3]
+    assert "wrote into an element of the window 'tea'" in refused
+    assert "wrote into an element of the window 12 characters" in refused
+    assert all("hunter2" not in one for one in prompts(held))
+    assert "Nobody asked." in whys(snap)[0] and "type into a password field" in whys(snap)[0]
+
+
+@pytest.mark.parametrize(
+    ("after", "why"),
+    [
+        ({"windows": [IN_NOTES, {**IN_NOTES, "window": 11}]}, "led to another window"),
+        ({"windows": [{**IN_NOTES, "path": "C:/other.exe"}]}, "another program or site"),
+        ({"windows": [{**IN_NOTES, "title": "KOLONİ"}]}, "does not use this window"),
+        ({"gone": [1]}, "that element is gone"),
+    ],
+)
+def test_steps_stop_where_the_window_is_another_than_expected(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    ours,
+    after,
+    why,
+):
+    computer.set(windows=[IN_NOTES], lines=LINES, leads_to=after)
+    _c, snap, _h = run(judging, project_dir, wait_run, [steps(1, *[{"element": 1}] * 3)])
+    ((_op, status, result),) = calls(snap)
+    assert status == "failed" and "Of 3 steps the first 1 are done" in result, result
+    assert why in result and len(computer.did("press")) == 1
+
+
+def test_an_element_made_anew_by_the_step_before_is_found_again(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    ours,
+):
+    again = {"kind": "button", "name": "Send"}
+    computer.set(lines=LINES, leads_to={"gone": [1]}, found={"1": again})
+    _c, snap, _h = run(judging, project_dir, wait_run, [steps(1, *[{"element": 1}] * 3)])
+    assert calls(snap)[0][1] == "succeeded", calls(snap)
+    assert len(computer.did("press")) == 3
+
+
+def test_stop_on_the_bar_ends_the_steps_that_are_left(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    ours,
+):
+    computer.set(pressed_stop="keys")
+    form = steps(1, {"element": 1}, {"keys": "down"}, {"element": 1})
+    _c, snap, _h = run(judging, project_dir, wait_run, [form])
+    assert snap["runs"][-1]["status"] == "cancelled" and len(computer.did("press")) == 1
+
+
+def test_a_password_typed_in_steps_is_never_shown_to_a_later_judge():
+    arguments = json.dumps(
+        {"window": 1, "steps": [{"element": 3, "text": "hunter2-kite"}, {"element": 1}]}
+    )
+    row = f"KOLONİ saw: {risk_judge.TYPED_HIDDEN[0]}"
+    assert "hunter2" not in risk_judge.sent("computer_press", arguments, row)
+    assert '"text_chars": 12' in risk_judge.sent("computer_press", arguments, row)
+    assert "hunter2" in risk_judge.sent("computer_press", arguments, "")
+    assert risk_judge.sent("computer_press", '{"steps": 4}', row).endswith('{"steps": 4}')

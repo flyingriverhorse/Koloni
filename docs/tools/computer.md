@@ -27,7 +27,10 @@ as you would any other.
 
 **Each step shows what it led to.** The step's own result has the window as it is once it stops changing: read again
 where the agent pressed by number, as a picture where it pressed a point, or neither where the agent says so. A dialog
-that opened is named and read with it. So the agent goes on from one step to the next without a look between them.
+that opened is named and read with it. So the agent goes on from one step to the next without a look between them. What it knows
+the steps of - a form, a calculation, a drawing, a way through a menu - it gives in one call of **Press**, up to 100
+steps in one window. Each of them is checked and judged as it would be alone. The call stops at the first that fails, is
+refused or finds another window than it expects, and says which were done.
 
 Every agent uses the same tools by the same rules, on an API model or a CLI, run as **One session** or **Native**.
 

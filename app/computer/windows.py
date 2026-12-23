@@ -913,6 +913,29 @@ class Windows:
             elif not _style(window) & 0x80000:  # (WS_EX_LAYERED: what is behind may show through)
                 over.append(area)
 
+    def find(self, window: int, element: int | None, name: str | None) -> int:
+        known = self.elements.setdefault(window, [])
+        was = None if element is None else self._item(window, element)
+        wanted = _short((was.CachedName if was else name) or "", 160).casefold()
+        found = [
+            one
+            for one in self.reader.all(window)
+            if _short(one.CachedName or "", 160).casefold() == wanted
+            and (was is None or one.CachedControlType == was.CachedControlType)
+        ]
+        if was is None:  # (a button's own words are a text of the same name)
+            found = [one for one in found if one.CachedControlType not in LAYOUT] or found
+        if len(found) != 1:
+            raise ComputerError(
+                f"{len(found) or 'no'} elements there have that name: call computer_read, and give "
+                "the number"
+            )
+        if element is not None:
+            known[element - 1] = found[0]
+            return element
+        known.append(found[0])
+        return len(known)
+
     def read(self, window: int) -> list[str]:
         self.elements[window] = kept = []
         lines, more = [], 0

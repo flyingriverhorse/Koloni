@@ -551,7 +551,7 @@ def unshown(name: str, arguments: str) -> str:
 
 
 # What sends or types (`sent`): a header's value, or what was typed on a page, is not shown again.
-SENDS = ("http_request", "browser_type", "computer_type")
+SENDS = ("http_request", "browser_type", "computer_type", "computer_press")
 
 
 # A page step's row (`ToolCall.why_asked`) that says it typed into a password field, one KOLONİ
@@ -579,8 +579,11 @@ def sent(name: str, arguments: str, row: str | None = None) -> str:
     if isinstance(args.get("headers"), dict):
         args["headers"] = sorted(args["headers"])
     hidden = any(one in (row or "") for one in TYPED_HIDDEN)
-    if name in ("browser_type", "computer_type") and hidden and isinstance(args.get("text"), str):
-        args["text_chars"] = len(args.pop("text"))
+    steps = args.get("steps") if name == "computer_press" else None
+    typed = [args] if name in ("browser_type", "computer_type") else steps
+    for one in typed if hidden and isinstance(typed, list) else ():
+        if isinstance(one, dict) and isinstance(one.get("text"), str):
+            one["text_chars"] = len(one.pop("text"))
     return f"{name} {json.dumps(args, ensure_ascii=False)}"
 
 

@@ -25,6 +25,7 @@ from app.computer.client import Computer, picture
 from app.db.models import Agent, Flag, Message
 from app.executors.host import STARTED
 from app.judge import injection, push_judge
+from app.judge.risk_judge import TYPED_HIDDEN
 from app.llm import raw
 from app.shapes.serialize import message_out
 from app.shell import own_data
@@ -81,6 +82,13 @@ GONE = "Window {window} is gone."
 CAME = "Its program shows these windows now that were not there:\n{listed}"
 LEFT = "Its program still shows these windows:\n{listed}"
 NOT_NOW = "The step is done; what it led to in window {window} is not shown here: {why}"
+MOST_STEPS = 100  # in one call
+STEPS_DONE = "did all {n} steps"
+STEPS_CUT = "{done} Step {at} was not done, nor what comes after it: {why}"
+FIRST_DONE = "Of {n} steps the first {done} are done."
+ELSEWHERE = "the window shows another program or site than at the first step"
+ANOTHER = "the step before it led to another window"
+EARLIER = "done_before_it_in_the_same_call"  # (as the judge is shown a call's earlier steps)
 OWN_STEP = "read it in a step of its own (computer_read)"
 NO_WINDOW = "No new window yet: it may still be starting, or it was open already (computer_windows)"
 OPENED = "an agent of this chat opened that program"
@@ -273,6 +281,33 @@ def _step(op: str, args: dict) -> dict:
     return {"window": _whole(args, "window"), **STEPS[op](args)}
 
 
+def _several(ctx: Ctx, args: dict) -> list[tuple[str, dict, str | None]]:
+    """The steps of one call: what each is, its arguments as the helper takes them, and the name its
+    element is found by. ToolError for a wrong one, before any is done."""
+    given = args["steps"]
+    if not isinstance(given, list) or not 0 < len(given) <= MOST_STEPS:
+        raise ToolError(f"steps is a list of 1 to {MOST_STEPS} steps")
+    if any(args.get(key) is not None for key in ("element", "x", "y")):
+        raise ToolError("give steps, or one element or point: not both")
+    found = []
+    for at, one in enumerate(given, 1):
+        try:
+            if not isinstance(one, dict):
+                raise ToolError('each is an object, such as {"element": 4}')
+            kinds = (("text", "type"), ("keys", "keys"), ("dy", "scroll"))
+            op = next((op for key, op in kinds if one.get(key) is not None), "press")
+            if f"computer_{op}" not in ctx.tools:
+                raise ToolError(f"your role has no computer_{op}")
+            name = _words_given(one, "name") if one.get("name") is not None else None
+            if name is not None and (op in ("keys", "scroll") or one.get("element") is not None):
+                raise ToolError("a name is given in place of an element's number")
+            step = STEPS[op]({**one, "element": 0} if name is not None else one)
+            found.append((op, {"window": _whole(args, "window"), **step}, name))
+        except (ToolError, base.ComputerError) as exc:
+            raise ToolError(f"nothing was done. Step {at}: {exc}") from None
+    return found
+
+
 def _then(args: dict) -> str:
     """How the window is to come back with a step, "" where that was left out."""
     if (then := args.get("then")) not in (None, *THEN):
@@ -337,6 +372,15 @@ def _line_with(step: dict, line: Line, one: base.Target) -> Line:
     else:
         text, did = "", f"clicked the {one.kind or 'point'} {one.name!r}"
     return Line(line.text + text, [*line.did, did])
+
+
+def _did(op: str, step: dict, one: base.Target) -> str:
+    """A step done, as the judge of a later one in the same call is told it."""
+    if op == "scroll":
+        return f"scrolled {step['dy']}"
+    if step.get("to"):
+        return f"dragged from the {one.kind or 'point'} {one.name!r}"
+    return _line_with(step, Line(), one).did[0]
 
 
 def _once_run(line: Line) -> Line:
@@ -408,6 +452,8 @@ class ComputerMixin:
                 return await self._windows_open(ctx)
             if op == "open":
                 return await self._program_opened(ctx, ws, call_id, args)
+            if op == "press" and args.get("steps") is not None:
+                return await self._steps_done(ctx, ws, call_id, args)
             step, then, led = _step(op, args), _then(args), ""
             async with self._at_computer(ctx):
                 seen, said = await self._step_done(ctx, ws, call_id, op, step)
@@ -426,21 +472,81 @@ class ComputerMixin:
             return self._from_window("\n".join(said["lines"]))
         return raw.hidden(f"{seen.program}: {said['said']}") + led
 
+    async def _steps_done(
+        self: "AgentRunner", ctx: Ctx, ws: Workspace, call_id: str, args: dict
+    ) -> str:
+        """Several steps in one call. Each goes the whole way of a step alone (`_step_done`), its
+        judge told those done before it. The first that fails, is refused, or finds the window
+        elsewhere ends the call; it says which were done, and shows what they led to."""
+        steps, then, desk = _several(ctx, args), _then(args), self._desk
+        window, stopped = _whole(args, "window"), desk.stopped
+        did: list[str] = []
+        first: base.Target | None = None
+        async with self._at_computer(ctx):
+            for op, step, name in steps:
+                try:
+                    if desk.stopped != stopped:  # (pressed between two steps)
+                        raise base.Stopped("stopped")
+                    if did:
+                        came = await self._asked_helper("came", window=window)
+                        if came["gone"] or came["windows"]:
+                            raise ToolError(ANOTHER)
+                    if name is not None:
+                        got = await self._asked_helper(
+                            "find", window=window, element=None, name=name
+                        )
+                        step["element"] = got["element"]
+                    seen, _said = await self._step_done(
+                        ctx, ws, call_id, op, step, (first, did) if first else None
+                    )
+                except (base.ComputerError, ToolError) as exc:
+                    if first is None:
+                        raise
+                    why = raw.hidden(str(exc))
+                    if isinstance(exc, base.ComputerError) and exc.seen:
+                        why += f"\n{self._from_window(exc.seen)}"
+                    done = FIRST_DONE.format(n=len(steps), done=len(did))
+                    cut = STEPS_CUT.format(done=done, at=len(did) + 1, why=why)
+                    # (a failed call shows no picture: its window comes as its reading)
+                    led = await self._led_to(ctx, ws, call_id, window, "read", pictures=False)
+                    failed = type(exc) if isinstance(exc, ToolError) else ToolError
+                    raise failed(cut + led) from None
+                first = first or seen
+                did.append(_did(op, step, seen))
+            how = then or self._way(steps[-1][1])
+            led = await self._led_to(ctx, ws, call_id, window, how)
+        return raw.hidden(f"{first.program if first else ''}: ") + (
+            STEPS_DONE.format(n=len(steps)) + led
+        )
+
     async def _step_done(
-        self: "AgentRunner", ctx: Ctx, ws: Workspace, call_id: str, op: str, step: dict
+        self: "AgentRunner",
+        ctx: Ctx,
+        ws: Workspace,
+        call_id: str,
+        op: str,
+        step: dict,
+        after: tuple[base.Target, list[str]] | None = None,
     ) -> tuple[base.Target, dict]:
-        """A step let through and done: what it reached, and what the helper gave back."""
+        """A step let through and done: what it reached, and what the helper gave back. `after`:
+        what the first step of its call reached, and what was done in it so far."""
         if step["window"] is None:
             seen, expect = base.Target(title=SCREEN, program=SCREEN, path=SCREEN), None
         else:
-            aimed = {key: step.get(key) for key in ("element", "x", "y")}
-            got = await self._asked_helper("target", window=step["window"], **aimed)
+            got = await self._step_reaches(step, after is not None)
             seen, expect = _target(got), got["expect"]
-        line = await self._let(ctx, ws, call_id, (op, step), seen)
+        told = step
+        if after is not None:
+            if (seen.path, base.site(seen)) != (after[0].path, base.site(after[0])):
+                raise ToolError(ELSEWHERE)
+            told = {**step, EARLIER: after[1]}
+        line = await self._let(ctx, ws, call_id, (op, told), seen)
+        if op == "type" and seen.password:  # (what was typed is then never shown: `sent`)
+            self._row_says(ctx, call_id, f"KOLONİ saw: {TYPED_HIDDEN[0]}")
         if expect is not None:
             step["expect"] = self._held_to(ctx, op, step, seen, expect)
         try:
-            if "settle" not in step:
+            if "settle" not in step and after is None:
                 await self._shown_at_work(ctx, seen.program)
             said = await self._asked_helper(op, **step)
         except BaseException:  # (how much of it reached the line is not known, nor whether it ran)
@@ -452,6 +558,22 @@ class ComputerMixin:
             self._desk.typed[seen.window] = _once_run(line)
         return seen, said
 
+    async def _step_reaches(self: "AgentRunner", step: dict, later: bool) -> dict:
+        """What a step reaches now. Of a call's `later` step, an element made anew by the one before
+        it is found again: the only one of its kind and name."""
+        window, element = step["window"], step.get("element")
+        aimed = {"window": window, "element": element, "x": step.get("x"), "y": step.get("y")}
+        try:
+            return await self._asked_helper("target", **aimed)
+        except base.ComputerError as gone:
+            if not later or element is None:
+                raise
+            try:
+                await self._asked_helper("find", window=window, element=element, name=None)
+            except base.ComputerError:
+                raise gone from None
+        return await self._asked_helper("target", **aimed)
+
     def _way(self: "AgentRunner", step: dict) -> str:
         """How the window comes back with a step that does not say: as it was reached, by a number
         or by a point; else as its agent saw it last."""
@@ -462,15 +584,22 @@ class ComputerMixin:
         return "look" if step.get("x") is not None else self._desk.way.get(step["window"], "read")
 
     async def _led_to(
-        self: "AgentRunner", ctx: Ctx, ws: Workspace, call_id: str, window: int, how: str
+        self: "AgentRunner",
+        ctx: Ctx,
+        ws: Workspace,
+        call_id: str,
+        window: int,
+        how: str,
+        pictures: bool = True,
     ) -> str:
         """What a step led to, to go behind its own words: the window once it stopped changing, by
         its reading or its picture (`how`), and the windows of its program that came. Looked at by
         the way of a step of its own, but a step done never comes back as failed: what cannot be
-        shown is said, and nobody is asked for it."""
+        shown is said, and nobody is asked for it. Not `pictures`: by readings alone."""
         if how == "nothing":
             return ""
-        parts, shot = await self._window_now(ctx, ws, call_id, window, how, SETTLES)
+        looks = (SETTLES, pictures)
+        parts, shot = await self._window_now(ctx, ws, call_id, window, how, *looks)
         try:
             came = await self._asked_helper("came", window=window)
         except base.ComputerError:
@@ -482,7 +611,7 @@ class ComputerMixin:
             parts.append((LEFT if came["gone"] else CAME).format(listed=listed))
             first = next((one["window"] for one in came["windows"] if not one["never"]), None)
             if first is not None:
-                more, its = await self._window_now(ctx, ws, call_id, first, how, SETTLES)
+                more, its = await self._window_now(ctx, ws, call_id, first, how, *looks)
                 parts, shot = [*parts, *more], its or shot  # (a step's result holds one picture)
         return self._joined(ctx, call_id, parts, shot)
 
@@ -494,11 +623,12 @@ class ComputerMixin:
         window: int,
         how: str,
         settle: float,
+        pictures: bool = True,
     ) -> tuple[list[str], tuple[base.Target, dict] | None]:
         """A window once it stopped changing: its reading, and its picture where that is asked for
         or the reading shows next to nothing - to an agent whose model takes one."""
         with self._factory() as session:
-            sees = "image" in self._takes(session, ctx, self._in_results(ctx))[0]
+            sees = pictures and "image" in self._takes(session, ctx, self._in_results(ctx))[0]
         parts, shot, few = [], None, False
         step = {"window": window, "settle": settle}
         try:
@@ -885,6 +1015,8 @@ class ComputerMixin:
                     shown["text_chars"] = len(value)
                 else:
                     shown[key] = _shown_cut("program", key, value, facts)
+            elif key == EARLIER:
+                shown[key] = _told(Line(did=value), facts)
             elif key not in ("window", "element", "x", "y") and value:
                 # ("action" in what is shown is a file read's: `_judged`)
                 shown["does" if key == "action" else key] = value
@@ -961,7 +1093,8 @@ class ComputerMixin:
         works = "" if refused else WORKS_IN.get(record.get("work", ""), "")
         kept = {"why": works + (record.get("why") or ""), "model": record.get("model") or ""}
         self._judged_row(ctx, call_id, name, raw.hidden(line)[:200], {}, kept, refused)
-        self._set_call(ctx.cid, call_id, why_asked=kept["why"] or None)
+        if kept["why"]:
+            self._row_says(ctx, call_id, kept["why"])
         if refused:
             raise _NobodyToAsk(refused_by_rule(record, line))
         return record

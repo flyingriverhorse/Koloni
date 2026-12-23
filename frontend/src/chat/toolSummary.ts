@@ -182,7 +182,12 @@ const COMPUTER_DID: Record<string, (args: Args) => string> = {
   computer_windows: () => 'listed the open windows',
   computer_look: args => (args.window == null ? 'looked at the screen' : 'looked at a window'),
   computer_read: () => 'read a window',
-  computer_press: args => (typeof args.element === 'number' ? `pressed element ${args.element}` : pointed(args)),
+  computer_press: args =>
+    Array.isArray(args.steps)
+      ? `did ${args.steps.length} step${args.steps.length === 1 ? '' : 's'}`
+      : typeof args.element === 'number'
+        ? `pressed element ${args.element}`
+        : pointed(args),
   computer_type: args => (typeof args.element === 'number' ? `wrote into element ${args.element}` : 'wrote'),
   computer_keys: args => `pressed ${typeof args.keys === 'string' ? args.keys : 'a key'}`,
   computer_scroll: args => scrolled(args),

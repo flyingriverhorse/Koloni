@@ -71,7 +71,9 @@ COMPUTER_SCHEMAS = [
         "computer_press",
         "Press an element by its number from computer_read - this leaves the user's mouse alone - "
         "or a point of the last picture, with the mouse once the user pauses. Give to_x and to_y "
-        "to drag there. Its answer shows the window after it.",
+        "to drag there. Its answer shows the window after it. What you already know the steps of - "
+        "a form, a calculation, a drawing, a way through a menu - give in one call as `steps`: "
+        "quicker than one by one.",
         {
             "window": _WINDOW,
             "element": _ELEMENT,
@@ -81,6 +83,35 @@ COMPUTER_SCHEMAS = [
             "double": {"type": "boolean", "description": "A double click."},
             "to_x": {"type": "number", "description": "Drag from the point to here."},
             "to_y": {"type": "number", "description": "Drag from the point to here."},
+            "steps": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "element": _ELEMENT,
+                        "name": {
+                            "type": "string",
+                            "description": "The words on an element, in place of its number: for "
+                            "one that comes with an earlier step.",
+                        },
+                        "x": _X,
+                        "y": _Y,
+                        "to_x": {"type": "number"},
+                        "to_y": {"type": "number"},
+                        "button": {"type": "string", "enum": ["left", "right"]},
+                        "double": {"type": "boolean"},
+                        "text": {"type": "string", "description": "Write this there."},
+                        "keys": {"type": "string", "description": "Press these keys."},
+                        "times": {"type": "integer"},
+                        "dy": {"type": "integer", "description": "Scroll."},
+                    },
+                },
+                "description": "Several steps in this window, in order, in place of element or x "
+                'and y: [{"element": 4}, {"element": 7, "text": "tea"}, {"keys": "enter"}]. It '
+                "stops at the first that fails, or that opens another window, and says which were "
+                "done.",
+            },
             "then": _THEN,
         },
         ["window"],
@@ -90,7 +121,8 @@ COMPUTER_SCHEMAS = [
         "Write text: into a field by its number (what it held is replaced), or where the keyboard "
         "is in the window: there it is typed letter by letter while the user waits for their "
         "keyboard, at most a few hundred. Write long text by number, or into a file the program "
-        "opens. What you write into a terminal is a command, and is held to what "
+        "opens. A form's fields go in one call: computer_press with steps. What you write into a "
+        "terminal is a command, and is held to what "
         "run_command is; run_command itself is better for one.",
         {"window": _WINDOW, "element": _ELEMENT, "text": {"type": "string"}, "then": _THEN},
         ["window", "text"],

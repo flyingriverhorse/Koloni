@@ -354,6 +354,23 @@ def test_a_field_of_explorers_runs_a_line_only_where_it_is_the_address_bar():
     assert reader.runs_a_line(None)  # (one that cannot be told)
 
 
+def test_an_element_is_found_by_its_name_where_it_is_the_only_one(monkeypatch):
+    def item(kind, name):
+        return types.SimpleNamespace(CachedControlType=kind, CachedName=name)
+
+    button, words = item(50000, "Save  as"), item(50020, "Save as")
+    machine = windows.Windows(lambda _event: None)
+    shown = [button, words, item(50000, "OK"), item(50000, "ok"), item(50005, "OK")]
+    monkeypatch.setattr(machine.reader, "all", lambda _window: shown)
+    machine.elements[1] = [item(50000, "Save as"), item(50005, "ok"), item(50000, "OK")]
+    assert machine.find(1, None, "save as") == 4 and machine.elements[1][3] is button
+    # (one made anew keeps its number)
+    assert machine.find(1, 2, None) == 2 and machine.elements[1][1] is shown[4]
+    for element, name in ((3, None), (None, "ok"), (None, "nothing")):
+        with pytest.raises(base.ComputerError, match="elements there have that name"):
+            machine.find(1, element, name)
+
+
 def test_a_light_that_fails_is_told_and_the_stop_keys_still_work(monkeypatch):
     told: list[str] = []
     ended = threading.Event()

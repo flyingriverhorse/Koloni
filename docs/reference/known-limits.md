@@ -733,6 +733,8 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   back: the agent has to bring that window to the front first.
 - What a step led to is shown once the window has not changed for a tenth of a second, and after two seconds at the
   latest (three for a program just opened). What comes later is seen at the next step.
+- In a call of several steps, an element that the step before it made anew is found again by its kind and name where it is
+  the only one, and waited for a second. Whether a program's open menu can be read so was not tried in each.
 - After Enter, Tab or a repeated key the window is looked at again after a short moment. A program slower than that is seen
   at the next key.
 - A program that runs as administrator is not used, nor is a locked screen.

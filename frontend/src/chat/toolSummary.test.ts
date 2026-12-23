@@ -143,6 +143,9 @@ test('a step with the computer is in words, with the program it was in once it i
   expect(done('computer_press', '{"window":7,"element":4}', 'notes.exe: pressed element 4')).toBe(
     'pressed element 4 in notes.exe',
   )
+  expect(done('computer_press', '{"window":7,"steps":[{"element":4},{"keys":"tab"}]}', 'notes.exe: did all 2')).toBe(
+    'did 2 steps in notes.exe',
+  )
   expect(toolSummary({ ...tc('computer_press', '{"window":7,"x":5,"y":6}'), status: 'denied' })).toBe('pressed at 5, 6')
   expect(done('computer_keys', '{"window":7,"keys":"ctrl+s"}', 'notes.exe: pressed ctrl+s')).toBe(
     'pressed ctrl+s in notes.exe',
