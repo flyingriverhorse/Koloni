@@ -344,7 +344,7 @@ class Glow:
 
     def _keys(self, was_held: bool, pressed: bool = False) -> bool:
         held = all(user32.GetAsyncKeyState(one) < 0 for one in (0x11, 0x10, 0x78))
-        if self.words and (pressed or (held and not was_held)):
+        if pressed or (held and not was_held):
             self.on_stop()
         return held
 

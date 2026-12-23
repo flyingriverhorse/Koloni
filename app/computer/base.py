@@ -51,7 +51,7 @@ class Target:
     line: list[tuple[int, int]] = field(default_factory=list)
     shell: bool = False  # what is typed into it runs as a command (a terminal, a Run box)
     system: bool = False  # the system's own prompt for a password or an administrator's yes
-    hosts_koloni: bool = False  # the terminal KOLONİ itself runs in
+    hosts_koloni: bool = False  # the terminal (an editor's too) KOLONİ itself runs in
     address: str = ""  # a browser's: the page's address, where the system could read it
     kind: str = ""  # the element's kind (`KINDS`), "" where there is none or it is not known
     name: str = ""  # the words on it
@@ -120,10 +120,11 @@ PASSWORD_TITLES = re.compile(
 # KOLONİ's page's title in a browser's: alone, with how many wait before it, with the browser's
 # name or its other tabs after it ("KOLONİ ve 3 sayfa daha - Edge") - not a file's that begins so.
 OWN_TITLE = re.compile(r"^(?:\(\d+\+?\) *)?KOLONİ(?:$| *[-–—|]| \D{1,20}\d+ )")
+EXTENSION = re.compile(r"^[a-z-]+-extension://", re.IGNORECASE)  # (a browser's: its own page)
 KOLONIS = "it shows KOLONİ's own page: only the user presses its cards and settings"
 KEEPER = "it is a password manager: no agent looks at one or uses it"
 SYSTEMS_OWN = "it is the system's own question for a password or an administrator's yes"
-HOSTS = "KOLONİ itself runs in that terminal"
+HOSTS = "KOLONİ itself runs in it"
 UNSEEN = "the system does not say which program it is: it runs as administrator, say"
 
 
@@ -135,6 +136,9 @@ def never(one: Target, port: int) -> str | None:
     if any(plain.startswith(keeper) for keeper in KEEPERS):
         return KEEPER
     if PASSWORD_PAGES.match(one.address) or (not one.address and PASSWORD_TITLES.match(one.title)):
+        return KEEPER
+    titled = "".join(c for c in one.title.casefold() if c.isalnum())
+    if EXTENSION.match(one.address) and any(keeper in titled for keeper in KEEPERS):
         return KEEPER
     # (the terminal it runs in is given its page's title: `app.main.name_window`)
     if one.hosts_koloni or (one.shell and OWN_TITLE.match(one.title)):

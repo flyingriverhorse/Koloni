@@ -11,6 +11,7 @@ from collections.abc import AsyncGenerator, Callable, Sequence
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import TYPE_CHECKING
+from urllib.parse import unquote
 
 from app.agent.cards import _who
 from app.agent.ctx import Ctx, _NobodyToAsk
@@ -69,7 +70,9 @@ UNSEEN_LINE = (
     "in the terminal of {names} it would press Enter on a line KOLONİ did not see whole: it may "
     "run any command"
 )
-PIECES = "of that line KOLONİ saw only what was written, not where in it: {said}"
+PIECES = "what KOLONİ knows of that line, in order: {said}"
+BEFORE = "what was on it already, not known"
+CUT = "that step stopped part of the way"
 SYSTEM = "the system itself"
 TO_SYSTEM = "it would {said}: they go to the system, not to a program"
 ADDRESSED = "it would open an address in whatever program the user has for it: {names}"
@@ -79,8 +82,8 @@ NEEDS_COMMANDS = (
     "instead"
 )
 NO_PASTE = (
-    "not done: KOLONİ cannot see what a paste would run in a terminal, nor what is chosen in its "
-    "menu. Write the command itself, with run_command or computer_type"
+    "not done: KOLONİ cannot see what a paste would run in a terminal, nor what is dropped or "
+    "chosen in a menu there. Write the command itself, with run_command or computer_type"
 )
 NO_PUSH = "not done: push with run_command, where KOLONİ can look at what goes out"
 NOT_THERE = "not written: {why}"
@@ -91,10 +94,10 @@ Shown = tuple[str, str]
 
 @dataclass
 class Line:
-    """What stands on a terminal's line, as far as KOLONİ saw it written."""
+    """What was done on a terminal's line since the last Enter that ran."""
 
-    text: str = ""
-    known: bool = True  # False: a key KOLONİ cannot follow changed it (an arrow, tab, a history)
+    text: str = ""  # all that was written, for the limits code has
+    did: list[str] = field(default_factory=list)  # each step, for the judge; none: it is empty
 
 
 @dataclass
@@ -105,7 +108,8 @@ class Desk:
     # The agents that use it, the one at it last: a sub-agent takes over from one above it, and
     # hands it back as its work ends.
     line: list[str] = field(default_factory=list)
-    users: set[str] = field(default_factory=set)  # (whose helper it is: it ends with the last)
+    # Whose helper it is, the last at a step last: it ends with the last of them.
+    users: list[str] = field(default_factory=list)
     steps: int = 0  # under way now
     idle: asyncio.TimerHandle | None = None  # (`FREE_AFTER`)
     stopped: float = -SAME_STOP  # when the user last pressed Stop
@@ -244,45 +248,45 @@ def _leaves(step: dict) -> bool:
     return "meta" in mods or (key == "tab" and "alt" in mods) or (key == "esc" and bool(mods))
 
 
-def _pastes(op: str, step: dict) -> bool:
+def _pastes(op: str, step: dict, kind: str) -> bool:
     """Whether a step puts the clipboard into a terminal, or opens a menu of it that can."""
     if op == "press":
-        return step["button"] == "right"
+        return step["button"] == "right" or kind == "menu item"
     if op != "keys":
         return False
     mods, key = base.combo(step["keys"])
     menu = key == "menu" or (key == "f10" and "shift" in mods)
     menu = menu or ("alt" in mods and key in ("", "space"))
-    return menu or (key == "v" and "ctrl" in mods) or (key == "insert" and "shift" in mods)
+    # (cmd+v is a Mac's; win+v opens what was copied before)
+    pasted = key == "v" and bool({"ctrl", "meta"} & set(mods))
+    return menu or pasted or (key == "insert" and "shift" in mods)
 
 
-def _line_with(op: str, step: dict, line: Line) -> tuple[Line, bool]:
-    """A terminal's line with a step on it, and whether the step runs it. After a key KOLONİ cannot
-    follow the line is not known till it is run."""
-    if op == "type":
-        text = step["text"]
-        return Line(line.text + text, line.known and "\t" not in text), bool({*"\n\r"} & {*text})
-    mods, key = base.combo(step["keys"])
-    if key == "enter" or ("ctrl" in mods and key in ("j", "m", "o")):  # (Enter by other names)
-        return line, True
-    if key == "backspace" and not mods and line.known:
-        return Line(line.text[: max(0, len(line.text) - step["times"])]), False
-    written = " " if key == "space" else "+" if key == "plus" else key
-    if mods == ("shift",) and written.isalpha():
-        written = written.upper()
-    elif mods:
-        written = ""
-    if len(written) != 1:
-        return Line(line.text, known=False), False
-    return Line(line.text + written * step["times"], line.known), False
+def _line_with(step: dict, line: Line, one: base.Target) -> Line:
+    """A terminal's line with a step on it. An Enter in it is a line end in its text."""
+    if "text" in step:
+        text = step["text"].replace("\r\n", "\n").replace("\r", "\n")
+        did = "wrote" if step["element"] is None else "wrote into an element of the window"
+        did += f" {len(text)} characters" if one.password else f" {text!r}"
+    elif "keys" in step:
+        mods, key = base.combo(step["keys"])
+        # (ctrl+m, j, o: Enter by other names)
+        enter = key == "enter" or ("ctrl" in mods and key in ("j", "m", "o"))
+        text = {"space": " ", "plus": "+"}.get(key, key)
+        text = "\n" if enter else text if len(text) == 1 and not {*mods} - {"shift"} else ""
+        text, did = text * step["times"], f"pressed the keys {step['keys']}, {step['times']} times"
+    else:
+        text, did = "", f"pressed the {one.kind or 'point'} {one.name!r}"
+    return Line(line.text + text, [*line.did, did])
 
 
-def _once_run(line: Line, key: bool) -> Line:
-    """What stands on a terminal's line once Enter (`key`, or in what was written) ran it: what was
-    written after it; all of it where the shell waits for the line's rest."""
-    text = line.text.replace("\r\n", "\n").replace("\r", "\n") + "\n" * key
-    ran, _, rest = text.rpartition("\n")
-    return Line(text, line.known) if ran.endswith(("\\", "`", "^")) else Line(rest)
+def _once_run(line: Line) -> Line:
+    """What stands on a terminal's line after a step: what was written after its last Enter; all of
+    it where the shell waits for the line's rest."""
+    ran, enter, rest = line.text.rpartition("\n")
+    if not enter or ran.endswith(("\\", "`", "^")):
+        return line
+    return Line(rest, [f"wrote {rest!r}"] if rest else [])
 
 
 def _never_opened(text: str, runtime: Path) -> str:
@@ -291,6 +295,10 @@ def _never_opened(text: str, runtime: Path) -> str:
     shortcut: a name with no folder, a path written in pieces and one chosen with the mouse are not
     seen; docs/reference/known-limits.md says so."""
     path = text.strip().strip('"')
+    if path[:5].casefold() == "file:":  # ("file:///C:/x", "file:///home/x")
+        path = re.sub(r"^/+(?=[A-Za-z]:)", "", unquote(path[5:]))
+    path = os.path.expandvars(path)
+    path = os.path.expanduser(path) if path[:2] in ("~/", "~\\") else path
     if len(path) > 1000 or "\n" in path or not os.path.isabs(path):
         return ""
     try:
@@ -347,14 +355,15 @@ class ComputerMixin:
             step["expect"] = expect
         try:
             await self._shown_at_work(ctx, seen.program)
-            return seen, await self._asked_helper(op, **step)
-        except BaseException:  # (how much of it reached the line is not known)
+            said = await self._asked_helper(op, **step)
+        except BaseException:  # (how much of it reached the line is not known, nor whether it ran)
             if line is not None:
-                line.known = False
-            raise
-        finally:
-            if line is not None:
+                line = Line(line.text.replace("\n", " "), [*line.did, CUT])
                 self._desk.typed[seen.window] = line
+            raise
+        if line is not None:
+            self._desk.typed[seen.window] = _once_run(line)
+        return seen, said
 
     @staticmethod
     def _from_window(text: str) -> str:
@@ -394,7 +403,8 @@ class ComputerMixin:
 
     async def _windows_open(self: "AgentRunner", ctx: Ctx) -> str:
         """computer_windows: a list, in nobody's way - so it waits for no turn at the computer."""
-        self._desk.users.add(ctx.agent_id)
+        if ctx.agent_id not in self._desk.users:
+            self._desk.users.insert(0, ctx.agent_id)
         said = await self._asked_helper("windows")
         lines = [f"KOLONİ cannot do this here now: {one}" for one in said["missing"]]
         listed = []
@@ -447,7 +457,7 @@ class ComputerMixin:
         # (taken before the agent's place is: nobody comes between)
         if not desk.line or desk.line[-1] != ctx.agent_id:
             desk.line.append(ctx.agent_id)
-        desk.users.add(ctx.agent_id)
+        desk.users = [*(one for one in desk.users if one != ctx.agent_id), ctx.agent_id]
         desk.steps += 1
         if desk.idle is not None:
             desk.idle.cancel()
@@ -488,7 +498,7 @@ class ComputerMixin:
             return
         desk.line = [one for one in desk.line if one != agent_id]
         if not lives_on:
-            desk.users.discard(agent_id)
+            desk.users.remove(agent_id)
         helper = None
         if not desk.users:
             helper, desk.helper, desk.last = desk.helper, None, ""
@@ -517,7 +527,8 @@ class ComputerMixin:
         Stop of its box; the Orchestrator, or one with no Stop of its own, with its answer. Pressed
         twice, it is one Stop: it does not reach the agent the computer goes back to."""
         desk = self._desk
-        ctx = self._ctxs.get(desk.line[-1]) if desk.line else None
+        # (with nobody at a step now: the last that was, its work still under way)
+        ctx = self._ctxs.get((desk.line or desk.users or [""])[-1])
         again = time.monotonic() - desk.stopped < SAME_STOP
         if ctx is None or again:
             return
@@ -575,19 +586,19 @@ class ComputerMixin:
         does: tuple[str, dict],
         one: base.Target,
     ) -> Line | None:
-        """Whether the step goes on; raises where it does not. Gives what a terminal's line is after
-        it (`_typed_into`). A line written into a terminal is a command, whoever opened it; keys of
+        """Whether the step goes on; raises where it does not. Gives a terminal's line with it
+        (`_typed_into`). A line written into a terminal is a command, whoever opened it; keys of
         the system's own go to the judge, as no program's. Beyond that the program the chat works on
         is the agent's to use (`_built_here`). In any other each step that may not be one to take
         back (`base.weighs`) is put to Full auto's judge, told what it presses by name - and so is
         its first use in an answer, unless this chat opened it."""
         op, step = does
+        line = await self._typed_into(ctx, ws, call_id, does, one) if one.shell else None
         if _leaves(step):
             fact = context_fact("button", TO_SYSTEM, f"press the keys {step['keys']}")
             system = base.Target(program=SYSTEM, path=SYSTEM)
             await self._screen_judged(ctx, call_id, does, system, [fact])
-            return None
-        line = await self._typed_into(ctx, ws, call_id, does, one) if one.shell else None
+            return line
         if op == "type" and (
             why := await asyncio.to_thread(_never_opened, step["text"], self.settings.runtime_root)
         ):
@@ -651,32 +662,31 @@ class ComputerMixin:
         does: tuple[str, dict],
         one: base.Target,
     ) -> Line | None:
-        """What goes into a terminal, or the system's Run box: the line as it stands with it is held
-        to what run_command is (`_as_command`). A paste is refused: nobody sees what it runs. Enter
-        on a line KOLONİ did not see written whole goes to the judge, told so. Gives the line after
-        the step; None for a step that writes nothing there."""
+        """What goes into a terminal, or the system's Run box, is held to what run_command is. A
+        paste is refused: nobody sees what it runs. Text with its Enter in one step, on a line that
+        is empty (an agent's Enter ran the last, or computer_open just opened the window), is judged
+        as that command. Any other Enter goes to the judge as one on a line KOLONİ did not see
+        whole, told all that was done there since the last. Gives the line with the step; None for
+        a step that does nothing to it."""
         op, step = does
-        if op not in ("type", "keys", "press"):
-            return None
-        if _pastes(op, step):
+        if _pastes(op, step, one.kind):
             raise ToolError(NO_PASTE)
-        if op == "press":
+        if op not in ("type", "keys", "press") or op == "press" and base.is_line(op, step, one):
             return None
-        # (text into a field by its number takes the place of what it held)
-        anew = step.get("element") is not None and one.kind in ("text field", "combo box")
-        was = Line() if anew else self._desk.typed.get(one.window, Line())
-        line, runs = _line_with(op, step, was)
-        wrote = len(line.text) > len(was.text)
-        if wrote or runs:
-            await self._as_command(
-                ctx, ws, call_id, f"computer_{op}", line.text, judge=wrote and line.known
-            )
-        if runs and not (line.known and line.text.strip()):
+        new = Line(did=[] if self._opened_here(ctx, one) else [BEFORE])
+        was = self._desk.typed.get(one.window, new)
+        line = _line_with(step, was, one)
+        added = line.text[len(was.text) :]
+        whole = op == "type" and not was.did and step["element"] is None and "\t" not in added
+        whole = whole and "\n" in added and bool(added.strip())
+        if added:
+            await self._as_command(ctx, ws, call_id, f"computer_{op}", line.text, judge=whole)
+        if "\n" in added and not whole:
             facts = [context_fact("button", UNSEEN_LINE, names=[one.program])]
-            if line.text.strip():
-                facts.append(context_fact("button", PIECES, line.text))
+            done = _shown_cut("program", "line", "; ".join(line.did), facts)
+            facts.append(context_fact("button", PIECES, done))
             await self._screen_judged(ctx, call_id, does, one, facts)
-        return _once_run(line, op == "keys") if runs else line
+        return line
 
     async def _as_command(
         self: "AgentRunner",

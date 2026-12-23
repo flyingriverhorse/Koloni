@@ -246,6 +246,9 @@ BROWSERS = frozenset(
         *("librewolf", "waterfox", "iexplore"),
     )
 )
+# (what most of them are built on: a browser under another file's name is one too, and so is a
+# program made as a page, which has an address as well)
+BROWSER_WINDOWS = frozenset(("Chrome_WidgetWin_1", "MozillaWindowClass"))
 # Windows' own search and Start: what is typed there is opened by Enter.
 LAUNCHERS = frozenset(("searchhost", "searchapp", "startmenuexperiencehost"))
 # Windows' prompts for a password or an administrator's yes, and its lock screen.
@@ -708,7 +711,22 @@ class Reader:
             "kind": KINDS.get(item.CurrentControlType, "item"),
             "name": _short(item.CurrentName or "", 120),
             "password": bool(item.CurrentIsPassword),
+            "item": item,
         }
+
+    def runs_a_line(self, item: Any) -> bool:
+        """Whether a field of Explorer's is its address bar, whose line runs: none in a list (a
+        file's new name) and none of its search. One that cannot be told counts as it.
+        shortcut: read by the elements above it and their ids, not measured on each Windows."""
+        with contextlib.suppress(Exception):
+            walker = self.one.ControlViewWalker
+            for _ in range(12):
+                if not item or item.CurrentControlType in (50007, 50008, 50024):  # (list, tree)
+                    return not item
+                if "search" in f"{item.CurrentAutomationId} {item.CurrentClassName}".casefold():
+                    return False
+                item = walker.GetParentElement(item)
+        return True
 
     def address(self, window: int) -> str:
         """The address of the page a browser's window shows, "" where it could not be read.
@@ -872,10 +890,14 @@ class Windows:
             # Automation what has the keyboard if one is seen misused.
             shell=terminal or stem in LAUNCHERS or (stem == "explorer" and kind == "#32770"),
             system=stem in PROMPTS,
-            address=self.reader.address(window) if stem in BROWSERS else "",
+            address=self.reader.address(window)
+            if stem in BROWSERS or kind in BROWSER_WINDOWS
+            else "",
             # (a Windows Terminal that took KOLONİ's console over is not above it: it is known by
             # the title KOLONİ gives its console, `app.main.name_window`)
-            hosts_koloni=terminal and pid in self.above,
+            # (an editor whose terminal it was started in is; Explorer, which starts what is
+            # started from the desktop, is not)
+            hosts_koloni=pid in self.above and stem != "explorer",
         )
 
     def target(
@@ -893,11 +915,12 @@ class Windows:
             about = self.reader.at(window, *self._frame(window).point(x, y))
         else:
             about = self.reader.focused(window, _pid(window)[1])
+        item = about.pop("item", None)
         for key, value in about.items():
             setattr(one, key, value)
         # (a line in Explorer's address bar runs, as one in a Run box does)
         if one.program.casefold() == "explorer.exe" and one.kind in ("text field", "combo box"):
-            one.shell = True
+            one.shell = one.shell or self.reader.runs_a_line(item)
         return one
 
     def _item(self, window: int, element: int) -> Any:
@@ -1227,11 +1250,8 @@ class Windows:
                 self.hands.combination(codes("ctrl+home"))
                 self.hands.combination(codes("ctrl+shift+end"))
             moved = False
-            for count, one in enumerate(text.replace("\r\n", "\n")):
-                if moved:
-                    self._goes_on(window)
-                elif count % 16 == 0 or self.stop.is_set():
-                    self._still(window)
+            for one in text.replace("\r\n", "\n"):
+                self._goes_on(window) if moved else self._still(window)
                 if moved := one in "\n\r\t":
                     self.hands.combination([VK["tab" if one == "\t" else "enter"]])
                 else:
