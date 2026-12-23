@@ -713,7 +713,7 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
 - Password managers are known by their program's name, a fixed list, and a browser's page of saved passwords by its
   address. One not on the list is not refused.
 - KOLONİ's own terminal is known by the title KOLONİ gives it (Windows Terminal) or by its process. In an editor's
-  terminal KOLONİ is not known: do not let agents use the editor KOLONİ runs in.
+  terminal on Windows KOLONİ is not known: do not let agents use the editor KOLONİ runs in.
 - After Enter, Tab or a repeated key the window is looked at again after a short moment. A program slower than that is seen
   at the next key.
 - A program that runs as administrator is not used, nor is a locked screen.
@@ -730,8 +730,18 @@ On a Mac, beside these:
 - A program opened with `open` in a command is started by macOS, not by the command: it counts as yours, and the judge is
   asked. One opened with **Open a program** counts as the chat's, unless it was open already.
 - Two windows of one program that lie exactly over each other cannot always be told apart: neither is used then.
-- Of a program's menus the first level is listed, without the Apple menu; a terminal's are not listed at all.
+- Of a program's menus the first level is listed, without the Apple menu, and without Window, History and Bookmarks - these
+  known by their names in English and Turkish alone. A terminal's are not listed at all.
 - The page of saved passwords in Safari's and System Settings' windows is known by its title in English and Turkish alone.
+  In Chrome, Edge and the like it is known by its address, or its title in English: not proved for Chromium.
+- A service of macOS that runs chosen text ("Run as AppleScript", in the Services menu) is not known for a terminal. The
+  menu it is in is not listed, but keys the user gave it would start it: they go to the judge as any other keys.
+- Started inside tmux or over ssh, KOLONİ does not know the program it was started from. Its terminal is then known by the
+  title KOLONİ gives it, where tmux hands that on; the permission is said to be missing for the wrong program.
+- Where macOS does not say which window of a program has the keyboard, keys are refused while any window of that program is
+  one no agent uses.
+- If what shows the bar and the light ends by itself, Ctrl+Shift+F9 does nothing till the next step starts it again. The
+  chat's Stop works.
 - In a picture of the whole screen, what lies over a window no agent looks at is black too.
 - Without Accessibility, closing a window asks its whole program to quit; one with more windows, and any browser, is left.
 

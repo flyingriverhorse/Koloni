@@ -526,7 +526,8 @@ What is not framed:
   being built, each step that may not be one to take back goes to Full auto's judge
   ([how](../tools/computer.md#what-an-agent-may-do)). A program let through runs with your rights and your sign-ins.
   On a Mac nothing goes beyond the [two permissions](../tools/computer.md#mac) you give; KOLONİ looks for no way around
-  one that is missing. They belong to the program KOLONİ was started from: a command an agent runs has them too.
+  one that is missing. They belong to the program KOLONİ was started from: a command an agent runs has them too. No
+  agent uses a window of that program.
 
 ## Where protection ends
 
