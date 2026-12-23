@@ -9,6 +9,8 @@ import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from sqlalchemy import literal_column, select
+
 from app.agent import lead_questions
 from app.agent.ctx import Ctx
 from app.agent.push_words import USER_TELL
@@ -25,6 +27,7 @@ from app.db.models import (
     Agent,
     FileChange,
     Question,
+    Run,
     now,
 )
 from app.db.settings_models import app_settings
@@ -38,6 +41,9 @@ if TYPE_CHECKING:
     from app.agent import AgentRunner
 
 log = logging.getLogger("app.agent")
+
+# How long an answer given is waited for on record (`take_answer`).
+ANSWER_SECONDS = 5.0
 
 # Seen live: with its answer given at once, an agent asked the same question 20 times in 8
 # minutes for "a new answer". From the third time it is not asked: it is told the answer stands -
@@ -180,6 +186,7 @@ class QuestionsMixin:
                 session.commit()
                 payload = question_out(question)
             self.bus.emit(ctx.cid, ctx.run_id, "question.updated", payload)
+            self._back_at_screen(ctx.run_id)
 
         try:
             answer = await self._users_word(ctx, future, heard, tell=tell)
@@ -249,9 +256,10 @@ class QuestionsMixin:
         return RECORDED if offered and ctx.root is not None else RECORDED_IN_ANSWER
 
     def _back_at_screen(self: "AgentRunner", run_id: str) -> None:
-        """A word of the user's came into the answer (`word_came`): they are at the screen, so a
-        question of the Orchestrator's that went on unanswered (`WENT_ON_KEPT`) makes a card again
-        when it is asked again - not the away words of before."""
+        """A word of the user's came into the answer (`word_came`, or an answer to a question of
+        it): they are at the screen, so a question of the Orchestrator's that went on unanswered
+        (`WENT_ON_KEPT`) makes a card again when it is asked again - not the away words
+        of before."""
         asked = self._asked_again.get(run_id, {})
         for key in [k for k, (_n, said) in asked.items() if said.startswith(WENT_ON_KEPT)]:
             del asked[key]
@@ -263,6 +271,42 @@ class QuestionsMixin:
             return False
         future.set_result(answer)
         return True
+
+    async def take_answer(self: "AgentRunner", question_id: str, answer: str) -> bool:
+        """`answer_question`, and whether the answer is on record: the agent's task writes it
+        (`_ask_user`), and False where nothing waited or a Stop got there first - the agent never
+        saw it. (Handed over before anything is awaited.)"""
+        if not self.answer_question(question_id, answer):
+            return False
+        deadline = asyncio.get_running_loop().time() + ANSWER_SECONDS
+        while True:
+            await asyncio.sleep(0.01)
+            with self._factory() as session:
+                status = session.get_one(Question, question_id).status
+            if status != "pending" or asyncio.get_running_loop().time() > deadline:
+                # (Superseded: heard, and its card asked again at once.)
+                return status in ("answered", "superseded")
+
+    def question_here(self: "AgentRunner", cid: str, topic_id: str) -> str | None:
+        """The Orchestrator's own question that waits for the user in this chat and topic - the one
+        asked first, as the page's card opens on it; None for none. Never a sub-agent's, nor an old
+        chat's card of KOLONİ's (`leave`)."""
+        with self._factory() as session:
+            pending = session.scalars(
+                select(Question.id)
+                .join(Run, Run.id == Question.run_id)
+                .join(Agent, Agent.id == Question.agent_id)
+                .where(
+                    Run.conversation_id == cid,
+                    Run.topic_id == topic_id,
+                    Agent.depth == 0,
+                    Question.status == "pending",
+                    Question.leave.is_(False),
+                )
+                .order_by(Question.created_at, literal_column("questions.rowid"))
+            ).all()
+        waits = (one for one in pending if (wait := self._answers.get(one)) and not wait.done())
+        return next(waits, None)
 
     async def tell_at_work(
         self: "AgentRunner", agent_id: str, words: str, to_lead: bool = False

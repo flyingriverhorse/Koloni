@@ -97,9 +97,9 @@ interface Props {
 }
 
 /**
- * What the empty box says. While the Orchestrator's question is open in the open chat, on its Chat tab, that it is
- * answered on its card and a message sent now goes into the turn (0.1.11); closed, the chat's line says what it asks, and the
- * Talk and Notes tabs, over which the same box stands, do not show it.
+ * What the empty box says. While the Orchestrator's question is open in the open chat, on its Chat tab, that words sent
+ * now answer it, as its card does (the server's: `_as_answer`); closed, the chat's line says what it asks, and the Talk
+ * and Notes tabs, over which the same box stands, do not show it.
  */
 function placeholderOf(
   conv: ConvState | null,
@@ -108,8 +108,7 @@ function placeholderOf(
   tab: ChatTab,
   running: boolean,
 ): string {
-  if (!compact && tab === 'Chat' && conv && leadQuestion(conv))
-    return 'Answer the question above, or write to the Orchestrator…'
+  if (!compact && tab === 'Chat' && conv && leadQuestion(conv)) return 'Answer the question above…'
   if (running) return 'Write to the Orchestrator - it reads it while it answers…'
   return projectId
     ? 'Ask about this project or request a change…'
@@ -393,6 +392,8 @@ export function Composer({
             warn={unasked}
             dictate={voice}
             running={running}
+            // (Plain words answer the open question at once: nothing to put after the answer but a message with files.)
+            later={files.length > 0 || !(conv && leadQuestion(conv))}
             canSend={canSend}
             onSend={() => void send()}
             onLater={() => void send(false, false)}
@@ -761,6 +762,7 @@ function ComposerBar(p: {
   warn: boolean
   dictate: ReactNode
   running: boolean
+  later: boolean
   canSend: boolean
   onSend: () => void
   onLater: () => void
@@ -782,7 +784,7 @@ function ComposerBar(p: {
       <span className="composer-actions">
         <AutoRead />
         {p.dictate}
-        {p.running && (
+        {p.running && p.later && (
           <button
             type="button"
             className="btn composer-later"

@@ -27,7 +27,7 @@ const NO_DRAFT: Draft = { choice: null, own: '' }
 /**
  * The Orchestrator's question, just over the message box (0.1.5, as VS Code has it): who asks and in which turn, its
  * options numbered, your own answer as the last row, and Submit. Keys 1-9 pick an option, Enter sends; ‹ 1/2 › while it
- * asks two; ⌄ folds it to its head. There is no ✕: it is answered, or a message is queued behind it. Answered, the
+ * asks two; ⌄ folds it to its head. There is no ✕: it is answered, here or by plain words in the message box. Answered, the
  * focus goes back to the message box.
  */
 export function AskCard({ conv, open, tab, onAnswer }: Props) {

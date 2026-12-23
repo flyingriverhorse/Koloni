@@ -6,6 +6,9 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
 
+### Fixed
+- **Chat**: while the Orchestrator's own question waits, what you write in the message box answers it, as its card does: the question closes at once and the work goes on. Seen live: "finalWord please." went as a message, the question stayed open, and five minutes later KOLONİ wrote that you had not answered. A message with files or pasted text, `/candidates`, `/evolve` or one in another topic stays a message, and the question stays open; **After this answer** is not offered for plain words while it waits ([docs](use/talk-while-agents-work.md#a-question-waits-for-you)).
+
 ## [0.2.1] - 2026-12-23
 
 ### Added

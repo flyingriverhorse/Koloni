@@ -691,10 +691,12 @@ def test_a_question_s_own_words_never_stand_as_the_users_line(
     ], numbered
 
 
+@pytest.mark.parametrize("where", ["the card", "the message box"])
 def test_the_users_answer_on_the_page_lets_the_push_to_main_it_names_go(
     judging,  # noqa: F811
     wait_run,
     pushed,  # noqa: F811
+    where,
 ):
     # (the live scenario end to end: the Orchestrator's own ask_user, answered from the app's own
     # page, is shown to the push question as the user's line - the judge's yes on it lets it go)
@@ -715,11 +717,15 @@ def test_the_users_answer_on_the_page_lets_the_push_to_main_it_names_go(
         return [one for one in snap["questions"] if one["status"] == "pending"]
 
     until(pending, 20)
-    answer_question(client, cid, CHOSEN)
+    if where == "the card":
+        answer_question(client, cid, CHOSEN)
+    else:  # (plain words sent while it waits answer it: read as the card's, once)
+        assert _sent(client, cid, CHOSEN, []) == run_id
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "exited" and ran["judged"]["quote"] == CHOSEN, ran
     (asked,) = [one[0]["content"] for one in judge.calls]
     assert f"[may ask] [being answered]{push_ask.ANSWER_MARK} {CHOSEN}\n" in asked, asked
+    assert asked.count(CHOSEN) == 1, asked
     assert f"{push_ask.ASKED_MARK} Where should I commit and push the tested change?" in asked
 
 

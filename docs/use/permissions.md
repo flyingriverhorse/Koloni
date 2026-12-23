@@ -931,7 +931,8 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   your word to an agent at work (`[can only take back]`); your saved preferences and the project's
   rules apart, with the rule that a plain "push it" does not undo them. **Your answer to a question
   the Orchestrator asked you counts as your word**, as it does in a Claude Code session: where you
-  answered the Orchestrator's own question card on the page - clicked an option or typed - the
+  answered the Orchestrator's own question card on the page - clicked an option or typed, on the card or as
+  plain words in the message box - the
   question is shown in its place in time, marked as the Orchestrator's (`[the Orchestrator's
   question - never an ask]`), and what you chose or typed under it as your own line
   (`[may ask] [being answered] [their answer to the question above]` - "Commit on `main` and push to

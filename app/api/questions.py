@@ -3,8 +3,6 @@ row's: the Orchestrator no longer answers for the user) and Change and redo. An 
 user's word: it is taken only from the app's own page, not from a command an agent runs against the
 app's address."""
 
-import asyncio
-
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
@@ -19,8 +17,6 @@ from app.shapes.serialize import question_out
 # An answer is the user's word: it is taken only from the app's own page, not from a command an
 # agent runs against the app's address.
 router = APIRouter(prefix="/api", tags=["questions"], dependencies=[Depends(require_own_origin)])
-
-DECISION_TIMEOUT = 5.0
 
 
 @router.post("/questions/{question_id}/answer", response_model=QuestionOut)
@@ -40,21 +36,11 @@ async def answer(
     if body.shown_level and run is not None:
         refuse_above_shown(session.get_one(Conversation, run.conversation_id), body.shown_level)
     # (Its record says first: one no longer current - its turn over, asked again - takes none.)
-    if question.status != "pending" or not request.app.state.runner.answer_question(
+    if question.status != "pending" or not await request.app.state.runner.take_answer(
         question_id, text
     ):
         raise HTTPException(409, "this question is no longer waiting for an answer")
-    # The agent task records the answer; reply once it has.
-    deadline = asyncio.get_running_loop().time() + DECISION_TIMEOUT
-    while True:
-        await asyncio.sleep(0.01)
-        session.refresh(question)
-        if question.status != "pending" or asyncio.get_running_loop().time() > deadline:
-            break
-    # (Superseded: heard, and its card asked again at once.)
-    if question.status not in ("answered", "superseded"):
-        # Stop got there first: the agent never saw the answer.
-        raise HTTPException(409, "this question is no longer waiting for an answer")
+    session.refresh(question)
     return question_out(question)
 
 

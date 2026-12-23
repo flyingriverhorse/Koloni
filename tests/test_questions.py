@@ -87,8 +87,11 @@ def test_an_agent_that_asks_is_waiting_and_a_message_sent_meanwhile_runs_after(
     cid, run_id = begin(client, project_dir)
     snap = wait_status(client, cid, "waiting_approval")
     assert snap["agents"][0]["status"] == "waiting"
+    # (New topic: its own turn. Plain words answer the question: test_question_typed_answer.py.)
     later = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "and then"}, headers=OWN
+        f"/api/conversations/{cid}/messages",
+        json={"content": "and then", "new_topic": True},
+        headers=OWN,
     ).json()["run"]
     assert later["status"] == "queued"
     answer(client, snap["questions"][0]["id"], "fine")

@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
+import type { Attachment } from '../api/types'
 import { resetStoreForTests, useApp } from '../state/store'
-import { convState, run } from '../test-fixtures'
+import { agent, convState, question, run } from '../test-fixtures'
 import { Composer } from './Composer'
 
 afterEach(() => {
@@ -40,6 +41,29 @@ test('while a turn runs, Send now is Enter’s and goes into the turn; After thi
   expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'After this answer' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull()
+})
+
+test('while the Orchestrator’s question is open, words answer it: no After this answer - but for a message with files', () => {
+  const asks = {
+    runs: [run('r', 'waiting_approval')],
+    agents: [agent('r', 'waiting')],
+    questions: [question('q', 'r')],
+  }
+  useApp.setState({ conv: convState(asks) })
+  render(<Composer {...props} scope="c" />)
+  expect(screen.getByRole('button', { name: 'Send now' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'After this answer' })).toBeNull()
+  act(() =>
+    useApp.setState({
+      conv: convState({
+        ...asks,
+        attachments: [
+          { id: 'f', message_id: null, frame_of: null, name: 'a.txt', given_to: [], shown_to: {} } as Attachment,
+        ],
+      }),
+    }),
+  )
+  expect(screen.getByRole('button', { name: 'After this answer' })).toBeInTheDocument()
 })
 
 test('a word sent now that the turn does not take waits in the queue, and the box says why under it', async () => {

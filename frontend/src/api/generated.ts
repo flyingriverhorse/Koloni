@@ -1069,7 +1069,8 @@ export interface paths {
          *     above the level the box showed (`shown_level`), or where KOLONİ is over its monthly budget
          *     or the Lead's provider over its limit, unless `over_budget` is set (which needs the app's
          *     own page). With `now` (the app's own page only) it goes into the turn at work where one
-         *     takes it.
+         *     takes it. While the Orchestrator's own question waits in that topic, plain words answer it -
+         *     with `now` or without (`_as_answer`: no message of its own, `message` is null).
          */
         post: operations["post_message_api_conversations__conversation_id__messages_post"];
         delete?: never;
@@ -8808,11 +8809,12 @@ export interface components {
         };
         /**
          * PostMessageOut
-         * @description What posting a message gives back: the stored `message` and the `run` it started or joined,
-         *     and `queued_why`, the reason a message sent now was queued instead (None if it was not).
+         * @description What posting a message gives back: the stored `message` and the `run` it started or joined -
+         *     `message` None where the words answered the Orchestrator's question of that run -, and
+         *     `queued_why`, the reason a message sent now was queued instead (None if it was not).
          */
         PostMessageOut: {
-            message: components["schemas"]["MessageOut"];
+            message: components["schemas"]["MessageOut"] | null;
             /** Queued Why */
             queued_why?: string | null;
             run: components["schemas"]["RunOut"];
