@@ -810,6 +810,92 @@ def test_a_click_in_a_terminal_counts_only_where_its_line_is_not_empty():
     assert asyncio.run(after(("keys", "tab"), enter)) == ["not seen whole"]
 
 
+EDITS = ("ctrl+a", "ctrl+f", "ctrl+c", "ctrl+z", "ctrl+y", "ctrl+shift+z")
+
+
+@pytest.mark.parametrize(
+    ("more", "keys", "free"),
+    [
+        ({}, EDITS, True),
+        ({}, [one.replace("ctrl", "cmd") for one in EDITS], True),
+        ({"kind": "button", "name": "Send"}, EDITS, True),  # (none of them presses it)
+        ({}, ("ctrl+s", "ctrl+v", "ctrl+x", "ctrl+w", "delete", "f5", "enter", "a"), False),
+        ({}, ("ctrl+shift+a", "ctrl+shift+y", "ctrl+alt+z", "ctrl+cmd+f", "alt+c", "ctrl"), False),
+        ({"shell": True}, EDITS, False),
+        ({"browser": True}, ("ctrl+a", "ctrl+f", "ctrl+z", "ctrl+y"), True),
+        ({"browser": True}, ("ctrl+c",), False),
+        ({"program": "Explorer.EXE"}, ("ctrl+a", "ctrl+f", "ctrl+c"), True),
+        ({"program": "Explorer.EXE"}, ("ctrl+z", "ctrl+y", "ctrl+shift+z"), False),
+        ({"kind": "list item", "name": "a mail"}, ("ctrl+z", "ctrl+y"), False),
+    ],
+)
+def test_keys_that_only_edit_are_not_weighed(more, keys, free):
+    one = base.Target(**{"program": "paint.exe", "browser": False, **more})
+    for key in keys:
+        assert (base.weighs("keys", {"keys": key}, one) is None) is free, key
+
+
+@pytest.mark.parametrize(
+    ("more", "kinds", "free"),
+    [
+        ({}, base.SURFACES, True),
+        ({}, [one for one in base.KINDS if one not in base.SURFACES], False),
+        ({"browser": True}, base.SURFACES, False),
+        ({"shell": True}, base.SURFACES, False),
+        ({"program": "explorer.exe"}, base.SURFACES, False),
+    ],
+)
+def test_a_drag_on_a_surface_of_a_program_the_chat_opened_is_not_weighed(more, kinds, free):
+    drag = {"button": "left", "to": [5, 5]}
+    for kind in kinds:
+        one = base.Target(**{"program": "paint.exe", "browser": False, "kind": kind, **more})
+        assert (base.weighs("press", drag, one, opened=True) is None) is free, kind
+        assert base.weighs("press", drag, one) is not None, kind  # (the user's own program)
+
+
+def test_a_radio_button_of_a_program_the_chat_opened_is_not_weighed():
+    one = {"program": "paint.exe", "kind": "radio button", "name": "Red"}
+    left, own = {"button": "left"}, base.Target(**one, browser=False)
+    assert base.weighs("press", left, own, opened=True) is None
+    assert base.weighs("press", left, own) and base.weighs("press", left, base.Target(**one), True)
+    for more in ({"button": "right"}, {"double": True}, {"to": [5, 5]}):
+        assert base.weighs("press", {**left, **more}, own, opened=True), more
+    for kind in ("button", "check box", "menu item", "link", ""):
+        named = base.Target(**{**one, "kind": kind}, browser=False)
+        assert base.weighs("press", left, named, opened=True), kind
+
+
+def test_a_drawing_in_a_program_the_chat_opened_asks_nobody_and_one_in_the_users_asks():
+    from types import SimpleNamespace
+
+    class Runner(ComputerMixin):
+        def __init__(self, opened: bool):
+            self._desk, self.opened, self.asked = Desk(), opened, 0
+
+        def _opened_here(self, *_):
+            return self.opened
+
+        def _built_here(self, *_):
+            return False
+
+        async def _screen_judged(self, *_):
+            self.asked += 1
+
+    async def asked(opened: bool) -> int:
+        runner, ctx = Runner(opened), SimpleNamespace(run_id="r")
+        one = base.Target(program="paint.exe", path="p", kind="image", browser=False)
+        for op, args in (
+            ("keys", {"keys": "ctrl+a", "times": 1}),
+            ("press", {"button": "left", "to": [5, 5]}),
+            ("keys", {"keys": "ctrl+z", "times": 1}),
+        ):
+            await runner._let(ctx, None, "c", (op, args), one)  # type: ignore[arg-type, misc]
+        return runner.asked
+
+    assert asyncio.run(asked(True)) == 0
+    assert asyncio.run(asked(False)) == 2  # (its first use, and the drag)
+
+
 def test_a_secret_place_is_known_by_every_spelling_of_its_path(tmp_path, monkeypatch):
     home = tmp_path / "home"
     (home / ".ssh").mkdir(parents=True)

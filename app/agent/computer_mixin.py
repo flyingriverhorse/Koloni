@@ -648,9 +648,10 @@ class ComputerMixin:
             raise ToolError(NOT_THERE.format(why=why))
         if self._built_here(ctx, one):
             return line
-        weighed = base.weighs(op, step, one)
+        opened_here = self._opened_here(ctx, one)
+        weighed = base.weighs(op, step, one, opened_here)
         allowed = self._desk.allowed.setdefault(ctx.run_id, set())
-        known = one.path in allowed or self._opened_here(ctx, one)
+        known = one.path in allowed or opened_here
         if known and weighed is None:
             return line
         facts: list[Shown] = []

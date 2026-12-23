@@ -163,6 +163,44 @@ def test_what_is_typed_and_pressed_again_stops_where_the_window_is_refused(monke
     assert did == []
 
 
+def test_a_button_goes_down_and_up_in_one_call_with_the_move_to_its_point(monkeypatch):
+    """The user's own hand cannot come between. Nothing is pressed: what is sent is written down."""
+    monkeypatch.setattr(windows.user32, "SetProcessDpiAwarenessContext", lambda _how: True)
+    screens = {76: 0, 77: 0, 78: 1000, 79: 1000}
+    monkeypatch.setattr(windows.user32, "GetSystemMetrics", screens.__getitem__)
+    machine = windows.Windows(lambda _event: None)
+    monkeypatch.setattr(machine, "_borrowed", lambda _window: contextlib.nullcontext())
+    monkeypatch.setattr(machine, "_reach", lambda *_: None)
+    frame = windows.Frame(0, 0, 1000, 1000, 1.0, 1.0)
+    monkeypatch.setattr(machine, "_frame", lambda _window: frame)
+    sent: list[list] = []  # (each call: the points moved to, and the buttons' flags)
+
+    def send(*inputs) -> None:
+        sent.append(
+            [
+                (one.mi.dx * 1000 // 65536, one.mi.dy * 1000 // 65536)
+                if one.mi.dwFlags == 0xC001
+                else one.mi.dwFlags
+                for one in inputs
+            ]
+        )
+
+    monkeypatch.setattr(machine.hands, "send", send)
+    down, up = windows.BUTTONS["left"]
+    at, end = frame.point(10, 20), frame.point(300, 400)
+    machine.press(7, None, 10, 20, "left", True, None)
+    assert sent == [[at], [at, down], [at, up], [at, down], [at, up]]
+    sent.clear()
+    machine._dragged(at, end)
+    assert sent[:2] == [[at], [at, down]] and sent[-2:] == [[end], [end, up]] and len(sent) == 23
+    # (stopped on its way, the button is let go where it is)
+    sent.clear()
+    monkeypatch.setattr(machine.hands, "move", lambda *_: machine.stop.set() if sent else None)
+    with pytest.raises(base.Stopped):
+        machine._dragged(at, end)
+    assert sent == [[at, down], [up]]
+
+
 def test_a_field_of_explorers_runs_a_line_only_where_it_is_the_address_bar():
     """On stand-ins for its elements: (kind, id), the innermost first."""
 
@@ -299,7 +337,7 @@ def test_a_window_nobody_sees_is_listed_and_drawn_by_itself(monkeypatch):
             with pytest.raises(base.ComputerError):
                 machine.target(window + 1)
             assert machine.target(window, x=5, y=5).window == window
-            assert not machine.target(window).hosts_koloni
+            assert not machine.target(window).hosts_koloni and not machine.target(window).browser
             machine.above = {os.getpid()}  # (an editor KOLONİ was started in is no terminal)
             assert machine.target(window).hosts_koloni
             machine.window(window, "move", {"left": 60, "top": 60})

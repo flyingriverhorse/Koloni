@@ -510,12 +510,16 @@ class Hands:
             time.sleep(PACE)
 
     def move(self, x: int, y: int) -> None:
-        """As a hand moves it. (Put there by SetCursorPos, with an empty move after it, Windows 11's
-        Paint drew nothing of a drag, 0 of 3; so 3 of 3.)"""
+        self.send(self.moved(x, y))
+
+    def moved(self, x: int, y: int) -> Input:
+        """The mouse moved as a hand moves it. (Put there by SetCursorPos, with an empty move after
+        it, Windows 11's Paint drew nothing of a drag, 0 of 3; so 3 of 3.) Sent in one call with a
+        button, the user's own hand on the mouse does not come between the two."""
         left, top, width, height = _screen()
         moved = self.mouse(0xC001)  # MOUSEEVENTF_MOVE | ABSOLUTE | VIRTUALDESK
         moved.mi.dx, moved.mi.dy = _absolute(x, left, width), _absolute(y, top, height)
-        self.send(moved)
+        return moved
 
     def idle(self) -> int:
         """How long the user has touched neither, in ms."""
@@ -662,6 +666,7 @@ KINDS = {
     50019: "tab",
     50020: "text",
     50024: "tree item",
+    50025: "custom",
     50026: "group",
     50029: "row",
     50030: "document",
@@ -894,6 +899,7 @@ class Windows:
         name = path.rsplit("\\", 1)[-1]
         stem, kind = name.casefold().removesuffix(".exe"), _class(window)
         terminal = stem in TERMINALS or kind == "ConsoleWindowClass"
+        browser = stem in BROWSERS or kind in BROWSER_WINDOWS
         return Target(
             window=window,
             title=_short(_title(window), 200),
@@ -906,9 +912,8 @@ class Windows:
             # Automation what has the keyboard if one is seen misused.
             shell=terminal or stem in LAUNCHERS or (stem == "explorer" and kind == "#32770"),
             system=stem in PROMPTS,
-            address=self.reader.address(window)
-            if stem in BROWSERS or kind in BROWSER_WINDOWS
-            else "",
+            browser=browser,
+            address=self.reader.address(window) if browser else "",
             # (a Windows Terminal that took KOLONİ's console over is not above it: it is known by
             # the title KOLONİ gives its console, `app.main.name_window`)
             # (an editor whose terminal it was started in is; Explorer, which starts what is
@@ -1224,8 +1229,9 @@ class Windows:
             self._nap(0.04)
             for _ in range(2 if double else 1):
                 self._reach(window, *at)
-                down, up = BUTTONS[button]
-                with self.hands.held([self.hands.mouse(down)], [self.hands.mouse(up)]):
+                there = self.hands.moved(*at)
+                down, up = (self.hands.mouse(one) for one in BUTTONS[button])
+                with self.hands.held([there, down], [there, up]):
                     time.sleep(0.025)
                 time.sleep(0.06)
             self._nap(0.12)
@@ -1235,13 +1241,15 @@ class Windows:
     def _dragged(self, at: tuple[int, int], end: tuple[int, int]) -> None:
         self.hands.move(*at)
         self._nap(0.06)
-        down, up = BUTTONS["left"]
-        with self.hands.held([self.hands.mouse(down)], [self.hands.mouse(up)]):
+        down, up = (self.hands.mouse(one) for one in BUTTONS["left"])
+        with self.hands.held([self.hands.moved(*at), down], [up]):
             for step in range(1, 21):
                 self._nap(0.012)
                 x, y = (a + (b - a) * step // 20 for a, b in zip(at, end, strict=True))
                 self.hands.move(x, y)
             self._nap(0.06)
+            # (only now: stopped before, it is let go where it is and not dropped at the end)
+            self.hands.down.insert(0, self.hands.moved(*end))
         self._nap(0.12)
 
     def type(self, window: int, element: int | None, text: str) -> str:
