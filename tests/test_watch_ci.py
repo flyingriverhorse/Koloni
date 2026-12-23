@@ -605,6 +605,7 @@ def test_gh_is_started_off_the_loop_and_a_stop_meanwhile_ends_it(monkeypatch, tm
             loop_goes_on.set()
         with pytest.raises(asyncio.CancelledError):
             await asked
+        assert asked.cancelling()  # (the Stop counts: what waits above it knows it for one)
 
     asyncio.run(stopped())
     ((process, _job),) = started
