@@ -763,14 +763,16 @@ def _drop_empty(session, empty: list[tuple[Path, Path, dict | None]], runtime_ro
         if record is None or os.path.lexists(tree):
             continue
         began = record["snapshot"] or record["start"][1]
-        for at in (began, *_merged_tips(session, record["branch"])):
+        for at in (began, *_merged_tips(session, project, record["branch"])):
             with contextlib.suppress(git.Refused, OSError):
                 git.drop_branch(project, tree, record["branch"], runtime_root / "no-hooks", at=at)
 
 
-def _merged_tips(session, branch: str) -> list[str]:
-    """The commits at which a branch was merged, by its cards - but for a merge that kept it (the
-    user's "Keep this branch after merging": its card says so) or sent it as a pull request."""
+def _merged_tips(session, project: Path, branch: str) -> list[str]:
+    """The commits at which a branch was merged, by its cards, where git still has the merge's
+    commit in the branch it went into: taken back since (a reset, an undo), the branch alone holds
+    the work. But for a merge that kept it (the user's "Keep this branch after merging": its card
+    says so) or sent it as a pull request."""
     from app.agent import BRANCH_KEPT_HERE, BRANCH_KEPT_TOLD  # (here: it imports this)
 
     kept = {said.format(branch=branch) for said in (BRANCH_KEPT_HERE, BRANCH_KEPT_TOLD)}
@@ -783,6 +785,7 @@ def _merged_tips(session, branch: str) -> list[str]:
         if (step := one.commit or {}).get("state") == "committed"
         and not kept.intersection(step.get("notes") or [])
         and isinstance(tip := one.branch.get("tip"), str)
+        and git.has_commit(project, one.branch.get("into"), step.get("sha"))
     ]
 
 

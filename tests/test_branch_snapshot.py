@@ -709,6 +709,9 @@ def test_a_copy_that_failed_while_it_was_made_leaves_no_branch(repo, tmp_path, m
         with pytest.raises(OSError):
             copies.make_branch(repo, tmp_path / "runtime", "one", "x")
     assert run(repo, "branch", "--list", "koloni/*") == ""
+    # (git's record of a folder that stays holds the name: the next one gets a free one)
+    copy = copies.make_branch(repo, tmp_path / "runtime", "two", "x")
+    assert copy.branch == ("koloni/x" if folder == "goes" else "koloni/x-2")
     copies.clear(tmp_path / "runtime")  # (the next start)
     assert [one for held in copies.folders(tmp_path / "runtime") for one in held.glob("*")] == []
 
@@ -720,10 +723,13 @@ def test_a_worktree_git_took_too_long_over_leaves_no_branch(repo, tmp_path, monk
         real(*args)
         raise git.Refused("git took too long")
 
-    monkeypatch.setattr(git, "_worktree_add", late)
-    with pytest.raises(git.Refused):
-        copies.make_branch(repo, tmp_path / "runtime", "one", "x")
+    with monkeypatch.context() as patched:
+        patched.setattr(git, "_worktree_add", late)
+        with pytest.raises(git.Refused):
+            copies.make_branch(repo, tmp_path / "runtime", "one", "x")
     assert run(repo, "branch", "--list", "koloni/*") == ""
+    copy = copies.make_branch(repo, tmp_path / "runtime", "two", "x")  # (git's record names it yet)
+    assert copy.branch == "koloni/x-2"
 
 
 # --- a kept branch copy after a restart (W-1 Task 5) ---------------------------------------------

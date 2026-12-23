@@ -986,6 +986,18 @@ def drop_branch(
         raise core.Refused(f"git branch failed: {core._text(out, said)[-core.TAIL :]}")
 
 
+def has_commit(project: Path, branch: str | None, sha: str | None) -> bool:
+    """Whether commit `sha` is in `branch`'s history; False too where git does not say."""
+    if not branch or not sha:
+        return False
+    try:
+        git, _folder = core.repository(project)
+        asked = ("merge-base", "--is-ancestor", sha, f"refs/heads/{branch}")
+        return core._in(project, git, *core.NO_GRAPH, *asked)[0] == 0
+    except (core.Refused, OSError):
+        return False
+
+
 # --- an agent puts a conflict together in the branch's worktree ------------------------------
 # The user's branch is merged INTO the koloni branch, in its worktree - the user's own tree and
 # branch are not touched - an agent resolves what clashed there, and the branch then merges as

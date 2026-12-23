@@ -604,6 +604,37 @@ def test_a_change_two_clis_saw_is_nobodys_last_on_its_file_and_hides_no_older_on
         assert handoff.last_on(s, "p", ["n.md"])["n.md"]["agent"] == "Coder"
 
 
+def test_a_change_two_clis_saw_is_not_said_to_be_the_work_of_the_one_that_reported_it(
+    factory, tmp_path
+):
+    """`apart` over the whole turn: the row not known whose is another agent's."""
+
+    def change(agent, path, origin):
+        return FileChange(
+            run_id="r",
+            agent_id=agent,
+            path=path,
+            kind="update",
+            after_content="x",
+            after_sha="x",
+            status="applied",
+            origin=origin,
+        )
+
+    with factory() as s:
+        s.add(Agent(id="o", run_id="r", role_name="Coder", tools=[]))
+        s.flush()
+        s.add_all([change("t", "a.py", "cli"), change("t", "b.py", "cli")])
+        s.add(change("o", "b.py", BESIDE))
+        s.commit()
+        assert ledger.did_parts(s, "t")["wrote"] == 'wrote 1 ("a.py")'
+        assert ledger.did_beside(s, "t") == ledger.DID_BESIDE.format(files='"b.py"')
+        assert ledger.did_beside(s, "o") == ledger.DID_BESIDE.format(files='"b.py"')
+        own, beside = sorted(handoff._files(s, str(tmp_path), s.get_one(Agent, "t")))
+        assert own.startswith('"a.py"') and "by whom is not known" not in own
+        assert beside.startswith('"b.py" (update, in the project: by whom is not known'), beside
+
+
 def test_a_masked_run_is_said_to_give_no_verdict(factory):
     with factory() as s:
         record(s, ("pytest -q || true", 0, ""))

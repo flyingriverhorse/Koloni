@@ -295,14 +295,15 @@ def _files(session: Session, root: str, agent: Agent) -> list[str]:
     ):
         if not in_trees(change.path):
             last[change.path] = change
+    unknown = ledger.not_known_whose(session, agent.run_id)
     lines = []
     # shortcut: a path's last change speaks for it - one rejected after an earlier one of the
     # agent's was applied reads "turned down" though the file holds the earlier change; say
     # both if a next agent is misled.
     for path, change in list(last.items())[:MAX_FILES]:
         how = [_KIND.get(change.kind, change.kind), _TOLD.get(change.status, NOT_TAKEN)]
-        if change.origin == BESIDE:
-            how[1] = "in the project while it worked in its own copy: by whom is not known"
+        if change.id in unknown:
+            how[1] = "in the project: by whom is not known"
         if change.status == "applied":
             how.append(_as_now(root, change))
         # (The path is the model's or the file system's: in quotes, as `memory.shown` has it.)
@@ -463,11 +464,11 @@ def earlier_on(
     ), [agent.id for agent in agents]
 
 
-# What a change's row is asked for here: never its texts, there for every change of the file.
+# What a change's row is asked for here (`apart`'s): never its texts, there for every change of the
+# file.
 _LIGHT = load_only(
     FileChange.run_id,
     FileChange.path,
-    FileChange.kind,
     FileChange.after_sha,
     FileChange.status,
     FileChange.created_at,
@@ -502,7 +503,12 @@ def on_file(session: Session, project_id: str, rel: str) -> list[dict] | None:
             Conversation.project_id == project_id,
             FileChange.path == rel,
         )
-        .options(_LIGHT)
+        .options(
+            _LIGHT,
+            load_only(FileChange.kind),
+            load_only(Agent.role_name, Agent.name),
+            load_only(Conversation.title),
+        )
         .order_by(FileChange.created_at.desc(), FileChange.id.desc())
     ).all()
     known = _known(row[0] for row in rows)
@@ -543,6 +549,8 @@ def last_on(session: Session, project_id: str, paths: list[str]) -> dict[str, di
         .where(
             Conversation.project_id == project_id,
             FileChange.path.in_(asked),
+            # (one not known whose says so of its twin whatever became of it)
+            (FileChange.origin == BESIDE) | FileChange.status.in_(("applied", "merged")),
         )
         .options(_LIGHT)
         .order_by(FileChange.created_at.desc(), FileChange.id.desc())
@@ -550,7 +558,7 @@ def last_on(session: Session, project_id: str, paths: list[str]) -> dict[str, di
     known = _known(row[0] for row in rows)
     found: dict[str, dict] = {}
     for one, name, role, cid in rows:  # (newest first: the first of a path is its last)
-        if one.id in known and one.status in ("applied", "merged"):  # (known: as in `on_file`)
+        if one.id in known:  # (as in `on_file`)
             by = {"agent": name or role, "at": one.created_at, "conversation_id": cid}
             found.setdefault(one.path, by)
     return found
