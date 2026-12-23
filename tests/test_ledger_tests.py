@@ -10,6 +10,7 @@ pytest`) - never a narrower one (a path, `-k`, `::`)."""
 from datetime import UTC, datetime
 
 import pytest
+from sqlalchemy import event
 
 from app.checked import ledger
 from app.db.models import (
@@ -602,6 +603,14 @@ def test_a_change_two_clis_saw_is_nobodys_last_on_its_file_and_hides_no_older_on
         s.commit()
         assert [one["agent_id"] for one in handoff.on_file(s, "p", "n.md")] == ["u"]
         assert handoff.last_on(s, "p", ["n.md"])["n.md"]["agent"] == "Coder"
+        s.add_all([change("r2", "u", "koloni", f"t{n}", 10 + n) for n in range(9)])
+        s.commit()
+        s.expunge_all()
+        read: list[object] = []
+        event.listen(s, "loaded_as_persistent", lambda _s, one: read.append(type(one)))
+        shown = handoff.on_file(s, "p", "n.md")
+        assert [one["at"].minute for one in shown] == [18, 17, 16]
+        assert read.count(FileChange) == handoff.MOST  # (of all there are, only those shown)
 
 
 def test_a_change_two_clis_saw_is_not_said_to_be_the_work_of_the_one_that_reported_it(
