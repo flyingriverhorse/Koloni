@@ -580,6 +580,8 @@ def elements(did):
     """The stand-in for UI Automation's elements; what is done to one goes to `did`."""
 
     class Element:
+        raises = False
+
         def __init__(self, kind, name, *parts, ways=(), chosen=False):
             self.CurrentControlType, self.CurrentName, self.CachedName = kind, name, name
             self.CurrentIsPassword, self.ways, self.chosen, self.up = False, ways, chosen, None
@@ -604,6 +606,8 @@ def elements(did):
             did.append(f"invoked {self.CurrentName}")
 
         def Select(self):  # noqa: N802
+            if self.raises:
+                raise OSError("the element is not enabled")
             did.append(f"chose {self.CurrentName}")
 
     return Element
@@ -638,7 +642,6 @@ def tree(machine, monkeypatch):
     monkeypatch.setattr(
         machine, "_target", lambda window: base.Target(window=window, path="p", browser=False)
     )
-    monkeypatch.setattr(machine, "_item", lambda _window, _element: seen.words)
     worker = Worker(machine, lambda _event: None)
 
     def shows(row):
@@ -646,13 +649,16 @@ def tree(machine, monkeypatch):
         seen.words = row
         while seen.words.parts:
             seen.words = seen.words.parts[0]
+        seen.row = row
 
     def press(by, **more):
         did.clear()
+        item = seen.row if by == "its own number" else seen.words
+        monkeypatch.setattr(machine, "_item", lambda _window, _element: item)
         at = (
-            {"element": 1, "x": None, "y": None}
-            if by == "number"
-            else {"element": None, "x": 5, "y": 5}
+            {"element": None, "x": 5, "y": 5}
+            if by == "point"
+            else {"element": 1, "x": None, "y": None}
         )
         step = {"button": "left", "double": False, "to": None, **more}
         aimed = {"window": OURS, **at}
@@ -722,11 +728,29 @@ def test_a_button_with_no_name_in_a_row_is_asked_about(tree, bin_):
     assert tree.press("point") == ("", "press a point with no name on it", "mouse")
 
 
-def test_a_row_by_its_own_number_is_never_invoked(tree):
-    tree.shows(tree.element(ROW, "setup.exe", ways=(10000,)))
-    assert tree.press("number")[2] == "mouse"
-    tree.shows(tree.element(TABLE_ROW, "setup.exe", ways=(10000,)))
-    assert tree.press("number") == ("setup.exe", 'press the row "setup.exe"', "mouse")
+@pytest.mark.parametrize("kind", [ROW, TABLE_ROW])
+def test_a_row_by_its_own_number_that_the_mouse_clicks_is_what_lies_at_its_middle(tree, kind):
+    by, select, invoke = "its own number", 10010, 10000
+    buy, plain = ("Buy", 'press the button "Buy"', "mouse"), ("Tea", None, "mouse")
+    row = tree.element(kind, "Tea", tree.element(GROUP, "", tree.element(BUTTON, "Buy")))
+    tree.shows(row)
+    assert tree.press(by) == buy
+    row.ways = (invoke,)  # (which may open a file)
+    assert tree.press(by) == buy
+    row.ways = (select,)
+    assert tree.press(by) == ("Tea", None, "chose Tea") and tree.press(by) == buy
+    tree.reader.last, row.chosen = None, True
+    assert tree.press(by) == buy
+    tree.shows(tree.element(kind, "Tea"))  # (nothing in it: the row)
+    assert tree.press(by) == plain
+
+
+@pytest.mark.parametrize("by", ["number", "point", "its own number"])
+def test_a_row_that_refuses_to_be_chosen_is_the_mouses_the_next_time(tree, by):
+    words_in(tree, ROW, ways=(10010,)).raises = True
+    with pytest.raises(base.ComputerError, match="could not be pressed"):
+        tree.press(by)
+    assert tree.press(by) == ("Delete", 'press the text "Delete"', "mouse")
 
 
 def test_a_row_is_chosen_by_a_click_and_a_chosen_one_is_left_to_the_mouse():

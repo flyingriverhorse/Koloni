@@ -273,6 +273,12 @@ class Reader:
             )
         return False
 
+    def clicked(self, item: Any) -> bool:
+        """Whether the press under way is the real mouse's, on a row that it does not choose."""
+        with contextlib.suppress(Exception):
+            return self.clicks and item.CurrentControlType in ROWS and not self.chooses(item)
+        return False
+
     def stands_for(self, item: Any) -> Any:
         """What a press of an element presses through its program: for words the button they are of,
         or the row where the press chooses it, but not what was pressed so last; else the
@@ -296,7 +302,7 @@ class Reader:
             (10005, uia.IUIAutomationExpandCollapsePattern, _opened_or_closed),
         ]
         if row:
-            ways = ways[2:]
+            ways = ways[2:3]
         # Windows gives what is pressed the keyboard, which brings a program behind to the front: a
         # button needs none. A row does, for the keys that come next, as a field written into.
         before, one.TransactionTimeout, one.AutoSetFocus = (

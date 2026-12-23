@@ -601,6 +601,13 @@ class Windows(base.Backend):
             if item is not about["item"]:
                 about = self.reader.about(item)
             one.chooses = self.reader.chooses(item)
+            if self.reader.clicked(item):  # (at its middle: a button there is what is clicked)
+                middle = self._middle(window, element)
+                self.reader.clicks = False  # (no row in it is chosen through the program)
+                there = self.reader.at(window, *middle)
+                self.reader.clicks = True
+                there.pop("whole", None)
+                about = there or about
         elif x is not None and y is not None:
             about = self.reader.at(window, *self._frame(window).point(x, y))
             one.chooses = about.pop("whole", False) and self.reader.chooses(about["item"])
@@ -1027,6 +1034,7 @@ class Windows(base.Backend):
                 item = self._whole(window, *point)
             else:
                 item = self.reader.stands_for(self._item(window, element or 0))
+                item = None if self.reader.clicked(item) else item
             if self.way == "front":
                 self._leads(window)
             front, worked = in_front(), _draws(window)
@@ -1034,8 +1042,11 @@ class Windows(base.Backend):
             try:
                 pressed = item is not None and self.reader.pressed(item)
             except ComputerError:
-                # (at a point the mouse may still do it, but for a row: nobody was asked)
-                if element is not None or self.reader.chooses(item):
+                # (at a point the mouse may still do it, but for a row: nobody was asked. The next
+                # press there is the mouse's, and asked about)
+                row = self.reader.chooses(item)
+                self.reader.last = item if row else self.reader.last
+                if row or element is not None:
                     raise
             if pressed:
                 self.reader.last = item

@@ -742,9 +742,9 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
 - A press on a row of a list or a table, by its number, its words or a point, chooses the row through its program and
   opens no file. No judge is asked about that: a mail chosen so may open, and is then marked read. Where the program
   does not offer it, the row is chosen already, or it was pressed so just before, the real mouse clicks there, and the
-  judge is asked about the words or the button under it (not about a click on a list's row itself). A part of a row that
-  a click would act on, but which the program does not say can be pressed, is taken for the row's own words the first
-  time.
+  judge is asked about the words or the button under it (not about a click on an empty part of the row). A part of a
+  row that a click would act on, but which the program does not say can be pressed, is taken for the row's own words the
+  first time.
 - A window's reading leaves out what no step can use: containers without a name, Windows' own layers, a title bar's
   buttons where the program names them twice, and words that the button or the row they stand in says already.
 - A program that is open already and answers **Open a program** with no new window is known at once if it is a Store app,
