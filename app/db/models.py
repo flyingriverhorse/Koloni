@@ -23,6 +23,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, object_session
 
+from app.db.note_marks import NoteMarks
+
 
 def new_id() -> str:
     """A new random id: 32 hex characters."""
@@ -230,8 +232,9 @@ class Run(Base):
     # The user's click started it, with no words of theirs (an approved plan's work, Change and
     # redo): it takes work in as a plain chat's turn (`_takes_in`) - never the user's word.
     users_click: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # An agent's report started it, no message; `woken_by`: that agent's turn (`app.agent.chain`);
-    # `outlived`: an agent of it worked on past its answer - what alone may wake one (`_wake`).
+    # An agent's report, or the end of GitHub's checks it watched (`CiWatch`), started it, no
+    # message; `woken_by`: that agent's - or watch's - turn (`app.agent.chain`);
+    # `outlived`: an agent of it worked on past its answer - that, or its watch, may wake one.
     woken: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     woken_by: Mapped[str | None] = mapped_column(String(32), default=None)
     outlived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
@@ -279,7 +282,7 @@ class Topic(Base):
     story_id: Mapped[str | None] = mapped_column(String(32), default=None, index=True)
 
 
-class Message(Base):
+class Message(NoteMarks, Base):
     """One message of a turn: the user's, an agent's or one of KOLONİ's own lines (`role`)."""
 
     __tablename__ = "messages"
@@ -325,13 +328,6 @@ class Message(Base):
     blocks: Mapped[dict | None] = mapped_column(JSON, default=None)
     status: Mapped[str] = mapped_column(String(12), default="complete")
     created_at: Mapped[datetime] = mapped_column(default=now)
-
-    @property
-    def question(self) -> dict | None:
-        """KOLONİ's note or line of a sub-agent's question to the Orchestrator - its part, the
-        question, its Talk row and how it ended (`lead_questions._mark`) -, for the page alone:
-        an agent's or KOLONİ's line's blocks are never sent to a model. None for every other."""
-        return (self.blocks or {}).get("question") if self.role in ("agent", "koloni") else None
 
 
 class Attachment(Base):

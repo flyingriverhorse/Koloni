@@ -1,0 +1,208 @@
+"""watch_ci: KOLONİ watches GitHub's checks in the background and wakes the Orchestrator when they
+end (0.2.2) - `CiWatchMixin`.
+
+The tool answers at once; a task a watch reads the checks (`ci_checks.watched`), its row
+(`CiWatch`) says where it stands, and a restart goes on with those still watching
+(`watch_ci_again`). Its end is a note of KOLONİ's left for the Orchestrator that asked, as an
+agent's report is: an answer at work reads it, else it wakes one (`LivingMixin._wake`, with its
+bounds). Nothing here writes or sends anything."""
+
+import asyncio
+import contextlib
+import logging
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from sqlalchemy import select
+
+from app import git
+from app.agent.ctx import Ctx
+from app.checked import ci_checks
+from app.db.models import Message, Project, now
+from app.db.turn_models import CiWatch
+from app.judge import injection
+from app.shapes.serialize import ci_watch_out, message_out
+from app.toolbox.tools import ToolError
+from app.toolbox.tools_at_work import WATCHING
+
+if TYPE_CHECKING:
+    from app.agent import AgentRunner
+
+log = logging.getLogger("app.agent")
+MOST_WATCHES = 5  # at once, a chat
+CI_NOT_HERE = (
+    "watch_ci is the Orchestrator's in an answer to the user's message, or one that woke for it, "
+    "where gh is installed and the project's origin is on GitHub"
+)
+TOO_MANY = "KOLONİ watches {n} already in this chat, the most at once: {what}"
+# Before the result, in the note the Orchestrator reads.
+ENDED = "KOLONİ, of your watch_ci: "
+OWN_FAULT = "KOLONİ could not go on watching (an error of its own)."
+
+
+class CiWatchMixin:
+    """`AgentRunner`'s part for the checks it watches."""
+
+    def _ci_watch_init(self: "AgentRunner") -> None:
+        """`_lead_tools_init`'s part."""
+        self._ci_watches: dict[str, asyncio.Task] = {}  # (a row's id -> the task that reads it)
+
+    def _watch_ci_offered(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether watch_ci is this agent's: the Orchestrator's git tool is (`_lead_offered`), in a
+        turn whose end a note may wake an answer after (`_users_chain`: not a To-do task's; not an
+        agy that only reads: `_lead_wakes`), in the project itself (not a copy: `IN_A_COPY`), where
+        gh is installed and the project's origin is on GitHub (`_git_start`) - the same all through
+        the turn."""
+        return (
+            not getattr(ctx.model, "reads", False)
+            and self._users_chain(ctx.run_id)
+            and self._works_in(ctx) is None
+            and bool(self._on_github.get(ctx.run_id))
+        )
+
+    async def _watch_ci(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
+        """The watch_ci tool: what is asked for looked up on GitHub (`ci_checks.target`: of the
+        model only an int, or a branch's name `name_why` passes, reaches gh) and watched from now
+        on, in place of an earlier watch of the same. Refused, with why, where it is not offered or
+        gh, GitHub, the pull request or the branch is not there."""
+        if not self._watch_ci_offered(ctx):
+            raise ToolError(CI_NOT_HERE)
+        number, branch = args.get("pull_request"), args.get("branch")
+        if number is not None and (type(number) is not int or not 0 < number < 10**9):
+            raise ToolError("pull_request: the pull request's number, as 12")
+        if branch is not None and (not isinstance(branch, str) or not branch):
+            raise ToolError("branch: a branch's name")
+        if number is not None and branch is not None:
+            raise ToolError("give pull_request or branch, not both")
+        try:
+            target = await ci_checks.target(Path(ctx.root or "."), number, branch)
+        except git.Refused as refused:
+            raise ToolError(str(refused)) from None
+        with self._factory() as session:
+            project = self._project(session, ctx.cid)
+            if project is None:  # (no folder: never offered)
+                raise ToolError(CI_NOT_HERE)
+            watched = session.scalars(
+                select(CiWatch).where(
+                    CiWatch.conversation_id == ctx.cid, CiWatch.status == "watching"
+                )
+            ).all()
+            same = [one.id for one in watched if _same(one, target)]
+            others = [one.what for one in watched if one.id not in same]
+            if len(others) >= MOST_WATCHES:
+                raise ToolError(TOO_MANY.format(n=len(others), what=", ".join(others)))
+            watch = CiWatch(
+                conversation_id=ctx.cid,
+                run_id=ctx.run_id,
+                agent_id=ctx.agent_id,
+                project_id=project.id,
+                repo=target.repo,
+                pull_request=target.number,
+                branch=target.branch,
+                commit=target.commit,
+            )
+            session.add(watch)
+            session.commit()
+            watch_id, what, payload = watch.id, watch.what, ci_watch_out(watch)
+            self._keep_start(session, ctx.run_id)  # (a push of the answer it wakes rests on it)
+        self.end_watches(CiWatch.id.in_(same), status="replaced")
+        self.bus.emit(ctx.cid, ctx.run_id, "ci_watch.updated", payload)
+        self._watch_on(watch_id)
+        return WATCHING.format(what=what, commit=target.commit[:12])
+
+    def watch_ci_again(self: "AgentRunner") -> None:
+        """At KOLONİ's start: every watch its last end cut off goes on."""
+        with self._factory() as session:
+            for one in session.scalars(select(CiWatch.id).where(CiWatch.status == "watching")):
+                self._watch_on(one)
+
+    def end_watches(self: "AgentRunner", *where, status: str = "stopped") -> int:
+        """The watches `where` picks (none given: every one) end now, with no note: the user's Stop
+        or Stop everything, or a later call in their place. How many."""
+        with self._factory() as session:
+            found = session.scalars(
+                select(CiWatch).where(CiWatch.status == "watching", *where)
+            ).all()
+            for one in found:
+                one.status, one.ended_at = status, now()
+            session.commit()
+            payloads = [ci_watch_out(one) for one in found]
+        for one in payloads:
+            if (task := self._ci_watches.get(one["id"])) is not None:
+                task.cancel()
+            self.bus.emit(one["conversation_id"], one["run_id"], "ci_watch.updated", one)
+        return len(payloads)
+
+    def _watch_on(self: "AgentRunner", watch_id: str) -> None:
+        """Read a watch's checks till they end, in a task of its own."""
+        task = asyncio.create_task(self._watching(watch_id), name=f"ci-{watch_id}")
+        self._ci_watches[watch_id] = task
+        task.add_done_callback(lambda _done: self._ci_watches.pop(watch_id, None))
+
+    async def _watching(self: "AgentRunner", watch_id: str) -> None:
+        """`_watch_on`'s task: the watch to its end, and what comes of it. Cancelled (Stop, KOLONİ
+        closing) it leaves no note."""
+        with self._factory() as session:
+            watch = session.get_one(CiWatch, watch_id)
+            root = Path(session.get_one(Project, watch.project_id).root_path)
+            target = ci_checks.Target(watch.repo, watch.pull_request, watch.branch, watch.commit)
+            spent = (now() - watch.created_at).total_seconds()
+        try:
+            found = await ci_checks.watched(
+                root, target, spent, lambda done, total: self._watch_seen(watch_id, done, total)
+            )
+        except Exception:
+            log.warning("ci watch %s failed", watch_id, exc_info=True)
+            found = ci_checks.FAILED, f"{ci_checks.FAILED} - {target.shown}. {OWN_FAULT}", ""
+        self._watch_over(watch_id, *found)
+
+    def _watch_seen(self: "AgentRunner", watch_id: str, done: int, total: int) -> None:
+        """How many checks had ended at a read, on the row and the page's line. One no longer there
+        (its chat deleted) is watched no more."""
+        with self._factory() as session:
+            watch = session.get(CiWatch, watch_id)
+            if watch is None or watch.status != "watching":
+                raise asyncio.CancelledError
+            if (watch.done, watch.total) == (done, total):
+                return
+            watch.done, watch.total = done, total
+            session.commit()
+            payload = ci_watch_out(watch)
+        self.bus.emit(payload["conversation_id"], payload["run_id"], "ci_watch.updated", payload)
+
+    def _watch_over(self: "AgentRunner", watch_id: str, said: str, text: str, raw: str) -> None:
+        """A watch ended by itself: its note left for the Orchestrator that asked - KOLONİ's, never
+        the user's word, GitHub's words in it fenced (`ci_checks.answer`) -, the user warned where
+        those read like orders, and an answer woken for it where none is at work (`_wake`)."""
+        with self._factory() as session:
+            watch = session.get(CiWatch, watch_id)
+            if watch is None or watch.status != "watching":
+                return
+            watch.status, watch.ended_at = said.removeprefix("CI: "), now()
+            note = Message(
+                conversation_id=watch.conversation_id,
+                run_id=watch.run_id,
+                agent_id=watch.agent_id,
+                role="agent",
+                content=ENDED + text,
+                blocks={"ci_watch": watch.what},
+            )
+            session.add(note)
+            session.commit()
+            cid, run_id, agent_id = watch.conversation_id, watch.run_id, watch.agent_id
+            payload, message = ci_watch_out(watch), message_out(note)
+        self.bus.emit(cid, run_id, "ci_watch.updated", payload)
+        self.bus.emit(cid, run_id, "message.created", message)
+        if rules := injection.scan(raw, "web"):
+            with contextlib.suppress(Exception):  # (a warning not written stops nothing)
+                where = "GitHub's checks"
+                injection.warn(self._factory, self.bus, cid, run_id, agent_id, rules, "web", where)
+        self._wake(cid, run_id)
+
+
+def _same(watch: CiWatch, target: ci_checks.Target) -> bool:
+    """Whether a later call's `target` is what `watch` watches: the same pull request - or, where
+    one of them has none (it was opened between the two), the same branch."""
+    if watch.pull_request is not None and target.number is not None:
+        return watch.pull_request == target.number
+    return watch.branch == target.branch
