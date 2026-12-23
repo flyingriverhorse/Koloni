@@ -160,11 +160,14 @@ function RunNotice({ notice, onSetup }: { notice: Notice; onSetup?: Props['onSet
 }
 
 /**
- * The CLI whose Setup says what to do about a failure: one not signed in (on a model server of your own it signs in to nothing).
- * shortcut: a CLI that is not installed has no class of failure on record (`tiers_mixin._why`: an OwnStop keeps none); offer it there too once it has.
+ * The CLI whose Setup says what to do about a failure: one not installed, or not signed in (on a model server of your own
+ * it signs in to nothing).
  */
 const setupOf = (failed: Pick<Agent, 'failure'>, provider?: Provider) =>
-  failed.failure === 'signed_out' && provider && isCli(provider.kind) && !provider.base_url && !provider.off_why
+  (failed.failure === 'not_installed' || (failed.failure === 'signed_out' && !provider?.base_url)) &&
+  provider &&
+  isCli(provider.kind) &&
+  !provider.off_why
     ? provider.id
     : undefined
 

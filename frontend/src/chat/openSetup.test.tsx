@@ -5,7 +5,7 @@ import type { Agent, Provider } from '../api/types'
 import { agent, convState, run, userMessage } from '../test-fixtures'
 import { MessageList } from './MessageList'
 
-test('an answer that failed as its CLI is not signed in opens that CLI’s Setup; another failure, or a key refused, does not', async () => {
+test('an answer that failed as its CLI is not signed in, or not installed, opens that CLI’s Setup; another failure, or a key refused, does not', async () => {
   const onSetup = vi.fn()
   const failed = (failure: Agent['failure'], over: Partial<Provider>) =>
     render(
@@ -25,6 +25,14 @@ test('an answer that failed as its CLI is not signed in opens that CLI’s Setup
   failed('signed_out', {})
   await userEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Open Setup' }))
   expect(onSetup).toHaveBeenCalledExactlyOnceWith('p7')
+  // One not installed opens it too, also on a model server of the user's own: the command is needed there as well.
+  for (const over of [{}, { base_url: 'http://127.0.0.1:8080/v1' }]) {
+    cleanup()
+    failed('not_installed', over)
+    expect(screen.getByText('Install it, or pick another model.')).toBeInTheDocument()
+    await userEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Open Setup' }))
+  }
+  expect(onSetup).toHaveBeenCalledTimes(3)
   for (const [failure, over] of [
     ['other', {}],
     ['signed_out', { kind: 'anthropic' }],

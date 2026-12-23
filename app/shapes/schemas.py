@@ -1260,7 +1260,13 @@ class MergeOut(Out):
 
 
 Failure = Literal[
-    "rate_limited", "credits_exhausted", "signed_out", "cli_crashed", "empty_output", "other"
+    "rate_limited",
+    "credits_exhausted",
+    "signed_out",
+    "not_installed",
+    "cli_crashed",
+    "empty_output",
+    "other",
 ]
 
 

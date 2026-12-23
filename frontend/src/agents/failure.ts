@@ -14,6 +14,7 @@ export function failureText(agent: Pick<Agent, 'failure' | 'failure_resets_at' |
     rate_limited: `limit reached${resets}`,
     credits_exhausted: 'out of credits',
     signed_out: 'not signed in, or its key was refused',
+    not_installed: 'not installed on this machine',
     cli_crashed: 'the CLI stopped without finishing',
     empty_output: 'it ended without an answer',
     other: null,
@@ -58,6 +59,8 @@ export function nextStep(
       return 'Add credits to that account, or pick another model.'
     case 'signed_out':
       return 'Sign in to it again, or pick another model.'
+    case 'not_installed':
+      return 'Install it, or pick another model.'
     case 'cli_crashed':
     case 'empty_output':
       return 'Send the message again.'

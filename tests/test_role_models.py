@@ -6,7 +6,7 @@ import pytest
 
 from app.agent import AgentRunner
 from app.db.models import Role
-from app.llm.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable, NotInstalled
 from app.teams.team import would_run
 from tests.kept_helpers import patch_role, spawn
 from tests.test_chat_flow import text
@@ -259,15 +259,23 @@ def test_a_list_entry_that_is_on_the_ladder_too_is_not_moved_onto_itself(
     assert reviewer["paid"] == "Fast is paid per token, Local is not"  # (0.2.1, no card)
 
 
+@pytest.mark.parametrize(
+    "failed",
+    [
+        ModelUnavailable("model server returned 503: busy"),
+        NotInstalled("the codex command was not found; install Codex and sign in"),
+    ],
+)
 def test_after_the_list_a_failed_sub_agent_moves_onto_the_roles_own_model(
     team,
     wait_run,
     project_dir,  # noqa: F811
+    failed,
 ):
     client, _default, _fast = team(
         [
             step(spawn("Reviewer")),
-            ModelUnavailable("model server returned 503: busy"),
+            failed,
             text("done"),
         ],
         [text("looked")],
@@ -288,7 +296,7 @@ def test_after_the_list_a_failed_sub_agent_moves_onto_the_roles_own_model(
     assert (reviewer["provider_name"], reviewer["status"], reviewer["chosen_why"]) == (
         "Fast",
         "completed",
-        "Reviewer moved from Local to Fast, the role's own model: model server returned 503: busy.",
+        f"Reviewer moved from Local to Fast, the role's own model: {failed}.",
     )
 
 

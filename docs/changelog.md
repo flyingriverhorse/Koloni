@@ -4,6 +4,9 @@
 
 All notable changes to KOLONİ are listed here, newest first. English only.
 
+### Changed
+- **Models**: where an answer fails because its CLI is not installed, the error says so with a next step, and **Open Setup** opens that CLI's Setup box, as for one not signed in. A sub-agent whose CLI is not installed goes on with the next model of its role's list or tier, as after any failure of a provider ([docs](models/setup-cli.md#the-setup-box)).
+
 ### Fixed
 - **Agents**: where a file of an agent's work could not be opened and stayed out as the rest went into the project, the Orchestrator is told, as the last words of `take_in`'s answer, to name it to you. Seen live: Codex's cheap model left it out of its answer, though the card said it.
 - **Git**: where a lock file git left behind (`index.lock`, after a git that was cut off) stops a commit, what KOLONİ says begins with it: which file it is, and that you can delete it if no git is running there. KOLONİ never deletes it ([docs](troubleshooting.md#taking-work-in)).

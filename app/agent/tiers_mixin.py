@@ -20,7 +20,7 @@ from app.db.models import Agent, Conversation, Project, Provider, Run
 from app.db.settings_models import app_settings
 from app.llm.copilot_offers import LISTED_REFUSED, offered
 from app.llm.limits import has_room
-from app.llm.model_client import ModelClient, ModelUnavailable, OwnStop
+from app.llm.model_client import ModelClient, ModelUnavailable, NotInstalled, OwnStop
 from app.llm.providers import (
     TIERS,
     NotListed,
@@ -319,10 +319,11 @@ class TiersMixin:
         """What a model's failure says, with its class kept for the agent's record: only from what
         the provider's side said. (A stop that is KOLONİ's own - a rule of its own, a setting of the
         user's, a CLI that cannot be started as this machine is set up - is not the provider's
-        failure: no class, and so no advice.) A model the CLI refused as not on the account is
-        switched off (`_refused`), and the agent may move to its tier's next (`_moved_on`), as on
-        any failure of the provider."""
-        if self._refused(ctx, exc) or not isinstance(exc, OwnStop):
+        failure: no class, and so no advice; one not installed (`NotInstalled`) has its own.) A
+        model the CLI refused as not on the account is switched off (`_refused`), and the agent may
+        move to its tier's next (`_moved_on`), as on any failure of the provider."""
+        own = isinstance(exc, OwnStop) and not isinstance(exc, NotInstalled)
+        if self._refused(ctx, exc) or not own:
             with self._factory() as session:
                 provider = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
                 self._failed[ctx.agent_id] = (str(exc), *self.providers.limits.why(provider, exc))

@@ -28,6 +28,7 @@ from app.executors.winjob import Job
 from app.llm.model_client import (
     ModelInfo,
     ModelUnavailable,
+    NotInstalled,
     OpenAICompatClient,
     OwnStop,
     StepResult,
@@ -667,7 +668,7 @@ class CliStepClient:
         wanted = self._executable or self.command
         found = self._which(wanted)
         if not found:
-            raise OwnStop(
+            raise NotInstalled(
                 f"the {self.command} command was not found; install {self.label} and sign in, "
                 "or set its path in the provider"
             )

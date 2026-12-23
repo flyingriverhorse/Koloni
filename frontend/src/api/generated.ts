@@ -4720,7 +4720,7 @@ export interface components {
             /** Facts Given */
             facts_given: string[] | null;
             /** Failure */
-            failure: ("rate_limited" | "credits_exhausted" | "signed_out" | "cli_crashed" | "empty_output" | "other") | null;
+            failure: ("rate_limited" | "credits_exhausted" | "signed_out" | "not_installed" | "cli_crashed" | "empty_output" | "other") | null;
             /** Failure Resets At */
             failure_resets_at: string | null;
             /** Findings */

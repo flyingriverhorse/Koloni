@@ -557,9 +557,10 @@ class Agent(Base):
     error: Mapped[str | None] = mapped_column(Text, default=None)
     # Read by nothing since 0.2.0 (the step limit is gone; no migration): steps given on top.
     steps_given: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # Why its model failed, from what the provider itself said (`app.llm.limits.FAILURES`),
-    # and when the limit it ran into resets, where that was said. None for an agent that
-    # did not fail there - stopped by KOLONİ's own rules, say - and from before this.
+    # Why its model failed, from what the provider itself said, or as its CLI is not installed
+    # (`app.llm.limits.FAILURES`), and when the limit it ran into resets, where that was said.
+    # None for an agent that did not fail there - stopped by KOLONİ's own rules, say - and from
+    # before this.
     failure: Mapped[str | None] = mapped_column(String(20), default=None)
     failure_resets_at: Mapped[datetime | None] = mapped_column(default=None)
     # What its last step sent (the size of its context), and all it wrote.
