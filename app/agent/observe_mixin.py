@@ -10,7 +10,7 @@ import json
 import os
 import re
 import uuid
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Collection
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -69,11 +69,6 @@ IMAGE_LOOKS = frozenset(
 # A CLI that does not ask before it writes cannot be made to wait: what it changed under
 # another agent is put on record, and that agent is told.
 CHANGED_WHILE_HELD = "changed while {name} held it"
-CHANGED_UNDER_YOU = (
-    "{path} changed on disk while you hold it: {name} works with tools of its own, "
-    "which KOLONİ cannot hold back, and changed it. Read it again before you change it."
-)
-# ...and where the change is not known to be that CLI's (`IN_THE_PROJECT`).
 CHANGED_BY_SOMEBODY = (
     "{path} changed on disk while you hold it: by whom is not known, it can be the user's own "
     "save. Read it again before you change it, and keep what is not yours."
@@ -245,18 +240,18 @@ class ObserveMixin:
         watch: "_Watch",
         how: str,
         parent: str | None = None,
+        named: Collection[str] = (),
     ) -> set[str]:
         """Look at the project again, off the event loop, and record what differs - a file that
         steers agents as any other.
 
         `parent`: the sub-agent of the CLI's own whose tool gave cause to look. What is
         found is put down to it - which is a guess, were the CLI itself changing files at
-        the same moment."""
-        if watch.copy is None and _no_own_writes(ctx):
-            how = IN_THE_PROJECT
+        the same moment. `named`: the files its step that ended well says it wrote."""
+        beside = watch.copy is None and _no_own_writes(ctx)
         async with watch.looking:
             found = await asyncio.to_thread(watch.view.changes)
-            recorded = self._record_found(ctx, transcript, found, how, parent, watch.copy)
+            recorded = self._record_found(ctx, transcript, found, how, parent, watch.copy, named)
             made, watch.view.made = watch.view.made, set()
             await self._record_made(ctx, watch.view.root, made, watch.copy)
             # (Nor what changed closed to KOLONİ, beside one that changes nothing: not its.)
@@ -269,14 +264,16 @@ class ObserveMixin:
                     "write_file",
                     {"path": relative},
                     "succeeded",
-                    f"{how}: {relative} (KOLONİ is not allowed to read it, so there is no diff)",
+                    f"{IN_THE_PROJECT if beside else how}: {relative} (KOLONİ is not allowed to "
+                    "read it, so there is no diff)",
                     parent=parent,
                 )
             blocked = set(closed)
-        if watch.copy is None and recorded and how != IN_THE_PROJECT:
+        own = recorded & set(named) if beside else recorded
+        if watch.copy is None and own:
             # Its own in the project, not a change there of a CLI at work in a copy
             # beside it (`_look_at_project`, `IN_THE_PROJECT`).
-            await self.seen_in_project(str(watch.view.root), recorded)
+            await self.seen_in_project(str(watch.view.root), own)
         return recorded | blocked
 
     def _native_looks(self: "AgentRunner", root: str | None, more: int) -> None:
@@ -313,12 +310,14 @@ class ObserveMixin:
         how: str,
         parent: str | None = None,
         copy: copies.Copy | None = None,
+        named: Collection[str] = (),
     ) -> set[str]:
         """Write down files that differ from what they last held; returns their paths.
         `copy`: the working copy they were found in - then the changes are on record
         as made there ("in_copy"), not as in the project, and only what the copy itself
         changes is written down: a file another agent's changes brought into it
-        (`Copy.refresh`) is not the CLI's doing."""
+        (`Copy.refresh`) is not the CLI's doing. `named`: as `_look`'s - its own, whatever it was
+        started with (agy, reading only, by the user's own settings)."""
         if copy is not None:
             found = [one for one in found if copy.state(one[0]) is not None]
         else:
@@ -342,8 +341,10 @@ class ObserveMixin:
         if _changes_nothing(ctx):  # (what changed beside it, at work at once: not its)
             return set()
         if copy is None and _no_own_writes(ctx):
-            how = IN_THE_PROJECT
-        hidden = {one[0] for one in found if how == IN_THE_PROJECT and secret_in_project(one[0])}
+            said = {one[0]: how if one[0] in named else IN_THE_PROJECT for one in found}
+        else:
+            said = {one[0]: how for one in found}
+        hidden = {path for path in said if said[path] == IN_THE_PROJECT and secret_in_project(path)}
         for relative in sorted(hidden)[:MAX_CHANGES_PER_LOOK]:
             # Maybe the user's own: what a secret file holds is kept nowhere and shown to no
             # model - its name only.
@@ -353,7 +354,7 @@ class ObserveMixin:
                 "write_file",
                 {"path": relative},
                 "succeeded",
-                f"{how}: {relative} (a secret file: KOLONİ keeps no copy of it)",
+                f"{IN_THE_PROJECT}: {relative} (a secret file: KOLONİ keeps no copy of it)",
                 parent=parent,
             )
         found = [one for one in found if one[0] not in hidden]
@@ -381,7 +382,7 @@ class ObserveMixin:
                     after_sha=sha256_text(after) or DELETED_SHA,
                     status="in_copy" if copy else "applied",
                     decided_at=None if copy else now(),
-                    origin=told_changes.BESIDE if how == IN_THE_PROJECT else "cli",
+                    origin=told_changes.BESIDE if said[relative] == IN_THE_PROJECT else "cli",
                 )
                 session.add(row)
                 session.commit()
@@ -389,13 +390,13 @@ class ObserveMixin:
             self.bus.emit(ctx.cid, ctx.run_id, "file_change.created", payload)
             _, added, removed = unified_diff(before, after or "", relative)
             # (In a copy nothing was changed under anyone: taking it in compares.)
-            under_whom = "" if copy else self._changed_under(ctx, relative, how == IN_THE_PROJECT)
+            under_whom = "" if copy else self._changed_under(ctx, relative)
             self._set_call(
                 ctx.cid,
                 call_id,
                 status="succeeded",
                 ended_at=now(),
-                result=f"{how}: {relative} (+{added} -{removed}){under_whom}",
+                result=f"{said[relative]}: {relative} (+{added} -{removed}){under_whom}",
             )
         more = len(found) - MAX_CHANGES_PER_LOOK
         if more > 0:
@@ -411,25 +412,19 @@ class ObserveMixin:
             )
         return hidden | {relative for relative, _before, _after in found}
 
-    def _changed_under(self: "AgentRunner", ctx: Ctx, relative: str, beside: bool = False) -> str:
-        """A change found on disk, made by a CLI that does not ask first, is to a file
+    def _changed_under(self: "AgentRunner", ctx: Ctx, relative: str) -> str:
+        """A change found on disk while a CLI that does not ask first worked is to a file
         another agent holds: nothing could be held back, so it is said. Returns what the
         change's record adds ("" when nobody else held the file), and leaves the holder
-        a note for its next step - once, like any note. `beside`: it is not known to be that
-        CLI's, which the note then does not say."""
+        a note for its next step - once, like any note. It names nobody: the user may have saved
+        it."""
         holder = self.claims.holder(ctx.folder, relative)
         if holder is None or holder == ctx.agent_id or holder in self._line(ctx):
             return ""
         held_by = self._ctxs.get(holder)
         if held_by is not None:
-            said = CHANGED_BY_SOMEBODY if beside else CHANGED_UNDER_YOU
-            self._send(
-                ctx,
-                held_by,
-                said.format(path=relative, name=ctx.name),
-                delivered=False,
-                koloni=beside,
-            )
+            said = CHANGED_BY_SOMEBODY.format(path=relative)
+            self._send(ctx, held_by, said, delivered=False, koloni=True)
         return "; " + CHANGED_WHILE_HELD.format(name=self._name_of(holder))
 
     async def _observe(
@@ -941,11 +936,16 @@ class ObserveMixin:
             for call_id, change_id in asked:
                 self._close_asked_change(ctx, call_id, change_id, declined)
             return
-        recorded = await self._look(ctx, transcript, watch, f"changed by the CLI{looked}", under)
         # A step that ended in an error is on record as failed: what the looks find is
         # written down, and nothing it only named is said to have changed.
         failed = item.get("status") == "failed"
-        for change in [c for c in item.get("changes") or [] if isinstance(c, dict)]:
+        changes = [c for c in item.get("changes") or [] if isinstance(c, dict)]
+        named = [] if failed else [_within(root / str(c.get("path")), root) for c in changes]
+        its = [one for one in named if one is not None]
+        recorded = await self._look(
+            ctx, transcript, watch, f"changed by the CLI{looked}", under, its
+        )
+        for change in changes:
             path, how = change.get("path"), change.get("kind")
             name = "write_file" if how == "add" else "edit_file"
             # A path that is not whole is one in the folder the CLI works in.

@@ -18,7 +18,7 @@ from sqlalchemy import func, or_, select
 from app import git
 from app import memory as kept
 from app.agent import asks_open, chat_candidates, lead_questions
-from app.agent.cards import _in_its_chat, _needs_its_tools, _then
+from app.agent.cards import _in_its_chat, _needs_its_tools, _then, _writes_by_command
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _through_stops
 from app.agent.model_gate import carried, for_agent, listed_as, on_list
@@ -1133,8 +1133,9 @@ class SpawnMixin:
         # shortcut: a spawn's and a go-on's result only; a reply message_agent gets from an agent
         # still at work has none - add it there if replies are seen to claim what was not done.
         with self._factory() as session:
-            did = ledger.did(session, child.agent_id, handoff.counted_on(child.model))
-            beside = ledger.did_beside(session, child.agent_id)
+            seen, by_command = handoff.counted_on(child.model), _writes_by_command(child)
+            did = ledger.did(session, child.agent_id, seen, by_command)
+            beside = ledger.did_beside(session, child.agent_id, by_command)
         counted += f"\n\n{did}" if did else ""
         counted += f"\n{beside}" if beside else ""
         self._did[child.agent_id] = did  # (and as data for a note left for it: `_comes_later`)

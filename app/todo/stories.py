@@ -26,6 +26,7 @@ from app.db.models import (
 )
 from app.judge import injection
 from app.llm import raw
+from app.llm.told_changes import on_record
 from app.shell.commands import OutputMask, secret_values
 from app.teams.team import quoted
 from app.todo import topics
@@ -777,7 +778,7 @@ def turn_notes(session: Session, run: Run, task: BacklogTask, said: str) -> None
     how = {"review": "done?", "done": "done"}.get(task.status, "")
     paths = session.scalars(
         select(FileChange.path)
-        .where(FileChange.run_id == run.id, FileChange.status == "applied")
+        .where(FileChange.run_id == run.id, FileChange.status == "applied", on_record())
         .order_by(FileChange.created_at)
     )
     files = list(dict.fromkeys(path for path in paths if not in_trees(path)))[:5]
@@ -817,7 +818,11 @@ def summary_lines(session: Session, story: Story, but: str, pass_env: str | None
     paths = session.scalars(
         select(FileChange.path)
         .join(Run, Run.id == FileChange.run_id)
-        .where(Run.task_id.in_([task.id for task in tasks]), FileChange.status == "applied")
+        .where(
+            Run.task_id.in_([task.id for task in tasks]),
+            FileChange.status == "applied",
+            on_record(),
+        )
         .order_by(FileChange.created_at)
     )
     files = [

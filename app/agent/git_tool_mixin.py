@@ -599,12 +599,13 @@ class GitToolMixin:
         if action == "fetch":
             return _line("git", "fetch"), False, lambda: git.fetch(root) or "Fetched."
         if action == "track":
-            if not (there := self._git_there(root)):
+            if not (there := self._git_untracked(root)):
                 raise ToolError(git.NOTHING_TO_TRACK)
             line = _line("git", "branch", f"--set-upstream-to={there}", there.partition("/")[2])
             return line, False, lambda: git.track(root) or f"Tracks {there}."
         if action == "pull":
-            if there := self._git_there(root):  # (git's own words for it name no action of these)
+            # (git's own words for it name no action of these)
+            if there := self._git_untracked(root):
                 raise ToolError(
                     f"{there.partition('/')[2]} tracks no branch, though {there} is there: call "
                     "track first, then pull again"
@@ -937,6 +938,11 @@ class GitToolMixin:
         there = git.there(root)
         remote, _, branch = there.partition("/")
         return "" if push_ask.name_why(branch) or not _REMOTE.fullmatch(remote) else there
+
+    def _git_untracked(self: "AgentRunner", root: Path) -> str:
+        """`_git_there`, as status says it: "" too where the open branch follows one of this
+        repository (`git switch --track main`) - git pulls from that."""
+        return "" if (git.state(root) or {}).get("upstream") else self._git_there(root)
 
     def _git_pr_words(self: "AgentRunner", root: Path, args: dict) -> dict:
         """A pull request of the branch HEAD is on, as it stands on origin, into `into` (the

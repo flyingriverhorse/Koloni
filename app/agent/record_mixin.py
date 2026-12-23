@@ -37,6 +37,7 @@ from app.db.models import (
     now,
 )
 from app.judge import whole
+from app.llm.told_changes import on_record
 from app.memory import earlier
 from app.shapes.serialize import (
     board_post_out,
@@ -667,7 +668,11 @@ class RecordMixin:
                     path
                     for path in session.scalars(
                         select(FileChange.path)
-                        .where(FileChange.run_id == run_id, FileChange.status == "applied")
+                        .where(
+                            FileChange.run_id == run_id,
+                            FileChange.status == "applied",
+                            on_record(),
+                        )
                         .order_by(FileChange.created_at)
                     )
                     if not in_trees(path)

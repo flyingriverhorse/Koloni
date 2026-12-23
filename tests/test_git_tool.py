@@ -150,6 +150,27 @@ def test_a_branch_that_tracks_none_is_made_to_track_and_then_pulled(
     ]
 
 
+def test_a_branch_that_follows_one_of_this_repository_is_pulled_from_it_and_stays_so(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    run(repo, "switch", "-q", "-c", "feature", "--track", "main")
+    run(repo, "push", "-q", "origin", "feature")  # (without -u: it still follows main)
+    run(repo, "switch", "-q", "main")
+    (repo / "a.txt").write_text("on main\n")
+    run(repo, "commit", "-q", "-am", "on main")
+    ahead = run(repo, "rev-parse", "HEAD")
+    run(repo, "switch", "-q", "feature")
+    steps = acts({"action": "track"}, {"action": "pull"})
+    client, model, cid, run_id = setup(make_client, repo, steps, permission_mode="full_auto")
+    wait_run(client, cid, run_id)
+    assert git.NOTHING_TO_TRACK in told(model, 1), told(model, 1)
+    assert run(repo, "rev-parse", "HEAD") == ahead, told(model, 2)
+    assert run(repo, "rev-parse", "--abbrev-ref", "feature@{u}") == "main"
+
+
 def refused_push(client, cid, run_id, wait_run):
     """The turn's one command: the git tool's push, refused with no card (0.2.1)."""
     (ran,) = wait_run(client, cid, run_id)["commands"]

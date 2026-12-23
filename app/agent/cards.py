@@ -167,6 +167,11 @@ def _no_own_writes(ctx: Ctx) -> bool:
     return _cannot_write(ctx) or not WRITE_TOOLS & set(ctx.tools)
 
 
+def _writes_by_command(ctx: Ctx) -> bool:
+    """Whether a command is the one thing of this agent's that could have changed a file."""
+    return _no_own_writes(ctx) and not _cannot_write(ctx)
+
+
 def _sandboxed(model: object) -> bool:
     """Whether a CLI with tools of its own keeps its commands' writes to the folder it
     works in (Codex: `--sandbox workspace-write`). One that does not (native agy) can
