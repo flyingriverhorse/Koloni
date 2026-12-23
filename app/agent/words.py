@@ -261,12 +261,14 @@ SPEC_AND_PLAN = (
     "- Then write the plan to .koloni/plans/ under the same file name: the steps in order, the "
     "files, who does each step and which Done when it is for. Do not ask about the plan again. An "
     "agent you open gets its own part of it in its task, and the full paths of the plan and the "
-    "spec: its copy of the project may not hold them. Mark a step in the plan when it is done.\n"
+    "spec: its copy of the project may not hold them. Mark a step in the plan when it is done. "
+    "Whether to run tests or open a Reviewer is yours to judge.\n"
     "- If what is wanted changes, update the spec and ask again: their yes was to the old one.\n"
-    "- At the end give one line for each Done when: done and how that was shown, not done and why, "
-    "or for the user to look at. Whether to run tests or open a Reviewer is yours to judge.\n"
     "- When a report or a finished check wakes you, go on with the work under way; start no new "
-    "document."
+    "document.\n"
+    "- When the work is done, in this answer or a later one, end your last message with the spec's "
+    "Done when list: one line for each number, done and how that was shown, not done and why, or "
+    "for the user to look at."
 )
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
 # the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it).
