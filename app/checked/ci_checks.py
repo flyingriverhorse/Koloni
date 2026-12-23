@@ -19,10 +19,12 @@ Not green too early: a green is taken only NONE_SECONDS after the watch began (r
 GitHub may list a quick check alone) and, where the project has GitHub Actions workflows that run on
 pull requests, once one of their jobs is listed; and only once the pull request's head is the commit
 the branch has here (`_heads`): until then its checks may be the previous push's.
-shortcut: the answers of `gh run view --job=<id> --log-failed` (each line
-`job<TAB>step<TAB>time line`) and of `gh run view <run id> --log-failed` (a whole run's, for a
-branch's failed run) are not measured live; plain log lines are read too (`_LOG_LINE` leaves them
-alone). Measure them once."""
+`gh run view --job=<id> --log-failed` gives the failed job's whole log (6.5 s, 114 KB) and `gh run
+view <run id> --log-failed` that of each failed job of a run, for a branch's (5.6 s, 537 KB, five
+jobs): lines `job<TAB>UNKNOWN STEP<TAB>time text`, a BOM before a job's first time; `##[error]`
+begins the error's line, and what follows a job's last one is clean-up.
+shortcut: `startedAt` in `gh run list --json` and `isCrossRepository` in `gh pr view / list --json`
+are fields gh names, their answers not measured live. Measure them once."""
 
 import asyncio
 import hashlib
@@ -99,7 +101,7 @@ NOT_READ = (
     "gh gave no answer KOLONİ could read for {n:.0f} minutes, so it watches them no more. What it "
     "said last:"
 )
-LOG = "The end of the failed steps' log of row {row} above:"
+LOG = "The end of the log of row {row} above:"
 NO_LOG = "The log of row {row} above could not be read ({why})."
 TOO_SOON = "Not green yet: the push is too recent for GitHub to have listed all its checks."
 NO_ACTIONS = (
@@ -119,6 +121,7 @@ _JOB = re.compile(
 )
 _SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _LOG_LINE = re.compile(r"[^\t\n]*\t[^\t\n]*\t\ufeff?\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ?")
+_ERROR_LINE = re.compile(r"^##\[error\].*$", re.MULTILINE)
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 
@@ -341,11 +344,13 @@ def log_text(out: bytes) -> str:
 
 def _log_said(row: int, log: str | None, why: str) -> str:
     """What KOLONİ read of the failures in one failed job's log, then its words and the log's
-    end fenced - or why it could not be read. KOLONİ's note first where the log reads like orders,
-    by every rule (GitHub's words, not an agent's)."""
+    end, up to its last error, fenced - or why it could not be read. KOLONİ's note first where the
+    log reads like orders, by every rule (GitHub's words, not an agent's)."""
     if log is None:
         return NO_LOG.format(row=row, why=why)
-    tail = log[-TAIL_CHARS:].replace("```", "'''")
+    errors = list(_ERROR_LINE.finditer(log))
+    shown = log[: errors[-1].end()] if errors else log  # (after a job's last error: its clean-up)
+    tail = shown[-TAIL_CHARS:].replace("```", "'''")
     note = f"{injection.NOTE}\n" if injection.scan(log) else ""
     read = failures.said([("", log)])
     return f"{note}{read}{LOG.format(row=row)}\n```\n{tail}\n```"
