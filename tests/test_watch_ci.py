@@ -481,8 +481,24 @@ def watched(monkeypatch, target, spent, answers, secrets=()):
 CLOSED = 10 * 3600.0  # (KOLONİ was closed longer than a watch lasts)
 
 
-@pytest.mark.parametrize("spent", [0.0, CLOSED])
-@pytest.mark.parametrize("lag", [0, 90])
+@pytest.mark.parametrize("why", ["another head", "no Actions job"])
+@pytest.mark.parametrize("left", [-CLOSED, 90.0])
+def test_no_wait_goes_on_past_the_three_hours(monkeypatch, why, left):
+    """Only a green's own first minute is seen to its end: of the right commit, and all passed."""
+    monkeypatch.setattr(ci_checks, "runs_on_prs", lambda _project: True)
+
+    def answers(args, _second):
+        if args[:2] == ("pr", "view"):
+            return view_of("d" if why == "another head" else "c")
+        return [SONAR_PASSED]
+
+    found, second = watched(monkeypatch, PR, ci_checks.MOST_SECONDS - left, answers)
+    assert found.said == ci_checks.RUNNING
+    said = "The pull request's head is" if why == "another head" else ci_checks.NO_ACTIONS
+    assert said in found.text and second == max(left, 0.0 if why == "another head" else 60.0)
+
+
+@pytest.mark.parametrize(("spent", "lag"), [(0.0, 0), (0.0, 90), (CLOSED, 0)])
 def test_a_green_stands_a_minute_from_the_first_read_of_the_right_head(monkeypatch, spent, lag):
     def answers(args, second):
         if args[:2] == ("pr", "view"):

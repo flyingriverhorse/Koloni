@@ -602,9 +602,10 @@ async def watched(
 ) -> Found:
     """A watch to its end. The target is read until its head is the target's commit, no check of it
     is pending and the answer is not too early (`early`: counted here, never the time KOLONİ was
-    closed), or till MOST_SECONDS: then what is known, as still running. `spent`: how long ago it
-    was asked for. A later push to the pull request is watched on in its place, from its start, and
-    the end says so. `seen`: told how many checks ended, how many there are and of which commit, at
+    closed), or till MOST_SECONDS - a green's first minute alone goes past them -: then what is
+    known, as still running. `spent`: how long ago it was asked for. A later push to the pull
+    request is watched on in its place, from its start, and the end says so. `seen`: told how many
+    checks ended, how many there are and of which commit, at
     each read. A read gh failed is tried again; UNREAD_SECONDS without a good one end it, with
     why. `secrets`: what the user gave by its end, hidden before a name or a log is cut."""
     actions = target.number is not None and await asyncio.to_thread(runs_on_prs, project)
@@ -629,9 +630,13 @@ async def watched(
         seen(sum(_shown(one) != "running" for one in rows), len(rows), target.commit)
         why, till = _early(target, look, good, actions), over
         if look.matched is None:
-            till = start + HEAD_SECONDS
-        elif why in (TOO_SOON, NO_ACTIONS):
-            till = look.matched + (NONE_SECONDS if why == TOO_SOON else ACTIONS_SECONDS)
+            till = min(start + HEAD_SECONDS, over)
+        elif why == NO_ACTIONS:
+            till = min(look.matched + ACTIONS_SECONDS, over)
+        elif (
+            why == TOO_SOON
+        ):  # (a minute at most past `over`: else a restart after it tells no green)
+            till = look.matched + NONE_SECONDS
         if good >= till or (verdict(rows) != RUNNING and not why):
             break
         await asyncio.sleep(min(POLL_SECONDS, till - good))
