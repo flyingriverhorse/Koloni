@@ -61,6 +61,22 @@ def test_a_point_of_a_smaller_picture_is_a_point_of_the_screen():
         frame.point(1400, 10)
 
 
+def test_the_mouse_is_moved_to_the_very_pixel(monkeypatch):
+    """Over all the screens together, by Windows' own way back; nothing is moved."""
+    for start, size in ((0, 1366), (0, 1920), (-1920, 4480), (-2560, 7680), (-1080, 2520), (0, 1)):
+        for at in range(start, start + size):
+            told = windows._absolute(at, start, size)
+            assert 0 <= told < 65536 and start + told * size // 65536 == at, (start, size, at)
+    hands, sent = windows.Hands(threading.Event()), []
+    screens = {76: -1920, 77: -300, 78: 4480, 79: 1740}
+    monkeypatch.setattr(windows.user32, "GetSystemMetrics", screens.__getitem__)
+    monkeypatch.setattr(hands, "send", lambda *inputs: sent.extend(inputs))
+    hands.move(-1, 1439)
+    (moved,) = sent
+    assert (moved.type, moved.mi.dwFlags) == (0, 0xC001)
+    assert moved.mi.dx * 4480 // 65536 == 1919 and moved.mi.dy * 1740 // 65536 == 1739
+
+
 def test_keys_are_windows_codes_in_the_order_they_go_down():
     assert windows.codes("ctrl+shift+s") == [0x11, 0x10, 0x53]
     assert windows.codes("alt+f4") == [0x12, 0x73] and windows.codes("win") == [0x5B]

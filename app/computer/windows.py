@@ -440,6 +440,12 @@ def codes(keys: str) -> list[int]:
     return [*found, *(one for one in takes if one not in found), code & 0xFF]
 
 
+def _absolute(at: int, start: int, size: int) -> int:
+    """A pixel as SendInput takes it, in 65536ths of all the screens together: its middle, so that
+    Windows' rounding down lands on it."""
+    return (2 * (at - start) + 1) * 65536 // (2 * size)
+
+
 class Hands:
     """The real mouse and keyboard, and what of them is down now. With `stop` set nothing more goes
     down."""
@@ -504,9 +510,12 @@ class Hands:
             time.sleep(PACE)
 
     def move(self, x: int, y: int) -> None:
-        if not user32.SetCursorPos(x, y):
-            raise ComputerError("the mouse cannot be moved now: is the screen locked?")
-        self.send(self.mouse(0x1))  # (a real move too: some programs notice only that)
+        """As a hand moves it. (Put there by SetCursorPos, with an empty move after it, Windows 11's
+        Paint drew nothing of a drag, 0 of 3; so 3 of 3.)"""
+        left, top, width, height = _screen()
+        moved = self.mouse(0xC001)  # MOUSEEVENTF_MOVE | ABSOLUTE | VIRTUALDESK
+        moved.mi.dx, moved.mi.dy = _absolute(x, left, width), _absolute(y, top, height)
+        self.send(moved)
 
     def idle(self) -> int:
         """How long the user has touched neither, in ms."""
