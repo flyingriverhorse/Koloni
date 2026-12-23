@@ -502,6 +502,28 @@ def test_opening_a_program_is_a_command_and_what_it_opened_is_the_chats(
     assert did["program"] == str(project_dir / "app.exe")
 
 
+def test_opening_a_program_names_the_window_that_came_or_says_none_did(
+    make_client,
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+):
+    opens = call("computer_open", {"program": "Outlook"})
+    mail = {"window": 9, "title": "Inbox", "program": "olk.exe", "path": "o"}
+    page = {"window": 9, "title": "KOLONİ - Google Chrome", "path": "c"}
+    for windows, told in (
+        ([], ["No new window yet", "computer_windows"]),
+        ([mail], ["New windows since", '9  olk.exe  "Inbox"']),
+        ([page], ["New windows since", "not for agents"]),
+    ):
+        computer.set(windows=windows, came=[one["window"] for one in windows])
+        client, _model = make_client([step(opens), text("ok")])
+        cid, run_id = begin(client, project_dir, mode="full_access")
+        ((_name, status, result),) = calls(wait_run(client, cid, run_id))
+        assert status == "succeeded" and "asked to open Outlook" in result, result
+        assert all(one in result for one in told), result
+
+
 def test_the_program_being_built_is_used_unasked_but_never_led_to_a_secret(
     judging,  # noqa: F811
     project_dir,

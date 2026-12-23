@@ -122,13 +122,14 @@ COMPUTER_SCHEMAS = [
     ),
     fn(
         "computer_open",
-        "Open a program (notepad, or a .exe of the project), or a file in its own program, behind "
-        "the user's window; then computer_windows shows it. It is held to what run_command is, and "
-        "needs it. A web page of your own work is quicker in browser_open.",
+        "Open a program (Notepad, or a .exe of the project), or a file in its own program, behind "
+        "the user's window; the answer names the window that came. It is held to what "
+        "run_command is, and needs it. A web page of your own work is quicker in browser_open.",
         {
             "program": {
                 "type": "string",
-                "description": "A program's name, or a path from the project folder.",
+                "description": "A program's name as the Start menu has it, or a path from the "
+                "project folder.",
             },
             "arguments": {"type": "string", "description": "What it is started with, if anything."},
         },

@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 import zlib
 
 import pytest
@@ -24,7 +25,7 @@ if sys.platform != "win32":
 
 from ctypes import wintypes
 
-from app.computer import base, glow_windows, windows
+from app.computer import base, glow_windows, start_menu, windows
 from app.computer.client import Computer, picture
 
 REAL = os.environ.get("KOLONI_REAL_DESKTOP") == "1" or os.environ.get("GITHUB_ACTIONS") == "true"
@@ -221,6 +222,98 @@ def test_what_is_in_no_page_of_a_browser_is_its_own():
         ((), False),
     ):
         assert reader.outside(item(*kinds)) is own, kinds
+
+
+MENU = [
+    ("Outlook", "New_8we!Outlook"),
+    ("Outlook (classic)", "Office.OUTLOOK.15"),
+    ("Snip {beta}", "Snip"),
+    ("Paint", "Paint_8we!App"),
+]
+
+
+@pytest.mark.parametrize(
+    ("program", "app", "others"),
+    [
+        ("outlook", "New_8we!Outlook", ["Outlook (classic)"]),
+        ("Outlook (classic)", "Office.OUTLOOK.15", []),
+        ("outlook.exe", "", ["Outlook", "Outlook (classic)"]),
+        ("look", "", ["Outlook", "Outlook (classic)"]),
+        ("mspaint", "", []),
+        (r"C:\work\Paint", "", []),
+        ("https://paint", "", []),
+        (r"shell:AppsFolder\New_8we!Olk", "", []),
+    ],
+)
+def test_a_program_is_known_by_its_name_in_the_start_menu(monkeypatch, program, app, others):
+    monkeypatch.setattr(start_menu, "names", lambda: MENU)
+    assert start_menu.found(program) == (app, others)
+
+
+@pytest.fixture
+def opening(monkeypatch):
+    """`open` on stand-ins: nothing is started, no window touched. What Windows was asked for, and
+    the windows and the front one after it."""
+    machine = windows.Windows(lambda _event: None)
+    seen = types.SimpleNamespace(asked=[], after=[1], front=1, back=[], process=0, code=0, idle=0)
+
+    def start(asked):
+        one = asked._obj
+        seen.asked.append((one.lpFile, one.lpParameters))
+        one.hProcess = seen.process
+        windows.ctypes.set_last_error(seen.code)
+        return not seen.code
+
+    monkeypatch.setattr(start_menu, "names", lambda: MENU)
+    monkeypatch.setattr(windows, "COMES_WITHIN", 0.1)
+    monkeypatch.setattr(windows, "_listed", lambda: seen.after if seen.asked else [1])
+    monkeypatch.setattr(windows.shell32, "ShellExecuteExW", start)
+    monkeypatch.setattr(windows.kernel32, "CloseHandle", lambda _handle: True)
+    front = lambda: seen.front if seen.asked else 1  # noqa: E731
+    monkeypatch.setattr(windows.user32, "GetForegroundWindow", front)
+    monkeypatch.setattr(windows.user32, "IsWindow", lambda _window: True)
+    monkeypatch.setattr(machine, "_nap", lambda _seconds: time.sleep(0.02))
+    monkeypatch.setattr(machine, "_back", seen.back.append)
+    monkeypatch.setattr(machine, "_target", lambda one: base.Target(window=one))
+    monkeypatch.setattr(machine.hands, "idle", lambda: seen.idle)
+    seen.open = lambda program, arguments="": machine.open(program, arguments, "C:/work")
+    return seen
+
+
+def test_a_start_menus_name_is_opened_by_its_id_and_the_window_that_came_is_told(opening):
+    opening.after, opening.front, opening.process = [2, 1], 2, 5
+    said, process, came = opening.open("Outlook")
+    assert opening.asked == [(r"shell:AppsFolder\New_8we!Outlook", None)]
+    assert "also has: Outlook (classic)" in said and [one.window for one in came] == [2]
+    # (its window took the front: the user's is there again. A Store app's process is not known)
+    assert opening.back == [1] and process is None
+
+
+def test_what_is_no_name_there_is_opened_as_before_and_no_window_is_no_window(opening):
+    opening.front = 3  # (the user went to another of theirs)
+    assert opening.open("mspaint")[2] == [] and opening.back == []
+    assert opening.asked.pop() == ("mspaint", None)
+    opening.idle = 10**6  # (they touched nothing: the program took it)
+    opening.open("outlook", "/safe")
+    assert opening.asked == [("outlook", "/safe")] and opening.back == [1]
+    opening.code = 2
+    with pytest.raises(base.ComputerError, match=r"Start menu has: Outlook, Outlook \(classic\)"):
+        opening.open("look")
+    opening.code = 0
+    assert "also has: Snip {beta}" in opening.open("snip")[0]
+
+
+def test_a_process_that_starts_others_or_ran_before_is_never_the_one_opened(monkeypatch):
+    monkeypatch.setattr(windows.kernel32, "GetProcessId", lambda handle: handle)
+    monkeypatch.setattr(windows, "_started", lambda _handle: 7)
+    for path, own in (
+        (r"C:\work\app.exe", (5, 7)),
+        (r"C:\Windows\explorer.exe", None),
+        (r"C:\Windows\System32\RuntimeBroker.exe", None),
+        ("", None),
+    ):
+        monkeypatch.setattr(windows, "_process", lambda _pid, path=path: (path, 7))
+        assert windows._own(5, {}) == own and windows._own(5, {5: 1}) is None
 
 
 def test_a_field_of_explorers_runs_a_line_only_where_it_is_the_address_bar():

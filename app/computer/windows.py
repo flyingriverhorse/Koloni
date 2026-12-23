@@ -20,7 +20,7 @@ from ctypes import wintypes as w
 from dataclasses import dataclass
 from typing import Any
 
-from app.computer import base
+from app.computer import base, start_menu
 from app.computer.base import ComputerError, Picture, Stopped, Target
 
 assert sys.platform == "win32"  # (a type checker for another system reads no further)
@@ -257,6 +257,15 @@ BROWSER_WINDOWS = frozenset(("Chrome_WidgetWin_1", "MozillaWindowClass"))
 LAUNCHERS = frozenset(("searchhost", "searchapp", "startmenuexperiencehost"))
 # Windows' prompts for a password or an administrator's yes, and its lock screen.
 PROMPTS = frozenset(("consent", "credentialuibroker", "logonui", "lockapp"))
+# What starts programs for others: never the one that was opened (all the user has open stands below
+# Explorer).
+STARTERS = frozenset(
+    (
+        *("explorer", "applicationframehost", "runtimebroker", "sihost", "svchost", "dllhost"),
+        *("backgroundtaskhost", "openwith"),
+    )
+)
+COMES_WITHIN = 5.0  # s a program opened is given to show a window
 
 
 # --- the windows -----------------------------------------------------------------------------
@@ -278,6 +287,11 @@ def _windows() -> list[int]:
         for one in found
         if user32.IsWindowVisible(one) and not _cloaked(one) and _pid(one)[0] != own
     ]
+
+
+def _listed() -> list[int]:
+    """Those a user would call one: with a title, and no tool window."""
+    return [one for one in _windows() if not _style(one) & 0x80 and _title(one)]
 
 
 def _cloaked(window: int) -> bool:
@@ -383,6 +397,13 @@ def _line(pid: int, parents: dict[int, int]) -> list[tuple[int, int]]:
         line.append((pid, started))
         pid = parents.get(pid, 0)
     return line
+
+
+def _own(process: int, before: dict[int, int]) -> tuple[int, int] | None:
+    """The process a program was opened as; None for one that ran `before` or starts others."""
+    pid = kernel32.GetProcessId(process)
+    stem = _process(pid)[0].rsplit("\\", 1)[-1].casefold().removesuffix(".exe")
+    return None if pid in before or not stem or stem in STARTERS else (pid, _started(process))
 
 
 # --- the user's mouse and keyboard -----------------------------------------------------------
@@ -892,9 +913,7 @@ class Windows:
     def windows(self) -> list[tuple[Target, str]]:
         parents, front = _parents(), user32.GetForegroundWindow()
         listed = []
-        for one in _windows():
-            if _style(one) & 0x80 or not _title(one):  # WS_EX_TOOLWINDOW
-                continue
+        for one in _listed():
             rect = _bounds(one)
             place = f"{rect.left},{rect.top} {rect.right - rect.left}x{rect.bottom - rect.top}"
             where = "minimized" if user32.IsIconic(one) else place
@@ -1354,12 +1373,19 @@ class Windows:
         left = "it was asked to close: it may ask something first" if action == "close" else "done"
         return "closed" if gone else left
 
-    def open(self, program: str, arguments: str, folder: str) -> tuple[str, tuple[int, int] | None]:
-        front = user32.GetForegroundWindow()
+    def open(
+        self, program: str, arguments: str, folder: str
+    ) -> tuple[str, tuple[int, int] | None, list[Target]]:
+        app, others = start_menu.found(program)
+        # shortcut: whether arguments reach a program opened by its id is not measured
+        app = "" if arguments else app
+        also = f"has: {', '.join(others[:8])}"
+        front, before, running = user32.GetForegroundWindow(), {*_listed()}, _parents()
+        since = time.monotonic()
         asked = ShellExecute(
             cbSize=ctypes.sizeof(ShellExecute),
             fMask=0x40 | 0x100 | 0x400,  # its process kept, waited for, no box of Windows' own
-            lpFile=program,
+            lpFile=f"{start_menu.APPS}\\{app}" if app else program,
             lpParameters=arguments or None,
             lpDirectory=folder,
             nShow=4,  # SW_SHOWNOACTIVATE
@@ -1373,16 +1399,27 @@ class Windows:
                 1155: "no program is set to open it",
                 1223: "the user said no to Windows' own question",
             }.get(code, f"Windows could not open it (code {code})")
-            raise ComputerError(f"{program}: {why}")
+            raise ComputerError(
+                f"{program}: {why}" + (f"; the Start menu {also}" if others else "")
+            )
         process = None
         if asked.hProcess:
-            process = (kernel32.GetProcessId(asked.hProcess), _started(asked.hProcess))
+            # (a Store app is started by Windows, which does not say as which process)
+            process = None if "!" in app else _own(asked.hProcess, running)
             kernel32.CloseHandle(asked.hProcess)
+        came: list[int] = []
         try:
-            self._nap(1.2)
-        finally:  # (some programs come to the front all the same)
-            self._back(front)
-        return f"opened {program} behind the user's window: computer_windows lists it", process
+            while not came and time.monotonic() - since < COMES_WITHIN:
+                self._nap(0.2)
+                came = [one for one in _listed() if one not in before]
+            self._nap(0.4)
+        finally:  # (some programs come to the front all the same; the user may have gone elsewhere)
+            untouched = self.hands.idle() > (time.monotonic() - since) * 1000
+            if untouched or user32.GetForegroundWindow() in came:
+                self._back(front)
+        said = f"Windows was asked to open {program}"
+        said += f" (the Start menu also {also})" if others else ""
+        return said, process, [self._target(one) for one in came if user32.IsWindow(one)]
 
     # --- the bar and the light ---------------------------------------------------------------
 
