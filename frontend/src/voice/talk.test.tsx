@@ -1,14 +1,12 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 import { ChatPanel } from '../chat/ChatPanel'
 import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, assistantMessage, convState, run, userMessage } from '../test-fixtures'
 import { useVoice } from './voice'
 import { gone, mic, modelsOf, playing, saying, server, settle, speak, standIn } from './voiceStandIn'
-
-vi.mock('./mic', async () => (await import('./voiceStandIn')).micModule())
 
 beforeEach(() => {
   localStorage.clear()

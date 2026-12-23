@@ -43,7 +43,7 @@ export interface Request {
   body: Record<string, unknown> | null
 }
 
-/** What went to the server, and what it says; the microphone's own part is `mic` (`vi.mock('./mic')`). */
+/** What went to the server, and what it says. */
 export const server = {
   requests: [] as Request[],
   models: modelsOf(),
@@ -57,28 +57,52 @@ export const server = {
   read: () => server.requests.filter(r => r.path === '/voice/say').map(r => String(r.body!.text)),
 }
 
-/** The microphone a test speaks into. */
+/** The microphone a test speaks into: which were opened ('' the browser's own choice), how many closed again. */
 export const mic = {
   opened: [] as string[],
   closed: 0,
+  /** The browser's error, by its name, in place of a microphone. */
   fails: null as string | null,
-  sound: null as ((sound: Int16Array<ArrayBuffer>) => void) | null,
+  sound: null as ((loud: number, seconds: number) => void) | null,
 }
 
-/** `vi.mock('./mic', async () => (await import('./voiceStandIn')).micModule())`. */
-export const micModule = () => ({
-  RATE: 16_000,
-  openMic: vi.fn(async (deviceId: string, onSound: (sound: Int16Array<ArrayBuffer>) => void) => {
-    if (mic.fails) throw new Error(mic.fails)
-    mic.opened.push(deviceId)
-    mic.sound = onSound
-    return () => void mic.closed++
-  }),
-  microphones: async () => [
-    { id: 'virtual', name: 'Virtual cable' },
-    { id: 'desk', name: 'Desk microphone' },
-  ],
-})
+/** The browser's own objects under `mic.ts`: its modules are shared between test files, so nothing of ours is mocked. */
+function browserMic() {
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: {
+      async getUserMedia({ audio }: { audio: { deviceId?: { exact: string } } }) {
+        if (mic.fails) throw new DOMException('no', mic.fails)
+        mic.opened.push(audio.deviceId?.exact ?? '')
+        return { getTracks: () => [{ stop: () => void mic.closed++ }], getAudioTracks: () => [] }
+      },
+      enumerateDevices: async () => [
+        { kind: 'audioinput', deviceId: 'virtual', label: 'Virtual cable' },
+        { kind: 'audioinput', deviceId: 'desk', label: 'Desk microphone' },
+      ],
+    },
+  })
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      sampleRate = 16_000
+      audioWorklet = { addModule: async () => {} }
+      createMediaStreamSource = () => ({ connect() {} })
+      resume = async () => {}
+      close = async () => {}
+    },
+  )
+  vi.stubGlobal(
+    'AudioWorkletNode',
+    class {
+      port: { onmessage: ((event: { data: Float32Array }) => void) | null } = { onmessage: null }
+      constructor() {
+        mic.sound = (loud, seconds) =>
+          this.port.onmessage?.({ data: new Float32Array(16_000 * seconds).fill(loud / 32768) })
+      }
+    },
+  )
+}
 
 /** A new page's voice, with these settings, and the stand-ins in place. */
 export function standIn(change: Partial<VoiceSettings> = {}) {
@@ -88,6 +112,7 @@ export function standIn(change: Partial<VoiceSettings> = {}) {
   server.refuse = {}
   Object.assign(mic, { opened: [], closed: 0, fails: null, sound: null })
   Playing.all = []
+  browserMic()
   useVoice.setState({
     ...DEFAULTS,
     ...change,
@@ -132,7 +157,7 @@ export const settle = () => act(async () => void (await new Promise(resolve => s
 export async function speak(heard: Partial<Heard> = {}, loud = 1000, seconds = 0.25) {
   server.heard.push(heard)
   await settle()
-  await act(async () => mic.sound?.(new Int16Array(16_000 * seconds).fill(loud)))
+  await act(async () => mic.sound?.(loud, seconds))
   await settle()
 }
 
@@ -156,5 +181,6 @@ export const playing = () => Playing.all.filter(one => !one.paused).length
 export function gone() {
   act(() => stopReading())
   vi.unstubAllGlobals()
+  Reflect.deleteProperty(navigator, 'mediaDevices')
   vi.restoreAllMocks()
 }

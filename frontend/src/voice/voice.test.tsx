@@ -9,8 +9,6 @@ import { DEFAULTS, useVoice, VOICE_KEY } from './voice'
 import { VoiceSettings } from './VoiceSettings'
 import { gone, mic, modelsOf, playing, readToTheEnd, saying, server, settle, speak, standIn } from './voiceStandIn'
 
-vi.mock('./mic', async () => (await import('./voiceStandIn')).micModule())
-
 beforeEach(() => {
   localStorage.clear()
   resetStoreForTests()
@@ -89,7 +87,7 @@ test('typing while dictating stops it: what was typed is not written over', asyn
 })
 
 test('a refused microphone is said beside it', async () => {
-  mic.fails = 'The microphone was not allowed. Allow it for this page in the browser.'
+  mic.fails = 'NotAllowedError'
   page()
   await userEvent.click(dictate())
   expect(await screen.findByRole('alert')).toHaveTextContent('The microphone was not allowed.')
