@@ -3182,6 +3182,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/git/track": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Git Track
+         * @description The branch follows the remote's branch of its name (`state`'s `there`) from now on; nothing
+         *     is sent, and no file is touched.
+         */
+        post: operations["git_track_api_projects__project_id__git_track_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/git/unstage": {
         parameters: {
             query?: never;
@@ -16313,6 +16334,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_track_api_projects__project_id__git_track_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitSyncOut"];
                 };
             };
             /** @description Validation Error */

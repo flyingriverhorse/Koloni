@@ -654,7 +654,10 @@ def test_only_a_command_with_no_exit_code_is_moved_and_the_reason_is_said_where_
     ):
         said = MOVED_SAID.format(why="")
         assert ran(f"out\n{other}") == ("background", None, f"out\n{said}", {"4": "c1"})
-    assert ran(f"{line}\nmore")[0] == "failed"  # (not its last words)
+    # not its last words, or no notice of Copilot's: ordinary text that only begins as one
+    begun = "<command with shellId: 4 moved"
+    for other in (f"{line}\nmore", f"{line} more", f"{begun} on, said the log", f"{begun} it>"):
+        assert ran(f"out\n{other}")[0] == "failed", other
 
 
 @pytest.mark.parametrize("filled", [" ", "\n", "<command with shellId: 4 moved "])

@@ -220,16 +220,24 @@ function useActions(projectId: string, reload: () => void, ask: Ask) {
     })
   // A push asks once more for a branch that leaves the machine for the first time, and for main.
   // (each yes is sent with the place it was asked about: it opens no other)
-  const sync = (path: 'fetch' | 'pull' | 'push', body: Record<string, boolean | string | null | undefined> = {}) =>
+  const sync = (
+    path: 'fetch' | 'pull' | 'push' | 'track',
+    body: Record<string, boolean | string | null | undefined> = {},
+  ) =>
     send<GitSynced>(path, body, answer => {
       const yes = (to: string) => () =>
         sync(path, { ...body, [to]: true, branch: answer.branch, remote: answer.remote, to: answer.to })
-      if (answer.ask === 'publish')
+      if (answer.ask === 'publish' && answer.there)
         ask(
-          answer.there
-            ? `${answer.branch} tracks no branch, though ${answer.there} is there. Push to it and track it?`
-            : `${answer.branch} is not on ${answer.remote} yet. Publish it there? It leaves this machine.`,
-          answer.there ? 'Push and track' : 'Publish',
+          `${answer.branch} tracks no branch, though ${answer.there} is there. Track it first? Push then goes to it.`,
+          `Track ${answer.there}`,
+          () => sync('track'),
+          'Not now',
+        )
+      else if (answer.ask === 'publish')
+        ask(
+          `${answer.branch} is not on ${answer.remote} yet. Publish it there? It leaves this machine.`,
+          'Publish',
           yes('publish'),
           'Not now',
         )
