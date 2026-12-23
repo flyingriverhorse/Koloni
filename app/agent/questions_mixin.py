@@ -5,6 +5,7 @@ no on a file change (`decide`).
 """
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING
@@ -220,19 +221,15 @@ class QuestionsMixin:
             return
         told = f"{ANSWER_STEERED} {quoted(answer)}"
 
-        async def send() -> None:
-            while ctx.agent_id in self._changing:  # (one at a time, as `_steer_notes` waits)
-                await asyncio.sleep(0.05)
-            await self._steer_sent(ctx, told, kept=True)
-
-        def over(one: asyncio.Future) -> None:  # (also once nobody waits for it any more)
-            self._telling.discard(one)
-            if not one.cancelled() and (exc := one.exception()) is not None:
-                log.warning("agent %s: its answer was not steered: %r", ctx.agent_id, exc)
-
-        self._telling.add(sending := asyncio.ensure_future(send()))
-        sending.add_done_callback(over)
-        await asyncio.wait({sending}, timeout=STEERED_SECONDS)
+        # (not written in time, it is let go: later it would reach the next turn)
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(STEERED_SECONDS):
+                while ctx.agent_id in self._changing:  # (one at a time, as `_steer_notes` waits)
+                    await asyncio.sleep(0.05)
+                try:
+                    await self._steer_sent(ctx, told, kept=True)
+                except Exception as exc:
+                    log.warning("agent %s: its answer was not steered: %r", ctx.agent_id, exc)
 
     def _away_clock(
         self: "AgentRunner",

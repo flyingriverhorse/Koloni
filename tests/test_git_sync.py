@@ -138,14 +138,96 @@ def test_a_branch_that_is_on_no_remote_goes_up_only_when_it_is_published(repo, o
     assert git.target(repo)["publish"] is False
 
 
-def test_a_branch_on_the_remote_that_tracks_none_is_there_not_on_no_remote(repo, origin):
+def test_a_branch_on_the_remote_that_tracks_none_is_there_not_on_no_remote(
+    repo, origin, monkeypatch
+):
     assert (git.there(repo), git.state(repo)["there"]) == ("", None)  # (it tracks origin/main)
     run(repo, "branch", "--unset-upstream")
     assert (git.there(repo), git.state(repo)["there"]) == ("origin/main", "origin/main")
     assert refused(git.push, repo) == git.NOT_TRACKED.format(there="origin/main")
-    run(repo, "switch", "-q", "-c", "feat/halve")
+    # (read with every state of a branch like it: two lookups more than of one that tracks)
+    asked, real = [], git._in
+    monkeypatch.setattr(git, "_in", lambda *a, **k: (asked.append(a[2:]), real(*a, **k))[1])
+    git.state(repo)
+    looked = len(asked)
+    run(repo, "branch", "-q", "--set-upstream-to=origin/main")
+    git.state(repo)
+    assert looked - (len(asked) - looked) == 2, asked
+    run(repo, "switch", "-q", "--no-track", "-c", "feat/halve")
     assert (git.there(repo), git.state(repo)["there"]) == ("", None)
     assert refused(git.push, repo) == git.NO_UPSTREAM
+
+
+def test_what_a_branch_tracks_is_read_as_one_by_the_state_the_push_and_the_track(repo, origin):
+    # `merge` set with no `remote`: the button was shown, and its press refused
+    run(repo, "config", "--unset", "branch.main.remote")
+    assert (git.state(repo)["there"], git.there(repo)) == ("origin/main", "origin/main")
+    git.track(repo)
+    assert git.state(repo)["upstream"] == "origin/main"
+    # a branch that tracks one of this repository: on the remote all the same
+    run(repo, "branch", "other")
+    run(repo, "branch", "-q", "--set-upstream-to=other")
+    assert refused(git.push, repo) == git.NOT_TRACKED.format(there="origin/main")
+    git.track(repo)
+    assert git.state(repo)["upstream"] == "origin/main"
+    # one that goes to an address (`gh pr checkout` of a fork) tracks that
+    run(repo, "config", "branch.main.remote", origin.as_uri())
+    assert (git.state(repo)["there"], git.there(repo)) == (None, "")
+    assert git.target(repo)["publish"] is False
+
+
+def test_a_look_for_the_remotes_branch_that_git_does_not_answer_is_no_state(
+    repo, origin, monkeypatch
+):
+    run(repo, "branch", "--unset-upstream")
+    asked, real = [], git.run
+    monkeypatch.setattr(git, "run", lambda *a, **k: (asked.append((a, k)), real(*a, **k))[1])
+    assert git.state(repo)["there"] == "origin/main"
+    # (a clone that lacks commits is not made to fetch them by a look)
+    (looked,) = [(a, k) for a, k in asked if any("refs/remotes/" in one for one in a[0])]
+    assert looked[1]["GIT_NO_LAZY_FETCH"] == "1" and looked[0][2] <= git.LOOK_SECONDS
+
+    def late(argv, *args, **more):
+        if any("refs/remotes/" in one for one in argv):
+            raise git.Refused("git did not end within 1 seconds and was stopped")
+        return real(argv, *args, **more)
+
+    monkeypatch.setattr(git, "run", late)
+    assert git.state(repo) is None
+
+
+def test_a_switch_while_the_remotes_branch_is_looked_for_sets_no_other_branchs_upstream(
+    repo, origin, monkeypatch
+):
+    run(repo, "branch", "--unset-upstream")
+    run(repo, "branch", "--no-track", "feat/halve")
+    real = git._there
+
+    def switched(*args):
+        run(repo, "switch", "-q", "feat/halve")
+        return real(*args)
+
+    monkeypatch.setattr(git, "_there", switched)
+    git.track(repo)
+    assert run(repo, "rev-parse", "--abbrev-ref", "main@{u}") == "origin/main"
+    assert git.state(repo)["upstream"] is None
+
+
+def test_a_branch_behind_the_remotes_of_its_name_is_tracked_and_then_pulled(repo, origin, other):
+    """A push of it is refused and leaves it tracking none: following it needs no push."""
+    theirs = other("theirs.txt")
+    run(repo, "branch", "--unset-upstream")
+    run(repo, "fetch", "-q", "origin")
+    assert refused(git.push, repo, publish=True).startswith("git push failed:")
+    assert git.state(repo)["upstream"] is None
+    git.track(repo)
+    seen = git.state(repo)
+    assert (seen["upstream"], seen["behind"], seen["there"]) == ("origin/main", 1, None)
+    git.pull(repo)
+    assert run(repo, "rev-parse", "HEAD") == theirs
+    assert refused(git.track, repo) == git.NOTHING_TO_TRACK  # (never moved off what it tracks)
+    run(repo, "switch", "-q", "--no-track", "-c", "feat/halve")
+    assert refused(git.track, repo) == git.NOTHING_TO_TRACK
 
 
 def test_the_remote_s_own_default_branch_is_protected_whatever_its_name(repo, tmp_path):

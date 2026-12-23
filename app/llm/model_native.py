@@ -3694,7 +3694,11 @@ STILL_RUNNING_SHELL = re.compile(r"<shellId: \d+(?!\d| completed with exit code)
 # shell (EXIT_CODE: of these runs only its first words are kept, "<shellId: 0 co").
 # shortcut: "You will be automatically notified when it completes", it tells its model: that event
 # was not recorded, so one it never reads ends as not known; read its end there once measured.
-MOVED = re.compile(r"<command with shellId: (\d+) moved\b")
+MOVED = re.compile(r"<command with shellId: (\d+) moved( to background\b[^<>\n]*>)?")
+MOVED_CUT = (
+    " to background for a new user message. It is still running. You will be automatically "
+    "notified when it completes. Read the new message and act on it"
+)
 MOVED_FOR = "for a new user message"
 MOVED_SAID = "Copilot moved it to the background{why}: it goes on there"
 MOVED_WHY = " as a message came in"
@@ -3902,10 +3906,15 @@ def _exit_code(said: str, data: dict) -> int | None:
 
 
 def _moved_aside(said: str) -> re.Match[str] | None:
-    """The line `MOVED` begins, where it is the last of `said`, its `>` there or cut off. Found from
-    the end, in one pass: `said` is a command's own output, any characters, any length."""
-    line = said.rstrip().removesuffix(">")
-    return MOVED.search(line, max(line.rfind("\n"), line.rfind(">")) + 1)
+    """The notice `MOVED` reads, where `said` ends with it: whole, or cut off (then in the words of
+    the live runs', `MOVED_CUT`, as far as it goes). Found from the end, in one pass: `said` is a
+    command's own output, any characters, any length."""
+    line = said.rstrip()
+    found = MOVED.match(line, max(line.rfind("<command with shellId: "), 0))
+    if found is None or found[2]:
+        return found if found and found.end() == len(line) else None
+    rest = line[found.end() :]
+    return found if MOVED_CUT.startswith(rest) or rest.startswith(MOVED_CUT) else None
 
 
 def _ran(

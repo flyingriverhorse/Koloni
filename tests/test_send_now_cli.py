@@ -265,32 +265,40 @@ def test_the_users_answer_waits_for_another_word_on_its_way_to_copilot_and_goes_
     assert over
 
 
-def test_an_answer_that_fails_on_its_way_after_the_result_went_on_is_in_the_log(
+@pytest.mark.parametrize("how", ["hangs", "fails"])
+def test_an_answer_not_written_in_time_is_let_go_and_its_question_brings_it(
     copilot_native,  # noqa: F811
     wait_run,
     project_dir,
     monkeypatch,
     caplog,
+    how,
 ):
-    # (a CLI that hangs holds the answer up to the bound, past what any one word may take)
+    # (a CLI that hangs holds the answer up to the bound, past what any one word may take - and it
+    # is not written later: that could reach its next turn)
     assert questions_mixin.STEERED_SECONDS > 2 * model_native.STEER_SECONDS
-    monkeypatch.setattr(questions_mixin, "STEERED_SECONDS", 0.05)
     client, provider = copilot_native([ASKS, {"say": "done"}])
-    runner, go = client.app.state.runner, asyncio.Event()
+    runner, over = client.app.state.runner, []
 
-    async def hangs(*_args, **_more):
-        await go.wait()
-        raise RuntimeError("its pipe is gone")
+    async def sends(*_args, **_more):
+        try:
+            if how == "fails":
+                raise RuntimeError("its pipe is gone")
+            await asyncio.Event().wait()
+        finally:
+            over.append(how)
 
-    monkeypatch.setattr(runner, "_steer_sent", hangs)
+    if how == "hangs":
+        monkeypatch.setattr(questions_mixin, "STEERED_SECONDS", 0.05)
+    monkeypatch.setattr(runner, "_steer_sent", sends)
     cid, run_id = started(client, project_dir, provider)
     asked = until(client, cid, lambda s: s["questions"])["questions"][0]
     path = f"/api/questions/{asked['id']}/answer"
     assert client.post(path, json={"answer": WORD}, headers=OWN).status_code == 200
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    client.portal.call(go.set)
-    until(client, cid, lambda _s: "its pipe is gone" in caplog.text)
+    assert over == [how] and ("its pipe is gone" in caplog.text) is (how == "fails")
+    assert f"The user answered: {WORD}" in str(copilot_native.record()["results"])
 
 
 @pytest.mark.parametrize("why", ["nobody answered", "no check at Full access"])
