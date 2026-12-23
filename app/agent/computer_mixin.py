@@ -96,6 +96,7 @@ SET_BEHIND = (
     "not done: the user set that agents work behind their windows. Go on there: what must keep the "
     "keyboard between steps (a rename box, a menu) goes in one call of computer_press, as steps"
 )
+STAYS_BEHIND = "It is worked in behind: the user set that agents work behind their windows"
 SET_FRONT = "not done: the user set that agents work in front, where they can watch"
 OWN_STEP = "read it in a step of its own (computer_read)"
 NO_WINDOW = "No new window yet: it may still be starting, or it was open already (computer_windows)"
@@ -744,7 +745,7 @@ class ComputerMixin:
             self._desk.users.insert(0, ctx.agent_id)
         said = await self._asked_helper("windows")
         lines = [f"KOLONİ cannot do this here now: {one}" for one in said["missing"]]
-        lines += self._idle_said(ctx, said, always=True).splitlines()[-1:]
+        lines += self._idle_said(ctx, said, always=True).splitlines()[1:]
         listed = []
         for one in said["windows"]:
             of = _target(one)
@@ -1220,8 +1221,11 @@ class ComputerMixin:
             self._words_heard(ctx)
         let = await self._as_command(ctx, ws, call_id, "computer_open", line, facts)
         async with self._at_computer(ctx):
+            held_to = ""
             if args.get("front") is not None and not self._ways():
                 self._desk.front = args["front"] is True
+            elif args.get("front") is True and not self._in_front():
+                held_to = f"\n{STAYS_BEHIND}"
             await self._shown_at_work(ctx, name)
             said = await self._asked_helper(
                 "open", program=program, arguments=arguments, folder=str(ws.root)
@@ -1231,7 +1235,7 @@ class ComputerMixin:
                 self._desk.opened.setdefault(ctx.cid, set()).add((pid, started))
             for one in said["windows"]:
                 self._settled(ctx, _target(one), let.get("work"))
-            told = self._idle_said(ctx, said, always=True)
+            told = held_to + self._idle_said(ctx, said, always=True)
             first = next((one["window"] for one in said["windows"] if not one["never"]), None)
             led = ""
             if first is not None and then != "nothing":

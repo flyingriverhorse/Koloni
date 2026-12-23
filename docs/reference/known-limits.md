@@ -742,6 +742,8 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   come is taken for none, and the program's earlier window is named.
 - A program whose process Windows does not name counts as opened by the chat if it is the only new one whose window
   comes within those seconds. One you started yourself in the same moment may be taken for it.
+- With **Behind you** set, an agent cannot bring a window to the front, so it cannot take a picture of one that does not
+  draw itself while it is behind others. It can still read it.
 - In front, a press of yours that falls between two looks (a fifth of a second) reaches the agent's window.
 - What a step led to is shown once the window has not changed for a tenth of a second, and after two seconds at the
   latest (three for a program just opened). What comes later is seen at the next step.

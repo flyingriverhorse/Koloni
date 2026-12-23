@@ -987,6 +987,8 @@ class Windows(base.Backend):
     def leads(self, way: str) -> bool:
         if way == "behind":
             self._gives_back()
+        elif not way:  # (the work is over: its window is left where it is)
+            self.held = None
         self.way = way
         return way == "front" and (self.held is not None or self._free())
 

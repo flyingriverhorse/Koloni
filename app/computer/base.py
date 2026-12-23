@@ -351,7 +351,8 @@ class Backend(Protocol):
         touches mouse or keyboard: then the front and the mouse are theirs again, `tell({"event":
         "touched"})`, and it is worked behind till they are away (`AWAY`) or it is asked for again;
         "call" - as behind, but what the real mouse or keyboard needed in front stays there till
-        "behind" is said again (several steps of one call). Whether it goes on in front now."""
+        "behind" is said again (several steps of one call); "" - the work is over, and what is in
+        front stays there. Whether it goes on in front now."""
         return False
 
     def watched(self) -> bool:

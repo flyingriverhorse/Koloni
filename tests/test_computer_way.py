@@ -122,6 +122,29 @@ def test_a_touch_that_takes_the_front_back_is_told_and_the_agent_goes_on_behind(
     assert ways(computer) == ["front", "behind"]
 
 
+def test_a_touch_between_two_steps_is_told_in_the_list_of_windows_too(
+    make_client,
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    ours,  # noqa: F811
+    monkeypatch,
+):
+    from app.agent import AgentRunner
+
+    list_them = AgentRunner._windows_open
+
+    async def touched(self, ctx):
+        self._computer_heard({"event": "touched"})
+        return await list_them(self, ctx)
+
+    monkeypatch.setattr(AgentRunner, "_windows_open", touched)
+    computer.set(idle=3)
+    steps = [says("front"), call("computer_windows", {}, "w")]
+    first, second, *_ = go(make_client, project_dir, wait_run, steps)[1][2].splitlines()
+    assert "their window is in front again" in first and "3 s ago" in second
+
+
 def test_the_steps_of_one_call_keep_the_front_they_need_and_give_it_back(
     make_client,
     project_dir,
@@ -147,6 +170,21 @@ def test_a_program_is_opened_in_front_where_the_agent_says_so(
     cid, run_id = begin(client, project_dir, mode="full_access")
     ((_op, status, _result),) = calls(wait_run(client, cid, run_id))
     assert status == "succeeded" and ways(computer) == ["front"]
+
+
+def test_a_program_asked_for_in_front_stays_behind_where_the_user_set_so(
+    make_client,
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+):
+    client, _model = make_client(
+        [step(call("computer_open", {"program": "calc", "front": True}, "o")), text("done")]
+    )
+    client.put(WAY, json={"way": "behind"}, headers=OWN)
+    cid, run_id = begin(client, project_dir, mode="full_access")
+    ((_op, status, result),) = calls(wait_run(client, cid, run_id))
+    assert status == "succeeded" and "worked in behind" in result and ways(computer) == []
 
 
 def test_a_window_held_in_front_is_looked_after_between_two_calls():
@@ -266,6 +304,17 @@ def test_in_front_a_window_stays_there_till_the_user_touches_anything(machine):
     assert fronts(seen) == [OURS, USERS] and "pause" in seen.did
     seen.idle = 61_000
     assert machine.leads("front")
+
+
+def test_once_the_work_is_over_its_window_stays_and_a_touch_moves_nothing(machine):
+    seen = machine.seen
+    machine.leads("front")
+    machine.keys(OURS, "f2", 1)
+    assert not machine.leads("")
+    seen.did.clear()
+    seen.idle = 0
+    machine.leads("behind")  # (the next agent's first step)
+    assert not machine.watched() and seen.front == OURS and seen.did == seen.told == []
 
 
 def test_in_front_nobody_who_works_there_is_waited_for_or_disturbed(machine):
