@@ -495,13 +495,19 @@ def test_an_order_is_never_joined_to_what_is_said_after_it(monkeypatch):
     ]
 
 
-def test_an_answer_just_after_the_reading_is_the_users_but_for_its_echo():
+@pytest.mark.parametrize("read", [WORDS[READ][0], "I left the file as it was."])
+def test_an_answer_just_after_the_reading_is_the_users(read):
     heard = Heard()
-    heard.read.add(WORDS[READ][0])
+    heard.read.add(read)
     came = heard.hears(0, 1.0, reading=True) + heard.hears(0, 0.25)
     came += heard.hears(SHORT, 0.4) + heard.hears(0, 1.0)
     (one,) = [one for part in came for one in part["said"]]
-    assert (one["text"], one["over"]) == ("evet", False)
+    assert (one["text"], one["over"], one["unsure"]) == ("evet", False, False)
+
+
+def test_its_echo_just_after_the_reading_is_not():
+    heard = Heard()
+    heard.read.add(WORDS[READ][0])
     came = heard.hears(0, 1.0, reading=True) + heard.hears(0, 0.25) + heard.hears(READ, 0.6)
     assert said(came + heard.hears(0, 1.0)) == []
 

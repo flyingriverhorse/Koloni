@@ -329,7 +329,10 @@ class Ear:
         for one in (words.text, words.other):
             if plain(one) and self._whose(speech, one) == "own":
                 return one
-        return words.other if order_of(words.other) else words.text
+        # (An answer just after an English reading, in no known language, is Turkish as ever.)
+        after = not words.sure and not speech.aloud
+        turkish = after and language_of(self._read.said(speech.since)) == "en"
+        return words.other if turkish or order_of(words.other) else words.text
 
     def _hears(self, speech: Speech, text: str, near: str) -> bool:
         """What is heard of it now, over the reading: whether it agrees with what was before."""
