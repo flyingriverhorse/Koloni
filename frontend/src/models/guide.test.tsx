@@ -205,10 +205,8 @@ test('a new provider is created with its guide', async () => {
   await userEvent.type(screen.getByLabelText('What it is good for'), 'Big refactors.')
   await userEvent.click(screen.getByRole('button', { name: 'Add a model' }))
   await userEvent.type(screen.getByLabelText('New model’s name'), 'gpt-5.5-codex{Enter}')
-  // nothing new is for agents until the user says so
-  const tick = screen.getByRole('switch', { name: 'Agents may use gpt-5.5-codex' })
-  expect(tick).not.toBeChecked()
-  await userEvent.click(tick)
+  // (a new CLI account's models are agents' from the start)
+  expect(screen.getByRole('switch', { name: 'Agents may use gpt-5.5-codex' })).toBeChecked()
   // (nothing is saved before the provider is added)
   expect(h.onSave).not.toHaveBeenCalled()
   await userEvent.click(screen.getByRole('button', { name: 'Add provider' }))
@@ -220,6 +218,27 @@ test('a new provider is created with its guide', async () => {
     }),
   )
   expect('for_agents' in h.onCreate.mock.lastCall![0]).toBe(false)
+})
+
+test('a new CLI account is for agents unless the user turns it off, an API or a server only once they turn it on', async () => {
+  const h = handlers()
+  render(<ModelsPage providers={[provider({})]} {...h} />)
+  const mayUse = () => screen.getByRole('switch', { name: 'Agents may use this provider' })
+  const add = async (kind: string, click = false) => {
+    await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+    await userEvent.type(screen.getByLabelText('Name'), 'New')
+    await userEvent.selectOptions(screen.getByLabelText('Kind'), kind)
+    if (click) await userEvent.click(mayUse())
+    const on = (mayUse() as HTMLInputElement).checked
+    await userEvent.click(screen.getByRole('button', { name: 'Add provider' }))
+    return [on, h.onCreate.mock.lastCall![0].for_agents]
+  }
+  for (const kind of ['claude_cli', 'codex_cli', 'copilot_cli', 'agy_cli'])
+    expect(await add(kind), kind).toEqual([true, true])
+  expect(await add('codex_cli', true)).toEqual([false, undefined])
+  expect(await add('anthropic')).toEqual([false, undefined])
+  expect(await add('openai_compat')).toEqual([false, undefined])
+  expect(await add('openai_compat', true)).toEqual([true, true])
 })
 
 test('the model a real run reported can be put on the list with one click', async () => {

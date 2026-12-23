@@ -32,7 +32,10 @@ not even for a role whose own model it is (that agent does not open, and the Orc
 why).
 
 A provider with no list of models has one switch for the whole provider: **Agents may use this
-provider**. **Never run a model that is not on this list** keeps agents to the listed models. A web
+provider**. When you add a CLI account (Claude Code, Codex, GitHub Copilot CLI, agy), it is on from the start (since
+0.2.2), and so is each model you put on its list; one click turns it off, before or after you add it. For an API key
+or a model server (a CLI on one too) it starts off: it may cost money per token. What you added before keeps what it had.
+**Never run a model that is not on this list** keeps agents to the listed models. A web
 search follows it too: a Codex, Claude Code or agy provider, or an Anthropic key, searches only on its
 default model, so where that model is not listed, or the provider has no default model, the search
 goes the next way.

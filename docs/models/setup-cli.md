@@ -10,7 +10,8 @@ never signs in for you. Read [Subscription rules](subscription-rules.md) first.
 2. **Sign in** in your own terminal (see the table).
 3. Models → **Add a provider**, and pick its **Kind**. Set **Path to the command** only if KOLONİ does
    not find it by its name.
-4. Choose **How it runs** (see below), and press **Add provider**.
+4. Choose **How it runs** (see below), and press **Add provider**. **Agents may use this provider** is on for a new
+   CLI account (since 0.2.2): turn it off there if only you should pick it ([Agents may use](tiers.md#agents-may-use)).
 5. The window goes on at the provider's **Setup** box, which says what is still missing and gives the command
    for it. Did you not do step 1 or 2 yet? Start at 3; the box shows you both.
 6. **Test** only checks that the command is found; it does not run it. **Try a real run** runs it once

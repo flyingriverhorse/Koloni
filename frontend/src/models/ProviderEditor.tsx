@@ -93,7 +93,7 @@ const startOf = (provider: Provider | null) => ({
   executable: provider?.executable ?? '',
   mode: provider?.mode ?? null,
   note: provider?.note ?? '',
-  forAgents: provider?.for_agents ?? false,
+  forAgents: provider?.for_agents ?? null,
   onlyListed: provider?.only_listed ?? false,
   atOnce: provider?.max_running ? String(provider.max_running) : '',
 })
@@ -261,10 +261,13 @@ export function ProviderEditor({
     }))
   const [rows, setRows] = useState(() => savedRows())
   // A provider with no list says it of itself (a CLI or a server on its default model): on Connection.
-  const [forAgents, setForAgents] = useState(start.forAgents)
+  // Until the user says it, a new CLI account is agents' (user's decision, 23 Dec 2026); an API or a server - a CLI's
+  // too -, which may cost money per token, is not.
+  const [saidForAgents, setForAgents] = useState(start.forAgents)
+  const forAgents = saidForAgents ?? (isCli(kind) && !address.trim())
   // A model added joins the provider's way: agents may use it when they may use one of the others already (or,
   // with none listed yet, the provider itself).
-  const usual = rows.length ? rows.some(row => row.agents) : (provider?.for_agents ?? false)
+  const usual = rows.length ? rows.some(row => row.agents) : provider ? provider.for_agents : forAgents
   const [onlyListed, setOnlyListed] = useState(start.onlyListed)
   // How many a catalogue fill left out, while what it proposed is not saved yet (null: no such proposal).
   const [leftOut, setLeftOut] = useState<number | null>(null)
