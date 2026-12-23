@@ -15,6 +15,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
@@ -424,13 +425,13 @@ def _places(home_name: str, environ: tuple[str, ...]) -> tuple[tuple[Path, str],
 
 
 def _cased(path: PurePath) -> PurePath:
-    """A path as places are compared: on macOS in any case, as its disk (APFS) has none - and
-    so under WSL one on Windows' drives (/mnt/c/users is /mnt/c/Users); a Windows path
-    compares so by itself.
+    """A path as places are compared: on macOS in any case and either form of an accent (NFC or
+    NFD), as its disk (APFS) tells neither apart - and so under WSL one on Windows' drives
+    (/mnt/c/users is /mnt/c/Users); a Windows path compares in any case by itself.
     shortcut: a Linux folder made case-blind (ext4 `chattr +F`) is compared case by case; add
     it here if KOLONİ is ever run in one."""
     if sys.platform == "darwin" or _wsl() and _on_drive(path):
-        return PurePosixPath(path.as_posix().casefold())
+        return PurePosixPath(unicodedata.normalize("NFD", path.as_posix()).casefold())
     return path
 
 
@@ -1065,7 +1066,8 @@ class Workspace:
             ):
                 continue
             if child.is_dir():
-                yield from self._walk(child, trees)
+                with contextlib.suppress(PermissionError):  # (one it may not open: passed by)
+                    yield from self._walk(child, trees)
             elif child.is_file():
                 yield child
 
@@ -1298,9 +1300,8 @@ def secret_files(root: Path) -> list[str]:
     folder (.ssh) as itself - walked as KOLONİ's own search walks one: not into .git, .venv
     or node_modules, nor through a link. shortcut: `grep -r` reads `.git/config` too, whose
     remote may hold a token; counting it would card every search in every repository -
-    count it if a token turns up there. shortcut: a folder it may not open stops the walk,
-    and what was not reached counts as no secret (fails open) - walk on past it if that is
-    met. shortcut: one made after the walk (kept HELD_SECONDS) is not among them; walk again
+    count it if a token turns up there. A folder it may not open is passed by (what it holds is
+    not known). shortcut: one made after the walk (kept HELD_SECONDS) is not among them; walk again
     for each command if that matters. Blocking: call it off the event loop."""
     at, found = _held.get(root, (float("-inf"), []))
     if time.monotonic() - at >= HELD_SECONDS:

@@ -233,7 +233,7 @@ export interface AppStore extends CategoryActions, MemoryActions {
   loadRoles(): Promise<void>
   loadProviders(): Promise<void>
   /** Provider edits; each throws ApiError with the server's reason. */
-  createProvider(values: NewProvider): Promise<void>
+  createProvider(values: NewProvider): Promise<string>
   saveProvider(providerId: string, values: ProviderChange): Promise<void>
   deleteProvider(providerId: string): Promise<void>
   makeDefaultProvider(providerId: string): Promise<void>
@@ -1049,13 +1049,13 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     async createProvider(values) {
-      await api.post('/providers', values)
+      const { id } = await api.post<Provider>('/providers', values)
       await get().loadProviders()
+      return id
     },
 
     saveProvider(providerId, values) {
-      // shortcut: the requests have no timeout (api/client.ts), so a save that never answers nor errors holds this
-      // provider's later saves for ever; give the chain a timeout if that is ever seen.
+      // shortcut: no request times out (api/client.ts), so a save never answered holds the later ones; add one if seen.
       const saved = (providerSaves.get(providerId) ?? Promise.resolve()).then(async () => {
         await api.patch(`/providers/${providerId}`, values)
         await get().loadProviders()

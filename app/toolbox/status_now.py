@@ -162,6 +162,8 @@ def _tasks(session: Session, project_id: str, status: str) -> list[str]:
 def _kept(session: Session, project_id: str) -> tuple[list[str], list[str]]:
     """The work kept for the user's Take in - finished and waiting, or kept in its copy - and the
     `koloni/` branches it is on."""
+    from app.agent.waiting import stopped  # (it imports this module's importers)
+
     rows = session.execute(
         select(Merge.files, Agent.copy, Conversation.title, Merge.branch)
         .join(Run, Run.id == Merge.run_id)
@@ -178,9 +180,11 @@ def _kept(session: Session, project_id: str) -> tuple[list[str], list[str]]:
     )
     kept, branches = [], []
     for files, record, title, state in rows:
-        # (files named as a secret in its agent's commits: the Orchestrator's to decide - told)
+        # (how its agent ended, where it did not finish; files named as a secret in its commits: the
+        # Orchestrator's to decide - told)
         named = (state or {}).get("named") if isinstance(state, dict) else None
-        said = f" - files named like secrets: {_data(', '.join(named))}" if named else ""
+        said = stopped(state) if isinstance(state, dict) else ""
+        said += f" - files named like secrets: {_data(', '.join(named))}" if named else ""
         kept.append(f"{_files(files)}{said} - chat {_data(title)}")
         branch = (record or {}).get("on_branch")
         if isinstance(branch, str) and branch.startswith(BRANCH_PREFIX):

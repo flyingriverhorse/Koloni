@@ -54,7 +54,9 @@ test.describe('a role run inside Claude Code', () => {
     await page.getByLabel('Path to the command').fill(FAKE_CLAUDE)
     await page.getByLabel('How it runs').selectOption('native')
     await page.getByRole('button', { name: 'Add provider' }).click()
-    await expect(page.getByRole('button', { name: /^Claude Code/ })).toBeVisible()
+    // (Added, its window goes on at its Setup.)
+    await expect(page.getByRole('dialog', { name: 'Claude Code' })).toBeVisible()
+    await page.keyboard.press('Escape')
     // B-385: a sub-agent runs only on a provider the user opened to agents.
     const added: { id: string; name: string }[] = await (await request.get('/api/providers')).json()
     const claude = added.find(p => p.name === 'Claude Code')!

@@ -51,7 +51,8 @@ its older sandbox, not in Windows' own ([its own check](../use/permissions.md#co
 Every CLI run **Native** (Claude Code, Codex, Copilot, agy) is given KOLONİ's browser, **Diagram pictures** and `show`
 beside its own tools, by the same rules as any agent: only where its role has them and they are on (`show`: every agent
 of a chat with a folder). A screenshot comes back to it as a picture in the tool's answer. At Full auto a browser step
-KOLONİ asks about (a site marked **Ask first**, a form, a sign-in) goes to KOLONİ's judge, not to the CLI's own check.
+KOLONİ asks about (a site marked **Ask first**, a form, a sign-in) goes to KOLONİ's judge, not to the CLI's own check. A
+site not marked **Ask first** opens with nobody looking, beside Codex's sandbox too, on every system.
 
 ## Every tool, by group
 
@@ -244,8 +245,8 @@ quote the words of yours it relies on (`said`). The first line of its answer say
 | `PULL REQUEST https://github.com/…/pull/7: koloni/coder-3f2a91 was pushed to origin as one commit and a pull request opened into main; nothing was merged here. The branch stays here, with all its commits.` | sent as a pull request |
 | `PUSHED 3f2a91c…: koloni/coder-3f2a91 was pushed to origin as one commit, but no pull request was opened (…).` | the push went, the pull request did not: the next call opens it, with no second push |
 | `DISCARDED: Coder's work is not in the project. It is left on branch koloni/coder-3f2a91 at commit 3f2a91c…: git keeps it; only its worktree folder was removed, with what git ignores there. …` | left out of the project, kept on its branch (or in its folder, which the answer names) |
-| `ALREADY IN: …` / `ALREADY DONE: …` / `DECIDED: …` | it went in already, or was sent or discarded, earlier in this work - or you decided it on its card meanwhile |
-| `WAITS: …` | nothing was done with it, and why: it waits on its card - the Orchestrator says so in its answer. Where the name it gave matches no work that waits, it says why - an agent of that name is still at work, or its card was withdrawn when the agent went on with new work - and what does wait: "What waits now, each by the name take_in wants: Coder #3f2a91." |
+| `ALREADY IN: …` / `ALREADY DONE: …` / `DECIDED: …` | it went in already, or was sent or discarded, earlier in this work, and its agent did nothing since - or you decided it on its card meanwhile |
+| `WAITS: …` | nothing was done with it, and why: it waits on its card - the Orchestrator says so in its answer. Where the name it gave matches no work that waits, it says why - an agent of that name is still at work, its card was withdrawn when the agent went on with new work, or its newer work is on a card of yours because its worktree could not be read - and what does wait: "What waits now, each by the name take_in wants: Coder #3f2a91." |
 
 A take-in shows on the card: **Taken in by the Orchestrator** (or **Sent as a pull request by the Orchestrator**, or
 **Discarded by the Orchestrator · its work was left on branch koloni/…**) and either "on its own judgement" or "it quoted:" and

@@ -821,6 +821,16 @@ def test_an_unknown_provider_has_no_limits(make_client):
         ("model server returned 401: Incorrect API key provided", "signed_out"),
         ("Claude Code exited with code 1: Invalid API key · Please run /login", "signed_out"),
         ("Codex reported an error: Not logged in", "signed_out"),
+        # (Codex never signed in, live 22 Dec 2026.)
+        (
+            "Codex reported an error: unexpected status 401 Unauthorized: Missing bearer or basic "
+            "authentication in header, url: https://api.openai.com/v1/responses",
+            "signed_out",
+        ),
+        (
+            "Codex reported an error: the MCP server said unexpected status 401 Unauthorized",
+            "other",
+        ),
         ("Claude Code reported an error: the page says you are not signed in to GitHub", "other"),
         ("model server reported an error: Rate limit exceeded", "rate_limited"),
         (

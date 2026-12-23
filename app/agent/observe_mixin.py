@@ -19,6 +19,7 @@ from sqlalchemy import literal_column, select
 from app.agent.cards import _changes_nothing, _unasked_note
 from app.agent.ctx import Ctx, _Transcript, _Watch
 from app.agent.merge import (
+    TooLarge,
     _as_dict,
     _file_now,
 )
@@ -336,7 +337,7 @@ class ObserveMixin:
         hidden = {one[0] for one in found if how == IN_THE_PROJECT and secret_in_project(one[0])}
         for relative in sorted(hidden)[:MAX_CHANGES_PER_LOOK]:
             # Maybe the user's own: what a secret file holds is kept nowhere and shown to no
-            # model (a task's changes go to the Scout: `handoff.diffs`) - its name only.
+            # model - its name only.
             self._note(
                 ctx,
                 transcript,
@@ -1100,11 +1101,15 @@ class ObserveMixin:
         in what the files differed is not measured)."""
         with self._factory() as session:
             change = session.get_one(FileChange, change_id)
+            unmade = "it was approved, and the CLI never made the change"
             try:
                 # (`wide`: wherever it may write, `_native_outside`)
                 held = _file_now(session, change, wide=True)
-            except WorkspaceError:
+            except TooLarge:  # (it was not before - `_planned_edit`: written; its record as asked)
+                held = change.after_content
+            except (WorkspaceError, OSError):
                 held = None
+                unmade = "KOLONİ could not read the file: whether it changed is not known"
             sha = sha256_text(held)
             applied = (
                 failure is None
@@ -1113,7 +1118,7 @@ class ObserveMixin:
             )
             if applied and held is not None:
                 change.after_content, change.after_sha = held, sha
-            failure = failure or "it was approved, and the CLI never made the change"
+            failure = failure or unmade
             change.status, change.decided_at = ("applied" if applied else "failed"), now()
             session.commit()
             payload = file_change_out(change)

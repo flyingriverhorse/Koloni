@@ -39,7 +39,7 @@ const github = (over: Partial<Provider> = {}): Provider => ({
 })
 
 const handlers = {
-  onCreate: vi.fn(async () => {}),
+  onCreate: vi.fn(async () => 'made'),
   onDelete: vi.fn(async () => {}),
   onTest: vi.fn(async () => ({ ok: true, model_id: 'x', tools_supported: true, error: null, reply: null })),
 }

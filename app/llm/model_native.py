@@ -53,6 +53,7 @@ from app.llm.model_cli import (
     Exited,
     _brief,
     _cache_tokens,
+    _codex_config,
     _dict,
     _events,
     _input_tokens,
@@ -63,6 +64,7 @@ from app.llm.model_cli import (
     codex_skills_off,
     complaints,
     conversation,
+    error_words,
     image_copies,
     levels_of,
     own_error,
@@ -1351,7 +1353,7 @@ class CodexNativeClient(CliStepClient):
                         limited = self._limit_event(event)
                         continue
                     if kind == "own_error":
-                        own_word = event["failure"]
+                        own_word = event["failure"] or own_word
                         continue
                     if kind == "text":  # (a piece of what it is saying, as it says it)
                         await on_text(str(event.get("text") or ""))
@@ -1501,6 +1503,10 @@ class CodexNativeClient(CliStepClient):
         (measured: the first in a new app-server takes them; a second in the same does not, so one
         app-server is never asked twice); NotResumed where it refused it or the thread came back
         other than asked, before its turn started."""
+        if asks is not codex_own.READS:
+            config = None if self.server else _codex_config(self._env)
+            trust = await asyncio.to_thread(codex_own.trusted, root, config, shim)
+            argv = [*argv[:-1], *trust, argv[-1]]
         try:
             process, job = await self._start(argv, shim, root, env)
         except OSError as exc:
@@ -2779,6 +2785,7 @@ class ClaudeNativeClient(CodexNativeClient):
         failure: str | None = None
         limited = None  # what it said of its plan's limit, if it turned this run away
         own_word: tuple | None = None  # what its own word says a failure is (`own_error`)
+        held = ""  # its own words with that error: an answer only if it goes on after them
         unhooked: str | None = None  # why it did not take the hook
         leaked: str | None = None  # the user's own plugins' commands it loaded
         broke: BaseException | None = None  # what answering a request of its own ended in
@@ -2935,6 +2942,7 @@ class ClaudeNativeClient(CodexNativeClient):
                 reported, \
                 limited, \
                 own_word, \
+                held, \
                 live, \
                 late, \
                 measured, \
@@ -2989,12 +2997,27 @@ class ClaudeNativeClient(CodexNativeClient):
                             task.add_done_callback(measures.discard)
                         for event in translate(line):
                             kind, item = event.get("type"), _dict(event.get("item"))
+                            if held and kind not in ("error", "model", "rate_limit_event"):
+                                words, held = {"type": "agent_message", "text": held}, ""
+                                said = await self._control_item(
+                                    "item.completed",
+                                    words,
+                                    said,
+                                    asked,
+                                    asked_again,
+                                    busy,
+                                    on_text,
+                                    on_item,
+                                )
                             if kind == "model":
                                 reported = str(event.get("model") or "") or reported
                             elif kind == "rate_limit_event":
                                 limited = self._limit_event(event)
                             elif kind == "own_error":
-                                own_word = event["failure"]
+                                own_word, held = (
+                                    event["failure"] or own_word,
+                                    event.get("message") or "",
+                                )
                             elif kind == "own_refusal":
                                 await on_item("completed", event)
                             elif kind == "busy":
@@ -3008,6 +3031,10 @@ class ClaudeNativeClient(CodexNativeClient):
                                 failure = _reason(self._hide(str(event.get("message"))))
                                 if event.get("result_text"):
                                     limited = limited or RESULT_TEXT
+                                # Its last word: it lives on for as long as its stdin is open
+                                # (measured on 2.1.356). What it handed back before stands.
+                                usage = usage if asked_again else None
+                                return
                             elif kind == "turn.completed":
                                 cost = event["list_cost"] or cost
                                 # Each result's usage is per turn, measured on 2.1.311 (27 Oct).
@@ -3200,6 +3227,7 @@ class ClaudeNativeClient(CodexNativeClient):
                 f"acts ({why}); run it as a session instead"
             )
         if usage is None:
+            failure = failure or _reason(self._hide(held))
             failed = ModelUnavailable(
                 f"{self.label} reported an error: {failure}"
                 if failure
@@ -3352,6 +3380,10 @@ class ClaudeNativeClient(CodexNativeClient):
             if kind == "system" and event.get("subtype") == "task_notification":
                 return _task_notified(event, subs, inside, ended)
             if kind == "assistant":
+                words = error_words(event)
+                if words is not None and not event.get("parent_tool_use_id"):
+                    # (Its last words where it ends so; said where it goes on: `_control`.)
+                    return [{"type": "own_error", "failure": own_error(event), "message": words}]
                 return _assistant(event, using, subs, inside, ended, ours)
             if kind == "user":
                 return _tool_results(event, using, subs, inside, ended)

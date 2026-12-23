@@ -492,8 +492,13 @@ function chosenOf(providers: Provider[], start: Start) {
   return { chosen, first: chosen ? `${chosen.name}${model ? ` · ${modelName(model)}` : ''}` : '' }
 }
 
+interface PanelProps {
+  /** Open a CLI's Setup on the Models page, by its provider's id. */
+  onSetup?: (providerId: string) => void
+}
+
 /** The tab's own content: Notes, Talk, or the chat's messages with every card in them. */
-function ChatPane({ conv, tab }: { conv: ConvState | null; tab: ChatTab }) {
+function ChatPane({ conv, tab, onSetup }: { conv: ConvState | null; tab: ChatTab } & PanelProps) {
   const usage = useApp(s => s.usage)
   const turnUsage = useCallback((runId: string) => usage(null, null, runId), [usage])
   const providers = useApp(s => s.providers)
@@ -518,6 +523,7 @@ function ChatPane({ conv, tab }: { conv: ConvState | null; tab: ChatTab }) {
         onDecideCompare={app.decideCompare}
         onShowTurn={app.showTurn}
         onShowGit={app.showGit}
+        onSetup={onSetup}
       />
     </>
   )
@@ -559,7 +565,7 @@ function modelPicker(conv: ConvState | null, providers: Provider[], roles: Role[
   )
 }
 
-export function ChatPanel() {
+export function ChatPanel({ onSetup }: PanelProps) {
   const conv = useApp(s => s.conv)
   const providers = useApp(s => s.providers)
   const roles = useApp(s => s.roles)
@@ -601,7 +607,7 @@ export function ChatPanel() {
         {/* The tab's own content scrolls in what the tabs and the message box leave (base.css .chat-pane). */}
         {/* (B-142: its tabs' panel, by name, for a screen reader) */}
         <div className="chat-pane" role="tabpanel" id="chat-tabpanel" aria-labelledby={tabId(tab)}>
-          <ChatPane conv={conv} tab={tab} />
+          <ChatPane conv={conv} tab={tab} onSetup={onSetup} />
         </div>
       </div>
       {/* The Orchestrator's question, just over the message box (0.1.5). */}

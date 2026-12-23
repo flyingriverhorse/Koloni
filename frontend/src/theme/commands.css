@@ -1102,6 +1102,7 @@ fieldset.choice > label .choice-note {
 /* A role's panel: its category. */
 .role-category.input {
   width: auto;
+  max-width: 100%;
   min-height: 28px;
 }
 
@@ -1148,6 +1149,8 @@ fieldset.choice > label .choice-note {
 }
 
 .role-panel .tabs {
+  flex-wrap: wrap;
+  row-gap: 0;
   margin: 12px 0 4px;
 }
 
@@ -3118,6 +3121,124 @@ fieldset.choice > label .choice-note {
 /* A command of two lines (cmd.exe's) is shown as two. */
 .provider-note code {
   white-space: pre-wrap;
+}
+
+/* A CLI's Setup: what it still needs, a row for each step. */
+.cli-setup {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.cli-setup-next {
+  margin: 0;
+  padding: 7px 10px;
+}
+
+.cli-setup-head,
+.cli-setup-row,
+.cli-setup-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.cli-setup-head {
+  position: relative;
+  justify-content: space-between;
+  padding: 7px 10px;
+}
+
+.cli-setup-head button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-title);
+  cursor: pointer;
+}
+
+/* (The whole line opens it.) */
+.cli-setup-head button::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.cli-setup ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cli-setup li,
+.cli-setup-foot {
+  border-top: 1px solid var(--border);
+  padding: 7px 10px;
+}
+
+.cli-setup-foot {
+  justify-content: space-between;
+}
+
+.cli-setup-mark {
+  width: 12px;
+  font-weight: var(--weight-title);
+  text-align: center;
+}
+
+.cli-setup-ok {
+  color: var(--ok);
+}
+
+.cli-setup-missing {
+  color: var(--warn);
+}
+
+.cli-setup-detail {
+  margin-left: auto;
+}
+
+.cli-setup-do {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 6px 0 2px 20px;
+}
+
+.cli-setup-do p {
+  margin: 0;
+}
+
+.cli-setup-again {
+  margin-left: 20px;
+}
+
+.cli-setup-again summary {
+  cursor: pointer;
+}
+
+.cli-setup-again .cli-setup-do {
+  margin-left: 0;
+}
+
+.cli-setup-cmd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.cli-setup-cmd code {
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: var(--text-mono);
+  overflow-wrap: anywhere;
 }
 
 /* Claude Code's "Keep it fresh": a long command breaks anywhere rather than widen the window. */

@@ -14,6 +14,11 @@ export const MODEL_URL = `http://127.0.0.1:${MODEL_PORT}`
 export const PAGE_KEY = 'e2e-page-key-of-a-test-run-not-a-secret'
 // A command that runs the stand-in for Claude Code working natively; start-backend.mjs writes it.
 export const FAKE_CLAUDE = path.join(E2E_ROOT, process.platform === 'win32' ? 'fake-claude.cmd' : 'fake-claude')
+// The same stand-in, never signed in.
+export const FAKE_CLAUDE_OUT = path.join(
+  E2E_ROOT,
+  process.platform === 'win32' ? 'fake-claude-out.cmd' : 'fake-claude-out',
+)
 // The same for the stand-in for the agy CLI.
 export const FAKE_AGY = path.join(E2E_ROOT, process.platform === 'win32' ? 'fake-agy.cmd' : 'fake-agy')
 // The repo's Python, which runs the backend and its stand-ins.

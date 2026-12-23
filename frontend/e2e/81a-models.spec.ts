@@ -155,8 +155,8 @@ for (const theme of ['light', 'dark'] as const) {
 
     await dialog.getByRole('tab', { name: 'Connection' }).click()
     await expect(dialog.getByLabel('Path to the command')).toHaveValue('no-such-claude-for-81a')
-    // The provider's own settings and actions are here, with its install note.
-    await expect(dialog.getByRole('note', { name: 'How to install claude' })).toBeVisible()
+    // The provider's own settings and actions are here, with its Setup.
+    await expect(dialog.getByRole('region', { name: 'Setup' }).getByText('Not installed')).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Delete provider' })).toBeVisible()
     await shot(page, `81a-connection-${theme}`)
     await dialog.getByRole('tab', { name: 'Limits' }).click()

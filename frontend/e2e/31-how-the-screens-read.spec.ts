@@ -580,13 +580,13 @@ for (const theme of ['light', 'dark'] as const)
       await expect(page.getByRole('img', { name: 'Cannot be used: not offered by the provider now' })).toHaveCount(2)
       await check(page.locator('.provider-dialog'), 20)
       for (const [name, shown] of [
-        ['Contrast Codex', page.getByRole('note', { name: 'How to install codex' })],
+        ['Contrast Codex', page.getByRole('region', { name: 'Setup' }).getByText('Not installed')],
         ['Contrast Claude', page.getByRole('img', { name: /^Not known if usable/ }).first()],
       ] as const) {
         await page.keyboard.press('Escape')
         await page.getByRole('button', { name: new RegExp(`^${name}`) }).click()
         await page.getByRole('button', { name: 'Fill from the catalogue' }).click()
-        // (A CLI that is not there says how to install it on Connection.)
+        // (A CLI that is not there says how to install it on Connection, in Setup.)
         if (name === 'Contrast Codex') await page.getByRole('tab', { name: 'Connection' }).click()
         await expect(shown).toBeVisible()
         await check(page.locator('.provider-dialog'), 20)

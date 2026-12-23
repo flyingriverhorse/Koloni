@@ -114,7 +114,8 @@ export interface Props {
   providers: Provider[]
   /** Open on this one (from Ctrl+K) rather than the first. */
   picked?: string
-  onCreate: (values: NewProvider) => Promise<void>
+  /** Adds it, and gives its id. */
+  onCreate: (values: NewProvider) => Promise<string>
   onSave: (providerId: string, values: ProviderChange) => Promise<void>
   onDelete: (providerId: string) => Promise<void>
   /** With `run`, a CLI is really run once; that spends the plan and is never done unasked. */
@@ -211,8 +212,10 @@ export function ModelsPage({
   ...handlers
 }: Props) {
   const unkept = limitUnkept(prices)
-  // The provider whose window is open (picked from Ctrl+K, or clicked); 'new' while one is added.
-  const [opened, setOpened] = useState<string | null>(picked ?? null)
+  // The provider whose window is open (picked from Ctrl+K, or clicked); 'new' while one is added. `setup:` before its
+  // id (a chat's Open Setup): on its Connection, at its Setup.
+  const atSetup = !!picked?.startsWith('setup:')
+  const [opened, setOpened] = useState<string | null>(picked?.replace(/^setup:/, '') ?? null)
   const current = providers.find(p => p.id === opened) ?? null
   const creating = opened === 'new'
   const shown = creating || current !== null
@@ -267,15 +270,24 @@ export function ModelsPage({
   }
   const [full, setFull] = useState<Record<string, Availability | null>>({})
   const [free, setFree] = useState<Record<string, Availability | null>>({})
+  // Which save of a provider (`updated_at`) its full reading is of, and how many were begun: only the newest counts,
+  // whichever answers last.
+  const [fullOf, setFullOf] = useState<Record<string, string>>({})
+  const begun = useRef<Record<string, number>>({})
   const check = useCallback(
-    async (id: string, again = false) => {
+    async (id: string, stamp: string, again = false) => {
       if (!onAvailability) return
-      try {
-        const told = await (again ? onAvailability(id, false, true) : onAvailability(id))
+      const mine = (begun.current[id] = (begun.current[id] ?? 0) + 1)
+      const keep = (told: Availability | null) => {
+        if (begun.current[id] !== mine) return false
         setFull(was => ({ ...was, [id]: told }))
+        setFullOf(was => ({ ...was, [id]: stamp }))
+        return true
+      }
+      try {
+        keep(await (again ? onAvailability(id, false, true) : onAvailability(id)))
       } catch (err) {
-        setFull(was => ({ ...was, [id]: null }))
-        throw err
+        if (keep(null)) throw err
       }
     },
     [onAvailability],
@@ -283,21 +295,21 @@ export function ModelsPage({
   const openId = current?.id ?? null
   const openStamp = current?.updated_at ?? null
   useEffect(() => {
-    if (openId) check(openId).catch(() => {}) // said as "not known" beside it
+    if (openId && openStamp) check(openId, openStamp).catch(() => {}) // said as "not known" beside it
   }, [openId, openStamp, check])
   const read = useRef<Record<string, string>>({})
   useEffect(() => {
     for (const p of providers)
       if (p.id !== openId && read.current[p.id] !== p.updated_at) {
         read.current[p.id] = p.updated_at
-        const local = paidOf(p) === 'this machine'
-        const keep = local ? setFull : setFree
-        onAvailability?.(p.id, !local).then(
-          told => keep(was => ({ ...was, [p.id]: told })),
-          () => keep(was => ({ ...was, [p.id]: null })),
-        )
+        if (paidOf(p) === 'this machine') check(p.id, p.updated_at).catch(() => {})
+        else
+          onAvailability?.(p.id, true).then(
+            told => setFree(was => ({ ...was, [p.id]: told })),
+            () => setFree(was => ({ ...was, [p.id]: null })),
+          )
       }
-  }, [providers, openId, onAvailability])
+  }, [providers, openId, onAvailability, check])
   const availOf = (id: string) => full[id] ?? free[id]
   // The providers as kept, read again as the page opens - nothing is asked of any account; a failure leaves what was known.
   useEffect(() => void onProviders?.().catch(() => {}), [onProviders])
@@ -348,7 +360,7 @@ export function ModelsPage({
       }
     })
   // Check on a card with no plan to read: what the window's Check reads (no model is run).
-  const checkNow = (id: string) => busyWith(id, () => check(id, true).catch(() => {})) // said as "not known" on its card
+  const checkNow = (p: Provider) => busyWith(p.id, () => check(p.id, p.updated_at, true).catch(() => {})) // said as "not known" on its card
   // What the record says was used today (an API key's spend) and in the last 30 days (a model's row).
   const [today, setToday] = useState<Usage['by_model'] | null>()
   const [month, setMonth] = useState<Usage['by_model'] | null>()
@@ -400,16 +412,18 @@ export function ModelsPage({
   // The window takes the keyboard when it opens and gives it back to what opened it when it closes.
   const back = useRef<HTMLElement | null>(null)
   const dialog = useRef<HTMLDivElement>(null)
-  const [tab, setTab] = useState<Tab>('models')
+  const [tab, setTab] = useState<Tab>(atSetup ? 'connection' : 'models')
   const open = (id: string) => {
     back.current = document.activeElement as HTMLElement | null
     setTab('models')
     setOpened(id)
   }
   useEffect(() => {
-    if (shown) dialog.current?.focus()
+    // (Opened on its Connection - a chat asked for its Setup, or it was just added: the focus brings it into view.)
+    const setup = dialog.current?.querySelector<HTMLElement>('.provider-panel:not([hidden]) .cli-setup')
+    if (shown) (setup ?? dialog.current)?.focus()
     else back.current?.focus()
-  }, [shown])
+  }, [shown, opened])
   // Closed by its ✕ or Esc; what is typed and not saved is not thrown away without asking.
   const dirty = useRef(false)
   const setDirty = useCallback((now: boolean) => {
@@ -538,14 +552,18 @@ export function ModelsPage({
             onlyOne={providers.length <= 1}
             isDefault={!creating && current!.id === providers[0]?.id}
             avail={current ? full[current.id] : undefined}
-            onCheck={!current || !onAvailability ? undefined : () => check(current.id, true)}
+            stale={!!current && fullOf[current.id] !== current.updated_at}
+            onCheck={!current || !onAvailability ? undefined : () => check(current.id, current.updated_at, true)}
             used={onUsage ? month : null}
             tab={tab}
             onTab={setTab}
             onDirty={setDirty}
             unkept={unkept}
             {...editing}
-            onDone={() => setOpened(null)}
+            onDone={id => {
+              if (id) setTab('connection')
+              setOpened(id ?? null)
+            }}
           />
         )}
         {confirm.shown(() => setOpened(null))}
@@ -592,7 +610,7 @@ export function ModelsPage({
                   ? () => void readNow(provider.id)
                   : undefined
               }
-              onCheck={onAvailability && provider.enabled !== false ? () => void checkNow(provider.id) : undefined}
+              onCheck={onAvailability && provider.enabled !== false ? () => void checkNow(provider) : undefined}
               busy={busy.has(provider.id)}
               readAt={onLimits ? limits[provider.id]?.read_at : null}
             />

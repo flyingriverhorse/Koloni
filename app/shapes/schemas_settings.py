@@ -214,6 +214,12 @@ SPAWN_ASK_GONE_SAID = (
     "picked it, and one on a provider paid per token is marked so; Limits and money's sub-agents "
     "per request and token limit hold one answer (reload a page left open from before)"
 )
+# Secret files hidden from commands, gone in 0.2.1 with the sandbox KOLONİ gave Copilot.
+HIDE_SECRETS_GONE = frozenset({"hide_secrets"})
+HIDE_SECRETS_GONE_SAID = (
+    "gone in 0.2.1 - only the sandbox KOLONİ gave Copilot run Native read it, and it gives none "
+    "any more: Copilot's own check looks at its steps (reload a page left open from before)"
+)
 GONES = (
     (GONE, GONE_SAID),
     (CHECKS_GONE, CHECKS_GONE_SAID),
@@ -224,4 +230,5 @@ GONES = (
     (TEAMS_GONE, TEAMS_GONE_SAID),
     (JUDGE_RISKY_GONE, JUDGE_RISKY_GONE_SAID),
     (SPAWN_ASK_GONE, SPAWN_ASK_GONE_SAID),
+    (HIDE_SECRETS_GONE, HIDE_SECRETS_GONE_SAID),
 )

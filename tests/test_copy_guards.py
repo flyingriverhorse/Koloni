@@ -27,6 +27,7 @@ from tests.test_old_kept_cards import card_of as old_card_of
 from tests.test_old_kept_cards import old_card, upgraded
 from tests.test_parallel import until
 from tests.test_spawn import call, role_id, spawn, step
+from tests.test_work_landed_scenarios import landed
 
 HI = "print('hi')\n"
 
@@ -231,9 +232,9 @@ def test_a_change_written_into_the_project_again_after_it_went_back_is_on_record
         call("spawn_agent", {"role": "Coder", "task": "fix A"}, "s1"),
         call("spawn_agent", {"role": "Coder", "task": "fix B"}, "s2"),
     )
-    go = project_dir.parent / "go"  # (each Coder held till it takes the file: one at a time)
+    go = project_dir.parent / "go"  # (each Coder held at a file of its own: go.1, go.2)
     client, provider, _ = claude_app(
-        [{"say": "Looking."}, {"wait_for": str(go), "take": True}, straight, {"say": "Done."}],
+        [{"say": "Looking."}, {"wait_for": str(go), "turn": True}, straight, {"say": "Done."}],
         default_steps=[both, text("The coders did it.")],
     )
     was = hello(project_dir)
@@ -245,7 +246,7 @@ def test_a_change_written_into_the_project_again_after_it_went_back_is_on_record
         lambda s: [m["content"] for m in s["messages"]].count("Looking.") >= 2,
         timeout=20,
     )
-    go.write_text("", encoding="utf-8")
+    go.with_name("go.1").write_text("", encoding="utf-8")
     done = until(
         client,
         cid,
@@ -254,7 +255,7 @@ def test_a_change_written_into_the_project_again_after_it_went_back_is_on_record
     )
     (first,) = [a for a in done["agents"] if a["depth"] and a["status"] == "completed"]
     (project_dir / "hello.py").write_text(was, encoding="utf-8")  # (back, by hand)
-    go.write_text("", encoding="utf-8")
+    go.with_name("go.2").write_text("", encoding="utf-8")
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     said = by_the_cli(snap)
@@ -695,7 +696,7 @@ def test_a_write_of_native_agy_that_changed_nothing_is_not_said_to_have_changed_
 ):
     """One that ended in an error was put down as `edit_file succeeded - changed a file
     outside its working copy`, for a file of the project's that had not changed. (Since
-    slice 89e one outside its copy is refused before it runs.)"""
+    slice 89e one in the project is refused before it runs.)"""
     target = str(project_dir / "hello.py")
     client, provider, _ = agy_app(
         [
@@ -722,7 +723,7 @@ def test_a_write_of_native_agy_that_changed_nothing_is_not_said_to_have_changed_
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert [(t["name"], t["status"]) for t in snap["tool_calls"] if t["origin"] == "cli"] == [
         ("edit_file", "denied"),
-        ("edit_file", "denied"),
+        ("agy__write_to_file", "failed"),
         ("agy__write_to_file", "failed"),
         ("edit_file", "denied"),
     ]
@@ -858,7 +859,7 @@ def test_native_agy_writes_nothing_through_the_links_of_a_copy_another_agent_mad
     assert not (project_dir / "node_modules" / "pkg" / "evil.js").exists()
 
 
-def test_a_file_outside_both_the_copy_and_the_project_is_not_written(
+def test_a_file_outside_both_the_copy_and_the_project_is_written_and_on_record(
     native_app,
     wait_run,
     project_dir,
@@ -871,9 +872,12 @@ def test_a_file_outside_both_the_copy_and_the_project_is_not_written(
     )
     cid, run_id = begin(client, project_dir, provider, "full_access")
     snap = wait_run(client, cid, run_id, timeout=20)
-    assert snap["file_changes"] == [] and not outside.exists()  # refused (slice 89a)
-    (said,) = by_the_cli(snap)
-    assert "is outside your working copy" in said
+    # (refused until 0.2.1: what the user asked for there was then written by a shell, unrecorded)
+    assert outside.read_text(encoding="utf-8") == "x"
+    (change,) = snap["file_changes"]
+    assert (change["path"], change["status"]) == (str(outside.resolve()), "applied")
+    assert snap["merges"] == []  # (no part of what its card takes in)
+    assert landed(snap) == [f"Outside the project: {outside.resolve()} (+1 −0)."]
 
 
 def test_a_file_apply_on_a_kept_card_shows_again_is_labelled_as_a_kept_copys_files_are(

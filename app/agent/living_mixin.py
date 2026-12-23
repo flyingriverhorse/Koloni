@@ -172,6 +172,9 @@ class LivingMixin:
         self._index_due: set[str] = set()
         self._leads_after: dict[str, Ctx] = {}
         self._run_ending: set[asyncio.Task] = set()
+        # A chat -> the work KOLONİ's last end cut off in it being put on its branches
+        # (`settle_cut_off`).
+        self._cut_off: dict[str, asyncio.Task] = {}
         # Each such agent -> its opener and the note of its end (`_no_copy_lives`).
         self._living_later: dict[str, tuple[str, asyncio.Future]] = {}
         # The turns whose Orchestrator has given its last answer with such agents at work: it
@@ -537,8 +540,9 @@ class LivingMixin:
             kept.update(self._secrets_given.get(one, {}))
 
     def _close_line(self: "AgentRunner", run_id: str, cid: str, child_id: str) -> None:
-        """The agents one that outlived its answer opened, still open on record when it ended
-        (cut with it), end with it: cancelled - interrupted as KOLONİ closes."""
+        """The agents one that ended opened, still open on record (cut with it), end with it:
+        cancelled - interrupted as KOLONİ closes. (Never at an answer's end: what an agent that
+        outlives it opened goes on with that one, till it ends itself.)"""
         with self._factory() as session:
             rows = session.execute(
                 select(Agent.id, Agent.parent_agent_id, Agent.status).where(Agent.run_id == run_id)
@@ -548,7 +552,7 @@ class LivingMixin:
             more = {one for one, parent, _s in rows if parent in more} - below
             below |= more
         for one, _parent, status in rows:
-            if one in below and status not in AGENT_TERMINAL and not self._lives_on(one):
+            if one in below and status not in AGENT_TERMINAL:
                 how = "interrupted" if self._closing else "cancelled"
                 self._set_agent(cid, one, status=how, ended_at=now())
 

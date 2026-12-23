@@ -19,7 +19,7 @@ import type {
 import { newWay } from './ModelsPage'
 import { NativeLevel } from './ProviderLevel'
 import { WaysCompared } from './WaysCompared'
-import { LogIn, RunIt } from './RunIt'
+import { Setup } from './Setup'
 
 const MAX_NOTE = 300
 
@@ -49,45 +49,12 @@ const modeLabel = (kind: ProviderKind, mode: Mode, server: boolean) => {
 
 type Setter<T> = (value: T) => void
 
-/** How to install the CLI, or sign in to it, where the last check found it is not. */
-export function CliHelp({
-  avail,
-  kind,
-  onCheck,
-}: {
-  avail?: Availability | null
-  kind: ProviderKind
-  onCheck?: () => void
-}) {
-  return (
-    <>
-      {avail?.installed === false && avail.install && (
-        <RunIt
-          label={`How to install ${COMMAND[kind]}`}
-          text={`The ${COMMAND[kind]} command was not found on this machine. Install it in your own terminal (KOLONİ does not), then press Check on the Models tab:`}
-          link="Install docs"
-          told={avail.install}
-        />
-      )}
-      {avail?.login ? (
-        <LogIn kind={kind} told={avail.login} onCheck={onCheck} />
-      ) : (
-        avail?.signed_in === false &&
-        avail.sign_in && (
-          <RunIt
-            label={`How to sign in to ${COMMAND[kind]}`}
-            text={`${COMMAND[kind]} is not signed in. Sign in in your own terminal (KOLONİ does not), then press Check on the Models tab:`}
-            link="Sign-in docs"
-            told={avail.sign_in}
-          />
-        )
-      )}
-    </>
-  )
-}
-
 interface CliProps extends CopilotProps {
   kind: ProviderKind
+  avail?: Availability | null
+  /** `avail` is of the provider before its last save: the new one is being read. */
+  stale?: boolean
+  onCheck?: () => Promise<void>
   executable: string
   setExecutable: Setter<string>
   modes: Mode[]
@@ -176,6 +143,7 @@ export function CliFields(props: CliProps) {
         </p>
       )}
       {signs && <SignInField {...props} />}
+      <Setup {...props} command={COMMAND[kind]!} />
       {claudeNative && (
         <label className="choice" htmlFor="claude-own-setup">
           <input
@@ -228,7 +196,7 @@ export function CliFields(props: CliProps) {
   )
 }
 
-function SignInField({ kind, signIn, setSignIn, savedSignIn }: CliProps) {
+function SignInField({ kind, signIn, setSignIn }: CliProps) {
   return (
     <div className="field">
       <label htmlFor="provider-sign-in">Sign-in</label>
@@ -247,13 +215,6 @@ function SignInField({ kind, signIn, setSignIn, savedSignIn }: CliProps) {
         sessions of KOLONİ’s agents are in your own {kind === 'claude_cli' ? '~\\.claude' : '~\\.codex'}, where{' '}
         {kind === 'claude_cli' ? 'claude --resume' : 'codex resume'} can list them, and KOLONİ never removes them there.
       </Hint>
-      {signIn === 'koloni' && savedSignIn !== 'koloni' && (
-        // (R125: said before it is saved - the command to log in comes once its folder is made)
-        <div role="status" className="provider-note">
-          Not signed in yet: save, then “Log in to {kind === 'claude_cli' ? 'Claude' : 'Codex'} for this provider” above
-          gives the command for your own terminal.
-        </div>
-      )}
       {signIn === 'koloni' && (
         <div className="muted provider-note">
           The other {kind === 'claude_cli' ? 'Claude Code' : 'Codex'} providers are other accounts: not used for a

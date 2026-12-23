@@ -6,6 +6,7 @@ command_output and stop_command, and the turn's shared notebook (post_note; read
 """
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Collection
 from pathlib import Path
@@ -618,7 +619,11 @@ class TalkMixin:
         """The receiver's turn on a message, taken once it is the sender's to give. Its reach
         is checked again after the wait: the receiver may now be at work (a
         note), reached through its CLI's door, or out of reach (ToolError)."""
-        async with self._handing_over(ctx), self._turn_of(target.agent_id):
+        async with (
+            self._kept_if_cut(ctx, target.agent_id) as came,
+            self._handing_over(ctx),
+            self._turn_of(target.agent_id),
+        ):
             # Things may have moved while this waited its turn with the receiver.
             now_kind = next(
                 (k for other, k in self._reachable(ctx) if other.agent_id == target.agent_id),
@@ -639,11 +644,17 @@ class TalkMixin:
             elif now_kind is None:
                 raise ToolError(f"{target.name} can no longer be messaged by you")
             else:
-                status, result = await lead_questions.reply_turn(
-                    self, ctx, call_id, target, now_kind, body
-                )
+                try:
+                    status, result = await lead_questions.reply_turn(
+                        self, ctx, call_id, target, now_kind, body
+                    )
+                except asyncio.CancelledError:
+                    with contextlib.suppress(Exception):
+                        await self._cut_with_call(ctx, target.agent_id)
+                    raise
                 if not self._is_above(target.agent_id, ctx):
-                    return self._reply_read(ctx, call_id, status, result)
+                    status, result = self._reply_read(ctx, call_id, status, result)
+                came.append(("succeeded", result))  # (its words say where it could not reply)
         return status, result
 
     async def _steer_message(
