@@ -36,8 +36,6 @@ OPENS = 50.0
 # The longest the model takes for one speech: past it, it hangs (30 s of sound take a second or
 # two on an ordinary machine).
 HUNG = 30.0
-# Names the graphics card's Whisper is told it may hear; "": none.
-NAMES = ""
 NO_WORDS = "the speech model does not answer; it is started again when you next talk"
 NO_PACKAGE = "the speech package (sherpa-onnx) is not installed: update KOLONİ"
 
@@ -55,6 +53,7 @@ class Engine(Protocol):
 
     card: str  # the graphics card that writes down, once it is open; "": the processor does
     no_card: str  # why the card, asked for, does not
+    wants_card: bool  # the card is asked for, and was not given up
 
     def listen(self) -> Callable[[bytes], bool]:
         """A new voice detector: whether a part of `ear.PART` samples has a voice in it."""
@@ -88,7 +87,7 @@ class Sherpa:
     def __init__(self, folder: Path, card: bool = False) -> None:
         self._folder = folder
         self._ears = self._mouth = None
-        self._wants_card = card
+        self.wants_card = card
         self._card: Card | None = None
         self.card = self.no_card = ""
         # shortcut: half of the logical processors stands for the physical ones (more is slower);
@@ -144,11 +143,13 @@ class Sherpa:
 
     def _lost_card(self, exc: Exception) -> None:
         """The processor writes from now on."""
-        self._wants_card, self._card, self.card = False, None, ""
+        # shortcut: the library has no call to close it, so the model stays in the card's memory
+        # till this process ends; add one if that is missed there
+        self.wants_card, self._card, self.card = False, None, ""
         self.no_card = f"the graphics card could not be used ({exc})"
 
     def open_ears(self) -> None:
-        if self._wants_card and self._card is None:
+        if self.wants_card and self._card is None:
             try:
                 self._card = Card(self._folder / "card")
                 self.card = self._card.name
@@ -176,9 +177,12 @@ class Sherpa:
         )
         if self._card is not None:
             try:
-                return self._card.hear(heard, language, NAMES)
+                # (Told no names to expect: KOLONİ's own mended no word, and in silence it then
+                # wrote "İzlediğiniz için teşekkür ederim". Measured 24 Dec 2026.)
+                return self._card.hear(heard, language)
             except Exception as exc:
                 self._lost_card(exc)
+                # shortcut: within HUNG, as this speech; count it apart if a slow disk needs longer
                 self.open_ears()
         assert self._ears is not None
         stream = self._ears.create_stream()
@@ -277,6 +281,7 @@ class Worker:
         self._ear: Ear | None = None
         self._opened = threading.Event()  # the model that writes down is open, or cannot be
         self._opening: str | None = None  # why the model that writes down could not be opened
+        self._opens_since = 0.0  # when it was first asked for
         self._began: float | None = None  # when it began on the speech it writes down now
 
     def _answer(self, asked: dict, head: dict, body: bytes = b"") -> None:
@@ -330,7 +335,11 @@ class Worker:
     def _hear(self, asked: dict, sound: bytes) -> dict:
         if self._ear is None:
             raise Failed("nothing listens")
-        if asked["end"] and not self._opened.wait(OPENS):
+        opened = self._opened.wait(OPENS if asked["end"] else 0)
+        long = asked["end"] or time.monotonic() - self._opens_since > OPENS
+        if not opened and long and self._engine.wants_card:
+            raise Hung(NO_WORDS)  # (a graphics driver may never come back)
+        if asked["end"] and not opened:
             raise Failed("the speech model is still opening: try again in a moment")
         if self._opening is not None:
             raise Failed(self._opening)
@@ -360,6 +369,7 @@ class Worker:
                         self._ear = Ear(self._engine.listen(), self._jobs.put, self._read)
                         if ears is None:
                             ears = threading.Thread(target=self._write_down, daemon=True)
+                            self._opens_since = time.monotonic()
                             ears.start()
                         self._answer(head, {})
                     case "hear":

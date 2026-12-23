@@ -4746,7 +4746,7 @@ export interface paths {
         /**
          * Choose Writer
          * @description Choose what writes down what the user says, for every page of this KOLONİ. A graphics card
-         *     that failed is tried again.
+         *     that failed is tried again. 409 where the choice cannot be kept.
          */
         put: operations["choose_writer_api_voice_writer_put"];
         post?: never;

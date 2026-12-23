@@ -189,8 +189,18 @@ class Voice:
     def _wants_card(self) -> bool:
         return self.writer != "processor" and not self._crashed and not self._no_card()
 
+    def _note_crash(self) -> None:
+        """Where the process ended by itself (or hung) with the card at work: the processor from
+        now on. Asked before the process is let go."""
+        # shortcut: a crash of the reading voice during a talk counts as the card's too; have the
+        # process say what it was at if that is seen
+        old = self._process
+        if old is not None and old.ended and old.card and old.listens and not self._why:
+            self._card, self._why, self._crashed = "", CRASHED, True
+
     def writes(self) -> dict:
         """What writes down, for the page: as chosen, and as it is."""
+        self._note_crash()
         why = "" if self.writer == "processor" else self._why or self._no_card()
         card = self.writer != "processor" and not why
         return {
@@ -211,10 +221,7 @@ class Voice:
             if self._process is None or self._process.ended:
                 if (old := self._process) is not None:
                     await old.end()  # (it ended by itself: nothing of it is left)
-                    # shortcut: a crash of the reading voice during a talk counts as the card's
-                    # too; have the process say what it was at if that is seen
-                    if old.card and old.listens and not self._why:
-                        self._card, self._why, self._crashed = "", CRASHED, True
+                    self._note_crash()
                 if card := self._wants_card():
                     self._card = self._why = ""
                 env = {**command_env(), "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"}
@@ -262,6 +269,7 @@ class Voice:
             await self._end()
 
     async def _end(self) -> None:
+        self._note_crash()
         process, self._process = self._process, None
         if self._idle is not None:
             self._idle.cancel()

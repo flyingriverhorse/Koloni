@@ -104,8 +104,8 @@ What you say can be written down by the graphics card in place of the processor.
 NVIDIA RTX 5070 Ti took 0.1 seconds a sentence where the processor took 1.3, and got 9 % of the words wrong, not 15 %.
 The words in the line come sooner, and a full processor does not slow them down.
 
-It works on Windows (x64) and on Macs with Apple silicon. It was tried on Windows; the macOS part is built and checked by
-GitHub, and not yet tried on a Mac. On Linux and on Intel Macs the processor writes, and so it does where KOLONİ's Python
+It works on Windows (x64) and on Macs with Apple silicon and macOS 13.3 or newer. It was tried on Windows; the macOS part
+is built and checked by GitHub, and not yet tried on a Mac. On Linux and on Intel Macs the processor writes, and so it does where KOLONİ's Python
 was made for Intel (under Rosetta): Settings say so.
 
 1. In Settings › **Voice**, press **Download** at **Writes down on the graphics card**: about 0.6 GB, Whisper from Hugging Face

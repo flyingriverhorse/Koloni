@@ -88,9 +88,12 @@ async def remove_model(request: Request, part: PartName = Depends(_part)):
 @router.put("/writer", response_model=VoiceModelsOut, dependencies=[Depends(require_own_origin)])
 async def choose_writer(body: VoiceWriterIn, request: Request):
     """Choose what writes down what the user says, for every page of this KOLONİ. A graphics card
-    that failed is tried again."""
+    that failed is tried again. 409 where the choice cannot be kept."""
     voice = request.app.state.voice
-    await voice.choose(body.choice)
+    try:
+        await voice.choose(body.choice)
+    except OSError as exc:
+        raise HTTPException(409, f"It could not be kept: {exc.strerror or exc}") from None
     return _models(voice)
 
 

@@ -1,10 +1,12 @@
 """Writing down on the graphics card: which one is chosen, and that the processor goes on where the
 card cannot (`app.voice.graphics`, `engine`, `worker`). No library, no card: stand-ins."""
 
+import asyncio
 import ctypes
 import sys
 import time
 from array import array
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -217,6 +219,46 @@ def test_after_a_crash_with_the_card_the_processor_writes_till_it_is_chosen_agai
 
 
 @pytest.mark.usefixtures("card_here")
+@pytest.mark.parametrize("stopped", [False, True])
+def test_a_crash_on_the_last_words_is_the_cards_too(run, stopped):
+    async def steps(voice):
+        listener = await voice.listen()
+        await hear(voice, listener, CARD_CRASH, 0.5)
+        assert "note" in await voice.hear(listener, b"", False, True)
+        if stopped:
+            await voice.stop()  # (nothing was asked of it after)
+        assert voice.writes()["why"] == engine.CRASHED
+        listener = await voice.listen()
+        assert await said_by(voice, listener, CARD_CRASH) == WORDS[CARD_CRASH][0]
+        assert voice.writes()["by"] == "processor"
+
+    run(steps)
+
+
+@pytest.mark.usefixtures("card_here")
+@pytest.mark.parametrize("end", [False, True])
+def test_a_card_that_never_opens_is_given_up(run, end):
+    script = (
+        "import time; from app.voice import worker; from tests.fake_voice_worker import Fake; "
+        "worker.OPENS = 0.5; "
+        "Fake.open_ears = lambda self: self.card and time.sleep(600); worker.main(Fake)"
+    )
+
+    async def steps(voice):
+        voice.command = [sys.executable, "-c", script]
+        listener = await voice.listen()
+        until = time.monotonic() + scaled(20)
+        with pytest.raises(engine.Broken, match="does not answer"):
+            while time.monotonic() < until:
+                await voice.hear(listener, b"", False, end)
+                await asyncio.sleep(0.05)
+        assert voice.writes()["why"] == engine.CRASHED
+        assert await said_by(voice, await voice.listen(), HELLO) == WORDS[HELLO][0]
+
+    run(steps)
+
+
+@pytest.mark.usefixtures("card_here")
 def test_a_card_that_ends_the_process_as_it_opens_is_tried_once(run):
     script = (
         "import os; from app.voice import worker; from tests.fake_voice_worker import Fake; "
@@ -286,6 +328,10 @@ def test_the_page_chooses_and_is_told_why_not(page, monkeypatch, card_here):
     page.post(f"/api/voice/hear?listener={listener}", content=sound(HELLO, 1.0))
     assert page.post(f"/api/voice/hear?listener={listener}&end=true").json()["said"]
     assert page.get("/api/voice/models").json()["writer"]["card"] == "A card"
+    monkeypatch.setattr(Path, "write_text", lambda *_: (_ for _ in ()).throw(OSError(28, "full")))
+    said = page.put("/api/voice/writer", json={"choice": "auto"})
+    assert (said.status_code, said.json()["detail"]) == (409, "It could not be kept: full")
+    assert page.get("/api/voice/models").json()["writer"]["choice"] == "card"
     page.headers["Origin"] = "http://elsewhere"
     assert page.put("/api/voice/writer", json={"choice": "auto"}).status_code == 403
 

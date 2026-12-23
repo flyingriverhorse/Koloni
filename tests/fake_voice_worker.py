@@ -38,6 +38,7 @@ def sound(value: int, seconds: float) -> bytes:
 class Fake:
     def __init__(self, folder: Path | None = None, card: bool = False) -> None:
         self.card, self.no_card = "A card" if card else "", ""
+        self.wants_card = card
         self.heard: list[tuple[float, str]] = []  # seconds, language asked for
         self.hold = threading.Event()  # nothing is written down till it is set
         self.hold.set()
