@@ -339,9 +339,22 @@ def _nul(paths: Iterable[str]) -> bytes:
     return b"".join(path.encode("utf-8", "surrogateescape") + b"\0" for path in paths)
 
 
+# git's lock of its index in the way, as git names it in any language: a git at work now, or one
+# killed as it wrote. KOLONİ never deletes it: whether a git still works there is the user's to say.
+_INDEX_LOCK = re.compile(r"'([^'\n]+[/\\]index\.lock)'")
+LOCKED = (
+    "git's lock file is in the way: {file} - if no git is running in this repository now, delete "
+    "that file (KOLONİ does not) and try again."
+)
+
+
 def _text(*said: bytes) -> str:
-    """What git said as one text: each non-empty part decoded and stripped, joined by newlines."""
-    return "\n".join(part.decode("utf-8", "replace").strip() for part in said if part.strip())
+    """What git said as one text: each non-empty part decoded and stripped, joined by newlines -
+    after `LOCKED` where its index's lock file, which it names, is there."""
+    text = "\n".join(part.decode("utf-8", "replace").strip() for part in said if part.strip())
+    if (lock := _INDEX_LOCK.search(text)) and os.path.exists(lock[1]):
+        return f"{LOCKED.format(file=Path(lock[1]))}\n{text}"
+    return text
 
 
 def repository(project: Path, seconds: float = SHORT_SECONDS) -> tuple[str, Path]:

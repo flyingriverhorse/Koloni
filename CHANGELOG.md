@@ -21,6 +21,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 - **Agents**: where a file of an agent's work could not be opened and stayed out as the rest went into the project, the Orchestrator is told, as the last words of `take_in`'s answer, to name it to you. Seen live: Codex's cheap model left it out of its answer, though the card said it.
+- **Git**: where a lock file git left behind (`index.lock`, after a git that was cut off) stops a commit, what KOLONİ says begins with it: which file it is, and that you can delete it if no git is running there. KOLONİ never deletes it ([docs](docs/troubleshooting.md#taking-work-in)).
 
 ## [Unreleased]
 

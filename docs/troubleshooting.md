@@ -240,6 +240,11 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 **"Your uncommitted changes are in the way (commit, stash or unstage them first): {files}"**
 : Commit, stash or unstage your own changes to those files, then try again.
 
+**"git's lock file is in the way: {file} - if no git is running in this repository now, delete that file (KOLONİ does not) and try again."**
+: git holds `index.lock` while it writes. One that was cut off (the machine went down, a program ended it) leaves the
+  file behind, and every later commit there fails. Look that no git command, editor or other program works in the
+  repository, delete the file the message names, then commit or take the work in again. No work is lost meanwhile.
+
 ## Folders
 
 **"{path} cannot be opened as a folder: {why}"**
