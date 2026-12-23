@@ -11,7 +11,7 @@ import subprocess
 import pytest
 
 from app import git
-from app.agent.git_tool_mixin import STASH_WAITS, _subject
+from app.agent.git_tool_mixin import NOT_SIGNED_IN, STASH_WAITS, _subject
 from app.judge.push_judge import MOVED_PUSH, ORIGIN_AHEAD_BASE, PUSH_AGAIN
 from app.judge.risk_judge import REFUSED
 from tests.judged_helpers import (  # noqa: F401
@@ -24,7 +24,15 @@ from tests.judged_helpers import (  # noqa: F401
 from tests.test_chat_flow import until
 from tests.test_claim_scenarios import setup
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
-from tests.test_git_tool import acts, at_work, commands, filtered, origin, told  # noqa: F401
+from tests.test_git_tool import (  # noqa: F401
+    acts,
+    at_work,
+    commands,
+    conflicting,
+    filtered,
+    origin,
+    told,
+)
 from tests.test_git_view import run
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as native_start
@@ -150,6 +158,35 @@ def test_a_cli_orchestrator_is_given_the_tool_in_a_repository_and_uses_it_over_t
     assert said[0].startswith("On main") and "new.txt" in said[0]
     assert said[1].split("\n")[0] == "Staged 1: new.txt" and said[2].startswith("Committed ")
     assert run(repo, "log", "-1", "--format=%s") == "Add new"
+
+
+def test_a_cli_run_native_merges_main_in_and_gives_it_up(  # noqa: F811
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    conflicting,  # noqa: F811
+    native_app,  # noqa: F811
+    monkeypatch,
+):
+    # (G181: the CLI whose shell may not write .git; each line is the judge's to look at, as any
+    # pull - and a conflict is not said to be a sign-in that failed for a token held back)
+    monkeypatch.setenv("GH_TOKEN", "made-up-gh-token")
+    client, provider, _default = native_app(
+        [
+            {"koloni": "git", "args": {"action": "pull", "from": "main"}},
+            {"koloni": "git", "args": {"action": "pull", "abort": True}},
+            {"koloni": "git", "args": {"action": "pull", "from": "nope"}},
+            {"say": "Done."},
+        ]
+    )
+    judge = judge_on(client, LineJudge())
+    cid, run_id = native_start(client, repo, provider, mode="full_auto")
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert judge.asked[:2] == ["git pull --no-rebase origin main", "git merge --abort"]
+    said = [one["content"][0]["text"] for one in native_app.record()["results"]]
+    assert "In conflict: a.txt." in said[0] and NOT_SIGNED_IN not in said[0], said
+    assert said[1].startswith("Gave the merge up") and NOT_SIGNED_IN in said[2], said
 
 
 # --- what the judge refuses --------------------------------------------------------------------

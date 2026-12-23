@@ -926,7 +926,8 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   login and push it. Then tag it v1.2 and push the tag too."). Only what went: a push the remote
   refused, that failed or was stopped, or one of what the remote held already ("Everything
   up-to-date"), is not listed, so the next is asked as the first was - a tag push that ended well
-  is listed even where the remote held the tag;
+  is listed even where the remote held the tag. Where a pull request is asked about, the plain push of its own branch is not
+  listed: it needs that push, and "push this and open a pull request" asks for both;
 - **GitHub's checks**, where a [watch of them](../tools/built-in.md#waiting-for-githubs-checks) ended red in
   this answer or its chain: that they did, at which commit, and that this is one more push, after
   the one you asked for: a yes only where your words ask for the fix to be pushed too - "push it and tell me

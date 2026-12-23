@@ -136,8 +136,9 @@ class CiWatchMixin:
             watch_id, payload = watch.id, ci_watch_out(watch)
             self._keep_start(session, ctx.run_id)  # (a push of the answer it wakes rests on it)
         self.end_watches(CiWatch.id.in_(same), status="replaced")
-        self.bus.emit(ctx.cid, ctx.run_id, "ci_watch.updated", payload)
+        # (first: were the page not told, the watch still goes on)
         self._watch_on(watch_id)
+        self.bus.emit(ctx.cid, ctx.run_id, "ci_watch.updated", payload)
         return _watching(target)
 
     def _told_already(
