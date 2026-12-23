@@ -68,14 +68,20 @@ if args[:2] == ["repo", "view"]:
     print("owner/repo")
     sys.exit(0)
 if args[:2] == ["pr", "list"]:
-    print(json.dumps([{"number": int(os.environ["FAKE_PR"])}] if os.environ.get("FAKE_PR") else []))
+    forks = [{"number": 90, "isCrossRepository": True}] if os.environ.get("FAKE_FORK") else []
+    own = [{"number": int(one), "isCrossRepository": False} for one in os.environ.get("FAKE_PR", "").split()]
+    print(json.dumps(forks + own))
     sys.exit(0)
 if args[:2] == ["pr", "view"]:  # (the head: the branch's commit here, unless told otherwise)
     def git(*more):
         return subprocess.run(["git", *more], capture_output=True, text=True).stdout.strip()
     stale = sum(one[:2] == ["pr", "view"] for one in seen) <= int(os.environ.get("FAKE_STALE", "0"))
     head = os.environ.get("FAKE_HEAD") or ("0" * 40 if stale else git("rev-parse", "HEAD"))
-    print(json.dumps({"headRefOid": head, "headRefName": git("symbolic-ref", "--short", "HEAD")}))
+    fork = args[2] == "90"
+    if fork:  # (a fork's branch that has our branch's name)
+        head = "f" * 40
+    name = git("symbolic-ref", "--short", "HEAD")
+    print(json.dumps({"headRefOid": head, "headRefName": name, "isCrossRepository": fork}))
     sys.exit(0)
 if args[:2] == ["pr", "checks"]:
     while os.environ.get("FAKE_GH_HANG"):  # (until it is killed: a beat a while)
@@ -521,8 +527,10 @@ def test_the_tool_answers_at_once_and_the_end_wakes_an_answer(make_client, wait_
     # Of the model nothing reaches gh here: the branch git gave, its head, an int gh gave.
     one = ["pr", "checks", "7", "--repo=owner/repo", f"--json={ci_checks.FIELDS}"]
     assert all(call_ == one for call_ in calls(gh.log, "pr", "checks"))
-    listed = ["pr", "list", "--head=main", "--state=open", "--repo=owner/repo", "--json=number"]
-    assert calls(gh.log, "pr", "list") == [listed] and not calls(gh.log, "run")
+    listed = ["pr", "list", "--head=main", "--state=open", "--repo=owner/repo", "--limit=100"]
+    assert calls(gh.log, "pr", "list") == [
+        [*listed, "--json=number,isCrossRepository"]
+    ] and not calls(gh.log, "run")
     assert all(offered(model))
 
 
@@ -560,6 +568,24 @@ def test_a_branch_with_no_pull_request_is_watched_by_its_commits_runs(
     assert calls(gh.log, "run", "view") == [
         ["run", "view", "111", "--log-failed", "--repo=owner/repo"]
     ]
+
+
+def test_a_forks_pull_request_is_its_own_head_never_the_branch_here(
+    make_client, wait_run, gh, repo
+):  # noqa: F811
+    gh.answer((0, GREEN))
+    _model, note, _snap = ended(make_client, wait_run, repo, {"pull_request": 90})
+    assert note.startswith("CI: green - pull request #90 of owner/repo")
+
+
+@pytest.mark.parametrize("own", ["7", ""])
+def test_a_branch_is_never_a_forks_pull_request(make_client, wait_run, gh, repo, monkeypatch, own):  # noqa: F811
+    monkeypatch.setenv("FAKE_FORK", "1")
+    monkeypatch.setenv("FAKE_PR", own)
+    monkeypatch.setenv("FAKE_RUNS", json.dumps([run_of()]))
+    gh.answer((0, GREEN))
+    _model, note, _snap = ended(make_client, wait_run, repo, {"branch": "main"})
+    assert note.startswith("CI: green - " + ("pull request #7 of" if own else "branch main of"))
 
 
 def test_orders_in_a_checks_name_are_marked_and_the_user_warned(make_client, wait_run, gh, repo):  # noqa: F811

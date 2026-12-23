@@ -413,14 +413,17 @@ def _json(code: int, out: bytes) -> object:
 
 async def _of_branch(project: Path, repo: str, branch: str) -> int | None:
     """The number of the open pull request whose head is `branch` (`--head`: a branch named by
-    digits alone is never taken for a number); None where there is none. Refused where gh failed."""
-    args = ("list", f"--head={branch}", "--state=open", f"--repo={repo}", "--json=number")
-    code, out, said = await _gh(project, "pr", *args)
+    digits alone is never taken for a number), of the repository itself: a fork's branch of that
+    name is another one. None where there is none. Refused where gh failed."""
+    args = ("list", f"--head={branch}", "--state=open", f"--repo={repo}", "--limit=100")
+    code, out, said = await _gh(project, "pr", *args, "--json=number,isCrossRepository")
     found = _json(code, out)
     if not isinstance(found, list):
         raise git.Refused(f"gh pr list failed: {_masked(git._text(out, said))[-git.TAIL :]}")
-    number = found[0].get("number") if found and isinstance(found[0], dict) else None
-    return number if type(number) is int else None
+    for one in found:
+        if isinstance(one, dict) and one.get("isCrossRepository") is False:
+            return one["number"] if type(one.get("number")) is int else None
+    return None
 
 
 def _local(project: Path, branch: str, where: str = "refs/heads/") -> str | None:
@@ -440,15 +443,16 @@ def _local(project: Path, branch: str, where: str = "refs/heads/") -> str | None
 
 async def _heads(project: Path, repo: str, number: int) -> tuple[str, str | None, str]:
     """The pull request's head commit, as GitHub has it now, the commit its branch has here (None:
-    the branch is not here) and that branch's name. Refused where GitHub does not say it."""
-    code, out, said = await _gh(
-        project, "pr", "view", str(number), f"--repo={repo}", "--json=headRefOid,headRefName"
-    )
+    the branch is not here - never is a fork's, whatever its name) and that branch's name ("" for a
+    fork's). Refused where GitHub does not say it."""
+    fields = "--json=headRefOid,headRefName,isCrossRepository"
+    code, out, said = await _gh(project, "pr", "view", str(number), f"--repo={repo}", fields)
     found = _json(code, out)
     head = found.get("headRefOid") if isinstance(found, dict) else None
     if not isinstance(head, str) or not _SHA.fullmatch(head) or not isinstance(found, dict):
         raise git.Refused(f"gh pr view failed: {_masked(git._text(out, said))[-git.TAIL :]}")
-    branch = str(found.get("headRefName") or "")
+    own = found.get("isCrossRepository") is False
+    branch = str(found.get("headRefName") or "") if own else ""
     return head, await asyncio.to_thread(_local, project, branch), branch
 
 
