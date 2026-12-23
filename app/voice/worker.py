@@ -5,7 +5,7 @@ by one with the same `id`; what went wrong is its `error`. Asked:
   begin                       a new listening
   hear  reading, end + sound  the next piece of it; answered with what came of it (`Ear.take`);
                               `interrupt`, `pause`, `now`: as `Ear.feed`'s
-  say   text, voice, rate     answered with the text read aloud, as WAV
+  say   text, voice           answered with the text read aloud, as WAV
 It ends with its stdin, so with KOLONİ. A model is opened the first time it is needed."""
 
 import contextlib
@@ -60,7 +60,7 @@ class Engine(Protocol):
         """What `sound` says, and its language; `language` "" is found out."""
         ...
 
-    def say(self, text: str, language: str, voice: int, rate: float) -> tuple[bytes, int]:
+    def say(self, text: str, language: str, voice: int) -> tuple[bytes, int]:
         """`text` read aloud: its sound and its rate. The first call opens the model."""
         ...
 
@@ -187,16 +187,21 @@ class Sherpa:
         self._mouth = sherpa.OfflineTts(config)
         return self._mouth
 
-    def say(self, text: str, language: str, voice: int, rate: float) -> tuple[bytes, int]:
+    def say(self, text: str, language: str, voice: int) -> tuple[bytes, int]:
         mouth = self._open_mouth()
         numpy = self._package("numpy")
         how = self._package("sherpa_onnx").GenerationConfig()
-        # (1.1 is its natural pace: the user's rate is of that.)
-        how.sid, how.speed, how.num_steps = voice, 1.1 * rate, 5
+        # Its natural pace, always: made faster it swallows words (at 1.4 times 37 % of the Turkish
+        # ones were wrong, 24 Dec 2026). The page plays it at the user's rate.
+        how.sid, how.speed, how.num_steps = voice, 1.1, 5
         how.extra = {"lang": language}
         made = mouth.generate(text, how)
-        samples = numpy.asarray(made.samples, dtype=numpy.float32)
-        return (samples.clip(-1, 1) * 32767).astype("<i2").tobytes(), made.sample_rate
+        samples, rate = numpy.asarray(made.samples, dtype=numpy.float32), made.sample_rate
+        # (0.4 s of quiet before each sentence and 0.5 s after it: a hole between any two)
+        loud = numpy.flatnonzero(abs(samples) > 0.01)
+        if len(loud):
+            samples = samples[max(0, loud[0] - rate // 20) : loud[-1] + 1 + rate // 5]
+        return (samples.clip(-1, 1) * 32767).astype("<i2").tobytes(), rate
 
 
 def read_frame(source: BinaryIO) -> tuple[dict, bytes] | None:
@@ -287,9 +292,7 @@ class Worker:
             text = asked["text"]
             read = self._read.add(text)
             try:
-                sound, rate = self._engine.say(
-                    text, language_of(text), asked["voice"], asked["rate"]
-                )
+                sound, rate = self._engine.say(text, language_of(text), asked["voice"])
                 read.made = time.monotonic()
                 self._answer(asked, {}, wav(sound, rate))
             except Exception as exc:

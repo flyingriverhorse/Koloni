@@ -8,6 +8,7 @@ import { keyHeader } from '../api/client'
 export interface SpeakHow {
   /** One of the ten, 0 to 9. */
   voice: number
+  /** How fast it is played, its pitch kept: the voice itself always reads at its natural pace, faster it swallows words. */
   rate: number
 }
 
@@ -38,13 +39,13 @@ export function tabReads(): boolean {
 /** The most the app takes in one text (schemas_voice.VoiceSayIn). */
 export const MOST = 4000
 
-async function sound(text: string, how: SpeakHow, signal: AbortSignal): Promise<Blob> {
+async function sound(text: string, voice: number, signal: AbortSignal): Promise<Blob> {
   let res: Response
   try {
     res = await fetch('/api/voice/say', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...keyHeader() },
-      body: JSON.stringify({ text, ...how }),
+      body: JSON.stringify({ text, voice }),
       signal,
     })
   } catch (err) {
@@ -63,10 +64,17 @@ async function sound(text: string, how: SpeakHow, signal: AbortSignal): Promise<
 /** The sound that plays: it stands still, or goes on from there. */
 type Now = { rest: () => void; go: () => void }
 
-/** Plays `blob` to its end, or until `signal` stops it; `onStart` once it sounds. Its address is let go either way. */
-function play(blob: Blob, signal: AbortSignal, onStart: () => void, hand: (now: Now) => void): Promise<void> {
+/** Plays `blob` at `rate` to its end, or until `signal` stops it; `onStart` once it sounds. Its address is let go either way. */
+function play(
+  blob: Blob,
+  rate: number,
+  signal: AbortSignal,
+  onStart: () => void,
+  hand: (now: Now) => void,
+): Promise<void> {
   const url = URL.createObjectURL(blob)
   const audio = new Audio(url)
+  audio.playbackRate = rate
   return new Promise<void>((resolve, reject) => {
     const end = (error?: Error) => {
       audio.pause()
@@ -149,7 +157,7 @@ export function makeReader(onFail: (why: string) => void) {
       const before = started
       let begun = () => {}
       started = new Promise<void>(resolve => (begun = resolve))
-      const coming = before.then(() => (signal.aborted ? null : sound(text, how, signal)))
+      const coming = before.then(() => (signal.aborted ? null : sound(text, how.voice, signal)))
       coming.catch(() => {}) // (heard below, in its turn)
       played = played.then(async () => {
         try {
@@ -158,7 +166,7 @@ export function makeReader(onFail: (why: string) => void) {
           if (blob && !signal.aborted) {
             sounds(true)
             self.count += 1
-            await play(blob, signal, begun, playing => (now = playing))
+            await play(blob, how.rate, signal, begun, playing => (now = playing))
           }
         } catch (err) {
           if (!signal.aborted) {

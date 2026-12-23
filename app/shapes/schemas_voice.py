@@ -69,4 +69,3 @@ class VoiceSayIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: str = Field(min_length=1, max_length=4000)
     voice: int = Field(0, ge=0, le=9)
-    rate: float = Field(1.0, ge=0.5, le=2.0)

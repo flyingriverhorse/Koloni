@@ -28,6 +28,7 @@ class Playing {
   onended: (() => void) | null = null
   onerror: (() => void) | null = null
   paused = false
+  playbackRate = 1
   play() {
     this.paused = false
     if (!Playing.all.includes(this)) Playing.all.push(this)
@@ -181,6 +182,9 @@ export async function readToTheEnd() {
 
 /** What plays now, not paused. */
 export const playing = () => Playing.all.filter(one => !one.paused).length
+
+/** How fast each sound that began is played. */
+export const rates = () => Playing.all.map(one => one.playbackRate)
 
 /** The page goes: nothing is read or listened to any more. */
 export function gone() {

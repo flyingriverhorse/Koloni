@@ -7,7 +7,19 @@ import { resetStoreForTests, useApp } from '../state/store'
 import { agent, assistantMessage, convState, run, userMessage } from '../test-fixtures'
 import { DEFAULTS, useVoice, VOICE_KEY } from './voice'
 import { VoiceSettings } from './VoiceSettings'
-import { gone, mic, modelsOf, playing, readToTheEnd, saying, server, settle, speak, standIn } from './voiceStandIn'
+import {
+  gone,
+  mic,
+  modelsOf,
+  playing,
+  rates,
+  readToTheEnd,
+  saying,
+  server,
+  settle,
+  speak,
+  standIn,
+} from './voiceStandIn'
 
 beforeEach(() => {
   localStorage.clear()
@@ -265,9 +277,11 @@ test('🔊 on an answer reads all of it, its code as a code block; while it read
   )
   await userEvent.click(screen.getAllByRole('button', { name: 'Read aloud' })[1])
   expect(screen.getByRole('button', { name: 'Stop reading' })).toBeInTheDocument()
+  await settle()
+  expect(rates()).toEqual([1.5])
   await readToTheEnd()
   expect(server.read()).toEqual(['Here is the code.', 'Code block, 2 lines.', 'See the rule.'])
-  expect(server.requests.find(r => r.path === '/voice/say')!.body).toMatchObject({ voice: 3, rate: 1.5 })
+  expect(server.requests.find(r => r.path === '/voice/say')!.body).toEqual({ text: 'Here is the code.', voice: 3 })
   expect(screen.queryByRole('button', { name: 'Stop reading' })).not.toBeInTheDocument()
 })
 
@@ -343,15 +357,17 @@ test('another voice is heard at once, and another rate once the slider is let go
   fireEvent.change(voice, { target: { value: '1' } })
   fireEvent.change(voice, { target: { value: '4' } })
   await waitFor(() => expect(playing()).toBe(1))
-  expect(says()).toEqual([expect.objectContaining({ voice: 4, rate: 1 })])
+  expect(says()).toEqual([expect.objectContaining({ voice: 4 })])
+  expect(rates()).toEqual([1])
   const rate = screen.getByRole<HTMLInputElement>('slider', { name: 'Rate' })
   fireEvent.input(rate, { target: { value: '1.4' } }) // (on the way)
   await act(() => new Promise(resolve => setTimeout(resolve, 250)))
   expect(says()).toHaveLength(1)
   fireEvent(rate, new Event('change', { bubbles: true }))
   await waitFor(() => expect(says()).toHaveLength(2))
-  expect(says()[1]).toMatchObject({ voice: 4, rate: 1.4 })
+  expect(says()[1]).toMatchObject({ voice: 4 })
   await settle()
+  expect(rates()).toEqual([1, 1.4])
   expect(playing()).toBe(1)
 })
 

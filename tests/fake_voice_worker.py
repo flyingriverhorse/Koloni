@@ -59,12 +59,12 @@ class Fake:
         said = [WORDS[value] for value in values if value]
         return " ".join(text for text, _ in said), said[-1][1] if said else ""
 
-    def say(self, text: str, language: str, voice: int, rate: float) -> tuple[bytes, int]:
+    def say(self, text: str, language: str, voice: int) -> tuple[bytes, int]:
         if text == "crash":
             os._exit(3)
         print("a library's own words")  # (they are not to reach the frames)
         sys.stdout.flush()
-        return array("h", [len(text), voice, int(rate * 10), language == "tr"]).tobytes(), 8000
+        return array("h", [len(text), voice, language == "tr"]).tobytes(), 8000
 
 
 if __name__ == "__main__":

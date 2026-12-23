@@ -265,11 +265,11 @@ class Voice:
             self._ends = 0
         return answer
 
-    async def say(self, text: str, voice: int, rate: float) -> bytes:
+    async def say(self, text: str, voice: int) -> bytes:
         """`text` read aloud, as WAV."""
         if not self.models.here("reading"):
             raise NotHere("reading")
-        asked = {"do": "say", "text": text, "voice": voice, "rate": rate}
+        asked = {"do": "say", "text": text, "voice": voice}
         for again in (False, True):
             try:
                 return (await self._ask(await self._running(), asked))[1]
