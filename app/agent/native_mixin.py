@@ -188,7 +188,7 @@ class NativeMixin:
         if _needs_its_tools(ctx.model, ctx.tools) and not all(
             tool in ctx.tools for tool in NATIVE_NEEDS_TOOLS
         ):
-            return NATIVE_NEEDS_THE_TOOLS.format(role=ctx.role, provider=who)
+            return NATIVE_NEEDS_THE_TOOLS.format(role=title_of(ctx.role), provider=who)
         return None
 
     async def _native_place(self: "AgentRunner", ctx: Ctx) -> tuple[str, str | None]:

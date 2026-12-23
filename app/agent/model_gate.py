@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from app.db.models import Agent, Conversation, Provider, Role
 from app.llm.copilot_offers import asked_again
 from app.llm.providers import ClosedToAgents, NotListed
-from app.teams.roles import shown_name
+from app.teams.roles import shown_name, title_of
 from app.teams.team import (
     CLOSED_TO_AGENTS,
     PICK_AN_OPEN_ONE,
@@ -97,12 +97,12 @@ def for_agent(
             return first, None, TOOK_FIRST.format(provider=shown, lacks=lacks)
         what = f"its Default model {named}" if model else "its own default model"
         said = NO_MODEL_LISTED.format(
-            role=shown_name(role.name), provider=shown, what=what, lacks=NONE_OPEN
+            role=title_of(role.name), provider=shown, what=what, lacks=NONE_OPEN
         )
     elif any(m["name"] == model for m in rows):  # (a row agents may not use)
-        said = CLOSED_TO_AGENTS.format(role=shown_name(role.name), what=f"{shown}'s {named} is not")
+        said = CLOSED_TO_AGENTS.format(role=title_of(role.name), what=f"{shown}'s {named} is not")
     else:
-        said = NOT_ON_LIST.format(role=shown_name(role.name), provider=shown, model=named)
+        said = NOT_ON_LIST.format(role=title_of(role.name), provider=shown, model=named)
     return model, ClosedToAgents(said, said + (PICK_AN_OPEN_ONE if would.pick_from else "")), None
 
 

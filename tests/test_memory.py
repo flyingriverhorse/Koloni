@@ -185,6 +185,8 @@ def without_memory(tools):
     open_room (slice 29b-2), add_skill (slice 45), the backlog's tools (slice 52),
     ask_folder (slice 75), ask_secret (slice 91), recall_output
     (K-gecmis-zengin), command_output / stop_command (0.1.8) and the turn tools (0.1.11)."""
+    from tests.test_answer_turns import ANSWERED_WAS, ASKED, MESSAGE_NOW, MESSAGE_WAS
+
     later = (
         *NEW_TOOLS,
         "web_search",
@@ -231,13 +233,11 @@ def without_memory(tools):
             # A message to one at work that waits for its sub-agents is a note for its next step
             # since F640 (the owner, 15 Dec 2026), not a turn of its that answers: the words.
             from app.toolbox.tools import CAN
-            from tests.test_answer_turns import ANSWERED_WAS, MESSAGE_NOW, MESSAGE_WAS
 
-            fn = tool["function"]
-            fn["description"] = fn["description"].replace(MESSAGE_NOW, MESSAGE_WAS)
-            fn["description"] = fn["description"].replace(
-                f"(Lead role): {CAN['note']}", f"(Lead role): {ANSWERED_WAS}"
-            )
+            fn, lead = tool["function"], "(Lead role): "
+            said = fn["description"].replace(MESSAGE_NOW, MESSAGE_WAS)
+            fn["description"] = said.replace(lead + CAN["note"], lead + ANSWERED_WAS)
+        tool["function"]["description"] = tool["function"]["description"].replace(*ASKED)
         if tool["function"]["name"] == "post_note":
             # A note for every team (K-not-oda), a job's notebook (0.1.10), candidates (0.1.12).
             fn, said = tool["function"], tool["function"]["description"]
@@ -246,8 +246,8 @@ def without_memory(tools):
             fn["description"] = said.replace("ask s", "ask somebody s").split(" In a job's turn")[0]
         if tool["function"]["name"] == "spawn_agent":
             # An agent the Orchestrator opens goes on by default (0.2.0): one sentence for another.
-            fn = tool["function"]
-            fn["description"] = fn["description"].replace(SPAWN_GOES_ON, WAITS_FOR_IT)
+            fn, by = tool["function"], (SPAWN_GOES_ON, WAITS_FOR_IT)
+            fn["description"] = fn["description"].replace(*by).replace("- Orchestrator", "- Lead")
             # The reason for a pick came later too (slice 25c): one more input, no other word.
             tool["function"]["parameters"]["properties"].pop("why", None)
             # So did how hard the job is, and five built-in roles (slice 28a): one more

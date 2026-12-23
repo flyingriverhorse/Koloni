@@ -351,6 +351,16 @@ def test_unknown_role_and_empty_task_are_tool_errors(make_client, wait_run, proj
     assert snap["runs"][0]["status"] == "completed"
 
 
+def test_the_lead_s_role_is_listed_and_taken_by_its_title(make_client, wait_run, project_dir):
+    client, model = make_client([spawn("Orchestrator"), text("r"), text("ok")])
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert [agent["role_name"] for agent in snap["agents"]] == ["Lead", "Lead"], snap["agents"]
+    listed = next(t for t in model.tool_args[0] if t["function"]["name"] == "spawn_agent")
+    assert "\n- Orchestrator — " in listed["function"]["description"]
+    assert "- Lead" not in listed["function"]["description"]
+
+
 def test_an_agent_s_name_given_as_a_role_points_to_message_agent(
     make_client, wait_run, project_dir
 ):

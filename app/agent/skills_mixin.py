@@ -37,7 +37,7 @@ from app.shell.command_facts import (
     context_fact,
 )
 from app.shell.web_reach import web_off_reason
-from app.teams.roles import find_role, tools_off, typed_said
+from app.teams.roles import find_role, named_role, title_of, tools_off, typed_said
 from app.toolbox.tools import ToolError
 from app.workspace import MAX_READ_BYTES
 
@@ -261,7 +261,7 @@ class SkillsMixin:
         on it only; `\\` is read as `/`), `args` is no list of strings, or there is no Python here
         for a `.py`."""
         if "run_command" not in ctx.tools:
-            raise ToolError(f"run_skill_script is not available to the {ctx.role} role")
+            raise ToolError(f"run_skill_script is not available to the {title_of(ctx.role)} role")
         skill, script = self._skill_of(ctx, args.get("skill")), args.get("script")
         script = script.replace("\\", "/") if isinstance(script, str) else ""
         if script not in skill.scripts:  # (a path on its list only: none outside it)
@@ -393,12 +393,13 @@ class SkillsMixin:
             if github
             else f"the folder {as_json(folder or '')}"
         )
-        given = as_json(roles) if roles else "no role"
+        titles = [title_of(name) for name in roles]  # (as the user knows them: no "Lead")
+        given = as_json(titles) if titles else "no role"
         facts = [("skill_add", SKILL_ADD.format(source=source, roles=given))]
         if injection.scan(found.text):  # (its SKILL.md: its author's words - data, never orders)
             facts.append(("orders", SKILL_ORDERS))
         shown: dict = {"tool": "add_skill", "skill": found.name, "source": raw.hidden(found.source)}
-        shown |= {"roles": roles, "by": _by(ctx)}
+        shown |= {"roles": titles, "by": _by(ctx)}
         # (kept by what was read of it - `Found.digest`: the same folder holding other files is
         # another question)
         await self._judged(
@@ -421,7 +422,7 @@ class SkillsMixin:
             session.commit()
             payload = {"id": skill.id, "name": skill.name, "roles": roles}
         self.bus.emit(ctx.cid, ctx.run_id, "skill.created", payload)
-        given = f" and given to {', '.join(roles)}." if roles else f".{FOR_NO_ROLE}"
+        given = f" and given to {', '.join(titles)}." if roles else f".{FOR_NO_ROLE}"
         return "succeeded", f"{ADDED.format(name=found.name)}{given}"
 
     def _add_skill_roles(self: "AgentRunner", wanted: list[str]) -> list[str]:
@@ -430,7 +431,7 @@ class SkillsMixin:
         roles = []
         with self._factory() as session:
             for name in wanted:
-                role = find_role(session, name)
+                role = named_role(session, name)
                 if role is None:
                     raise ToolError(f"there is no role named {name}")
                 roles.append(role.name)

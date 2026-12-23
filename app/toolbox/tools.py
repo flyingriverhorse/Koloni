@@ -9,7 +9,7 @@ from pathlib import Path
 
 from app.llm.model_client import EFFORTS
 from app.llm.providers import CLI_COMMANDS, TIERS
-from app.teams.roles import shown_name
+from app.teams.roles import title_of
 from app.teams.team import CONVERSATION, describe, quoted, tier_range
 from app.todo.backlog import LISTED, STATUSES
 from app.workspace import (
@@ -325,7 +325,7 @@ ADD_SKILL_SCHEMA = _fn(
         "roles": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "Roles to give it to (Lead: the Orchestrator); none: no agent uses it.",
+            "description": "Roles to give it to, such as Orchestrator; none: no agent uses it.",
         },
     },
     [],
@@ -477,7 +477,7 @@ def spawn_schema(roles, team=()) -> dict:
     """The spawn_agent tool, listing the roles that exist right now - and, when the user lets
     agents choose any, the providers of the team guide."""
     listed = "\n".join(
-        f"- {shown_name(role.name)} — {role.description}{tier_rule(role) if team else ''}"
+        f"- {title_of(role.name)} — {role.description}{tier_rule(role) if team else ''}"
         for role in roles
     )
     description = (

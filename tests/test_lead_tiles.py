@@ -251,7 +251,7 @@ def test_a_claude_code_lead_unticked_still_reads_the_web_and_is_told_what_it_lac
     snap = wait_run(client, cid, run_id, timeout=30)
     assert hooked(claude_app) == [None, "deny"]
     (refused,) = [c for c in snap["tool_calls"] if c["status"] == "denied"]
-    assert "the Lead role has no write tiles" in refused["result"], refused
+    assert "the Orchestrator role has no write tiles" in refused["result"], refused
 
 
 def test_a_role_with_no_web_tile_nor_write_tiles_is_refused_its_clis_web_fetch(
@@ -318,7 +318,7 @@ def test_a_tool_under_kolonis_name_it_did_not_offer_is_refused_to_a_role_without
     snap = wait_run(client, cid, run_id, timeout=30)
     assert not snap["questions"]
     (why,) = reasons(claude_app)
-    assert "the Lead role has no write tiles" in why
+    assert "the Orchestrator role has no write tiles" in why
 
 
 def test_kolonis_own_tool_it_offered_goes_with_no_card(
@@ -367,7 +367,7 @@ def test_a_codex_lead_unticked_starts_read_only_and_is_refused_its_patch_as_any_
     assert native_app.record()["thread"]["sandbox"] == "read-only"
     (refused,) = [c for c in snap["tool_calls"] if c["name"] == "edit_file"]
     assert refused["status"] == "denied", refused
-    assert "the Lead role may not change files" in refused["result"]
+    assert "the Orchestrator role may not change files" in refused["result"]
     assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
     # (G97: a CLI is told it too, in the instructions it is given)
     assert NO_WRITES_PROMPT in native_app.record()["stdin"]

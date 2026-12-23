@@ -40,7 +40,7 @@ from app.shell.command_runner import longest_seconds
 from app.shell.command_wait import COMMAND_OUTPUT_SCHEMA
 from app.teams import board
 from app.teams.discussion import MEMORY_HEAD
-from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, tools_off
+from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, title_of, tools_off
 from app.teams.team import guide, quoted
 from app.todo import backlog, stories, topics
 from app.toolbox import web
@@ -164,7 +164,7 @@ class TalkMixin:
         user's. It goes by the role's tools: a CLI with tools of its own runs its commands with
         them, not with KOLONİ's."""
         if "run_command" not in ctx.tools:
-            return f"not to the {ctx.role} role"
+            return f"not to the {title_of(ctx.role)} role"
         if ctx.answering:
             return "not while answering a message"
         return None
