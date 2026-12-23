@@ -9,7 +9,7 @@ import subprocess
 import pytest
 
 from app.agent.take_in_mixin import NO_PLACE_TOLD
-from app.db.models import Agent, Merge
+from app.db.models import Agent, Merge, Message
 from tests.test_chat_flow import text
 from tests.test_first_commit import hostile  # noqa: F401
 from tests.test_outlive_scenarios import until_true
@@ -70,6 +70,30 @@ def test_a_coder_on_a_branch_is_handed_the_plans_full_path_and_reads_it(
     snap = wait_run(client, cid, run_id, 30)
     waiting_card(client, run_id)
     assert coder_of(client, cid).task == f"Do step 1 of {plan} in lines.txt"
+    (read,) = [t for t in snap["tool_calls"] if t["name"] == "read_file"]
+    assert read["status"] == "succeeded" and "Change two." in read["result"], read
+
+
+def test_a_plan_written_after_the_coder_was_opened_is_named_in_full_in_a_message(
+    make_client, wait_run, project_dir
+):
+    # (G168, live: the message said the relative path, and the Coder worked without the design)
+    ready(project_dir)
+    named = ".koloni/specs/2026-12-23-a.md"
+    spec = (project_dir / named).as_posix()
+    lead = [
+        *LEAD[:1],
+        step(call("write_file", {"path": named, "content": "Change two.\n"}, "w")),
+        step(call("message_agent", {"to": "Coder", "message": f"The design is {named}."}, "m")),
+        text("done"),
+    ]
+    coder = [*CODER, step(call("read_file", {"path": spec}, "r")), text("Read it.")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
+    snap = wait_run(client, cid, run_id, 30)
+    waiting_card(client, run_id)
+    with client.app.state.session_factory() as session:
+        sent = session.query(Message).filter(Message.content.contains("The design is ")).all()
+    assert [f"The design is {spec}." in one.content for one in sent] == [True], sent
     (read,) = [t for t in snap["tool_calls"] if t["name"] == "read_file"]
     assert read["status"] == "succeeded" and "Change two." in read["result"], read
 

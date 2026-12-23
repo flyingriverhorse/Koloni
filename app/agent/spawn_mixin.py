@@ -726,8 +726,16 @@ class SpawnMixin:
                 # discussion's topic; widen it if another spelling is seen there.
                 folders.append((CLI_TEMP, "the caller's own temp folder"))
             task = _said_from_here(task, folders)
-            task = _plans_in_full(task, Path(ctx.root), copy.root if copy is not None else None)
+            task = self._plans_said(ctx, task)
         return task
+
+    def _plans_said(self: "AgentRunner", ctx: Ctx, text: str) -> str:
+        """`text` of `ctx` to another agent - a task, a message - with the project's specs and
+        plans by their full paths: that one's copy may not hold them (`_plans_in_full`)."""
+        if ctx.root is None:
+            return text
+        copy = self._copy_of(ctx)
+        return _plans_in_full(text, Path(ctx.root), copy.root if copy is not None else None)
 
     def _findings_handed(
         self: "AgentRunner", ctx: Ctx, source: str, role: Role, task: str
