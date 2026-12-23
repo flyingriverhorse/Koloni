@@ -200,17 +200,33 @@ class Reader:
         whole = self.whole(item)
         if whole is not None and self.mac.get(whole, "AXRole") != "AXRow":
             return whole, self.about(whole)
-        return item, None if item is None else self.named(item)
+        about = None if item is None else self.named(item)
+        if (
+            about is not None and about.kind == "row"
+        ):  # (a click on an empty part of one is no more)
+            about = self._own(item) or about
+        return item, about
+
+    def _own(self, item: Any) -> Element | None:
+        """What takes a click of its own in a row, named or not; None for an empty part of it."""
+        for _ in range(12):
+            about = self.about(item) if item is not None else None
+            if about is None or about.kind == "row":
+                return None
+            if about.kind not in LAYOUT or "AXPress" in self.mac.actions(item):
+                return about
+            item = self.mac.get(item, "AXParent")
+        return None
 
     def pressed(self, item: Any) -> bool:
         """An element pressed through its own program, the mouse left alone; False for one that
         offers no such way. As a click does, it chooses a row and does not open it: its AXPress is
         not used."""
-        row = self.mac.get(item, "AXRole") == "AXRow"
-        if row and (of := self._list(item)) is not None:
+        if self.mac.get(item, "AXRole") == "AXRow":
             # (it alone: AXSelected of its own may add it to those chosen)
-            return self.mac.put(of, "AXSelectedRows", [item])
-        if not row and "AXPress" in self.mac.actions(item):
+            of = self._list(item)
+            return of is not None and self.mac.put(of, "AXSelectedRows", [item])
+        if "AXPress" in self.mac.actions(item):
             # (one that opens a dialog may answer only once that closes: it is not waited for)
             if (failed := self.mac.do(item, "AXPress")) in (0, WAITS):
                 return True

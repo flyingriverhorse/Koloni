@@ -461,19 +461,48 @@ def test_a_row_that_does_not_let_itself_be_chosen_is_not_clicked_unasked(mac, el
     assert weighed == 'press the text "Delete"' and "clicked" in press(expect, element)
 
 
-@pytest.mark.parametrize("shell", [False, True])
-def test_a_row_its_program_does_not_choose_is_weighed_and_clicked_never_opened(mac, shell):
-    """By its number, and by a point on a part of it that says nothing of itself."""
-    said = {"AXDescription": "Invoice 12 Delete"}
-    one, _table, first = a_list(mac, Item("AXGroup"), settable=(), row=["AXPress"], **said)
-    one.read(1)
+BUY = 'press the button "Buy"'
+NAMELESS = "press a point with no name on it"
+
+
+@pytest.mark.parametrize(
+    ("part", "weighs"),
+    [
+        (lambda: Item("AXButton", AXTitle="Buy", actions=["AXPress"]), BUY),
+        (lambda: Item("AXImage", actions=["AXPress"]), NAMELESS),
+        (lambda: Item("AXSlider"), NAMELESS),
+        (lambda: Item("AXGroup"), None),  # (an empty part of the row)
+    ],
+    ids=["button", "pressed itself", "slider", "empty"],
+)
+@pytest.mark.parametrize("why", ["a web page's", "chosen already", "pressed last"])
+def test_a_row_the_mouse_clicks_is_told_as_what_lies_at_its_middle(mac, part, weighs, why):
+    """By the row's own number. Its AXPress, which may open it, is never used."""
+    lets = () if why == "a web page's" else ("AXSelectedRows",)
+    lies = part()
+    one, table, row = a_list(mac, lies, settable=lets, row=["AXPress"], AXDescription="Shoes")
+    assert one.read(1)[0] == '[1] row "Shoes"'
+    row.said["AXSelected"] = why == "chosen already"
+    one.last = row if why == "pressed last" else None
     told, press = asking(one)
-    for element in (None, 1):
-        expect, weighed = told(element)
-        assert weighed == 'press the row "Invoice 12 Delete"'
-        reached = base.Target(shell=shell, kind=expect["kind"], name=expect["name"])
-        assert base.weighs("press", {}, reached) == weighed
-    assert "clicked" in press(expect, 1) and mac.did("mouse") and first.done == []
+    expect, weighed = told(1)
+    assert weighed == weighs and not expect["chooses"]
+    assert "clicked element 1" in press(expect, 1)
+    assert mac.did("mouse")[0][2:4] == (45, 50)  # (its middle: 20 + 50 / 2, 40 + 20 / 2)
+    assert lies.done == row.done == [] and "AXSelectedRows" not in table.said
+
+
+def test_a_row_under_another_window_of_its_program_is_weighed_as_a_point(mac):
+    one, _table, _row = a_list(mac, Item("AXGroup"), settable=(), AXDescription="Shoes")
+    one.read(1)
+    mac.under = Item("AXButton", AXTitle="Delete", AXWindow=mac.also(9, NOTES, "Sure?"))
+    mac.under.pid = NOTES
+    assert asking(one)[0](1)[1] == 'press the point "Shoes"'
+
+
+def test_a_nameless_part_of_a_row_that_is_pressed_itself_is_weighed_at_a_point(mac):
+    one, _table, _row = a_list(mac, Item("AXImage", actions=["AXPress"]), AXDescription="Shoes")
+    assert asking(one)[0]()[1] == NAMELESS
 
 
 def test_a_row_listed_itself_is_not_clicked_where_it_was_chosen_since(mac):

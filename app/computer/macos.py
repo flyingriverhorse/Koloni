@@ -458,7 +458,7 @@ class MacOS(base.Backend):
             about = self.reader.about(item) if item is not None else None
         seen.outside = seen.browser and item is not None and self.reader.outside(item)
         if self.clicks and (element is not None or x is not None):
-            about, seen.chooses = self._told(item, about)
+            about, seen.chooses = self._told(item, about, window, element)
         if about is not None:
             # (a terminal's screen is a text area to macOS: a click on it chooses no field)
             if seen.shell and about.kind == "text field" and program not in FIELDS:
@@ -468,20 +468,28 @@ class MacOS(base.Backend):
 
     def _goes(self, item: Any) -> tuple[Any, bool]:
         """What a plain press on an element goes to through its program, None for the mouse; and
-        whether it is in a row of a list. One chosen already, or pressed last, is the mouse's:
-        choosing it does nothing."""
+        whether it is a row of a list, or in one that can be chosen. One chosen already, or pressed
+        last, is the mouse's: choosing it does nothing."""
         whole = self.reader.whole(item)
-        if whole is None or self.mac.get(whole, "AXRole") != "AXRow":
+        if whole is None:
+            return None, item is not None and self.mac.get(item, "AXRole") == "AXRow"
+        if self.mac.get(whole, "AXRole") != "AXRow":
             return whole, False
         done = whole == self.last or self.mac.get(whole, "AXSelected")
         return None if done else whole, True
 
-    def _told(self, item: Any, about: Element | None) -> tuple[Element | None, bool]:
+    def _told(
+        self, item: Any, about: Element | None, window: int, element: int | None
+    ) -> tuple[Element | None, bool]:
         """What a single left press reaches, by the same rule as `press` goes by (`_goes`), and
         whether it only chooses a row (`base.Target.chooses`). Where the mouse clicks, what lies
         there is named."""
         goes, row = self._goes(item)
         if goes is None:
+            if about and element is not None and self.mac.get(item, "AXRole") == "AXRow":
+                # (the mouse clicks its middle; what cannot be told there is weighed as a point)
+                there = self._at(self._found(window), *self._middle(window, element))
+                about = self.reader.reached(there)[1] or replace(about, kind="")
             return about, False
         kind = getattr(self.reader.about(goes), "kind", "")
         return replace(about or Element("", "", False), kind=kind), row
