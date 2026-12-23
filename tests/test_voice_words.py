@@ -79,12 +79,9 @@ def test_a_repeat_is_dropped(text, once):
 
 
 def test_what_cuts_in_and_what_is_an_echo():
-    assert cuts_in("dur", False, False) and not cuts_in("peki dur", False, True)
-    assert cuts_in("peki dur", True, False)
-    assert not cuts_in("şey", True, True) and cuts_in("tamam", True, False)
-    # (four words are enough once they are all that was said; numbers are not words)
-    assert cuts_in("üç dosya var mı", False, True) and not cuts_in("üç dosya var mı", False, False)
-    assert not cuts_in("üç dosya var", False, True) and not cuts_in("3-4-3-3", True, True)
+    assert cuts_in("dur", False) and not cuts_in("peki dur", False) and cuts_in("peki dur", True)
+    assert not cuts_in("şey", True) and cuts_in("tamam", True)
+    assert not cuts_in("3-4-3-3", True)  # (numbers are not words)
     assert is_echo("three files today", "I changed three files today")
     assert not is_echo("today three files changed", "I changed three files today")  # (its words)
     assert not is_echo("push it now", "I changed three files today")
@@ -428,6 +425,35 @@ def test_words_taken_for_another_language_over_a_reading_are_heard_again_in_its_
     assert (one["text"], one["order"], one["unsure"]) == (words, order, False)
 
 
+@pytest.mark.parametrize(
+    ("read", "as_heard", "again", "said"),
+    [  # (measured, 23 Dec 2026: the word to stop over an English reading, and its own voice)
+        ("I left the file as it was.", ("Тур.", "ru"), {"en": "Touch.", "tr": "Dur."}, "Dur."),
+        ("I left the file as it was.", ("Tour.", "tr"), {"en": "Stop."}, "Stop."),
+        ("Bitince haber vereceğim.", ("Avery very Jim.", "en"), {"tr": "Haber vereceğim."}, ""),
+        (
+            "Bitince haber vereceğim.",
+            ("Show me the log.", "en"),
+            {"tr": "Şov mi"},
+            "Show me the log.",
+        ),
+    ],
+)
+def test_what_is_not_in_the_readings_language_is_taken_both_ways(
+    monkeypatch, read, as_heard, again, said
+):
+    heard = Heard()
+    heard.read.add(read)
+    monkeypatch.setattr(
+        heard.engine, "hear", lambda _, asked: (again[asked], asked) if asked else as_heard
+    )
+    came = heard.hears(0, 1.0, reading=True) + heard.hears(HELLO, 1.5, reading=True)
+    came += heard.hears(0, 1.0, reading=True)
+    came_out = [one for part in came for one in part["said"]]
+    assert [one["text"] for one in came_out if not one["unsure"]] == ([said] if said else [])
+    assert any(part["cut"] for part in came) == bool(said) and len(came_out) == bool(said)
+
+
 def test_what_was_heard_once_or_never_the_same_is_not_sent(monkeypatch):
     cut, came = over_the_reading(monkeypatch, ALOUD, "Mr. Mason.", "Bana bir kahve getirir misin")
     assert not cut and [one["unsure"] for one in came] == [True]
@@ -499,34 +525,25 @@ def test_a_speech_that_cut_and_sounds_as_its_own_voice_after_all_is_told_so(monk
     assert one == {"text": ALOUD, "over": True, "order": "", "unsure": True}
 
 
-def test_a_sentence_with_words_of_the_reading_cuts_once_it_is_over(monkeypatch):
+def test_a_sentence_with_words_of_the_reading_cuts_from_its_start_on(monkeypatch):
     text = "Testler hangi dosyada, onu söyle"
     monkeypatch.setitem(WORDS, HELLO, (text, "tr"))
     heard = Heard()
     heard.read.add(ALOUD)
     came = heard.hears(HELLO, 2.0, reading=True)
-    assert not any(part["cut"] for part in came)
-    came = heard.hears(0, 1.0, reading=True)
-    assert said(came) == [text] and any(part["cut"] for part in came)
+    assert any(part["cut"] for part in came) and said(heard.hears(0, 1.0)) == [text]
 
 
-def test_stop_cuts_the_reading_at_once_and_a_sentence_once_the_echo_is_learnt():
+def test_stop_cuts_the_reading_at_once_and_any_words_once_heard_twice():
     heard = Heard()
     heard.read.add(WORDS[READ][0])
     assert any(part["cut"] for part in heard.hears(STOP, 1.5, reading=True))
     assert said(heard.hears(0, 1.0)) == ["Dur."]
 
-    # (two words in the first seconds may be its own voice, half taken out; four are not)
     heard = Heard()
     heard.read.add(WORDS[READ][0])
-    came = heard.hears(HELLO, 1.5, reading=True) + heard.hears(0, 1.0, reading=True)
-    assert said(came) == [] and not any(part["cut"] for part in came)
-    came = heard.hears(FILES, 1.5, reading=True) + heard.hears(0, 1.0, reading=True)
-    assert said(came) == [WORDS[FILES][0]] and any(part["cut"] for part in came)
-    heard = Heard()
-    heard.read.add(WORDS[READ][0])
-    heard.hears(0, 5.0, reading=True)
-    came = heard.hears(FILES, 1.5, reading=True)
+    assert not any(part["cut"] for part in heard.hears(FILES, 0.75, reading=True))
+    came = heard.hears(FILES, 0.75, reading=True)
     assert any(part["cut"] for part in came)
     came += heard.hears(0, 1.0)
     assert [one for part in came for one in part["said"]] == [
@@ -611,3 +628,16 @@ def test_a_model_that_fails_is_told():
     with pytest.raises(Exception, match="no room"):
         heard.hears(FAILS, 1.0)
         heard.hears(0, 1.0)
+
+
+def test_its_last_words_are_to_agree_not_only_those_before(monkeypatch):
+    # (its own voice, twice misheard alike as the reading ended, then as something else)
+    heard = Heard()
+    heard.read.add(ALOUD)
+    monkeypatch.setitem(WORDS, READ, ("Thank you very much.", "tr"))
+    came = heard.hears(0, 1.0, reading=True) + heard.hears(READ, 0.5, reading=True)
+    came += heard.hears(READ, 1.0)
+    monkeypatch.setitem(WORDS, READ, ("Avery very Jim.", "tr"))
+    came += heard.hears(0, 1.0)
+    (one,) = [one for part in came for one in part["said"]]
+    assert (one["text"], one["unsure"]) == ("Avery very Jim.", True)

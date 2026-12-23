@@ -200,18 +200,13 @@ def order_after(heard: str, spoken: str) -> str:
     return "" if goes_on else " ".join(words[at:])
 
 
-def cuts_in(heard: str, anything: bool, whole: bool) -> bool:
+def cuts_in(heard: str, anything: bool) -> bool:
     """Whether the words are enough to cut the reading: a single one may be noise, "dur" is not.
-    `anything`: any two words are, not a word to stop alone. `whole`: it is all that was said, not
-    a guess as it goes: then four words always are."""
+    `anything`: any two words are, not a word to stop alone."""
     words = _no_numbers(heard)
     if not words:
         return False
-    return (
-        words[0] in STOPS
-        or (whole and len(words) >= 4)
-        or (anything and (len(words) >= 2 or words[0] in SHORT))
-    )
+    return words[0] in STOPS or (anything and (len(words) >= 2 or words[0] in SHORT))
 
 
 # What Whisper calls a sound that is no speech: "*BANG*", "[Music]", "(coughs)", "♪ la la ♪".

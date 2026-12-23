@@ -17,6 +17,7 @@ from app.voice.words import (
     made_up,
     order_after,
     order_of,
+    plain,
     whose,
     without_repeat,
     words_there,
@@ -33,9 +34,6 @@ BEFORE = int(RATE * 0.45)  # kept from before the voice: the first syllable is n
 LONG, LONGEST = RATE * 22, RATE * 28
 # After KOLONİ's reading ends, what the microphone hears may still be it.
 ECHO = int(RATE * 0.9)
-# The browser's echo canceller learns the room first: until then only "dur" and its like, or a
-# whole sentence once it is over, cut in.
-LEARNS = RATE * 4
 KNOWN = ("tr", "en")
 # What a speech can be the echo of: the text read as it begins, the one before, and the next, which
 # the page asks for ahead - and those read since. (All of a long answer holds any sentence's words.)
@@ -45,7 +43,7 @@ NEAR = 3
 @dataclass
 class Job:
     """Sound to write down: which speech, how much of it as it was then, and where it goes.
-    `language`: what it is taken for where Whisper hears neither Turkish nor English."""
+    `language`: that of what KOLONİ reads aloud, or just read; "" where it reads nothing."""
 
     speech: int
     version: int
@@ -56,7 +54,8 @@ class Job:
 
 @dataclass
 class Written:
-    """A job's words. `sure`: Whisper took them for Turkish or English by itself."""
+    """A job's words. `sure`: Whisper took them for Turkish or English by itself. `other`: the same
+    sound in the other of the two, where it was not in the language KOLONİ reads."""
 
     speech: int
     version: int
@@ -64,6 +63,7 @@ class Written:
     sure: bool
     used: int
     took: float
+    other: str = ""
 
 
 @dataclass
@@ -83,7 +83,7 @@ class Speech:
     cut: bool = False  # it cut the reading
     order: str = ""  # the words to stop that cut it
     clear: str = ""  # what was heard last that is not as what was read
-    agreed: bool = False  # ...and what was heard after it agreed: it is the user
+    agreed: bool = False  # ...and it agreed with what was heard before it: it is the user
     shorn: bool = False  # KOLONİ's own voice was taken off its start: some may be left
     aloud: bool = False  # KOLONİ read aloud during it, not only before
     goes_on: bool = False  # too long for one job: the next one is the rest of it
@@ -125,12 +125,17 @@ class Read:
 
 
 def write_down(engine, job: Job) -> Written:
-    """`job`'s words: in the language heard, or in the job's where that is neither of the two."""
+    """`job`'s words. A short word's language is easily mistaken ("Dur" is heard as Russian), and
+    an echo's: what is in neither of the two is heard again as what KOLONİ reads (Turkish where it
+    reads nothing), and over a reading in the other of the two as well."""
     began = time.monotonic()
     text, language = engine.hear(job.sound, "")
     sure = language in KNOWN
-    if not sure and language:  # (a short word's is easily mistaken: "Dur" is heard as Russian)
-        text, _ = engine.hear(job.sound, job.language)
+    read, other = job.language or "tr", ""
+    if not sure and language:
+        text, _ = engine.hear(job.sound, read)
+    if job.language and language and language != read:
+        other, _ = engine.hear(job.sound, read if sure else "en" if read == "tr" else "tr")
     return Written(
         job.speech,
         job.version,
@@ -138,6 +143,7 @@ def write_down(engine, job: Job) -> Written:
         sure,
         len(job.sound),
         time.monotonic() - began,
+        without_repeat(other),
     )
 
 
@@ -160,7 +166,6 @@ class Ear:
         self._voice_at = 0  # the last of them with a voice in it
         self._reading = False
         self._read_at = -ECHO
-        self._heard_reading = 0
         self._interrupt = True
         self._took = 0.0
         self._count = 0
@@ -213,7 +218,6 @@ class Ear:
         self._at += PART
         if self._reading:
             self._read_at = self._at
-            self._heard_reading += PART
         if voiced:
             self._voice_at = self._at
             if self._speech is None:
@@ -246,13 +250,13 @@ class Ear:
     def _write(self, speech: Speech) -> None:
         speech.asked, speech.asked_at = speech.version, self._at
         # (to its end, cut or not: the word that cut it is to be heard so again)
-        read = self._read.said(speech.since) if speech.aloud else ""
+        read = self._read.said(speech.since) if speech.over or speech.aloud else ""
         self._ask(
             Job(
                 speech.number,
                 speech.version,
                 bytes(speech.sound),
-                language_of(read) if read else "tr",
+                language_of(read) if read else "",
                 self._done,
             )
         )
@@ -314,19 +318,24 @@ class Ear:
             except queue.Empty:
                 return
 
-    def _may_cut(self, text: str, whole: bool) -> bool:
-        learnt = self._heard_reading > LEARNS
-        return cuts_in(text, self._interrupt and learnt, self._interrupt and whole)
-
     def _whose(self, speech: Speech, text: str) -> str:
         return whose(text, self._read.said(speech.since)) if speech.over else ""
 
+    def _taken(self, speech: Speech, words: Written) -> str:
+        """Its words - or as the other language has them, where those are KOLONİ's own voice or a
+        word to stop."""
+        if not words.other or order_of(words.text):
+            return words.text
+        for one in (words.text, words.other):
+            if plain(one) and self._whose(speech, one) == "own":
+                return one
+        return words.other if order_of(words.other) else words.text
+
     def _hears(self, speech: Speech, text: str, near: str) -> bool:
         """What is heard of it now, over the reading: whether it agrees with what was before."""
-        agreed = not near and agrees(speech.clear, text)
+        speech.agreed = not near and agrees(speech.clear, text)
         speech.clear = "" if near else text
-        speech.agreed = speech.agreed or agreed
-        return agreed
+        return speech.agreed
 
     def _orders(self, speech: Speech, text: str) -> bool:
         """Whether it is a word to stop alone: the user's, also where the text being read holds
@@ -345,44 +354,45 @@ class Ear:
         for speech in self._closing:
             if (speech.number, speech.version) == (words.speech, words.version):
                 self._closing.remove(speech)
-                speech.text = (words.version, words.text)
+                speech.text = (words.version, self._taken(speech, words))
                 self._finish(speech)
                 return
         speech = self._speech
         if speech is None or speech.number != words.speech:
             return
         waits = speech.over and not speech.cut  # (may be KOLONİ's own voice)
-        text = self._of_the_user(speech, words.text)
+        heard = self._taken(speech, words)
+        text = self._of_the_user(speech, heard)
         orders = waits and self._orders(speech, text)
         # (a sentence it reads may begin with that word: whose it is shows once the speech is over)
         unknown = orders and begins_there(text, self._read.said(speech.since))
-        near = self._whose(speech, words.text) if waits and not orders else ""
+        near = self._whose(speech, heard) if waits and not orders else ""
         echo = near == "own"
-        noise = not orders and (echo or made_up(words.text))
+        noise = not orders and (echo or made_up(heard))
         agreed = False
         if orders:
             cuts = not unknown
         else:  # (what is made up tells nothing of what was heard before it)
-            agreed = (echo or not noise) and self._hears(speech, words.text, near)
-            cuts = agreed and self._may_cut(text, False)
+            agreed = (echo or not noise) and self._hears(speech, heard, near)
+            cuts = agreed and cuts_in(text, self._interrupt)
             noise = noise or not (words.sure or agreed)
         if waits and self._reading and cuts:
             self._cut = speech.cut = True
             speech.order = text if orders else ""
         if (
             not echo
-            and not made_up(words.text)
+            and not made_up(heard)
             and not (speech.over and self._reading and not speech.cut)
         ):
-            self._partial = words.text
-        if waits and self._reading and noise and (not echo or len(words.text.split()) >= 3):
+            self._partial = heard
+        if waits and self._reading and noise and (not echo or len(heard.split()) >= 3):
             # So far it was KOLONİ's own voice: not part of what is said after it. (A word or two of
             # it may begin a sentence of the user's.)
             old = min(max(0, words.used - int(RATE * 0.8) * WIDE), len(speech.sound))
             speech.shorn = speech.shorn or old > 0
             del speech.sound[:old]
             speech.voiced = max(0, speech.voiced - old // WIDE)
-        speech.text = (words.version, words.text)
+        speech.text = (words.version, heard)
 
     def _finish(self, speech: Speech, new: bool = True) -> None:
         """A speech with its words: said, unless it is noise or KOLONİ's own voice. Whether it is an
@@ -413,7 +423,7 @@ class Ear:
             return "said"
         if speech.cut or not speech.aloud:
             return "said" if not near else "unsure" if speech.cut or near == "maybe" else ""
-        if near == "own" or (self._reading and not self._may_cut(text, True)):
+        if near == "own" or (self._reading and not cuts_in(text, self._interrupt)):
             return ""
         if new:
             self._hears(speech, text, near)

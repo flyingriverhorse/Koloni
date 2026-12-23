@@ -29,8 +29,7 @@ over https.
   answer. The question itself is not read aloud.
 - The answer is read to you, as [Auto-read](#reading-answers-aloud) would, whether Auto-read is on or not.
 - **Cut in** by talking: the reading stops once your words were heard twice alike, a second or two into them, and
-  KOLONİ listens on. A word to stop said alone does it at once. In its first four seconds of reading, only a word to
-  stop does so at once; a sentence of four words or more does once you have said it.
+  KOLONİ listens on. A word to stop said alone does it at once.
 - What sounds like the reading itself is taken for KOLONİ's own voice from the speakers and left out. What may be
   either is not sent: it is put into the box, with a line that says so. Send it if you said it.
 - A word said alone can be an order, and is not sent: "**Dur**", "**Stop**", "**Yeter**", "**Enough**", "**İptal**" or
