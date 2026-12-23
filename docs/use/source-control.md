@@ -329,6 +329,8 @@ puts only its own into git's copy and writes that to the index alone (no hook, n
 is not touched, and `git diff` shows what stays. What git holds already is no uncommitted line, so who committed
 it, when and how does not matter: as many commits of its own in a row as it makes with your lines uncommitted in
 the file all the while, a commit of yours in between, half of a change (`git add -p`), an amend, a rebase, a pull.
+(Where such a half ends inside a function, among lines equal to others, the other half can read as yours: it is not
+staged then, and is among the lines the answer says stay uncommitted.)
 Its new function right above your unfinished block and its change to the `module.exports` line right below it are
 staged, and your block is left, however many `}` and blank lines repeat around them (before, that was refused:
 "lines you wrote there were changed again after you wrote them"). Its answer says what it did and that it is as

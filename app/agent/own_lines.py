@@ -353,6 +353,7 @@ def _built(was: list[str], reading: Reading, beside: list[int]) -> list[str]:
     near = _near(lines)
     _whole(was, lines, near)
     _not_back(lines, near)
+    _not_over(lines, near)
     out: list[str] = []
     at, gap, last = 0, [], None
     for line in [*lines, None]:
@@ -463,6 +464,17 @@ def _not_across(lines: list[Line], near) -> None:
     for x in lines:
         gits = x.gone == MINE and any(y.at is not None for y in x.cut)
         if gits and any(y.at is None and y.by != MINE for y in x.cut):
+            raise Unclear(WHY_TAKEN.format(n=near(x)))
+
+
+def _not_over(lines: list[Line], near) -> None:
+    """Unclear where a change of the chat's took out lines git holds together with what others had
+    put in the place of the lines between: git's copy would keep those alone (half a function)."""
+    for x in lines:
+        if x.gone != MINE or x.at is None or not x.text.strip():
+            continue
+        theirs = (y for y in x.cut if y.at is None and y.by != MINE and y.text.strip())
+        if any(z.at is not None and z.text.strip() for y in theirs for z in y.over):
             raise Unclear(WHY_TAKEN.format(n=near(x)))
 
 

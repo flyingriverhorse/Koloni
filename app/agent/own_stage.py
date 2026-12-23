@@ -393,6 +393,30 @@ def left(root: Path, path: str, rows: list[tuple]) -> bool | None:
         return None
 
 
+def alone(root: Path, path: str, rows: list[tuple], sha: str) -> bool:
+    """Whether commit `sha` holds of `path` only the chat's own changes (its writes `rows`) on what
+    its parent holds; False where that cannot be told. Blocking: it reads git."""
+    try:
+        texts = [git.blob_at(root, at, path, MOST, filters=False) for at in (f"{sha}^", sha)]
+        was, there = (_plain((one or b"").decode("utf-8")) for one in texts)
+    except (git.Refused, OSError, UnicodeDecodeError):
+        return False
+    writes = [
+        (*(None if text is None else _plain(text) for text in write), why)
+        for *write, why in map(_write, rows)
+    ]
+    until = own_lines.UNTIL.set(time.monotonic() + MOST_SECONDS)
+    try:
+        return texts[1] is not None and own_lines.own(was, there, writes) == there
+    finally:
+        own_lines.UNTIL.reset(until)
+
+
+def _plain(text: str) -> list[str]:
+    """Its lines, their ends as git stores text."""
+    return text.replace("\r\n", "\n").splitlines(keepends=True)
+
+
 def _texts(
     root: Path, path: str, entry: tuple[str, int] | None, at: str = ""
 ) -> tuple[str, str] | str:

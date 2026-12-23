@@ -423,6 +423,8 @@ def commits_not_yours(
     `MOST_COMMITS` files - and another chat's or the user's own commit meanwhile is taken as this
     answer's, as `_git_after`'s line takes them; tell them apart (by the commands' times) if
     users are misled."""
+    from app.agent import own_stage  # (it imports this module)
+
     try:
         exe, folder = git.repository(root)
         logged = git._reflog(folder / "logs" / "HEAD")
@@ -458,7 +460,12 @@ def commits_not_yours(
             path
             for path, (now, one) in by.items()
             if (one == "mixed" or (beside and one == "theirs"))
-            and (sha[:12] in told or copies.digest(root / path) in now)
+            and (
+                copies.digest(root / path) in now
+                or sha[:12] in told
+                # (staged with own beside one staged whole: only its own changes went in)
+                and not own_stage.alone(root, path, own_texts(factory, cid, path), sha)
+            )
         ]
         if files:
             said = COMMIT_NOT_YOURS.format(sha=sha[:12], subject=subject, files=paths_said(files))

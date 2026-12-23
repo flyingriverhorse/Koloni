@@ -6,7 +6,7 @@ from collections import Counter
 
 import pytest
 
-from app.agent import own_lines, own_stage
+from app.agent import own_lines, own_stage, waiting
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_own_stage import committed, index, staged_own, users, wrote
 from tests.test_git_view import run
@@ -70,7 +70,8 @@ class File:
             if at := [n for n in stand if "return" in lines[n][0]]:
                 n = rnd.choice(at)
                 lines[n][2] = who
-                lines.insert(n + 1, [f"{lines[n][0][:-2]}{rnd.randint(4, 9)}\n", who, None])
+                other = rnd.choice([d for d in "456789" if d != lines[n][0][-2]])
+                lines.insert(n + 1, [f"{lines[n][0][:-2]}{other}\n", who, None])
         elif does == "drop" and heads:
             n = rnd.choice(heads)
             after = (k for k in stand if k > n and lines[k][0][:2] in ("fu", "de", "//", "# "))
@@ -126,10 +127,9 @@ def its_words(got: str, one: File) -> None:
 
 def test_what_is_the_chats_is_told_whoever_committed_what_of_the_file_since():
     # A property: git's copy with only the chat's uncommitted changes, by whose each line is, or a
-    # refusal. In 1 of 200 files it reads another way than the lines were written - most where a
-    # part of a change was committed (the new `return` where the old one stands beside it by the
-    # letter): still never a line of the user's, nor one twice.
-    built = refused = off = 0
+    # refusal. In 1 of 700 files it reads another way than the lines were written (lines repeat):
+    # still never a line of the user's, nor one twice.
+    built = refused = off = more = 0
     for seed in range(3000):
         one = File(random.Random(seed)).go()
         writes = [
@@ -146,8 +146,18 @@ def test_what_is_the_chats_is_told_whoever_committed_what_of_the_file_since():
         built += 1
         its_words("".join(got), one)
         off += full("".join(got)) != full(one.own())
+        # (what is taken out of git's copy the chat took out, what is put in it put there - but where
+        # the user renamed git's function and the chat then changed a line of it: by the letter that
+        # is git's line it changed, and so it is staged)
+        was, now = Counter(full(one.git())), Counter(full("".join(got)))
+        its = [Counter(), Counter()]
+        for text, who, gone in one.lines:
+            its[0][text.strip("\n")] += gone == "c"
+            its[1][text.strip("\n")] += who == "c"
+        more += bool((was - now) - its[0] or (now - was) - its[1])
     assert built > 2000 and refused < built / 4, (built, refused)
-    assert off <= built / 100, (off, built)
+    assert more <= built / 500, (more, built)
+    assert off <= built / 300, (off, built)
 
 
 @needs_git
@@ -236,6 +246,33 @@ def test_what_the_user_put_back_or_moved_is_not_its_own_change_any_more():
     assert back == own_lines.WHY_BACK.format(n=4)
     moved = own_lines.own(lines("a b c"), lines("X a b c"), [(lines("a b c"), lines("a b c X"))])
     assert moved == own_lines.WHY_AGAIN.format(n=1)
+
+
+def test_a_function_the_user_wrote_anew_and_the_chat_took_out_is_not_staged_by_half():
+    # (git's copy would keep the two lines the user had changed, and nothing between them)
+    was, its = lines("a f1 if log end ret2 }"), lines("a c f1 if log end ret2 }")
+    writes = [(was, its), (lines("a c f6 if log end ret3 }"), lines("a c"))]
+    assert own_lines.own(was, lines("a c"), writes) == own_lines.WHY_TAKEN.format(n=3)
+
+
+@needs_git
+def test_a_commit_that_swept_one_file_whole_is_not_said_of_one_staged_with_own(repo, monkeypatch):  # noqa: F811
+    names, rows = ("a.js", "b.js"), {}
+    for name in names:
+        committed(repo, "one\n", name)
+    head = run(repo, "rev-parse", "HEAD")
+    for name in names:
+        users(repo, "// mine\none\n", name)
+        rows[name] = [wrote(repo, "// mine\none\n", "// mine\none\ntwo\n", name)]
+    staged_own(repo, monkeypatch, rows, ["b.js"])
+    run(repo, "add", "a.js")
+    run(repo, "commit", "-qm", "both")
+    writes = {name: [row[:3] for row in of] for name, of in rows.items()}
+    monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: writes)
+    monkeypatch.setattr(waiting, "own_texts", lambda _factory, _cid, path: rows[path])
+    told = {run(repo, "rev-parse", "HEAD")[:12]}
+    said = waiting.commits_not_yours(None, "c", repo, head, set(), told)
+    assert "were in a.js and" in said, said
 
 
 def test_a_look_past_its_time_or_of_too_many_equal_lines_is_refused(monkeypatch):
