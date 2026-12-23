@@ -727,21 +727,24 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   Their browser extensions are known by the page's title.
 - KOLONİ's own terminal is known by the title KOLONİ gives it (Windows Terminal, only while KOLONİ's tab is in front) or
   by its process. Where KOLONİ was started in an editor's terminal, no agent uses that editor, its other windows too.
-- Text that cannot be put into a field at once is typed letter by letter, about 30 letters a second: some programs mix up
-  faster ones. You wait for your keyboard that long, 13 seconds at most for plain text (400 characters).
+- Text that cannot be put into a field at once is typed letter by letter, 20 to 30 letters a second: some programs mix up
+  faster ones. You wait for your keyboard that long, 13 to 19 seconds for the longest text (400 characters).
 - A rename box or a menu in a window behind yours closes after the call that opened it, as your window has the keyboard
   back: the agent has to give its steps in one call, or work in front.
 - Behind you, a window still comes to the front for a moment, once you pause, for: a right click, a double click, a drag,
   the mouse wheel, keys, text into a field that takes none through its program, and a point with no button, link, menu
   item, tab, tick box or row of a list under it. Maximizing one brings it to the front, and so do some programs by
   themselves as they open or are pressed: your window is put back at once, or where the program comes later, for three
-  seconds after the press. A click outside your own window, Alt or the Windows key in that time counts as your going
+  seconds after the press. A click outside your own program's windows, Alt or the Windows key in that time counts as your going
   there, and it stays. A link that opens in another program (a browser) is not put back.
 - A button pressed behind your window is not given the keyboard, so that its program stays behind. A row of a list and a
   field written into are given it, for the keys that come next: their program may come to the front for a moment.
-- A press on a row of a list, by its number, its words or a point, chooses the row as a click does and opens no file; a
-  row that is chosen already, or whose words were pressed so just before, is clicked with the real mouse. A part of a row that a click would act on, but which the program does not
-  say can be pressed, is taken for the row's own words the first time.
+- A press on a row of a list or a table, by its number, its words or a point, chooses the row through its program and
+  opens no file. No judge is asked about that: a mail chosen so may open, and is then marked read. Where the program
+  does not offer it, the row is chosen already, or it was pressed so just before, the real mouse clicks there, and the
+  judge is asked about the words or the button under it (not about a click on a list's row itself). A part of a row that
+  a click would act on, but which the program does not say can be pressed, is taken for the row's own words the first
+  time.
 - A window's reading leaves out what no step can use: containers without a name, Windows' own layers, a title bar's
   buttons where the program names them twice, and words that the button or the row they stand in says already.
 - A program that is open already and answers **Open a program** with no new window is known at once if it is a Store app,

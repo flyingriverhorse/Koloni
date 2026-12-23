@@ -478,8 +478,9 @@ def test_a_reading_says_each_word_once_and_nothing_that_no_step_can_use(monkeypa
     """A mail program as Windows' reading gives it: (kind, name, left, top, right, bottom)."""
 
     def item(kind, name, *at, **more):
-        about = {"value": "", "invoke": False, "focus": False, **more}
+        about = {"value": "", "invoke": False, "focus": False, "over": False, **more}
         return types.SimpleNamespace(
+            over=about["over"],
             CachedControlType=kind,
             CachedName=name,
             CachedIsPassword=False,
@@ -508,14 +509,18 @@ def test_a_reading_says_each_word_once_and_nothing_that_no_step_can_use(monkeypa
         item(text, "Are you free at noon", 10, 80, 280, 100),
         item(text, "9", 200, 60, 210, 80),  # (not the row's, which says 9:12)
         item(text, "Undo", 230, 60, 260, 80, invoke=True),
-        item(row, "Bo Hi", 0, 100, 300, 160),
+        item(row, "Delete all mail from Bo", 0, 100, 300, 160),
         item(text, "Ada", 10, 110, 60, 130),
+        item(text, "Delete all mail", 40, 110, 260, 130, over=True),  # (a dialog's, over the row)
+        item(50004, "", 300, 40, 900, 600, value="note: This cannot be undone"),
+        item(text, "This cannot be undone", 340, 131, 560, 150),
         item(text, "Mail", 400, 40, 500, 60),
         item(50030, "", 300, 40, 900, 600),
         item(pane, "", 300, 40, 900, 600, focus=True),
     ]
     machine = windows.Windows(lambda _event: None)
     monkeypatch.setattr(machine.reader, "all", lambda _window: shown)
+    monkeypatch.setattr(machine.reader, "within", lambda one, _row: not one.over)
     monkeypatch.setattr(windows, "_title", lambda _window: "Mail")
     lines = machine.read(1)
     assert [one.partition("] ")[2] for one in lines] == [
@@ -527,31 +532,16 @@ def test_a_reading_says_each_word_once_and_nothing_that_no_step_can_use(monkeypa
         'text "Are you free at noon"',
         'text "9"',
         'text "Undo"',
-        'list item "Bo Hi"',
+        'list item "Delete all mail from Bo"',
         'text "Ada"',
+        'text "Delete all mail"',
+        'text field "" holds "note: This cannot be undone"',
+        'text "This cannot be undone"',
         'document ""',
         'pane "", has the keyboard',
     ]
     # (a number is still the element of its line)
     assert [one.CachedName for one in machine.elements[1][4:6]] == ["Flag", "Are you free at noon"]
-
-
-def test_a_rows_own_words_are_shown_to_the_judge_as_the_row(monkeypatch):
-    machine = windows.Windows(lambda _event: None)
-    monkeypatch.setattr(windows, "_found", lambda window: window)
-    monkeypatch.setattr(machine, "_target", lambda window: base.Target(window=window))
-    abouts = {"words": ("text", "Lunch?"), "row": ("list item", "Ada Lunch?")}
-    about = lambda item: dict(  # noqa: E731
-        zip(("kind", "name", "item"), (*abouts[item], item), strict=True)
-    )
-    monkeypatch.setattr(machine, "_about", lambda _window, _element: about("words"))
-    monkeypatch.setattr(machine.reader, "about", about)
-    monkeypatch.setattr(machine.reader, "outside", lambda _item: False)
-    monkeypatch.setattr(machine.reader, "stands_for", lambda _item: "row")
-    one = machine.target(1, 5)
-    assert (one.kind, one.name) == ("list item", "Ada Lunch?")
-    assert base.weighs("press", {"element": 5}, one) is None
-    assert base.weighs("press", {"element": 5, "double": True}, one)
 
 
 def test_a_light_that_fails_is_told_and_the_stop_keys_still_work(monkeypatch):
