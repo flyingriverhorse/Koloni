@@ -136,7 +136,8 @@ def _in_order(heard: Sequence, read: Sequence, run: int) -> int:
             ).get_matching_blocks()
             if same.size >= run
         )
-        for at in range(max(1, len(read) - len(heard) + 1))
+        # (a long one is not looked for at every letter: 0.3 s of work else)
+        for at in range(0, max(1, len(read) - len(heard) + 1), max(1, len(heard) // 16))
     )
 
 
