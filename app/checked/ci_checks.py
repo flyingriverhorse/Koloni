@@ -12,7 +12,9 @@ gives a JSON list, `bucket` one of pass / fail / pending / skipping / cancel; it
 check is pending; "no checks reported on the '<branch>' branch" where there are none. An Actions job
 links to `https://github.com/<o>/<r>/actions/runs/<run>/job/<job>`; others (SonarCloud) elsewhere,
 with an empty `workflow`. `gh pr list --head=<b> --state=open --json=number` gives `[]` where there
-is none, `gh pr view N --json=headRefOid,headRefName` both; `gh run list --commit=<full sha>` a list
+is none, `gh pr view N --json=headRefOid,headRefName` both; its `mergeable` is MERGEABLE,
+CONFLICTING or UNKNOWN (GitHub's documentation, not measured: UNKNOWN for some seconds after a push
+to it or to its base); `gh run list --commit=<full sha>` a list
 whose rows have `status` ("completed", "in_progress") and `conclusion` ("" till it ends) - a short
 sha gives `[]`.
 Not green too early: a green is taken only NONE_SECONDS after the first read of the commit's checks
@@ -103,6 +105,11 @@ UNPUSHED = (
     "watched is {commit}, the branch's last on origin."
 )
 NO_CHECK = "GitHub reports no check for it."
+CONFLICT_NONE = "This pull request conflicts with {base}, so GitHub started no checks of it."
+CONFLICT = (
+    "This pull request conflicts with {base}: while it does, GitHub starts no more checks that run "
+    "on pull requests."
+)
 NO_RUN = "GitHub lists no Actions run of that commit: not pushed, or no workflow runs on a push."
 AGAIN = (
     "KOLONİ watches it no more. watch_ci goes on with it only once a check of it has changed: "
@@ -149,13 +156,15 @@ class Target:
     """What a watch reads: the checks of the pull request `number` of `repo`, or (None) the Actions
     runs of `commit`, `branch`'s. A pull request's `commit`: its branch's here as the watch was
     asked for (what is committed after it is not of this watch), else its head then. `unpushed`: the
-    branch's commit here where origin does not hold it - `commit` is then the one it does."""
+    branch's commit here where origin does not hold it - `commit` is then the one it does. `base`:
+    the branch it conflicted with at `commit` as it was asked for (`_conflicts`)."""
 
     repo: str
     number: int | None
     branch: str
     commit: str
     unpushed: str = ""
+    base: str = ""
 
     @property
     def shown(self) -> str:
@@ -170,6 +179,11 @@ class Target:
         """The line of the tool's answer that says so where the branch here is not pushed."""
         said = UNPUSHED.format(local=self.unpushed[:12], commit=self.commit[:12])
         return f"\n{said}" if self.unpushed else ""
+
+    @property
+    def conflict(self) -> str:
+        """The line of the tool's answer that says so where the pull request conflicts."""
+        return f"\n{CONFLICT.format(base=self.base)}" if self.base else ""
 
 
 def _masked(text: str) -> str:
@@ -395,16 +409,22 @@ def answer(
     logs: list[tuple[int, str | None, str]],
     note: str | None = None,
     moved: str | None = None,
+    base: str = "",
 ) -> str:
     """What the Orchestrator is told: KOLONİ's first line and counts, that a later push was watched
-    (`moved`), why it is not settled yet (`note`), the checks masked and fenced as data, each failed
-    job's log read (`_log_said`), and on red that it may fix and push again."""
+    (`moved`), why it is not settled yet (`note`), that the pull request conflicts with `base` (in
+    the first line too: the chat shows that alone of a folded note), the checks masked and fenced as
+    data, each failed job's log read (`_log_said`), and on red that it may fix and push again."""
     counts = [_shown(one) for one in rows]
     counted = ", ".join(f"{counts.count(word)} {word}" for word in COUNTED if word in counts)
-    head = f"{said} - {target.shown}" + (f": {counted}." if counted else ".")
+    beside = f", which conflicts with {base}" if base and rows else ""
+    head = f"{said} - {target.shown}{beside}" + (f": {counted}." if counted else ".")
     parts = [head, *filter(None, (moved, note))]
     if not rows:
-        return "\n".join([*parts, NO_RUN if target.number is None else NO_CHECK])
+        none = CONFLICT_NONE.format(base=base) if base else NO_CHECK
+        return "\n".join([*parts, NO_RUN if target.number is None else none])
+    if base:
+        parts.append(CONFLICT.format(base=base))
     parts.append(_fenced("\n".join(rows_text(rows))))
     parts += [_log_said(row, log, why) for row, log, why in logs]
     if said == RED or verdict(rows) == RUNNING and not note:
@@ -520,17 +540,28 @@ def _pushed(project: Path, branch: str, here: str, head: str = "") -> tuple[str,
     return (here, "") if not tip or _holds(project, tip, here) else (tip, here)
 
 
-async def _head(project: Path, repo: str, number: int) -> tuple[str, str]:
-    """The pull request's head commit, as GitHub has it now, and its branch's name ("" for a fork's:
-    never a branch here, whatever its name). Refused where GitHub does not say it."""
-    fields = "--json=headRefOid,headRefName,isCrossRepository"
+def _conflicts(found: dict) -> str:
+    """The base branch a pull request conflicts with, as `gh pr view` says; "" where it does not or
+    GitHub does not know yet (UNKNOWN). (`mergeStateStatus` DIRTY is the same fact, not asked for;
+    BEHIND is no conflict.) A name `name_why` does not pass is not said."""
+    if found.get("mergeable") != "CONFLICTING":
+        return ""
+    base = str(found.get("baseRefName") or "")
+    return base if base and not name_why(base) else "its base branch"
+
+
+async def _head(project: Path, repo: str, number: int) -> tuple[str, str, str]:
+    """The pull request's head commit, as GitHub has it now, its branch's name ("" for a fork's:
+    never a branch here, whatever its name) and what it conflicts with (`_conflicts`). Refused where
+    GitHub does not say the commit."""
+    fields = "--json=headRefOid,headRefName,isCrossRepository,mergeable,baseRefName"
     code, out, said = await _gh(project, "pr", "view", str(number), f"--repo={repo}", fields)
     found = _json(code, out)
     head = found.get("headRefOid") if isinstance(found, dict) else None
     if not isinstance(head, str) or not _SHA.fullmatch(head) or not isinstance(found, dict):
         raise git.Refused(f"gh pr view failed: {_masked(git._text(out, said))[-git.TAIL :]}")
     own = found.get("isCrossRepository") is False
-    return head, str(found.get("headRefName") or "") if own else ""
+    return head, str(found.get("headRefName") or "") if own else "", _conflicts(found)
 
 
 async def target(project: Path, number: int | None, branch: str | None) -> Target:
@@ -555,10 +586,11 @@ async def target(project: Path, number: int | None, branch: str | None) -> Targe
                 return Target(repo, None, branch, there)
             raise git.Refused(NO_COMMIT.format(branch=branch, repo=repo))
     assert number is not None
-    head, name = await _head(project, repo, number)
+    head, name, base = await _head(project, repo, number)
     here = await asyncio.to_thread(_local, project, name)
     pushed = await asyncio.to_thread(_pushed, project, name, here, head) if here else (head,)
-    return Target(repo, number, name, *pushed)
+    # (GitHub's word is of its head: of another commit nothing is known)
+    return Target(repo, number, name, *pushed, base=base if pushed[0] == head else "")
 
 
 async def _rows(project: Path, target: Target) -> list[dict]:
@@ -572,6 +604,14 @@ async def _rows(project: Path, target: Target) -> list[dict]:
                 return runs(code, out, said)
         raise git.Refused(f"the commit has {RUNS_ALL} Actions runs or more: too many to read")
     return checks(*await _gh(project, "pr", "checks", str(target.number), of, f"--json={FIELDS}"))
+
+
+async def blocked(project: Path, target: Target) -> str | None:
+    """What watch_ci says at once, with no watch: the pull request conflicts with its base and
+    GitHub lists no check of it. None: there is something to watch. Refused where gh failed."""
+    if not target.base or await _rows(project, target):
+        return None
+    return answer(NONE, target, [], [], base=target.base)
 
 
 async def _logs(
@@ -595,12 +635,14 @@ async def _logs(
 
 @dataclass
 class _Look:
-    """What a watch knows as of its last read: the checks (`rows`), the commit they are of (`head`)
-    and since when (`clock`) that is the target's (`matched`; None: it is not)."""
+    """What a watch knows as of its last read: the checks (`rows`), the commit they are of (`head`),
+    what that conflicts with (`base`, `_conflicts`) and since when (`clock`) it is the target's
+    (`matched`; None: it is not)."""
 
     matched: float | None = None
     head: str = ""
     rows: list[dict] | None = None
+    base: str = ""
 
 
 async def _look(project: Path, target: Target, look: _Look) -> None:
@@ -613,20 +655,21 @@ async def _look(project: Path, target: Target, look: _Look) -> None:
     before = look.head or (await _head(project, target.repo, target.number))[0]
     while True:
         look.rows = await _rows(project, target)
-        look.head = (await _head(project, target.repo, target.number))[0]
+        look.head, _name, look.base = await _head(project, target.repo, target.number)
         if look.head == before:
             return
         before = look.head
 
 
-def marked(target: Target, head: str, rows: list[dict]) -> str:
+def marked(target: Target, head: str, rows: list[dict], base: str = "") -> str:
     """What a result is of, to know the same again: each check's run and how it stands (one run
-    again on GitHub has a new job, or a new start) - or, where the pull request's head is another
-    commit than the target's, that head alone."""
+    again on GitHub has a new job, or a new start), and what it conflicts with (`base`) - or, where
+    the pull request's head is another commit than the target's, that head alone."""
     of = sorted(
         [str(one.get(key)) for key in ("name", "workflow", "bucket", "link", "startedAt")]
         for one in rows
     )
+    of += [["conflict", base]] if base else []
     said = json.dumps(["head", head] if head != target.commit else of)
     return hashlib.sha256(said.encode()).hexdigest()
 
@@ -635,14 +678,17 @@ async def mark_now(project: Path, target: Target) -> str:
     """`marked` of what GitHub says of the target now. Refused where gh failed."""
     look = _Look()
     await _look(project, target, look)
-    return marked(target, look.head, look.rows or [])
+    return marked(target, look.head, look.rows or [], look.base)
 
 
 def _early(target: Target, look: _Look, at: float, actions: bool) -> str | None:
-    """Why what `look` read, at `at`, is not settled: another commit's checks, or `early`'s."""
+    """Why what `look` read, at `at`, is not settled: another commit's checks, or `early`'s. (A
+    conflict with no check listed is: GitHub starts none.)"""
     if look.matched is None:
         return HEAD_DIFFERS.format(head=look.head[:12], local=target.commit[:12])
     rows = look.rows or []
+    if look.base and not rows:
+        return None
     return early(verdict(rows), rows, at - look.matched, actions)
 
 
@@ -699,8 +745,8 @@ async def watched(
         why, till = _early(target, look, good, actions), over
         if look.matched is None:
             till = min(start + HEAD_SECONDS, over)
-        elif why == NO_ACTIONS:
-            till = min(look.matched + ACTIONS_SECONDS, over)
+        elif why == NO_ACTIONS:  # (while it conflicts none will come)
+            till = good if look.base else min(look.matched + ACTIONS_SECONDS, over)
         elif (
             why == TOO_SOON
         ):  # (a minute at most past `over`: else a restart after it tells no green)
@@ -710,7 +756,8 @@ async def watched(
         await asyncio.sleep(min(POLL_SECONDS, till - good))
     # (a green too early, or another commit's checks: not settled)
     note = why if look.matched is None or verdict(rows) == GREEN else None
-    said, mark = RUNNING if note else verdict(rows), marked(target, look.head, rows)
+    base = look.base if look.matched is not None else ""
+    said, mark = RUNNING if note else verdict(rows), marked(target, look.head, rows, base)
     hide = OutputMask(secrets()).hide
     words = ("name", "workflow")
     rows = [{**one, **{key: hide(str(one.get(key) or "")) for key in words}} for one in rows]
@@ -723,7 +770,7 @@ async def watched(
     elif said == RED:
         logs = await _logs(project, target.repo, rows, hide)
     raw = "\n".join([*rows_text(rows), *(log for _row, log, _why in logs if log)])
-    text = answer(said, target, rows, logs, note, moved)
+    text = answer(said, target, rows, logs, note, moved, base)
     return Found(said, text, raw, target, mark)
 
 

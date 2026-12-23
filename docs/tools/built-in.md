@@ -321,6 +321,11 @@ watch them, and goes on or ends its answer: nobody waits. You can write on and g
 - **A later push** to a pull request it watches - yours, an agent's or anyone's - is watched in place of the one
   before, from its start; the result says which commit it is of. A branch with no pull request is watched by the
   commit it had, which the result names.
+- **A pull request that conflicts with its base**: GitHub starts none of its pull request checks then, and KOLONİ says
+  so: "This pull request conflicts with main, so GitHub started no checks of it." The Orchestrator is told at once
+  where GitHub knows it as it asks, else the watch ends with it as soon as GitHub does (for some seconds after a push
+  it does not know yet). Where checks of that commit ran all the same, those a push starts, say, their result comes as
+  ever, with the conflict said beside it. KOLONİ merges nothing by itself; the push that solves it is watched as any.
 - **A secret you gave on a card** for the message goes on to the woken answer, hidden in the result as anywhere.
 - **A restart** of KOLONİ goes on with them; such a secret is not kept over it, and is asked for again.
   Where you gave one for the message before the restart, a failed job's log is left out of the result, which gives

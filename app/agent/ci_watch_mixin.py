@@ -82,8 +82,10 @@ class CiWatchMixin:
         this answer's chain asked for it or the branch's commit here is not pushed (the answer
         says so then: `ci_checks.UNPUSHED`). Where its chain was told how the same commit's
         checks ended and nothing of them changed since, that is the answer (`_told_already`): a
-        watch and the answer it wakes never go round with no push. Refused, with why, where it is
-        not offered or gh, GitHub, the pull request or the branch is not there."""
+        watch and the answer it wakes never go round with no push. A pull request that conflicts
+        with its base and has no check is said at once (`ci_checks.blocked`), in place of a watch of
+        it. Refused, with why, where it is not offered or gh, GitHub, the pull request or the branch
+        is not there."""
         if not self._watch_ci_offered(ctx):
             raise ToolError(CI_NOT_HERE)
         number, branch = _named(args)
@@ -97,6 +99,7 @@ class CiWatchMixin:
                     if known[0] != ci_checks.UNREAD:
                         raise
                     return f"{STILL_UNREAD}{target.ahead}\n{known[1]}"
+            blocked = await ci_checks.blocked(Path(ctx.root or "."), target)
         except git.Refused as refused:
             raise ToolError(str(refused)) from None
         with self._factory() as session:
@@ -109,6 +112,9 @@ class CiWatchMixin:
                 )
             ).all()
             same = [one.id for one in watched if _same(one, target)]
+            if blocked:
+                self.end_watches(CiWatch.id.in_(same), status="replaced")
+                return blocked + target.ahead
             chain = chain_of(session, ctx.run_id)
             if any(_goes_on(one, target, chain) for one in watched):
                 return _watching(target)
@@ -337,9 +343,9 @@ def _named(args: dict) -> tuple[int | None, str | None]:
 
 
 def _watching(target: ci_checks.Target) -> str:
-    """The tool's answer: what is watched, and that a newer commit here is not."""
+    """The tool's answer: what is watched, that a newer commit here is not, and a conflict."""
     what = f"#{target.number}" if target.number is not None else target.branch
-    return WATCHING.format(what=what, commit=target.commit[:12]) + target.ahead
+    return WATCHING.format(what=what, commit=target.commit[:12]) + target.ahead + target.conflict
 
 
 def _goes_on(watch: CiWatch, target: ci_checks.Target, chain: list[str]) -> bool:

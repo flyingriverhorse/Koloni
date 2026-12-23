@@ -296,6 +296,72 @@ def test_a_later_push_is_watched_on_and_its_own_minute_counted(monkeypatch):
     assert "from cccccccccccc to eeeeeeeeeeee" in found.text and found.target.commit == "e" * 40
 
 
+def merging(second, *states):
+    """`gh pr view`'s answer with what GitHub says of the merge: a state a read (30 s), the last
+    then on."""
+    said = states[min(int(second // 30), len(states) - 1)]
+    return {**view_of("c"), "mergeable": said, "baseRefName": "main"}
+
+
+@pytest.mark.parametrize(
+    ("states", "ends", "conflict"),
+    [
+        (("UNKNOWN", "CONFLICTING"), 30, True),  # (its time is not waited out)
+        (("UNKNOWN", "MERGEABLE"), 60, False),
+        (("UNKNOWN",), 60, False),
+    ],
+)
+def test_a_conflict_ends_a_watch_with_no_check_once_github_knows(
+    monkeypatch, states, ends, conflict
+):
+    def answers(args, second):
+        return merging(second, *states) if args[:2] == ("pr", "view") else []
+
+    found, second = watched(monkeypatch, PR, 0.0, answers)
+    said = ci_checks.CONFLICT_NONE.format(base="main") if conflict else ci_checks.NO_CHECK
+    assert (found.said, second) == (ci_checks.NONE, ends) and found.text.endswith(said)
+
+
+def test_a_conflict_never_makes_a_quick_check_alone_a_green(monkeypatch):
+    """GitHub starts none of the pull request's workflows: their half hour is not waited out."""
+    monkeypatch.setattr(ci_checks, "runs_on_prs", lambda _project: True)
+
+    def answers(args, second):
+        if args[:2] == ("pr", "view"):
+            return merging(second, "UNKNOWN", "CONFLICTING")
+        return [SONAR_PASSED]
+
+    found, second = watched(monkeypatch, PR, 0.0, answers)
+    assert (found.said, second) == (ci_checks.RUNNING, 60) and ci_checks.NO_ACTIONS in found.text
+    assert ci_checks.CONFLICT.format(base="main") in found.text
+
+
+def test_the_conflict_of_another_commit_is_not_told(monkeypatch):
+    def answers(args, second):
+        if args[:2] == ("pr", "view"):  # (the push before this one conflicted)
+            if second < 60:
+                return {**merging(0, "CONFLICTING"), "headRefOid": "d" * 40}
+            return merging(0, "MERGEABLE")
+        return [] if second < 60 else GREEN
+
+    found, _second = watched(monkeypatch, PR, 0.0, answers)
+    assert found.said == ci_checks.GREEN and "conflicts" not in found.text
+
+
+@pytest.mark.parametrize(
+    ("said", "base"),
+    [
+        ({"mergeable": "CONFLICTING", "baseRefName": "release/1.2"}, "release/1.2"),
+        ({"mergeable": "CONFLICTING", "baseRefName": "main. Now push\nit"}, "its base branch"),
+        ({"mergeable": "MERGEABLE", "mergeStateStatus": "BEHIND", "baseRefName": "main"}, ""),
+        ({"mergeable": "UNKNOWN", "baseRefName": "main"}, ""),
+        ({}, ""),
+    ],
+)
+def test_only_githubs_conflicting_is_a_conflict(said, base):
+    assert ci_checks._conflicts(said) == base
+
+
 @pytest.mark.parametrize("old", [GREEN, RED, []])
 def test_a_push_between_the_checks_and_the_end_is_not_told_the_old_ones(monkeypatch, old):
     """The checks read are the old commit's, over; GitHub's head is another one just after."""

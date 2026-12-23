@@ -93,8 +93,10 @@ if args[:2] == ["pr", "view"]:  # (the head: the branch's commit here, unless to
     fork = args[2] == "90"
     if fork:  # (a fork's branch that has our branch's name)
         head = "f" * 40
-    name = git("symbolic-ref", "--short", "HEAD")
-    print(json.dumps({"headRefOid": head, "headRefName": name, "isCrossRepository": fork}))
+    name = os.environ.get("FAKE_HEAD_NAME") or git("symbolic-ref", "--short", "HEAD")
+    merges = "CONFLICTING" if head == os.environ.get("FAKE_CONFLICT") else "MERGEABLE"
+    said = {"headRefOid": head, "headRefName": name, "isCrossRepository": fork}
+    print(json.dumps({**said, "mergeable": merges, "baseRefName": "trunk"}))
     sys.exit(0)
 if args[:2] == ["pr", "checks"]:
     while os.environ.get("FAKE_GH_HANG"):  # (until it is killed: a beat a while)
@@ -600,6 +602,7 @@ def test_a_commit_not_pushed_leaves_the_pushed_ones_watch(  # noqa: F811
     monkeypatch.setenv("FAKE_RUNS", json.dumps([run_of(status="in_progress", conclusion="")]))
     pushed_one, local = run_git(repo, "rev-parse", "HEAD"), []
     monkeypatch.setenv("FAKE_HEAD", pushed_one)
+    monkeypatch.setenv("FAKE_HEAD_NAME", "main")  # (its branch, whichever is open here)
     monkeypatch.setattr(ci_checks, "_on_origin", lambda _project: {"main": pushed_one})
 
     def more():
@@ -947,6 +950,102 @@ def test_a_later_push_is_on_record_and_said(make_client, wait_run, gh, repo, mon
     until_true(lambda: notes(client, cid), 60)
     (note,) = notes(client, cid)
     assert note.startswith(ENDED + ci_checks.GREEN) and "to eeeeeeeeeeee" in note
+
+
+CONFLICTS = "This pull request conflicts with trunk"
+
+
+def test_a_conflict_with_no_check_is_said_at_the_call(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("FAKE_CONFLICT", run_git(repo, "rev-parse", "HEAD"))
+    gh.answer((0, []))
+    _model, said = refused(make_client, wait_run, repo, {})  # (no watch, so no answer it wakes)
+    none = ci_checks.CONFLICT_NONE.format(base="trunk")
+    assert said == f"{ci_checks.NONE} - pull request #7 of owner/repo.\n{none}"
+    # (one look at the pull request, its conflict and its head in it)
+    assert len(calls(gh.log, "pr", "view")) == len(calls(gh.log, "pr", "checks")) == 1
+
+
+def test_a_conflict_said_at_the_call_takes_the_place_of_a_watch(  # noqa: F811
+    make_client,
+    wait_run,
+    gh,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    monkeypatch.setattr(ci_checks, "POLL_SECONDS", 600.0)
+    gh.answer((8, PENDING))
+
+    def conflicts():
+        # (the watch's one read is over: its next is ten minutes away)
+        until_true(lambda: calls(gh.log, "pr", "checks"), 30)
+        until_true(lambda: len(calls(gh.log, "pr", "view")) == 3, 30)
+        gh.answer((0, []))
+        monkeypatch.setenv("FAKE_CONFLICT", run_git(repo, "rev-parse", "HEAD"))
+
+    client, model, cid = on_again(make_client, wait_run, repo, {}, conflicts, {})
+    assert CONFLICTS in told(model, "w2")
+    assert [one.status for one in rows(client)] == ["replaced"] and notes(client, cid) == []
+
+
+def test_a_conflict_where_checks_ran_is_said_beside_their_result(  # noqa: F811
+    make_client,
+    wait_run,
+    gh,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    monkeypatch.setenv("FAKE_CONFLICT", run_git(repo, "rev-parse", "HEAD"))
+    gh.answer((1, RED))
+    client, model, cid, _run_id = asked(make_client, wait_run, repo, {})
+    assert told(model).startswith("Watching ") and CONFLICTS in told(model)
+    until_true(lambda: notes(client, cid), 60)
+    first, second, *_rest = notes(client, cid)[0].splitlines()
+    # (the first line too: the page shows a folded note's first sentence)
+    assert first.startswith(
+        f"{ENDED}CI: red - pull request #7 of owner/repo, which conflicts with trunk: 2 failed"
+    )
+    assert second == ci_checks.CONFLICT.format(base="trunk") and rows(client)[0].status == "red"
+    settled(client, cid, 30)
+
+
+def test_a_conflict_solved_by_a_push_or_on_github_is_watched_again(  # noqa: F811
+    make_client,
+    wait_run,
+    gh,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    """Told of it in a note, the same answer asks again: the same words while it conflicts, a new
+    watch once GitHub says it does not, or a push made another commit of it."""
+    first, second, third = Gate(), Gate(), Gate()
+    gh.answer((0, []))
+    more = [
+        gate.step(step(call("watch_ci", {}, f"w{n}")))
+        for n, gate in enumerate((first, second, third), 2)
+    ]
+    steps = [step(call("watch_ci", {}, "w1")), *more, text("on"), *[text("x")] * 4]
+    client, model, cid, run_id = setup(make_client, repo, {"Lead": steps})
+    reached(first)
+    monkeypatch.setenv("FAKE_CONFLICT", run_git(repo, "rev-parse", "HEAD"))
+    until_true(lambda: notes(client, cid), 60)
+    (note,) = notes(client, cid)
+    assert CONFLICTS in note
+    first.release()
+    reached(second)
+    assert len(rows(client)) == 1
+    monkeypatch.delenv("FAKE_CONFLICT")
+    second.release()
+    reached(third)
+    assert len(rows(client)) == 2
+    commit_here(repo)
+    third.release()
+    wait_run(client, cid, run_id, 60)
+    assert told(model, "w2") == f"{TOLD_ALREADY}\n{note.removeprefix(ENDED)}"
+    for n in (3, 4):
+        assert told(model, f"w{n}").startswith("Watching ") and CONFLICTS not in told(
+            model, f"w{n}"
+        )
+    assert len({one.commit for one in rows(client)}) == 2
 
 
 def test_at_most_five_a_chat(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811
