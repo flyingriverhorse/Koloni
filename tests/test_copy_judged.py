@@ -1,12 +1,13 @@
 """K3a's sub-agent in its own copy at Full auto (0.2.1: no command card): a line of it that reaches
 past its copy or into a folder the project shares - an install into linked dependency folders, a
-path in another copy - goes to the judge with the copy's fact, whatever the user's rules say; its
-"fine" runs it, its "risky" refuses it. (Moved out of tests/test_coordination.py, at its size.)"""
+file of the project's own - goes to the judge with the copy's fact, whatever the user's rules say;
+its "fine" runs it, its "risky" refuses it. A write into another agent's copy is never run.
+(Moved out of tests/test_coordination.py, at its size.)"""
 
 import pytest
 
-from app.judge.risk_judge import REFUSED
-from app.shell.command_facts import IN_COPY, OUTSIDE
+from app.judge.risk_judge import NOT_RUN, REFUSED
+from app.shell.command_facts import IN_COPY, KOLONI_REACH, OUTSIDE
 from app.shell.commands import OUT_OF_COPY, SHARED_GIT, installs
 from tests.fakes import Script, ScriptedExecutor
 from tests.judged_helpers import judge_first, looked  # noqa: F401  (a fixture)
@@ -99,9 +100,9 @@ def test_an_install_into_a_linked_copy_is_judged_with_its_fact_and_the_leads_own
     [
         # (the line's own fact first: it names a path outside where it works - C1)
         (
-            "cp x ../../b/tree/y",
-            OUT_OF_COPY.format(path="../../b/tree/y"),
-            [OUTSIDE.format(names='["../../b/tree/y"]')],
+            "cp x ../../../../../y",
+            OUT_OF_COPY.format(path="../../../../../y"),
+            [OUTSIDE.format(names='["../../../../../y"]')],
         ),
         # (a delete the user's words allow takes no install past the judge)
         ("rm notes.txt; npm install left-pad", installs("npm install left-pad"), []),
@@ -142,6 +143,33 @@ def test_at_full_auto_a_sub_agents_command_out_of_its_copy_or_into_shared_folder
     told_of_copy(judge.calls[0], looked(client, asked["id"]), said_, line_facts)
     told = next(t for t in snap["tool_calls"] if t["id"] == asked["tool_call_id"])["result"]
     assert told.startswith(REFUSED) and executor.started == []
+
+
+@pytest.mark.judge
+@needs_git
+def test_a_sub_agents_write_into_another_agents_copy_is_not_run_and_it_is_told_why(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    # (`.koloni/worktrees` is KOLONİ's own: a code limit, no judge asked, no rule lifts it)
+    git_project(project_dir, monkeypatch)
+    client, _model, judge, executor = judging(
+        {
+            "Lead": [spawn("Coder", "tidy up"), text("done")],
+            "Coder": [cmd("cp x ../../b/tree/y", id="k1"), text("left it")],
+        },
+        [],
+        [],
+    )
+    _, cid, run_id = begin(client, project_dir, "tidy up", rules="You may copy files anywhere.")
+    snap = wait_run(client, cid, run_id)
+    (asked,) = snap["commands"]
+    assert agent(snap, "Coder")["copy"]["state"] == "own"
+    assert asked["status"] == "refused" and judge.calls == [] and executor.started == []
+    told = next(t for t in snap["tool_calls"] if t["id"] == asked["tool_call_id"])["result"]
+    assert told.startswith(NOT_RUN.format(why=KOLONI_REACH)), told
 
 
 @pytest.mark.judge

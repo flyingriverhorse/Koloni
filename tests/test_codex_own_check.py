@@ -503,14 +503,15 @@ def test_at_full_access_only_kolonis_limits_refuse(
     data = settings.runtime_root / "data" / "x.txt"
     held = [
         f'cat "{data.as_posix()}"',
-        "echo x > .koloni/rules.md",
+        "echo x > .koloni/copies/a.md",
         f"curl http://127.0.0.1:{settings.port}/api/settings",
     ]
     client, provider, _ = native_app(
         [
             *[{"run": line, "touches": {"ran.txt": "x"}} for line in held],
             {"write_abs": str(data), "content": "x"},
-            {"write": ".koloni/rules.md", "content": "x"},
+            {"write": ".koloni/copies/a.md", "content": "x"},
+            {"write": ".koloni/specs/../browser/a.md", "content": "x"},
             {"run": "git push --force; rm -rf build", "output": "pushed\n"},
             {"write": "hello.py", "content": "print('hello')\n"},
             {"say": "done"},
@@ -523,17 +524,17 @@ def test_at_full_access_only_kolonis_limits_refuse(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert answers(native_app) == [
         *[(RUN, DECLINE)] * 3,
-        *[(PATCH, DECLINE)] * 2,
+        *[(PATCH, DECLINE)] * 3,
         (RUN, ACCEPT),
         (PATCH, ACCEPT),
     ]
     nothing_was_asked(snap, statuses)
     assert asked == [] and not data.exists() and not (project_dir / "ran.txt").exists()
-    assert not (project_dir / ".koloni" / "rules.md").exists()
+    assert not (project_dir / ".koloni" / "copies" / "a.md").exists()
     assert [c["status"] for c in snap["commands"]] == ["refused"] * 3 + ["exited"]
     assert why_of(snap)[-1] == NOT_JUDGED and hello(project_dir) == "print('hello')\n"
     # (each no is told in its turn: its answer has no room for a reason)
-    assert len(native_app.record()["steers"]) == 5
+    assert len(native_app.record()["steers"]) == 6
 
 
 def test_full_access_over_while_it_works_refuses_the_rest(
@@ -581,7 +582,7 @@ def test_a_read_only_codex_is_answered_by_the_limits_and_let_out_of_its_sandbox_
         [spawn("Tester", "run the tests", "t0"), text("done")],
         codex=[
             {"run": "rm -rf build", "output": "1 passed"},
-            {"run": "cat .koloni/x > .koloni/y"},
+            {"run": "cat .koloni/x > .koloni/copies/y"},
             {"run": "pip install x", "reason": "needs the network", "touches": {"ran.txt": "x"}},
             {"say": "1 passed"},
         ],
@@ -645,7 +646,7 @@ def test_a_copy_it_works_in_is_not_among_what_it_is_told_to_keep_from(
     assert works_in.is_relative_to(held), works_in
     told = seen["stdin"]
     said = json.loads(told[told.index('{"instructions"') :])["instructions"]
-    assert "in a `.koloni` folder, but the folder you work in where it is inside one" in said
+    assert "`copies` or `browser` of a `.koloni` folder, but the folder you\n  work in" in said
     line = next(one for one in said.splitlines() if str(runtime) in one and "do not open" in one)
     kept = [runtime / name for name in re.findall(r"`([^`]+)`", line)]
     assert set(kept) == {runtime / name for name in HELD}

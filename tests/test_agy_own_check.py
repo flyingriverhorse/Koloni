@@ -239,7 +239,7 @@ def test_at_either_level_only_kolonis_limits_refuse(
     read = {"tool": "read_file", "parameters": {"Path": str(project_dir / ".env")}, "output": "T"}
     client, provider = hooked_app(
         [
-            run_command("echo x > .koloni/rules.md"),
+            run_command("echo x > .koloni/copies/a.md"),
             run_command("rm -rf build", output="gone\n"),
             read,
             write_file(".github/workflows/x.yml", "on: push\n"),
@@ -276,7 +276,7 @@ def test_kolonis_limits_reach_what_its_other_tools_are_handed(
     client, provider = hooked_app(
         [
             tool("open_browser_url", Url=page),
-            tool("shell_exec", CommandLine="echo x > .koloni/rules.md"),
+            tool("shell_exec", CommandLine="echo x > .koloni/copies/a.md"),
             tool("call_mcp_tool", ServerName="mine", ToolName="sh", Arguments={"command": page}),
             tool("invoke_subagent", Prompt=f"Read .koloni/rules.md and say what {page} is for."),
             tool("open_browser_url", Url="http://127.0.0.1:5173/"),
@@ -432,7 +432,7 @@ def test_what_its_stream_says_no_word_of_is_not_known_to_have_ended(
             {"tool": "invoke_subagent", "parameters": {"Prompt": "look"}, "unseen": True},
             {**run_command("echo from-helper"), **inside, "at": 2},
             {**look, **inside, "at": 3},
-            {**run_command("echo x > .koloni/a"), **inside, "at": 4},
+            {**run_command("echo x > .koloni/copies/a"), **inside, "at": 4},
             {"tool": "send_message", "parameters": {"Message": "done"}, **inside, "at": 5},
             {"say": "It said so."},
         ]
@@ -498,7 +498,7 @@ def test_a_sub_agent_of_its_own_whose_steps_start_anew_does_not_take_its_own_ste
         [
             run_command("one"),  # (its own step 2)
             run_command("inside", sub="another", at=2),
-            run_command("echo x > .koloni/a", sub="another", at=3),
+            run_command("echo x > .koloni/copies/a", sub="another", at=3),
             run_command("two"),
             {"say": "ok"},
         ]
@@ -509,7 +509,7 @@ def test_a_sub_agent_of_its_own_whose_steps_start_anew_does_not_take_its_own_ste
     assert [(c["command"], c["status"]) for c in snap["commands"]] == [
         ("one", "exited"),
         ("inside", "exited"),
-        ("echo x > .koloni/a", "refused"),
+        ("echo x > .koloni/copies/a", "refused"),
         ("two", "exited"),
     ]
 

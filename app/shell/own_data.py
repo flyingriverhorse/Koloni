@@ -41,14 +41,20 @@ from app.shell.commands import (
     _CHAIN,
     _ENCODED,
     _PARTS,
+    _as_read,
+    _blanked,
+    _data_bodies,
     _filters,
+    _looks_only,
+    _words,
     harms,
+    may_be_shut,
     only_reads,
     only_searches,
     runs_another,
 )
-from app.workspace import far_or_device, home_of
-from app.workspace.browser_profile import browser_own
+from app.workspace import CLOSED, _name, as_own, far_or_device, home_of
+from app.workspace.browser_profile import PROFILE_FILES, browser_own
 
 # The folders of a runtime root that hold the database and the keys (`docs/reference/folders.md`),
 # and what KOLONİ itself runs from: `no-hooks`, the hooks folder its own git is handed (a hook
@@ -147,8 +153,7 @@ def as_shell_splits(line: str, keep: bool = False) -> str:
         or _ENCODED.search(line)
         or _RUNS_IN.search(line)
         or _UNSURE_QUOTES.search(line)
-        or line.count('"') % 2
-        or line.count("'") % 2
+        or re.search(r"[\"']", QUOTED.sub("", line))  # (`"KOLONİ's own"` pairs, `it's` does not)
     ):
         return line
 
@@ -533,17 +538,21 @@ def _hands_on(line: str) -> bool:
     """Whether a line that looks at KOLONİ's code may do more with what it read or named: a pipe
     into anything but a filter (`ls <checkout>/app | xargs rm`), or a value filled in as it runs
     (`; rm $_`; not `$?`, a number)."""
+    return bool(re.search(r"\$(?!\?)", line)) or _piped_on(line)
+
+
+def _piped_on(line: str) -> bool:
+    """Whether a line pipes what it read into anything but a filter."""
     chains = (one.split("|") for one in _CHAIN.split(as_shell_splits(line, keep=True)))
-    stages = [stage for _first, *rest in chains for stage in rest]
-    return bool(re.search(r"\$(?!\?)", line)) or not all(map(_filters, stages))
+    return not all(_filters(stage) for _first, *rest in chains for stage in rest)
 
 
 def _only_looks(part: str, words: list[tuple[str, str, str]]) -> bool:
     """Whether a part of a line only reads KOLONİ's code folder. `words`: each word of it that
     lands there, as written and as spelt, with where (`code_at`). Read again with each full or
-    climbing path written as a plain folder's (as `command_facts._changes_koloni` reads
-    `.koloni`): a plain read (`only_reads`: no secret file, nothing taken whole), or a search of a
-    folder below the top (its `.env`). Never a wildcard (PowerShell's `*` takes `.env` too)."""
+    climbing path written as a plain folder's (`koloni-folder`): a plain read (`only_reads`: no
+    secret file, nothing taken whole), or a search of a folder below the top (its
+    `.env`). Never a wildcard (PowerShell's `*` takes `.env` too)."""
     below = True
     for word, spelt, rel in words:
         if glob.has_magic(word) or glob.has_magic(rel):
@@ -561,6 +570,34 @@ def _only_looks(part: str, words: list[tuple[str, str, str]]) -> bool:
     return only_reads(plain) or below and only_searches(plain) and not harms(plain)
 
 
+# A wildcard for a folder right in `.koloni`; of stars alone only onto a profile's own name (else
+# that is all of it: the judge's).
+_BELOW_KOLONI = re.compile(r"(?<=/\.koloni/)(?!\*+/(?!profile))[^/]*[*?\[][^/]*(?=/)")
+
+
+def _globbed(found: re.Match[str]) -> str:
+    """`browser` for a wildcard that takes it: `.koloni/b*/profile-a/Cookies`."""
+    return "browser" if fnmatch.fnmatchcase("browser", found[0]) else found[0]
+
+
+def _opened(line: str) -> str:
+    """A line with what a shell is handed in quotes as lines of its own (`sh -c 'cd .koloni; rm -rf
+    copies'`); as it is where it runs no other program."""
+    if not runs_another(line):
+        return line
+    return QUOTED.sub(
+        lambda found: f"\n{found[0][1:-1]}\n" if _HOLDS_WORDS.search(found[0]) else found[0], line
+    )
+
+
+def _opens_profile(part: str, landed: str) -> bool:
+    """Whether a word of a part that lands there opens KOLONİ's browser profile (`browser_own`), or
+    takes the profiles' own folder whole (`grep -r x .koloni/browser`)."""
+    plain = _BELOW_KOLONI.sub(_globbed, _plain(landed))
+    whole = plain.endswith("/.koloni/browser") and _WHOLE.search(part)
+    return bool(whole) or browser_own(plain.split("/"))
+
+
 def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
     """Whether a line (`with_cwd`'s) may change KOLONİ's own code (`code_at`), reads a secret file
     there, or reaches its agents' browser profile in a project's `.koloni` (`browser_own`: cookies
@@ -573,17 +610,21 @@ def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None
         return True
     configured = _configured(runtime)
     really: dict[str, str] = {}
+    if (opened := _opened(line)) != line and any(
+        spelt and landed and _opens_profile(part, landed)
+        for part, _word, spelt, landed in _places(
+            opened, root or _NOWHERE, configured or str(REPO_ROOT / "runtime"), really
+        )
+    ):
+        return True
     parts: dict[str, list[tuple[str, str, str]]] = {}
     for part, word, spelt, landed in _places(
         line, root, configured or str(REPO_ROOT / "runtime"), really
     ):
         if landed is None or spelt in ("", "\\"):  # (a `cd` alone; sh's escape of a `;`)
             continue
-        plain = _plain(landed)
-        if browser_own(plain.split("/")):
+        if _opens_profile(part, landed):
             return True
-        if plain.endswith("/.koloni/browser") and _WHOLE.search(part):
-            return True  # (the profiles' own folder taken whole: `grep -r x .koloni/browser`)
         rel = code_at(landed, runtime)
         if rel is None and word.startswith(("-", "/")) and _code_in(word, runtime):
             return True  # (an option that holds the path: PowerShell's `-Path:<checkout>\\x`)
@@ -595,6 +636,243 @@ def reaches_own(line: str, root: Path | None = None, runtime: Path | None = None
         parts.setdefault(part, []).append((word, spelt, rel))
     return bool(parts) and (
         _hands_on(line) or any(not _only_looks(part, words) for part, words in parts.items())
+    )
+
+
+def _names_koloni(part: str) -> bool:
+    """Whether a part of a path is `.koloni` as a shell may open it: any case, a stream or an
+    option before or after it (`-Path:.koloni`, `-o.koloni`), a wildcard with a letter or a dot of
+    its own that takes it, its short name."""
+    for one in part.split(":"):
+        name = re.sub(r"^-\w(?=\.)", "", one).rstrip(" .").casefold()
+        wild = re.search(r"[*?\[]", name) and re.search(r"[a-z.]", name)
+        if (
+            name == ".koloni"
+            or re.match(r"koloni~\d", name)
+            or wild
+            and fnmatch.fnmatchcase(".koloni", name)
+        ):
+            return True
+    return False
+
+
+def _tops(root: Path) -> set[str]:
+    """The folder a line works in as `_plain` spells it: as given, as it really is, by its short
+    name, and as Git Bash writes a drive's (`/c/...`)."""
+    given = (str(root), os.path.realpath(root))
+    tops = {_plain(form) for one in given for form in (one, _short(one))} - {""}
+    return tops | {f"/{top[0]}{top[2:]}" for top in tops if top[1:2] == ":"}
+
+
+def _in_koloni(path: str, root: Path) -> list[list[str]]:
+    """What follows each part of an absolute path that is `.koloni` (`_names_koloni`), any project's
+    - but not in the working copy the line runs in (`root`), nor that copy itself, which stands in
+    one: it is the agent's; [] in the list: the folder itself."""
+    landed = _plain(path)
+    # (wherever it stands in a word: `PYTHONPATH=<copy>`, `r'<copy>'` - its `..` are resolved)
+    for top in _tops(root):
+        landed = re.sub(re.escape(top) + r"(?![\w.-])", "", landed)
+    landed = landed.lstrip("/")
+    parts = landed.split("/")
+    # (a wildcard with no dot of its own only at the top: `src/*i` is no `.koloni`)
+    return [
+        parts[at + 1 :]
+        for at, part in enumerate(parts)
+        if _names_koloni(part) and (not at or not glob.has_magic(part) or part[0] == ".")
+    ]
+
+
+def shut(path: str, root: Path) -> bool:
+    """Whether an absolute path is KOLONİ's own in a `.koloni` - the agents' working copies, their
+    browser's profile (`workspace.CLOSED`) -, or may be (`may_be_shut`), by its words.
+    `.koloni/*` is all of it: `takes_koloni`'s."""
+    return any(
+        after and after[0].strip("*") and may_be_shut(_name(after[0]))
+        for after in _in_koloni(path, root)
+    )
+
+
+# One of `CLOSED` joined on to `.koloni` as the line runs, by a variable that holds it
+# (`X=.koloni; rm -rf $X/copies`), by a climb from a built place, or by a call; and in code.
+# shortcut: a line that builds `.koloni` itself, or the closed name, is not seen - as a secret's.
+_SHUT_NAMES = "(?:" + "|".join(CLOSED) + r")(?![\w.-])"
+_KOLONI = r"(?:\.koloni|koloni~\d)"
+# (each from the line's start, its first `.koloni` atomic: a long line is read once, not per name)
+_FIRST = r"\A(?>.*?"
+_BUILT_SHUT = [
+    re.compile(rf"(?is){one}{_SHUT_NAMES}")
+    for one in (
+        rf"{_FIRST}{_KOLONI}(?:[\\/][\w\\/.-]*\.\.)?[\\/]*(?![\w.\\/-]))"
+        r".*(?:[)}%]|\$[\w:]+)[\\/]+",
+        rf"{_FIRST}{_KOLONI})(?>.*?[)}}%$]).*\.\.[\\/]+",
+        # (from where its `cd` stands: `$(dirname "$PWD")/copies`)
+        rf"{_FIRST}{_KOLONI})(?>.*?(?:dirname|-parent|pwd%)).*[)}}][\\/]+",
+        rf"(?:join-path|combine\()[^;|&\n]{{0,200}}{_KOLONI}"
+        r"(?:[\\/]*[\s,]+|[^\s,]{0,200}+[\s,]+(?:\.\.[\\/]+)+)",
+        rf"{_KOLONI}[\\/]+`\w+ ",
+    )
+]
+_CODE_SHUT = re.compile(rf"(?i)[\"'\\/]{_SHUT_NAMES}")
+# A PowerShell literal here-string written to a file: text, whatever it speaks of.
+_WRITTEN = re.compile(
+    r"(?is)@'\r?\n.*?\n'@(?=\s*\|\s*(?:set-content|add-content|out-file|sc|ac)\b)"
+)
+# What keeps a here-document as text: a file, a message. Not `git apply`: it writes.
+_KEEPS_TEXT = re.compile(r"\s*(?:cat|tee|gh|git\s+(?:commit|tag|notes))\s")
+# What only says its words: a path among them is text, but what stands after a redirection.
+_SAYS = re.compile(r"(?i)^\s*(?:echo|printf|write-output|write-host)\s[^>]*")
+
+
+# Where a line works where no folder is told (`reaches_shut`): a place of no project.
+_NOWHERE = Path(os.path.abspath(os.sep), "no-folder")
+
+
+def _done(line: str) -> str:
+    """A line for the looks at `.koloni`, without the text it only writes: a here-document's body
+    handed to what keeps it as text, unless it runs something in it, a here-string written to a
+    file. shortcut: a script written so and run by the same line is not seen, as in two."""
+    bodies = [
+        (start, end)
+        for start, end, quoted in _data_bodies(line)
+        if (quoted or not _RUNS_IN.search(line[start:end]))
+        and _KEEPS_TEXT.match(line, line.rfind("\n", 0, start - 1) + 1)
+    ]
+    return _blanked(line, [*bodies, *(found.span() for found in _WRITTEN.finditer(line))])
+
+
+def _koloni_words(
+    line: str, root: Path | None, runtime: Path | None
+) -> Iterator[tuple[str, str, str]]:
+    """Each word of a line that lands in a `.koloni` as the shell may open it (`_places`; sh's
+    `.k\\oloni` too, and what a shell is handed in quotes, `_opened`): (its part, the word, where it
+    lands). A `cd`'s own, and what an echo only says and hands to nothing, are none."""
+    root, really = root or _NOWHERE, {}
+    own = _configured(runtime) or str(REPO_ROOT / "runtime")
+    seen: set[tuple[str, str, str]] = set()
+    for read in dict.fromkeys((line, re.sub(r"\\(?=[\w.])", "", line), _opened(line))):
+        says = not _piped_on(read)
+        for part, word, spelt, landed in _places(read, root, own, really):
+            if not spelt or landed is None or (part, word, landed) in seen or _CD.match(part):
+                continue
+            runs = _RUNS_IN.search(part) or "(" in QUOTED.sub("", part)  # (`echo $(rm -rf x)`)
+            said = _SAYS.match(part) if says and not runs else None
+            if said and word not in part[said.end() :]:
+                continue
+            seen.add((part, word, landed))
+            landed = landed.translate(_UNMARKS)
+            if _in_koloni(landed, root):
+                yield part.translate(_UNMARKS), word, landed
+
+
+def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = None) -> bool:
+    """Whether a line (`with_cwd`'s) does more than look at KOLONİ's own in a `.koloni` (`shut`): a
+    part with a word that lands there is no look (`commands._looks_only`: a git at work in a working
+    copy neither), or the line hands on what it read; or, where it names `.koloni` and does more
+    than look, one of those there by a path it builds (`_BUILT_SHUT`: a quoted text of words is
+    none, a commit's message)."""
+    line = _done(line)
+    text = as_own(line, root)
+    named = re.search(f"(?i){_KOLONI}", _as_read(text))
+    if (
+        named
+        and (
+            any(one.search(_as_read(as_shell_splits(text))) for one in _BUILT_SHUT[:-1])
+            or _BUILT_SHUT[-1].search(text)
+            or _CODE_SHUT.search(_unread_code(text))
+        )
+        and not _looks_only(line)
+    ):
+        return True
+    parts = {
+        part
+        for part, _w, landed in _koloni_words(line, root, runtime)
+        if shut(landed, root or _NOWHERE)
+    }
+    return any(not _looks_only(part) for part in parts) or bool(parts) and _hands_on(line)
+
+
+# What takes a folder it is handed away, or out: a delete, a move, an archive, a link to it, a loop
+# over it, what a pipe hands it to; with `_WHOLE`'s recursive ones.
+_DELETES = r"(?<!git )rm|del|erase|rd|rmdir|remove-item|ri|git\s+clean"
+_TAKES = re.compile(
+    rf"(?i)(?:^|[\s({{])(?:{_DELETES}|tar|zip|7z|7za|rar|compress-archive|robocopy|xcopy|rsync|scp"
+    r"|mv|move|move-item|mi|ren|rename|rename-item|ln|mklink|xargs|for|foreach"
+    r"|git\s+add\s(?:.*\s)?(?:-\w*f\w*|--force))(?:\.exe)?(?=\s|$)|junction|symboliclink"
+)
+_COPIES = re.compile(r"(?i)^\s*(?:cp|copy|copy-item|cpi|mv|move|move-item|mi|scp)(?:\.exe)?\s")
+# (where it goes said apart: `cp -rt x .koloni`, `-Destination:x`, `x -Path .koloni`)
+_INTO = re.compile(r"(?i)\s(?:-\w*t|--target|-(?:literal)?path)")
+# What an archive or a copy is told to leave out.
+_LEFT_OUT = re.compile(r"(?i)\s(?:--exclude(?:-\w+)?|-exclude|/xd)[\s=:]+\S+|\s-x\s+[^\s-]\S*\s*$")
+
+
+def _is_profile(after: list[str]) -> bool:
+    """Whether what follows `.koloni` may be a file of the browser's profile (`browser_own`) by its
+    wildcards, short names and variables: `*/*/Cookies`, `t*/browser/profile-a/Cookies`. A document
+    (`knowledge/*/guide.md`) is none."""
+    if not after or after[-1].endswith(".md"):
+        return False
+    if "**" in after[:-1]:
+        return any(fnmatch.fnmatchcase(name, after[-1]) for name in PROFILE_FILES)
+    return any(
+        len(after) >= len(place) + 2
+        and all(
+            fnmatch.fnmatchcase(name, got) or _BUILT.search(got)
+            for name, got in zip(place, after, strict=False)
+        )
+        and (after[len(place)].startswith("profile") or bool(_BUILT.search(after[len(place)])))
+        for place in (["browser"], ["tmp", "browser"])
+    )
+
+
+_BUILT = re.compile(r"[*?\[${}%!]|~\d")
+
+
+def takes_koloni(
+    line: str, root: Path | None, runtime: Path | None = None, searched: bool = False
+) -> bool:
+    """Whether a line takes a `.koloni` whole - the agents' working copies and their browser's
+    profile with it - by where a path lands: `rm -rf .koloni`, `cd .koloni/plans; cp -r .. x`,
+    `.koloni/*`; hands an interpreter code that names it whole; or reads what may be a file of that
+    profile (`_is_profile`). A file put into it (`mv a.md .koloni`) is none. `searched`: a search
+    or a listing of all of it too. Told the judge (`command_facts.KOLONI_ALL`); a limit where no
+    judge is told (`command_facts.takes_whole`)."""
+    line = _done(line)
+    if re.search(rf"(?i){_KOLONI}[\\/]*[\"']", _unread_code(as_own(line, root))):
+        return True
+    root, piped = root or _NOWHERE, _piped_on(line)
+    for part, word, landed in _koloni_words(line, root, runtime):
+        if taken_whole(part, word, landed, root, piped):
+            return True
+        if searched and _WHOLE.search(part) and any(map(_all_of, _in_koloni(landed, root))):
+            return True
+    return False
+
+
+def _all_of(after: list[str]) -> bool:
+    """Whether what follows `.koloni` is nothing, or stars: all of it."""
+    return not after or not after[0].strip("*")
+
+
+def taken_whole(part: str, word: str, landed: str, root: Path, piped: bool = False) -> bool:
+    """`takes_koloni` of one word of a part of a line, where it lands."""
+    after = _in_koloni(landed, root)
+    if any(map(_is_profile, after)):
+        return True
+    if not any(map(_all_of, after)) or word not in _LEFT_OUT.sub(" ", part):
+        return False
+    if re.search(r"(?:^|[\\/])\.\*", word):
+        return bool(re.search(rf"(?i)(?:^|[\s({{])(?:{_DELETES})\s", part))
+    if _looks_only(part):
+        return piped
+    last = (_words(part.strip()) or [""])[-1].strip("'\"")
+    into = last == word.strip("'\"") and not _INTO.search(part)  # (`mv .koloni ../.koloni` is none)
+    if _COPIES.search(part) and into and len(part.split()) > 2 and after == [[]]:
+        return False
+    # (`cp .koloni/*/x`: files, no `-r`)
+    copied = _COPIES.search(part) and [] not in after and not landed.endswith(".md")
+    return bool(copied or _TAKES.search(part) or _WHOLE.search(part)) and not re.match(
+        r"(?i)\s*(?:du|tree)\s(?!.*\s-o)", part
     )
 
 

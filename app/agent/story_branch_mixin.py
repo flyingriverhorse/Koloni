@@ -6,6 +6,7 @@ too, whence its name: the story's branch went, its helpers here stay for the age
 import asyncio
 import contextlib
 import logging
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -58,13 +59,16 @@ BRANCH_STAYS = (
 )
 
 
-def _secret_given(session, run_id: str) -> bool:
-    """Whether a secret was given on a card in the turn, or in one it goes on from."""
+def _secret_given(session, run_id: str, before: datetime | None = None) -> bool:
+    """Whether a secret was given on a card in the turn, or in one it goes on from - `before` a
+    time, where one is said."""
     given = select(ToolCall.id).where(
         ToolCall.run_id.in_(chain_of(session, run_id)),
         ToolCall.name == "ask_secret",
         ToolCall.status == "succeeded",
     )
+    if before is not None:
+        given = given.where(ToolCall.ended_at < before)
     return session.scalar(given.limit(1)) is not None
 
 

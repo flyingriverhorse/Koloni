@@ -197,7 +197,7 @@ Claude Code session does:
   reached and no credits to run on ("Reports wait: over Claude Code's plan: its limit is reached, as it last
   said."). Where the account has credits that carry its turns on (Codex says so), the woken answer runs on
   them as your own messages do. After a restart
-  nothing wakes by itself: the line over the message box says how many reports wait for your next message.
+  nothing wakes by itself but the end of [GitHub's checks it watches](../tools/built-in.md#waiting-for-githubs-checks): the line over the message box says how many reports wait for your next message.
   A card a woken answer was waiting on when KOLONİ closed is closed with it - nothing of it runs by itself: ask for it
   again in your next message.
 - <a id="a-cli-as-the-orchestrator"></a>**A CLI as the Orchestrator.** With Claude Code, Codex or Copilot as the Orchestrator, in any mode (one
@@ -411,8 +411,9 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   or for every project (added to Your preferences at once with **Undo** in the chat, or - with **New
   preferences from your words** at **Ask me first** - on the same card). See
   [Memory](../memory.md#who-writes-what).
-- **wait_for_ci** - an API model's, where `gh` is installed and the project's origin is on github.com:
-  after a push it waits for GitHub's checks of the pull request - "CI: green", "red" (with the end of
-  the failed jobs' logs), "still running" or "none" - at most 30 minutes, KOLONİ asking GitHub itself
-  every 30 seconds. A message you send meanwhile ends the wait: it answers you first. See
+- **watch_ci** - where `gh` is installed and the project's origin is on github.com: after a push KOLONİ watches
+  GitHub's checks of the pull request, or of the branch's commit, while the Orchestrator goes on or ends its
+  answer. When they end - "CI: green", "red" (with the end of the failed jobs' logs), "still running" after 3
+  hours, "none" or "not read" - the result wakes a new answer, as an agent's report does. The line "Watching
+  GitHub's checks of #12 · 8 of 49 done" has a **Stop**. See
   [Built-in tools](../tools/built-in.md#waiting-for-githubs-checks).

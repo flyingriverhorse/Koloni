@@ -68,8 +68,8 @@ def write_picture(ws: Workspace, rel: str, format: str, data: bytes) -> str:
 def write_into(ws: Workspace, out: str, data: bytes, new: bool = False) -> str:
     """Writes a picture KOLONİ made (a diagram's, a screenshot) at `out`, a path of the project or
     the agent's copy - over an earlier one, but with `new` - its folders made; `out`.
-    WorkspaceError says why not: a name that is a secret's or that later turns obey (.koloni/,
-    .claude/, .git/...), a link on its way, or (`new`) a file there already."""
+    WorkspaceError says why not: a name that is a secret's or that later turns obey (.claude/,
+    .git/...) or KOLONİ's own, a link on its way, or (`new`) a file there already."""
     if secret_in_project(out) or stands_over_later_turns(ws, out):
         raise WorkspaceError(
             f"{out} is not written here: later turns or the user's keys are kept under that name"

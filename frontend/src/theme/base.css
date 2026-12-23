@@ -927,6 +927,19 @@ p.hive-empty {
   border-bottom: 1px solid var(--border);
 }
 
+/* watch_ci (0.2.2): "Watching GitHub's checks of #12 · 8 of 49 done", with its Stop. */
+.ci-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  padding: 4px 12px;
+  background: var(--accent-soft);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .at-work-line {
   display: block;
   width: 100%;

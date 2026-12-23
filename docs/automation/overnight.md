@@ -58,7 +58,8 @@ was refused. What it notes is under [Decided for you](../use/decisions.md).
   agents' reports wake - for work left running, this is its limit. With none set, only your
   provider's limit stops it.
 - Your **monthly budget**, and your provider's own limit.
-- **Stop everything** in the top bar, and each agent's own **Stop**.
+- **Stop everything** in the top bar, and each agent's own **Stop** - and that of
+  [GitHub's checks KOLONİ watches](../tools/built-in.md#waiting-for-githubs-checks), whose end wakes an answer too.
 - For each agent that works on after the answer, two settings under
   [Limits and money](../settings.md#limits-and-money): **Stuck after this many minutes with no
   progress** - it is told, then stopped, its work kept, once nothing of its work has moved for that

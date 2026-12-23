@@ -24,6 +24,7 @@ from app.db.models import (
     Topic,
     WebRequest,
 )
+from app.db.turn_models import CiWatch
 from app.shapes.schemas import (
     AgentOut,
     AllowedWebOut,
@@ -41,6 +42,7 @@ from app.shapes.schemas import (
     TopicOut,
     WebRequestOut,
 )
+from app.shapes.schemas_notes import CiWatchOut
 from app.shell.cards import PR_SHOWN_HEAD
 from app.shell.commands import SEARCHES_FOLDER, harms, with_cwd
 from app.workspace import unified_diff
@@ -64,6 +66,11 @@ def topic_out(topic: Topic) -> dict:
 def message_out(message: Message) -> dict:
     """A message row as the API gives it: a JSON-ready dict."""
     return MessageOut.model_validate(message).model_dump(mode="json")
+
+
+def ci_watch_out(watch: CiWatch) -> dict:
+    """A watch of GitHub's checks as the API gives it: a JSON-ready dict."""
+    return CiWatchOut.model_validate(watch).model_dump(mode="json")
 
 
 def attachment_out(attachment: Attachment) -> dict:

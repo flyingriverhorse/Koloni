@@ -1,10 +1,19 @@
 # Plan first
 
-With **Plan first** on (the switch in the permission level's menu under the message box, or `/plan`), each
-new message first gets a plan to approve, before anything changes. While it is on, the level's button says so:
-"Full auto · plan". A new chat can start with it on: Settings › How agents work ›
-[A new chat starts with](../settings.md#a-new-chat-starts-with) › **Plan first**. A chat with no folder keeps the
-switch, but plans only once it is moved into a folder.
+The permission level's menu under the message box has **Before the work starts**, with three choices a chat keeps
+for itself:
+
+| Choice | What a new message gets | The level's button says |
+|---|---|---|
+| **Off** | The work starts at once. | "Full auto" |
+| **Plan first** (`/plan`) | A plan to approve on a card, before anything changes. | "Full auto · plan" |
+| **Spec and plan** (`/spec`) | The Orchestrator first agrees with you on what is wanted, as a design and a plan in files of the project. No card. [More](#spec-and-plan). | "Full auto · spec" |
+
+`/plan` and `/spec` turn their choice on, and off again. A new chat can start with either: Settings › How agents
+work › [A new chat starts with](../settings.md#a-new-chat-starts-with) › **Before the work starts**. A chat with no
+folder keeps the choice, but goes by it only once it is moved into a folder.
+
+The rest of this page is Plan first, then [Spec and plan](#spec-and-plan).
 
 ## While it plans
 
@@ -75,3 +84,35 @@ next plan is that one. `/evolve` is not planned this way. See
 
 Plan first applies to your own messages in a chat with a folder. A plain chat (no folder) never plans
 first.
+
+## Spec and plan { #spec-and-plan }
+
+For a job you want to agree on before it is done. With **Spec and plan** on, the Orchestrator is told, at every step of an answer, to work
+like this:
+
+1. It reads the project, then asks you only what would change the result, one question at a time.
+2. It writes the **design** to `.koloni/specs/YYYY-MM-DD-<name>.md`: what is wanted and why, what is left out, the
+   ways it weighed and the one it chose, the decisions, and **Done when** - a numbered list of what can be shown at
+   the end.
+3. It tells you the design in a few sentences and asks whether to go ahead. You answer in the chat, in your own words.
+4. It writes the **plan** to `.koloni/plans/`, under the same file name: the steps, the files, who does each step.
+   It does not ask about the plan again, and marks each step as it is done.
+5. At the end it says one line for each **Done when**: done and how that was shown, not done and why, or for you to
+   look at.
+
+Only a question and a job with one obvious result - a rename, a typo, a line changed as you said - go without a
+document. Any other job is agreed on first, one that is quickly done too: wherever the Orchestrator would choose
+something you will see or live with. Say "don't ask me" and it decides itself, writes down what it
+decided, and goes on. Change your mind and it updates the design and asks again.
+
+**It is the Orchestrator's to keep, not KOLONİ's.** There is no card and no stage, and your message is not a turn of
+its own: the answer can ask, write the design and do the work. KOLONİ does not check that a design was written, that
+you said yes, or that a **Done when** is true: a model may skip a step - say so, and it goes back. Where nothing may
+change before your click, use Plan first.
+
+The two documents are files of your project: they show in **Workspace** and **Changes**, and in git as any new file
+(commit them or not). A sub-agent on a branch is given the plan's full path and may read it in the project, with its
+file tools or a command. It is told to work in its own copy: a file tool's write to the project's plan is refused, and
+a command that would change it there goes to Full auto's judge - at Full access, or in a CLI on its own check, KOLONİ
+does not stop it. The choice holds whatever runs the Orchestrator - an API model, a CLI as a session or run Native - and
+can be changed in the middle of a chat: the next step goes by it.

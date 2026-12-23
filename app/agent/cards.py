@@ -16,7 +16,15 @@ from app.shell.commands import holds_a_key
 from app.teams.roles import can_change_things, shown_name
 from app.teams.team import reads_only
 from app.toolbox.tools import MAX_LINE_CHARS, WRITE_TOOLS
-from app.workspace import Workspace, WorkspaceError, copies, far_or_device, never
+from app.workspace import (
+    Workspace,
+    WorkspaceError,
+    copies,
+    far_or_device,
+    is_secret,
+    never,
+    standing_names,
+)
 from app.workspace.claims import place
 
 # What a CLI that asks first did without asking (Codex: its own allow rules - and its known-safe
@@ -85,6 +93,20 @@ def _shared(copy: copies.Copy, target: Path) -> bool:
     with contextlib.suppress(OSError, ValueError):
         real = target.resolve()
         return any(real == folder or real.is_relative_to(folder) for folder in copy.links.values())
+    return False
+
+
+def _in_open_koloni(copy: copies.Copy, target: Path) -> bool:
+    """Whether a path a CLI names in its working copy leads into the project's own `.koloni/`, but
+    KOLONİ's own in it (`CLOSED`) or a secret: read there, never written - the plan its agent was
+    handed (`Copy.left_out` for KOLONİ's own read tools)."""
+    if far_or_device(str(target)):
+        return False
+    with contextlib.suppress(OSError, ValueError):
+        real = target.resolve()
+        parts = real.relative_to(copy.project.resolve()).parts
+        own = parts[:1] and parts[0].casefold() == ".koloni" and not standing_names(parts)
+        return bool(own) and not is_secret(str(real))
     return False
 
 

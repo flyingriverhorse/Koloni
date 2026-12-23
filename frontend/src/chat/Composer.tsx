@@ -26,7 +26,7 @@ import { candidatesArgs, candidatesWrong } from './candidates'
 import { ComposerStatus } from './ComposerStatus'
 import { asCode } from './pastedCode'
 import { type Range, sentRanges, typedInput } from './pastedMarks'
-import { RUNS_UNASKED } from './levels'
+import { type PlanFirst, RUNS_UNASKED } from './levels'
 import { LevelMenu } from './LevelMenu'
 import { type SlashCommand, useSlash } from './slashCommands'
 import { useAttach } from './useAttach'
@@ -71,9 +71,9 @@ interface Props {
   /** Its failure is said over the box. */
   onPermissionMode: (mode: PermissionMode) => Promise<void> | void
   /** Each new message starts with a plan to approve first (slice 49). */
-  planFirst?: boolean
-  /** Turn Plan first on or off; without it there is nothing to set it on. Its failure is said over the box. */
-  onPlanFirst?: (on: boolean) => Promise<void> | void
+  planFirst?: PlanFirst
+  /** Choose Off, Plan first or Spec and plan; without it there is nothing to set it on. Its failure is said over the box. */
+  onPlanFirst?: (to: PlanFirst) => Promise<void> | void
   /** Full auto's judge (0.1.9), the app's; without its setter (a plain chat) the level menu has no switch. */
   judge?: boolean
   /** Who looks at Full auto, where the chat's model is on its own CLI's check (`levels.whoLooks`). */
@@ -137,7 +137,7 @@ export function Composer({
   onSend,
   onStop,
   onPermissionMode,
-  planFirst = false,
+  planFirst = 'off',
   onPlanFirst,
   judge = true,
   onJudge,
@@ -164,7 +164,7 @@ export function Composer({
   const { fresh, setFreshIn } = useFresh(topic, scope)
   const conv = useApp(s => (scope && s.conv?.conversation.id === scope ? s.conv : null))
   const tab = useApp(s => s.chatTab)
-  // Plan first, from its switch or `/plan`: what failed is said over the box, as for the level.
+  // Plan first, from the menu, `/plan` or `/spec`: what failed is said over the box, as for the level.
   const planFirstSet = failureSaid(onPlanFirst, setError)
   // Where the `/` menu's commands press their buttons; the level's chooser.
   const row = useRef<HTMLDivElement>(null)
@@ -645,7 +645,7 @@ function Notes(p: {
 
 /** A switch of the box whose failure is said over it (`say`). */
 const failureSaid = (set: Props['onPlanFirst'], say: (why: string) => void) =>
-  set && ((on: boolean) => void Promise.resolve(set(on)).catch(err => say(errorText(err))))
+  set && ((to: PlanFirst) => void Promise.resolve(set(to)).catch(err => say(errorText(err))))
 
 /** Where the words of a message that did not go are now: the box they were written in, else - written before the first
  *  chat - the box of the chat made for them, open now (`firstChat` carries them there). */
@@ -744,7 +744,7 @@ function SlashMenu({
 }
 
 /**
- * The box's one row (0.1.5): 📎, the level's comb (Plan first is in its menu), then Auto-read, Dictate and Send - while a
+ * The box's one row (0.1.5): 📎, the level's comb (Plan first and Spec and plan are in its menu), then Auto-read, Dictate and Send - while a
  * turn runs (D2, 0.1.11) Send now, Enter's, into the turn, and After this turn, into the queue.
  */
 function ComposerBar(p: {
@@ -752,8 +752,8 @@ function ComposerBar(p: {
   attach: ReactNode
   mode: PermissionMode | null
   onMode: (mode: PermissionMode) => void
-  planFirst: boolean
-  onPlanFirst?: (on: boolean) => void
+  planFirst: PlanFirst
+  onPlanFirst?: (to: PlanFirst) => void
   judge: boolean
   ownCheck?: string
   onJudge?: (on: boolean) => void

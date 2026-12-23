@@ -376,14 +376,16 @@ def test_a_file_named_in_a_folder_to_read_in_does_not_make_it_writable(
 def test_a_write_in_a_read_in_folders_koloni_is_refused_before_any_judge(
     judging, wait_run, project_dir, tmp_path
 ):
-    """Another project's `.koloni` in a folder to read in only: refused in code (K2), no judge asked
+    """KOLONİ's own of another project's `.koloni` in a folder to read in only: refused in code (K2), no judge asked
     and no "let through" row (as one anywhere else outside: `test_file_steps_judged`)."""
     from tests.test_full_auto_judge import said
 
     shelf = tmp_path / "shelf"
-    (shelf / ".koloni").mkdir(parents=True)
+    (shelf / ".koloni" / "copies").mkdir(parents=True)
     client, _model, judge, _ = judging(
-        [write(str(shelf / ".koloni" / "rules.md"), "x\n"), text("ok")], [said("fine", "Ok.")], []
+        [write(str(shelf / ".koloni" / "copies" / "a.md"), "x\n"), text("ok")],
+        [said("fine", "Ok.")],
+        [],
     )
     pid = project(client, project_dir, read_in=[str(shelf)])
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
@@ -392,8 +394,10 @@ def test_a_write_in_a_read_in_folders_koloni_is_refused_before_any_judge(
         f"/api/conversations/{cid}/messages", json={"content": "write the rules"}, headers=ORIGIN
     ).json()
     snap = wait_run(client, cid, run["run"]["id"])
-    assert "it changes .koloni" in snap["tool_calls"][0]["result"], snap["tool_calls"]
-    assert judge.calls == [] and not (shelf / ".koloni" / "rules.md").exists()
+    assert "it changes KOLONİ's own in .koloni" in snap["tool_calls"][0]["result"], snap[
+        "tool_calls"
+    ]
+    assert judge.calls == [] and not (shelf / ".koloni" / "copies" / "a.md").exists()
 
 
 def test_a_message_that_says_nothing_of_where_it_is_from_opens_nothing(

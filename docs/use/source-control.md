@@ -54,7 +54,7 @@ press them.
 A file's row has its name, its folder after it where it is not at the top, and at the far right one letter:
 **M** modified, **A** added, **D** deleted, **R** renamed (with the name it had), **U** new and not in git yet,
 **!** in conflict. A file that is staged and then changed again is in both lists. KOLONİ's own files under
-`.koloni/` are not listed; an agent's temporary files elsewhere in the project are, as any new file (0.2.1: agents
+`.koloni/` are not listed (its `rules.md`, `specs/` and `plans/` are); an agent's temporary files elsewhere in the project are, as any new file (0.2.1: agents
 have no scratch folder of KOLONİ's) - add a `.gitignore` line if you want them out.
 
 Beside a file, the chip "Coder · 22:16" names the last agent whose change of it KOLONİ has on record as taken

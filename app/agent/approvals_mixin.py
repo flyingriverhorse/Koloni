@@ -16,7 +16,7 @@ from sqlalchemy import select
 
 from app import levels
 from app.agent import asks_open
-from app.agent.cards import _shared
+from app.agent.cards import _in_open_koloni, _shared
 from app.agent.chain import branch_held
 from app.agent.ctx import UNSEEN_SUB, Ctx, _Transcript, _Watch
 from app.agent.merge import _planned_edit
@@ -702,7 +702,8 @@ class ApprovalsMixin:
         one shared with the project or not of its part - the user is asked once, for what is in the
         copy, when its work is over; outside the project, KOLONİ's own places
         (`_native_outside`); a device, a stream, or a file with other
-        hard links (as for KOLONİ's own write tools); a `.koloni`; a file another agent holds.
+        hard links (as for KOLONİ's own write tools); KOLONİ's own in `.koloni`; a file another
+        agent holds.
         Allowed, a change in the project is recorded when the CLI reports it done; one outside it
         at once - but one KOLONİ cannot work out as a diff, which has no record of its own."""
         named = str(given.get("file_path") or given.get("notebook_path") or "")
@@ -765,7 +766,7 @@ class ApprovalsMixin:
             )
             return deny(why, fixed=True)
         # As for KOLONİ's own write tools, at any depth and as Windows opens the name
-        # (outside the project: wherever in that folder's path): `.koloni` stays KOLONİ's.
+        # (outside the project: wherever in that folder's path): what is KOLONİ's in `.koloni`.
         standing = stands_over_later_turns(Workspace(root), relative)
         # (by its path where the CLI works - a copy's own tree may stand in a `.koloni` of its own)
         if ".koloni" in (standing, *standing_names(PurePath(relative).parts)):
@@ -882,10 +883,10 @@ class ApprovalsMixin:
         and `_approve` goes on. Refused: a tool KOLONİ does not know (an MCP server of the user's, a
         sub-agent), for a role not allowed both to run commands and to change files; in a working
         copy, a read of the project itself or a secret's (`_kept_from_a_copy`; what the copy shares
-        with the project may be read) or of another part; outside the project, KOLONİ's own places
-        (`_native_outside`); a Grep or
-        Glob over a folder that holds KOLONİ's own checkout or record, or a search or listing that
-        reads its browser profile, at every level, with the place to leave out."""
+        with the project, and its `.koloni/` but KOLONİ's own in it, may be read) or of another
+        part; outside the project, KOLONİ's own places (`_native_outside`); a Grep or Glob over a
+        folder that holds KOLONİ's own checkout or record, or a search or listing that reads its
+        browser profile, at every level, with the place to leave out."""
         lacks = [
             what
             for what, has in (
@@ -931,7 +932,13 @@ class ApprovalsMixin:
                 named += globbed
         if copy is not None:
             # The project itself is read in the copy, or in what the copy shares with it.
-            named = [one for one in named if not _shared(copy, inside(one)[0])]
+            # (or in the project's `.koloni/`: the plan the agent was handed)
+            at = {one: inside(one)[0] for one in named}
+            named = [
+                one
+                for one, place in at.items()
+                if not (_shared(copy, place) or _in_open_koloni(copy, place))
+            ]
             why = None
             for one in named:
                 target, in_copy = inside(one)

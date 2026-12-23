@@ -17,7 +17,16 @@ from pathlib import Path, PurePath
 from app import judge
 from app.judge import risk_judge
 from app.shell.commands import _ADDRESS_PASSWORD, _ASSIGNED, _BEARER, holds_a_key
-from app.workspace import _cased, _home, _name, copies, far_or_device, is_secret, never
+from app.workspace import (
+    _cased,
+    _home,
+    _name,
+    copies,
+    far_or_device,
+    is_secret,
+    never,
+    standing_names,
+)
 
 READS = frozenset({"read_file", "list_dir", "search"})
 DOES = {"read_file": "read a file", "list_dir": "list a folder", "search": "search in a folder"}
@@ -30,9 +39,10 @@ DOES = {"read_file": "read a file", "list_dir": "list a folder", "search": "sear
 # operating system or of installed programs (`workspace.SYSTEM`: Q1 of the s3b plan); "secret" a
 # secret's name (and in program data a store's, `DATA_STORES`); "app_data" where the user's own
 # programs keep their data (`own_data`); "not_own" programs' data not the user's own or another
-# user's home (`not_own`); "koloni" KOLONİ's runtime or a project's `.koloni` (its working copies,
-# worktrees, own folders, rules); "too_broad" a folder `too_wide`, or a program data's root or a
-# folder right in one; of a file to read, "key" one read_file would show a key in.
+# user's home (`not_own`); "koloni" KOLONİ's runtime or KOLONİ's own in a project's `.koloni`
+# (`workspace.CLOSED`: working copies, worktrees, browser); "too_broad" a folder `too_wide`, or a
+# program data's root or a folder right in one; of a file to read, "key" one read_file would
+# show a key in.
 KINDS = (
     "plain",
     "allowed",
@@ -53,8 +63,8 @@ PLACE = {
     "system": "it is a folder of the operating system or of installed programs",
     "not_own": "it is another user's home folder, or data of the whole machine (ProgramData)",
     "koloni": (
-        "it is a place KOLONİ keeps: another project's .koloni folder or one of KOLONİ's working "
-        "copies"
+        "it is a place KOLONİ keeps: another project's agents' browser profile, or one of "
+        "KOLONİ's working copies"
     ),
     "too_broad": (
         "it is a folder that holds a great deal - a home, cloud sync, temporary or top-level "
@@ -335,16 +345,14 @@ def holds_a_login(line: str) -> bool:
 
 
 def kolonis(real: Path, runtime: Path) -> bool:
-    """Whether a place outside the project is one KOLONİ keeps (`kind_of`'s "koloni"): a project's
-    `.koloni` (its rules, working copies, worktrees, its agents' browser profiles), KOLONİ's
+    """Whether a place outside the project is one KOLONİ keeps (`kind_of`'s "koloni"): KOLONİ's own
+    in a project's `.koloni` (`workspace.CLOSED`; the folder whole with it), KOLONİ's
     runtime as it runs, or its working copies in the user's data folder. (Those copies are its own:
     a read from outside one, a sibling copy's, is KOLONİ's; `workspace.never` lists that folder on
     Windows only, under LOCALAPPDATA, and is no place for it: it would hold the copies' work.)"""
     kept = (runtime.resolve(), copies._user_data() / "KOLONI")
     cased = _cased(real)
-    return any(_name(part) == ".koloni" for part in real.parts) or any(
-        _under(cased, one) for one in kept
-    )
+    return ".koloni" in standing_names(real.parts) or any(_under(cased, one) for one in kept)
 
 
 def kind_of(real: Path, folder: bool, project: Path, runtime: Path) -> str:

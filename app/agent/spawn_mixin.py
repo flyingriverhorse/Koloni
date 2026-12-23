@@ -11,6 +11,7 @@ import re
 import tempfile
 from collections.abc import Callable, Coroutine
 from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, or_, select
@@ -111,6 +112,33 @@ SKILLS_LEFT_OUT = "\n\nSkills: {given} given; left out: {left}."
 
 
 CLI_TEMP = _path_in_text(tempfile.gettempdir(), _SLASH + r"koloni-cli-[A-Za-z0-9_]+")
+
+
+# The project's specs and plans, after its path: said in full, for a copy of it may not hold them
+# (Spec and plan). To one that works in the project itself too: its full path opens there as well.
+_NOT_ITS_PLANS = rf"(?!{_SLASH}\.koloni{_SLASH}(?:specs|plans)(?![\w.-]))"
+
+
+# One of them by a relative path (`.koloni/plans/a.md`, `./` before it): no longer path's tail, and
+# not the full stop after it.
+_ITS_PLAN = re.compile(
+    rf"(?<![\w.\\/-])(?:\.{_SLASH})?(\.koloni{_SLASH}(?:specs|plans){_SLASH}[\w.\\/-]*\w)"
+)
+
+
+def _plans_in_full(text: str, project: Path, copy: Path | None) -> str:
+    """`text` with each spec and plan it names from where it stands (models write them so though
+    told not to) by its full path in `project`, with the slashes it was written with - where that
+    file is there and not in `copy`, the opener's own."""
+
+    def full(one: re.Match) -> str:
+        parts = re.split(_SLASH, one[1])
+        there = project.joinpath(*parts)
+        if ".." in parts or not there.is_file() or copy and copy.joinpath(*parts).is_file():
+            return one[0]
+        return there.as_posix() if "/" in one[1] else str(there)
+
+    return _ITS_PLAN.sub(full, text)
 
 
 def _relative(text: str, found: re.Pattern, bare: str = "./") -> str:
@@ -687,7 +715,7 @@ class SpawnMixin:
             # and the project beside it in words - never as a path to work in.
             copy = self._copy_of(ctx)  # (its own copy, theirs too)
             folders = ([(_path_in_text(str(copy.root)), "./")] if copy is not None else []) + [
-                (_path_in_text(ctx.root), "the project folder")
+                (_path_in_text(ctx.root, _NOT_ITS_PLANS), "the project folder")
             ]
             if getattr(ctx.model, "native", False) or getattr(ctx.model, "session", False):
                 # A CLI opener runs in a temp folder of its own and writes that into its
@@ -698,7 +726,16 @@ class SpawnMixin:
                 # discussion's topic; widen it if another spelling is seen there.
                 folders.append((CLI_TEMP, "the caller's own temp folder"))
             task = _said_from_here(task, folders)
+            task = self._plans_said(ctx, task)
         return task
+
+    def _plans_said(self: "AgentRunner", ctx: Ctx, text: str) -> str:
+        """`text` of `ctx` to another agent - a task, a message - with the project's specs and
+        plans by their full paths: that one's copy may not hold them (`_plans_in_full`)."""
+        if ctx.root is None:
+            return text
+        copy = self._copy_of(ctx)
+        return _plans_in_full(text, Path(ctx.root), copy.root if copy is not None else None)
 
     def _findings_handed(
         self: "AgentRunner", ctx: Ctx, source: str, role: Role, task: str

@@ -107,6 +107,10 @@ def test_the_question_says_an_order_of_steps_is_no_condition_and_shows_words_tha
         "an order of the agent's own steps is none - running the tests first is such a step "
         '("push it when the tests pass": none) (a step of theirs is a wait' in asked
     )
+    # (G164, live: "if they fail, fix it and push each fix" was read as someone else's condition)
+    assert (
+        "is none too" in asked and "it covers each fix of that work, however many, and no" in asked
+    )
     assert "test" not in asked.split("[The push]")[1].split("Question:")[0]  # (no tests line)
     assert "These can take an ask back, never make one" in asked
     assert "A later word that takes the push back beats an earlier ask" in asked
@@ -337,6 +341,23 @@ def test_what_already_went_out_in_this_answer_is_shown_with_its_sentence():
         "a pull request, on no sentence",
     ]
     assert push_ask.GONE not in push_ask.prompt(PUSH, typed("Push it."))
+
+
+def test_after_githubs_red_checks_the_question_asks_of_one_more_push():
+    asked = push_ask.prompt({**PUSH, "ci_red": "c" * 40}, typed("Push it."))
+    fact = push_ask.CI_RED.format(branch=json.dumps(BRANCH), commit="c" * 12)
+    block, question = asked.split("Question: ")
+    assert fact in block and question.startswith(
+        "do the user's own words below ask for exactly this - ONE MORE push of the branch "
+        f'"{BRANCH}" to origin, after the one they asked for: of what was changed since '
+        "GitHub's checks of it ended red?"
+    )
+    plain = push_ask.prompt(PUSH, typed("Push it."))
+    assert "GitHub's checks" not in plain and "ONE MORE" not in plain
+    # (a push asked once, no word of a fix: its sentence is spent all the same)
+    gone = [{"what": push_ask.named(PUSH), "quote": "Push it."}]
+    again = push_ask.prompt({**PUSH, "ci_red": "c" * 40, "gone": gone}, typed("Push it."))
+    assert fact in again and push_ask.GONE_NO_MARKED in again
 
 
 def test_an_answer_koloni_started_says_so_first():
