@@ -74,9 +74,10 @@ class FakeMac:
             shown.pid = one.pid
             self.apps[one.pid].said["AXWindows"] = [shown]
         self.in_front, self.log, self.under, self.asked = NOTES, [], None, []
-        self.since, self.click, self.opened = 100.0, 100.0, (0, "")
+        self.when, self.opened = {}, (0, "")
+        self.since = self.click = self.modifier = 100.0
         # Whether macOS counts KOLONİ's own input as input (not known), and when that last was.
-        self.counts, self.own, self.own_click = True, 0.0, 0.0
+        self.counts, self.own, self.own_click, self.own_modifier = True, 0.0, 0.0, 0.0
         self.comes: list[Window] = []  # (the windows of what is opened)
         self.named: list[tuple[str, str]] = []
         self.at_mouse = (5.0, 5.0)
@@ -190,6 +191,7 @@ class FakeMac:
 
     def key(self, code, down, flags=0, text=""):
         self.own = time.monotonic()
+        self.own_modifier = self.own if code in (55, 56, 58, 59) else self.own_modifier
         self.log.append(("key", text or code, down, flags))
 
     def mouse(self, kind, x, y, button=0, clicks=1):
@@ -207,12 +209,28 @@ class FakeMac:
     def warp(self, x, y):
         self.log.append(("warp", x, y))
 
+    # How long ago the user's last input, click and modifier key were: set, they go on from there.
+    since, click, modifier = (
+        property(
+            lambda self, of=of: time.monotonic() - self.when[of],
+            lambda self, ago, of=of: self.when.update({of: time.monotonic() - ago}),
+        )
+        for of in ("since", "click", "modifier")
+    )
+
+    def _last(self, theirs, own):
+        return time.monotonic() - (
+            max(self.when[theirs], own) if self.counts else self.when[theirs]
+        )
+
     def since_input(self):
-        return min(self.since, time.monotonic() - self.own) if self.counts else self.since
+        return self._last("since", self.own)
 
     def since_click(self):
-        ours = time.monotonic() - self.own_click
-        return min(self.click, ours) if self.counts else self.click
+        return self._last("click", self.own_click)
+
+    def since_modifier(self):
+        return self._last("modifier", self.own_modifier)
 
     def held(self):
         return False

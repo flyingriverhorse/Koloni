@@ -383,6 +383,11 @@ class Mac:
         asked = self.quartz.CGEventSourceSecondsSinceLastEventType
         return min(float(asked(1, 1)), float(asked(1, 3)))
 
+    def since_modifier(self) -> float:
+        """How long ago a modifier key (cmd, shift ...) last went down or up, in s."""
+        # (kCGEventFlagsChanged)
+        return float(self.quartz.CGEventSourceSecondsSinceLastEventType(1, 12))
+
     def held(self) -> bool:
         """Whether a button or a modifier key is down."""
         quartz = self.quartz

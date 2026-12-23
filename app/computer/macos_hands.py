@@ -28,7 +28,9 @@ MODIFIERS = {
     "meta": (55, 0x100000),
 }
 MOVED, WHEEL_LINES = 5, 3
-SLACK = 0.05  # s in which macOS notes an input of KOLONİ's own
+SLACK = 0.005  # s: two times nearer than that are one input's, read twice
+STAMP_WITHIN = 0.25  # s an input of KOLONİ's own is given to show in macOS' time of the last one
+MISSES = 3  # so many in a row that did not show: macOS does not count KOLONİ's own
 # A button's number and its events: down, up, dragged.
 BUTTONS = {"left": (0, 1, 2, 6), "right": (1, 3, 4, 7)}
 
@@ -44,9 +46,11 @@ class Hands:
         # again from a list of its own: one let go of twice is up.
         self._up: Sequence[Callable[[], None]] = []
         self._drags = False  # (`drag`)
-        self._ours = 0.0  # when its own last input was: later input is the user's
-        self._theirs = 0.0
-        self._click = 0.0  # when it last pressed a button of the mouse
+        self._seen = 0.0  # macOS' time of the last input, as it was last read
+        self._theirs = 0.0  # the last one KOLONİ did not cause
+        self._misses = 0
+        # macOS' times of the last button and modifier key, right after KOLONİ's own last ones
+        self._click = self._modifier = 0.0
 
     def codes(self, keys: str) -> tuple[list[str], int | None]:
         """A combination as its modifiers and its key's code (None for modifiers alone)."""
@@ -70,6 +74,8 @@ class Hands:
         up = [partial(self.mac.key, number, False) for number, _ in keys]
         with self._held(up, [partial(self.mac.key, number, True, flag) for number, flag in keys]):
             time.sleep(0.025)
+        if mods:
+            self._modifier = self._when(self.mac.since_modifier)
 
     @contextlib.contextmanager
     def _held(
@@ -82,8 +88,7 @@ class Hands:
                     raise Stopped("stopped")
                 self._up = up
                 for one in down:
-                    one()
-                self._ours = time.monotonic()  # (a drag looks for the user's touch while it holds)
+                    self._sent(one)
             yield
         finally:
             with self._one:
@@ -97,13 +102,48 @@ class Hands:
             esc = [partial(self.mac.key, CODES["esc"], down) for down in (False, True)]
         for one in reversed([*up, *esc]):
             with contextlib.suppress(Exception):  # (the others go up all the same)
-                one()
-        self._ours = time.monotonic()
+                self._sent(one)
+
+    @staticmethod
+    def _when(since: Callable[[], float]) -> float:
+        """The time of an input, from how long ago macOS says it was."""
+        for _ in range(5):
+            before = time.monotonic()
+            when = before - since()
+            if time.monotonic() - before < SLACK / 2:  # (else read again: it was held up)
+                break
+        return when
+
+    def _heard(self) -> None:
+        """A time that KOLONİ's own input did not make is the user's."""
+        if (last := self._when(self.mac.since_input)) > self._seen + SLACK:
+            self._seen = self._theirs = last
+
+    def _sent(self, one: Callable[[], None]) -> None:
+        """An input of KOLONİ's own. Its time is waited for, so that every other one is the user's.
+        shortcut: whether macOS counts such an input at all (Apple: the hardware's alone), and how
+        soon, is not measured. Where it does later than STAMP_WITHIN, KOLONİ's own passes for the
+        user's, and after MISSES of them for good: a first Mac would show it by a text that stops
+        with nobody there."""
+        self._heard()
+        # (its time is told from KOLONİ's one before only where they lie apart)
+        while self._theirs < self._seen and time.monotonic() < self._seen + 2 * SLACK:
+            time.sleep(0.001)
+            self._heard()
+        since = time.monotonic()
+        one()
+        if self._misses >= MISSES or since < self._seen + SLACK:  # (the user is at it right now)
+            return
+        while (last := self._when(self.mac.since_input)) < self._seen + SLACK:
+            if time.monotonic() - since > STAMP_WITHIN:
+                self._misses += 1
+                return
+            time.sleep(0.001)
+        self._seen, self._misses = last, 0
 
     def letter(self, one: str) -> None:
-        self.mac.key(0, True, text=one)
-        self.mac.key(0, False, text=one)
-        self._ours = time.monotonic()
+        for down in (True, False):
+            self._sent(partial(self.mac.key, 0, down, text=one))
 
     @contextlib.contextmanager
     def button(self, which: str, at: tuple[float, float], clicks: int = 1) -> Generator[None]:
@@ -113,7 +153,7 @@ class Hands:
             [lambda: self.mac.mouse(up, *self.mac.cursor(), number, clicks)],
             [partial(self.mac.mouse, down, *at, number, clicks)],
         ):
-            self._click = time.monotonic()
+            self._click = self._when(self.mac.since_click)
             yield
 
     @contextlib.contextmanager
@@ -126,12 +166,10 @@ class Hands:
             self._drags = False
 
     def move(self, x: float, y: float, dragged: bool = False) -> None:
-        self.mac.mouse(BUTTONS["left"][3] if dragged else MOVED, x, y)
-        self._ours = time.monotonic()
+        self._sent(partial(self.mac.mouse, BUTTONS["left"][3] if dragged else MOVED, x, y))
 
     def wheel(self, lines: int) -> None:
-        self.mac.wheel(lines)
-        self._ours = time.monotonic()
+        self._sent(partial(self.mac.wheel, lines))
 
     def release(self) -> None:
         with self._one:
@@ -139,18 +177,14 @@ class Hands:
                 self._let_go(self._up)
 
     def idle(self) -> float:
-        """How long the user has touched neither, in s.
-        shortcut: macOS says when the last input was, not whose: one within SLACK of KOLONİ's own
-        counts as KOLONİ's, so a touch while it types shows with the next one after the text.
-        Whether KOLONİ's own count there at all (Apple: of the hardware alone) is not measured;
-        where they do not, take every one as the user's."""
-        now = time.monotonic()
-        last = now - self.mac.since_input()
-        if not self._ours or last > self._ours + SLACK:
-            self._theirs = last
-        return now - self._theirs
+        """How long the user has touched neither, in s."""
+        self._heard()
+        return time.monotonic() - self._theirs
 
     def clicked(self, since: float) -> bool:
         """Whether the user pressed a button of the mouse after `since`."""
-        last = time.monotonic() - self.mac.since_click()
-        return last > max(since, self._click + SLACK)
+        return self._when(self.mac.since_click) > max(since, self._click + SLACK)
+
+    def switched(self, since: float) -> bool:
+        """Whether the user moved a modifier key after `since`: Cmd+Tab ends as Cmd goes up."""
+        return self._when(self.mac.since_modifier) > max(since, self._modifier + SLACK)
