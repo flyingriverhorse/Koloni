@@ -463,11 +463,11 @@ def earlier_on(
     ), [agent.id for agent in agents]
 
 
-# What a change's row is asked for here: never its texts, there for every change of the file.
+# What a change's row is asked for here (`apart`'s): never its texts, there for every change of the
+# file.
 _LIGHT = load_only(
     FileChange.run_id,
     FileChange.path,
-    FileChange.kind,
     FileChange.after_sha,
     FileChange.status,
     FileChange.created_at,
@@ -502,7 +502,12 @@ def on_file(session: Session, project_id: str, rel: str) -> list[dict] | None:
             Conversation.project_id == project_id,
             FileChange.path == rel,
         )
-        .options(_LIGHT)
+        .options(
+            _LIGHT,
+            load_only(FileChange.kind),
+            load_only(Agent.role_name, Agent.name),
+            load_only(Conversation.title),
+        )
         .order_by(FileChange.created_at.desc(), FileChange.id.desc())
     ).all()
     known = _known(row[0] for row in rows)
@@ -543,6 +548,8 @@ def last_on(session: Session, project_id: str, paths: list[str]) -> dict[str, di
         .where(
             Conversation.project_id == project_id,
             FileChange.path.in_(asked),
+            # (one not known whose says so of its twin whatever became of it)
+            (FileChange.origin == BESIDE) | FileChange.status.in_(("applied", "merged")),
         )
         .options(_LIGHT)
         .order_by(FileChange.created_at.desc(), FileChange.id.desc())
@@ -550,7 +557,7 @@ def last_on(session: Session, project_id: str, paths: list[str]) -> dict[str, di
     known = _known(row[0] for row in rows)
     found: dict[str, dict] = {}
     for one, name, role, cid in rows:  # (newest first: the first of a path is its last)
-        if one.id in known and one.status in ("applied", "merged"):  # (known: as in `on_file`)
+        if one.id in known:  # (as in `on_file`)
             by = {"agent": name or role, "at": one.created_at, "conversation_id": cid}
             found.setdefault(one.path, by)
     return found
