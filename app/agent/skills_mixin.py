@@ -38,7 +38,7 @@ from app.shell.command_facts import (
 )
 from app.shell.web_reach import web_off_reason
 from app.teams.roles import find_role, named_role, title_of, tools_off, typed_said
-from app.toolbox.tools import ToolError
+from app.toolbox.tools import ToolError, skill_schemas
 from app.workspace import MAX_READ_BYTES
 
 if TYPE_CHECKING:
@@ -108,7 +108,7 @@ SKILLS_PROMPT = (
     "for, read the whole of it with use_skill and follow it:"
 )
 
-# For a CLI working with its own tools, which cannot ask for one: the skills themselves.
+# For an agent that is not offered use_skill (`_skills_offered`): the skills themselves.
 SKILLS_GIVEN = "Your skills - ready instructions for kinds of work; follow the one a job is for:"
 
 SKILLS_BUDGET = 40_000
@@ -181,6 +181,22 @@ class SkillsMixin:
         with self._factory() as session:
             return set(session.scalars(select(McpServer.name).where(McpServer.enabled.is_(False))))
 
+    def _skills_offered(self: "AgentRunner", ctx: Ctx) -> list[dict]:
+        """use_skill, and run_skill_script where the agent's role may run commands, for an agent
+        with skills. A CLI run natively is offered them over KOLONİ's bridge as a session is, but
+        Claude Code, which takes its skills as its own (`run_native`), and one that is handed none
+        of KOLONİ's tools; one started only to read (agy) is not offered the scripts.
+        shortcut: Codex and Copilot were seen to miss a skill's files without them (23 Dec 2026);
+        agy run natively is not measured with them."""
+        model = ctx.model
+        if getattr(model, "native", False) and (
+            getattr(model, "command", "") == "claude" or not getattr(model, "collaborates", True)
+        ):
+            return []
+        # (its role's tools: a native CLI's run_command is not among those offered)
+        runs = "run_command" in ctx.tools and not getattr(model, "reads", False)
+        return skill_schemas(self._skills(ctx), runs)
+
     def _skills_told(self: "AgentRunner", ctx: Ctx, can_ask: bool) -> str:
         """What an agent with skills is told of them: each one's name and line, where it can
         read the whole with use_skill - else the skills themselves, as far as the budget
@@ -207,8 +223,9 @@ class SkillsMixin:
         """Mark on the agent's record the skills its instructions hold whole.
         These are the ones `_skills_told` gives in full to an agent that cannot call use_skill
         (not one cut short), so that they are not said to be given and never read.
-        shortcut: native Claude Code's, given in its instructions where no plugin holds them
-        (`run_native`), are not marked; mark them there if their rows mislead."""
+        shortcut: native Claude Code's, given in its instructions where no plugin holds them, and
+        native agy's where its bridge never came (`run_native`), are not marked; mark them there if
+        their rows mislead."""
         named = [
             skill.name
             for skill, body in _in_full(self._skills(ctx))

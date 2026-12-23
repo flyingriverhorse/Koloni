@@ -497,7 +497,10 @@ class NativeMixin:
                 pass_env=pass_env,
                 planted=self._planted(ctx.run_id),
                 skills={skill.name: skill.folder for skill in self._skills(ctx)},
-                skills_told=self._skills_told(told, False) if claude else "",
+                # (agy's: for a run whose bridge never comes, with no use_skill)
+                skills_told=self._skills_told(told, False)
+                if claude or getattr(model, "command", "") == "agy"
+                else "",
                 on_live=partial(self._native_work_door, ctx, transcript),
                 on_end=lambda end: setattr(watch, "end", end),
                 # Its findings come back in their schema, not to be read out of its words.

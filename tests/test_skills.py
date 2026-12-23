@@ -431,7 +431,7 @@ def test_use_skill_reads_only_the_skill_s_own_files(make_client, wait_run, proje
     assert said["u2"]["status"] == "failed" and "print" not in said["u2"]["result"]
 
 
-def test_a_cli_working_with_its_own_tools_is_given_its_skills_whole(make_client, tmp_path):
+def test_an_agent_without_use_skill_is_given_its_skills_whole(make_client, tmp_path):
     client, _model = make_client([])
     add(client, folder_of(tmp_path / "tidy", {"SKILL.md": SKILL_MD}))
     give(client, "Coder", "tidy")
@@ -447,7 +447,7 @@ def test_a_cli_working_with_its_own_tools_is_given_its_skills_whole(make_client,
 def test_skills_given_whole_in_its_brief_are_on_its_record_so(
     make_client, wait_run, project_dir, tmp_path, tools
 ):
-    # R190: one that cannot call use_skill (here a model that takes no tools; agy natively) is
+    # R190: one that cannot call use_skill (here a model that takes no tools; an agy older than 1.4.9) is
     # given them whole - Tools › Skills says so, not "given, not read".
     client, _model = make_client([text("done")], tools_supported=tools)
     add(client, folder_of(tmp_path / "tidy", {"SKILL.md": SKILL_MD}))

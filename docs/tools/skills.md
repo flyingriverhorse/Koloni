@@ -97,6 +97,16 @@ needs, the card says so and offers to give it.
 A skill's text is what the agents that have it are told, so a skill from elsewhere can steer them. Read
 it before you give it to a role.
 
+An agent is told each skill's name and line. It reads the whole, and the skill's other files, with `use_skill`, and runs
+its scripts with `run_skill_script` where its role may run commands. A CLI run **Native** has its skills so:
+
+| CLI | How it has them |
+|---|---|
+| Claude Code | As skills of its own. Where it cannot take them so - the project has skills or commands of its own, say - their text is in its instructions. |
+| Codex, GitHub Copilot, agy | `use_skill` and `run_skill_script` from KOLONİ, as a session has them: a script runs by the same leave and the same judge ([Scripts](#scripts)), not by the CLI's own check. Not tried yet with agy. |
+| agy set to **Reads with its own tools** | `use_skill` only: it runs nothing. |
+| agy older than 1.4.9 | Their text in its instructions: no tool of KOLONİ's reaches it, so it cannot open a skill's other files. |
+
 ## When an agent adds a skill { #when-an-agent-proposes-a-skill }
 
 An agent can add a skill (`add_skill`). Since 0.2.1 no card waits for you: Full auto's judge looks first, told "it
@@ -119,8 +129,8 @@ record cannot be read, the card says nothing of it.
 Open a skill's card: **Did lately** shows the last 30 days, one row per provider, model and role that had
 the skill. Its bars show **Taken in**, **Cost** or **Steps**, once there are 5 jobs or more. Each row says
 how many of those agents read the skill whole ("read in 2 of 6"), or "given, not read", in grey: then its
-numbers say little of the skill. An agent that cannot read a skill itself (it has no `use_skill`) is given
-its skills in full in its brief instead.
+numbers say little of the skill. An agent that cannot read a skill itself (it has no `use_skill`: a model that takes
+no tools, an agy older than 1.4.9) is given its skills in full in its brief instead.
 The row counts those too, as "given in full in its brief in 3 of 6", not as "given, not read".
 
 ## Switching off and deleting

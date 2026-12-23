@@ -994,7 +994,7 @@ class CodexNativeClient(CliStepClient):
         `skills`: its role's skills, by name, where KOLONİ keeps each - for a CLI that takes them as
         skills of its own (Claude Code, `claude_plugin`). `skills_told`: what its instructions say
         of them where it does not (`AgentRunner._skills_told`): Claude Code's, given as its own, are
-        only named there.
+        only named there; agy's, where KOLONİ's bridge never came to it.
         `withheld`: what the agent may not do ("write", "run", …: `NativeMixin._native_work`), for a
         CLI that can be told to leave such tools of its own alone. `linked`: where `root` is a
         working copy, the project's folders that are linked into it, by where they really are -
