@@ -3197,6 +3197,21 @@ button.turn-name:hover {
   display: inline;
 }
 
+/* Narrower, while a turn runs: After this answer is its icon, so that the level's name is read whole beside it (G140). */
+@container composer (max-width: 450px) {
+  .composer-later .composer-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .composer-later .composer-icon {
+    display: inline;
+  }
+}
+
 /* Narrowest (a 340-380px chat): New topic and More are their icons, with their names and tooltips;
    Send and Queue too; the model on the line over the box is its arrow alone (its name in its tooltip); the other
    place a message could go takes less. The level's name always stays. */

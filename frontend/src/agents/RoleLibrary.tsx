@@ -1,4 +1,4 @@
-import { type CSSProperties, type DragEvent, useState } from 'react'
+import { type CSSProperties, type DragEvent, useEffect, useRef, useState } from 'react'
 import type { Category, Colour, Role } from '../api/types'
 import { fold } from '../shell/fold'
 import { BUILT_IN_CATEGORIES, COLOURS, colourVar, draggedRole, FROM_LIBRARY, groupsOf, openerId } from './chart'
@@ -150,6 +150,16 @@ function RoleCard({
 
 /** The roles (slice 63b): each once, a card in its category, folded or not; found by name or off; dragged onto a category. */
 export function RoleLibrary({ roles, categories, selected, onOpen, onSwitch, onKind, actions, act }: Props) {
+  const search = useRef<HTMLInputElement>(null)
+  // A role switched on under Off, whose card leaves the list with the focus, and the card after it (or before).
+  const leaves = useRef<{ id: string; next?: string } | null>(null)
+  useEffect(() => {
+    if (!leaves.current || document.getElementById(openerId(leaves.current.id))) return
+    const next = leaves.current.next && document.getElementById(openerId(leaves.current.next))
+    leaves.current = null
+    // (Not from where the user went meanwhile.)
+    if (document.activeElement === document.body) (next || search.current)?.focus()
+  }, [roles])
   const [words, setWords] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [shut, setShut] = useState<Set<string>>(new Set())
@@ -164,6 +174,12 @@ export function RoleLibrary({ roles, categories, selected, onOpen, onSwitch, onK
   // Looking for some, a category with none of them is left out; else every one stands, an empty one too.
   const looking = !!wanted || filter !== 'all'
   const groups = groupsOf(shown, categories).filter(group => !looking || group.roles.length > 0)
+  const turn = (role: Role, on: boolean) => {
+    const cards = groups.flatMap(group => group.roles.map(one => one.id))
+    const at = cards.indexOf(role.id)
+    if (filter === 'off') leaves.current = { id: role.id, next: cards[at + 1] ?? cards[at - 1] }
+    onSwitch(role, on)
+  }
   const all = groupsOf(roles, categories)
   const byId = new Map(roles.map(role => [role.id, role]))
   const toggle = (key: string) =>
@@ -184,6 +200,7 @@ export function RoleLibrary({ roles, categories, selected, onOpen, onSwitch, onK
       {/* 0.1.0-ui: its filter stays at the top while its cards scroll under it. */}
       <div className="role-lib-top">
         <input
+          ref={search}
           type="search"
           className="input role-lib-search"
           placeholder="Filter roles…"
@@ -312,7 +329,7 @@ export function RoleLibrary({ roles, categories, selected, onOpen, onSwitch, onK
                     colour={group.colour}
                     chosen={selected === role.id}
                     onOpen={onOpen}
-                    onSwitch={onSwitch}
+                    onSwitch={turn}
                   />
                 ))}
               </div>

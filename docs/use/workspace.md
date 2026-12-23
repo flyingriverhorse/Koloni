@@ -99,10 +99,12 @@ branch is not carried out - "the card changed, look at it again": the branch's c
 A branch's card is merged whole: to take one file of it, ask the Orchestrator - it uses git. To take merged
 work back out, ask it too: the git tool reverts its commit.
 An agent on a CLI run **Native** with its own tools - Claude Code, Codex, agy, and since 0.2.0 GitHub
-Copilot CLI - works on its branch the same way: its own file tools' writes outside its worktree are refused (a
-shell command that writes there goes to that CLI's own check at Full auto; what Codex may
-write outside it there is its own sandbox's and review's to decide), and
-the answer need not wait for it.
+Copilot CLI - works on its branch the same way. Its own file tools neither read nor write the project itself, a folder
+that holds it, another agent's worktree or a secret place: a secret file, a key folder (`~/.ssh`), a CLI's own home
+folder, a browser's profile, KOLONİ's own places. Elsewhere outside, that CLI's own check decides at Full auto, as on a
+shell command that reads or writes there, and a write is on record by its full path - but one KOLONİ cannot work out from
+the request (a notebook, an edit that does not match its file, a file over 1 MiB). What Codex may write outside its
+worktree there is its own sandbox's and review's to decide. The answer need not wait for it.
 
 Where git can hold no branch - the folder is not a git repository, has no commit yet, is on no branch
 (a detached HEAD), is a subfolder of a repository, has a merge or rebase under way, or is too big - the

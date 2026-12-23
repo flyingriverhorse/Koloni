@@ -15,6 +15,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
@@ -424,13 +425,13 @@ def _places(home_name: str, environ: tuple[str, ...]) -> tuple[tuple[Path, str],
 
 
 def _cased(path: PurePath) -> PurePath:
-    """A path as places are compared: on macOS in any case, as its disk (APFS) has none - and
-    so under WSL one on Windows' drives (/mnt/c/users is /mnt/c/Users); a Windows path
-    compares so by itself.
+    """A path as places are compared: on macOS in any case and either form of an accent (NFC or
+    NFD), as its disk (APFS) tells neither apart - and so under WSL one on Windows' drives
+    (/mnt/c/users is /mnt/c/Users); a Windows path compares in any case by itself.
     shortcut: a Linux folder made case-blind (ext4 `chattr +F`) is compared case by case; add
     it here if KOLONİ is ever run in one."""
     if sys.platform == "darwin" or _wsl() and _on_drive(path):
-        return PurePosixPath(path.as_posix().casefold())
+        return PurePosixPath(unicodedata.normalize("NFD", path.as_posix()).casefold())
     return path
 
 

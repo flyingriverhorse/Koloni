@@ -139,9 +139,7 @@ def hide(text: str, secrets: Iterable[str]) -> str:
 
 def hidden(text: str, also: Iterable[str] = ()) -> str:
     """Text with every secret KOLONİ knows now masked, and `also` (as they are looked for) in the
-    same pass: one of them that overlaps a known one leaves nothing of either in sight.
-    It is used for what is sent out of the raw stream too (a task's changes as the Scout is given
-    them: `app.teams.handoff.diffs`)."""
+    same pass: one of them that overlaps a known one leaves nothing of either in sight."""
     return hide(text, [*also, *_known()])
 
 

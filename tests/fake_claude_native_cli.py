@@ -17,7 +17,8 @@ is what its --version says (2.1.310 by default) and "commands" the user's own co
 skills its answer lists (none with --disable-slash-commands; KOLONİ's plugin's are added).
 
     {"say": "text"}
-    {"wait_for": "path"}                go on only once that file is there ("take": True - and take it)
+    {"wait_for": "path"}                go on only once that file is there ("turn": True - each CLI
+                                        its own: the first to wait path.1, the second path.2)
     {"tool": "Write", "input": {...}, "write": ["a.txt", "x"], "result": "ok"}
         its own tool: announce it, ask the hook, do it ("write": really write the file;
         "delete": really remove it), then report the result ("error": the tool fails;
@@ -565,19 +566,23 @@ def actions():
         yield from next(again, [])
 
 
+def in_turn(path: str) -> str:
+    """The file this CLI of several waits for: `path.1` the first to ask, `path.2` the next."""
+    number = 1
+    while True:
+        try:
+            open(f"{path}.{number}.asked", "x").close()
+            return f"{path}.{number}"
+        except FileExistsError:
+            number += 1
+
+
 for number, action in enumerate(actions()):
     message = {"id": f"msg_{number}", "content": []}
-    while "wait_for" in action:  # (held there until the test lets it go on)
-        try:  # ("take": the file let one CLI go, which takes it away, the next waits for another)
-            if action.get("take"):
-                os.rename(action["wait_for"], f"{action['wait_for']}.{os.getpid()}")
-                break
-            if Path(action["wait_for"]).exists():
-                break
-        except OSError:
-            pass
-        time.sleep(0.02)
-    if "wait_for" in action:
+    if "wait_for" in action:  # (held there until the test lets it go on)
+        gate = in_turn(action["wait_for"]) if action.get("turn") else action["wait_for"]
+        while not Path(gate).exists():
+            time.sleep(0.02)
         continue
     if "say" in action:
         message["content"].append({"type": "text", "text": action["say"]})

@@ -10,13 +10,13 @@ import os
 import pytest
 
 from app import levels
-from app.agent import risk_judge_mixin
+from app.agent import observe_mixin, risk_judge_mixin
 from app.config import load_settings
 from app.db.models import FileChange
 from app.levels import NOT_JUDGED
 from app.llm import copilot_own, own_check
 from app.llm.model_client import OwnStop
-from app.workspace import sha256_text
+from app.workspace import MAX_WRITE_BYTES, WorkspaceError, sha256_text
 from tests.conftest import scaled
 from tests.keyed import OWN
 from tests.test_claude_native import nothing_was_asked
@@ -301,6 +301,8 @@ def test_kolonis_very_name_from_another_server_is_declined_or_stops_the_run(
         "one\ntwo\n",
         "one\r\ntwo\r\n",  # (its own line ends)
         "one\ntwo",
+        # (more than a record holds: not read, the asked text stays)
+        pytest.param("x" * (MAX_WRITE_BYTES + 1), id="too-large"),
         None,  # (it said done, and made nothing)
     ],
 )
@@ -329,7 +331,28 @@ def test_a_write_outside_the_project_is_on_record_as_the_file_it_made(
     assert away.read_bytes().decode("utf-8") == on_disk
     with client.app.state.session_factory() as session:
         kept = session.get_one(FileChange, change["id"])
-        assert (kept.after_content, kept.after_sha) == (on_disk, sha256_text(on_disk))
+        text = on_disk if len(on_disk) <= MAX_WRITE_BYTES else "one\ntwo\n"
+        assert (kept.after_content, kept.after_sha) == (text, sha256_text(text))
+
+
+def test_a_file_written_outside_that_cannot_be_read_is_not_said_never_made(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    def unread(*_args, **_more):
+        raise WorkspaceError("it is not UTF-8 text")
+
+    monkeypatch.setattr(observe_mixin, "_file_now", unread)
+    away = project_dir.parent / "word.txt"
+    client, provider = copilot_native([{"write": str(away), "content": "one\n"}, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    fine(snap)
+    (row,) = snap["tool_calls"]
+    assert row["status"] == "failed" and "could not read the file" in row["result"], row
+    assert "never made" not in row["result"]
 
 
 # --- what its check said of a step ---------------------------------------------------------------

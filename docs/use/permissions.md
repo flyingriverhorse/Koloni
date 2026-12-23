@@ -286,8 +286,9 @@ Claude Code asks for it again on its check; a Claude Code that does not take tha
 - **What KOLONİ still refuses at both levels**, before a tool runs: a change of `.koloni/`, what [never
   runs](#what-never-runs) - KOLONİ's own data and address, a change of its code, a stop of KOLONİ or of the machine, the
   web where you switched it off -, Claude Code's file tools in KOLONİ's code or runtime folder, a tool the role does not have, the
-  planted test key, and a file its file tools name outside the agent's own working copy (a command that names one by its
-  whole path is its check's; at Full access nobody's). A command that takes KOLONİ's runtime folder itself
+  planted test key, and, by its file tools from the agent's own working copy, a read or a write of the
+  project itself, another agent's copy or a [secret place](workspace.md#working-copies) (a command that names one by its whole path is its check's; at Full
+  access nobody's; a file they write elsewhere is on record by its full path, but for [a few](../reference/known-limits.md#clis)). A command that takes KOLONİ's runtime folder itself
   whole, and its **Grep** or **Glob** over a folder that holds KOLONİ's code or runtime folder, are refused at Full auto
   too: KOLONİ's judge is not there to be told.
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list, the browser) keep KOLONİ's
@@ -340,11 +341,12 @@ and tells it to say what is left. What it does not ask about (above) may still r
   project, and its review did not stop it ([measured](../reference/known-limits.md#clis)). Where the project's files are not yours to trust, run Codex
   as a session.
 - **What KOLONİ refuses at Full access and read-only**, before a step runs: a change of `.koloni/`, what [never
-  runs](#what-never-runs), a tool the role does not have, the planted test key, and a file its patches name
-  outside the agent's own working copy. A command that names one by its whole path is not held to the copy: at Full auto
+  runs](#what-never-runs), a tool the role does not have, the planted test key, and, from the agent's own working copy, a
+  patch into the project, another agent's copy or a secret place. A command that names one by its whole path is not held to the copy: at Full auto
   that is its sandbox's and its review's, at Full access nobody's.
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list, the browser) keep KOLONİ's
-  rules: a browser step that is judged goes to KOLONİ's judge.
+  rules: a browser step that is judged (a site marked **Ask first**, a form, a sign-in) goes to KOLONİ's judge. A site
+  not marked **Ask first** opens with nobody looking, beside Codex's sandbox too, on every system.
 - **Where it does not start so** - an older Codex, an account or a model server without its review, your own
   `config.toml` that says otherwise - the turn stops before it acts: "Codex could not be started on its own sandbox and
   review here: on the Models page open this provider, Connection, set "How it runs" to "One session per agent, with KOLONİ's tools" and save (KOLONİ's judge looks then); or use Full access in this chat", and why.
@@ -383,9 +385,10 @@ again on its check; a Copilot that does not take that has each further step refu
   that steers later work, its `git push` or pull request. The push question and the scan for secrets KOLONİ knows are for
   pushes made with KOLONİ's git tool.
 - **What KOLONİ still refuses at both levels**, before Copilot's check counts: a change of `.koloni/`, what [never
-  runs](#what-never-runs), a tool the role does not have, the planted test key, and a file its file tools name outside the
-  agent's own working copy. A command that names one by its whole path is its check's; at Full access
-  nobody's. A command that takes KOLONİ's runtime folder itself whole is refused at Full auto too: KOLONİ's judge is not
+  runs](#what-never-runs), a tool the role does not have, the planted test key, and, by its file tools from the agent's
+  own working copy, a read or a write of the
+  project itself, another agent's copy or a [secret place](workspace.md#working-copies). A command that
+  names one by its whole path is its check's; at Full access nobody's. A command that takes KOLONİ's runtime folder itself whole is refused at Full auto too: KOLONİ's judge is not
   there to be told.
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list, the browser) keep KOLONİ's
   rules; its check does not look at them, and a browser step that is judged goes to KOLONİ's judge.
@@ -439,7 +442,9 @@ lower the chat), agy cannot be put on its check: KOLONİ refuses each further to
   button's panel](chat-and-canvas.md#the-folder-button) (not measured); a sub-agent in its copy is not given such folders.
 - **What KOLONİ still refuses at both levels**, before a tool runs: a change of `.koloni/`, what [never
   runs](#what-never-runs), a tool the role does not have (for a role that runs no commands, its sub-agents and all else of agy's that
-  runs code), a web tool where you switched KOLONİ's off, sub-agents of its own where its model is closed to agents, the planted test key, and a file outside the agent's own working copy. Of a tool that is no
+  runs code), a web tool where you switched KOLONİ's off, sub-agents of its own where its model is closed to agents, the planted test key, and, by its file tools from the agent's own
+  working copy, a read or a write of the
+  project itself, another agent's copy or a [secret place](workspace.md#working-copies). Of a tool that is no
   command, write or read of a file it reads a command line and an address with KOLONİ's own port, [no more](../security/model.md).
 - **KOLONİ's own tools** beside its own (opening agents, asking you, notes, the To-do list, the browser) keep KOLONİ's
   rules: a browser step that is judged goes to KOLONİ's judge.
@@ -583,7 +588,7 @@ Orchestrator's call, as in a Claude Code session. KOLONİ records it and shows i
 while its role's first model is not on one - KOLONİ moved it there, or the Orchestrator picked it - its row in the
 chat is marked **paid per token**, Details say which beside its provider ("… is paid per token, … is not"), and the
 Orchestrator is told the same as it starts (or with its result, where it waited for it); a discussion's new member
-too. Within one answer, what holds it is yours to set: Settings › Limits and money › **Sub-agents per request** (6 at first) and **Sub-agent levels**, **Stop the work on a message over this many tokens** (none at first), a role's **At most this many tokens**, and a provider's day or month limit (no agent opens on a provider past it). **Stop the work on a message over this many tokens** is the one that stops a whole answer in its middle (a role's limit stops that agent alone). The monthly [budget](../money/usage.md) is checked before a new message and before a woken answer, not in the middle of one, and counts only models with a price. With no budget and no token limit set, a chain of answers is held only by each answer's own **Sub-agents per request**, a provider's limit where set, and each agent's time limits (**Stuck after this many minutes with no progress**, **A background agent runs at most (hours)**). A sub-agent that Claude Code or Copilot opens by itself is
+too. Within one answer, what holds it is yours to set: Settings › Limits and money › **Sub-agents per request** (6 at first) and **Sub-agent levels**, **Stop the work on a message over this many tokens** (none at first), a role's **At most this many tokens**, and a provider's day or month limit (no agent opens on a provider past it). **Stop the work on a message over this many tokens** is the one that stops a whole answer in its middle (a role's limit stops that agent alone) - but a CLI run **Native** says what it used only as its answer ends, so its own tokens stop it only before an answer begins. The monthly [budget](../money/usage.md) is checked before a new message and before a woken answer, not in the middle of one, and counts only models with a price. With no budget and no token limit set, a chain of answers is held only by each answer's own **Sub-agents per request**, a provider's limit where set, and each agent's time limits (**Stuck after this many minutes with no progress**, **A background agent runs at most (hours)**). A sub-agent that Claude Code or Copilot opens by itself is
 never a card either.
 
 ## Full auto's judge

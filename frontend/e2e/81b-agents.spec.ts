@@ -146,14 +146,18 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await pageScrollsSideways(page)).toBe(false)
     await shot(page, `81b-kind-1280-${theme}`)
     // Narrower: still beside the cards, then in their place; whole in the window. Closed, the focus is on its card again.
-    for (const width of [1100, 700]) {
+    for (const width of [1100, 700, 420]) {
       await page.setViewportSize({ width, height: 800 })
       await expect(panel).toBeInViewport({ ratio: 1 })
       expect(await cutLines(page)).toEqual([])
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await page.locator('.agents-page').evaluate(p => p.scrollWidth <= p.clientWidth)).toBe(true)
       await expect(library).toBeVisible({ visible: width > 860 })
-      await shot(page, `81b-narrow-${width}-${theme}`)
+      for (const tab of ['Knowledge', 'Tools', 'Overview']) {
+        await panel.getByRole('tab', { name: tab }).click()
+        expect(await panel.evaluate(p => p.scrollWidth <= p.clientWidth), `${tab}, ${width}px`).toBe(true)
+        await shot(page, `81b-narrow-${width}-${tab}-${theme}`)
+      }
     }
     await page.keyboard.press('Escape')
     await expect(panel).toBeHidden()

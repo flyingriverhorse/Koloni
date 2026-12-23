@@ -51,7 +51,8 @@ its older sandbox, not in Windows' own ([its own check](../use/permissions.md#co
 Every CLI run **Native** (Claude Code, Codex, Copilot, agy) is given KOLONİ's browser, **Diagram pictures** and `show`
 beside its own tools, by the same rules as any agent: only where its role has them and they are on (`show`: every agent
 of a chat with a folder). A screenshot comes back to it as a picture in the tool's answer. At Full auto a browser step
-KOLONİ asks about (a site marked **Ask first**, a form, a sign-in) goes to KOLONİ's judge, not to the CLI's own check.
+KOLONİ asks about (a site marked **Ask first**, a form, a sign-in) goes to KOLONİ's judge, not to the CLI's own check. A
+site not marked **Ask first** opens with nobody looking, beside Codex's sandbox too, on every system.
 
 ## Every tool, by group
 

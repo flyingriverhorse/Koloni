@@ -375,7 +375,9 @@ export function AgentsPage({
       // (Not a role just made: it opens as the form closes.)
       if (!adding) setSelected(null)
     })
-    document.getElementById(adding ? NEW_ROLE : openerId(selected ?? ''))?.focus()
+    // (A role switched on under Off has no card there to go back to.)
+    const opener = document.getElementById(openerId(selected ?? ''))
+    ;((!adding && opener) || document.getElementById(NEW_ROLE))?.focus()
   }
 
   /** The tab’s own: History, or Roles - the Orchestrator and the roles. */

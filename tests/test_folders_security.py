@@ -908,3 +908,5 @@ def test_on_macos_a_place_never_opened_is_closed_in_any_case(tmp_path, monkeypat
     assert never(home / "LIBRARY/Application Support/google/CHROME/Default/Cookies")
     assert _kept_out(home / "Library/APPLICATION SUPPORT")  # it holds a browser's profile
     assert never(home / "Library/Application Support/Code") is None
+    # Nor does it tell an accent's two forms apart.
+    assert workspace._cased(Path("/a/Caf\u00c9")) == workspace._cased(Path("/A/cafe\u0301"))

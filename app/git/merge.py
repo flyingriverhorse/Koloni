@@ -1128,7 +1128,11 @@ def merge_in(tree: Path, branch: str, into: str, no_hooks: Path) -> tuple[str, s
         **core.UNASKED_ENV,
         **off,
     )
-    if code != 0 or out.strip():
+    if code != 0:
+        raise core.Refused(
+            f"git status failed in the branch's worktree: {core._text(out, said)[-core.TAIL :]}"
+        )
+    if out.strip():
         raise core.NotCommitted(
             "the branch holds changes not committed (a file held back): resolve it yourself"
         )

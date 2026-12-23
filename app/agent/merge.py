@@ -9,6 +9,7 @@ replaces it patches both.
 import contextlib
 import hashlib
 import os
+import re
 import shutil
 import time
 from collections.abc import Callable, Collection, Mapping
@@ -1000,9 +1001,13 @@ def _recover_agents(session, *where) -> list[Agent]:
     return found
 
 
+class TooLarge(WorkspaceError):
+    """A changed file larger than a change record holds (`MAX_WRITE_BYTES`): it is not read."""
+
+
 def _file_now(session, change: FileChange, wide: bool = False) -> str | None:
     """What a change's file holds now, None where there is none; WorkspaceError where it is not
-    read (`wide`: `Workspace.resolve`'s)."""
+    read (`wide`: `Workspace.resolve`'s), TooLarge for its size."""
     root = session.scalar(
         select(Project.root_path)
         .join(Conversation, Conversation.project_id == Project.id)
@@ -1011,14 +1016,21 @@ def _file_now(session, change: FileChange, wide: bool = False) -> str | None:
     )
     if root is None:
         raise WorkspaceError("it is no project's")
-    return for_change(root, change.path, wide).read_text_or_none(change.path)
+    ws = for_change(root, change.path, wide)
+    target = ws.resolve(change.path)
+    if target.is_file() and target.stat().st_size > MAX_WRITE_BYTES:
+        raise TooLarge(f"{change.path!r} is larger than 1 MiB")
+    return ws.read_text_or_none(change.path)
 
 
 def _is_on_disk(session, change: FileChange) -> bool:
-    """Whether the project file currently holds exactly this change's new content."""
+    """Whether the project file currently holds exactly this change's new content; one too large to
+    compare is a CLI's to have written (as `_close_asked_change` has it): KOLONİ writes none so."""
     try:
         return sha256_text(_file_now(session, change)) == change.after_sha
-    except WorkspaceError:
+    except TooLarge:
+        return change.origin == "cli"
+    except (WorkspaceError, OSError):
         return False
 
 
@@ -1095,14 +1107,37 @@ def _went_in(changes: list[FileChange]) -> dict[str, tuple[int, int] | str | Non
     return went
 
 
+# The states (`Agent.copy`) of an agent that got no copy: it works in the project itself.
+NO_COPY = ("too_big", "no_branch", "failed")
+
+
 def _ran_in_project(session, run_id: str) -> bool:
     """Whether an agent of the turn ran a command in the project itself, not in a copy: what such
     a command wrote is on no record."""
     ran = Command.run_id == run_id, Command.started_at.is_not(None), ledger.agents_own()
     on = Command.agent_id == Agent.id
     copies_of = session.scalars(select(Agent.copy).join(Command, on).where(*ran))
-    in_project = ("too_big", "no_branch", "failed")
-    return any(copy is None or copy.get("state") in in_project for copy in copies_of)
+    return any(copy is None or copy.get("state") in NO_COPY for copy in copies_of)
+
+
+def _drawn_in_project(session, run_id: str) -> list[str]:
+    """The pictures diagram_image wrote in the project itself in a turn, off its results: they are
+    on no change record (`AgentRunner._diagram`). One drawn in a copy is among its card's files.
+    shortcut: one a sub-agent drew before its copy was made is not counted; tell them apart in the
+    call's record if that is seen."""
+    calls = session.execute(
+        select(ToolCall.result, Agent.copy)
+        .join(Agent, ToolCall.agent_id == Agent.id)
+        .where(
+            ToolCall.run_id == run_id,
+            ToolCall.name == "diagram_image",
+            ToolCall.status == "succeeded",
+        )
+        .order_by(ToolCall.started_at, literal_column("tool_calls.rowid"))
+    )
+    said = [one or "" for one, copy in calls if copy is None or copy.get("state") in NO_COPY]
+    found = (re.match(r"drew .+?\.\w+ as (.+) \([\d,]+ bytes\)", one) for one in said)
+    return [one[1] for one in found if one]
 
 
 def _in_the_project(
@@ -1137,11 +1172,13 @@ def landed(session, run_id: str) -> str | None:
     merges = session.scalars(
         select(Merge).where(Merge.run_id == run_id).order_by(Merge.created_at)
     ).all()
-    if not changes and not merges:
+    drawn = _drawn_in_project(session, run_id)
+    if not changes and not merges and not drawn:
         return None
     went, waiting, sent = request_kept.as_on_disk(session, run_id, _went_in(changes)), [], []
     buttons: set[str] = set()  # (on the cards of what waits: a kept branch's too is Take in)
     recorded = {change.path for change in changes if change.status == "applied"}
+    went |= {path: None for path in drawn if path not in recorded}
     for merge in merges:
         if (merge.commit or {}).get("state") == "pull_request":
             url = merge.commit.get("url")
