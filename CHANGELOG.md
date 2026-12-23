@@ -33,6 +33,7 @@ How to write an entry (every release looks the same):
 - **Agents**: a file's **Last on this file**, and the agent named beside it in Source Control, no longer name the Orchestrator for a change that another agent's CLI saw in the project at the same time: whose it was is not known. The last change known to be somebody's is shown instead.
 - **CLIs**: GitHub Copilot run as **One session** is told that it can ask you something and wait for your answer. Seen live: told "ask me first and wait", it said in 5 of 6 chats that it could not wait in this session, and chose by itself.
 - **CLIs**: a file search by name (**Glob**) of a sub-agent on Claude Code run **Native** can no longer list the names of the project's own files from its copy with a pattern that begins with a wildcard, such as `{<project>,<other>}/**` or `*/../../…`. Ordinary patterns (`**/*.py`, `*.{ts,tsx}`, `src/[a-z]*.py`) go as before.
+- **CLIs**: your answer to a question of GitHub Copilot run **Native** also reaches its own check when another message is on its way to it at the same moment, and the question's result waits for it: before, the check could refuse what you had just allowed.
 
 ## [0.2.1] - 2026-12-23
 
