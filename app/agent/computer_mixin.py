@@ -7,7 +7,6 @@ import contextlib
 import logging
 import os
 import re
-import sys
 import time
 from collections.abc import AsyncGenerator, Callable, Sequence
 from dataclasses import dataclass, field, fields
@@ -106,7 +105,6 @@ NO_PASTE = (
     "chosen in a menu there. Write the command itself, with run_command or computer_type"
 )
 NO_PUSH = "not done: push with run_command, where KOLONİ can look at what goes out"
-MAC = sys.platform == "darwin"
 MAC_LEAVES = ("space", "tab", "q", "esc")
 NOT_THERE = "not written: {why}"
 ADDRESS = re.compile(r"^(?:[a-z][a-z0-9+.-]+:|www\.)", re.IGNORECASE)  # (never a drive: 1 letter)
@@ -270,7 +268,7 @@ def _leaves(step: dict) -> bool:
     if "keys" not in step:
         return False
     mods, key = base.combo(step["keys"])
-    if MAC:
+    if base.MAC:
         # (cmd+shift+3 … 6: a picture of the screen, the windows no agent sees with it)
         return "meta" in mods and (
             key in MAC_LEAVES or ("shift" in mods and key in ("3", "4", "5", "6"))
@@ -287,7 +285,7 @@ def _pastes(op: str, step: dict, kind: str = "") -> bool:
     """Whether a step puts the clipboard into a terminal, or opens a menu of it that can."""
     if op == "press":
         # (a Mac's terminals write what is chosen in them where it is dropped; Windows' only choose)
-        drags = MAC and bool(step.get("to"))
+        drags = base.MAC and bool(step.get("to"))
         return step["button"] == "right" or kind == "menu item" or drags
     if op != "keys":
         return False

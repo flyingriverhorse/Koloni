@@ -749,6 +749,9 @@ On a Mac, beside these:
   known by their names in English and Turkish alone. A terminal's are not listed at all.
 - The page of saved passwords in Safari's and System Settings' windows is known by its title in English and Turkish alone.
   In Chrome, Edge and the like it is known by its address, or its title in English: not proved for Chromium.
+- Browsers, and programs made as one (VS Code), are known by their name, by what macOS lists for web links and by the
+  parts they are built from. A program that shows web pages through macOS' own WebKit is not: the judge's yes then holds
+  for the whole program, not for a site.
 - A service of macOS that runs chosen text ("Run as AppleScript", in the Services menu) is not known for a terminal. The
   menu it is in is not listed, but keys the user gave it would start it: they go to the judge as any other keys.
 - Started inside tmux or over ssh, KOLONİ does not know the program it was started from. Its terminal is then known by the

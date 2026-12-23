@@ -110,7 +110,8 @@ what does not go and work with the rest. A web page they built they can always t
 Different on a Mac:
 
 - Cmd is a program's own shortcut key. **Cmd+Space**, **Cmd+Tab**, **Cmd+Q**, Cmd+Esc and the keys of a screenshot are
-  asked of the judge each time, in a program the chat opened too.
+  asked of the judge each time, in a program the chat opened too. So are Cmd+W, and the Delete key with Option+Cmd (past
+  the Trash) or Shift+Cmd (empties it). Cmd+A and Cmd+F are not asked about; Ctrl+A and Ctrl+F are like any other key.
 - Terminal, iTerm and the like, Spotlight, Raycast, Alfred, Script Editor, Automator and Shortcuts count as terminals:
   what is written there is a command. Cmd+V there, and a drag, are refused.
 - A command of a program's menu is for that program's main window. KOLONİ makes the window the agent read the main one for

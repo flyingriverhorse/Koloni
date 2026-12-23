@@ -68,6 +68,16 @@ PROMPTS = frozenset(
 # shortcut: known by their title in English and Turkish alone; add a language when it is seen.
 SAVED_IN = ("Safari", "System Settings", "System Preferences")
 SAVED_TITLES = ("Passwords", "Parolalar")
+# Browsers by their app's name too (macOS may name another path for one than it runs from), and what
+# a program made as one has among its frameworks.
+# shortcut: one made on macOS' own WebKit is not told; look for its web page if one is seen misused.
+BROWSERS = frozenset(
+    (
+        *("safari", "google chrome", "microsoft edge", "firefox", "brave browser", "arc"),
+        *("opera", "vivaldi", "chromium"),
+    )
+)
+ENGINES = ("Electron Framework.framework", "Chromium Embedded Framework.framework")
 # The title KOLONİ gives its terminal (`app.main.name_window`), anywhere in one: Terminal puts the
 # folder's name before it.
 KOLONIS = "KOLONİ - "
@@ -231,6 +241,7 @@ class Hands:
         # What lets go of each thing that is down, the last one last. Whoever pressed it sends that
         # again from a list of its own: one let go of twice is up.
         self._up: Sequence[Callable[[], None]] = []
+        self._drags = False  # (`drag`)
         self._ours = 0.0  # when its own last input was: later input is the user's
         self._theirs = 0.0
 
@@ -276,7 +287,11 @@ class Hands:
                 self._let_go(up)
 
     def _let_go(self, up: Sequence[Callable[[], None]]) -> None:
-        for one in reversed(up):
+        esc: list[Callable[[], None]] = []
+        if self._drags:  # (once: a second one might close something)
+            self._drags = False
+            esc = [partial(self.mac.key, CODES["esc"], down) for down in (False, True)]
+        for one in reversed([*up, *esc]):
             with contextlib.suppress(Exception):  # (the others go up all the same)
                 one()
         self._ours = time.monotonic()
@@ -295,6 +310,15 @@ class Hands:
             [partial(self.mac.mouse, down, *at, number, clicks)],
         ):
             yield
+
+    @contextlib.contextmanager
+    def drag(self, at: tuple[float, float]) -> Generator[None]:
+        """`button` for a drag. Stopped on its way, Esc comes first: what is dragged is not dropped
+        where the mouse is."""
+        with self.button("left", at):
+            self._drags = not self.stop.is_set()
+            yield
+            self._drags = False
 
     def move(self, x: float, y: float, dragged: bool = False) -> None:
         self.mac.mouse(BUTTONS["left"][3] if dragged else MOVED, x, y)
@@ -463,6 +487,20 @@ class Reader:
             return False
         return self.mac.can_put(item, "AXSelected") and self.mac.put(item, "AXSelected", True)
 
+    def outside(self, item: Any) -> bool:
+        """Whether an element of a browser's is in none of its pages, and is no field (the address
+        bar). One that cannot be told counts as the page's."""
+        if KINDS.get(str(self.mac.get(item, "AXRole"))) == "text field":
+            return False
+        for _ in range(200):
+            role = self.mac.get(item, "AXRole") if item is not None else None
+            if role in (None, "AXWebArea"):
+                return False
+            if role in ("AXWindow", "AXApplication"):
+                return True
+            item = self.mac.get(item, "AXParent")
+        return False
+
     def written(self, item: Any, text: str, secure: bool) -> bool:
         """A field given `text` through its own program; False where it takes none so."""
         if not (self.mac.can_put(item, "AXValue") and self.mac.put(item, "AXValue", text)):
@@ -629,10 +667,11 @@ class MacOS:
         """A window, with nothing of what is in it."""
         program = self._program(one.pid, known)
         title, address, name = one.title, "", program.name
+        browser = self._browser(program.path)
         if self._uses() and len(found := self._matching(one)) == 1:
             said = self.mac.get(found[0], "AXTitle")
             title = said if isinstance(said, str) and said else title
-            address = self._address(found[0], program)
+            address = self._address(found[0]) if browser else ""
         # (whether Chromium's page of them says its address is not measured: its title counts too,
         # but where the page is one of the web's)
         page = bool(address) and not address.startswith("http")
@@ -650,7 +689,20 @@ class MacOS:
             system=program.prompt,
             # (its line of processes ends at a tmux or an ssh: the title is left there)
             hosts_koloni=one.pid in self.above or (program.terminal and KOLONIS in title),
+            browser=browser,
             address=address,
+        )
+
+    def _browser(self, path: str) -> bool:
+        """Whether a program is a browser, or made as one; True for one that is no app, where that
+        cannot be told."""
+        if not path.endswith(".app"):
+            return True
+        inside = os.path.join(path, "Contents", "Frameworks")
+        return (
+            _stem(path).casefold() in BROWSERS
+            or path in self.mac.browsers()
+            or any(os.path.isdir(os.path.join(inside, one)) for one in ENGINES)
         )
 
     def _others(self, one: Window, item: Any) -> list[int]:
@@ -668,11 +720,11 @@ class MacOS:
                 return [] if one.id in known else known
         return [other.id for other in theirs if other.id != one.id]
 
-    def _address(self, window: Any, program: Program) -> str:
+    def _address(self, window: Any) -> str:
         """The address of the page a browser's window shows; "" where it does not say."""
-        if program.path not in self.mac.browsers():
-            return ""
-        said = self.mac.get(window, "AXDocument")
+        said = str(self.mac.get(window, "AXDocument") or "")
+        if said.startswith("file:"):  # (an editor made as a browser: the file it has open)
+            said = ""
         waiting = [] if said else [window]
         for item in waiting:  # (grows as it goes)
             if self.mac.get(item, "AXRole") == "AXWebArea":
@@ -692,14 +744,17 @@ class MacOS:
         assert window is not None
         one = self._found(window)
         seen = self._target(one, self.mac.processes())
-        program, seen.front = seen.program.casefold(), self.mac.front() == one.pid
-        about = None
+        program, seen.front = seen.program.casefold(), self._in_front(one)
+        item = about = None
         if element is not None:
-            about = self._about(window, element)
+            about, item = self._about(window, element), self._item(window, element)[0]
         elif x is not None and y is not None:
-            about = self._at(one, *self._frame(window).point(x, y))
+            item = self._at(one, *self._frame(window).point(x, y))
+            about = self.reader.named(item) if item is not None else None
         elif self._uses():
-            about = self._chosen(one)
+            item = self._chosen(one)
+            about = self.reader.about(item) if item is not None else None
+        seen.outside = seen.browser and item is not None and self.reader.outside(item)
         if about is not None:
             # (a terminal's screen is a text area to macOS: a click on it chooses no field)
             if seen.shell and about.kind == "text field" and program not in FIELDS:
@@ -707,21 +762,28 @@ class MacOS:
             seen.kind, seen.name, seen.password = about.kind, about.name, about.password
         return seen
 
-    def _at(self, one: Window, x: float, y: float) -> Element | None:
+    def _in_front(self, one: Window) -> bool:
+        """Whether a window is the user's: its program's others are behind it."""
+        if self.mac.front() != one.pid:
+            return False
+        chosen = self._uses() and self.mac.get(self.mac.app(one.pid), "AXFocusedWindow")
+        return not (chosen and self._others(one, chosen))
+
+    def _at(self, one: Window, x: float, y: float) -> Any:
         """What is at a point of a window, covered by another program or not."""
         if not self._uses():
             return None
         item = self.mac.at(self.mac.app(one.pid), x, y)
         if item is None or self.mac.get(item, "AXWindow") != self._window(one):
             return None
-        return self.reader.named(item)
+        return item
 
-    def _chosen(self, one: Window) -> Element | None:
+    def _chosen(self, one: Window) -> Any:
         """What has the keyboard in a window; None where that is not known."""
         item = self.mac.get(self.mac.app(one.pid), "AXFocusedUIElement")
         if item is None or self.mac.get(item, "AXWindow") not in self._matching(one):
             return None
-        return self.reader.about(item)
+        return item
 
     def _item(self, window: int, element: int) -> tuple[Any, str]:
         known = self.elements.get(window, [])
@@ -1090,7 +1152,7 @@ class MacOS:
     def _dragged(self, at: tuple[float, float], end: tuple[float, float]) -> None:
         self.hands.move(*at)
         self._nap(0.06)
-        with self.hands.button("left", at):
+        with self.hands.drag(at):
             for step in range(1, 21):
                 self._nap(0.012)
                 x, y = (a + (b - a) * step / 20 for a, b in zip(at, end, strict=True))
@@ -1209,7 +1271,7 @@ class MacOS:
         """A window closed with no Accessibility: its program asked to quit, where it has no other
         window, and is none that may show KOLONİ's own page unseen."""
         theirs = [w for w in self.mac.windows(shown=False) if w.pid == one.pid and w.layer == 0]
-        if self.mac.app_path(one.pid) in self.mac.browsers():
+        if self._browser(self.mac.app_path(one.pid)):
             raise ComputerError(f"{lacks((False, True), self.who)[ACCESSIBILITY]}. {NO_WAY_AROUND}")
         if sum(w.shown for w in theirs) != 1:
             raise ComputerError(

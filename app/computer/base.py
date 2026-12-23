@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 
 # The systems with a module here; elsewhere the tools are offered to nobody.
 SYSTEMS = ("win32", "darwin")
+MAC = sys.platform == "darwin"
 FAKE = "KOLONI_COMPUTER_FAKE"  # (tests: a script run as the helper process)
 
 
@@ -245,11 +246,12 @@ FILES = ("explorer.exe", "finder")  # the systems' file managers
 
 def _for_good(op: str, args: dict) -> bool:
     """Whether a step closes a window or a tab, by its keys too (alt+f4, ctrl+w, ctrl+q), or deletes
-    past the bin."""
+    past the bin (a Mac's backspace with cmd and alt; with cmd and shift it empties the bin)."""
     if op == "keys":
         mods, key = combo(args["keys"])
-        if key == "delete":
-            return "shift" in mods
+        if key in ("delete", "backspace"):
+            mac = "meta" in mods and ("alt" in mods or "shift" in mods)
+            return mac or (key == "delete" and "shift" in mods)
         return key in ("f4", "w", "q") and bool({*mods} - {"shift"})
     return op == "window" and args.get("action") == "close"
 
@@ -295,7 +297,8 @@ def weighs(op: str, args: dict, one: Target) -> str | None:
         mods, key = combo(args["keys"])
         if key in MOVES and set(mods) <= {"shift"}:
             return None
-        if key in ("a", "f") and mods in (("ctrl",), ("meta",)):  # (select all, find)
+        # (select all, find; a Mac's ctrl is for other things)
+        if key in ("a", "f") and (mods == ("meta",) or (mods == ("ctrl",) and not MAC)):
             return None
         on = f" with {what} chosen" if one.name else ""
         return f"press the keys {args['keys']}{on}"

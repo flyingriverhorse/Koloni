@@ -391,6 +391,50 @@ def test_a_browsers_password_page_is_known_by_its_title_too(title, address, refu
     assert (base.never(on(mac).target(3), 8790) == base.KEEPER) is refused
 
 
+def test_a_browser_and_a_program_made_as_one_are_told(tmp_path):
+    made = tmp_path / "Code.app"
+    (made / "Contents" / "Frameworks" / "Electron Framework.framework").mkdir(parents=True)
+    one = on(FakeMac())
+    assert not one._browser(APPS[NOTES]) and one._browser(APPS[BROWSER])
+    assert one._browser("/System/Volumes/Preboot/Cryptexes/App/Applications/Safari.app")
+    assert one._browser(str(made)) and one._browser("/usr/local/bin/x") and one._browser("")
+    seen = {number: one.target(number) for number in (1, 3)}
+    assert not seen[1].browser and base.place("press", {}, seen[1]) == APPS[NOTES]
+    assert seen[3].browser and base.place("press", {}, seen[3]) == ""  # (no address: each step)
+
+
+@pytest.mark.parametrize(
+    ("said", "address"),
+    [
+        ({"AXDocument": "https://a.example/x"}, "https://a.example/x"),
+        ({"AXDocument": "file:///work/a.py"}, "app://code/"),  # (an editor's open file)
+        ({}, "app://code/"),
+    ],
+)
+def test_a_page_and_what_a_browser_shows_around_it_are_told_apart(said, address):
+    mac = FakeMac()
+    shown = mac.ax(BROWSER)
+    link = Item("AXLink", AXTitle="Buy", AXWindow=shown)
+    allow = Item("AXButton", AXTitle="Allow", AXWindow=shown)
+    bar = Item("AXTextField", AXTitle="Address", AXWindow=shown)
+    torn = Item("AXButton", AXTitle="Gone", AXWindow=shown)
+    page = Item("AXWebArea", AXURL="app://code/").holds(Item("AXGroup").holds(link))
+    shown.holds(Item("AXToolbar").holds(bar, allow), page).said.update({"AXTitle": "x", **said})
+    one = on(mac)
+    one.look(3, None, never)
+    for item, outside in ((link, False), (allow, True), (bar, False), (torn, False)):
+        mac.under = item
+        seen = one.target(3, x=5, y=5)
+        assert (seen.name, seen.outside) == (item.said["AXTitle"], outside)
+        assert seen.address == address and (base.place("press", {}, seen) == "") is outside
+    # (what has the keyboard, and an ordinary program's buttons)
+    mac.apps[BROWSER].said["AXFocusedUIElement"] = allow
+    assert one.target(3).outside
+    mac.ax(NOTES).holds(Item("AXButton", AXTitle="Allow"))
+    one.read(1)
+    assert not one.target(1, 1).outside
+
+
 def test_konolis_terminal_is_named_on_a_mac_and_gets_its_own_name_back(monkeypatch, capsys):
     terminal = SimpleNamespace(isatty=lambda: True)
     monkeypatch.setattr(main, "sys", SimpleNamespace(platform="darwin", stdout=terminal))
@@ -768,6 +812,45 @@ def test_what_a_window_behind_named_as_having_the_keyboard_is_no_difference_in_f
     assert mac.in_front == BROWSER and asked("target", window=3)["error"]
 
 
+@pytest.mark.parametrize("in_front", [BROWSER, NOTES])
+def test_a_window_brought_to_the_front_takes_the_keys_refused_behind(in_front):
+    """Behind another program's window, or another one of its own: what the refusal says to do
+    is all it takes."""
+    mac = FakeMac()
+    other, app = mac.also(9, NOTES, "other"), mac.apps[NOTES].said
+    mac.in_front, app["AXFocusedWindow"] = in_front, other
+    app["AXFocusedUIElement"] = Item("AXTextField", AXTitle="Name", AXWindow=other)
+    secret = Item("AXTextField", AXSubrole="AXSecureTextField", AXWindow=mac.ax(NOTES))
+    put = mac.put
+
+    def comes_front(item, name, value):
+        if name == "AXMain" and item is mac.ax(NOTES):
+            app["AXFocusedWindow"] = item
+            app["AXFocusedUIElement"] = secret
+        elif name == "AXMain":
+            app["AXFocusedWindow"] = item
+        return put(item, name, value)
+
+    mac.put = comes_front
+    worker = Worker(on(mac), lambda _event: None)
+
+    def asked(op, **args):
+        return worker.answer({"id": 1, "op": op, "args": {"window": 1, **args}, "port": 8790})
+
+    def writes():
+        seen = asked("target")["ok"]
+        return seen["front"], asked("type", element=None, text="a", expect=seen["expect"])
+
+    front, said = writes()
+    assert not front and "bring it there first (computer_window)" in said["error"]
+    assert not mac.did("key")
+    app["AXFocusedWindow"] = other  # (the user went back to that one)
+    app["AXFocusedUIElement"] = Item("AXTextField", AXTitle="Name", AXWindow=other)
+    assert "in front now" in asked("window", action="front", place={})["ok"]["said"]
+    front, said = writes()
+    assert front and "ok" in said and mac.did("key"), said
+
+
 def test_a_character_is_where_the_users_keyboard_has_it():
     hands = macos.Hands(FakeMac(), threading.Event())
     assert hands.codes("cmd+s") == (["meta"], 1) and hands.codes("?") == (["shift"], 44)
@@ -799,14 +882,15 @@ def test_a_field_is_written_through_its_program_or_typed_into():
 def test_stop_lets_go_of_what_is_down_and_nothing_more_is_pressed():
     mac = FakeMac()
     one = looked(mac)
-    told = []
+    told, stops = [], []
     one.tell = told.append
     moves = mac.mouse
 
     def stopped(kind, *more):
         moves(kind, *more)
-        if kind == 6:
-            threading.Thread(target=one._stopped).start()
+        if kind == 6 and not stops:
+            stops.append(threading.Thread(target=one._stopped))
+            stops[0].start()
 
     mac.mouse = stopped
     with pytest.raises(base.Stopped):
@@ -814,9 +898,20 @@ def test_stop_lets_go_of_what_is_down_and_nothing_more_is_pressed():
     kinds = [one[1] for one in mac.did("mouse")]
     # (let go of by Stop, and once more by the press itself)
     assert kinds.count(1) == 1 and kinds[-1] == 2 and told == [{"event": "stop"}]
+    # (Esc before the button goes up, once: what is dragged is dropped nowhere)
+    let_go = next(at for at, did in enumerate(mac.log) if did[:2] == ("mouse", 2))
+    assert mac.log[let_go - 2 : let_go] == mac.did("key")
+    assert [(code, down) for _, code, down, _ in mac.did("key")] == [(53, True), (53, False)]
     with pytest.raises(base.Stopped):
         one.hands.combination([], 36)
-    assert not any(down for _key, _code, down, _flags in mac.did("key"))
+    assert [code for _, code, down, _ in mac.did("key") if down] == [53]
+
+
+def test_a_drag_that_comes_to_its_end_is_dropped_there():
+    mac = FakeMac()
+    one = looked(mac)
+    assert one.press(1, None, 5, 5, "left", False, [900, 500]) == "dragged"
+    assert mac.did("mouse")[-1][1] == 2 and not mac.did("key")
 
 
 @pytest.mark.parametrize(
@@ -984,22 +1079,48 @@ def test_without_pyobjc_koloni_says_so_and_does_nothing(monkeypatch):
     ],
 )
 def test_cmd_is_a_programs_own_shortcut_on_a_mac(monkeypatch, keys, leaves, pastes):
-    monkeypatch.setattr(computer_mixin, "MAC", True)
+    monkeypatch.setattr(base, "MAC", True)
     step = {"keys": keys, "times": 1}
     assert computer_mixin._leaves(step) is leaves
     assert computer_mixin._pastes("keys", step) is pastes
-    monkeypatch.setattr(computer_mixin, "MAC", False)
+    monkeypatch.setattr(base, "MAC", False)
     assert computer_mixin._leaves(step) is ("cmd" in keys)
 
 
 def test_a_drag_in_a_macs_terminal_is_a_paste(monkeypatch):
     """What is chosen in it is written where it is dropped, line ends and all."""
     step = {"button": "left", "to": [5.0, 5.0]}
-    monkeypatch.setattr(computer_mixin, "MAC", True)
+    monkeypatch.setattr(base, "MAC", True)
     assert computer_mixin._pastes("press", step)
     assert not computer_mixin._pastes("press", {**step, "to": None})
-    monkeypatch.setattr(computer_mixin, "MAC", False)
+    monkeypatch.setattr(base, "MAC", False)
     assert not computer_mixin._pastes("press", step)
+
+
+@pytest.mark.parametrize(
+    ("keys", "asked", "closes"),
+    [
+        ("cmd+a", False, False),
+        ("cmd+f", False, False),
+        ("ctrl+a", True, False),
+        ("ctrl+f", True, False),
+        ("cmd+w", True, True),
+        ("alt+cmd+w", True, True),
+        ("cmd+q", True, True),
+        ("alt+cmd+delete", True, True),
+        ("alt+cmd+backspace", True, True),
+        ("cmd+shift+backspace", True, True),  # (empties the Trash)
+        ("cmd+backspace", True, False),  # (into the Trash)
+        ("alt+backspace", True, False),
+    ],
+)
+def test_what_is_asked_at_each_step_on_a_mac_whatever_was_said_of_the_program(
+    monkeypatch, keys, asked, closes
+):
+    monkeypatch.setattr(base, "MAC", True)
+    one = base.Target(path="/Finder.app", program="Finder", browser=False)
+    assert (base.weighs("keys", {"keys": keys}, one) is not None) is asked
+    assert (base.place("keys", {"keys": keys}, one) == "") is closes
 
 
 # --- the bar and the light -----------------------------------------------------------------------

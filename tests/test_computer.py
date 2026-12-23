@@ -8,7 +8,6 @@ import base64
 import pytest
 from sqlalchemy import select
 
-from app.agent import computer_mixin
 from app.agent.computer_mixin import (
     ComputerMixin,
     Desk,
@@ -963,7 +962,8 @@ def test_a_click_in_a_terminal_counts_only_where_its_line_is_not_empty():
         (("ctrl+z", "ctrl+c", "ctrl+s", "delete", "f5", "a", "ctrl+shift+a", "ctrl+alt+f"), False),
     ],
 )
-def test_keys_that_move_about_or_select_are_not_weighed(keys, free):
+def test_keys_that_move_about_or_select_are_not_weighed(monkeypatch, keys, free):
+    monkeypatch.setattr(base, "MAC", False)
     for key in keys:
         assert (base.weighs("keys", {"keys": key}, base.Target()) is None) is free, key
 
@@ -1237,7 +1237,7 @@ def test_what_ends_a_terminals_work_is_judged_too_and_the_systems_keys_are_no_pr
     mac,
 ):
     """Win+Space (Cmd+Space) is the system's on both; a drag in a Mac's terminal is a paste."""
-    monkeypatch.setattr(computer_mixin, "MAC", mac)
+    monkeypatch.setattr(base, "MAC", mac)
     keys = [
         call("computer_keys", {"window": 3, "keys": one}, f"k{n}")
         for n, one in enumerate(("ctrl+c", "alt+f4", "win+space"))
