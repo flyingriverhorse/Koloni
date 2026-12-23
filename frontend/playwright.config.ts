@@ -13,7 +13,7 @@ export default defineConfig({
   // (The page key, slice 94: a spec's own calls carry it, e2e/fixtures.ts; a page opens from the link.)
   use: { baseURL: APP_URL, trace: 'retain-on-failure' },
   reporter: [[process.env.CI ? 'dot' : 'list'], ['./e2e/keep-failures.mjs']],
-  // No real speakers: a sleeping wireless headset held audio and its 'ended' never came (32e).
+  // No real speakers: a sleeping wireless headset held audio and its 'ended' never came.
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--disable-audio-output'] } } },
   ],

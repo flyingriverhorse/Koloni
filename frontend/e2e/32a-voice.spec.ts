@@ -1,95 +1,149 @@
-// Slice 32a in the browser: dictation into the message box, the Lead's answer read aloud as it
-// is written or by its short line at the turn's end, and the Voice panel. The browser's speech
-// objects are stood in for: what would be read aloud is written down, and what "is heard" is
-// handed to the page by the test. Nothing is recorded.
+// Voice in the browser (slice 32a; since 0.2.2 with the speech models on this computer): Talk, dictation into the
+// message box, the Lead's answer read aloud, the models' window and Settings › Voice. The models are not here: what
+// they would answer (/api/voice/*) the test answers itself. The microphone is Chromium's own stand-in, which beeps:
+// its sound goes through the page's real path. Nothing is recorded.
 import { expect, test, type Page } from './fixtures'
 import { contrasts, openFreshConversation, settled, shot, voiceSettings } from './helpers'
 
-declare global {
-  interface Window {
-    __said: string[]
-    __hear: (text: string) => void
-  }
+test.use({
+  permissions: ['microphone'],
+  launchOptions: {
+    args: ['--disable-audio-output', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+  },
+})
+
+/** A real WAV of silence, `ms` long (16 kHz, one channel, 16 bit). */
+function silence(ms: number) {
+  const data = 32 * ms
+  const wav = Buffer.alloc(44 + data)
+  wav.write('RIFF', 0)
+  wav.writeUInt32LE(36 + data, 4)
+  wav.write('WAVEfmt ', 8)
+  wav.writeUInt32LE(16, 16)
+  wav.writeUInt16LE(1, 20) // PCM
+  wav.writeUInt16LE(1, 22) // one channel
+  wav.writeUInt32LE(16000, 24)
+  wav.writeUInt32LE(32000, 28)
+  wav.writeUInt16LE(2, 32)
+  wav.writeUInt16LE(16, 34)
+  wav.write('data', 36)
+  wav.writeUInt32LE(data, 40)
+  return wav
 }
 
-/** Put in before the page's own scripts: Chromium's real objects would speak out loud, and listen. */
-async function standIns(page: Page) {
-  await page.addInitScript(() => {
-    window.__said = []
-    const queue: { onend: (() => void) | null; onerror: (() => void) | null }[] = []
-    class Utterance {
-      voice = null
-      lang = ''
-      rate = 1
-      pitch = 1
-      onend: (() => void) | null = null
-      onerror: (() => void) | null = null
-      text: string
-      constructor(text: string) {
-        this.text = text
-      }
-    }
-    const voices = [
-      { voiceURI: 'ava', name: 'Ava', lang: 'en-US', default: true, localService: true },
-      { voiceURI: 'yelda', name: 'Yelda', lang: 'tr-TR', default: false, localService: true },
-    ]
-    const synth = {
-      speak(utterance: Utterance) {
-        window.__said.push(utterance.text)
-        queue.push(utterance)
-      },
-      cancel() {
-        queue.splice(0).forEach(utterance => utterance.onerror?.())
-      },
-      getVoices: () => voices,
-      addEventListener() {},
-      removeEventListener() {},
-    }
-    Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true })
-    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: Utterance, configurable: true })
-    class Recognition {
-      lang = ''
-      continuous = false
-      interimResults = false
-      onresult: ((event: unknown) => void) | null = null
-      onerror: ((event: unknown) => void) | null = null
-      onend: (() => void) | null = null
-      start() {
-        window.__hear = text => this.onresult?.({ results: [[{ transcript: text }]] })
-      }
-      stop() {
-        this.onend?.()
-      }
-    }
-    Object.defineProperty(window, 'SpeechRecognition', { value: Recognition, configurable: true })
-    Object.defineProperty(window, 'webkitSpeechRecognition', { value: Recognition, configurable: true })
+type Heard = { state?: string; partial?: string; said?: { text: string; over: boolean }[]; cut?: boolean }
+
+/** The speech models as the page sees them: here or not, what they hear next, what they were given to read. */
+async function standIns(page: Page, { here = true, sound = 100 } = {}) {
+  const voice = { said: [] as string[], hears: [] as Heard[], bytes: 0, reading: false, asked: [] as string[] }
+  const part = (name: string, size: number, disk: number) => ({
+    name,
+    state: here ? 'here' : 'none',
+    got: 0,
+    size,
+    disk,
+    error: null,
   })
+  const models = {
+    package: true,
+    parts: [part('reading', 128_774_318, 145_295_768), part('listening', 564_434_061, 1_037_257_645)],
+  }
+  await page.route('**/api/voice/**', async route => {
+    const url = new URL(route.request().url())
+    const what = url.pathname.replace('/api/voice/', '')
+    if (what === 'say') {
+      voice.said.push(route.request().postDataJSON().text)
+      return route.fulfill({ status: 200, contentType: 'audio/wav', body: silence(sound) })
+    }
+    if (what === 'listen') return route.fulfill({ json: { listener: 'l1' } })
+    if (what === 'hear') {
+      voice.bytes += route.request().postDataBuffer()?.length ?? 0
+      voice.reading = url.searchParams.get('reading') === 'true'
+      const quiet = { state: 'quiet', open: true, partial: '', said: [], cut: false, note: null }
+      return route.fulfill({ json: { ...quiet, ...voice.hears.shift() } })
+    }
+    voice.asked.push(`${route.request().method()} ${what}`)
+    return route.fulfill({ json: models })
+  })
+  return voice
 }
 
-const said = (page: Page) => page.evaluate(() => window.__said)
 const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat' })
+const box = (page: Page) => page.getByLabel('Message', { exact: true })
+
+test('Talk: what is said is sent, marked as spoken, and its short line is read; the draft stays; cutting in stops the reading; “Sesi kapat” ends it', async ({
+  page,
+}) => {
+  const voice = await standIns(page, { sound: 60_000 })
+  await openFreshConversation(page)
+  const chat = chatOf(page)
+  await box(page).fill('half a thought')
+  await chat.getByRole('button', { name: 'Talk', exact: true }).click()
+  const line = chat.getByRole('group', { name: 'Talk' })
+  await expect(line.getByRole('status')).toHaveText('Listening')
+  // The microphone's sound came through the page as 16-bit pieces.
+  expect(voice.bytes).toBeGreaterThan(0)
+  expect(voice.bytes % 2).toBe(0)
+
+  const sent = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/messages'))
+  voice.hears.push({ said: [{ text: 'How is the total worked out?', over: false }] })
+  expect((await sent).postDataJSON()).toMatchObject({
+    content: 'How is the total worked out?',
+    by_voice: true,
+    pasted: [],
+    spoken: { style: '' },
+  })
+  await expect(chat.locator('.msg-user').getByText('Spoken', { exact: true })).toBeVisible()
+  await expect.poll(() => voice.said, { timeout: 20_000 }).toEqual(['It adds the tax once, twenty percent.'])
+  await expect(line.getByRole('status')).toContainText('Reading the answer')
+  await expect.poll(() => voice.reading).toBe(true)
+  await expect(box(page)).toHaveValue('half a thought')
+
+  voice.hears.push({ state: 'hearing', cut: true })
+  await expect(chat.getByRole('button', { name: 'Stop reading' })).toHaveCount(0)
+  voice.hears.push({ said: [{ text: 'Sesi kapat.', over: false }] })
+  await expect(line).toHaveCount(0)
+  await expect(chat.getByRole('button', { name: 'Talk', exact: true })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('without the models Talk opens the window that downloads them, with what they weigh and where they come from', async ({
+  page,
+}) => {
+  const voice = await standIns(page, { here: false })
+  await openFreshConversation(page)
+  await chatOf(page).getByRole('button', { name: 'Talk', exact: true }).click()
+  const window = page.getByRole('dialog', { name: 'Talk with KOLONİ' })
+  await expect(window).toContainText('They come from GitHub (k2-fsa/sherpa-onnx)')
+  await window.getByRole('button', { name: /^Download both/ }).click()
+  await expect.poll(() => voice.asked).toEqual(expect.arrayContaining(['POST models/reading', 'POST models/listening']))
+  await page.keyboard.press('Escape')
+  await expect(window).toHaveCount(0)
+})
 
 test('what is said is written into the message box and not sent; Auto-read reads the whole answer as it comes, its code as a code block', async ({
   page,
 }) => {
-  await standIns(page)
+  const voice = await standIns(page)
   await openFreshConversation(page)
   const chat = chatOf(page)
+  await (await voiceSettings(page)).getByLabel(/^Whole answer/).check()
+  await page.getByRole('button', { name: 'Close settings' }).click()
   const posted: string[] = []
   page.on('request', request => {
     if (request.method() === 'POST' && request.url().endsWith('/messages')) posted.push(request.postData() ?? '')
   })
   await chat.getByRole('button', { name: 'Dictate' }).click()
-  await page.evaluate(() => window.__hear('how is the total worked out?'))
-  await expect(page.getByLabel('Message', { exact: true })).toHaveValue('how is the total worked out?')
+  voice.hears.push({ said: [{ text: 'how is the total worked out?', over: false }] })
+  await expect(box(page)).toHaveValue('how is the total worked out?')
   await chat.getByRole('button', { name: 'Dictate' }).click()
+  await expect(chat.getByRole('button', { name: 'Dictate' })).toHaveAttribute('aria-pressed', 'false')
   expect(posted).toEqual([])
 
   await chat.getByRole('button', { name: 'Auto-read' }).click()
   await expect(chat.getByRole('button', { name: 'Auto-read' })).toHaveAttribute('aria-pressed', 'true')
   await chat.getByRole('button', { name: 'Send', exact: true }).click()
   await expect
-    .poll(() => said(page), { timeout: 20_000 })
+    .poll(() => voice.said, { timeout: 20_000 })
     .toEqual(['The total adds the tax once.', 'It is twenty percent.', 'Code block, 1 line.'])
   // Not asked for a line to say, the Lead wrote none, and none is taken off.
   expect(JSON.parse(posted[0])).not.toHaveProperty('spoken')
@@ -102,33 +156,30 @@ test('what is said is written into the message box and not sent; Auto-read reads
 test('Auto-read of a short summary: the message asks for a line to say, it is kept off the written answer, read at the end of the turn and shown under it', async ({
   page,
 }) => {
-  await standIns(page)
+  const voice = await standIns(page, { sound: 60_000 })
   await openFreshConversation(page)
   const chat = chatOf(page)
   // (Voice is a section of Settings: this browser's.)
   const panel = await voiceSettings(page)
-  await expect(panel).toContainText('KOLONİ keeps no sound and sends none anywhere.')
-  await panel.getByLabel(/^Short summary/).check()
+  await expect(panel).toContainText('KOLONİ keeps no sound.')
+  await expect(panel.getByLabel(/^Short summary/)).toBeChecked()
   await panel.getByLabel('How the Orchestrator speaks').fill('short and friendly')
   await page.getByRole('button', { name: 'Close settings' }).click()
   await chat.getByRole('button', { name: 'Auto-read' }).click()
   await page.getByLabel('Message', { exact: true }).fill('how is the total worked out?')
   const sent = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/messages'))
   await chat.getByRole('button', { name: 'Send', exact: true }).click()
-  expect((await sent).postDataJSON().spoken).toEqual({ language: 'en-US', style: 'short and friendly' })
+  expect((await sent).postDataJSON().spoken).toEqual({ style: 'short and friendly' })
   await expect(chat.getByText('It adds the tax once, twenty percent.')).toBeVisible({ timeout: 20_000 })
   await expect(chat.locator('.msg-said')).toHaveText('Said aloud: It adds the tax once, twenty percent.')
   await expect(chat.locator('.msg-assistant')).not.toContainText('Say:')
-  await expect.poll(() => said(page)).toEqual(['It adds the tax once, twenty percent.'])
-  // While it is read (the stand-in never finishes), the answer's own button stops it; then it reads all of it.
+  await expect.poll(() => voice.said).toEqual(['It adds the tax once, twenty percent.'])
+  // While it is read (its sound is a minute long), the answer's own button stops it; then it reads all of it.
   await chat.getByRole('button', { name: 'Stop reading' }).click()
   await chat.getByRole('button', { name: 'Read aloud' }).click()
   await expect(chat.getByRole('button', { name: 'Stop reading' })).toBeVisible()
-  expect((await said(page)).slice(1)).toEqual([
-    'The total adds the tax once.',
-    'It is twenty percent.',
-    'Code block, 1 line.',
-  ])
+  // (The next sentence is asked for once this one sounds, no more ahead.)
+  await expect.poll(() => voice.said.slice(1)).toEqual(['The total adds the tax once.', 'It is twenty percent.'])
   await chat.getByRole('button', { name: 'Stop reading' }).click()
   await expect(chat.getByRole('button', { name: 'Read aloud' })).toBeVisible()
 })
@@ -170,20 +221,18 @@ for (const theme of ['light', 'dark'] as const)
         JSON.stringify({ autoRead: true, mode: 'summary', style: 'short and friendly' }),
       ),
     )
-    await standIns(page)
+    const voice = await standIns(page, { sound: 60_000 })
     await openFreshConversation(page)
     const chat = chatOf(page)
-    await chat.getByRole('button', { name: 'Dictate' }).click()
-    await page.evaluate(() => window.__hear('how is the total worked out?'))
-    await settled(page)
-    await snap('dictating')
-    await chat.getByRole('button', { name: 'Dictate' }).click()
-    await chat.getByRole('button', { name: 'Send', exact: true }).click()
+    await chat.getByRole('button', { name: 'Talk', exact: true }).click()
+    await expect(chat.getByRole('status').getByText('Listening')).toBeVisible()
+    voice.hears.push({ said: [{ text: 'How is the total worked out?', over: false }] })
     await expect(chat.locator('.msg-said')).toBeVisible({ timeout: 20_000 })
-    // (Being read: the stand-in never finishes, so the answer's button is ■.)
+    // (Being read: its sound is a minute long, so the answer's button is ■.)
     await expect(chat.getByRole('button', { name: 'Stop reading' })).toBeVisible()
     await settled(page)
-    await snap('said-aloud')
+    await snap('talking')
+    await chat.getByRole('group', { name: 'Talk' }).getByRole('button', { name: 'End' }).click()
     await voiceSettings(page)
     await snap('voice-panel')
   })

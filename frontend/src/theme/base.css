@@ -3211,7 +3211,7 @@ button.turn-name:hover {
 }
 
 /* Narrower, while a turn runs: After this answer is its icon, so that the level's name is read whole beside it (G140). */
-@container composer (max-width: 450px) {
+@container composer (max-width: 480px) {
   .composer-later .composer-words {
     position: absolute;
     width: 1px;
@@ -3591,6 +3591,10 @@ button.turn-name:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
+}
+
+.voice-model > div:first-child {
+  flex: 1 1 240px;
 }
 
 .voice-model progress {
