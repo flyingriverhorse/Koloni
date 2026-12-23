@@ -19,6 +19,12 @@ from dataclasses import asdict
 
 from app.computer import base
 
+AGAIN = "Look at the window again first"
+FRONT = (
+    "What has the keyboard in a window behind the user's is known only once it is in front: bring "
+    "it there first (computer_window), or write into a field by its number (computer_read)"
+)
+
 
 class Worker:
     """The calls of one KOLONİ, on a system's `Backend`."""
@@ -42,7 +48,7 @@ class Worker:
         if was is not None and self._differs(now, was):
             changed = [key for key in now if now[key] != was[key] and key != "front"]
             raise base.ComputerError(
-                "not done: it is not what it was a moment ago. Look at the window again first",
+                f"not done: it is not what it was a moment ago. {AGAIN if was['front'] else FRONT}",
                 "; ".join(f"{key}: {was[key]!r}, now {now[key]!r}" for key in changed),
             )
         return one
@@ -77,7 +83,10 @@ class Worker:
 
     @staticmethod
     def _elsewhere(site: str, was: dict) -> bool:
-        """Whether a browser shows another site than the one the step was let through on."""
+        """Whether a browser shows another site than the one the step was let through on. One that
+        cannot be read is another only where the site is why nobody was asked (`free`)."""
+        if was.get("free") and was["site"]:
+            return site != was["site"]
         return bool(site and was.get("site") and site != was["site"])
 
     def _no_button(self, kind: str, name: str) -> None:
@@ -91,21 +100,31 @@ class Worker:
     def _differs(self, now: dict, was: dict) -> bool:
         """Whether what is reached now is not what was let through. What has the keyboard in a
         window behind may be known only once it is in front (Explorer names its list there, and its
-        chosen file in front): a button is refused then, by name, to what would press it, a password
-        field to a text, and a line that runs to both."""
+        chosen file in front): that alone is no difference, but for what `_unasked` says."""
         if self.op not in ("press", "type", "keys"):  # (of the window, whatever is chosen in it)
             return any(now[key] != was[key] for key in ("window", "path"))
         if self._elsewhere(now["site"], was):
             return True
-        now = {**now, "front": was["front"], "site": was["site"]}
+        known = {key: was[key] for key in ("front", "site")}
         named = was["front"] and (was["kind"] or was["name"])
         if not named and self.at["element"] is self.at["x"] is None:
-            if (now["kind"], now["name"]) != (was["kind"], was["name"]):
-                self._no_button(now["kind"], now["name"])
-            now = {**now, "kind": was["kind"], "name": was["name"]}
-            if self.op == "keys":
-                now["password"] = was["password"]
-        return now != was
+            if self._unasked(now, was):
+                return True
+            known |= {key: was[key] for key in ("kind", "name", "password", "outside")}
+        return {**now, **known} != {key: was[key] for key in now}
+
+    def _unasked(self, now: dict, was: dict) -> bool:
+        """Whether the step does what nobody was asked about, on what has the keyboard now: anything
+        but moving about in a password field; and where each step is asked (not `free`), one that
+        weighs only now, or the press of a button."""
+        weighed = base.weighs(self.op, self.args, _target(now))
+        if now["password"] and not was["password"] and (self.op == "type" or weighed):
+            return True
+        if was.get("free"):
+            return bool(was["site"]) and now["outside"] and not was["outside"]
+        if (now["kind"], now["name"]) != (was["kind"], was["name"]):
+            self._no_button(now["kind"], now["name"])
+        return weighed is not None and base.weighs(self.op, self.args, _target(was)) is None
 
     def does(self, op: str, args: dict) -> dict:
         """One call; what it gives back."""
@@ -164,10 +183,15 @@ class Worker:
             }
 
 
+def _target(same: dict) -> base.Target:
+    """What `_same` kept, for `base.weighs`."""
+    return base.Target(**{key: same[key] for key in ("shell", "kind", "name", "password")})
+
+
 def _same(one: base.Target) -> dict:
     """What of a target must still be so when it is acted on (a title changes by itself)."""
     kept = asdict(one)
-    keys = ("window", "path", "shell", "kind", "name", "password", "front")
+    keys = ("window", "path", "shell", "kind", "name", "password", "front", "outside")
     return {key: kept[key] for key in keys} | {"site": base.site(one)}
 
 

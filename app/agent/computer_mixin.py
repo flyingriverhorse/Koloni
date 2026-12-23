@@ -72,6 +72,11 @@ PROGRAM = "it would use a program no agent of this chat opened, the user's own -
 WHOLE_SCREEN = "it would look at the whole screen, with everything the user has open on it"
 WORK = "it would go on working in {names} for the rest of this answer, not asked at each step"
 OPENED = "an agent of this chat opened that program"
+FILES = "it is the system's file manager: what is deleted or overwritten in it are the user's files"
+TERMINAL = "it is a program made as a browser, with no web address: it may hold a terminal"
+BEHIND = (
+    "its window is behind the user's: what has the keyboard in it may be another thing than named"
+)
 EACH = "each step in it that may not be taken back is asked about: {said}"
 ACT = "in the program {names} it would {said}"
 # ...and what the row of the step says where it may.
@@ -262,6 +267,11 @@ def _leaves(step: dict) -> bool:
     return "meta" in mods or (key == "tab" and "alt" in mods) or (key == "esc" and bool(mods))
 
 
+def _orders(one: base.Target) -> bool:
+    """Whether a window's words (a program's, never KOLONİ's) read like orders to a model."""
+    return bool(injection.scan(f"{one.title}\n{one.name}", "command"))
+
+
 def _pastes(op: str, step: dict, kind: str = "") -> bool:
     """Whether a step puts the clipboard into a terminal, or opens a menu of it that can."""
     if op == "press":
@@ -391,7 +401,7 @@ class ComputerMixin:
             seen, expect = _target(got), got["expect"]
         line = await self._let(ctx, ws, call_id, (op, step), seen)
         if expect is not None:
-            step["expect"] = expect
+            step["expect"] = self._held_to(ctx, op, step, seen, expect)
         try:
             await self._shown_at_work(ctx, seen.program)
             said = await self._asked_helper(op, **step)
@@ -648,12 +658,12 @@ class ComputerMixin:
         weighed = base.weighs(op, step, one)
         allowed = self._desk.allowed.setdefault(ctx.run_id, set())
         known = one.path in allowed or self._opened_here(ctx, one)
-        if known and weighed is None:
+        orders = _orders(one)  # (then this step is asked about, whatever was said of the program)
+        if known and weighed is None and not orders:
             return line
         facts: list[Shown] = []
-        if (place := base.place(op, step, one)) and await self._program_free(
-            ctx, call_id, does, one, place, facts
-        ):
+        place = "" if orders else base.place(op, step, one)
+        if place and await self._program_free(ctx, call_id, does, one, place, facts):
             allowed.add(one.path)
             return line
         if not known:
@@ -664,9 +674,21 @@ class ComputerMixin:
             )
         if weighed is not None:
             facts.append(context_fact("button", ACT, weighed, [one.program]))
+        if op == "keys" and not one.front:
+            facts.append(("button", BEHIND))
         await self._screen_judged(ctx, call_id, does, one, facts)
         allowed.add(one.path)
         return line
+
+    def _held_to(
+        self: "AgentRunner", ctx: Ctx, op: str, step: dict, one: base.Target, expect: dict
+    ) -> dict:
+        """What must still be so when the step is done. `free`: let through for where it is done,
+        not for what it does - a browser's then for its site, but where no judge is asked."""
+        if self._built_here(ctx, one) or self._not_judged(ctx):
+            return {**expect, "free": True, "site": ""}
+        said = self._desk.free.get(ctx.run_id, {})
+        return {**expect, "free": said.get(base.place(op, step, one), False)}
 
     async def _program_free(
         self: "AgentRunner",
@@ -693,6 +715,8 @@ class ComputerMixin:
             if self._opened_here(ctx, one)
             else context_fact("program", PROGRAM, names=[one.program])
         )
+        if one.program.casefold() in base.FILES:
+            facts.append(("work", FILES))
         shown = self._screen_shown(ctx, does, one, facts)
         try:
             record, why = await self._file_asked(ctx, shown, facts, "plain", (does[1], None))
@@ -749,8 +773,9 @@ class ComputerMixin:
             elif key not in ("window", "element", "x", "y") and value:
                 # ("action" in what is shown is a file read's: `_judged`)
                 shown["does" if key == "action" else key] = value
-        # (the window's words: a program's, never KOLONİ's)
-        if injection.scan(f"{one.title}\n{one.name}", "command"):
+        if one.browser and not base.site(one).startswith("http"):
+            facts.append(("terminal", TERMINAL))
+        if _orders(one):
             facts.append(("orders", TOOL_ORDERS))
         shown["by"] = _by(ctx)
         return shown

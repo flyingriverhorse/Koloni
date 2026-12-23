@@ -240,7 +240,8 @@ PAUSE_MOST = 300.0  # s waited for it
 TERMINALS = frozenset(
     (
         *("cmd", "powershell", "pwsh", "powershell_ise", "windowsterminal", "openconsole"),
-        *("conhost", "wsl", "bash", "mintty", "wezterm-gui", "alacritty"),
+        *("conhost", "wsl", "bash", "mintty", "wezterm", "wezterm-gui", "alacritty", "putty"),
+        *("kitty", "tabby", "conemu", "conemu64", "cmder", "hyper"),
     )
 )
 BROWSERS = frozenset(
@@ -748,6 +749,21 @@ class Reader:
                 item = walker.GetParentElement(item)
         return True
 
+    def outside(self, item: Any) -> bool:
+        """Whether an element of a browser's is in none of its pages, and is no field (the address
+        bar). shortcut: by the elements above it, from their documentation, not measured; one that
+        cannot be told counts as the page's."""
+        with contextlib.suppress(Exception):
+            walker = self.one.ControlViewWalker
+            if not item or item.CurrentControlType == 50004:
+                return False
+            for _ in range(200):
+                if item.CurrentControlType == 50030:  # (a document)
+                    return False
+                if not (item := walker.GetParentElement(item)):
+                    return True
+        return False
+
     def address(self, window: int) -> str:
         """The address of the page a browser's window shows, "" where it could not be read.
         shortcut: a browser gives its page's address as the value of the document, else of its first
@@ -942,6 +958,7 @@ class Windows:
         # (a line in Explorer's address bar runs, as one in a Run box does)
         if one.program.casefold() == "explorer.exe" and one.kind in ("text field", "combo box"):
             one.shell = one.shell or self.reader.runs_a_line(item)
+        one.outside = one.browser and self.reader.outside(item)
         return one
 
     def _item(self, window: int, element: int) -> Any:
@@ -1241,14 +1258,16 @@ class Windows:
         self.hands.move(*at)
         self._nap(0.06)
         down, up = (self.hands.mouse(one) for one in BUTTONS["left"])
-        with self.hands.held([self.hands.moved(*at), down], [up]):
+        # (stopped on its way, Esc first: what is dragged is not dropped where the mouse is)
+        esc = [self.hands.key(VK["esc"], False), self.hands.key(VK["esc"], True)]
+        with self.hands.held([self.hands.moved(*at), down], [*esc, up]):
             for step in range(1, 21):
                 self._nap(0.012)
                 x, y = (a + (b - a) * step // 20 for a, b in zip(at, end, strict=True))
                 self.hands.move(x, y)
             self._nap(0.06)
-            # (only now: stopped before, it is let go where it is and not dropped at the end)
-            self.hands.down.insert(0, self.hands.moved(*end))
+            if self.hands.down:
+                self.hands.down = [self.hands.moved(*end), up]
         self._nap(0.12)
 
     def type(self, window: int, element: int | None, text: str) -> str:

@@ -61,6 +61,7 @@ class Target:
     front: bool = True
     # A browser, or a program made as one: what is let through in it is let through by `site`.
     browser: bool = True
+    outside: bool = False  # in a browser's own bars and prompts, as far as is known; not in a page
 
 
 # The kinds of element, in every system's list.
@@ -237,10 +238,16 @@ def presses(op: str, args: dict) -> bool:
     return op == "type" and any(one in args["text"] for one in " \n\r")
 
 
-def _closes(op: str, args: dict) -> bool:
-    """Whether a step closes a window or a tab, by its keys too (alt+f4, ctrl+w, ctrl+q)."""
+FILES = ("explorer.exe", "finder")  # the systems' file managers
+
+
+def _for_good(op: str, args: dict) -> bool:
+    """Whether a step closes a window or a tab, by its keys too (alt+f4, ctrl+w, ctrl+q), or deletes
+    past the bin."""
     if op == "keys":
         mods, key = combo(args["keys"])
+        if key == "delete":
+            return "shift" in mods
         return key in ("f4", "w", "q") and bool({*mods} - {"shift"})
     return op == "window" and args.get("action") == "close"
 
@@ -257,10 +264,13 @@ def site(one: Target) -> str:
 
 def place(op: str, args: dict, one: Target) -> str:
     """What the judge's yes to work without a question at each step holds for: the program, in a
-    browser the site. "" where each step is asked, whatever it said: a page whose address could not
-    be read, a terminal, a password, closing a window."""
+    browser the site's pages and the address bar. "" where each step is asked, whatever it said:
+    a page whose address could not be read, a browser's own prompts, a terminal, a password, closing
+    a window."""
     password = one.password and op in ("type", "keys")
-    if _closes(op, args) or password or one.shell or (one.browser and not site(one)):
+    if _for_good(op, args) or password or one.shell:
+        return ""
+    if one.browser and (one.outside or not site(one)):
         return ""
     return f"{one.path} {site(one)}".rstrip()
 

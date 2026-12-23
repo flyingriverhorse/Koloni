@@ -711,6 +711,10 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   it is not asked about either; the judge is told to call a program that holds a terminal one where each step is asked.
 - In a program the judge let the agent work in, a button that deletes, a file saved over another one in its dialog, or
   "Don't save" is not asked about: the judge answered for the program, from its name, its title and what you asked.
+- What has the keyboard in a window behind yours may be read only roughly (Explorer names its list, not the chosen
+  file). The judge is told so where it is asked about keys there. Keys that would act on something nobody was asked
+  about are refused, and the agent is told to bring the window to the front.
+- In a browser an extension's pop-up counts as the page under it.
 - An agent's Ctrl+C puts its own text in your clipboard, in place of what you had copied.
 - What a terminal's line holds is known from what agents wrote there. What you typed on the same line is not in it.
 - In a file dialog a path is held to the file tools' limits only where it is written whole. A name with no folder, or a

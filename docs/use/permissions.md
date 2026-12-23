@@ -1360,9 +1360,9 @@ judge is asked once an answer: whether the work there can send something out, pa
 something of yours for good - and, where no agent of this chat opened it, whether your words call for it. After its yes
 the agent works there unasked for the rest of the answer; the step's row says so ("let the agent work in mspaint.exe
 for this answer"). Its "it may" refuses nothing: each press of a button or of a point with no name, and each key that
-does more than move about, is then asked about, with the button's name. In a browser a yes holds for the site shown.
-Typing into a password field and closing a window are asked about each time. A line written into a terminal is held to what a command is, and one KOLONİ
-did not see whole goes to the judge at Enter.
+does more than move about, is then asked about, with the button's name. In a browser a yes holds for the pages of
+the site shown. Typing into a password field, closing a window and Shift+Delete are asked about each time. A line
+written into a terminal is held to what a command is, and one KOLONİ did not see whole goes to the judge at Enter.
 KOLONİ's own page, password managers and Windows' own prompts are refused in code at every level, Full access included.
 
 ### A read outside the project
