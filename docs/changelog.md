@@ -16,6 +16,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **CLIs**: a command GitHub Copilot moves to the background after printing more than 1 MiB says that only the first part of its output is kept, to you and to an agent that reads it again. Before, the cut output read as whole.
 - **Agents**: in KOLONİ's record of an answer, a file an agent changed and somebody also saved meanwhile is counted once, with the agent's own changes, no longer on a second line too.
 - **Agents**: a file's **Last on this file**, and the agent named beside it in Source Control, no longer name the Orchestrator for a change that another agent's CLI saw in the project at the same time: whose it was is not known. The last change known to be somebody's is shown instead.
+- **CLIs**: GitHub Copilot run as **One session** is told that it can ask you something and wait for your answer. Seen live: told "ask me first and wait", it said in 5 of 6 chats that it could not wait in this session, and chose by itself.
 
 ## [0.2.1] - 2026-12-23
 
