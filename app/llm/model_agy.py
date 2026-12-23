@@ -456,12 +456,14 @@ class AgyClient(CodexNativeClient):
         session: dict | None = None,
         level: str | None = None,
         keep: bool = False,
+        unbridged: Callable[[], list[dict]] | None = None,
     ) -> SessionResult:
         """Run agy in the project; natively its hook tells KOLONİ of each tool before it runs,
         reading ones included, and its own mode at `level` decides (`agy_own`). Started reading only
-        (`reads`), no hook: its reading tools (web too) run unasked."""
-        # Nor `skills` as its own: its instructions name them, for use_skill over KOLONİ's bridge.
-        # `skills_told`, their texts, goes only where that bridge never comes (`ready`).
+        (`reads`), no hook: its reading tools (web too) run unasked. `unbridged`: the messages for
+        one whose bridge never comes, in place of `messages` (`_skills_unbridged`)."""
+        # Nor `skills` as its own (nor `skills_told`): its instructions name them, for use_skill
+        # over KOLONİ's bridge.
         # In a working copy, git there looks no higher than the copies' folder and runs no hook of
         # the repository (`git_env`); the secret variables the user passes (`pass_env`) go in too.
         env = {**self._inherited(pass_env), **(planted or {})}
@@ -675,8 +677,7 @@ class AgyClient(CodexNativeClient):
                     await on_item(
                         "completed", {"type": "bridge_not_started", "why": BRIDGE_NOT_STARTED}
                     )
-                    whole = [{"role": "system", "content": skills_told}] if skills_told else []
-                    return self._input([*messages, *whole], root, frozenset())
+                    return self._input(unbridged() if unbridged else messages, root, frozenset())
                 await asyncio.sleep(0.05)
             if own is not None and agy_own.NOT_THERE.search(await asyncio.to_thread(_log_of, home)):
                 raise OwnStop(agy_own.NOT_HERE)  # (said before its task: `_in_mode`)

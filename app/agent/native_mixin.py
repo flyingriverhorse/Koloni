@@ -497,16 +497,18 @@ class NativeMixin:
                 pass_env=pass_env,
                 planted=self._planted(ctx.run_id),
                 skills={skill.name: skill.folder for skill in self._skills(ctx)},
-                # (agy's: for a run whose bridge never comes, with no use_skill)
-                skills_told=self._skills_told(told, False)
-                if claude or getattr(model, "command", "") == "agy"
-                else "",
+                skills_told=self._skills_told(told, False) if claude else "",
                 on_live=partial(self._native_work_door, ctx, transcript),
                 on_end=lambda end: setattr(watch, "end", end),
                 # Its findings come back in their schema, not to be read out of its words.
                 **({"report_schema": REPORT_SCHEMA} if _hands_back(ctx) and findings else {}),  # pyrefly: ignore[bad-argument-type]  # (its own keyword)
                 **({"effort": effort} if effort else {}),  # pyrefly: ignore[bad-argument-type]  # (its own keyword)
                 **({"inside": inside} if inside else {}),  # pyrefly: ignore[bad-argument-type]  # (its own keyword)
+                **(  # pyrefly: ignore[bad-argument-type]  # (its own keyword)
+                    {"unbridged": partial(self._skills_unbridged, ctx, history)}
+                    if getattr(model, "command", "") == "agy"
+                    else {}
+                ),
                 session=kept if kept and self._whole(kept) else None,
                 keep=keeps,
                 level=level,

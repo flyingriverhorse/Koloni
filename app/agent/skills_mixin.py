@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.agent.ctx import Ctx
 from app.agent.outside_mixin import _by
+from app.agent.summary import _trim_to_budget
 from app.db.judge_models import JudgedRead
 from app.db.models import (
     Agent,
@@ -38,6 +39,7 @@ from app.shell.command_facts import (
 )
 from app.shell.web_reach import web_off_reason
 from app.teams.roles import find_role, named_role, title_of, tools_off, typed_said
+from app.teams.team import reads_only
 from app.toolbox.tools import ToolError, skill_schemas
 from app.workspace import MAX_READ_BYTES
 
@@ -185,7 +187,9 @@ class SkillsMixin:
         """use_skill, and run_skill_script where the agent's role may run commands, for an agent
         with skills. A CLI run natively is offered them over KOLONİ's bridge as a session is, but
         Claude Code, which takes its skills as its own (`run_native`), and one that is handed none
-        of KOLONİ's tools; one started only to read (agy) is not offered the scripts.
+        of KOLONİ's tools. The scripts are not offered to one started only to read (agy), nor to one
+        started read-only (`reads_only`: Codex, whose commands write nothing then): KOLONİ would
+        run them outside its sandbox.
         shortcut: Codex and Copilot were seen to miss a skill's files without them (23 Dec 2026);
         agy run natively is not measured with them."""
         model = ctx.model
@@ -194,7 +198,11 @@ class SkillsMixin:
         ):
             return []
         # (its role's tools: a native CLI's run_command is not among those offered)
-        runs = "run_command" in ctx.tools and not getattr(model, "reads", False)
+        runs = (
+            "run_command" in ctx.tools
+            and not getattr(model, "reads", False)
+            and not reads_only(model, ctx.tools)
+        )
         return skill_schemas(self._skills(ctx), runs)
 
     def _skills_told(self: "AgentRunner", ctx: Ctx, can_ask: bool) -> str:
@@ -223,9 +231,8 @@ class SkillsMixin:
         """Mark on the agent's record the skills its instructions hold whole.
         These are the ones `_skills_told` gives in full to an agent that cannot call use_skill
         (not one cut short), so that they are not said to be given and never read.
-        shortcut: native Claude Code's, given in its instructions where no plugin holds them, and
-        native agy's where its bridge never came (`run_native`), are not marked; mark them there if
-        their rows mislead."""
+        shortcut: native Claude Code's, given in its instructions where no plugin holds them
+        (`run_native`), are not marked; mark them there if their rows mislead."""
         named = [
             skill.name
             for skill, body in _in_full(self._skills(ctx))
@@ -235,6 +242,15 @@ class SkillsMixin:
             held = session.get_one(Agent, ctx.agent_id).skills
         if named and held is not None and held.get("in_brief") != named:
             self._set_agent(ctx.cid, ctx.agent_id, skills={**held, "in_brief": named})
+
+    def _skills_unbridged(self: "AgentRunner", ctx: Ctx, history: list[dict]) -> list[dict]:
+        """The history of an agy whose bridge never came, so with no use_skill after all: its
+        skills whole in its instructions, trimmed to the budget again and marked on its record."""
+        if whole := self._skills_told(ctx, False):
+            history[0]["content"] += whole
+            _trim_to_budget(history, self.settings.context_char_budget)
+            self._given_in_brief(ctx)
+        return history
 
     def _skill_of(self: "AgentRunner", ctx: Ctx, name: object) -> Skill:
         """The agent's skill called `name`; ToolError where it is not one of its skills."""
