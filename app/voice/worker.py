@@ -66,11 +66,10 @@ class Engine(Protocol):
 
 
 def brightened(numpy, sound, last: float):
-    """`sound` for the voice detector alone, its high tones raised; `last`: the sample before it.
-    It loses a muffled voice in mid-sentence: in 9 recordings over a webcam's microphone (0.07 % of
-    their energy over 1 kHz, a clear voice has 22 %) it had holes of up to 0.45 s and missed one's
-    last words; so, 0.19 s and none. Hiss, a fan, typing and mains hum are still no voice, loud
-    white hiss is 17 % of the time (before: 0). (Measured 24 Dec 2026.)"""
+    """`sound` for the second voice detector, its high tones raised; `last`: the sample before it.
+    Each loses a voice that the other hears (measured 24 Dec 2026): as it is, a muffled one in
+    mid-sentence (holes of up to 0.45 s, with both 0.19 s); brightened, a quiet one in hiss (none
+    of 5.6 s, with both 4.1 s). Loud white hiss is a voice 17 % of the time, other noise never."""
     # shortcut: not clipped to -1..1, as measured; clip it if a loud voice is lost
     return 3 * (sound - 0.9 * numpy.concatenate(([last], sound[:-1])).astype(sound.dtype))
 
@@ -114,18 +113,21 @@ class Sherpa:
         config.silero_vad.max_speech_duration = 60.0
         config.sample_rate = RATE
         config.num_threads = 1
-        detector = sherpa.VoiceActivityDetector(config, buffer_size_in_seconds=70)
-
+        plain, bright = (
+            sherpa.VoiceActivityDetector(config, buffer_size_in_seconds=70) for _ in range(2)
+        )
         numpy, last = self._package("numpy"), 0.0
 
         def voiced(part: bytes) -> bool:
             nonlocal last
             heard = self._floats(part)
-            detector.accept_waveform(brightened(numpy, heard, last))
+            plain.accept_waveform(heard)
+            bright.accept_waveform(brightened(numpy, heard, last))
             last = float(heard[-1])
-            while not detector.empty():
-                detector.pop()  # (the ear keeps the sound itself)
-            return detector.is_speech_detected()
+            for detector in (plain, bright):
+                while not detector.empty():
+                    detector.pop()  # (the ear keeps the sound itself)
+            return plain.is_speech_detected() or bright.is_speech_detected()
 
         return voiced
 

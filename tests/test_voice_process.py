@@ -240,26 +240,52 @@ def test_the_listening_model_is_removed_while_a_page_listens(run):
     run(steps)
 
 
-def test_the_voice_detector_alone_is_given_the_brightened_sound(monkeypatch, tmp_path):
+class Detector:
+    """A stand-in: what it was given, and whether it says a voice is there."""
+
+    def __init__(self) -> None:
+        self.given, self.kept, self.says = [], 0, False
+
+    def accept_waveform(self, sound) -> None:
+        self.given.append(sound)
+        self.kept += 1
+
+    def empty(self) -> bool:
+        return not self.kept
+
+    def pop(self) -> None:
+        self.kept -= 1
+
+    def is_speech_detected(self) -> bool:
+        return self.says
+
+
+def test_two_voice_detectors_hear_the_sound_as_it_is_and_brightened(monkeypatch, tmp_path):
     numpy = pytest.importorskip("numpy")
-    given = []
-    detector = SimpleNamespace(
-        accept_waveform=given.append, empty=lambda: True, is_speech_detected=lambda: True
-    )
+    made = []
     sherpa = SimpleNamespace(
         VadModelConfig=lambda: SimpleNamespace(silero_vad=SimpleNamespace()),
-        VoiceActivityDetector=lambda *_a, **_k: detector,
+        VoiceActivityDetector=lambda *_a, **_k: made.append(Detector()) or made[-1],
     )
     packages = {"numpy": numpy, "sherpa_onnx": sherpa}
     monkeypatch.setattr(worker.Sherpa, "_package", staticmethod(packages.get))
     x = [((i * 7919) % 2000 - 1000) for i in range(PART * 8)]
     sound, asked = array("h", x).tobytes(), []
-    ear = Ear(worker.Sherpa(tmp_path).listen(), asked.append, Read())
+    voiced = worker.Sherpa(tmp_path).listen()
+    plain, bright = made
+    # Either alone is enough, and both get every part.
+    for plain.says, bright.says in ((False, False), (True, False), (False, True), (True, True)):
+        assert voiced(bytes(PART * 2)) is (plain.says or bright.says)
+    assert len(plain.given) == len(bright.given) == 4 and plain.empty() and bright.empty()
+    plain.given.clear()
+    bright.given.clear()
+    ear = Ear(voiced, asked.append, Read())
     for at in range(0, len(sound), PART * 2):
         ear.feed(sound[at : at + PART * 2], False)
     # (a part goes on from the last sample of the one before it)
     whole = [3 * (now - 0.9 * before) / 32768 for before, now in zip([0, *x], x, strict=False)]
-    assert numpy.concatenate(given) == pytest.approx(whole, abs=1e-6)
+    assert numpy.concatenate(bright.given) == pytest.approx(whole, abs=1e-6)
+    assert numpy.concatenate(plain.given) == pytest.approx([one / 32768 for one in x], abs=1e-6)
     ear.end(0)
     assert asked[0].sound == sound  # (kept and written down as it came)
 
