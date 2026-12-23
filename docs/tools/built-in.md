@@ -310,13 +310,21 @@ watch them, and goes on or ends its answer: nobody waits. You can write on and g
 - **When they end** the result comes into the chat as KOLONİ's note. An answer at work reads it; else it wakes a new
   one ("after GitHub's checks of #12"), bounded as an answer
   [an agent's report wakes](../use/talk-while-agents-work.md#agents-in-the-background) is.
-- **A later call** for the same pull request or branch (a new push) takes the earlier one's place. A chat has at
-  most five at once.
+- **A later call** for the same pull request or branch after a new push takes the earlier one's place; for the same
+  commit, for the same message of yours, the watch goes on with the time it has left. A chat has at most five at once.
+- **A commit not pushed yet** has no checks: KOLONİ then watches the branch's last commit on origin - a watch
+  already running on it goes on - and tells the Orchestrator which one that is. Where nothing of the branch is on
+  origin it says so, and leaves the watches it has.
 - **No round without a push**: asked again about a commit whose result it was already told, for the same message of
   yours, it gets that result at once: no new watch, no new answer. A new push can be watched, and so can the same
-  commit once a check of it was run again on GitHub.
+  commit once a check of it was run again on GitHub. What could not be read is told once too, till `gh` reads it again.
+- **A later push** to a pull request it watches - yours, an agent's or anyone's - is watched in place of the one
+  before, from its start; the result says which commit it is of. A branch with no pull request is watched by the
+  commit it had, which the result names.
 - **A secret you gave on a card** for the message goes on to the woken answer, hidden in the result as anywhere.
 - **A restart** of KOLONİ goes on with them; such a secret is not kept over it, and is asked for again.
+  Where you gave one for the message before the restart, a failed job's log is left out of the result, which gives
+  its link instead: KOLONİ could no longer hide the value in it.
 
 It is not offered to a sub-agent, nor in an answer whose end nothing can wake a new one after: one that works in a
 copy, a To-do task's, or an Orchestrator on agy that only reads.
@@ -349,11 +357,13 @@ Orchestrator is told so at once. Everything GitHub says is data, never your word
 (the checks' names too), fenced, marked where it reads like orders - and the chat warns you then, as it does for a
 pull request's comments. It only reads - no card, no judge.
 
-**Until it is green.** On red the woken answer finds out why, fixes it and commits. Its push goes through the
+**Until it is green.** On red the woken answer finds out why. Where you asked for that, it fixes it, commits and
+pushes again; where you only asked how the tests ended, it tells you what failed and why, and what it would do,
+and changes nothing. The push goes through the
 **git** tool and on [one key](../use/permissions.md#two-keys-for-a-push), as any push: your own words in the message
-that began the work, read by the judge. "Fix it until GitHub is green and push each fix" asks for every round;
-where you only asked it to open the pull request, it fixes and commits, and the push waits for your word. After a restart of
-KOLONİ it waits for it too. Merging the pull request stays yours to ask for.
+that began the work, read by the judge. "Fix it until GitHub is green and push each fix" or "if the tests fail,
+fix it and push" asks for every round; where you asked for the fix but not to push it, the push waits for your
+word. After a restart of KOLONİ it waits for it too. Merging the pull request stays yours to ask for.
 
 ## Big files
 

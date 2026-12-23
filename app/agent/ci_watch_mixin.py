@@ -20,6 +20,7 @@ from sqlalchemy import select
 from app import git
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
+from app.agent.story_branch_mixin import _secret_given
 from app.checked import ci_checks
 from app.db.models import Message, Project, now
 from app.db.turn_models import CiWatch
@@ -45,6 +46,10 @@ TOLD_ALREADY = (
     "Not watched again: this is what you were told of the same commit, and nothing of it has "
     "changed on GitHub since. A new push, or its checks run again there, can be watched."
 )
+STILL_UNREAD = (
+    "Not watched again: GitHub's checks of it still cannot be read. What you were told of it, for "
+    "the user to look at:"
+)
 OVER_TRIES = 20  # (ten minutes: a database that is busy that long is not coming back)
 OWN_FAULT = "KOLONİ could not go on watching (an error of its own)."
 
@@ -55,6 +60,7 @@ class CiWatchMixin:
     def _ci_watch_init(self: "AgentRunner") -> None:
         """`_lead_tools_init`'s part."""
         self._ci_watches: dict[str, asyncio.Task] = {}  # (a row's id -> the task that reads it)
+        self._ci_since = now()  # (KOLONİ's start: a secret given before it is known no more)
 
     def _watch_ci_offered(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether watch_ci is this agent's: the Orchestrator's git tool is (`_lead_offered`), in a
@@ -72,25 +78,25 @@ class CiWatchMixin:
     async def _watch_ci(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The watch_ci tool: what is asked for looked up on GitHub (`ci_checks.target`: of the
         model only an int, or a branch's name `name_why` passes, reaches gh) and watched from now
-        on, in place of an earlier watch of the same. Where its chain was told how the same commit's
+        on, in place of an earlier watch of the same - but one of the same commit goes on, where
+        this answer's chain asked for it or the branch's commit here is not pushed (the answer
+        says so then: `ci_checks.UNPUSHED`). Where its chain was told how the same commit's
         checks ended and nothing of them changed since, that is the answer (`_told_already`): a
         watch and the answer it wakes never go round with no push. Refused, with why, where it is
         not offered or gh, GitHub, the pull request or the branch is not there."""
         if not self._watch_ci_offered(ctx):
             raise ToolError(CI_NOT_HERE)
-        number, branch = args.get("pull_request"), args.get("branch")
-        if number is not None and (type(number) is not int or not 0 < number < 10**9):
-            raise ToolError("pull_request: the pull request's number, as 12")
-        if branch is not None and (not isinstance(branch, str) or not branch):
-            raise ToolError("branch: a branch's name")
-        if number is not None and branch is not None:
-            raise ToolError("give pull_request or branch, not both")
+        number, branch = _named(args)
         try:
             target = await ci_checks.target(Path(ctx.root or "."), number, branch)
-            if (known := self._told_already(ctx, target)) is not None and (
-                known[0] == await ci_checks.mark_now(Path(ctx.root or "."), target)
-            ):
-                return f"{TOLD_ALREADY}\n{known[1]}"
+            if known := self._told_already(ctx, target):
+                try:
+                    if known[0] == await ci_checks.mark_now(Path(ctx.root or "."), target):
+                        return f"{TOLD_ALREADY}{target.ahead}\n{known[1]}"
+                except git.Refused:
+                    if known[0] != ci_checks.UNREAD:
+                        raise
+                    return f"{STILL_UNREAD}{target.ahead}\n{known[1]}"
         except git.Refused as refused:
             raise ToolError(str(refused)) from None
         with self._factory() as session:
@@ -103,6 +109,9 @@ class CiWatchMixin:
                 )
             ).all()
             same = [one.id for one in watched if _same(one, target)]
+            chain = chain_of(session, ctx.run_id)
+            if any(_goes_on(one, target, chain) for one in watched):
+                return _watching(target)
             others = [one.what for one in watched if one.id not in same]
             if len(others) >= MOST_WATCHES:
                 raise ToolError(TOO_MANY.format(n=len(others), what=", ".join(others)))
@@ -118,18 +127,18 @@ class CiWatchMixin:
             )
             session.add(watch)
             session.commit()
-            watch_id, what, payload = watch.id, watch.what, ci_watch_out(watch)
+            watch_id, payload = watch.id, ci_watch_out(watch)
             self._keep_start(session, ctx.run_id)  # (a push of the answer it wakes rests on it)
         self.end_watches(CiWatch.id.in_(same), status="replaced")
         self.bus.emit(ctx.cid, ctx.run_id, "ci_watch.updated", payload)
         self._watch_on(watch_id)
-        return WATCHING.format(what=what, commit=target.commit[:12])
+        return _watching(target)
 
     def _told_already(
         self: "AgentRunner", ctx: Ctx, target: ci_checks.Target
     ) -> tuple[str, str] | None:
         """The newest result of the same commit's checks left in this answer's chain: what it was
-        of (`ci_checks.marked`) and what it said. None: none, or nothing had been read."""
+        of (`ci_checks.marked`, or UNREAD) and what it said. None: none."""
         with self._factory() as session:
             note = session.scalar(
                 select(Message)
@@ -182,40 +191,62 @@ class CiWatchMixin:
     async def _watching(self: "AgentRunner", watch_id: str) -> None:
         """`_watch_on`'s task: the watch to its end, and what comes of it. Cancelled (Stop, KOLONİ
         closing) it leaves no note."""
-        with self._factory() as session:
-            watch = session.get(CiWatch, watch_id)
-            if watch is None:  # (its chat deleted meanwhile)
-                return
-            root = Path(session.get_one(Project, watch.project_id).root_path)
-            target = ci_checks.Target(watch.repo, watch.pull_request, watch.branch, watch.commit)
-            spent = (now() - watch.created_at).total_seconds()
+        of: list[tuple[Path, ci_checks.Target, float, list[str], bool]] = []
+        if not await _till_done(lambda: of.extend(self._asked_of(watch_id))):
+            await _till_done(lambda: self.end_watches(CiWatch.id == watch_id, status="not read"))
+        if not of:
+            return
+        root, target, spent, chain, forgotten = of[0]
         try:
-            found = await ci_checks.watched(
-                root, target, spent, lambda done, total: self._watch_seen(watch_id, done, total)
+            seen, secrets = (
+                partial(self._watch_seen, watch_id),
+                partial(self._chain_spellings, chain),
             )
+            found = await ci_checks.watched(root, target, spent, seen, secrets, forgotten)
         except Exception:
             log.warning("ci watch %s failed", watch_id, exc_info=True)
             text = f"{ci_checks.FAILED} - {target.shown}. {OWN_FAULT}"
-            found = ci_checks.Found(ci_checks.FAILED, text, "")
+            # (of what GitHub says now: told once, as any result, till a check of it changes)
+            mark = ci_checks.UNREAD
+            with contextlib.suppress(Exception):
+                mark = await ci_checks.mark_now(root, target)
+            found = ci_checks.Found(ci_checks.FAILED, text, "", target, mark)
         await self._watch_over(watch_id, found)
 
-    def _watch_seen(self: "AgentRunner", watch_id: str, done: int, total: int) -> None:
+    def _asked_of(
+        self: "AgentRunner", watch_id: str
+    ) -> list[tuple[Path, ci_checks.Target, float, list[str], bool]]:
+        """What a watch's row asks for: the project's folder, the target, how long ago it was asked,
+        the chain it was asked in and whether a secret given in that is known no more (KOLONİ was
+        restarted since: it is never written down); [] where it is gone (its chat deleted)."""
+        with self._factory() as session:
+            watch = session.get(CiWatch, watch_id)
+            if watch is None:
+                return []
+            root = Path(session.get_one(Project, watch.project_id).root_path)
+            target = ci_checks.Target(watch.repo, watch.pull_request, watch.branch, watch.commit)
+            spent = (now() - watch.created_at).total_seconds()
+            forgotten = _secret_given(session, watch.run_id, before=self._ci_since)
+            return [(root, target, spent, chain_of(session, watch.run_id), forgotten)]
+
+    def _watch_seen(self: "AgentRunner", watch_id: str, done: int, total: int, commit: str) -> None:
         """`_count_seen`; where it fails (a busy database), the next read says it."""
         try:
-            self._count_seen(watch_id, done, total)
+            self._count_seen(watch_id, done, total, commit)
         except Exception:
             log.warning("ci watch %s: a read not noted", watch_id, exc_info=True)
 
-    def _count_seen(self: "AgentRunner", watch_id: str, done: int, total: int) -> None:
-        """How many checks had ended at a read, on the row and the page's line. One no longer there
+    def _count_seen(self: "AgentRunner", watch_id: str, done: int, total: int, commit: str) -> None:
+        """How many checks had ended at a read, on the row and the page's line - and the commit they
+        are of, a later push's now, for a restart to go on with. One no longer there
         (its chat deleted) is watched no more."""
         with self._factory() as session:
             watch = session.get(CiWatch, watch_id)
             if watch is None or watch.status != "watching":
                 raise asyncio.CancelledError
-            if (watch.done, watch.total) == (done, total):
+            if (watch.done, watch.total, watch.commit) == (done, total, commit):
                 return
-            watch.done, watch.total = done, total
+            watch.done, watch.total, watch.commit = done, total, commit
             session.commit()
             payload = ci_watch_out(watch)
         self.bus.emit(payload["conversation_id"], payload["run_id"], "ci_watch.updated", payload)
@@ -257,10 +288,15 @@ class CiWatchMixin:
                 agent_id=watch.agent_id,
                 role="agent",
                 # (the secrets the user gave in its chain too: no turn of it may be at work now)
-                content=OutputMask(self._chain_spellings(session, watch.run_id)).hide(
+                content=OutputMask(self._chain_spellings(chain_of(session, watch.run_id))).hide(
                     ENDED + found.text
                 ),
-                blocks={"ci_watch": watch.what, "ci_of": _of(watch), "ci_mark": found.mark},
+                blocks={
+                    "ci_watch": watch.what,
+                    "ci_id": watch.id,
+                    "ci_of": _of(found.target),
+                    "ci_mark": found.mark,
+                },
             )
             session.add(note)
             session.commit()
@@ -282,15 +318,42 @@ async def _till_done(step: Callable[[], object]) -> bool:
     return False
 
 
-def _of(one: CiWatch | ci_checks.Target) -> str:
+def _of(target: ci_checks.Target) -> str:
     """What a watch is of, commit and all, in one word for its note."""
-    number = one.pull_request if isinstance(one, CiWatch) else one.number
-    return f"{one.repo}#{number or one.branch}@{one.commit}"
+    return f"{target.repo}#{target.number or target.branch}@{target.commit}"
+
+
+def _named(args: dict) -> tuple[int | None, str | None]:
+    """The pull request's number or the branch's name a call gives, or neither. ToolError for any
+    other value, and for both."""
+    number, branch = args.get("pull_request"), args.get("branch")
+    if number is not None and (type(number) is not int or not 0 < number < 10**9):
+        raise ToolError("pull_request: the pull request's number, as 12")
+    if branch is not None and (not isinstance(branch, str) or not branch):
+        raise ToolError("branch: a branch's name")
+    if number is not None and branch is not None:
+        raise ToolError("give pull_request or branch, not both")
+    return number, branch
+
+
+def _watching(target: ci_checks.Target) -> str:
+    """The tool's answer: what is watched, and that a newer commit here is not."""
+    what = f"#{target.number}" if target.number is not None else target.branch
+    return WATCHING.format(what=what, commit=target.commit[:12]) + target.ahead
+
+
+def _goes_on(watch: CiWatch, target: ci_checks.Target, chain: list[str]) -> bool:
+    """Whether `watch` goes on as it is, with the time it has left: it reads the same checks of the
+    same commit, and `chain` asked for it - or a commit not pushed is what brought the call."""
+    reads = (watch.pull_request, watch.commit) == (target.number, target.commit)
+    return _same(watch, target) and reads and bool(target.unpushed or watch.run_id in chain)
 
 
 def _same(watch: CiWatch, target: ci_checks.Target) -> bool:
-    """Whether a later call's `target` is what `watch` watches: the same pull request - or, where
-    one of them has none (it was opened between the two), the same branch."""
+    """Whether a later call's `target` is what `watch` watches: the same pull request of the same
+    repository - or, where one of them has none (it was opened between the two), the same branch."""
+    if watch.repo != target.repo:  # (the project's origin is another one since)
+        return False
     if watch.pull_request is not None and target.number is not None:
         return watch.pull_request == target.number
     return watch.branch == target.branch
