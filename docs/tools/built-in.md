@@ -268,8 +268,10 @@ uncommitted changes are in the way, or where the branch does not merge cleanly. 
 they are: a file whose every uncommitted change is the Orchestrator's own writes of this chat is its own to commit (the
 git tool) before it calls `take_in` again; a file holding both its own changes and others' is said so, with how to
 commit only its own changes - the git tool's `stage` with `own`, which stages only what it wrote in this chat and
-leaves yours uncommitted in the file (a patch by a command where that tool says it cannot) - or to ask you; any
-other is yours to commit first. The last commit counts as git checks it
+leaves yours uncommitted in the file (a patch by a command where that tool says it cannot) - or to ask you; one
+where KOLONİ cannot tell whether any of what is uncommitted is still its own is said
+to be so, with the diff to look at; any other - your own lines left once its changes there are committed, too - is
+yours to commit first. The last commit counts as git checks it
 out or as stored, so line ends alone (`core.autocrlf` on Windows) never make the Orchestrator's own file yours. Where the branch does not merge
 cleanly, the answer says to tell the agent to bring its branch up to date first
 ([A finished branch waits on its card](../use/workspace.md#a-finished-branch-waits-on-its-card)).

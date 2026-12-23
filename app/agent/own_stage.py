@@ -2,57 +2,37 @@
 G114): live, a cheap model asked to commit only its own lines of a file that held the user's
 unfinished block too wrote a patch by hand twice ("corrupt patch at line 17"), and the job stayed
 half done. KOLONİ has what that takes - the text of each of its writes (`FileChange`) - so it builds
-the content itself, mechanically: the file as the index holds it with the chat's own writes it does
-not hold yet (`_since`, `_in_head`) replayed on it (`_applied`: each changed run of lines where it
-stands there unchanged), and writes that to the index alone (`git hash-object`, `git update-index`:
-exact bytes on stdin, no shell, none of the repository's hooks or filters). The file in the folder
-is not touched: the rest of its changes stays there, uncommitted.
+the content itself, mechanically: the file as the index holds it with what is uncommitted of the
+chat's own writes (`own_lines`: told from the record alone, so whatever was committed since, by
+whom and when, is no question), and writes that to the index alone (`git hash-object`, `git
+update-index`: exact bytes on stdin, no shell, none of the repository's hooks or filters). The file
+in the folder is not touched: the rest of its changes stays there, uncommitted.
 
 Where it cannot be done exactly it guesses nothing: the file is left as it was and why is said in
 one sentence (`WHY_*`), with what is left to do (`OTHER_WAY`): the whole file where its diff is all
 the chat's own, a patch by a command, or asking the user. One
 reading it does make, and says so (`LOOK_BESIDE`): where a change of its own went among lines
-equal to it. A line whose text only the user wrote is never staged.
+equal to it, or beside lines others took out. A line whose text only the user wrote is never staged.
 """
 
-import contextlib
 import difflib
 import hashlib
 import os
 import re
 import time
-from array import array
-from bisect import bisect_left, bisect_right
-from collections import Counter
-from contextvars import ContextVar
-from itertools import accumulate
 from pathlib import Path
 
 from app import git
-from app.agent import waiting
+from app.agent import own_lines, waiting
 from app.workspace import copies, sha256_text
 
 MOST = 2**20  # (a write's text is kept up to 1 MiB: a bigger file is never built)
-# (the replay's time grows with a file's lines and how many differ: measured on this project's
-# machine, a write's build and check of a 4000-line file took 0.5 s - 1.6 s, 480 of its lines the
-# user's; difflib's pairing alone grows with the square of the lines. Where nearly every line
-# repeats - four kinds of line, 500 the user's and the chat's -, two writes took 32 s before the
-# check followed the record and 18 s after it; 39 s with the user's saves between and after them,
-# against 32 s; at most 19 MiB, 20 Dec 2026)
-MOST_LINES = 4000
-MOST_OFF = 500  # (lines that differ between two texts `_fewest` pairs: its time and memory grow so)
-# (`_unread`: the cells of the tables that count the ways a write reads - 2000 lines, 250 of them
-# taken out among repeats, took 2.7 s here; past it, as many ways as can be)
-MOST_COUNTED = 10**6
 # (a file's look, by the wall clock, as git's own merge of a file of 1 MiB - `git.SHORT_SECONDS`:
-# code at the 4000-line cap builds in 0.5 s - 1.6 s here, ten times that is room on a loaded
-# machine; where nearly every line repeats one write took 88 s and three 171 s in the review, in a
-# thread a stopped answer cannot stop. Past it the file is refused, `WHY_SLOW`.)
+# 50 writes of a 4000-line file took 1 s here; past it the file is refused, `own_lines.WHY_SLOW`:
+# it runs in a thread a stopped answer cannot stop)
 MOST_SECONDS = 15.0
-MOST_WRITES = 50  # (writes followed since HEAD, each a whole replay: past it, `WHY_WRITES`)
-MOST_COMMITS = 50  # (commits of the file since its first write there, walked: past it, `WHY_HELD`)
-_UNTIL: ContextVar[float] = ContextVar("own_stage_until", default=float("inf"))
-# Why a file's own changes were not staged alone - after "{path}: nothing of it was staged - ".
+# Why a file's own changes were not staged alone - after "{path}: nothing of it was staged - ";
+# `own_lines` has those of whose lines are whose.
 WHY_STAGED = "it is staged already: unstage it first (the git tool), then stage your own changes"
 WHY_MOVED = "it changed while it was staged: call stage again"
 WHY_GONE = "it is not in the folder"
@@ -60,7 +40,7 @@ WHY_FOLDER_LINK = "it is a link in the folder, not a file"
 WHY_LINK = "git holds it as a link or a submodule, not as a file"
 WHY_CONFLICT = "it is in conflict"
 WHY_BIG = "it is over 1 MiB"
-WHY_LONG = f"it is over {MOST_LINES} lines long"
+WHY_LONG = f"it is over {own_lines.MOST_LINES} lines long"
 WHY_TEXT = "it is not text KOLONİ can read line by line"
 WHY_FILTER = "its attributes run the filter {} as it is staged"
 WHY_DIGESTS = "KOLONİ keeps only digests of a write of yours there, not its text"
@@ -74,60 +54,11 @@ WHY_ENDS = (
     "its line ends in the folder and in git differ, and git keeps them as they are: whose lines "
     "are whose cannot be told"
 )
-WHY_OVERLAP = (
-    "a change of yours touches lines that changes KOLONİ has no record of you making changed too "
-    "(near line {n})"
-)
-WHY_PLACE = (
-    "where a change of yours goes in what git holds cannot be told: the lines around it repeat, "
-    "and changes KOLONİ has no record of you making leave it more than one place (near line {n})"
-)
-WHY_AGAIN = (
-    "lines you wrote there were changed again after you wrote them, by changes KOLONİ has no "
-    "record of you making (near line {n})"
-)
-WHY_BACK = (
-    "lines you took out there stand there again: changes KOLONİ has no record of you making, saved "
-    "after you took them out, hold them (near line {n})"
-)
-WHY_UNPLACED = (
-    "where lines you wrote stand in the file as it is now cannot be told: the lines around them "
-    "repeat, and changes KOLONİ has no record of you making were saved beside them, so its record "
-    "does not pin them (near line {n})"
-)
-WHY_MANY = (
-    f"over {MOST_OFF} of its lines differ from what git holds: too many to tell whose lines are "
-    "whose"
-)
-WHY_SAVED_MANY = (
-    f"over {MOST_OFF} of its lines were changed after a write of yours there, by changes KOLONİ "
-    "has no record of you making: too many to follow your lines through"
-)
-WHY_SLOW = (
-    "placing your lines exactly would take too long in a file this repetitive (nearly every line "
-    "repeats)"
-)
-WHY_WRITES = (
-    f"over {MOST_WRITES} writes of yours there since its last commit: too many to follow one by one"
-)
-WHY_HELD = (
-    "which of your writes there git holds already cannot be told: a commit since holds a part of "
-    "one, or one changed again, or others' changes with lines like yours"
-)
 WHY_NONE = "no change of yours is left in it beyond what git holds already"
-WHY_UNWRITTEN = (
-    "what it would stage adds or takes out lines KOLONİ has no record of you writing or taking out "
-    "(lines moved past others' lines can read so)"
-)
-WHY_TAKEN = (
-    "which lines a change of yours took out cannot be told: read one way, it takes out lines that "
-    "are not as git holds them - changes KOLONİ has no record of you making put them there or "
-    "changed them (near line {n})"
-)
 # What the tool says of each file (`staged`): as KOLONİ's record has them - and the model is told
 # to look (a check it can make); in so many words where one of its changes was put among lines
-# equal to it (`_applied`'s `beside`: a reading of it set aside, or a pairing that gives it no
-# place - where it went among them is KOLONİ's reading, not a fact).
+# equal to it, or beside lines others took out (`own_lines.own`'s `beside`: where it went there is
+# KOLONİ's reading, not a fact).
 LOOK = " Look at git diff --cached -- {path} before you commit."
 LOOK_BESIDE = (
     " One of your changes stands beside lines equal to it, so where it was put among them is "
@@ -164,8 +95,9 @@ THEIRS = (
 )
 # The blob each file's own changes went into the index as, by (project, `path_key`): a commit of
 # it is no file "staged only in part" whose lines KOLONİ cannot tell (`ours`).
-# shortcut: in memory only - after a restart such a commit is said as staged in part; keep it on the
-# command's record if that misleads.
+# shortcut: in memory only - after a restart it is told from the record again, on HEAD's (`ours`):
+# one the chat wrote to since its stage is then said as staged in part; keep it on the command's
+# record if that misleads.
 _STAGED: dict[tuple[str, str], str] = {}
 
 
@@ -182,7 +114,9 @@ def whole(factory, cid: str | None, root: Path, paths: list[str]) -> dict[str, s
         for path in paths
         for now in [copies.digest(root / path)]
         if waiting.whose(root, path, writes.get(waiting.path_key(path)), now={now}) == "yours"
-        and _refused(_since(root, path, waiting.own_texts(factory, cid, path))[0]) != WHY_WATCHED
+        and not any(
+            row[5] == "cli" for row in _since(root, path, waiting.own_texts(factory, cid, path))[0]
+        )
     }
 
 
@@ -311,19 +245,22 @@ def staged(
         if cid is None or not writes.get(waiting.path_key(path)):
             said.append(THEIRS.format(path=path))
             continue
-        made = (
-            WHY_STAGED
-            if waiting.path_key(path) in on
-            else built(root, path, waiting.own_texts(factory, cid, path))
-        )
+        try:
+            made = (
+                WHY_STAGED
+                if waiting.path_key(path) in on
+                else built(root, path, waiting.own_texts(factory, cid, path))
+            )
+            if not isinstance(made, str):
+                put(root, path, *made[:2], no_hooks)
+        except git.Refused as why:  # (said of this file: others may be staged already)
+            made = str(why).rstrip(".")
         if isinstance(made, str):
             said.append(not_staged(path, made, git_closed))
             if made not in NO_PATCH and not git_closed:
                 patch.append(path)
             continue
-        content, mode, words = made
-        put(root, path, content, mode, no_hooks)
-        said.append(words)
+        said.append(made[2])
         taken.append(path)
     if taken and patch:  # (F707: one patch of both then failed on the one staged)
         files, refused = waiting.paths_said(taken), waiting.paths_said(patch)
@@ -344,490 +281,13 @@ def not_staged(path: str, why: str, git_closed: bool = False) -> str:
     return said if why in NO_PATCH else said + way.format(path=path)
 
 
-class Unclear(Exception):
-    """A change that cannot be put on the lines it is given exactly: near which line."""
-
-    def __init__(self, line: int):
-        super().__init__(line)
-        self.line = line
-
-
-class Many(Unclear):
-    """Too many lines differ to pair them (`MOST_OFF`)."""
-
-
-class Repeats(Unclear):
-    """A change with more than one place: the lines around it repeat (`WHY_PLACE`)."""
-
-
-class Late(Unclear):
-    """The file's look took longer than `MOST_SECONDS` (`WHY_SLOW`)."""
-
-
 class _Matcher(difflib.SequenceMatcher):
-    """`difflib`'s, Late past the file's time: its longest-match search alone took 44 s at the cap
+    """`difflib`'s, held to the file's time: its longest-match search alone took 44 s at the cap
     where lines of two kinds fall in runs of falling length (the review's shape)."""
 
     def find_longest_match(self, alo=0, ahi=None, blo=0, bhi=None):
-        _late()
+        own_lines.in_time()
         return super().find_longest_match(alo, ahi, blo, bhi)
-
-
-def _late() -> None:
-    """Late where the file's look is past its time (`built` sets it; none: no bound)."""
-    if time.monotonic() > _UNTIL.get():
-        raise Late(0)
-
-
-class Taken(Unclear):
-    """A reading of a change takes out lines with no place in git's copy (`WHY_TAKEN`)."""
-
-
-def _applied(
-    target: list[str], before: list[str], after: list[str], beside: list[int] | None = None
-) -> list[str]:
-    """`_placed`; and where it has more than one place, those that give the same text but for blank
-    lines are one (`_but_blank`: said as any place that is a reading, by `beside`)."""
-    try:
-        return _placed(target, before, after, beside)
-    except Repeats as unclear:
-        done = _but_blank(target, before, after)
-        if done is None:
-            raise
-        if beside is not None:
-            beside.append(unclear.line)
-        return done
-
-
-def _full(lines: list[str]) -> list[str]:
-    """The lines that hold any text."""
-    return [one for one in lines if one.strip()]
-
-
-def _but_blank(target: list[str], before: list[str], after: list[str]) -> list[str] | None:
-    """`after`'s change put on `target` where only whose blank lines are whose is in doubt (seen
-    live, 22 Dec 2026: a function put between git's last line and the user's note, two blank lines
-    above each): without the blank lines the change has one place (`_placed`), and of the ways it
-    reads that have a place, all giving that text, the one is taken that best keeps the blank
-    lines above each line as `after` has them. None where more than blank lines is in doubt, or
-    those between two new lines next to each other are not as it wrote them (a string's, say)."""
-    try:
-        only = _placed(_full(target), _full(before), _full(after))
-        pairs = _Longest(before, target)
-    except Late:
-        raise
-    except Unclear:
-        return None
-    new, made = set(Counter(after) - Counter(before)), []
-    form = Counter(one[1:] for one in _blanks(after))
-
-    def inside(lines: list[str]) -> Counter:
-        return Counter(one for one in _blanks(lines) if one[0] in new and one[2] in new)
-
-    def off(lines: list[str]) -> int:
-        return (Counter(one[1:] for one in _blanks(lines)) - form).total()
-
-    for changes in _readings(before, after):
-        edits = []
-        for i1, i2, j1, j2 in changes:
-            spots = pairs.outcomes(i1, i2, after[j1:j2]) - {None}
-            if not spots or MIXED in spots:
-                break
-            places = [one for one in spots if one is not True]
-            # (new lines that bring their blank lines go right after the text above, others past
-            # the blank lines that stand there)
-            pick = max if after[j1:j2] and after[j1].strip() else min
-            edits += [(*pick(places), after[j1:j2])] if places else []
-        else:
-            with contextlib.suppress(Unclear):
-                made.append(_put(target, edits))
-    if any(_full(one) != only for one in made):
-        return None
-    kept = [one for one in made if inside(one) == inside(after)]
-    return min(kept, key=off) if kept else None
-
-
-def _blanks(lines: list[str]):
-    """Each line that holds text, after the one above that does ("" for none) and the blank lines
-    between the two."""
-    at = -1
-    for n, line in enumerate(lines):
-        if line.strip():
-            yield lines[at] if at >= 0 else "", tuple(lines[at + 1 : n]), line
-            at = n
-
-
-def _placed(
-    target: list[str], before: list[str], after: list[str], beside: list[int] | None = None
-) -> list[str]:
-    """`after`'s change from `before` put on `target` (lists of lines): each changed run of
-    `before` replaced where it stands in `target` unchanged; one inserted goes beside the line it
-    followed or the one it came before, whichever `target` still holds unchanged; one `target`
-    holds already as `after` has it is left (`_place`). Unclear (near a line of `after`) where
-    nothing tells where it goes; Repeats where it has more than one place: in every longest
-    pairing of `before`'s lines with `target`'s (`_Longest`: where lines repeat, which are the
-    user's is no fact) it must land in the same place - a change read so that has a place in none
-    of them aside -, and every way the change itself reads (`_readings`) must have a place and
-    give the same lines; Taken where a reading that takes lines out has no place for them. Where a
-    reading or a pairing that gives it no place was set aside, near which line goes in `beside`:
-    where it was put among equal lines is a reading (`LOOK_BESIDE`)."""
-    if target == before:
-        return list(after)
-    pairs, done, whole, why = _Longest(before, target), None, False, None
-    placeless, doubt, taken, read = False, False, None, []
-    for changes in _readings(before, after):
-        _late()
-        read.append(changes)
-        outs = [pairs.outcomes(i1, i2, after[j1:j2]) for i1, i2, j1, j2 in changes]
-        near = [
-            j1 + 1 for one, (_i1, _i2, j1, _j2) in zip(outs, changes, strict=True) if None in one
-        ]
-        why, doubt = why or (near[0] if near else None), doubt or bool(near)
-        taken = taken or _taken(outs, changes)
-        if {None} in outs:  # (read so, it has a place in no longest pairing)
-            placeless = True
-            continue
-        for one, (_i1, _i2, j1, _j2) in zip(outs, changes, strict=True):
-            if MIXED in one or len(one - {None}) != 1:
-                raise Repeats(j1 + 1)
-        whole = whole or all(None not in one for one in outs)
-        picked = [next(iter(one - {None})) for one in outs]
-        edits = [
-            (*place, after[j1:j2])
-            for place, (_i1, _i2, j1, j2) in zip(picked, changes, strict=True)
-            if place is not True
-        ]
-        made = _put(target, edits)
-        if done is not None and made != done:
-            raise Repeats(_first_off(made, done))
-        done = made
-    if done is None or not whole:  # (in some longest pairing, no reading of it has a place)
-        raise Unclear(why or 1)
-    if taken:
-        # (review: read so, it takes out lines git's copy does not hold so - the user's, or a run
-        # across one the user took out -, and the other reading's lines taken out can be git's own:
-        # the empty file was staged where the user had typed `}` above git's `x }`)
-        raise Taken(taken)
-    if placeless and _unread(before, after, read):
-        # (one reading touches the user's lines, another not: readings between them, not read,
-        # can land in other places)
-        raise Repeats(why or 1)
-    if doubt and beside is not None:
-        beside.append(why or 1)
-    return done
-
-
-def _taken(outs: list[set], changes: list[tuple[int, int, int, int]]) -> int | None:
-    """Near which line of `after` a part of a reading that takes lines out has a place in no
-    longest pairing (`outs`: each part's outcomes); None where none."""
-    parts = zip(outs, changes, strict=True)
-    return next((j1 + 1 for one, (i1, i2, j1, _j2) in parts if one == {None} and i1 < i2), None)
-
-
-def _unread(before: list[str], after: list[str], read: list) -> bool:
-    """Whether the change from `before` to `after` reads in more ways of as few lines changed than
-    `read` (`_readings`': past `MOST_OFF`, `difflib`'s alone - so)."""
-    fewest = {tuple(one) for one in read[1:]}
-    if not fewest:
-        return True
-    apart = sum(i2 - i1 + j2 - j1 for i1, i2, j1, j2 in read[1])
-    if (len(before) + 2) * (apart + 3) > MOST_COUNTED:  # (not counted: as many as can be)
-        return True
-    try:
-        return _Longest(before, after).count(len(fewest) + 1) > len(fewest)
-    except Many:
-        return True
-
-
-def _put(target: list[str], edits: list[tuple[int, int, list[str]]]) -> list[str]:
-    """`target` with each (start, end, lines) put in - Unclear where two fall on one place."""
-    done = list(target)
-    for (start, end, _lines), later in zip(edits, [one[0] for one in edits[1:]], strict=False):
-        if end > later:  # (two runs on one place: never guessed in what order)
-            raise Unclear(start + 1)
-    for start, end, lines in reversed(edits):
-        done[start:end] = lines
-    return done
-
-
-def _readings(before: list[str], after: list[str]):
-    """The ways the change from `before` to `after` reads, as (i1, i2, j1, j2) of each changed
-    part: `difflib`'s first - then the fewest lines changed read from each end, each side first
-    (where lines repeat, which of them it changed is no fact either).
-    shortcut: not every reading of as few lines changed is read - one between these, beside the
-    user's edits, can land elsewhere. Where one of these has no place and another has, `_applied`
-    refuses if a part that takes lines out has none (`Taken`) or more ways to read it are left
-    (`_unread`); else it stages, and says that where it went among equal lines is its reading
-    (`LOOK_BESIDE`). The review's generator (150,000 seeds): 174 builds that are not git's copy
-    with exactly the chat's writes (304 before `Taken`), 164 of them with that sentence - the 10
-    without, lines it wrote that copy the texts of the user's lines beside them, which no reading
-    tells apart; a line whose text only the user wrote: none. Read every one (`_Longest` of
-    `before` and `after`) if that is not enough. Past `MOST_OFF` changed lines only `difflib`'s."""
-    yield [
-        (i1, i2, j1, j2)
-        for tag, i1, i2, j1, j2 in _Matcher(None, before, after, autojunk=False).get_opcodes()
-        if tag != "equal"
-    ]
-    n, m = len(before), len(after)
-    try:
-        back = [before[::-1], after[::-1]]
-        ways = [
-            _fewest(before, after),
-            _turned(_fewest(*back), n, m),
-            {i: j for j, i in _fewest(after, before).items()},
-            _turned({i: j for j, i in _fewest(*back[::-1]).items()}, n, m),
-        ]
-    except Many:
-        return
-    for way in ways:
-        changes, i, j = [], 0, 0
-        for x in [*sorted(way), n]:
-            y = way.get(x, m)
-            if (x, y) != (i, j):
-                changes.append((i, x, j, y))
-            i, j = x + 1, y + 1
-        yield changes
-
-
-def _turned(way: dict[int, int], n: int, m: int) -> dict[int, int]:
-    """Pairs of two lists read from their ends (of `n` and `m` lines), as pairs of them."""
-    return {n - 1 - i: m - 1 - j for i, j in way.items()}
-
-
-def _fewest(a: list[str], b: list[str]) -> dict[int, int]:
-    """Each line of `a` paired with one of `b` by the fewest lines added and taken out (Myers'
-    diff: `difflib` pairs the longest run first, which is not always so); `Many` past `MOST_OFF`
-    lines that differ."""
-    n, m, v, seen = len(a), len(b), {1: 0}, []
-    for d in range(n + m + 1):
-        if d % 16 == 0:
-            _late()
-        if d > MOST_OFF:
-            raise Many(d)
-        seen.append(dict(v))
-        for k in range(-d, d + 1, 2):
-            x = v[k + 1] if k == -d or k != d and v[k - 1] < v[k + 1] else v[k - 1] + 1
-            y = x - k
-            while x < n and y < m and a[x] == b[y]:
-                x, y = x + 1, y + 1
-            v[k] = x
-            if x >= n and y >= m:
-                return _snakes(seen, n, m, d)
-    return {}  # (not reached)
-
-
-def _snakes(seen: list[dict[int, int]], x: int, y: int, d: int) -> dict[int, int]:
-    """`_fewest`'s pairs, read back from its end (`seen`: its furthest reach on each diagonal before
-    each step)."""
-    pairs: dict[int, int] = {}
-    for step in range(d, 0, -1):
-        v, k = seen[step], x - y
-        down = k == -step or k != step and v[k - 1] < v[k + 1]
-        px = v[k + 1 if down else k - 1]
-        py = px - (k + 1 if down else k - 1)
-        sx, sy = (px, py + 1) if down else (px + 1, py)
-        while x > sx and y > sy:
-            x, y = x - 1, y - 1
-            pairs[x] = y
-        x, y = px, py
-    while x > 0 and y > 0:
-        x, y = x - 1, y - 1
-        pairs[x] = y
-    return pairs
-
-
-def _place(get, n: int, target: list[str], i1: int, i2: int, lines: list[str]):
-    """Where `before[i1:i2]` (of `n` lines) replaced by `lines` goes in `target`, by `get` (a line
-    of `before` -> its line in `target`, None: on no record there): (start, end) of `target`; True
-    where `target` holds it already as it has it (a write committed since, or done twice); None
-    where nothing tells (a run `target` changed otherwise, an insertion with neither line beside it
-    there unchanged)."""
-    prev = get(i1 - 1) if i1 else -1
-    nxt = get(i2) if i2 < n else len(target)
-    inner = [get(i) for i in range(i1, i2)]
-    first = inner[0] if inner else None
-    if first is not None and inner == list(range(first, first + len(inner))):
-        return first, first + len(inner)  # (there, unchanged)
-    if (
-        all(one is None for one in inner)
-        and prev is not None
-        and nxt is not None
-        and _within(target[prev + 1 : nxt], lines)
-    ):
-        return True
-    if not inner and (prev is None or nxt is None or nxt == prev + 1):
-        spot = prev + 1 if prev is not None else nxt
-        return None if spot is None else (spot, spot)  # (beside the line it still has)
-    return None
-
-
-_OFF = -(10**9)  # (a place no longest pairing passes)
-MIXED = "mixed"  # (`_Longest`: more than one, not read one by one)
-
-
-class _Longest:
-    """Every longest pairing of `before`'s lines with `target`'s - an end line added at each side,
-    paired with each other -, read from two tables: the most lines the two share before each pair
-    of places and after it (on the diagonals alone a longest pairing can pass: as far apart as the
-    lines that differ, `_fewest`'s count)."""
-
-    def __init__(self, before: list[str], target: list[str]):
-        # (no line holds a NUL: such a file is no text here - `WHY_TEXT`)
-        a, b = ["\0start", *before, "\0end"], ["\0start", *target, "\0end"]
-        self.a, self.b, self.n, self.m, self.target = a, b, len(a), len(b), target
-        self.most = most = len(_fewest(a, b))
-        self.lo, self.hi = most - self.m, self.n - most  # (line - line, along such a pairing)
-        self.width = self.hi - self.lo + 1
-        self.ahead = self._table(forward=True)
-        self.behind = self._table(forward=False)
-
-    def _cols(self, i: int) -> range:
-        return range(max(0, i - self.hi), min(self.m, i - self.lo) + 1)
-
-    def _table(self, forward: bool) -> list[array]:
-        """A row of ints a line of `a`, its place j in `b` at j - i + hi (a dict a row held 64 MiB
-        at 2000 lines, 240 of them apart; this holds 4 bytes a place)."""
-        a, b, n, m, hi, width = self.a, self.b, self.n, self.m, self.hi, self.width
-        rows = [array("i", [_OFF]) * width for _ in range(n + 1)]
-        for i in range(n + 1) if forward else range(n, -1, -1):
-            if i % 64 == 0:
-                _late()
-            row, cols = rows[i], self._cols(i)
-            if forward:
-                up = rows[i - 1]
-                for j in cols:
-                    d = j - i + hi
-                    row[d] = (
-                        0
-                        if i == 0 or j == 0
-                        else up[d] + 1
-                        if a[i - 1] == b[j - 1]
-                        else max(up[d + 1] if d + 1 < width else _OFF, row[d - 1] if d else _OFF)
-                    )
-                continue
-            down = rows[i + 1] if i < n else row
-            for j in reversed(cols):
-                d = j - i + hi
-                row[d] = (
-                    0
-                    if i == n or j == m
-                    else down[d] + 1
-                    if a[i] == b[j]
-                    else max(down[d - 1] if d else _OFF, row[d + 1] if d + 1 < width else _OFF)
-                )
-        return rows
-
-    def _f(self, i: int, j: int) -> int:
-        d = j - i + self.hi
-        return self.ahead[i][d] if 0 <= d < self.width else _OFF
-
-    def _g(self, i: int, j: int) -> int:
-        d = j - i + self.hi
-        return self.behind[i][d] if i <= self.n and 0 <= d < self.width else _OFF
-
-    def _pairs(self, x: int, y: int, x_next: int) -> bool:
-        """Whether line x pairs with y in a longest pairing that leaves the lines up to x_next
-        unpaired."""
-        return (
-            y < self.m
-            and self.a[x] == self.b[y]
-            and (self._f(x, y) + 1 + self._g(x_next, y + 1) == self.most)
-        )
-
-    def count(self, most: int) -> int:
-        """How many longest pairings there are - `most` where there are as many or more. (A pair
-        on one has as many pairs before it as `_f` counts; those of one count stand apart - none
-        both before and above another -, so the ones a pair can follow are a run of them.)"""
-        ranks: list[list[tuple[int, int]]] = [[] for _ in range(self.most)]
-        for x in range(self.n):
-            if x % 64 == 0:
-                _late()
-            for y in self._cols(x):
-                if self._pairs(x, y, x + 1):
-                    ranks[self._f(x, y)].append((x, y))
-        ways = dict.fromkeys(ranks[0], 1)
-        for rank in ranks[1:]:
-            prev = sorted(ways, key=lambda one: (one[0], -one[1]))
-            xs, ys = [x for x, _y in prev], [-y for _x, y in prev]
-            sums = list(accumulate((ways[one] for one in prev), initial=0))
-            ways = {
-                (x, y): min(most, sums[hi] - sums[lo])
-                for x, y in rank
-                if (hi := bisect_left(xs, x)) > (lo := bisect_right(ys, -y))
-            }
-        return min(most, sum(ways.values()))
-
-    def partners(self, x: int) -> tuple[list[int], bool]:
-        """Line x's partners in some longest pairing, and whether one leaves it unpaired."""
-        ys = [y for y in self._cols(x) if self._pairs(x, y, x + 1)]
-        return ys, any(self._f(x, c) + self._g(x + 1, c) == self.most for c in self._cols(x))
-
-    def _forced(self, x: int) -> int | str | None:
-        """Line x's one place in every longest pairing: its partner, None (paired in none), or
-        MIXED where it has more than one."""
-        ys, free = self.partners(x)
-        if len(ys) == 1 and not free:
-            return ys[0]
-        return None if not ys and free else MIXED
-
-    def outcomes(self, i1: int, i2: int, lines: list[str]) -> set:
-        """What `_place` gives `before[i1:i2]` replaced by `lines` in each longest pairing:
-        (start, end) of `target`, True (there already, or only the user's lines taken out), None
-        (no place) - {MIXED} where that is not read line by line."""
-        got = {x: self._forced(x) for x in range(i1, i2 + 2)}  # (with an end line: x - 1)
-        inner = [got[x] for x in range(i1 + 1, i2 + 1)]
-        if inner and not lines and all(one is None for one in inner):
-            return {True}
-        if MIXED not in got.values():
-
-            def get(i: int) -> int | None:
-                one = got[i + 1]
-                return one - 1 if isinstance(one, int) else None
-
-            return {_place(get, self.n - 2, self.target, i1, i2, lines)}
-        if not inner:
-            return self._spots(i1, i1 + 1)
-        ints = [one for one in inner if isinstance(one, int)]
-        if len(ints) == len(inner):
-            run = ints == list(range(ints[0], ints[0] + len(ints)))
-            return {(ints[0] - 1, ints[0] - 1 + len(ints))} if run else {None}
-        return {None} if None in inner and ints else {MIXED}
-
-    def _spots(self, xp: int, xn: int) -> set:
-        """`outcomes` of lines put between lines xp and xn: (spot, spot) of `target`, None."""
-        most, f, g, out = self.most, self._f, self._g, set()
-        if any(f(xp, c) + g(xn + 1, c) == most for c in self._cols(xp)):
-            out.add(None)  # (neither paired: inside lines with no pair)
-        out |= {(p, p) for p in self._cols(xp) if self._pairs(xp, p, xn + 1)}
-        cols = self._cols(xn)
-        out |= {
-            (q - 1, q - 1)
-            for q in cols
-            if q < self.m and self.a[xn] == self.b[q] and f(xp, q) + 1 + g(xn + 1, q + 1) == most
-        }
-        best, tail = _OFF, {}
-        for q in reversed(cols):  # (the most lines after a partner of xn from q on)
-            if q < self.m and self.a[xn] == self.b[q]:
-                best = max(best, g(xn + 1, q + 1))
-            tail[q] = best
-        for p in self._cols(xp):
-            if p >= self.m or self.a[xp] != self.b[p]:
-                continue
-            if p + 2 < cols.stop and f(xp, p) + 2 + tail.get(max(p + 2, cols.start), _OFF) == most:
-                out.add(None)  # (both paired, lines apart: lines between taken out)
-            if (
-                p + 1 < self.m
-                and self.a[xn] == self.b[p + 1]
-                and (f(xp, p) + 2 + g(xn + 1, p + 2) == most)
-            ):
-                out.add((p, p))
-        return out
-
-
-def _within(gap: list[str], lines: list[str]) -> bool:
-    """Whether `lines` stand in `gap`, one after the other (none: always)."""
-    n = len(lines)
-    return any(gap[at : at + n] == lines for at in range(len(gap) - n + 1)) if n else True
 
 
 def _parts(was: list[str], now: list[str]) -> list[tuple[int, int]]:
@@ -858,64 +318,57 @@ def _turns_crlf(root: Path, exe: str, path: str, off: dict) -> bool:
     return turned[0] == 0 and turned[1].strip() == plain[1].strip()
 
 
-def _entry(root: Path, exe: str, path: str) -> tuple[str, int] | None:
-    """The index's entry of `path`: (mode, stage); None where it holds none."""
-    code, out, _said = git._in(root, exe, "ls-files", "-s", "-z", "--", path)
+def _entry(root: Path, exe: str, path: str, at: str = "") -> tuple[str, int] | None:
+    """The index's entry of `path` (commit `at`'s, where one is given): (mode, stage); None where it
+    holds none."""
+    asked = ("ls-tree", "-z", at) if at else ("ls-files", "-s", "-z")
+    code, out, _said = git._in(root, exe, *asked, "--", path)
     first = out.split(b"\0")[0].decode("utf-8", "surrogateescape") if code == 0 else ""
     if not first:
         return None
     mode, _sha, stage = first.split("\t")[0].split(" ")
-    return mode, int(stage)
+    return mode, 0 if at else int(stage)
 
 
-def built(root: Path, path: str, rows: list[tuple]) -> tuple[bytes, str, str] | str:
-    """The content `path` is staged with (the index's, with the chat's own writes `rows` since -
-    `waiting.own_texts`'s - replayed on it), its mode and what is said of it; or why not
-    (`WHY_*`). Blocking: it reads git."""
+def built(root: Path, path: str, rows: list[tuple], at: str = "") -> tuple[bytes, str, str] | str:
+    """The content `path` is staged with (the index's - or "HEAD"'s, `at` -, with the chat's own
+    writes `rows` since - `waiting.own_texts`'s - put on it), its mode and what is said of it;
+    or why not (`WHY_*`). Blocking: it reads git."""
     exe, _folder = git.repository(root)
-    entry = _entry(root, exe, path)
-    read = _texts(root, path, entry)
+    entry = _entry(root, exe, path, at)
+    read = _texts(root, path, entry, at)
     if isinstance(read, str):
         return read
     index, now = read
-    rows, exact = _since(root, path, rows)
-    why = _refused(rows)
-    # (some may be committed, the user's lines in the file all the while: told by its commits)
-    held = [] if exact else _commits(root, exe, path, rows)
-    if why and not (held != [] and all(_kept(row) for row in rows)):
-        return why
-    writes = [(row[3] or "", "" if row[0] == "delete" else row[4]) for row in rows]
+    writes = [_write(row) for row in _since(root, path, rows)[0]]
     # (each text in the form git stages it in: its line ends as git turns them - asked of git)
     turn = _turns_crlf(root, exe, path, git._no_filters(root, exe, git.SHORT_SECONDS))
     if ("\r\n" in index) != ("\r\n" in now) and not turn or turn and "\r\n" in index:
         return WHY_ENDS
     # (a CR with no LF after it makes the text binary to git's own turning: `git add` keeps its
     # CRLFs, where they would be turned here)
-    texts = [index, now, *(text for write in writes for text in write)]
+    texts = [index, now, *(text or "" for *write, _why in writes for text in write)]
     if turn and any(LONE_CR.search(text) for text in texts):
         return WHY_ENDS
     form = (lambda text: text.replace("\r\n", "\n")) if turn else (lambda text: text)
     was, there = index.splitlines(keepends=True), form(now).splitlines(keepends=True)
     lines = [
-        (form(before).splitlines(True), form(after).splitlines(True)) for before, after in writes
+        (*(None if text is None else form(text).splitlines(True) for text in write), why)
+        for *write, why in writes
     ]
     beside: list[int] = []
-    until = _UNTIL.set(time.monotonic() + MOST_SECONDS)
+    until = own_lines.UNTIL.set(time.monotonic() + MOST_SECONDS)
     try:
-        past = [(at, *(form(one).splitlines(True) for one in texts)) for at, *texts in held or []]
-        cut = None if held is None else _in_head(lines, _when(rows), past)
-        if cut is None:
-            return WHY_WATCHED if any(row[5] == "cli" for row in rows) else WHY_HELD
-        target = _refused(rows[cut:]) or _own(was, there, lines[cut:], beside)
+        target = own_lines.own(was, there, lines, beside)
         if isinstance(target, str):
             return target
         if target == was:
             return WHY_NONE
         own, rest = _parts(was, target), _parts(target, there)
-    except Late:
-        return WHY_WRITES if len(rows) > MOST_WRITES else WHY_SLOW
+    except own_lines.Unclear as why:  # (`_parts`' time)
+        return str(why)
     finally:
-        _UNTIL.reset(until)
+        own_lines.UNTIL.reset(until)
     n, s = len(own), "" if len(own) == 1 else "s"
     said = (
         OWN_STAGED.format(path=path, n=n, s=s, rest=_said(rest))
@@ -925,245 +378,26 @@ def built(root: Path, path: str, rows: list[tuple]) -> tuple[bytes, str, str] | 
     return "".join(target).encode("utf-8"), _mode(entry, root / path), said
 
 
-def _in_head(
-    writes: list[tuple[list[str], list[str]]],
-    when: list[float],
-    held: list[tuple[int, list[str], list[str]]],
-) -> int | None:
-    """How many of the chat's first `writes` (`when` each was made) HEAD holds, by the file's
-    commits since, oldest first (`held`: when, its lines before and after): each took the next of
-    them there were by then (`_took`). None where one cannot be told."""
-    cut = 0
-    for at, was, now in held:
-        # (git keeps whole seconds: one made about when it was may be in it, one before it is there)
-        took = _took(was, now, writes[cut : sum(one < at + 2 for one in when)])
-        if took is None and any(one < at for one in when[cut:]):
-            return None
-        cut += took or 0
-    return cut
-
-
-def _took(was: list[str], now: list[str], writes: list[tuple[list[str], list[str]]]) -> int | None:
-    """How many of the chat's first `writes` a commit that made `was` into `now` holds; None where
-    no one number does. Those that left the file as it holds it, or that alone make its change
-    (`_took_alone`); else, others' changes in it too, those that replayed on `was` leave nothing of
-    it that shares a line's text with any of `writes` (as a part of one, or one too many, does)."""
-    for n in range(len(writes), 0, -1):
-        if now == writes[n - 1][1] or n < len(writes) and now == writes[n][0]:
-            return n
-    if len(alone := _took_alone(was, now, writes)) == 1:
-        return alone[0]
-    texts = {line for one in writes for line in _apart(*map(Counter, one))}
-    target, count, there = was, Counter(was), Counter(now)
-    exact, found = None, []
-    for n in range(len(writes) + 1):
-        if n and target is not None:
-            try:
-                target = _applied(target, *writes[n - 1])
-            except Late:
-                raise
-            except Unclear:  # (others' lines around it: from here on its lines are only counted)
-                target = None
-        count = Counter(target) if target is not None else _counted(count, *writes[n - 1])
-        if target == now:
-            exact = n
-        left = _apart(count, there)
-        # (blank lines tell nothing beside others' lines, where they are all there is they do; the
-        # same lines in another order: a part of two writes alike)
-        if (left or target is None) and not texts & ({one for one in left if one.strip()} or left):
-            found.append((n, target))
-    if exact is not None or not found:
-        return exact
-    n, target = found[-1]
-    return n if len(found) == 1 or target and all(one == target for _n, one in found) else None
-
-
-def _took_alone(
-    was: list[str], now: list[str], writes: list[tuple[list[str], list[str]]]
-) -> list[int]:
-    """The numbers of the chat's first `writes` that, by count, make `was` into `now` with nothing
-    else, its lines in the order the last of them left them. (No replay: on 3500 lines, 40 writes in
-    7 commits took over 15 s by replays, 0.03 s so.)"""
-    count, there, found = Counter(was), Counter(now), []
-    for n, (before, after) in enumerate(writes, 1):
-        count = _counted(count, before, after)
-        if count == there and _in_order(now, after):
-            found.append(n)
-    return found
-
-
-def _counted(count: Counter[str], before: list[str], after: list[str]) -> Counter[str]:
-    """A text's lines, by `count`, after a write of the chat's (one of the user's lines it took out,
-    that the text has not, is nothing)."""
-    held, left = Counter(before), Counter(after)
-    return count + (left - held) - (held - left)
-
-
-def _in_order(some: list[str], lines: list[str]) -> bool:
-    """Whether `some` stand in `lines` in their order, others between them or not."""
-    rest = iter(lines)
-    return all(one in rest for one in some)
-
-
-def _apart(one: Counter[str], other: Counter[str]) -> set[str]:
-    """The lines two counts of lines do not hold as many times."""
-    return {line for line in {*one, *other} if one[line] != other[line]}
-
-
-def _own(
-    was: list[str],
-    there: list[str],
-    writes: list[tuple[list[str], list[str]]],
-    beside: list[int] | None = None,
-) -> list[str] | str:
-    """The index's lines `was` with the chat's own `writes` (before, after: lines) replayed on it,
-    each of its changes checked to stand in the folder's lines `there` unchanged (`_standing`); or
-    why not (`WHY_*`). `beside`: as `_applied`'s. No git: lines alone."""
-    target = was
+def left(root: Path, path: str, rows: list[tuple]) -> bool | None:
+    """Whether HEAD does not hold all of the chat's own writes `rows` of `path` yet - as `built`
+    finds it, so what is said of the file is what stage with own does; None where that cannot be
+    told. Blocking: it reads git."""
     try:
-        for before, after in writes:
-            done = _applied(target, before, after, beside)
-            if not _only_written(target, done, before, after):
-                return WHY_UNWRITTEN
-            target = done
-        # (nothing of its own left - all in HEAD, or only others' lines taken out: nothing to
-        # follow, `built` says WHY_NONE)
-        return target if target == was else _standing(writes, there) or target
-    except Late:
-        return WHY_SLOW
-    except Many:
-        return WHY_MANY
-    except Taken as unclear:
-        return WHY_TAKEN.format(n=unclear.line)
-    except Repeats as unclear:
-        return WHY_PLACE.format(n=unclear.line)
-    except Unclear as unclear:
-        return WHY_OVERLAP.format(n=unclear.line)
+        made = built(root, path, rows, "HEAD")
+        if made == WHY_NONE or not isinstance(made, str):
+            return made != WHY_NONE
+        # (not built: known all the same where HEAD is as one of them left it)
+        since, exact = _since(root, path, rows)
+        return bool(since) if exact else None
+    except (git.Refused, OSError):
+        return None
 
 
-# (`_standing`: lines of a text the chat wrote, by index; lines it took out - (lo, hi, lines):
-# they stood between lines lo - 1 and hi of the text, the user's lines between them now)
-Cuts = list[tuple[int, int, list[str]]]
-
-
-def _standing(writes: list[tuple[list[str], list[str]]], there: list[str]) -> str | None:
-    """Why a change of the chat's own `writes` no longer stands in the folder's lines `there`
-    (`WHY_AGAIN`, `WHY_BACK`, `WHY_UNPLACED`, `WHY_SAVED_MANY`); None where each does. Followed
-    along the record - after write 1, before write 2, ..., after the last, the file now: a write's
-    lines are where its own change puts them (`_written`), and only where the file changed between
-    two records (a save of the user's, on no record) are they sought by content (`_carried`):
-    before, the check was a diff of git's copy and the folder's, and lines that repeat beside the
-    user's block (`}`, a blank line) read the chat's two adjacent writes as one change the block
-    split."""
-    laters = [*(before for before, _after in writes[1:]), there]
-    if all(later == after for later, (_before, after) in zip(laters, writes, strict=True)):
-        return None  # (the record pins every stretch: nobody saved the file after its writes)
-    mine: set[int] = set()
-    cuts: Cuts = []
-    for k, (before, after) in enumerate(writes):
-        mine, cuts = _written(before, after, mine, cuts)
-        later = writes[k + 1][0] if k + 1 < len(writes) else there
-        if later != after:  # (the record does not pin this stretch)
-            carried = _carried(after, later, mine, cuts)
-            if isinstance(carried, str):
-                return carried
-            mine, cuts = carried
-    return None
-
-
-def _written(
-    before: list[str], after: list[str], mine: set[int], cuts: Cuts
-) -> tuple[set[int], Cuts]:
-    """`mine` and `cuts` of `before` as they stand in `after`, with a write's own change from one to
-    the other (`difflib`'s reading): the lines it put are its own; lines of others it took out are
-    a cut - where every reading of it (`_readings`) takes them out there and puts nothing in their
-    place (lines that repeat can read as a line replaced as well). One it took out that it puts
-    back itself is no cut."""
-    ways = _readings(before, after)
-    parts = next(ways)
-    # (the other readings only where `difflib`'s takes lines out with nothing in their place)
-    readings = [parts, *(ways if any(j1 == j2 for _i1, _i2, j1, j2 in parts) else [])]
-    kept = dict(_stretches(parts, len(before)))
-    new = {kept[x] for x in mine if x in kept}
-    new.update(j for _i1, _i2, j1, j2 in parts for j in range(j1, j2))
-    out = []
-    for lo, hi, run in cuts:
-        lo, hi = _moved(parts, lo)[0], _moved(parts, hi)[1]
-        if not _within(after[lo:hi], run):
-            out.append((lo, hi, run))
-    taken = [{(j1, i1, i2) for i1, i2, j1, j2 in one if j1 == j2} for one in readings]
-    for j1, i1, i2 in set.intersection(*taken):
-        if run := [before[x] for x in range(i1, i2) if x not in mine]:
-            out.append((j1, j1, run))
-    return new, out
-
-
-def _stretches(parts: list[tuple[int, int, int, int]], n: int):
-    """Each line of a text of `n` lines that `parts` (a reading of its change) leave as they are,
-    with its index in the changed text."""
-    i = j = 0
-    for i1, i2, _j1, j2 in [*parts, (n, n, n, n)]:
-        yield from ((i + k, j + k) for k in range(i1 - i))
-        i, j = i2, j2
-
-
-def _moved(parts: list[tuple[int, int, int, int]], b: int) -> tuple[int, int]:
-    """The first and the last place the place before line `b` of a text may have in the text
-    `parts` changed it into (one where it is no changed part's inside)."""
-    shift = 0
-    for i1, i2, j1, j2 in parts:
-        if b < i1 or b == i1 < i2:
-            break
-        if b == i2 > i1:
-            return j2, j2
-        if b <= i2:  # (inside a changed part, or where one was put)
-            return j1, j2
-        shift = j2 - i2
-    return b + shift, b + shift
-
-
-def _carried(
-    text: list[str], later: list[str], mine: set[int], cuts: Cuts
-) -> tuple[set[int], Cuts] | str:
-    """`mine` and `cuts` of `text` as they stand in `later`, where the file changed between two
-    records - by content: each line the chat wrote must be paired in every longest pairing of the
-    two (`_Longest`: in none it was changed again, `WHY_AGAIN`; in some only, which line is its own
-    is no fact, `WHY_UNPLACED`), and lines it took out not stand again between the lines that were
-    beside them (`WHY_BACK`). Carried by one longest pairing (`_fewest`'s: every such line is paired
-    in it). Or why not."""
-    try:
-        pairs, way = _Longest(text, later), _fewest(text, later)
-    except Many:
-        return WHY_SAVED_MANY
-    for x in sorted(mine):
-        ys, free = pairs.partners(x + 1)  # (`_Longest` counts an end line first)
-        if free:
-            after_line = max((way[i] + 1 for i in range(x) if i in way), default=0)
-            near = max(1, min(len(later), after_line + 1))
-            return (WHY_UNPLACED if ys else WHY_AGAIN).format(n=near)
-    out = []
-    for lo, hi, run in cuts:
-        lo = max((way[i] + 1 for i in range(lo) if i in way), default=0)
-        hi = min((way[i] for i in range(hi, len(text)) if i in way), default=len(later))
-        if _within(later[lo:hi], run):
-            return WHY_BACK.format(n=lo + 1)
-        out.append((lo, hi, run))
-    return {way[x] for x in mine}, out
-
-
-def _only_written(target: list[str], done: list[str], before: list[str], after: list[str]) -> bool:
-    """Whether `done` (a write's change put on `target`) adds to it, by count, only lines the write
-    added and takes out only lines it took out: where a move of lines past the user's reads as fewer
-    lines moving the other way, the placed change would carry the user's lines along. (Per write is
-    enough: what the whole replay adds to git's copy is within what its writes added, by count.)"""
-    was, now = Counter(target), Counter(done)
-    added, taken = Counter(after) - Counter(before), Counter(before) - Counter(after)
-    return not (now - was) - added and not (was - now) - taken
-
-
-def _texts(root: Path, path: str, entry: tuple[str, int] | None) -> tuple[str, str] | str:
-    """`path` as the index holds it ("" where it holds none) and as the folder does, as text; or
-    why it cannot be built (`WHY_*`)."""
+def _texts(
+    root: Path, path: str, entry: tuple[str, int] | None, at: str = ""
+) -> tuple[str, str] | str:
+    """`path` as the index (or commit `at`) holds it ("" where it holds none) and as the folder
+    does, as text; or why it cannot be built (`WHY_*`)."""
     if entry is not None and entry[0] in ("120000", "160000"):
         return WHY_LINK
     if entry is not None and entry[1] != 0:
@@ -1177,7 +411,7 @@ def _texts(root: Path, path: str, entry: tuple[str, int] | None) -> tuple[str, s
         return WHY_GONE
     if disk.stat().st_size > MOST:
         return WHY_BIG
-    held = git.blob_at(root, "", path, MOST, filters=False) if entry is not None else b""
+    held = git.blob_at(root, at, path, MOST, filters=False) if entry is not None else b""
     if held is None:
         return WHY_BIG
     try:
@@ -1186,7 +420,9 @@ def _texts(root: Path, path: str, entry: tuple[str, int] | None) -> tuple[str, s
         return WHY_TEXT
     if "\0" in index or "\0" in now:
         return WHY_TEXT
-    return WHY_LONG if max(index.count("\n"), now.count("\n")) > MOST_LINES else (index, now)
+    return (
+        WHY_LONG if max(index.count("\n"), now.count("\n")) > own_lines.MOST_LINES else (index, now)
+    )
 
 
 def _mode(entry: tuple[str, int] | None, disk: Path) -> str:
@@ -1196,16 +432,10 @@ def _mode(entry: tuple[str, int] | None, disk: Path) -> str:
     return "100755" if os.name != "nt" and os.access(disk, os.X_OK) else "100644"
 
 
-def _first_off(one: list[str], other: list[str]) -> int:
-    """The first line (1-based) where two lists of lines differ."""
-    pairs = enumerate(zip(one, other, strict=False))
-    return next((n + 1 for n, (a, b) in pairs if a != b), min(len(one), len(other)) + 1)
-
-
 def _since(root: Path, path: str, rows: list[tuple]) -> tuple[list[tuple], bool]:
     """The chat's own writes of `path` since what HEAD holds of it, by digest - those before the
     last that left the file as HEAD has it, or began from that, are in HEAD already -, and whether
-    one did: where none did, HEAD may hold some of them all the same (`_in_head`)."""
+    one did: where none did, HEAD may hold some of them all the same (`own_lines`)."""
     start = waiting.held_as(root, "HEAD", path) or set()
     cut = None
     for n, (_kind, before_sha, after_sha, *_rest) in enumerate(rows):
@@ -1216,64 +446,16 @@ def _since(root: Path, path: str, rows: list[tuple]) -> tuple[list[tuple], bool]
     return rows[cut or 0 :], cut is not None
 
 
-def _when(rows: list[tuple]) -> list[float]:
-    """When each write was made (0 where a row does not say: before any commit)."""
-    return [row[6].timestamp() if row[6:] else 0.0 for row in rows]
-
-
-def _commits(
-    root: Path, exe: str, path: str, rows: list[tuple]
-) -> list[tuple[int, str, str]] | None:
-    """The commits of HEAD's history that changed the file since the chat's first write there,
-    oldest first: when, and its text before (in the commit's first parent) and after; "" where it
-    was not there. None past `MOST_COMMITS`."""
-    if not git._verified(root, exe, "HEAD"):  # (no commit yet)
-        return []
-    first = int(min(_when(rows), default=0.0)) - 2  # (git keeps whole seconds)
-    asked = ["rev-list", "--timestamp", f"-n{MOST_COMMITS + 1}"]
-    asked += [f"--since=@{first}"] if first > 0 else []
-    said = git._said_or_refused(root, exe, None, *asked, "HEAD", "--", path)
-    made = [one.split() for one in reversed(said.decode("ascii").splitlines())]
-    if len(made) > MOST_COMMITS or "\n" in path:  # (a name a line, below)
-        return None
-    names = [f"{sha}{up}:{path}\n" for _at, sha in made for up in ("^", "")]
-    fed = "".join(names).encode("utf-8", "surrogateescape")
-    out = git._said_or_refused(root, exe, fed, "cat-file", "--batch") if made else b""
-    texts = []
-    for _name in names:  # ("<blob> blob <size>", its bytes, a line's end - or "<name> missing")
-        head, _end, out = out.partition(b"\n")
-        size = int(said) if (said := head.split()[-1]).isdigit() else -1
-        texts.append(out[: max(size, 0)].decode("utf-8", "replace"))
-        out = out[size + 1 :]
-    return [
-        (int(at), was, now)
-        for (at, _sha), was, now in zip(made, texts[::2], texts[1::2], strict=True)
-    ]
-
-
-def _kept(row: tuple) -> bool:
-    """Whether KOLONİ keeps the texts of a write (`own_texts`' row), not digests of them alone."""
-    kind, before_sha, after_sha, before, after = row[:5]
-    return sha256_text(before) == before_sha and (
-        kind == "delete" or sha256_text(after) == after_sha
-    )
-
-
-def _refused(rows: list[tuple]) -> str | None:
-    """Why the chat's own writes `rows` cannot be used (`WHY_WATCHED`, `WHY_WRITES`, `WHY_DELETED`,
-    `WHY_DIGESTS`); None where they can."""
-    # (a watched write anywhere: before a delete's answer, which `whole` would stage whole -
-    # `whose` may say "probably"; this is a claim of exact lines)
-    if any(row[5] == "cli" for row in rows):
-        return WHY_WATCHED
-    if len(rows) > MOST_WRITES:
-        return WHY_WRITES
-    for row in rows:
-        if row[0] == "delete":
-            return WHY_DELETED
-        if not _kept(row):
-            return WHY_DIGESTS
-    return None
+def _write(row: tuple) -> tuple[str | None, str | None, str | None]:
+    """A write of the chat's (`own_texts`' row) for `own_lines.own`: its text before and after
+    (None: not kept) and why it cannot be used where git does not hold it all (`WHY_*`)."""
+    kind, before_sha, after_sha, before, after, origin = row[:6]
+    # (a watched write can hold a save of the user's; `whose` may say "probably", this claims lines)
+    why = WHY_WATCHED if origin == "cli" else WHY_DELETED if kind == "delete" else None
+    after = "" if kind == "delete" else after
+    if sha256_text(before) != before_sha or kind != "delete" and sha256_text(after) != after_sha:
+        return None, None, why or WHY_DIGESTS
+    return before or "", after, why
 
 
 def put(root: Path, path: str, content: bytes, mode: str, no_hooks: Path) -> None:
@@ -1326,15 +508,19 @@ def forget(root: Path, paths: list[str]) -> None:
         _STAGED.pop((os.path.normcase(str(root.resolve())), waiting.path_key(path)), None)
 
 
-def ours(root: Path, path: str) -> bool:
+def ours(factory, cid: str | None, root: Path, path: str) -> bool:
     """Whether what the index holds of `path` is what `put` last wrote there (a commit of it holds
-    only the chat's own changes of it, as staged by the git tool)."""
+    only the chat's own changes of it, as staged by the git tool) - or, that not known (KOLONİ
+    started again since), what it would write there on HEAD's now."""
     blob = _STAGED.get((os.path.normcase(str(root.resolve())), waiting.path_key(path)))
-    if blob is None:
-        return False
     try:
+        if blob is None:
+            rows = waiting.own_texts(factory, cid, path) if cid else []
+            made = built(root, path, rows, "HEAD") if rows else WHY_NONE
+            held = git.blob_at(root, "", path, MOST, filters=False)
+            return not isinstance(made, str) and made[0] == held
         exe, _folder = git.repository(root)
         code, out, _said = git._in(root, exe, "rev-parse", "-q", "--verify", f":{path}")
-    except git.Refused:
+    except (git.Refused, OSError):
         return False
     return code == 0 and out.decode("ascii", "replace").strip() == blob

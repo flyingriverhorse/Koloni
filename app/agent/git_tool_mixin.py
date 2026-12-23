@@ -728,7 +728,8 @@ class GitToolMixin:
             unseen = [
                 path
                 for path in staged
-                if waiting.path_key(path) in partly and not own_stage.ours(root, path)
+                if waiting.path_key(path) in partly
+                and not own_stage.ours(self._factory, cid, root, path)
             ]
             made = git.commit_own(root, message, signoff=signoff)
             own_stage.forget(root, staged)

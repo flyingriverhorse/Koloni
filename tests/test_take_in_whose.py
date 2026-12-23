@@ -4,6 +4,7 @@ Real git in a temp repository; the writes as `FileChange` keeps them - digests o
 (`core.autocrlf` is read on every platform: no skip.)"""
 
 import hashlib
+from datetime import UTC, datetime
 
 import pytest
 
@@ -133,7 +134,8 @@ def test_its_stage_and_commit_of_others_changes_say_so_and_koloni_writes_it_down
     # Orchestrator added its own function there, staged the whole file with the git tool and
     # committed - the user's block in it, no word in its answer. No refusal: the fact, said at the
     # stage and at the commit, and a line of KOLONİ's own under the answer. A file wholly its own
-    # is told nothing; a file whose own lines alone it staged (by a patch) neither.
+    # is told nothing; one staged in part by a command is said as that, where it holds more than its
+    # own lines.
     for name in ("lib.txt", "part.txt"):
         (repo / name).write_bytes(LINES)
     (repo / "theirs.txt").write_bytes(b"x\n")
@@ -143,9 +145,9 @@ def test_its_stage_and_commit_of_others_changes_say_so_and_koloni_writes_it_down
         (repo / name).write_bytes(LINES.replace(b"seven", b"SEVEN-user"))
     (repo / "theirs.txt").write_bytes(b"y\n")
 
-    async def only_its_lines(_on_delta):  # (as `git apply --cached` of its own hunk would)
+    async def a_part(_on_delta):  # (as a `git apply --cached` of its hunk and half of theirs would)
         held = (repo / "part.txt").read_bytes()
-        (repo / "part.txt").write_bytes(held.replace(b"SEVEN-user", b"seven"))
+        (repo / "part.txt").write_bytes(held.replace(b"SEVEN-user", b"SEVEN"))
         run(repo, "add", "part.txt")
         (repo / "part.txt").write_bytes(held)
         return step(call("git", {"action": "commit", "message": "Part"}, "g5"))
@@ -164,7 +166,7 @@ def test_its_stage_and_commit_of_others_changes_say_so_and_koloni_writes_it_down
         git_call("g3", action="stage", paths=["lib.txt", "theirs.txt"]),
         git_call("g4", action="commit", message="Add lib"),
         step(edit("three", "THREE-lead", "e3", path="lib.txt")),  # (after it: still written down)
-        only_its_lines,
+        a_part,
         text("done"),
     ]
     # (the user asked to commit everything: the fact is said all the same - a record, no verdict)
@@ -183,10 +185,10 @@ def test_its_stage_and_commit_of_others_changes_say_so_and_koloni_writes_it_down
     )
     back = COMMIT_BACK.format(sha=shas[1][:12])
     assert told["g4"].endswith(COMMITTED_NOT_YOURS.format(files=others) + back), told["g4"]
-    # (its own lines alone, staged by a command - not by the tool: said as staged it did not see)
+    # (staged by a command - not by the tool, nor as the tool would: whose lines, it cannot tell)
     unseen = COMMITTED_UNSEEN.format(files="part.txt") + COMMIT_BACK.format(sha=shas[0][:12])
     assert told["g5"] == f"Committed {shas[0][:12]}: Part" + unseen, told["g5"]
-    assert run(repo, "show", "HEAD:part.txt").count("SEVEN-user") == 0  # (its lines alone)
+    assert run(repo, "show", "HEAD:part.txt").count("SEVEN-user") == 0
 
     # (the user's line: lib.txt, which holds its lines and theirs, and theirs.txt, which the chat
     # never wrote, committed beside it)
@@ -399,6 +401,10 @@ def test_in_the_way_says_its_own_both_and_the_users_files_each_once(repo, monkey
         (repo / name).write_bytes(LF + b"lead\nuser\n")
     (repo / "t.txt").write_bytes(LF + b"user\n")
     monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: writes)
+    texts = ("one\ntwo\nthree\n", "one\ntwo\nthree\nlead\n", "koloni", datetime.now(UTC))
+    monkeypatch.setattr(
+        waiting, "own_texts", lambda _factory, _cid, path: [(*writes[path][0], *texts)]
+    )
     said = waiting.in_the_way(None, "c", ["y.txt", "m.txt", "m2.txt", "t.txt"], repo)
     mixed = IN_THE_WAY_MIXED.format(files="m.txt, m2.txt", holds="hold")
     assert said == IN_THE_WAY_BOTH.format(yours="y.txt", theirs="t.txt") + "; " + mixed, said

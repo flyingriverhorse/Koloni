@@ -193,7 +193,16 @@ def test_a_clash_still_waits(make_client, wait_run, project_dir):
 
 
 @pytest.mark.parametrize(
-    "shape", ["yours", "theirs", "both", "changed_again", "users_before", "sub_agent_later"]
+    "shape",
+    [
+        "yours",
+        "theirs",
+        "both",
+        "changed_again",
+        "users_before",
+        "own_committed",
+        "sub_agent_later",
+    ],
 )
 def test_uncommitted_files_in_the_way_are_said_as_whose_they_are(
     make_client, wait_run, project_dir, shape
@@ -213,10 +222,14 @@ def test_uncommitted_files_in_the_way_are_said_as_whose_they_are(
     client, cid, first = finished(make_client, wait_run, project_dir, [text("it waits")])
     taking = take("merge")
     lead = model_of(client).by_agent["Lead"]
-    if shape == "users_before":  # (the user's own uncommitted hunk, before the Orchestrator's)
+    if shape in ("users_before", "own_committed"):  # (their hunk before the Orchestrator's)
         meanwhile(project_dir, "seven", "SEVEN-user")
     if shape != "theirs":  # (the Orchestrator's own edit of a file the branch changes)
         lead.append(step(edit("five", "FIVE-lead", "e5")))
+    if shape == "own_committed":  # (its own alone, by the git tool: what is left is the user's)
+        own = {"action": "stage", "paths": ["lines.txt"], "own": True}
+        lead.append(step(call("git", own, "g1")))
+        lead.append(step(call("git", {"action": "commit", "message": "Five"}, "g2")))
     if shape == "sub_agent_later":  # (a later write of the same file, in its own worktree)
         three = {"role": "Coder", "task": "three", "on_branch": "three", "background": False}
         lead.append(step(call("spawn_agent", three, "s3")))
@@ -240,6 +253,8 @@ def test_uncommitted_files_in_the_way_are_said_as_whose_they_are(
         # (G109: its own lines and the user's in one file - said as they are, not "the user's")
         "changed_again": IN_THE_WAY_MIXED.format(files="lines.txt", holds="holds"),
         "users_before": IN_THE_WAY_MIXED.format(files="lines.txt", holds="holds"),
+        # (review: told to commit its own there, its stage found none left, round and round)
+        "own_committed": IN_THE_WAY.format(files="lines.txt"),
         "sub_agent_later": IN_THE_WAY_YOURS.format(files="lines.txt"),
     }[shape]
     assert answer.startswith("WAITS: ") and said in answer, answer

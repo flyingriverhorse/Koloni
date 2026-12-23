@@ -285,6 +285,13 @@ IN_THE_WAY_MIXED = (
     "leaves the rest uncommitted in the file); where it cannot, it says why and what is left to do "
     "- or ask the user what to do with theirs"
 )
+# ...and one where whether HEAD holds all its own changes already is not known (`own_stage.left`):
+# not told to commit what may be none of its own.
+IN_THE_WAY_UNSURE = (
+    "in {files} there are uncommitted changes, and KOLONİ cannot tell whether any of them is still "
+    "yours: look at the diff first - commit only what is yours; the rest is the user's - leave it "
+    "and tell them"
+)
 # ...the git tool's stage and commit of such a file - or of one the chat never wrote -, said after
 # what was done (no refusal: the model judges what the user asked); {files}: `waiting.paths_said`'s.
 STAGED_NOT_YOURS = (
