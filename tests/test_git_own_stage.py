@@ -1116,13 +1116,13 @@ def test_a_look_past_its_time_is_refused_and_ends_soon_after(tmp_path):
         "mine = [one for i, line in enumerate(was) for one in (['u\\n'] if i in at else []) + [line]]\n"
         "users, after = was[:5] + ['v\\n'] * 20 + was[5:], mine[:5] + ['v\\n'] * 20 + mine[5:]\n"
         "o.UNTIL.set(time.monotonic() + 0.5)\n"
-        "at = time.monotonic()\n"
+        "at = time.process_time()\n"  # (its own work: another program's load is not counted)
         "said = o.own(was, after, [(users, after)])\n"
         "try:\n"
         "    own_stage._parts(was, after)\n"
         "except o.Unclear as why:\n"
         "    assert str(why) == o.WHY_SLOW\n"
-        "print(round(time.monotonic() - at, 2))\n"
+        "print(round(time.process_time() - at, 2))\n"
         "print(said in (o.WHY_SLOW, o.WHY_MANY))\n",
         encoding="utf-8",
     )

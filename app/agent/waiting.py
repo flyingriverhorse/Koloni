@@ -408,7 +408,7 @@ def _whose_now(factory, cid: str | None, root: Path, paths: list[str]) -> dict[s
     writes committed, the user's lines in the file all the while): "mixed" where a change of its own
     is not in HEAD yet, "theirs" where none is, "unsure" where that cannot be told, or the looks
     took over `own_stage.MOST_SECONDS`. Blocking: it reads git."""
-    from app.agent import own_stage  # (it imports this module)
+    from app.agent import own_lines, own_stage  # (it imports this module)
 
     writes = own_writes(factory, cid)
     by = {path: whose(root, path, writes.get(path_key(path))) for path in paths}
@@ -416,7 +416,9 @@ def _whose_now(factory, cid: str | None, root: Path, paths: list[str]) -> dict[s
     for path in [one for one in paths if by[one] != "yours" and writes.get(path_key(one))]:
         left = None
         if cid is not None and time.monotonic() <= until:
+            token = own_lines.UNTIL.set(until)
             left = own_stage.left(root, path, own_texts(factory, cid, path))
+            own_lines.UNTIL.reset(token)
         by[path] = {True: "mixed", False: "theirs", None: "unsure"}[left]
     return by
 

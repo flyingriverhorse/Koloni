@@ -357,7 +357,8 @@ def built(root: Path, path: str, rows: list[tuple], at: str = "") -> tuple[bytes
         for *write, why in writes
     ]
     beside: list[int] = []
-    until = own_lines.UNTIL.set(time.monotonic() + MOST_SECONDS)
+    # (within the caller's own time for several files, where it has one)
+    until = own_lines.UNTIL.set(min(own_lines.UNTIL.get(), time.monotonic() + MOST_SECONDS))
     try:
         target = own_lines.own(was, there, lines, beside)
         if isinstance(target, str):

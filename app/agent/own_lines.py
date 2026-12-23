@@ -439,22 +439,31 @@ def _not_back(lines: list[Line], near) -> None:
 def _own_alone(gap: list[Line], mine: list[Line], near) -> None:
     """Unclear where a change of the chat's among `gap` (lines git does not hold, side by side) does
     not stand by itself: others changed its lines after, it was put over others' uncommitted lines,
-    or inside them."""
+    or inside them (not in the place of a line git holds: it goes there)."""
+
+    def over(line: Line) -> list[Line]:
+        """The lines of others', or git's, it took the place of - through its own before it."""
+        found = []
+        for one in line.over:
+            found += over(one) if one.at is None and one.by == MINE else [one]
+        return found
+
+    def gits(line: Line) -> bool:
+        return any(one.at is not None and one.text.strip() for one in over(line))
+
     for x in gap:
         again = x.by == MINE and x.gone not in (None, MINE) and x.text.strip()
         # (its lines written after that are written on it)
         beside = any(y.born < x.died and y.text.strip() for y in mine)
-        if again and (beside or any(y.gone is None and y.born == x.died for y in gap)):
+        anew = any(y.gone is None and y.born == x.died for y in gap)
+        # (git's line it took the place of would be taken out alone)
+        if again and (beside or anew or gits(x)):
             raise Unclear(WHY_AGAIN.format(n=near(x)))
     for x in mine:
-        under = [*x.over]
-        while under:
-            one = under.pop()
-            if one.at is None and one.by != MINE:
-                raise Unclear(WHY_OVERLAP.format(n=near(x)))
-            under += one.over if one.at is None else []
+        if any(one.at is None for one in over(x)):
+            raise Unclear(WHY_OVERLAP.format(n=near(x)))
         sides = [one for one in (x.above, x.below) if one and one.at is None and one.by != MINE]
-        if len(sides) == 2:
+        if len(sides) == 2 and not gits(x):
             raise Aside(WHY_OVERLAP.format(n=near(x)))
 
 

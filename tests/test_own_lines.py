@@ -255,6 +255,26 @@ def test_a_function_the_user_wrote_anew_and_the_chat_took_out_is_not_staged_by_h
     assert own_lines.own(was, lines("a c"), writes) == own_lines.WHY_TAKEN.format(n=3)
 
 
+@pytest.mark.parametrize("again", [False, True])  # (its line written once, or twice)
+def test_a_line_it_changed_in_a_function_the_user_then_took_out_is_not_staged_alone(again):
+    # (review: only git's `function add(a) {` was taken out, the body left, and "Staged")
+    was = lines("a add(a){ ret }")
+    writes = [(was, lines("a add(a,b){ ret }"))]
+    if again:
+        writes.append((lines("a add(a,b){ ret }"), lines("a add(a,c){ ret }")))
+    said = own_lines.own(was, lines("a"), writes)
+    assert said == own_lines.WHY_AGAIN.format(n=2)
+
+
+def test_a_line_of_gits_it_changed_between_the_users_lines_is_staged():
+    # (review: refused as one inside the user's block; it stands where git's line does)
+    was, before = lines("a x=1 b"), ["a\n", "u\n", "\n", "x=1\n", "\n", "v\n", "b\n"]
+    after = [one.replace("x=1", "x=2") for one in before]
+    assert own_lines.own(was, after, [(before, after)]) == lines("a x=2 b")
+    twice = [one.replace("x=1", "x=3") for one in before]
+    assert own_lines.own(was, twice, [(before, after), (after, twice)]) == lines("a x=3 b")
+
+
 @needs_git
 def test_a_commit_that_swept_one_file_whole_is_not_said_of_one_staged_with_own(repo, monkeypatch):  # noqa: F811
     names, rows = ("a.js", "b.js"), {}
