@@ -180,17 +180,31 @@ def _kept_from_a_copy(named: str, target: Path, copy: copies.Copy) -> str | None
     return None
 
 
-# The most patterns a glob's braces are written out to, and the most places they may lead to, each
-# with the most characters of them all: with more, it is held as a look at the whole disk
-# (`_searched`) - each is read, and each place looked up on the disk, before the tool runs.
+# The most patterns a glob's braces are written out to, with the most characters of them all; and
+# the most places they may lead to, with the most characters of them all as the pattern has them,
+# and put after its `path`. With more it is refused: each place is looked up on the disk first.
 MOST_SPELLED, MOST_SPELT = 200, 20_000
-MOST_PLACES, MOST_PLACED = 40, 2000
+MOST_PLACES, MOST_PLACED, MOST_JOINED = 40, 2000, 10_000
+TOO_MANY = "this pattern names too many folders: use fewer alternatives"
+# A `[` class, as any reader has it: a `]` first in it, escaped, or of a `[:name:]` does not end it.
+_CLASS = re.compile(r"\[[!^]?\]?(?:\\.|\[[:.=][^\]]{0,40}[:.=]\]|[^\]\\])*+", re.DOTALL)
+BRACE_IN_CLASS = (
+    "this pattern has a brace in square brackets after another brace, which KOLONİ cannot read: "
+    "leave it out"
+)
 
 
 def _spelled(pattern: str) -> list[str]:
-    """A glob with its braces written out: `{a,b}/*` is `a/*` and `b/*`. [] past MOST_SPELLED or
-    MOST_SPELT, counted before they are written."""
-    todo, done, made, spelt = [pattern], [], 0, 0
+    """A glob with its braces written out: `{a,b}/*` is `a/*` and `b/*` - and, where one is escaped
+    (`\\}`), also with that one for a character of a name: a CLI's own Glob may read it either way.
+    ValueError where they are too many (counted before they are written: MOST_SPELLED,
+    MOST_SPELT), or one stands in a class after a brace: whether it ends the group is each
+    reader's own."""
+    after = pattern.partition("{")[2]
+    if any(re.search(r"[{}]", one[0]) for one in _CLASS.finditer(after)):
+        raise ValueError(BRACE_IN_CLASS)
+    plain = re.sub(r"\\\\|\\[{}]", lambda m: m[0] if m[0] == "\\\\" else "\\?", pattern)
+    todo, done, made, spelt = [*{pattern, plain}], [], 0, 0
     while todo:
         one = todo.pop()
         inner = re.search(r"\{([^{}]*)\}", one)
@@ -201,7 +215,7 @@ def _spelled(pattern: str) -> list[str]:
         made += more
         spelt += more * (len(one) - len(inner[0])) + len(inner[1])
         if made > MOST_SPELLED or spelt > MOST_SPELT:
-            return []
+            raise ValueError(TOO_MANY)
         todo += [one[: inner.start()] + each + one[inner.end() :] for each in inner[1].split(",")]
     return done
 
@@ -234,26 +248,31 @@ def _searched(tool: str, given: dict, whole: bool = False) -> list[str]:
     For a Glob, the fixed part of its pattern (up to the first `*`, `?`, `[` or `{`) from there,
     unless that is absolute or starts with `~`: a pattern is a path too - and that of each it
     stands for (`_spelled`, `_led_up`). `whole`: up to the last whole folder's name (`../pro*`
-    looks in `..`)."""
+    looks in `..`). ValueError, with why, where it is not to be looked up at all."""
     start = given.get("path") if isinstance(given.get("path"), str) and given["path"] else None
     if tool != "Glob" or not isinstance(given.get("pattern"), str):
         return [start or "."]
-    if not (spelled := _spelled(given["pattern"])):
-        return ["/"]
-    places = []
-    for pattern in (given["pattern"], *spelled, *map(_led_up, spelled)):
-        base = re.split(r"[*?\[{]", pattern)[0]
+    spelled = _spelled(given["pattern"])
+    written = dict.fromkeys((given["pattern"], *spelled, *map(_led_up, spelled)))
+    bases = {one: re.split(r"[*?\[{]", one)[0] for one in written}
+    places = set(bases.values())
+    if (
+        len(places) > MOST_PLACES
+        or sum(map(len, places)) > MOST_PLACED
+        or len(places) * len(start or "") > MOST_JOINED
+    ):
+        raise ValueError(TOO_MANY)
+    found = []
+    for pattern, base in bases.items():
         if whole and base != pattern:
             base = re.sub(r"[^\\/]+$", "", base)
         base = base or "."
-        places.append(
+        found.append(
             base
             if start is None or Path(base).is_absolute() or base.startswith("~")
             else str(Path(start) / base)
         )
-    found = list(dict.fromkeys(places))
-    far = len(found) > MOST_PLACES or sum(map(len, found)) > MOST_PLACED
-    return ["/"] if far else found
+    return list(dict.fromkeys(found))
 
 
 def _koloni_in(folder: Path, runtime: Path) -> str | None:
@@ -904,7 +923,11 @@ class ApprovalsMixin:
             ]
             # (A Glob's pattern is a path too: `../../**` or a full one looks outside.)
             if tool == "Glob" and isinstance(given.get("pattern"), str):
-                globbed = _searched(tool, given, whole=copy is not None)
+                try:
+                    globbed = _searched(tool, given, whole=copy is not None)
+                except ValueError as exc:
+                    self._note(ctx, transcript, "search", given, "denied", str(exc), parent=under)
+                    return deny(str(exc))
                 named += globbed
         if copy is not None:
             # The project itself is read in the copy, or in what the copy shares with it.
