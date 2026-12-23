@@ -316,6 +316,24 @@ def test_a_noise_after_held_words_does_not_hold_them(monkeypatch):
     assert said(came + heard.hears(0, 1.0)) == [WORDS[FILES][0]]
 
 
+def test_what_whisper_makes_up_of_a_noise_is_not_joined_to_held_words():
+    heard = Heard()
+    heard.pause = 2.5
+    came = heard.hears(FILES, 1.0) + heard.hears(0, 1.0) + heard.hears(NOISE, 0.25)
+    assert said(came + heard.hears(0, 2.0)) == [WORDS[FILES][0]]
+
+
+def test_a_word_to_stop_after_a_long_held_part_is_met():
+    heard = Heard()
+    heard.pause = 2.5
+    came = heard.hears(FILES, 21.0) + heard.hears(0, 1.0) + heard.hears(STOP, 0.4)
+    came += heard.hears(0, 0.75)
+    assert [(one["text"], one["order"]) for part in came for one in part["said"]] == [
+        (WORDS[FILES][0], ""),
+        ("Dur.", "stop"),
+    ]
+
+
 def test_what_is_heard_over_a_reading_is_never_written_down_with_the_users_own():
     heard = Heard()
     heard.pause = 2.5

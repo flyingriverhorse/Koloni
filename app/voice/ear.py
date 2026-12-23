@@ -39,7 +39,7 @@ SHORTEST = int(RATE * 0.16)  # less voice than this is a click or a cough
 BEFORE = int(RATE * 0.45)  # kept from before the voice: the first syllable is not cut
 # Whisper reads 30 s at most: longer is written down in parts, cut where the voice rests.
 LONG, LONGEST = RATE * 22, RATE * 28
-# A part with no more voice than this is looked at alone too: it may be a word to stop.
+# A part with no more voice than this is looked at alone too: it may be a word to stop, or a noise.
 ORDER = int(RATE * 1.5)
 # After KOLONİ's reading ends, what the microphone hears may still be it.
 ECHO = int(RATE * 0.9)
@@ -153,7 +153,9 @@ def write_down(engine, job: Job) -> Written:
     if job.before:
         if job.alone:
             alone = write_down(engine, replace(job, before=b"", joins=0))
-            if order_of(alone.text):
+            # (what is made up of a noise stays apart: joined, it may go in with the user's words)
+            # shortcut: not known of a longer noise; look at every part alone if one gets in
+            if order_of(alone.text) or (plain(alone.text) and made_up(alone.text)):
                 return alone
         whole = replace(job, sound=job.before + job.sound, before=b"")
         words = write_down(engine, whole)
@@ -326,15 +328,16 @@ class Ear:
         if last is None or not last["sound"] or speech.over or speech.aloud:
             return None
         whole = len(last["sound"]) + len(speech.sound)
-        return last if whole <= (LONGEST + PART) * WIDE else None
+        return last if whole <= LONGEST * WIDE else None
 
     def _settled(self, speech: Speech) -> bool:
         """Whether its words are those of the held part before it too, as it is now - or a word to
-        stop, which stands alone."""
+        stop or a noise, which stand alone."""
         held = self._goes_on_from(speech)
         if speech.joins == (held["number"] if held else 0):
             return True
-        return not speech.goes_on and speech.text is not None and bool(order_of(speech.text[1]))
+        text = speech.text[1] if speech.text else ""
+        return not speech.goes_on and bool(order_of(text) or (plain(text) and made_up(text)))
 
     def _write(self, speech: Speech) -> None:
         speech.asked, speech.asked_at = speech.version, self._at
@@ -379,8 +382,7 @@ class Ear:
         if speech is None:
             self._let_go()
             return
-        held = self._goes_on_from(speech)
-        length = (len(speech.sound) + (len(held["sound"]) if held else 0)) // WIDE
+        length = len(speech.sound) // WIDE
         if length >= LONGEST or (length >= LONG and speech.quiet_since is not None):
             speech.goes_on = True
             self._close(speech)
