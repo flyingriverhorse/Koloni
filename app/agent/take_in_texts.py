@@ -452,6 +452,11 @@ WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did n
 # The note there of a file that waited to be opened (`copies.SHUT`): nothing looks at it again.
 NOT_MERGED = "it could not be opened as its agent ended, so it was not merged"
 IN_WORKTREE = ": it is in its worktree"
+# ...and the last words of take_in's answer then (live: Codex luna left it out of its own, 2 of 2).
+TELL_SHUT = (
+    "Not in the project: {files} - could not be opened as its agent ended. In your answer, tell "
+    "the user this, naming each of these files."
+)
 # ...or could not be deleted (a folder in it nobody may open).
 WORKTREE_STAYS = (
     "Its worktree folder could not be deleted: what is left of it stays in {folder} - KOLONİ may "

@@ -4,6 +4,9 @@
 
 All notable changes to KOLONİ are listed here, newest first. English only.
 
+### Fixed
+- **Agents**: where a file of an agent's work could not be opened and stayed out as the rest went into the project, the Orchestrator is told, as the last words of `take_in`'s answer, to name it to you. Seen live: Codex's cheap model left it out of its answer, though the card said it.
+
 ## [Unreleased]
 
 ### Added
