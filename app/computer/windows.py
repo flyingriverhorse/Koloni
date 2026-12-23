@@ -1392,13 +1392,7 @@ class Windows:
         )
         if not shell32.ShellExecuteExW(ctypes.byref(asked)):
             code = ctypes.get_last_error()
-            why = {
-                2: "Windows could not find it",
-                3: "Windows could not find it",
-                5: "access is denied",
-                1155: "no program is set to open it",
-                1223: "the user said no to Windows' own question",
-            }.get(code, f"Windows could not open it (code {code})")
+            why = start_menu.NOT_OPENED.get(code, f"Windows could not open it (code {code})")
             raise ComputerError(
                 f"{program}: {why}" + (f"; the Start menu {also}" if others else "")
             )

@@ -5,6 +5,14 @@ import importlib
 from typing import Any
 
 APPS = "shell:AppsFolder"  # the Start menu's list
+# Why Windows did not open something, by its code.
+NOT_OPENED = {
+    2: "Windows could not find it",
+    3: "Windows could not find it",
+    5: "access is denied",
+    1155: "no program is set to open it",
+    1223: "the user said no to Windows' own question",
+}
 
 
 def names() -> list[tuple[str, str]]:
