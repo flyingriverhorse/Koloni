@@ -199,7 +199,7 @@ class CiWatchMixin:
             spent = (now() - watch.created_at).total_seconds()
         try:
             found = await ci_checks.watched(
-                root, target, spent, lambda done, total: self._watch_seen(watch_id, done, total)
+                root, target, spent, partial(self._watch_seen, watch_id)
             )
         except Exception:
             log.warning("ci watch %s failed", watch_id, exc_info=True)
@@ -208,26 +208,27 @@ class CiWatchMixin:
             mark = ci_checks.UNREAD
             with contextlib.suppress(Exception):
                 mark = await ci_checks.mark_now(root, target)
-            found = ci_checks.Found(ci_checks.FAILED, text, "", mark)
+            found = ci_checks.Found(ci_checks.FAILED, text, "", target, mark)
         await self._watch_over(watch_id, found)
 
-    def _watch_seen(self: "AgentRunner", watch_id: str, done: int, total: int) -> None:
+    def _watch_seen(self: "AgentRunner", watch_id: str, done: int, total: int, commit: str) -> None:
         """`_count_seen`; where it fails (a busy database), the next read says it."""
         try:
-            self._count_seen(watch_id, done, total)
+            self._count_seen(watch_id, done, total, commit)
         except Exception:
             log.warning("ci watch %s: a read not noted", watch_id, exc_info=True)
 
-    def _count_seen(self: "AgentRunner", watch_id: str, done: int, total: int) -> None:
-        """How many checks had ended at a read, on the row and the page's line. One no longer there
+    def _count_seen(self: "AgentRunner", watch_id: str, done: int, total: int, commit: str) -> None:
+        """How many checks had ended at a read, on the row and the page's line - and the commit they
+        are of, a later push's now, for a restart to go on with. One no longer there
         (its chat deleted) is watched no more."""
         with self._factory() as session:
             watch = session.get(CiWatch, watch_id)
             if watch is None or watch.status != "watching":
                 raise asyncio.CancelledError
-            if (watch.done, watch.total) == (done, total):
+            if (watch.done, watch.total, watch.commit) == (done, total, commit):
                 return
-            watch.done, watch.total = done, total
+            watch.done, watch.total, watch.commit = done, total, commit
             session.commit()
             payload = ci_watch_out(watch)
         self.bus.emit(payload["conversation_id"], payload["run_id"], "ci_watch.updated", payload)
@@ -272,7 +273,7 @@ class CiWatchMixin:
                 content=OutputMask(self._chain_spellings(session, watch.run_id)).hide(
                     ENDED + found.text
                 ),
-                blocks={"ci_watch": watch.what, "ci_of": _of(watch), "ci_mark": found.mark},
+                blocks={"ci_watch": watch.what, "ci_of": _of(found.target), "ci_mark": found.mark},
             )
             session.add(note)
             session.commit()
@@ -294,10 +295,9 @@ async def _till_done(step: Callable[[], object]) -> bool:
     return False
 
 
-def _of(one: CiWatch | ci_checks.Target) -> str:
+def _of(target: ci_checks.Target) -> str:
     """What a watch is of, commit and all, in one word for its note."""
-    number = one.pull_request if isinstance(one, CiWatch) else one.number
-    return f"{one.repo}#{number or one.branch}@{one.commit}"
+    return f"{target.repo}#{target.number or target.branch}@{target.commit}"
 
 
 def _same(watch: CiWatch, target: ci_checks.Target) -> bool:

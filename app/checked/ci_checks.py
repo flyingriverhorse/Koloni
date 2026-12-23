@@ -18,7 +18,7 @@ sha gives `[]`.
 Not green too early: a green is taken only NONE_SECONDS after the first read of the commit's checks
 (right after a push GitHub may list a quick check alone) and, where the project has GitHub Actions
 workflows that run on pull requests, once one of their jobs is listed; and only once the pull
-request's head is the commit the branch has here (`_heads`): until then its checks may be the
+request's head is the commit the branch has here (`_look`): until then its checks may be the
 previous push's.
 `gh run view --job=<id> --log-failed` gives the failed job's whole log (6.5 s, 114 KB) and `gh run
 view <run id> --log-failed` that of each failed job of a run, for a branch's (5.6 s, 537 KB, five
@@ -37,7 +37,7 @@ import subprocess
 import tempfile
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
@@ -115,6 +115,10 @@ HEAD_DIFFERS = (
     "it. GitHub has not taken the push yet, the branch was not pushed (the git tool's push), or "
     "its head on GitHub is a later one. Watching helps only once it is pushed: where the push "
     "waits for the user, say so and end your answer."
+)
+MOVED = (
+    "A later push came while it was watched, from {old} to {new}: these are the checks of {new}, "
+    "not of the commit you asked for."
 )
 
 # An Actions job's or run's address, whole: only its digits go on to gh.
@@ -372,14 +376,15 @@ def answer(
     rows: list[dict],
     logs: list[tuple[int, str | None, str]],
     note: str | None = None,
+    moved: str | None = None,
 ) -> str:
-    """What the Orchestrator is told: KOLONİ's first line and counts, why it is not settled yet
-    (`note`), the checks masked and fenced as data, each failed job's log read (`_log_said`), and
-    on red that it may fix and push again."""
+    """What the Orchestrator is told: KOLONİ's first line and counts, that a later push was watched
+    (`moved`), why it is not settled yet (`note`), the checks masked and fenced as data, each failed
+    job's log read (`_log_said`), and on red that it may fix and push again."""
     counts = [_shown(one) for one in rows]
     counted = ", ".join(f"{counts.count(word)} {word}" for word in COUNTED if word in counts)
     head = f"{said} - {target.shown}" + (f": {counted}." if counted else ".")
-    parts = [head, *([note] if note else [])]
+    parts = [head, *filter(None, (moved, note))]
     if not rows:
         return "\n".join([*parts, NO_RUN if target.number is None else NO_CHECK])
     parts.append(_fenced("\n".join(rows_text(rows))))
@@ -457,10 +462,9 @@ def _local(project: Path, branch: str, where: str = "refs/heads/") -> str | None
     return out.decode("ascii", "replace").strip() if code == 0 else None
 
 
-async def _heads(project: Path, repo: str, number: int) -> tuple[str, str | None, str]:
-    """The pull request's head commit, as GitHub has it now, the commit its branch has here (None:
-    the branch is not here - never is a fork's, whatever its name) and that branch's name ("" for a
-    fork's). Refused where GitHub does not say it."""
+async def _head(project: Path, repo: str, number: int) -> tuple[str, str]:
+    """The pull request's head commit, as GitHub has it now, and its branch's name ("" for a fork's:
+    never a branch here, whatever its name). Refused where GitHub does not say it."""
     fields = "--json=headRefOid,headRefName,isCrossRepository"
     code, out, said = await _gh(project, "pr", "view", str(number), f"--repo={repo}", fields)
     found = _json(code, out)
@@ -468,8 +472,7 @@ async def _heads(project: Path, repo: str, number: int) -> tuple[str, str | None
     if not isinstance(head, str) or not _SHA.fullmatch(head) or not isinstance(found, dict):
         raise git.Refused(f"gh pr view failed: {_masked(git._text(out, said))[-git.TAIL :]}")
     own = found.get("isCrossRepository") is False
-    branch = str(found.get("headRefName") or "") if own else ""
-    return head, await asyncio.to_thread(_local, project, branch), branch
+    return head, str(found.get("headRefName") or "") if own else ""
 
 
 async def target(project: Path, number: int | None, branch: str | None) -> Target:
@@ -491,8 +494,8 @@ async def target(project: Path, number: int | None, branch: str | None) -> Targe
                     return Target(repo, None, branch, commit)
             raise git.Refused(NO_COMMIT.format(branch=branch, repo=repo))
     assert number is not None
-    head, local, name = await _heads(project, repo, number)
-    return Target(repo, number, name, local or head)
+    head, name = await _head(project, repo, number)
+    return Target(repo, number, name, await asyncio.to_thread(_local, project, name) or head)
 
 
 async def _rows(project: Path, target: Target) -> list[dict]:
@@ -525,9 +528,8 @@ async def _logs(project: Path, repo: str, rows: list[dict]) -> list[tuple[int, s
 
 @dataclass
 class _Look:
-    """What a watch knows as of its last read: `matched`, when (`clock`) the pull request's head
-    first was the target's commit (a later push is a later call's) - or a branch's runs were first
-    read; None: not yet."""
+    """What a watch knows as of its last read: the checks (`rows`), the commit they are of (`head`)
+    and since when (`clock`) that is the target's (`matched`; None: it is not)."""
 
     matched: float | None = None
     head: str = ""
@@ -535,14 +537,19 @@ class _Look:
 
 
 async def _look(project: Path, target: Target, look: _Look) -> None:
-    """One read of the target into `look`. Refused where gh failed."""
-    right = True
-    if look.matched is None and target.number is not None:
-        look.head, _local_now, _branch = await _heads(project, target.repo, target.number)
-        right = look.head == target.commit
-    look.rows = await _rows(project, target)
-    if look.matched is None and right:
-        look.matched = clock()
+    """One read of the target into `look`. A pull request's head is read after its checks, and they
+    again where it is another than before them: never are they a commit's they are not of. (A
+    branch's runs are asked for by their commit.) Refused where gh failed."""
+    if target.number is None:
+        look.head, look.rows = target.commit, await _rows(project, target)
+        return
+    before = look.head or (await _head(project, target.repo, target.number))[0]
+    while True:
+        look.rows = await _rows(project, target)
+        look.head = (await _head(project, target.repo, target.number))[0]
+        if look.head == before:
+            return
+        before = look.head
 
 
 def marked(target: Target, head: str, rows: list[dict]) -> str:
@@ -553,8 +560,7 @@ def marked(target: Target, head: str, rows: list[dict]) -> str:
         [str(one.get(key)) for key in ("name", "workflow", "bucket", "link", "startedAt")]
         for one in rows
     )
-    differs = target.number is not None and head != target.commit
-    said = json.dumps(["head", head] if differs else of)
+    said = json.dumps(["head", head] if head != target.commit else of)
     return hashlib.sha256(said.encode()).hexdigest()
 
 
@@ -575,26 +581,31 @@ def _early(target: Target, look: _Look, at: float, actions: bool) -> str | None:
 
 class Found(NamedTuple):
     """A watch's end: its verdict (`GREEN`, `RED`, `RUNNING`, `NONE`, `FAILED`), what the
-    Orchestrator is told, what of that is GitHub's words (for the user's warning), and what it is of
-    (`marked`, or UNREAD)."""
+    Orchestrator is told, what of that is GitHub's words (for the user's warning), and what it is
+    of: the target as last watched (its commit a later push's, where one came) and `marked`, or
+    UNREAD."""
 
     said: str
     text: str
     raw: str
+    target: Target
     mark: str = UNREAD
 
 
 async def watched(
-    project: Path, target: Target, spent: float, seen: Callable[[int, int], None]
+    project: Path, target: Target, spent: float, seen: Callable[[int, int, str], None]
 ) -> Found:
     """A watch to its end. The target is read until its head is the target's commit, no check of it
     is pending and the answer is not too early (`early`: counted here, never the time KOLONİ was
     closed), or till MOST_SECONDS: then what is known, as still running. `spent`: how long ago it
-    was asked for. `seen`: told how many checks ended and how many there are, at each read. A read
-    gh failed is tried again; UNREAD_SECONDS without a good one end it, with why."""
+    was asked for. A later push to the pull request is watched on in its place, from its start, and
+    the end says so. `seen`: told how many checks ended, how many there are and of which commit, at
+    each read. A read gh failed is tried again; UNREAD_SECONDS without a good one end it, with
+    why."""
     actions = target.number is not None and await asyncio.to_thread(runs_on_prs, project)
     good = clock()  # (the last good read, or the start)
     start, over, look = good, good - spent + MOST_SECONDS, _Look()
+    first, moved = target.commit, None
     while True:
         try:
             await _look(project, target, look)
@@ -605,7 +616,12 @@ async def watched(
             continue
         good = clock()
         rows = look.rows or []
-        seen(sum(_shown(one) != "running" for one in rows), len(rows))
+        if look.matched is not None and look.head != target.commit:  # (a later push)
+            target, look.matched = replace(target, commit=look.head), None
+            moved = MOVED.format(old=first[:12], new=look.head[:12])
+        if look.matched is None and look.head == target.commit:
+            look.matched = good
+        seen(sum(_shown(one) != "running" for one in rows), len(rows), target.commit)
         why, till = _early(target, look, good, actions), over
         if look.matched is None:
             till = start + HEAD_SECONDS
@@ -619,11 +635,11 @@ async def watched(
     said, rows = RUNNING if note else verdict(rows), ordered(rows)
     logs = await _logs(project, target.repo, rows) if said == RED else []
     raw = "\n".join([*rows_text(rows), *(log for _row, log, _why in logs if log)])
-    mark = marked(target, look.head if look.matched is None else target.commit, rows)
-    return Found(said, answer(said, target, rows, logs, note), raw, mark)
+    text = answer(said, target, rows, logs, note, moved)
+    return Found(said, text, raw, target, marked(target, look.head, rows))
 
 
 def failed(target: Target, why: str) -> Found:
     """`watched`'s answer where gh gave no good read for UNREAD_SECONDS: `why` may quote GitHub."""
     told = [f"{FAILED} - {target.shown}.", NOT_READ.format(n=UNREAD_SECONDS / 60), _fenced(why)]
-    return Found(FAILED, "\n".join(told), why)
+    return Found(FAILED, "\n".join(told), why, target)

@@ -463,7 +463,8 @@ def watched(monkeypatch, target, spent, answers):
     at = [0.0]
 
     async def gh(_project, *args, tail=None):
-        return 0, json.dumps(answers(args, at[0])).encode(), b""
+        said = answers(args, at[0])
+        return 0, (said if isinstance(said, str) else json.dumps(said)).encode(), b""
 
     async def slept(seconds):
         at[0] += seconds
@@ -471,7 +472,7 @@ def watched(monkeypatch, target, spent, answers):
     monkeypatch.setattr(ci_checks, "_gh", gh)
     monkeypatch.setattr(ci_checks, "clock", lambda: at[0])
     monkeypatch.setattr(ci_checks.asyncio, "sleep", slept)
-    seen = lambda _done, _total: None  # noqa: E731
+    seen = lambda _done, _total, _commit: None  # noqa: E731
     return asyncio.run(ci_checks.watched(Path("."), target, spent, seen)), at[0]
 
 
@@ -501,6 +502,41 @@ def test_a_branchs_green_stands_a_minute_too(monkeypatch, spent):
 
     found, second = watched(monkeypatch, target, spent, answers)
     assert (found.said, second) == (ci_checks.GREEN, 60) and "- Heavy" in found.text
+
+
+def view_of(letter):
+    """`gh pr view`'s answer: the head a commit of that letter alone."""
+    return {"headRefOid": letter * 40, "headRefName": "", "isCrossRepository": False}
+
+
+def test_a_later_push_is_watched_on_and_its_own_minute_counted(monkeypatch):
+    def answers(args, second):
+        if args[:2] == ("pr", "view"):
+            return view_of("c" if second < 300 else "e")
+        if second < 300:
+            return PENDING
+        return [SONAR_PASSED] if second < 360 else GREEN  # (the quick one alone at first)
+
+    found, second = watched(monkeypatch, PR, 0.0, answers)
+    assert (found.said, second) == (ci_checks.GREEN, 360) and "pytest (3.12)" in found.text
+    assert "from cccccccccccc to eeeeeeeeeeee" in found.text and found.target.commit == "e" * 40
+
+
+@pytest.mark.parametrize("old", [GREEN, RED, []])
+def test_a_push_between_the_checks_and_the_end_is_not_told_the_old_ones(monkeypatch, old):
+    """The checks read are the old commit's, over; GitHub's head is another one just after."""
+    read = []
+
+    def answers(args, second):
+        if args[:2] == ("pr", "checks"):
+            read.append(second)
+            if second < 60:
+                return PENDING
+            return old if read.count(60.0) == 1 and second == 60 else PENDING
+        return view_of("e" if 60.0 in read else "c")
+
+    found, _second = watched(monkeypatch, PR, 0.0, answers)
+    assert found.said == ci_checks.RUNNING and found.target.commit == "e" * 40
 
 
 def test_a_full_list_of_runs_is_read_on_before_it_is_green(monkeypatch):
@@ -698,7 +734,7 @@ def test_the_previous_pushs_head_is_waited_past(make_client, wait_run, gh, repo,
     gh.answer((0, RED), (0, GREEN))  # (the previous head's red, then this one's green)
     _model, note, _snap = ended(make_client, wait_run, repo, {"pull_request": 7})
     assert note.startswith(ci_checks.GREEN) and ci_checks.FIX not in note
-    assert len(calls(gh.log, "pr", "view")) == 3 and not calls(gh.log, "run")
+    assert len(calls(gh.log, "pr", "view")) >= 3 and not calls(gh.log, "run")
 
 
 def test_a_head_that_stays_another_is_said_plainly(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811
@@ -793,7 +829,7 @@ def test_a_result_left_just_before_its_answer_ended_wakes_one(make_client, wait_
         session.get_one(Run, run_id).ended_at = now() + timedelta(hours=1)
         session.commit()
     client.portal.call(
-        runner._watch_over, watch.id, ci_checks.Found(ci_checks.GREEN, "CI: green - it.", "")
+        runner._watch_over, watch.id, ci_checks.Found(ci_checks.GREEN, "CI: green - it.", "", PR)
     )
     assert woken_one(client, cid, 30).woken_by == run_id
 
@@ -1063,6 +1099,19 @@ def test_a_watch_whose_note_cannot_be_left_still_ends(  # noqa: F811
     assert client.get(f"/api/conversations/{cid}").json()["ci_watches"] == []
 
 
+def test_a_later_push_is_on_record_and_said(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811
+    """On the row: a restart goes on with the new commit."""
+    gh.answer((8, PENDING))
+    client, _model, cid, _run_id = asked(make_client, wait_run, repo, {})
+    until_true(lambda: rows(client)[0].total == 2, 30)
+    monkeypatch.setenv("FAKE_HEAD", "e" * 40)
+    until_true(lambda: rows(client)[0].commit == "e" * 40, 30)
+    gh.answer((0, GREEN))
+    until_true(lambda: notes(client, cid), 60)
+    (note,) = notes(client, cid)
+    assert note.startswith(ENDED + ci_checks.GREEN) and "to eeeeeeeeeeee" in note
+
+
 def test_at_most_five_a_chat(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811
     monkeypatch.setattr(ci_checks, "POLL_SECONDS", 600.0)
     gh.answer((8, PENDING))
@@ -1167,7 +1216,7 @@ def test_the_push_of_the_answer_it_wakes_rests_on_the_users_words(
     async def watched(*_args):
         while not going.released:
             await asyncio.sleep(0.01)
-        return ci_checks.Found(ci_checks.RED, "CI: red - pull request #7: 1 failed.", "")
+        return ci_checks.Found(ci_checks.RED, "CI: red - pull request #7: 1 failed.", "", PR)
 
     monkeypatch.setattr(lead_tools_mixin, "_on_github", lambda _root: True)
     monkeypatch.setattr(ci_checks, "target", target)
