@@ -45,6 +45,10 @@ TOLD_ALREADY = (
     "Not watched again: this is what you were told of the same commit, and nothing of it has "
     "changed on GitHub since. A new push, or its checks run again there, can be watched."
 )
+STILL_UNREAD = (
+    "Not watched again: GitHub's checks of it still cannot be read. What you were told of it, for "
+    "the user to look at:"
+)
 OVER_TRIES = 20  # (ten minutes: a database that is busy that long is not coming back)
 OWN_FAULT = "KOLONİ could not go on watching (an error of its own)."
 
@@ -87,10 +91,14 @@ class CiWatchMixin:
             raise ToolError("give pull_request or branch, not both")
         try:
             target = await ci_checks.target(Path(ctx.root or "."), number, branch)
-            if (known := self._told_already(ctx, target)) is not None and (
-                known[0] == await ci_checks.mark_now(Path(ctx.root or "."), target)
-            ):
-                return f"{TOLD_ALREADY}\n{known[1]}"
+            if known := self._told_already(ctx, target):
+                try:
+                    if known[0] == await ci_checks.mark_now(Path(ctx.root or "."), target):
+                        return f"{TOLD_ALREADY}\n{known[1]}"
+                except git.Refused:
+                    if known[0] != ci_checks.UNREAD:
+                        raise
+                    return f"{STILL_UNREAD}\n{known[1]}"
         except git.Refused as refused:
             raise ToolError(str(refused)) from None
         with self._factory() as session:
@@ -129,7 +137,7 @@ class CiWatchMixin:
         self: "AgentRunner", ctx: Ctx, target: ci_checks.Target
     ) -> tuple[str, str] | None:
         """The newest result of the same commit's checks left in this answer's chain: what it was
-        of (`ci_checks.marked`) and what it said. None: none, or nothing had been read."""
+        of (`ci_checks.marked`, or UNREAD) and what it said. None: none."""
         with self._factory() as session:
             note = session.scalar(
                 select(Message)
@@ -196,7 +204,11 @@ class CiWatchMixin:
         except Exception:
             log.warning("ci watch %s failed", watch_id, exc_info=True)
             text = f"{ci_checks.FAILED} - {target.shown}. {OWN_FAULT}"
-            found = ci_checks.Found(ci_checks.FAILED, text, "")
+            # (of what GitHub says now: told once, as any result, till a check of it changes)
+            mark = ci_checks.UNREAD
+            with contextlib.suppress(Exception):
+                mark = await ci_checks.mark_now(root, target)
+            found = ci_checks.Found(ci_checks.FAILED, text, "", mark)
         await self._watch_over(watch_id, found)
 
     def _watch_seen(self: "AgentRunner", watch_id: str, done: int, total: int) -> None:

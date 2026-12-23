@@ -23,7 +23,14 @@ from sqlalchemy.exc import OperationalError
 
 from app import git
 from app.agent import AgentRunner, ci_watch_mixin, lead_tools_mixin
-from app.agent.ci_watch_mixin import CI_NOT_HERE, ENDED, MOST_WATCHES, TOLD_ALREADY, CiWatchMixin
+from app.agent.ci_watch_mixin import (
+    CI_NOT_HERE,
+    ENDED,
+    MOST_WATCHES,
+    STILL_UNREAD,
+    TOLD_ALREADY,
+    CiWatchMixin,
+)
 from app.agent.living_mixin import WOKEN
 from app.checked import ci_checks, failures
 from app.config import load_settings
@@ -952,6 +959,42 @@ def test_the_same_commit_run_again_on_github_is_watched_again(make_client, wait_
     gh.answer((1, [*RED[:2], check("pytest (3.12)", "fail", link=JOB[:-3] + "999"), RED[3]]))
     hold.release()
     until_true(lambda: len(rows(client)) == 2 and len(notes(client, cid)) == 2, 60)
+
+
+def test_what_cannot_be_read_is_told_once_till_it_reads_again(  # noqa: F811
+    make_client,
+    wait_run,
+    gh,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    monkeypatch.setattr(ci_checks, "UNREAD_SECONDS", 0.0)
+    gh.answer((1, {"oops": 1}))
+    hold = Gate()
+    again = [step(call("watch_ci", {}, "w2")), hold.step(step(call("watch_ci", {}, "w3")))]
+    client, model, cid, _run_id = asked(make_client, wait_run, repo, {}, lead=again)
+    reached(hold)
+    (note,) = notes(client, cid)
+    assert note.startswith(ENDED + ci_checks.FAILED) and len(rows(client)) == 1
+    assert told(model, "w2") == f"{STILL_UNREAD}\n{note.removeprefix(ENDED)}"
+    gh.answer((8, PENDING))
+    hold.release()
+    until_true(lambda: len(rows(client)) == 2, 30)
+    assert rows(client)[1].status == "watching"
+
+
+def test_a_fault_of_kolonis_own_is_told_once_too(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811
+    async def broken(*_args, **_more):
+        raise RuntimeError("a bug")
+
+    monkeypatch.setattr(ci_checks, "watched", broken)
+    gh.answer((8, PENDING))
+    again = [step(call("watch_ci", {}, "w2")), text("The user must look.")]
+    client, model, cid, _run_id = asked(make_client, wait_run, repo, {}, lead=again)
+    assert woken_one(client, cid, 30).status == "completed"
+    said = told(model, "w2")
+    assert said.startswith(TOLD_ALREADY) and ci_watch_mixin.OWN_FAULT in said
+    assert len(rows(client)) == len(notes(client, cid)) == 1
 
 
 def test_the_mark_of_a_result_is_its_checks_runs_and_how_each_stands():

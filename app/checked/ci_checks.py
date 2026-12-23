@@ -75,6 +75,7 @@ RED = "CI: red"
 RUNNING = "CI: still running"
 NONE = "CI: none"
 FAILED = "CI: not read"
+UNREAD = "unread"  # (`marked`'s, where nothing could be read: never what a read gives)
 SHOWN = {
     "pass": "passed",
     "fail": "failed",
@@ -575,12 +576,12 @@ def _early(target: Target, look: _Look, at: float, actions: bool) -> str | None:
 class Found(NamedTuple):
     """A watch's end: its verdict (`GREEN`, `RED`, `RUNNING`, `NONE`, `FAILED`), what the
     Orchestrator is told, what of that is GitHub's words (for the user's warning), and what it is of
-    (`marked`; None: nothing was read)."""
+    (`marked`, or UNREAD)."""
 
     said: str
     text: str
     raw: str
-    mark: str | None = None
+    mark: str = UNREAD
 
 
 async def watched(
