@@ -20,6 +20,7 @@ MADE_UP = frozenset(
     (
         "altyazı",
         "altyazı m k",
+        "bu dizinin betimlemesi",
         "abone ol",
         "abone olmayı unutmayın",
         "izlediğiniz için teşekkürler",
@@ -220,6 +221,14 @@ def cuts_in(heard: str, anything: bool) -> bool:
 _NO_SPEECH = re.compile(r"\*[^*]*\*|\[[^\]]*\]|\([^)]*\)|♪[^♪]*♪")
 
 
+def _described(heard: list[str]) -> bool:
+    """The line on who described a series for the blind, which Whisper's Turkish makes up of what
+    is left of KOLONİ's own voice. (Not known by the series: "dizinin" is a folder's as well.)"""
+    return any(word.startswith("betimleme") for word in heard) and any(
+        word.startswith(("trt", "derne", "teşekkür")) for word in heard
+    )
+
+
 def made_up(text: str) -> bool:
     """Whether Whisper made it up of silence or noise, or only names a sound."""
     heard = plain(_NO_SPEECH.sub(" ", text))
@@ -229,6 +238,7 @@ def made_up(text: str) -> bool:
     return (
         not words
         or words in MADE_UP
+        or _described(heard)
         or words.startswith("subtitles by")
         or (words.startswith("altyazı") and len(words.encode()) < 24)
     )

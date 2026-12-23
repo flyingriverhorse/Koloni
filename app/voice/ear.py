@@ -380,7 +380,8 @@ class Ear:
                 self._done,
                 held["sound"] if held else b"",
                 held["number"] if held else 0,
-                rests and not speech.goes_on and speech.voiced <= ORDER,
+                # (over a reading as it goes, too: the whole word waits till that job is done)
+                (rests or bool(read)) and not speech.goes_on and speech.voiced <= ORDER,
             )
         )
 

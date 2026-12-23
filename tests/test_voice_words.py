@@ -66,6 +66,24 @@ def test_what_whisper_makes_up_of_silence_is_known(text, made):
 
 
 @pytest.mark.parametrize(
+    ("text", "made"),
+    [
+        (
+            "Bu dizinin betimlemesi TRT tarafından Sesli Betimleme Derneğine yaptırılmıştır.",
+            True,
+        ),
+        ("Bu dizinin betimlemesi için teşekkür ederim.", True),
+        ("Bu dizinin betimlemesi", True),
+        ("betimleme yaz", False),
+        ("Bu dizinin betimlemesini yaz.", False),  # (a folder's)
+        ("Teşekkür ederim, TRT dizisini aç.", False),
+    ],
+)
+def test_the_line_on_a_described_series_is_known(text, made):
+    assert made_up(text) is made
+
+
+@pytest.mark.parametrize(
     ("text", "once"),
     [
         ("Dosyayı göster. Dosyayı göster.", "Dosyayı göster."),
@@ -481,18 +499,19 @@ def reads(before: float = 1.0) -> Heard:
     return heard
 
 
-def test_a_voice_over_a_reading_that_is_not_heard_holds_it_at_once_and_dur_stops_it():
+@pytest.mark.parametrize("seconds", [0.4, 0.5, 1.0])
+def test_a_voice_over_a_reading_that_is_not_heard_holds_it_at_once_and_dur_stops_it(seconds):
     heard = reads()
     heard.held = True  # (Whisper is slow)
-    came = heard.hears(STOP, 0.4, reading=True)
+    came = heard.hears(STOP, seconds, reading=True)
     assert came[0]["holds"] and not came[0]["cut"]
     came = heard.hears(0, 1.0, reading=True)
     assert all(one["holds"] for one in came)
     heard.writes()
     (came,) = heard.hears(0, 0.25, reading=True)
     assert (came["said"][0]["order"], came["cut"], came["holds"]) == ("stop", True, False)
-    # Asked in the language that is read, once.
-    assert [language for _, language in heard.engine.heard] == ["tr"]
+    # The first writing down met it, in the language that is read - also one begun as it was said.
+    assert {language for _, language in heard.engine.heard} == {"tr"}
 
 
 @pytest.mark.parametrize("value", [NOISE, BANG])
