@@ -113,6 +113,11 @@ SKILLS_LEFT_OUT = "\n\nSkills: {given} given; left out: {left}."
 CLI_TEMP = _path_in_text(tempfile.gettempdir(), _SLASH + r"koloni-cli-[A-Za-z0-9_]+")
 
 
+# The project's specs and plans, after its path: said in full, for a copy of it may not hold them
+# (Spec and plan). To one that works in the project itself too: its full path opens there as well.
+_NOT_ITS_PLANS = rf"(?!{_SLASH}\.koloni{_SLASH}(?:specs|plans)(?![\w.-]))"
+
+
 def _relative(text: str, found: re.Pattern, bare: str = "./") -> str:
     """`text` with the folder `found` finds said from inside it: on its own, `bare` ("./" in a
     command); before a path under it, nothing - not where the path climbs out of it (proj/../x)."""
@@ -687,7 +692,7 @@ class SpawnMixin:
             # and the project beside it in words - never as a path to work in.
             copy = self._copy_of(ctx)  # (its own copy, theirs too)
             folders = ([(_path_in_text(str(copy.root)), "./")] if copy is not None else []) + [
-                (_path_in_text(ctx.root), "the project folder")
+                (_path_in_text(ctx.root, _NOT_ITS_PLANS), "the project folder")
             ]
             if getattr(ctx.model, "native", False) or getattr(ctx.model, "session", False):
                 # A CLI opener runs in a temp folder of its own and writes that into its

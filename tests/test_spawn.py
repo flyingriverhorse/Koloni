@@ -880,6 +880,35 @@ def test_a_task_naming_the_copy_and_the_project_says_them_two_ways():
     ) == ("Proje klasörü: the caller's own temp folder hayır, proje klasörü: ./")
 
 
+def test_the_projects_specs_and_plans_keep_their_full_path_in_a_task():
+    # (0.2.2, live: made relative, an agent on a branch looked for the plan in its own copy)
+    from app.agent import _path_in_text, _said_from_here
+    from app.agent.spawn_mixin import _NOT_ITS_PLANS
+
+    base = "C:" if os.name == "nt" else "/"
+    proj = os.path.join(base, "work", "proj")
+    copy = os.path.join(proj, ".koloni", "worktrees", "a1", "tree")
+    folders = [
+        (_path_in_text(copy), "./"),
+        (_path_in_text(proj, _NOT_ITS_PLANS), "the project folder"),
+    ]
+    for sep in {os.sep, "/"}:
+        at = proj.replace(os.sep, sep)
+        plan, spec = (
+            sep.join([at, ".koloni", one, "2026-12-23-a.md"]) for one in ("plans", "specs")
+        )
+        said = f"In {at}: read `{plan}` and {spec}, then fix "
+        assert _said_from_here(f"{said}{at}{sep}src{sep}a.py", folders) == (
+            f"In ./: read `{plan}` and {spec}, then fix src{sep}a.py"
+        )
+        for rest in (f".koloni{sep}rules.md", f".koloni{sep}plans.md", f"src{sep}plans{sep}a.md"):
+            assert _said_from_here(f"Read {at}{sep}{rest}", folders) == f"Read {rest}"
+        # (its opener's own copy is the one it works in: the plan there is said as any file of it)
+        own = sep.join([copy.replace(os.sep, sep), ".koloni", "plans", "a.md"])
+        assert _said_from_here(f"Read {own}", folders) == f"Read .koloni{sep}plans{sep}a.md"
+    assert _said_from_here("Read .koloni/plans/a.md", folders) == "Read .koloni/plans/a.md"
+
+
 def test_line_breaks_a_model_wrote_out_are_real_ones():
     # B-352 (live): a Lead's task read "...before judging.\n\nYour job: ..." in Talk.
     from app.agent import _lines_written_out
