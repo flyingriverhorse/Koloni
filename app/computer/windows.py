@@ -722,7 +722,9 @@ class Reader:
     def runs_a_line(self, item: Any) -> bool:
         """Whether a field of Explorer's is its address bar, whose line runs: none in a list (a
         file's new name) and none of its search. One that cannot be told counts as it.
-        shortcut: read by the elements above it and their ids, not measured on each Windows."""
+        shortcut: read by the elements above it and their ids, as measured on Windows 11 (the
+        address bar in PART_AutoSuggestBox, the search in FileExplorerSearchBox, a rename in its
+        list item); look at them again where another Windows is seen to differ."""
         with contextlib.suppress(Exception):
             walker = self.one.ControlViewWalker
             for _ in range(12):

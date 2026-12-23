@@ -38,9 +38,12 @@ class Worker:
         if self.at.get("window") is None:
             return None
         one = self._used(**self.at)
-        if self.expected is not None and self._differs(_same(one), self.expected):
+        now, was = _same(one), self.expected
+        if was is not None and self._differs(now, was):
+            changed = [key for key in now if now[key] != was[key]]
             raise base.ComputerError(
-                "not done: it is not what it was a moment ago. Look at the window again first"
+                "not done: it is not what it was a moment ago. Look at the window again first",
+                "; ".join(f"{key}: {was[key]!r}, now {now[key]!r}" for key in changed),
             )
         return one
 
@@ -80,12 +83,14 @@ class Worker:
     def _differs(self, now: dict, was: dict) -> bool:
         """Whether what is reached now is not what was let through. What has the keyboard in a
         window behind may be known only once it is in front: a button is refused then, by name, to
-        what would press it."""
+        what would press it, a password field to a text, and a line that runs to both."""
         if self.op not in ("press", "type", "keys"):  # (of the window, whatever is chosen in it)
             return any(now[key] != was[key] for key in ("window", "path"))
         if not was["kind"] and not was["name"] and self.at["element"] is self.at["x"] is None:
             self._no_button(now["kind"], now["name"])
             now = {**now, "kind": "", "name": ""}
+            if self.op == "keys":
+                now["password"] = was["password"]
         return now != was
 
     def does(self, op: str, args: dict) -> dict:

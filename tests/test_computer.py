@@ -871,6 +871,24 @@ def test_keys_to_a_button_nobody_named_are_refused_only_where_they_would_press_i
     assert held("keys", {"keys": "enter"}, button, button) == ["", ""]
 
 
+def test_what_has_the_keyboard_in_a_window_behind_is_known_once_it_is_in_front():
+    """Nothing known of it before: that alone is no difference."""
+    f2, text = ("keys", {"keys": "f2"}), ("type", {"text": "word"})
+    item, line = {"kind": "list item", "name": "yeni"}, {"kind": "text field", "shell": True}
+    secret = {"kind": "text field", "password": True}
+    assert held(*f2, {}, item)[0] == held(*text, {}, item)[0] == held(*f2, {}, secret)[0] == ""
+    for does, became, what in (
+        (f2, line, "shell: False, now True"),
+        (text, line, "shell: False, now True"),
+        (text, secret, "password: False, now True"),
+        (f2, {**item, "path": "other"}, "path: 'p', now 'other'"),
+    ):
+        told = held(*does, {}, became)[0]
+        assert "not what it was a moment ago" in told and what in told, (does, became)
+    # (known before, another one is a difference)
+    assert "name: 'eski', now 'yeni'" in held(*f2, {**item, "name": "eski"}, item)[0]
+
+
 def test_a_step_goes_on_in_a_dialog_of_its_program_but_never_in_kolonis_page():
     text = {"text": "a\tb"}
     field = {"kind": "text field", "name": "Name"}
