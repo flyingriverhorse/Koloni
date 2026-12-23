@@ -10,6 +10,7 @@ committed it, when and with what command. What is left is what is uncommitted no
 part of it goes on git's copy (`_built`), everyone else's stays out. Where lines repeat that reads
 more than one way: each is built, and where they give different texts nothing is (`own`)."""
 
+import functools
 import time
 from collections import Counter
 from contextvars import ContextVar
@@ -136,8 +137,11 @@ def _own(was: list[str], steps: list[Step], beside: list[int] | None) -> list[st
         if not built and doubt is not None:
             raise doubt
         made += built
-    texts = [text for text, _who in steps]
-    best = min(made, key=lambda one: (one != was, _off_blanks(one, texts)))
+    kept: set[tuple[str, int]] = set()
+    for text, _who in steps if len(made) > 1 else []:
+        in_time()
+        kept |= _blanks(text)
+    best = min(made, key=lambda one: (one != was, len(_blanks(one) - kept), len(one)))
     there = steps[-1][0]
     for one in made:
         if _full(one) != _full(best):
@@ -174,19 +178,14 @@ def _first_off(one: list[str], other: list[str]) -> int:
 
 
 def _blanks(lines: list[str]) -> set[tuple[str, int]]:
-    """Each line that holds text with how many blank ones stand above it."""
+    """Each line that holds text with how many blank ones stand above it (whose a blank line beside
+    another is, is often no fact: the reading is taken that keeps most as the file has had them)."""
     found, n = set(), 0
     for line in lines:
         if line.strip():
             found.add((line, n))
         n = 0 if line.strip() else n + 1
     return found
-
-
-def _off_blanks(lines: list[str], texts: list[list[str]]) -> tuple[int, int]:
-    """How far the blank lines of `lines` are from any the file has had (whose a blank line beside
-    another is, is often no fact: the reading is taken that keeps them best)."""
-    return len(_blanks(lines) - set().union(*map(_blanks, texts))), len(lines)
 
 
 # --- The lines the file has had ------------------------------------------------------------------
@@ -314,14 +313,20 @@ def _in_part(reading: Reading) -> bool:
     runs = {id(x.run): x.run for x in lines if x.run}
     after = {id(old): run for run in runs.values() for old in run[0].over}
 
-    def is_lost(line: Line, till: float) -> bool:
-        """Whether git, holding a line of its run that stood till step `till`, lacks this one."""
-        if line.at is not None or not line.text.strip():
-            return False
-        if line.died >= till:
-            return True
-        run = after.get(id(line))
-        return bool(run) and all(x.at is None and is_lost(x, till) for x in run or [])
+    late = sorted((x for x in lines if x.text.strip()), key=lambda x: -x.born)
+
+    @functools.cache
+    def lost(till: float) -> set[int]:
+        """The lines git lacks, holding a line of their run that stood till step `till`: those that
+        stood as long, or whose place lines took that are all lost (the later ones looked at first:
+        a line's place is taken by later lines)."""
+        in_time()
+        found: set[int] = set()
+        for x in late:
+            took = after.get(id(x)) if x.at is None and x.died < till else None
+            if x.at is None and (x.died >= till or took and all(id(y) in found for y in took)):
+                found.add(id(x))
+        return found
 
     def is_part(run: list[Line]) -> bool:
         some = [x for x in run if x.at is not None and x.text.strip()]
@@ -329,12 +334,12 @@ def _in_part(reading: Reading) -> bool:
             return False
         till = min(x.died for x in some)
         over = any(x.at is not None and x.text.strip() for x in run[0].over)
-        return over or any(is_lost(x, till) for x in run)
+        return over or any(id(x) in lost(till) for x in run)
 
     def is_half(cut: list[Line]) -> bool:
         born = [x.born for x in cut if x.at is not None and x.text.strip()]
-        lost = (x for x in cut if x.at is None and x.text.strip())
-        return bool(born) and any(x.born <= max(born) for x in lost)
+        without = [x.born for x in cut if x.at is None and x.text.strip()]
+        return bool(born and without) and min(without) <= max(born)
 
     cuts = {id(x.cut): x.cut for x in lines if x.gone == MINE}
     return any(is_part(run) for run in runs.values() if run[0].by != OTHERS) or any(
@@ -354,16 +359,18 @@ def _built(was: list[str], reading: Reading, beside: list[int]) -> list[str]:
     _whole(was, lines, near)
     _not_back(lines, near)
     _not_over(lines, near)
+    under = _under(lines)
     out: list[str] = []
     at, gap, last = 0, [], None
     for line in [*lines, None]:
         if line is not None and line.at is None:
             gap.append(line)
             continue
+        in_time()
         end = len(was) if line is None or line.at is None else line.at
         loose = was[at:end]  # (lines of git's the record never saw: others took them out before it)
         mine = [x for x in gap if x.gone is None and x.by == MINE]
-        _own_alone(gap, mine, near)
+        _own_alone(gap, mine, under, near)
         if loose:
             around = [x for x in (last, *gap, line) if x is not None]
             _not_across(around, near)
@@ -410,10 +417,10 @@ def _whole(was: list[str], lines: list[Line], near) -> None:
             raise Unclear(why.format(n=near(x)))
     held = {x.at for x in lines}
     lost = Counter(text for n, text in enumerate(was) if n not in held)
-    now = Counter(x.text for x in lines if x.gone is None)
+    now, git = Counter(x.text for x in lines if x.gone is None), Counter(was)
     for x in new:
         # (its own line too, where it stands once in each: put in, git would hold it twice)
-        once = lost[x.text] == now[x.text] == was.count(x.text) == 1
+        once = lost[x.text] == now[x.text] == git[x.text] == 1
         if x.text in lost and (x.gone is not None or x.by != MINE or once):
             raise Unclear(WHY_PLACE.format(n=near(x)))
 
@@ -436,64 +443,75 @@ def _not_back(lines: list[Line], near) -> None:
             back.append(line.text)
 
 
-def _own_alone(gap: list[Line], mine: list[Line], near) -> None:
+def _under(lines: list[Line]) -> dict[int, tuple[bool, bool]]:
+    """Of each line's `over` (by its id): whether, through the chat's own uncommitted lines before
+    it, it took the place of others' uncommitted lines, and of lines git holds."""
+    found: dict[int, tuple[bool, bool]] = {}
+    for x in sorted(lines, key=lambda x: x.born):  # (what a line is over was there before it)
+        if id(x.over) in found:
+            continue
+        in_time()
+        theirs = gits = False
+        for one in x.over:
+            if one.at is None and one.by == MINE:
+                deeper = found[id(one.over)]
+            else:
+                deeper = one.at is None, one.at is not None and bool(one.text.strip())
+            theirs, gits = theirs or deeper[0], gits or deeper[1]
+        found[id(x.over)] = theirs, gits
+    return found
+
+
+def _own_alone(
+    gap: list[Line], mine: list[Line], under: dict[int, tuple[bool, bool]], near
+) -> None:
     """Unclear where a change of the chat's among `gap` (lines git does not hold, side by side) does
     not stand by itself: others changed its lines after, it was put over others' uncommitted lines,
     or inside them (not in the place of a line git holds: it goes there)."""
-
-    def over(line: Line) -> list[Line]:
-        """The lines of others', or git's, it took the place of - through its own before it."""
-        found = []
-        for one in line.over:
-            found += over(one) if one.at is None and one.by == MINE else [one]
-        return found
-
-    def gits(line: Line) -> bool:
-        return any(one.at is not None and one.text.strip() for one in over(line))
-
+    standing = {x.born for x in gap if x.gone is None}
+    first = min((x.born for x in mine if x.text.strip()), default=float("inf"))
     for x in gap:
         again = x.by == MINE and x.gone not in (None, MINE) and x.text.strip()
-        # (its lines written after that are written on it)
-        beside = any(y.born < x.died and y.text.strip() for y in mine)
-        anew = any(y.gone is None and y.born == x.died for y in gap)
-        # (git's line it took the place of would be taken out alone)
-        if again and (beside or anew or gits(x)):
+        # (its lines written after that are written on it; git's line it took the place of would be
+        # taken out alone)
+        if again and (first < x.died or x.died in standing or under[id(x.over)][1]):
             raise Unclear(WHY_AGAIN.format(n=near(x)))
     for x in mine:
-        if any(one.at is None for one in over(x)):
+        theirs, gits = under[id(x.over)]
+        if theirs:
             raise Unclear(WHY_OVERLAP.format(n=near(x)))
         sides = [one for one in (x.above, x.below) if one and one.at is None and one.by != MINE]
-        if len(sides) == 2 and not gits(x):
+        if len(sides) == 2 and not gits:
             raise Aside(WHY_OVERLAP.format(n=near(x)))
 
 
 def _not_across(lines: list[Line], near) -> None:
     """Unclear where a change of the chat's took out, in one, lines git holds and others' beside a
     line others took out."""
-    for x in lines:
-        gits = x.gone == MINE and any(y.at is not None for y in x.cut)
-        if gits and any(y.at is None and y.by != MINE for y in x.cut):
-            raise Unclear(WHY_TAKEN.format(n=near(x)))
+    for cut in {id(x.cut): x.cut for x in lines if x.gone == MINE}.values():
+        gits = next((x for x in cut if x.at is not None), None)
+        if gits and any(x.at is None and x.by != MINE for x in cut):
+            raise Unclear(WHY_TAKEN.format(n=near(gits)))
 
 
 def _not_over(lines: list[Line], near) -> None:
     """Unclear where a change of the chat's took out lines git holds together with what others had
     put in the place of the lines between: git's copy would keep those alone (half a function)."""
-    for x in lines:
-        if x.gone != MINE or x.at is None or not x.text.strip():
-            continue
-        theirs = (y for y in x.cut if y.at is None and y.by != MINE and y.text.strip())
-        if any(z.at is not None and z.text.strip() for y in theirs for z in y.over):
-            raise Unclear(WHY_TAKEN.format(n=near(x)))
+    for cut in {id(x.cut): x.cut for x in lines if x.gone == MINE}.values():
+        gits = next((x for x in cut if x.at is not None and x.text.strip()), None)
+        theirs = (x for x in cut if x.at is None and x.by != MINE and x.text.strip())
+        over = {id(x.over): x.over for x in theirs}.values() if gits else ()
+        if gits and any(z.at is not None and z.text.strip() for one in over for z in one):
+            raise Unclear(WHY_TAKEN.format(n=near(gits)))
 
 
 def _not_parted(lines: list[Line], near) -> None:
     """Unclear where git's copy, beside lines the record never saw, would hold only a part of what
     the chat put there: more likely lines of theirs that only read like its own."""
-    for x in lines:
-        run = [y for y in x.run if y.gone is None] if x.by == MINE else []
-        if any(y.at is None for y in run) and any(y.at is not None for y in run):
-            raise Unclear(WHY_PLACE.format(n=near(x)))
+    for whole in {id(x.run): x.run for x in lines if x.by == MINE}.values():
+        run = [x for x in whole if x.gone is None]
+        if any(x.at is None for x in run) and any(x.at is not None for x in run):
+            raise Unclear(WHY_PLACE.format(n=near(run[0])))
 
 
 # --- Lines paired --------------------------------------------------------------------------------

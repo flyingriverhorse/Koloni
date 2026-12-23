@@ -2,11 +2,15 @@
 property over files the chat and the user write and commit in turns, by line identity."""
 
 import random
+import subprocess
+import sys
 from collections import Counter
+from pathlib import Path
 
 import pytest
 
 from app.agent import own_lines, own_stage, waiting
+from tests.conftest import scaled
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_own_stage import committed, index, staged_own, users, wrote
 from tests.test_git_view import run
@@ -305,3 +309,32 @@ def test_a_look_past_its_time_or_of_too_many_equal_lines_is_refused(monkeypatch)
         own_lines.UNTIL.reset(until)
     monkeypatch.setattr(own_lines, "MOST_CELLS", 100)
     assert own_lines.own(was, ["u\n", *mine], writes) == own_lines.WHY_MANY
+
+
+@pytest.mark.parametrize(("block", "times"), [(20, 40), (1, 1500)])
+@pytest.mark.parametrize("held", [False, True])  # (git holds its first text of it, or none)
+def test_a_block_it_wrote_again_and_again_is_read_in_one_pass(block, times, held):
+    # (review: each earlier text's lines were walked again from each later one's - 5 lines written
+    # 11 times took 27 s, whatever the time it had - and 1,200 rewrites ended in RecursionError.
+    # Its own work is counted, in a process of its own: a walk that never ends is stopped.)
+    probe = f"""
+import time
+from app.agent import own_lines
+texts = [["a\\n", "u\\n", *(f"{{k}} {{n}}\\n" for n in range({block})), "b\\n"] for k in range({times})]
+was = [one for one in texts[0] if {held} or one in ("a\\n", "b\\n")]
+was.remove("u\\n") if {held} else None
+writes = [(["a\\n", "u\\n", "b\\n"], texts[0]), *zip(texts, texts[1:])]
+at = time.process_time()
+got = own_lines.own(was, texts[-1], writes)
+assert got == [one for one in texts[-1] if one != "u\\n"], got
+print(time.process_time() - at)
+"""
+    done = subprocess.run(
+        [sys.executable, "-c", probe],
+        capture_output=True,
+        text=True,
+        timeout=scaled(60),
+        cwd=Path(__file__).resolve().parents[1],
+    )
+    assert done.returncode == 0, done.stderr
+    assert float(done.stdout) < scaled(10)  # (0.6 s here)
