@@ -179,7 +179,9 @@ project - added to Your preferences with **Undo**, or on the card, as you set it
 waiting work into the project, [below](#take-in)) and, where the project is a git repository,
 **git** (the repository, one action a call: status, stage - with `own`, only what the Orchestrator wrote in this
 chat of each file, the rest left uncommitted in it, or nothing of a file where that cannot be told exactly, with
-why ([Only its own changes of a file](../use/source-control.md#the-orchestrators-git-tool)) -, unstage, commit, revert, branch, fetch, track, pull, push,
+why ([Only its own changes of a file](../use/source-control.md#the-orchestrators-git-tool)) -, unstage, commit, revert, branch, fetch, track, pull - with
+`from`, another branch of the remote merged in, to settle a pull request that
+[conflicts with main](../use/source-control.md#a-pull-request-that-conflicts-with-main) -, push,
 pull_request, stash, and
 pr_comments - one pull request's reviews, comments and failing checks, read only, where `gh` is
 installed and the origin is on GitHub; see [Source Control](../use/source-control.md#the-orchestrators-git-tool)).
@@ -325,7 +327,9 @@ watch them, and goes on or ends its answer: nobody waits. You can write on and g
   so: "This pull request conflicts with main, so GitHub started no checks of it." The Orchestrator is told at once
   where GitHub knows it as it asks, else the watch ends with it as soon as GitHub does (for some seconds after a push
   it does not know yet). Where checks of that commit ran all the same, those a push starts, say, their result comes as
-  ever, with the conflict said beside it. KOLONİ merges nothing by itself; the push that solves it is watched as any.
+  ever, with the conflict said beside it. KOLONİ merges nothing by itself; the Orchestrator is told that its git tool
+  [can settle the conflict](../use/source-control.md#a-pull-request-that-conflicts-with-main), and the push that
+  solves it is watched as any.
 - **A secret you gave on a card** for the message goes on to the woken answer, hidden in the result as anywhere.
 - **A restart** of KOLONİ goes on with them; such a secret is not kept over it, and is asked for again.
   Where you gave one for the message before the restart, a failed job's log is left out of the result, which gives

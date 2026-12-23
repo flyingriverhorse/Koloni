@@ -725,28 +725,34 @@ def _names_said(tree: Path, git: str, *args: str, **more: str) -> list[str]:
     return [one.decode("utf-8", "surrogateescape") for one in out.split(b"\0") if one]
 
 
-def _merge_without(
-    tree: Path, git: str, staged: list[str], mine: set[str], how: Sequence[str], listed: Path
-) -> list[str]:
-    """While a merge is being concluded in a worktree: what is staged there besides `mine` and
-    what the user's branch brought is taken out of the index, its file left in the folder as it
-    is; returns what stays staged. What it brought: the files MERGE_HEAD changed from any of the
-    merge bases (where the branches met more than once there are several, and git merges from
-    all of them) - a file the same in MERGE_HEAD and every base the merge never stages. `how`:
-    git's settings for it. Refused where the merge names no commit, or git will not."""
+def _merge_brings(tree: Path, git: str) -> set[str]:
+    """What the merge under way brings: the files MERGE_HEAD changed from any of the merge bases
+    (where the branches met more than once there are several, and git merges from all of them) - a
+    file the same in MERGE_HEAD and every base the merge never stages. Refused where the merge
+    names no commit, or git will not say."""
     merging = core._head(tree, git, "MERGE_HEAD")
     if merging is None:
         raise core.Refused("the merge under way in its worktree names no commit")
     code, out, said = core._in(tree, git, "merge-base", "--all", "HEAD", merging)
     if code != 0:
         raise core.Refused(f"git merge-base failed: {core._text(out, said)[-core.TAIL :]}")
-    # shortcut: a file held out (a secret) that the user's branch changed too and an agent
-    # staged is taken for the merge's own; tell the two apart if that is seen.
-    theirs = {
+    return {
         name
         for base in out.decode("ascii", "replace").split()
         for name in core._names_said(tree, git, base, merging)
     }
+
+
+def _merge_without(
+    tree: Path, git: str, staged: list[str], mine: set[str], how: Sequence[str], listed: Path
+) -> list[str]:
+    """While a merge is being concluded in a worktree: what is staged there besides `mine` and
+    what the user's branch brought is taken out of the index, its file left in the folder as it
+    is; returns what stays staged. `how`: git's settings for it. Refused where the merge names no
+    commit, or git will not (`_merge_brings`)."""
+    # shortcut: a file held out (a secret) that the user's branch changed too and an agent
+    # staged is taken for the merge's own; tell the two apart if that is seen.
+    theirs = core._merge_brings(tree, git)
     stray = [one for one in staged if one not in mine and one not in theirs]
     if stray:
         listed.write_bytes(core._nul(stray))

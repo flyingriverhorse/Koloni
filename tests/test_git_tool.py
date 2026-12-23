@@ -171,6 +171,85 @@ def test_a_branch_that_follows_one_of_this_repository_is_pulled_from_it_and_stay
     assert run(repo, "rev-parse", "--abbrev-ref", "feature@{u}") == "main"
 
 
+@pytest.fixture
+def conflicting(repo, origin):  # noqa: F811
+    """A branch pushed to origin whose a.txt clashes with main's there, which has a.env more."""
+    was = run(repo, "rev-parse", "HEAD")
+    (repo / "a.txt").write_text("theirs\n")
+    (repo / "a.env").write_text("made-up\n")
+    run(repo, "add", "a.txt", "a.env")
+    run(repo, "commit", "-q", "-m", "theirs")
+    run(repo, "push", "-q", "origin", "main")
+    theirs = run(repo, "rev-parse", "HEAD")
+    run(repo, "switch", "-q", "-c", "feature", was)
+    (repo / "a.txt").write_text("mine\n")
+    run(repo, "commit", "-q", "-am", "mine")
+    run(repo, "push", "-q", "origin", "feature")  # (without -u: no track asked for first)
+    run(repo, "branch", "-q", "-D", "main")
+    return theirs
+
+
+def test_a_branch_that_conflicts_with_main_is_settled_with_the_tool_alone(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+    conflicting,
+):
+    # (G181, live 23 Dec: Codex run Native may not write .git by its shell, and the tool had no way)
+    mine = run(repo, "rev-parse", "HEAD")
+    steps = acts(
+        {"action": "pull", "from": "main"},
+        {"action": "status"},
+        {"action": "commit", "message": "too soon"},
+        {"action": "stage", "paths": ["a.txt"]},
+        {"action": "commit", "message": "Merge main"},
+    )
+    client, model, cid, run_id = setup(make_client, repo, steps, permission_mode="full_auto")
+    wait_run(client, cid, run_id)
+    said = told(model, 1)
+    assert "In conflict: a.txt." in said and "then commit: that ends the merge" in said, said
+    assert "stage it (without own)" in said, (
+        said
+    )  # (`own` stages no file in conflict: 3 of 3 tried it)
+    assert "a merge is under way" in told(model, 2) and "In conflict (1):\n  U a.txt" in told(
+        model, 2
+    )
+    assert told(model, 3).startswith("git commit failed:") and "a.txt" in told(model, 3)
+    # (no word that main's files may be the user's own, nor to unstage them or take it back)
+    assert told(model, 4) == "Staged 1: a.txt"
+    made = run(repo, "rev-parse", "HEAD")
+    assert told(model, 5) == f"Committed {made[:12]}: Merge main"
+    assert run(repo, "log", "-1", "--format=%P").split() == [mine, conflicting]
+    assert run(origin, "rev-parse", "feature") == mine  # (nothing was sent)
+    assert [one[:3] for one in commands(client)] == [
+        ("git pull --no-rebase origin main", "exited", 1),
+        ("git commit -m 'too soon'", "exited", 1),
+        ("git add -- a.txt", "exited", 0),
+        ("git commit -m 'Merge main'", "exited", 0),
+    ]
+
+
+def test_a_merge_the_tool_began_is_given_up_with_it(make_client, wait_run, repo, conflicting):  # noqa: F811
+    mine = run(repo, "rev-parse", "HEAD")
+    steps = acts({"action": "pull", "from": "main"}, *[{"action": "pull", "abort": True}] * 2)
+    client, model, cid, run_id = setup(make_client, repo, steps, permission_mode="full_auto")
+    wait_run(client, cid, run_id)
+    assert told(model, 2) == "Gave the merge up: the branch is as it was before it."
+    assert told(model, 3) == git.NO_MERGE
+    assert run(repo, "rev-parse", "HEAD") == mine and run(repo, "status", "--porcelain") == ""
+    assert commands(client)[1][0] == "git merge --abort"
+
+
+def test_a_pull_from_a_name_that_is_no_branchs_runs_nothing(make_client, wait_run, repo, origin):  # noqa: F811
+    names = ["--upload-pack=x", "main:main", "+main:x", "a b", "a\0b", ["main"]]
+    steps = acts(*({"action": "pull", "from": one} for one in names))
+    client, model, cid, run_id = setup(make_client, repo, steps, permission_mode="full_auto")
+    wait_run(client, cid, run_id)
+    assert all("from: " in told(model, at) for at in range(1, len(names) + 1))
+    assert commands(client) == [] and run(repo, "branch", "--list") == "* main"
+
+
 def refused_push(client, cid, run_id, wait_run):
     """The turn's one command: the git tool's push, refused with no card (0.2.1)."""
     (ran,) = wait_run(client, cid, run_id)["commands"]

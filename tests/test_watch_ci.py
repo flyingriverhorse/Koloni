@@ -960,6 +960,7 @@ def test_a_conflict_with_no_check_is_said_at_the_call(make_client, wait_run, gh,
     gh.answer((0, []))
     _model, said = refused(make_client, wait_run, repo, {})  # (no watch, so no answer it wakes)
     none = ci_checks.CONFLICT_NONE.format(base="trunk")
+    assert none.endswith("The git tool can settle the conflict: pull with from trunk.")
     assert said == f"{ci_checks.NONE} - pull request #7 of owner/repo.\n{none}"
     # (one look at the pull request, its conflict and its head in it)
     assert len(calls(gh.log, "pr", "view")) == len(calls(gh.log, "pr", "checks")) == 1
