@@ -138,12 +138,22 @@ def test_a_branch_that_is_on_no_remote_goes_up_only_when_it_is_published(repo, o
     assert git.target(repo)["publish"] is False
 
 
-def test_a_branch_on_the_remote_that_tracks_none_is_there_not_on_no_remote(repo, origin):
+def test_a_branch_on_the_remote_that_tracks_none_is_there_not_on_no_remote(
+    repo, origin, monkeypatch
+):
     assert (git.there(repo), git.state(repo)["there"]) == ("", None)  # (it tracks origin/main)
     run(repo, "branch", "--unset-upstream")
     assert (git.there(repo), git.state(repo)["there"]) == ("origin/main", "origin/main")
     assert refused(git.push, repo) == git.NOT_TRACKED.format(there="origin/main")
-    run(repo, "switch", "-q", "-c", "feat/halve")
+    # (read with every state of a branch like it: one lookup more than of one that tracks)
+    asked, real = [], git._in
+    monkeypatch.setattr(git, "_in", lambda *a, **k: (asked.append(a[2:]), real(*a, **k))[1])
+    git.state(repo)
+    looked = len(asked)
+    run(repo, "branch", "-q", "--set-upstream-to=origin/main")
+    git.state(repo)
+    assert looked - (len(asked) - looked) == 1, asked
+    run(repo, "switch", "-q", "--no-track", "-c", "feat/halve")
     assert (git.there(repo), git.state(repo)["there"]) == ("", None)
     assert refused(git.push, repo) == git.NO_UPSTREAM
 

@@ -13,6 +13,7 @@ along, a branch named to git by its full ref - never as a word git could read as
 """
 
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
 from app import git as core
@@ -101,7 +102,7 @@ def target(project: Path) -> dict:
         remotes = out.decode("utf-8", "replace").split() if code == 0 else []
         if not remotes:
             raise core.Refused(core.NO_REMOTE)
-        remote = "origin" if "origin" in remotes else remotes[0]
+        remote = core._home(remotes)
     to = branch if publish else merged.removeprefix("refs/heads/")
     apart = bool(pushes) and pushes != remote
     if apart:  # (as git has it: to the remote for pushes, by the branch's own name)
@@ -116,19 +117,32 @@ def target(project: Path) -> dict:
     }
 
 
-def there(project: Path) -> str:
-    """The remote's branch a publish of the open branch would go to ("origin/main"), where this
-    repository has it already though the open branch tracks none; "" else."""
-    try:
-        to = core.target(project)
-    except core.Refused:  # (on no branch, or no remote)
-        return ""
-    if not to["publish"]:
-        return ""
-    git, _folder = core.repository(project)
-    name = f"{to['remote']}/{to['branch']}"
+def _home(remotes: Sequence[str]) -> str:
+    """The remote a branch that tracks none is published to."""
+    return "origin" if "origin" in remotes else remotes[0]
+
+
+def _there(project: Path, git: str, branch: str, remotes: Sequence[str]) -> str:
+    """`there`, of a branch known to track none, in a repository whose remotes are known: one ref
+    looked up."""
+    name = f"{core._home(remotes)}/{branch}"
     ref = f"refs/remotes/{name}^{{commit}}"
     return name if core._in(project, git, "rev-parse", "-q", "--verify", ref)[0] == 0 else ""
+
+
+def there(project: Path) -> str:
+    """The remote's branch of the open branch's name ("origin/main"), where this repository has it
+    though the open branch tracks none; "" else."""
+    git, _folder = core.repository(project)
+    try:
+        branch = core._head_branch(project, git)
+    except core.Refused:  # (on no branch)
+        return ""
+    if core._setting(project, git, f"branch.{branch}.merge"):
+        return ""
+    code, out, _said = core._in(project, git, "remote")
+    remotes = out.decode("utf-8", "replace").split() if code == 0 else []
+    return core._there(project, git, branch, remotes) if remotes else ""
 
 
 def fetch(project: Path) -> str:
