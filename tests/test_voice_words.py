@@ -205,10 +205,11 @@ def said(came: list[dict]) -> list[str]:
 def test_a_sentence_is_shown_as_it_is_said_and_said_once_after_a_pause():
     heard = Heard()
     came = heard.hears(HELLO, 2.0)
-    assert came[-1] == {"state": "hearing", "partial": WORDS[HELLO][0], "said": [], "cut": False}
+    nothing = {"said": [], "cut": False, "holds": False}
+    assert came[-1] == {"state": "hearing", "partial": WORDS[HELLO][0], **nothing}
     came = heard.hears(0, 1.0)
     assert said(came) == [WORDS[HELLO][0]]
-    assert came[-1] == {"state": "quiet", "partial": "", "said": [], "cut": False}
+    assert came[-1] == {"state": "quiet", "partial": "", **nothing}
 
 
 def test_a_short_rest_does_not_end_it():
@@ -470,6 +471,79 @@ def test_a_word_to_stop_and_a_voice_that_cuts_in_are_as_quick_however_long_the_p
     heard.hears(0, 1.0, reading=True)
     came = heard.hears(FILES, 1.0, reading=True) + heard.hears(0, 0.75, reading=True)
     assert any(one["cut"] for one in came)
+
+
+def reads(before: float = 1.0) -> Heard:
+    """KOLONİ reads ALOUD, and for `before` seconds nothing of it was heard."""
+    heard = Heard()
+    heard.read.add(ALOUD)
+    heard.hears(0, before, reading=True)
+    return heard
+
+
+def test_a_voice_over_a_reading_that_is_not_heard_holds_it_at_once_and_dur_stops_it():
+    heard = reads()
+    heard.held = True  # (Whisper is slow)
+    came = heard.hears(STOP, 0.4, reading=True)
+    assert came[0]["holds"] and not came[0]["cut"]
+    came = heard.hears(0, 1.0, reading=True)
+    assert all(one["holds"] for one in came)
+    heard.writes()
+    (came,) = heard.hears(0, 0.25, reading=True)
+    assert (came["said"][0]["order"], came["cut"], came["holds"]) == ("stop", True, False)
+    # Asked in the language that is read, once.
+    assert [language for _, language in heard.engine.heard] == ["tr"]
+
+
+@pytest.mark.parametrize("value", [NOISE, BANG])
+def test_a_cough_over_a_reading_holds_it_till_it_is_known_and_no_longer(value):
+    heard = reads()
+    came = heard.hears(value, 0.25, reading=True)
+    assert came[-1]["holds"]
+    came = heard.hears(0, 1.0, reading=True)
+    assert not came[-1]["holds"] and not any(one["cut"] or one["said"] for one in came)
+    # A click holds nothing, and the next voice after a while of reading does again.
+    assert not any(one["holds"] for one in heard.hears(value, 0.1, reading=True))
+    heard.hears(0, 1.75, reading=True)
+    assert heard.hears(value, 0.25, reading=True)[-1]["holds"]
+
+
+def test_words_that_may_not_cut_hold_the_reading_no_longer_than_they_are_said():
+    heard = reads()
+    heard.interrupt = False
+    assert heard.hears(FILES, 1.0, reading=True)[-1]["holds"]
+    came = heard.hears(0, 1.0, reading=True)
+    assert not came[-1]["holds"] and not any(one["cut"] or one["said"] for one in came)
+
+
+def test_words_that_cut_the_reading_hold_it_till_then():
+    heard = reads()
+    came = heard.hears(FILES, 2.0, reading=True)
+    at = next(at for at, one in enumerate(came) if one["cut"])
+    assert all(one["holds"] for one in came[:at]) and not came[at]["holds"]
+
+
+def test_a_reading_whose_voice_is_heard_once_is_held_no_more_in_that_listening():
+    heard = reads()
+    heard.hears(READ, 1.5, reading=True)
+    heard.read.add(WORDS[READ][0])
+    heard.hears(READ, 1.5, reading=True)
+    came = heard.hears(0, 3.0, reading=True) + heard.hears(FILES, 0.5, reading=True)
+    assert not any(one["holds"] for one in came[2:])
+
+
+def test_the_reading_is_held_only_after_a_while_with_no_voice_heard():
+    # It has just begun; or it began under a voice that was there.
+    assert not any(one["holds"] for one in reads(0.5).hears(FILES, 0.5, reading=True))
+    heard = Heard()
+    heard.hears(FILES, 1.0)
+    heard.read.add(ALOUD)
+    assert not any(one["holds"] for one in heard.hears(FILES, 2.0, reading=True))
+    # Two texts with a rest between them are one reading; two with a long one are not.
+    for rest, holds in ((0.25, True), (1.5, False)):
+        heard = reads(0.5)
+        heard.hears(0, rest) + heard.hears(0, 0.5, reading=True)
+        assert heard.hears(FILES, 0.25, reading=True)[-1]["holds"] is holds
 
 
 def test_what_was_said_before_a_reading_began_in_the_wait_stays_the_users_own():

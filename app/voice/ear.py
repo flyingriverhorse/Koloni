@@ -8,6 +8,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from functools import cache
 
 from app.voice.words import (
     agrees,
@@ -43,6 +44,10 @@ LONG, LONGEST = RATE * 22, RATE * 28
 ORDER = int(RATE * 1.5)
 # After KOLONİ's reading ends, what the microphone hears may still be it.
 ECHO = int(RATE * 0.9)
+# After so long a reading with no voice heard, its own does not come in here: one that begins then
+# is the user's, and the reading stands still for it at once (`holds`) - "Dur" alone took 2.8 s to
+# be written down on half the processor (24 Dec 2026), and a short answer was over by then.
+UNHEARD = int(RATE * 0.8)
 KNOWN = ("tr", "en")
 # What a speech can be the echo of: the text read as it begins, the one before, and the next, which
 # the page asks for ahead - and those read since. (All of a long answer holds any sentence's words.)
@@ -105,6 +110,8 @@ class Speech:
     aloud: bool = False  # KOLONİ read aloud during it, not only before
     goes_on: bool = False  # too long for one job: the next one is the rest of it
     joins: int = 0  # the held part whose words `text` has as well
+    alien: bool = False  # it began after UNHEARD: not KOLONİ's own voice
+    holds: bool = False  # ...and is no click: the reading stands still till it is settled
 
 
 @dataclass
@@ -160,13 +167,18 @@ def write_down(engine, job: Job) -> Written:
         whole = replace(job, sound=job.before + job.sound, before=b"")
         words = write_down(engine, whole)
         return replace(words, used=len(job.sound), took=time.monotonic() - began)
+    read, other = job.language or "tr", ""
+    in_read = cache(lambda: engine.hear(job.sound, read)[0])
+    # (a word to stop over the reading is met with one writing down)
+    if job.language and job.alone and order_of(in_read()):
+        took = time.monotonic() - began
+        return Written(job.speech, job.version, in_read(), True, len(job.sound), took)
     text, language = engine.hear(job.sound, "")
     sure = language in KNOWN
-    read, other = job.language or "tr", ""
     if not sure and language:
-        text, _ = engine.hear(job.sound, read)
+        text = in_read()
     if job.language and language and language != read:
-        other, _ = engine.hear(job.sound, read if sure else "en" if read == "tr" else "tr")
+        other = in_read() if sure else engine.hear(job.sound, "en" if read == "tr" else "tr")[0]
     return Written(
         job.speech,
         job.version,
@@ -201,6 +213,8 @@ class Ear:
         self._at = 0  # the samples heard so far
         self._reading = False
         self._read_at = -ECHO
+        self._unheard = 0  # how long it reads with no voice heard
+        self._echoes = False  # its own voice was heard in this listening: `holds` no more
         self._interrupt = True
         self._took = 0.0
         self._count = 0
@@ -225,7 +239,7 @@ class Ear:
         self._pause = max(PAUSE, int(RATE * pause))
         self._thinks = max(self._pause, UNFINISHED if pause else 0)
         # (what began over the reading is known by it, however late its words come)
-        waits = any(one.over for one in (self._speech, *self._closing) if one)
+        waits = any(one.over for one in self._open())
         if not reading and not self._just_read() and not waits:
             self._read.quiet()
         self._rest += sound
@@ -258,7 +272,8 @@ class Ear:
 
     def take(self) -> dict:
         """What came since the last call: the state ("waiting": it is said soon, unless the user
-        goes on), what is being heard, the words said."""
+        goes on), what is being heard, the words said; `holds`: the reading stands still, the
+        user may have begun to speak over it."""
         said, cut, self._said, self._cut = self._said, self._cut, [], False
         state = "hearing" if self._speech else "writing" if self._closing else "quiet"
         if state == "quiet" and self._held:
@@ -266,7 +281,12 @@ class Ear:
         again = self._partial_joins if self._partial else 0
         parts = [one["text"] for one in self._held if not one["unsure"] and one["number"] != again]
         partial = " ".join(filter(None, (*parts, self._partial)))
-        return {"state": state, "partial": partial, "said": said, "cut": cut}
+        holds = not self._echoes and any(one.holds and not one.cut for one in self._open())
+        return {"state": state, "partial": partial, "said": said, "cut": cut, "holds": holds}
+
+    def _open(self) -> list[Speech]:
+        """What is being said, or waits for its words."""
+        return [one for one in (self._speech, *self._closing) if one]
 
     def _just_read(self) -> bool:
         return self._reading or self._at - self._read_at < ECHO
@@ -288,8 +308,13 @@ class Ear:
                 self._at,
                 self._before,
                 asked_at=self._at,
+                alien=self._reading and self._unheard >= UNHEARD,
             )
             self._before = bytearray()
+        if voiced or not self._just_read():
+            self._unheard = 0
+        elif self._reading and not any(one.holds for one in self._open()):
+            self._unheard += PART  # (standing still, it is not heard for that reason)
         speech = self._speech
         if speech is not None and self._reading:
             speech.aloud = True
@@ -300,6 +325,7 @@ class Ear:
         speech.sound += part
         if voiced:
             speech.voiced += PART
+            speech.holds = speech.holds or (speech.alien and speech.voiced >= SHORTEST)
             if speech.quiet_since is not None:  # it went on: the words so far are not all
                 speech.quiet_since = None
                 speech.version += 1
@@ -503,6 +529,7 @@ class Ear:
             speech.voiced = max(0, speech.voiced - old // WIDE)
         speech.text, speech.joins = (words.version, heard), words.joins
         if echo:
+            self._echoes = True
             self._let_go(now=True)  # (what the user said before does not wait for its end)
 
     def _finish(self, speech: Speech, new: bool = True) -> None:
@@ -527,6 +554,7 @@ class Ear:
         elif not made_up(text) and (kept := self._kept(speech, text, near, new)):
             unsure = kept == "unsure"
             self._hold(speech, text, over, unsure)
+        self._echoes = self._echoes or (near == "own" and not order)
         self._let_go(now=not speech.goes_on and (unsure or near == "own"))
 
     def _hold(self, speech: Speech, text: str, over: bool, unsure: bool) -> None:

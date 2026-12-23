@@ -139,6 +139,7 @@ export function useTalk(p: With) {
         then = now.current
         if (came.cut) stopReading()
         came.said.forEach(said)
+        reader.rest(!over && came.holds) // (after what stops it: nothing more of it sounds then)
         since = came.state === 'quiet' ? 0 : since || Date.now()
         reader.hold(!over && since > 0 && (waits !== '' || Date.now() - since < WORDLESS))
         if (came.note) now.current.onError(came.note)

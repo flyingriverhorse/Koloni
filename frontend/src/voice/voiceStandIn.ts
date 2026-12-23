@@ -20,7 +20,7 @@ export const modelsOf = (
   installed = true,
 ): VoiceModels => ({ package: installed, parts: [part('reading', reading), part('listening', listening)] })
 
-const NOTHING: Heard = { state: 'quiet', open: true, partial: '', said: [], cut: false, note: null }
+const NOTHING: Heard = { state: 'quiet', open: true, partial: '', said: [], cut: false, holds: false, note: null }
 
 /** A sound being played. */
 class Playing {
@@ -29,7 +29,8 @@ class Playing {
   onerror: (() => void) | null = null
   paused = false
   play() {
-    Playing.all.push(this)
+    this.paused = false
+    if (!Playing.all.includes(this)) Playing.all.push(this)
     return Promise.resolve()
   }
   pause() {

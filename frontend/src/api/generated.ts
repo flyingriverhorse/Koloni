@@ -7262,6 +7262,8 @@ export interface components {
         HeardOut: {
             /** Cut */
             cut: boolean;
+            /** Holds */
+            holds: boolean;
             /** Note */
             note?: string | null;
             /** Open */

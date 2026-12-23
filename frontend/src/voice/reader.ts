@@ -60,8 +60,11 @@ async function sound(text: string, how: SpeakHow, signal: AbortSignal): Promise<
   return res.blob()
 }
 
+/** The sound that plays: it stands still, or goes on from there. */
+type Now = { rest: () => void; go: () => void }
+
 /** Plays `blob` to its end, or until `signal` stops it; `onStart` once it sounds. Its address is let go either way. */
-function play(blob: Blob, signal: AbortSignal, onStart: () => void): Promise<void> {
+function play(blob: Blob, signal: AbortSignal, onStart: () => void, hand: (now: Now) => void): Promise<void> {
   const url = URL.createObjectURL(blob)
   const audio = new Audio(url)
   return new Promise<void>((resolve, reject) => {
@@ -76,18 +79,37 @@ function play(blob: Blob, signal: AbortSignal, onStart: () => void): Promise<voi
     signal.addEventListener('abort', stop)
     audio.onended = stop
     audio.onerror = () => end(new Error('It could not be read aloud: the browser could not play its sound.'))
-    audio
-      .play()
-      .then(onStart, (err: unknown) =>
+    const go = () =>
+      void audio.play().then(onStart, (err: unknown) => {
+        const name = (err as Error | undefined)?.name
+        if (name === 'AbortError') return // (it was told to rest before it sounded)
         end(
-          err instanceof Error && err.name === 'NotAllowedError'
+          name === 'NotAllowedError'
             ? new Error('The browser plays sound only after you click on the page.')
             : err instanceof Error
               ? err
               : new Error(String(err)),
-        ),
-      )
+        )
+      })
+    hand({ rest: () => audio.pause(), go })
+    go()
   })
+}
+
+/** Something to wait for while it is shut. */
+function gate() {
+  let open = () => {}
+  const self = {
+    shut: null as Promise<void> | null,
+    set(shut: boolean) {
+      if (shut) self.shut ??= new Promise(resolve => (open = resolve))
+      else {
+        self.shut = null
+        open()
+      }
+    },
+  }
+  return self
 }
 
 /** What reads aloud. On a failure what waited is given up, and `onFail` hears why. */
@@ -96,9 +118,9 @@ export function makeReader(onFail: (why: string) => void) {
   let played: Promise<unknown> = Promise.resolve()
   let started: Promise<unknown> = Promise.resolve()
   let round = new AbortController()
-  // While the user speaks (`hold`): done when they are.
-  let held: Promise<void> | null = null
-  let letGo = () => {}
+  const held = gate() // (the user speaks: `hold`)
+  const still = gate() // (they may have begun to over a reading: `rest`)
+  let now: Now | null = null
   const sounds = (on: boolean) => {
     self.sounding = on
     tellTabs(on)
@@ -110,12 +132,16 @@ export function makeReader(onFail: (why: string) => void) {
     /** How many sounds have begun: whether anything was read out since. */
     count: 0,
     /** The user speaks, or no more: a reading that has not begun does not begin over them. */
-    hold(on: boolean) {
-      if (on) held ??= new Promise(resolve => (letGo = resolve))
-      else {
-        held = null
-        letGo()
-      }
+    hold: held.set,
+    /**
+     * The user may have begun to speak over it, or it was not them: what sounds stands still, then goes on from there.
+     * (`sounding` stays: what is heard was said over a reading.)
+     */
+    rest(on: boolean) {
+      if (on === (still.shut !== null)) return
+      still.set(on)
+      if (on) now?.rest()
+      else now?.go()
     },
     /** `begins`: the first text of a reading, which waits while the user speaks. */
     speak(text: string, how: SpeakHow, onEnd?: () => void, begins = false) {
@@ -128,11 +154,11 @@ export function makeReader(onFail: (why: string) => void) {
       played = played.then(async () => {
         try {
           const blob = await coming
-          while (begins && held && !signal.aborted) await held
+          while (!signal.aborted && ((begins && held.shut) || still.shut)) await (still.shut ?? held.shut)
           if (blob && !signal.aborted) {
             sounds(true)
             self.count += 1
-            await play(blob, signal, begun)
+            await play(blob, signal, begun, playing => (now = playing))
           }
         } catch (err) {
           if (!signal.aborted) {
@@ -140,6 +166,7 @@ export function makeReader(onFail: (why: string) => void) {
             onFail(err instanceof Error ? err.message : String(err))
           }
         } finally {
+          now = null
           sounds(false)
           begun()
           onEnd?.()
@@ -152,10 +179,12 @@ export function makeReader(onFail: (why: string) => void) {
       round = new AbortController()
       started = Promise.resolve()
       sounds(false)
-      if (held) {
+      now = null
+      still.set(false)
+      if (held.shut) {
         // (what waited for the user is over; what comes next waits anew)
-        self.hold(false)
-        self.hold(true)
+        held.set(false)
+        held.set(true)
       }
     },
   }

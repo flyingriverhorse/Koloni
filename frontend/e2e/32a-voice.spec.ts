@@ -64,7 +64,7 @@ async function standIns(page: Page, { here = true, sound = 100 } = {}) {
     if (what === 'hear') {
       voice.bytes += route.request().postDataBuffer()?.length ?? 0
       voice.reading = url.searchParams.get('reading') === 'true'
-      const quiet = { state: 'quiet', open: true, partial: '', said: [], cut: false, note: null }
+      const quiet = { state: 'quiet', open: true, partial: '', said: [], cut: false, holds: false, note: null }
       return route.fulfill({ json: { ...quiet, ...voice.hears.shift() } })
     }
     voice.asked.push(`${route.request().method()} ${what}`)

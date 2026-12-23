@@ -57,6 +57,8 @@ class HeardOut(BaseModel):
     said: list[SpeechOut]
     # The user cut in: the reading stops.
     cut: bool
+    # The user may have begun to cut in: the reading stands still till that is known.
+    holds: bool
     # Something the user is told, and the listening goes on.
     note: str | None = None
 

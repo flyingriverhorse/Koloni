@@ -259,8 +259,8 @@ class Voice:
             self._ends += 1
             if self._ends >= ENDS:
                 raise Broken("the speech process keeps ending") from None
-            answer = {"state": "quiet", "partial": "", "said": [], "cut": False, "open": False}
-            return {**answer, "note": STARTED_AGAIN}
+            answer = {"state": "quiet", "partial": "", "said": [], "cut": False}
+            return {**answer, "holds": False, "open": False, "note": STARTED_AGAIN}
         if answer["said"]:
             self._ends = 0
         return answer

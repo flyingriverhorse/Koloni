@@ -38,7 +38,8 @@ over https.
 - You may go on after your words were sent. An answer that is ready meanwhile does not begin to be read over you: the
   Orchestrator is told that you have not heard it, and its next answer covers both. The first stays in the chat to read.
 - **Cut in** by talking: the reading stops once your words were heard twice alike, a second or two into them, and
-  KOLONİ listens on. A word to stop said alone does it at once.
+  KOLONİ listens on. A word to stop said alone does it at once. The reading stands still as soon as a voice is heard
+  over it, and goes on from there if it was a cough; not so where KOLONİ has heard its own voice from the speakers in this talk.
 - What sounds like the reading itself is taken for KOLONİ's own voice from the speakers and left out. What may be
   either is not sent: it is put into the box, with a line that says so. Send it if you said it.
 - A word said alone can be an order, and is not sent: "**Dur**", "**Stop**", "**Yeter**", "**Enough**", "**İptal**" or

@@ -118,6 +118,79 @@ test.each(['stop', 'hush'] as const)(
   },
 )
 
+/** A talk in which an answer is being read. */
+async function reading() {
+  await talk()
+  show(working())
+  show(working('completed', 'It passed, and there is more to say.'))
+  await settle()
+  expect(playing()).toBe(1)
+}
+
+test('the reading stands still as a voice begins over it, and “Dur” stops it for good', async () => {
+  await reading()
+  await speak({ state: 'hearing', holds: true })
+  expect(playing()).toBe(0)
+  // (What is heard meanwhile was still said over a reading.)
+  expect(reader.sounding).toBe(true)
+  await speak({ ...saying('Dur.', true, 'stop'), cut: true })
+  await speak()
+  expect(playing()).toBe(0)
+  expect(reader.sounding).toBe(false)
+  // The next answer is read as ever.
+  act(() => read('a0', 'Hello there.'))
+  await settle()
+  expect(playing()).toBe(1)
+})
+
+test('after a cough the reading goes on from where it stood, and its next text follows', async () => {
+  await talk()
+  act(() => read('a0', 'Hello there. And more.'))
+  await settle()
+  const asked = server.read().length
+  await speak({ state: 'hearing', holds: true })
+  await speak({ state: 'writing', holds: true })
+  expect(playing()).toBe(0)
+  await speak()
+  expect(playing()).toBe(1)
+  expect(server.read()).toHaveLength(asked) // (the same sound, not a new one)
+  await readToTheEnd()
+  expect(server.read()).toEqual(['Hello there.', 'And more.'])
+  expect(useVoice.getState().speaking).toBeNull()
+})
+
+test('a sound told to rest before it began is not a failure, and one that comes meanwhile waits', async () => {
+  let fails = (_why: Error) => {}
+  await talk()
+  const play = Object.getOwnPropertyDescriptor(Audio.prototype, 'play')!.value as (this: HTMLAudioElement) => unknown
+  vi.spyOn(Audio.prototype, 'play').mockImplementationOnce(function (this: HTMLAudioElement) {
+    void play.call(this)
+    return new Promise((_done, fail) => (fails = fail))
+  })
+  act(() => read('a0', 'Hello there. And more.'))
+  await settle()
+  await speak({ state: 'hearing', holds: true })
+  fails(new DOMException('The play() request was interrupted', 'AbortError'))
+  await settle()
+  expect(useVoice.getState()).toMatchObject({ failed: null, speaking: 'a0' })
+  await speak()
+  expect(playing()).toBe(1)
+  await readToTheEnd()
+  expect(server.read()).toEqual(['Hello there.', 'And more.'])
+})
+
+test('a talk that ends or fails while the reading stands still leaves nothing waiting', async () => {
+  await reading()
+  await speak({ state: 'hearing', holds: true })
+  server.refuse['/voice/hear'] = { status: 503, detail: 'the speech process keeps ending' }
+  await speak()
+  expect(talking()).toBe(false)
+  expect(reader.sounding).toBe(false)
+  act(() => read('a0', 'Hello there.'))
+  await settle()
+  expect(playing()).toBe(1)
+})
+
 test('“Dur” drops what was said before it and has not gone, and stops the turn that is just being made of it', async () => {
   await talk()
   let answer = () => {}
