@@ -158,6 +158,23 @@ def test_a_branch_on_the_remote_that_tracks_none_is_there_not_on_no_remote(
     assert refused(git.push, repo) == git.NO_UPSTREAM
 
 
+def test_a_branch_behind_the_remotes_of_its_name_is_tracked_and_then_pulled(repo, origin, other):
+    """A push of it is refused and leaves it tracking none: following it needs no push."""
+    theirs = other("theirs.txt")
+    run(repo, "branch", "--unset-upstream")
+    run(repo, "fetch", "-q", "origin")
+    assert refused(git.push, repo, publish=True).startswith("git push failed:")
+    assert git.state(repo)["upstream"] is None
+    git.track(repo)
+    seen = git.state(repo)
+    assert (seen["upstream"], seen["behind"], seen["there"]) == ("origin/main", 1, None)
+    git.pull(repo)
+    assert run(repo, "rev-parse", "HEAD") == theirs
+    assert refused(git.track, repo) == git.NOTHING_TO_TRACK  # (never moved off what it tracks)
+    run(repo, "switch", "-q", "--no-track", "-c", "feat/halve")
+    assert refused(git.track, repo) == git.NOTHING_TO_TRACK
+
+
 def test_the_remote_s_own_default_branch_is_protected_whatever_its_name(repo, tmp_path):
     bare = tmp_path / "trunk.git"
     run(tmp_path, "init", "-q", "--bare", "-b", "trunk", str(bare))

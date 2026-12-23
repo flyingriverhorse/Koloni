@@ -22,7 +22,8 @@ NO_BRANCH = "HEAD is on no branch: switch to one first"
 NO_REMOTE = "the repository has no remote to reach"
 NO_UPSTREAM = "the branch is on no remote yet: publish it first"
 # The same with the remote's branch of its name there (`there`): pushed once without -u, say.
-NOT_TRACKED = "the branch tracks no branch, though {there} is there: publish it to track that one"
+NOT_TRACKED = "the branch tracks no branch, though {there} is there: track that one first"
+NOTHING_TO_TRACK = "the branch tracks one already, or no remote has a branch of its name"
 SYNC_SECONDS = 120.0
 # The names a push never goes to without the user being asked once more, beside the remote's own
 # default branch.
@@ -143,6 +144,21 @@ def there(project: Path) -> str:
     code, out, _said = core._in(project, git, "remote")
     remotes = out.decode("utf-8", "replace").split() if code == 0 else []
     return core._there(project, git, branch, remotes) if remotes else ""
+
+
+def track(project: Path) -> str:
+    """The open branch follows the remote's branch of its name (`there`) from now on: what git
+    said. Nothing is sent or fetched and no commit moves: a push would be refused where that one is
+    ahead, and leave the branch tracking none."""
+    git, _folder = core.repository(project)
+    if not (there := core.there(project)):
+        raise core.Refused(core.NOTHING_TO_TRACK)
+    branch = core._head_branch(project, git)
+    asked = ("branch", f"--set-upstream-to=refs/remotes/{there}", branch)
+    code, out, said = core._in(project, git, *asked)
+    if code != 0:
+        raise core.Refused(f"git branch failed: {core._text(out, said)[-core.TAIL :]}")
+    return core._text(out, said)
 
 
 def fetch(project: Path) -> str:

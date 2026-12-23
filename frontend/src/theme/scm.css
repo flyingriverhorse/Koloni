@@ -180,6 +180,8 @@
 .scm-go > .scm-fill-btn:first-child {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
