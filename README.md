@@ -24,17 +24,17 @@
 
 <img src="docs/images/main-screen.png" width="100%" alt="The chat on the left; on the canvas, your message, the Orchestrator and the Reviewer it opened">
 
-You write to the Orchestrator. It does small jobs itself and hands bigger ones to other agents, each on a
-git branch of its own. It merges what it judges ready; say "I'll look first" and
+That agent, the Orchestrator, does small jobs itself and hands bigger ones to others, each on a git branch
+of its own. It merges what it judges ready; say "I'll look first" and
 [it waits for your Merge](docs/use/workspace.md).
 
 ## What it does
 
-| What you get | How |
+| You get | How |
 |---|---|
 | 🐝 **One chat, many agents** | Coder, Reviewer, Tester: [each on the model you pick](docs/agents/roles.md) |
-| 💬 **No waiting** | [Keep talking](docs/use/talk-while-agents-work.md) while agents work; stop any one of them |
-| 🎙️ **Say it aloud** | [Talk](docs/use/voice.md) in Turkish or English; the speech models run on this computer |
+| 💬 **No waiting** | [Keep talking](docs/use/talk-while-agents-work.md) while agents work, or stop one |
+| 🎙️ **Say it aloud** | [Talk](docs/use/voice.md) in Turkish or English, with speech models on this computer |
 | 🔍 **See what happened** | [The canvas](docs/use/chat-and-canvas.md) shows every agent, command and changed file |
 | 📐 **Agree on it first** | [A plan, or a spec and a plan](docs/use/plan-first.md), before the work starts |
 | 🏁 **Several tries, one kept** | [`/candidates`](docs/use/candidates.md) has agents solve one task separately |
@@ -90,8 +90,7 @@ npm --prefix frontend run build
 
 </details>
 
-KOLONİ opens in your browser and shows the first steps: add a model, open a folder, write what you
-want. Ctrl+C in the terminal stops it. Updating, Docker, another port: [Install](docs/getting-started/install.md).
+KOLONİ opens in your browser and shows the first steps. Ctrl+C in the terminal stops it. Updating, Docker, another port: [Install](docs/getting-started/install.md).
 
 ## Models
 
