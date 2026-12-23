@@ -1,0 +1,183 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { ChatPanel } from '../chat/ChatPanel'
+import type { ConvState } from '../state/applyEvent'
+import { resetStoreForTests, useApp } from '../state/store'
+import { agent, assistantMessage, convState, run, userMessage } from '../test-fixtures'
+import { useVoice } from './voice'
+import { gone, mic, modelsOf, playing, saying, server, settle, speak, standIn } from './voiceStandIn'
+
+vi.mock('./mic', async () => (await import('./voiceStandIn')).micModule())
+
+beforeEach(() => {
+  localStorage.clear()
+  resetStoreForTests()
+  standIn()
+})
+afterEach(gone)
+
+const opened = convState({
+  runs: [run('r0', 'completed')],
+  messages: [userMessage('r0', 'hi'), assistantMessage('a0', 'r0', 'Hello there.')],
+  agents: [agent('r0', 'completed')],
+})
+const working = (status: 'running' | 'completed' = 'running', spoken: string | null = null): ConvState => ({
+  ...opened,
+  runs: [...opened.runs, run('r1', status)],
+  agents: [...opened.agents, agent('r1', status)],
+  messages: [
+    ...opened.messages,
+    { ...userMessage('r1', 'run the test'), by_voice: true },
+    ...(status === 'completed' ? [{ ...assistantMessage('a1', 'r1', 'It passed.'), spoken }] : []),
+  ],
+})
+const show = (conv: ConvState) => act(() => useApp.setState({ conv }))
+
+const button = () => screen.getByRole('button', { name: 'Talk' })
+const line = () => screen.getByRole('group', { name: 'Talk' })
+const talking = () => screen.queryByRole('group', { name: 'Talk' }) !== null
+async function talk(conv: ConvState = opened) {
+  useApp.setState({ conv, projectId: 'p' })
+  render(<ChatPanel />)
+  await userEvent.click(button())
+  await settle()
+}
+
+test('what is said goes as a message, marked as spoken, and the draft in the box stays; its short line is read when the work ends', async () => {
+  useApp.getState().setDraft('c', 'half a thought', true)
+  await talk()
+  await speak({ state: 'hearing', partial: 'run the' })
+  expect(line()).toHaveTextContent('Hearing you')
+  expect(line()).toHaveTextContent('run the')
+  await speak(saying('Run the test.'))
+  expect(within(line()).getByRole('status')).toHaveTextContent('You said: “Run the test.”')
+  expect(server.messages()).toEqual([
+    expect.objectContaining({ content: 'Run the test.', by_voice: true, pasted: [], spoken: { style: '' } }),
+  ])
+  expect(server.messages()[0]).not.toHaveProperty('now')
+  expect(screen.getByLabelText('Message')).toHaveValue('half a thought')
+
+  // Auto-read is off, and the answer is read all the same: the user talks.
+  show(working())
+  expect(screen.getByText('Spoken')).toBeInTheDocument()
+  show(working('completed', 'It passed.'))
+  await settle()
+  expect(server.read()).toEqual(['It passed.'])
+  expect(line()).toHaveTextContent('Reading the answer')
+  // It listens on, and says that it reads meanwhile.
+  await speak()
+  expect(server.requests.at(-1)!.path).toContain('reading=true')
+})
+
+test('while an answer is being made, what is said goes into it', async () => {
+  await talk(working())
+  await speak(saying('Use blue.'))
+  expect(server.messages()).toEqual([expect.objectContaining({ content: 'Use blue.', now: true })])
+})
+
+test('cutting in stops the reading at once; what began over KOLONİ’s voice counts as pasted', async () => {
+  await talk()
+  show(working())
+  show(working('completed', 'It passed, and there is more to say.'))
+  await settle()
+  expect(playing()).toBe(1)
+  await speak({ state: 'hearing', cut: true })
+  expect(playing()).toBe(0)
+  await speak(saying('Wait, ünlü.', true))
+  expect(server.messages()).toEqual([expect.objectContaining({ content: 'Wait, ünlü.', pasted: [[0, 11]] })])
+})
+
+test.each(['Dur.', 'Stop!', 'DUR'])('“%s” alone stops the answer and is not sent; the talk goes on', async word => {
+  await talk(working())
+  await speak(saying(word))
+  expect(server.requests.filter(r => r.path === '/runs/r1/cancel')).toHaveLength(1)
+  expect(server.messages()).toEqual([])
+  expect(talking()).toBe(true)
+  // In a sentence it is a word as any other.
+  await speak(saying('Stop the server first.'))
+  expect(server.messages()).toHaveLength(1)
+})
+
+test.each(['Sesi kapat.', 'Stop listening.'])('“%s” ends the talk and nothing is sent', async words => {
+  await talk()
+  await speak(saying(words))
+  expect(talking()).toBe(false)
+  expect(mic.closed).toBe(1)
+  expect(server.messages()).toEqual([])
+})
+
+test('Mute sends silence in the microphone’s place; End closes it', async () => {
+  await talk()
+  await userEvent.click(within(line()).getByRole('button', { name: 'Mute' }))
+  expect(line()).toHaveTextContent('Muted')
+  // (Silence the user asked for is no fault of the microphone.)
+  await speak({}, 0, 9)
+  expect(line()).not.toHaveTextContent('Nothing comes')
+  await userEvent.click(within(line()).getByRole('button', { name: 'Mute' }))
+  await userEvent.click(within(line()).getByRole('button', { name: 'End' }))
+  expect(talking()).toBe(false)
+  expect(mic.closed).toBe(1)
+  expect(useVoice.getState().talking).toBe(false)
+})
+
+test('a microphone that gives plain silence is said so, with the others to choose from; the one chosen is opened at once', async () => {
+  await talk()
+  await speak({}, 0, 7)
+  expect(line()).not.toHaveTextContent('Nothing comes')
+  await speak({}, 0, 2)
+  expect(line()).toHaveTextContent('Nothing comes from this microphone. Choose another')
+  expect(mic.opened).toEqual(['']) // (none is changed by itself)
+  await screen.findByRole('option', { name: 'Desk microphone' })
+  await userEvent.selectOptions(within(line()).getByRole('combobox', { name: 'Microphone' }), 'Desk microphone')
+  await settle()
+  expect(mic.opened).toEqual(['', 'desk'])
+  expect(mic.closed).toBe(1)
+  await speak()
+  expect(line()).not.toHaveTextContent('Nothing comes')
+})
+
+test('another chat ends the talk', async () => {
+  await talk()
+  show({ ...opened, conversation: { ...opened.conversation, id: 'other' } })
+  await settle()
+  expect(talking()).toBe(false)
+  expect(mic.closed).toBe(1)
+})
+
+test('what did not go is in the box, after the draft, with why; the talk ends, and what was said after it waits there too', async () => {
+  useApp.getState().setDraft('c', 'half a thought', true)
+  server.refuse['/messages'] = { status: 409, detail: 'KOLONİ is over this month’s budget' }
+  await talk()
+  await speak({ said: [...saying('Run it.').said!, ...saying('Then push.').said!] })
+  await waitFor(() => expect(screen.getByLabelText('Message')).toHaveValue('half a thought Run it. Then push.'))
+  expect(screen.getByRole('alert')).toHaveTextContent('over this month’s budget')
+  expect(talking()).toBe(false)
+})
+
+test('where another page listens, or the speech process fails, the talk ends and says why', async () => {
+  await talk()
+  server.refuse['/voice/hear'] = { status: 409, detail: 'Another page of KOLONİ listens now.' }
+  await speak()
+  expect(screen.getByRole('alert')).toHaveTextContent('Another page of KOLONİ listens now.')
+  expect(talking()).toBe(false)
+})
+
+test('Talk and Dictate take the microphone from each other', async () => {
+  await talk()
+  await userEvent.click(screen.getByRole('button', { name: 'Dictate' }))
+  await settle()
+  expect(talking()).toBe(false)
+  await userEvent.click(button())
+  await settle()
+  expect(talking()).toBe(true)
+  expect(screen.getByRole('button', { name: 'Dictate' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('without both models Talk opens their window and no microphone', async () => {
+  server.models = modelsOf({}, { state: 'none' })
+  useVoice.setState({ models: server.models })
+  await talk()
+  expect(screen.getByRole('dialog', { name: 'Talk with KOLONİ' })).toBeInTheDocument()
+  expect(mic.opened).toEqual([])
+})

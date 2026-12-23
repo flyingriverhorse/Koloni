@@ -1,102 +1,22 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ChatPanel } from '../chat/ChatPanel'
-import { VoiceSettings as VoiceSection } from './VoiceControls'
 import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, assistantMessage, convState, run, userMessage } from '../test-fixtures'
-import { DEFAULTS, useVoice, type VoiceSettings } from './voice'
+import { DEFAULTS, useVoice, VOICE_KEY } from './voice'
+import { VoiceSettings } from './VoiceSettings'
+import { gone, mic, modelsOf, playing, readToTheEnd, saying, server, settle, speak, standIn } from './voiceStandIn'
 
-// Stand-ins for the browser's two objects: what is read aloud is written down, nothing is heard.
-class Utterance {
-  voice: unknown = null
-  lang = ''
-  rate = 1
-  pitch = 1
-  onend: (() => void) | null = null
-  onerror: (() => void) | null = null
-  text: string
-  constructor(text: string) {
-    this.text = text
-  }
-}
-const VOICES = [
-  // (A service's voice first, as Chrome lists them: the one used when none is chosen is the computer's own.)
-  { voiceURI: 'google', name: 'Google US English', lang: 'en-US', localService: false },
-  { voiceURI: 'ava', name: 'Ava', lang: 'en-US', localService: true },
-  { voiceURI: 'yelda', name: 'Yelda', lang: 'tr-TR', localService: true },
-  { voiceURI: 'google-de', name: 'Google Deutsch', lang: 'de-DE', localService: false },
-]
-const synth = {
-  said: [] as string[],
-  queue: [] as Utterance[],
-  speak(utterance: Utterance) {
-    this.said.push(utterance.text)
-    this.queue.push(utterance)
-  },
-  cancel() {
-    const cut = this.queue
-    this.queue = []
-    cut.forEach(utterance => utterance.onerror?.())
-  },
-  /** Everything waiting is read to its end. */
-  finish() {
-    const read = this.queue
-    this.queue = []
-    read.forEach(utterance => utterance.onend?.())
-  },
-  getVoices: () => VOICES,
-  addEventListener() {},
-  removeEventListener() {},
-}
-class Recognition {
-  static last: Recognition | null = null
-  lang = ''
-  continuous = false
-  interimResults = false
-  onresult: ((event: { results: { transcript: string }[][] }) => void) | null = null
-  onerror: ((event: { error: string }) => void) | null = null
-  onend: (() => void) | null = null
-  start() {
-    Recognition.last = this
-  }
-  stop() {
-    this.onend?.()
-  }
-  hear(...parts: string[]) {
-    act(() => this.onresult?.({ results: parts.map(transcript => [{ transcript }]) }))
-  }
-}
-
-let sent: Record<string, unknown>[] = []
-
-function voice(change: Partial<VoiceSettings> = {}) {
-  useVoice.setState({ ...DEFAULTS, ...change, speaking: null, stops: 0, fromStart: {} })
-}
+vi.mock('./mic', async () => (await import('./voiceStandIn')).micModule())
 
 beforeEach(() => {
   localStorage.clear()
   resetStoreForTests()
-  voice()
-  sent = []
-  synth.said = []
-  synth.queue = []
-  vi.stubGlobal('speechSynthesis', synth)
-  vi.stubGlobal('SpeechSynthesisUtterance', Utterance)
-  vi.stubGlobal('webkitSpeechRecognition', Recognition)
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, init?: RequestInit) => {
-      if (init?.method === 'POST' && url.endsWith('/messages')) sent.push(JSON.parse(String(init.body)))
-      return new Response(init?.method === 'POST' ? '{}' : '[]', { status: 200 })
-    }),
-  )
+  standIn()
 })
-afterEach(() => {
-  vi.unstubAllGlobals()
-  vi.restoreAllMocks()
-})
+afterEach(gone)
 
 /** A conversation with a finished turn in it, and `then` as it goes on. */
 const opened = convState({
@@ -119,319 +39,272 @@ const going = (
   ],
 })
 const show = (conv: ConvState) => act(() => useApp.setState({ conv }))
+function page(conv: ConvState = opened) {
+  useApp.setState({ conv, projectId: 'p' })
+  render(<ChatPanel />)
+}
+const box = () => screen.getByLabelText<HTMLTextAreaElement>('Message')
+const dictate = () => screen.getByRole('button', { name: 'Dictate' })
 
 test('what is said into the mic is written into the message box where the cursor is, as it is heard, and nothing is sent', async () => {
-  useApp.setState({ conv: opened, projectId: 'p' })
-  render(
-    <>
-      <ChatPanel />
-      <VoiceSection />
-    </>,
-  )
-  const box = screen.getByLabelText<HTMLTextAreaElement>('Message')
-  await userEvent.type(box, 'Please  thanks')
-  box.setSelectionRange(7, 7)
-  await userEvent.click(screen.getByRole('button', { name: 'Dictate' }))
-  expect(screen.getByRole('button', { name: 'Dictate' })).toHaveAttribute('aria-pressed', 'true')
-  Recognition.last!.hear('fix the')
-  expect(box.value).toBe('Please fix the thanks')
-  Recognition.last!.hear('fix the', ' greeting')
-  expect(box.value).toBe('Please fix the greeting thanks')
-  await userEvent.click(screen.getByRole('button', { name: 'Dictate' }))
-  expect(screen.getByRole('button', { name: 'Dictate' })).toHaveAttribute('aria-pressed', 'false')
-  expect(sent).toEqual([])
+  page()
+  await userEvent.type(box(), 'Please  thanks')
+  box().setSelectionRange(7, 7)
+  await userEvent.click(dictate())
+  expect(dictate()).toHaveAttribute('aria-pressed', 'true')
+  await speak({ state: 'hearing', partial: 'fix the' })
+  expect(box().value).toBe('Please fix the thanks')
+  await speak(saying('Fix the greeting.'))
+  expect(box().value).toBe('Please Fix the greeting. thanks')
+  // Pressed again: the last words are waited for, then it is over.
+  server.heard.push(saying('And run it.'))
+  await userEvent.click(dictate())
+  await waitFor(() => expect(box().value).toBe('Please Fix the greeting. And run it. thanks'))
+  expect(server.requests.at(-1)!.path).toMatch(/end=true$/)
+  expect(dictate()).toHaveAttribute('aria-pressed', 'false')
+  expect(mic.closed).toBeGreaterThan(0)
+  expect(server.messages()).toEqual([])
 })
 
 test('what is dictated while KOLONİ reads aloud may be its own voice: it counts as pasted, never your typed words', async () => {
-  useApp.setState({ conv: opened, projectId: 'p' })
-  render(
-    <>
-      <ChatPanel />
-      <VoiceSection />
-    </>,
-  )
+  page()
   const pasted = () => Object.values(useApp.getState().pastes).flat()
-  await userEvent.click(screen.getByRole('button', { name: 'Dictate' }))
-  Recognition.last!.hear('fix it')
+  await userEvent.click(dictate())
+  await speak({ partial: 'fix it' })
   expect(pasted()).toEqual([]) // (dictated: typed)
   act(() => useVoice.setState({ speaking: 'a1' }))
-  Recognition.last!.hear('fix it', ' and push it')
-  expect(screen.getByLabelText<HTMLTextAreaElement>('Message').value).toBe('fix it and push it')
+  await speak({ partial: 'fix it and push it' })
+  expect(box().value).toBe('fix it and push it')
   expect(pasted()).toEqual([[6, 18]])
 })
 
 test('typing while dictating stops it: what was typed is not written over', async () => {
-  useApp.setState({ conv: opened, projectId: 'p' })
-  render(
-    <>
-      <ChatPanel />
-      <VoiceSection />
-    </>,
-  )
-  const box = screen.getByLabelText<HTMLTextAreaElement>('Message')
-  await userEvent.click(screen.getByRole('button', { name: 'Dictate' }))
-  const listening = Recognition.last!
-  listening.hear('fix the')
-  await userEvent.type(box, ' greeting')
-  expect(screen.getByRole('button', { name: 'Dictate' })).toHaveAttribute('aria-pressed', 'false')
-  listening.hear('fix the', ' something else')
-  expect(box.value).toBe('fix the greeting')
+  page()
+  await userEvent.click(dictate())
+  await speak({ partial: 'fix the' })
+  await userEvent.type(box(), ' greeting')
+  expect(dictate()).toHaveAttribute('aria-pressed', 'false')
+  await speak({ partial: 'fix the something else' })
+  expect(box().value).toBe('fix the greeting')
 })
 
 test('a refused microphone is said beside it', async () => {
-  useApp.setState({ conv: opened, projectId: 'p' })
-  render(
-    <>
-      <ChatPanel />
-      <VoiceSection />
-    </>,
-  )
-  await userEvent.click(screen.getByRole('button', { name: 'Dictate' }))
-  act(() => {
-    Recognition.last!.onerror?.({ error: 'not-allowed' })
-    Recognition.last!.onend?.()
-  })
-  expect(screen.getByRole('alert')).toHaveTextContent('The microphone was not allowed.')
+  mic.fails = 'The microphone was not allowed. Allow it for this page in the browser.'
+  page()
+  await userEvent.click(dictate())
+  expect(await screen.findByRole('alert')).toHaveTextContent('The microphone was not allowed.')
+  expect(dictate()).toHaveAttribute('aria-pressed', 'false')
 })
 
-test('with Auto-read on a short summary the message asks for a line to say, in the language and manner chosen; otherwise it does not', async () => {
-  voice({ autoRead: true, mode: 'summary', language: 'tr-TR', style: ' kısa ve sıcak ' })
-  useApp.setState({ conv: opened, projectId: 'p' })
-  render(
-    <>
-      <ChatPanel />
-      <VoiceSection />
-    </>,
-  )
-  const write = (text: string) => userEvent.type(screen.getByLabelText('Message'), `${text}{Enter}`)
+test('with Auto-read on a short summary the message asks for a line to say, in the manner chosen; otherwise it does not', async () => {
+  useVoice.setState({ autoRead: true, style: ' kısa ve sıcak ' })
+  page()
+  const write = (text: string) => userEvent.type(box(), `${text}{Enter}`)
   await write('one')
   act(() => useVoice.getState().set({ mode: 'whole' }))
   await write('two')
   act(() => useVoice.getState().set({ autoRead: false, mode: 'summary' }))
   await write('three')
-  // A tag the server would refuse (as a browser may give one) asks for nothing, and the message goes.
-  act(() => useVoice.getState().set({ autoRead: true, language: 'tr_TR' }))
+  // (Nothing can be read: nothing is asked for.)
+  act(() => useVoice.setState({ autoRead: true, models: modelsOf({ state: 'none' }) }))
   await write('four')
-  expect(sent.map(body => body.spoken)).toEqual([
-    { language: 'tr-TR', style: 'kısa ve sıcak' },
+  expect(server.messages().map(body => body.spoken)).toEqual([
+    { style: 'kısa ve sıcak' },
     undefined,
     undefined,
     undefined,
   ])
+  expect(server.messages().some(body => 'by_voice' in body)).toBe(false)
 })
 
 test('Auto-read of the whole answer reads it as it is written, a sentence once it is finished, a code block by its lines; what was there before is not read', async () => {
-  voice({ autoRead: true })
-  useApp.setState({ conv: opened, projectId: 'p' })
-  render(
-    <>
-      <ChatPanel />
-      <VoiceSection />
-    </>,
-  )
+  useVoice.setState({ autoRead: true, mode: 'whole' })
+  page()
   show(going('The total adds'))
-  expect(synth.said).toEqual([])
+  await settle()
+  expect(server.read()).toEqual([])
   show(going('The total adds the tax once. It is'))
-  expect(synth.said).toEqual(['The total adds the tax once.'])
+  await settle()
+  expect(server.read()).toEqual(['The total adds the tax once.'])
   show(going('The total adds the tax once. It is twenty percent.\n\n```py\ntotal = subtotal * 1.2\n'))
-  expect(synth.said).toEqual(['The total adds the tax once.'])
+  await settle()
+  expect(server.read()).toEqual(['The total adds the tax once.'])
   show(
     going('The total adds the tax once. It is twenty percent.\n\n```py\ntotal = subtotal * 1.2\n```\nDone', 'complete'),
   )
-  expect(synth.said).toEqual(['The total adds the tax once.', 'It is twenty percent.', 'Code block, 1 line.', 'Done.'])
+  await settle()
+  // One ahead of what sounds, no more.
+  expect(server.read()).toEqual(['The total adds the tax once.', 'It is twenty percent.'])
+  await readToTheEnd()
+  expect(server.read()).toEqual([
+    'The total adds the tax once.',
+    'It is twenty percent.',
+    'Code block, 1 line.',
+    'Done.',
+  ])
+  expect(useVoice.getState().speaking).toBeNull()
 })
 
 test('typing stops the reading, and what is still being written of that answer is not read after it', async () => {
-  voice({ autoRead: true })
-  useApp.setState({ conv: opened, projectId: 'p' })
-  render(
-    <>
-      <ChatPanel />
-      <VoiceSection />
-    </>,
-  )
+  useVoice.setState({ autoRead: true, mode: 'whole' })
+  page()
   show(going('First one. Second'))
-  expect(synth.said).toEqual(['First one.'])
-  await userEvent.type(screen.getByLabelText('Message'), 'w')
-  expect(synth.queue).toEqual([])
+  await settle()
+  expect(playing()).toBe(1)
+  await userEvent.type(box(), 'w')
+  expect(playing()).toBe(0)
   show(going('First one. Second one. Third one.', 'complete'))
-  expect(synth.said).toEqual(['First one.'])
+  await settle()
+  expect(server.read()).toEqual(['First one.'])
 })
 
 test('while an answer still being written is read, its ■ stops it, and no more of it is read', async () => {
-  voice({ autoRead: true })
-  useApp.setState({ conv: opened, projectId: 'p' })
-  render(
-    <>
-      <ChatPanel />
-      <VoiceSection />
-    </>,
-  )
+  useVoice.setState({ autoRead: true, mode: 'whole' })
+  page()
   show(going('First one. Second'))
   await userEvent.click(screen.getByRole('button', { name: 'Stop reading' }))
-  expect(synth.queue).toEqual([])
+  expect(playing()).toBe(0)
   show(going('First one. Second one. Third one.', 'complete'))
-  expect(synth.said).toEqual(['First one.'])
+  await settle()
+  expect(server.read()).toEqual(['First one.'])
 })
 
 test('Auto-read of a short summary: at the turn’s end the Lead’s line is read, never its code; with no line, its first two sentences, and the line says so', async () => {
-  voice({ autoRead: true, mode: 'summary' })
-  useApp.setState({ conv: opened, projectId: 'p' })
-  render(
-    <>
-      <ChatPanel />
-      <VoiceSection />
-    </>,
-  )
-  show(going('It adds the tax once.\n\n```py\nx = 1\n```'))
-  show(going('It adds the tax once.\n\n```py\nx = 1\n```', 'complete', { spoken: 'Twenty percent, once.' }))
-  expect(synth.said).toEqual([])
-  show(
-    going('It adds the tax once.\n\n```py\nx = 1\n```', 'complete', {
-      spoken: 'Twenty percent, once.',
-      run: 'completed',
-    }),
-  )
-  expect(synth.said).toEqual(['Twenty percent, once.'])
+  useVoice.setState({ autoRead: true })
+  page()
+  const written = 'It adds the tax once.\n\n```py\nx = 1\n```'
+  show(going(written, 'complete', { spoken: 'Twenty percent, once.' }))
+  await settle()
+  expect(server.read()).toEqual([])
+  show(going(written, 'complete', { spoken: 'Twenty percent, once.', run: 'completed' }))
+  await settle()
+  expect(server.read()).toEqual(['Twenty percent, once.'])
   expect(screen.getByText('Twenty percent, once.')).toHaveTextContent('Said aloud: Twenty percent, once.')
   // Stop reading, from the answer's own button.
   await userEvent.click(screen.getByRole('button', { name: 'Stop reading' }))
-  expect(synth.queue).toEqual([])
+  expect(playing()).toBe(0)
   expect(screen.getAllByRole('button', { name: 'Read aloud' })).toHaveLength(2)
 
   // A turn whose Lead wrote no line to say.
-  const without: ConvState = {
+  show({
     ...opened,
     runs: [...opened.runs, run('r2', 'completed')],
     agents: [...opened.agents, agent('r2', 'completed')],
     messages: [...opened.messages, assistantMessage('a2', 'r2', '```py\nx = 1\n```\nFirst. Second. Third.')],
-  }
-  show(without)
-  expect(synth.said.slice(-2)).toEqual(['First.', 'Second.'])
+  })
+  await settle()
+  expect(server.read().slice(-2)).toEqual(['First.', 'Second.'])
   expect(screen.getByText('Said aloud, read from the start of the answer:').parentElement).toHaveTextContent(
     'Said aloud, read from the start of the answer: First. Second.',
   )
   // Sending a message cuts it off.
-  await userEvent.type(screen.getByLabelText('Message'), 'next{Enter}')
-  expect(synth.queue).toEqual([])
+  await userEvent.type(box(), 'next{Enter}')
+  expect(playing()).toBe(0)
 })
 
 test('🔊 on an answer reads all of it, its code as a code block; while it reads, ■ stops it; once read, it is 🔊 again', async () => {
   // (Read aloud stands in the turn's foot once the turn is over.)
-  useApp.setState({
-    conv: going('Here is the code:\n```py\nx = 1\ny = 2\n```\nSee [the rule](https://example.com).', 'complete', {
+  useVoice.setState({ voice: 3, rate: 1.5 })
+  page(
+    going('Here is the code:\n```py\nx = 1\ny = 2\n```\nSee [the rule](https://example.com).', 'complete', {
       run: 'completed',
     }),
-    projectId: 'p',
-  })
-  render(
-    <>
-      <ChatPanel />
-      <VoiceSection />
-    </>,
   )
   await userEvent.click(screen.getAllByRole('button', { name: 'Read aloud' })[1])
-  expect(synth.said).toEqual(['Here is the code.', 'Code block, 2 lines.', 'See the rule.'])
   expect(screen.getByRole('button', { name: 'Stop reading' })).toBeInTheDocument()
-  act(() => synth.finish())
+  await readToTheEnd()
+  expect(server.read()).toEqual(['Here is the code.', 'Code block, 2 lines.', 'See the rule.'])
+  expect(server.requests.find(r => r.path === '/voice/say')!.body).toMatchObject({ voice: 3, rate: 1.5 })
   expect(screen.queryByRole('button', { name: 'Stop reading' })).not.toBeInTheDocument()
 })
 
-test('the Voice panel lists the voices of the language chosen, says where speech goes, and is remembered in this browser', async () => {
-  useApp.setState({ conv: opened, projectId: 'p' })
-  render(
-    <>
-      <ChatPanel />
-      <VoiceSection />
-    </>,
-  )
-  const panel = screen.getByRole('region', { name: 'Voice' })
-  expect(panel).toHaveTextContent('KOLONİ keeps no sound and sends none anywhere.')
-  const options = () =>
-    Array.from(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Voice' }).options).map(option => option.text)
-  expect(panel).toHaveTextContent(
-    'Reading aloud uses this computer’s voices; a voice marked online sends what it reads to its maker.',
-  )
-  expect(screen.getByRole('group', { name: 'Auto-read reads' })).toBeInTheDocument()
-  expect(options()).toEqual(['The browser’s own', 'Google US English (online)', 'Ava'])
-  await userEvent.selectOptions(screen.getByLabelText('Dictation language'), 'tr-TR')
-  expect(options()).toEqual(['The browser’s own', 'Yelda'])
-  await userEvent.click(screen.getByLabelText(/^Short summary/))
-  expect(JSON.parse(localStorage.getItem('koloni-voice') ?? '{}')).toMatchObject({ language: 'tr-TR', mode: 'summary' })
-  await userEvent.click(screen.getByRole('button', { name: 'Preview' }))
-  expect(synth.said).toEqual(['This is how the answers will sound.'])
-})
-
-test('a language of the browser’s own is offered with no voice of this computer’s for it, for dictation and the Lead’s line', async () => {
-  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-DE', 'en-US'])
-  useApp.setState({ conv: opened, projectId: 'p' })
-  render(
-    <>
-      <ChatPanel />
-      <VoiceSection />
-    </>,
-  )
-  await userEvent.selectOptions(screen.getByLabelText('Dictation language'), 'de-DE')
-  expect(useVoice.getState().language).toBe('de-DE')
-})
-
-test('with no voice for the language nothing is read in another’s, and it says so', async () => {
-  voice({ language: 'fr-FR', autoRead: true })
-  useApp.setState({ conv: opened, projectId: 'p' })
-  render(
-    <>
-      <ChatPanel />
-      <VoiceSection />
-    </>,
-  )
-  expect(screen.getByRole('button', { name: 'Auto-read' })).toHaveAccessibleDescription(
-    'No voice on this computer reads fr-FR.',
-  )
-  // (Reached by the keyboard all the same, with its reason.)
-  const button = screen.getByRole('button', { name: 'Read aloud' })
-  expect(button).toHaveAttribute('aria-disabled', 'true')
-  expect(button).toHaveAccessibleDescription('No voice on this computer reads fr-FR.')
-  await userEvent.click(button)
-  show(going('A whole sentence. ', 'complete'))
-  expect(synth.said).toEqual([])
-  expect(screen.getByRole('region', { name: 'Voice' })).toHaveTextContent(
-    'No voice on this computer reads fr-FR: nothing is read aloud in it.',
-  )
-})
-
-test('with no voice chosen the computer’s own reads; where a language has none of its own, the browser’s is marked online and the panel says so', async () => {
-  useApp.setState({ conv: going('Read me.', 'complete', { run: 'completed' }), projectId: 'p' })
-  render(
-    <>
-      <ChatPanel />
-      <VoiceSection />
-    </>,
-  )
+test('an answer that cannot be read says why, once, and the rest of it is given up', async () => {
+  server.refuse['/voice/say'] = { status: 503, detail: 'The voice failed: no room.' }
+  page(going('One. Two. Three.', 'complete', { run: 'completed' }))
   await userEvent.click(screen.getAllByRole('button', { name: 'Read aloud' })[1])
-  expect((synth.queue[0].voice as { name: string }).name).toBe('Ava')
-
-  act(() => useVoice.getState().set({ language: 'de-DE' }))
-  const options = Array.from(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Voice' }).options).map(
-    option => option.text,
-  )
-  expect(options).toEqual(['The browser’s own (online)', 'Google Deutsch (online)'])
-  expect(screen.getByRole('region', { name: 'Voice' })).toHaveTextContent(
-    'No voice of this computer’s reads de-DE: every one here is online.',
-  )
+  expect(await screen.findByRole('alert')).toHaveTextContent('The voice failed: no room.')
+  expect(server.read()).toEqual(['One.'])
+  await waitFor(() => expect(useVoice.getState().speaking).toBeNull())
+  await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
-test('where the browser cannot write down speech there is no microphone, and the panel says why', async () => {
-  vi.stubGlobal('webkitSpeechRecognition', undefined)
-  useApp.setState({ conv: opened, projectId: 'p' })
-  render(
-    <>
-      <ChatPanel />
-      <VoiceSection />
-    </>,
+test('without the models each voice button opens the window that downloads them: both at once, how far they are, stopped or tried again', async () => {
+  server.models = modelsOf({ state: 'none' }, { state: 'none' })
+  useVoice.setState({ models: server.models })
+  page()
+  await userEvent.click(screen.getByRole('button', { name: 'Auto-read' }))
+  expect(useVoice.getState().autoRead).toBe(false)
+  const window = screen.getByRole('dialog', { name: 'Talk with KOLONİ' })
+  expect(window).toHaveTextContent('Supertonic 3, licence OpenRAIL-M · 129 MB to download, 145 MB on disk')
+  expect(window).toHaveTextContent('Whisper turbo, licence MIT')
+  expect(window).toHaveTextContent('They come from GitHub (k2-fsa/sherpa-onnx)')
+
+  server.models = modelsOf({ state: 'downloading', got: 64_387_159 }, { state: 'failed', error: 'it stopped' })
+  await userEvent.click(screen.getByRole('button', { name: 'Download both (0.7 GB, 1.2 GB on disk)' }))
+  const asked = () => server.requests.filter(r => r.path.startsWith('/voice/models/')).map(r => `${r.method} ${r.path}`)
+  expect(asked()).toEqual(['POST /voice/models/reading', 'POST /voice/models/listening'])
+  expect(await screen.findByText('50%')).toBeInTheDocument()
+  expect(screen.getByRole('alert')).toHaveTextContent('The download did not work: it stopped.')
+  await userEvent.click(screen.getByRole('button', { name: 'Try again: Writes down what you say' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(asked().slice(2)).toEqual(['POST /voice/models/listening', 'DELETE /voice/models/reading'])
+
+  // (Asked again by itself while one is on its way.)
+  server.models = modelsOf()
+  expect(await screen.findByText('Both are here: press Talk beside the message box.')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('Settings › Voice: the models, the microphone, the voice, its rate and what is read, remembered in this browser', async () => {
+  render(<VoiceSettings />)
+  const panel = screen.getByRole('region', { name: 'Voice' })
+  expect(panel).toHaveTextContent('KOLONİ keeps no sound.')
+  expect(panel).not.toHaveTextContent(/online|Gemini|Pitch/)
+  const voice = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Voice' })
+  expect(voice.options).toHaveLength(10)
+  await userEvent.selectOptions(voice, 'Voice 4')
+  await screen.findByRole('option', { name: 'Desk microphone' })
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Microphone' }), 'Desk microphone')
+  await userEvent.click(screen.getByLabelText(/^Whole answer/))
+  expect(JSON.parse(localStorage.getItem(VOICE_KEY) ?? '{}')).toMatchObject({ voice: 3, mic: 'desk', mode: 'whole' })
+  await userEvent.click(screen.getByRole('button', { name: 'Preview' }))
+  await settle()
+  expect(server.read()[0]).toBe('This is how the answers will sound.')
+  await userEvent.click(screen.getByRole('button', { name: 'Remove: Reads aloud' }))
+  expect(server.requests.some(r => r.method === 'DELETE' && r.path === '/voice/models/reading')).toBe(true)
+})
+
+test('where what runs the models is not installed, Settings say so', () => {
+  useVoice.setState({ models: modelsOf({}, {}, false) })
+  render(<VoiceSettings />)
+  expect(screen.getByRole('note')).toHaveTextContent('is not installed with KOLONİ')
+  expect(screen.getByRole('button', { name: 'Preview' })).toBeDisabled()
+})
+
+test('a browser that kept the settings of before 0.2.2 opens with what still means something', async () => {
+  localStorage.setItem(
+    VOICE_KEY,
+    JSON.stringify({
+      autoRead: true,
+      mode: 'whole',
+      language: 'tr-TR',
+      voice: 'Google Türkçe',
+      rate: 1.2,
+      pitch: 1.4,
+      style: 'calm',
+      gemini: true,
+    }),
   )
-  expect(screen.queryByRole('button', { name: 'Dictate' })).not.toBeInTheDocument()
-  expect(screen.getByRole('region', { name: 'Voice' })).toHaveTextContent(
-    'This browser cannot write down what you say, so there is no microphone.',
-  )
-  expect(screen.getByRole('region', { name: 'Voice' })).toHaveTextContent('Speech recognition is your browser’s')
+  vi.resetModules()
+  const { useVoice: again } = await import('./voice')
+  const { autoRead, mode, voice, rate, style, mic: chosen } = again.getState()
+  expect({ autoRead, mode, voice, rate, style, mic: chosen }).toEqual({
+    ...DEFAULTS,
+    autoRead: true,
+    mode: 'whole',
+    rate: 1.2,
+    style: 'calm',
+  })
 })

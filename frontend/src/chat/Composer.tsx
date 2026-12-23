@@ -16,7 +16,8 @@ import type { PermissionMode } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { type ChatTab, useApp } from '../state/store'
 import { AutoRead, Dictate, ReadFailed } from '../voice/VoiceControls'
-import { engine } from '../voice/engine'
+import { stopDictating } from '../voice/listen'
+import { useTalk } from '../voice/Talk'
 import { keep, stored } from '../views/TwoPane'
 import { stopReading, useVoice } from '../voice/voice'
 import { AttachMenu, Chips } from './Attach'
@@ -45,7 +46,7 @@ interface Props {
   /**
    * `fresh`: the message starts a new topic. Otherwise it goes on with the one `topic` names. `overBudget`: the user's word to
    * start it over the month's budget. `files`: the files added to it (slice 85b), and whether they go into the project too.
-   * `pasted`: what of `content` was pasted (`pastedMarks`; none: nothing).
+   * `pasted`: what of `content` was pasted (`pastedMarks`; none: nothing). `byVoice`: the user said it (Talk).
    */
   onSend: (
     content: string,
@@ -54,6 +55,7 @@ interface Props {
     files?: { attachments: string[]; save_to_project: boolean },
     now?: boolean,
     pasted?: Range[],
+    byVoice?: boolean,
   ) => Promise<string | null | void>
   /**
    * The topic the next message goes on with; 'new' when there are turns but no topic of
@@ -221,7 +223,7 @@ export function Composer({
     // Put in as typing is (onChange takes it), so Ctrl+Z takes it out again; where the browser cannot, set.
     if (!document.execCommand?.('insertText', false, fence)) {
       stopReading()
-      engine.stop()
+      stopDictating()
       caret.current = before.length + fence.length
       setDraft(head + before + fence + after)
     }
@@ -243,6 +245,7 @@ export function Composer({
     if (wrong) return setError(wrong)
     const from = key // the user may be in another conversation by the time it has gone
     stopReading()
+    stopDictating() // (what it hears after this would put the sent words back)
     setSending(was => [...was, from])
     setError(null)
     setOver(null)
@@ -263,6 +266,28 @@ export function Composer({
       setSending(was => was.filter(one => one !== from))
     }
   }
+
+  // Talk: what the user says goes as a message of its own, past the box - its draft stays; what did not go is put after it.
+  const talk = useTalk({
+    scope,
+    running,
+    onStop,
+    onError: setError,
+    async onSay(words, over) {
+      stopReading()
+      const pasted: Range[] = over ? [[0, [...words].length]] : []
+      const why = await onSend(words, fresh, undefined, undefined, running || undefined, pasted, true)
+      setQueued(typeof why === 'string' ? { key, said: `Queued: ${why}` } : null)
+      setFreshIn(null)
+    },
+    onKeep(words, over, err) {
+      const was = useApp.getState().drafts[key] ?? ''
+      setDraft(`${was}${was && !/\s$/.test(was) ? ' ' : ''}${words}`, !over)
+      const said = overWhat(err)
+      if (said) setOver({ key, said })
+      else if (err) setError(errorText(err))
+    },
+  })
 
   const list = useId()
   const voice = (
@@ -325,6 +350,7 @@ export function Composer({
         compact={compact}
         goes={goesOf(compact, topic, fresh)}
       />
+      {talk.line}
       {/* One framed box (0.1.5, "Kovan konsolu"): what the chat does now, the message, one row; under it, quiet words. */}
       <div className="composer-row" ref={row}>
         <div className="composer-box">
@@ -351,7 +377,7 @@ export function Composer({
             onText={(value, inputType) => {
               // Writing, the user is no longer listening - nor dictating: what is typed would be written over.
               stopReading()
-              engine.stop()
+              stopDictating()
               setDraft(head + value, !pasting.current && typedInput(inputType))
               pasting.current = false
               setPasted(null)
@@ -390,7 +416,12 @@ export function Composer({
             onJudge={onJudge}
             ownCheck={ownCheck}
             warn={unasked}
-            dictate={voice}
+            dictate={
+              <>
+                {talk.button}
+                {voice}
+              </>
+            }
             running={running}
             canSend={canSend}
             onSend={() => void send()}

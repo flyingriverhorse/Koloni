@@ -32,7 +32,7 @@ class ListeningOut(BaseModel):
     listener: str
 
 
-class SaidOut(BaseModel):
+class SpeechOut(BaseModel):
     """Something the user said, once it was over."""
 
     text: str
@@ -48,7 +48,7 @@ class HeardOut(BaseModel):
     open: bool
     # What is being said, as far as it is written down.
     partial: str
-    said: list[SaidOut]
+    said: list[SpeechOut]
     # The user cut in: the reading stops.
     cut: bool
     # Something the user is told, and the listening goes on.

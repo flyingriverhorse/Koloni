@@ -818,7 +818,7 @@ test('the note stays past its seconds while its link has the focus, and goes whe
 
 // --- 0.1.5: the "Kovan konsolu" ---------------------------------------------------------------------------------------
 
-test('one box: status line, message, one row - Attach, level, Auto-read, Dictate, Send; under it Workspace first, New topic, More, what waits elsewhere - no settings (0.1.11)', () => {
+test('one box: status line, message, one row - Attach, level, Auto-read, Talk, Dictate, Send; under it Workspace first, New topic, More, what waits elsewhere - no settings (0.1.11)', () => {
   const { container } = render(
     <Composer
       {...props}
@@ -840,12 +840,7 @@ test('one box: status line, message, one row - Attach, level, Auto-read, Dictate
     within(bar)
       .getAllByRole('button')
       .map(b => b.getAttribute('aria-label') ?? b.textContent),
-  ).toEqual([
-    'Attach',
-    'Permission level: Full auto',
-    // (Auto-read and Dictate stand before Send where this browser can speak and listen: jsdom can neither.)
-    'Send',
-  ])
+  ).toEqual(['Attach', 'Permission level: Full auto', 'Auto-read', 'Talk', 'Dictate', 'Send'])
   expect(within(bar).getByRole('button', { name: 'Send' }).closest('.composer-actions')).not.toBeNull()
   const below = container.querySelector<HTMLElement>('.composer-row > .composer-below')!
   expect(

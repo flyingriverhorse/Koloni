@@ -67,6 +67,7 @@ import type {
   Role,
   RoleModel,
   Run,
+  SendWith,
   Snapshot,
   Topic,
   Category,
@@ -397,18 +398,7 @@ export interface AppStore extends CategoryActions, MemoryActions {
   /** Send a message (queued while a run is active; throws ApiError). `where` names its topic, or asks for a new one (with neither, the user's last); `typed`: where the page wrote it around the user's words (Fix it), those words alone ('' for none). */
   send(
     content: string,
-    where?: {
-      topic_id?: string
-      new_topic?: boolean
-      spoken?: { language: string; style?: string }
-      over_budget?: boolean
-      attachments?: string[]
-      save_to_project?: boolean
-      now?: boolean
-      candidates?: { kind: 'candidates' | 'evolve'; most: number | null }
-      typed?: string
-      pasted?: Range[] // (what of `typed`, else `content`, was pasted: code points, `pastedMarks.sentRanges`)
-    },
+    where?: SendWith,
     /** The chat it goes to by its id (one just made for it), wherever the page is by then. */
     to?: string,
   ): Promise<string | null>

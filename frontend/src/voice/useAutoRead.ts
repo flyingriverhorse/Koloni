@@ -3,7 +3,7 @@ import type { Message, Run } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { firstTwo, sentences, speakable } from './speakable'
-import { loadGemini, read, useVoice } from './voice'
+import { loadModels, read, useVoice } from './voice'
 
 /** Read to its end, or stopped: nothing more of it is read by itself. */
 const DONE = -1
@@ -20,7 +20,7 @@ export function leadAnswers(conv: ConvState): Message[] {
 }
 
 /**
- * Auto-read (slice 32a): while it is on, the Lead's answer is read as it comes - the whole of
+ * Auto-read (slice 32a): while it is on, or the user talks (Talk), the Lead's answer is read as it comes - the whole of
  * it, a sentence as soon as the sentence is written, or the short line to be said once the
  * turn is over. What was there when the conversation was opened is not read, and a stop
  * (typing, the mic, sending, Stop) ends the reading of what was being written.
@@ -28,13 +28,13 @@ export function leadAnswers(conv: ConvState): Message[] {
 export function AutoReader() {
   // A leaf of its own: a stop at every key draws it again, not the chat.
   const conv = useApp(s => s.conv)
-  const autoRead = useVoice(s => s.autoRead)
+  const autoRead = useVoice(s => s.autoRead || s.talking)
   const mode = useVoice(s => s.mode)
   const stops = useVoice(s => s.stops)
   // By the conversation: what it held when opened, and how many sentences of each answer were queued.
   const known = useRef<Known | null>(null)
-  // Whether Gemini's voices read: known once the page is open.
-  useEffect(loadGemini, [])
+  // Which speech models are here: known once the page is open.
+  useEffect(() => void loadModels(), [])
 
   useEffect(() => {
     if (!conv) return

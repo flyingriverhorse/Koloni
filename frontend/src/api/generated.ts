@@ -7237,7 +7237,7 @@ export interface components {
             /** Partial */
             partial: string;
             /** Said */
-            said: components["schemas"]["app__shapes__schemas_voice__SaidOut"][];
+            said: components["schemas"]["SpeechOut"][];
             /**
              * State
              * @enum {string}
@@ -8195,7 +8195,7 @@ export interface components {
             /** Memory */
             memory: components["schemas"]["MemoryOut"][];
             /** Turns */
-            turns: components["schemas"]["app__shapes__schemas__SaidOut"][];
+            turns: components["schemas"]["SaidOut"][];
         };
         /**
          * MemorySource
@@ -9996,6 +9996,34 @@ export interface components {
             spent: number | null;
         };
         /**
+         * SaidOut
+         * @description Something said in an earlier turn of the project, as a search found it - or a
+         *     backlog task as the user closed it (`run_id` is then "task:" and the task's id).
+         */
+        SaidOut: {
+            /** At */
+            at: string | null;
+            /** Conversation Id */
+            conversation_id: string | null;
+            /** Conversation Title */
+            conversation_title: string;
+            /** Excerpt */
+            excerpt: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "turn" | "task";
+            /** Project */
+            project?: string | null;
+            /** Run Id */
+            run_id: string;
+            /** Trigger */
+            trigger: boolean;
+            /** Who */
+            who: string;
+        };
+        /**
          * SecretIn
          * @description The value of an ask_secret card, or null for no.
          */
@@ -10316,6 +10344,16 @@ export interface components {
             warnings: components["schemas"]["WarningOut"][];
             /** Web Requests */
             web_requests: components["schemas"]["WebRequestOut"][];
+        };
+        /**
+         * SpeechOut
+         * @description Something the user said, once it was over.
+         */
+        SpeechOut: {
+            /** Over */
+            over: boolean;
+            /** Text */
+            text: string;
         };
         /**
          * SpokenIn
@@ -10960,44 +10998,6 @@ export interface components {
             files: components["schemas"]["CopyFileOut"][];
             /** Folder */
             folder: string | null;
-        };
-        /**
-         * SaidOut
-         * @description Something said in an earlier turn of the project, as a search found it - or a
-         *     backlog task as the user closed it (`run_id` is then "task:" and the task's id).
-         */
-        app__shapes__schemas__SaidOut: {
-            /** At */
-            at: string | null;
-            /** Conversation Id */
-            conversation_id: string | null;
-            /** Conversation Title */
-            conversation_title: string;
-            /** Excerpt */
-            excerpt: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "turn" | "task";
-            /** Project */
-            project?: string | null;
-            /** Run Id */
-            run_id: string;
-            /** Trigger */
-            trigger: boolean;
-            /** Who */
-            who: string;
-        };
-        /**
-         * SaidOut
-         * @description Something the user said, once it was over.
-         */
-        app__shapes__schemas_voice__SaidOut: {
-            /** Over */
-            over: boolean;
-            /** Text */
-            text: string;
         };
     };
     responses: never;

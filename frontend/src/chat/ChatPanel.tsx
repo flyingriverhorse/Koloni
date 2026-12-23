@@ -17,7 +17,8 @@ import { activeRun, type ConvState } from '../state/applyEvent'
 import { saveSettings, useSettings } from '../state/settings'
 import { type ChatTab, useApp } from '../state/store'
 import { AutoReader } from '../voice/useAutoRead'
-import { LANGUAGE_TAG, cannotRead, useVoice } from '../voice/voice'
+import { VoiceWindow } from '../voice/Models'
+import { cannotRead, useVoice } from '../voice/voice'
 import { ModelPicker } from '../models/ModelPicker'
 import { modelName } from '../shell/modelName'
 import { NotesPanel } from '../notes/NotesPanel'
@@ -622,8 +623,8 @@ export function ChatPanel({ onSetup }: PanelProps) {
         unseen={unseenOn(chosen)}
         running={conv !== null && activeRun(conv) !== null}
         permissionMode={start.permission_mode}
-        onSend={async (content, fresh, overBudget, files, now, pasted = []) => {
-          // Auto-read of a short summary: the Lead is asked for the line to say, in the language and manner chosen.
+        onSend={async (content, fresh, overBudget, files, now, pasted = [], byVoice = false) => {
+          // A short summary is to be read: the Lead is asked for the line to say, in the manner chosen.
           const why = await useApp.getState().send(content, {
             ...topicOf(fresh),
             ...spokenOf(),
@@ -634,6 +635,7 @@ export function ChatPanel({ onSetup }: PanelProps) {
             ...wishOf(content),
             // (What of it was pasted, always sent: a message with none is all pasted for a push.)
             pasted,
+            ...(byVoice && { by_voice: true }),
           })
           // Writing into a trigger's topic was chosen for that one message.
           setInto(null)
@@ -661,17 +663,18 @@ export function ChatPanel({ onSetup }: PanelProps) {
     <>
       {chat}
       <AutoReader />
+      <VoiceWindow />
       {!open && <div className="chat-dock">{workspace.button('dock')}</div>}
       {workspace.window}
     </>
   )
 }
 
-/** Auto-read of a short summary: the Lead is asked for the line to say, in the language and manner chosen. */
+/** A short summary is to be read (Auto-read, or Talk): the Lead is asked for the line to say, in the manner chosen. */
 function spokenOf() {
-  const { autoRead, mode, language, style } = useVoice.getState()
-  if (!autoRead || mode !== 'summary' || cannotRead() || !LANGUAGE_TAG.test(language)) return {}
-  return { spoken: { language, ...(style.trim() ? { style: style.trim() } : {}) } }
+  const { autoRead, talking, mode, style } = useVoice.getState()
+  if (!(autoRead || talking) || mode !== 'summary' || cannotRead()) return {}
+  return { spoken: { style: style.trim() } }
 }
 
 /** The wish a message's `/candidates` or `/evolve` asks for, as the field the server takes; {} for any other message. */

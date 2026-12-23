@@ -591,6 +591,13 @@ function UserMessage({ message, run, files = [], saved = [], onRemove, onShow }:
           saved to <span className="mono">{change.path}</span>
         </div>
       ))}
+      {message.by_voice && (
+        <div className="msg-meta">
+          <span className="tag" title="You said it: a model on this computer wrote it down">
+            Spoken
+          </span>
+        </div>
+      )}
       {run?.status === 'queued' && (
         <div className="msg-meta">
           <span className="tag tag-accent">Queued</span>

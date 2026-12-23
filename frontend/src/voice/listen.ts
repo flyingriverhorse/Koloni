@@ -1,0 +1,134 @@
+/**
+ * One listening: the microphone's sound goes to KOLONİ in pieces of a quarter of a second, one request at a time, and
+ * each answer says what came of it (app/api/voice.py). One at a time in the page: Talk and Dictate take it from each
+ * other.
+ */
+import { api, errorText } from '../api/client'
+import type { Heard } from '../api/types'
+import { openMic, RATE } from './mic'
+import { reader, useVoice } from './voice'
+
+const PIECE = RATE / 4
+/** The most the server takes at once: ten seconds. */
+const MOST = RATE * 10
+/** A microphone that gives nothing at all for this long is not the one the user speaks into. */
+const SILENT = RATE * 8
+/** As loud as plain silence ever is: a live microphone's own noise is over it (Kovan's measure). */
+const NOTHING = 0.0004
+
+export interface Ears {
+  onHeard: (heard: Heard) => void
+  /** The microphone gives plain silence, or no more. */
+  onSilent?: (silent: boolean) => void
+  /** It is over, once: null, or why. */
+  onEnd: (error: string | null) => void
+}
+
+export interface Listening {
+  /** Silence goes on in the microphone's place, or its sound again. */
+  mute: (on: boolean) => void
+  /** The microphone chosen now takes the place of the open one. */
+  otherMic: () => void
+  /** No more is heard; the words not written down yet still come, then its end. */
+  finish: () => void
+  /** Over at once: nothing more comes of it. */
+  stop: () => void
+}
+
+let current: { stop: () => void; dictates: boolean } | null = null
+
+/** Ends the dictation going on, if one is (the user types): nothing more of it is written into the box. */
+export function stopDictating() {
+  if (current?.dictates) current.stop()
+}
+
+/** How loud a piece is: its root mean square, 0 to 1. */
+const level = (sound: Int16Array) =>
+  Math.sqrt(sound.reduce((sum, one) => sum + (one / 32768) ** 2, 0) / Math.max(1, sound.length))
+
+/** Listens until it is finished or stopped, or fails. */
+export function listen(ears: Ears, dictates = false): Listening {
+  current?.stop()
+  let listener: string | null = null
+  let waiting: Int16Array<ArrayBuffer>[] = []
+  let close = () => {}
+  let [over, busy, muted, last, silent] = [false, false, false, false, false]
+  let quiet = 0
+  let mic = 0 // (which opening of a microphone: one that comes late is closed)
+
+  function end(error: string | null) {
+    if (over) return
+    over = true
+    close()
+    if (current === mine) current = null
+    ears.onEnd(error)
+  }
+
+  function onSound(sound: Int16Array<ArrayBuffer>) {
+    if (over || last) return
+    quiet = muted || level(sound) > NOTHING ? 0 : quiet + sound.length
+    if (silent !== quiet > SILENT) ears.onSilent?.((silent = !silent))
+    waiting.push(muted ? new Int16Array(sound.length) : sound)
+    void send()
+  }
+
+  async function send() {
+    const ready = waiting.reduce((sum, one) => sum + one.length, 0)
+    if (over || busy || listener === null || (ready < PIECE && !last)) return
+    busy = true
+    let size = 0
+    const upTo = waiting.findIndex(one => (size += one.length) > MOST)
+    const taken = upTo < 0 ? waiting : waiting.slice(0, Math.max(1, upTo))
+    waiting = waiting.slice(taken.length)
+    const ends = last && waiting.length === 0
+    try {
+      const heard = await api.upload<Heard>(
+        `/voice/hear?listener=${listener}&reading=${reader.sounding}&end=${ends}`,
+        new Blob(taken),
+      )
+      if (over) return
+      ears.onHeard(heard)
+      if (ends) end(null)
+    } catch (err) {
+      end(errorText(err))
+    } finally {
+      busy = false
+    }
+    void send()
+  }
+
+  async function open() {
+    close()
+    close = () => {}
+    const mineIs = ++mic
+    quiet = 0
+    try {
+      const opened = await openMic(useVoice.getState().mic, onSound, () => end('The microphone is gone.'))
+      if (over || last || mineIs !== mic) opened()
+      else close = opened
+    } catch (err) {
+      if (mineIs === mic) end(errorText(err))
+    }
+  }
+
+  const mine = { stop: () => end(null), dictates }
+  current = mine
+  void open()
+  api.post<{ listener: string }>('/voice/listen').then(
+    begun => {
+      listener = begun.listener
+      void send()
+    },
+    err => end(errorText(err)),
+  )
+  return {
+    mute: on => void (muted = on),
+    otherMic: () => void open(),
+    finish() {
+      last = true
+      close()
+      void send()
+    },
+    stop: mine.stop,
+  }
+}
