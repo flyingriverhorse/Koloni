@@ -314,7 +314,10 @@ watch them, and goes on or ends its answer: nobody waits. You can write on and g
   most five at once.
 - **No round without a push**: asked again about a commit whose result it was already told, for the same message of
   yours, it gets that result at once: no new watch, no new answer. A new push can be watched, and so can the same
-  commit once a check of it was run again on GitHub.
+  commit once a check of it was run again on GitHub. What could not be read is told once too, till `gh` reads it again.
+- **A later push** to a pull request it watches - yours, an agent's or anyone's - is watched in place of the one
+  before, from its start; the result says which commit it is of. A branch with no pull request is watched by the
+  commit it had, which the result names.
 - **A secret you gave on a card** for the message goes on to the woken answer, hidden in the result as anywhere.
 - **A restart** of KOLONİ goes on with them; such a secret is not kept over it, and is asked for again.
 

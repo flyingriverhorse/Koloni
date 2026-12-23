@@ -1129,7 +1129,7 @@ def test_an_answer_that_is_woken_starts_where_the_database_is_busy(  # noqa: F81
             raise OperationalError("INSERT", {}, Exception("database is locked"))
 
     def emit(self, cid, run_id, kind, payload):
-        if where == "its line" and kind == "run.started" and payload["woken_by"]:
+        if where == "its line" and kind == "run.started" and payload["woken"]:
             busy_once()
         return real(self, cid, run_id, kind, payload)
 
@@ -1143,6 +1143,19 @@ def test_an_answer_that_is_woken_starts_where_the_database_is_busy(  # noqa: F81
     client, _model, cid, _run_id = asked(make_client, wait_run, repo, {}, lead=[text("Seen.")])
     until_true(lambda: [one.status for one in woken_runs(client, cid)] == ["completed"], 20)
     assert left == [0]
+
+
+def test_a_watch_whose_start_finds_the_database_busy_goes_on(  # noqa: F811
+    make_client,
+    wait_run,
+    gh,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    left = busy(monkeypatch, CiWatchMixin, "_asked_of", 1)
+    gh.answer((0, GREEN))
+    _model, note, _snap = ended(make_client, wait_run, repo, {})
+    assert note.startswith(ci_checks.GREEN) and left == [0]
 
 
 def test_a_watch_whose_note_cannot_be_left_still_ends(  # noqa: F811

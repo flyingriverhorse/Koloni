@@ -190,14 +190,12 @@ class CiWatchMixin:
     async def _watching(self: "AgentRunner", watch_id: str) -> None:
         """`_watch_on`'s task: the watch to its end, and what comes of it. Cancelled (Stop, KOLONİ
         closing) it leaves no note."""
-        with self._factory() as session:
-            watch = session.get(CiWatch, watch_id)
-            if watch is None:  # (its chat deleted meanwhile)
-                return
-            root = Path(session.get_one(Project, watch.project_id).root_path)
-            target = ci_checks.Target(watch.repo, watch.pull_request, watch.branch, watch.commit)
-            spent = (now() - watch.created_at).total_seconds()
-            chain = chain_of(session, watch.run_id)
+        of: list[tuple[Path, ci_checks.Target, float, list[str]]] = []
+        if not await _till_done(lambda: of.extend(self._asked_of(watch_id))):
+            await _till_done(lambda: self.end_watches(CiWatch.id == watch_id, status="not read"))
+        if not of:
+            return
+        root, target, spent, chain = of[0]
         try:
             seen, secrets = (
                 partial(self._watch_seen, watch_id),
@@ -213,6 +211,20 @@ class CiWatchMixin:
                 mark = await ci_checks.mark_now(root, target)
             found = ci_checks.Found(ci_checks.FAILED, text, "", target, mark)
         await self._watch_over(watch_id, found)
+
+    def _asked_of(
+        self: "AgentRunner", watch_id: str
+    ) -> list[tuple[Path, ci_checks.Target, float, list[str]]]:
+        """What a watch's row asks for: the project's folder, the target, how long ago it was asked
+        and the chain it was asked in; [] where it is gone (its chat deleted)."""
+        with self._factory() as session:
+            watch = session.get(CiWatch, watch_id)
+            if watch is None:
+                return []
+            root = Path(session.get_one(Project, watch.project_id).root_path)
+            target = ci_checks.Target(watch.repo, watch.pull_request, watch.branch, watch.commit)
+            spent = (now() - watch.created_at).total_seconds()
+            return [(root, target, spent, chain_of(session, watch.run_id))]
 
     def _watch_seen(self: "AgentRunner", watch_id: str, done: int, total: int, commit: str) -> None:
         """`_count_seen`; where it fails (a busy database), the next read says it."""
