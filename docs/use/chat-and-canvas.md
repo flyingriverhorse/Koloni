@@ -5,7 +5,7 @@ recorded: the agents, their tools, commands and the files they changed. Nothing 
 
 ![The main screen: the chat at the left, and on the canvas the answer drawn as You, the Orchestrator and the Reviewer it opened](../images/main-screen.png)
 
-*An answer on the canvas, with the chat beside it (the picture is from before 0.2.1: the level under the message box reads **Full auto** now, and the **No teams** picker over the canvas is gone).*
+*An answer on the canvas, with the chat beside it.*
 
 [![The work on a message: your message, an optional plan to approve first, the Orchestrator's answer and the agents it opens, each on a git branch of its own, the answer ending while they work on, a report that wakes a new answer, the finished work waiting on its branch's card, take_in or your Merge into your folder, and the Orchestrator running the project's tests](../diagrams/turn.svg)](../diagrams/turn.svg)
 
@@ -21,8 +21,8 @@ The chat panel has three tabs:
 - **Chat**: "Your conversation with the Orchestrator".
 - **Talk**: "What the agents say to each other, to hand work on or ask one another".
 - **Notes**: "A shared notebook: you and the agents leave notes here, kept from message to message and
-  given to new agents". In an answer of a To-do story or task, a note for the whole answer
-  also goes into that job's [notebook](../automation/todo.md#the-storys-notebook).
+  given to new agents". In a chat To-do worked in before 0.2.0, a note for the whole answer
+  can also go into that job's [notebook](../automation/todo.md#the-storys-notebook).
 
 Under a sub-agent's report - in **Talk**, and in the chat of a CLI Orchestrator, which gets the report as a
 message, folded to one line - KOLONİ says what that agent did, counted from its own record, not the
@@ -212,8 +212,10 @@ memory, are not taken back.
 ### The context button
 
 The top bar has a **context** button for the answer, such as "context 62%". It opens what each agent of the
-answer holds, of its model's window, with **Compact now** for a lead that KOLONİ compacts: its older part is
+answer holds, of its model's window - a native CLI's as the CLI says it itself
+([What each CLI says](../money/usage.md#what-each-cli-says)) - with **Compact now** for an Orchestrator on an API model: its older part is
 summarised now, as it would be once past **Summarise a long context at (%)** in Settings.
+An agent on a CLI has a note there instead, of who compacts it.
 The button is there for every answer, as "context –" where nothing was measured. Which CLIs KOLONİ compacts
 is in [Set up a CLI](../models/setup-cli.md#going-on-from-the-last-turn).
 
@@ -229,7 +231,11 @@ run here") with **Change**, and offers **Open a folder…** and **No folder · a
 has messages keeps its folder; picking another opens a new chat there.
 
 **Also in this chat** lists other folders the chat's agents may use, each **read** or **read & write**
-(click to switch). **+ Add a folder** adds one, read only at first. **Keep for this project** and **Save
+(click to switch). **+ Add a folder** adds one, read only at first. A folder you name in a message is opened to
+read and marked **named in a message**: its agents are told they may read there and change something only where you
+ask for it - not that it is read only, as one you add is. **Keep for this project**, or switching it to **read &
+write** and back, or adding it here yourself, lists it as read only; kept for the project, it counts so in the
+project's other chats that only named it too. **Keep for this project** and **Save
 as this folder's default** keep the list.
 
 **⚙** right beside the folder button opens the main folder's [Project page](project-page.md) in a window over the
@@ -291,7 +297,8 @@ Click an agent to open the **Inspector**, a short report card. From the top:
 - **Changes**: the files it changed, each with **View diff**, which opens the file in the Workspace;
 - what it did, counted, and its tokens. A number its provider did not report is "–".
 
-Its model, how full its context is, and **Compact now** are in its window's **Details**.
+Its model and how full its context is are in its window's **Details** (the Orchestrator's, on an API model, has
+**Compact now** there too).
 
 **Open window** opens the agent's whole story; so do the window icon on its box, a double click on its box
 and, in the chat, the Orchestrator's name over its answer. No agent's window opens by itself. Read from the top:
@@ -305,18 +312,18 @@ and, in the chat, the Orchestrator's name over its answer. No agent's window ope
   that answer); a CLI's own command, which ends that CLI's current answer. While something waits for you, it is the last step, with its
   card;
 - its **Changes**, **Earlier work** and **Sub-agents**;
-- **Details**, folded: its model and who chose it, its times, how full its context is, **Compact now** and
-  its working state, its tools, **Copy raw**, and **Every step as recorded** (the raw list of every call).
+- **Details**, folded: its model and who chose it, its times, how full its context is, **Compact now** (the
+  Orchestrator on an API model) and its working state, its tools, **Copy raw**, and **Every step as recorded** (the raw list of every call).
 
 While the agent works, its window's head has **Stop** and **Message** (for an agent the Orchestrator or
-one of its agents opened), and a Tell box at its foot sends your word into its work. An agy agent's box
+one of its agents opened), and a Tell box at its foot sends your word into its work. The box of an agy agent run Native
 says it can't hear messages while it works, and sends your word to the Orchestrator. An Orchestrator
 that shows its plan has it under **Plan (its own words)**. See [Talking while agents
 work](talk-while-agents-work.md#stop-and-message-on-one-agent).
 
 ![The Reviewer's agent window: who asked it what, its report and numbers, what it did in plain steps](../images/agent-window.png)
 
-*An agent's window, opened from the Inspector with **Open window** (the picture is from before 0.2.1: the level under the message box reads **Full auto** now, and the **No teams** picker over the canvas is gone).*
+*An agent's window, opened from the Inspector with **Open window**.*
 
 ## Preview
 

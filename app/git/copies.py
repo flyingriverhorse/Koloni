@@ -91,6 +91,29 @@ def listed(project: Path) -> list[str] | None:
         return None
 
 
+def within(names: Iterable[str], paths: Iterable[str]) -> list[str]:
+    """Those of `names` that are one of `paths`, or in one that is a folder - in any case."""
+    tops = [path.casefold().rstrip("/") for path in paths]
+    return [
+        name for name in names if any(f"{name.casefold()}/".startswith(f"{top}/") for top in tops)
+    ]
+
+
+@core._chained
+def tracked(tree: Path, paths: list[str]) -> list[str]:
+    """The files git has (its index) that are one of `paths`, or in one. Refused where git does not
+    say (no repository too): what it may have is never taken for new. A look: read only."""
+    if not paths:
+        return []
+    asks = (*core.UNASKED, "ls-files", "-z", "--cached")
+    if (git := core.find()) is None:
+        raise core.Refused(core.NOT_FOUND)
+    code, out, said = core._in(tree, git, *asks, seconds=core.SHORT_SECONDS, **core.UNASKED_ENV)
+    if code != 0:
+        raise core.Refused(f"git ls-files failed: {core._text(out, said)[-core.TAIL :]}")
+    return core.within(core._listed(out), paths)
+
+
 # --- an agent's own branch --------------------------------------------------------------------
 # A worktree on `koloni/<name>`, in the copies folder (`copies.make_branch`); KOLONİ's commit of
 # its agents' work there; the merge into the user's branch. No hook of the repository's runs: an
@@ -157,6 +180,7 @@ TOO_MANY = "your folder had more new or changed files than a copy takes ({count}
 OLD_GIT = "git {version} cannot start a branch from your folder as it is - 2.40 or later can"
 NOT_TAKEN = "git could not take your folder as it is ({why})"
 NOT_WHOLE = "git could not read all of your folder: {said}"
+UNOPENED = re.compile(r"warning: could not open directory '(.+)': Permission denied")
 TOO_LONG = "it took longer than {seconds:.0f} seconds"
 # One deadline for the whole snapshot - the one way into the project is held meanwhile
 # (`AgentRunner._way_in`): past it the branch starts from HEAD.
@@ -234,12 +258,27 @@ def _pattern(path: str) -> str:
     return "/" + re.sub(r"([\\*?\[\]!# ])", r"\\\1", path.rstrip("/"))
 
 
-def _untracked(project: Path, call: Callable[..., bytes], takes: Callable[..., bool]) -> list[str]:
+def _unopened(call: Callable[..., bytes], said: bytes) -> list[str]:
+    """The folders git (`call`) said it may not open (`said`, all it warned of), none holding a file
+    it has: left out of a snapshot. Refused where it said anything else, or has a file in one."""
+    lines = [line for line in core._text(said).splitlines() if line.strip()]
+    found = [core.UNOPENED.fullmatch(line.strip()) for line in lines]
+    folders = [one.group(1).rstrip("/") for one in found if one]
+    has = core._listed(call("ls-files", None, "ls-files", "-z", "--cached"))
+    if len(folders) < len(lines) or core.within(has, folders):
+        raise core.Refused(core.NOT_WHOLE.format(said=core._text(said)[-core.TAIL :]))
+    return folders
+
+
+def _untracked(
+    project: Path, call: Callable[..., bytes], takes: Callable[..., bool], left: set[str]
+) -> list[str]:
     """The user's new files git does not ignore, as a snapshot takes them: none through a link or
     a junction - one among what git lists first (`--directory`) is never walked into (one back into
     the folder would loop), one deeper in a new folder is walked but not taken -, nor what else
-    `takes` (`_taker`) does not. Refused where git could not read all of the folder (a path too
-    long, a folder it may not open): what it skips would be missing unsaid.
+    `takes` (`_taker`) does not. A new folder git may not open is left out, and said (`left`);
+    refused where git could not read all of the folder otherwise (a path too long): what it skips
+    would be missing unsaid.
     shortcut: a junction deep in a new folder is walked by git until the snapshot's deadline;
     step round each (a walk of new folders of our own) if a big one is ever met."""
     top = core._listed(
@@ -251,7 +290,7 @@ def _untracked(project: Path, call: Callable[..., bytes], takes: Callable[..., b
             "--others",
             "--exclude-standard",
             "--directory",
-            whole=True,
+            unopened=left,
         )
     )
     links = [one for one in top if one.endswith("/") and not takes(one.rstrip("/"))]
@@ -268,7 +307,7 @@ def _untracked(project: Path, call: Callable[..., bytes], takes: Callable[..., b
                 "--others",
                 "--exclude-standard",
                 *(f"--exclude={core._pattern(one)}" for one in links),
-                whole=True,
+                unopened=left,
             )
         )
     return [one for one in found if takes(one)]
@@ -308,12 +347,14 @@ def _snapshot_git(
 ) -> Callable[..., bytes]:
     """git for a snapshot (`_snapshot`): with its own index and switches (`own`, `more`), within
     its one deadline (`until`, on the monotonic clock). What it wrote; Refused where it failed -
-    and, `whole`, where it said anything besides (a folder it could not read)."""
+    and, with `unopened`, where it said anything besides but the folders put in it (`_unopened`)."""
 
     def call(
-        what: str, stdin: bytes | None, *args: str, whole: bool = False, **extra: str
+        what: str, stdin: bytes | None, *args: str, unopened: set[str] | None = None, **extra: str
     ) -> bytes:
         left = until - time.monotonic()
+        if unopened is not None:
+            extra["LC_ALL"] = "C"  # (its warnings are read)
         try:
             if left <= 0:
                 raise core.Refused(core.TOO_LONG.format(seconds=core.SNAPSHOT_SECONDS))
@@ -326,8 +367,8 @@ def _snapshot_git(
             raise
         if code != 0:
             raise core.Refused(f"git {what} failed: {core._text(out, said)[-core.TAIL :]}")
-        if whole and said.strip():
-            raise core.Refused(core.NOT_WHOLE.format(said=core._text(said)[-core.TAIL :]))
+        if unopened is not None and said.strip():
+            unopened.update(one for one in core._unopened(call, said) if core._ours(one))
         return out
 
     return call
@@ -353,8 +394,9 @@ def _snapshot(
     None) where the folder is as HEAD has it (a branch from HEAD, as before); (None, why) where
     it has more new and changed files than `most` - (files, bytes), counted before any is read -
     or this git cannot measure a branch from it (`merge_base_known`) - and, with the commit,
-    what of the user's own it left out (a secret, a link: said on the card). Refused where git
-    fails, could not read all of the folder, or the deadline passed.
+    what of the user's own it left out (a secret, a link, a new folder or file nobody may open:
+    said on the card). Refused where git fails, could not read all of the folder otherwise, or the
+    deadline passed.
     shortcut: a submodule's own changes are not in it (its pointer as HEAD has it); look into it
     if a project with submodules is put on a branch."""
     core._drop_stale_indexes(folder)
@@ -393,7 +435,7 @@ def _snapshot_of(
 ) -> tuple[str | None, str | None, list[str]]:
     """`_snapshot`, its index and its git (`call`) ready."""
     takes, left = core._taker(project)
-    new = core._untracked(project, call, takes)
+    new = core._untracked(project, call, takes, left)
     changed = [
         path
         for path in core._listed(
@@ -411,6 +453,11 @@ def _snapshot_of(
     ]
     if too_many := core._over(project, [*new, *changed], most):
         return None, core.TOO_MANY.format(count=too_many), []
+    from app.workspace import copies  # (here: copies imports git where it uses it)
+
+    if closed := {path for path in new if copies.shut(project / path)}:
+        left |= closed
+        new = [path for path in new if path not in closed]
     if new or changed:
         call(
             "update-index",

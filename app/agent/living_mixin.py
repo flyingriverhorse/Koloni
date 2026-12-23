@@ -6,8 +6,8 @@ session does: the answer is over (its record, its Stop), the agent is not. What 
 its place, its copy, its files, the secrets given in its turn and the canary planted there - stays
 while it works; what the turn held is let go when its last such agent ends (`_ended_living`). Its
 report is a note left for the Orchestrator that opened it (`_comes_later`): an answer of the chat
-that is at work reads it at its next step (`_adopt_notes`); with none at work, it wakes a new
-answer (`_wake`).
+that is at work reads it at its next step (`_adopt_notes`), or in its CLI's turn
+(`_steer_notes`); with none at work, it wakes a new answer (`_wake`).
 """
 
 import asyncio
@@ -45,7 +45,7 @@ from app.checked.ledger import changed_nothing
 from app.db.models import Agent, Conversation, Merge, Message, Role, Run, now
 from app.db.settings_models import app_settings
 from app.llm.limits import plan_holds
-from app.llm.providers import CLI_KINDS
+from app.llm.providers import CLI_KINDS, mode_of
 from app.memory import earlier
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams.roles import LEAD
@@ -99,8 +99,8 @@ WAKE_LIMIT = "the token limit for one message ({spent} of {limit} tokens used)"
 # Why `_wake` woke no answer, where it says nothing in the chat: what an agent's message is told.
 WAKE_STOPPED = "Stop everything holds (Resume wakes it)"
 WAKE_NONE = (
-    "the chat's Orchestrator cannot be woken now (an agy Orchestrator, no model it can run on, or "
-    "a chat put away)"
+    "the chat's Orchestrator cannot be woken now (an agy Orchestrator that only reads, no model it "
+    "can run on, or a chat put away)"
 )
 WAKE_CLOSING = "KOLONİ is closing"
 # What an agent that works on past its answer is told of its message to the Orchestrator
@@ -110,9 +110,9 @@ LEAD_WOKEN = (
     "message. It does not reply unless it messages you; go on with your own work."
 )
 LEAD_NOTED = (
-    "noted: the Orchestrator has an answer at work in this chat and is handed this at its next "
-    "step; if that answer ends first, it is handed to the Orchestrator's next answer. It does not "
-    "reply unless it messages you; go on with your own work."
+    "noted: the Orchestrator has an answer at work in this chat and is handed this now or at "
+    "its next step; if that answer ends first, it is handed to the Orchestrator's next answer. "
+    "It does not reply unless it messages you; go on with your own work."
 )
 LEAD_KEPT = (
     "kept for the Orchestrator's next answer: it is not woken now, because {why}. It does not "
@@ -172,6 +172,9 @@ class LivingMixin:
         self._index_due: set[str] = set()
         self._leads_after: dict[str, Ctx] = {}
         self._run_ending: set[asyncio.Task] = set()
+        # A chat -> the work KOLONİ's last end cut off in it being put on its branches
+        # (`settle_cut_off`).
+        self._cut_off: dict[str, asyncio.Task] = {}
         # Each such agent -> its opener and the note of its end (`_no_copy_lives`).
         self._living_later: dict[str, tuple[str, asyncio.Future]] = {}
         # The turns whose Orchestrator has given its last answer with such agents at work: it
@@ -200,7 +203,7 @@ class LivingMixin:
     def _outlives(self: "AgentRunner", ctx: Ctx, child: Ctx | None) -> bool:
         """Whether an agent the Orchestrator opens in the background goes on after its answer:
         one the Orchestrator at its own work opened itself - an API model's (`_background_offered`)
-        or a CLI's in any mode but agy's, whose spawns are never waited for (`_cli_call`) -, in a
+        or a CLI's, whose spawns are never waited for (`_cli_call`), but agy's reading only -, in a
         plain chat turn (`_users_chain`: not a To-do task's, Fix it on held work, Change's or
         Allow's) - not KOLONİ's own look - in a place of its own:
         its own copy or branch, or one that changes nothing. An agent that writes in the project
@@ -210,7 +213,7 @@ class LivingMixin:
             child is not None
             and child.depth == 1
             and not (ctx.depth or ctx.answering or ctx.discussion)
-            and getattr(ctx.model, "command", None) != "agy"  # (`_lead_wakes`' shortcut)
+            and not getattr(ctx.model, "reads", False)  # (agy's: `_lead_wakes`)
             and self._users_chain(ctx.run_id)
             and (self._copy_owner(child) == child.agent_id or _changes_nothing(child))
             and not self._in_project(ctx, child)
@@ -232,7 +235,6 @@ class LivingMixin:
         ctx: Ctx,
         owner: str,
         name: str,
-        linked: bool,
         left: dict | None,
         why: str,
         short: str = "",
@@ -250,9 +252,7 @@ class LivingMixin:
         no, own = gone, own_branch(known.name or known.role, owner)
         if left or short not in ("", own):  # (once more, on a branch of its own)
             try:
-                made = copies.make_branch(
-                    Path(known.folder), self.settings.runtime_root, name, own, linked
-                )
+                made = copies.make_branch(Path(known.folder), self.settings.runtime_root, name, own)
             except (git.Refused, copies.TooBig) as exc:
                 no = str(exc).partition(": ")[0] or NO_PLACE_WHY["too_big"]
             else:
@@ -540,8 +540,9 @@ class LivingMixin:
             kept.update(self._secrets_given.get(one, {}))
 
     def _close_line(self: "AgentRunner", run_id: str, cid: str, child_id: str) -> None:
-        """The agents one that outlived its answer opened, still open on record when it ended
-        (cut with it), end with it: cancelled - interrupted as KOLONİ closes."""
+        """The agents one that ended opened, still open on record (cut with it), end with it:
+        cancelled - interrupted as KOLONİ closes. (Never at an answer's end: what an agent that
+        outlives it opened goes on with that one, till it ends itself.)"""
         with self._factory() as session:
             rows = session.execute(
                 select(Agent.id, Agent.parent_agent_id, Agent.status).where(Agent.run_id == run_id)
@@ -551,7 +552,7 @@ class LivingMixin:
             more = {one for one, parent, _s in rows if parent in more} - below
             below |= more
         for one, _parent, status in rows:
-            if one in below and status not in AGENT_TERMINAL and not self._lives_on(one):
+            if one in below and status not in AGENT_TERMINAL:
                 how = "interrupted" if self._closing else "cancelled"
                 self._set_agent(cid, one, status=how, ended_at=now())
 
@@ -718,30 +719,40 @@ class LivingMixin:
                 self._set_agent(known.cid, agent_id, stopped_by_koloni=True)
                 work.cancel()
 
-    def _adopt_notes(self: "AgentRunner", ctx: Ctx) -> None:
+    def _adoptable(self: "AgentRunner", session, ctx: Ctx) -> list[Message]:
+        """The notes `_adopt_notes` moves under this answer's Orchestrator."""
+        if ctx.depth or ctx.answering or ctx.discussion or not self._users_chain(ctx.run_id):
+            return []
+        run = session.get_one(Run, ctx.run_id)
+        mine = None if run.by_user else chain_of(session, ctx.run_id)
+        return [
+            one
+            for one in self._waiting_notes(session, ctx.cid, ctx.run_id)
+            if mine is None or one.run_id in mine
+        ]
+
+    def _adopt_notes(self: "AgentRunner", ctx: Ctx, taken: set[str] | None = None) -> None:
         """The notes an earlier answer's Orchestrator in this chat never read - its agents' reports,
         left after it ended or as it did - are this answer's Orchestrator's now, moved under it:
         the API Orchestrator of a plain chat answer at its own work only (`_users_chain`); a woken
         answer takes only its own chain's (`chain_of`: one answer a chain), an answer to the user's
         message every one. Never another chat's, one left for an answer still at work, nor
         KOLONİ's own line an answer left unread as it ended (said in the chat then: `TOLD_UNREAD`).
+        `taken`: of them only these, which its CLI took into its turn (`_steer_notes`); else none
+        on its way there.
         shortcut: no topic filter and no age bound - an old stopped answer's unread report is read
         once too; bound it to the topic or an age if that is seen to confuse an answer."""
         # (a CLI's too: they reach it in its conversation, framed as data, as an API model's)
-        if ctx.depth or ctx.answering or ctx.discussion or not self._users_chain(ctx.run_id):
-            return
+        on_way = self._on_way.get(ctx.agent_id, ())
         with self._factory() as session:
-            run = session.get_one(Run, ctx.run_id)
-            mine = None if run.by_user else chain_of(session, ctx.run_id)
-            notes = [
-                one
-                for one in self._waiting_notes(session, ctx.cid, ctx.run_id)
-                if mine is None or one.run_id in mine
-            ]
+            waiting = self._adoptable(session, ctx)
+            notes = [one for one in waiting if (one.id in taken if taken else one.id not in on_way)]
             if not notes:
                 return
-            for one in notes:  # (read now: what was kept of their chains' secrets for a wake goes)
-                self._chain_secrets.pop(chain_of(session, one.run_id)[0], None)
+            # (read now: what was kept of their chains' secrets for a wake goes - with the last)
+            left = {chain_of(session, one.run_id)[0] for one in waiting if one not in notes}
+            for head in {chain_of(session, one.run_id)[0] for one in notes} - left:
+                self._chain_secrets.pop(head, None)
             session.execute(
                 update(Message)
                 .where(Message.id.in_([one.id for one in notes]))
@@ -789,6 +800,8 @@ class LivingMixin:
             )
             if busy is not None or backlog.held(session):
                 self._wake_due.add((cid, run_id))
+                if busy is not None and (lead := self._lead_of(busy)) is not None:
+                    self._notes_now(lead)
                 return "" if busy is not None else WAKE_STOPPED
             chain = chain_of(session, run_id)
             notes = [one for one in self._waiting_notes(session, cid, None) if one.run_id in chain]
@@ -846,13 +859,13 @@ class LivingMixin:
         types runs on Codex's credits too, 17 Dec 2026).
         A woken CLI answer goes on in its session where KOLONİ keeps it (`resumes`), else it is a
         new run sent the chat, as the user's next message would be. None: not woken - no
-        Orchestrator, none it could run on (`client` refuses it), agy.
+        Orchestrator, none it could run on (`client` refuses it), agy that only reads: it has no
+        hook, and its own reads (a secret file, outside the project, the web) would run unasked in
+        an answer nobody typed for (its agents are waited for: `_outlives`).
         shortcut: Codex's credits are as old as its last reading (a run's own word, Read now):
         credits gone since still wake one answer per report, which fails in sight; age them once a
         Codex run with its credits gone is measured.
-        shortcut: agy is never woken, and its agents are waited for (`_outlives`): reading only, its
-        default, it has no hook, and its own reads (a secret file, outside the project, the web)
-        would run unasked in an answer nobody typed for. Measure a woken agy run, then admit it."""
+        shortcut: a woken agy (a session or Native) was not measured on the real CLI; try one."""
         lead = session.scalar(select(Role).where(Role.name == LEAD))
         if lead is None:
             return None
@@ -860,7 +873,7 @@ class LivingMixin:
             would = would_run(session, lead, conversation, tools=lead.tools)
             if would.provider is None or would.provider.kind not in CLI_KINDS:
                 return ""
-            if would.provider.kind == "agy_cli":
+            if mode_of(would.provider) == "reads":
                 return None
             self.providers.client(would.provider, would.model_id)  # (refuses one it cannot run)
         except Exception:

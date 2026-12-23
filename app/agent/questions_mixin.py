@@ -17,6 +17,7 @@ from app.agent.words import (
     ANSWER_PREFIX,
     LEAD_TOLD_ABOUT,
     READY_FOR_YOU,
+    TOLD_UNREAD,
     WORD_MAYBE_UNREAD,
     WORD_NOT_SENT,
 )
@@ -29,6 +30,7 @@ from app.db.models import (
 from app.db.settings_models import app_settings
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.shapes.serialize import file_change_out, question_out
+from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, plan_question
 
@@ -128,14 +130,12 @@ class QuestionsMixin:
         ctx: Ctx,
         call_id: str | None,
         args: dict,
-        leave: bool = False,
         ids: list[str] | None = None,
         tell: bool = True,
         away: bool = False,
     ) -> tuple[str, str]:
-        """Put a question to the user and wait, however long, for the answer. `leave`:
-        the question is KOLONİ's own - may a tool run - and not the agent's; the record
-        says so, and the user is shown it as such. `ids`: given, the question's id is put in it.
+        """Put a question to the user and wait, however long, for the answer.
+        `ids`: given, the question's id is put in it.
         `tell`: False where the caller tells the desktop itself (`_users_word`). `call_id` None:
         a card of the turn's own, under no call. `away`: the Orchestrator's own ask_user - not
         answered in Settings' minutes, it returns to the Orchestrator (`_away_clock`)."""
@@ -147,7 +147,6 @@ class QuestionsMixin:
                 tool_call_id=call_id,
                 question=text,
                 options=options,
-                leave=leave,
             )
             session.add(question)
             session.commit()
@@ -284,7 +283,8 @@ class QuestionsMixin:
             name = ctx.name or ctx.role
             said = LEAD_TOLD_ABOUT.format(name=name, words=quoted(words))
             note = self._send(lead, lead, said, False, True, blocks={USER_TELL: words})
-            self._told_lead_word(lead, note, name, words)
+            unread = TOLD_UNREAD.format(name=name, words=quoted(words))
+            self._told_lead_word(lead, note, unread)
             return None
         told = USER_TOLD.format(words=quoted(words))
         door = agent_id in self._doors
@@ -314,7 +314,7 @@ class QuestionsMixin:
         if outcome == NOT_SENT:
             self._put_back(ctx, note)
         said = WORD_MAYBE_UNREAD if outcome == UNKNOWN else WORD_NOT_SENT
-        name = ctx.name or ctx.role
+        name = title_of(ctx.name or ctx.role)
         self._koloni_line(ctx.cid, ctx.run_id, said.format(name=name, words=quoted(words)))
 
     def _change_heard(self: "AgentRunner", ctx: Ctx, change_id: str) -> Callable[[str, bool], None]:

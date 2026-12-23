@@ -8,14 +8,16 @@ import contextlib
 import json
 import logging
 import re
+import secrets
 import time
 import uuid
 from dataclasses import replace
 from datetime import datetime
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import func, or_, select
 
+from app import levels
 from app import memory as kept
 from app.agent import answers_out, asks_open, lead_questions
 from app.agent.cards import _goes_on, _in_its_chat
@@ -23,7 +25,13 @@ from app.agent.context_mixin import _koloni_compacts, _older
 from app.agent.ctx import FLUSH_SECONDS, TERMINAL, Ctx, _Transcript, joined, sent_effort
 from app.agent.questions_mixin import USER_TOLD
 from app.agent.summary import _size, compact_at
-from app.agent.words import AGENT_TERMINAL, NATIVE_NEEDS_A_FOLDER, STEERED
+from app.agent.words import (
+    AGENT_TERMINAL,
+    HEARD_IN_RESULT,
+    NATIVE_NEEDS_A_FOLDER,
+    STEERED,
+    KoloniWord,
+)
 from app.db.models import (
     Agent,
     Conversation,
@@ -52,7 +60,7 @@ from app.llm.providers import mode_of
 from app.memory import earlier, knowledge, knows
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams.roles import LEARN, LOOKUP, find_role, shown_name
-from app.teams.team import NATIVE_NEEDS_TOOLS, ClosedToAgents, quoted, reads_only, tier_of
+from app.teams.team import ClosedToAgents, quoted, tier_of
 from app.todo import backlog
 from app.toolbox import web
 from app.toolbox.tools import ToolError
@@ -96,7 +104,7 @@ OVERFLOW = re.compile(
     # shortcut: its wording as remembered, not confirmed in its docs nor a live refusal; check.
     # shortcut: none for Qwen / DashScope, whose wording is neither confirmed in its docs nor
     # seen: its refusal is not taken as one for size (nothing is summarised for a second try).
-    # shortcut: no other CLI's own wording is measured (Claude Code, Codex, agy; as a
+    # shortcut: no other CLI's own wording is measured (Claude Code, agy; as a
     # session, natively or step by step): one that passes its service's words on is read, any
     # other refusal for size is not. Add each CLI's line once a live refusal is seen.
     r"exceeds the available context size|maximum context length|context_length_exceeded"
@@ -118,7 +126,11 @@ OVERFLOW = re.compile(
     # (591842 tokens; limit 272000). Reduce context or compact before continuing." - its
     # `session.error`, classed "other" on its agent by its words (`limits.classify`), with no
     # class of its own on the failure (`CliSessionClient`: `result_is_its_error`).
-    r"|exceeds the model's prompt budget",
+    r"|exceeds the model's prompt budget"
+    # Codex's: "Codex ran out of room in the model's context window. Start a new thread or ...".
+    # shortcut: read in codex.exe 0.179.0, not seen live; its error's codexErrorInfo
+    # ("contextWindowExceeded", read there too) holds if the words change: read that then.
+    r"|ran out of room in the model's context window",
     re.IGNORECASE,
 )
 
@@ -153,7 +165,7 @@ FULL_AGAIN = (
     " Its context filled again after KOLONİ summarised its earlier work and started its answer "
     "again."
 )
-FULL_AGAIN_DO = " Use Compact now or set a smaller context window on its role."
+FULL_AGAIN_DO = " Start a New topic or set a smaller context window on its role."
 # Refused for its size with nothing a summary could stand for (the live refusal: a message of
 # the user's larger than its model takes) - no number of the CLI's is read into a claim: its
 # own line, before this, has them.
@@ -862,8 +874,7 @@ class LoopMixin:
         request, runs the older way - the agent and its model's info as they now stand."""
         if (
             getattr(ctx.model, "native", False)
-            and (model := await cli_surface.checked(ctx.model, self._asks_first(ctx)))
-            is not ctx.model
+            and (model := await cli_surface.checked(ctx.model)) is not ctx.model
         ):
             # A version not measured that did not answer its protocol's first
             # request runs the older way, as in a plain chat above.
@@ -872,18 +883,20 @@ class LoopMixin:
             info = await self._model_of(ctx).info()
         return ctx, info
 
-    def _asks_first(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether a CLI at work with tools of its own must ask KOLONİ before each one acts: for a
-        role not allowed all of NATIVE_NEEDS_TOOLS (as `team.cannot_pick` holds one that does not
-        ask) - unless it is started read-only (`reads_only`)."""
-        return not reads_only(ctx.model, ctx.tools) and not set(NATIVE_NEEDS_TOOLS) <= set(
-            ctx.tools
-        )
-
     def _steps_keep_model(self: "AgentRunner", ctx: Ctx, model) -> None:
         """`_steps`: the agent's kept context has the model it now runs on."""
         if (known := self._ctxs.get(ctx.agent_id)) is not None:
             self._ctxs[ctx.agent_id] = replace(known, model=model)
+
+    @staticmethod
+    def _told_how_heard(history: list[dict], mark: str) -> list[dict]:
+        """`history` with its instructions saying how the user's word comes to a session CLI at
+        work (`HEARD_IN_RESULT`), by its run's own `mark`."""
+        if not history or history[0]["role"] != "system":
+            return history
+        first = history[0]
+        said = f"{first['content']}\n\n{HEARD_IN_RESULT.format(mark=mark)}"
+        return [{**first, "content": said}, *history[1:]]
 
     def _word_on_result(self: "AgentRunner", ctx: Ctx) -> list[str]:
         """G54 (live: a word was read 12 minutes late, in a run more): the user's words no step of
@@ -907,6 +920,14 @@ class LoopMixin:
             if one in said
         ]
 
+    def _result_images(self: "AgentRunner", call_id: str) -> list[dict]:
+        """The picture a CLI's call of KOLONİ's tool took, as its MCP result carries it; [] for
+        none."""
+        if (picture := self._in_result.pop(call_id, None)) is None:
+            return []
+        data = base64.b64encode(picture[1]).decode()
+        return [{"type": "image", "mimeType": picture[0], "data": data}]
+
     async def _session_loop(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo
     ) -> tuple[str, str | None]:
@@ -920,26 +941,19 @@ class LoopMixin:
             request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
             ((call_id, _payload),) = self._record_calls(ctx, transcript.take(), [request])
             status, output = await self._run_from_cli(ctx, call_id, request)
-            picture = self._in_result.pop(call_id, None)
-            images = (
-                []
-                if picture is None
-                else [
-                    {
-                        "type": "image",
-                        "mimeType": picture[0],
-                        "data": base64.b64encode(picture[1]).decode(),
-                    }
-                ]
-            )
+            images = self._result_images(call_id)
             # The CLI keeps its own loop: a note left for it rides on the next result,
             # and so does word that a fact it was given no longer stands - and what the user
             # said to it since (`steer`), once.
             notes = (
                 self._deliver(ctx)
                 + self._no_longer_given(ctx)
-                + self._heard_later.pop(ctx.agent_id, [])
-                + self._word_on_result(ctx)  # (the user's word sent now: G54)
+                # (the user's marked: its instructions say what the mark means, `_told_how_heard`)
+                + [
+                    one if isinstance(one, KoloniWord) else f"[KOLONİ {mark}] {one}"
+                    for one in self._heard_later.pop(ctx.agent_id, [])
+                ]
+                + [f"[KOLONİ {mark}] {one}" for one in self._word_on_result(ctx)]  # (G54)
             )
             # Told near its limit to report, each wording once (`_near_a_limit`). Its tokens are
             # known only at its end: that repeats.
@@ -954,6 +968,7 @@ class LoopMixin:
             )
 
         told_near: set[str] = set()
+        mark = secrets.token_hex(4)  # (this run's alone: no file, page or command knows it)
         # (show as a step is given it, `_model_step`)
         offered = self._offered(
             ctx, ctx.tools, always=True, show=not ctx.answering and ctx.root is not None
@@ -962,23 +977,47 @@ class LoopMixin:
         effort = self._effort_sent(ctx, info)
         self._set_agent(ctx.cid, ctx.agent_id, effort=effort)
         ended, before = False, transcript.opened
+        # (the session it was handed, the one its run left and the one on record: `_native_work`)
+        kept: dict | None = None
+        left: dict | None = None
+        stored: dict | None = None
+
+        async def on_line(_phase: str, item: dict) -> None:
+            name, said = f"{item['server']}__{item['tool']}", item["result"]["content"][0]["text"]
+            status = "failed" if item["status"] == "failed" else "succeeded"
+            self._note(ctx, transcript, name, {}, status, said)
+
         try:
             # shortcut: its pictures go once, with no retry without them as a step's
             # (`_sent_with_files`): a refusal fails the run; add one if that is seen.
+            model = cast(CliSessionClient, self._model_of(ctx))
+            history = self._history(ctx, offered)
+            keeps, kept = self._session_taken(ctx, model, history)
+            history = self._told_how_heard(history, mark) if offered else history
+            more: dict[str, Any] = {"effort": effort} if effort else {}
+            if keeps:
+                level = levels.FULL_ACCESS if self._full_access(ctx) else "full_auto"
+                more |= {
+                    "on_line": on_line,
+                    "session": kept if kept and self._whole(kept) else None,
+                    "keep": (ctx.root or "", level),
+                }
             self._slow(ctx, arm=True)
-            usage = await cast(CliSessionClient, self._model_of(ctx)).run_session(
+            usage = await model.run_session(
                 info.model_id,
-                self._history(ctx, offered),
+                history,
                 offered,
                 call_tool,
                 transcript.on_text,
                 transcript.of,
-                **({"effort": effort} if effort else {}),
                 on_live=lambda item: self._show_live(ctx, item),
+                **more,
             )
             self._slow_off(ctx)
             self._heard(ctx)
+            left = usage.session if keeps else None
             ended = True
+            stored = self._session_left(ctx, keeps, usage)
             self._count_tokens(
                 ctx,
                 usage.input_tokens,
@@ -989,6 +1028,7 @@ class LoopMixin:
                 # (Copilot's: also when it speaks with `-p`, its talker)
                 nano_aiu=getattr(usage, "nano_aiu", None),
                 premium=getattr(usage, "premium_requests", None),
+                list_cost=getattr(usage, "list_cost", None),
             )
             self._ran_on(ctx, usage.model, getattr(usage, "picked_why", None))
         except (SessionStop, ModelUnavailable) as exc:
@@ -1006,6 +1046,7 @@ class LoopMixin:
                 self._reached(ctx, ended or transcript.opened > before)
             transcript.end()  # whatever it had written is kept, also on Stop or failure
             self._end_live(ctx)
+            self._forget_unkept(kept, left, stored)
             if not ended:
                 self._cut(ctx)  # it says what it spent only at its end
         return "completed", None
@@ -1284,7 +1325,7 @@ class LoopMixin:
             self._set_agent(ctx.cid, ctx.agent_id, effort_note=f"{note} {said}" if note else said)
 
     def _cli_session(self: "AgentRunner", ctx: Ctx) -> dict | None:
-        """The Claude Code session its native turn may go on in - its own last run's, taken (a
+        """The session its CLI may go on in (`_session_taken`) - its own last run's, taken (a
         run that fails or is stopped leaves none), else that of the agent it goes on from (a later
         turn's Orchestrator), one step back only, as `_sent_before`; None for neither."""
         with self._factory() as session:
@@ -1365,12 +1406,14 @@ class LoopMixin:
     def _sent_before(self: "AgentRunner", ctx: Ctx) -> int | None:
         """What was last measured of an agent's context: its own last step (a turn on a
         message), else the last step of the agent it goes on from (a later turn's Orchestrator),
-        which was sent what it is sent again now, and less."""
+        which was sent what it is sent again now, and less. Never the tokens in of one that ran in
+        a CLI with a loop of its own: its calls' added up, not what it held (`contextOf`)."""
         with self._factory() as session:
             sent = session.get_one(Agent, ctx.agent_id).input_tokens
             if sent is None and ctx.continues_id:
                 earlier = session.get(Agent, ctx.continues_id)
-                sent = earlier.input_tokens if earlier else None
+                if earlier and earlier.provider_mode not in ("native", "session"):
+                    sent = earlier.input_tokens
         return sent
 
     async def _run_tools(

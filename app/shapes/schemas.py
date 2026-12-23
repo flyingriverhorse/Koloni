@@ -270,8 +270,11 @@ class ConversationOut(Out):
     # Folders outside the project it also works in: its folder's at its start, from the
     # user's messages, cards and "This chat's folders".
     also_in: list[str]
-    # Folders it may read in only: the same (an agent's ask_folder card, gone in 0.2.1, too).
+    # Folders it may read in only: the same (an agent's ask_folder card, gone in 0.2.1, too) -
+    # and those a message of the user's only named, read unasked but never listed as read only.
     read_in: list[str]
+    # Of `read_in`, those a message only named.
+    named_in: list[str]
     # The part of its folder's map its agents work in ("core/"); None: all of it.
     part: str | None
     created_at: datetime
@@ -624,7 +627,7 @@ class ToolCallOut(Out):
     provider_call_id: str
     name: str
     arguments: str
-    status: Literal["pending", "running", "succeeded", "failed", "denied", "interrupted"]
+    status: Literal["pending", "running", "succeeded", "failed", "denied", "interrupted", "unknown"]
     origin: Literal["koloni", "cli"]
     # The call that started the CLI's own sub-agent this call was made in, if any.
     parent_call_id: str | None
@@ -635,11 +638,6 @@ class ToolCallOut(Out):
     result: str | None
     started_at: datetime | None
     ended_at: datetime | None
-
-
-class ToolCallDecision(BaseModel):
-    # For a path outside the project: this call only, or its whole folder from here on.
-    scope: Literal["once", "folder"] = "once"
 
 
 class SecretIn(BaseModel):
@@ -776,10 +774,9 @@ class PartTestIn(BaseModel):
     command: str = Field(max_length=500, pattern=r"^[^\x00-\x1f]*$")
 
 
-# "approved": the user said yes, and its agent waits for a place among the agents at work before the
-# command runs. "rejected" is the user's own no (or nobody decided before the turn ended).
-# "interrupted": cut short - one that ran (a restart, a CLI that never reported its end), or, with
-# no `started_at`, one the user said yes to whose turn ended before it started.
+# "approved": the user said yes, its agent waits for a place among those at work. "rejected": the
+# user's own no, or nobody decided before the turn ended. "interrupted": cut short (a restart, a
+# Stop), or, with no `started_at`, approved as its turn ended. "unknown": its CLI never said how.
 CommandStatus = Literal[
     "proposed",
     "approved",
@@ -793,6 +790,7 @@ CommandStatus = Literal[
     "blocked",  # A CLI's own, its write refused by its sandbox (`model_native.WRITE_BLOCKED`)
     "refused",  # At Full auto a sentence of the user's forbids it - not asked, not run
     "parked",  # ☾ Away: a job's card while the user is away - not run, theirs to decide
+    "unknown",
 ]
 
 
@@ -1322,8 +1320,7 @@ class AgentOut(Out):
     # "settings": the name was read from the CLI's own settings, not reported by it. "auto":
     # Copilot's auto picked it (the agent asked for auto; why is in `effort_note`).
     model_from: str | None
-    # How its provider ran when it was opened (a CLI's mode); None for an API, and for
-    # an agent from before this was put on record.
+    # How its provider ran when it was opened (a CLI's mode); None: an API's, or not on record.
     provider_mode: str | None
     # Its CLI keeps what it is sent itself (`Agent.compacts_itself`): no Compact now for it.
     compacts_itself: bool
@@ -1349,21 +1346,22 @@ class AgentOut(Out):
     failure_resets_at: datetime | None
     input_tokens: int | None
     output_tokens: int | None
-    # Of all its steps sent: what its provider said was read again from the cache and
-    # written to it. None where the provider said nothing of it - not a zero.
+    # Of all it sent: read again from its provider's cache, and written to it. None: not said.
     cache_read_tokens: int | None
     cache_write_tokens: int | None
     # What Copilot said it spent in its own units: AI credits in billionths, premium requests.
     nano_aiu: int | None
     premium_requests: float | None
+    # Its CLI's own word: its cost in USD at list prices, how much its context held, of what window.
+    list_cost: float | None
+    cli_context_used: int | None
+    cli_context_window: int | None
     created_at: datetime
     started_at: datetime | None
     ended_at: datetime | None
-    # The ids of the core records of the project's memory it was given when it started.
-    # None for an agent from before there was a memory: that is not on record.
+    # The ids of the project's core memory records it was given at its start. None: not on record.
     facts_given: list[str] | None
-    # The agent of an earlier turn of the same topic it goes on from (for a lead, the
-    # lead of the topic's turn before); None for one that starts clean.
+    # The agent of an earlier turn of its topic it goes on from; None: it starts clean.
     continues_id: str | None
     # Set while its status is "blocked": what it waits for. It asks nothing of the user.
     waiting_for: WaitingForOut | None
@@ -1434,14 +1432,6 @@ class TreeLimits(BaseModel):
     model_config = ConfigDict(extra="forbid")
     max_files: int | None = Field(None, ge=100, le=1_000_000, strict=True)
     max_mb: int | None = Field(None, ge=1, le=10_240, strict=True)
-
-
-class ExperimentalClis(BaseModel):
-    """Whether the Models page offers what is experimental - agy, and Codex run one step
-    at a time (`providers.EXPERIMENTAL_FLAG`). Off by default; a provider already set so runs."""
-
-    model_config = ConfigDict(extra="forbid")
-    show: bool
 
 
 class AnswerLanguage(BaseModel):
@@ -1867,7 +1857,7 @@ class QuestionOut(Out):
     tool_call_id: str | None  # (None: a card of the turn's own - its model is slow)
     question: str
     options: list[str]
-    # KOLONİ's own question, not the agent's: leave for a tool; its options are the only answers.
+    # KOLONİ's own question, not the agent's: leave for a tool (an older chat's, `Question.leave`).
     leave: bool
     # "went_on": the Orchestrator's own question, unanswered in Settings' minutes - it went on.
     status: Literal[
@@ -2569,8 +2559,8 @@ class ProviderModel(BaseModel):
 
     name: str
     note: str | None = None
-    # How strong the user says it is. None: it is in no automatic choice - no role's
-    # tier, no easier or harder job, no lead's automatic model.
+    # How strong the user says it is. None: no pick by tier takes it - not a role's,
+    # not the one an agent names for a job.
     tier: Tier | None = None
     # Whether agents may pick it. The user still can, for a conversation or a role.
     agents: bool = Field(default=True, strict=True)
@@ -3756,36 +3746,6 @@ class TodoTreeOut(BaseModel):
 
     goals: list[GoalOut]
     stories: list[StoryOut]
-
-
-class LocalServerIn(BaseModel):
-    """The model server on this machine, as the Models page sets it: the program
-    and its arguments, one by one - never a line for a shell."""
-
-    executable: str = Field(min_length=1, max_length=4096)
-    args: list[Annotated[str, Field(max_length=4096)]] = Field(max_length=500)
-
-
-class LocalServerGpu(BaseModel):
-    """The graphics card, as nvidia-smi says it: MiB and %, None where it does not say."""
-
-    memory_used: int | None
-    memory_total: int | None
-    load: int | None
-    share: int | None  # the server's own memory
-
-
-class LocalServerOut(LocalServerIn):
-    """It, how it is now, and what it printed (masked). `models`: the `.gguf` files in the program's
-    `models` folder. `model`, `n_ctx` and `gpu` only while it runs, None where unknown."""
-
-    models: list[str]
-    state: Literal["stopped", "running", "exited"]
-    exit_code: int | None
-    model: str | None
-    n_ctx: int | None
-    gpu: LocalServerGpu | None
-    output: str
 
 
 class RestoreOut(BaseModel):

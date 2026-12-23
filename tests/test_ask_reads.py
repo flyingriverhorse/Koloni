@@ -12,10 +12,7 @@ from app.shell import commands
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start, text
-from tests.test_codex_app_server_scenarios import ACCEPT, DECLINE, DOUBLE, RUN, answers
 from tests.test_judge_scenarios import begin, judging  # noqa: F401  (a fixture)
-from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
-from tests.test_native_agent import start as start_native
 from tests.turn_helpers import judge_says
 
 READS = [
@@ -130,20 +127,3 @@ def test_a_search_where_a_secret_is_goes_to_the_judge(
     snap = wait_run(client, cid, run_id)
     assert asked == [command] and snap["commands"][0]["status"] == "refused"
     assert executor.started == []
-
-
-def test_at_full_auto_native_codexs_read_in_its_powershell_line_runs_unasked(
-    native_app, wait_run, project_dir, monkeypatch
-):  # noqa: F811
-    client, provider, _ = native_app(
-        [
-            {"run": DOUBLE.format("Get-Content -LiteralPath 'notes.md' -Raw")},
-            {"run": DOUBLE.format("Get-Content -LiteralPath '.env' -Raw")},
-            {"say": "ok"},
-        ]
-    )
-    asked = judge_says(monkeypatch, "refuse", only=["Get-Content -LiteralPath '.env' -Raw"])
-    cid, run_id = start_native(client, project_dir, provider, "full_auto")
-    wait_run(client, cid, run_id)
-    assert "Get-Content -LiteralPath '.env' -Raw" in asked
-    assert answers(native_app) == [(RUN, ACCEPT), (RUN, DECLINE)]

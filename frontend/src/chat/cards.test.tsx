@@ -5,7 +5,7 @@ import { QuestionCard } from '../agents/QuestionCard'
 import type { InjectionWarning as Found, Merge } from '../api/types'
 import { MergeCard } from '../changes/MergeCard'
 import { NotApplied } from '../changes/NotApplied'
-import { OutsideApproval } from '../commands/OutsideApproval'
+import { SecretWanted } from '../commands/SecretWanted'
 import { ReadyPage } from '../ready/ReadyViews'
 import { useReady } from '../ready/useReady'
 import { resetStoreForTests, useApp } from '../state/store'
@@ -142,25 +142,6 @@ test('a copy’s card says Take in, as the recipe’s card and the counts do; Di
   expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument()
 })
 
-test('a path outside the project asks with a question for a title, and its no is Reject', () => {
-  render(
-    <OutsideApproval
-      call={toolCall('t', 'r', 'read_file', 'pending', '{"path":"C:/notes/a.md"}', { outside_folder: 'C:\\notes' })}
-      who="Coder"
-      onDecide={vi.fn()}
-    />,
-  )
-  expect(screen.getByText('Read outside the project?')).toHaveClass('cmd-approval-kicker')
-  expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Deny' })).not.toBeInTheDocument()
-  // (how far a yes reaches stays in sight)
-  expect(folded(/lets this conversation read there from now on/)).toBeNull()
-  // (0.2.1's k-yol-kartsiz: the card is a CLI's own tools'; KOLONİ's own ask Full auto's judge)
-  expect(screen.getByText(/KOLONİ’s own file tools ask Full auto’s judge/)).toHaveTextContent(
-    /A CLI’s own tools ask you here for a path outside the project/,
-  )
-})
-
 test('cards that only tell are quiet - no honey edge - and those that ask are not', () => {
   const warning = {
     id: 1,
@@ -208,16 +189,12 @@ test('cards that only tell are quiet - no honey edge - and those that ask are no
         name="Coder"
       />
       <DecidedForYou state={decided} />
-      <OutsideApproval
-        call={toolCall('t', 'r', 'read_file', 'pending', '{"path":"C:/notes/a.md"}', { outside_folder: 'C:\\notes' })}
-        who="Coder"
-        onDecide={vi.fn()}
-      />
+      <SecretWanted call={toolCall('t', 'r', 'ask_secret', 'pending', '{"name":"API_KEY"}')} who="Coder" />
     </>,
   )
   for (const title of ['Text tried to give orders', "Not all of Coder's work reached the project", 'Decided for you'])
     expect(card(title)).toHaveClass('card-tell')
-  expect(card('Read outside the project?')).not.toHaveClass('card-tell')
+  expect(card('Give a secret to its commands?')).not.toHaveClass('card-tell')
 })
 
 const on = {
@@ -225,7 +202,6 @@ const on = {
   onDecide: vi.fn(),
   onSelectAgent: vi.fn(),
   onDecideSpawn: vi.fn(),
-  onDecideRole: vi.fn(),
   onDecideMerge: vi.fn(async () => {}),
   onAnswer: vi.fn(async () => {}),
 }

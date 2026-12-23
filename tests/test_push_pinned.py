@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from app.judge import push_judge
+from app.judge import push_ask, push_judge
 from app.judge.push_judge import at_start, read, refused, refused_special
 from tests.test_push_judge import BRANCH, bare, commit, git, pushed  # noqa: F401  (a fixture)
 from tests.test_take_in_scenarios import needs_git
@@ -30,7 +30,10 @@ def test_a_branch_whose_name_a_shell_would_run_is_its_card_and_runs_nothing(push
     commit(pushed, "c.txt", "c\n", "fix")
     seen: dict = {}
     why = refused(pushed, read(line).word, start, [], seen, False, False, True)
-    assert why == push_judge.NOT_PLAIN_NAME.format(name=f"refs/heads/{INJECTED}"), why
+    assert why == push_judge.NAME_NOT_PUSHED.format(
+        name=push_ask.shown_name(INJECTED), why=push_ask.name_why(INJECTED)
+    ), why
+    assert "it holds U+003B (SEMICOLON)" in why
     # (and were it ever run: an argv, no shell - git is given the name as a word, nothing runs)
     sha = git(pushed, "rev-parse", "HEAD")
     push_judge.run_pinned(pushed, ("origin", f"{sha}:refs/heads/{INJECTED}"))

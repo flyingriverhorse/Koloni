@@ -2,7 +2,7 @@ import { isReadyCard } from '../agents/teamRun'
 import type { BacklogTask, Command, FileChange, Merge, Question, Run, ToolCall } from '../api/types'
 import { keptToTake } from '../changes/copies'
 import type { ConvState } from '../state/applyEvent'
-import { asksOutside } from './toolSummary'
+import { asksSecret } from './toolSummary'
 
 /** What a row of Ready for you is (K-bekleyenler): a question, a decision on a card, a copy ready for Take in. */
 export type WaitingKind = 'question' | 'decision' | 'ready'
@@ -11,7 +11,7 @@ export type WaitingKind = 'question' | 'decision' | 'ready'
 export type Waiting = { kind: WaitingKind; key: string; agentId: string | null; current: boolean } & (
   | { what: 'question'; item: Question }
   | { what: 'change'; item: FileChange }
-  | { what: 'outside'; item: ToolCall }
+  | { what: 'secret'; item: ToolCall }
   | { what: 'plan'; item: Run }
   | { what: 'merge'; item: Merge }
 )
@@ -73,8 +73,8 @@ export function waitingOf(conv: ConvState): Waiting[] {
       .filter(f => f.status === 'proposed')
       .map(f => ({ ...decision, key: f.id, agentId: f.agent_id, what: 'change' as const, item: f })),
     ...conv.toolCalls
-      .filter(asksOutside)
-      .map(t => ({ ...decision, key: t.id, agentId: t.agent_id, what: 'outside' as const, item: t })),
+      .filter(asksSecret)
+      .map(t => ({ ...decision, key: t.id, agentId: t.agent_id, what: 'secret' as const, item: t })),
     // (Only the newest turn's plan can still be approved.)
     ...(last?.plan?.status === 'proposed'
       ? [{ ...decision, key: last.id, agentId: null, what: 'plan' as const, item: last }]
@@ -124,7 +124,7 @@ export const unaskedCommands = (conv: ConvState): Command[] =>
 // What a row of the list is, in the canvas's one line: one, and more than one.
 const WORDS: Record<Exclude<Waiting['what'], 'question'>, [string, string]> = {
   change: ['change', 'changes'],
-  outside: ['folder outside the project', 'folders outside the project'],
+  secret: ['secret', 'secrets'],
   plan: ['plan', 'plans'],
   merge: ['card to copy from or discard', 'cards to copy from or discard'],
 }

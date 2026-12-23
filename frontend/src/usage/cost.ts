@@ -1,4 +1,5 @@
 import type { Price, Usage } from '../api/types'
+import { listed, spent } from '../shell/tokens'
 
 type Cost = Usage['by_model'][number]['cost']
 
@@ -36,6 +37,37 @@ export function totalCost(rows: Usage['by_model'], prices: Price[]) {
   return known.length === 0
     ? '–'
     : known.map(([currency, sum]) => money({ ...sum, amount: sum.amount!, currency })).join(' + ')
+}
+
+/**
+ * What the CLIs of these rows say they spent, apart from any price: Copilot's own units and Claude Code's amount at
+ * list prices (`spent`); null where none said any.
+ */
+export function unitsSaid(rows: Usage['by_model']): string | null {
+  // shortcut: a sum some of whose agents said no unit of Copilot's is shown as is, not "≥"; say how many said none if
+  // those units are compared on the page.
+  const sum = (of: 'nano_aiu' | 'premium_requests' | 'list_cost') =>
+    rows.reduce<number | null>((all, row) => (row[of] == null ? all : (all ?? 0) + row[of]), null)
+  const none = { nano_aiu: null, premium_requests: null, list_cost: null }
+  return (
+    [
+      spent({ ...none, nano_aiu: sum('nano_aiu') }),
+      spent({ ...none, premium_requests: sum('premium_requests') }),
+      listed(
+        sum('list_cost'),
+        rows.some(row => row.list_cost_at_least),
+      ),
+    ]
+      .filter(Boolean)
+      .join(' · ') || null
+  )
+}
+
+/** What a turn is known to have cost: what is priced (`totalCost`), and beside it what its CLIs say; a dash for neither. */
+export function knownCost(rows: Usage['by_model'], prices: Price[]): string {
+  const priced = totalCost(rows, prices)
+  const said = unitsSaid(rows)
+  return said === null ? priced : priced === '–' ? said : `${priced} · ${said}`
 }
 
 /**

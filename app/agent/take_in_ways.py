@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from app import git
-from app.agent import waiting
+from app.agent import push_words, waiting
 from app.agent.chain import plan_work
 from app.agent.ctx import Ctx, to_its_end
 from app.agent.take_in_texts import (
@@ -28,12 +28,15 @@ from app.agent.take_in_texts import (
     LEFT_IN_FOLDER,
     LEFT_OFF_BRANCH,
     LEFT_ON_BRANCH,
+    LEFT_STAYS,
     NAMED_TOLD,
     NOT_ALONE,
+    NOT_THEIRS,
     PR_SHOWN,
     PUSHED_ONLY,
     PUSHED_ROW,
     WAITS,
+    WORKTREE_STAYS,
 )
 from app.agent.waiting import _unsaved_names
 from app.agent.words import PLAN_GO
@@ -62,6 +65,16 @@ class TakeInWaysMixin:
         with self._factory() as session:
             call = session.get(ToolCall, call_id) if call_id else None
             return call.message_id if call is not None else None
+
+    def _said_theirs(self: "AgentRunner", ctx: Ctx, said: str | None) -> tuple[str | None, str]:
+        """The words take_in quoted (`said`), kept only where the user wrote them in this chat
+        (`push_words.wrote`), and what the answer adds where they are dropped (`NOT_THEIRS`: a
+        model gave this tool's own example as the user's words)."""
+        if not waiting.said_kept(said):
+            return said, ""
+        with self._factory() as session:
+            theirs = push_words.wrote(session, ctx.cid, said or "")
+        return (said, "") if theirs else (None, f" {NOT_THEIRS}")
 
     async def _pr_way(
         self: "AgentRunner",
@@ -293,6 +306,9 @@ class TakeInWaysMixin:
         )
         on = {"branch": branch["branch"], "tip": (tip or "?")[:12], "folder": shown}
         said_where = (LEFT_OFF_BRANCH if off else LEFT_BOTH) if kept else LEFT_ON_BRANCH
+        if not kept and folder and copies.shut_in(Path(folder)):
+            said_where = LEFT_STAYS
+            on["stays"] = WORKTREE_STAYS.format(folder=masking.masked(folder))
         return DISCARDED.format(name=name, where=said_where.format(**on))
 
 
@@ -306,9 +322,12 @@ def _by_lead(
     in, never a push or a discard."""
     plan = plan_work(session, ctx.run_id)
     words = None if plan and (said or "").lstrip().startswith(PLAN_GO) else said
+    kept = waiting.said_kept(words)
     return {
         "by": "orchestrator",
-        "said": waiting.said_kept(words),
+        "said": kept,
+        # (each caller's words went through `_said_theirs`: a record from before it says nothing)
+        **({"theirs": True} if kept else {}),
         **({"plan": True} if plan and merged else {}),
         "run": ctx.run_id,
         "files": files,

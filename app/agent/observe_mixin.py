@@ -14,17 +14,22 @@ from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import literal_column, select
 
 from app.agent.cards import _changes_nothing, _unasked_note
 from app.agent.ctx import Ctx, _Transcript, _Watch
 from app.agent.merge import (
+    TooLarge,
     _as_dict,
-    _is_on_disk,
+    _file_now,
 )
 from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, UNFINISHED
 from app.db.models import Agent, Command, FileChange, now
+from app.judge import risk_judge
+from app.judge.masking import masked
+from app.llm import told_changes
 from app.llm.model_client import ToolCallRequest
+from app.llm.model_native import CLAUDE_WRITES
 from app.shapes.serialize import command_event, command_out, file_change_out
 from app.shell.commands import (
     MAX_STORED_OUTPUT,
@@ -33,7 +38,15 @@ from app.shell.commands import (
     recallable,
     secret_values,
 )
-from app.workspace import copies, koloni, secret_in_project, sha256_text, unified_diff
+from app.workspace import (
+    WorkspaceError,
+    copies,
+    far_or_device,
+    koloni,
+    secret_in_project,
+    sha256_text,
+    unified_diff,
+)
 from app.workspace.changes import DELETED_SHA
 
 if TYPE_CHECKING:
@@ -41,6 +54,8 @@ if TYPE_CHECKING:
 
 # A tool of a CLI's own that it said it started and never said it ended.
 NEVER_ENDED = "the CLI started this and never said how it ended: not known whether it finished"
+# ...where its turn ended by itself (status "unknown"): nothing was cut off.
+NOT_SAID = "how it ended is not known: the CLI did not say"
 
 # A native CLI's own tools its model looks at an image with (KOLONİ's view_image
 # is never bridged to one), and the arguments that name the file (`AgentRunner._own_look`).
@@ -60,7 +75,45 @@ CHANGED_UNDER_YOU = (
 )
 
 OBSERVED_RESULT_CHARS = 4000
+# KOLONİ's word on an answer kept cut (`_kept`), as any reader of the record is told it - and as the
+# agent that read it is, in its own conversation (`read_it_all`: haiku took "the agent" for another,
+# and its whole reading for half of one, 4 of 4 live, 22 Dec 2026).
+KEPT_CUT = (
+    f"\n[KOLONİ kept only the first {OBSERVED_RESULT_CHARS:,} characters here; the agent was given "
+    "all of it then]"
+)
+KEPT_CUT_YOURS = (
+    f"\n[KOLONİ kept only the first {OBSERVED_RESULT_CHARS:,} characters of this in its record. "
+    "You were given all of it when you read it: your answer then was made from the whole.]"
+)
 MAX_CHANGES_PER_LOOK = 200
+
+
+def _kept(said: str) -> str:
+    """What a CLI's own tool answered, as it is kept on record: its start and, where that is not
+    all, KOLONİ's word that it is not - a later answer's model, sent the record, would else take
+    the CLI's whole reading of a file for one cut off there."""
+    if len(said) <= OBSERVED_RESULT_CHARS:
+        return said
+    return said[:OBSERVED_RESULT_CHARS] + KEPT_CUT
+
+
+def read_it_all(result: str | None) -> str | None:
+    """A call's result as the agent that made the call reads it again (`_kept`'s note)."""
+    if result and result.endswith(KEPT_CUT):
+        return result.removesuffix(KEPT_CUT) + KEPT_CUT_YOURS
+    return result
+
+
+def _within(target: Path, root: Path) -> str | None:
+    """Where a path a CLI names is in `root`; None: not in it, or a network path, which is not
+    even looked up (KOLONİ would dial the host it names)."""
+    if far_or_device(str(target)):
+        return None
+    try:
+        return target.resolve().relative_to(root).as_posix()
+    except (ValueError, OSError):
+        return None
 
 
 class ObserveMixin:
@@ -119,7 +172,7 @@ class ObserveMixin:
         for watch in [watch for watches in list(self._watches.values()) for watch in watches]:
             if watch.project is None or watch.project.root != Path(root):
                 continue
-            if watch.unheld and watch.ctx is not None and watch.transcript is not None:
+            if watch.ctx is not None and watch.transcript is not None:
                 # What else is found there was found by no look yet, and is its own.
                 await self._look_at_project(watch.ctx, watch.transcript, watch, None, but=paths)
             else:
@@ -284,7 +337,7 @@ class ObserveMixin:
         hidden = {one[0] for one in found if how == IN_THE_PROJECT and secret_in_project(one[0])}
         for relative in sorted(hidden)[:MAX_CHANGES_PER_LOOK]:
             # Maybe the user's own: what a secret file holds is kept nowhere and shown to no
-            # model (a task's changes go to the Scout: `handoff.diffs`) - its name only.
+            # model - its name only.
             self._note(
                 ctx,
                 transcript,
@@ -380,9 +433,6 @@ class ObserveMixin:
         if kind == "live":  # (`run_native`: shown, on no record)
             self._show_live(ctx, item)
             return
-        if kind == "commands_held":  # (Copilot's own session says if a sandbox holds its commands)
-            watch.held = item.get("held") is True
-            return
         self._touch(ctx)
         if kind == "skill_not_given":  # (`run_native`: said once, as a skill refused)
             self._note(
@@ -408,10 +458,51 @@ class ObserveMixin:
                 f"not offered inside Claude Code: {item.get('why')}",
             )
             return
+        if kind == "own_refusal":
+            self._observe_refused(ctx, transcript, watch, item)
+            return
         if kind == "structured_report":  # (`ClaudeNativeClient._control`)
             await self._observe_report(ctx, transcript, item)
             return
         await self._observe_use(ctx, transcript, watch, phase, item, kind)
+
+    def _observe_refused(
+        self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", watch: "_Watch", item: dict
+    ) -> None:
+        """A tool of a CLI's own that its own check did not let run (`own_check.refused`): its row -
+        a command's, a change's, any other's, or one made now - says "Not run" and why. Not one
+        KOLONİ refused, which is on record so; what the CLI still says of it is no use of it."""
+        use_id = str(item.get("id") or "")
+        if use_id in watch.denied:
+            return
+        if use_id:
+            watch.denied.add(use_id)
+        why = masked(str(item.get("why")))[: risk_judge.WHY_CHARS]
+        if command := watch.commands.pop(use_id, None):
+            call_id, command_id = command
+            with self._factory() as session:
+                row = session.get_one(Command, command_id)
+                row.status, row.started_at, row.ended_at = "refused", None, now()
+                row.judged = risk_judge.not_run(why)
+                session.commit()
+                payload = command_event(row)
+            self.bus.emit(ctx.cid, ctx.run_id, "command.updated", payload)
+        elif change := watch.asked.pop(use_id, None):
+            call_id, change_id = change
+            self._close_asked_change(ctx, call_id, change_id, why)
+        elif use_id in watch.asked_other:
+            call_id = watch.asked_other.pop(use_id)
+        else:
+            tool, given = str(item.get("tool")), _as_dict(item.get("arguments"))
+            named = given.get("file_path") or given.get("notebook_path")
+            name = f"{getattr(ctx.model, 'command', 'claude')}__{tool}"
+            name = "edit_file" if named and tool in CLAUDE_WRITES else name
+            given = {"path": str(named)} if name == "edit_file" else given
+            name = re.sub(r"[^A-Za-z0-9_-]", "_", name)[:64]
+            under = watch.under(use_id)
+            call_id = self._note(ctx, transcript, name, given, None, None, parent=under)
+        said = f"Not run: {why}"
+        self._set_call(ctx.cid, call_id, status="denied", result=said, ended_at=now())
 
     async def _observe_report(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", item: dict
@@ -468,7 +559,7 @@ class ObserveMixin:
             # A change that was approved, and then the CLI's own tool failed.
             call_id, change_id = watch.asked.pop(use_id)
             reason = str(_as_dict(item.get("error")).get("message") or "the tool failed")
-            self._close_asked_change(ctx, call_id, change_id, None, reason[:500])
+            self._close_asked_change(ctx, call_id, change_id, reason[:500])
             return
         if use_id in watch.asked_other and phase == "completed":
             self._observe_other_end(ctx, watch, use_id, item)
@@ -520,15 +611,19 @@ class ObserveMixin:
                 watch.subs[use_id],
                 ended_at=now(),
                 status=ended.get(str(item.get("status")), "interrupted"),
-                result=str(item.get("text") or "")[:OBSERVED_RESULT_CHARS],
+                result=_kept(str(item.get("text") or "")),
             )
 
     def _observe_other_end(
         self: "AgentRunner", ctx: Ctx, watch: "_Watch", use_id: str, item: dict
     ) -> None:
-        """Record the end of a tool the CLI asked leave for in words."""
+        """Record the end of a tool put on record as it was allowed (`_approve`)."""
         call_id = watch.asked_other.pop(use_id)
+        if item.get("status") == "unknown":
+            self._not_said(ctx, call_id)
+            return
         failed = bool(item.get("error")) or item.get("status") == "failed"
+        name = f"{item.get('server')}__{item.get('tool')}"
         said = "".join(
             str(block.get("text") or "")
             for block in _as_dict(item.get("result")).get("content") or []
@@ -536,13 +631,17 @@ class ObserveMixin:
         )
         # (One the CLI never said the end of is not put down as done: `NEVER_ENDED`.)
         ended = item.get("status") == "interrupted"
+        looked = f"{item['looked']}\n" if item.get("looked") else ""  # (`copilot_own`)
         self._set_call(
             ctx.cid,
             call_id,
             ended_at=now(),
             status="interrupted" if ended else "failed" if failed else "succeeded",
-            result=NEVER_ENDED if ended else said[:OBSERVED_RESULT_CHARS],
+            result=NEVER_ENDED if ended else looked + _kept(said),
         )
+        if not (ended or failed) and name in IMAGE_LOOKS and watch.transcript is not None:
+            given, under = _as_dict(item.get("arguments")), watch.under(use_id)
+            self._own_look(ctx, watch.transcript, watch, call_id, name, given, said, under, False)
 
     async def _observe_done(
         self: "AgentRunner",
@@ -559,6 +658,7 @@ class ObserveMixin:
             await self._observe_command(ctx, transcript, watch, phase, item)
         elif kind == "file_change" and phase == "completed":
             await self._observe_changes(ctx, transcript, watch, item)
+            await self._mark_told(ctx, watch, item)
         elif kind == "mcp_tool_call" and phase == "completed":
             self._observe_mcp(ctx, transcript, watch, item, under)
         elif kind == "web_search" and phase == "completed":
@@ -572,10 +672,16 @@ class ObserveMixin:
                 parent=under,
             )
 
+    def _not_said(self: "AgentRunner", ctx: Ctx, call_id: str) -> None:
+        """A call whose CLI ended its turn by itself and never said how this ended."""
+        self._set_call(ctx.cid, call_id, status="unknown", result=NOT_SAID, ended_at=now())
+
     def _observe_mcp(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", watch: "_Watch", item: dict, under
     ) -> None:
         """Record a tool of an MCP server the CLI used, once done: refused, cut off, or ended."""
+        if item.get("status") in ("interrupted", "unknown") and item.get("id") in watch.commands:
+            return  # (a command on record since it was asked about: `_settle_watch` ends it)
         error = item.get("error")
         said = "".join(
             str(block.get("text") or "")
@@ -600,19 +706,19 @@ class ObserveMixin:
                 name[:64],
                 _as_dict(item.get("arguments")),
                 "denied",
-                why[:OBSERVED_RESULT_CHARS],
+                _kept(why),
                 parent=under,
             )
             return
-        if item.get("status") == "interrupted":
+        if (how := item.get("status")) in ("interrupted", "unknown"):
             # It started, and the CLI never said how it ended: not put down as done.
             self._note(
                 ctx,
                 transcript,
                 name[:64],
                 _as_dict(item.get("arguments")),
-                "interrupted",
-                NEVER_ENDED,
+                how,
+                NOT_SAID if how == "unknown" else NEVER_ENDED,
                 parent=under,
             )
             return
@@ -634,9 +740,8 @@ class ObserveMixin:
         # (One it never asked about: Copilot's own tools; Claude Code's past
         # its hook.)
         unasked = f"{_unasked_note(ctx)}\n" if item.get("unasked") is True else ""
-        result = (
-            unasked + (f"error: {reason}" if failed and reason else said)[:OBSERVED_RESULT_CHARS]
-        )
+        unasked += f"{item['looked']}\n" if item.get("looked") else ""
+        result = unasked + _kept(f"error: {reason}" if failed and reason else said)
         call_id = self._note(
             ctx,
             transcript,
@@ -672,11 +777,13 @@ class ObserveMixin:
     ) -> None:
         """Record a command the CLI ran with its own tool when it is first seen; once it completes,
         its output (the environment's secret values hidden) and how it ended, and then a look at
-        what it changed."""
+        what it changed. `looked`: who looked at it, where KOLONİ was not asked (`codex_own`)."""
         cid, run_id = ctx.cid, ctx.run_id
         # Without an id a start and its end cannot be told to belong together.
         item_id = str(item.get("id") or f"anonymous-{phase}-{uuid.uuid4().hex}")
         under = watch.under(item_id)
+        looked = {"kind": "risk", "verdict": "off", "why": item.get("looked"), "model": ""}
+        judged = {**looked, "looked": False} if looked["why"] else None
         if item_id not in watch.commands:
             text = str(item.get("command") or "")
             call_id = self._note(
@@ -694,6 +801,7 @@ class ObserveMixin:
                     started_at=now(),
                     timeout_seconds=0,
                     origin="cli",
+                    judged=judged,
                 )
                 session.add(row)
                 session.commit()
@@ -721,9 +829,11 @@ class ObserveMixin:
                 if item.get("never_started")
                 else "blocked"
                 if item.get("blocked")
+                else "unknown"
+                if item.get("status") == "unknown"
                 else "exited"
             )
-            row.ended_at = now()
+            row.ended_at, row.judged = now(), judged or row.judged
             row.exit_code = code if isinstance(code, int) else None
             row.output = output[:MAX_STORED_OUTPUT]
             row.output_truncated = len(output) > MAX_STORED_OUTPUT
@@ -749,14 +859,14 @@ class ObserveMixin:
         blocked = item.get("blocked")
         failed = bool(blocked) or row.exit_code is None and item.get("status") == "failed"
         ended = "no exit code reported" if row.exit_code is None else f"exit code {row.exit_code}"
-        if item.get("sandboxed") is True:  # in its sandbox, kept from the secret files
-            ended += ", sandboxed"
         if blocked:
             ended += f", {blocked}"
         # (One it never asked about - its own rules let it, say - is said to be.)
         unasked = f"{_unasked_note(ctx)}\n" if item.get("unasked") is True else ""
         result = f"{unasked}{ended}\n{shown}".rstrip()
         status = "failed" if failed else "succeeded"
+        if row.status == "unknown":
+            status, result = "unknown", f"{unasked}{NOT_SAID}"
         self._set_call(cid, call_id, status=status, ended_at=now(), result=result)
         self._counted(
             ctx,
@@ -768,13 +878,15 @@ class ObserveMixin:
         )
         # A command can change files without saying so.
         await self._look(ctx, transcript, watch, "changed by a command the CLI ran", under)
-        if watch.unheld:
+        if watch.project is not None:
             await self._look_at_project(ctx, transcript, watch, under)
 
     async def _observe_changes(self: "AgentRunner", ctx, transcript, watch: "_Watch", item) -> None:
         """The CLI says it changed files. What changed is read off the project itself
         (the CLI does not wait to be watched, and a path it names may be anywhere)."""
         root = watch.view.root.resolve()  # the project, or the copy it was started in
+        # (Who looked at it, where KOLONİ was not asked: `codex_own`.)
+        looked = f" ({item['looked']})" if item.get("looked") else ""
         use_id = str(item.get("id") or "")
         under = watch.under(use_id)
         # (A patch of Codex's was asked about file by file: `parts`, the id of each; and
@@ -795,29 +907,16 @@ class ObserveMixin:
             if one in watch.asked
         ]
         if asked:
-            # The changes the user approved: each one's record is its proposal. Whatever
-            # else is found is written down; these files are taken in, not recorded twice.
-            with self._factory() as session:
-                paths = {
-                    change_id: session.get_one(FileChange, change_id).path
-                    for _call, change_id in asked
-                }
+            # Changes let be made outside the project: each one's record is its proposal.
+            # Whatever else is found, in it, is written down.
             async with watch.looking:
                 found = await asyncio.to_thread(watch.view.changes)
-                self._record_found(
-                    ctx,
-                    transcript,
-                    [c for c in found if c[0] not in paths.values()],
-                    "changed by the CLI",
-                    under,
-                    watch.copy,
-                )
+                self._record_found(ctx, transcript, found, "changed by the CLI", under, watch.copy)
             declined = "the patch it was part of was declined" if item.get("declined") else None
             for call_id, change_id in asked:
-                wrote = next((c for c in found if c[0] == paths[change_id]), None)
-                self._close_asked_change(ctx, call_id, change_id, wrote, declined)
+                self._close_asked_change(ctx, call_id, change_id, declined)
             return
-        recorded = await self._look(ctx, transcript, watch, "changed by the CLI", under)
+        recorded = await self._look(ctx, transcript, watch, f"changed by the CLI{looked}", under)
         # A step that ended in an error is on record as failed: what the looks find is
         # written down, and nothing it only named is said to have changed.
         failed = item.get("status") == "failed"
@@ -826,9 +925,8 @@ class ObserveMixin:
             name = "write_file" if how == "add" else "edit_file"
             # A path that is not whole is one in the folder the CLI works in.
             target = root / str(path)
-            try:
-                relative = target.resolve().relative_to(root).as_posix()
-            except (ValueError, OSError):
+            relative = _within(target, root)
+            if relative is None:
                 straight = await self._changed_in_project(ctx, transcript, watch, target, under)
                 # (A file of the project's that was looked at and not found changed: no note.)
                 if straight is None and not failed:
@@ -839,7 +937,7 @@ class ObserveMixin:
                         name,
                         {"path": str(path)},
                         "succeeded",
-                        f"changed a file outside {where}; KOLONİ keeps no copy",
+                        f"changed a file outside {where}; KOLONİ keeps no copy{looked}",
                         parent=under,
                     )
                 continue
@@ -856,9 +954,52 @@ class ObserveMixin:
                 name,
                 {"path": relative},
                 "succeeded",
-                f"changed by the CLI: {relative} ({why})",
+                f"changed by the CLI{looked}: {relative} ({why})",
                 parent=under,
             )
+
+    async def _mark_told(self: "AgentRunner", ctx: Ctx, watch: "_Watch", item: dict) -> None:
+        """Of the changes the looks found in the files this step of the CLI's names, those that are
+        exactly what the CLI said it wrote (`told_changes`) are marked as its own to the last line
+        (`TOLD`): the git tool's stage with `own` takes them. Any other stays as it was seen - it
+        can hold the user's own save. Not in a copy: its branch is committed whole."""
+        if watch.copy is not None or item.get("status") == "failed":
+            return
+        root, use_id = watch.view.root.resolve(), str(item.get("id") or "")
+        for n, change in enumerate(item.get("changes") or []):
+            relative = _within(root / str(change.get("path")), root)
+            if relative is None or change.get("said") is None:
+                continue
+            # (each file of a patch is asked about under an id of its own: `_permit`)
+            asked = next((one for one in (use_id, f"{use_id}:{n}") if one in watch.over), None)
+            if asked is not None:
+                change = {**change, "on": watch.over.pop(asked)}
+            said = watch.told.setdefault(relative, [])
+            said.append(change)
+            del said[: -told_changes.MOST_SAID]
+            await asyncio.to_thread(self._told_rows, ctx, relative, list(said))
+
+    def _told_rows(self: "AgentRunner", ctx: Ctx, relative: str, said: list[dict]) -> None:
+        """`_mark_told` of one file: its newest change alone, against what the CLI said
+        (`told_changes.is_told`) - on an older one, a save of the user's say, the same words can
+        give the same text. Blocking."""
+        with self._factory() as session:
+            row = session.scalar(
+                select(FileChange)
+                .where(
+                    FileChange.run_id == ctx.run_id,
+                    FileChange.agent_id == ctx.agent_id,
+                    FileChange.path == relative,
+                    FileChange.status == "applied",
+                )
+                .order_by(FileChange.created_at.desc(), literal_column("file_changes.rowid").desc())
+                .limit(1)
+            )
+            if row is None or row.origin != "cli" or row.kind == "delete":
+                return
+            if told_changes.is_told(row.before_content, row.after_content, said):
+                row.origin = told_changes.TOLD
+                session.commit()
 
     async def _changed_in_project(
         self: "AgentRunner",
@@ -876,9 +1017,8 @@ class ObserveMixin:
         where nothing is found changed there."""
         if watch.project is None:
             return None
-        try:
-            relative = target.resolve().relative_to(Path(ctx.folder).resolve()).as_posix()
-        except (ValueError, OSError):
+        relative = _within(target, Path(ctx.folder).resolve())
+        if relative is None:
             return None
         await self._look_at_project(ctx, transcript, watch, parent)
         return relative in watch.straight
@@ -913,54 +1053,39 @@ class ObserveMixin:
             parent,
         )
 
-    async def _settle_watch(self: "AgentRunner", ctx: Ctx, watch: "_Watch") -> None:
-        """The CLI is done, or was stopped: say how things it was given leave for ended
-        when it never reported them. A change is read off the disk; a command KOLONİ did
-        not run itself cannot be known to have finished."""
+    async def _settle_watch(
+        self: "AgentRunner", ctx: Ctx, watch: "_Watch", ended: bool = False
+    ) -> None:
+        """The CLI is done, or was stopped: say how things it was given leave for ended when it
+        never reported them (`ended`: that is not known, nothing was cut off). A change is read off
+        the disk; a command KOLONİ did not run itself cannot be known to have finished."""
+        how, why = ("unknown", NOT_SAID) if ended else ("interrupted", UNFINISHED)
         # First what needs no look at the disk: a failure there must not leave these open.
         for call_id in list(watch.asked_other.values()):
-            self._set_call(
-                ctx.cid, call_id, status="interrupted", result=UNFINISHED, ended_at=now()
-            )
+            self._set_call(ctx.cid, call_id, status=how, result=why, ended_at=now())
         watch.asked_other.clear()
         # A sub-agent of its own that was never said to be done is not known to be.
         for use_id in list(watch.at_work):
-            self._set_call(
-                ctx.cid, watch.subs[use_id], status="interrupted", result=UNFINISHED, ended_at=now()
-            )
+            self._set_call(ctx.cid, watch.subs[use_id], status=how, result=why, ended_at=now())
         watch.at_work.clear()
         if watch.asked and watch.transcript is not None:
-            # What is on disk now: the approved changes are closed by it and taken in,
-            # so that the last look does not write them down a second time.
             found = await watch.look(watch.view.changes)
-            with self._factory() as session:
-                paths = {
-                    change_id: session.get_one(FileChange, change_id).path
-                    for _call, change_id in watch.asked.values()
-                }
-            mine = set(paths.values())
-            self._record_found(
-                ctx,
-                watch.transcript,
-                [c for c in found if c[0] not in mine],
-                "changed by the CLI",
-                copy=watch.copy,
-            )
+            self._record_found(ctx, watch.transcript, found, "changed by the CLI", copy=watch.copy)
             for call_id, change_id in list(watch.asked.values()):
-                wrote = next((c for c in found if c[0] == paths[change_id]), None)
-                self._close_asked_change(ctx, call_id, change_id, wrote, None)
+                self._close_asked_change(ctx, call_id, change_id, None)
         watch.asked.clear()
         for call_id, command_id in list(watch.commands.values()):
             with self._factory() as session:
                 row = session.get_one(Command, command_id)
+                # (One approved that never ran was cut off by the turn's end.)
+                cut = row.started_at is None
+                state, said = ("interrupted", UNFINISHED) if cut else (how, why)
                 if row.status in ("proposed", "approved", "running"):
-                    row.status, row.ended_at = "interrupted", now()
+                    row.status, row.ended_at = state, now()
                     session.commit()
                 payload = command_event(row)
             self.bus.emit(ctx.cid, ctx.run_id, "command.updated", payload)
-            self._set_call(
-                ctx.cid, call_id, status="interrupted", result=UNFINISHED, ended_at=now()
-            )
+            self._set_call(ctx.cid, call_id, status=state, result=said, ended_at=now())
         watch.commands.clear()
 
     def _close_asked_change(
@@ -968,17 +1093,32 @@ class ObserveMixin:
         ctx: Ctx,
         call_id: str,
         change_id: str,
-        wrote: tuple[str, str | None, str | None] | None,
         failure: str | None,
     ) -> None:
-        """A change that was approved before the CLI made it: say how it ended."""
+        """A change outside the project, let be made before the CLI made it: say how it ended. Its
+        file is read, as one in the project is looked at: what it holds is the record, should it
+        differ from what was shown (live: Copilot's writes there, made, were said to have failed;
+        in what the files differed is not measured)."""
         with self._factory() as session:
             change = session.get_one(FileChange, change_id)
-            if wrote is not None and wrote[2] is not None:
-                # What is on disk is the record, should it differ from what was shown.
-                change.after_content, change.after_sha = wrote[2], sha256_text(wrote[2])
-            applied = failure is None and (wrote is not None or _is_on_disk(session, change))
-            failure = failure or "it was approved, and the CLI never made the change"
+            unmade = "it was approved, and the CLI never made the change"
+            try:
+                # (`wide`: wherever it may write, `_native_outside`)
+                held = _file_now(session, change, wide=True)
+            except TooLarge:  # (it was not before - `_planned_edit`: written; its record as asked)
+                held = change.after_content
+            except (WorkspaceError, OSError):
+                held = None
+                unmade = "KOLONİ could not read the file: whether it changed is not known"
+            sha = sha256_text(held)
+            applied = (
+                failure is None
+                and held is not None
+                and (sha == change.after_sha or sha != change.before_sha)
+            )
+            if applied and held is not None:
+                change.after_content, change.after_sha = held, sha
+            failure = failure or unmade
             change.status, change.decided_at = ("applied" if applied else "failed"), now()
             session.commit()
             payload = file_change_out(change)

@@ -14,7 +14,7 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
 
 ![The message box with / typed: the menu above it lists /new, /stop, /model, /mode, /plan, /candidates (Try it several ways - the Orchestrator picks the role and the models; at most 3) and /evolve (round after round, up to 4 rounds), then one entry for each role](../images/candidates-chat.png)
 
-*The slash menu (the picture is from before 0.2.1: the level under the message box reads **Full auto** now, and the **No teams** picker over the canvas is gone).*
+*The slash menu.*
 
 ## What happens
 
@@ -277,8 +277,8 @@ again** on a message that never started sends it as a plain message, without the
   branch, and so is no candidate: it is opened and reported as an ordinary helper.
 - **What the Orchestrator does with the order is its judgement**, on record in the chat: it may take in
   another than KOLONİ's first, say why, or ask you. A wrong take-in is undone with git, as any.
-- A CLI Orchestrator (Claude Code, Codex, Copilot) gets the same, over its `spawn_agent`; agy's
-  agents are waited for, so its candidates are not woken on.
+- A CLI Orchestrator (Claude Code, Codex, Copilot, agy) gets the same, over its `spawn_agent`; the agents of an agy
+  that only reads are waited for, so its candidates are not woken on.
 
 ## Compare is gone
 

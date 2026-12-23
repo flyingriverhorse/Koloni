@@ -31,7 +31,7 @@ from app.llm.providers import (
     mode_of,
     resolved,
 )
-from app.teams.roles import LEAD, shown_name
+from app.teams.roles import LEAD, shown_name, title_of
 
 KIND_NAMES = {
     "openai_compat": "OpenAI-compatible server",
@@ -47,14 +47,13 @@ RUNS = {
     # can give leave for more, so "changes nothing" is not said as a fact.
     "reads": "reads with its own tools; started without leave to write or run",
 }
-RUNS_OWN_ASKS = "with its own tools, asks first"
+# (Claude Code, Codex, Copilot and agy run Native: their own check decides, no card - 0.2.1)
+RUNS_OWN_CHECK = "with its own tools, on its own check"
 RUNS_OWN = "with its own tools, needs Full auto"
-# The CLIs that ask KOLONİ for leave before a tool of their own acts (Claude Code and agy
-# through their hook, Codex over its app-server, Copilot through its hook - protocol 4; one on
-# protocol 3, which runs some tools unasked, runs as its talker where it must ask first:
-# `cli_surface.checked`). Codex looks at files only by running commands: a role short of
-# the write and command tools would be refused it, so it is started read-only for such
-# a role, with KOLONİ's read tools over the bridge (`reads_only`).
+# The CLIs a role short of write and command tools may still have Native: what the role may not
+# do is refused them. Claude Code's, Copilot's and agy's hook see each tool first. Codex looks at
+# files only by running commands and at Full auto asks nothing, so for such a role it is started
+# read-only, with KOLONİ's read tools over the bridge (`reads_only`).
 ASKS_FIRST = ("claude_cli", "codex_cli", "agy_cli", "copilot_cli")
 # What a CLI that works with its own tools, and does not ask first, does whatever it is
 # offered: only a role allowed all of these may work that way.
@@ -113,13 +112,13 @@ class Entry:
 
 def _runs(provider: Provider) -> str:
     """How a provider works, in KOLONİ's fixed words.
-    They are `RUNS_API`, `RUNS`, `RUNS_OWN_ASKS` and `RUNS_OWN`."""
+    They are `RUNS_API`, `RUNS`, `RUNS_OWN_CHECK` and `RUNS_OWN`."""
     # As when its client is built: a mode this kind cannot run in is its default one.
     mode = mode_of(provider)
     if mode is None:
         return RUNS_API
     if mode == "native":
-        return RUNS_OWN_ASKS if provider.kind in ASKS_FIRST else RUNS_OWN
+        return RUNS_OWN_CHECK if provider.kind in ASKS_FIRST else RUNS_OWN
     return RUNS[mode]
 
 
@@ -268,7 +267,7 @@ def tier_for(role: Role | None, asked: str | None = None) -> str | None:
     if role.tier == CONVERSATION:
         if asked is not None:
             raise ValueError(
-                f"the {role.name} role runs on the conversation's model: that is "
+                f"the {title_of(role.name)} role runs on the conversation's model: that is "
                 "the user's rule. Leave tier out."
             )
         return None
@@ -280,11 +279,11 @@ def tier_for(role: Role | None, asked: str | None = None) -> str | None:
         return asked
     if role.tier:
         raise ValueError(
-            f"the {role.name} role always runs on the {role.tier} tier: that is "
+            f"the {title_of(role.name)} role always runs on the {role.tier} tier: that is "
             "the user's rule. Leave tier out."
         )
     raise ValueError(
-        f"the {role.name} role may be given {allowed[0]} to {allowed[-1]}: "
+        f"the {title_of(role.name)} role may be given {allowed[0]} to {allowed[-1]}: "
         f"choose one of {', '.join(allowed)}, or leave tier out."
     )
 
@@ -440,19 +439,11 @@ def not_listed(provider: Provider, model: str | None) -> NotListed | None:
     return None
 
 
-def cannot_pick(
-    unasked: bool,
-    provider: str,
-    tools: Iterable[str],
-    role: str,
-    looks_by_running: bool = False,
-) -> str | None:
+def cannot_pick(needs: bool, provider: str, tools: Iterable[str], role: str) -> str | None:
     """Why a provider cannot be picked for a sub-agent of a role, with the tools that agent
-    would have - or None. `unasked`: it is a CLI at work with its own tools that neither asks
-    KOLONİ first nor only reads; `looks_by_running`: one that asks, but looks at files only by
-    running commands, and is not started read-only for these tools (`reads_only`). Nothing stands
-    in the way of any other."""
-    if (unasked or looks_by_running) and not all(tool in tools for tool in NATIVE_NEEDS_TOOLS):
+    would have - or None. `needs`: it is a CLI whose agent must be allowed to write files and run
+    commands (`cards._needs_its_tools`). Nothing stands in the way of any other."""
+    if needs and not all(tool in tools for tool in NATIVE_NEEDS_TOOLS):
         return PICK_NEEDS_THE_TOOLS.format(role=role, provider=provider)
     return None
 
@@ -498,7 +489,7 @@ def _in_the_way(role: Role | None, has: list[str], one: Provider) -> str | None:
     # role short of NATIVE_NEEDS_TOOLS.)
     # shortcut: judged by the kind's table, not the client (`AgentRunner._needs_its_tools`);
     # `spawn_agent` judges the client again. Judge it here too if the two are seen to part.
-    return cannot_pick(_runs(one) == RUNS_OWN, shown_name(one.name), has, role.name)
+    return cannot_pick(_runs(one) == RUNS_OWN, shown_name(one.name), has, title_of(role.name))
 
 
 def _role_list(role: Role | None, by_entry: dict, by_id: dict) -> tuple[list, list]:

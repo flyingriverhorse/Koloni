@@ -70,8 +70,22 @@ without asking** is on by default. "Saying yes to this is agreeing to run them. 
 auto’s judge as before, and once a file of the skill has changed since it was added its scripts go to the judge too,
 told so." No card waits for you: the judge is told "a script of a skill that changed since it was copied: …", or,
 where you left the box unticked, "a script of a skill whose user wants each of its runs looked at: …", and calls it
-risky unless your words ask for that skill's script now. With the judge off, or where it cannot look, it runs
+risky unless your words ask for that skill's script now. A skill an agent added when you asked for it, none of
+its copied files changed since, is told apart: the judge is given what you typed in that message (nothing you pasted), that the agent's role has the skill, and the script
+itself, and judges what the script does - you need not name it again in another chat, nor in another project: there the judge is told that you asked for the
+skill in another project's chat and that a judge let it be added on your words, which are not quoted. A refusal says where you can
+allow it for good: this box. With the judge off, or where it cannot look, it runs
 ([known limits](../reference/known-limits.md#commands)).
+
+An agent can hand a script arguments (`run_skill_script`'s `args`): the script gets each one as it is, with no shell
+in between (a `.ps1` gets them as PowerShell reads them: `-x:1` as two, `--%` not at all), and the command's row
+shows them, a line break or a mark that does not print written out (`\n`, `\x1b`). Your tick is for the script, not
+for what an agent hands it: with arguments a script goes to the judge as any command, told that you let the script
+run, and [what never runs](../use/permissions.md#what-never-runs) holds for them.
+
+A `.py` runs on the first Python on your PATH that starts (`python`, or `python3` on Linux and macOS). On Windows the
+Microsoft Store puts a `python` there that only says Python was not found: KOLONİ then takes `py -3`, else the Python
+its own was made from, without KOLONİ's packages. Where none starts, the agent is told so and nothing runs.
 
 A skill's scripts need the role to be able to run commands.
 
@@ -90,7 +104,8 @@ adds a skill from the GitHub repository "…" to KOLONİ for ["Coder"]: its inst
 scripts run as commands", and calls it risky unless you asked for this skill ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). Before it looks only the
 skill's listing, its `SKILL.md`, its licence and its scripts are read; the rest is downloaded only on its fine. Its
 fine adds the skill and gives it to the roles named; with the judge off, or where it cannot look, it is added too,
-its row saying so. A skill added so has **Run the scripts of … without asking** unticked: each run of a script goes to
+its row saying so. Added for no role, no agent uses it, and the agent is told so: say who it is for when you ask ("add
+it for the Coder"), or tick a role on its card ([Giving a skill to roles](#giving-a-skill-to-roles)). A skill added so has **Run the scripts of … without asking** unticked: each run of a script goes to
 the judge until you tick it here ([Scripts](#scripts)). A judge is a second model's reading, not a wall - read a
 skill an agent added, and delete it here if you do not want it.
 

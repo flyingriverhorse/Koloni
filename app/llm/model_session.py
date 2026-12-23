@@ -7,6 +7,7 @@ questions) and its result is returned to the CLI.
 
 import asyncio
 import contextlib
+import hashlib
 import json
 import logging
 import os
@@ -21,8 +22,24 @@ from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from functools import reduce
 from pathlib import Path
+from typing import Any
 
 from app.llm import mcp_bridge
+from app.llm.context_fill import list_cost
+from app.llm.kept_sessions import (
+    CLAUDE_SESSIONS,
+    RESUMED,
+    SESSION_ANEW,
+    SESSION_ID,
+    Acted,
+    NotResumed,
+    copilot_compacted,
+    drop_folder,
+    new_folder,
+    resumable,
+    session_folder,
+    session_line,
+)
 from app.llm.model_cli import (
     RESULT_TEXT,
     CliStepClient,
@@ -32,12 +49,15 @@ from app.llm.model_cli import (
     _dict,
     _events,
     _input_tokens,
+    _reason,
     classed,
     complaints,
     conversation,
+    error_words,
     level_in_name,
     levels_of,
     own_error,
+    since_its_last_word,
 )
 from app.llm.model_client import ModelUnavailable, OwnStop, count_of
 from app.llm.raw import feed
@@ -119,24 +139,26 @@ class SessionResult:
     # Of `input_tokens`: what it says it read again from the cache, and wrote to it.
     cache_read: int | None = None
     cache_write: int | None = None
-    # The session its run left, to be resumed ({"id", "under"}: Claude Code's native turn,
-    # `run_native`; Copilot's with its "home" and "spent" too); None: none.
+    # The session its run left, to be resumed ({"id", "under", "home"}: Claude Code's, `run_native`,
+    # as a session with its "folder" too; Copilot's and Codex's with their "spent"); None: none.
     session: dict | None = None
     # What Copilot says it spent in its own units: AI credits in billionths (totalNanoAiu) and
     # premium requests, its older one; None where it said nothing.
     nano_aiu: int | None = None
     premium_requests: float | None = None
+    # What Claude Code says its run cost, in USD at list prices (`context_fill.list_cost`).
+    list_cost: float | None = None
     # Why Copilot's auto picked `model`, as it said it (`session.auto_mode_resolved`); None: no
     # pick was said.
     picked_why: str | None = None
-    # The window its CLI's session says it is held to (Copilot's `session.usage_info`), and how
-    # much its session holds at its end; None: not said.
+    # The window its CLI's session says it is held to (Copilot's `session.usage_info`); None: not
+    # said.
     context_window: int | None = None
-    context_used: int | None = None
     # Copilot (`copilot_own_agents`): this turn's model calls' own usage, summed by the fields
-    # above, where a sub-agent of its own spent; None: none did. Its counts are the larger of each
-    # and that (`with_own_calls`), once its kept session's are its turn's (`copilot_since`).
+    # above, and whether a sub-agent of its own spent of it; None: no call said any. Its counts are
+    # filled from it (`with_own_calls`), once its kept session's are its turn's (`copilot_since`).
     own_calls: dict | None = None
+    own_spent: bool = False
 
 
 # What a session's counts are, of `SessionResult` (Copilot's kept "spent": `copilot_since`).
@@ -201,7 +223,11 @@ def copilot_counts(usage: dict | None) -> SessionResult:
     `test_copilot_agent.LUNA`). Its models' counts, summed (one per model it used); only the
     snapshot's modelMetrics: its agentMetrics and providerModelMetrics say the same again.
     inputTokens holds what it read from and wrote to its cache. None where it said nothing: never a
-    made-up 0."""
+    made-up 0.
+    Measured 22 Dec 2026: it holds no accountingSnapshot any more, only its own units and
+    its cache's state - natively the tokens are its model calls' own then (`with_own_calls`).
+    shortcut: with `-p` that form, and whether its stream has its calls' usage, are not measured:
+    its tokens stay unknown there; read its assistant.usage in `_translate` once seen."""
     used = [
         _dict(_dict(one).get("usage"))
         for one in _dict(_dict(_dict(usage).get("accountingSnapshot")).get("modelMetrics")).values()
@@ -297,6 +323,11 @@ class ToolServer:
         for job, name in list(self._named.items()):
             if name in names:
                 job.cancel()
+
+    def outrun(self) -> bool:
+        """Whether a call is still at work as its CLI's turn is over - but a question or read
+        (`LET_GO`): its session never saw that call's end."""
+        return any(name not in LET_GO for name in self.at_work)
 
     async def let_go_done(self, waited: bool) -> None:
         """After its CLI's turn, before this server closes: where its turn outran a call (`waited`),
@@ -532,6 +563,21 @@ def build_session_prompt(messages: list[dict], rules: str = SESSION_RULES) -> st
     return f"{rules}\n\n{json.dumps(document, ensure_ascii=False)}"
 
 
+def only_new(messages: list[dict]) -> list[dict] | None:
+    """What a session gone on in is sent of `messages`: the instructions as they stand now, and
+    what came since its last answer; None where nothing did."""
+    new = since_its_last_word(messages)
+    return [*(m for m in messages if m["role"] == "system"), *new] if new else None
+
+
+# What the agent's record is given of a CLI's session (`session_line`), as `run_native`'s OnItem.
+OnLine = Callable[[str, dict], Awaitable[None]]
+
+
+async def _unsaid(_phase: str, _item: dict) -> None:
+    """No record to say it on."""
+
+
 class CliSessionClient(CliStepClient):
     """Runs a CLI for a whole agent session with KOLONİ's tools as its only tools."""
 
@@ -539,6 +585,12 @@ class CliSessionClient(CliStepClient):
     # Whether what a failed `result` holds is the CLI's own error line (Copilot: its
     # `session.error`) and not the text of its answer, which can be the model's words.
     result_is_its_error = False
+    # The variable that names a kept session's own folder to the CLI (`session_folder`); None: it
+    # is started in that folder.
+    kept_env: str | None = None
+    # What it says of a session it does not have, where measured: only that starts a new one
+    # (`_lacks`); None: any failure before it said or did anything.
+    NO_SESSION: re.Pattern | None = None
 
     async def stream_step(self, model_id, messages, tools, on_delta, on_thinking=None, effort=None):
         """Always raises OwnStop: a session client runs a whole session (`run_session`), not one
@@ -574,6 +626,94 @@ class CliSessionClient(CliStepClient):
         Applied to the whole text, before it is cut short for an error message."""
         return text
 
+    def _kept_in(self) -> Path | None:
+        """The folder its kept sessions' own folders are in; None: none is kept."""
+        return None
+
+    @property
+    def resumes(self) -> bool:
+        """Whether its session is kept for the agent's next answer in the topic to go on in
+        (`run_session`'s `keep`), as natively."""
+        return self._kept_in() is not None
+
+    def _setup(self) -> list:
+        """What else a session of its is started under (`_under`): whose it is."""
+        return [str(self.home)]
+
+    def _under(self, model_id: str, root: str, level: str) -> str:
+        """What its session is started under: whose it is, the model, the project's folder and the
+        permission level - another of any starts a new one, and none run natively is ever the same.
+        KOLONİ's tools are no part of it: each run is given them anew, on its line and by its MCP
+        server, and only those are served (`ToolServer._call`).
+        shortcut: a session resumed with other tools than it had is not measured; look live."""
+        started = ["session", self.command, *self._setup(), self._model, model_id, root, level]
+        return hashlib.sha256(json.dumps(started).encode()).hexdigest()
+
+    def _kept_line(self, arguments: list[str], resume: str | None) -> list[str]:
+        """Its arguments for a session that is kept, gone on in where `resume` names one."""
+        return [*arguments, f"--resume={resume}"] if resume else arguments
+
+    def _lacks(self, failed: ModelUnavailable) -> bool:
+        """Whether a resumed run's failure, before it said or did anything, says it could not go on
+        in that session: not a limit of its plan, nor a sign-in's or credit's word."""
+        if self.NO_SESSION:
+            return bool(self.NO_SESSION.search(str(failed)))
+        return failed.failure in (None, RESULT_TEXT)
+
+    async def _kept_turn(
+        self,
+        conversed: Callable[[Any, Path, str | None], Awaitable[SessionResult]],
+        anew: Callable[[], Awaitable[None]] | None,
+        given: object,
+        told: object,
+        resume: str | None,
+        kept: dict | None,
+        under: str,
+        on_item: OnLine,
+    ) -> SessionResult:
+        """A turn whose session is kept, as a session (`run_session`) and natively (Copilot's,
+        `run_native`).
+        It goes on in, in the folder it is kept in, sent `told` (what came since its last answer) -
+        else, or where it cannot go on there (`NotResumed`: said once on the agent's record), a new
+        session in a new folder, sent the whole conversation (`given`). A folder it was not kept in
+        goes (`_keep`); one made for a turn that failed too. `anew`: awaited before a new one is
+        started after that."""
+        folders = self._kept_in()
+        assert folders is not None  # (`resumes`)
+        folder = session_folder(kept, folders.parent) if kept and resume and told else None
+        if kept and folder:
+            try:
+                if not folder.is_dir():  # (removed by hand, or not in a backup restored)
+                    raise NotResumed("its folder is gone")
+                result = await conversed(told, folder, resume)
+                return self._keep(result, under, folder, kept.get("spent") or {})
+            except NotResumed as exc:
+                said = SESSION_ANEW.format(label=self.label, why=str(exc).rstrip("."))
+                await on_item("completed", session_line("session", said, server=self.command))
+                if anew:
+                    await anew()
+        folder = new_folder(folders)
+        try:
+            return self._keep(await conversed(given, folder, None), under, folder, None)
+        except BaseException:
+            drop_folder(folder, folders.parent)
+            raise
+
+    def _keep(
+        self, result: SessionResult, under: str, folder: Path, spent: dict | None
+    ) -> SessionResult:
+        """A kept session's turn: its session, in `folder`, for the topic's next turn. One that
+        names no session leaves its folder to go. `spent`: Copilot's."""
+        number = str((result.session or {}).get("id"))
+        if not SESSION_ID.fullmatch(number):
+            folders = self._kept_in()
+            assert folders is not None  # (`_kept_turn`)
+            drop_folder(folder, folders.parent)
+            return replace(result, session=None)
+        home = {"home": str(self.home)} if self.home else {}
+        kept = {"id": number, "under": under, **home, "folder": str(folder)}
+        return replace(result, session=kept)
+
     async def run_session(
         self,
         model_id: str,
@@ -584,58 +724,93 @@ class CliSessionClient(CliStepClient):
         on_message: Callable[[object], None] | None = None,
         effort: str | None = None,
         on_live: Callable[[dict], None] | None = None,
+        on_line: OnLine = _unsaid,
+        session: dict | None = None,
+        keep: tuple[str, str] | None = None,
     ) -> SessionResult:
         """Run the CLI for a whole agent session and return its `SessionResult`.
         `on_message`: told, before anything of it is passed on, which message of the model a piece
         of the stream belongs to - a message with several tool calls comes in several pieces, and is
-        one step. `on_live`: what the CLI says live of its session, shown and never on record."""
-        server = ToolServer(tools or [], call_tool)
-        allowed = [PREFIX + tool["name"] for tool in server.describe()]
-        workdir: Path | None = None
-        try:
-            workdir = Path(tempfile.mkdtemp(prefix="koloni-cli-"))
-            await server.start()
-            config = workdir / "mcp.json"
-            config.write_text(json.dumps(self._mcp_config(server, workdir)), encoding="utf-8")
-            command, shim = self._command()
-            arguments, prompt = await asyncio.to_thread(  # (its pictures are read)
-                self._given,
-                self._leveled(self._session_arguments(config, allowed), effort),
-                build_session_prompt(messages),
-                messages,
-                workdir,
-            )
-            return await self._converse(
-                [*command, *arguments],
-                shim,
-                prompt,
-                workdir,
-                server,
-                allowed,
-                on_text,
-                on_message,
-                on_live,
-            )
-        finally:
-            await server.close()
-            if workdir:
-                shutil.rmtree(workdir, ignore_errors=True)
+        one step. `on_live`: what the CLI says live of its session, shown and never on record.
+        `keep`: its session is kept for the agent's next answer (`resumes`), under this folder and
+        permission level, and the result says it; None: it is kept nowhere. `session`: the one its
+        last answer left, which it goes on in with only what is new where it is started under the
+        same now (`_under`). `on_line`: given what goes on the agent's record of it
+        (`session_line`)."""
+
+        async def run(
+            sent: list[dict], folder: Path | None = None, resume: str | None = None
+        ) -> SessionResult:
+            # (A tool server and a temporary folder for each run: its config, its bridge's key and
+            # its pictures are never in the folder kept.)
+            acted = Acted()
+            server = ToolServer(tools or [], acted.noted(call_tool))
+            allowed = [PREFIX + tool["name"] for tool in server.describe()]
+            workdir: Path | None = None
+            try:
+                workdir = Path(tempfile.mkdtemp(prefix="koloni-cli-"))
+                await server.start()
+                config = workdir / "mcp.json"
+                config.write_text(json.dumps(self._mcp_config(server, workdir)), encoding="utf-8")
+                command, shim = self._command()
+                line, env = self._session_arguments(config, allowed), self._session_env(workdir)
+                if folder:
+                    line = self._kept_line(line, resume)
+                    env |= {self.kept_env: str(folder)} if self.kept_env else {}
+                rules = f"{SESSION_RULES}\n\n{RESUMED}" if resume else SESSION_RULES
+                arguments, prompt = await asyncio.to_thread(  # (its pictures are read)
+                    self._given,
+                    self._leveled(line, effort),
+                    build_session_prompt(sent, rules),
+                    sent,
+                    workdir,
+                )
+                return await self._converse(
+                    [*command, *arguments],
+                    shim,
+                    prompt,
+                    folder if folder and not self.kept_env else workdir,
+                    env,
+                    server,
+                    allowed,
+                    acted.noted(on_text),
+                    on_message,
+                    on_live,
+                    on_line,
+                )
+            except ModelUnavailable as exc:
+                if resume and not acted.yes and not server.ended and self._lacks(exc):
+                    raise NotResumed(str(exc)) from None
+                raise
+            finally:
+                await server.close()
+                if workdir:
+                    shutil.rmtree(workdir, ignore_errors=True)
+
+        if keep is None or not self.resumes:
+            return replace(await run(messages), session=None)
+        under = self._under(model_id, *keep)
+        resume = resumable(session, under)
+        told = only_new(messages) if resume else None
+        return await self._kept_turn(run, None, messages, told, resume, session, under, on_line)
 
     async def _converse(  # noqa: C901
         self,
         argv,
         shim,
         prompt,
-        workdir,
+        workdir: Path,
+        env: dict[str, str],
         server: ToolServer,
         allowed: list[str],
         on_text,
-        on_message=None,
-        on_live=None,
+        on_message,
+        on_live,
+        on_line: OnLine,
     ) -> SessionResult:
         """Run the CLI's process for one session and read its stream to the end; its result."""
         try:
-            process, job = await self._start(argv, shim, workdir, self._session_env(workdir))
+            process, job = await self._start(argv, shim, workdir, env)
         except OSError as exc:
             reason = exc.strerror or exc
             raise OwnStop(f"{self.label} could not be started: {reason}") from None
@@ -643,11 +818,13 @@ class CliSessionClient(CliStepClient):
         assert stdin is not None and stdout is not None and errors is not None  # all piped
         stderr = asyncio.ensure_future(complaints(errors, (server.key,)))
         result: dict | None = None
+        outran = False  # (a call of KOLONİ's at work as it finished: not gone on in)
         counted: SessionResult | None = None  # what it last said it spent, where not in `result`
         reported: str | None = None  # the model it says it is using
         picked_why: str | None = None  # why Copilot's auto picked it, where it said so
         limited = None  # what it said of its plan's limit, if it turned this run away
         own_word: tuple | None = None  # what its own word says a failure is (`own_error`)
+        held: str | None = None  # its words with it: an answer only if it goes on
         heard = time.monotonic()  # when the CLI last said anything
         # The CLI says which tools it starts with before anything else. Until it has,
         # and they are all KOLONİ's, nothing it writes is taken and no tool is run.
@@ -686,7 +863,7 @@ class CliSessionClient(CliStepClient):
 
         async def talk() -> None:  # noqa: C901
             nonlocal result, counted, announced, heard, text_open, reported, limited, own_word
-            nonlocal picked_why
+            nonlocal picked_why, outran, held
             with contextlib.suppress(BrokenPipeError, ConnectionResetError):
                 stdin.write(prompt.encode("utf-8"))
                 await stdin.drain()
@@ -708,6 +885,9 @@ class CliSessionClient(CliStepClient):
                     if kind == "rate_limit_event":
                         limited = self._limit_event(event)
                         continue
+                    if kind == "koloni.line":
+                        await on_line("completed", event["item"])
+                        continue
                     if kind == "system" and event.get("subtype") == "init":
                         started_with = event.get("tools")
                         if not isinstance(started_with, list):
@@ -720,13 +900,19 @@ class CliSessionClient(CliStepClient):
                                 f"({', '.join(map(str, own[:5]))}); the session was stopped"
                             )
                         vetted.set()
-                    elif kind in ("assistant", "result") and not vetted.is_set():
+                    elif (  # (an error says why it did not start: said below)
+                        kind == "assistant" or kind == "result" and not event.get("is_error")
+                    ) and not vetted.is_set():
                         raise OwnStop(
                             f"{self.label} did not say which tools it started with; "
                             "the session was stopped"
                         )
+                    if held and kind in ("assistant", "result") and not event.get("is_error"):
+                        await on_text(("\n\n" if text_open else "") + held)
+                        text_open, held = True, None
+                    if (words := error_words(event)) is not None:
+                        own_word, held = own_error(event) or own_word, words
                     elif kind == "assistant":
-                        own_word = own_error(event) or own_word
                         message = _dict(event.get("message"))
                         if on_message:
                             # Claude Code writes one event for each piece of a message,
@@ -748,7 +934,7 @@ class CliSessionClient(CliStepClient):
                                     announced += 1
                                     caught_up.notify_all()
                     elif kind == "result":
-                        result = event
+                        result, outran = event, server.outrun()
                         return  # it has finished; whatever lingers is ended below
                 if server.ended:
                     return
@@ -793,16 +979,18 @@ class CliSessionClient(CliStepClient):
         if result is None:
             reason = _brief(self._hide(complaint.decode("utf-8", errors="replace")))
             code = process.returncode or 0
-            failed = ModelUnavailable(
-                f"{self.label} exited with code {code}: {reason}"
-                if reason
-                else f"{self.label} ended without finishing (exit code {code})"
-            )
+            if held:
+                why = f"reported an error: {_reason(self._hide(held))}"
+            elif reason:
+                why = f"exited with code {code}: {reason}"
+            else:
+                why = f"ended without finishing (exit code {code})"
+            failed = ModelUnavailable(f"{self.label} {why}")
             failed.failure = classed(limited, own_word)
             failed.model, failed.picked_why = reported, picked_why
             raise failed
         if result.get("is_error"):
-            reason = _brief(self._hide(str(result.get("result") or result.get("errors"))))
+            reason = _reason(self._hide(str(result.get("result") or result.get("errors"))))
             failed = ModelUnavailable(f"{self.label} reported an error: {reason}")
             # shortcut: refusal wording of Copilot's result not measured: a words-only refusal of
             # Full auto's judge is its card (`no_room.refused_for_room`), never "no room"; class
@@ -812,8 +1000,10 @@ class CliSessionClient(CliStepClient):
             )
             failed.model, failed.picked_why = reported, picked_why
             raise failed
+        number = result.get("session_id")
+        left = {"id": number} if isinstance(number, str) and not outran else None
         if counted is not None:
-            return replace(counted, model=reported, picked_why=picked_why)
+            return replace(counted, model=reported, picked_why=picked_why, session=left)
         usage = _dict(result.get("usage"))
         sent, made = _input_tokens(usage), usage.get("output_tokens")
         made = made if isinstance(made, int) else None
@@ -821,7 +1011,11 @@ class CliSessionClient(CliStepClient):
         if not sent and not made:
             # zeros from a CLI that does not count are not a count
             sent, made, cache = None, None, (None, None)
-        return SessionResult(sent, made, reported, *cache, picked_why=picked_why)
+        # (A local model has no list price, whatever its CLI fills in.)
+        cost = None if self.server else list_cost(result)
+        return SessionResult(
+            sent, made, reported, *cache, session=left, picked_why=picked_why, list_cost=cost
+        )
 
 
 class ClaudeSessionClient(CliSessionClient):
@@ -830,6 +1024,22 @@ class ClaudeSessionClient(CliSessionClient):
     command = "claude"
     label = "Claude Code"
     efforts = levels_of("claude_cli")
+
+    def _kept_in(self) -> Path | None:
+        """In this runtime's `cli-homes`, on the user's own sign-in too (its transcript is then in
+        their ~/.claude); None on a model server, whose home is made anew.
+        It files a session by the folder it is started in, and goes on in one only there: so each
+        is started in an empty folder of its own (`session_folder`)."""
+        if self.home:
+            return self.home.parent / CLAUDE_SESSIONS
+        # (`_homes`: `server-homes`, beside it)
+        beside = None if self.server else self._homes
+        return beside.with_name("cli-homes") / CLAUDE_SESSIONS if beside else None
+
+    def _kept_line(self, arguments: list[str], resume: str | None) -> list[str]:
+        """As natively: its session written to its sign-in folder, and gone on in by its id."""
+        line = [one for one in arguments if one != "--no-session-persistence"]
+        return [*line, "--resume", resume] if resume else line
 
     def _session_env(self, workdir: Path) -> dict[str, str]:
         """The environment Claude Code runs with: its MCP tool time limit (MCP_TOOL_TIMEOUT)."""
@@ -957,6 +1167,14 @@ class CopilotSessionClient(CliSessionClient):
     # docs/auth/authenticate.md) are the user's own set-up, never given (`_inherited`):
     # it is given KOLONİ's token, or finds gh's login. No other secret variable either.
     logins = frozenset()
+    kept_env = "COPILOT_HOME"  # (its sessions are in its home: measured natively, and with -p)
+    # Measured with -p, 22 Dec 2026: "Error: No session, task, or name matched '<id>'.", exit code
+    # 1, nothing on stdout and nothing sent to a model.
+    # shortcut: that a resumed one says its tools at its start as a new one does is not measured:
+    # where it does not (the second words, `_converse`'s), a new one is started; drop them if seen.
+    NO_SESSION = re.compile(
+        r"No session, task, or name matched|did not say which tools it started with"
+    )
 
     def __init__(
         self,
@@ -969,9 +1187,15 @@ class CopilotSessionClient(CliSessionClient):
         options: dict | None = None,
         context: str | None = None,
         routing: str | None = None,
+        sessions: Path | None = None,
+        provider: str | None = None,
         **more,
     ):
         super().__init__(executable, model, timeout, **more)
+        # Where its kept sessions' homes are (`resumes`): this runtime's `cli-homes/` +
+        # COPILOT_SESSIONS; None: none is kept, each run's home is an empty one removed after it.
+        # `provider`: whose they are (its id): another provider's run never goes on in one.
+        self._sessions, self._provider = sessions, provider
         self._base_url, self._api_key, self._options = base_url, api_key, dict(options or {})
         self._context = context  # the model row's tier
         # The model row's routing: only its auto's or fusion's own, only on GitHub's account.
@@ -987,6 +1211,31 @@ class CopilotSessionClient(CliSessionClient):
         self.level_named = not base_url and level_in_name("copilot_cli", model)
         if self.level_named:
             self.efforts = ()
+
+    def _kept_in(self) -> Path | None:
+        """Where KOLONİ gave it a folder for them (`app.llm.providers.Providers._build`). Measured
+        with -p, 22 Dec 2026: in the same COPILOT_HOME, started in another folder, `--resume=<id>`
+        goes on and remembers."""
+        return self._sessions
+
+    def _setup(self) -> list:
+        """Whose session it is: its provider's, where its model comes from, its routing and tier."""
+        return [self._provider, self._base_url, self._routing, self._context]
+
+    def _keep(
+        self, result: SessionResult, under: str, folder: Path, spent: dict | None
+    ) -> SessionResult:
+        """As `CliSessionClient._keep`, `folder` being its home, with its turn's own counts
+        (`copilot_since`: `spent` is what its session had spent before it, None for a new one) and
+        what it has spent in all."""
+        counted, totals = copilot_since(result, spent)
+        kept = super()._keep(counted, under, folder, spent)
+        if kept.session is None:
+            return kept
+        number = kept.session["id"]
+        return replace(
+            kept, session={"id": number, "under": under, "home": str(folder), "spent": totals}
+        )
 
     def _leveled(self, arguments: list[str], effort: str | None) -> list[str]:
         """The arguments with the level added, unless the model is named with its level
@@ -1156,7 +1405,7 @@ class CopilotSessionClient(CliSessionClient):
             else []
         )
 
-    def _translate(self, event: dict) -> list[dict]:
+    def _translate(self, event: dict) -> list[dict]:  # noqa: C901
         """One event of Copilot's stream as the events this client reads.
         A tool of its own, used or asked for, raises OwnStop: the session is stopped. Its own tool
         search (`COPILOT_FINDS`) is let through."""
@@ -1177,6 +1426,8 @@ class CopilotSessionClient(CliSessionClient):
             ]
         if kind == "session.usage_checkpoint":  # (its tokens and AI credits, as natively)
             return [{"type": "koloni.usage", "counted": copilot_counts(data)}]
+        if kind == "session.compaction_complete":  # (as natively; not seen with -p)
+            return [{"type": "koloni.line", "item": copilot_compacted(data, self._hide)}]
         if (
             kind == "tool.execution_start"
             and data.get("mcpServerName") != SERVER
@@ -1206,34 +1457,19 @@ class CopilotSessionClient(CliSessionClient):
             return [{"type": "result", "is_error": True, "result": copilot_error(data)}]
         if kind == "result":
             code = event.get("exitCode")
-            return [{"type": "result", "is_error": bool(code), "result": f"exit code {code}"}]
+            said = f"exit code {code}"
+            number = event.get("sessionId")  # (its session's id: 22 Dec 2026)
+            return [
+                {"type": "result", "is_error": bool(code), "result": said, "session_id": number}
+            ]
         return []
 
-    async def run_session(
-        self,
-        model_id,
-        messages,
-        tools,
-        call_tool,
-        on_text,
-        on_message=None,
-        effort=None,
-        on_live=None,
-    ) -> SessionResult:
+    async def run_session(self, *args, **more) -> SessionResult:
         """Run the session as `CliSessionClient.run_session` does.
         A ModelUnavailable it raises has the provider's key replaced by `[key]` in its message; any
         other failure passes as it is."""
         try:
-            return await super().run_session(
-                model_id,
-                messages,
-                tools,
-                call_tool,
-                on_text,
-                on_message,
-                effort,
-                on_live,
-            )
+            return await super().run_session(*args, **more)
         except ModelUnavailable as exc:
             # Whatever the CLI or the server said, the key is not repeated.
             if self._api_key and self._api_key in str(exc):

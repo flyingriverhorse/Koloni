@@ -13,8 +13,8 @@ A step is one request to the agent's model. The model answers, and may call tool
 a command, open a sub-agent. The tools run, and the next step reads what they gave back.
 
 - A CLI run **One session per agent** takes one step for each message it writes.
-- A CLI working with its own tools (**Native**) takes steps KOLONİ does not see: it sees its calls of
-  KOLONİ's tools, and what it spent when it ends. See [Set up a CLI](../models/setup-cli.md#how-it-runs).
+- A CLI working with its own tools (**Native**) takes steps of its model KOLONİ does not count: it sees the
+  tools it uses (Codex's at Full auto after they ran), and what it spent when it ends. See [Set up a CLI](../models/setup-cli.md#how-it-runs).
 - The Orchestrator's `ask_advisor`, where the advisor is paid per token, has a limit for each answer: 3 asks
   unless you change **Advisor asks in one answer, where it is paid per token** (empty: no limit); past them a call is
   refused and it goes on. An advisor on a subscription is not counted. See
@@ -47,7 +47,7 @@ Like every agent, it counts no steps. What stops it:
   at most (hours)** holds an answer of the Orchestrator's - one a report wakes neither, nor an agent
   such an answer waits for. They hold only an agent that works on after the answer
   ([below](#when-an-agent-moves-nothing));
-- tokens, where you set them: the token limit for a message, the Lead role's **At most this many
+- tokens, where you set them: the token limit for a message, the Orchestrator role's **At most this many
   tokens** (KOLONİ's monthly budget is checked before a new message and before a woken answer, not
   in the middle of one);
 - **Stop**.
@@ -94,7 +94,7 @@ is said as a fact:
   note of KOLONİ's it reads at its next step: "KOLONİ counted of Coder's work: read_file failed 5
   times …". Whether to let it go on, message it, or stop it (the Orchestrator's `stop_agent`) is the
   opener's to decide - when it reads the note: an opener that waits for that agent in its
-  `spawn_agent` call reads it only with its report, and meanwhile the token limit, the budget and
+  `spawn_agent` call reads it only with its report, and meanwhile the token limit and
   **Stop** hold the agent. Where the opener is the Orchestrator, the note
   is in the chat under its answer, from KOLONİ, as its other notes are; an Orchestrator waiting for
   agents in the background reads it as the next of them comes back.
@@ -169,8 +169,8 @@ a speaker in a discussion have none.
 
 What neither the counts nor this clock sees:
 
-- **A CLI working with its own tools (Native)** has no such clock: KOLONİ does not see its own reads,
-  nor a long think without a word, so it could not tell honest work from none. What it spent counts
+- **A CLI working with its own tools (Native)** has no such clock: KOLONİ does not see
+  a long think without a word, so it could not tell honest work from none. What it spent counts
   when it ends.
 - **A model that goes round with small differences**: a call is the same only with the same
   arguments and the same result. One that searches another file each time, or edits a line back and

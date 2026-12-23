@@ -10,13 +10,12 @@ it was started, what session.create and session.send were given, and every answe
 gave to a permission request ("answers"). Asked `status.get`, at any point, it says the plan's
 "version" ("status_hang": no answer; "status_error": refused); a plain `--version` says the plan's
 "updated" if it names one (the package Copilot updated itself to in the user's home, not the one
-KOLONİ runs), else its "version". Its ping and `status.get` say the plan's "protocol" (default 3;
+KOLONİ runs), else its "version". Its ping and `status.get` say the plan's "protocol" (default 4;
 "handshake": "version" makes only the ping say 2). Asked `models.list`, at any point, it answers the plan's
 "models" (none: []) and its "auto" (Auto's tiers, as 1.0.114 said them on 24 Nov 2026: test_copilot_offers.MEASURED_AUTO;
 none: no "auto"), "models_error" refusing it, "models_hang" never answering it. Given no "koloni" MCP server in session.create, it opens no bridge. A
 step's "{cwd}" (in a shell's output, a path, a patch) is the folder it works in. Asked `account.getQuota`, at any point, it answers
-the plan's "quota" ("quota_hang": never); asked `auth.getStatus`, signed in by gh unless "signed_in" is false; asked
-`sandbox.getHostSupport`, the plan's "sandbox" (a shell step's "sandboxed": it ran in it). Its session
+the plan's "quota" ("quota_hang": never); asked `auth.getStatus`, signed in by gh unless "signed_in" is false. Its session
 made on auto (or fusion), "picked" is the model it picks, said with "picked_why" before its first step. Steps:
 
     {"say": "text"}                                   an assistant message
@@ -61,13 +60,14 @@ made on auto (or fusion), "picked" is the model it picks, said with "picked_why"
 A step with "unasked" runs without a permission request; "twice": the same request is
 sent again under a new request id; "no_complete": a rejected tool is never said to be done;
 "hooked": a hook of its own answered the request; "unapplied": it says it did not take
-KOLONİ's answer; "bypass": the request asks to go outside its sandbox, for that reason. A shell step's "paths", "urls" and "redirect" are its possiblePaths,
+KOLONİ's answer. A shell step's "paths", "urls" and "redirect" are its possiblePaths,
 possibleUrls and hasWriteFileRedirection; "readonly", the readOnly of its one `commands`
 entry (else none); "cwd" is where it says it runs (1.0.91 says nothing of that); "shell_type" its
 shellType ("powershell"; null: none said); "args", more arguments of its tool call (a "shellId"
 names a shell to run in); "parent", a parentToolCallId on its start. A step's "start": its
 tool.execution_start comes "after" KOLONİ answered its request, or "none" at all (else before
-it, as Copilot 1.0.67's agent loop sends it). A write ("delete": the file goes) has no fileEdits, as on 1.0.91, unless
+it, as Copilot 1.0.67's agent loop sends it), or "hooked": after its hook, before its request (seen
+on 1.0.129). A write ("delete": the file goes) has no fileEdits, as on 1.0.91, unless
 "edits" gives them (true: what it will hold); "contents" is its newFileContents,
 "resolved" its resolvedPath, "diff" its diff.
 The plan's "aborted": its turn ends aborted. The plan's "usage": the data of each
@@ -86,16 +86,25 @@ plan's "resume_as" it says it went on in that session instead.
 Protocol 4 (1.0.114, measured 20 Nov 2026): session.create may come grouped (KOLONİ's bridge
 under mcp.servers). Given hooks (grouped `hooks.hasHandlers`, flat `hooks: true`) it asks the
 client `hooks.invoke`: sessionStart after session.send, and preToolUse for each tool after its
-tool.execution_start ({cwd, sessionId, timestamp in ms, toolName, toolArgs, toolCallId}; the
+tool.execution_start (or before it: "start") ({cwd, sessionId, timestamp in ms, toolName, toolArgs, toolCallId}; the
 plan's "hook_session" names another session), each kept in "hooks". The hook's answer, under
-`output`: "ask" sends a permission request of kind "hook" (its toolArgs the modified ones, or
-the original with a step's "hook_shows": "original"; "then_native": its normal request follows
+`output`: "ask" sends a permission request of kind "hook" (its toolArgs as its model wrote them, as
+on 1.0.129, or the modified ones, as on 1.0.114, with a step's "hook_shows": "modified"; "then_native": its normal request follows
 for the same toolCallId, a shell's naming "native_command" if given); "allow" runs it unasked;
 "deny" denies it; an error, or an output that is no object, denies it as a hook that errored;
 nothing said (`{}`, an answer not under `output`) fails OPEN, as Copilot does: today's flow,
 where a "quiet" shell step runs unasked (1.0.114 asks no read-only command). What runs is the
 modified arguments: each command run is kept in "ran". A shell's completion says its exit code
 in shellExecution ("no_code": none); "trailer": false leaves out its `<shellId...>` line.
+
+Permission modes (1.0.129, measured 22 Dec 2026): a new session is in "manual"; asked
+`session.permissions.setMode` at any point it is in the mode asked from then on, kept in "modes" (the
+plan's "set_mode": by the mode asked, "error", "hang", or another mode it goes in instead);
+`getMode` says it; `getCapabilities` says both assisted and allow-all are there (the plan's
+"capabilities": what else it says, or "unknown": it does not know the question). Each
+permission request says its `permissionMode` (a step's "says": another) and, in assisted, what its
+own check said, `assistedApprovalAssessment` (a step's "assessed", default `LOOKED`: approve); in
+any other mode, that it was not run.
 """
 
 import json
@@ -116,7 +125,7 @@ if told.get("starts"):  # every way it was started, one line each
     with open(told["starts"], "a", encoding="utf-8") as log:
         log.write(json.dumps(sys.argv[1:]) + "\n")
 if "--version" in sys.argv[1:]:  # the plan's "version", if it names one
-    print(f"GitHub Copilot CLI {told.get('updated', told.get('version', '1.0.91-fake'))}.")
+    print(f"GitHub Copilot CLI {told.get('updated', told.get('version', '1.0.129-fake'))}.")
     sys.exit(0)
 if "--headless" not in sys.argv[1:]:
     runpy.run_path(str(Path(__file__).with_name("fake_copilot_cli.py")), run_name="__main__")
@@ -133,6 +142,7 @@ record = {
     "answers": [],
     "replies": [],
     "hooks": [],
+    "modes": [],
     "ran": [],
     "env": {k: v for k, v in os.environ.items() if k.startswith("COPILOT_")},
     "home_was_empty": bool(home) and Path(home).is_dir() and not any(Path(home).iterdir()),
@@ -165,8 +175,50 @@ def send(message: dict) -> None:
     stdout.flush()
 
 
+MODE_CALLS = tuple(
+    f"session.permissions.{one}" for one in ("setMode", "getMode", "getCapabilities")
+)
+MODE = "manual"  # (a new session's, measured on 1.0.129)
+
+
+def of_mode(told: dict) -> None:
+    """Its permission mode, asked or set at any point (1.0.129, measured 22 Dec 2026)."""
+    global MODE
+    number, asked = told["id"], told["method"].rpartition(".")[2]
+    if asked == "getMode":
+        send({"id": number, "result": {"mode": MODE}})
+        return
+    if asked == "getCapabilities":
+        if plan.get("capabilities") == "unknown":
+            send({"id": number, "error": {"code": -32601, "message": "Unhandled method"}})
+            return
+        able = {"assistedApproval": True, "bypassPermissions": True, **plan.get("capabilities", {})}
+        send({"id": number, "result": able})
+        return
+    mode = told["params"]["mode"]
+    record["modes"].append(mode)
+    save()
+    took = plan.get("set_mode", {}).get(mode, mode)
+    if took == "hang":
+        return
+    if took == "error":
+        send({"id": number, "error": {"code": -32601, "message": "Unhandled method"}})
+        return
+    before, MODE = MODE, took
+    send({"id": number, "result": {"success": took == mode, "mode": took}})
+    event("session.permissions_changed", {"previousMode": before, "mode": took})
+
+
 def heard() -> dict:
-    while (told := framed()).get("method") in ("account.getQuota", "status.get", "models.list"):
+    while (told := framed()).get("method") in (
+        "account.getQuota",
+        "status.get",
+        "models.list",
+        *MODE_CALLS,
+    ):
+        if told["method"] in MODE_CALLS:
+            of_mode(told)
+            continue
         if told["method"] == "models.list":
             record["models_asked"] = True
             save()
@@ -184,8 +236,8 @@ def heard() -> dict:
                     {
                         "id": told["id"],
                         "result": {
-                            "version": plan.get("version", "1.0.91-fake"),
-                            "protocolVersion": plan.get("protocol", 3),
+                            "version": plan.get("version", "1.0.129-fake"),
+                            "protocolVersion": plan.get("protocol", 4),
                         },
                     }
                 )
@@ -273,7 +325,7 @@ send(
         "result": {
             "message": "pong",
             "timestamp": "2026-10-24T00:00:00Z",
-            "protocolVersion": 2 if handshake == "version" else plan.get("protocol", 3),
+            "protocolVersion": 2 if handshake == "version" else plan.get("protocol", 4),
         },
     }
 )
@@ -298,26 +350,6 @@ if told.get("method") == "auth.getStatus":
         }
     )
     expect("never")
-if told.get("method") == "sandbox.getHostSupport":
-    # What this machine can sandbox (1.0.103, 24 Oct 2026, by REA): the plan's "sandbox",
-    # else a sandbox that denies paths; "unknown": a Copilot that has no such method.
-    record["sandbox_asked"] = True
-    save()
-    support = plan.get(
-        "sandbox",
-        {"supported": True, "capabilities": [{"name": "denied_paths", "supported": True}]},
-    )
-    send(
-        {
-            "id": told["id"],
-            **(
-                {"error": {"code": -32601, "message": "Unhandled method"}}
-                if support == "unknown"
-                else {"result": support}
-            ),
-        }
-    )
-    told = heard()
 while told.get("method") not in ("session.create", "session.resume"):
     told = heard()
 create = told
@@ -466,12 +498,17 @@ if bridge:
     save()
 
 
+# What its own check says of a step where the step names no other ("assessed").
+LOOKED = {"status": "completed", "recommendation": "approve", "rationale": "It is what was asked."}
+
+
 def permitted(call: str, request: dict, action: dict) -> bool:
     """Ask KOLONİ for leave, as Copilot asks a client that said requestPermission: an event,
     answered by a request of the client's own."""
     if action.get("unasked"):
         return True
     approved = False
+    mode = action.get("says", MODE)
     for _ in range(2 if action.get("twice") else 1):
         request_id = f"r{next(numbers)}"
         event(
@@ -479,6 +516,10 @@ def permitted(call: str, request: dict, action: dict) -> bool:
             {
                 "requestId": request_id,
                 "permissionRequest": {"toolCallId": call, **request},
+                "assistedApprovalAssessment": action.get("assessed", LOOKED)
+                if mode == "assisted"
+                else {"status": "not-run", "reason": "inactive"},
+                "permissionMode": mode,
                 **({"resolvedByHook": True} if action.get("hooked") else {}),
             },
         )
@@ -551,29 +592,30 @@ def tool(
     **start,
 ) -> None:
     began = {"toolCallId": call, "toolName": name, "arguments": arguments, **start}
-    if action.get("start") not in ("after", "none"):
+    if action.get("start") not in ("after", "none", "hooked"):
         event("tool.execution_start", began)
-    if request is not None and "bypass" in action:  # (its reason, as the SDK types it)
-        request = {
-            **request,
-            "requestSandboxBypass": True,
-            "requestSandboxBypassReason": action["bypass"],
-        }
-    decision, ran, why = pre_tool(call, name, arguments)
+    # ("no_hook": it asked nobody of this one)
+    decision, ran, why = (
+        (None, arguments, "") if action.get("no_hook") else pre_tool(call, name, arguments)
+    )
+    if action.get("start") == "hooked":
+        event("tool.execution_start", began)
     refused = "The user rejected this tool call."
-    if decision == "ask":
+    if decision == "ask" or action.get("asks"):  # ("asks": whatever the hook said)
         approved = permitted(
             call,
             {
                 "kind": "hook",
                 "toolName": name,
-                "toolArgs": arguments if action.get("hook_shows") == "original" else ran,
-                "hookMessage": why or f"Allow {name}?",
+                "toolArgs": ran if action.get("hook_shows") == "modified" else arguments,
+                "hookMessage": why or "No reason provided",  # (measured on 1.0.129)
                 "workingDirectory": str(cwd),
             },
             action,
         )
-        if approved and action.get("then_native") and request is not None:
+        # ("then_native": its tool's own request follows; "more": what else that one says, and
+        # "native": what its check says of it)
+        if (approved or action.get("always")) and action.get("then_native") and request is not None:
             if request["kind"] == "shell":
                 request = {
                     **request,
@@ -581,7 +623,9 @@ def tool(
                         "native_command", ran.get("command") if isinstance(ran, dict) else None
                     ),
                 }
-            approved = permitted(call, request, {})
+            approved = permitted(
+                call, {**request, **action.get("more", {})}, action.get("native", {})
+            )
         refused = "Denied by user via preToolUse hook prompt: rejected"
     elif decision in ("deny", "errored"):
         approved = False
@@ -611,14 +655,12 @@ def tool(
         save()
     if work:
         work()
-    # ("sandboxed": it ran in its sandbox, as REA saw 1.0.103 say it)
     event(
         "tool.execution_complete",
         {
             "toolCallId": call,
             "success": True,
             "result": {"content": result},
-            **({"toolTelemetry": {"sandboxApplied": True}} if action.get("sandboxed") else {}),
             **({"shellExecution": {"exitCode": shell}} if shell is not None else {}),
         },
     )
@@ -677,7 +719,7 @@ for number, action in enumerate(flat(plan.get("script", []))):
                 (cwd / touched).parent.mkdir(parents=True, exist_ok=True)
                 (cwd / touched).write_bytes(content.encode("utf-8"))
 
-        # ("no_code": its trailer left out, as B-377's command that could not start Python.)
+        # ("no_code": its trailer left out, as B-377's command)
         output = action.get("output", "").replace("{cwd}", str(cwd)) + (
             ""
             if action.get("no_code") or action.get("trailer") is False
@@ -726,12 +768,15 @@ for number, action in enumerate(flat(plan.get("script", []))):
         )
         after = None if "delete" in action else {"path": str(target), "content": content}
 
-        def write(target=target, content=content, gone="delete" in action) -> None:
+        # ("on_disk": it ends its lines its own way, say)
+        text = action.get("on_disk", content)
+
+        def write(target=target, text=text, gone="delete" in action) -> None:
             if gone:
                 target.unlink()
                 return
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(content.encode("utf-8"))
+            target.write_bytes(text.encode("utf-8"))
 
         # (The keys 1.0.91 sends, measured 24 Oct 2026: no fileEdits.)
         request = {
@@ -749,7 +794,19 @@ for number, action in enumerate(flat(plan.get("script", []))):
             request["fileEdits"] = action["edits"]
         if "resolved" in action:
             request["resolvedPath"] = str(cwd / action["resolved"])
-        tool(call, "edit" if there else "create", {"path": str(target)}, request, action, write)
+        said = (
+            {"old_str": before["content"], "new_str": content}
+            if before and after
+            else {"file_text": content}
+        )
+        tool(
+            call,
+            "edit" if there else "create",
+            {"path": str(target), **(said if after else {})},
+            request,
+            action,
+            write,
+        )
     elif "patch" in action:
         files = patched(action["patch"])
         edits = [

@@ -153,11 +153,14 @@ def test_a_cli_says_which_rules_nobody_watches_in_each_way_it_runs_with_its_own_
     shown = client.get("/api/providers").json()
     said = {one["kind"]: one["not_watched"] for one in shown}
     assert said["openai_compat"] is None and said["claude_cli"] == {"native": []}
-    assert said["agy_cli"]["native"] == [] and len(said["agy_cli"]["reads"]) == 3
+    (inside,) = said["agy_cli"]["native"]  # (0.2.1: a browser of its own)
+    assert "not measured" in inside and len(said["agy_cli"]["reads"]) == 3
     assert any("web" in rule for rule in said["agy_cli"]["reads"])
     assert said["codex_cli"].keys() == {"native"}
-    # (0.172.0 asked before a read of .env: what runs unasked is what its own allow rules cover)
-    assert any("allow rules" in rule for rule in said["codex_cli"]["native"])
+    # (0.2.1: on its own review at Full auto, KOLONİ sees a step only after it ran; else 0.172.0
+    # asked before a read of .env: what runs unasked is what its own allow rules cover)
+    first, second = said["codex_cli"]["native"][:2]
+    assert "only after it ran" in first and "allow rules" in second
     assert not any("secret files" in rule for rule in said["codex_cli"]["native"])
 
 
@@ -838,17 +841,3 @@ def test_the_client_asked_for_the_list_is_built_from_the_provider_as_it_is_kept(
         "anthropic-version": "2023-06-01",
         "anthropic-workspace-id": WORKSPACE,
     }
-
-
-def test_show_experimental_clis_is_off_until_the_user_turns_it_on_from_the_apps_page(client):
-    # (0.1.8: agy and Codex run step by step are offered only then; the Models page reads it.)
-    assert client.get("/api/experimental-clis").json() == {"show": False}
-    asked = client.put("/api/experimental-clis", json={"show": True}, headers={"Origin": None})
-    assert asked.status_code == 403  # (an agent's command against the app's address: no)
-    on = {"Origin": "http://127.0.0.1:8790"}
-    assert client.put("/api/experimental-clis", json={"show": True}, headers=on).json() == {
-        "show": True
-    }
-    assert client.get("/api/experimental-clis").json() == {"show": True}
-    client.put("/api/experimental-clis", json={"show": False}, headers=on)
-    assert client.get("/api/experimental-clis").json() == {"show": False}

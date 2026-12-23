@@ -28,8 +28,10 @@ Before 0.1.7 they were the Product owner and the Assistant product owner. Your s
 that named the old roles were changed to name the new ones, and an agent that asks for an old name is
 told the new one ("Product owner is now the Hive keeper"). Past conversations keep the names they had.
 
-The **Roles** list on the **Roles** tab shows them all, by category. **Filter roles…** searches it, and
-the buttons **All** and **Off** narrow it. Each role has an on / off switch, and that switch is your
+The **Roles** tab shows them all across the page: the Orchestrator on top, then each category with its
+roles as cards - a role's name, what it does and its switch. **Filter roles…** searches them by name and
+by what they do and stays at the top as you scroll, and the buttons **All** and **Off** say how many there
+are and narrow them. Each role has an on / off switch, and that switch is your
 limit on what the Orchestrator opens: it opens any role that is on, as its judgement says, and a role
 that is off only where your message names it ("have the Translator do it" opens the Translator even
 while it is off; the Orchestrator is told so otherwise: "the Translator role is off: it is opened only
@@ -39,20 +41,24 @@ choose or type "Use the Translator", it opens - the question's own words do not,
 Orchestrator gave for you, one that went on unanswered, or one to an earlier message. Only words you
 typed count: a role's name in text you pasted into the message - a mail, a log - opens nothing. The Orchestrator is always on. Every other
 role is yours to switch off, the Planner, Coder, Tester, Reviewer, Debugger and Security reviewer too
-(the Planner since 0.2.1; **Plan first** is the Orchestrator's own step, and plans with it off). Beside
-the list, the Orchestrator's own card opens its panel.
+(the Planner since 0.2.1; **Plan first** is the Orchestrator's own step, and plans with it off). **Open**
+on the Orchestrator's strip opens its panel.
 
 To have roles work in an order - a spec first, then the build, then a review - say so in your message,
 or keep it in the project's AGENTS.md: the Orchestrator opens the roles in that order ([Which way to
 work](which-way.md#an-order-of-work-that-sticks)). Until 0.2.1 roles also sat in teams with a lead and
 stages, run by recipes; those are gone ([upgrade notes](../reference/upgrade-notes.md#021)).
 
-In a window narrower than 1280 px the list folds to a **Roles ▸ N** button over the Orchestrator's card,
-which opens it as a drawer; it stays at the top of the page however far you scroll.
+A category's name folds and unfolds its cards; its **⋯** renames it, gives it another colour, moves it up or
+down, folds all the others, or deletes it once it is empty (one you made: KOLONİ's own four stay). To put a
+role in another category, drag its card onto it, or open the role and pick its **Category**. **+ New
+category** is under the last one.
 
 ## A role's panel
 
-Click a role to open its panel. It has four tabs:
+Click a role's card to open its panel on the right, with the cards beside it; in a window of 860 px or
+narrower the panel takes their place until you close it. **×** or Esc closes it (Esc not while you edit the role: **Cancel**
+does). It has four tabs:
 
 - **Overview**: its category, what it may do, and its **Model** as four answers:
   **Which model**, **How hard it thinks**, **How much it reads** and **Who may move it** (and **Runs as**
@@ -62,7 +68,7 @@ Click a role to open its panel. It has four tabs:
   click switches a tool on or off and saves at once. A role needs at least one tool. Every tile is
   yours, the built-in roles' too (since 0.2.1), and **Reset to default** gives a built-in role its own
   tools back (with **Look up**, and **Learn** in **Full**, while it uses a knowledge). A Tester without **Run commands** checks by reading. A role can do what its tiles say, and no more: the Reviewer and Security
-  reviewer come with **Run commands** ticked, yours to untick, and Full auto's judge looks at their commands as at any agent's. Each looks
+  reviewer come with **Run commands** ticked, yours to untick, and Full auto's judge looks at their commands as at any agent's (for one on a CLI run Native, the CLI's [own check](../models/setup-cli.md#how-it-runs) does). Each looks
   at the work where it is, with no copy or branch of its own; give the role a tool that writes a
   file and it works as any agent that writes, on a branch of its own. The Orchestrator's
   tiles are its own too (since 0.2.1): as it comes it has every tile, so it does small jobs itself and decides
@@ -153,9 +159,8 @@ Click a role to open its panel. It has four tabs:
 
   **How much it reads** (the context window) says the window found for its model, and where from. Past the
   % set in **Settings › How agents work** ("Summarise a long context at (%)", under More) KOLONİ summarizes the older part, unless its CLI
-  keeps its own session: Claude Code compacts its own; Copilot's and Codex's start anew past that % of
-  their bound ([Going on from the last answer](../models/setup-cli.md#going-on-from-the-last-turn)). Where the window is unknown there is no fullness meter and
-  nothing is summarized early - but a CLI lead that starts each answer anew, which is summarized after its answer
+  goes on in its own session, which that CLI compacts itself ([Going on from the last answer](../models/setup-cli.md#going-on-from-the-last-turn)). Where the window is unknown there is no fullness meter and
+  nothing is summarized early - but a CLI Orchestrator that starts each answer anew, which is summarized after its answer
   against the catalogue's window for its model where there is one, which only a very long chat reaches
   ([Set up a CLI](../models/setup-cli.md#going-on-from-the-last-turn)). **Set by hand** takes a window of your own.
 
@@ -164,8 +169,7 @@ Click a role to open its panel. It has four tabs:
   say "no reason given".
 
   **Run inside the CLI**: only when the agent that opens it runs in Claude Code or GitHub Copilot CLI run
-  **Native** ([experimental](../models/setup-cli.md#experimental-clis)) - Copilot on its newer protocol
-  (1.0.114 on), where its provider is in the team guide. Cheaper, and counts neither as
+  **Native** - Copilot where its provider is in the team guide. Cheaper, and counts neither as
   one of the answer's sub-agents nor toward a role limit; it is not its own agent on the canvas, and stops with the agent that opened it.
   Not for the Orchestrator. The agent's window and the
   canvas show it as an **own sub-agent**, "Checker (inside GitHub Copilot CLI)", with what it did inside

@@ -230,11 +230,18 @@ test('a subscription’s model costs "plan", not a dash; Copilot’s AI credits 
   const read = usage([
     row({ provider_name: 'Claude Code', provider_id: 'cc', model_id: 'sonnet' }),
     row({
+      provider_name: 'Claude Code',
+      provider_id: 'cc',
+      model_id: 'haiku',
+      list_cost: 0.5,
+      list_cost_at_least: true,
+    }),
+    row({
       provider_name: 'Copilot',
       provider_id: 'gh',
       model_id: 'auto',
       nano_aiu: 41_000_000_000,
-      premium_requests: 2,
+      premium_requests: 2, // (of its agents that said no credits: the server counts no spend in both)
     }),
     row({ provider_name: 'Key', provider_id: 'k', model_id: 'opus' }),
     row({ provider_name: 'Gone', provider_id: null, model_id: 'x' }),
@@ -250,7 +257,10 @@ test('a subscription’s model costs "plan", not a dash; Copilot’s AI credits 
   )
   const models = within(await screen.findByRole('table', { name: 'Usage by provider and model' }))
   const cost = (name: RegExp) => within(models.getByRole('row', { name })).getAllByRole('cell').at(-1)!.textContent
-  expect(cost(/^Claude Code/)).toBe('plan')
+  expect(cost(/^Claude Code.*sonnet/)).toBe('plan')
+  // what Claude Code says it is worth at list prices, some of its agents not saying: beside "plan", in no money box
+  expect(cost(/^Claude Code.*haiku/)).toBe('plan · worth ≥ 0.50 USD at list prices')
+  expect(screen.getByText('no price set', { exact: false }).previousElementSibling).toHaveTextContent('–')
   expect(cost(/^Copilot/)).toBe('plan · 41 AI credits · 2 premium requests')
   expect(cost(/^Key/)).toBe('plan')
   // a provider deleted since, or one with no price: not known

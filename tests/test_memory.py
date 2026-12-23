@@ -33,7 +33,7 @@ from app.llm.model_native import CodexNativeClient
 from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
 from app.teams import handoff
-from app.teams.roles import BUILTIN_ROLES, RAN, WHO_SPLITS
+from app.teams.roles import BROWSER, BUILTIN_ROLES, DIAGRAM, RAN, WHO_SPLITS
 from app.toolbox.tools import MESSAGE_FOR, OPENED_TOGETHER, SAME_WORK, SERVING_TOOLS
 from app.toolbox.tools_at_work import (  # (turn tools: 0.1.11)
     AT_WORK_TOOLS,
@@ -44,9 +44,11 @@ from app.toolbox.tools_at_work import (  # (turn tools: 0.1.11)
 from app.workspace import Workspace, WorkspaceError
 from tests.fakes import PREFERENCE_ONLY, ScriptedModel
 from tests.keyed import TestClient
+from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_spawn import begin, call, step
+from tests.turn_helpers import without_limits
 
 BEFORE = Path(__file__).with_name("agents_sent_before_memory.json")
 NEW_TOOLS = ("remember", "recall")
@@ -108,14 +110,12 @@ def cli_app(settings_env, tmp_path):
         client = TestClient(app, base_url="http://127.0.0.1:8790")
         client.__enter__()
         opened.append(client)
-        body = (
-            {"name": kind, "kind": "claude_cli"}
-            if kind == "session"
-            else {"name": kind, "kind": "codex_cli", "mode": "native"}
-        )
+        body = {"name": kind, "kind": "claude_cli", "mode": "session"}
+        if kind != "session":
+            body = {"name": kind, "kind": "codex_cli", "mode": "native"}
         provider = client.post("/api/providers", json=body)
         assert provider.status_code == 201, provider.text
-        return client, provider.json(), lambda: json.loads(record.read_text(encoding="utf-8"))
+        return client, provider.json(), lambda: read_record(record)
 
     yield make
     for client in opened:
@@ -139,11 +139,10 @@ def plain(value, root: str):
     if isinstance(value, str):
         for real in (json.dumps(root)[1:-1], root):
             value = value.replace(real, "<root>")
-        # Later (84c): a check role's findings and their handing on; the Lead's rule
-        # to keep a wish (k-hafiza); how it splits a job (K-rol-cogul);
-        # a sub-agent's question (B-182); its report's headings (K-devir-1); how much a sub-agent
-        # gets (K-brief-kalitesi); "ran:" (K-kanit); one report a turn (K-r152); no question in
-        # words (B-204); what KOLONİ checks at a turn's end and the tests near a change (S2).
+        # Later (84c): a check role's findings and their handing on; the Lead's rule to keep a wish
+        # (k-hafiza); how it splits a job (K-rol-cogul); a sub-agent's question (B-182); its
+        # report's headings (K-devir-1); how much a sub-agent gets (K-brief-kalitesi); "ran:"
+        # (K-kanit); one report a turn (K-r152); no question in words (B-204); a turn's end (S2).
         for later in (
             "\n\n" + HAND_ON_PROMPT,
             " " + FINDINGS_PROMPT,
@@ -186,6 +185,8 @@ def without_memory(tools):
     open_room (slice 29b-2), add_skill (slice 45), the backlog's tools (slice 52),
     ask_folder (slice 75), ask_secret (slice 91), recall_output
     (K-gecmis-zengin), command_output / stop_command (0.1.8) and the turn tools (0.1.11)."""
+    from tests.test_answer_turns import ANSWERED_WAS, ASKED, MESSAGE_NOW, MESSAGE_WAS
+
     later = (
         *NEW_TOOLS,
         "web_search",
@@ -195,10 +196,7 @@ def without_memory(tools):
         "show",
         "open_room",
         "add_skill",
-        "read_backlog",
-        "add_task",
-        "change_task",
-        "assess_task",
+        *("read_backlog", "add_task", "change_task", "assess_task"),
         "ask_secret",
         "recall_output",
         *SERVING_TOOLS,
@@ -235,13 +233,11 @@ def without_memory(tools):
             # A message to one at work that waits for its sub-agents is a note for its next step
             # since F640 (the owner, 15 Dec 2026), not a turn of its that answers: the words.
             from app.toolbox.tools import CAN
-            from tests.test_answer_turns import ANSWERED_WAS, MESSAGE_NOW, MESSAGE_WAS
 
-            fn = tool["function"]
-            fn["description"] = fn["description"].replace(MESSAGE_NOW, MESSAGE_WAS)
-            fn["description"] = fn["description"].replace(
-                f"(Lead role): {CAN['note']}", f"(Lead role): {ANSWERED_WAS}"
-            )
+            fn, lead = tool["function"], "(Lead role): "
+            said = fn["description"].replace(MESSAGE_NOW, MESSAGE_WAS)
+            fn["description"] = said.replace(lead + CAN["note"], lead + ANSWERED_WAS)
+        tool["function"]["description"] = tool["function"]["description"].replace(*ASKED)
         if tool["function"]["name"] == "post_note":
             # A note for every team (K-not-oda), a job's notebook (0.1.10), candidates (0.1.12).
             fn, said = tool["function"], tool["function"]["description"]
@@ -250,8 +246,8 @@ def without_memory(tools):
             fn["description"] = said.replace("ask s", "ask somebody s").split(" In a job's turn")[0]
         if tool["function"]["name"] == "spawn_agent":
             # An agent the Orchestrator opens goes on by default (0.2.0): one sentence for another.
-            fn = tool["function"]
-            fn["description"] = fn["description"].replace(SPAWN_GOES_ON, WAITS_FOR_IT)
+            fn, by = tool["function"], (SPAWN_GOES_ON, WAITS_FOR_IT)
+            fn["description"] = fn["description"].replace(*by).replace("- Orchestrator", "- Lead")
             # The reason for a pick came later too (slice 25c): one more input, no other word.
             tool["function"]["parameters"]["properties"].pop("why", None)
             # So did how hard the job is, and five built-in roles (slice 28a): one more
@@ -312,8 +308,11 @@ def sent_now(make_client, cli_app, wait_run, project_dir) -> dict:
         snap = wait_run(client, cid, run_id, timeout=30)
         assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
         seen = record()
-        out[kind] = plain(seen["stdin"], root)
+        out[kind] = plain(without_limits(client, seen["stdin"]), root)
         out[f"{kind}_tools"] = without_memory(seen["tools"])
+    # A native CLI's browser and drawer of diagrams, and their line (0.2.1).
+    out["native"] = re.sub(r";\n- the browser_\* tools[^\n]*", ".", out["native"])
+    out["native_tools"] = [t for t in out["native_tools"] if t not in (*BROWSER, *DIAGRAM)]
     return out
 
 

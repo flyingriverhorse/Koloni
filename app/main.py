@@ -101,10 +101,10 @@ from app.db.session import (
 from app.events import EventBus
 from app.extensions import mcp_client
 from app.llm import models_dev, raw
+from app.llm.kept_sessions import sweep_codex_threads, sweep_session_folders
 from app.llm.local_server import LocalServer
 from app.llm.model_agy import sweep_homes
 from app.llm.model_client import ModelClient
-from app.llm.model_native import sweep_codex_threads, sweep_copilot_homes
 from app.llm.providers import READERS, Providers, search_apis, search_clients, seed_providers
 from app.memory import earlier
 from app.shell import secret_set
@@ -380,6 +380,7 @@ def create_app(
         # The turns that are over and not in the index of what was said: indexed beside
         # everything else, so that neither the start nor a request waits for them.
         indexing = asyncio.create_task(earlier.index_what_is_there(factory), name="earlier")
+        app.state.runner.settle_cut_off()
         # A catalogue a week old is downloaded again, beside everything else, unless the
         # user said not to.
         with factory() as session:
@@ -425,11 +426,11 @@ def create_app(
         copies.register(settings.runtime_root, *session.scalars(select(Project.root_path)))
     recover_copies(factory, settings.runtime_root)
     sweep_homes(settings.runtime_root / "agy-home")  # (as `providers` names it for agy)
-    # (Copilot's session homes and Codex's threads no agent goes on in)
+    # (the kept sessions' own folders and Codex's threads no agent goes on in)
     with factory() as session:
         kept = list(session.scalars(select(Agent.cli_session).where(Agent.cli_session.isnot(None))))
         codex = list(session.scalars(select(Provider.id).where(Provider.kind == "codex_cli")))
-    sweep_copilot_homes(settings.runtime_root, kept)
+    sweep_session_folders(settings.runtime_root, kept)
     with contextlib.suppress(OSError):  # (a folder it cannot read never stops KOLONİ starting)
         sweep_codex_threads(settings.runtime_root, kept, codex)
     with factory() as session:
@@ -756,12 +757,17 @@ def serve(app: FastAPI, **options) -> None:
     """Run `app` with uvicorn (`options` are its `Config`'s), until the server exits.
     The server is one whose exit signal also ends the page's open streams (`closing_server`).
     After its shutdown the server raises that signal again, and a Ctrl+C (SIGINT) comes out as
-    `KeyboardInterrupt`: it ends here quietly, as uvicorn's own `run` ends it."""
+    `KeyboardInterrupt`: it ends here quietly, as uvicorn's own `run` ends it. A server that
+    ended because it could take no more connections exits with 1, once its shutdown ran."""
     import uvicorn
 
+    if sys.platform == "win32":  # (one broken connection ended the listening: `app.listening`)
+        options["loop"] = "app.listening:serving_loop"
     server = closing_server(uvicorn.Config(app, **options))
     with contextlib.suppress(KeyboardInterrupt):
         server.run()
+        if server.deaf:
+            sys.exit(1)
 
 
 def closing_server(config):
@@ -769,18 +775,38 @@ def closing_server(config):
     service) also sets the app's `closing`, where the page's /events stream ends
     (`app.api.events`): uvicorn waits for the open connections before the lifespan's shutdown,
     and that stream never ended by itself - every close took its whole graceful time, 5 s, and
-    said "Cancel N running task(s)"."""
+    said "Cancel N running task(s)". It ends the same way, `deaf`, once a socket it listens on
+    is closed under it (Windows' loop closes one whose accept fails): it says so, rather than
+    live on where nobody can reach it."""
     import uvicorn
 
     class ClosingServer(uvicorn.Server):
+        deaf = False
+
+        async def on_tick(self, counter: int) -> bool:
+            if sys.platform == "win32" and any(
+                sock.fileno() == -1 for server in self.servers for sock in server.sockets
+            ):
+                logging.getLogger(__name__).error(
+                    "KOLONİ can take no more connections (its listening socket broke): it closes. "
+                    "Start it again."
+                )
+                self.deaf = True
+                self._end_streams()
+                return True
+            return await super().on_tick(counter)
+
         def handle_exit(self, sig, frame) -> None:
+            self._end_streams()
+            super().handle_exit(sig, frame)
+
+        def _end_streams(self) -> None:
             closing = getattr(getattr(self.config.app, "state", None), "closing", None)
             if closing is not None:
                 try:  # (a signal's handler: the loop wakes for it)
                     asyncio.get_running_loop().call_soon_threadsafe(closing.set)
                 except RuntimeError:
                     closing.set()
-            super().handle_exit(sig, frame)
 
     return ClosingServer(config)
 

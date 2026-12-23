@@ -242,7 +242,9 @@ def test_work_waiting_on_a_branchs_card_is_said_by_its_button_merge():
 
     def said(*merges):
         answers = iter([Found(), Found(merges)])  # (the turn's file changes: none; its merges)
-        found = SimpleNamespace(scalars=lambda _query: next(answers), get=lambda *_: None)
+        found = SimpleNamespace(
+            scalars=lambda _query: next(answers), get=lambda *_: None, execute=lambda _query: []
+        )
         return landed(found, "run")
 
     branch = {"name": "koloni/coder-3f2a91"}

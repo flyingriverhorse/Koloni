@@ -577,7 +577,9 @@ def test_agents_at_work_at_once_and_a_sub_agent_under_its_opener_each_have_their
     with TestClient(app, base_url="http://127.0.0.1:8790") as client:
         made = {}
         for name in clients:
-            added = client.post("/api/providers", json={"name": name, "kind": "claude_cli"})
+            added = client.post(
+                "/api/providers", json={"name": name, "kind": "claude_cli", "mode": "session"}
+            )
             assert added.status_code == 201, added.text
             made[name] = added.json()
         for role in ("Coder", "Tester"):

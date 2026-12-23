@@ -55,7 +55,7 @@ from app.shapes.schemas import (
     ProjectPatch,
     SharedPathIn,
 )
-from app.shapes.serialize import allowed_web_out
+from app.shapes.serialize import allowed_web_out, conversation_out
 from app.teams import handoff
 from app.toolbox import diagram, git_issues
 from app.workspace import (
@@ -796,5 +796,19 @@ async def patch_project(
     _change_folders(session, request, project, body)
     _change_commands(project, body)
     _change_memory(session, project, body)
+    chats = _listed_now(session, project) if body.read_in else []
     session.commit()
+    for chat in chats:
+        request.app.state.bus.emit(chat.id, None, "conversation.updated", conversation_out(chat))
     return project
+
+
+def _listed_now(session: Session, project: Project) -> list[Conversation]:
+    """The project's chats where a message only named a folder the user now lists to read in
+    ("Keep for this project"): it is theirs as listed there too, no longer `named_in`."""
+    kept = set(project.read_in)
+    chats = session.scalars(select(Conversation).where(Conversation.project_id == project.id))
+    changed = [chat for chat in chats if kept & set(chat.named_in)]
+    for chat in changed:
+        chat.named_in = [folder for folder in chat.named_in if folder not in kept]
+    return changed

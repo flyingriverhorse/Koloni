@@ -11,7 +11,6 @@ import contextlib
 import json
 import logging
 import time
-from collections import Counter
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -20,17 +19,21 @@ from sqlalchemy import literal_column, or_, select, update
 
 from app.agent import candidates_plans, chat_candidates, lead_questions
 from app.agent.chain import chain_of
-from app.agent.ctx import TERMINAL, Ctx
+from app.agent.ctx import TERMINAL, Ctx, _through_stops
 from app.agent.living_mixin import USERS_STOP, _opened_by
 from app.agent.message_modes import HOW_PROPERTY
 from app.agent.questions_mixin import USER_TOLD
 from app.agent.spawn_mixin import INTERNAL, SPAWN_ENDED, SPAWN_ENDED_SEE
+from app.agent.summary import _ById
 from app.agent.words import (
     AGENT_TERMINAL,
+    CALL_LET_GO,
     COMMAND_ENDED,
     COMMAND_LATER,
     COMMAND_QUIET,
     COMMAND_STOPPED,
+    CUT_TOLD,
+    END_UNREAD,
     NOT_HEARD,
     STEERED,
     STILL_AT_WORK,
@@ -41,7 +44,6 @@ from app.agent.words import (
     STOP_NOT_SPAWNED,
     STOP_NOT_YOURS,
     STOPPED_BY,
-    TOLD_UNREAD,
     USER_STOPPED,
     WHY_ENDING,
     WHY_NOT,
@@ -66,6 +68,7 @@ from app.shapes.serialize import message_out, run_out
 from app.shell import command_wait
 from app.shell.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_AT_MOST
 from app.shell.commands import OutputMask
+from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError, parse_arguments
 from app.toolbox.tools_at_work import (
@@ -142,11 +145,11 @@ class AtWorkMixin:
         self._listening: set[str] = set()
         self._seen_by: dict[str, list[str]] = {}
         # The user's words steered into its CLI's turn and taken there, or that may have been
-        # (`_word_went`), by chat - what a session it goes on in has (`_steered_marks`).
+        # (`_word_went`), by chat - what a session it goes on in has (`_session_marks`).
         self._steered_ids: dict[str, set[str]] = {}
         # The user's words to the Orchestrator about an agent that hears nothing (`to_lead`):
         # (its note's id, the agent's name, the words), by turn; and a word's spoken ask.
-        self._told_lead: dict[str, list[tuple[str, str, str]]] = {}
+        self._told_lead: dict[str, list[tuple[str, str]]] = {}
         self._word_spoken: dict[str, dict | None] = {}
         # By turn, the messages left (`message_modes`) no turn of their receiver's took up yet.
         self._left: dict[str, set[str]] = {}
@@ -520,15 +523,104 @@ class AtWorkMixin:
                 if why is not None:  # (its own Stop, then the turn's: kept as the turn's keeps it)
                     await self._through_any_stop(child.run_id, self._stopped_in_copy(child))
                 raise
-            line = {child.agent_id}  # (and what hangs on its helpers' calls: their cards)
-            while more := {a for a, one in self._ctxs.items() if one.parent_id in line} - line:
-                line |= more
-            for one in line:
-                self._interrupt_open_calls(child.run_id, child.cid, one)
+            self._line_ends(child)
             return ("cancelled" if why in (LEADS_STOP, USERS_STOP) else "failed"), why
         finally:
             self._own_work.pop(child.agent_id, None)
             self._stop_through(child.agent_id)
+
+    def _line_ends(self: "AgentRunner", child: Ctx) -> None:
+        """What hung on an agent that was stopped, its work over: its open calls and its helpers'
+        with their cards, closed - and the helpers it waited for, whose work went with it, ended
+        on record."""
+        line = {child.agent_id}
+        while more := {a for a, one in self._ctxs.items() if one.parent_id in line} - line:
+            line |= more
+        for one in line:
+            self._interrupt_open_calls(child.run_id, child.cid, one)
+        self._close_line(child.run_id, child.cid, child.agent_id)
+
+    async def _cut_with_call(self: "AgentRunner", ctx: Ctx, agent_id: str) -> None:
+        """An agent that hung on a call of `ctx`'s that was cut - its CLI let go of it
+        (`_run_from_cli`), or `ctx` itself was stopped - and whose work went with it, wherever it
+        stood (in line for a place, its copy being made, at work): ended on record as one stopped
+        is, what it left kept (`_take_in`). Left open there it held the turn for good
+        (`_still_at_work`), with nobody seeing it through. Not on the turn's Stop nor as KOLONİ
+        closes: the turn's end says how those ended."""
+        # (Its work may be on its way to its card already, its wait cut by a second cancel: one
+        # commit of a branch at a time - and a Stop that came meanwhile is seen after it.)
+        for saving in tuple(self._saving.get(ctx.run_id, ())):
+            await _through_stops(saving)
+        child = self._ctxs.get(agent_id)
+        if child is None or self._turn_ends(ctx):
+            return
+        with self._factory() as session:
+            if session.get_one(Agent, agent_id).status in AGENT_TERMINAL:
+                return
+        # (its own Stop - its opener is told of that one -, or its opener's: that is why)
+        stopped = self._stop_of(agent_id) or self._stop_of(ctx.agent_id)
+        self._line_ends(child)
+
+        def ended() -> None:  # (told as it ends: the turn waits for it till then, `_held_for_work`)
+            why = stopped or CALL_LET_GO
+            self._set_agent(ctx.cid, agent_id, status="cancelled", error=why, ended_at=now())
+            if stopped is None:
+                said = CUT_TOLD.format(name=child.name)
+                note = self._send(ctx, ctx, said, delivered=False, koloni=True)
+                self._told_end(ctx, note, child.name)
+
+        await self._through_any_stop(ctx.run_id, self._take_in(child, "cancelled", ended))
+
+    def _stop_of(self: "AgentRunner", agent_id: str) -> str | None:
+        """The Stop that ended an agent - its own, or one of an agent it works for; None: none."""
+        return self._stopped_one.get(agent_id) or self._halt_why.get(agent_id)
+
+    def _turn_ends(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether what cuts a call of `ctx`'s is the turn's Stop, or KOLONİ closing."""
+        task = self._tasks.get(ctx.run_id)
+        return self._closing or (task is not None and task.cancelling() > 0)
+
+    def _told_end(self: "AgentRunner", ctx: Ctx, note: str, name: str) -> None:
+        """A note says how an agent ended whose call `ctx`'s CLI let go of: the Orchestrator reads
+        it before its answer ends, as a word of the user's (`_told_lead_word`: with no place to
+        wait for) - its CLI may have answered by now that the agent is at work.
+        shortcut: a sub-agent reads it only where it takes one more step; hold its end for it
+        (`_answers_out`) if one is seen to report a helper as still at work."""
+        if ctx.depth or ctx.answering or ctx.discussion:
+            return
+        unread = END_UNREAD.format(name=name)
+        if ctx.run_id in self._door_shut:
+            self._koloni_line(ctx.cid, ctx.run_id, unread)
+        else:
+            self._told_lead_word(ctx, note, unread)
+
+    @contextlib.asynccontextmanager
+    async def _kept_if_cut(self: "AgentRunner", ctx: Ctx, agent_id: str):
+        """A wait of `ctx`'s, in a call, for what comes of an agent - put in the list this gives.
+        Cut once that is there (the agent is over; `ctx` stood in line for its own place again:
+        `_settle`), it is no longer the call's result: it is left for `ctx` as a note."""
+        came: list[tuple[str, str]] = []
+        try:
+            yield came
+        except asyncio.CancelledError:
+            if came:
+                work = asyncio.get_running_loop().create_future()
+                work.set_result(came[0])
+                await self._left_unheard(ctx, agent_id, work)
+            raise
+
+    async def _left_unheard(
+        self: "AgentRunner", ctx: Ctx, agent_id: str, work: "asyncio.Future[tuple[str, str]]"
+    ) -> None:
+        """What came of an agent (`work`, over), its opener's call let go of before that was its
+        result: left as a note, as that of one it did not wait for (`_comes_later`). Not where its
+        opener ends too."""
+        child = self._ctxs.get(agent_id)
+        if child is None or self._turn_ends(ctx) or self._stop_of(ctx.agent_id):
+            return
+        with contextlib.suppress(Exception):  # (the call is closed whatever becomes of it)
+            name, _said, note = await self._comes_later(ctx, agent_id, child.name, work)
+            self._told_end(ctx, note, name)
 
     async def _see_through_place(
         self: "AgentRunner", ctx: Ctx, child: Ctx
@@ -671,18 +763,16 @@ class AtWorkMixin:
         if lead is not None and lead.agent_id in self._doors:
             asyncio.ensure_future(self._steer_word(lead, message_id, words))
 
-    def _told_lead_word(
-        self: "AgentRunner", lead: Ctx, note_id: str, name: str, words: str
-    ) -> None:
+    def _told_lead_word(self: "AgentRunner", lead: Ctx, note_id: str, unread: str) -> None:
         """`tell_at_work`'s word to the Orchestrator about an agent that hears nothing, left as
         KOLONİ's note: it wakes the Orchestrator's waits as a word of the user's does and holds
         the turn open till the note is read (`_word_in`) - never a turn of its own (it is no
-        message of the user's); one the turn ends before reading is said in the chat
-        (`_shut_door`)."""
-        self._told_lead.setdefault(lead.run_id, []).append((note_id, name, words))
+        message of the user's); one the turn ends before reading is said in the chat, in the
+        words `unread` (`_shut_door`)."""
+        self._told_lead.setdefault(lead.run_id, []).append((note_id, unread))
         self._word.setdefault(lead.run_id, asyncio.Event()).set()
 
-    def _told_lead_unread(self: "AgentRunner", run_id: str) -> list[tuple[str, str, str]]:
+    def _told_lead_unread(self: "AgentRunner", run_id: str) -> list[tuple[str, str]]:
         """Those of `_told_lead` whose note the Orchestrator was not handed yet."""
         told = self._told_lead.get(run_id)
         if not told:
@@ -704,6 +794,8 @@ class AtWorkMixin:
         (`turn/steer`) and Copilot 1.0.114 (`session.send`, mode "immediate") take it into that
         turn. What came of it, once its CLI shows it: `_word_went`; its door shut, it stays
         unheard."""
+        while lead.agent_id in self._changing:  # (an agent's note going in: right after it)
+            await asyncio.sleep(0.05)
         sent = await self._steer_sent(lead, USER_TOLD.format(words=quoted(words)), kept=True)
         if isinstance(sent, Delivery):
             sent.then(lambda outcome: self._word_went(lead, message_id, words, outcome))
@@ -714,33 +806,39 @@ class AtWorkMixin:
         """A word of the user's steered into its Orchestrator's CLI turn - taken: heard;
         unknown: heard all the same, as it may have been read (never sent again), the user told
         so in the chat; not sent: unheard still - a step or run more reads it (`_door_closes`,
-        `_requeue`). Either heard one is marked for a session it goes on in (`_steered_marks`)."""
+        `_requeue`). Either heard one is marked for a session it goes on in (`_session_marks`)."""
         if outcome == NOT_SENT:
             return
         self._steered_ids.setdefault(lead.cid, set()).add(message_id)
         self._drop_heard(lead.run_id, [message_id])
         if outcome == UNKNOWN:
-            name = lead.name or lead.role
+            name = title_of(lead.name or lead.role)
             told = WORD_MAYBE_UNREAD.format(name=name, words=quoted(words))
             self._koloni_line(lead.cid, lead.run_id, told)
 
-    def _steered_marks(self: "AgentRunner", ctx: Ctx, messages: list[dict]) -> None:
-        """The words of the user's its CLI read steered into a turn of its (`_heard`), marked
-        in what its run is sent (`steered`): a session it goes on in has them already, and is not
-        sent them again (`since_its_last_word`); a new one is.
-        shortcut: known by their text (`_history`'s rows carry no id), and while KOLONİ runs: a
-        word steered before a restart is sent again once; a steered row trimmed from the history,
-        or of another topic, can mark a later message of the same words, and one whose text
-        `_history` changed (files said under it) is sent again. Key them by the message's id in
-        `_history` if that is seen."""
-        if ctx.depth or not (ids := self._steered_ids.get(ctx.cid)):
+    def _session_marks(self: "AgentRunner", ctx: Ctx, messages: list[dict]) -> None:
+        """What its run is sent, marked for a session it goes on in (`since_its_last_word`); a new
+        one is sent it all. `steered`: the user's words and the notes its CLI read steered into a
+        turn of its (`_word_went`, `_steer_notes`) - not sent again. `unread`: what stands before
+        its last answer though it never read it - the user's words sent now, and KOLONİ's own to
+        it (`_heard_later`: handed with this run, so no more with its next KOLONİ result) - sent.
+        shortcut: known while KOLONİ runs: a word steered before a restart is sent again once."""
+        steered, unread = self._steered_ids.get(ctx.cid, ()), self._unheard.get(ctx.run_id, ())
+        unread = () if ctx.depth or ctx.answering or ctx.discussion else unread
+        for one in messages:
+            if isinstance(one, _ById):
+                if one.message_id in steered:
+                    one["steered"] = True
+                elif one.message_id in unread:
+                    one["unread"] = True
+        if ctx.answering or ctx.discussion:  # (beside its work, whose words they are)
             return
-        with self._factory() as session:
-            said = Counter(session.scalars(select(Message.content).where(Message.id.in_(ids))))
-        for one in messages:  # (oldest first: a later message of the same words is a new one)
-            if one.get("role") == "user" and said[one.get("content")] > 0:
-                said[one.get("content")] -= 1
-                one["steered"] = True
+        for words in self._heard_later.pop(ctx.agent_id, []):
+            told: dict = next((one for one in reversed(messages) if one["content"] == words), {})
+            if not told:
+                told |= {"role": "user", "content": words}
+                messages.append(told)
+            told["unread"] = True
 
     def _word_in(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether a word of the user's waits in this Orchestrator's turn, unread: one sent
@@ -838,10 +936,8 @@ class AtWorkMixin:
                 for kept in (self._stopped_one, self._seen_by, self._did):
                     kept.pop(agent_id, None)
             if cid:
-                for _note, name, words in unread:
-                    self._koloni_line(
-                        cid, run_id, TOLD_UNREAD.format(name=name, words=quoted(words))
-                    )
+                for _note, said in unread:
+                    self._koloni_line(cid, run_id, said)
                 if unheard:
                     self._requeue(run_id, cid, unheard)
         except Exception:
@@ -1066,8 +1162,8 @@ class AtWorkMixin:
             try:
                 await asyncio.wait((work, told), return_when=asyncio.FIRST_COMPLETED)
             except asyncio.CancelledError:
-                if not await lead_questions.stop_held(work, held):
-                    work.cancel()
+                # (waited for: what it held is given back before its call is closed)
+                await lead_questions.stop_held(work, True)
                 raise
             finally:
                 self._opening.pop(call_id, None)
@@ -1131,7 +1227,9 @@ class AtWorkMixin:
                 if not work.done():  # (before its wait ends: it takes no place)
                     self._listening.add(ctx.agent_id)
         except asyncio.CancelledError:
-            if not work.done() and not await lead_questions.stop_held(work, held):
+            if work.done():  # (cut as it stood in line for its own place again)
+                await self._left_unheard(ctx, child_id, work)
+            elif not await lead_questions.stop_held(work, held):
                 later = (ctx.agent_id, child_id, ctx.cid, work)
                 self._later_work.setdefault(ctx.run_id, []).append(later)
             raise
@@ -1198,13 +1296,11 @@ class AtWorkMixin:
                 delivered=False,
                 koloni=True,
             )
-        return (
-            name,
-            said,
-            self._send(
-                replace(ctx, agent_id=child_id), opener, said, delivered=False, record=record
-            ),
-        )
+        sender = replace(ctx, agent_id=child_id)
+        note = self._send(sender, opener, said, delivered=False, record=record)
+        if child_id not in self._living.get(ctx.run_id, ()):  # (else once it is over: `_wake`)
+            self._notes_now(opener)
+        return name, said, note
 
     def _nudge(self: "AgentRunner", ctx: Ctx, words: str) -> None:
         """`words` follow the agent's last message in what it sees from its next step on."""
@@ -1243,7 +1339,9 @@ class AtWorkMixin:
         shortcut: what waits on it (`then`) is added once the door returns - one settled before
         that is told at once, after its door's own record; hand `then` to the door if a waiter
         must ever be told before the run's next line is read."""
-        name = ctx.name or ctx.role
+        name = title_of(ctx.name or ctx.role)
+        while ctx.agent_id in self._changing and self._on_way.get(ctx.agent_id):  # (notes: wait)
+            await asyncio.sleep(0.05)
         if ctx.agent_id in self._changing:  # (one at a time while it is written: each is settled)
             return f"can't be sent now: another message to {name} is on its way"
         self._changing.add(ctx.agent_id)

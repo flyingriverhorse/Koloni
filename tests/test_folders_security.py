@@ -28,8 +28,12 @@ from tests.judged_helpers import LineJudge, judge_on
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
-from tests.test_claude_native import claude_app  # noqa: F401 - a fixture
+from tests.test_claude_native import (
+    claude_app,  # noqa: F401 - a fixture
+    reasons,
+)
 from tests.test_claude_native import start as claude_start
+from tests.test_codex_app_server_scenarios import ACCEPT, DECLINE, RUN, answers
 from tests.test_copilot_agent import copilot_native  # noqa: F401 - a fixture
 from tests.test_copilot_agent import start as copilot_start
 from tests.test_folders import ORIGIN, lists, start
@@ -438,38 +442,6 @@ def test_a_command_that_names_a_folder_to_read_in_is_judged_with_that_fact_at_fu
     read_only_told(judge, named(shelf), shelf)
 
 
-@pytest.mark.judge
-def test_a_claude_code_command_that_names_a_folder_to_read_in_is_judged_at_full_auto(
-    claude_app,
-    wait_run,
-    project_dir,
-    tmp_path,  # noqa: F811
-):
-    shelf = tmp_path / "shelf"
-    shelf.mkdir()
-    bash = {
-        "tool": "Bash",
-        "input": {"command": f'type "{shelf}' + chr(92) + 'notes.md"'},
-        "result": "n",
-    }
-    client, provider, _ = claude_app([bash, {"say": "ok"}])
-    judge = judge_on(client, LineJudge(default="risky"), kind="codex_cli")
-    pid = project(client, project_dir, read_in=[str(shelf)])
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    client.patch(
-        f"/api/conversations/{cid}",
-        headers=ORIGIN,
-        json={
-            "permission_mode": "full_auto",
-            "provider_id": provider["id"],
-        },
-    )
-    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "read the notes"})
-    (asked,) = wait_run(client, cid, run.json()["run"]["id"])["commands"]
-    assert (asked["status"], asked["origin"]) == ("refused", "cli")
-    read_only_told(judge, bash["input"]["command"], shelf)
-
-
 def test_with_the_judge_off_a_read_and_a_write_outside_run_and_open_no_folder(
     make_client, wait_run, project_dir, tmp_path
 ):
@@ -684,9 +656,9 @@ def test_a_far_path_a_native_cli_names_is_refused_by_its_name_and_never_looked_u
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert looked == [], looked
     # What the model is told: refused by the path's name, at Full auto too, nobody asked.
-    told = claude_app.record()["asked"]
-    assert [one.get("behavior") for one in told] == ["deny"] * 3, told
-    assert all("is never opened: it is a network path" in one["message"] for one in told), told
+    told = reasons(claude_app)
+    assert len(told) == 3, told
+    assert all("is never opened: it is a network path" in one for one in told), told
 
 
 def test_copilots_read_and_write_of_a_far_path_are_refused_and_never_looked_up(
@@ -696,7 +668,6 @@ def test_copilots_read_and_write_of_a_far_path_are_refused_and_never_looked_up(
     monkeypatch,
 ):
     looked = far_looks(monkeypatch, "koloni-far-dev")
-    # (its protocol 3: its own read and write requests, as its stand-in sends them)
     client, provider = copilot_native(
         [
             {"read": FAR_HERE, "result": "x"},
@@ -709,7 +680,7 @@ def test_copilots_read_and_write_of_a_far_path_are_refused_and_never_looked_up(
     snap = wait_run(client, cid, run_id)
     assert looked == [], looked
     answered = [(a["kind"], a["result"]["kind"]) for a in copilot_native.record()["answers"]]
-    assert answered == [("read", "reject"), ("write", "reject"), ("write", "reject")], answered
+    assert answered == [("hook", "reject")] * 3, answered
     assert snap["file_changes"] == []
 
 
@@ -734,26 +705,27 @@ def test_a_far_path_in_a_working_copy_is_none_it_shares_and_never_looked_up(tmp_
     ],
 )
 @pytest.mark.judge
-def test_a_command_a_native_cli_says_runs_in_a_far_folder_is_judged_and_nothing_looks_there(
+@pytest.mark.parametrize("mode", ["full_access", "full_auto"])
+def test_where_a_native_codex_says_a_command_runs_in_a_far_folder_nothing_looks_there(
     native_app,  # noqa: F811
     wait_run,
     project_dir,  # noqa: F811
     monkeypatch,
     command,
+    mode,
 ):
     looked = far_looks(monkeypatch, "koloni-far-dev")
     # (Codex's own word of where it runs)
     client, provider, _ = native_app([{"run": command, "cwd": FAR_HERE}, {"say": "ok"}])
     judge = judge_on(client, LineJudge(default="risky"))
-    cid, run_id = codex_start(client, project_dir, provider)
+    cid, run_id = codex_start(client, project_dir, provider, mode)
     snap = wait_run(client, cid, run_id)
-    (row,) = snap["commands"]
-    # (out of the folder it works in: judged at Full auto, the judge told so)
-    assert row["status"] == "refused" and judge.asked == [command], judge.asked
-    assert any("outside the project" in one for one in judge.facts[command]), judge.facts
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     client.get(f"/api/conversations/{cid}")  # (its row, as the page shows it)
-    assert looked == [], looked
-    assert not (project_dir / "b.py").exists()
+    assert looked == [] and judge.asked == [], (looked, judge.asked)
+    # (asked at Full access alone: a patch out there is refused by its path's name)
+    asked = [(RUN, DECLINE if "Patch" in command else ACCEPT)]
+    assert answers(native_app) == (asked if mode == "full_access" else [])
 
 
 def again(client, cid, native_app, wait_run, steps):
@@ -764,14 +736,14 @@ def again(client, cid, native_app, wait_run, steps):
 
 
 @pytest.mark.judge
-def test_a_far_folder_judged_fine_is_never_looked_up_nor_kept_as_the_test_folder(
+def test_a_far_folder_codex_ran_in_is_never_looked_up_nor_kept_as_the_test_folder(
     native_app,  # noqa: F811
     wait_run,
     project_dir,  # noqa: F811
     monkeypatch,
 ):
-    """Codex's test line in a far folder ran on the judge's fine: what it did there was the judge's
-    to let by. KOLONİ does not look the folder up afterwards - whether that line changed the
+    """Codex's test line ran in a far folder, at Full access.
+    KOLONİ does not look the folder up afterwards - whether that line changed the
     project, a test line to keep - nor keeps it as the project's test folder, which a later turn
     with a change would look into (its coverage settings) unasked."""
     looked = far_looks(monkeypatch, "koloni-far-dev")
@@ -782,11 +754,9 @@ def test_a_far_folder_judged_fine_is_never_looked_up_nor_kept_as_the_test_folder
             {"say": "done"},
         ]
     )
-    judge = judge_on(client, LineJudge())
-    cid, run_id = codex_start(client, project_dir, provider)
+    cid, run_id = codex_start(client, project_dir, provider, "full_access")
     snap = wait_run(client, cid, run_id)
     assert [one["status"] for one in snap["commands"]] == ["exited"]
-    assert judge.asked == ["python -m pytest -q"]
     again(
         client, cid, native_app, wait_run, [{"write": "c.py", "content": "y = 2\n"}, {"say": "ok"}]
     )
@@ -938,3 +908,5 @@ def test_on_macos_a_place_never_opened_is_closed_in_any_case(tmp_path, monkeypat
     assert never(home / "LIBRARY/Application Support/google/CHROME/Default/Cookies")
     assert _kept_out(home / "Library/APPLICATION SUPPORT")  # it holds a browser's profile
     assert never(home / "Library/Application Support/Code") is None
+    # Nor does it tell an accent's two forms apart.
+    assert workspace._cased(Path("/a/Caf\u00c9")) == workspace._cased(Path("/A/cafe\u0301"))

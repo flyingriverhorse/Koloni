@@ -10,20 +10,26 @@ import pytest
 
 from app.config import load_settings
 from app.db.models import Agent, Message, Question, ToolCall, now
+from app.llm.kept_sessions import (
+    RESUMED,
+    forget_session,
+)
 from app.llm.model_agy import AgyClient
 from app.llm.model_native import (
-    RESUMED,
     ClaudeNativeClient,
     CodexNativeClient,
     CopilotNativeClient,
-    forget_session,
     since_its_last_word,
 )
 from app.main import create_app
 from app.shell.commands import names_secret
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
-from tests.test_claude_native import FAKE, WRITE, hello, start
+from tests.test_agy_agent import read_record
+from tests.test_claude_native import FAKE, WRITE, hello, hooked, start
+
+# (a provider's id, as its sign-in folder is named: `kept_sessions.FOLDER`)
+P1, P2 = "1" * 32, "2" * 32
 
 OWN = {"Origin": "http://127.0.0.1:8790"}  # (what is gone for good is asked from the app)
 SYSTEM = {"role": "system", "content": "You are the Lead."}
@@ -38,7 +44,7 @@ SECOND = [
 @pytest.fixture
 def fake(tmp_path):
     record, plan = tmp_path / "record.json", tmp_path / "plan.json"
-    home = tmp_path / "runtime" / "cli-homes" / "p1"  # (as `limits.cli_home` lays it out)
+    home = tmp_path / "runtime" / "cli-homes" / P1  # (as `limits.cli_home` lays it out)
 
     def make(
         script=({"say": "Done."},),
@@ -75,7 +81,7 @@ def fake(tmp_path):
         if (tmp_path / "record.json.starts").exists()
         else []
     )
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    make.record = lambda: read_record(record)
     make.stdin = lambda: make.record()["stdin"]
     return make
 
@@ -201,7 +207,7 @@ def test_another_level_folder_leave_or_account_starts_anew(fake, tmp_path, chang
             launcher=FAKE,
             timeout=30,
             env=dict(cli._env),
-            home=tmp_path / "runtime" / "cli-homes" / "p2",
+            home=tmp_path / "runtime" / "cli-homes" / P2,
         )
     result = run(
         cli,
@@ -216,8 +222,13 @@ def test_another_level_folder_leave_or_account_starts_anew(fake, tmp_path, chang
     assert result.session["under"] != kept["under"]
 
 
-def test_with_the_users_own_claude_folder_nothing_is_kept_or_resumed(fake, tmp_path):
+def test_on_a_model_server_nothing_is_kept_or_resumed(fake, tmp_path, monkeypatch):
+    async def answering(_self):
+        return None
+
+    monkeypatch.setattr(ClaudeNativeClient, "_answering", answering)  # (no server is there)
     cli = fake(home_given=False)
+    cli.server, cli._homes = "http://127.0.0.1:9/v1", tmp_path / "server-homes"
     result = run(cli, tmp_path, FIRST)
     assert result.session is None
     kept = {
@@ -245,15 +256,15 @@ def test_only_what_came_after_its_last_answer_is_new():
 
 def test_a_session_forgotten_leaves_no_transcript_and_nothing_outside_kolonis_folders(tmp_path):
     runtime = tmp_path / "runtime"
-    home = runtime / "cli-homes" / "p1"
+    home = runtime / "cli-homes" / P1
     gone, other = transcript(home), transcript(home, "sess-0002")
     (home / "file-history" / "sess-0001").mkdir(parents=True)
     forget_session({"id": "sess-0001", "home": str(home)}, runtime)
     assert not gone.exists() and not (home / "file-history" / "sess-0001").exists()
     own = tmp_path / "own" / ".claude"
     # The user's own folder, one planted to climb back into it, another place's `cli-homes`.
-    kept = [transcript(own), transcript(tmp_path / "x" / "cli-homes" / "p1")]
-    for planted in (own, own / "cli-homes" / "..", tmp_path / "x" / "cli-homes" / "p1"):
+    kept = [transcript(own), transcript(tmp_path / "x" / "cli-homes" / P1)]
+    for planted in (own, own / "cli-homes" / "..", tmp_path / "x" / "cli-homes" / P1):
         forget_session({"id": "sess-0001", "home": str(planted)}, runtime)
     forget_session({"id": "*", "home": str(home)}, runtime)
     assert all(one.exists() for one in kept) and other.exists()
@@ -322,7 +333,7 @@ def leads(chat):
 
 
 def test_the_next_turns_lead_goes_on_in_the_session(chat, fake, project_dir):
-    # Resumed, its own write is asked about and done as in a new session.
+    # Resumed, its own write is its own check's to decide, as in a new session.
     fake(
         script=[
             {
@@ -337,16 +348,27 @@ def test_the_next_turns_lead_goes_on_in_the_session(chat, fake, project_dir):
     assert argv[argv.index("--resume") + 1] == "sess-0001"
     assert "now the tests" in fake.stdin() and "fix the greeting" not in fake.stdin()
     assert hello(project_dir) == "print('hello')\n"
-    assert [
-        hook["hookSpecificOutput"]["permissionDecision"] for hook in fake.record()["hooks"]
-    ] == ["ask"]
-    assert fake.record()["asked"][0]["behavior"] == "allow"
+    assert argv[argv.index("--permission-mode") + 1] == "auto"
+    assert (hooked(fake), fake.record()["asked"]) == ([None], [])
     # Taken over by the later lead: one session goes on in one run at a time.
     assert [lead.cli_session is not None for lead in leads(chat)] == [False, True]
-    # A turn with a write of its own goes on too.
-    fake(script=[{"say": "Tested."}])
+    # A turn with a write of its own goes on too - and how full it says a kept session is, and what
+    # that turn is worth by it, stay on its record as a new one's do.
+    said = {
+        "total_cost_usd": 0.0018,
+        "modelUsage": {"claude-fake-1": {"costUSD": 0.0018, "costBasis": "list"}},
+    }
+    fake(
+        script=[{"say": "Tested."}],
+        context={"totalTokens": 21235, "maxTokens": 400000},
+        more_result=said,
+        linger=True,
+    )
     chat("and the tests")
     assert "--resume" in fake.starts()[-1]
+    lead = leads(chat)[-1]
+    assert (lead.cli_context_used, lead.cli_context_window) == (21235, 400000)
+    assert lead.list_cost == 0.0018 and lead.cli_session is not None
     # (one level since 0.2.1: a turn at another level, which started anew, is gone with Auto-edit)
     assert (
         chat.client.patch(
@@ -425,9 +447,10 @@ def test_what_its_session_never_saw_of_its_turn_starts_the_next_anew(chat, fake,
 # --- Codex, Copilot, agy (measured 5 Nov 2026: cli-surdurme-olcum.md) ----------------------
 
 
-def test_codex_copilot_and_agy_go_on_in_no_session(tmp_path):
-    # (Codex's app-server keeps its threads `ephemeral`; agy's is never measured. Copilot goes on
-    # only where given a folder of KOLONİ's for its sessions: test_copilot_resume.)
-    for cli in (CodexNativeClient(), CopilotNativeClient(), AgyClient()):
+def test_codex_on_a_model_server_copilot_and_agy_go_on_in_no_session(tmp_path):
+    # (Codex's home there is made anew; agy's is never measured. Copilot goes on only where given
+    # a folder of KOLONİ's for its sessions: test_copilot_resume.)
+    server = CodexNativeClient(server="http://127.0.0.1:9/v1")
+    for cli in (server, CopilotNativeClient(), AgyClient()):
         assert not cli.resumes
     assert CopilotNativeClient(sessions=tmp_path).resumes

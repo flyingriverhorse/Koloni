@@ -23,9 +23,14 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227 to 0240 ([the table](#021-migrations)), and going back to 0.2.0 does not
+upgrades the database with migrations 0227 to 0243 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files, nor your recipes,
 teams and team leads.
+
+**Write down which of your projects run their commands in Docker.** After the upgrade
+nothing in KOLONİ says which they were. In 0.2.0 such a project shows a `docker` tag beside the folder button,
+and its Project page › **Commands** › **Run commands on** has **Docker container** chosen.
+[What changes for them](#no-docker).
 
 **Recipes, teams and team leads are gone, and the upgrade deletes them.** Your saved recipes and teams, every
 team's lead role - the ready teams' and the lead of each team you made, with anything you changed on it (its
@@ -50,8 +55,9 @@ changes a chat's or a project's teams is refused by name: reload it.
 every chat is at Full auto after the upgrade - Settings' level for a new chat too, and a chat
 KOLONİ opens itself or one asked for from outside its page. An ordinary command runs without a card; Full auto's
 judge looks at the rest ([Permission levels](../use/permissions.md)) - no command waits on a card (below), nor a
-web request, an MCP tool, a site's page or a skill an agent adds (below). What still asks on a card at Full auto: a CLI run
-**Native**'s own tools and Plan first's plan (a sub-agent's opening and a paid model no longer: below). A sub-agent's question
+web request, an MCP tool, a site's page or a skill an agent adds (below), nor a step of a CLI run **Native** with its own
+tools (its own check decides: below). What still asks on a card at Full auto:
+Plan first's plan (a sub-agent's opening and a paid model no longer: below). A sub-agent's question
 goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **Its question
 waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
 outlives its answer, or an answer KOLONİ wakes while you are not at the page, no longer stops at its first command: a
@@ -62,6 +68,68 @@ outside through; a command's line is read as text
 - no wall against a command written to hide, nor a sandbox: if you kept a chat at Auto-edit for its command cards,
 look at the [security model](../security/model.md#the-short-version) before you work in it again.
 
+**Claude Code run Native is checked by its own check now.** An agent on a Claude Code provider run **Native** no longer
+asks KOLONİ before its own tools: KOLONİ's judge does not look at them and no card asks you. In a Full auto chat Claude
+Code runs in its auto mode - a check by a model of Claude's, no wall -, in a Full access chat with no check. What asked
+on a card before (a secret file, a path outside the project, a file that steers agents, its own settings) is its own
+check's to decide, and so is its own `git push`, which KOLONİ refused before. KOLONİ still records its tools and refuses
+what reaches its own data, what the role may not do, and, by its file tools from a working copy, a read or a write of
+the project itself, another agent's copy or a [secret place](../use/workspace.md#working-copies) (a command is its own check's). If you want KOLONİ's judge to look, set **How it runs** to
+**One session per agent**. Where auto mode is not on offer (an older Claude Code, your plan, a model server
+of your own), a native run stops and says so ([its own check](../use/permissions.md#claude-codes-own-check)).
+
+**agy works as a session too, and run Native is checked by its own check now.** An agy provider you add starts at **One
+session per agent**, with KOLONİ's tools and KOLONİ's judge; one on the Models page keeps the way it runs, **Reads with its
+own tools** among them. Run **Native** it no longer asks KOLONİ on a card: in a Full auto chat agy runs in its own auto
+mode - a check by a model, no wall, its file tools outside its sandbox -, in a Full access chat with no check, and tools of
+its own that KOLONİ refused before (its sub-agents, browser and workflows) are its check's to decide. An agy without that mode (1.5.18)
+stops at Full auto and says so: update it, run it as a session, or use Full access ([its own
+check](../use/permissions.md#agys-own-check)). agy stays experimental, and Google's terms still forbid it.
+
+**Codex run Native is checked by its own sandbox and review now.** An agent on a Codex provider run **Native** no longer
+goes to KOLONİ's judge, and no card asks you. In a Full auto chat its commands and patches run in Codex's own sandbox,
+and what asks to leave it is decided by Codex's own review (`auto_review`, a check by a model of OpenAI's); **KOLONİ sees
+its steps only after they ran**, so KOLONİ's own limits - its data folder, its code, web tools you switched off - are
+told to Codex, no longer enforced there. On Windows Codex's older sandbox does not close the network: a command reaches the
+internet with no review (measured with Codex 0.179.0); in Windows' own, which a sign-in for KOLONİ alone uses, it does not. In a Full access chat Codex runs with no sandbox and no review, and asks KOLONİ
+before its commands and patches, which refuses only its own limits: KOLONİ sees more of it there than at Full auto. Its
+`git push`, refused by KOLONİ before, is its own. If you want KOLONİ's judge to look, set **How it runs** to **One
+session per agent**. Where Codex does not offer its review (an older Codex, your account, a model server of
+your own), a native run stops and says so ([its own check](../use/permissions.md#codexs-own-check)). With **Sign-in: Its
+own for KOLONİ** it stops on an older Windows too: update Windows 11, or run the command the message gives, once, as
+administrator ([Codex's sandbox](../models/setup-cli.md#codex)).
+
+**GitHub Copilot CLI run Native is checked by its own check now, and a new Copilot provider starts at Native.** One
+you already have keeps the way it runs, and on a model server of your own a new one starts as a session. An agent on a
+Copilot provider run **Native** no longer goes to KOLONİ's judge, and no card asks you. In a Full auto chat Copilot's
+own check - its `assisted` mode, a check by a model, no wall - looks at each step; in a Full access chat it works with
+no check. What asked on a card before (a secret file, a path outside the project, a file
+that steers agents) is its own check's to decide, and so is its own `git push`, which KOLONİ refused before. KOLONİ
+still sees each step before it runs, records it, and refuses what reaches its own data, what the role may not do, and
+by its file tools from a working copy, a read or a write of
+the project itself, another agent's copy or a [secret place](../use/workspace.md#working-copies) (a command is its own check's); if a step ever runs
+past KOLONİ's hook, the run is stopped after it. KOLONİ gives it no sandbox any more, at either
+level, as Copilot itself has none unless asked: a write outside the project was refused in it even when you asked for
+it, and a program kept outside the project may not run there. So its commands can read any file your account can and reach the internet, unless that check
+refuses; and a session kept from before starts anew, once, told the whole chat. Settings' **Hide secret files from
+commands**, which covered that sandbox alone, is gone with it (migration 0242). If you want KOLONİ's judge to look,
+set **How it runs** to **One session per agent**. A Copilot older than 1.0.114, or one without that mode, is stopped before it acts and says so:
+update it, or run it as a session ([its own check](../use/permissions.md#copilots-own-check)).
+
+**A CLI's session goes on for the whole topic, on your own sign-in too.** GitHub Copilot, Claude Code and Codex go on in
+their session from one answer of a topic to the next, run **Native** or as **One session per agent** (which started anew
+each answer before), and none is started anew once it is large: the CLI compacts it itself. **On your own sign-in**, the
+default, Claude Code and Codex started each answer anew and left nothing behind. Now KOLONİ's sessions lie in your own
+`~/.claude` or `~/.codex`, `claude --resume` or `codex resume` can list them, and KOLONİ never removes them there. If you
+do not want that, set **Sign-in** to **Its own for KOLONİ** ([more](../models/setup-cli.md#sessions-in-your-own-folder)).
+A long Copilot chat can cost more credits; **New topic** starts fresh ([Going on from the last
+answer](../models/setup-cli.md#going-on-from-the-last-turn)). **Compact now** is gone for an Orchestrator on a CLI: a
+line in its place says who compacts it.
+
+**A CLI provider's Setup box takes the place of Log in to … for this provider.** On the Models page it says whether the
+CLI is installed and signed in, and gives the command for what is missing ([The Setup
+box](../models/setup-cli.md#the-setup-box)).
+
 **No file tool of KOLONİ's waits on a card either**. A secret file read or written with a file
 tool, a file that steers agents, a read or a change outside the project (a folder listed to read in only too) and a
 file of a CLI's settings for the whole computer go to Full auto's judge, told what KOLONİ found - its fine runs it,
@@ -70,7 +138,7 @@ row says so. The 20-reads-an-answer limit is gone, the system's and installed pr
 your home folder are judged (your key folders, browser profiles, the CLIs' sign-ins - Claude Code's
 `~/.claude.json` too - and your OS's key stores stay never opened), a write into any `.koloni/` never runs, a file
 you attach with a secret's name is sent to the model (masked), and agents can no longer ask for a folder: add one
-yourself with the folder button. A CLI run **Native** still asks on its own cards. See [A file step outside the
+yourself with the folder button. What a CLI run **Native** does with its own tools is its own check's (above). See [A file step outside the
 ordinary](../use/permissions.md#a-file-step-outside-the-ordinary).
 
 **Breaking: no web request, MCP tool, site's page or skill waits on a card either**. There is no card
@@ -94,8 +162,7 @@ skill](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill).
 When you're asked › More › **When the judge finds a command risky** (**Refuse and go on** / **Ask me**): a "risky" is
 always refused now. What the card used to ask about - a path outside the project, a file named like a secret, a line
 KOLONİ cannot read, a sub-agent reaching outside its copy, a branch another agent works on, a steering file, git's
-config or a patch written by a command, a program stopped by name, a send off the machine, a CLI asking to leave its
-sandbox - is now a fact KOLONİ tells Full auto's judge. Its **fine** runs the command; its **risky** refuses it - its
+config or a patch written by a command, a program stopped by name, a send off the machine - is now a fact KOLONİ tells Full auto's judge. Its **fine** runs the command; its **risky** refuses it - its
 row says why, and you ask for it again in your own words; where it **cannot look**
 (no judge model, no answer, no room, past the token limit) the command runs on its agent's own reading and its row
 and the chat say so; with the judge off, one that harms or that KOLONİ found a fact about says "not judged: Full auto's
@@ -131,8 +198,8 @@ reload. What this costs is said once, plainly, in [The judge is not a wall](../u
   delete, spending) for you and says so in its answer; its card closes as not answered. With **Its question waits
   for you** (before: "A sub-agent to open waits for you") it waits as long as it takes. Your choice and minutes are
   kept. **Minutes set to 0 now mean its question goes on at once**: set more, or choose **Its question waits for
-  you**, if you want to answer it. Its minutes open nothing else: KOLONİ's own cards (a CLI's own tools', a secret
-  KOLONİ asks you for) wait for you at either choice
+  you**, if you want to answer it. Its minutes open nothing else: KOLONİ's own cards (a secret
+  KOLONİ asks you for, finished work) wait for you at either choice
   ([When you are not at the screen](../automation/answering-for-you.md#when-you-are-not-at-the-screen)).
 - **No model answers anything "for you" any more**, and the **Change →** button of such an answer under **Decided
   for you** is gone: an earlier version's row keeps **OK**, and **Change and redo →** once its agent has finished.
@@ -159,11 +226,7 @@ reload. What this costs is said once, plainly, in [The judge is not a wall](../u
   (`cp -r`, `rm -rf`) is refused at Full access, and the judge's at Full auto. If agents of yours change KOLONİ's
   own checkout or call its API, that ends here ([What never runs](../use/permissions.md#what-never-runs)).
 
-**Before you upgrade, write down which of your projects run their commands in Docker.** After the upgrade
-nothing in KOLONİ says which they were. In 0.2.0 such a project shows a `docker` tag beside the folder button,
-and its Project page › **Commands** › **Run commands on** has **Docker container** chosen.
-
-- **Commands no longer run in Docker.** A project set to run its agents' commands in a Docker container runs
+- <a id="no-docker"></a>**Commands no longer run in Docker.** A project set to run its agents' commands in a Docker container runs
   them on this machine after the upgrade, as you: with your files, your network and your environment (less the
   secret variables KOLONİ holds back). Nothing asks you about it at the start. For such a project this also
   lifts what the container held back:
@@ -172,8 +235,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
     - your MCP servers' tools are offered to its agents, a skill's scripts run, and a command may keep running
       (a dev server);
     - at Full auto a push goes on your word, as in any other project ([one key](../use/permissions.md#two-keys-for-a-push));
-    - its secret files are no longer emptied for commands: **Hide secret files from commands** covers
-      Copilot's sandbox alone;
+    - its secret files are no longer emptied for commands (**Hide secret files from commands** is gone);
     - a container a command of the older KOLONİ left running is not stopped at the first start; `docker ps`
       lists it as `koloni-…`.
 
@@ -268,7 +330,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   push of the branch, or a pull request, goes on the Orchestrator's own reading of your words**, said plainly
   on its row and in Decided for you (a force push, main, a tag, a delete or another remote is refused); a
   newest message longer than the question reads whole is a no (ask in a short message). A push KOLONİ cannot
-  read and a CLI's own push (Claude Code's Bash: use the git tool's push) are refused, saying why; a
+  read is refused, saying why (a CLI run Native pushes with its own `git push` as its own check lets it); a
   sub-agent's push from its own branch worktree, and one in an answer KOLONİ started, are asked the same
   question. `take_in`'s pull request and the git tool's go on the same question, of what is really sent, and keep
   their title and body on record as sent. **"Push it when the tests pass" is a plain yes now**: the Orchestrator runs
@@ -351,7 +413,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   paid per token - KOLONİ's move of an agent there (its first model had no room) or the Orchestrator's pick of one.
   What you lose: you are no longer asked before an agent runs on a provider paid per token; its row is marked
   **paid per token**, its window's **Details** say which ("… is paid per token, … is not"), and the Orchestrator is
-  told the same as it starts. Within one answer, what holds it is yours to set: Settings › Limits and money › **Sub-agents per request** (6 at first) and **Sub-agent levels**, **Stop the work on a message over this many tokens** (none at first), a role's **At most this many tokens**, and a provider's day or month limit (no agent opens on a provider past it). **Stop the work on a message over this many tokens** is the one that stops a whole answer in its middle (a role's limit stops that agent alone). The monthly [budget](../money/usage.md) is checked before a new message and before a woken answer, not in the middle of one, and counts only models with a price. With no budget and no token limit set, a chain of answers is held only by each answer's own **Sub-agents per request**, a provider's limit where set, and each agent's time limits (**Stuck after this many minutes with no progress**, **A background agent runs at most (hours)**). Set a budget and a token limit if you relied on the card. Settings › When you're asked › **Opening a sub-agent**
+  told the same as it starts. Within one answer, what holds it is yours to set: Settings › Limits and money › **Sub-agents per request** (6 at first) and **Sub-agent levels**, **Stop the work on a message over this many tokens** (none at first), a role's **At most this many tokens**, and a provider's day or month limit (no agent opens on a provider past it). **Stop the work on a message over this many tokens** is the one that stops a whole answer in its middle - a CLI run **Native** by its own tokens only before an answer begins - (a role's limit stops that agent alone). The monthly [budget](../money/usage.md) is checked before a new message and before a woken answer, not in the middle of one, and counts only models with a price. With no budget and no token limit set, a chain of answers is held only by each answer's own **Sub-agents per request**, a provider's limit where set, and each agent's time limits (**Stuck after this many minutes with no progress**, **A background agent runs at most (hours)**). Set a budget and a token limit if you relied on the card. Settings › When you're asked › **Opening a sub-agent**
   (`app_settings.spawn_approval`) is dropped by migration 0238; a page left open from before that saves it is
   refused (422), as is the old **Open agent** / **Reject** (410): reload it. A sub-agent Claude Code or Copilot opens
   by itself is never asked about either. An old chat's agent that waited on the card when KOLONİ stopped reads
@@ -366,6 +428,23 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   leave work running without one. An agent that works on after its answer is still stopped at **Stuck after**
   minutes. Old chats show their old cards and "stopped going round in circles" lines as they were
   ([What stops an agent](../agents/step-limits.md#when-an-agent-goes-round-in-circles)).
+
+**Show experimental features is gone.** The Models page always offers everything: Claude Code's and Codex's
+**Native** as usual choices in **How it runs** (Copilot's too), and agy under **Experimental**
+([Experimental CLIs](../models/setup-cli.md#experimental-clis)). **Let agy search too** shows where you have
+an agy provider.
+
+**GitHub Copilot CLI's tokens count in your token limits now.** Run **Native**, today's Copilot says them only with its
+model calls, and KOLONİ did not read them there: they were "–" and held by no limit. Now they count toward Settings ›
+Limits and money › **Stop the work on a message over this many tokens** and a role's **At most this many tokens**, so
+work on Copilot can stop where it did not before - before its next answer begins, not in the middle of one: raise a limit you set too low for it
+([What each CLI says](../money/usage.md#what-each-cli-says)).
+
+**A new Claude Code or Codex provider starts at Native.** One you add, and one KOLONİ adds at its first start,
+runs **Native**; one already on the Models page keeps the way it runs. On a model server of your own a new one
+starts at **One session per agent**. To change a provider, set **How it runs** and **Save**. At Full auto a
+Native Codex is only told KOLONİ's own limits, and KOLONİ sees its steps after they ran
+([Set up a CLI](../models/setup-cli.md#how-it-runs)).
 
 #### Migrations { #021-migrations }
 
@@ -385,6 +464,9 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | 0238 | Settings' **Opening a sub-agent** (`app_settings.spawn_approval`) is dropped: nothing asks before a sub-agent opens. Every other setting keeps its value. Going back adds it again as **Ask when it matters** (`auto`): what it held is not kept. |
 | 0239 | An agent gets `paid`: KOLONİ's fact where it runs on a provider paid per token that its role's first model is not on ("Fast is paid per token, Local is not"), kept apart from the opener's own reason. An older agent's row has none. Going back drops it: what it held is not kept. |
 | 0240 | The old **Always run** rules (`allowed_commands`) and the lines marked **Don't ask about this line again here** (`judge_allowed`) are dropped with what they held: a command one covered is read like any other. Going back makes both tables again, empty. |
+| 0241 | A chat gets `named_in`: which of its folders to read in a message of yours only named, so that its agents are not told they are read only. Nothing on record says that of an older chat's folders: each stays as one you listed (take it off with × and name it again, or switch it to **read & write**). Going back drops it; the folders stay. |
+| 0242 | Settings' **Hide secret files from commands** (`app_settings.hide_secrets`) is dropped: only the sandbox KOLONİ gave Copilot run Native read it, and it gives none any more. Every other setting keeps its value. Going back adds it again, on: what it held is not kept. |
+| 0243 | An agent gets `cli_context_used`, `cli_context_window` and `list_cost`: how full its CLI said its context was as it ended, of what window, and what Claude Code said the run is worth at list prices. An older agent's are empty. Going back drops them. |
 
 ### 0.2.0
 
@@ -464,7 +546,7 @@ at most (hours)** under Settings › Limits and money
 project's `.koloni/worktrees/`. What it changes is committed there and waits on a card, **Merge
 koloni/coder-3f2a91 into main?**, until you or the Orchestrator take it in. An agent you stop, or one at
 work as KOLONİ closes, leaves its work committed there, on that card (after a crash, its worktree is a kept
-card of yours instead: **Take in** or **Discard**). Such a card is merged whole: to take
+card of yours instead, **Take in** or **Discard**, until 0.2.1). Such a card is merged whole: to take
 one file of it, ask the Orchestrator. Two agents that change one file no longer wait for each other: they
 meet at the merge, and a branch that does not merge cleanly goes back to its agent. Where git can hold no
 branch - a repository with no commit yet, a subfolder of a repository, a detached HEAD, a path too long for
@@ -603,7 +685,8 @@ night parked it and went on): choose the level before you go.
 
 **To-do starts nothing.** Tell the Orchestrator in a chat which tasks to work on ("work through the login
 story"): it opens agents as for any message and marks the task it works on **doing** - a label, which
-starts nothing. A task an older version left queued or doing simply sits on the list. **Close story** only
+starts nothing. A task an older version left queued or doing simply sits on the list. No new chat's answer is given a story's
+[notebook](../automation/todo.md#the-storys-notebook): it is there for you to read. **Close story** only
 closes the story; work an earlier version left on a story's branch stays in git: merge it with plain git, or
 ask the Orchestrator ([Working through To-do](../automation/todo.md#working-through-to-do)).
 
@@ -733,10 +816,17 @@ A saved choice stays in the database, read by nothing. A script that sends `git_
 chat's PATCH, is refused (422, naming it); so is a KOLONİ page left open from before the upgrade where it sends that
 row: reload it. Ctrl+K no longer lists the section; an old link to it opens Settings at its top.
 
+**Work a crash cut off is the Orchestrator's to take in too.** Where KOLONİ closed or died while an agent
+worked, the work is put on the agent's branch at the next start and waits on its card like a stopped agent's:
+**Merge** or **Discard** it, or tell the Orchestrator to go on. A kept card a crash of 0.2.0 left becomes such a card
+at the first start too - not one you took some files of already, one that holds only files git ignores, nor one whose agent you gave a
+secret on a card.
+An agent cut off with nothing written leaves no `koloni/` branch any more; one left before the upgrade stays:
+delete it with git.
+
 **A kept card is Take in and Discard.** A card's side choice (**Take …'s file** / **Keep the project's file**),
 taking in some of its files, **Let an agent resolve the conflicts** and the commit step after a Take in are
-gone. A card kept from before the upgrade - and one 0.2.0 keeps, where a branch's worktree could not be read,
-on an error, when KOLONİ closed while the work was under way, or after a crash - offers **Take in** and
+gone. A card kept from before the upgrade - and one kept now, where a branch's worktree could not be read, or on an error - offers **Take in** and
 **Discard**: Take in writes every file your project did not change since the card was made, and lists the
 rest under **Copy by hand**, with the card's folder: copy what you want of them from there before you
 **Discard** it. A file such a card had put together line by line before the upgrade is copied by hand too.
@@ -1190,6 +1280,7 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   in **How it runs** only with **Show experimental features** on (Settings › The app › Agents; the switch
   that was **Show experimental CLIs**, kept as you had it). A provider you already run Native keeps working
   as before, its card tagged **Experimental**. Nothing in the database changes.
+  (0.2.1 took the switch away: see [0.2.1](#021).)
 - **Pages and A test for the change are off unless ticked.** In Settings › This project › When the
   work is done › **More** › **Check by kind of work**, a project that never changed **Pages** has it off from now
   on, and **A test for the change** is a new box, off. A turn that wrote a page says "Not checked:

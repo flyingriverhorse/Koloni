@@ -148,7 +148,11 @@ def test_at_full_auto_the_work_waits_with_its_facts_and_take_in_puts_it_in(
     make_client, wait_run, project_dir
 ):
     client, _cid, snap = run(
-        make_client, project_dir, wait_run, [SPAWN, take(said="ok, take it"), text("done")]
+        make_client,
+        project_dir,
+        wait_run,
+        [SPAWN, take(said="ok, take it"), text("done")],
+        content="Add two. If it is fine: ok, take it.",
     )
     model = model_of(client)
     assert TAKE_IN_SCHEMA["function"]["name"] in offered(model)
@@ -293,7 +297,7 @@ def test_a_parts_instruction_file_goes_in_with_the_words_take_in_quoted(
     # (a part's agent works on a branch of the whole project, its own AGENTS.md in its folder)
     coder = [step(write("core/AGENTS.md", "always do X\n", "w")), text("done")]
     lead = [PART_SPAWN, take(said=ASKED, id="t"), text("in")]
-    client, _cid, snap = part_run(make_client, project_dir, wait_run, lead, coder)
+    client, _cid, snap = part_run(make_client, project_dir, wait_run, lead, coder, ASKED)
     model = model_of(client)
     steered = take_in_texts.STEERS_FACT.format(files="core/AGENTS.md")
     assert plain(result_of(model, "t")) == f"{taken()} {steered}", result_of(model, "t")
@@ -553,12 +557,39 @@ def test_two_agents_are_each_taken_in_on_their_own(make_client, wait_run, projec
     assert sorted(merges(snap)) == ["applied", "kept"]
 
 
+ALL_FOUR = "When they are done  put all four\nin my project, please."
+
+
+@pytest.mark.parametrize(
+    ("said", "kept"),
+    [
+        ("tamam, al", None),  # (the tool text's own example, seen live: 4 of 4 take-ins)
+        ("all fou", None),  # (letters of a word are none of theirs)
+        (ALL_FOUR, " ".join(ALL_FOUR.split())),
+        ("Put all four in my project", "Put all four in my project"),  # (a part of their sentence)
+    ],
+)
+def test_said_is_kept_only_where_the_user_wrote_it(make_client, wait_run, project_dir, said, kept):
+    lead = [SPAWN, take(said=said), text("in")]
+    client, _cid, snap = run(make_client, project_dir, wait_run, lead, content=ALL_FOUR)
+    (merge,) = snap["merges"]
+    assert merge["status"] == "applied" and merge["taken"]["said"] == kept
+    told = plain(result_of(model_of(client), "t"))
+    assert told == (taken() if kept else f"{taken()} {take_in_texts.NOT_THEIRS}"), told
+    given = TAKE_IN_SCHEMA["function"]["parameters"]["properties"]["said"]["description"]
+    assert '"' not in given  # (no example a model may hand back as the user's words)
+
+
 def test_said_with_a_secret_shape_is_masked_on_the_card_and_in_the_log(
     make_client, wait_run, project_dir
 ):
     key = "sk-ant-api03-" + "A1b2C3d4" * 6
     client, _cid, snap = run(
-        make_client, project_dir, wait_run, [SPAWN, take(said=f"take it {key}"), text("in")]
+        make_client,
+        project_dir,
+        wait_run,
+        [SPAWN, take(said=f"take it {key}"), text("in")],
+        content=f"take it {key}",
     )
     (merge,) = snap["merges"]
     assert key not in merge["taken"]["said"] and merge["taken"]["said"].startswith("take it")
@@ -566,7 +597,7 @@ def test_said_with_a_secret_shape_is_masked_on_the_card_and_in_the_log(
     rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
     (row,) = [one for one in rows if one["kind"] == "take_in"]
     assert key not in (row["quote"] or "") and "Took Coder's work into the project" in row["what"]
-    assert "quoting words it gave as yours" in row["what"]
+    assert row["what"].endswith("- quoting your words"), row
 
 
 @pytest.mark.parametrize(
@@ -576,13 +607,14 @@ def test_said_with_a_secret_shape_is_masked_on_the_card_and_in_the_log(
 def test_the_models_words_never_make_a_take_in_the_plans(make_client, wait_run, project_dir, said):
     # (k-canli-2a review: "on the plan you approved" is KOLONİ's reading of the run, never of the
     # take_in's `said` - model text; outside a plan's work it is quoted as any words it gave)
+    # (written by the user here: words they never wrote are not kept at all)
     client, _cid, snap = run(
-        make_client, project_dir, wait_run, [SPAWN, take(said=said), text("in")]
+        make_client, project_dir, wait_run, [SPAWN, take(said=said), text("in")], content=said
     )
     pid = snap["conversation"]["project_id"]
     rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
     (row,) = [one for one in rows if one["kind"] == "take_in"]
-    assert row["what"].endswith("- quoting words it gave as yours") and row["quote"], row
+    assert row["what"].endswith("- quoting your words") and row["quote"], row
 
 
 def test_told_to_go_on_its_work_waits_again_and_nothing_goes_in_behind_the_model(
@@ -679,6 +711,7 @@ def test_at_full_auto_the_facts_say_the_one_clause_and_take_in_puts_it_in(
         wait_run,
         [SPAWN, take(said="and put it in"), text("in")],
         permission_mode="full_auto",
+        content="write it and put it in",
     )
     model = model_of(client)
     assert facts(MAY) in plain(result_of(model, "s"))
@@ -901,7 +934,7 @@ PART_SPAWN = step(
 )
 
 
-def part_run(make_client, project_dir, wait_run, lead, coder):
+def part_run(make_client, project_dir, wait_run, lead, coder, content="go"):
     """A repository with one part, core/, its lines.txt: the part's agent works on a branch."""
     from tests.test_take_in_scenarios import repository
 
@@ -910,7 +943,7 @@ def part_run(make_client, project_dir, wait_run, lead, coder):
     (project_dir / "core" / "lines.txt").write_text("one\ntwo\nthree\n")
     (project_dir / "core" / "other.txt").write_text("a\nb\n")
     repository(project_dir)
-    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead, content=content)
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     return client, cid, snap

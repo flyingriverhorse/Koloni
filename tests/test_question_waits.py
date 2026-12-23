@@ -27,6 +27,7 @@ from app.main import create_app
 from tests.conftest import Gate, scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
+from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_k_paralel import results
 from tests.test_native_agent import FAKE as FAKE_CODEX
@@ -205,9 +206,7 @@ def test_an_answer_that_comes_while_the_turn_waits_for_another_call_is_not_waste
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # Started again with the answer, and the run ended with that run - not under it.
     assert _runs_of(runs) == ["start", "end", "start", "end"]
-    assert (
-        "The user answered: median" in json.loads((tmp_path / "record.json").read_text())["stdin"]
-    )
+    assert "The user answered: median" in read_record(tmp_path / "record.json")["stdin"]
 
 
 def late_in_line(monkeypatch):
@@ -447,7 +446,8 @@ def test_given_up_inside_its_turn_codexs_own_command_and_patch_are_refused_too(
     project_dir,
     tmp_path,
 ):
-    # Its own tools ask KOLONİ first (`_approve`): while its question waits they only read.
+    # At Full access its own tools ask KOLONİ first (`_approve`): while its question waits they only
+    # read. (At Full auto nothing of them is asked of KOLONİ: `codex_own`.)
     runs, go = tmp_path / "runs.log", tmp_path / "go"
     write = {"write": "made.txt", "content": "x"}
     client, provider, _default = native_app(
@@ -462,7 +462,7 @@ def test_given_up_inside_its_turn_codexs_own_command_and_patch_are_refused_too(
         later_script=[write, {"say": "Done.", "phase": "final_answer"}],
         later_when="after your CLI had let go of it",
     )
-    cid, run_id = native_start(client, project_dir, provider)
+    cid, run_id = native_start(client, project_dir, provider, "full_access")
     until(client, cid, lambda s: s["questions"], timeout=30)
     go.touch()
     snap = waits_for_the_user(client, cid, runs)
@@ -836,7 +836,9 @@ def test_a_read_its_cli_lets_go_of_while_the_judge_looks_is_closed_and_the_judge
             "models": [{"name": "quick", "tier": "fast"}],
         }
         assert client.post("/api/providers", json=fast, headers=OWN).status_code == 201
-        provider = client.post("/api/providers", json={"name": "Session", "kind": "claude_cli"})
+        provider = client.post(
+            "/api/providers", json={"name": "Session", "kind": "claude_cli", "mode": "session"}
+        )
         cid, run_id = session_start(client, project_dir, provider.json())
         until(client, cid, lambda s: looking, timeout=30)
         lets_go.touch()

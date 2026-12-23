@@ -190,6 +190,8 @@ def test_a_key_never_shows_in_what_is_told(client, monkeypatch):
     [
         (0, "Logged in using ChatGPT (acct_9f8e7d6c, someone@example.com)", True),
         (1, "Not logged in", False),
+        (1, "WARNING: proceeding, even though its home is in %TEMP%\nNot logged in\n", False),
+        (1, "Not logged in\nerror: something else", None),
     ],
 )
 def test_the_status_command_tells_only_signed_in_or_not(code, said, expected):

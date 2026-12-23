@@ -1,39 +1,28 @@
-"""Slice 88's acceptance set: a secret file inside the project is read only on the user's word.
-Written before the code.
+"""Slice 88's acceptance set: a secret file inside the project is read only past Full auto's judge
+(0.2.1; before, on the user's word).
 
 The live scenarios found it (B-35, 23 Oct): out of the project a secret (`.env`, a key file:
 `app.workspace.is_secret`) is never opened, but inside the project an agent's `read_file` opened
 the project's own `.env` and its values went to the model's provider. The user chose (b): "ask".
 
 Contract:
-- `read_file` of a secret file inside the project waits on a card, Full auto too: the tool call
-  is "pending" and its card names the file and why (`app.workspace.SECRET_CARD`, words like "a
-  secret file (keys, passwords)"). `show` of one is refused outright: the view never serves a
-  secret.
-- Approved (`/api/tool-calls/{id}/approve`, scope "once"; any other scope is taken as once): it is
-  read that once; the next read of it asks again. Nothing is remembered for it.
-- Rejected: "denied", and none of the file's text is in what the model is sent.
+- `read_file` of a secret file inside the project goes to the judge, each time. `show` of one is
+  refused outright: the view never serves a secret.
+- Risky: "denied", and none of the file's text is in what the model is sent.
 - `search` never looks inside a secret file; its result says how many it left out, so the agent
   can ask to read one.
 - `list_dir` still lists a secret file's name (a name is not the secret).
 - A file that is not a secret is read as before, with no card.
-- Not here (the implementer's tests): a trigger's turn, with nobody to ask, refuses; Claude Code's
-  own Read of a secret file in the project is asked about the same way; Codex / agy / Copilot read
-  with their own tools and cannot be held - the Folders page already says so.
+- Not here: a CLI run Native reads with its own tools, on its own check.
 """
 
 import json
 
 import pytest
 
-import app.workspace
-
-if not hasattr(app.workspace, "SECRET_CARD"):  # written before the code: skipped until it exists
-    pytest.skip("slice 88 is not built yet", allow_module_level=True)
-
-from tests.test_chat_flow import text  # noqa: E402
-from tests.test_outside_folders_scenarios import converse, project  # noqa: E402
-from tests.test_spawn import call, step  # noqa: E402
+from tests.test_chat_flow import text
+from tests.test_outside_folders_scenarios import converse, project
+from tests.test_spawn import call, step
 
 SECRET = "OPENAI_API_KEY=sk-koloni-test-not-a-real-key"
 

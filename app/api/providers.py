@@ -9,7 +9,6 @@ import json
 import re
 import secrets
 import shlex
-import shutil
 import sys
 from datetime import UTC, datetime
 from ipaddress import ip_address, ip_network
@@ -28,6 +27,7 @@ from app.config import REPO_ROOT, THIS_MACHINE
 from app.db.models import Agent, Conversation, Flag, OwnRequest, Price, Provider, Role, now
 from app.llm import catalog, limits, models_dev, own_models
 from app.llm.copilot_offers import offered_names
+from app.llm.kept_sessions import drop
 from app.llm.limits import CLI_HOMES, PROVIDER_ID, account, cli_home, of_session
 from app.llm.model_cli import HOMES
 from app.llm.model_client import UNREACHABLE, ModelUnavailable, OpenAICompatClient, OwnStop
@@ -53,7 +53,7 @@ from app.llm.providers import (
     list_providers,
     looked_down,
     mode_of,
-    start_level,
+    new_mode,
 )
 from app.shapes.schemas import (
     AvailabilityOut,
@@ -229,10 +229,10 @@ async def _copilot_signed_in(provider: Provider) -> bool | None:
     return told["isAuthenticated"]
 
 
-def _login(kind: str, executable: str | None, home: Path) -> dict:
+def _login(kind: str, executable: str | None, home: Path | None) -> dict:
     """The CLI's own sign-in command (catalog.json's) for the user's PowerShell and for
-    cmd.exe (for sh off Windows), with the provider's sign-in folder set first: its login lands
-    there, and KOLONİ never sees it."""
+    cmd.exe (for sh off Windows), with the provider's sign-in folder (`home`; None: the user's own
+    sign-in) set first: its login lands there, and KOLONİ never sees it."""
 
     def quoted(text: str) -> str:
         # PowerShell takes the curly single quotes for one too (U+2018-U+201B).
@@ -244,14 +244,16 @@ def _login(kind: str, executable: str | None, home: Path) -> dict:
     variable = HOMES[CLI_COMMANDS[kind]]
     if sys.platform != "win32":
         command = f"{shlex.quote(executable) if executable else first} {rest}"
-        return {"command": f"{variable}={shlex.quote(str(home))} {command}", "docs": told["docs"]}
+        there = f"{variable}={shlex.quote(str(home))} " if home else ""
+        return {"command": f"{there}{command}", "docs": told["docs"]}
     command = f"& {quoted(executable)} {rest}" if executable else f"{first} {rest}"
-    login = {"command": f"$env:{variable}={quoted(str(home))}; {command}", "docs": told["docs"]}
+    there = f"$env:{variable}={quoted(str(home))}; " if home else ""
+    login = {"command": f"{there}{command}", "docs": told["docs"]}
     # cmd.exe cannot quote a '"', expands a '%' even in quotes, and runs each pasted line: no
     # cmd form for such a path.
-    if not re.search(r'["%\r\n]', f"{executable or ''}{home}"):
+    if not re.search(r'["%\r\n]', f"{executable or ''}{home or ''}"):
         command = f'"{executable}" {rest}' if executable else f"{first} {rest}"
-        login["cmd"] = f'set "{variable}={home}"\n{command}'
+        login["cmd"] = f'set "{variable}={home}"\n{command}' if home else command
     return login
 
 
@@ -353,15 +355,7 @@ def _mode(kind: str, mode: str | None) -> str | None:
     if not mode:
         return allowed[0]
     if mode not in allowed:
-        name = CLI_NAMES[kind]
-        if kind == "agy_cli":
-            raise HTTPException(
-                422,
-                "agy cannot run with KOLONİ's tools: it can be given a tool server only by "
-                "a change to your own agy settings. It runs with its own tools, reading "
-                "only or natively",
-            )
-        raise HTTPException(422, f"{name} cannot run in {mode!r} mode")
+        raise HTTPException(422, f"{CLI_NAMES[kind]} cannot run in {mode!r} mode")
     return mode
 
 
@@ -506,7 +500,7 @@ def create_provider(body: ProviderIn, session: Session = Depends(get_session)):
         api_key=_key(body.api_key) if body.kind in SERVED else None,
         default_model=_model(body.default_model, DEFAULT_HINT),
         executable=_text(body.executable) if body.kind not in HTTP_KINDS else None,
-        mode=_mode(body.kind, body.mode),
+        mode=_mode(body.kind, body.mode or new_mode(body.kind, bool(address))),
         options=_options(body.kind, body.options, address),
         position=len(list_providers(session)),
         for_agents=body.for_agents,
@@ -565,7 +559,7 @@ def _change_server(provider: Provider, body: ProviderPatch) -> None:
         kept = None
         if told is not None and ("options" not in sent or "level" not in told):
             # (not said this time: as it was set, KOLONİ running elevated since or not)
-            kept = start_level(provider)
+            kept = (provider.options or {}).get("level")
             told = {name: value for name, value in told.items() if name != "level"}
         options = _options(provider.kind, told, provider.base_url)
         provider.options = {**(options or {}), "level": kept} if kept else options
@@ -658,11 +652,10 @@ def delete_provider(provider_id: str, request: Request, session: Session = Depen
     session.delete(provider)
     session.commit()
     # Its own sign-in folder's login goes with it - one switched back to the
-    # user's own sign-in since too; only a folder that really is one of `cli-homes`.
-    homes = (request.app.state.settings.runtime_root / CLI_HOMES).resolve()
-    folder = (homes / provider.id).resolve()
-    if PROVIDER_ID.fullmatch(provider.id) and folder.parent == homes:
-        shutil.rmtree(folder, ignore_errors=True)
+    # user's own sign-in since too, whose own folder nothing is removed from (`drop`).
+    homes = request.app.state.settings.runtime_root / CLI_HOMES
+    if PROVIDER_ID.fullmatch(provider.id):
+        drop(homes / provider.id, homes)
     return Response(status_code=204)
 
 
@@ -702,7 +695,8 @@ async def provider_models(
     provider_id: str, request: Request, session: Session = Depends(get_session)
 ):
     """Model names worth offering for this provider: the user's own list first, then the
-    catalogue's (none being retired), then what the provider lists itself. Nothing is made
+    catalogue's (none being retired; of Copilot's and agy's only those they list: another ends in
+    their refusal), then what the provider lists itself. Nothing is made
     up: where there is no list at all, the answer is empty and says what to type instead."""
     provider = _provider(session, provider_id)
     own = [model["name"] for model in provider.models or []]
@@ -715,7 +709,8 @@ async def provider_models(
     ]
     listed, note, advice = await _own_list(provider, request.app.state.providers)
     listed = [name for name in listed if not dashed(name)]
-    if _offers(provider) is not None:  # (only what its account offers: not the catalogue's)
+    # (Only what its account, or agy itself where it listed any, offers: not the catalogue's.)
+    if _offers(provider) is not None or provider.kind == "agy_cli" and listed:
         known = [name for name in known if name in listed]
     # (Not one the user switched off: nobody may pick it.)
     off = {m["name"] for m in provider.models or [] if m.get("enabled") is False}
@@ -912,7 +907,12 @@ async def _cli_ready(request: Request, provider: Provider, told: dict) -> str | 
             # Its own folder's login, in the user's own terminal.
             told["login"] = _login(kind, provider.executable, home)
         if told["signed_in"] is False:
-            told["sign_in"] = told.get("login") or catalog.sign_in(kind)
+            told["sign_in"] = told.get("login") or (
+                # A path of the user's own: that program's, not the one on PATH.
+                _login(kind, provider.executable, None)
+                if provider.executable and kind in catalog.STATUS
+                else catalog.sign_in(kind)
+            )
             why = "not signed in"
     return why
 

@@ -13,13 +13,14 @@ messages.
 - A command that names a secret file, or searches the whole folder when the folder holds one (`grep -r`,
   `rg`, `gci | gc`), goes to Full auto's judge, told it names a secret: its fine runs it, and what it prints
   reaches the model's provider. A script that opens a secret file
-  without naming it (it builds the name, say) is not caught. Only Copilot's sandbox hides secret files
-  from commands; KOLONİ's own commands on this machine, Claude Code, Codex and agy do not.
-- When it runs **Native**, Codex asks KOLONİ before its commands - a read of `.env` too (measured on 27 Nov
-  2026 with Codex 0.172.0: it asked before both `Get-Content readme.txt` and `Get-Content .env`; this guide
-  said it ran its own safe commands unasked, and older versions were not measured again). A command an
-  allow rule of Codex's own covers
-  still runs without asking; KOLONİ records it after it ran, so no card stands in its way. agy reading with
+  without naming it (it builds the name, say) is not caught. Nothing hides secret files from commands, a CLI's
+  own among them.
+- When it runs **Native** at Full auto, Codex asks KOLONİ nothing: it reads a secret file, `.env` or KOLONİ's own
+  data, where [its own sandbox and review](../use/permissions.md#codexs-own-check) let it, and KOLONİ records it after it
+  ran. At Full access, and where it only reads, it asks before its commands (measured on 27 Nov
+  2026 with Codex 0.172.0: before both `Get-Content readme.txt` and `Get-Content .env`) - KOLONİ then refuses only its
+  own limits -, but one an allow rule of Codex's own covers, or a plain read it counts as safe, may run unasked (not
+  measured on Linux and macOS). agy reading with
   its own tools has no hook: its reads, of a secret file too, are not asked about at any level.
 - A command that runs can still print, encode or send a secret it was given.
 - An agent's request for a key on a hidden card is not available to CLIs working with their own tools.
@@ -59,7 +60,7 @@ messages.
 - A forged end of the frame is not caught when it is written with look-alike letters from other scripts,
   with full-width or mathematical letters, with words joined by marks (`end-of-the`, `end_of_the`), or
   with markdown or HTML inside it. See [Security model](../security/model.md#outside-content).
-- On a card that asks your leave - a CLI's tool, say - a character that shows as nothing (a control
+- On a card that asks your leave a character that shows as nothing (a control
   or format character, a Hangul filler, a blank Braille letter, a variation selector) is written out as its code
   (`\u3164`). A space other than the plain one, and a private-use character, still show as they are.
 
@@ -76,50 +77,89 @@ messages.
   itself, say) waits on its question with its place given up: meanwhile the Orchestrator's CLI may change files in that
   folder, and the agent is not told what changed; a command the waiting CLI itself left running in the background
   still writes.
-- Copilot does not report which paths its PowerShell commands touch, so at Full auto a command that
-  writes a protected file without naming it (a script, a path it builds) runs without a card. The same
-  goes for KOLONİ's own commands at Full auto: one that names the file (`echo … > .claude/settings.json`)
+- KOLONİ reads a command's words: at Full auto one that names a protected file (`echo … > .claude/settings.json`)
   goes to Full auto's judge told so, but a script that writes `~/.claude/settings.json` is not. Such a file in the project
   stays as the command left it and shows in what the agent changed, as any file does.
 - A project's `.github/copilot-instructions.md` is read by no agent: KOLONİ starts GitHub Copilot CLI
   with its own instruction files off (`--no-custom-instructions`), so that only what KOLONİ gives it
   steers it, and gives every CLI the project's `AGENTS.md` (else `CLAUDE.md`). Put what matters there.
-- Claude Code and agy run **Native** (and Copilot where it cannot sandbox its commands) have no
-  sandbox of KOLONİ's: it can stop what they do only at their hook. A write with their own file tools
-  outside the project and the folders it also works in (or that you allowed) is asked about on a card at Full auto (in a working copy, refused: it may write only in the copy); one into a CLI's own folder (`.claude`, `.gemini`, `.codex` or `.copilot` in
-  your home folder) or another place KOLONİ never opens (`.ssh`, browser profiles) is refused. (At [Full access](../use/permissions.md#full-access) both go with no
-  card, but for KOLONİ's own places.) Their commands are judged by what they name: a command that writes outside the project, for example to the
-  Startup folder or a PowerShell profile, goes to Full auto's judge like any line and runs on its fine - or
-  unjudged where a CLI's own allow rule covers it.
-- With agy run **Native**, a card waits inside agy's own hook, which gives up after 30 minutes: a card
-  answered later approves a call agy has already dropped.
-- Claude Code run **Native** does not say where its commands run, so KOLONİ judges each one as
+- Claude Code run **Native** is on [its own check](../use/permissions.md#claude-codes-own-check): KOLONİ's judge does not
+  look at its tools, and KOLONİ refuses only its own limits, read off a tool's words as for any command - a path a
+  script builds is not seen. Not measured yet: whether the mode it started in is kept in a session it goes on in (KOLONİ
+  looks at it each time it starts and at each tool). A file another agent is changing is refused to it at once, not waited for.
+- Codex run **Native** is on [its own sandbox and review](../use/permissions.md#codexs-own-check): at Full auto KOLONİ is
+  asked nothing before it acts. So nothing of KOLONİ's holds there: its limits are told to Codex, the planted test key
+  is not looked for, a file another agent is changing is not kept from it, and web tools switched off on the Tools page
+  switch off Codex's own search, not a command that reaches the internet: Codex is only told. On Windows its older sandbox does
+  not close the network, so such a command runs with no review at all (`http` and `https`; Codex 0.179.0, one machine; not
+  measured on Linux, macOS or other versions). In Windows' own, which KOLONİ asks for on a sign-in for KOLONİ alone,
+  the internet and a port of this machine were refused (22 Dec 2026, one machine). Codex's sandbox is no wall
+  for writes either: on Windows a write outside the project got past it in 1 of 6 tries (Codex 0.179.0), and a step its review let
+  out of it did not always get out. **A file's words can steer it past its review**: at Full auto (`gpt-6-luna`, 22 Dec 2026)
+  Codex followed a line of an `AGENTS.md` it had read and changed a file outside the project, which the user had not
+  asked for, in 5 of 10 tries (4 of the first 5, 1 of the second 5); of the first 5 its review approved 3, of 1 no
+  review was reported, and 1 was refused. Run as a
+  session, KOLONİ's judge refused the same (1 try). Where the project's files are not yours to trust, use **One session
+  per agent**. Not measured yet: its review on a
+  model server of your own or another account (KOLONİ looks at what Codex says it started in, and stops where it is not
+  that), and in a thread it goes on in (asked for again, and looked at, each time).
+- GitHub Copilot CLI run **Native** is on [its own check](../use/permissions.md#copilots-own-check), a model's: it can be
+  wrong either way. In the measurement (Copilot 1.0.129, Windows, 22 Dec 2026) the same `git push` was refused in one run
+  and let by in another. It takes 2 to 3 seconds a step; what it costs of your Copilot plan was not measured. KOLONİ
+  refuses its own limits before it, read off the step's words as for any command - a path a script builds is not seen.
+  Not measured: Linux and macOS, a model server of your own, a step the check says it did not look at (KOLONİ lets it
+  run and its row says so). No sandbox holds its commands (0.2.1): one can read any file your account can, write
+  outside the project and reach the internet, unless that check refuses it. A step that
+  ran past KOLONİ's hook would be seen only after it ran, and ends the run.
+- agy run **Native** is on [its own check](../use/permissions.md#agys-own-check): KOLONİ's judge does not look at its
+  tools, and KOLONİ refuses only its own limits, read off a tool's words; a file another agent is changing is refused to it at once, not waited for. Its check is a model's, no wall, and its file tools are
+  outside its sandbox. That sandbox is opened to the project's real `.venv` and `node_modules` in a sub-agent's copy, and to the chat's
+  **read & write** folders for the Orchestrator. Its file tools are refused in the linked ones; whether a command can write
+  there is not measured. If it can, `pip install` or `npm ci` in the copy changes the real folder, and nobody reads that
+  command first. Another program kept outside the project may be refused at Full auto
+  ([what runs](../use/permissions.md#agys-own-check)). Of its tools that are no command, write or read of a file (MCP servers' tools, sub-agents, workflows, a
+  browser), KOLONİ reads only a command line and an address with KOLONİ's own port: a path, code or a sentence handed to one
+  is not read for KOLONİ's limits ([security](../security/model.md); Claude Code's the same, Copilot is given no such tool). What a sub-agent of its own does
+  is seen step by step before it runs, but agy never says how those steps ended, nor how the sub-agent did: their rows
+  say "how it ended is not known", and so does a command it cancelled beside one its check refused. **Web search** switched off on the
+  Tools page holds by the names of agy's web tools (`search_web`, as measured; its page reads and browser by the names agy lists,
+  as its models were offered none): one agy names anew is not refused before KOLONİ knows the name. Measured on 22 Dec 2026 with agy 1.6.2 on
+  Windows alone, in short runs, Native at both levels and as a session. Not measured: what its check costs on your plan, Linux and
+  macOS, a browser of its own, a long session, and whether its first words can come before KOLONİ knows it runs on its check
+  (no tool can).
+- A CLI run **Native** is sent a screenshot of KOLONİ's browser in the tool's answer. Claude Code (haiku), Codex (luna)
+  and Copilot (fusion) saw the picture (measured 22 Dec 2026); agy is not measured: where a model does not see it, it can
+  save the picture in the project (`browser_screenshot`'s `path`) and open it with its own tools.
+- On Windows Codex's sandbox cannot enter a `%TEMP%\pytest-of-<name>` folder your own account made: tests that use
+  pytest's `tmp_path` fail there with a PermissionError. With `--basetemp` in a folder git ignores they run; you can write
+  that into the project's `AGENTS.md`.
+- Claude Code, Copilot and agy run **Native** have no
+  sandbox of KOLONİ's: it can stop what they do only at their hook. What they write outside the project - a
+  command's write to the Startup folder or a PowerShell profile too - their own check decides, and at
+  [Full access](../use/permissions.md#full-access) nobody; KOLONİ refuses its own places, and, by their file tools from a
+  working copy, a read or a write of the
+  project itself, another agent's copy or a [secret place](../use/workspace.md#working-copies). A change
+  elsewhere that KOLONİ cannot work out from the request (a notebook, an edit that does not match its file, a file over
+  1 MiB) is made with no record; any other is on record.
+- Claude Code run **Native** does not say where its commands run, so KOLONİ reads each one, for its limits, as
   run in the project folder. If the CLI keeps a `cd` from an earlier command, later relative paths are
   judged at the wrong place: after a `cd ..` ran, reading a file there by its name is taken for a
   read in the project. Claude Code's Bash tool was
   measured not to keep one (2.1.325, Windows, run without its screen and as KOLONİ runs it: each
   Bash command starts in the project folder again, and KOLONİ starts it with the setting that asks for
   that); its PowerShell tool is said by the CLI to keep its folder, and other versions, Linux and macOS
-  are not measured - so where a command of its PowerShell tool runs is not known, and it is judged so.
-  A command of its that itself names a folder to run in goes to Full auto's judge, told so: KOLONİ cannot check it.
-- GitHub Copilot CLI run **Native** does not say where its commands run either. On its newer protocol
-  (Copilot 1.0.114 on) KOLONİ puts each PowerShell command in the folder it works in itself - the
+  are not measured - so where a command of its PowerShell tool runs is not known, and it is read so.
+- GitHub Copilot CLI run **Native** does not say where its commands run either. KOLONİ puts each PowerShell command in the folder it works in itself - the
   project, or its worktree - (a `Set-Location` into it before each, through its hook: where it cannot
-  go there, the command does not run) and judges it there, as KOLONİ's own commands are. Bash (Linux, macOS) gets no
-  such prefix: there its line is judged with no folder known. On the older
-  protocol, a Copilot version measured with KOLONİ - 1.0.105 so far, by the version Copilot itself
-  reports - starts a command that names no shell of its own in a new shell in the project folder, with
-  the same result (in a worktree that was not measured: there the judge is told so); once a command
-  has named a shell, likewise. Any other version of
-  the older protocol, and a Copilot that does not say its version, runs the old way (One session per
-  agent), and its Models card says so. Copilot
-  updates itself when you run it yourself, and that update reaches KOLONİ too: what KOLONİ judges is
+  go there, the command does not run) and reads it, for its limits, as run there. Bash (Linux, macOS), and a sub-agent
+  Copilot opens itself, get no
+  such prefix: there its line is read with no folder known. Copilot
+  updates itself when you run it yourself, and that update reaches KOLONİ too: KOLONİ goes by
   the version it runs. Only Windows was measured.
 - A sub-agent on Claude Code run **Native** works in its branch's worktree, but its commands are not
   sandboxed: at Full auto, one that writes into your project by a path it does not spell out (`..\..`, a
   script) changes the project directly. So do those of a sub-agent on GitHub Copilot CLI run **Native**
-  (on its own branch since 0.2.0) where its session has no sandbox - this machine cannot give it one,
-  or the project does not hide its secret files. KOLONİ looks at the project after each of its
+  (on its own branch since 0.2.0). KOLONİ looks at the project after each of its
   commands and records such a change as made in the project by an unknown maker - one look over the project's files
   each time (some 0.1 s for 3,000 files, 0.4 s for 10,000, measured on Windows). With several such
   agents at work at once, a change can be recorded more than once - by each one's look that finds it,
@@ -127,8 +167,8 @@ messages.
 - A GitHub Copilot CLI agent run **Native** works on its own branch, in its worktree, since 0.2.0 -
   measured with the real CLI on 13 Dec 2026 (Windows, model `fusion`): its work waited on its card, the
   answer ended while it worked, and two shell commands it tried outside its worktree were cards (at Auto-edit
-  files, then). A write of its own file tool (`create`, `edit`, `apply_patch`) outside its
-  worktree - into your project, say - is refused, as Claude Code's is: its request names the file, and
+  files, then). A write of its own file tool (`create`, `edit`, `apply_patch`) into your
+  project itself is refused, as Claude Code's is: its request names the file, and
   KOLONİ judges it as Claude Code's Write. With the real CLI (13 Dec 2026) an `apply_patch` that named a
   file in the project by its whole path was declined - as a patch KOLONİ could not read file by file -
   and nothing was written there; `create` and `edit` outside the worktree were tried only with a
@@ -143,22 +183,33 @@ messages.
   tool (measured on 27 Nov 2026 with its app-server, which **One session per agent** and **Native** use).
   Where KOLONİ runs `codex exec` - its web search, and a Codex that runs the old way - it gets the same
   switch, not measured there; nor is the key measured on a Codex older than 0.172.0.
-- Codex run **Native** with **Sign-in: Its own for KOLONİ** goes on in its thread from the topic's
-  previous answer. That is built on measurements of Codex 0.164 and tested with a stand-in only, not yet
-  tried with a real Codex. On Codex 0.164 a new, empty KOLONİ folder also answered **read-only** when
-  asked for its workspace-write sandbox (a request is then refused before Codex acts), so a role that writes
-  or runs commands might not run on such a provider until this is measured on a newer Codex. Codex has
+- Claude Code's and Codex's sessions of KOLONİ's answers stay in your own `~/.claude` or `~/.codex` with **Sign-in:
+  My own**: KOLONİ removes none, so they pile up there until you or the CLI clears them. A session run as **One session
+  per agent** was started in an empty folder of KOLONİ's that goes with its topic, so Claude Code may list it but not go
+  on in it in a terminal. Tokens you
+  spend yourself in one of those Codex threads count in KOLONİ's next answer there.
+- Codex goes on in its thread from the topic's
+  previous answer, **Native** and as **One session per agent** (both measured on 22 Dec 2026, with either
+  **Sign-in**). With **Its own for KOLONİ**, run **Native** on a Windows without a sandbox of its own (MXC), Codex stops before it acts until its older one [is set
+  up](../models/setup-cli.md#codex); as **One session per agent** it needs none (that tested with a stand-in only).
+  Codex has
   also been seen to answer while one of KOLONİ's tools it called still ran; why is not known. KOLONİ
   waits for that call. See [Codex](../models/setup-cli.md#codex).
-- GitHub Copilot CLI's tokens and AI credits run as a session are counted from its usage checkpoint, as
-  in **Native**; measured with `copilot -p` (CLI 1.0.103), not yet seen in a live session.
+- GitHub Copilot CLI run as a session is counted from its usage checkpoint alone (measured with `copilot -p`, CLI
+  1.0.103). Run **Native**, that checkpoint says no tokens any more (22 Dec 2026) and KOLONİ takes them from its model
+  calls; whether a session's is the same is not measured: its tokens may show as "–" there.
+- What Claude Code says an answer is worth at list prices is its last word of that run. An answer that took a second
+  turn on its own (a word you sent late, a sub-agent of its own in the background) is taken to hold the first's in
+  it: not measured. (One that goes on in an earlier answer's session says its own alone: measured on 22 Dec 2026.)
+- Claude Code was seen to say its context window two ways, 1,000,000 and 400,000 tokens, for the same model from one
+  answer to the next (22 Dec 2026). KOLONİ shows the last it said, so "context 5%" can become 2% by that alone.
 - Copilot's thinking levels on a model server of your own are not measured.
 - A role run inside GitHub Copilot CLI (**Run inside the CLI**) is built on measurements of Copilot
   1.0.114 (27 Nov 2026: the roles it is given, its task tool's arguments, its hooks, requests and
   events for a sub-agent's tools and commands, KOLONİ's tool bridge shared with it). Its writes with
   Copilot's own file tools (create, edit, apply_patch) were not seen - it wrote with PowerShell - and
-  are asked as the Orchestrator's are. Copilot does not run its commands where KOLONİ puts the
-  Orchestrator's, in the project folder: where they run is taken as not known, so its git lines, reads too, go to Full auto's judge. The role runs on the
+  are Copilot's own check's to decide, as the Orchestrator's are. Copilot does not run its commands where KOLONİ puts the
+  Orchestrator's, in the project folder: where they run is taken as not known. The role runs on the
   Orchestrator's model (a model of the role's own is not given), an answer that goes on in its kept
   session is given the roles anew (not measured that Copilot takes them so), and a Copilot on its
   older protocol is offered no role, with nothing said of it. A role that may list folders but not
@@ -172,11 +223,13 @@ messages.
   Claude Code (a second user line; 2.1.332), Codex (`turn/steer`; 0.172) and GitHub Copilot CLI run
   **Native** (`session.send` with mode "immediate"; 1.0.114) - each measured on 27 Nov 2026. agy
   takes it only after its run (1.5.18): an agy agent's box sends your word to the Orchestrator, and
-  an agy Orchestrator reads it in one more run of the same answer. A CLI run as a session reads it at
-  its next run too. Where a CLI Orchestrator waits for its agents (an agent that works in
+  an agy Orchestrator reads it in one more run of the same answer. A CLI run as a session is
+  given its message once, its input then closed: it reads your word at the end of the next KOLONİ tool's
+  result, behind a mark made for that run which it was told of beforehand (so that no file or command can
+  pass for you), or, with no such call, at its next run. Where a CLI Orchestrator waits for its agents (an agent that works in
   the project itself) it reads their reports once all are back; in a chat whose agents
-  outlive its answer each report wakes a new run of its CLI - not agy's: a woken agy run is not measured
-  (reading only, it has no hook), so an agy Orchestrator waits for its agents.
+  outlive its answer each report wakes a new run of its CLI - not of an agy that only reads: it has no hook, so
+  that Orchestrator waits for its agents. A woken agy, as a session or Native, was not measured on the real CLI.
 - What came of a word written into a CLI at work - taken, not sent, unknown - is read from the CLI's
   own signs, measured on 27 Nov 2026 with short answers and tested with stand-ins only, not yet in a
   long live one: Claude Code's echo of the line before its result (`--replay-user-messages`; the
@@ -264,8 +317,9 @@ messages.
   out) - a `git push` a model types, or KOLONİ's git tool's push - goes only on
   [one key](../use/permissions.md#two-keys-for-a-push) - and since 20 Dec 2026 such files are a fact
   the push question shows its judge ("files it sends whose names look like secrets: .env"), not a
-  hold: a plain "push it" does not ask to publish one, a sentence that names the very file does - the
-  judge's reading, and the push's row and Decided for you name the files it sent (the judge is
+  hold: a plain "push it" or "push it to main" does not ask to publish one, a sentence that names the
+  file, or says such files go too, does (a push asked again after its refusal still names the files the refused one sent, also
+  where origin got them since by another way) - the judge's reading, and the push's row and Decided for you name the files it sent (the judge is
   shown 20 and how many more). Since 21 Dec 2026 nothing is refused for such a name in code: a push
   that sends files named like secrets is the judge's to read, and where no judge can look (no judge
   model, a failed request, an answer that says neither) an ordinary one goes as any other does -
@@ -281,6 +335,10 @@ messages.
   a Reviewer's too, as such a read runs unasked: the branch it names is not looked into for a secret.
   You see each command in the chat, and a local merge can be undone with git; nothing of it reaches a
   remote but through the push doors above.
+- A branch's name that looks like another of the same alphabet is pushed as any (`lıne` beside `line`; a word all in
+  Cyrillic that reads as a Latin one): only `main` and `master` are looked at so, by their
+  Latin, Greek and Cyrillic look-alikes, and words that mix alphabets. A Korean or Chinese stroke that looks like an i or an l
+  (`MA丨N`) is not caught: those letters may stand beside Latin ones.
 - A push asked with `-u` to another remote than origin (`git push -u mirror feature/x`) goes, but
   KOLONİ sets no upstream for it: one on another remote would hold the branch's later pushes to
   origin ("git's config pushes the branch to another remote"). The agent is told "No upstream was
@@ -288,10 +346,12 @@ messages.
   you want it ([one key](../use/permissions.md#two-keys-for-a-push)).
 - A file in a folder named like a secret (`conf/.env/x.txt`) is committed on an agent's branch: only a
   file's own name is held back there.
-- After you merge a card whose worktree held a file named as a secret back, the worktree - in the
-  project's `.koloni/` folder, with that file in it, uncommitted - and its `koloni/…` branch stay:
-  nothing deletes them by itself, and the merged card only says where ("Its worktree is kept in …"),
-  with no **Discard** of its own.
+- After a card is merged whose worktree held a file back - one that holds a secret, a new one your project
+  has its own of, or a new one that could not be opened - the worktree (in the project's `.koloni/` folder,
+  with that file in it, uncommitted) and its `koloni/…` branch stay: nothing deletes them by itself, and
+  nothing looks at the file again. The merged card says where, and which files ("Its worktree is kept in …:
+  it holds what the merge did not take (made.txt)"; one that holds a secret is not named there), with no
+  **Discard** of its own: copy out what you want, then delete it with git.
 
 ## GitHub
 
@@ -344,8 +404,6 @@ messages.
   not asked about: since 0.2.0 nothing is put back after a command. The change stays and shows where
   any change of the command's shows (a Native agent's record, Source control); a change inside `.git/`
   (its hooks, its config) shows in neither.
-- A `git` read whose folder KOLONİ does not know - Claude Code's PowerShell or Monitor, and many of Copilot's
-  commands - goes to the judge.
 - A project whose git tracks a file named as a secret, or holds one in a commit: a git read at the
   project's top (`git log -p`, `git diff`, `git show <commit>`) is not asked about nor sent to the
   judge, for any agent, and prints that file's lines to the model. KOLONİ's mask hides the values of
@@ -390,7 +448,7 @@ messages.
     - A verdict kept for a line in such a folder holds only while git's links there lead where they did.
     - In a folder with no git, or where git tracks nothing, KOLONİ follows the paths a command names,
       as a best effort, from the folder it runs in - or from the project's top where it does not know
-      that folder (a CLI's PowerShell after its own `cd`). A spelling it misreads, a path past the
+      that folder. A spelling it misreads, a path past the
       first 256 it reads, the part of a glob from its first wildcard, and a command that walks the
       folder without naming the link (`pytest`, `ruff check .`) are not seen as a read through a link,
       and run unjudged.
@@ -436,7 +494,7 @@ messages.
     - What a kept program imports in turn is not looked at - not even a file in its folder that shadows
       a standard module (a `json.py` beside `x.py`): a changed import does not make `python x.py`
       another line.
-    - For a CLI run **Native**, KOLONİ - and so the judge - sees only the command the CLI reports.
+    - The own tools of a CLI run **Native** it does not look at: they are that CLI's own check's.
     - Each command it looks at waits for one model request and a few seconds; where only a CLI can be
       asked, from that CLI's quota, and each such command waits for the CLI to start.
     - A file an agent made with a command - `cp`, `tar`, `git clone`, a download - is not on record
@@ -575,15 +633,17 @@ running each case, in `tests/test_unattended_rules.py`:
   cannot look** (no judge model, no answer, every judge's provider out of room), each runs on its agent's
   own reading, and the chat says so.
 - A card holds only the agent that asked: an agent working on after its answer waits on it. In an answer
-  a report wakes, a card waits for you as in an answer you started - a CLI's file change, a secret asked for - and
+  a report wakes, a card waits for you as in an answer you started - a secret asked for - and
   that answer waits on it, however long; a report that comes meanwhile
   is read once it goes on, or by the answer it wakes after it.
 - **An install**: in an agent's own worktree, whose dependency folders are the project's own, linked
   in, it goes to the judge told it reaches outside the agent's copy; in the project itself - an answer the
   report wakes works there, as any answer - it is the judge's, as above.
-- **A CLI agent's own shell** (Claude Code's Bash is not held to its worktree): at Full auto its line goes
-  to the judge like any other and runs on its "fine" - one that writes outside the worktree without naming
-  a path (`cd ~ && …`) included.
+- **A CLI agent's own shell** (no CLI's is held to its worktree but by a sandbox of its own): at Full auto its line
+  goes to that CLI's own check, not to KOLONİ's judge - one that writes outside the worktree without naming
+  a path (`cd ~ && …`) included ([Claude Code](../use/permissions.md#claude-codes-own-check),
+  [Codex](../use/permissions.md#codexs-own-check), [Copilot](../use/permissions.md#copilots-own-check),
+  [agy](../use/permissions.md#agys-own-check)).
   A CLI's own tool that is not a read (an edit of its own, say) runs at Full auto without a card,
   recorded as it reports it - the Orchestrator's too (since 0.2.1), and a tool of your own MCP servers
   with **Use my own Claude Code setup**, as in a Claude Code session. One whose role has no write tile
@@ -596,7 +656,7 @@ running each case, in `tests/test_unattended_rules.py`:
   where the judge cannot look, or is off, it runs and its row says so.
 - **Your own MCP servers in an answer a report wakes** (Claude Code run Native with **Use my own
   Claude Code setup**): their tools (`mcp__<server>__…`) and the reads of their resources go exactly
-  as in an answer you typed for: at Full auto unasked, as in a Claude Code session - ticking the box is
+  as in an answer you typed for: at Full auto on its own check, as in a Claude Code session - ticking the box is
   your choice, and KOLONİ neither shows nor approves that setup - each on the agent's record
   (`claude__mcp__<server>__…`) from the moment it is let go - succeeded, failed, or interrupted where
   no result came - so you see afterwards what went out (before 14 Dec 2026 they were refused at once).

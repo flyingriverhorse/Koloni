@@ -45,14 +45,14 @@ const copilot = provider({
 const claude = provider({ id: 'cc', name: 'Claude Code', kind: 'claude_cli', base_url: null, mode: 'session' })
 
 const handlers = {
-  onCreate: vi.fn(async () => {}),
+  onCreate: vi.fn(async () => 'made'),
   onSave: vi.fn(async () => {}),
   onDelete: vi.fn(async () => {}),
   onTest: vi.fn(async () => ({ ok: true, model_id: 'x', tools_supported: true, error: null, reply: null })),
 }
 
 test('Copilot is added with a model server of your own', async () => {
-  const onCreate = vi.fn(async () => {})
+  const onCreate = vi.fn(async () => 'made')
   render(<ModelsPage providers={[provider({})]} {...handlers} onCreate={onCreate} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
   await userEvent.type(screen.getByLabelText('Name'), 'Copilot')
@@ -75,7 +75,7 @@ test('Copilot is added with a model server of your own', async () => {
 })
 
 test('Copilot is added with no token, on your own GitHub sign-in', async () => {
-  const onCreate = vi.fn(async () => {})
+  const onCreate = vi.fn(async () => 'made')
   render(<ModelsPage providers={[provider({})]} {...handlers} onCreate={onCreate} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
   await userEvent.type(screen.getByLabelText('Name'), 'Copilot')
@@ -83,7 +83,9 @@ test('Copilot is added with no token, on your own GitHub sign-in', async () => {
   expect(screen.getByLabelText('API key')).not.toBeRequired()
   expect(screen.getByText(/Leave empty to use your own GitHub sign-in \(gh\)/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Add provider' }))
-  expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ kind: 'copilot_cli', base_url: '', api_key: '' }))
+  expect(onCreate).toHaveBeenCalledWith(
+    expect.objectContaining({ kind: 'copilot_cli', base_url: '', api_key: '', mode: 'native' }),
+  )
 })
 
 test('a saved Copilot provider shows its model server and never its key', async () => {
@@ -117,9 +119,23 @@ test('an address typed for another kind is shown open on Claude Code, never save
   expect(field.closest('details')).toHaveAttribute('open')
 })
 
+test('Native with a model server of your own says its check may not be there, and switches nothing', async () => {
+  render(<ModelsPage providers={[provider({})]} {...handlers} />)
+  await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  await userEvent.selectOptions(screen.getByLabelText('Kind'), 'claude_cli')
+  await userEvent.selectOptions(screen.getByLabelText('How it runs'), 'native')
+  const said = /own check may not exist on your own server/
+  expect(screen.queryByText(said)).not.toBeInTheDocument()
+  await userEvent.type(screen.getByLabelText('Model server address'), 'http://127.0.0.1:8080/v1')
+  expect(screen.getByText(said)).toBeInTheDocument()
+  expect(screen.getByLabelText('How it runs')).toHaveValue('native')
+  await userEvent.selectOptions(screen.getByLabelText('How it runs'), 'session')
+  expect(screen.queryByText(said)).not.toBeInTheDocument()
+})
+
 // K-cli-llama: Claude Code or Codex on the user's llama-server - its address only, never a key.
 test('Claude Code and Codex take a model server of your own, and send it only when it changed', async () => {
-  const onCreate = vi.fn(async () => {})
+  const onCreate = vi.fn(async () => 'made')
   const { unmount } = render(<ModelsPage providers={[provider({})]} {...handlers} onCreate={onCreate} />)
   await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
   await userEvent.type(screen.getByLabelText('Name'), 'Codex local')
@@ -273,33 +289,11 @@ test('a real run of a CLI that did not name its model says so instead of a made-
 test('each CLI says what running natively gives and takes', async () => {
   render(<ModelsPage providers={[provider({ ...claude, mode: 'native' }), provider({})]} picked="cc" {...handlers} />)
   await userEvent.click(screen.getByRole('tab', { name: 'Connection' }))
-  expect(screen.getByText(/It asks KOLONİ before every tool\s+of its own, its reads too/)).toBeInTheDocument()
+  expect(screen.getByText(/Claude Code’s own check decides.*not KOLONİ’s judge/)).toBeInTheDocument()
+  expect(screen.getByText(/No card asks you: its reads of secret files/)).toBeInTheDocument()
   expect(screen.queryByText(/only runs when the permission level is Full\s+auto/)).not.toBeInTheDocument()
   await userEvent.selectOptions(screen.getByLabelText('How it runs'), 'session')
-  expect(screen.queryByText(/It asks KOLONİ before/)).not.toBeInTheDocument()
-})
-
-test('the "How it runs" line itself says what each native CLI asks before', async () => {
-  const asks = 'Native: its own tools, in the project; asks before every tool it uses'
-  const { unmount } = render(
-    <ModelsPage providers={[provider({ ...claude, mode: 'native' }), provider({})]} picked="cc" {...handlers} />,
-  )
-  const options = () => Array.from(screen.getByLabelText<HTMLSelectElement>('How it runs').options).map(o => o.text)
-  expect(options().at(-1)).toBe(asks)
-  expect(screen.getByLabelText('How it runs')).toHaveDisplayValue(asks)
-  unmount()
-  // Since 89a/89c Codex and Copilot ask too (B-43), each before what it asks about
-  const codex = provider({ id: 'cx', name: 'Codex', kind: 'codex_cli', base_url: null, mode: 'native' })
-  for (const [other, said] of [
-    [codex, 'asks before each command and patch, but not those its own allow rules cover'],
-    [copilot, 'asks before each command, write and read'],
-  ] as const) {
-    const shown = render(
-      <ModelsPage providers={[provider({ ...other, mode: 'native' }), provider({})]} picked={other.id} {...handlers} />,
-    )
-    expect(options().at(-1)).toBe(`Native: its own tools, in the project; ${said}`)
-    shown.unmount()
-  }
+  expect(screen.queryByText(/No card asks you/)).not.toBeInTheDocument()
 })
 
 test('a Copilot test on a GitHub account says its sign-in was asked, not that it was not checked', async () => {
@@ -309,30 +303,29 @@ test('a Copilot test on a GitHub account says its sign-in was asked, not that it
   )
   await userEvent.click(screen.getByRole('tab', { name: 'Connection' }))
   await userEvent.click(screen.getByRole('button', { name: 'Test' }))
-  const status = await screen.findByRole('status')
+  // (the form's own, not the Setup box's)
+  const status = await screen.findByText(/command was found/)
   expect(status).toHaveTextContent('The copilot command was found, and Copilot did not say it is signed out')
   expect(status).not.toHaveTextContent('sign-in is not checked')
 })
 
-test('Copilot natively asks KOLONİ first, and the page says so', () => {
-  render(<ModelsPage providers={[provider({ ...copilot, mode: 'native' }), provider({})]} picked="cp" {...handlers} />)
+test('Copilot natively works on its own check, and the page says what that means here', async () => {
+  const saved = provider({ ...copilot, base_url: null, mode: 'native' })
+  render(<ModelsPage providers={[saved, provider({})]} picked="cp" {...handlers} />)
   const note = screen.getByText(/Native: Copilot works in the project folder/)
-  // Since slice 89c it asks KOLONİ before each command, write and read, at any permission level.
-  expect(note).toHaveTextContent('asks KOLONİ before each command it runs, each file it writes and each file it reads')
-  expect(note).toHaveTextContent('at any permission level')
-  expect(note).toHaveTextContent('unasked is marked so on the record')
-  expect(note).not.toHaveTextContent('only runs when the permission level is Full auto')
-  // Slice 105: its commands are sandboxed away from the secret files, where the machine can.
-  expect(note).toHaveTextContent('its commands run in Copilot’s sandbox, denied the project’s secret files')
-  expect(note).toHaveTextContent('where it cannot, the run says so')
-  // B-309: it is measured in no copy, so its sub-agents take turns in the project.
-  expect(note).toHaveTextContent(
-    'Copilot (native) runs its sub-agents one at a time here; session mode runs them at once',
-  )
-  // R175, B-377: measured live - its sandbox never starts Python; a new Copilot is a session (test above).
-  expect(note).toHaveTextContent(
-    'Copilot’s own sandbox cannot start Python here (measured): tests run only through a sub-agent or in session mode',
-  )
+  expect(note).toHaveTextContent('No card asks you')
+  expect(note).toHaveTextContent('why Copilot’s check refused one: ask again in your own words')
+  expect(note).toHaveTextContent('Its git push is its own')
+  // (0.2.1: KOLONİ gives it no sandbox any more)
+  expect(note).toHaveTextContent('No sandbox holds its commands: one can read any file and reach the internet')
+  expect(note).toHaveTextContent('measured on Windows only, with Copilot 1.0.129')
+  await userEvent.click(screen.getByRole('tab', { name: 'Connection' }))
+  expect(screen.getByLabelText('New chats start at')).toHaveValue('')
+  const said = /own check may not exist on your own server/
+  expect(screen.queryByText(said)).not.toBeInTheDocument()
+  await userEvent.click(screen.getByText('Use a model server of your own instead (optional)'))
+  await userEvent.type(screen.getByLabelText('Model server address'), 'http://localhost:8080/v1')
+  expect(screen.getByText(said)).toBeInTheDocument()
 })
 
 test('a command whose exit code was not reported is not shown as a failure', async () => {

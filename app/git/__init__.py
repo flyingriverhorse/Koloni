@@ -64,6 +64,10 @@ class Refused(Exception):
     """git could not, or may not, do what was asked: the message says why, for the user."""
 
 
+class NotCommitted(Refused):
+    """...for changes a worktree holds that are not committed (`merge_in`)."""
+
+
 def find() -> str | None:
     """Where git is, as a full path; None where there is none.
     One found in the folder KOLONİ happens to stand in comes back as a relative path, and is not
@@ -574,6 +578,7 @@ from app.git.control import (  # noqa: E402, F401
     NOTHING_STAGED,
     OTHER,
     PENDING,
+    STAGED_ALREADY,
     STAGED_FIRST,
     STASH_COUNTED,
     THE_ABORT,
@@ -637,6 +642,7 @@ from app.git.copies import (  # noqa: E402, F401
     SNAPSHOT_SECONDS,
     TOO_LONG,
     TOO_MANY,
+    UNOPENED,
     WHY_CHARS,
     _addable,
     _cut,
@@ -655,6 +661,7 @@ from app.git.copies import (  # noqa: E402, F401
     _taker,
     _through_link,
     _unlocked,
+    _unopened,
     _untracked,
     _worktree_add,
     add_worktree,
@@ -666,6 +673,8 @@ from app.git.copies import (  # noqa: E402, F401
     listed,
     merge_base_known,
     reopen_worktree,
+    tracked,
+    within,
 )
 from app.git.first import (  # noqa: E402, F401
     _FIRST_GUARD,

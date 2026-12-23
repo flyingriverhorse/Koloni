@@ -22,6 +22,7 @@ from app.llm.providers import Providers
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import NO_ORIGIN, TestClient
+from tests.test_agy_agent import read_record
 from tests.test_claude_native import FAKE as FAKE_NATIVE
 from tests.test_model_cli import FAKE, step
 from tests.test_session_agent import FAKE as FAKE_SESSION
@@ -135,7 +136,7 @@ async def test_claude_code_goes_to_the_servers_messages_with_a_stand_in_token_an
 ):
     client, record = made(ClaudeCliClient, tmp_path, llama)
     result, _ = await step(client)
-    told = json.loads(record.read_text(encoding="utf-8"))
+    told = read_record(record)
     # Its Anthropic API is beside the OpenAI one (llama-server's /v1/messages): no /v1 twice.
     assert told["sign_in"]["base_url"] == llama.removesuffix("/v1")
     assert told["sign_in"]["placeholder"] is True
@@ -152,7 +153,7 @@ async def test_codex_is_given_the_server_as_a_responses_provider_and_no_key(tmp_
     (tmp_path / "config.toml").write_text("[mcp_servers.mine]\ncommand = 'x'\n", "utf-8")
     client, record = made(CodexCliClient, tmp_path, llama)
     await step(client)
-    told = json.loads(record.read_text(encoding="utf-8"))
+    told = read_record(record)
     assert holds(told["argv"], settings_of(llama))
     assert holds(told["argv"], ["--model", MODEL])
     assert nothing_of_the_users(told["sign_in"], "codex")
@@ -378,7 +379,7 @@ def test_a_session_on_the_local_server_counts_tokens_and_never_money(
         assert client.put("/api/prices", json=price).status_code == 200
         (row,) = usage(client)["by_model"]
         assert row["input_tokens"] and row["cost"] is None
-    told = json.loads(record.read_text(encoding="utf-8"))["sign_in"]
+    told = read_record(record)["sign_in"]
     assert (told["base_url"], told["placeholder"]) == (llama.removesuffix("/v1"), True)
     assert not any(
         told[name]
@@ -418,7 +419,7 @@ def test_a_native_turn_on_the_local_server_is_started_with_nothing_of_the_users(
         assert provider.status_code == 201, provider.text
         cid, run_id = start(client, project_dir, provider.json())
         assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    told = json.loads(record.read_text(encoding="utf-8"))
+    told = read_record(record)
     assert holds(told["argv"], ["--setting-sources", ""])
     signed = told["sign_in"]
     assert (signed["base_url"], signed["placeholder"]) == (llama.removesuffix("/v1"), True)

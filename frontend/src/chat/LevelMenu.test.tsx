@@ -1,7 +1,9 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
+import type { Provider } from '../api/types'
 import { LevelMenu } from './LevelMenu'
+import { whoLooks } from './levels'
 
 test('the level is comb cells and its name; a click opens the two levels with a line on what each does, and Plan first', async () => {
   const onMode = vi.fn()
@@ -10,9 +12,9 @@ test('the level is comb cells and its name; a click opens the two levels with a 
   const button = screen.getByRole('button', { name: 'Permission level: Full auto' })
   expect(button).toHaveTextContent(/^Full auto$/)
   expect(button).toHaveAttribute('data-level', 'full_auto')
-  // (Two of its three cells filled - Full access fills the third: drawn, not read out.)
-  expect(button.querySelectorAll('[data-cell="on"]')).toHaveLength(2)
-  expect(button.querySelectorAll('[data-cell]')).toHaveLength(3)
+  // (One of its two cells filled - Full access fills both: drawn, not read out.)
+  expect(button.querySelectorAll('[data-cell="on"]')).toHaveLength(1)
+  expect(button.querySelectorAll('[data-cell]')).toHaveLength(2)
   expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   await userEvent.click(button)
   expect(button).toHaveAttribute('aria-expanded', 'true')
@@ -115,6 +117,29 @@ test('Full auto’s judge: the app’s one switch under the levels (every projec
   await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
   expect(screen.queryByRole('switch', { name: 'Full auto’s judge' })).toBeNull()
 })
+
+test.each([
+  ['claude_cli', /^Who looks here: Claude Code’s own check/],
+  ['codex_cli', /^Who looks here: Codex’s own sandbox and review.*only after it ran/],
+  ['agy_cli', /^Who looks here: agy’s own check/],
+  ['copilot_cli', /^Who looks here: Copilot’s own check/],
+] as const)(
+  'a chat on %s run Native says who looks at Full auto - not at Full access, nor on another model',
+  async (kind, said) => {
+    const native = { kind, mode: 'native' } as Provider
+    expect(whoLooks({ ...native, mode: 'session' })).toBeUndefined()
+    expect(whoLooks({ ...native, kind: 'openai_compat' })).toBeUndefined()
+    expect(whoLooks()).toBeUndefined()
+    const own = whoLooks(native)
+    const { rerender } = render(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} ownCheck={own} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
+    expect(screen.getByText(said)).toBeVisible()
+    rerender(<LevelMenu mode="full_access" onMode={vi.fn()} planFirst={false} ownCheck={own} />)
+    expect(screen.queryByText(said)).toBeNull()
+    rerender(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} />)
+    expect(screen.queryByText(said)).toBeNull()
+  },
+)
 
 test('no Test and review changes switch (0.2.0: whether to run the checks is the Orchestrator’s): Plan first is the menu’s last row', async () => {
   render(<LevelMenu mode="full_auto" onMode={vi.fn()} planFirst={false} onPlanFirst={vi.fn()} />)

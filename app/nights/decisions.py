@@ -36,6 +36,7 @@ from app.db.models import (
     BacklogTask,
     Command,
     Conversation,
+    FileChange,
     Merge,
     Question,
     Run,
@@ -47,6 +48,8 @@ from app.shapes.schemas_decisions import Decision, DecisionLine, DecisionLink, D
 from app.shell.commands import OutputMask
 from app.todo.backlog import ORCHESTRATOR
 from app.todo.stories import BLANK_LOOKING
+from app.toolbox.tools import WRITE_TOOLS
+from app.workspace import _cli_home
 
 SAID_MOST = 300  # characters of an agent's or a model's words a row shows
 # Rows, the newest: a night of a long To-do may have more (`DecisionLog.more`). Only those are
@@ -376,7 +379,12 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
         risk = judged.get("kind") == "risk"
         # (a push that went on the judge's "fine" and a sentence of yours, and ran: its row)
         if _pushed_on_your_word(judged, status, line):
-            build = partial(_pushed_row, command_id, judged, utc(at), (cid, title), (status, code))
+            # (a tag the remote held already shows in git's own words alone: `held_already`)
+            tag = (judged.get("push") or {}).get("tag")
+            output = select(Command.output).where(Command.id == command_id)
+            printed = session.scalar(output) if tag else None
+            row = partial(_pushed_row, command_id, judged, utc(at), (cid, title), (status, code))
+            build = partial(row, _tag_held(printed or ""))
             rows.append((utc(at), None, build))
             continue
         # (a pull request let go on the push question is no "fine" of the judge's)
@@ -400,6 +408,9 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
 # sentence (`ON_ITS_OWN`).
 PUSHED_ON = "Pushed {branch} to {remote}{marks} - {on}"
 PUSH_ENDED_ON = "A push of {branch} to {remote}{marks} - {on} - its command {ended}"
+# ...one that sent nothing: the remote held it already (git's `UP_TO_DATE`).
+PUSHED_NOTHING = "Nothing to push: {remote} already had {branch}{marks} - {on}"
+UP_TO_DATE = "Everything up-to-date"
 ON_YOUR_WORD = "on KOLONİ's judge's reading - it quoted: '{quote}'"
 # ...a yes of the judge's that quoted no sentence (an answer whose first word is yes).
 ON_JUDGES_YES = "on KOLONİ's judge's yes - it quoted no sentence of yours"
@@ -447,27 +458,44 @@ def _pushed_on_your_word(judged: dict, status: str | None, line: str = "") -> bo
     )
 
 
+def _tag_held(output: str) -> bool:
+    """Whether git said of a tag's push that the remote held it: its own sentence a line of its own,
+    and no ref's line beside it (a hook or the remote may print that sentence too)."""
+    return UP_TO_DATE in map(str.strip, output.splitlines()) and " -> " not in output
+
+
+def _ref_said(name: object) -> str:
+    """A branch's, a tag's or a remote's name as a row shows it: quoted where it is not plain Latin
+    (`push_ask.shown_name`: a name writes no words into the row)."""
+    return said(push_ask.shown_name(name)) or ""
+
+
 def _pushed_row(
     command_id: str,
     judged: dict,
     at: datetime,
     chat: tuple[str, str],
     end: tuple[str, int | None],
+    up_to_date: bool = False,
 ) -> Decision:
     """The row of a push on your word (`_pushed_on_your_word`), the sentence it went on quoted
     with the judge's why - or why its judge could not look -, and what of it was forced or a
-    standing word's. One whose command did not exit 0
+    standing word's. One the remote held already sent nothing, and says so. One whose command did
+    not exit 0
     says so, and whether the repository's own ref of the remote's branch holds the commit it sent
-    (`push_judge.reached`: git updates it as the remote takes it) - else that it is not known."""
+    (`push_judge.reached`: git updates it as the remote takes it) - else that it is not known.
+    `up_to_date`: of a tag, git said so itself (a branch's record says it: `held_already`)."""
     status, code = end
     if not isinstance(judged.get("push"), dict):
         return _pr_row(command_id, judged, at, chat, end)
     pushed = judged["push"]
-    branch = said(str(pushed.get("branch") or "")) or "the branch"
+    went = status == "exited" and code == 0
+    nothing = went and (up_to_date if pushed.get("tag") else push_judge.held_already(pushed))
+    branch = _ref_said(pushed.get("branch")) or "the branch"
     if pushed.get("tag") or pushed.get("delete"):  # (what it sent is no branch of HEAD's)
         what = "the tag" if pushed.get("tag") else "a delete of"
-        branch = f"{what} {said(str(pushed.get('to') or ''))}"
-    remote = said(str(pushed.get("remote") or "origin")) or "origin"
+        branch = f"{what} {_ref_said(pushed.get('to'))}"
+    remote = _ref_said(pushed.get("remote")) or "origin"
     marks = "".join(
         f" ({one})"
         for one, on in (
@@ -475,20 +503,22 @@ def _pushed_row(
             ("standing", judged.get("standing")),
             ("in an answer nobody typed for", judged.get("woken")),
             (f"by {said(str(judged.get('by') or ''))}", judged.get("by")),
-            (f"sending files named like secrets: {_secret_names(judged)}", judged.get("secrets")),
+            (
+                f"sending files named like secrets: {_secret_names(judged)}",
+                judged.get("secrets") and not nothing,
+            ),
             (REWRITTEN_MARK, isinstance(pushed.get("rewritten"), dict)),
         )
         if on
     )
     # (what a force push dropped of the remote's branch - k-push-4 G118: on its record alone)
-    went = status == "exited" and code == 0
-    marks += _brought_mark(pushed, went)
+    marks += "" if nothing else _brought_mark(pushed, went)
     form = push_ask.DROPPED if went else push_ask.DROPPED_IF
     drops = push_ask.dropped(pushed, lambda one: said(one) or "", form)
     marks += f": {drops}" if drops else ""
     words = {"branch": branch, "remote": remote, "marks": marks, "on": _went_on(judged, "push")}
     if went:
-        what = PUSHED_ON.format(**words)
+        what = (PUSHED_NOTHING if nothing else PUSHED_ON).format(**words)
     else:
         ended = (
             _RAN.get(status, "has not said how it ended")
@@ -560,8 +590,8 @@ def _pr_row(
 ) -> Decision:
     """The row of a pull request let go on the push question (`_pushed_row`'s, of a `pr`)."""
     pr, (status, code) = judged["pr"], end
-    branch = said(str(pr.get("branch") or "")) or "the branch"
-    into = said(str(pr.get("into") or "")) or "its base"
+    branch = _ref_said(pr.get("branch")) or "the branch"
+    into = _ref_said(pr.get("into")) or "its base"
     words = {"branch": branch, "into": into, "on": _went_on(judged, "pull request")}
     words["into"] += _secrets_mark(judged.get("secrets"))
     if status == "exited" and code == 0:
@@ -862,13 +892,27 @@ ACTION_WHAT = {
 # A step let through that went, then failed (a send timed out, an MCP tool said it failed).
 FAILED_AFTER = " - it failed after it was let through"
 PICKED = "the pick was made"  # (a pick on the Judge's word: nothing to undo here)
+# A file step that wrote, by its change's record (`FileChange.status`; F708 G129: "it was read"
+# was said of a write whose Revert worked).
+DONE, REVERTED = "it was done", "it was reverted"
+BY_HAND = "it is a CLI's settings file, changed back by hand"  # (`changes.NOT_HERE`: no Revert)
 
 
 def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
     """The reads outside the project Full auto's judge let through, and done: who read, where,
-    and the judge's sentence - each with no OK (seen None), nothing to undo. And a candidate
+    and the judge's sentence - each with no OK (seen None), nothing to undo but a write's change
+    (`_read_undo`). And a candidate
     a recipe's Judge picked with no card (`PICK`, before 0.2.1): KOLONİ's sentence of it, the
     Judge's on its work."""
+    changed = (
+        select(FileChange.status)
+        .where(
+            FileChange.run_id == JudgedRead.run_id,
+            FileChange.tool_call_id == JudgedRead.tool_call_id,
+        )
+        .limit(1)
+        .scalar_subquery()
+    )
     found = session.execute(
         select(
             JudgedRead,
@@ -877,6 +921,7 @@ def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
             Run.conversation_id,
             Conversation.title,
             ToolCall.status,
+            changed,
         )
         .join(Run, Run.id == JudgedRead.run_id)
         .join(Agent, Agent.id == JudgedRead.agent_id)
@@ -903,22 +948,42 @@ def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
         (
             utc(one.created_at),
             None,
-            partial(_read_row, one, name if parent else None, cid, title, status == "failed"),
+            partial(
+                _read_row, one, name if parent else None, cid, title, status == "failed", change
+            ),
         )
-        for one, name, parent, cid, title, status in found
+        for one, name, parent, cid, title, status, change in found
     ]
 
 
+def _read_undo(one: JudgedRead, change: str | None) -> tuple[Literal["revert", "none"], str | None]:
+    """How a judged step is undone, or why not - of a write, by the status of the change it made
+    (None: none on record)."""
+    if one.action == PICK:
+        return "none", PICKED
+    if one.action not in WRITE_TOOLS:
+        return "none", DONE if one.action in ACTION_WHAT else "it was read"
+    if change == "applied" and _cli_home(Path(one.path)) is None:
+        return "revert", None
+    return "none", {"applied": BY_HAND, "reverted": REVERTED}.get(change or "", DONE)
+
+
 def _read_row(
-    one: JudgedRead, sub: str | None, cid: str, title: str, failed: bool = False
+    one: JudgedRead,
+    sub: str | None,
+    cid: str,
+    title: str,
+    failed: bool = False,
+    change: str | None = None,
 ) -> Decision:
     """A row of a file step the judge let through - outside the project, or in it
     (`IN_PROJECT_WHAT`) - or one that ran where it could not look (its `why` says so: the
     agent's own reading: `who` the Orchestrator, or "agent" for a sub-agent's, `sub` its name); or
     of a pick on the Judge's word (`PICK`: KOLONİ's own sentence of it is the row's, linked to
-    the candidate picked). `failed`: a step let through that went and then failed - said so."""
+    the candidate picked). `failed`: a step let through that went and then failed - said so.
+    `change`: the status of the change a write made (`_read_undo`)."""
     picked = one.action == PICK
-    acted = one.action in ACTION_WHAT
+    undo, why_not = _read_undo(one, change)
     what = READ_WHAT if Path(one.path).is_absolute() else IN_PROJECT_WHAT
     what = {**what, **ACTION_WHAT}
     return Decision(
@@ -935,8 +1000,8 @@ def _read_row(
         conversation_id=cid,
         chat=said(title),
         link=DecisionLink(kind="agent", id=one.agent_id),
-        undo="none",
-        undo_reason=PICKED if picked else "it was done" if acted else "it was read",
+        undo=undo,
+        undo_reason=why_not,
         seen=None,
     )
 
@@ -988,9 +1053,10 @@ BODY_SHOWN = 300
 
 
 def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
-    """A row of a take-in: "Took Coder 2's work into the project (3 files) - quoting words it gave
-    as yours" (the quote the row's: the model's, never checked as the user's) or "- on its own
-    judgement". No word on tests: none runs before a take-in (0.2.0)."""
+    """A row of a take-in: "Took Coder 2's work into the project (3 files) - quoting your words"
+    (the quote the row's, found in the chat's own: `theirs`; of a record from before that look,
+    "words it gave as yours") or "- on its own judgement". No word on tests: none runs before a
+    take-in (0.2.0)."""
     taken = merge.taken or {}
     # (what that take_in brought in; a record from before it said so: the card's files in)
     brought = taken.get("files")
@@ -999,7 +1065,8 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
     words = taken.get("said")
     # (`taken["plan"]`: an approved plan's work, as KOLONİ read the run - never the model's words)
     alone = "on the plan you approved" if taken.get("plan") else "on its own judgement"
-    how = "quoting words it gave as yours" if words else alone
+    quoting = "quoting your words" if taken.get("theirs") else "quoting words it gave as yours"
+    how = quoting if words else alone
     n = f"{files} file{'' if files == 1 else 's'}"
     # (0.2.1: its way is the card's - a pull request sent, or a discard that left it on its branch)
     commit, branch = merge.commit or {}, (merge.branch or {}).get("name")

@@ -49,7 +49,7 @@ def writer(
         return str(would.refused)
     over = over_limit(session, would.provider)
     if over:
-        return f"The Lead's model is {over}."
+        return f"The Orchestrator's model is {over}."
     return would.provider, would.model_id
 
 

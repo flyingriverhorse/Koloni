@@ -50,7 +50,9 @@ def cli(tmp_path):
         plan.write_text(json.dumps({"record": str(record), **plan_fields}), encoding="utf-8")
         return kind(model=model, timeout=timeout, launcher=FAKE, env={"FAKE_CLI_PLAN": str(plan)})
 
-    return make, lambda: json.loads(record.read_text(encoding="utf-8"))
+    from tests.test_agy_agent import read_record  # (it imports this file)
+
+    return make, lambda: read_record(record)
 
 
 async def step(client, tools=TOOL_SCHEMAS):

@@ -67,14 +67,13 @@ test('a row kept by its own endpoint has no cell until its value is read: none i
   vi.spyOn(api, 'get').mockImplementation(() => new Promise(() => {}))
   renderApp(vi.fn())
   await choose(/^How agents work/)
-  // (Answer in, Summarise a long context at and the Advisor model, New preferences from your words, experimental
-  // features: The app's Agents before 0.1.11)
+  // (Answer in, Summarise a long context at and the Advisor model, New preferences from your words: The app's Agents before
+  // 0.1.11)
   for (const label of [
     'Answer in',
     'Summarise a long context at (%)',
     'Advisor model',
     'New preferences from your words',
-    /^Show experimental features/,
   ])
     expect(
       screen.getByLabelText(label).closest('.set-row, .set-line')!.querySelector('.cell'),

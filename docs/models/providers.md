@@ -26,10 +26,10 @@ Give it a **Name** and a **Kind**, then:
   KOLONİ's local database on this machine."
 - For the Anthropic API: an **API key** and a **Default model**.
 - For a CLI: **Path to the command**, if it is not found by its name. KOLONİ never signs in for you.
-  If the CLI is missing or not signed in, the window shows the command to install it or to sign in,
-  with links to the vendor's docs.
+  Once you add it, its window stays open at the **Setup** box, which says whether the CLI is installed and signed in, and
+  gives the command for what is missing ([docs](setup-cli.md#the-setup-box)).
 
-Press **Add provider** to save it.
+Press **Add provider** to save it. A CLI's window then goes on at its Setup; any other closes.
 
 ## The provider window
 
@@ -40,23 +40,25 @@ has **Server**.
 
 - **Default model**: the model used when nothing else names one.
 - **At most this many agents at once**: how many agents may run on this provider at the same time.
-- **A chat on its models starts at** (every saved provider, 0.2.1): **Full auto** or **Full access** -
-  the first time with a one-time confirm, saved at once. Read once: a chat you open from the page on this provider's
-  model starts at it, over Settings' **A new chat starts with**; after that the chat's own menu is the only switch.
-  A provider you picked no level for follows Settings, and shows the level Settings gives.
-  Not offered while KOLONİ runs as administrator (root). See [Full access](../use/permissions.md#full-access).
 - **How it runs** (CLIs only):
 
 | Option | What it means |
 |---|---|
-| One session per agent, with KOLONİ's tools (recommended) | One CLI session per agent, using KOLONİ's tools and cards. |
+| One session per agent, with KOLONİ's tools | One CLI session per agent, using KOLONİ's tools and cards. agy's recommended way. |
 | One run per model step, with KOLONİ's tools | Claude Code only: the CLI runs once per model step, slower, and the answer arrives all at once. |
-| Native: its own tools, in the project | The CLI uses its own tools in your folder, and asks KOLONİ before each one. Under **Experimental**: offered with **Show experimental features** on ([Experimental CLIs](setup-cli.md#experimental-clis)). |
-| Reads with its own tools; started without leave to write or run | agy only: it reads, and cannot change anything. |
+| Native: its own tools, in the project | The CLI uses its own tools in your folder. A new Claude Code, Codex or Copilot provider starts here: its own check looks, not KOLONİ's judge, and Codex's steps KOLONİ sees at Full auto only after they ran. agy's own check looks too ([experimental](setup-cli.md#experimental-clis)). |
+| Reads with its own tools; started without leave to write or run | agy only, and only where it was saved so before 0.2.1: it reads, and cannot change anything. |
 
+- **New chats start at** (a saved provider that runs **Native**, 0.2.1), under How it runs: **Same as Settings** -
+  the level Settings' **A new chat starts with** says, shown in brackets -, **Full auto** or **Full access**, saved
+  at once, the first Full access in a browser with a confirm. A chat you open from this page on the provider's model
+  starts at it; chats already open keep their own level, changed in their own menu. With any other way to run, and
+  for an API or local model, there is no such choice and Settings' level says; a level you picked is kept and counts
+  again on Native. Not offered while KOLONİ runs as administrator (root). See
+  [Full access](../use/permissions.md#full-access).
 - **Sign-in** (Claude Code and Codex): **My own** uses the sign-in in your home folder; **Its own for
-  KOLONİ** keeps a separate one, and the window shows the command to log in to it. "KOLONİ never sees
-  the token."
+  KOLONİ** keeps a separate one, and the [Setup box](setup-cli.md#the-setup-box) shows the command to log in to it.
+  KOLONİ never sees the token.
 
 The buttons at the bottom:
 
@@ -134,7 +136,8 @@ nothing else. Measured on 10 Dec 2026 (Codex 0.172.0, Claude Code 2.1.341).
   and what KOLONİ summarises against keep the catalogue's window.
 
 **Add a model** adds one by name (a name is one line and cannot start with `-`: it goes to a CLI as the value of `--model`, so one that looks like an option is refused where a provider's, a chat's, a role's (its **Try first** list too) or a knowledge's model is saved, and **Fill from the catalogue** and a server's list skip it; a name already saved that starts so is not changed, but nothing is started with it - agents are not offered it. A role run inside Claude Code is given its model only where that model may run: on the provider's list where **Never run a model that is not on this list** is ticked, and switched on). **Fill from the catalogue** proposes a list: your rows first, then
-what the provider lists with your key, then the bundled models.dev catalogue's models, with their
+what the provider lists with your key, then the bundled models.dev catalogue's models (of Copilot's and agy's, only
+those the CLI itself lists, where it answered), with their
 details; nothing changes until you press **Save these models**. At the top of
 the page, **Update catalogue** downloads a newer catalogue, and **Keep the catalogue fresh** lets
 KOLONİ do that by itself.

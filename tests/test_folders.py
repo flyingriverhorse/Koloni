@@ -8,9 +8,13 @@ from pathlib import Path
 import pytest
 
 from tests.test_agent_commands import cmd
-from tests.test_agent_writes import wait_status, write
+from tests.test_agent_writes import write
+from tests.test_agy_hook_scenarios import hooked_app  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
-from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
+from tests.test_claude_native import (
+    claude_app,  # noqa: F401  (a fixture)
+    hooked,
+)
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_outside_folders_scenarios import conversation, project, read
@@ -133,7 +137,7 @@ def added(argv):
     return [argv[i + 1] for i, word in enumerate(argv) if word == "--add-dir"]
 
 
-def test_claude_code_reads_a_folder_to_read_in_unasked_and_asks_to_write_there(
+def test_claude_code_is_handed_only_the_folder_to_write_in(
     claude_app,
     wait_run,
     project_dir,
@@ -152,15 +156,32 @@ def test_claude_code_reads_a_folder_to_read_in_unasked_and_asks_to_write_there(
     cid, run_id = native(
         client, provider, project_dir, "full_auto", read_in=[str(shelf)], also_in=[str(other)]
     )
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = [t for t in snap["tool_calls"] if t["status"] == "pending"]
-    assert asked["name"] == "edit_file" and "out.md" in asked["arguments"]
-    client.post(f"/api/tool-calls/{asked['id']}/reject", headers=ORIGIN)
     wait_run(client, cid, run_id)
-    record = claude_app.record()
-    assert [said["behavior"] for said in record["asked"]] == ["allow", "deny"]
-    # Only the folder to write in is handed over: in one it is given it may write unasked.
-    assert added(record["argv"]) == [str(other)]
+    # (its own check decides on both; told in its instructions to change nothing there)
+    assert hooked(claude_app) == [None, None]
+    # Only the folder to write in is handed over.
+    assert added(claude_app.record()["argv"]) == [str(other)]
+
+
+@pytest.mark.parametrize("level", ["full_auto", "full_access"])
+def test_agys_sandbox_is_given_only_the_folder_to_write_in(
+    hooked_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    shelf,
+    tmp_path,
+    level,
+):
+    other = tmp_path / "other"
+    other.mkdir()
+    client, provider = hooked_app([{"say": "Looked."}])
+    cid, run_id = native(
+        client, provider, project_dir, level, read_in=[str(shelf)], also_in=[str(other)]
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    # (at Full access no sandbox holds it)
+    assert added(hooked_app.record()["argv"]) == ([str(other)] if level == "full_auto" else [])
 
 
 def test_codex_is_given_only_the_folder_to_write_in_and_told_of_the_one_to_read_in(
@@ -188,6 +209,54 @@ def test_codex_is_given_only_the_folder_to_write_in_and_told_of_the_one_to_read_
         f"You may also read in these folders outside the project: {shelf}"
         in (document["instructions"])
     )
+
+
+def name_it(client, provider, project_dir, shelf):
+    """A chat on this provider whose first message asks for a write in `shelf`, outside."""
+    cid = client.post(f"/api/projects/{project(client, project_dir)}/conversations").json()["id"]
+    client.patch(f"/api/conversations/{cid}", json={"provider_id": provider["id"]}, headers=ORIGIN)
+    words = {"content": f"Write x into {shelf / 'out.md'}"}
+    sent = client.post(f"/api/conversations/{cid}/messages", json=words, headers=ORIGIN).json()
+    return cid, sent["run"]["id"]
+
+
+def named_only(document, shelf):
+    assert f"named these folders outside the project in a message: {shelf}" in document
+    assert "for reading only" not in document and "read only" not in document
+    assert "You may also read in these folders" not in document
+
+
+def test_a_native_codex_is_told_a_named_folder_and_not_given_it_to_write_in(
+    native_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    shelf,
+):
+    client, provider, _ = native_app([{"say": "done"}])
+    cid, run_id = name_it(client, provider, project_dir, shelf)
+    wait_run(client, cid, run_id)
+    seen = native_app.record()
+    named_only(json.loads(seen["stdin"][seen["stdin"].index("\n\n{") + 2 :])["instructions"], shelf)
+    # (its sandbox holds a write there: Codex's own review decides it, by the user's words)
+    assert str(shelf) not in seen["turn"].get("sandboxPolicy", {}).get("writableRoots", [])
+
+
+def test_a_native_cli_is_told_a_folder_the_message_names_and_never_that_it_is_read_only(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    shelf,
+):
+    # (F708 G125, live: "Write 'hello' into <folder>\\hello.txt" was not even tried, 2 of 2 - the
+    # CLI was told that very folder is open "for reading only: change nothing there")
+    asked = {"tool": "Write", "input": {"file_path": str(shelf / "out.md"), "content": "x"}}
+    client, provider, _ = claude_app([asked, {"say": "done"}])
+    cid, run_id = name_it(client, provider, project_dir, shelf)
+    wait_run(client, cid, run_id)
+    said = claude_app.record()["stdin"]
+    named_only(json.loads(said[said.index('{"instructions"') :])["instructions"], shelf)
+    # (nothing handed to it to write in: its own check decides, as anywhere outside)
+    assert hooked(claude_app) == [None] and added(claude_app.record()["argv"]) == []
 
 
 # --- a broad folder that holds a place never opened (the Desktop holding KOLONİ's runtime) ----
@@ -260,7 +329,7 @@ def test_a_folder_named_in_the_users_message_may_hold_such_a_place(
     assert conversation(client, cid)["read_in"] == [str(desk)]
 
 
-def test_no_cli_is_given_such_a_folder_and_claude_code_may_not_read_in_it_itself(
+def test_no_cli_is_given_such_a_folder_and_claude_code_is_told_so(
     claude_app,
     wait_run,
     project_dir,
@@ -277,7 +346,29 @@ def test_no_cli_is_given_such_a_folder_and_claude_code_may_not_read_in_it_itself
     wait_run(client, cid, run_id)
     record = claude_app.record()
     assert added(record["argv"]) == []
-    # (KOLONİ's own tools only: a look at the folder itself would walk into the place.)
-    assert [said["behavior"] for said in record["asked"]] == ["deny", "allow"]
+    assert hooked(claude_app) == [None, None]  # (told it is not its; its own check decides)
     document = json.loads(record["stdin"][record["stdin"].index("\n\n{") + 2 :])
     assert f"open to KOLONİ's own tools only, not to yours: {desk}" in document["instructions"]
+
+
+def test_a_folder_listed_twice_by_no_page_of_the_apps_own_stays_only_named(
+    make_client, wait_run, project_dir, shelf
+):
+    client, model = make_client([text("ok"), text("ok"), text("ok")])
+    pid = project(client, project_dir)
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+
+    def say(words):
+        url = f"/api/conversations/{cid}/messages"
+        sent = client.post(url, json={"content": words}, headers=ORIGIN).json()
+        wait_run(client, cid, sent["run"]["id"])
+        return model.calls[-1][0]["content"]
+
+    named = f"named these folders outside the project in a message: {shelf}"
+    assert named in say(f"look in {shelf}")
+    twice = {"read_in": [str(shelf), str(shelf)]}
+    assert client.patch(f"/api/conversations/{cid}", json=twice).status_code == 200
+    assert named in say("go on")
+    # (the panel's own page: there already and added again is the user's listing)
+    client.patch(f"/api/conversations/{cid}", json=twice, headers=ORIGIN)
+    assert named not in say("go on")

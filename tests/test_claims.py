@@ -14,9 +14,11 @@ import pytest
 from app.agent import AgentRunner, recover_interrupted
 from app.db.models import Agent, Conversation, Project, Run
 from app.db.session import make_engine, make_session_factory, upgrade_db
+from app.llm import codex_own
 from app.llm.model_client import ModelUnavailable
 from app.workspace.claims import Claims, place
 from tests.conftest import Gate
+from tests.test_agy_hook_scenarios import decisions, hooked_app, write_file  # noqa: F401
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, calls, two, waits, write
 from tests.test_claude_native import (  # noqa: F401  (a fixture)
@@ -25,7 +27,6 @@ from tests.test_claude_native import (  # noqa: F401  (a fixture)
     hello,
     standing,
 )
-from tests.test_claude_native import WRITE as CLAUDE_WRITE
 from tests.test_claude_native import start as start_on
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_parallel import until
@@ -921,73 +922,29 @@ def _other_conversation(client, project_dir, provider):
     return cid, run["id"]
 
 
-def test_claude_codes_write_waits_for_the_agent_that_holds_the_file_and_is_then_allowed(
-    claude_app,
+def test_a_write_of_a_cli_on_its_own_check_to_a_file_another_agent_holds_is_refused_at_once(
+    hooked_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
+    # (its hook is not kept waiting: it is told to come back to the file, as Claude Code's)
     gate = Gate()
-    client, provider, default = claude_app(
-        [{"say": "I will fix it."}, CLAUDE_WRITE, {"say": "Fixed."}],
+    client, provider = hooked_app(
+        [write_file("hello.py", "print('hello')\n"), {"say": "It is held."}],
         default_steps=[edit("'hi'", "'one'"), gate.step(text("done"))],
     )
     client.headers["Origin"] = ORIGIN
     first, one = start_on(client, project_dir, None, "full_auto")
     gate.wait_partial()
     second, other = _other_conversation(client, project_dir, provider)
-    snap = until(client, second, lambda s: waits(s, "Lead") is not None)
-    assert waits(snap, "Lead") == ("Lead", "hello.py")
-    assert agent(snap, "Lead")["status"] == "blocked"
-    # the request is on record as a call that has not returned
-    assert [(t["name"], t["status"], t["origin"]) for t in snap["tool_calls"]] == [
-        ("edit_file", "running", "cli")
-    ]
-    assert hello(project_dir) == "print('one')\n"
-    gate.release()
-    wait_run(client, first, one)
     snap = wait_run(client, second, other, timeout=15)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # the file was as it was when Claude Code asked: allowed, and written by itself
-    assert claude_app.record()["asked"][0]["behavior"] == "allow"
-    assert hello(project_dir) == "print('hello')\n"
-    assert [(t["status"], t["result"]) for t in snap["tool_calls"]][0] == (
-        "succeeded",
-        'waited for Lead (of the conversation "fix the greeting") to finish with hello.py',
-    )
-    assert snap["claims"] == [] and waits(snap, "Lead") is None
-
-
-def test_claude_codes_write_is_refused_after_the_wait_when_the_file_changed_meanwhile(
-    claude_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    gate = Gate()
-    client, provider, default = claude_app(
-        [{"say": "I will fix it."}, CLAUDE_WRITE, {"say": "It changed."}],
-        default_steps=[
-            edit("'hi'", "'one'"),
-            held(gate, edit("'one'", "'two'", "e2")),
-            text("done"),
-        ],
-    )
-    client.headers["Origin"] = ORIGIN
-    first, one = start_on(client, project_dir, None, "full_auto")
-    gate.wait_partial()
-    second, other = _other_conversation(client, project_dir, provider)
-    until(client, second, lambda s: waits(s, "Lead") is not None)
+    assert decisions(hooked_app) == ["deny"]
+    assert hello(project_dir) == "print('one')\n" and snap["file_changes"] == []
+    ((name, status, result),) = [(t["name"], t["status"], t["result"]) for t in snap["tool_calls"]]
+    assert (name, status) == ("edit_file", "failed") and "hello.py" in result, result
     gate.release()
     wait_run(client, first, one)
-    snap = wait_run(client, second, other, timeout=15)
-    answer = claude_app.record()["asked"][0]
-    assert answer["behavior"] == "deny"
-    assert "Lead" in answer["message"] and "read it again" in answer["message"]
-    assert hello(project_dir) == "print('two')\n"  # not written over
-    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("edit_file", "failed")]
-    assert "read it again" in snap["tool_calls"][0]["result"]
-    assert snap["file_changes"] == []
-    # it holds the file now, until its own work is over - which it is
-    assert snap["claims"] == []
 
 
 # --- a CLI that does not ask before it writes ----------------------------------------------------
@@ -999,14 +956,13 @@ def test_a_cli_that_does_not_ask_changing_a_held_file_is_put_on_record_and_the_h
     project_dir,  # noqa: F811
 ):
     gate = Gate()
-    # (Codex asks before a patch since slice 89a: here its changes are not asked about, as
-    # what one of its commands writes is not, nor anything a CLI that does not ask writes.)
+    # (At Full auto Codex's own review looks, KOLONİ is not asked: `codex_own`.)
     client, provider, default = native_app(
         [
             {"say": "I will fix it."},
-            {"write": "hello.py", "content": "print('codex')\n", "unasked": True},
+            {"write": "hello.py", "content": "print('codex')\n"},
             {"pause": 0.3},
-            {"write": "other.txt", "content": "x\n", "unasked": True},
+            {"write": "other.txt", "content": "x\n"},
             {"pause": 0.3},
             {"say": "Fixed."},
         ],
@@ -1027,8 +983,8 @@ def test_a_cli_that_does_not_ask_changing_a_held_file_is_put_on_record_and_the_h
     results = {json.loads(t["arguments"])["path"]: t["result"] for t in snap["tool_calls"]}
     assert results["hello.py"].endswith("; changed while Lead held it"), results
     assert "held it" not in results["other.txt"]  # nobody held that one
-    # and that it was not asked about is on record (slice 89a)
-    assert [r for r in results.values() if "ran without KOLONİ being asked" in (r or "")]
+    # and that KOLONİ did not look at it is on record
+    assert codex_own.NO_REVIEW in results["other.txt"]
     # it took nothing: the file is still the first agent's
     holder = snapshot(client, first)["agents"][0]["id"]
     assert snapshot(client, first)["claims"] == [{"path": "hello.py", "agent_id": holder}]

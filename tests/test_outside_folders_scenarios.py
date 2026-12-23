@@ -10,6 +10,7 @@ opened, by whatever name or link. Claude Code is given the folders with --add-di
 """
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -197,21 +198,162 @@ def test_a_folder_the_user_names_is_opened_for_that_conversation_with_no_card(
     assert taken.status_code == 200 and conversation(client, cid)["read_in"] == []
 
 
-def test_a_write_in_a_folder_the_user_names_is_judged_told_it_is_to_read_in_only(
-    make_client, wait_run, project_dir, other
+@pytest.mark.judge
+@pytest.mark.parametrize("listed", [False, True], ids=["named", "listed by the user"])
+def test_a_write_in_a_folder_the_user_names_is_judged_and_only_a_listed_one_is_said_read_only(
+    make_client, wait_run, project_dir, other, listed
 ):
-    # (0.2.1's k-yol-kartsiz: no card - Full auto's judge, told the folder is one to read in)
+    # (0.2.1's k-yol-kartsiz: no card - Full auto's judge. F708 G125: a folder the message only
+    # named was told as "a folder the user listed to read in only")
     from tests.judged_helpers import LineJudge, judge_on
 
-    client, _model = make_client([write(str(other / "out.md"), "x\n"), text("ok")])
+    client, model = make_client(
+        [write(str(other / "out.md"), "x\n"), cmd(f"touch '{other}/new.md'"), text("ok")]
+    )
     judge = judge_on(client, LineJudge(default="risky"))
+    pid = project(client, project_dir, **({"read_in": [str(other)]} if listed else {}))
+    cid, run_id = converse(client, pid, content=f"write x into {other / 'out.md'}")
+    snap = wait_run(client, cid, run_id)
+    assert [one["status"] for one in snap["tool_calls"]] == ["denied"] * 2
+    assert not (other / "out.md").exists() and len(judge.asked) == 2
+    for asked in judge.asked:  # (the write tool's, the command's)
+        facts = judge.facts[asked]
+        assert any("outside the project" in one for one in facts), facts
+        assert any("to read in only" in one for one in facts) is listed, facts
+    told = model.calls[0][0]["content"]
+    assert (f"named these folders outside the project in a message: {other}" in told) is not listed
+    assert ("You may also read in these folders" in told) is listed
+    chat = conversation(client, cid)
+    assert (chat["read_in"], chat["also_in"]) == ([str(other)], [])
+    assert chat["named_in"] == ([] if listed else [str(other)])
+
+
+def test_a_named_folder_the_user_then_lists_is_one_to_read_in_only(
+    make_client, wait_run, project_dir, other
+):
+    client, _model = make_client([text("ok"), text("ok")])
+    cid, run_id = converse(client, project(client, project_dir), content=f"list {other}")
+    wait_run(client, cid, run_id)
+
+    def lists(**patch):
+        done = client.patch(f"/api/conversations/{cid}", json=patch, headers={"Origin": ORIGIN})
+        return done.json()["named_in"]
+
+    # (the panel sends its lists whole: another folder's change is no word on this one)
+    assert lists(also_in=[], read_in=[str(other)]) == [str(other)]
+    assert lists(also_in=[str(other)], read_in=[]) == []
+    assert lists(also_in=[], read_in=[str(other)]) == []  # (its access turned back to read)
+    again = {"content": f"and {other}?"}
+    sent = client.post(
+        f"/api/conversations/{cid}/messages", json=again, headers={"Origin": ORIGIN}
+    ).json()
+    wait_run(client, cid, sent["run"]["id"])
+    assert conversation(client, cid)["named_in"] == []  # (listed: a name later changes nothing)
+
+
+@pytest.mark.parametrize("spelt", [str, lambda path: f"{path}{os.sep}"], ids=["same", "other"])
+def test_a_named_folder_the_user_adds_in_the_panel_is_listed_and_the_rest_stay_named(
+    make_client, wait_run, project_dir, other, tmp_path, spelt
+):
+    third = tmp_path / "third"
+    third.mkdir()
+    client, _model = make_client([text("ok")])
+    cid, run_id = converse(
+        client, project(client, project_dir), content=f"list {other} and {third}"
+    )
+    wait_run(client, cid, run_id)
+    named = conversation(client, cid)["named_in"]
+    assert sorted(named) == sorted([str(other), str(third)])
+    # (as "+ Add a folder" sends it: the lists whole, the one picked after them)
+    done = client.patch(
+        f"/api/conversations/{cid}",
+        json={"also_in": [], "read_in": [*named, spelt(other)]},
+        headers={"Origin": ORIGIN},
+    ).json()
+    assert done["named_in"] == [str(third)] and done["read_in"] == named
+
+
+def test_a_named_folder_in_a_listed_one_is_told_as_the_list_has_it(
+    make_client, wait_run, project_dir, other
+):
+    inner = other / "inner"
+    inner.mkdir()
+    client, model = make_client([text("ok"), text("ok")])
+    cid, run_id = converse(client, project(client, project_dir), content=f"list {inner}")
+    wait_run(client, cid, run_id)
+    lists = {"also_in": [], "read_in": [str(inner), str(other)]}
+    client.patch(f"/api/conversations/{cid}", json=lists, headers={"Origin": ORIGIN})
+    sent = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "go"}, headers={"Origin": ORIGIN}
+    ).json()
+    wait_run(client, cid, sent["run"]["id"])
+    told = model.calls[1][0]["content"]
+    assert f"You may also read in these folders outside the project: {other}" in told
+    assert "The user named these folders" not in told
+
+
+def test_words_the_page_wrote_around_the_users_open_no_folder(
+    make_client, wait_run, project_dir, other
+):
+    client, _model = make_client([text("ok")])
+    cid = client.post(f"/api/projects/{project(client, project_dir)}/conversations").json()["id"]
+    sent = client.post(
+        f"/api/conversations/{cid}/messages",
+        json={"content": f"The error names {other}. Fix it", "typed": "Fix it"},
+        headers={"Origin": ORIGIN},
+    ).json()
+    wait_run(client, cid, sent["run"]["id"])
+    chat = conversation(client, cid)
+    assert (chat["read_in"], chat["named_in"]) == ([], [])
+
+
+def test_a_named_folder_kept_for_the_project_is_listed_in_its_chat_too(
+    make_client, wait_run, project_dir, other
+):
+    client, model = make_client([text("ok"), text("ok")])
     pid = project(client, project_dir)
-    cid, run_id = converse(client, pid, mode="full_auto", content=f"list {other}")
-    (tool,) = wait_run(client, cid, run_id)["tool_calls"]
-    assert tool["status"] == "denied" and not (other / "out.md").exists()
-    assert any("to read in only" in one for one in judge.facts[judge.asked[0]])
-    assert conversation(client, cid)["read_in"] == [str(other)]
-    assert conversation(client, cid)["also_in"] == []
+    cid, run_id = converse(client, pid, content=f"list {other}")
+    wait_run(client, cid, run_id)
+    assert conversation(client, cid)["named_in"] == [str(other)]
+    set_settings(client, pid, read_in=[str(other)])  # ("Keep for this project")
+    chat = conversation(client, cid)
+    assert (chat["read_in"], chat["named_in"]) == ([str(other)], [])
+    sent = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "go"}, headers={"Origin": ORIGIN}
+    ).json()
+    wait_run(client, cid, sent["run"]["id"])
+    assert "You may also read in these folders" in model.calls[1][0]["content"]
+
+
+def test_a_write_outside_the_user_asked_for_is_said_outside_and_its_revert_told(
+    make_client, wait_run, project_dir, other
+):
+    # (F708 G129: "In the project: <full path>", and "can't be undone: it was read" of a write)
+    from app.nights import decisions
+    from tests.judged_helpers import LineJudge, judge_on
+
+    out = other / "out.md"
+    client, _model = make_client(
+        [write(str(out), "x\n", "w"), write("in.md", "y\n", "i"), text("ok")]
+    )
+    judge_on(client, LineJudge(default="fine"))
+    pid = project(client, project_dir)
+    cid, run_id = converse(client, pid, content=f"write x into {out}")
+    snap = wait_run(client, cid, run_id)
+    assert out.read_text() == "x\n"
+    (line,) = [one["content"] for one in snap["messages"] if one["role"] == "landed"]
+    assert line == f"In the project: in.md (+1 −0). Outside the project: {out} (+1 −0)."
+
+    def row():
+        with client.app.state.session_factory() as session:
+            (one,) = [r for r in decisions.of(session, pid).rows if r.kind == "read"]
+        return one.undo, one.undo_reason
+
+    assert row() == ("revert", None)
+    (change,) = [one for one in snap["file_changes"] if one["path"] == str(out)]
+    reverted = client.post(f"/api/file-changes/{change['id']}/revert", headers={"Origin": ORIGIN})
+    assert reverted.status_code == 200 and not out.exists()
+    assert row() == ("none", "it was reverted")
 
 
 def test_a_folder_the_user_names_that_the_chat_writes_in_already_stays_so(

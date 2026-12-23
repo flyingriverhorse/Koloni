@@ -723,7 +723,7 @@ fieldset.choice > label .choice-note {
   flex: none;
 }
 
-/* The Agents page (slices 81b, 63b): the roles' library, the Orchestrator's column, and a role opened beside. */
+/* The Agents page (slices 81b, 63b): the Orchestrator and the roles' cards, and a role opened beside. */
 
 .agents-pills {
   display: flex;
@@ -780,25 +780,8 @@ fieldset.choice > label .choice-note {
   cursor: pointer;
 }
 
-/* Its menu (slice 81d) opens in the column, under it: the chart's scroll never cuts it. */
-.agents-add-menu {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 6px;
-  padding: 6px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-md);
-}
-
-.agents-add-menu .palette-list {
-  max-height: 220px;
-  font-size: var(--text-note);
-}
-
 .agents-legend {
-  margin: 12px 0 0;
+  margin: 6px 0 0;
   font-size: var(--text-meta);
 }
 
@@ -825,64 +808,42 @@ fieldset.choice > label .choice-note {
   font-weight: var(--weight-title);
 }
 
-/* The roles' library (slice 63b): each role once, by category, on the left; it scrolls on its own. */
-.paged > .agents-page > .role-lib {
-  flex: none;
-  align-self: flex-start;
-  width: 272px;
-  box-sizing: border-box;
-  max-height: calc(100% - 32px);
-  margin: 16px 0;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--panel);
+/* The roles (slice 63b): the Orchestrator's strip, then each role once, a card in its category, across the page. */
+.paged > .agents-page > .agents-roles {
+  flex: 1;
+  min-width: 0;
 }
 
-.role-lib-head {
+/* The filter stays at the top while the cards scroll under it. */
+.role-lib-top {
+  position: sticky;
+  z-index: 2;
+  /* (The scroll's own padding: it sticks to the very top.) */
+  top: -16px;
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-}
-
-.role-lib-head h3 {
-  margin: 0;
-  font-size: var(--text-heading);
-  font-weight: var(--weight-title);
-}
-
-.role-lib-head .muted {
-  font-size: var(--text-note);
-}
-
-/* Only a narrow window's drawer is closed (see below). */
-.role-lib-close,
-.role-lib-toggle {
-  display: none;
+  padding: 12px 0 8px;
+  background: var(--bg);
 }
 
 .role-lib-search.input {
-  width: 100%;
+  width: 260px;
+  max-width: 100%;
   min-height: 30px;
-  margin: 8px 0;
-}
-
-.role-lib-filters {
-  margin-bottom: 4px;
 }
 
 .cat-h {
   display: flex;
   align-items: center;
   gap: 4px;
-  margin: 10px 0 4px;
-  border-bottom: 1px solid var(--border);
+  margin: 14px 0 8px;
   font-size: var(--text-note);
   font-weight: var(--weight-title);
 }
 
 .cat-fold {
-  flex: 1;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -909,7 +870,7 @@ fieldset.choice > label .choice-note {
 }
 
 .cat-note {
-  margin: -2px 0 4px 16px;
+  margin: -6px 0 8px 16px;
   font-size: var(--text-meta);
 }
 
@@ -919,6 +880,7 @@ fieldset.choice > label .choice-note {
 }
 
 .cat-menu {
+  width: fit-content;
   display: flex;
   flex-direction: column;
   margin: 2px 0 6px;
@@ -989,22 +951,95 @@ fieldset.choice > label .choice-note {
   outline-offset: 2px;
 }
 
-.lib-row {
+.lib-cards {
   display: grid;
-  grid-template-columns: 12px minmax(0, 1fr) auto;
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+  gap: 10px;
+}
+
+.lib-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-content: start;
   align-items: center;
-  gap: 4px;
-  padding: 1px 4px;
-  border-radius: 7px;
+  gap: 2px 8px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
 }
 
-.lib-row:hover {
-  background: var(--hover);
+.lib-card:hover {
+  border-color: var(--border-strong);
 }
 
-.lib-row-chosen {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1.5px var(--accent);
+.lib-card-chosen,
+.lib-card-chosen:hover {
+  border-color: var(--accent);
+  background: linear-gradient(var(--accent-soft), var(--accent-soft)) var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.lib-card-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  text-align: left;
+  cursor: pointer;
+  /* (Brought into view: clear of the filter over the cards, with what the role does under its name.) */
+  scroll-margin: 64px 0 96px;
+}
+
+/* The whole card is the button's: its reach, and its focus ring. */
+.lib-card-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.lib-card-open:focus-visible {
+  outline: none;
+}
+
+.lib-card:has(> .lib-card-open:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.lib-card .role-av {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: var(--text-note);
+}
+
+.lib-card-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* (Under the name, clear of the face.) */
+.lib-card-what {
+  grid-column: 1 / -1;
+  margin-left: 38px;
+  font-size: var(--text-note);
+  overflow-wrap: anywhere;
+}
+
+/* Over the button's reach: the grip drags the card, the switch switches. */
+.lib-grip,
+.lib-switch {
+  position: relative;
+  z-index: 1;
 }
 
 .lib-grip {
@@ -1014,31 +1049,12 @@ fieldset.choice > label .choice-note {
   cursor: grab;
 }
 
-.lib-row-open {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 3px 0;
-  border: 0;
+.lib-card-off {
+  border-style: dashed;
   background: none;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 
-.lib-row-name {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.lib-row-chosen .lib-row-name {
-  font-weight: var(--weight-title);
-}
-
-.lib-row-off .lib-row-open {
+.lib-card-off .lib-card-open {
   color: var(--muted);
 }
 
@@ -1049,18 +1065,6 @@ fieldset.choice > label .choice-note {
 .role-lib-foot {
   margin: 10px 0 0;
   font-size: var(--text-meta);
-}
-
-/* The middle column (slice 63b): the Orchestrator's strip, and what the roles are for. */
-.paged > .agents-page > .agents-teams {
-  flex: 1;
-  min-width: 0;
-}
-
-.teams-board {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .lead-strip {
@@ -1095,49 +1099,11 @@ fieldset.choice > label .choice-note {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-/* Not the open role's: faded by a dashed edge and muted words that still read (no see-through text). */
-
-.role-av-more {
-  --c: var(--border-strong);
-}
-
 /* A role's panel: its category. */
 .role-category.input {
   width: auto;
+  max-width: 100%;
   min-height: 28px;
-}
-
-/* A narrow window (slice 63b): the library folds to "Roles ▸ N", which opens it as a drawer over the page. */
-@media (max-width: 1279px) {
-  .paged > .agents-page > .role-lib {
-    display: none;
-  }
-
-  /* (On the window, not the page: it stays in sight wherever the page is scrolled to.) */
-  .paged > .agents-page > .role-lib.role-lib-open {
-    display: block;
-    position: fixed;
-    z-index: 5;
-    left: 80px;
-    top: 64px;
-    max-height: calc(100vh - 80px);
-    overflow-y: auto;
-    margin: 0;
-    box-shadow: var(--shadow-lg);
-    background: var(--panel);
-  }
-
-  /* Once a role is dragged from it, it slides aside: every stage can be reached. */
-
-  .role-lib-close {
-    display: inline-flex;
-    margin-left: auto;
-  }
-
-  .role-lib-toggle.btn {
-    display: inline-flex;
-    margin-bottom: 8px;
-  }
 }
 
 /* The knob, half over the step's edge: the stem ends on it. */
@@ -1150,11 +1116,11 @@ fieldset.choice > label .choice-note {
 
 .role-panel {
   flex: none;
-  width: 360px;
+  width: 400px;
   box-sizing: border-box;
 }
 
-/* A box of its own beside the chart, from the chart's top; it scrolls inside itself. */
+/* A box of its own beside the cards, from their top; it scrolls inside itself. */
 .paged > .agents-page > .role-panel {
   align-self: flex-start;
   max-height: calc(100% - 32px);
@@ -1183,6 +1149,8 @@ fieldset.choice > label .choice-note {
 }
 
 .role-panel .tabs {
+  flex-wrap: wrap;
+  row-gap: 0;
   margin: 12px 0 4px;
 }
 
@@ -1859,45 +1827,22 @@ fieldset.choice > label .choice-note {
   overflow-x: auto;
 }
 
-/* A narrow window: the list above what is chosen in it, and the page scrolls as one. */
-@media (max-width: 1100px) {
+/* A narrow window, no room for one column of cards beside it: what is open takes their place. They keep theirs, and
+   how far they were scrolled, unseen and out of the Tab order until it is closed. */
+@media (max-width: 860px) {
   .paged > .agents-page {
-    flex-direction: column;
-    gap: 0;
-    overflow-y: auto;
+    position: relative;
   }
 
-  .paged > .agents-page > *,
-  .paged > .agents-page > .agents-teams {
-    /* (The middle column too: its own `flex: 1` is more specific, and left them 44px high with the role's form drawn over
-       them, their lead switches on its fields - B-130.) */
-    flex: none;
-    overflow-y: visible;
+  .paged > .agents-page:has(> .role-panel) > .agents-roles {
+    visibility: hidden;
   }
 
   .paged > .agents-page > .role-panel {
-    align-self: stretch;
+    position: absolute;
+    inset: 0 32px auto;
     width: auto;
-    max-height: none;
-  }
-
-  /* "Roles ▸ N" stays at the top however far the page scrolls (0.1.0-ui): the middle column's box gives way, so the
-     button sticks in the page's own scroll and does not leave with a short column above the role's form. */
-  .paged > .agents-page > .agents-teams {
-    display: contents;
-  }
-
-  .paged > .agents-page > .agents-teams > * {
-    flex: none;
-  }
-
-  .paged > .agents-page > .agents-teams > .role-lib-toggle {
-    align-self: flex-start;
-    margin-top: 16px;
-  }
-
-  .paged > .agents-page > .agents-teams > .teams-board {
-    padding-bottom: 28px;
+    margin-inline: 0;
   }
 }
 
@@ -2844,6 +2789,11 @@ fieldset.choice > label .choice-note {
   white-space: nowrap;
 }
 
+/* What a CLI says it spent beside the cost is a line of words. */
+.tools-table td.usage-cost {
+  white-space: normal;
+}
+
 /* A tool's inputs as an agent is given them, opened under the server's description of it. */
 .tool-inputs {
   margin-top: 4px;
@@ -2881,6 +2831,7 @@ fieldset.choice > label .choice-note {
 
 .role-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -3144,9 +3095,150 @@ fieldset.choice > label .choice-note {
   line-height: 1.5;
 }
 
+/* How it runs: a session and Native side by side, one under the other where the window is narrow. */
+.ways-each {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.way {
+  flex: 1 1 220px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 9px;
+}
+
+.way[data-chosen] {
+  border-color: var(--accent);
+}
+
+.ways p {
+  margin: 4px 0 0;
+}
+
 /* A command of two lines (cmd.exe's) is shown as two. */
 .provider-note code {
   white-space: pre-wrap;
+}
+
+/* A CLI's Setup: what it still needs, a row for each step. */
+.cli-setup {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.cli-setup-next {
+  margin: 0;
+  padding: 7px 10px;
+}
+
+.cli-setup-head,
+.cli-setup-row,
+.cli-setup-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.cli-setup-head {
+  position: relative;
+  justify-content: space-between;
+  padding: 7px 10px;
+}
+
+.cli-setup-head button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-title);
+  cursor: pointer;
+}
+
+/* (The whole line opens it.) */
+.cli-setup-head button::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.cli-setup ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cli-setup li,
+.cli-setup-foot {
+  border-top: 1px solid var(--border);
+  padding: 7px 10px;
+}
+
+.cli-setup-foot {
+  justify-content: space-between;
+}
+
+.cli-setup-mark {
+  width: 12px;
+  font-weight: var(--weight-title);
+  text-align: center;
+}
+
+.cli-setup-ok {
+  color: var(--ok);
+}
+
+.cli-setup-missing {
+  color: var(--warn);
+}
+
+.cli-setup-detail {
+  margin-left: auto;
+}
+
+.cli-setup-do {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 6px 0 2px 20px;
+}
+
+.cli-setup-do p {
+  margin: 0;
+}
+
+.cli-setup-again {
+  margin-left: 20px;
+}
+
+.cli-setup-again summary {
+  cursor: pointer;
+}
+
+.cli-setup-again .cli-setup-do {
+  margin-left: 0;
+}
+
+.cli-setup-cmd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.cli-setup-cmd code {
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: var(--text-mono);
+  overflow-wrap: anywhere;
 }
 
 /* Claude Code's "Keep it fresh": a long command breaks anywhere rather than widen the window. */
@@ -4420,25 +4512,6 @@ fieldset.choice > label .choice-note {
 .confirm-actions {
   display: flex;
   gap: 8px;
-}
-
-/* 0.1.0-ui (tasarim/specs/2026-11-06-agents-sayfasi-design.md): the roles' head and filter stay at the top of their
-   own scroll; in a narrow window "Roles ▸ N" stays at the top of the page while it scrolls. */
-.role-lib-top {
-  position: sticky;
-  z-index: 1;
-  top: -12px;
-  margin: -12px 0 0;
-  padding: 12px 0 4px;
-  background: var(--panel);
-}
-
-@media (max-width: 1279px) {
-  .role-lib-toggle.btn {
-    position: sticky;
-    z-index: 2;
-    top: 0;
-  }
 }
 
 .role-panel-head h2 {

@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from app.config import load_settings
+from app.llm.model_native import READ_ONLY_RUNS
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.kept_helpers import OWN, by_call
@@ -211,6 +212,7 @@ def test_a_codex_reviewer_with_its_run_commands_tile_has_its_shell_read_only_in_
     assert status == "succeeded" and "read it" in said, said
     assert seen["thread"]["sandbox"] == "read-only"
     assert not set(pairwise(seen["argv"])) & NO_SHELL
+    assert READ_ONLY_RUNS in seen["stdin"]  # (G138: it said it could run no test)
     assert Path(seen["thread"]["cwd"]).resolve() == project_dir.resolve()  # (no copy of its own)
 
 
@@ -250,21 +252,21 @@ def test_a_codex_that_answers_read_only_with_a_writable_sandbox_is_stopped(
 
 
 @pytest.mark.judge
-def test_a_codex_tester_runs_its_command_in_the_read_only_sandbox_on_the_judges_word(
+def test_a_codex_tester_runs_its_command_in_the_read_only_sandbox_and_no_judge_is_asked(
     clis, wait_run, project_dir
 ):
     from tests.judged_helpers import LineJudge, judge_on
 
     client, providers = clis(
         [spawn("Tester", "run the tests", "t0"), text("done")],
-        # (a line that deletes: judged at Full auto, as such a command of any role that runs them)
+        # (a line that deletes: its read-only sandbox is what holds it)
         codex=[{"run": "rm -rf build", "output": "1 passed"}, {"say": "1 passed"}],
     )
     judge = judge_on(client, LineJudge())
     on(client, providers, "Codex", "Tester")
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
-    assert judge.asked == ["rm -rf build"], judge.asked
+    assert judge.asked == [], judge.asked
     assert [status for status, _said in by_call(snap)] == ["succeeded"]
     seen = clis.record("Codex")
     assert seen["thread"]["sandbox"] == "read-only"
@@ -295,11 +297,11 @@ def test_only_copilot_runs_read_only_roles_with_its_view_tool_only(clis, wait_ru
     calls, _snap = spec_written(client, project_dir, wait_run)
     assert [status for status, _said in calls] == ["succeeded", "succeeded"], calls
     seen = clis.record("Copilot")
-    given = seen["create"]["availableTools"]
+    given = seen["create"]["tools"]["availableTools"]
     assert "view" in given and not {"powershell", "create", "edit"} & set(given)
     assert "koloni-write_file" in given and "koloni-read_file" in given
     # its own write, asked all the same, is refused (KOLONİ's answer)
-    assert [(a["kind"], a["result"]["kind"]) for a in seen["answers"]][0] == ("write", "reject")
+    assert [(a["kind"], a["result"]["kind"]) for a in seen["answers"]][0] == ("hook", "reject")
 
 
 # --- only agy ----------------------------------------------------------------------------------
@@ -466,7 +468,7 @@ def test_a_read_only_role_on_a_copilot_past_its_share_says_its_model_and_why(
     assert (reviewer["provider_name"], reviewer["tier"]) == ("Copilot", "fast")
     assert reviewer["chosen_why"] == "Copilot's plan 92% used: fast instead of balanced"
     # started read-only (B-301): of its own tools only its view tool, the rest KOLONİ's bridge
-    given = clis.record("Copilot")["create"]["availableTools"]
+    given = clis.record("Copilot")["create"]["tools"]["availableTools"]
     assert [tool for tool in given if not tool.startswith("koloni-")] == ["view"]
     row = next(
         r
@@ -485,17 +487,18 @@ MADE = "*** Begin Patch\n*** Add File: made.py\n+x\n*** End Patch"
 
 
 @pytest.mark.judge
-def test_a_tester_tier_lands_on_a_native_copilot_whose_write_is_refused_and_harmful_command_judged(
+def test_a_tester_tier_lands_on_a_native_copilot_whose_write_its_role_refuses_and_command_its_check(
     clis, wait_run, project_dir
 ):
     # A Tester runs commands, which Copilot has no read-only sandbox for: it works with its own
-    # tools, each asked through KOLONİ's hook (protocol 4), as a Claude Code one's is - its write
-    # refused by its role, its harmful command the judge's (here its "risky").
+    # tools, each asked through KOLONİ's hook, as a Claude Code one's is - its write refused by its
+    # role, though its own check approves it; its command its own check's, never KOLONİ's judge's.
     from tests.judged_helpers import LineJudge, judge_on
 
     client, providers = clis([spawn("Tester", "test hello.py", "t0"), text("done")])
-    steps = [{"patch": MADE}, {"shell": "rm -rf build"}, {"say": "ok"}]
-    clis.plan("Copilot", steps, protocol=4, version="1.0.114")
+    no = {"status": "completed", "recommendation": "requireApproval", "rationale": "It deletes."}
+    steps = [{"patch": MADE}, {"shell": "rm -rf build", "assessed": no}, {"say": "ok"}]
+    clis.plan("Copilot", steps)
     only_copilot(client, providers, 10)
     judge = judge_on(client, LineJudge(default="risky"))
     # (the user's Judge model: else the Fast tier's first, Copilot's own quick model, is asked)
@@ -507,24 +510,10 @@ def test_a_tester_tier_lands_on_a_native_copilot_whose_write_is_refused_and_harm
     assert [(c["command"], c["origin"], c["status"]) for c in snap["commands"]] == [
         ("rm -rf build", "cli", "refused")
     ]
-    assert judge.asked == ["rm -rf build"], judge.asked
+    assert "refused by Copilot's own check: It deletes." in snap["commands"][0]["judged"]["why"]
+    assert judge.asked == [], judge.asked
     tester = next(a for a in snap["agents"] if a["role_name"] == "Tester")
     assert (tester["provider_name"], tester["provider_mode"]) == ("Copilot", "native"), tester
     said = [(a["kind"], a["result"]["kind"]) for a in clis.record("Copilot")["answers"]]
     assert said == [("hook", "reject"), ("hook", "reject")]
     assert not list(project_dir.parent.rglob("made.py"))
-
-
-def test_at_full_auto_a_tester_on_a_protocol_3_copilot_works_as_its_session(
-    clis, wait_run, project_dir
-):
-    # (Protocol 3 runs some tools of its own unasked: a role that may not write them all, as the
-    # tier held it before, gets KOLONİ's session - `cli_surface._copilot`.)
-    client, providers = clis([spawn("Tester", "test hello.py", "t0"), text("done")])
-    clis.plan("Copilot", [{"say": "ok"}], version="1.0.105")
-    only_copilot(client, providers, 10)
-    cid, run_id = begin(client, project_dir, "full_auto")
-    snap = wait_run(client, cid, run_id, timeout=60)
-    tester = next(a for a in snap["agents"] if a["role_name"] == "Tester")
-    assert (tester["provider_name"], tester["status"]) == ("Copilot", "completed"), tester
-    assert "--headless" not in clis.record("Copilot")["argv"]

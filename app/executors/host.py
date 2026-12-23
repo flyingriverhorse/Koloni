@@ -10,7 +10,7 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Mapping, Sequence
 from pathlib import Path
 
 from app.executors.base import StartError
@@ -259,6 +259,77 @@ def command_env(passed: str | None = None) -> dict[str, str]:
     )
 
 
+@functools.cache
+def _starts(*words: str) -> bool:
+    """Whether the Python `words` name starts at all - asked of it once per process: Windows' Store
+    puts a `python.exe` on PATH that only says Python was not found, and a `py` may have no Python
+    to start. Blocking.
+    shortcut: a Python installed after a no is seen from KOLONİ's next start on."""
+    # (Python's install manager fetches a missing one unless told not to: nothing is installed)
+    env = {**command_env(), "PYTHON_MANAGER_AUTOMATIC_INSTALL": "false"}
+    try:
+        done = subprocess.run(
+            [*words, "-I", "-c", ""],
+            env=env,
+            cwd=os.path.dirname(words[0]),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=15,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0
+
+
+def python_words(
+    path: str, windows: bool = sys.platform == "win32", batch: bool = True
+) -> list[str] | None:
+    """The Python KOLONİ runs a script of its own picking with (a skill's `.py`), as a line's first
+    words: `python` on `path`, else `python3` (on Windows `py -3`), else the one KOLONİ's own was
+    made from - never KOLONİ's venv for want of another. None: no Python there. One of the Store's
+    aliases, or a launcher, only where it starts (`_starts`). Its bare name only where the shell
+    finds that very file by it; else (an alias that does not start, or a folder not named in full,
+    stands before it on `path`) its full path, to be run with no shell. A batch file (pyenv's
+    `python.bat`) only with `batch`: it cannot be handed arguments (`program_argv`). Blocking."""
+    for name, *options in (("python",), ("py", "-3")) if windows else (("python",), ("python3",)):
+        bare = True
+        for entry in path.split(os.pathsep):
+            found = shutil.which(os.path.join(entry, name)) if os.path.isabs(entry) else None
+            if found is None:
+                bare = bare and os.path.isabs(entry)
+                continue
+            alias = "/microsoft/windowsapps/" in found.replace("\\", "/").lower()
+            shim = found.lower().endswith((".bat", ".cmd"))
+            # (a shim is run by its bare name alone: a shell's)
+            if (shim and not (batch and bare)) or (
+                (alias or options) and not _starts(found, *options)
+            ):
+                bare = False
+                continue
+            return [name if bare else found, *options]
+    base = getattr(sys, "_base_executable", "") or sys.executable
+    return [base] if base and os.path.isfile(base) else None
+
+
+def program_argv(argv: Sequence[str], path: str) -> list[str]:
+    """`argv` with its program (a bare name) found on `path` alone, as the shell would find it:
+    Windows' own search looks in KOLONİ's folder and the one it runs in first, where an agent may
+    have written one. One named by its full path is that file. StartError where it is not there,
+    and where it is a batch file: cmd.exe would read its arguments again, as a command line."""
+    named = os.path.isabs(argv[0])
+    folders = [""] if named else [one for one in path.split(os.pathsep) if os.path.isabs(one)]
+    found = next(filter(None, (shutil.which(os.path.join(one, argv[0])) for one in folders)), None)
+    if found is None:
+        raise StartError(f"{argv[0]} is not installed here (not on PATH)")
+    if found.lower().endswith((".bat", ".cmd")):
+        raise StartError(
+            f"{argv[0]} is a batch file here ({found}), which cannot be given arguments as they "
+            "are: run the script without args"
+        )
+    return [found, *argv[1:]]
+
+
 class HostExecutor:
     """Runs commands on this machine, in the folder given, as the app's own user.
     `pass_env`: the secret variables it is given all the same (a project's `pass_env`)."""
@@ -274,8 +345,10 @@ class HostExecutor:
         copy: Path | None = None,
         secrets: Mapping[str, str] | None = None,
         env: Mapping[str, str] | None = None,
+        argv: Sequence[str] | None = None,
     ) -> ProcessCommand:
-        """Start `command` in the shell, in the folder `cwd`; the running `ProcessCommand` back.
+        """Start `command` in the shell, in the folder `cwd` - or, where given, the program and
+        arguments it stands for (`argv`, `program_argv`), no shell; the running `ProcessCommand`.
         StartError where `cwd` is not a folder or the shell cannot be started. The command gets
         this machine's environment less what is held back (`command_env`), then `secrets` (the
         variables the user gave this turn on a card) and `env` (what KOLONİ sets besides; its
@@ -313,7 +386,7 @@ class HostExecutor:
                 # a hook of the one it finds (a branch's worktree is the user's own repository).
                 env.update(copies.git_env(copy, env))  # (its empty hooks folder made: OSError)
             process = await asyncio.create_subprocess_exec(
-                *shell_argv(command),
+                *(program_argv(argv, env.get("PATH", "")) if argv else shell_argv(command)),
                 cwd=cwd,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
@@ -330,7 +403,8 @@ class HostExecutor:
                 **SUSPENDED,
             )
         except OSError as exc:
-            raise StartError(f"could not start the shell: {exc.strerror or exc}") from None
+            what = argv[0] if argv else "the shell"
+            raise StartError(f"could not start {what}: {exc.strerror or exc}") from None
         return ProcessCommand(process, _job_for(process))
 
 

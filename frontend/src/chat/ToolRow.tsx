@@ -15,12 +15,15 @@ export const TOOL_STATUS: Record<ToolCall['status'], [label: string, color: stri
   failed: ['failed', 'var(--del)'],
   denied: ['rejected', 'var(--warn)'],
   interrupted: ['interrupted', 'var(--warn)'],
+  // A CLI's own, whose turn ended without a word of how this did.
+  unknown: ['end not known', 'var(--muted)'],
 }
-/** A run's line's ends (`End`, `runHead`): a call's own, and a command parked or refused by a judge (F411). */
+/** A run's line's ends (`End`, `runHead`): a call's own, and a command parked or refused (F411). */
 export const RUN_MARKS: Record<End, [label: string, color: string]> = {
   ...TOOL_STATUS,
   parked: ['parked', 'var(--warn)'],
   judged: ['refused by the judge', 'var(--warn)'],
+  refused: ['refused by KOLONİ', 'var(--warn)'],
 }
 
 function StatusIcon({ status }: { status: ToolCall['status'] }) {

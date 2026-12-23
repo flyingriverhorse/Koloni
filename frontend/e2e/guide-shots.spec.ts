@@ -108,36 +108,6 @@ test('the main screen and the agent window', async ({ page }) => {
   await picture(page, 'agent-window')
 })
 
-test('an approval card in Ready for you', async ({ page }) => {
-  const id = await openFreshConversation(page)
-  expect(
-    (
-      await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'full_auto' } })
-    ).ok(),
-  ).toBe(true)
-  // (0.2.1's k-yol-kartsiz: no file tool waits on a card - the fake Orchestrator asks before it changes .github/AGENTS.md)
-  await page.getByLabel('Message', { exact: true }).fill('flip the agents file, shots')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-  const chat = page.getByRole('region', { name: 'Chat' })
-  await expect(chat.getByRole('form', { name: 'Orchestrator asks' })).toBeVisible({ timeout: 20_000 })
-  // (the line over the chat opens Ready for you: At work in this turn › Open Ready for you)
-  await chat.locator('.at-work-line').click()
-  // (exact: the at-work line's own - under the box, "N more wait elsewhere" opens it too where other chats wait)
-  await chat.getByRole('button', { name: 'Open Ready for you', exact: true }).click()
-  const panel = page.getByRole('complementary', { name: /^Ready for you · \d+$/ })
-  await expect(panel.getByRole('heading', { name: 'This chat · 1' })).toBeVisible()
-  // (the chat's line folded again: the picture is the chat and the panel, as it was)
-  await chat.locator('.at-work-line').click()
-  await expect(chat.getByRole('region', { name: 'At work on this message' })).toHaveCount(0)
-  await expect(panel).toBeVisible()
-  // (0.1.11: the box while a turn runs - Send now / After this turn - and the line over the chat.)
-  await expect(page.getByPlaceholder('Write to the Orchestrator - it reads it while it answers…')).toBeVisible()
-  await expect(chat.getByText('1 waits for you', { exact: true })).toBeVisible()
-  await picture(page, 'ready-approval')
-  await panel.getByRole('region', { name: 'Needs your answer' }).getByRole('button', { name: 'Leave it' }).click()
-  await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 15_000 })
-})
-
 /** The fake model given the Fast tier while `then` runs: the Judge model's "Fast tier's first" names it, as on a machine
  *  set up. (Lost with 4b73b595e, still called: put back.) */
 async function withFastJudge(page: Page, then: () => Promise<void>) {
@@ -301,7 +271,7 @@ test('Stop on a running command’s row', async ({ page }) => {
   await page.getByLabel('Message', { exact: true }).fill('run slow.py')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   try {
-    const stop = chat.getByRole('button', { name: 'Stop python -u slow.py .env', exact: true })
+    const stop = chat.getByRole('button', { name: 'Stop python -u slow.py', exact: true })
     await expect(stop).toBeVisible({ timeout: 15_000 })
     await expect(chat.locator('.tool-row-detail')).toContainText('tick 2')
     await settled(page)
@@ -680,28 +650,6 @@ test('the Tools page: its cells, a server watched, one trusted and one whose tru
 test.describe('the guide’s videos', () => {
   test.use({ viewport: FRAME })
 
-  test('an agent asks, you approve', async ({ page, browser }) => {
-    test.setTimeout(60_000)
-    const id = await openFreshConversation(page)
-    expect(
-      (
-        await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'full_auto' } })
-      ).ok(),
-    ).toBe(true)
-    await video(browser, 'approval', async (shown, poster) => {
-      await beat(shown, 500)
-      // (0.2.1's k-yol-kartsiz: no file tool waits on a card - the fake Orchestrator asks before it changes .github/AGENTS.md)
-      await shown.getByLabel('Message', { exact: true }).pressSequentially('flip the agents file', { delay: 50 })
-      await shown.getByRole('button', { name: 'Send', exact: true }).click()
-      const chat = shown.getByRole('tabpanel', { name: 'Chat' })
-      await expect(chat.getByRole('form', { name: 'Orchestrator asks' })).toBeVisible({ timeout: 20_000 })
-      await poster()
-      await beat(shown, 1500)
-      await answerAsk(chat, 'Change it')
-      await expect(chat.getByText('Updated AGENTS.md.')).toBeVisible({ timeout: 15_000 })
-    })
-  })
-
   test('Ready for you: what waits in two chats, answered from the panel and the page', async ({ page, browser }) => {
     test.setTimeout(90_000)
     // (0.2.1: a command waits on no card - a question still does)
@@ -732,51 +680,13 @@ test.describe('the guide’s videos', () => {
       await expect(row).toBeVisible()
       await beat(shown)
       await row.getByRole('button', { name: 'Open chat' }).click()
-      const chat = shown.getByRole('tabpanel', { name: 'Chat' })
+      // (the question's card is under the messages, not among them)
+      const chat = shown.getByRole('region', { name: 'Chat', exact: true })
       await beat(shown)
       const card = chat.getByRole('form', { name: 'Orchestrator asks' })
       await card.getByRole('radio', { name: 'hey' }).check()
       await card.getByRole('button', { name: 'Submit' }).click()
       await expect(chat.getByText('Going with hey.')).toBeVisible({ timeout: 15_000 })
-    })
-  })
-})
-
-// --- 0.1.6 (proven finish, gone with Checked): the level menu and Settings ------------------------------------------
-test.describe('proven finish (0.1.6)', () => {
-  test('the level menu; what The app’s Agents had, where it is', async ({ page }) => {
-    await openFreshConversation(page)
-    // (Full auto's judge as a project has it, 0.1.9: on - its switch in the menu; a risky command refused.)
-    await setProject(page, { full_auto_judge: true })
-    // (No message yet: the First steps panel would show the project's folder - under this machine's user.)
-    await page.addInitScript(() => localStorage.setItem('koloni-first-steps', 'hidden'))
-    await page.reload()
-    await page.getByLabel('Message', { exact: true }).waitFor()
-    // The permission level's menu (0.2.0: no Test and review changes switch).
-    const chat = page.getByRole('region', { name: 'Chat' })
-    await chat.getByRole('button', { name: /^Permission level:/ }).click()
-    await expect(
-      chat.getByRole('dialog', { name: 'Permission level' }).getByRole('switch', { name: 'Plan first' }),
-    ).toBeVisible()
-    await expect(chat.getByRole('switch', { name: 'Full auto’s judge' })).toBeChecked()
-    await picture(page, 'level-menu-checks')
-    await page.keyboard.press('Escape')
-    // What The app's Agents had (0.1.11: each where it belongs): the Judge model beside Full auto's judge, read once
-    // shown - the fake model the Fast tier's first, as on a machine set up; Show experimental features, the Advisor
-    // model and New preferences from your words under How agents work's More (Check by kind of work and the app's
-    // test runs, gone with Checked).
-    await withFastJudge(page, async () => {
-      const sections = page.getByRole('navigation', { name: 'Settings sections' })
-      const asked = await appSettings(page, 'When you’re asked')
-      const judge = asked.getByLabel('Judge model', { exact: true })
-      await expect(judge).toHaveValue('')
-      await expect(judge.locator('option').first()).toHaveText('Fast tier’s first (now: fake-qwen)')
-      await sections.getByRole('button', { name: 'How agents work', exact: true }).click()
-      const agents = page.getByRole('form', { name: 'How agents work' })
-      await agents.getByRole('button', { name: /^More ·/ }).click()
-      await expect(agents.getByRole('checkbox', { name: /Show experimental features/ })).toBeEnabled()
-      await expect(agents.getByLabel('Advisor model')).toBeVisible()
-      await expect(agents.getByLabel('New preferences from your words')).toBeVisible()
     })
   })
 })
@@ -792,24 +702,6 @@ test.describe('Candidates from the chat (0.1.12)', () => {
     await expect(chat.getByRole('option', { name: /^\/candidates/ })).toBeVisible()
     await expect(chat.getByRole('option', { name: /^\/evolve/ })).toBeVisible()
     await picture(page, 'candidates-chat')
-  })
-
-  test("two candidates on their branches, and KOLONİ's order of them", async ({ page }) => {
-    // (0.2.0: ordinary agents, each on a git branch of its own - in a project that is a repository)
-    const root = repoProject('shots-54')
-    const cid = await openFreshConversation(page, { leadWrites: false, root })
-    const patched = await page.request.patch(`/api/conversations/${cid}`, {
-      data: { permission_mode: 'full_auto' },
-      headers: OWN,
-    })
-    expect(patched.ok()).toBe(true)
-    const chat = page.getByRole('region', { name: 'Chat' })
-    await page.getByLabel('Message', { exact: true }).fill('/candidates 2 try it, c1e')
-    await page.getByLabel('Message', { exact: true }).press('Enter')
-    await expect(chat.getByText(/^KOLONİ's order of the 2 candidates/)).toBeVisible({ timeout: 40_000 })
-    await expect(chat.getByText('Took in Coder 2.')).toBeVisible({ timeout: 40_000 })
-    await settled(page)
-    await picture(page, 'candidates-order')
   })
 })
 

@@ -11,25 +11,28 @@ from pathlib import Path
 
 import pytest
 
+from app.agent import STARTED_AGAIN
 from app.config import load_settings
 from app.db.models import Agent
-from app.llm.model_native import (
+from app.llm.kept_sessions import (
     COPILOT_SESSIONS,
-    COPILOT_TOOLS,
-    NO_SANDBOX,
     RESUMED,
     SESSION_ANEW,
-    SESSION_UNSIZED,
-    CopilotNativeClient,
     forget_session,
-    sweep_copilot_homes,
+    sweep_session_folders,
+)
+from app.llm.model_client import OwnStop
+from app.llm.model_native import (
+    COPILOT_TOOLS,
+    CopilotNativeClient,
 )
 from app.llm.model_session import SessionResult, copilot_since
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
+from tests.test_agy_agent import read_record
+from tests.test_chat_flow import text
 from tests.test_copilot_agent import HEADLESS, PAGE, start
-from tests.test_spawn import role_id
 
 SID = "5f0c2a9e-7d41-4b8e-9c3a-1e2f3a4b5c6d"  # (a uuid, as Copilot names a session)
 SYSTEM = {"role": "system", "content": "You are the Lead."}
@@ -98,7 +101,7 @@ def copilot(tmp_path):
         )
 
     make.runtime, make.sessions = runtime, sessions
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    make.record = lambda: read_record(record)
     make.starts = lambda: (
         len(starts.read_text(encoding="utf-8").splitlines()) if starts.exists() else 0
     )
@@ -106,7 +109,7 @@ def copilot(tmp_path):
     return make
 
 
-def run(cli, root, messages, session=None, level="full_auto", withheld=(), also=(), denied=None):
+def run(cli, root, messages, session=None, level="full_auto", withheld=(), also=()):
     """One native turn of it, kept (`keep`), as `_native_work` runs it; what it put on record."""
     items: list[dict] = []
 
@@ -130,7 +133,6 @@ def run(cli, root, messages, session=None, level="full_auto", withheld=(), also=
             on_item,
             withheld=withheld,
             also=also,
-            denied=denied,
             session=session,
             level=level,
             keep=True,
@@ -225,7 +227,7 @@ def test_a_kept_home_that_is_gone_starts_anew_with_no_copilot_asked_to_go_on(cop
     result, items = run(copilot(), tmp_path, SECOND, session=kept)
     assert copilot.starts() == before + 1 and "create" in copilot.record()
     assert "fix the greeting" in copilot.record()["prompt"]
-    assert "its home is gone" in said(items, "session")[0]
+    assert "its folder is gone" in said(items, "session")[0]
     assert result.session["home"] != kept["home"] and Path(result.session["home"]).is_dir()
 
 
@@ -245,16 +247,12 @@ def test_a_session_it_does_not_have_starts_anew_once_said_on_its_record(copilot,
     assert result.session["spent"]["input_tokens"] == 80
 
 
-def test_at_protocol_3_no_session_is_kept_nor_gone_on_in(copilot, tmp_path):
-    result, _ = run(copilot(protocol=3), tmp_path, FIRST)
-    assert result.session is None and copilot.homes() == []  # (its home went with it)
-    # A session kept by a Copilot of protocol 4 is not gone on in by one of 3: anew, once.
+def test_a_kept_session_is_not_gone_on_in_by_a_copilot_of_protocol_3(copilot, tmp_path):
     kept = run(copilot(), tmp_path, FIRST)[0].session
-    before = copilot.starts()
-    result, items = run(copilot(protocol=3), tmp_path, SECOND, session=kept)
-    assert copilot.starts() == before + 2 and "fix the greeting" in copilot.record()["prompt"]
-    assert "protocol 3" in said(items, "session")[0] and result.session is None
-    assert copilot.homes() == [Path(kept["home"])]  # (the kept one is its agent's to forget)
+    with pytest.raises(OwnStop, match="protocol 3"):
+        run(copilot(protocol=3), tmp_path, SECOND, session=kept)
+    assert "resume" not in copilot.record() and "prompt" not in copilot.record()
+    assert copilot.homes() == [Path(kept["home"])]  # (its agent's to forget)
 
 
 def test_its_turns_count_what_each_spent_not_the_sessions_total(copilot, tmp_path):
@@ -297,7 +295,7 @@ def test_its_window_and_its_compaction_are_what_its_session_says(copilot, tmp_pa
         tmp_path,
         FIRST,
     )
-    assert (result.context_window, result.context_used) == (272000, 9)  # (its last word)
+    assert result.context_window == 272000  # (its last word)
     # How full it is, shown while it works (89j).
     assert {"type": "live", "context": {"used": 9, "window": 272000}} in items
     (line,) = said(items, "compaction")
@@ -378,7 +376,7 @@ def chat(settings_env, tmp_path, project_dir, wait_run):
             return snap
 
         turn.client, turn.cid, turn.db = client, cid, app.state.session_factory
-        turn.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+        turn.record, turn.cli, turn.rescript = lambda: read_record(record), cli, rescript
         turn.runtime = settings.runtime_root
         turn.sessions = settings.runtime_root / "cli-homes" / COPILOT_SESSIONS
         yield turn
@@ -403,8 +401,7 @@ def test_it_goes_on_within_its_topic_counts_each_turn_and_its_home_goes_with_a_n
     home = Path(lead.cli_session["home"])
     assert home.is_dir() and homes_of(chat) == [home]  # (it survived its turn, in the runtime)
     assert str(home.resolve()).startswith(str(chat.runtime.resolve()))
-    # (KOLONİ holds it to its price step, past which its next turn would not go on in it)
-    assert (lead.input_tokens, lead.context_window) == (100, 100_000)
+    assert (lead.input_tokens, lead.context_window) == (100, 272_000)  # (as it said)
     snap = chat(
         "now the tests",
         usage=[checkpoint(250, 25, 2)],
@@ -452,62 +449,24 @@ def test_a_session_from_another_provider_or_named_otherwise_is_not_gone_on_in(co
     assert result.session["home"] != kept["home"] and result.session["id"] == SID
 
 
-def test_its_sandbox_line_is_said_once_where_it_starts_anew(copilot, tmp_path):
-    unboxed = {"supported": False, "capabilities": []}
-    kept = run(copilot(sandbox=unboxed), tmp_path, FIRST, denied=())[0].session
-    (Path(kept["home"]) / "session-state" / SID / "events.jsonl").unlink()
-    _, items = run(copilot(sandbox=unboxed), tmp_path, SECOND, session=kept, denied=())
-    assert said(items, "sandbox") == [NO_SANDBOX] and len(said(items, "session")) == 1
+def test_a_session_made_with_a_sandbox_is_not_gone_on_in(copilot, tmp_path, monkeypatch):
+    """Until 0.2.1's k-copilot-kafes KOLONİ made its session with a sandbox, and Copilot keeps that
+    over session.resume (measured on 1.0.129): the next turn starts one anew, once, in a new home,
+    told the whole conversation."""
+    now = CopilotNativeClient._under
 
+    def before(self, model_id, root, *more):  # (as such a session was kept: other words hashed)
+        return "0" * 64
 
-@pytest.mark.parametrize(
-    ("more", "denied", "held"),
-    [
-        ({}, (), True),  # (its sandbox keeps its commands' writes to the folder it works in)
-        ({"sandbox": {"supported": False, "capabilities": []}}, (), False),  # (none here)
-        ({}, None, False),  # (secrets not hidden: no sandbox asked for)
-    ],
-)
-def test_its_commands_are_held_only_where_its_session_has_a_sandbox(
-    copilot, tmp_path, more, denied, held
-):
-    """C2's twin (k-kucuk-018 L7): with no sandbox a command of its can write into the project
-    from the copy it works in by a path it does not name - so its watch looks at the project after
-    each of its commands, as for Claude Code (`_Watch.unheld`). Its session says which as it
-    starts, to that run alone; the client every chat shares keeps nothing of it."""
-    cli = copilot(**more)
-    _, items = run(cli, tmp_path, FIRST, denied=denied)
-    assert held_said(items) == [held]
-    assert cli.commands_held is False  # (until a session of its says otherwise: unheld)
-
-
-def held_said(items: list[dict]) -> list[bool]:
-    return [item["held"] for item in items if item.get("type") == "commands_held"]
-
-
-def test_two_sessions_on_one_client_each_tell_their_own_watch(copilot, tmp_path):
-    """The review of the C2 twin: the flag was the shared client's, set by the last session to
-    start - a sandboxed session in one chat made another chat's unsandboxed one read as held."""
-    import asyncio
-    from types import SimpleNamespace
-
-    from app.agent.ctx import _Watch
-    from app.agent.observe_mixin import ObserveMixin
-    from app.workspace.project_view import ProjectView
-
-    cli, watches = copilot(), []
-    # A's project hides no secrets: its session has no sandbox. B's does: it has one, and starts last.
-    for name, denied in (("a", None), ("b", ())):
-        root = tmp_path / name
-        root.mkdir()
-        watch = _Watch(ProjectView(root))
-        watch.project, watch.held = ProjectView(root), cli.commands_held
-        watches.append(watch)
-        assert watch.unheld  # (from its start, before its session says anything)
-        for item in run(cli, root, FIRST, denied=denied)[1]:
-            if item.get("type") == "commands_held":  # (as `_native_work`'s on_item, its own watch)
-                asyncio.run(ObserveMixin._observe(SimpleNamespace(), None, None, watch, "", item))
-    assert [watch.unheld for watch in watches] == [True, False]
+    monkeypatch.setattr(CopilotNativeClient, "_under", before)
+    old = run(copilot(), tmp_path, FIRST)[0].session
+    monkeypatch.setattr(CopilotNativeClient, "_under", now)
+    new = run(copilot(), tmp_path, SECOND, session=old)[0].session
+    seen = copilot.record()
+    assert "resume" not in seen and "sandbox" not in seen["create"]["permissions"]
+    assert "fix the greeting" in seen["prompt"] and new["home"] != old["home"]
+    run(copilot(), tmp_path, SECOND, session=new)  # (and from then on it goes on in that one)
+    assert "create" not in copilot.record()
 
 
 def test_homes_no_agent_names_are_swept_and_named_ones_stay(tmp_path):
@@ -516,9 +475,9 @@ def test_homes_no_agent_names_are_swept_and_named_ones_stay(tmp_path):
     named, stray, other = homes / ("a" * 32), homes / ("b" * 32), homes / "not-ours"
     for one in (named, stray, other):
         one.mkdir(parents=True)
-    sweep_copilot_homes(runtime, [{"id": SID, "home": str(named)}, None, {"id": "x"}])
+    sweep_session_folders(runtime, [{"id": SID, "home": str(named)}, None, {"id": "x"}])
     assert named.is_dir() and not stray.exists() and other.is_dir()
-    sweep_copilot_homes(tmp_path / "none", [])  # (no folder: nothing to do)
+    sweep_session_folders(tmp_path / "none", [])  # (no folder: nothing to do)
 
 
 def test_kolonis_start_sweeps_a_home_a_closed_turn_left(settings_env, tmp_path):
@@ -529,44 +488,35 @@ def test_kolonis_start_sweeps_a_home_a_closed_turn_left(settings_env, tmp_path):
         assert not left.exists()
 
 
-def test_a_session_past_its_bound_is_not_gone_on_in_and_its_record_says_why(chat):
+def test_a_session_is_gone_on_in_whatever_its_size_and_where_it_says_none(chat):
     (lead,) = leads(chat)
     home = Path(lead.cli_session["home"])
-    # 75 % (Summarise a long context at) of 100,000 (its price step, under its 272,000).
-    snap = chat("now the tests", usage=[checkpoint(250, 25, 2)], usage_info=[info(80_000)])
+    snap = chat("now the tests", usage_info=[info(260_000)])  # (96 % of its 272,000)
+    assert leads(chat)[-1].cli_session["home"] == str(home)
+    chat("and the docs", usage_info=[], call_usage={})
     assert chat.record()["resume"]["sessionId"] == SID
-    assert leads(chat)[-1].cli_session is None and homes_of(chat) == []
-    assert not home.exists()
-    (line,) = [c["result"] for c in snap["tool_calls"] if c["name"] == "copilot__session"]
-    assert "80,000 tokens, 75% or more of 100,000" in line
-    assert leads(chat)[-1].input_tokens == 150  # (still this turn's own)
-    chat("and the docs", usage=[checkpoint(30, 3, 1)], usage_info=[info(9000)])
-    assert "resume" not in chat.record() and "what does it print?" in chat.record()["prompt"]
-    assert leads(chat)[-1].cli_session is not None
+    chat("and the rest")
+    assert chat.record()["resume"]["sessionId"] == SID and homes_of(chat) == [home]
+    assert not [c for c in snap["tool_calls"] if c["name"] == "copilot__session"]
 
 
-def test_a_session_whose_size_was_not_said_is_not_gone_on_in(chat):
-    snap = chat("now the tests", usage_info=[], call_usage={})
-    assert leads(chat)[-1].cli_session is None and homes_of(chat) == []
-    unsized = SESSION_UNSIZED.format(label="GitHub Copilot CLI")
-    assert unsized in [c["result"] for c in snap["tool_calls"]]
+def test_refused_for_its_size_in_its_session_it_is_summarised_and_started_anew(chat, wait_run):
+    chat("now the tests")
+    summary = "SUMMARY: the greeting was fixed"
 
+    async def summarise(_on_delta):
+        chat.rescript()  # (its next start, the one after the summary, answers)
+        return text(summary)
 
-def test_where_it_says_no_size_its_last_calls_input_is_its_size_cache_and_all(copilot, tmp_path):
-    # (Measured live, 1.0.114: inputTokens 7,129 holds its cache read 2,757 and write 4,369.)
-    call = {"inputTokens": 7129, "cacheReadTokens": 2757, "cacheWriteTokens": 4369}
-    result, items = run(copilot(call_usage=call), tmp_path, FIRST)
-    assert result.context_used == 7129
-    # Its usage_info, where it came, stands over that.
-    result, _ = run(copilot(call_usage=call, usage_info=[info(9000)]), tmp_path, FIRST)
-    assert result.context_used == 9000
-
-
-def test_a_larger_window_on_its_role_does_not_lift_its_sessions_bound(chat):
-    lead_role = role_id(chat.client, "Lead")
-    patched = chat.client.patch(
-        f"/api/roles/{lead_role}", headers=OWN, json={"context_window": 272_000}
-    )
-    assert patched.status_code == 200, patched.text
-    chat("now the tests", usage_info=[info(80_000)])  # (75 % of 100,000, far below 272,000's)
-    assert leads(chat)[-1].cli_session is None and homes_of(chat) == []
+    chat.cli.talker = lambda: ScriptedModel([summarise])
+    chat.rescript(script=[{"error": "The context window is full", "error_type": "context_limit"}])
+    run_id = chat.client.post(
+        f"/api/conversations/{chat.cid}/messages", json={"content": "and the docs"}
+    ).json()["run"]["id"]
+    snap = wait_run(chat.client, chat.cid, run_id, 30.0)
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    assert [m["content"] for m in snap["messages"] if m["role"] == "koloni"] == [STARTED_AGAIN]
+    assert "resume" not in chat.record()
+    told = chat.record()["prompt"]
+    assert summary in told and "and the docs" in told
+    assert leads(chat)[-1].cli_session is not None  # (and the next answer goes on in the new one)

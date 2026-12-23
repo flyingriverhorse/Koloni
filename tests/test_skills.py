@@ -320,7 +320,47 @@ def test_a_skill_changed_since_it_was_copied_has_its_scripts_judged(
 
 
 def test_python_scripts_run_without_writing_bytecode_into_the_store(tmp_path):
-    assert skills.script_line(str(tmp_path), "check.py").startswith("python -B ")
+    run = skills.runner("check.py")
+    assert run[-1] == "-B" and " -B " in skills.script_line(str(tmp_path), "check.py", run)
+
+
+@pytest.mark.parametrize("unasked", [True, False])
+def test_a_script_runs_on_a_python_named_by_its_path_with_no_shell(
+    make_client, wait_run, project_dir, tmp_path, monkeypatch, unasked
+):
+    # (live: `python` was Windows' Store alias, "exit code 9009" - the Python KOLONİ's own was made
+    # from runs it; nothing that guards KOLONİ's own Python or files refuses that line)
+    from app.executors import host
+    from tests.turn_helpers import judge_says
+
+    asked = judge_says(monkeypatch, "fine")
+    base = os.path.realpath(getattr(sys, "_base_executable", "") or sys.executable)
+    monkeypatch.setattr(host, "python_words", lambda _path, **_how: [base])
+    client, _model = make_client(
+        [step(call("run_skill_script", {"skill": "tidy", "script": "check.py"})), text("ran")]
+    )  # (KOLONİ's own executor: a real process)
+    folder = folder_of(tmp_path / "tidy", {"SKILL.md": SKILL_MD, "check.py": "print('it ran')"})
+    skill = add(client, folder)
+    if not unasked:
+        patched = client.patch(
+            f"/api/skills/{skill['id']}", json={"scripts_run_unasked": False}, headers=ORIGIN
+        )
+        assert patched.status_code == 200, patched.text
+    give(client, "Lead", "tidy")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["status"] == "exited" and "it ran" in ran["output"], ran
+    line = f'"{base}" -B "{Path(skill["folder"], "check.py")}"'
+    assert ran["command"] == line and list(asked) == ([] if unasked else [line]), asked
+
+
+def test_no_python_at_all_is_said_plainly(monkeypatch):
+    from app.executors import host
+
+    monkeypatch.setattr(host, "python_words", lambda _path, **_how: None)
+    with pytest.raises(skills.SkillError, match="found no Python on this computer"):
+        skills.runner("check.py")
+    assert skills.runner("check.js") == ["node"]
 
 
 # --- the Lead's card ------------------------------------------------------------------------
@@ -346,7 +386,7 @@ def test_the_lead_s_skill_is_refused_before_its_judge_from_a_never_opened_place_
     snap = wait_run(client, cid, run_id)
     said = {t["provider_call_id"]: t for t in snap["tool_calls"]}
     assert said["k1"]["status"] == "failed" and "never opened" in said["k1"]["result"]
-    assert said["k2"]["status"] == "failed" and "Agents page" in said["k2"]["result"]
+    assert said["k2"]["status"] == "failed" and "Tools page" in said["k2"]["result"]
     assert said["k3"]["status"] == "failed"
     assert not any(t["why_asked"] for t in snap["tool_calls"])  # (no judge was asked)
 
@@ -363,6 +403,10 @@ def test_a_skill_let_in_by_the_judge_asks_for_its_scripts(
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert "could not look" in snap["tool_calls"][0]["why_asked"]
+    # (for no role: nobody uses it, and the agent is told so and who can change it)
+    told = snap["tool_calls"][0]["result"]
+    assert told.startswith('added the skill "tidy". No role has it yet, so no agent uses it'), told
+    assert 'on the Tools page, tab Skills ("Roles that may use it")' in told
     (kept,) = client.get("/api/skills").json()
     assert kept["scripts_run_unasked"] is False
 

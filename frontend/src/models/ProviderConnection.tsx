@@ -7,9 +7,19 @@ import { Hint } from '../shell/Hint'
 import { ModelNameInput } from './ModelNameInput'
 import { factsText, levelsKnown, namedLevel, takesOf } from './levels'
 import type { GuideRow } from './ModelRow'
-import type { CopilotOptions, ListedModel, Mode, Props as PageProps, ProviderKind, SignIn } from './ModelsPage'
-import { Choices, modesShown } from './experimental'
-import { LogIn, RunIt } from './RunIt'
+import type {
+  CopilotOptions,
+  ListedModel,
+  Mode,
+  Props as PageProps,
+  ProviderChange,
+  ProviderKind,
+  SignIn,
+} from './ModelsPage'
+import { newWay } from './ModelsPage'
+import { NativeLevel } from './ProviderLevel'
+import { WaysCompared } from './WaysCompared'
+import { Setup } from './Setup'
 
 const MAX_NOTE = 300
 
@@ -20,74 +30,37 @@ const COMMAND: Partial<Record<ProviderKind, string>> = {
   agy_cli: 'agy',
 }
 const MODE_LABEL: Record<Mode, string> = {
-  session: "One session per agent, with KOLONİ's tools (recommended)",
+  session: "One session per agent, with KOLONİ's tools",
   step: "One run per model step, with KOLONİ's tools",
   native: 'Native: its own tools, in the project',
   reads: 'Reads with its own tools; started without leave to write or run',
 }
-// What each CLI asks KOLONİ before, natively (89a Codex, 89b Claude Code, 89c Copilot; agy through its hook).
-const NATIVE_ASKS: Partial<Record<ProviderKind, string>> = {
-  claude_cli: 'asks before every tool it uses',
-  agy_cli: 'asks before every tool it uses',
-  codex_cli: 'asks before each command and patch, but not those its own allow rules cover',
-  copilot_cli: 'asks before each command, write and read',
-}
-// KOLONİ's tools in either way, from the agy version they were measured to reach (app/llm/model_agy.py BRIDGE_FROM).
+// KOLONİ's tools with its own on, from the agy version they were measured to reach (app/llm/model_agy.py BRIDGE_FROM).
 const AGY_TOOLS =
   'From agy 1.4.9 on, KOLONİ’s tools reach it through KOLONİ’s tool server in its home, so it can open sub-agents, ask you questions, write notes and use the project’s memory. An older agy runs the old way, without them: it takes a task, works and reports.'
 // Said of every way of running in which the CLI works with tools of its own (app/llm/providers.py, OWN_TOOLS).
 // Since slice 19b: where a native sub-agent works.
 const NATIVE_COPY =
   'A sub-agent works in a copy of the project of its own, and what it changed is taken into the project when it is done; the Orchestrator works in the project folder itself.'
-const modeLabel = (kind: ProviderKind, mode: Mode) =>
-  mode !== 'native' || !NATIVE_ASKS[kind] ? MODE_LABEL[mode] : `${MODE_LABEL.native}; ${NATIVE_ASKS[kind]}`
+const modeLabel = (kind: ProviderKind, mode: Mode, server: boolean) => {
+  const usual = mode === (newWay(kind, server) ?? 'session') ? ' (recommended)' : ''
+  return `${MODE_LABEL[mode]}${usual}`
+}
 
 type Setter<T> = (value: T) => void
 
-/** How to install the CLI, or sign in to it, where the last check found it is not. */
-export function CliHelp({
-  avail,
-  kind,
-  onCheck,
-}: {
-  avail?: Availability | null
-  kind: ProviderKind
-  onCheck?: () => void
-}) {
-  return (
-    <>
-      {avail?.installed === false && avail.install && (
-        <RunIt
-          label={`How to install ${COMMAND[kind]}`}
-          text={`The ${COMMAND[kind]} command was not found on this machine. Install it in your own terminal (KOLONİ does not), then press Check on the Models tab:`}
-          link="Install docs"
-          told={avail.install}
-        />
-      )}
-      {avail?.login ? (
-        <LogIn kind={kind} told={avail.login} onCheck={onCheck} />
-      ) : (
-        avail?.signed_in === false &&
-        avail.sign_in && (
-          <RunIt
-            label={`How to sign in to ${COMMAND[kind]}`}
-            text={`${COMMAND[kind]} is not signed in. Sign in in your own terminal (KOLONİ does not), then press Check on the Models tab:`}
-            link="Sign-in docs"
-            told={avail.sign_in}
-          />
-        )
-      )}
-    </>
-  )
-}
-
 interface CliProps extends CopilotProps {
   kind: ProviderKind
+  avail?: Availability | null
+  /** `avail` is of the provider before its last save: the new one is being read. */
+  stale?: boolean
+  onCheck?: () => Promise<void>
   executable: string
   setExecutable: Setter<string>
   modes: Mode[]
   runs: Mode | null
   setMode: Setter<Mode>
+  onSave: (id: string, values: ProviderChange) => Promise<void>
   signs: boolean
   signIn: SignIn
   setSignIn: Setter<SignIn>
@@ -98,8 +71,17 @@ interface CliProps extends CopilotProps {
   ownServer: boolean
   copilot: boolean
   agy: boolean
-  /** Settings › How agents work › More, Show experimental features: Native is offered only then, or where it is saved. */
-  experimental: boolean
+}
+
+/** A server of one's own may lack the CLI's own check: said where its address is, nothing switched. */
+function OwnCheckMayLack({ kind, runs, address }: { kind: ProviderKind; runs: Mode | null; address: string }) {
+  if (runs !== 'native' || !address.trim() || kind === 'agy_cli') return null
+  return (
+    <p className="provider-note">
+      Native’s own check may not exist on your own server: pick “One session per agent, with KOLONİ’s tools” in How it
+      runs.
+    </p>
+  )
 }
 
 /** A CLI's connection: its command, how it runs, whose sign-in, and what each way of running does. */
@@ -112,6 +94,7 @@ export function CliFields(props: CliProps) {
     modes,
     runs,
     setMode,
+    onSave,
     signs,
     claudeNative,
     ownSetup,
@@ -120,10 +103,7 @@ export function CliFields(props: CliProps) {
     address,
     setAddress,
     copilot,
-    experimental,
   } = props
-  const [usual, tried] = modesShown(kind, modes, provider?.mode ?? null, experimental)
-  const named = (shown: Mode[]) => shown.map((mode): [Mode, string] => [mode, modeLabel(kind, mode)])
   return (
     <>
       <div className="field">
@@ -136,20 +116,34 @@ export function CliFields(props: CliProps) {
           onChange={e => setExecutable(e.target.value)}
         />
       </div>
-      {usual.length + tried.length > 1 && (
+      {modes.length > 1 && (
         <div className="field">
           <label htmlFor="provider-mode">How it runs</label>
           <select
             id="provider-mode"
             className="input"
             value={runs ?? ''}
+            aria-describedby="provider-ways"
             onChange={e => setMode(e.target.value as Mode)}
           >
-            <Choices usual={named(usual)} experimental={named(tried)} />
+            {modes.map(mode => (
+              <option key={mode} value={mode}>
+                {modeLabel(kind, mode, !!address.trim())}
+              </option>
+            ))}
           </select>
+          <WaysCompared id="provider-ways" kind={kind} runs={runs} />
+          <NativeLevel provider={provider} runs={runs} onSave={onSave} />
         </div>
       )}
+      {/* Said before it is added; its card says it after (`CardReading`). */}
+      {kind === 'agy_cli' && !provider && (
+        <p className="composer-warning provider-note">
+          Google’s terms forbid using Antigravity through another app; your Google account may be suspended.
+        </p>
+      )}
       {signs && <SignInField {...props} />}
+      <Setup {...props} command={COMMAND[kind]!} />
       {claudeNative && (
         <label className="choice" htmlFor="claude-own-setup">
           <input
@@ -173,6 +167,7 @@ export function CliFields(props: CliProps) {
         // Open while it holds an address (one typed for another kind too): never saved unseen.
         <details className="more provider-server" open={!!provider?.base_url || !!address.trim() || undefined}>
           <summary>Use a model server of your own instead (optional)</summary>
+          <OwnCheckMayLack kind={kind} runs={runs} address={address} />
           <div className="muted provider-note">
             With the address of your model server (llama-server) on this machine or your local network, it runs on that
             server&rsquo;s model: your sign-in and keys are not used and nothing counts against your plan. Start the
@@ -190,13 +185,18 @@ export function CliFields(props: CliProps) {
           </div>
         </details>
       )}
-      {copilot && <CopilotFields {...props} />}
+      {copilot && (
+        <>
+          <CopilotFields {...props} />
+          <OwnCheckMayLack kind={kind} runs={runs} address={address} />
+        </>
+      )}
       <CliNotes {...props} />
     </>
   )
 }
 
-function SignInField({ kind, signIn, setSignIn, savedSignIn }: CliProps) {
+function SignInField({ kind, signIn, setSignIn }: CliProps) {
   return (
     <div className="field">
       <label htmlFor="provider-sign-in">Sign-in</label>
@@ -211,17 +211,10 @@ function SignInField({ kind, signIn, setSignIn, savedSignIn }: CliProps) {
       </select>
       <Hint doc={GUIDE.cliSignIn}>
         Its own: a sign-in folder for this provider alone, so several {COMMAND[kind]} accounts can run side by side,
-        each its own provider, without switching accounts. You log in to it once from your own terminal. Run Native, a
-        provider on its own sign-in goes on in its {kind === 'claude_cli' ? 'session' : 'thread'} from a topic’s
-        previous answer; on yours, the default, each answer starts anew.
+        each its own provider, without switching accounts. You log in to it once from your own terminal. My own: the
+        sessions of KOLONİ’s agents are in your own {kind === 'claude_cli' ? '~\\.claude' : '~\\.codex'}, where{' '}
+        {kind === 'claude_cli' ? 'claude --resume' : 'codex resume'} can list them, and KOLONİ never removes them there.
       </Hint>
-      {signIn === 'koloni' && savedSignIn !== 'koloni' && (
-        // (R125: said before it is saved - the command to log in comes once its folder is made)
-        <div role="status" className="provider-note">
-          Not signed in yet: save, then “Log in to {kind === 'claude_cli' ? 'Claude' : 'Codex'} for this provider” above
-          gives the command for your own terminal.
-        </div>
-      )}
       {signIn === 'koloni' && (
         <div className="muted provider-note">
           The other {kind === 'claude_cli' ? 'Claude Code' : 'Codex'} providers are other accounts: not used for a
@@ -372,6 +365,8 @@ function ToolsHint({ kind, runs }: Pick<CliProps, 'kind' | 'runs'>) {
       {kind === 'codex_cli' &&
         runs === 'session' &&
         " Codex's own patch tool cannot be switched off, so KOLONİ refuses every patch it asks to make and it writes with KOLONİ's write_file and edit_file instead. Tried on short work so far."}
+      {kind === 'agy_cli' &&
+        " agy's own tools cannot be taken off its list, so a hook of KOLONİ's refuses each one. Needs agy 1.4.9 or newer; tried on one short run so far."}
     </Hint>
   )
 }
@@ -390,43 +385,35 @@ function CliNotes(props: CliProps) {
         <p role="note" className="composer-warning provider-note">
           Native: Claude Code works with its own file and shell tools, its own sub-agents and the project's own .claude
           settings. Skills, commands, your personal plugins, hooks and MCP servers come in only with “Use my own Claude
-          Code setup” on. It asks KOLONİ before every tool of its own, its reads too. A command is held as any agent’s
-          is, by Full auto’s judge, and a change in the project is made and recorded. A card asks you about a secret
-          file, a path outside the project and a change to a file that steers agents. A read-only role stays read-only.{' '}
-          {NATIVE_COPY}
+          Code setup” on. No card asks you: its reads of secret files, its work outside the project and its own git push
+          are its own. KOLONİ records each tool. What its check refuses says so on its row: ask again in your own words.
+          A read-only role stays read-only. {NATIVE_COPY}
         </p>
       )}
       <AgyNotes agy={agy} runs={runs} />
       {runs === 'native' && kind === 'codex_cli' && (
         <p role="note" className="composer-warning provider-note">
           Native: Codex works with its own shell and patch tool; your own Codex skills and MCP servers are switched off.{' '}
-          {NATIVE_COPY} It asks KOLONİ before each command it runs and each patch it makes, at any permission level, by
-          KOLONİ&apos;s own rules: a command is held as any agent’s is, by Full auto’s judge, and a change in the
-          project is made and recorded. A card asks you about a change outside the project, to a file that steers
-          agents, or that Codex gives a reason for. It reads files by running commands, so its role has to be allowed to
-          write and run them. What its own Codex rules let it do unasked is marked so on the record. It can open
-          sub-agents and ask you questions through KOLONİ.
+          {NATIVE_COPY} No card asks you. A role that only reads runs in Codex’s read-only sandbox. Each step’s row says
+          who looked, and why Codex’s review refused one: ask again in your own words. Its git push is its own. It can
+          open sub-agents and ask you questions through KOLONİ.
         </p>
       )}
       {runs === 'native' && kind === 'copilot_cli' && (
         <p role="note" className="composer-warning provider-note">
           Native: Copilot works in the project folder with its own file and shell tools. It starts with a home of its
-          own, so your Copilot plugins and MCP servers stay out. It asks KOLONİ before each command it runs, each file
-          it writes and each file it reads, at any permission level, by KOLONİ&apos;s own rules: a command is held as
-          any agent’s is, by Full auto’s judge, and a change in the project is made and recorded. A card asks you about
-          a secret file, a path outside the project and a change to a file that steers agents. Anything else it asks
-          for, such as a web page, is refused. What it does unasked is marked so on the record. Where this machine can,
-          its commands run in Copilot’s sandbox, denied the project’s secret files (Settings › When you’re asked, under
-          More); where it cannot, the run says so. It can open sub-agents and ask you questions through KOLONİ. Copilot
-          (native) runs its sub-agents one at a time here; session mode runs them at once. Copilot’s own sandbox cannot
-          start Python here (measured): tests run only through a sub-agent or in session mode.
+          own, so your Copilot plugins and MCP servers stay out. {NATIVE_COPY} No card asks you. Each step’s row says
+          who looked, and why Copilot’s check refused one: ask again in your own words. Its git push is its own. No
+          sandbox holds its commands: one can read any file and reach the internet unless that check refuses it. It can
+          open sub-agents and ask you questions through KOLONİ. Its check was measured on Windows only, with Copilot
+          1.0.129.
         </p>
       )}
     </>
   )
 }
 
-/** agy's two ways: reading with its own tools, or native through KOLONİ's hook. */
+/** agy with tools of its own: reading only (a provider saved so), or Native. */
 function AgyNotes({ agy, runs }: Pick<CliProps, 'agy' | 'runs'>) {
   return (
     <>
@@ -442,13 +429,11 @@ function AgyNotes({ agy, runs }: Pick<CliProps, 'agy' | 'runs'>) {
       {agy && runs === 'native' && (
         <p role="note" className="composer-warning provider-note">
           Native: agy works with all its own tools, in a home of KOLONİ&apos;s, so your own agy settings, hooks and MCP
-          servers stay out. It is started with --dangerously-skip-permissions, and a hook of KOLONİ&apos;s asks KOLONİ
-          before each tool it uses: a command is held as any agent’s is, and a change in the project is made and
-          recorded. A card asks you about a secret file, a path outside the project and a change to a file that steers
-          agents. A read-only role stays read-only. If agy does not load that hook, or uses a tool without it, the run
-          is stopped. As a sub-agent it works in its own copy of the project, without the project&apos;s dependency
-          folders (node_modules, .venv), so what needs them does not run there; what it changed is taken into the
-          project when it is done. {AGY_TOOLS}
+          servers stay out. No card asks you: its reads of secret files, its work outside the project and its own git
+          push are its own. KOLONİ records each tool before it runs, through a hook in that home; a run without the hook
+          is stopped, and so is Full auto on an agy that has no check of its own (1.5.18 had none here, 1.6.2 has). What
+          its check refuses says so on its row, and agy is told to go on without it: ask again in your own words. A
+          read-only role stays read-only. {NATIVE_COPY} {AGY_TOOLS}
         </p>
       )}
     </>

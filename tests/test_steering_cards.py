@@ -1,6 +1,6 @@
 """A file that steers agents (0.2.1's k-yol-kartsiz: KOLONİ's own write of one is Full auto's judge's,
-no card - a CLI's own still asks): Claude Code's claim while its card waits, Copilot's PowerShell
-patch, a steering write beside a command Full auto's judge looks at. Kept here from their first files, past those files' size. (K3a: no
+no card - a CLI's own still asks): Claude Code's claim while its card waits, a
+steering write beside a command Full auto's judge looks at. Kept here from their first files, past those files' size. (K3a: no
 git in `project_dir` - each agent works in the project itself; a copy's card, the bytes it was
 made from and a check's result of an earlier state: the parked old-order tests (deleted, K3b-2),
 `test_old_kept_cards`.)"""
@@ -17,7 +17,7 @@ from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, calls, two, waits, write
 from tests.test_claims import edit as claims_edit
 from tests.test_claims import read as claims_read
-from tests.test_claims import said_first, snapshot, two_conversations
+from tests.test_claims import said_first, two_conversations
 from tests.test_claims import spawn as claims_spawn
 from tests.test_claims import start as claims_start
 from tests.test_claude_native import (
@@ -25,15 +25,6 @@ from tests.test_claude_native import (
     claude_app,  # noqa: F401  (a fixture)
 )
 from tests.test_claude_native import start as start_on
-from tests.test_codex_app_server_scenarios import ADD_B
-from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
-from tests.test_copilot_agent import start as copilot_start
-from tests.test_copilot_headless_scenarios import (  # noqa: F401  (a fixture)
-    REJECT,
-    answers,
-    here_string,
-    p3_natively_where_it_asks,
-)
 from tests.test_parallel import until
 from tests.test_spawn import step
 from tests.turn_helpers import judge_says
@@ -160,69 +151,32 @@ def test_claude_code_takes_the_file_it_asks_for_so_that_another_agent_waits_for_
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
-    monkeypatch,
+    tmp_path,
 ):
-    (project_dir / AGENTS).parent.mkdir()  # (its write in .github/ waits on its card)
+    (project_dir / AGENTS).parent.mkdir()
     (project_dir / AGENTS).write_text("print('hi')\n", encoding="utf-8")
     write_it = {**STANDING_WRITE, "input": {"file_path": f"PROJECT/{AGENTS}", "content": HELLO}}
+    go = tmp_path / "go"
     client, provider, default = claude_app(
-        [
-            {**write_it, "write": [AGENTS, HELLO]},
-            {"tool": "Bash", "input": {"command": HARM}, "result": "removed"},
-            {"say": "Fixed."},
-        ],
+        [{**write_it, "write": [AGENTS, HELLO]}, {"wait_for": go.as_posix()}, {"say": "Fixed."}],
         default_steps=[claims_edit("'hello'", "'two'", path=AGENTS), text("done")],
     )
-    asked, release = held_judge(monkeypatch, "refuse")
     client.headers["Origin"] = ORIGIN
     second, other = start_on(client, project_dir, provider, "full_auto")
-    proposed = until(
-        client, second, lambda s: any(f["status"] == "proposed" for f in s["file_changes"])
-    )
-    claude = agent(proposed, "Lead")["id"]
-    assert proposed["claims"] == [{"path": AGENTS, "agent_id": claude}]
-    assert (
-        client.post(f"/api/file-changes/{proposed['file_changes'][0]['id']}/approve").status_code
-        == 200
-    )
-    # Claude Code has written and now its command is looked at: it still holds the file
-    assert until_true(lambda: HARM in asked, "the judge is asked")
+    wrote = until(client, second, lambda s: s["file_changes"])
+    claude = agent(wrote, "Lead")["id"]
+    # Claude Code has written and is still at work: it still holds the file
+    assert wrote["claims"] == [{"path": AGENTS, "agent_id": claude}]
     pid = client.get("/api/projects").json()[0]["id"]
     first = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     one = claims_start(client, first)
     snap = until(client, first, lambda s: waits(s, "Lead") is not None)
     assert waits(snap, "Lead") == ("Lead", AGENTS)
-    release.set()  # (the judge refuses it)
+    go.write_text("", encoding="utf-8")
     wait_run(client, second, other, timeout=15)
-    assert snapshot(client, second)["commands"][0]["status"] == "refused"
     snap = wait_run(client, first, one, timeout=15)
     ((status, said),) = calls(snap, "Lead", "edit_file")
-    assert status == "failed" and "read it again" in said
-    assert (project_dir / AGENTS).read_text(encoding="utf-8") == "print('hello')\n"
-
-
-@pytest.mark.usefixtures("p3_natively_where_it_asks")
-def test_a_refused_powershell_patch_writes_nothing(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-    monkeypatch,
-):
-    # (0.2.0: at Auto-edit a PowerShell patch of an ordinary file is written at once; one of a file
-    # that steers agents stays a command - 0.2.1: the judge's, told it steers)
-    add = ADD_B.replace("b.py", AGENTS)
-    client, provider = copilot_native(
-        [{"shell": here_string(add), "touches": {AGENTS: "x"}}, {"say": "ok"}]
-    )
-    asked = judge_says(monkeypatch, "refuse")
-    cid, run_id = copilot_start(client, project_dir, provider, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert answers(copilot_native) == [("shell", REJECT)]
-    assert asked and "steering" in asked.kinds(asked[0])
-    assert not (project_dir / AGENTS).exists()
-    assert snap["file_changes"] == []
-    assert [c["status"] for c in snap["commands"]] == ["refused"]
-    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
+    assert status == "failed" and "read it again" in said, (status, said)
 
 
 @pytest.mark.parametrize("verdict", ["refuse", "fine"])

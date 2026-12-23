@@ -8,7 +8,11 @@
       "item/fileChange/requestApproval", "item/fileChange/patchUpdated",
       "mcpServer/elicitation/request", "thread/tokenUsage/updated", "account/rateLimits/read",
       "account/rateLimits/updated", "approvalsReviewer", "writableRoots", "thread/resume",
-      "excludeTurns", "contextCompaction", "modelContextWindow"
+      "excludeTurns", "contextCompaction", "modelContextWindow", "approvalPolicy", "untrusted",
+      "on-request", "auto_review", "item/autoApprovalReview/completed", "targetItemId",
+      "riskLevel", "userAuthorization", "rationale", "timedOut", "aborted", "read-only",
+      "workspace-write", "danger-full-access", "readOnly", "workspaceWrite", "dangerFullAccess",
+      "default_tools_approval_mode"
     ]
   },
   "claude": {
@@ -19,14 +23,16 @@
       "hook_callback", "can_use_tool", "interrupt", "hooks_applied", "PreToolUse",
       "permissionDecision", "updatedInput", "task_notification", "--input-format",
       "--permission-prompt-tool", "--disable-slash-commands", "--setting-sources",
-      "--strict-mcp-config", "--no-session-persistence", "disableAllHooks"
+      "--strict-mcp-config", "--no-session-persistence", "disableAllHooks", "--permission-mode",
+      "bypassPermissions", "permissionMode", "permission_mode", "permission_denied", "decision_reason",
+      "permissionDecisionReason", "set_permission_mode"
     ]
   },
   "copilot": {
     "label": "GitHub Copilot CLI",
-    "measured": ["1.0.91", "1.0.103", "1.0.105", "1.0.114"],
+    "measured": ["1.0.129"],
     "names": [
-      "ping", "protocolVersion", "sandbox.getHostSupport", "session.create", "session.send",
+      "ping", "protocolVersion", "session.create", "session.send",
       "session.event", "session.permissions.handlePendingPermissionRequest",
       "permission.requested", "assistant.message", "tool.execution_start",
       "tool.execution_complete", "session.idle", "session.error", "model.call_start",
@@ -35,7 +41,9 @@
       "resolvedByHook", "requestPermission", "availableTools", "hooks.invoke", "preToolUse",
       "permissionDecision", "modifiedArgs", "hasHandlers", "apply_patch", "autoTier", "fusionTier",
       "shellExecution", "session.resume", "session.usage_info", "tokenLimit",
-      "session.compaction_complete"
+      "session.compaction_complete", "session.permissions.setMode",
+      "session.permissions.getCapabilities", "assistedApproval", "bypassPermissions",
+      "assistedApprovalAssessment", "permissionMode", "requireApproval", "allow-all"
     ]
   },
   "agy": {

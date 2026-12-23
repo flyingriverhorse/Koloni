@@ -2988,7 +2988,7 @@ button.turn-name:hover {
   font-size: var(--text-meta);
 }
 
-/* The level: three comb cells and its name. Full auto and Full access are the warning; an empty cell is a faint outline. */
+/* The level: two comb cells and its name. Full auto and Full access are the warning; an empty cell is a faint outline. */
 .composer-level {
   display: inline-flex;
   align-items: center;
@@ -3011,6 +3011,7 @@ button.turn-name:hover {
   color: var(--warn);
 }
 
+.composer-level-name,
 .composer-level-plan {
   min-width: 0;
   overflow: hidden;
@@ -3126,6 +3127,10 @@ button.turn-name:hover {
   color: var(--warn);
 }
 
+.level-who {
+  margin: 0 0 4px 30px;
+}
+
 .level-sep {
   width: 100%;
   margin: 4px 0;
@@ -3190,6 +3195,21 @@ button.turn-name:hover {
 
 .composer-below[data-tight] .composer-waits-short {
   display: inline;
+}
+
+/* Narrower, while a turn runs: After this answer is its icon, so that the level's name is read whole beside it (G140). */
+@container composer (max-width: 450px) {
+  .composer-later .composer-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .composer-later .composer-icon {
+    display: inline;
+  }
 }
 
 /* Narrowest (a 340-380px chat): New topic and More are their icons, with their names and tooltips;

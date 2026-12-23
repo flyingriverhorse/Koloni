@@ -61,12 +61,11 @@ test('When you’re asked: the judge as it is set, and what the Orchestrator’s
 })
 
 test('When you’re asked › More: what of it is not its default, in words - said in the sentence too', () => {
-  const usual = { longest_command: 0, hide_secrets: true, canary: true } as const
+  const usual = { longest_command: 0, canary: true } as const
   expect(askedMore(usual)).toEqual([])
   // (0.1.11: where commands run and the secret variables they see are the Project page's, not under More)
-  expect(askedMore({ ...usual, longest_command: 30, hide_secrets: false, canary: false })).toEqual([
+  expect(askedMore({ ...usual, longest_command: 30, canary: false })).toEqual([
     'a command may take 30 minutes at most',
-    'secret files are not hidden from commands',
     'no planted test key',
   ])
   const now = {
@@ -136,10 +135,10 @@ test('Voice and Your data: each clause once its value is read - none guessed whi
   )
   expect(dataSaid(null, null)).toBe('')
   expect(dataSaid({ db_mb: 1, backups_mb: 2, copies_mb: 3, logs_mb: 4, kept: [] }, 2)).toBe(
-    'KOLONİ’s data takes 10 MB on this machine. 2 places no agent opens, in any project.',
+    'KOLONİ’s data takes 10 MB on this machine. 2 places KOLONİ’s own file tools never open at Full auto, in any project.',
   )
   // (a size not counted in time: no total)
   expect(dataSaid({ db_mb: 1, backups_mb: null, copies_mb: 3, logs_mb: 4, kept: [] } as unknown as Storage, 0)).toBe(
-    '0 places no agent opens, in any project.',
+    '0 places KOLONİ’s own file tools never open at Full auto, in any project.',
   )
 })

@@ -43,9 +43,9 @@ from app.teams.discussion import (
 from app.teams.roles import (
     closed,
     effective_tools,
-    find_role,
     list_roles,
-    shown_name,
+    named_role,
+    title_of,
 )
 from app.teams.team import Would, would_run
 from app.toolbox.tools import ToolError
@@ -191,7 +191,7 @@ class DiscussionsMixin:
             named = self._named(session, ctx.run_id)
             # (Those it may invite now: as spawn_agent's list.)
             role_names = ", ".join(
-                shown_name(r.name) for r in list_roles(session) if not closed(r, named)
+                title_of(r.name) for r in list_roles(session) if not closed(r, named)
             )
             here = {c.name.casefold(): c for c in self._ctxs.values() if c.run_id == ctx.run_id}
             # Every invitation is checked before anything is opened or written down.
@@ -338,7 +338,7 @@ class DiscussionsMixin:
         named: frozenset[str],
     ) -> Role:
         """`_discuss`: the role a new member is invited in - one there is, and may be opened."""
-        role = find_role(session, name)
+        role = named_role(session, name)
         if role is None:
             agents = ", ".join(c.name for c in here.values() if c is not ctx)
             raise ToolError(

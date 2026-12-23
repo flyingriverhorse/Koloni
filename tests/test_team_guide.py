@@ -482,7 +482,7 @@ def test_the_guide_lists_only_what_the_user_ticked():
         (
             "Claude",
             "Claude Code",
-            "with its own tools, asks first",
+            "with its own tools, on its own check",
             "Strongest.",
             (("opus", "slow"), ("haiku", None)),
             None,
@@ -498,13 +498,13 @@ def test_the_guide_lists_only_what_the_user_ticked():
         ("claude_cli", "step", "one step at a time"),
         ("claude_cli", "session", "as a session, KOLONİ's tools"),
         ("claude_cli", None, "as a session, KOLONİ's tools"),
-        ("claude_cli", "native", "with its own tools, asks first"),
+        ("claude_cli", "native", "with its own tools, on its own check"),
         ("codex_cli", None, "as a session, KOLONİ's tools"),
         ("codex_cli", "step", "as a session, KOLONİ's tools"),  # (0.1.10: cut, a session)
         ("codex_cli", "session", "as a session, KOLONİ's tools"),
-        ("codex_cli", "native", "with its own tools, asks first"),  # over its app-server (89a)
+        ("codex_cli", "native", "with its own tools, on its own check"),  # (0.2.1)
         ("copilot_cli", "session", "as a session, KOLONİ's tools"),
-        ("copilot_cli", "native", "with its own tools, asks first"),  # through its hook
+        ("copilot_cli", "native", "with its own tools, on its own check"),  # (0.2.1)
     ],
 )
 def test_each_way_of_running_has_its_own_fixed_words(kind, mode, runs):

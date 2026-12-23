@@ -10,6 +10,7 @@ from app.shapes.schemas_settings import (
     CHECKS_GONE_SAID,
     DOCKER_GONE_SAID,
     GONE_SAID,
+    HIDE_SECRETS_GONE_SAID,
     JUDGE_RISKY_GONE_SAID,
     NOT_OWN,
     SPAWN_ASK_GONE_SAID,
@@ -283,6 +284,12 @@ def test_the_judges_risky_setting_gone_in_0_2_1_is_refused_by_name_never_dropped
     status, detail = answer(client, "/api/settings", body)
     assert status == 422 and f"judge_risky: {JUDGE_RISKY_GONE_SAID}" in str(detail), detail
     assert client.get("/api/settings").json()["full_auto_judge"] is True
+
+
+def test_hide_secret_files_gone_in_0_2_1_is_refused_by_name_never_dropped(client, chat, pid):
+    for url in ("/api/settings", f"/api/projects/{pid}", chat):
+        status, detail = answer(client, url, {"hide_secrets": True})
+        assert status == 422 and f"hide_secrets: {HIDE_SECRETS_GONE_SAID}" in str(detail), detail
 
 
 @pytest.mark.parametrize("value", ["auto", "always", "never", None])

@@ -138,6 +138,10 @@ def test_the_tool_draws_on_the_stand_in_writes_beside_it_unasked_and_refuses_the
     assert made["d5"]["status"] in ("failed", "denied") and not (tmp_path / "outside.png").exists()
     assert said["d6"] == 'error: format is "png" or "svg"'
     assert next(r for r in snap["runs"] if r["id"] == run_id)["status"] == "completed"
+    # (F718: the line under the answer counts them, on no change record as they are)
+    assert [m["content"] for m in snap["messages"] if m["role"] == "landed"] == [
+        "In the project: docs/flow.png and docs/flow.svg."
+    ]
     # (The stand-in's profile is gone with it.)
     assert not list((project_dir / ".koloni" / "browser" / "diagram").glob("profile-*"))
 

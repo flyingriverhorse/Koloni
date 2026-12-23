@@ -11,22 +11,27 @@ Whole turns, with the stand-ins for the CLIs.
 
 import json
 import os
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from app.agent import GIT_ON_BRANCH, LINKED_IN, NOT_LINKED_IN
-from app.config import load_settings
+from app.agent import ALONGSIDE, GIT_ON_BRANCH, GIT_UNREAD
+from app.agent.approvals_mixin import HELD_NOW, _kept_from_a_copy
+from app.agent.ctx import ASKED_OUTSIDE
+from app.agent.words import linked_words
+from app.config import REPO_ROOT, load_settings
 from app.llm.model_agy import SKIP_PERMISSIONS as SKIP
 from app.llm.model_agy import AgyClient
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
-from app.workspace import copies
+from app.workspace import HARD_LINK, NUL_IN_PATH, copies
 from tests.conftest import Gate
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import agent, git_project, waits
+from tests.test_claim_scenarios import agent, git_project
 from tests.test_claims import edit
-from tests.test_claude_native import claude_app, hello  # noqa: F401  (a fixture)
+from tests.test_claude_native import claude_app, hello, hooked, reasons  # noqa: F401  (a fixture)
 from tests.test_copy_runner import taken, tree_of, worktrees
 from tests.test_copy_scenarios import files
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
@@ -39,7 +44,7 @@ ORIGIN = "http://127.0.0.1:8790"
 
 # Tests of what holds between agents in the project itself: their project has no git.
 IN_THE_PROJECT = {
-    "test_with_no_git_a_native_sub_agents_write_waits_for_the_agent_that_holds_the_file"
+    "test_with_no_git_a_native_claudes_write_of_a_file_another_agent_holds_is_told_at_once"
 }
 
 
@@ -121,25 +126,22 @@ def test_a_native_claude_sub_agent_works_in_its_worktree_and_its_changes_wait_fo
     # hooks folder an empty one beside the tree), and it is told git works on its branch
     assert seen["git_ceiling"] == str(tree.parent.parent)
     assert f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'" in seen["git_config"]
-    assert GIT_ON_BRANCH.format(branch=coder["copy"]["on_branch"]) in seen["stdin"]
+    assert GIT_ON_BRANCH.format(branch=coder["copy"]["on_branch"]) + GIT_UNREAD in seen["stdin"]
+    assert ALONGSIDE + ASKED_OUTSIDE in seen["stdin"]
     argv = seen["argv"]
     # the folders the worktree shares with the project, by where they really are
     assert [argv[i + 1] for i, a in enumerate(argv) if a == "--add-dir"] == [
         str((project_dir / "node_modules").resolve())
     ]
     assert f'The project folder is "{tree}"' in seen["stdin"]
+    # The project's files are its copy's. Nothing shuts a place outside: "keep every path you read
+    # or write inside it" stopped writes the user had asked for (live, 22 Dec 2026).
+    assert "the project's files are the ones in it: read and write those there" in seen["stdin"]
+    assert "inside it" not in seen["stdin"].split("\n\n{")[0]
     assert "your own branch's worktree" in seen["stdin"]
-    assert LINKED_IN in seen["stdin"] and NOT_LINKED_IN not in seen["stdin"]
-    # the write in the worktree was allowed as asked, nobody having been asked
-    assert seen["asked"] == [
-        {
-            "behavior": "allow",
-            "updatedInput": {
-                "file_path": f"{tree.as_posix()}/hello.py",
-                "content": "print('hello')\n",
-            },
-        }
-    ]
+    assert linked_words(True, True) in seen["stdin"]
+    # the write in the worktree is no limit of KOLONİ's, nobody having been asked
+    assert hooked(claude_app) == [None] and seen["asked"] == []
     # its work waits on its card: nothing of it in the project yet
     assert hello(project_dir) == "print('hi')\n"
     assert changes(snap) == [("hello.py", "in_copy", "cli")]
@@ -185,17 +187,157 @@ def test_what_a_native_sub_agent_asks_for_outside_its_copy_is_refused(
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
-    wrote, read, shared, left_out, linked = claude_app.record()["asked"]
-    assert wrote["behavior"] == "deny" and "outside your working copy" in wrote["message"]
-    assert read["behavior"] == "deny" and "outside your working copy" in read["message"]
-    assert shared["behavior"] == "allow"  # read through to the project's own
-    assert left_out["behavior"] == "deny" and "not part of a working copy" in left_out["message"]
-    assert linked["behavior"] == "deny" and "shares with the project" in linked["message"]
+    # (the third: read through to the project's own)
+    assert hooked(claude_app) == ["deny", "deny", None, "deny", "deny"]
+    wrote, read, left_out, linked = reasons(claude_app)
+    assert "outside your working copy" in wrote and "outside your working copy" in read
+    assert "not part of a working copy" in left_out and "shares with the project" in linked
     assert hello(project_dir) == "print('hi')\n" and snap["file_changes"] == []
     assert not (project_dir / "node_modules" / "pkg" / "evil.js").exists()
     assert not (project_dir / "dist").exists() and snap["merges"] == []
     denied = [t["name"] for t in snap["tool_calls"] if t["status"] == "denied"]
     assert denied == ["edit_file", "claude__Read", "edit_file", "edit_file"]
+
+
+def test_what_a_native_sub_agents_file_tool_may_write_outside_the_project(
+    claude_app,
+    wait_run,
+    project_dir,
+    settings_env,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+):
+    """0.2.1: only the project itself is kept from it there, by any name or link, with what
+    KOLONİ's own file tools never open - its data and code, other agents' worktrees, secrets.
+    Elsewhere it writes as the Orchestrator does, on record by its full path."""
+    home = tmp_path / "home"
+    away = tmp_path / "away"
+    (home / ".ssh").mkdir(parents=True)
+    (away / "other" / ".koloni" / "worktrees" / "x" / "tree").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(project_dir), str(away / "link"))
+    else:
+        (away / "link").symlink_to(project_dir, target_is_directory=True)
+    os.link(project_dir / "hello.py", away / "hard.py")
+    runtime = load_settings(settings_env).runtime_root
+    projects, never_opened = "outside your working copy", "is never opened"
+    refused = {
+        "PROJECT/new.py": projects,
+        str(away / "link" / "new.py"): projects,
+        str(away / ".." / project_dir.name / "new.py"): projects,
+        "CWD/../../sibling/tree/new.py": projects,  # (another agent's worktree)
+        "PROJECT/.koloni/rules.md": projects,
+        "PROJECT/.git/hooks/pre-commit": projects,
+        # (another project's agent's)
+        str(
+            away / "other" / ".koloni" / "worktrees" / "x" / "tree" / "new.py"
+        ): "another project's .koloni",
+        str(runtime / "data" / "new.txt"): never_opened,
+        str(REPO_ROOT / "app" / "zz_new.py"): never_opened,
+        str(home / ".ssh" / "config"): never_opened,
+        "~/.ssh/config": never_opened,
+        str(home / ".claude" / "settings.json"): never_opened,
+        str(away / ".env"): "it is a secret",
+        str(away / "hard.py"): HARD_LINK,
+        "//host/share/new.txt": never_opened,
+        str(away / "nul\0.txt"): NUL_IN_PATH,
+    }
+    if sys.platform != "linux":  # (a disk with no case: the project by another one)
+        refused[str(project_dir).swapcase() + "/new.py"] = projects
+    client, provider, _ = claude_app(
+        [
+            *({"tool": "Write", "input": {"file_path": one, "content": "x"}} for one in refused),
+            {
+                "tool": "Write",
+                "input": {"file_path": str(away / "note.txt"), "content": "asked for\n"},
+                "write": [str(away / "note.txt"), "asked for\n"],
+            },
+            {"say": "Done."},
+        ],
+        default_steps=LEAD,
+    )
+    cid, run_id = begin(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
+    went = hooked(claude_app)
+    assert went == ["deny"] * len(refused) + [None]
+    said = zip(refused.items(), reasons(claude_app), strict=True)
+    assert [(one, told) for (one, why), told in said if why not in told] == []
+    (change,) = snap["file_changes"]
+    note = str((away / "note.txt").resolve())
+    assert (change["path"], change["status"], change["origin"]) == (note, "applied", "cli")
+    assert snap["merges"] == []
+
+
+def test_a_native_sub_agents_file_tools_read_outside_the_project_but_not_the_project(
+    claude_app,
+    wait_run,
+    project_dir,
+    settings_env,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+):
+    """As the Orchestrator's do, so that it can edit a file there (Claude Code reads it first): the
+    project itself, a folder that holds it, KOLONİ's own places and secrets stay closed."""
+    home, away = tmp_path / "home", tmp_path / "away"
+    (home / ".ssh").mkdir(parents=True)
+    away.mkdir()
+    (away / "note.txt").write_text("one\n", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    runtime = load_settings(settings_env).runtime_root
+    projects, never_opened = "outside your working copy", "is never opened"
+    above = project_dir.parent.as_posix()
+    refused = [
+        ("Read", {"file_path": "PROJECT/hello.py"}, projects),
+        ("Read", {"file_path": "CWD/../../sibling/tree/hello.py"}, projects),
+        # (the folder that holds the project, and here a home too)
+        ("Grep", {"pattern": "x", "path": above}, "KOLONİ never opens"),
+        ("Glob", {"pattern": f"{above}/{project_dir.name[:-1]}*/**"}, "KOLONİ never opens"),
+        ("Glob", {"path": str(away), "pattern": "PROJECT/**"}, projects),
+        ("Read", {"file_path": str(runtime / "data" / "koloni.db")}, never_opened),
+        ("Read", {"file_path": str(home / ".ssh" / "config")}, never_opened),
+        ("Read", {"file_path": str(away / ".env")}, "it is a secret"),
+    ]
+    note = str(away / "note.txt")
+    client, provider, _ = claude_app(
+        [
+            *({"tool": tool, "input": given} for tool, given, _why in refused),
+            {"tool": "Read", "input": {"file_path": note}},
+            {"tool": "Grep", "input": {"pattern": "one", "path": str(away)}},
+            {"tool": "Glob", "input": {"pattern": f"{away.as_posix()}/no*.txt"}},
+            {
+                "tool": "Edit",
+                "input": {"file_path": note, "old_string": "one", "new_string": "two"},
+                "write": [note, "two\n"],
+            },
+            {"say": "Done."},
+        ],
+        default_steps=LEAD,
+    )
+    cid, run_id = begin(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
+    assert hooked(claude_app) == ["deny"] * len(refused) + [None] * 4, reasons(claude_app)
+    said = zip(refused, reasons(claude_app), strict=True)
+    assert [(given, told) for (_tool, given, why), told in said if why not in told] == []
+    (change,) = snap["file_changes"]
+    assert (change["path"], change["status"]) == (str(Path(note).resolve()), "applied")
+
+
+def test_a_folder_that_holds_the_project_is_kept_from_a_copy_as_the_project_is(tmp_path):
+    copy = SimpleNamespace(project=tmp_path / "all" / "proj", root=tmp_path / "copy")
+    kept = {
+        at: bool(_kept_from_a_copy(at, tmp_path / at, copy))  # type: ignore[arg-type]
+        for at in ("all", "all/proj", "all/proj/a.py", "copy/a.py", "all/other.py", "else")
+    }
+    assert kept == {one: one not in ("all/other.py", "else") for one in kept}
 
 
 def test_a_native_sub_agents_glob_whose_pattern_leaves_its_copy_is_refused(
@@ -218,10 +360,9 @@ def test_a_native_sub_agents_glob_whose_pattern_leaves_its_copy_is_refused(
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
-    up, full, own = claude_app.record()["asked"]
-    assert up["behavior"] == "deny" and "outside your working copy" in up["message"]
-    assert full["behavior"] == "deny" and "outside your working copy" in full["message"]
-    assert own["behavior"] == "allow"
+    assert hooked(claude_app) == ["deny", "deny", None]
+    own, above = reasons(claude_app)
+    assert "outside your working copy" in own and "never opens" in above  # (it holds a home too)
 
 
 def test_a_folders_name_is_what_counts_for_what_a_native_sub_agent_may_write_in_its_copy(
@@ -253,48 +394,16 @@ def test_a_folders_name_is_what_counts_for_what_a_native_sub_agent_may_write_in_
     cid, run_id = begin(client, project_dir, provider)
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    linked, deeper, dotted, a_file = claude_app.record()["asked"]
-    assert linked["behavior"] == "deny" and "shares with the project" in linked["message"]
-    assert deeper["behavior"] == "deny" and "shares with the project" in deeper["message"]
-    assert dotted["behavior"] == "deny" and "not part of a working copy" in dotted["message"]
-    assert a_file["behavior"] == "allow"
+    assert hooked(claude_app) == ["deny", "deny", "deny", None]
+    linked, deeper, dotted = reasons(claude_app)
+    assert "shares with the project" in linked and "shares with the project" in deeper
+    assert "not part of a working copy" in dotted
     assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
     assert changes(snap) == [("build", "in_copy", "cli")]
     assert taken(client, cid)["status"] == "applied"  # (the user's Merge)
     assert (project_dir / "build").read_text(encoding="utf-8") == "x"
     assert changes(client.get(f"/api/conversations/{cid}").json()) == [("build", "merged", "cli")]
     assert not (project_dir / "node_modules").exists() and not (project_dir / "dist").exists()
-
-
-@pytest.mark.judge
-def test_in_its_copy_with_links_a_native_sub_agents_command_that_deletes_is_judged_at_full_auto(
-    claude_app,
-    wait_run,
-    project_dir,
-    settings_env,  # noqa: F811
-):
-    """K-70-junction: through the copy's node_modules a delete reaches the project's own - the
-    judge is told so (0.2.1: no card), and its "risky" leaves the project's own untouched."""
-    from tests.judged_helpers import LineJudge, judge_on
-
-    (project_dir / "node_modules" / "pkg").mkdir(parents=True)
-    (project_dir / "node_modules" / "pkg" / "index.js").write_text("dep", encoding="utf-8")
-    client, provider, _ = claude_app(
-        [
-            {"tool": "Bash", "input": {"command": "rm -rf node_modules"}, "result": ""},
-            {"say": "Left it."},
-        ],
-        default_steps=LEAD,
-    )
-    judge = judge_on(client, LineJudge(default="risky"), kind="codex_cli")
-    cid, run_id = begin(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
-    (asked,) = claude_app.record()["asked"]
-    assert asked["behavior"] == "deny" and judge.asked == ["rm -rf node_modules"]
-    told = judge.facts["rm -rf node_modules"]
-    assert any("links to the project's own" in one for one in told), told
-    assert (project_dir / "node_modules" / "pkg" / "index.js").read_text(encoding="utf-8") == "dep"
 
 
 def test_a_native_sub_agent_that_may_only_read_gets_no_copy(
@@ -328,7 +437,7 @@ def test_a_native_sub_agent_that_may_only_read_gets_no_copy(
     assert copies_left(settings_env) == [] and worktrees(project_dir) == []
 
 
-def test_with_no_git_a_native_sub_agents_write_waits_for_the_agent_that_holds_the_file(
+def test_with_no_git_a_native_claudes_write_of_a_file_another_agent_holds_is_told_at_once(
     claude_app,
     wait_run,
     project_dir,
@@ -368,21 +477,17 @@ def test_with_no_git_a_native_sub_agents_write_waits_for_the_agent_that_holds_th
     other = client.post(f"/api/conversations/{second}/messages", json={"content": "go"}).json()[
         "run"
     ]["id"]
-    snap = until(client, second, lambda s: waits(s, "Coder") is not None, timeout=20)
+    snap = wait_run(client, second, other, timeout=20)
     # (no git here: it works in the project itself, where the Lead's claim holds the file - a Coder
     # on a branch writes in its worktree, and the two meet at the merge)
     assert agent(snap, "Coder")["copy"] == {"state": "no_branch"}
-    assert waits(snap, "Coder") == ("Lead", "hello.py")
-    assert agent(snap, "Coder")["status"] == "blocked"
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    # (Claude Code is asked in its hook, whose own limit is not measured: past it the tool would run
+    # all the same - told at once, never waited for)
+    assert reasons(claude_app) == [HELD_NOW.format(path="hello.py")]
+    assert hello(project_dir) == "print('one')\n"
     gate.release()
     wait_run(client, first, one)
-    snap = wait_run(client, second, other, timeout=20)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert claude_app.record()["asked"][0]["behavior"] == "allow"
-    assert hello(project_dir) == "print('hello')\n" and snap["claims"] == []
-    assert [t["result"] for t in snap["tool_calls"] if t["origin"] == "cli"][0] == (
-        'waited for Lead (of the conversation "go") to finish with hello.py'
-    )
 
 
 def test_what_its_own_sub_agent_changes_goes_into_the_project_with_the_native_agents_changes(
@@ -843,7 +948,7 @@ def test_a_native_agy_sub_agent_works_in_its_worktree_and_its_change_waits_for_a
     assert coder["copy"]["state"] == "own" and agent(snap, "Lead")["copy"] is None
     seen = agy_app.record()
     tree = tree_of(client, snap)
-    assert Path(seen["cwd"]) == tree and SKIP in seen["argv"]
+    assert Path(seen["cwd"]) == tree and "--mode" in seen["argv"]
     assert worktrees(project_dir) == [tree.parent]
     told = json.loads(seen["stdin"])["message"]["content"]
     assert f'The project folder is "{tree}"' in told
@@ -855,8 +960,9 @@ def test_a_native_agy_sub_agent_works_in_its_worktree_and_its_change_waits_for_a
         f"'core.hooksPath={tree.parent / copies.NO_HOOKS}'" in seen["env"]["GIT_CONFIG_PARAMETERS"]
     )
     assert GIT_ON_BRANCH.format(branch=coder["copy"]["on_branch"]) in told
-    # its worktree has none of the project's dependency folders, and it is not told it has
-    assert NOT_LINKED_IN in told and "shared with it" not in told
+    assert (
+        linked_words(True, False) in told and "--add-dir" not in seen["argv"]
+    )  # (the project has none here)
     # its work waits on its card: nothing of it in the project yet
     assert hello(project_dir) == "print('hi')\n"
     assert changes(snap) == [("hello.py", "in_copy", "cli")]

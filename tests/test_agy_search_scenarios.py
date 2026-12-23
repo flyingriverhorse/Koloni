@@ -18,6 +18,7 @@ if not hasattr(app.llm.model_agy, "AgySearch"):  # written before the code: skip
     pytest.skip("slice 20b is not built yet", allow_module_level=True)
 
 from app.llm.model_agy import AgySearch  # noqa: E402
+from tests.test_agy_agent import read_record
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_agy_cli.py"))]
 STREAMS = Path(__file__).with_name("agy_streams")
@@ -31,7 +32,7 @@ def agy(tmp_path):
         plan.write_text(json.dumps({"record": str(record), **plan_fields}), encoding="utf-8")
         return AgySearch(None, model, timeout=20.0, launcher=FAKE, env={"FAKE_AGY_PLAN": str(plan)})
 
-    return make, lambda: json.loads(record.read_text(encoding="utf-8"))
+    return make, lambda: read_record(record)
 
 
 def lines(answer):

@@ -34,11 +34,6 @@ def judge_off(client):
 AT = "2026-10-24 10:00:00"
 
 
-def approve(client, call_id, scope="once"):
-    done = client.post(f"/api/tool-calls/{call_id}/approve", json={"scope": scope}, headers=ORIGIN)
-    assert done.status_code == 200, done.text
-
-
 # --- a chat's own folders --------------------------------------------------------------------
 
 

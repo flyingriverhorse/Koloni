@@ -6,19 +6,21 @@ command_output and stop_command, and the turn's shared notebook (post_note; read
 """
 
 import asyncio
+import contextlib
 import logging
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sqlalchemy import func, literal_column, or_, select, update
 
 from app import git
-from app.agent import candidates_plans, lead_questions, message_modes
+from app.agent import asks_open, candidates_plans, lead_questions, message_modes
 from app.agent.cards import _changes_nothing
 from app.agent.ctx import Ctx, announce
-from app.agent.summary import _lines_written_out
-from app.agent.words import CANT_UNDO, FROM, NOT_HEARD
+from app.agent.summary import _ById, _lines_written_out
+from app.agent.words import CANT_UNDO, FROM, NOT_HEARD, NOTES_STEERED, OWN_STEERED
 from app.db.models import (
     Agent,
     BoardPost,
@@ -31,7 +33,7 @@ from app.db.models import (
 from app.extensions import mcp_client
 from app.judge import injection
 from app.llm import models_dev
-from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
+from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN, Delivery
 from app.llm.providers import list_providers
 from app.memory import knows
 from app.shapes.serialize import board_post_out, message_out
@@ -40,7 +42,7 @@ from app.shell.command_runner import longest_seconds
 from app.shell.command_wait import COMMAND_OUTPUT_SCHEMA
 from app.teams import board
 from app.teams.discussion import MEMORY_HEAD
-from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, tools_off
+from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, title_of, tools_off
 from app.teams.team import guide, quoted
 from app.todo import backlog, stories, topics
 from app.toolbox import web
@@ -66,6 +68,7 @@ from app.workspace import Workspace, WorkspaceError, copies, project_map, views
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
+    from app.agent.context_mixin import _Said
 
 # add_task's, change_task's and assess_task's words scanned for orders (`injection.scan`): the task
 # is added or changed all the same, marked (`backlog`), and the warning says where they were.
@@ -79,7 +82,10 @@ WHERE = {
 
 # A message of the agent it works for, into a CLI's turn (a user line): not the user's.
 AGENT_STEERED = "{message}\n\n(An agent's words, passed on by KOLONİ - not the user's.)"
-NO_REPLY = "It does not reply unless it messages you; go on with your own work."
+NO_REPLY = (
+    "It does not reply unless it messages you; go on with your own work. Its report comes to you "
+    "by itself when it is done: asking it how far it is stops it and leaves its work half done."
+)
 SENT_WHILE_IT_WORKS = (
     "sent while it works: written to {name} as it works - not yet known that it took it; "
     "you are told once it is. " + NO_REPLY
@@ -161,7 +167,7 @@ class TalkMixin:
         user's. It goes by the role's tools: a CLI with tools of its own runs its commands with
         them, not with KOLONİ's."""
         if "run_command" not in ctx.tools:
-            return f"not to the {ctx.role} role"
+            return f"not to the {title_of(ctx.role)} role"
         if ctx.answering:
             return "not while answering a message"
         return None
@@ -390,9 +396,11 @@ class TalkMixin:
         name: str,
         relation: str,
         content: str,
+        quote: bool = False,
     ) -> str:
         """A message from another agent as its receiver reads it. A note - nobody waits
-        for an answer to it - also says how to answer, when its sender can be reached."""
+        for an answer to it - also says how to answer, when its sender can be reached. `quote`:
+        its words `quoted()`, for a line that would else carry the user's authority (`steer`)."""
         how = ""
         if (
             message_id in self._notes
@@ -403,14 +411,15 @@ class TalkMixin:
         # (What comes from elsewhere is KOLONİ's own words, and what the agent it works for
         # says is its word: neither is looked at.)
         # Nor what a member keeps of a discussion: it holds the user's words too.
-        said = (
-            injection.noted(content, "agent")
-            if sender
+        said = quoted(content) if quote else content
+        if (
+            sender
             and relation not in ("elsewhere", "above")
             and not self._is_above(sender, ctx)
             and not (content.startswith(MEMORY_HEAD))
-            else content
-        )
+            and injection.scan(content, "agent")
+        ):
+            said = f"{injection.NOTE}\n{said}"
         return f"Message from {name} ({FROM[relation]}{how}):\n\n{said}"
 
     def _is_above(self: "AgentRunner", agent_id: str, other: Ctx) -> bool:
@@ -615,7 +624,11 @@ class TalkMixin:
         """The receiver's turn on a message, taken once it is the sender's to give. Its reach
         is checked again after the wait: the receiver may now be at work (a
         note), reached through its CLI's door, or out of reach (ToolError)."""
-        async with self._handing_over(ctx), self._turn_of(target.agent_id):
+        async with (
+            self._kept_if_cut(ctx, target.agent_id) as came,
+            self._handing_over(ctx),
+            self._turn_of(target.agent_id),
+        ):
             # Things may have moved while this waited its turn with the receiver.
             now_kind = next(
                 (k for other, k in self._reachable(ctx) if other.agent_id == target.agent_id),
@@ -636,11 +649,17 @@ class TalkMixin:
             elif now_kind is None:
                 raise ToolError(f"{target.name} can no longer be messaged by you")
             else:
-                status, result = await lead_questions.reply_turn(
-                    self, ctx, call_id, target, now_kind, body
-                )
+                try:
+                    status, result = await lead_questions.reply_turn(
+                        self, ctx, call_id, target, now_kind, body
+                    )
+                except asyncio.CancelledError:
+                    with contextlib.suppress(Exception):
+                        await self._cut_with_call(ctx, target.agent_id)
+                    raise
                 if not self._is_above(target.agent_id, ctx):
-                    return self._reply_read(ctx, call_id, status, result)
+                    status, result = self._reply_read(ctx, call_id, status, result)
+                came.append(("succeeded", result))  # (its words say where it could not reply)
         return status, result
 
     async def _steer_message(
@@ -758,37 +777,152 @@ class TalkMixin:
             session.commit()
         self._notes[note] = ctx.run_id
 
-    def _deliver(self: "AgentRunner", ctx: Ctx) -> list[str]:
+    def _history_note(self: "AgentRunner", h: "_Said", row: Message) -> None:
+        """`_history_agent_row`, its message known by its row's id: what a CLI took into its turn is
+        not sent to its session again (`_session_marks`)."""
+        before = len(h.messages)
+        self._history_agent_row(h, row)
+        if len(h.messages) > before:
+            h.messages[-1] = note = _ById(h.messages[-1])
+            note.message_id = row.id
+
+    def _senders(
+        self: "AgentRunner", session, ctx: Ctx, notes: Sequence[Message]
+    ) -> tuple[dict[str, str], set[str], dict[str, str | None]]:
+        """Whom `notes` for this agent are from: the names of its chat's agents, those of them that
+        are of an earlier answer, and the names of those of another conversation."""
+        # (its chat's: a report adopted from an earlier answer is not far)
+        rows = session.execute(
+            select(Agent.id, Agent.name, Agent.run_id)
+            .join(Run, Run.id == Agent.run_id)
+            .where(Run.conversation_id == ctx.cid)
+        ).all()
+        names = {one: name for one, name, _run in rows}
+        # (an earlier answer's agent's report: handed as data, framed - `_adopt_notes`)
+        earlier = {one for one, _name, run_id in rows if run_id != ctx.run_id}
+        # One from an agent that is not of this turn: of another conversation.
+        far = {
+            m.from_agent_id: session.scalar(select(Agent.name).where(Agent.id == m.from_agent_id))
+            for m in notes
+            if m.from_agent_id and m.from_agent_id not in names
+        }
+        return names, earlier, far
+
+    def _note_read(
+        self: "AgentRunner",
+        ctx: Ctx,
+        note: tuple[str, str | None, str, str],
+        earlier: set[str],
+        far: dict[str, str | None],
+        quote: bool = False,
+    ) -> str:
+        """A note (its id, sender, the sender's name, its words) as this agent reads it."""
+        message_id, sender, name, content = note
+        if sender is None:  # (from nobody: KOLONİ's own word, `_send(koloni=True)`, as it is)
+            return content
+        # As its conversation says it later (`_history`): one of its sub-agents is "below".
+        below = self._ctxs.get(sender)
+        relation = (
+            "elsewhere"
+            if sender in far
+            else "below"
+            if below is not None and self._is_above(ctx.agent_id, below)
+            else "other"
+        )
+        if sender in earlier:
+            content = web.framed(content, self._framed_as(sender, name))
+        return self._from(
+            ctx, message_id, sender, far.get(sender) or name, relation, content, quote
+        )
+
+    def _unread_notes(self: "AgentRunner", session, ctx: Ctx) -> list[Message]:
+        """The notes left for this agent in its turn that it has not read, oldest first."""
+        waiting = session.scalars(
+            select(Message)
+            .where(Message.agent_id == ctx.agent_id, Message.role == "agent")
+            .where(Message.delivered_at.is_(None), Message.run_id == ctx.run_id)
+            .order_by(Message.created_at, literal_column("messages.rowid"))
+        )
+        # (a message left is its own work's to read)
+        aside = self._left.get(ctx.run_id, ()) if ctx.answering or ctx.discussion else ()
+        return [one for one in waiting if one.id not in aside]
+
+    def _notes_now(self: "AgentRunner", ctx: Ctx) -> None:
+        """A note was left for an agent at work: into its CLI's turn at once, where that has a door
+        (a CLI with tools of its own: its whole answer is one step of KOLONİ's, and it may call no
+        KOLONİ tool to be handed the note with). Any other reads it as before (`_deliver`) - so does
+        a Claude Code that shows nothing of what it takes (`echoes`): it would read it twice."""
+        if ctx.agent_id in self._doors and getattr(ctx.model, "echoes", True):
+            self._telling.add(task := asyncio.ensure_future(self._steer_notes(ctx)))
+            task.add_done_callback(self._telling.discard)
+
+    async def _steer_notes(self: "AgentRunner", ctx: Ctx) -> None:
+        """The unread notes of an agent at work in its CLI's turn, written into that turn
+        (`_steer_sent`): agents' as data, KOLONİ's own apart from them, as KOLONİ's. On their way
+        (`_on_way`) no KOLONİ result hands them too; read, on record so, once its CLI shows it took
+        them (`_deliver`) - also only after its result, in the turn more it then takes. Not taken:
+        unread still, read as any note, or waking an answer."""
+        while ctx.agent_id in self._changing:  # (one at a time: the user's Send now, say)
+            await asyncio.sleep(0.05)
+        if ctx.agent_id not in self._doors:
+            return
+        on_way = self._on_way.setdefault(ctx.agent_id, set())
+        with self._factory() as session:
+            waiting = [*self._adoptable(session, ctx), *self._unread_notes(session, ctx)]
+            notes = [
+                one for one in waiting if one.id not in on_way and not asks_open.an_answer(one)
+            ]
+            if not notes:
+                return
+            ids = {one.id for one in notes}
+            names, earlier, far = self._senders(session, ctx, notes)
+            own: list[str] = []
+            theirs: list[str] = []
+            for one in notes:
+                name = names.get(one.from_agent_id or "", "another agent")
+                note = (one.id, one.from_agent_id, name, one.content)
+                said = self._note_read(ctx, note, earlier, far, quote=True)
+                (theirs if one.from_agent_id else own).append(said)
+            parts = [OWN_STEERED, *own] if own else []
+            parts += [NOTES_STEERED, *theirs] if theirs else []
+        on_way |= ids
+
+        def went(outcome: str) -> None:
+            if outcome == TAKEN:
+                self._steered_ids.setdefault(ctx.cid, set()).update(ids)  # (its session has them)
+                self._deliver(ctx, ids)
+            if outcome != UNKNOWN:  # (that: till the run ends - a late sign may come)
+                on_way.difference_update(ids)
+
+        sent = await self._steer_sent(ctx, "\n\n".join(parts), kept=True)
+        if isinstance(sent, Delivery):
+            sent.late = partial(went, TAKEN)
+            sent.then(went)
+        else:
+            went(NOT_SENT)
+
+    def _deliver(self: "AgentRunner", ctx: Ctx, taken: set[str] | None = None) -> list[str]:
         """Hand an agent the notes left for it and what is new to it on the turn's notebook;
-        returns them as it will read them.
+        returns them as it will read them. `taken`: only these notes, which its CLI took into its
+        turn already (`_steer_notes`); else none on its way there.
         shortcut: an answer turn of the Orchestrator's (to an agent's message) is handed its notes
         too - a word of the user's about an agent (`to_lead`) is then read there, and no step of
         its own answers the user; keep that note for its own step if that is seen.
         The API Orchestrator of a chat's answer takes the notes earlier answers left unread - their
         agents' reports (`_adopt_notes`)."""
-        self._adopt_notes(ctx)
+        self._adopt_notes(ctx, taken)
+        on_way = self._on_way.get(ctx.agent_id, ())
         with self._factory() as session:
             # Not in a turn taken to answer or to speak: the notebook waits for its own work.
-            handed = [] if ctx.answering else self._hand_notes(session, ctx)
-            waiting = session.scalars(
-                select(Message)
-                .where(Message.agent_id == ctx.agent_id, Message.role == "agent")
-                .where(Message.delivered_at.is_(None), Message.run_id == ctx.run_id)
-                .order_by(Message.created_at, literal_column("messages.rowid"))
-            ).all()
-            if ctx.answering or ctx.discussion:  # (a message left is its own work's to read)
-                waiting = [one for one in waiting if one.id not in self._left.get(ctx.run_id, ())]
+            handed = [] if ctx.answering or taken else self._hand_notes(session, ctx)
+            waiting = [
+                one
+                for one in self._unread_notes(session, ctx)
+                if (one.id in taken if taken else one.id not in on_way)
+            ]
             if not waiting and not handed:
                 return []
-            # (its chat's: a report adopted from an earlier answer is not far)
-            rows = session.execute(
-                select(Agent.id, Agent.name, Agent.run_id)
-                .join(Run, Run.id == Agent.run_id)
-                .where(Run.conversation_id == ctx.cid)
-            ).all()
-            names = {one: name for one, name, _run in rows}
-            # (an earlier answer's agent's report: handed as data, framed - `_adopt_notes`)
-            earlier = {one for one, _name, run_id in rows if run_id != ctx.run_id}
+            names, earlier, far = self._senders(session, ctx, waiting)
             for message in waiting:
                 message.delivered_at = now()
             # One commit: the notes in its conversation and the mark of how far it has
@@ -804,14 +938,6 @@ class TalkMixin:
                 )
                 for m in waiting
             ]
-            # One from an agent that is not of this turn: of another conversation.
-            far = {
-                m.from_agent_id: session.scalar(
-                    select(Agent.name).where(Agent.id == m.from_agent_id)
-                )
-                for m in waiting
-                if m.from_agent_id and m.from_agent_id not in names
-            }
             new = [message_out(message) for message in handed]
             of = {
                 post.id: post
@@ -847,30 +973,7 @@ class TalkMixin:
             self.bus.emit(ctx.cid, ctx.run_id, "message.created", payload)
         for where, content in heard:
             self._orders(ctx, "agent", where, content)
-
-        def relation(sender: str) -> str:
-            # As its conversation says it later (`_history`): one of its sub-agents is "below".
-            if sender in far:
-                return "elsewhere"
-            below = self._ctxs.get(sender)
-            return "below" if below is not None and self._is_above(ctx.agent_id, below) else "other"
-
-        return [
-            # (From nobody: KOLONİ's own word, `_send(koloni=True)`, read as it is.)
-            content
-            if sender is None
-            else self._from(
-                ctx,
-                message_id,
-                sender,
-                far.get(sender) or name,
-                relation(sender),
-                web.framed(content, self._framed_as(sender, name))
-                if sender in earlier
-                else content,
-            )
-            for message_id, sender, name, content in notes
-        ] + from_notebook
+        return [self._note_read(ctx, one, earlier, far) for one in notes] + from_notebook
 
     @staticmethod
     def _note_from(ctx: Ctx, writer: str | None, post: BoardPost) -> str:

@@ -2,7 +2,7 @@ import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, u
 import { errorText } from '../api/client'
 import type { Availability, Provider, ProviderTest, Suggestion, Usage } from '../api/types'
 import { paidOf } from './cards'
-import { Choices, kindsShown, useExperimentalClis } from './experimental'
+import { Choices, isExperimental } from './experimental'
 import { LimitsTab } from './LimitsTab'
 import { LocalServerTab } from './LocalServerTab'
 import { useModelFacts } from './levels'
@@ -17,19 +17,18 @@ import {
   type Props,
   type ProviderChange,
   type ProviderKind,
+  newWay,
   signInOf,
 } from './ModelsPage'
 import {
   AtOnceField,
   CliFields,
-  CliHelp,
   DefaultModelField,
   ProviderActions,
   ProviderGuide,
   ServiceFields,
   TestResult,
 } from './ProviderConnection'
-import { ProviderLevel } from './ProviderLevel'
 import { MAX_MODELS, ProviderModels } from './ProviderModels'
 import { KeepFresh } from './RunIt'
 
@@ -52,7 +51,7 @@ const MODES: Partial<Record<ProviderKind, Mode[]>> = {
   claude_cli: ['session', 'step', 'native'],
   codex_cli: ['session', 'native'],
   copilot_cli: ['session', 'native'],
-  agy_cli: ['reads', 'native'],
+  agy_cli: ['session', 'native'],
 }
 
 export type Tab = 'models' | 'connection' | 'limits' | 'server'
@@ -68,6 +67,8 @@ interface EditorProps extends Omit<Props, 'providers' | 'onAvailability' | 'pric
   unkept?: string | null
   /** Whether each of its models can be used now, as the page read it: undefined while it is read, null where that failed. */
   avail?: Availability | null
+  /** `avail` is of the provider before its last save: the new one is being read. */
+  stale?: boolean
   /** Reads that again; runs no model. */
   onCheck?: () => Promise<void>
   /** What each model was used for in the last 30 days, every provider's; undefined while read, null where that failed. */
@@ -79,7 +80,8 @@ interface EditorProps extends Omit<Props, 'providers' | 'onAvailability' | 'pric
   onTab: (tab: Tab) => void
   /** Whether something typed on Connection (or a model's name being added) is not saved yet, as it changes. */
   onDirty?: (dirty: boolean) => void
-  onDone: () => void
+  /** It is added: with a CLI's id, its window goes on at its Setup. */
+  onDone: (setup?: string) => void
 }
 
 /** What the form starts from: the saved provider's, else a new one's. */
@@ -139,8 +141,13 @@ const reportedOf = (tested: ProviderTest | null) =>
   tested?.ok && tested.reply != null && tested.model_id && !/ default$/.test(tested.model_id) ? tested.model_id : null
 
 /** The ways a kind can be run, and the one it runs in. */
-function runsOf(kind: ProviderKind, mode: Mode | null) {
-  const modes = MODES[kind] ?? []
+function runsOf(kind: ProviderKind, mode: Mode | null, provider: Provider | null, server: string) {
+  let modes = MODES[kind] ?? []
+  // (Reading only is offered to an agy saved so, before 0.2.1 or with no way: kept, and its first.)
+  if (kind === 'agy_cli' && provider?.kind === kind && (provider.mode ?? 'reads') === 'reads')
+    modes = ['reads', ...modes]
+  // A provider not added yet starts as `newWay` says, one saved with no way it can run in at the first.
+  mode ??= provider ? null : newWay(kind, !!server.trim())
   // A kind runs in its default way unless another of its ways was chosen (a Codex saved step by step: a session).
   const runs = mode && modes.includes(mode) ? mode : (modes[0] ?? null)
   return { modes, runs }
@@ -162,6 +169,7 @@ export function ProviderEditor({
   onFill,
   onFillNew,
   avail,
+  stale,
   onCheck,
   used,
   onFacts,
@@ -175,9 +183,6 @@ export function ProviderEditor({
   const start = startOf(provider)
   const [name, setName] = useState(start.name)
   const [kind, setKind] = useState<ProviderKind>(start.kind)
-  // agy, and Native, are offered only with experimental features shown (or where in use).
-  const experimental = useExperimentalClis()
-  const [usualKinds, experimentalKinds] = kindsShown(KINDS, kind, experimental)
   const [address, setAddress] = useState(start.address)
   const [key, setKey] = useState('')
   const [model, setModel] = useState(start.model)
@@ -391,7 +396,7 @@ export function ProviderEditor({
   const reported = reportedOf(tested)
   const canAdd = reported !== null && !listed.some(m => m.name === reported) && rows.length < MAX_MODELS
   const cli = isCli(kind)
-  const { modes, runs } = runsOf(kind, mode)
+  const { modes, runs } = runsOf(kind, mode, provider, address)
   /** Claude Code's own setup and whose sign-in a CLI runs on, and the options that say them where they are not what is saved. */
   const signOf = () => {
     const claudeNative = kind === 'claude_cli' && runs === 'native'
@@ -473,8 +478,8 @@ export function ProviderEditor({
     if (!provider) {
       const values = created()
       void run(async () => {
-        await onCreate(values)
-        onDone()
+        const id = await onCreate(values)
+        onDone(cli ? id : undefined)
       })
       return
     }
@@ -525,7 +530,6 @@ export function ProviderEditor({
     <form className="role-editor" onSubmit={submit}>
       {/* Slice 64: the card of the server on this machine (Start / Stop / Restart, its model file and
           settings) goes here, above the rest. Nothing of it is built yet. */}
-      <CliHelp avail={avail} kind={kind} onCheck={onCheck && (() => void run(onCheck))} />
       <div className="field">
         <label htmlFor="provider-name">Name</label>
         <input id="provider-name" className="input" value={name} onChange={e => setName(e.target.value)} />
@@ -539,18 +543,22 @@ export function ProviderEditor({
           disabled={provider !== null}
           onChange={e => setKind(e.target.value as ProviderKind)}
         >
-          <Choices usual={usualKinds} experimental={experimentalKinds} />
+          <Choices options={KINDS} apart={isExperimental} />
         </select>
       </div>
       {cli ? (
         <CliFields
           kind={kind}
           provider={provider}
+          avail={avail}
+          stale={stale}
+          onCheck={onCheck && (() => run(onCheck))}
           executable={executable}
           setExecutable={setExecutable}
           modes={modes}
           runs={runs}
           setMode={setMode}
+          onSave={onSave}
           signs={signs}
           signIn={signIn}
           setSignIn={setSignIn}
@@ -561,7 +569,6 @@ export function ProviderEditor({
           ownServer={ownServer}
           copilot={copilot}
           agy={agy}
-          experimental={experimental}
           apiKey={key}
           setKey={setKey}
           address={address}
@@ -612,7 +619,6 @@ export function ProviderEditor({
         most={most}
         onThisMachine={onThisMachine}
       />
-      {provider && <ProviderLevel provider={provider} onSave={onSave} />}
       {/* What agents are told of the provider as a whole, beside its models. */}
       <ProviderGuide
         rows={rows}

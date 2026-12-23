@@ -68,27 +68,25 @@ function server(rules: ChatRules[] = [], judge: JudgeOut = JUDGE) {
         ? { answer_in: null }
         : path === '/judge'
           ? judge
-          : path === '/experimental-clis'
-            ? { show: false }
-            : path === '/preferences/from-words'
-              ? { mode: 'add' }
-              : path === '/folders'
-                ? { never: [] }
-                : path === '/storage'
-                  ? { db_mb: null, backups_mb: null, copies_mb: null, logs_mb: null }
-                  : path === '/compaction'
-                    ? { compact_at: 75 }
-                    : path === '/unattended'
-                      ? { stuck_minutes: 30, turn_hours: 8 }
-                      : path === '/knowledge-limits'
-                        ? { max_files: 50000, max_mb: 300 }
-                        : path.endsWith('/allowed')
-                          ? rules
-                          : path.endsWith('/sites')
-                            ? []
-                            : path.endsWith('/map')
-                              ? { parts: [], git: true, partial: false, not_copied: [], big: false }
-                              : { paths: [], more: 0, partial: false }) as never,
+          : path === '/preferences/from-words'
+            ? { mode: 'add' }
+            : path === '/folders'
+              ? { never: [] }
+              : path === '/storage'
+                ? { db_mb: null, backups_mb: null, copies_mb: null, logs_mb: null }
+                : path === '/compaction'
+                  ? { compact_at: 75 }
+                  : path === '/unattended'
+                    ? { stuck_minutes: 30, turn_hours: 8 }
+                    : path === '/knowledge-limits'
+                      ? { max_files: 50000, max_mb: 300 }
+                      : path.endsWith('/allowed')
+                        ? rules
+                        : path.endsWith('/sites')
+                          ? []
+                          : path.endsWith('/map')
+                            ? { parts: [], git: true, partial: false, not_copied: [], big: false }
+                            : { paths: [], more: 0, partial: false }) as never,
   )
 }
 
@@ -144,28 +142,6 @@ test('what is typed in a section stays, still not saved, as another section is s
   expect(screen.getByRole('checkbox', { name: /^Plan first/ })).toBeChecked()
   expect(levels().getAllByText('not saved')).toHaveLength(3)
   expect(patch).not.toHaveBeenCalled()
-})
-
-test('Show experimental features, ticked in How agents work › More, offers Let agy search too in Memory and web at once', async () => {
-  server()
-  const put = vi.spyOn(api, 'put').mockImplementation(async (_path: string, body: unknown) => body as never)
-  render(<Settings {...base} project={project} />)
-  await userEvent.click(levels().getByRole('button', { name: /^Memory and web/ }))
-  expect(screen.queryByLabelText(/^Let agy search too/)).toBeNull()
-  await userEvent.click(levels().getByRole('button', { name: /^How agents work/ }))
-  await openMore()
-  const box = screen.getByRole('checkbox', { name: /^Show experimental features/ })
-  await waitFor(() => expect(box).toBeEnabled())
-  expect(box).not.toBeChecked()
-  await userEvent.click(box)
-  expect(put).toHaveBeenCalledWith('/experimental-clis', { show: true })
-  expect(box).toBeChecked()
-  // (kept as it is changed: no Save of the section's for it; its More names it)
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  expect(shownMore()).toHaveAccessibleName('More · 6 settings, 1 yours: Experimental features shown')
-  // (Settings keeps its sections mounted: Memory and web follows without opening it again.)
-  await userEvent.click(levels().getByRole('button', { name: /^Memory and web/ }))
-  expect(await screen.findByLabelText(/^Let agy search too/)).toBeVisible()
 })
 
 test('When you’re asked: the Judge model, beside the judge (0.1.11), is the Fast tier’s first, named, until one is chosen; kept as it is changed; a CLI says each command waits for it', async () => {
@@ -255,7 +231,7 @@ test('a place asked for lands on its section, each time it is asked, the focus o
   expect(screen.getByRole('heading', { name: 'Limits and money' })).toHaveFocus()
 })
 
-test('Your data: a backup, what KOLONİ’s data takes on this machine (“–” for a size not counted in time), and the places no agent opens', async () => {
+test('Your data: a backup, what KOLONİ’s data takes on this machine (“–” for a size not counted in time), and the places its file tools never open', async () => {
   vi.spyOn(api, 'get').mockImplementation(
     async (path: string) =>
       (path === '/storage'
@@ -517,12 +493,7 @@ test('what The app’s Agents had (0.1.11) is in the section it belongs to, the 
     [
       'How agents work',
       ['Answer in'],
-      [
-        'Summarise a long context at (%)',
-        'Advisor model',
-        'New preferences from your words',
-        /^Show experimental features/,
-      ],
+      ['Summarise a long context at (%)', 'Advisor model', 'New preferences from your words'],
     ],
     ['When you’re asked', ['Judge model'], []],
     [

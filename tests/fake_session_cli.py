@@ -18,6 +18,11 @@ tools, and then follows the script, printing the same stream events:
     {"emit": {...}}                     any other line of its stream, as given
     {"wait_for": "path"}                go on only once that file is there
 
+"session_id": it says it, and keeps its session (unless --no-session-persistence) in its config
+folder, filed by the folder it runs in (projects/<that path as one name>/<id>.jsonl): --resume finds
+it from there alone, else it ends with an error. "resumed_id": the id it says when resumed.
+"starts": a file each start adds its line, folder and input to.
+
 Each action is a model message of its own, unless it names one ("message": "m1"): the
 actions that name the same one are the pieces of one message.
 
@@ -26,6 +31,7 @@ A script that runs to its end finishes with a normal result.
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -87,6 +93,24 @@ record = {
         },
     },
 }
+
+
+if plan.get("starts"):
+    with open(plan["starts"], "a", encoding="utf-8") as log:
+        log.write(json.dumps({"argv": argv, "cwd": str(cwd), "stdin": stdin}) + "\n")
+session = {"session_id": plan["session_id"]} if "session_id" in plan else {}
+if session and "--no-session-persistence" not in argv:
+    home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or cwd)
+    filed = home / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(cwd))
+    if "--resume" in argv:
+        wanted = argv[argv.index("--resume") + 1]
+        if not (filed / f"{wanted}.jsonl").exists():  # (its words as remembered, not measured)
+            said = f"No conversation found with session ID: {wanted}"
+            print(json.dumps({"type": "result", "is_error": True, "errors": [said]}), flush=True)
+            sys.exit(1)
+        session["session_id"] = plan.get("resumed_id", wanted)
+    filed.mkdir(parents=True, exist_ok=True)
+    (filed / f"{session['session_id']}.jsonl").write_text("{}\n", encoding="utf-8")
 
 
 def save() -> None:
@@ -334,4 +358,5 @@ for number, action in enumerate(script):
 usage = plan.get(
     "usage", {"input_tokens": 300, "cache_read_input_tokens": 200, "output_tokens": 40}
 )
-emit({"type": "result", "is_error": False, "result": "done", "usage": usage, "total_cost_usd": 1.0})
+done = {"type": "result", "is_error": False, "result": "done", **session}
+emit({**done, "usage": usage, "total_cost_usd": 1.0})

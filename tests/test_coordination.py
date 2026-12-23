@@ -12,7 +12,6 @@ from pathlib import Path
 
 import pytest
 
-import app.agent as agent_module
 from app import git
 from app.agent import ALONGSIDE, recover_copies
 from app.db.models import Agent
@@ -1689,15 +1688,12 @@ def test_in_a_copy_with_links_reading_them_or_writing_elsewhere_is_not(command):
 
 
 @needs_git
-@pytest.mark.parametrize("linked", [True, False])
 def test_an_agent_in_a_copy_is_told_others_work_beside_it(
-    make_client, wait_run, project_dir, monkeypatch, linked
+    make_client, wait_run, project_dir, monkeypatch
 ):
     # (K3a: an agent in its branch's worktree, in a git project)
     git_project(project_dir, monkeypatch, ignore=".venv/\n")
     (project_dir / ".venv").mkdir()
-    if not linked:  # (as a CLI's copy without the project's dependency folders)
-        monkeypatch.setattr(agent_module, "_links_in_copy", lambda model: False)
     client, _model, cid, run_id = setup(
         make_client,
         project_dir,
@@ -1709,7 +1705,7 @@ def test_an_agent_in_a_copy_is_told_others_work_beside_it(
     snap = wait_run(client, cid, run_id)
     ((_status, told),) = calls(snap, "Coder", "write_file")
     assert ALONGSIDE in told and "never kill programs by name" in told
-    assert ("do not install into them, rebuild them or write in them" in told) is linked
+    assert "do not install into them, rebuild them or write in them" in told
     assert told.index(ALONGSIDE) < told.index("node_modules, .venv and venv")
 
 

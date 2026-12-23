@@ -2,19 +2,19 @@ import type { AppSettings, Conversation, PermissionMode, Provider } from '../api
 
 /** Each permission level: its name, its short name on the comb's button, what it does in a line, and its comb's cells (0.1.5;
  *  0.2.1: Auto-edit files is gone, Full access above Full auto - its cells are its rank, `firstChat.refreshed`). */
-export const LEVELS: Record<PermissionMode, { name: string; short: string; says: string; cells: 2 | 3 }> = {
+export const LEVELS: Record<PermissionMode, { name: string; short: string; says: string; cells: 1 | 2 }> = {
   full_auto: {
     name: 'Full auto',
     short: 'Full auto',
     // (0.2.1: no command card - the judge's "risky" is refused; the user asks for it again in words.)
     says: 'Changes and commands run; a command the judge finds risky is not run - ask again in your own words to have it run',
-    cells: 2,
+    cells: 1,
   },
   full_access: {
     name: 'Full access',
     short: 'Full access',
     says: 'No judge, no card, no push question in this chat: its agents do what your account can. KOLONİ’s own data and records are still kept from them',
-    cells: 3,
+    cells: 2,
   },
 }
 
@@ -35,6 +35,20 @@ export const RUNS_UNASKED = 'Commands run on this machine without asking.'
 /** The one-time confirm on choosing Full access (per browser): it promises no wall. */
 export const FULL_ACCESS_CONFIRM =
   'This chat’s agents can do what your account can - change any file, use the network, push - with no second look. Only KOLONİ’s own data and records are kept from them, and that only by reading what they run.'
+
+const JUDGE_ELSEWHERE =
+  ' KOLONİ’s judge looks at agents on API-key models, at CLIs run as a session, and at this one’s steps in KOLONİ’s browser: a site marked Ask first, a form, a sign-in.'
+
+/** Who looks at Full auto in a chat whose model is a CLI run Native on its own check (`own_check`): said in the level's menu. */
+const WHO_LOOKS: Partial<Record<Provider['kind'], string>> = {
+  claude_cli: `Who looks here: Claude Code’s own check, at its own tools.${JUDGE_ELSEWHERE}`,
+  codex_cli: `Who looks here: Codex’s own sandbox and review, at its own tools; KOLONİ sees a step only after it ran. On Windows its commands reach the internet unreviewed in Codex’s older sandbox, not in Windows’ own, which “Sign-in: Its own for KOLONİ” uses on an up-to-date Windows 11.${JUDGE_ELSEWHERE}`,
+  copilot_cli: `Who looks here: Copilot’s own check, at its own tools.${JUDGE_ELSEWHERE}`,
+  agy_cli: `Who looks here: agy’s own check, at its own tools.${JUDGE_ELSEWHERE}`,
+}
+
+/** That line for a provider's agents; undefined where KOLONİ looks (`CodexNativeClient.own_check`). */
+export const whoLooks = (provider?: Provider) => (provider?.mode === 'native' ? WHO_LOOKS[provider.kind] : undefined)
 
 /** What a step's row says that ran unjudged in a Full access chat (`app.levels.NOT_JUDGED`). */
 export const NOT_JUDGED = 'not judged: Full access'
@@ -71,13 +85,15 @@ export type Start = Pick<Conversation, 'plan_first' | 'provider_id' | 'model_id'
 
 /**
  * The level a chat the user opens from this page on `providerId`'s model starts at (null: the Models page's first), as the
- * server makes it (`conversations._made`): that provider's own level (kept in its options - CLI plan §5a),
- * else Settings' - never Full access where KOLONİ runs elevated. Null: Settings not read, not known.
+ * server makes it (`conversations._made`): that provider's own level while it runs Native (kept in its
+ * options - CLI plan §5a), else Settings' - never Full access where KOLONİ runs elevated. Null: Settings not read, not known.
  */
 export function startLevel(app: AppSettings | null, providers: Provider[], providerId: string | null) {
   if (!app) return null
-  const provider = providerId ? providers.find(p => p.id === providerId) : providers[0]
-  const own = (provider?.options as { level?: PermissionMode } | null | undefined)?.level
+  // (one switched off or gone is none to the server: the Models page's first, `conversations._made`)
+  const provider = providers.find(p => p.id === providerId && p.enabled !== false) ?? providers[0]
+  const own =
+    provider?.mode === 'native' ? (provider.options as { level?: PermissionMode } | null | undefined)?.level : null
   const level = own ?? app.new_chat_mode
   return level === 'full_access' && app.elevated ? 'full_auto' : level
 }

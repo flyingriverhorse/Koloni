@@ -174,14 +174,15 @@ for (const theme of ['light', 'dark'] as const)
 
 // 0.1.4: in the narrowest column (340px) a turn's card leaves an approval card about 250px, and a button does not wrap
 // (`.btn` is nowrap): "Always allow GET to <host>" ran past the chat's edge. So did a host of 40 characters in its
-// tag (nowrap too) and a Windows path outside the project (no place to break at a dot or a backslash). The page is
-// handed a Lead's call that waits for its GET, one that waits to read outside the project, and an answer with an
-// unbroken path in it, as a real turn would have them.
+// tag (nowrap too) and a Windows path (no place to break at a dot or a backslash). The page is handed a Lead's call at
+// its GET, one that waits for a secret - a long name, a path in its why - and an answer with an unbroken path in it, as
+// a real turn would have them.
 const HOST = 'kept-notes.archive-mirror.eu-central-1.example.org'
 const PATH = `/srv/${'kept_notes_of_the_server'.repeat(8)}.md`
+const SECRET = 'KEPT_NOTES_OF_THE_SERVER_ARCHIVE_MIRROR_API_TOKEN'
 const FOLDER = `D:\\Archive\\${'kept_notes_of_the_server_'.repeat(3)}old`
 
-test('at its narrowest the chat has nothing that scrolls sideways, a long approval button and an unbroken path included', async ({
+test('at its narrowest the chat has nothing that scrolls sideways, a card that asks and an unbroken path included', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -220,18 +221,18 @@ test('at its narrowest the chat has nothing that scrolls sideways, a long approv
         ended_at: null,
       },
       {
-        id: 'c-read',
+        id: 'c-secret',
         run_id: answer.run_id,
         agent_id: lead.id,
         message_id: answer.id,
         origin: 'koloni',
         parent_call_id: null,
-        outside_folder: FOLDER,
+        outside_folder: null,
         why_asked: null,
         seq: 101,
-        provider_call_id: 'c-read',
-        name: 'read_file',
-        arguments: JSON.stringify({ path: `${FOLDER}\\notes.md` }),
+        provider_call_id: 'c-secret',
+        name: 'ask_secret',
+        arguments: JSON.stringify({ name: SECRET, why: `to read ${FOLDER}\\notes.md` }),
         status: 'pending',
         result: null,
         started_at: answer.created_at,
@@ -248,7 +249,7 @@ test('at its narrowest the chat has nothing that scrolls sideways, a long approv
   await page.reload()
   const chat = page.getByRole('region', { name: 'Chat' })
   const card = chat.getByRole('article')
-  await expect(card.getByRole('button', { name: `Allow reading this folder: ${FOLDER}` })).toBeVisible()
+  await expect(card.getByLabel(`Value of ${SECRET}`)).toBeVisible()
   await expect(card.getByText(/^Saved it under \/srv\/kept_notes/)).toBeVisible()
 
   await page.addStyleTag({ content: '.stage { --chat-w: 340px !important; }' })

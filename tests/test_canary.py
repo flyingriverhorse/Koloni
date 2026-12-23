@@ -11,8 +11,7 @@ from app.shell.commands import CANARY, sends_canary
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start_in_mode, text
-from tests.test_claude_control_scenarios import verdicts
-from tests.test_claude_native import claude_app, start  # noqa: F401  (a fixture)
+from tests.test_claude_native import claude_app, hooked, start  # noqa: F401  (a fixture)
 from tests.test_host_executor import py
 from tests.test_spawn import call, step
 
@@ -124,5 +123,5 @@ def test_a_cli_with_its_own_tools_has_the_key_and_its_hook_stops_a_command_that_
     assert ("run_command", "denied", CANARY_REFUSED) in stopped(snap)
     # KOLONİ's deny is the call's record above; the fake CLI records it only if the turn's stop
     # has not ended it first (about 1 run in 10), and never with an allow.
-    assert verdicts(claude_app) in (["deny"], [])
+    assert hooked(claude_app) in (["deny"], [])
     assert claude_app.record()["canary"].startswith(SHAPE)

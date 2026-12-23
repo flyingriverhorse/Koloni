@@ -12,13 +12,16 @@ from alembic import command
 
 from app.agent.words import UNFINISHED
 from app.config import load_settings
+from app.db.models import Provider
 from app.llm.model_session import ClaudeSessionClient
+from app.llm.providers import mode_of, start_level
 from app.main import create_app
 from app.teams.roles import BROWSER
 from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status
+from tests.test_agy_agent import read_record
 from tests.test_board import written
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
@@ -56,7 +59,9 @@ def session_app(settings_env, tmp_path):
         client = TestClient(app, base_url="http://127.0.0.1:8790")
         client.__enter__()
         opened.append(client)
-        provider = client.post("/api/providers", json={"name": "Session", "kind": "claude_cli"})
+        provider = client.post(
+            "/api/providers", json={"name": "Session", "kind": "claude_cli", "mode": "session"}
+        )
         assert provider.status_code == 201, provider.text
         return client, provider.json(), default
 
@@ -66,7 +71,7 @@ def session_app(settings_env, tmp_path):
         )
 
     make.rescript = rescript
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    make.record = lambda: read_record(record)
     yield make
     for client in opened:
         client.__exit__(None, None, None)
@@ -549,10 +554,21 @@ def test_each_kind_runs_the_way_it_safely_can(client):
         return client.post("/api/providers", json=body)
 
     claude = add(name="Claude", kind="claude_cli").json()
-    assert claude["mode"] == "session"  # the default for Claude Code
+    assert claude["mode"] == "native"  # the default for a new Claude Code (0.2.1)
     assert add(name="Claude steps", kind="claude_cli", mode="step").json()["mode"] == "step"
     assert add(name="Qoder", kind="qoder_cli").status_code == 422  # (0.1.8: no longer run)
-    assert add(name="Codex", kind="codex_cli").json()["mode"] == "session"
+    assert add(name="Codex", kind="codex_cli").json()["mode"] == "native"
+    copilot = add(name="Copilot", kind="copilot_cli").json()
+    assert copilot["mode"] == "native"
+    # (a level of its own beside its other settings, as each Native has)
+    leveled = {"options": {**copilot["options"], "level": "full_auto"}}
+    kept = client.patch(f"/api/providers/{copilot['id']}", json=leveled).json()
+    assert kept["options"] == leveled["options"] and kept["mode"] == "native"
+    # A new chat starts at it; a saved row that names no way stays a session.
+    row = Provider(kind="copilot_cli", mode="native", options={"level": "full_access"})
+    assert start_level(row) == "full_access"
+    row.mode = None
+    assert (mode_of(row), start_level(row)) == ("session", None)
 
     # On a model server of the user's too (0.1.10: Codex step by step is cut, and refused).
     def local(**body):  # (an address is set from the app's own page only)
@@ -564,6 +580,7 @@ def test_each_kind_runs_the_way_it_safely_can(client):
 
     assert local(name="Codex local") == "session"
     assert local(name="Codex local n", mode="native") == "native"
+    assert local(name="Copilot local", kind="copilot_cli") == "session"
     assert client.get("/api/providers").json()[0]["mode"] is None  # an HTTP provider has none
     # A session too since 7 Nov 2026 (its patch tool declined); not reading only, agy's way.
     assert add(name="Codex session", kind="codex_cli", mode="session").json()["mode"] == "session"
@@ -578,7 +595,6 @@ def test_each_kind_runs_the_way_it_safely_can(client):
 
 
 def test_the_right_client_is_built_for_kind_and_mode(settings):
-    from app.db.models import Provider
     from app.llm.model_cli import ClaudeCliClient
     from app.llm.model_native import CodexSessionClient
     from app.llm.model_session import ClaudeSessionClient as Session
@@ -605,7 +621,7 @@ def test_qoder_is_not_offered_on_the_first_start_though_installed(settings_env, 
         listed = [(p["name"], p["kind"], p["mode"]) for p in client.get("/api/providers").json()]
     assert listed == [
         ("Local", "openai_compat", None),
-        ("Claude Code", "claude_cli", "session"),
+        ("Claude Code", "claude_cli", "native"),
     ]
 
 

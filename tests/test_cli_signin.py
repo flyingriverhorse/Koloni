@@ -11,7 +11,6 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
-from app.agent import sandbox_denied
 from app.config import load_settings
 from app.db.models import Provider
 from app.llm.limits import CLI_HOMES, Limits, account, claude_turn, cli_home, of_session
@@ -21,6 +20,7 @@ from app.llm.model_session import ClaudeSessionClient
 from app.llm.providers import Providers, check_options
 from app.shell.commands import names_secret
 from app.workspace import Workspace, WorkspaceError
+from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_cli_llama import DUMP, KEYS, PLANTED, nothing_of_the_users
 from tests.test_folders import start
@@ -168,7 +168,7 @@ async def test_its_short_limits_turn_runs_in_its_folder(tmp_path, keys):
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("FAKE_CLI_PLAN", str(planned))
         assert await claude_turn(None, 20.0, launcher=FAKE, home=folder) == {"status": "allowed"}
-    told = json.loads(record.read_text(encoding="utf-8"))["sign_in"]
+    told = read_record(record)["sign_in"]
     assert told["CLAUDE_CONFIG_DIR"] == str(folder) and not told["ANTHROPIC_API_KEY"]
 
 
@@ -225,7 +225,9 @@ def test_not_signed_in_there_it_says_how_to_log_in_to_that_folder(client, tmp_pa
         json={"name": "Mine", "kind": "claude_cli", "executable": cli},
     ).json()
     theirs = client.get(f"/api/providers/{mine['id']}/availability").json()
-    assert theirs["login"] is None and theirs["sign_in"]["command"] == "claude auth login"
+    # (its own path, not the `claude` on PATH; no folder set)
+    called = f"& '{cli}'" if sys.platform == "win32" else shlex.quote(cli)
+    assert theirs["login"] is None and theirs["sign_in"]["command"] == f"{called} auth login"
     assert seen(tmp_path)[-1][1] is None  # the user's own: asked as before
 
 
@@ -239,6 +241,17 @@ def test_a_codex_folders_login_command_and_a_quote_in_the_path(monkeypatch):
         told["command"] == "$env:CODEX_HOME='" + str(folder).replace("'", "''") + "'; codex login"
     )
     assert told["cmd"] == f'set "CODEX_HOME={folder}"\ncodex login'
+
+
+def test_your_own_sign_in_with_a_path_of_yours_is_that_programs(monkeypatch):
+    from app.api.providers import _login
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    told = _login("claude_cli", "C:/K's/claude.exe", None)
+    assert told["command"] == "& 'C:/K''s/claude.exe' auth login"
+    assert told["cmd"] == '"C:/K\'s/claude.exe" auth login'
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert _login("codex_cli", "/opt/my codex", None)["command"] == "'/opt/my codex' login"
 
 
 def test_no_cmd_form_where_cmd_cannot_quote_the_path():
@@ -282,10 +295,6 @@ def test_agents_never_reach_the_folders(settings, project_dir, tmp_path, monkeyp
     # A command naming one is asked at every level, as a secret file is.
     assert names_secret(f"type {login}") and names_secret(f'dir "{login.parent}"')
     assert not names_secret("type notes.txt")
-    # And Copilot's sandbox keeps its commands out of them.
-    assert str(tmp_path / CLI_HOMES) in sandbox_denied(
-        project_dir, project_dir, tmp_path / "data", tmp_path / "agy-home", tmp_path / CLI_HOMES
-    )
 
 
 def test_an_agents_read_there_is_refused_without_a_card(

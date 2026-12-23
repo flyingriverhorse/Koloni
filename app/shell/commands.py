@@ -2666,30 +2666,21 @@ def _copy_reason(
     return WRITES_THROUGH_LINKS if any(_writes_links(words, mine) for words in parts) else ""
 
 
-SECRET_FILE = "Opens a secret file (keys, passwords): asked at every level."
-KOLONI_FILES = (
-    "Names .koloni, the folder's KOLONİ rules and settings, which agents do not change: asked "
-    "at every level."
-)
+SECRET_FILE = "Opens a secret file (keys, passwords)."
+KOLONI_FILES = "Names .koloni, the folder's KOLONİ rules and settings, which agents do not change."
 # Said where the line climbs out of KOLONİ's trees (`_CLIMBS`) rather than naming `.koloni`.
 CLIMBS_OUT = (
     "Climbs out of KOLONİ's .koloni/worktrees/ or .koloni/copies/ into .koloni - the folder's "
     "KOLONİ rules and settings, which agents do not change (by `..`, a change of folder other "
-    "than one plain `cd` into a tree at the line's start, or a path built or looked up): asked "
-    "at every level."
+    "than one plain `cd` into a tree at the line's start, or a path built or looked up)."
 )
-STANDING_FILE = (
-    "Names {name}: such a file tells later turns what they may do, or runs by itself: asked at "
-    "every level."
-)
+STANDING_FILE = "Names {name}: such a file tells later turns what they may do, or runs by itself."
 # A commit on a machine with no git identity fails; this is what the agent then asks.
 GIT_IDENTITY = (
-    "Sets this project's git name / e-mail (its .git/config), which its commits are made "
-    "with: asked at every level."
+    "Sets this project's git name / e-mail (its .git/config), which its commits are made with."
 )
 PATCHES = (
-    "Applies a patch, which may write any file - one that tells later turns what they may do "
-    "too: asked at every level."
+    "Applies a patch, which may write any file - one that tells later turns what they may do too."
 )
 
 
@@ -2921,12 +2912,12 @@ def with_cwd(command: str, cwd: object) -> str:
     """A command as it is judged with the folder it is run in (run_command's `cwd`): `cd
     <cwd>; <command>` - so that `cwd=.claude` names what it reaches (a `cwd` in one of KOLONİ's
     trees alone is no climb: `_ENTERS`). What runs is the command alone. `cwd` None: where it
-    runs is not known - a CLI that names none and may keep its shell's folder (Copilot's other
-    commands - it sends none; Codex or agy without one), so its `cd .koloni/worktrees/x; ls` is
+    runs is not known - a CLI that names none and may keep its shell's folder (a sub-agent's of
+    Copilot's own; Codex or agy without one), so its `cd .koloni/worktrees/x; ls` is
     read as one more change of folder: it names `.koloni`. "." is the root, known: KOLONİ's own
     run_command, a CLI's report, Claude Code's Bash tool, whose every call starts there
-    (`ClaudeNativeClient.cwd_from`, measured), and a Copilot command read to start in a new
-    shell (`model_native._ShellPatches`). Whose word a CLI's cwd is: `cwd_from`.
+    (`ClaudeNativeClient.cwd_from`, measured), and a Copilot command KOLONİ's hook put there
+    (`model_native._at_root`). Whose word a CLI's cwd is: `cwd_from`.
     shortcut: Codex is trusted to name the folder its shell stands in for each command;
     measure it if it is seen to keep a `cd` unnamed."""
     if cwd is None and _ENTERS.match(command):
@@ -3775,9 +3766,7 @@ _TEXTS = frozenset(
 )
 _GLOB = re.compile(r"[*?]")
 # (said on its card only where the folder holds one: `command_out`'s `held`)
-SEARCHES_FOLDER = (
-    "It searches the whole folder, and the folder holds a secret file: asked at every level."
-)
+SEARCHES_FOLDER = "It searches the whole folder, and the folder holds a secret file."
 
 
 def _one_file(rest: list[str]) -> bool:
@@ -3860,8 +3849,7 @@ def searches_folder(command: str) -> bool:
     and a lister behind a wrapper in a block (`% { sudo ls -R $_ } | cat`) are not seen; a search in
     a block or a loop's body is, with no scope where it is fed (`for f in *; do cat $f; done`,
     `foreach ($f in 'a.py') { gc $f }` ask beside a secret file, as `gc $f` does). shortcut: a
-    script run (`python x.py`) reading .env is not seen - carding every script would end Full auto;
-    the OS-level answer is a sandbox (Copilot's)."""
+    script run (`python x.py`) reading .env is not seen."""
     return bool(_search_scopes(command))
 
 
@@ -4645,8 +4633,8 @@ def _read_spellings(word: str) -> list[str]:
 
 
 def search_reason(command: str, root: Path, cwd: str = ".") -> str:
-    """Why a command is asked at every level, Full auto too, and refused where nobody is watching:
-    it searches the whole folder, and `root` holds a secret file - "" when not. `cwd`: where in
+    """What Full auto's judge is told of a command that searches the whole folder where `root` holds
+    a secret file - "" when not. `cwd`: where in
     `root` it runs (a part's folder), which its paths are read from; one that leads out of `root`
     reads no scope, and asks. A search of a folder outside it is judged by that folder's own rules.
     A search kept to paths or globs (`sls -Path tests/*.py`, `git grep x -- tests`,
@@ -4672,10 +4660,7 @@ def search_reason(command: str, root: Path, cwd: str = ".") -> str:
     return (
         ""
         if held is None
-        else (
-            f"it searches the whole folder, and the folder holds a secret file ({held}) - "
-            "asked at every level"
-        )
+        else f"it searches the whole folder, and the folder holds a secret file ({held})"
     )
 
 

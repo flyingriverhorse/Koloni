@@ -259,7 +259,8 @@ GIT_SCHEMA = _fn(
         "rebase": {"type": "boolean", "description": "pull: rebase instead of a step forward."},
         "publish": {
             "type": "boolean",
-            "description": "push: the branch is on no remote yet - send it there, and follow it.",
+            "description": "push: the branch tracks none on the remote yet - send it to the "
+            "remote's branch of its name, and follow that.",
         },
         "what": {
             "type": "string",

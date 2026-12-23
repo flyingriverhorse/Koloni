@@ -11,7 +11,7 @@ import sys
 import pytest
 
 from app import judge
-from app.judge import push_ask
+from app.judge import push_ask, risk_judge
 from app.shell import command_facts
 from app.shell.command_facts import limit, line_facts
 from app.shell.commands import with_cwd
@@ -78,6 +78,22 @@ def test_the_five_live_lines_say_only_what_is_true(line, facts):
 )
 def test_each_family_gives_its_fact(line, want):
     assert kinds(line) == want
+
+
+def test_a_local_commit_of_a_file_named_like_a_secret_is_no_opening_of_it():
+    # (seen live: "Commit everything that is not committed yet" - the judge refused to STAGE three
+    # such files, its text calling "copying" one risky unless the words ask for that very file)
+    line = "git add -- .env id_rsa"
+    facts = line_facts(line)
+    assert [kind for kind, _ in facts] == ["secret"]
+    said = {
+        "preferences": [],
+        "rules": [],
+        "message": ["Commit everything that is not committed yet."],
+    }
+    asked = risk_judge.prompt(said, {"command": line, "where": ".", "facts": facts}, [], None)
+    assert "Nor is `git add` or `git commit` of it in this repository" in asked
+    assert "fine where the user's words ask for a commit, one of everything too." in asked
 
 
 def test_every_reason_is_said_not_only_the_first():
@@ -187,6 +203,31 @@ def test_a_line_not_plainly_a_read_of_koloni_is_said_to_reach_it_never_to_change
     # cannot read these as only a read; it never says they write)
     assert limit(line) == command_facts.KOLONI_REACH
     assert "cannot read as only a read" in command_facts.KOLONI_REACH
+
+
+@pytest.mark.parametrize(
+    ("line", "plain", "way"),
+    [
+        (
+            "$pid2 = Get-Content p.txt; Stop-Process -Id $pid2 -Force",
+            "Stop-Process -Id 1234567 -Force",
+            command_facts.PID_WAY,
+        ),
+        ("kill $(cat p.pid)", "kill 1234567", command_facts.PID_WAY),
+        (
+            "$p = '.koloni/worktrees/0123456789ab/coder/tree/a.py'; Get-Content $p",
+            "Get-Content .koloni/worktrees/0123456789ab/coder/tree/a.py",
+            command_facts.TREE_WAY,
+        ),
+    ],
+)
+def test_a_limit_a_variable_ran_into_names_the_way_out_and_that_way_is_open(line, plain, way):
+    # (G141, and a kept worktree's file: refused, with nothing said of how it does go)
+    why = limit(line)
+    assert why and command_facts.way_out(why, line) == way
+    assert limit(plain) == ""
+    for other in ("Stop-Process -Name node", "cat .koloni/rules.md | tee $x"):
+        assert command_facts.way_out(limit(other), other) == "", other
 
 
 def test_a_plain_read_of_koloni_goes_to_the_judge_with_its_steering_fact():

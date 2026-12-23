@@ -28,24 +28,19 @@ async function choose(name: RegExp) {
     await userEvent.click(more)
 }
 
-test('secret files are hidden from commands unless turned off, said where that is so; sent only when changed', async () => {
+test('When you’re asked has no Hide secret files from commands any more (0.2.1); the planted key is sent only when changed', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave)
   await choose(/^When you’re asked/)
-  const hide = screen.getByLabelText(/^Hide secret files from commands/)
-  expect(hide).toBeChecked()
-  // only where that is so: Docker and Copilot's sandbox; elsewhere the judge looks, a CLI's own tools ask
-  expect(
-    screen.getByText(
-      'In Copilot’s sandbox, commands see secret files (.env, keys) as blocked. Elsewhere, Full auto’s judge looks first at an agent’s read or search of one, and a CLI’s own tools ask you. Turn off only if a command must read one.',
-    ),
-  ).toBeVisible()
+  expect(screen.queryByLabelText(/^Hide secret files from commands/)).toBeNull()
   // (0.1.11: the secret variables commands may see are the Project page's)
   expect(screen.queryByLabelText('Secret variables commands may see')).toBeNull()
+  const planted = screen.getByLabelText(/^Planted test key/)
+  expect(planted).toBeChecked()
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  await userEvent.click(hide)
+  await userEvent.click(planted)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ hide_secrets: false })
+  expect(onSave).toHaveBeenCalledWith({ canary: false })
 })
 
 test('How agents work has no follow-up tasks after each turn any more (0.2.0): the Orchestrator proposes them itself', async () => {
@@ -179,7 +174,7 @@ test('the sections say they are every chat’s; a plain chat lists no slash comm
   // (its More: the four rows that were The app's Agents' - and no slash commands, with no folder to keep them for;
   // Check by kind of work is gone with Checked)
   expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
-    'More · 5 settings, all at their defaults',
+    'More · 4 settings, all at their defaults',
   )
   expect(screen.queryByRole('heading', { name: 'Slash commands' })).toBeNull()
   await choose(/^When you’re asked/)
@@ -189,7 +184,7 @@ test('the sections say they are every chat’s; a plain chat lists no slash comm
   vi.spyOn(api, 'get').mockResolvedValue([] as never)
   renderApp(vi.fn())
   await userEvent.click(screen.getByRole('button', { name: /^How agents work/ }))
-  expect(screen.getByRole('button', { name: /^More · 6 settings/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^More · 5 settings/ })).toBeInTheDocument()
 })
 
 test('a field of the sections that were This project’s, changed elsewhere, shows its new value unless typed in: a Save never sends an old one back', async () => {
@@ -311,11 +306,11 @@ test('the rarely changed settings are under a section’s More - a button that s
   await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
   const more = screen.getByRole('button', { name: /^More ·/ })
   expect(more).toHaveAttribute('aria-expanded', 'false')
-  expect(more).toHaveAccessibleName('More · 3 settings, all at their defaults')
-  expect(screen.getByLabelText(/^Hide secret files from commands/)).not.toBeVisible()
+  expect(more).toHaveAccessibleName('More · 2 settings, all at their defaults')
+  expect(screen.getByLabelText(/^Planted test key/)).not.toBeVisible()
   await userEvent.click(more)
   expect(more).toHaveAttribute('aria-expanded', 'true')
-  for (const label of ['Longest command (minutes)', /^Hide secret files from commands/, /^Planted test key/])
+  for (const label of ['Longest command (minutes)', /^Planted test key/])
     expect(screen.getByLabelText(label)).toBeVisible()
   // (0.1.11: where commands run, the secret variables they see and what runs without asking are the Project page's)
   expect(screen.queryByLabelText('Secret variables commands may see')).toBeNull()
@@ -338,11 +333,11 @@ test('Enter in a field of what saves itself - your slash commands, under More - 
 
 test('what More folds that lets more run or shows more is named - on More’s button and in the sentence', async () => {
   judgeServer()
-  renderApp(vi.fn(), { hide_secrets: false, canary: false })
+  renderApp(vi.fn(), { longest_command: 30, canary: false })
   await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
   // (0.1.11: the secret variables commands may see are the Project page's: not said here)
-  const folded = 'secret files are not hidden from commands, no planted test key'
-  expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(`More · 3 settings, 2 yours: ${folded}`)
+  const folded = 'a command may take 30 minutes at most, no planted test key'
+  expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(`More · 2 settings, 2 yours: ${folded}`)
   expect(said()).toContain(`Under More: ${folded.replace(/, /g, '; ')}.`)
   // (0.2.1: a "risky" is refused, never a card - no choice of it under More)
   expect(said()).toContain('one it finds risky is refused')
@@ -354,7 +349,7 @@ test('with Full auto’s judge off no judge looks at commands', async () => {
   renderApp(vi.fn(), { full_auto_judge: false })
   await userEvent.click(screen.getByRole('button', { name: /^When you’re asked/ }))
   expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
-    'More · 3 settings, all at their defaults',
+    'More · 2 settings, all at their defaults',
   )
   expect(said()).toMatch(/^At Full auto no judge looks at commands/)
   expect(said()).not.toContain('on a card')

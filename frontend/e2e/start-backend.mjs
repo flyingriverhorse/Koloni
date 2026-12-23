@@ -10,6 +10,7 @@ import {
   E2E_ROOT,
   FAKE_AGY,
   FAKE_CLAUDE,
+  FAKE_CLAUDE_OUT,
   FAKE_LLAMA,
   LLAMA_PORT,
   LOG_DIR,
@@ -144,6 +145,16 @@ writeFileSync(
 const fake = path.join(REPO_ROOT, 'tests', 'fake_claude_native_cli.py')
 if (process.platform === 'win32') writeFileSync(FAKE_CLAUDE, `@"${python}" "${fake}" %*\r\n`)
 else writeFileSync(FAKE_CLAUDE, `#!/bin/sh\nexec "${python}" "${fake}" "$@"\n`, { mode: 0o755 })
+
+// The same, never signed in: by a plan of its own.
+const outPlan = path.join(E2E_ROOT, 'claude-out-plan.json')
+writeFileSync(outPlan, JSON.stringify({ record: path.join(E2E_ROOT, 'claude-out-record.json'), signed_out: true }))
+if (process.platform === 'win32')
+  writeFileSync(FAKE_CLAUDE_OUT, `@set "FAKE_CLI_PLAN=${outPlan}"\r\n@"${python}" "${fake}" %*\r\n`)
+else
+  writeFileSync(FAKE_CLAUDE_OUT, `#!/bin/sh\nFAKE_CLI_PLAN="${outPlan}" exec "${python}" "${fake}" "$@"\n`, {
+    mode: 0o755,
+  })
 
 // A stand-in for the agy CLI (the one the backend's own tests use), with a plan of its own.
 // It looks at a file with a tool of its own, asks for a command - which, started without

@@ -23,6 +23,11 @@ KOLONİ.
 : KOLONİ stopped because `KOLONI_HOST` names an address other than this machine. Use `127.0.0.1`
   (the default), `::1` or `localhost`, or run the Docker image.
 
+**"KOLONİ can take no more connections (its listening socket broke): it closes. Start it again."**
+: In KOLONİ's window and its log (`koloni.log`), on Windows. The system took away the socket KOLONİ
+  listens on, so no page could reach it any more. It ends its agents' work in order, as with Ctrl+C,
+  and exits with code 1. Start it again.
+
 **The port is already in use**
 : KOLONİ has no message of its own for this; the error comes from the system. Another KOLONİ (or
   another program) uses port 8790. Start KOLONİ on another port with `KOLONI_PORT`, and give it its
@@ -66,12 +71,13 @@ and where the backup is.
 : This model can talk but cannot use KOLONİ's tools. Pick a model that supports tool calls. For
   llama.cpp, start `llama-server` with `--jinja`.
 
-**"The {command} command was not found on this machine. Install it in your own terminal (KOLONİ does not), then press Check on the Models tab"**
-: The CLI is not installed, or not on your `PATH`. Install it with the command shown, or set
-  **Path to the command** on the provider's **Connection** tab. The card says "not installed".
+**A CLI's Setup box says "Not installed"**
+: The CLI is not installed, or not on your `PATH`. Run the command shown in your own terminal, or set
+  **Path to the command** above it, then press **Check again**. Still not found right after you installed it? Restart
+  KOLONİ: a program that is running does not see a `PATH` changed after it started. The card says "not installed".
 
-**"{command} is not signed in. Sign in in your own terminal (KOLONİ does not), then press Check on the Models tab"**
-: Sign in to the CLI in your own terminal with the command shown, then press **Check**. The card
+**A CLI's Setup box says "Not signed in"**
+: Sign in to the CLI in your own terminal with the command shown, then press **Check again**. The card
   says "not signed in".
 
 **"The {command} command was found. It was not run, so sign-in is not checked."**
@@ -92,22 +98,39 @@ and where the backup is.
 
 **"not on your Copilot plan now: Copilot's own list does not offer it"**
 : Beside a model switched off on the Copilot provider's **Models** tab: your plan no longer lists that
-  model. With your premium requests used up it says "your Copilot plan has no premium requests now: its
-  named models are off until Copilot lists them again". KOLONİ switches it back on once your account
+  model. With your premium requests or AI credits used up it says "your Copilot plan has no premium
+  requests or AI credits left: its named models are off until Copilot lists them again". KOLONİ switches it back on once your account
   lists it again; a model you switched off yourself stays off. See
   [Copilot on your GitHub account](models/copilot.md#models).
 
 **"{CLI} {version} could not be asked before it acts ({why}); run it as a session instead"**
-: KOLONİ runs a CLI with its own tools only when the CLI asks KOLONİ before each tool, and this one did
-  not, so nothing ran. Open the provider and set **How it runs** to **One session per agent, with KOLONİ's tools**. See
+: KOLONİ runs a CLI with its own tools only when the CLI asks KOLONİ before each tool (Codex at Full auto, on its own
+  sandbox and review, does not), and this one did not, so nothing ran. Open the provider and set **How it runs** to **One session per agent, with KOLONİ's tools**. See
   [Set up a CLI](models/setup-cli.md#how-it-runs).
+
+**"Claude Code's own check is not available here: …"** (or Copilot's, or agy's), or **"Codex could not be started on its own sandbox and review here: …"**
+: The provider runs **Native**, as a new Claude Code, Codex or Copilot one does, and this account, CLI version or model
+  server does not have the CLI's own check (Claude Code's auto mode, Codex's sandbox and review, Copilot's assisted mode, agy's auto mode), so nothing
+  ran. On the Models page open the provider, **Connection**, set **How it runs** to **One session per agent,
+  with KOLONİ's tools** and **Save**: KOLONİ's judge looks then. Or use Full access in that chat. See
+  [Set up a CLI](models/setup-cli.md#how-it-runs).
+
+**"Codex could not be started: it has no sandbox here to write and run commands in. …"**
+: On Windows, a Codex provider run **Native** with **Sign-in: Its own for KOLONİ**: this Windows does not have the sandbox
+  Codex uses there, so nothing ran. Update Windows 11. Or set up Codex's older sandbox once for this account: copy the
+  command out of the message into a PowerShell opened as administrator
+  (`$env:CODEX_HOME='<the folder>'; codex sandbox setup --elevated --current-user`). Or run the provider as **One session per agent, with
+  KOLONİ's tools** (**Connection**, **How it runs**), which needs none. See [Codex](models/setup-cli.md#codex).
+
+**`python` in a native Codex on Windows says "The file cannot be accessed by the system"**
+: Python is not installed, or only Windows' placeholder for it is found. Use the project's `.venv`, or install Python.
 
 **Tokens show as "–" or "unknown" for a CLI**
 : KOLONİ counts only what a CLI reports, and estimates none: where it said none (a run stopped before
   it did; Copilot on a model server of your own is not measured) the Usage page shows "–" and the
-  agent's window "unknown". GitHub Copilot CLI reports its
-  tokens and AI credits (or premium requests) run **Native**, and run as a session too - measured
-  with `copilot -p`, not yet seen in a live session ([Set up a CLI](models/setup-cli.md)). A CLI on a plan never has a cost either. To see how much of your plan is
+  agent's window "unknown". [What each CLI says](money/usage.md#what-each-cli-says)
+  lists which numbers each gives. An answer from before 0.2.1 keeps its "–". A CLI on a plan never has a cost of
+  KOLONİ's counting either. To see how much of your plan is
   used, look at the provider's plan meter, which Copilot has on your GitHub account (not on a model
   server of your own). See [Usage and budgets](money/usage.md#plan-meters).
 
@@ -119,7 +142,7 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 |---|---|
 | limit reached, resets {time} | "Wait until it resets, or pick another model." |
 | out of credits | "Add credits to that account, or pick another model." |
-| not signed in, or its key was refused | "Sign in to it again, or pick another model." |
+| not signed in, or its key was refused | "Sign in to it again, or pick another model."; for a CLI on your plan, **Open Setup** opens its [Setup box](models/setup-cli.md#the-setup-box) |
 | the CLI stopped without finishing | "Send the message again." |
 | it ended without an answer | "Send the message again." |
 | model server unreachable | "Check that the model server is running, or pick another model." |
@@ -268,8 +291,7 @@ ended for you. See [Known limits](reference/known-limits.md#a-command-that-hangs
 A script that opens `.env` without naming it (it builds the name, say) is not caught. A command that
 names it, or searches the whole folder, goes to Full auto's judge, told it names a secret - and the judge's fine runs
 it, where your words ask for that file. When it runs **Native**, Codex
-runs a read an allow rule of its own covers without asking KOLONİ (0.172.0 asks before a plain read of
-`.env`), and agy reading with its own tools reads it without asking at any level. Only Copilot's sandbox hides secret files from commands. See
+reads it on [its own sandbox and review](use/permissions.md#codexs-own-check), KOLONİ not asked; Claude Code, Copilot and agy, run **Native**, where [their](use/permissions.md#claude-codes-own-check) [own](use/permissions.md#copilots-own-check) [checks](use/permissions.md#agys-own-check) let them; and agy reading with its own tools reads it without asking at any level. Nothing hides secret files from commands. See
 [Known limits](reference/known-limits.md#secrets) and [Permission levels](use/permissions.md).
 
 **At Full auto, why did a read outside the project still ask me?**
@@ -277,8 +299,7 @@ Since 0.2.1 KOLONİ's own file tools never ask on a card: Full auto's judge deci
 change outside the project, told what kind of place it is - it lets it through, or it is not done and the agent is
 told why; you [ask again](use/permissions.md#not-done-this-turn) in your own words, naming the file's full path, or
 add the folder to the chat's folders. Where the judge cannot look, or is switched off, the step runs and its row
-says so. A card that still asks for a path outside comes from a CLI run **Native** with its own tools: its own Read
-or Write asks KOLONİ first. See [A read outside the project](use/permissions.md#a-read-outside-the-project).
+says so. A CLI run **Native** asks on no card for its own tools either: its own check decides. See [A read outside the project](use/permissions.md#a-read-outside-the-project).
 
 **The tests failed and nothing fixed them: why?**
 Since 0.2.0 no answer sends failing work back by itself: the Orchestrator runs the tests itself, says what

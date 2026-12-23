@@ -101,8 +101,34 @@ describe('the header says how full the lead’s context is', () => {
   })
 })
 
+test('a native CLI’s context is what it says itself, live and after: never its turn’s tokens in, which add up its calls', async () => {
+  const lead = agent('r', 'completed', {
+    provider_mode: 'native',
+    compacts_itself: true,
+    input_tokens: 350000,
+    output_tokens: 54,
+    context_window: 100000,
+    cli_context_used: 13600,
+    cli_context_window: 272000,
+  })
+  const conv = convState({ runs: [run('r', 'completed')], agents: [lead] })
+  const { rerender } = render(<RunStatus conv={conv} connection="open" />)
+  expect(screen.getByText('in 350,000 · out 54')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'context 5%' }))
+  const panel = screen.getByRole('dialog', { name: 'Each agent’s context' })
+  expect(within(panel).getByRole('listitem')).toHaveTextContent('5%13,600 / 272,000')
+  const live = { [lead.id]: { context: { used: 27200, window: 272000 }, plan: null } }
+  rerender(<RunStatus conv={{ ...conv, live }} connection="open" />)
+  expect(screen.getByRole('button', { name: 'context 10%' })).toBeInTheDocument()
+  // It said none: a dash, not 350% of the window KOLONİ holds its session to.
+  const silent = { ...lead, cli_context_used: null, cli_context_window: null }
+  rerender(<RunStatus conv={{ ...conv, agents: [silent] }} connection="open" />)
+  expect(screen.getByRole('button', { name: 'context –' })).toBeInTheDocument()
+  expect(within(panel).getByRole('listitem')).toHaveTextContent('–– / 100,000')
+})
+
 // A CLI lead KOLONİ compacts (it starts each turn anew), and one that goes on in its session (compacts itself).
-test('a CLI lead’s context opens with Compact now where KOLONİ compacts it, “compacts itself” where its session goes on', async () => {
+test('a CLI lead has a note and no Compact now: KOLONİ summarises it, or “compacts itself” where its session goes on', async () => {
   const lead = (compacts_itself: boolean) =>
     convState({
       runs: [run('r', 'completed')],
@@ -111,7 +137,8 @@ test('a CLI lead’s context opens with Compact now where KOLONİ compacts it, �
   const { unmount } = render(<RunStatus conv={lead(false)} connection="open" />)
   await userEvent.click(screen.getByRole('button', { name: 'context –' }))
   const anew = screen.getByRole('dialog', { name: 'Each agent’s context' })
-  expect(within(anew).getByRole('button', { name: 'Compact now' })).toBeInTheDocument()
+  expect(within(anew).getByText('KOLONİ summarises a very long chat where its window is known')).toBeInTheDocument()
+  expect(within(anew).queryByRole('button', { name: 'Compact now' })).toBeNull()
   expect(within(anew).queryByText('compacts itself')).toBeNull()
   unmount()
   render(<RunStatus conv={lead(true)} connection="open" />)
@@ -119,6 +146,19 @@ test('a CLI lead’s context opens with Compact now where KOLONİ compacts it, �
   const resumes = screen.getByRole('dialog', { name: 'Each agent’s context' })
   expect(within(resumes).getByText('compacts itself')).toBeInTheDocument()
   expect(within(resumes).queryByRole('button', { name: 'Compact now' })).toBeNull()
+})
+
+test('a CLI lead at work has neither: whether its session is kept cannot be told then', async () => {
+  const conv = convState({
+    runs: [run('r', 'running')],
+    agents: [agent('r', 'running', { provider_mode: 'native' })],
+  })
+  render(<RunStatus conv={conv} connection="open" />)
+  await userEvent.click(screen.getByRole('button', { name: 'context –' }))
+  const panel = screen.getByRole('dialog', { name: 'Each agent’s context' })
+  expect(within(panel).getByRole('listitem')).toHaveTextContent('Orchestrator')
+  expect(within(panel).queryByText(/KOLONİ summarises|compacts itself/)).toBeNull()
+  expect(within(panel).queryByRole('button', { name: 'Compact now' })).toBeNull()
 })
 
 test('a CLI lead run step by step says each step is sent a trimmed history, not that it compacts itself', async () => {
@@ -159,7 +199,7 @@ describe('the context in the top bar opens each agent’s', () => {
   const open = async () => userEvent.click(screen.getByRole('button', { name: 'context 62%' }))
   const row = (name: string) => screen.getByText(name).closest('li') as HTMLElement
 
-  test('each agent with its % and in / window, unknown as “–”; a CLI compacts itself; Compact now only on a finished lead KOLONİ runs', async () => {
+  test('each agent with its % and in / window, unknown as “–”; a CLI compacts itself; Compact now only on a finished Orchestrator on an API model', async () => {
     const asked = vi.fn(
       async () => new Response(JSON.stringify(agent('r', 'completed', { summarised: 2 })), { status: 200 }),
     )
@@ -168,14 +208,16 @@ describe('the context in the top bar opens each agent’s', () => {
     await open()
     const panel = screen.getByRole('dialog', { name: 'Each agent’s context' })
     expect(panel).toHaveFocus()
-    expect(row('Lead')).toHaveTextContent('62%620 / 1,000')
+    expect(row('Orchestrator')).toHaveTextContent('62%620 / 1,000')
+    expect(within(panel).queryByText('Lead')).toBeNull()
+    expect(within(row('Orchestrator')).getByRole('button', { name: 'Compact now' })).toBeInTheDocument()
     // The window not known: no % made up.
     expect(row('Coder')).toHaveTextContent('–4,000 / –')
     expect(row('Claude')).toHaveTextContent('–– / –')
     expect(within(row('Claude')).getByText('compacts itself')).toBeInTheDocument()
     expect(within(panel).getAllByRole('listitem')).toHaveLength(3)
     expect(within(panel).getAllByRole('button', { name: 'Compact now' })).toHaveLength(1)
-    await userEvent.click(within(row('Lead')).getByRole('button', { name: 'Compact now' }))
+    await userEvent.click(within(row('Orchestrator')).getByRole('button', { name: 'Compact now' }))
     expect(asked).toHaveBeenCalledWith('/api/agents/r/compact', expect.objectContaining({ method: 'POST' }))
     expect(await within(panel).findByText('Compacted: 2 messages more summarised.')).toHaveAttribute('role', 'status')
   })
@@ -185,11 +227,11 @@ describe('the context in the top bar opens each agent’s', () => {
     vi.stubGlobal('fetch', asked)
     render(<RunStatus conv={team('running')} connection="open" />)
     await open()
-    const button = within(row('Lead')).getByRole('button', { name: 'Compact now' })
+    const button = within(row('Orchestrator')).getByRole('button', { name: 'Compact now' })
     expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toHaveAccessibleDescription(/It is at work: it is compacted at its next step/)
     await userEvent.click(button)
-    expect(within(row('Lead')).getByRole('status')).toHaveTextContent(/Compact it once its work is over/)
+    expect(within(row('Orchestrator')).getByRole('status')).toHaveTextContent(/Compact it once its work is over/)
     // (Compact's own request only: files share their modules, `isolate: false` - on CI another file's timer fetched
     // here once, a DELETE of /api/attachments/long.)
     expect(asked.mock.calls.filter(([url]) => String(url).endsWith('/compact'))).toEqual([])

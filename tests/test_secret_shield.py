@@ -3,22 +3,18 @@
 
 A command that was approved, or ran at Full auto, may read a file it never names
 (`python x.py` opening `.env`) and sees its environment (`GITHUB_TOKEN`). The card sees only
-the command's text: here the files are covered where the command runs in Copilot's sandbox, and
-secret variables are not handed on at all.
+the command's text: secret variables are not handed on at all. (The files were denied in the sandbox
+KOLONİ gave Copilot run Native, until 0.2.1.)
 """
 
 import asyncio
 import json
 import sqlite3
-import sys
-import tempfile
 
 import pytest
 from alembic import command
 
 from app import workspace
-from app.agent import AgentRunner, sandbox_denied
-from app.config import load_settings
 from app.db.models import Project
 from app.executors import executor_for
 from app.executors.host import HostExecutor
@@ -165,21 +161,19 @@ def test_a_command_is_told_which_secret_variables_were_held_back(
 # --- the setting ------------------------------------------------------------------------------
 
 
-def test_the_setting_is_on_for_a_new_project_and_only_the_user_changes_it(
+def test_a_new_project_passes_no_secret_variable_and_only_the_user_changes_it(
     client, project_dir, monkeypatch
 ):
     monkeypatch.setenv("SHIELD_TEST_TOKEN", "a-value-never-said")
     project = client.post("/api/projects", json={"root_path": str(project_dir)}).json()
-    assert (client.get("/api/settings").json()["hide_secrets"], project["pass_env"]) == (True, None)
+    assert project["pass_env"] is None
     assert "SHIELD_TEST_TOKEN" in project["held_env"]
     assert "a-value-never-said" not in json.dumps(project)
     url = f"/api/projects/{project['id']}"
     # a command an agent runs against the app's address says nothing of where it is from
-    for to, change in (("/api/settings", {"hide_secrets": False}), (url, {"pass_env": "X"})):
-        assert client.patch(to, json=change, headers=NO_ORIGIN).status_code == 403
-    hidden = client.patch("/api/settings", json={"hide_secrets": False}, headers=OWN).json()
+    assert client.patch(url, json={"pass_env": "X"}, headers=NO_ORIGIN).status_code == 403
     changed = client.patch(url, json={"pass_env": "SHIELD_TEST_TOKEN"}, headers=OWN).json()
-    assert (hidden["hide_secrets"], changed["pass_env"]) == (False, "SHIELD_TEST_TOKEN")
+    assert changed["pass_env"] == "SHIELD_TEST_TOKEN"
     assert "SHIELD_TEST_TOKEN" not in changed["held_env"]
     assert client.patch(url, json={"pass_env": " "}, headers=OWN).json()["pass_env"] is None
 
@@ -251,150 +245,28 @@ def test_claude_code_keeps_its_own_settings_and_no_cli_an_editors_handle(monkeyp
     assert not [name for name in codex if name.startswith(("CLAUDE_CODE_", "VSCODE_"))]
 
 
-# --- 105: Copilot's sandbox -------------------------------------------------------------------
+# --- Copilot run Native: no sandbox of KOLONİ's (0.2.1) ----------------------------------------
 
 
-def test_from_a_copy_copilots_sandbox_denies_the_projects_secret_files_too(tmp_path, monkeypatch):
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "temp"))  # (no run's bridge file)
-    project, copy, data = tmp_path / "p", tmp_path / "copies" / "a1" / "tree", tmp_path / "data"
-    made(project, ".env", "app.py")
-    made(copy, "keys/id_rsa", "app.py")
-    workspace._held.clear()
-    homes, logins = tmp_path / "agy-home", tmp_path / "cli-homes"
-    assert sandbox_denied(copy, project, data, homes, logins) == (
-        str(copy / "keys" / "id_rsa"),
-        str(project / ".env"),
-        str(data),
-        str(logins),
-    )
-    assert sandbox_denied(project, project, data, homes, logins) == (
-        str(project / ".env"),
-        str(data),
-        str(logins),
-    )
-
-
-def test_copilots_sandbox_denies_the_keys_to_the_other_runs_tool_servers(tmp_path, monkeypatch):
-    # B-304: a CLI run's bridge file and agy's door each hold one.
-    temp, homes = tmp_path / "temp", tmp_path / "agy-home"
-    monkeypatch.setattr(tempfile, "tempdir", str(temp))
-    made(temp, "koloni-cli-other/bridge.json", "koloni-cli-other/mcp.json", "koloni-cli-gone/x")
-    made(homes, "agy-x/.gemini/config/koloni-door.json", "agy-x/.gemini/config/hooks.json")
-    project, data = tmp_path / "p", tmp_path / "data"
-    made(project, "app.py")
-    workspace._held.clear()
-    assert sandbox_denied(project, project, data, homes, tmp_path / "cli-homes") == (
-        str(data),
-        str(tmp_path / "cli-homes"),
-        str(temp / "koloni-cli-other" / "bridge.json"),
-        str(homes / "agy-x" / ".gemini" / "config" / "koloni-door.json"),
-    )
-
-
-def setting(client, project_dir, **change):
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    set_settings(client, pid, **change)
-
-
-def test_copilots_commands_run_in_its_sandbox_with_the_secret_files_denied(
-    copilot_native, wait_run, project_dir, settings_env, monkeypatch, tmp_path
-):  # noqa: F811
-    # (another run's bridge file, B-304, in a temp folder of the test's own)
-    temp = tmp_path / "temp"
-    made(temp, "koloni-cli-other/bridge.json")
-    monkeypatch.setattr(tempfile, "tempdir", str(temp))
-    made(project_dir, ".env", ".ssh/id_rsa")
-    workspace._held.clear()
+@pytest.mark.parametrize("level", ["full_auto", "full_access"])
+def test_copilots_commands_run_in_no_sandbox_with_the_passed_secret_alone(
+    copilot_native,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+    level,
+):
     monkeypatch.setenv("SHIELD_TEST_TOKEN", "a-value")
     monkeypatch.setenv("SHIELD_PASSED_TOKEN", "a-value")
-    client, provider = copilot_native(
-        [{"shell": "python hello.py", "output": "hi", "sandboxed": True}, {"say": "done"}]
-    )
-    outside = project_dir.parent / "shared"
-    outside.mkdir()
-    setting(client, project_dir, pass_env="SHIELD_PASSED_TOKEN", also_in=[str(outside)])
-    cid, run_id = start(client, project_dir, provider)
+    made(project_dir, ".env")
+    client, provider = copilot_native([{"shell": "python hello.py", "output": "hi"}, {"say": "ok"}])
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    set_settings(client, pid, pass_env="SHIELD_PASSED_TOKEN")
+    cid, run_id = start(client, project_dir, provider, mode=level)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     seen = copilot_native.record()
-    assert seen["sandbox_asked"] is True
-    data = str(load_settings(settings_env).db_path.parent)
-    logins = str(load_settings(settings_env).runtime_root / "cli-homes")
-    # (a folder it also works in is one its commands may write in: the sandbox denies it else)
-    assert seen["create"]["sandboxConfig"] == {
-        "enabled": True,
-        "allowBypass": False,
-        "sandboxMcpServers": False,
-        "addCurrentWorkingDirectory": True,
-        "userPolicy": {
-            "filesystem": {
-                "deniedPaths": [
-                    str(project_dir / ".env"),
-                    str(project_dir / ".ssh"),
-                    data,
-                    logins,
-                    str(temp / "koloni-cli-other" / "bridge.json"),
-                ],
-                "readwritePaths": [str(outside.resolve())],
-            }
-        },
-    }
-    # the record says it ran in the sandbox; the card does not
-    assert snap["tool_calls"][0]["result"].startswith("exit code 0, sandboxed")
-    # and its process (so its commands) has the passed secret, not the other one
+    assert seen["create"]["permissions"] == {"request": True}  # (no "sandbox" among them)
+    assert [call["name"] for call in snap["tool_calls"]] == ["run_command"]
+    assert snap["tool_calls"][0]["result"].startswith("exit code 0\n")
     assert "SHIELD_PASSED_TOKEN" in seen["names"] and "SHIELD_TEST_TOKEN" not in seen["names"]
-
-
-@pytest.mark.parametrize(
-    "support",
-    [
-        {"supported": False, "reason": "no ProcessContainer", "capabilities": []},
-        {"supported": True, "capabilities": [{"name": "denied_paths", "supported": False}]},
-        "unknown",  # a Copilot older than the sandbox: no such method
-    ],
-)
-def test_a_copilot_that_cannot_sandbox_runs_and_says_so(
-    copilot_native, wait_run, project_dir, support
-):  # noqa: F811
-    client, provider = copilot_native([{"say": "done"}], sandbox=support)
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert "sandboxConfig" not in copilot_native.record()["create"]
-    note = snap["tool_calls"][0]
-    assert (note["name"], note["result"]) == (
-        "copilot__sandbox",
-        "Copilot cannot sandbox commands on this machine: secret files are not hidden from them",
-    )
-
-
-def test_with_the_setting_off_copilot_is_not_sandboxed_or_asked(
-    copilot_native, wait_run, project_dir
-):  # noqa: F811
-    client, provider = copilot_native([{"say": "done"}])
-    setting(client, project_dir, hide_secrets=False)
-    cid, run_id = start(client, project_dir, provider)
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    seen = copilot_native.record()
-    assert "sandbox_asked" not in seen and "sandboxConfig" not in seen["create"]
-
-
-def test_a_chat_with_no_folder_hides_them_with_the_apps_setting_off(
-    copilot_native, wait_run, project_dir, monkeypatch
-):  # noqa: F811
-    """Where `_native_work` finds no project for the chat, the secret files stay hidden with the
-    app's setting off: its Off is for a folder (as before 0.1.11, a chat with no folder always
-    hid them)."""
-    real = AgentRunner._project
-
-    def no_folder(self, session, cid):
-        # (only `_native_work`'s own read: the rest of the turn is the project chat's)
-        here = sys._getframe(1).f_code.co_name == "_native_work"
-        return None if here else real(self, session, cid)
-
-    monkeypatch.setattr(AgentRunner, "_project", no_folder)
-    client, provider = copilot_native([{"say": "done"}])
-    setting(client, project_dir, hide_secrets=False)
-    cid, run_id = start(client, project_dir, provider)
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert copilot_native.record()["sandbox_asked"] is True

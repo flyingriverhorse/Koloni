@@ -872,9 +872,9 @@ test('Compact now, beside the context line: only for a lead KOLONİ compacts, wh
   await show([agent('r', 'completed', { provider_mode: 'native', compacts_itself: true })])
   expect(screen.queryByRole('button', { name: 'Compact now' })).not.toBeInTheDocument()
   cleanup()
-  // One that starts each turn anew (agy) is KOLONİ's to compact.
+  // Nor on a CLI that starts each answer anew (agy): KOLONİ summarises that by itself.
   await show([agent('r', 'completed', { provider_mode: 'reads' })])
-  expect(screen.getByRole('button', { name: 'Compact now' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Compact now' })).not.toBeInTheDocument()
   cleanup()
   await show(
     [

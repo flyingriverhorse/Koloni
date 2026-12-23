@@ -26,12 +26,8 @@ the measurement): they are asked as its parent agent's are, by the forms its par
 measured in.
 shortcut: a role is given no model of its own (the role's `model` is not measured in a definition:
 one refused would stop the turn); it runs on its parent agent's.
-shortcut: at protocol 3 no role is offered, and nothing says so (Claude Code's `inside_not_given`).
 shortcut: a kept session goes on (session.resume) given this turn's roles anew, as session.create is
 - not measured that it takes them so; the gate holds it to this turn's alone all the same.
-shortcut: a patch a sub-agent sends as a command (`app.llm.model_native._heredoc_patch`,
-`AgentRunner._runs_as_patch`) is read against the project's root, though where its command runs is
-not known (measured); read it as a command alone if a sub-agent is seen to send one.
 """
 
 import json
@@ -99,10 +95,12 @@ def copilot_tools(tools: list[str], withheld: tuple[str, ...] = ()) -> tuple[lis
 
 
 def with_own_calls(result: SessionResult) -> SessionResult:
-    """A Copilot turn's counts with its own sub-agents' spend (`own_calls`).
-    Each count is the larger of its turn's count by the checkpoint (a kept session's already less
-    what it spent before: `app.llm.model_session.copilot_since`) and its model calls' own usage
-    summed, its sub-agents' with them - never the two added; as they are where no sub-agent spent.
+    """A Copilot turn's counts, with what its model calls said themselves (`own_calls`).
+    A count its checkpoint did not say is its calls' (the checkpoint measured on 22 Dec 2026 says no
+    tokens). Where a sub-agent of its own spent, each is the larger of its turn's count by the
+    checkpoint (a kept session's already less what it spent before:
+    `app.llm.model_session.copilot_since`) and its model calls' own usage summed, its sub-agents'
+    with them. Never the two added; what neither said is None.
     shortcut: whether the checkpoint holds its sub-agents' spend is not measured: where it does, it
     stands; where not, the calls' sum does. Its AI credits (totalNanoAiu) are the checkpoint's alone
     (a call's `cost` and `copilotUsage` are not read: their form is not seen)."""
@@ -110,23 +108,26 @@ def with_own_calls(result: SessionResult) -> SessionResult:
         return result
     calls: dict = result.own_calls
 
-    def larger(field: str) -> int | None:
-        known = [one for one in (getattr(result, field), calls.get(field)) if one is not None]
-        return max(known) if known else None
+    def told(field: str) -> int | None:
+        said, summed = getattr(result, field), calls.get(field)
+        if said is None or summed is None:
+            return summed if said is None else said
+        return max(said, summed) if result.own_spent else said
 
     return replace(
         result,
-        input_tokens=larger("input_tokens"),
-        output_tokens=larger("output_tokens"),
-        cache_read=larger("cache_read"),
-        cache_write=larger("cache_write"),
+        input_tokens=told("input_tokens"),
+        output_tokens=told("output_tokens"),
+        cache_read=told("cache_read"),
+        cache_write=told("cache_write"),
         own_calls=None,
+        own_spent=False,
     )
 
 
 class OwnAgents:
     """One Copilot turn's own sub-agents, and what is kept of them.
-    `offered`: the roles given it, by name, with their Copilot tools (none at protocol 3, nor where
+    `offered`: the roles given it, by name, with their Copilot tools (none where
     none is given); `tasks`: its parent agent's task calls KOLONİ let through, by call id - the
     role, what it was given, the sub-agent's agentId once it started, how it ended; `agents`: each
     sub-agent that started, by agentId, the task call it is on record under; `words`: each one's
@@ -190,11 +191,10 @@ class OwnAgents:
         return bool(agent) and kind not in SUB_KINDS
 
     def with_calls(self, result: SessionResult) -> SessionResult:
-        """Its run's result: its checkpoint's counts, with its model calls' own usage summed.
-        The sum is added only where a sub-agent of its own spent (`own_calls`): `with_own_calls`
-        counts the larger of each once its turn's are known. (A kept session's `spent` is kept from
-        the checkpoint's counts: `copilot_since`.)"""
-        return replace(result, own_calls=dict(self.calls)) if self.spent_inside else result
+        """Its run's result: its checkpoint's counts, with its model calls' own usage beside them,
+        summed: `with_own_calls` makes one of the two once its turn's are known. (A kept session's
+        `spent` is kept from the checkpoint's counts: `copilot_since`.)"""
+        return replace(result, own_calls=dict(self.calls), own_spent=self.spent_inside)
 
     def hooked(self, params: dict) -> dict:
         """Note whose tool call a preToolUse hook is, and return its params as they are.
@@ -386,7 +386,7 @@ class OwnAgents:
         A sub-agent's hangs what it announces under its task call, and tells `approve` its role
         (`_approve` holds it to its tools); its parent agent's are as they are. A sub-agent's
         command never runs where KOLONİ put it: its hook's modifiedArgs is not applied (measured),
-        so its folder is not known (no `new_shell`, whatever was read) - judged so. A file it
+        so its folder is not known (`_permit`'s `at_root` never says it is). A file it
         deletes is no edit: only a role that runs commands may (as Claude Code's Edit deletes none)
         - else asked as a `Delete` its role does not give."""
         parent = self.agents.get(self._agent(data))
@@ -402,8 +402,6 @@ class OwnAgents:
             if name == "approve":
                 said = _dict(json.loads(arguments))
                 given, tool = _dict(said.get("input")), said.get("tool_name")
-                if "new_shell" in given:
-                    given = {**given, "new_shell": False}
                 if tool == "Edit" and given.get("kind") == "delete" and not runs:
                     tool = "Delete"
                 said = {**said, "tool_name": tool, "input": given, "agent_type": role}

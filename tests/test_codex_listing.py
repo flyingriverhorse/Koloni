@@ -19,6 +19,7 @@ from app.llm.model_client import OwnStop
 from app.llm.model_native import CodexSessionClient
 from app.llm.model_session import ToolServer, _UnknownMethod
 from app.llm.providers import ask_once
+from tests.test_agy_agent import read_record
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
 ANSWER = "It is so."
@@ -38,7 +39,7 @@ def codex(tmp_path: Path, script: list[dict], kind=CodexSessionClient):
 
 
 def recorded(record: Path) -> dict:
-    return json.loads(record.read_text(encoding="utf-8"))
+    return read_record(record)
 
 
 def test_kolonis_server_answers_the_two_listings_empty_and_refuses_the_rest():

@@ -4,9 +4,11 @@ outside the project - and a push's one key at Full auto (0.2.1), the push questi
 user's typed words ask for this very push (`_push_leave`)."""
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -18,9 +20,11 @@ from app.agent.cards import _answer
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
 from app.agent.push_words import NO_LEAVE
+from app.agent.waiting import paths_said
 from app.db.models import Command, Conversation, Message, Project, Run, project_of
 from app.judge import push_ask, push_judge, risk_judge
 from app.judge.masking import masked
+from app.judge.push_here import held_at, still_holds
 from app.judge.push_judge import count_here
 from app.llm import raw
 from app.llm.providers import ask_once
@@ -34,6 +38,11 @@ if TYPE_CHECKING:
 log = logging.getLogger("app.agent")
 
 
+# What a push that went says of the files named like secrets it sent (`_upstream_said`).
+SENT_SECRETS = (
+    "\nIt sent files named like secrets: {files}{older} - name them to the user in your answer."
+)
+SENT_OLDER = " ({which}only in an older commit of those it sent)"
 # Why the push question gave no yes (`Asked.no`): the push is refused, and the Orchestrator told why
 # (`RiskJudgeMixin._push_goes`) - KOLONİ's words, which the record shows too.
 PUSH_NO_SENTENCE = push_ask.NO_SENTENCE
@@ -98,6 +107,7 @@ class Asked(NamedTuple):
     held: bool = False  # (a no of KOLONİ's own, no answer of the judge's: `NOT_LOOKED_KIND`)
     secrets: tuple[str, ...] = ()  # (the files named like secrets it sends: on its record)
     said: dict | None = None  # (the judge's own fields of its no: `_said_of`, on its record)
+    count: int | None = None  # (how many commits it was shown as sent; None: no question)
     # (the facts of git's it was shown that its record keeps - `rewritten`, `brought`: k-push-4
     # review S1, said on its Decided for you row)
     facts: dict | None = None
@@ -136,7 +146,7 @@ def _said_of(answer: str) -> dict:
     named = got.get("named")
     return {
         **kept,
-        "named": [one for one in push_ask.CLASSES if isinstance(named, list) and one in named],
+        "named": [one for one in push_ask.ASKED_KINDS if isinstance(named, list) and one in named],
     }
 
 
@@ -166,12 +176,29 @@ def unshown_secrets(push: dict, shown: tuple[str, ...]) -> list[str]:
     return found if new else []
 
 
+def unshown_of(push: dict, asked: Asked) -> dict:
+    """What the push question is asked again with, once the remote itself said what it holds: the
+    files named like secrets it was not shown (`unshown_secrets`), and - of a remote that holds no
+    branch (`push.empty`) - all the push sends where it was shown fewer commits (`count`), each
+    fact read anew (`_push_described`); {} where it was shown all. Blocking."""
+    more = unshown_secrets(push, asked.secrets)
+    if push.get("empty"):
+        sends = push.get("sends") or push["tip"]
+        if more or asked.count not in (None, count_here(Path(push["root"]), sends, None)):
+            return {"secrets": more or list(asked.secrets), "commits": None}
+    return {"secrets": more} if more else {}
+
+
 async def _secrets_of(push: dict, refused: bool = True) -> list[str]:
     """The files named like secrets a push sends (`push`'s own, else as this repository's refs of
     the remote have them - no network: `_secrets_sent`), every one as the question prints it
     (`push_ask._described` caps the list) - shown to the judge and on the push's record.
     git.Refused where git does not say (`refused`; else none: with no judge model they are for the
-    record alone)."""
+    record alone). With them those the chat's refused push to the same place sent (`before`), where
+    this one still holds its commits: that look had origin's own word, asked only after a yes, and
+    by this repository's refs alone the next one knew of no file (seen live: "push it to main" was
+    advised, said, and refused for the `.env`).
+    shortcut: one origin got since by another way is still named; ask origin if that bites."""
     secrets = push.get("secrets")
     sends = "" if push.get("delete") else push.get("sends") or push["tip"]
     if secrets is None and sends:
@@ -181,7 +208,26 @@ async def _secrets_of(push: dict, refused: bool = True) -> list[str]:
         except git.Refused:
             if refused:
                 raise
+        before = push.get("before") or {}
+        if before.get("sends") and await asyncio.to_thread(
+            still_holds, Path(push["root"]), before["sends"], sends
+        ):
+            secrets = list(dict.fromkeys([*(secrets or []), *before["files"]]))
     return [raw.hidden(one)[: push_ask.PATH_CHARS] for one in secrets or []]
+
+
+async def with_secrets(push: dict, secrets: Sequence[str]) -> dict:
+    """A refused push with the files named like secrets it sends (`secrets`, as the question was
+    shown them), and which of them the commit it sends no longer holds (`older`: an older commit of
+    those to push does) - deleting such a file takes nothing out. Where git does not say, none."""
+    sends = push.get("sends") or push.get("tip")
+    older: list[str] = []
+    if secrets and push.get("root") and sends:
+        with contextlib.suppress(git.Refused, OSError):
+            held = await asyncio.to_thread(held_at, Path(push["root"]), sends)
+            now = {raw.hidden(one)[: push_ask.PATH_CHARS] for one in held}
+            older = [one for one in secrets if one not in now]
+    return {**push, "secrets": secrets, "older": older}
 
 
 class JudgeMixin:
@@ -348,6 +394,7 @@ class JudgeMixin:
             picked = self._judge_model(session, ctx, conversation)
             if picked is None:  # (before any look at their words: nobody would read them)
                 return Asked(not_looked=NO_JUDGE)
+            before = push_words.refused_before(session, ctx.cid, push)
             said, digest, short, standing = self._push_words(session, ctx, project, turn)
             if short:  # (what they typed of their newest message past what it reads: never cut)
                 return Asked(no=DAY_TOO_LONG)
@@ -356,7 +403,7 @@ class JudgeMixin:
             started = None if own else self._started_by(session, ctx.run_id)
         start = self._word_start(turn or ctx.run_id) or {}
         try:
-            described = await self._push_described(ctx, push, turn, start)
+            described = await self._push_described(ctx, {**push, "before": before}, turn, start)
         except git.Refused as refused:  # (KOLONİ's own look: never read as sending nothing)
             return Asked(no=one_line(str(refused))[:600] or git.NO_ANSWER)
         asked = push_ask.prompt({**described, "started": started}, said, standing)
@@ -367,7 +414,8 @@ class JudgeMixin:
         # (on the record whether or not the judge looked: nothing is refused for them in code)
         facts = {key: described[key] for key in KEPT_FACTS if described.get(key)}
         secrets = tuple(described.get("secrets") or ())
-        return asked_._replace(digest=digest, secrets=secrets, facts=facts or None)
+        count = described.get("count") or len(described["commits"])
+        return asked_._replace(digest=digest, secrets=secrets, facts=facts or None, count=count)
 
     @staticmethod
     def _own_message(session, turn: str) -> bool:
@@ -424,7 +472,8 @@ class JudgeMixin:
         push = await self._in_hand_facts(ctx, push, turn, start)
         root, tip, in_hand = Path(push["root"]), push["tip"], push["in_hand"]
         woken = turn is not None and turn != ctx.run_id
-        remote = push.get("remote") or "origin"
+        # (`empty`: the remote said it holds no branch - every fact below is of all it sends)
+        remote = None if push.get("empty") else push.get("remote") or "origin"
         # (a tag's commit, not HEAD's; a delete sends none)
         sends = "" if push.get("delete") else push.get("sends") or tip
         commits = push.get("commits")
@@ -472,7 +521,7 @@ class JudgeMixin:
         in_hand = push.get("in_hand")
         tips = (start.get("push") or {}).get("tips")
         known = tips if isinstance(tips, dict) else {}
-        remote = push.get("remote") or "origin"
+        remote = None if push.get("empty") else push.get("remote") or "origin"
         if in_hand is None and began:  # (by its name, whatever its tip is now)
             in_hand = True
             fact = await asyncio.to_thread(push_judge.rewritten, root, head, tip) if head else None
@@ -519,9 +568,11 @@ class JudgeMixin:
         pull request the push question let go (`RiskJudgeMixin._push_goes`, `_pr_judged`), kept
         only once its command (by its id, or the newest of tool call `call_id`) ENDED with exit 0 -
         one the remote refused, that failed or was stopped sent nothing. take_in's push line carries
-        its pull request's record: it is kept as the push it is. Returned: a push KOLONİ ran pinned
-        whose line asked for an upstream (`-u`, the git tool's `publish`) - its caller sets it as
-        git would have (`_upstream_said`, k-push-4 G120); None for any other."""
+        its pull request's record: it is kept as the push it is. Returned, for its caller to say
+        (`_upstream_said`): a push KOLONİ ran pinned whose line asked for an upstream (`-u`, the
+        git tool's `publish`), set as git would have (k-push-4 G120) - `upstream` -, and one that
+        sent files named like secrets - `secrets`, their names on its record; None for any
+        other."""
         with self._factory() as session:
             row = (
                 session.get(Command, command_id)
@@ -539,24 +590,17 @@ class JudgeMixin:
         record = judged if isinstance(judged, dict) and judged.get("verdict") == "fine" else {}
         push, pr = record.get("push"), record.get("pr")
         # (before "up-to-date" below: `git push -u` sets it where the remote held it already too)
+        kept = push if isinstance(push, dict) else {}
         upstream = (
-            push
-            if isinstance(push, dict)
-            and push_judge.pinned(record) is not None
-            and push_judge.asks_upstream(line)
-            else None
+            bool(kept) and push_judge.pinned(record) is not None and push_judge.asks_upstream(line)
         )
         # (a push of what the remote held already - "Everything up-to-date" - sent nothing; not
         # read so for a tag: its `at_remote` is the remote's BRANCH of the tag's name, never the
         # tag - a tag push the remote held already is listed all the same, on the refusing side)
-        sent = (push.get("sends") or push.get("tip")) if isinstance(push, dict) else None
-        if (
-            sent
-            and isinstance(push, dict)
-            and not push.get("tag")
-            and sent == push.get("at_remote")
-        ):
-            return upstream
+        if push_judge.held_already(kept):
+            return {**kept, "upstream": True, "secrets": []} if upstream else None
+        secrets = record.get("secrets") or [] if kept else []
+        said = {**kept, "upstream": upstream, "secrets": secrets} if upstream or secrets else None
         if isinstance(pr, dict):
             branch = str(pr.get("branch") or "")
             push = {"branch": branch, "to": branch}
@@ -565,13 +609,25 @@ class JudgeMixin:
         if isinstance(push, dict) and isinstance(start, dict):
             gone = {"what": push_ask.named(push), "quote": str(record.get("quote") or "")}
             start.setdefault("gone", []).append(gone)
-        return upstream
+        return said
 
     @staticmethod
     async def _upstream_said(push: dict | None) -> str:
-        """The upstream of a push `_went` returned, set (`push_judge.set_upstream`, in a thread:
-        git writes its config) - what the agent is told after what git said; "" for no push."""
-        return "\n" + await asyncio.to_thread(push_judge.set_upstream, push) if push else ""
+        """What the agent is told of a push `_went` returned, after what git said: its upstream,
+        set (`push_judge.set_upstream`, in a thread: git writes its config), and the files named
+        like secrets it sent (`SENT_SECRETS`: git's lines name none, so nobody told the user); ""
+        for no push."""
+        out = ""
+        if push and push["upstream"]:
+            out += "\n" + await asyncio.to_thread(push_judge.set_upstream, push)
+        if push and push["secrets"]:
+            older = (await with_secrets(push, push["secrets"]))["older"]
+            which = "" if len(older) == len(push["secrets"]) else f"{paths_said(older)} "
+            out += SENT_SECRETS.format(
+                files=paths_said(push["secrets"]),
+                older=SENT_OLDER.format(which=which) if older else "",
+            )
+        return out
 
     async def _not_pushed_said(self: "AgentRunner", ctx: Ctx) -> None:
         """At the answer's end: KOLONİ's line in the chat of each push or pull request refused in it

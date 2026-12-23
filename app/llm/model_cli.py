@@ -36,7 +36,7 @@ from app.llm.model_client import (
     files_of,
     safe_url,
 )
-from app.llm.raw import feed, feed_lines, of
+from app.llm.raw import feed, feed_lines, hide, known, of
 from app.shell.commands import held_back
 
 STEP_SCHEMA = {
@@ -158,7 +158,7 @@ def conversation(messages: list[dict]) -> list[dict]:
     Those files are `files` (KOLONİ's own paths); a CLI is given them its own way (`claude_content`,
     `image_copies`)."""
     return [
-        {k: v for k, v in m.items() if k not in ("files", "steered")}
+        {k: v for k, v in m.items() if k not in ("files", "steered", "unread")}
         for m in messages
         if m["role"] != "system"
     ]
@@ -233,9 +233,19 @@ def _json_object(text: str) -> object:
 
 
 def _brief(text: str) -> str:
-    """The end of a CLI's complaint, short enough to show."""
+    """The end of a CLI's complaint (what it wrote to stderr: its last words say why it ended),
+    short enough to show. An error it gives as a message is read from its start (`_reason`)."""
     lines = [line.strip() for line in text.strip().splitlines() if line.strip()]
     return " ".join(lines[-3:])[-ERROR_CHARS:]
+
+
+def _reason(message: str) -> str:
+    """The start of an error a CLI gives as a message of its own, short enough to show: what went
+    wrong stands first, a list or a stack after it (agy's "invalid model selection ... Available
+    models: ..." showed only the models), each secret KOLONİ knows masked before the cut."""
+    message = hide(message, known())
+    said = " ".join(line.strip() for line in message.splitlines() if line.strip())
+    return said if len(said) <= ERROR_CHARS else said[: ERROR_CHARS - 1].rstrip() + "…"
 
 
 def _first_line_room(label: str, code: int, stderr: str) -> tuple | None:
@@ -408,13 +418,31 @@ def codex_skills_off(env: dict[str, str]) -> list[str]:
 RESULT_TEXT = ("other", None)
 
 # Claude Code's own word for why a message failed: the Agent SDK's assistant `error`
-# (documented 24 Oct 2026, not measured). A field the model does not write, unlike its text.
-_OWN_ERRORS = {"billing_error": ("credits_exhausted", None), "rate_limit": ("rate_limited", None)}
+# (documented 24 Oct 2026; "authentication_failed" measured on 2.1.356, never signed in, 22 Dec
+# 2026). A field the model does not write, unlike its text.
+_OWN_ERRORS = {
+    "billing_error": ("credits_exhausted", None),
+    "rate_limit": ("rate_limited", None),
+    "authentication_failed": ("signed_out", None),
+}
 
 
 def own_error(event: dict) -> tuple[str, None] | None:
     """What an assistant event's own `error` says a failure is; None for any other."""
     return _OWN_ERRORS.get(event.get("error")) if event.get("type") == "assistant" else None  # pyrefly: ignore[bad-argument-type]  # (a None key finds none)
+
+
+def error_words(event: dict) -> str | None:
+    """What an assistant event with an `error` of the CLI's says: the CLI's words, no answer of the
+    model's ("Not logged in · Please run /login", measured). None for any other."""
+    if event.get("type") != "assistant" or not event.get("error"):
+        return None
+    blocks = _dict(event.get("message")).get("content") or []
+    return "\n\n".join(
+        str(b["text"])
+        for b in blocks
+        if isinstance(b, dict) and b.get("type") == "text" and b.get("text")
+    )
 
 
 def classed(limited: tuple | None, own: tuple | None) -> tuple | None:
@@ -479,10 +507,6 @@ class CliStepClient:
     effort_words: dict[str, str] = {}
     # A CLI keeps its own context in its own session: KOLONİ does not summarise its history.
     compacts_itself = True
-    # Whether something keeps its commands' writes to the folder it works in (Codex's sandbox;
-    # Copilot's only once its own session says it has one, to its watch alone): where not, from a
-    # working copy its watch looks at the project after each of its commands (`_Watch.unheld`).
-    commands_held = True
     # The secret variables of its own sign-in it is given (`_inherited`); None: it is given
     # every one - it runs no command of its own (KOLONİ's tools only). (An MCP server gets
     # less: `mcp_client._Starter`.)
@@ -1108,7 +1132,7 @@ class ClaudeCliClient(CliStepClient):
         if result is None:
             raise ModelUnavailable(f"{self.label} ended without an answer")
         if result.get("is_error"):
-            reason = _brief(str(result.get("result")))
+            reason = _reason(str(result.get("result")))
             failed = ModelUnavailable(f"{self.label} reported an error: {reason}")
             failed.failure = RESULT_TEXT
             raise failed
@@ -1260,7 +1284,7 @@ class CodexCliClient(CliStepClient):
             item = _dict(event.get("item"))
             if kind in ("error", "turn.failed"):
                 error = _dict(event.get("error")) or event
-                failure = _brief(str(error.get("message")))
+                failure = _reason(str(error.get("message")))
             # (An `error` item, as its startup's code-mode one, is no failure: `REFUSED`.)
             if kind == "item.completed" and item.get("type") == "agent_message":
                 answer = item.get("text")  # the last message is the answer
@@ -1455,8 +1479,8 @@ class ClaudeSearch(_Searches, ClaudeCliClient):
 def since_its_last_word(messages: list[dict]) -> list[dict]:
     """What a session it goes on in has not seen: what came after its last answer (but the
     results of that answer's tool calls, which it was handed then, and the user's words it read
-    steered into its turn: `steered`). [] where it has none, or nothing came since: then it
-    starts anew."""
+    steered into its turn: `steered`), after what came before it unread (`unread`). [] where it
+    has none, or there is nothing of either: then it starts anew."""
     talk = [m for m in messages if m["role"] != "system"]
     last = next(
         (at for at in range(len(talk) - 1, -1, -1) if talk[at]["role"] == "assistant"), None
@@ -1466,7 +1490,8 @@ def since_its_last_word(messages: list[dict]) -> list[dict]:
     new = talk[last + 1 :]
     while new and new[0]["role"] == "tool":
         new = new[1:]
-    return [one for one in new if not one.get("steered")]
+    lacked = [one for one in talk[:last] if one.get("unread")]
+    return [*lacked, *(one for one in new if not one.get("steered"))]
 
 
 # How Claude Code's shell tools begin the result of a command that failed.

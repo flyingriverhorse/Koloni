@@ -1,7 +1,7 @@
 """Routes for a question an agent asked the user: the answer, the "Decided for you" OK (an old
 row's: the Orchestrator no longer answers for the user) and Change and redo. An answer is the
-user's word - and where a question asks leave for a tool, their yes: it is taken only from the
-app's own page, not from a command an agent runs against the app's address."""
+user's word: it is taken only from the app's own page, not from a command an agent runs against the
+app's address."""
 
 import asyncio
 
@@ -16,9 +16,8 @@ from app.nights import redo as redo_
 from app.shapes.schemas import AnswerIn, QuestionOut
 from app.shapes.serialize import question_out
 
-# An answer is the user's word - and where a question asks leave for a tool, their yes: it
-# is taken only from the app's own page, not from a command an agent runs against the
-# app's address.
+# An answer is the user's word: it is taken only from the app's own page, not from a command an
+# agent runs against the app's address.
 router = APIRouter(prefix="/api", tags=["questions"], dependencies=[Depends(require_own_origin)])
 
 DECISION_TIMEOUT = 5.0
@@ -28,10 +27,8 @@ DECISION_TIMEOUT = 5.0
 async def answer(
     question_id: str, body: AnswerIn, request: Request, session: Session = Depends(get_session)
 ):
-    """The user's answer to a question an agent asked. A card of KOLONİ's own takes one of its
-    options (whatever its case) and nothing else (422), unless it offers Ask for changes, which
-    takes the user's own words; 404 for an unknown question, 422 for an empty answer, 409 where
-    the question is no longer waiting for an answer."""
+    """The user's answer to a question an agent asked; 404 for an unknown question, 422 for an empty
+    answer, 409 where the question is no longer waiting for an answer."""
     question = session.get(Question, question_id)
     if question is None:
         raise HTTPException(404, "question not found")
@@ -42,16 +39,6 @@ async def answer(
     run = session.get(Run, question.run_id)
     if body.shown_level and run is not None:
         refuse_above_shown(session.get_one(Conversation, run.conversation_id), body.shown_level)
-    # A card of KOLONİ's own (`leave`) takes one of its options, as written there, and
-    # nothing else - a step failed card asked again at once for any other word - but where it
-    # offers Ask for changes, the user's own words are that (the page sends "Ask for
-    # changes: <words>").
-    if question.leave and question.options and "Ask for changes" not in question.options:
-        text = next((one for one in question.options if one.casefold() == text.casefold()), "")
-        if not text:
-            raise HTTPException(
-                422, f"answer with one of its options: {', '.join(question.options)}"
-            )
     # (Its record says first: one no longer current - its turn over, asked again - takes none.)
     if question.status != "pending" or not request.app.state.runner.answer_question(
         question_id, text
@@ -76,7 +63,7 @@ def _decided(session: Session, question_id: str) -> Question:
     """A question the Lead answered for the user that they have not looked at; 404 or 409 else."""
     question = session.get(Question, question_id)
     if question is None or question.lead_why is None:
-        raise HTTPException(404, "the Lead decided nothing by that id")
+        raise HTTPException(404, "the Orchestrator decided nothing by that id")
     if question.seen_at is not None:
         raise HTTPException(409, "you looked at this decision already")
     return question

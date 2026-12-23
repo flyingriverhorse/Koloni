@@ -17,24 +17,25 @@ async function removeAgy(request: APIRequestContext) {
 test.describe('with the agy CLI as a provider that only reads', () => {
   test.beforeEach(async ({ page, request }) => {
     await removeAgy(request)
-    // agy is offered only with experimental features shown (0.1.8): on for this spec, off after it.
-    await request.put('/api/experimental-clis', { data: { show: true }, headers: OWN })
     await openFreshConversation(page)
+    // (Reading only is not offered to a new one: one saved so before 0.2.1.)
+    const made = await request.post('/api/providers', {
+      headers: OWN,
+      data: { name: 'agy', kind: 'agy_cli', executable: FAKE_AGY, mode: 'reads' },
+    })
+    expect(made.ok()).toBe(true)
+    await page.reload()
     await page.getByRole('button', { name: 'Models', exact: true }).click()
-    await page.getByRole('button', { name: /Add a provider/ }).click()
-    await page.getByLabel('Name').fill('agy')
-    await page.getByLabel('Kind').selectOption({ label: 'agy (CLI)' })
-    await page.getByLabel('Path to the command').fill(FAKE_AGY)
-    // Reading is how it runs unless native is chosen, and the page says what that means.
+    await page.getByRole('button', { name: /^agy/ }).click()
+    await page.getByRole('tab', { name: 'Connection' }).click()
+    // It keeps the way it was saved with, and the page says what that means.
     await expect(page.getByLabel('How it runs')).toHaveValue('reads')
     await expect(page.getByRole('note')).toContainText('agy itself refuses to write a file or run a command')
-    await page.getByRole('button', { name: 'Add provider' }).click()
-    await expect(page.getByRole('button', { name: /^agy/ })).toBeVisible()
+    await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
   })
 
   test.afterEach(async ({ request }) => {
     await removeAgy(request)
-    await request.put('/api/experimental-clis', { data: { show: false }, headers: OWN })
   })
 
   test('a turn at the ask level: what it read is its own tool, and what it was refused is not done', async ({

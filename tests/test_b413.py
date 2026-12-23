@@ -9,6 +9,7 @@ the user set, and Stop, hold it."""
 
 import asyncio
 import json
+import re
 import sys
 import threading
 import time
@@ -466,6 +467,8 @@ def test_a_sub_agent_that_writes_the_same_message_with_the_same_call_is_told(
     said = "it wrote the same message 5 times with nothing new between."
     assert AGENT_NUDGE.format(why=said) in cli.coder[5], cli.coder
     assert sum(AGENT_NUDGE.format(why=said) in one for one in cli.coder) == 1, cli.coder
+    # (KOLONİ's own word: never under the mark that says the user's)
+    assert not any(re.search(r"\[KOLONİ [0-9a-f]{8}\]", one) for one in cli.coder), cli.coder
     assert len(cli.coder) == 20, cli.coder
     assert agent(snap, "Coder")["status"] == "completed", agent(snap, "Coder")["error"]
     assert snap["runs"][0]["status"] == "completed" and snap["questions"] == []

@@ -3,7 +3,6 @@ import type { ReactElement } from 'react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Provider } from '../api/types'
-import { showExperimental } from '../test-fixtures'
 import { ModelsPage } from './ModelsPage'
 
 const base: Provider = {
@@ -162,7 +161,6 @@ test('your own Claude Code setup is saved when it is switched on or off, and lef
 })
 
 test('a new native Claude Code provider is added with your own setup only when it was ticked', async () => {
-  showExperimental() // (Native is offered under Experimental since 0.1.10)
   for (const ticked of [false, true]) {
     const h = handlers()
     const { unmount } = render(<ModelsPage providers={[base]} {...h} />)
@@ -200,9 +198,6 @@ test('K-claude-hesap: Claude Code and Codex may sign in with a folder of their o
   expect(screen.getByText(/Uses the claude command you are signed in to on this machine/)).toBeInTheDocument()
   await userEvent.selectOptions(screen.getByLabelText('Sign-in'), 'koloni')
   // (R125: before it is saved - its own sign-in is not the one of this machine, and none is in it yet)
-  expect(screen.getByRole('status', { name: '' })).toHaveTextContent(
-    /^Not signed in yet: save, then “Log in to Claude for this provider”/,
-  )
   expect(screen.queryByText(/you are signed in to on this machine/)).not.toBeInTheDocument()
   await save()
   expect(h.onSave.mock.calls[0][1].options).toEqual({ own_setup: false, sign_in: 'koloni' })

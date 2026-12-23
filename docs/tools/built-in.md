@@ -39,12 +39,20 @@ go to Full auto's judge where they leave the ordinary ([file steps](../use/permi
 | **Read earlier output again** | "Reads the whole output of an earlier command or tool in this chat that was cut short" |
 | **Diagram pictures** | "Draws a draw.io diagram of the project as a PNG or SVG picture beside it" |
 
-A tool switched off here is given to no agent, whatever its role says. Claude Code's and Codex's own
+A tool switched off here is given to no agent, whatever its role says. Claude Code's, Codex's and agy's own
 web tools switch off with **Search the web** and **Web requests**. GitHub Copilot CLI run **Native** has
 no web tool of its own here: it is given KOLONİ's **Search the web**, **Web requests** and **Read pages**
 where its role has them and they are on, and each is judged as for any agent ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). While either is off, a command that
 reaches the internet (`curl`, `git clone`, an `https` address, bash's `/dev/tcp/`) is not run - its row says "Not
-run: web access is off on the Tools page …" ([What never runs](../use/permissions.md#what-never-runs)).
+run: web access is off on the Tools page …" ([What never runs](../use/permissions.md#what-never-runs)). Not so for
+Codex run **Native** at Full auto: it is only told, and on Windows its commands reach the internet with
+its older sandbox, not in Windows' own ([its own check](../use/permissions.md#codexs-own-check)).
+
+Every CLI run **Native** (Claude Code, Codex, Copilot, agy) is given KOLONİ's browser, **Diagram pictures** and `show`
+beside its own tools, by the same rules as any agent: only where its role has them and they are on (`show`: every agent
+of a chat with a folder). A screenshot comes back to it as a picture in the tool's answer. At Full auto a browser step
+KOLONİ asks about (a site marked **Ask first**, a form, a sign-in) goes to KOLONİ's judge, not to the CLI's own check. A
+site not marked **Ask first** opens with nobody looking, beside Codex's sandbox too, on every system.
 
 ## Every tool, by group
 
@@ -237,8 +245,8 @@ quote the words of yours it relies on (`said`). The first line of its answer say
 | `PULL REQUEST https://github.com/…/pull/7: koloni/coder-3f2a91 was pushed to origin as one commit and a pull request opened into main; nothing was merged here. The branch stays here, with all its commits.` | sent as a pull request |
 | `PUSHED 3f2a91c…: koloni/coder-3f2a91 was pushed to origin as one commit, but no pull request was opened (…).` | the push went, the pull request did not: the next call opens it, with no second push |
 | `DISCARDED: Coder's work is not in the project. It is left on branch koloni/coder-3f2a91 at commit 3f2a91c…: git keeps it; only its worktree folder was removed, with what git ignores there. …` | left out of the project, kept on its branch (or in its folder, which the answer names) |
-| `ALREADY IN: …` / `ALREADY DONE: …` / `DECIDED: …` | it went in already, or was sent or discarded, earlier in this work - or you decided it on its card meanwhile |
-| `WAITS: …` | nothing was done with it, and why: it waits on its card - the Orchestrator says so in its answer. Where the name it gave matches no work that waits, it says why - an agent of that name is still at work, or its card was withdrawn when the agent went on with new work - and what does wait: "What waits now, each by the name take_in wants: Coder #3f2a91." |
+| `ALREADY IN: …` / `ALREADY DONE: …` / `DECIDED: …` | it went in already, or was sent or discarded, earlier in this work, and its agent did nothing since - or you decided it on its card meanwhile |
+| `WAITS: …` | nothing was done with it, and why: it waits on its card - the Orchestrator says so in its answer. Where the name it gave matches no work that waits, it says why - an agent of that name is still at work, its card was withdrawn when the agent went on with new work, or its newer work is on a card of yours because its worktree could not be read - and what does wait: "What waits now, each by the name take_in wants: Coder #3f2a91." |
 
 A take-in shows on the card: **Taken in by the Orchestrator** (or **Sent as a pull request by the Orchestrator**, or
 **Discarded by the Orchestrator · its work was left on branch koloni/…**) and either "on its own judgement" or "it quoted:" and
@@ -261,8 +269,10 @@ uncommitted changes are in the way, or where the branch does not merge cleanly. 
 they are: a file whose every uncommitted change is the Orchestrator's own writes of this chat is its own to commit (the
 git tool) before it calls `take_in` again; a file holding both its own changes and others' is said so, with how to
 commit only its own changes - the git tool's `stage` with `own`, which stages only what it wrote in this chat and
-leaves yours uncommitted in the file (a patch by a command where that tool says it cannot) - or to ask you; any
-other is yours to commit first. The last commit counts as git checks it
+leaves yours uncommitted in the file (a patch by a command where that tool says it cannot) - or to ask you; one
+where KOLONİ cannot tell whether any of what is uncommitted is still its own is said
+to be so, with the diff to look at; any other - your own lines left once its changes there are committed, too - is
+yours to commit first. The last commit counts as git checks it
 out or as stored, so line ends alone (`core.autocrlf` on Windows) never make the Orchestrator's own file yours. Where the branch does not merge
 cleanly, the answer says to tell the agent to bring its branch up to date first
 ([A finished branch waits on its card](../use/workspace.md#a-finished-branch-waits-on-its-card)).

@@ -34,7 +34,7 @@ from sqlalchemy import func, select
 
 from app.db.models import BacklogTask, Compare, Memory, Merge
 from tests.fakes import Script, ScriptedExecutor
-from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
+from tests.test_agy_agent import agy_app, read_record  # noqa: F401  (a fixture)
 from tests.test_budget_scenarios import PRICE
 from tests.test_chat_flow import text
 from tests.test_context_scenarios import windowed  # noqa: F401  (a fixture)
@@ -297,7 +297,7 @@ def test_claude_code_in_a_plain_chat_runs_with_its_own_tools_off_in_a_folder_of_
         cid = plain(client, provider_id=provider["id"])
         snap = done(wait_run(client, cid, say(client, cid)))
     assert [m["content"] for m in snap["messages"] if m["role"] == "assistant"] == ["Hello there."]
-    seen = json.loads(record.read_text(encoding="utf-8"))
+    seen = read_record(record)
     argv = seen["argv"]
     assert argv[argv.index("--tools") + 1] == ""  # none of its own
     assert "--add-dir" not in argv and "--permission-prompt-tool" not in argv

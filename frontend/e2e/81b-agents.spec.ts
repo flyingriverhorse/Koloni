@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext, type Page, test } from './fixtures'
 import { OWN, contrasts, openFreshConversation, say, settled, shot } from './helpers'
 
-// Slice 81b, 63b: the Agents page - the Orchestrator's strip, every role once in the library by category; off roles stay
+// Slice 81b, 63b: the Agents page - the Orchestrator's strip, every role once, a card in its category; off roles stay
 // in their group, muted; a role opens beside, read first. (Teams and recipes are gone: 0.2.1.) And the canvas node says the
 // tier an agent ran at. Nothing leaves the machine: the fake model answers, and a Reviewer is opened on its balanced tier.
 type Named = { id: string; name: string }
@@ -38,10 +38,10 @@ test.afterEach(async ({ request }) => {
   }
 })
 
-/** Every line of every library row is whole: none wider or taller than its box (a row widens, never cuts). */
+/** Every line of every role's card is whole: none wider or taller than its box (a card grows, never cuts). */
 const cutLines = (page: Page) =>
   page
-    .locator('.lib-row-open')
+    .locator('.lib-card')
     .evaluateAll(rows =>
       rows.flatMap(row =>
         [...row.children]
@@ -72,11 +72,11 @@ for (const theme of ['light', 'dark'] as const) {
     await settled(page)
     await shot(page, `81b-node-${theme}`)
 
-    // Roles (slice 63b): the Orchestrator's strip, every role once in the library by category - and no team anywhere.
+    // Roles (slice 63b): the Orchestrator's strip, every role once, a card in its category - and no team anywhere.
     await page.getByRole('button', { name: 'Agents', exact: true }).click()
     await expect(page.locator('.lead-strip')).toContainText('Orchestrator · Talks with the user')
     await expect(page.locator('.lead-strip')).toContainText('Last: fake-qwen')
-    const library = page.getByRole('complementary', { name: 'Roles' })
+    const library = page.getByRole('region', { name: 'Roles', exact: true })
     for (const kind of ['Plan', 'Build', 'Data', 'ML', 'Ops', 'Check', 'Write & keep up'])
       await expect(library.getByRole('region', { name: kind, exact: true })).toBeVisible()
     const check = library.getByRole('region', { name: 'Check' })
@@ -85,8 +85,8 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('tab')).toHaveText(['Roles', 'History'])
     // off: muted in its own group, and counted
     const write = library.getByRole('region', { name: 'Write & keep up' })
-    await expect(write.locator('.lib-row-off')).toHaveCount(1)
-    await expect(write.locator('.lib-row-off')).toContainText('Translator')
+    await expect(write.locator('.lib-card-off')).toHaveCount(1)
+    await expect(write.locator('.lib-card-off')).toContainText('Translator')
     await expect(library.getByRole('button', { name: 'Off · 1' })).toBeVisible()
     // its switch turns a role off and on, at once (DevOps: in Ops since K-takim-duzen)
     const ops = library.getByRole('region', { name: 'Ops', exact: true })
@@ -137,7 +137,7 @@ for (const theme of ['light', 'dark'] as const) {
     await panel.getByRole('button', { name: 'Cancel' }).click()
     await panel.getByRole('button', { name: 'Close the role' }).click()
 
-    // 1280 px: the library, the Orchestrator and the role beside; no line is cut and the page never scrolls sideways.
+    // 1280 px: the cards and the role beside; no line is cut and the page never scrolls sideways.
     await page.setViewportSize({ width: 1280, height: 800 })
     expect(await cutLines(page)).toEqual([])
     expect(await pageScrollsSideways(page)).toBe(false)
@@ -145,15 +145,24 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await cutLines(page)).toEqual([])
     expect(await pageScrollsSideways(page)).toBe(false)
     await shot(page, `81b-kind-1280-${theme}`)
-    // Narrower: the library folds to "Roles ▸ N", a drawer over the page.
-    await page.setViewportSize({ width: 1100, height: 800 })
-    await expect(library).toBeHidden()
-    await page.getByRole('button', { name: /^Roles ▸ \d+$/ }).click()
-    await expect(check.getByRole('button', { name: /^Reviewer/ })).toBeVisible()
-    await shot(page, `81b-drawer-1100-${theme}`)
+    // Narrower: still beside the cards, then in their place; whole in the window. Closed, the focus is on its card again.
+    for (const width of [1100, 700, 420]) {
+      await page.setViewportSize({ width, height: 800 })
+      await expect(panel).toBeInViewport({ ratio: 1 })
+      expect(await cutLines(page)).toEqual([])
+      expect(await pageScrollsSideways(page)).toBe(false)
+      expect(await page.locator('.agents-page').evaluate(p => p.scrollWidth <= p.clientWidth)).toBe(true)
+      await expect(library).toBeVisible({ visible: width > 860 })
+      for (const tab of ['Knowledge', 'Tools', 'Overview']) {
+        await panel.getByRole('tab', { name: tab }).click()
+        expect(await panel.evaluate(p => p.scrollWidth <= p.clientWidth), `${tab}, ${width}px`).toBe(true)
+        await shot(page, `81b-narrow-${width}-${tab}-${theme}`)
+      }
+    }
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+    await expect(check.getByRole('button', { name: /^Reviewer/ })).toBeFocused()
     expect(await lowContrast(page)).toEqual([])
-    await page.getByRole('button', { name: 'Close the roles' }).click()
-    await expect(library).toBeHidden()
     expect(await pageScrollsSideways(page)).toBe(false)
   })
 }

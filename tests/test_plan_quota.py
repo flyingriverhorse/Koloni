@@ -9,14 +9,16 @@ import sys
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 import app.llm.limits
 import app.llm.model_native
-from app.db.models import Provider
+from app.db.models import LimitReading, Provider
 from app.llm.limits import Limits, account, agy_quota, copilot_quota  # (the readers themselves:
 from app.llm.model_client import ModelUnavailable  # conftest stands both in once a test starts)
+from tests.test_agy_agent import read_record
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
 
 pytestmark = pytest.mark.anyio
@@ -147,6 +149,44 @@ def test_copilots_premium_requests_are_a_window_and_the_unlimited_are_passed_ove
     assert "unknown" in app.llm.limits.of_copilot(unlimited, NOW)
 
 
+def test_copilots_premium_counter_is_ai_credits_where_it_is_billed_by_tokens():
+    # As `account.getQuota` answered on 22 Dec 2026.
+    counter = {
+        "entitlementRequests": 1500,
+        "usedRequests": 102,
+        "remainingPercentage": 93.2,
+        "resetDate": "2027-01-01T00:00:00.000Z",
+        "overage": 0,
+        "tokenBasedBilling": True,
+    }
+    shown = lambda **more: app.llm.limits.of_copilot(  # noqa: E731
+        {"quotaSnapshots": {"premium_interactions": {**counter, **more}}}, NOW
+    )
+    assert shown()["windows"] == [
+        {
+            "name": "AI credits",
+            "minutes": None,
+            "used_percent": 6.8,
+            "resets_at": datetime(2027, 1, 1, tzinfo=UTC),
+            "stale": False,
+            "limit": 1500,
+            "remaining": 1398,
+        }
+    ]
+    for other in (False, None, "true"):  # (or not said: `COPILOT_QUOTA`)
+        assert shown(tokenBasedBilling=other)["windows"][0]["name"] == "premium requests"
+    # What goes by the counter goes by either name: a step down, and room for auto while it lasts.
+    copilot = Provider(id="g", name="Copilot", kind="copilot_cli", step_down_at=80)
+    for billed in (True, False):
+        told = shown(remainingPercentage=10, tokenBasedBilling=billed)
+        written = json.loads(json.dumps(told, default=datetime.isoformat))  # (as it is kept)
+        kept = LimitReading(account="", read_at=datetime.now(UTC), reading=written)
+        session = SimpleNamespace(get=lambda _of, _key, kept=kept: kept)
+        assert app.llm.limits.plan_used(session, copilot) == "Copilot's plan 90% used"  # ty: ignore[invalid-argument-type]
+        spent = {"name": "chat requests", "used_percent": 100}
+        assert not app.llm.limits.at_limit({"windows": [spent, *told["windows"]]}, "auto")
+
+
 @pytest.mark.parametrize("given", [NOW, NOW + timedelta(minutes=2), NOW - timedelta(days=1)])
 def test_a_copilot_reset_at_the_time_of_reading_or_before_is_not_known(given):
     # As 1.0.103 answered (24 Oct 2026): its resetDate was the moment of the call itself.
@@ -171,7 +211,7 @@ async def test_agy_is_asked_its_quota_in_a_home_of_koloni_s_without_the_users_se
     homes = tmp_path / "agy-home"
     told = await agy_quota(None, homes, 20, launcher=FAKE_AGY)
     assert app.llm.limits.of_agy(told, NOW)["windows"][0]["used_percent"] == 7.84
-    seen = json.loads(record.read_text("utf-8"))
+    seen = read_record(record)
     # A list argv: "/quota" as it was written, never a path a shell made of it.
     assert seen["argv"] == ["-p", "/quota", "--output-format", "json"]
     home = Path(seen["env"]["USERPROFILE"])
@@ -199,7 +239,7 @@ async def test_copilot_is_asked_its_quota_after_a_ping_and_no_session_is_made(
     assert app.llm.limits.of_copilot(told, NOW)["windows"][0]["used_percent"] == 90.2
     # Whose account it is never leaves the reader.
     assert "someone" not in json.dumps(told)
-    seen = json.loads(record.read_text("utf-8"))
+    seen = read_record(record)
     assert seen["quota_asked"] == {} and "create" not in seen and "prompt" not in seen
     assert "--headless" in seen["argv"] and "--stdio" in seen["argv"]
     assert seen["env"]["COPILOT_GITHUB_TOKEN"] == "gho_provider"
@@ -224,7 +264,7 @@ async def test_a_copilot_without_a_token_reads_its_quota_by_the_users_own_sign_i
     monkeypatch.setenv("GH_TOKEN", "ghp_the_users_own")
     told = await copilot_quota(None, None, 20, launcher=FAKE_COPILOT)
     assert app.llm.limits.of_copilot(told, NOW)["windows"][0]["used_percent"] == 90.2
-    seen = json.loads(record.read_text("utf-8"))
+    seen = read_record(record)
     # KOLONİ's empty home and no token: Copilot signs in by gh's login itself.
     assert sorted(seen["env"]) == ["COPILOT_HOME"] and seen["github_tokens"] == []
     assert seen["home_was_empty"]
@@ -340,7 +380,13 @@ def test_the_plan_meters_look_starts_a_read_and_answers_at_once(make_client, mon
     client.headers["Origin"] = ORIGIN
     agy = client.post("/api/providers", json={"name": "agy", "kind": "agy_cli"}).json()["id"]
     copilot = client.post(
-        "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", "api_key": "gho_provider"}
+        "/api/providers",
+        json={
+            "name": "Copilot",
+            "kind": "copilot_cli",
+            "mode": "session",
+            "api_key": "gho_provider",
+        },
     ).json()["id"]
     first = client.get(f"/api/providers/{agy}/limits").json()
     assert first["unknown"] == app.llm.limits.NOT_READ

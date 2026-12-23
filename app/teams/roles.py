@@ -83,9 +83,9 @@ EXPERT_TILES = ("ask_user", LEARN, LOOKUP)
 # A CLI working natively loses its own of the same kind (`withheld` "search" / "fetch"): Claude
 # Code's WebSearch / WebFetch, Codex's search. Copilot is given neither of its own: it has KOLONİ's
 # over its bridge (`native_mixin`), and one switched off is not offered there.
-# shortcut: agy's own web tools are not known by name - they are asked about as any tool of its
-# KOLONİ does not know; and a CLI session is offered KOLONİ's once as it starts (one switched
-# off later is refused when called). Name agy's when measured.
+# agy's own web tools are refused by KOLONİ's hook, by their names (`agy_tools.AGY_WITHHELD`).
+# shortcut: a CLI session is offered KOLONİ's once as it starts (one switched off later is refused
+# when called).
 SWITCHABLE = ("web_search", "http_request", "read_attachment", "recall_output", *DIAGRAM)
 # A Flag's name, before the tool's: there while the tool is off, so a missing row is on.
 OFF = "tool_off:"
@@ -577,10 +577,10 @@ ORCHESTRATOR = "Orchestrator"
 
 def title_of(role_name: str) -> str:
     """A role's name in sentences and on screen.
-    The Lead role is the Orchestrator, any other its name as `shown_name` gives it. Its name, in
-    the API and in `spawn_agent`, stays "Lead".
-    shortcut: a role of the user's own named "Orchestrator" clashes with the Lead's title in
-    text only; refuse that name in `check_name` if a user is seen to make one."""
+    The Lead role is the Orchestrator, any other its name as `shown_name` gives it. Its name on
+    record and in the API stays "Lead"; an agent may name it by either (`named_role`).
+    shortcut: a role of the user's own named "Orchestrator" reads as the Lead does, and is the
+    one meant by it; refuse that name in `check_name` if a user is seen to make one."""
     return ORCHESTRATOR if role_name == LEAD else shown_name(role_name)
 
 
@@ -666,6 +666,12 @@ def find_role(session: Session, name: str) -> Role | None:
     # Two old names that read alike: there is no telling which is meant, and neither
     # is opened in the other's place.
     return shown[0] if len(shown) == 1 else None
+
+
+def named_role(session: Session, name: str) -> Role | None:
+    """`find_role` for a name an agent wrote: the Lead by its title too (`title_of`)."""
+    title = " ".join(name.split()).casefold() == ORCHESTRATOR.casefold()
+    return find_role(session, name) or (find_role(session, LEAD) if title else None)
 
 
 def list_roles(session: Session) -> list[Role]:

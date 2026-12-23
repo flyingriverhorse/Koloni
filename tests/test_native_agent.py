@@ -12,15 +12,19 @@ import pytest
 from alembic import command
 
 from app.config import load_settings
+from app.llm import codex_own
 from app.llm.model_client import ToolCallRequest
 from app.llm.model_native import CodexNativeClient
 from app.main import create_app
 from app.teams.board import PUSHED
+from app.teams.roles import BROWSER, DIAGRAM
 from app.workspace import copies
+from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_talk import in_project
 from tests.test_agent_writes import wait_status
+from tests.test_agy_agent import read_record
 from tests.test_board import written
 from tests.test_chat_flow import text
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
@@ -66,7 +70,7 @@ def native_app(settings_env, tmp_path):
         return client, provider.json(), default
 
     make.rescript = write_plan
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    make.record = lambda: read_record(record)
     yield make
     for client in opened:
         client.__exit__(None, None, None)
@@ -95,29 +99,29 @@ def start(client, project_dir, provider, mode="full_auto", content="fix the gree
 
 
 def test_what_codex_does_with_its_own_tools_is_recorded_as_its_own(
-    native_app, wait_run, project_dir
+    native_app, wait_run, project_dir, tmp_path
 ):
     client, provider, default = native_app(
         [
             {"say": "I will fix it."},
             {"write": "hello.py", "content": "print('hello')\n"},
-            {"pause": 0.3},
             {"run": "python hello.py", "output": "hello\n", "exit": 0},
-            {"pause": 0.3},
+            {"say": "It runs."},
+            {"wait_for": str(tmp_path / "go")},
             {"write": "notes/new.txt", "content": "done\n"},
-            {"pause": 0.3},
             {"say": "Fixed and checked."},
         ]
     )
     cid, run_id = start(client, project_dir, provider)
+    # (Written before KOLONİ's look at the first, the second file is that look's, its step a row more.)
+    until(client, cid, lambda s: any(m["content"] == "It runs." for m in s["messages"]), 30)
+    (tmp_path / "go").touch()
     snap = wait_run(client, cid, run_id)
 
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # (Not an old chat's Checked row, in the turn's foot: none is written since 0.2.1.)
-    assert [
-        m["content"] for m in snap["messages"][1:] if m["content"] and m["role"] != "checked"
-    ] == [
+    assert [m["content"] for m in snap["messages"][1:] if m["content"]] == [
         "I will fix it.",
+        "It runs.",
         "Fixed and checked.",
         "In the project: hello.py and notes/new.txt: +2 −1 in all.",
     ]  # (B-205: KOLONİ's line)
@@ -156,31 +160,25 @@ def test_what_codex_does_with_its_own_tools_is_recorded_as_its_own(
         "cli",
     )
     assert ran["started_at"] and ran["ended_at"]
-    # where its shell stood is on record only as the CLI said it: Codex's approval request
-    # names its cwd (the root here, "."); one that says none (Claude Code) stays None
-    assert ran["cwd"] == "."
+    # where its shell stood is on record only from what it asks KOLONİ, which is nothing here
+    assert ran["cwd"] is None and ran["judged"]["why"] == codex_own.NO_REVIEW
     assert (project_dir / "hello.py").read_bytes() == b"print('hello')\n"
     assert len(default.calls) == 0
 
     seen = native_app.record()
     argv = seen["argv"]
     assert argv[-1] == "app-server" and "exec" not in argv
-    # it asks before every command and patch, in a thread nothing is kept of
+    # its own sandbox and review decide, in a thread kept for the topic's next answer
     thread = seen["thread"]
     assert (thread["approvalPolicy"], thread["sandbox"], thread["ephemeral"]) == (
-        "untrusted",
+        "on-request",
         "workspace-write",
-        True,
+        False,
     )
     assert Path(thread["cwd"]) == project_dir  # it works in the project
     assert Path(seen["cwd"]) == project_dir
     assert "--disable" not in argv  # its own tools are what it works with here
-    # each was asked about, and allowed at Full auto
-    assert [(a["method"], a["answer"]) for a in seen["answers"]] == [
-        ("item/fileChange/requestApproval", {"decision": "accept"}),
-        ("item/commandExecution/requestApproval", {"decision": "accept"}),
-        ("item/fileChange/requestApproval", {"decision": "accept"}),
-    ]
+    assert seen["answers"] == []  # KOLONİ was asked about none
     document = json.loads(seen["stdin"][seen["stdin"].index("\n\n{") + 2 :])
     assert document["conversation"] == [{"role": "user", "content": "fix the greeting"}]
     # it is told where the project is: its sandbox may start its shell somewhere else
@@ -239,16 +237,15 @@ def test_codex_reaches_other_agents_and_the_user_through_koloni(native_app, wait
     assert [m["kind"] for m in snap["channel_messages"]] == ["task", "report"]
     seen = native_app.record()
     # nothing else is offered
-    assert seen["tools"] == [
+    given = {*BROWSER, *DIAGRAM, "show"}  # (0.2.1: its page looked at, a file shown)
+    assert given <= set(seen["tools"])
+    assert [tool for tool in seen["tools"] if tool not in given] == [
         "spawn_agent",
         "create_role",
         "ask_user",
         "message_agent",
         "discuss",
-        "read_backlog",
-        "add_task",
-        "change_task",
-        "assess_task",
+        *("read_backlog", "add_task", "change_task", "assess_task"),
         "read_status",  # (0.1.9; notify only where the project notifies, 0.1.8)
         "post_note",
         "read_notes",
@@ -277,7 +274,6 @@ def test_other_tools_of_its_own_are_noted(native_app, wait_run, project_dir):
             },
             {"mcp": {"server": "sonarqube", "tool": "scan", "error": "token expired"}},
             {"web": "python print"},
-            # (A write outside the project is asked about now, as Claude Code's is.)
             {"delete": "hello.py"},
         ]
     )
@@ -291,7 +287,7 @@ def test_other_tools_of_its_own_are_noted(native_app, wait_run, project_dir):
         ("delete_file", "succeeded", "cli"),
     ]
     assert "hello.py" in snap["tool_calls"][3]["result"]
-    assert snap["tool_calls"][0]["result"] == "2 issues"
+    assert snap["tool_calls"][0]["result"] == f"{codex_own.NO_REVIEW}\n2 issues"
     assert "token expired" in snap["tool_calls"][1]["result"]
     # what KOLONİ knew the deleted file held is kept, so it can be put back
     (gone,) = snap["file_changes"]
@@ -435,8 +431,8 @@ def test_codex_may_run_natively_and_as_a_session(client):
     assert native.status_code == 201 and native.json()["mode"] == "native"
     assert (
         client.post("/api/providers", json={"name": "Codex", "kind": "codex_cli"}).json()["mode"]
-        == "session"
-    )  # the default
+        == "native"
+    )  # the default (0.2.1)
     # Since 7 Nov 2026 a session too, its patch tool declined (`CodexSessionClient`).
     assert (
         client.post(
@@ -470,11 +466,10 @@ def test_migration_0007_and_back(tmp_path):
 def test_the_diff_is_against_what_the_file_held_when_the_agent_started(
     native_app, wait_run, project_dir
 ):
-    # Codex does not wait to be watched: by the time its change is seen the file is
-    # already new. The old content comes from what KOLONİ read before it started, and
-    # a second change to the same file is diffed against the first.
-    # (Each change must be looked at before the next write to its file: if it is not, the
-    # two are one change. A busy machine took more than 0.4 s, so the pause there is long.)
+    # By the time Codex's change is seen the file is already new: the old content is what
+    # KOLONİ read before it started, and a second change is diffed against the first.
+    # (Each is looked at before the next write to its file, or the two are one change: a long
+    # pause there. One look that finds both files' changes puts them down by name: sorted.)
     client, provider, _ = native_app(
         [
             {"write": "hello.py", "content": "print('hello')\n"},
@@ -487,7 +482,8 @@ def test_the_diff_is_against_what_the_file_held_when_the_agent_started(
         ]
     )
     cid, run_id = start(client, project_dir, provider)
-    first, second, created, edited = wait_run(client, cid, run_id)["file_changes"]
+    changes = wait_run(client, cid, run_id)["file_changes"]
+    created, edited, first, second = sorted(changes, key=lambda c: c["path"])
     assert "-print('hi')" in first["diff"] and "+print('hello')" in first["diff"]
     assert "-print('hello')" in second["diff"] and "+print('hello, world')" in second["diff"]
     assert (created["kind"], edited["kind"]) == ("create", "modify")
@@ -603,7 +599,7 @@ def test_the_first_files_of_an_empty_project_are_recorded(native_app, wait_run, 
     client, provider, _ = native_app(
         [
             {"write": "app.py", "content": "print(1)\n"},
-            {"pause": 0.3},
+            {"pause": scaled(0.3)},
             {"run": "touch", "touches": {"b.py": "x = 1\n"}},
         ]
     )
@@ -624,7 +620,7 @@ def test_what_a_sub_agent_changed_is_not_also_put_down_to_the_native_agent(
     client, provider, default = native_app(
         [
             {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "make a file"}},
-            {"pause": 0.3},
+            {"pause": scaled(0.3)},
             {"run": "pytest", "output": "ok\n"},
             {"say": "Done."},
         ],
@@ -1214,7 +1210,6 @@ def test_a_native_agents_look_never_reads_a_file_take_in_is_half_way_through(tmp
     from app.agent.ctx import _Watch
     from app.agent.observe_mixin import ObserveMixin
     from app.workspace.project_view import ProjectView
-    from tests.conftest import scaled
 
     got = []  # (a look had the folder to itself)
 
@@ -1323,7 +1318,7 @@ def test_native_codex_speaks_in_a_discussion_step_by_step_and_then_works_nativel
         ("I would keep hi.", "said"),
         ("hello.", "said"),
     ]
-    asked = json.loads(step_record.read_text(encoding="utf-8"))
+    asked = read_record(step_record)
     assert "--sandbox" in asked["argv"] and "read-only" in asked["argv"]  # its tools were off
     assert "You are in a discussion with Lead" in asked["stdin"]
     sent = next(t for t in snap["tool_calls"] if t["name"] == "message_agent")
@@ -1410,12 +1405,11 @@ def test_native_codex_opens_a_discussion_and_speaks_in_it(
         (lead["id"], "Then hello it is.", "said"),
     ]
     # its turn to speak was not the native CLI: one step, its own tools off
-    spoke = json.loads(step_record.read_text(encoding="utf-8"))
+    spoke = read_record(step_record)
     assert "--sandbox" in spoke["argv"] and "read-only" in spoke["argv"]
     assert "You are in a discussion with Reviewer" in spoke["stdin"]
     # the native CLI was started once, got back what was said, and worked on
-    seen = json.loads(record.read_text(encoding="utf-8"))
-    finished, said = [r["content"][0]["text"] for r in seen["results"]]
+    finished, said = [r["content"][0]["text"] for r in read_record(record)["results"]]
     assert reported(finished) == "Reviewer finished.\n\nLooks fine."
     assert "I would say hello." in said and "Then hello it is." in said
     assert (project_dir / "hello.py").read_text() == "print('hello')\n"

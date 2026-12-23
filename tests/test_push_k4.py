@@ -96,6 +96,7 @@ def test_an_upstream_is_set_only_on_origin_and_is_no_part_of_gits_settings_looke
     other = push_judge.set_upstream({**seen, "to": "main"})
     assert other == "No upstream was set for the branch: it sent no branch under its own name."
     assert push_judge.asks_upstream(f"git push --set-upstream origin {BRANCH}")
+    assert push_judge.asks_upstream(f"git push '-u' origin '{BRANCH}'")  # (as `read` reads it)
     assert not push_judge.asks_upstream(f"git push origin {BRANCH}")
     assert not push_judge.asks_upstream("git push -u origin HEAD")  # (a line KOLONİ does not read)
 
@@ -232,13 +233,13 @@ def test_a_finished_agent_told_to_go_on_pushes_from_its_branchs_worktree(
     ctx = Ctx(
         run_id="r", cid=cid, root=str(project_dir), agent_id=owner, role="Coder", tools=(), depth=1
     )
-    assert runner._push_held(ctx, False) == ""
+    assert runner._push_held(ctx) == ""
     # (and a push from it is read there, as any worktree's: never "a copy of the files")
     from functools import partial
 
     from app.agent.risk_judge_mixin import COPY_NO_GIT
 
     # (0.2.1: the gate takes the line and where it runs, and gives back the record it goes by)
-    judged = partial(runner._risk_judged, exempt=False, cli=False)
+    judged = partial(runner._risk_judged, exempt=False)
     record = client.portal.call(judged, ctx, "git push", ".", copy.root)
     assert record is not None and record.get("why") != COPY_NO_GIT, record

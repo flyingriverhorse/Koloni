@@ -1,8 +1,8 @@
 import { TIERS, type Availability, type Limits, type Provider, type Usage } from '../api/types'
 import { dayAndTime } from '../agents/failure'
 import { Hint } from '../shell/Hint'
-import { totalCost } from '../usage/cost'
-import { balance, NONE_ON_PLAN, onCredits, readAgo, windowWords } from '../usage/limitsText'
+import { day, totalCost } from '../usage/cost'
+import { amount, balance, NONE_ON_PLAN, onCredits, readAgo, windowName, windowWords } from '../usage/limitsText'
 import { isExperimental } from './experimental'
 import { isCli, stateOf } from './ModelsPage'
 
@@ -156,12 +156,21 @@ function planReading(limits: Limits | null): Reading {
   const read = limits?.read_at ? `${readAgo(limits.read_at)}${from ? `, ${from}` : ''}` : null
   return {
     share: left(narrowest) / 100,
-    value: `${left(narrowest)}%`,
-    label: `left ${windowWords(narrowest)[0]}${on ? ` · ${on}` : ''}`,
+    ...leftOf(narrowest, `${left(narrowest)}%`, on),
     more: [...others, credits, read].filter(Boolean).join(' · ') || undefined,
     // A reading that failed just now leaves the last one, and says why under it.
     ...(limits?.failed && { failed: `not read now: ${limits.failed}` }),
   }
+}
+
+/** What is left of a window, on the card's face: how many of how many and when they reset, where its CLI says that
+ *  (Copilot: "1,398 of 1,500 AI credits left · resets 1 Jan"); else its share. */
+function leftOf(w: Limits['windows'][number], share: string, on: string | null): Pick<Reading, 'value' | 'label'> {
+  const more = on ? ` · ${on}` : ''
+  if (typeof w.remaining !== 'number' || typeof w.limit !== 'number')
+    return { value: share, label: `left ${windowWords(w)[0]}${more}` }
+  const resets = w.resets_at ? ` · resets ${day(w.resets_at)}` : ''
+  return { value: amount(w.remaining), label: `of ${amount(w.limit)} ${windowName(w)} left${resets}${more}` }
 }
 
 /** A plan's credits, behind ⓘ - where they carry a window used up, on its face instead (`onCredits`). */
@@ -270,8 +279,8 @@ export function ProviderCard({
         <span className="provider-card-kind">
           {paid}
           {isDefault && ' · default'}
-          {/* Offered only with experimental features shown; one in use runs as before, tagged. */}
-          {isExperimental(provider.kind, provider.mode) && <span className="tag">Experimental</span>}
+          {/* agy, and Copilot run Native. */}
+          {isExperimental(provider.kind) && <span className="tag">Experimental</span>}
         </span>
         <span className={look === 'bad' && !off ? 'provider-card-state' : 'provider-card-status'}>
           {statusOf(provider, said)}

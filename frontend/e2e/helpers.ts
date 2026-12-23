@@ -89,7 +89,6 @@ const APP = new Set([
   'when_away',
   'away_minutes',
   'longest_command',
-  'hide_secrets',
   'canary',
   'monthly_budget',
   'turn_token_limit',
@@ -159,7 +158,6 @@ const APP_DEFAULTS = {
   // (Full auto's judge, 0.1.9: off - a command then runs with no look and no record (0.2.1: never a card); the specs
   // written before it read those chats; the judge's own, 109 and 02, turn it on with a Judge model - `judgeOn`.)
   full_auto_judge: false,
-  hide_secrets: true,
   // (slice 4: what a new chat starts with - as a new KOLONİ has it; `openFreshConversation` makes its chat after putting
   // them back)
   new_chat_mode: 'full_auto',
@@ -441,12 +439,12 @@ export async function story(page: Page, name: string) {
   return panel
 }
 
-/** On the Agents page (slice 63b): a role's row in the library, or the Lead's strip. */
+/** On the Agents page (slice 63b): a role's card, or the Lead's strip. */
 export const roleRow = (page: Page, name: string) =>
   name === 'Lead'
-    ? page.getByRole('button', { name: 'Open the Lead' })
+    ? page.getByRole('button', { name: 'Open the Orchestrator' })
     : page
-        .getByRole('complementary', { name: 'Roles' })
+        .getByRole('region', { name: 'Roles', exact: true })
         .getByRole('button', { name: new RegExp(`^${name}`) })
         .first()
 
@@ -456,7 +454,7 @@ export const roleRow = (page: Page, name: string) =>
  */
 export async function editRole(page: Page, name: string, part: 'tiers' | 'Instructions' | 'Tools') {
   await roleRow(page, name).click()
-  const panel = page.getByRole('complementary', { name: `Role ${name}` })
+  const panel = page.getByRole('complementary', { name: `Role ${name === 'Lead' ? 'Orchestrator' : name}` })
   if (part === 'tiers') return panel.getByRole('button', { name: 'Edit model' }).click()
   await panel.getByRole('tab', { name: part }).click()
   // (Slice 81d: its tools are the tab's own tiles; K-skill-uyum: its skills too.)

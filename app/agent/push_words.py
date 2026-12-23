@@ -13,12 +13,13 @@ that question (k-push-2 G103: `_others`)."""
 
 import hashlib
 import json
+import re
 from collections.abc import Sequence
 
 from sqlalchemy import and_, literal_column, or_, select
 
 from app import judge
-from app.db.models import Agent, Message, Question, Run
+from app.db.models import Agent, Command, Message, Question, Run
 from app.judge import push_ask
 from app.llm import raw
 
@@ -39,8 +40,8 @@ TOLD = (
 )
 
 
-def _rows(session, cid: str) -> list:
-    """The user's own messages in chat `cid`, newest first, at most `judge.MOST_MESSAGES`: those
+def _rows(session, cid: str, most: int | None = judge.MOST_MESSAGES) -> list:
+    """The user's own messages in chat `cid`, newest first, at most `most` (None: all): those
     whose turn the app's own page started (`Run.by_user`; queued too), and those KOLONİ started
     with their words in (`Message.typed`: Fix it's reply by its own route, an approved plan's
     work's - the request the plan answers, its turn their click's: `Run.users_click` - which may
@@ -69,7 +70,7 @@ def _rows(session, cid: str) -> list:
             or_(Run.woken.is_(False), Message.typed.is_not(None)),
         )
         .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
-        .limit(judge.MOST_MESSAGES)
+        .limit(most)
     ).all()
 
 
@@ -177,9 +178,15 @@ def timeline(session, cid: str) -> list[push_ask.Said]:
     return read(session, cid, "")[0]
 
 
-def _others(session, cid: str, run_id: str = "", chain: Sequence[str] = ()) -> list:
+def _others(
+    session,
+    cid: str,
+    run_id: str = "",
+    chain: Sequence[str] = (),
+    most: int | None = judge.MOST_MESSAGES,
+) -> list:
     """Their answers to questions in chat `cid` (not the Orchestrator's for them) and their words
-    to an agent at work, newest first, at most `judge.MOST_MESSAGES` of each: (at, id, the parts
+    to an agent at work, newest first, at most `most` (None: all) of each: (at, id, the parts
     the timeline shows). An answer the user gave on the page to a question the Orchestrator itself
     asked on its card (`_users_own`) is shown with that question, as their own word, which may
     ask (`push_ask.answered`, of `run_id`'s message or one answered earlier: `_when`); any other
@@ -202,7 +209,7 @@ def _others(session, cid: str, run_id: str = "", chain: Sequence[str] = ()) -> l
             Question.lead_why.is_(None),
         )
         .order_by(Question.answered_at.desc())
-        .limit(judge.MOST_MESSAGES)
+        .limit(most)
     ).all()
     told = session.execute(
         select(Message.created_at, Message.id, Message.content)
@@ -213,7 +220,7 @@ def _others(session, cid: str, run_id: str = "", chain: Sequence[str] = ()) -> l
             or_(*(Message.content.startswith(one) for one in TOLD)),
         )
         .order_by(Message.created_at.desc())
-        .limit(judge.MOST_MESSAGES)
+        .limit(most)
     ).all()
     return [
         *(
@@ -268,6 +275,23 @@ def heard(session, cid: str) -> list[str]:
     ]
 
 
+def wrote(session, cid: str, quote: str) -> bool:
+    """Whether `quote` stands in what the user ever wrote in chat `cid` - a message of theirs, an
+    answer or a word to an agent at work (`_rows`, `_others`: never a model's) - whole words of it,
+    case, spacing and the marks around it aside (`judge._plain`). As typed or as masked: the model
+    may have been shown either."""
+    wanted = judge._plain(quote.strip().strip("\"'“”‘’«»„")).strip()
+    if not wanted:
+        return False
+    texts = [row[4] if row[2] is None else row[2] for row in _rows(session, cid, None)]
+    for _at, _id, parts in _others(session, cid, most=None):
+        texts.append("\n".join(one.text for one in parts if not one.asked))
+    held = re.compile(rf"(?<!\w){re.escape(wanted)}(?!\w)")
+    return any(
+        held.search(judge._plain(form)) for one in texts if one for form in {one, raw.hidden(one)}
+    )
+
+
 def _users_own():
     """Whether a question's answer is the user's own word to the Orchestrator's own question
     (k-push-2 G103), by what its record can tell: asked by the Orchestrator itself (its agent at
@@ -289,6 +313,37 @@ def digest(said: list[push_ask.Said], also: str) -> str:
     """One digest of what the question was asked on - the timeline it shows, each line with which
     message it is of and whether it may ask - and `also` (`_words_read`'s)."""
     return hashlib.sha256(json.dumps([said, also]).encode()).hexdigest()
+
+
+def _place(push: dict) -> tuple:
+    """Where a push goes and as what: a gate's, or a refused one's (`push_ask.refused_push`)."""
+    tag = push.get("tag")
+    to = tag if isinstance(tag, str) and tag else push.get("to") or push.get("branch")
+    kinds = tuple(bool(push.get(one)) for one in ("tag", "delete", "pr"))
+    return push.get("remote") or "origin", push.get("address"), to, *kinds
+
+
+def refused_before(session, cid: str, push: dict) -> dict:
+    """The newest record in chat `cid` of a refused push to where `push` goes (`_place`) that sent
+    files named like secrets, where none of the same went since; {} for none. By the commands'
+    records alone (`judge_mixin._secrets_of`), never a word of the user's."""
+    last: dict = {}
+    for judged, status, code in session.execute(
+        select(Command.judged, Command.status, Command.exit_code)
+        .join(Run, Run.id == Command.run_id)
+        .where(Run.conversation_id == cid, Command.judged.is_not(None))
+        .order_by(literal_column("commands.rowid"))
+    ):
+        record = judged if isinstance(judged, dict) else {}
+        no, went, pr = (record.get(one) for one in ("refused_push", "push", "pr"))
+        if isinstance(no, dict) and _place(no) == _place(push):
+            last = no if no.get("files") else last
+        elif record.get("verdict") == "fine" and status == "exited" and code == 0:
+            # (a pull request that went pushed its branch too, and keeps no address)
+            sent = isinstance(went, dict) and _place(went) == _place(push)
+            if sent or isinstance(pr, dict) and pr.get("branch") == _place(push)[2]:
+                last = {}
+    return last
 
 
 def _typed_chars(parts: list[push_ask.Said]) -> int:

@@ -6,7 +6,7 @@ import { TurnSteps } from './TurnSteps'
 
 // F411, K4: commands a night job parked and one a judge refused - each call denied to its agent - are said as that.
 const calls = ['1', '2', '3'].map(id => toolCall(id, 'r', 'run_command', 'denied', '{"command":"python q.py"}'))
-const judged = { kind: 'risk', verdict: 'refuse', why: 'risky' } as ReturnType<typeof command>['judged']
+const judged = { kind: 'risk', verdict: 'refuse', why: 'risky', model: 'haiku' } as ReturnType<typeof command>['judged']
 const state = {
   commands: [
     command('k1', 'r', { tool_call_id: '1', status: 'parked' }),
@@ -30,4 +30,16 @@ test('a turn folded and a run of calls count parked and judge-refused commands a
   expect(screen.getAllByText('2 parked')).toHaveLength(2)
   expect(screen.getAllByText('1 refused by the judge')).toHaveLength(2)
   expect(screen.queryByText(/rejected/)).toBeNull()
+})
+
+test('a command one of KOLONİ’s own limits kept from running is said refused by KOLONİ, not by the judge', () => {
+  const limit = { ...judged, model: '', not_run: true } as typeof judged
+  const commands = [command('k1', 'r', { tool_call_id: '1', status: 'refused', judged: limit })]
+  render(
+    <ToolRun calls={calls.slice(0, 1)} state={{ commands, fileChanges: [] }}>
+      rows
+    </ToolRun>,
+  )
+  expect(screen.getAllByText('1 refused by KOLONİ')).toHaveLength(1)
+  expect(screen.queryByText(/judge/)).toBeNull()
 })

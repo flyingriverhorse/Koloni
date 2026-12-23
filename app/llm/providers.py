@@ -16,7 +16,9 @@ from app.config import Settings, is_local
 from app.db.models import Conversation, OwnRequest, Provider, Role
 from app.levels import ELEVATED, FULL_ACCESS
 from app.llm import own_models
+from app.llm.agy_session import AgySessionClient
 from app.llm.copilot_offers import FUSION, fusion_routing
+from app.llm.kept_sessions import COPILOT_SESSIONS
 from app.llm.limits import CLI_HOMES, Limits, account, cli_home
 from app.llm.model_agy import AgyClient, AgySearch
 from app.llm.model_anthropic import AnthropicClient
@@ -37,7 +39,6 @@ from app.llm.model_client import (
     server_of,
 )
 from app.llm.model_native import (
-    COPILOT_SESSIONS,
     ClaudeNativeClient,
     CodexNativeClient,
     CodexSessionClient,
@@ -68,25 +69,28 @@ IMAGE_CLIS = ("claude_cli", "codex_cli")
 SERVER_CLIS = ("claude_cli", "codex_cli")
 # Agents at work at once on a provider the user set no number for (`Providers.most_at_once`).
 CLI_AT_ONCE, SERVICE_AT_ONCE = 3, 8
-# agy and Native are offered only with Show
-# experimental features on (Settings › How agents work; a Flag of this name, which the Models
-# page reads). A provider already set so runs as before, tagged Experimental; nothing here
-# refuses it - nor a new one by the API (`POST /api/providers` takes agy and Native with the
-# switch off): the switch is what the page offers. shortcut: refuse a new one there (422)
-# if an API caller is to be held to it too - the tests' native providers then turn it on.
-EXPERIMENTAL_FLAG = "experimental_clis"
 # How each CLI can be run, the first being its default. A session needs the CLI's own
 # tools to be really off while KOLONİ's reach it over MCP: Codex's patch tool cannot be
-# switched off, so KOLONİ declines each patch it asks about (`CodexSessionClient`).
-# Native is a CLI with its own tools in the project, asking KOLONİ before they act.
-# Reads is agy with its own tools and no leave to change anything: the CLI itself
-# refuses a write or a command, so nothing has to be asked.
+# switched off, so KOLONİ declines each patch it asks about (`CodexSessionClient`); agy's own tools
+# cannot either, so KOLONİ's hook refuses each (`AgySessionClient`).
+# Native is a CLI with its own tools in the project, KOLONİ told or asked before they act.
+# Reads is agy with its own tools and no leave to change anything: the CLI itself refuses a write or
+# a command, so nothing has to be asked. Kept for the providers saved so, and as agy's talker; a new
+# one is a session or Native.
 MODES = {
     "claude_cli": ("session", "step", "native"),
     # (0.1.10: Codex step by step is cut; a row saved so runs as a session, `mode_of`.)
     "codex_cli": ("session", "native"),
     "copilot_cli": ("session", "native"),
-    "agy_cli": ("reads", "native"),
+    "agy_cli": ("reads", "session", "native"),
+}
+# The way a new provider starts where it is not the kind's default (0.2.1): that default stays
+# what a saved row naming none, or one its kind no longer has, runs as (`mode_of`).
+NEW_MODES = {
+    "claude_cli": "native",
+    "codex_cli": "native",
+    "copilot_cli": "native",
+    "agy_cli": "session",
 }
 # What each kind may be told about its model server, with the value when nothing is said.
 COPILOT_TYPES = ("openai", "anthropic")
@@ -121,6 +125,16 @@ def mode_of(provider: Provider) -> str | None:
     return provider.mode if provider.mode in modes else modes[0]
 
 
+def new_mode(kind: str, has_server: bool) -> str | None:
+    """How a provider added now runs where none is named. On a model server of the user's own
+    Native is not the way: Claude Code's auto mode, Codex's review and Copilot's check may not be
+    there, and the turn would stop. None for a kind that is not a CLI."""
+    modes = MODES.get(kind)
+    if modes is None:
+        return None
+    return modes[0] if has_server else NEW_MODES.get(kind, modes[0])
+
+
 def per_token(provider: Provider) -> bool:
     """Whether its requests are paid for one by one.
     That is an API key that is not a CLI, not on this machine and not a plan (as the knowledge Try
@@ -130,17 +144,26 @@ def per_token(provider: Provider) -> bool:
 
 # Which of KOLONİ's rules nobody watches for a CLI at work with its own tools,
 # said on its agent's node and window - only where its code skips the check. Empty where
-# every tool of its own is asked about (`AgentRunner._approve`): Claude Code's and native
+# every tool of its own is put to KOLONİ first (`AgentRunner._approve`): Claude Code's and native
 # agy's hooks, each of Copilot's requests.
 NOT_WATCHED: dict[tuple[str, str], tuple[str, ...]] = {
     ("claude_cli", "native"): (),
     ("copilot_cli", "native"): (),
-    ("agy_cli", "native"): (),
+    # (Each tool of its own its hook tells of, a sub-agent's of its own too: measured, 1.6.2.)
+    ("agy_cli", "native"): (
+        "what a browser of its own does: not measured (agy 1.6.2 offered its models none), so "
+        "KOLONİ may see only that agy started it",
+    ),
     ("codex_cli", "native"): (
-        # At "untrusted" (`CodexNativeClient._converse`): 0.172.0 asked before reads of readme.txt
-        # and .env (measured 27 Nov 2026); older versions were not measured again.
+        # (`codex_own`: at Full auto it asks KOLONİ nothing. At Full access and read-only it asks
+        # at "untrusted": 0.172.0 before reads of readme.txt and .env, measured 27 Nov 2026.)
         # shortcut: said also for a role that may not run commands (`_no_shell`) - the safe side.
-        "commands its own allow rules cover: they run without asking",
+        "at Full auto, every step of its own: left to Codex's own sandbox and review (on Windows "
+        "its commands reach the internet unreviewed), KOLONİ "
+        "only after it ran - its limits (KOLONİ's own data and code, web tools switched off) are "
+        "told to Codex, not enforced, and the planted key is not looked for",
+        "at Full access and where it only reads, commands its own allow rules cover, and plain "
+        "reads it counts as safe: they may run without asking",
         # Its own web search asks nothing (`AgentRunner._approve`'s canary shortcut), as KOLONİ's
         # search does not.
         "its own web searches are not asked about (nor checked for the planted key)",
@@ -178,8 +201,11 @@ def works_with_own_tools(provider: Provider) -> bool:
 def start_level(provider: Provider | None) -> str | None:
     """The level a chat the user opens from the page on this provider's model starts at - its
     own "level" (0.2.1, Full access; read once, as the chat is made: `conversations._made`) -
-    None: Settings' "A new chat starts with" says."""
-    return (provider.options or {}).get("level") if provider is not None else None
+    None: Settings' "A new chat starts with" says. It counts only while the provider runs
+    Native; kept in its options otherwise."""
+    if provider is None or mode_of(provider) != "native":
+        return None
+    return (provider.options or {}).get("level")
 
 
 def check_options(kind: str, options: dict | None, has_server: bool) -> dict | None:
@@ -768,7 +794,7 @@ def seed_providers(
 ) -> None:
     """On the very first start, offer what is at hand.
     That is the local server from the environment and, if `settings.detect_cli`, the CLIs that are
-    installed, except Copilot and agy (agy is experimental: `EXPERIMENTAL_FLAG`). After that the
+    installed, except Copilot and agy (agy is experimental). After that the
     list is the user's and is left alone."""
     if session.scalar(select(func.count()).select_from(Provider)):
         return
@@ -796,7 +822,7 @@ def seed_providers(
                         name=CLI_NAMES[kind],
                         kind=kind,
                         position=position,
-                        mode=MODES[kind][0],
+                        mode=new_mode(kind, False),
                     )
                 )
     session.commit()
@@ -1006,13 +1032,12 @@ class Providers:
         if mode is None:
             raise OwnStop(f"unknown kind of provider: {provider.kind}")
         if provider.kind == "agy_cli":
-            return AgyClient(
-                provider.executable,
-                model_id,
-                timeout=settings.model_first_token_seconds,
-                reads=mode != "native",
-                homes=settings.runtime_root / "agy-home",
-            )
+            homes = settings.runtime_root / "agy-home"
+            seconds = settings.model_first_token_seconds
+            if mode == "session":
+                return AgySessionClient(provider.executable, model_id, seconds, homes=homes)
+            reads = mode != "native"
+            return AgyClient(provider.executable, model_id, seconds, reads=reads, homes=homes)
         if provider.kind == "copilot_cli":
             build = CopilotNativeClient if provider.mode == "native" else CopilotSessionClient
             # The tier comes only from the model's row, checked when it was
@@ -1031,15 +1056,9 @@ class Providers:
                 options=provider.options or {},
                 context=None if provider.base_url else row.get("context"),
                 routing=None if provider.base_url else routing_of(provider, model_id),
-                # Natively its session is kept for the topic's next turn, in a home there.
-                **(  # pyrefly: ignore[bad-argument-type]  # (Copilot's own keywords)
-                    {
-                        "sessions": settings.runtime_root / CLI_HOMES / COPILOT_SESSIONS,
-                        "provider": provider.id,
-                    }
-                    if build is CopilotNativeClient
-                    else {}
-                ),
+                # Its session is kept for the topic's next turn, in a home there.
+                sessions=settings.runtime_root / CLI_HOMES / COPILOT_SESSIONS,
+                provider=provider.id,
             )
             if build is CopilotNativeClient and not provider.base_url:
                 # On GitHub's plan its headless client says what is left of it.

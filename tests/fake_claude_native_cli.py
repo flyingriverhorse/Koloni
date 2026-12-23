@@ -4,24 +4,29 @@ FAKE_CLI_PLAN names a JSON file: {"record": path, "script": [...]}. Like the rea
 --input-format stream-json (slice 89b) it reads lines on stdin: KOLONİ's `initialize`
 control request (with its PreToolUse hook), then the prompt as a user message, then its
 answers. It starts the MCP servers of --mcp-config. Before each of its own tools it sends
-`hook_callback`; where the hook says "ask", `can_use_tool` - each with the fields measured
-on 2.1.310 (24 Oct 2026). The plan's top level may say "initialize": "error" | "silent" |
+`hook_callback`, with the fields measured on 2.1.310 (24 Oct 2026); a tool the hook says nothing
+of runs, or its own check refuses it ("refused" below). It runs in its --permission-mode, as its
+init and hooks say - or in the plan's "permission_mode" -, and `set_permission_mode` moves it
+("set_mode": "error" - it does not take it; the modes asked for are the record's "modes"). The plan's top level may say "initialize": "error" | "silent" |
 "die" | "flood" (it refuses, never answers, exits with a complaint, or says ~12 KB of other
 lines on each stream and never answers), "hooks_applied": false (it
 answers without taking the hook) and "account": {...} and "models": [...] (M1), given back in
-its answer. "version"
+its answer. "signed_out": true: never signed in - `auth status` says so, and its script is the one "fail"
+measured there. "version"
 is what its --version says (2.1.310 by default) and "commands" the user's own commands and
 skills its answer lists (none with --disable-slash-commands; KOLONİ's plugin's are added).
 
     {"say": "text"}
-    {"wait_for": "path"}                go on only once that file is there ("take": True - and take it)
+    {"wait_for": "path"}                go on only once that file is there ("turn": True - each CLI
+                                        its own: the first to wait path.1, the second path.2)
     {"tool": "Write", "input": {...}, "write": ["a.txt", "x"], "result": "ok"}
-        its own tool: announce it, ask the hook (and then `can_use_tool`, if the hook says
-        "ask"), do it ("write": really write the file; "delete": really remove it), then
-        report the result ("error": the tool fails; "agent_type": the hook is told it is
-        used in that sub-agent of --agents). "unhooked": the hook is not asked (a
-        tool it runs past it); "prompt": `can_use_tool` is sent all the same; "no_id":
-        neither names the tool use; "cancel": seconds after `can_use_tool` it withdraws it
+        its own tool: announce it, ask the hook, do it ("write": really write the file;
+        "delete": really remove it), then report the result ("error": the tool fails;
+        "agent_type": the hook is told it is used in that sub-agent of --agents). "refused":
+        its own check's reason, where the hook said nothing (`system/permission_denied`, then
+        its failed result, as measured on 2.1.353). "unhooked": the hook is not asked (a
+        tool it runs past it); "prompt": `can_use_tool` is sent after the hook's nothing; "no_id":
+        neither names the tool use; "says": the mode its hook names; "cancel": seconds after `can_use_tool` it withdraws it
         (control_cancel_request) and does not run the tool
     {"koloni": "spawn_agent", "args": {...}}   one of KOLONİ's own tools, over MCP ("parent",
         "agent_type": used in that sub-agent, where a hook's "ask" sends `can_use_tool`)
@@ -32,7 +37,9 @@ skills its answer lists (none with --disable-slash-commands; KOLONİ's plugin's 
     {"die": 7}                          it crashes with that exit code (`die`)
     {"sleep": 3}                        seconds of silence
     {"emit": {...}}                     any other line of its stream, as given
-    {"fail": "reason"}                  finish with an error result
+    {"fail": "reason", "error": "authentication_failed"}   finish with an error result, said
+        before it as the CLI's own message where "error" names its kind; it lives on until its
+        stdin is closed, then exit 1 (measured on 2.1.356, 22 Dec 2026)
     {"complain": "reason"}              exit 1 with that on stderr
     {"await_steer": 5}                  up to 5 seconds for a user line after the prompt (89d)
 
@@ -68,6 +75,7 @@ user line, "again_say" said before it; "handed" the hook's word on each Structur
 import json
 import os
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -80,21 +88,26 @@ if sys.argv[1:] == ["--help"]:
     print("Commands:")
     print("  auth  Manage authentication")
     sys.exit(0)
+told = (
+    json.loads(Path(os.environ["FAKE_CLI_PLAN"]).read_text(encoding="utf-8"))
+    if os.environ.get("FAKE_CLI_PLAN")
+    else {}
+)
 if sys.argv[1:] == ["auth", "status"]:
-    print(json.dumps({"loggedIn": True, "authMethod": "claude.ai"}))
-    sys.exit(0)
+    out = bool(told.get("signed_out"))
+    print(json.dumps({"loggedIn": not out, "authMethod": "none" if out else "claude.ai"}))
+    sys.exit(int(out))
 if sys.argv[1:] == ["--version"]:
-    told = (
-        json.loads(Path(os.environ["FAKE_CLI_PLAN"]).read_text(encoding="utf-8"))
-        if os.environ.get("FAKE_CLI_PLAN")
-        else {}
-    )
     print(f"{told.get('version', '2.1.310')} (Claude Code)")
     sys.exit(0)
 
 argv = sys.argv[1:]
 plan = json.loads(Path(os.environ["FAKE_CLI_PLAN"]).read_text(encoding="utf-8"))
 cwd = Path.cwd()
+if plan.get("signed_out"):
+    plan["script"] = [
+        {"fail": "Not logged in · Please run /login", "error": "authentication_failed"}
+    ]
 # "CWD" in the script: the folder it was started in, which a test cannot always know; and
 # "PLUGIN_DIR" its --plugin-dir.
 plugged = argv[argv.index("--plugin-dir") + 1] if "--plugin-dir" in argv else "no-plugin"
@@ -168,7 +181,8 @@ def die(code: int) -> None:
 save()
 # 27: every start's line, after the record's ("<record>.starts", one JSON line each). Its session
 # is the plan's "session_id"; a --resume of one not in its "sessions" ends it before anything (as
-# the real CLI is guessed to: not measured) - or, with "resume_late", once it has connected to its
+# the real CLI is guessed to: not measured; with no "sessions" one not filed in its config folder, as
+# fake_session_cli.py files them) - or, with "resume_late", once it has connected to its
 # MCP server. "no_session": [exit code, stderr] it ends with then.
 with open(plan["record"] + ".starts", "a", encoding="utf-8") as starts:
     starts.write(json.dumps(argv) + "\n")
@@ -176,7 +190,14 @@ with open(plan["record"] + ".starts", "a", encoding="utf-8") as starts:
 with open(plan["record"] + ".starts", encoding="utf-8") as starts:
     plan["script"] = plan.get("at_start", {}).get(str(len(starts.readlines())), plan["script"])
 resumed = argv[argv.index("--resume") + 1] if "--resume" in argv else None
-unknown_session = resumed is not None and resumed not in plan.get("sessions", [])
+config = os.environ.get("CLAUDE_CONFIG_DIR")
+filed = Path(config or cwd) / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(cwd))
+known = plan.get("sessions", [one.stem for one in filed.glob("*.jsonl")])
+unknown_session = resumed is not None and resumed not in known
+keeps = config and "session_id" in plan and "--no-session-persistence" not in argv
+if keeps and not unknown_session:
+    filed.mkdir(parents=True, exist_ok=True)
+    (filed / f"{plan['session_id']}.jsonl").write_text("{}\n", encoding="utf-8")
 if unknown_session and not plan.get("resume_late"):
     code, said = plan.get("no_session") or (1, f"No conversation found with session ID: {resumed}")
     sys.stderr.write(said.replace("{id}", resumed) + "\n")
@@ -189,6 +210,8 @@ lines: "queue.Queue[dict | None]" = queue.Queue()
 
 
 steered = threading.Event()
+started = argv[argv.index("--permission-mode") + 1] if "--permission-mode" in argv else "default"
+mode = plan.get("permission_mode") or started
 unechoed: list[dict] = []  # (C2: the steered lines it has not echoed yet)
 REPLAY = "--replay-user-messages" in argv
 
@@ -220,6 +243,7 @@ def listen() -> None:
     """Every line KOLONİ writes. An interrupt is taken at once, as the real CLI takes it
     while a tool is at work; so is a user line after the prompt (89d: read in the turn it
     comes in, measured 25 Oct); the rest waits for the script."""
+    global mode
     prompted = False
     for raw in sys.stdin.buffer:
         try:
@@ -267,6 +291,26 @@ def listen() -> None:
                 }
             )
             continue
+        if (
+            message.get("type") == "control_request"
+            and request.get("subtype") == "set_permission_mode"
+        ):
+            taken = plan.get("set_mode") != "error"
+            with lock:
+                record.setdefault("modes", []).append(request.get("mode"))
+            mode = request.get("mode") if taken else mode
+            save()
+            emit(
+                {
+                    "type": "control_response",
+                    "response": {
+                        "subtype": "success" if taken else "error",
+                        "request_id": message.get("request_id"),
+                        **({"response": {}} if taken else {"error": "it cannot be set here"}),
+                    },
+                }
+            )
+            continue
         if message.get("type") == "user" and prompted:
             with lock:
                 record.setdefault("steered", []).append(message)
@@ -279,7 +323,8 @@ def listen() -> None:
     lines.put(None)
 
 
-threading.Thread(target=listen, daemon=True).start()
+listening = threading.Thread(target=listen, daemon=True)
+listening.start()
 
 
 def next_line() -> dict:
@@ -410,16 +455,17 @@ def control(request: dict, cancel: float | None = None) -> dict | None:
 
 
 def hooked(
-    name: str, given: dict, use_id: str | None, kind: str | None = None
+    name: str, given: dict, use_id: str | None, kind: str | None = None, says: str | None = None
 ) -> tuple[str | None, str | None]:
-    """The hook's word on a tool: "allow", "deny" or "ask"; and its reason. `kind`: the
-    sub-agent of its own (one of --agents) the tool is used in, as measured on 2.1.311."""
+    """The hook's word on a tool: "allow", "deny" or none; and its reason. `kind`: the
+    sub-agent of its own (one of --agents) the tool is used in, as measured on 2.1.311.
+    `says`: the mode it names ("" - none), else the one it runs in."""
     told = {
         "session_id": "fake-session",
         "transcript_path": "C:/Users/someone/.claude/x.jsonl",
         "cwd": str(cwd),
         "prompt_id": "fake-prompt",
-        "permission_mode": "default",
+        **({"permission_mode": mode if says is None else says} if says != "" else {}),
         "hook_event_name": "PreToolUse",
         "tool_name": name,
         "tool_input": given,
@@ -482,7 +528,7 @@ emit(
         "subtype": "init",
         "model": plan.get("model", "claude-fake-1"),
         "tools": ["Task", "Bash", "Read", "Write", "Edit", "Monitor"],
-        "permissionMode": "default",
+        "permissionMode": mode,
         "session_id": plan.get("session_id", "fake-session"),
         "messaging_socket_path": "C:/Users/someone/.claude/sock",
         "memory_paths": ["C:/Users/someone/.claude/CLAUDE.md"],
@@ -505,7 +551,7 @@ def actions():
                         "session_id": "fake-session",
                         "transcript_path": "C:/Users/someone/.claude/x.jsonl",
                         "cwd": str(cwd),
-                        "permission_mode": "default",
+                        "permission_mode": mode,
                         "hook_event_name": "Stop",
                         "stop_hook_active": bool(record.get("stops")),
                     },
@@ -520,19 +566,23 @@ def actions():
         yield from next(again, [])
 
 
+def in_turn(path: str) -> str:
+    """The file this CLI of several waits for: `path.1` the first to ask, `path.2` the next."""
+    number = 1
+    while True:
+        try:
+            open(f"{path}.{number}.asked", "x").close()
+            return f"{path}.{number}"
+        except FileExistsError:
+            number += 1
+
+
 for number, action in enumerate(actions()):
     message = {"id": f"msg_{number}", "content": []}
-    while "wait_for" in action:  # (held there until the test lets it go on)
-        try:  # ("take": the file let one CLI go, which takes it away, the next waits for another)
-            if action.get("take"):
-                os.rename(action["wait_for"], f"{action['wait_for']}.{os.getpid()}")
-                break
-            if Path(action["wait_for"]).exists():
-                break
-        except OSError:
-            pass
-        time.sleep(0.02)
-    if "wait_for" in action:
+    if "wait_for" in action:  # (held there until the test lets it go on)
+        gate = in_turn(action["wait_for"]) if action.get("turn") else action["wait_for"]
+        while not Path(gate).exists():
+            time.sleep(0.02)
         continue
     if "say" in action:
         message["content"].append({"type": "text", "text": action["say"]})
@@ -562,19 +612,26 @@ for number, action in enumerate(actions()):
                 given,
                 None if action.get("no_id") else use_id,
                 action.get("agent_type"),
+                action.get("says"),
             )
         )
         if decision == "deny":
             allowed, said = False, reason or "denied"
-        elif decision == "ask" or action.get("prompt"):
+        elif action.get("prompt"):
             verdict = prompted(
                 action["tool"], given, None if action.get("no_id") else use_id, action.get("cancel")
             )
             allowed = verdict.get("behavior") == "allow"
             if not allowed:
                 said = verdict.get("message", "denied")
-        elif decision not in ("allow", None):
+        elif decision is not None:  # ("allow" would skip its own check, "ask" is a card)
             allowed, said = False, f"the hook said {decision!r}"
+        elif action.get("refused") and mode == "auto":
+            why, allowed = action["refused"], False
+            said = f"Permission for this action was denied by the Claude Code auto mode. {why}"
+            told = {"tool_name": action["tool"], "tool_use_id": use_id}
+            told |= {"decision_reason_type": "classifier", "decision_reason": why, "message": said}
+            emit({"type": "system", "subtype": "permission_denied", **told})
         if allowed and "write" in action:
             path = Path(action["write"][0])
             path = path if path.is_absolute() else cwd / path
@@ -650,9 +707,6 @@ for number, action in enumerate(actions()):
             }
         )
         decision, reason = hooked(name, action.get("args", {}), use_id, action.get("agent_type"))
-        if decision == "ask" and action.get("agent_type"):
-            verdict = prompted(name, action.get("args", {}), use_id, None)
-            decision, reason = verdict.get("behavior"), verdict.get("message")
         if decision == "allow":
             answer = rpc(
                 "tools/call", {"name": action["koloni"], "arguments": action.get("args", {})}
@@ -691,7 +745,21 @@ for number, action in enumerate(actions()):
     elif "emit" in action:
         emit(action["emit"])  # any other line of its stream, as given
     elif "fail" in action:
-        emit({"type": "result", "is_error": True, "result": action["fail"]})
+        if "error" in action:
+            emit(
+                {
+                    "type": "assistant",
+                    "error": action["error"],
+                    "message": {
+                        "id": "msg_synthetic",
+                        "model": "<synthetic>",
+                        "content": [{"type": "text", "text": action["fail"]}],
+                    },
+                    "parent_tool_use_id": None,
+                }
+            )
+        emit({"type": "result", "subtype": "success", "is_error": True, "result": action["fail"]})
+        listening.join()
         sys.exit(1)
 
 
@@ -776,6 +844,7 @@ for number, given in enumerate(answers):
             "usage": {"input_tokens": 400, "cache_read_input_tokens": 100, "output_tokens": 30},
             # its own price, filled in even against a local model (measured on 2.1.311, 27 Oct)
             "total_cost_usd": 0.027,
+            **plan.get("more_result", {}),  # (its modelUsage, say)
             **handed,
         }
     )

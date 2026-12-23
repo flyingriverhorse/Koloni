@@ -18,6 +18,7 @@ from app.llm.model_native import ClaudeNativeClient
 from app.main import create_app
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
+from tests.test_agy_agent import read_record
 from tests.test_backlog import run_todo
 from tests.test_chat_flow import start_in_mode, text, until
 from tests.test_keep_running import serve, snap
@@ -257,7 +258,7 @@ def mixed_app(settings_env, tmp_path, project_dir):
         assert provider.status_code == 201, provider.text
         return client, provider.json()
 
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    make.record = lambda: read_record(record)
     make.rescript = rescript
     yield make
     for client in opened:

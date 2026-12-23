@@ -15,9 +15,11 @@ from sqlalchemy import Row, and_, literal_column, or_, select
 from sqlalchemy.orm import Session
 
 from app import memory as kept
-from app.agent.cards import _answer, _hands_back, _unasked, folders_of
+from app.agent.cards import _answer, _hands_back, folders_of
 from app.agent.ctx import Ctx, announce_memory
+from app.agent.observe_mixin import read_it_all
 from app.agent.summary import (
+    _ById,
     _compacted,
     _in_words,
     _last_exchange,
@@ -37,6 +39,7 @@ from app.agent.words import (
     IMAGE_HERE,
     IMAGE_MIME,
     IMAGE_SHOWN,
+    NAMED_FOLDERS,
     OWN_TESTS,
     REVIEW_TESTS_WHERE,
     REVIEW_YOURS,
@@ -60,7 +63,7 @@ from app.db.models import (
 )
 from app.db.settings_models import app_settings
 from app.executors.host import shell_name, shell_writes
-from app.llm import catalog, copilot_offers, models_dev
+from app.llm import catalog, copilot_offers, models_dev, own_check
 from app.llm.model_client import ModelInfo, ModelUnavailable, OwnStop, Transient
 from app.llm.providers import ask_once, list_providers
 from app.memory import earlier, knowledge, knows, project_notes
@@ -434,11 +437,6 @@ READ_PROMPT = (
     "You may also read in these folders outside the project: {folders}. Give a path there "
     "in full (absolute). A change there is put to KOLONİ's judge every time where it is switched "
     "on, as a command that runs there or names the folder by its full path is."
-)
-# To a CLI that writes with its own tools without asking KOLONİ (agy, Copilot).
-READ_NOT_GIVEN = (
-    "The folders the user opened to read only ({folders}) are not given to you: you change "
-    "files with your own tools without KOLONİ asking first, so they stay closed to you."
 )
 # To a CLI with tools of its own: folders it is not given (`_native_work`).
 HELD_NOT_GIVEN = (
@@ -1351,29 +1349,26 @@ class ContextMixin:
     def _history_folders(
         self: "AgentRunner", session: Session, ctx: Ctx, project: Project | None, system: str
     ) -> str:
-        """`system` with the conversation's other folders said: those it works in and those it
-        may only read. A CLI with tools of its own is not given a folder that holds a place KOLONİ
-        never opens (`never`), and one that changes files unasked is told its read-only folders
-        stay closed to it."""
+        """`system` with its other folders said: those it works in, may only read, and a message
+        named (not in a listed one to read: the list wins). A CLI with tools of its own is not given
+        one that holds a place never opened."""
         conversation = session.get_one(Conversation, ctx.cid)
         also = folders_of(project, conversation, "write")
         read = [f for f in folders_of(project, conversation, "read") if f not in also]
-        # A CLI with tools of its own is given no folder that holds a place never opened.
-        held = (
-            [f for f in [*also, *read] if never(Path(f))]
-            if getattr(ctx.model, "native", False)
-            else []
-        )
+        native = getattr(ctx.model, "native", False)
+        held = [f for f in [*also, *read] if native and never(Path(f))]
         also, read = [f for f in also if f not in held], [f for f in read if f not in held]
+        named = [f for f in read if f in conversation.named_in]
+        read = [f for f in read if f not in named]
+        named = [f for f in named if self._read_only_over(ctx, Path(f)) is None]
+        may, look = own_check.FOLDERS if ctx.own_check else (ALSO_PROMPT, READ_PROMPT)
         if also:
-            system += "\n\n" + ALSO_PROMPT.format(folders=", ".join(also))
+            system += "\n\n" + may.format(folders=", ".join(also))
         if held:
             system += "\n\n" + HELD_NOT_GIVEN.format(folders=", ".join(held))
         if read:
-            # (Not given to a CLI that changes files unasked: `_native_work`.)
-            said = READ_NOT_GIVEN if _unasked(ctx.model) else READ_PROMPT
-            system += "\n\n" + said.format(folders=", ".join(read))
-        return system
+            system += "\n\n" + look.format(folders=", ".join(read))
+        return system + (f"\n\n{NAMED_FOLDERS.format(folders=', '.join(named))}" if named else "")
 
     def _history_team(
         self: "AgentRunner", session: Session, ctx: Ctx, turn: Run | None, system: str
@@ -1707,7 +1702,7 @@ class ContextMixin:
                     messages.append({"role": "user", "content": row.content})
                 continue
             if row.role == "agent":
-                self._history_agent_row(h, row)
+                self._history_note(h, row)
                 continue
             if row.role in ("away", "git", "koloni", "landed", "checked"):
                 continue  # (KOLONİ's line in the chat - a night's end, git: the user's to read)
@@ -1775,6 +1770,7 @@ class ContextMixin:
     def _history_user_row(self: "AgentRunner", h: _Said, row: Message) -> None:
         """The user's message, or an agent's that made no call."""
         ctx, messages = h.ctx, h.messages
+        before = len(messages)
         if row.role == "user" and row.id in h.told_files:
             told, parts = h.told_files[row.id]
             now = row.run_id == ctx.run_id
@@ -1806,6 +1802,9 @@ class ContextMixin:
                     **({"blocks": row.blocks} if h.replays and row.blocks else {}),
                 }
             )
+        if row.role == "user" and len(messages) > before:
+            messages[-1] = words = _ById(messages[-1])
+            words.message_id = row.id
         if row.role == "user" and row.run_id in h.told_of_rooms:
             messages.append({"role": "user", "content": h.told_of_rooms[row.run_id]})
 
@@ -1843,7 +1842,7 @@ class ContextMixin:
                         and call.status == "succeeded"
                         and call.result
                         and call.run_id != ctx.run_id
-                        else call.result
+                        else read_it_all(call.result)
                     )
                     or (STILL_RUNNING if call.status in ("pending", "running") else UNFINISHED),
                 }

@@ -1,6 +1,6 @@
 """Routes for one agent: its raw CLI lines, working copy, approvals, Tell, Stop and summary.
 Also the user's global agent settings (compaction, unattended limits, test load,
-experimental features, answer language) and the answers to an agent's tool-call cards."""
+answer language) and the answers to an agent's tool-call cards."""
 
 import asyncio
 import os
@@ -24,17 +24,14 @@ from app.api.deps import get_session, require_origin, require_own_origin
 from app.db.models import Agent, Conversation, Flag, Run, ToolCall
 from app.llm import raw
 from app.llm.model_client import ModelUnavailable
-from app.llm.providers import EXPERIMENTAL_FLAG
 from app.shapes.schemas import (
     AgentOut,
     AnswerLanguage,
     Compaction,
-    ExperimentalClis,
     HandedOut,
     RawOut,
     SecretIn,
     SummaryIn,
-    ToolCallDecision,
     ToolCallOut,
     Unattended,
     WorkingCopyOut,
@@ -293,27 +290,6 @@ def set_unattended(body: Unattended, session: Session = Depends(get_session)):
     return unattended_limits(session)
 
 
-@router.get("/experimental-clis", response_model=ExperimentalClis)
-def experimental_clis(session: Session = Depends(get_session)):
-    """Whether experimental features are shown."""
-    return {"show": session.get(Flag, EXPERIMENTAL_FLAG) is not None}
-
-
-@router.put(
-    "/experimental-clis",
-    response_model=ExperimentalClis,
-    dependencies=[Depends(require_own_origin)],
-)
-def set_experimental_clis(body: ExperimentalClis, session: Session = Depends(get_session)):
-    """Show experimental features (Settings › How agents work) - the user's, from the app's
-    own page."""
-    session.execute(delete(Flag).where(Flag.name == EXPERIMENTAL_FLAG))
-    if body.show:
-        session.add(Flag(name=EXPERIMENTAL_FLAG, value="1"))
-    session.commit()
-    return body
-
-
 @router.get("/answer-in", response_model=AnswerLanguage)
 def answer_in(session: Session = Depends(get_session)):
     """The language every agent writes in; null is Auto."""
@@ -373,52 +349,6 @@ async def compact_agent(agent_id: str, request: Request, session: Session = Depe
         raise HTTPException(409, f"not compacted: {exc}") from None
     session.refresh(agent)
     return agent_out(agent)
-
-
-async def _decide_role(call_id: str, decision: str, request: Request, session: Session) -> dict:
-    """A path outside the project a CLI's own tool asked for waits on its tool call."""
-    call = session.get(ToolCall, call_id)
-    if call is None:
-        raise HTTPException(404, "tool call not found")
-    runner = request.app.state.runner
-    if runner.asks_outside(call_id):
-        # Leave to go outside the project is the user's to give, from the app's own page:
-        # not a command's that an agent runs against the app's address.
-        require_own_origin(request)
-    if not runner.decide_role(call_id, decision):
-        raise HTTPException(409, "this tool call is not waiting for a decision")
-    # Answered once the agent has heard: its call may go on for a while after that -
-    # the agent may have to wait for a place among the agents at work first.
-    deadline = asyncio.get_running_loop().time() + DECISION_TIMEOUT
-    while runner.role_waits(call_id) and asyncio.get_running_loop().time() < deadline:
-        await asyncio.sleep(0.01)
-    session.refresh(call)
-    return tool_call_out(call)
-
-
-@router.post(
-    "/tool-calls/{call_id}/approve",
-    response_model=ToolCallOut,
-    dependencies=[Depends(require_own_origin)],
-)
-async def approve_call(
-    call_id: str,
-    request: Request,
-    body: ToolCallDecision | None = None,
-    session: Session = Depends(get_session),
-):
-    """Approve a tool call that waits on the user (a CLI's own tool, outside the project)."""
-    return await _decide_role(call_id, body.scope if body else "approve", request, session)
-
-
-@router.post(
-    "/tool-calls/{call_id}/reject",
-    response_model=ToolCallOut,
-    dependencies=[Depends(require_own_origin)],
-)
-async def reject_call(call_id: str, request: Request, session: Session = Depends(get_session)):
-    """Reject a tool call that waits on the user."""
-    return await _decide_role(call_id, "reject", request, session)
 
 
 @router.post(

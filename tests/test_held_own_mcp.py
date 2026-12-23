@@ -21,7 +21,11 @@ HEADERS = {"Origin": "http://127.0.0.1:8790"}
 
 
 def asked(claude_app):  # noqa: F811
-    return [(one["behavior"], one.get("message", "")) for one in claude_app.record()["asked"]]
+    """What KOLONİ's hook said of each tool (None: nothing - its own check decides), and why."""
+    said = [one.get("hookSpecificOutput") or {} for one in claude_app.record()["hooks"]]
+    return [
+        (one.get("permissionDecision"), one.get("permissionDecisionReason", "")) for one in said
+    ]
 
 
 def full_auto(client, project_dir):
@@ -101,7 +105,7 @@ def test_an_ordinary_coder_on_claude_code_runs_the_users_own_mcp_tool_at_full_au
     cid = full_auto(client, project_dir)
     snap = wait_run(client, cid, go(client, cid, "file the issue"))
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert [one[0] for one in asked(claude_app)] == ["allow"]
+    assert [one[0] for one in asked(claude_app)] == [None]
     assert not [q for q in snap["questions"] if q["leave"]]
     # (on the Coder's record, as it went out)
     assert ("claude__mcp__github__create_issue", "succeeded") in [
@@ -131,7 +135,7 @@ def test_a_users_own_mcp_tool_let_go_unasked_is_one_row_however_it_ends(
     cid = full_auto(client, project_dir)
     client.patch(f"/api/conversations/{cid}", json={"provider_id": provider["id"]}, headers=HEADERS)
     snap = wait_run(client, cid, go(client, cid, "file the issue"))
-    assert [one[0] for one in asked(claude_app)] == ["allow"]
+    assert [one[0] for one in asked(claude_app)] == [None]
     assert [(c["name"], c["status"]) for c in snap["tool_calls"]] == [
         ("claude__mcp__github__create_issue", status)
     ]
@@ -139,11 +143,10 @@ def test_a_users_own_mcp_tool_let_go_unasked_is_one_row_however_it_ends(
 
 def test_the_record_tells_kolonis_own_tools_by_the_runs_own_not_the_shared_client():
     """`ours` is what this run's tool server offers (`_control`): the client is shared by every run
-    on one provider and model, so its `_offered` may be another run's by then."""
+    on one provider and model."""
     from app.llm.model_native import PREFIX, ClaudeNativeClient
 
     cli = ClaudeNativeClient(launcher=["x"], env={})
-    cli._offered = ["report"]  # (another run's, set meanwhile)
     translate = cli._translator(frozenset({PREFIX + "read_notes"}))
 
     def used(name):

@@ -834,7 +834,7 @@ test('a middle value of zero is a zero, never "–"', async () => {
 test('a long role name is whole in the library: never cut', () => {
   const name = 'A reviewer of everything the other agents wrote in the last turn and the one before'
   render(<AgentsPage roles={[role({ name })]} {...handlers()} />)
-  expect(card(name).querySelector('.lib-row-name')).toHaveTextContent(name)
+  expect(card(name).querySelector('.lib-card-name')).toHaveTextContent(name)
 })
 
 test("a role's record is folded, closed: its line says the gist, and opening it shows the table and its note; with no record there is none", async () => {
@@ -933,9 +933,7 @@ test('89g: a role may also run inside a Claude Code Lead - off until ticked, and
   expect(inside).not.toBeChecked()
   // It depends on the agent that opens it running in Claude Code or Copilot, not on the role's own provider.
   expect(
-    screen.getByText(
-      'Only when the agent opening it runs in Claude Code or GitHub Copilot CLI, Native - experimental: Show experimental features in Settings › How agents work, under More.',
-    ),
+    screen.getByText('Only when the agent opening it runs in Claude Code or GitHub Copilot CLI, Native.'),
   ).toBeInTheDocument()
   expect(screen.getByText(/the instructions hold any of % & \| < > !/)).toHaveTextContent(
     'Not offered when Claude Code is installed as an npm .cmd',
@@ -949,8 +947,8 @@ test('K-rol-model: the Lead, whom nobody opens, has no most; its Auto sends no l
   const h = handlers()
   const onRoleModels = vi.fn().mockResolvedValue([{ role: 'Lead', efforts: ['low', 'medium', 'high'] }])
   render(<AgentsPage roles={[role({ id: 'lead', name: 'Lead', kind: 'plan' })]} {...h} onRoleModels={onRoleModels} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Open the Lead' }))
-  expect(screen.getByRole('complementary', { name: 'Role Lead' })).toHaveTextContent(
+  await userEvent.click(screen.getByRole('button', { name: 'Open the Orchestrator' }))
+  expect(screen.getByRole('complementary', { name: 'Role Orchestrator' })).toHaveTextContent(
     'How hard it thinksAutothe chat’s level, or the model’s own',
   )
   await userEvent.click(screen.getByRole('button', { name: 'Edit model' }))

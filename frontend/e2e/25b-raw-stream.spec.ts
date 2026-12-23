@@ -17,21 +17,15 @@ test.describe('with a CLI as a provider (the agy stand-in)', () => {
   // that follow also when the test fails half-way.
   test.beforeEach(async ({ page, request }) => {
     await removeAgy(request)
-    // agy is offered only with experimental features shown (0.1.8): on for this spec, off after it.
-    await request.put('/api/experimental-clis', { data: { show: true }, headers: OWN })
     await openFreshConversation(page)
-    await page.getByRole('button', { name: 'Models', exact: true }).click()
-    await page.getByRole('button', { name: /Add a provider/ }).click()
-    await page.getByLabel('Name').fill('agy')
-    await page.getByLabel('Kind').selectOption({ label: 'agy (CLI)' })
-    await page.getByLabel('Path to the command').fill(FAKE_AGY)
-    await page.getByRole('button', { name: 'Add provider' }).click()
-    await expect(page.getByRole('button', { name: /^agy/ })).toBeVisible()
+    // (Reading only, which the stand-in plays, is not offered to a new one: one saved so.)
+    const data = { name: 'agy', kind: 'agy_cli', executable: FAKE_AGY, mode: 'reads' }
+    expect((await request.post('/api/providers', { headers: OWN, data })).ok()).toBe(true)
+    await page.reload()
   })
 
   test.afterEach(async ({ request }) => {
     await removeAgy(request)
-    await request.put('/api/experimental-clis', { data: { show: false }, headers: OWN })
   })
 
   test('the agent’s window shows its record, or what its CLI wrote itself', async ({ page }) => {

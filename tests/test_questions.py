@@ -232,7 +232,7 @@ def test_a_role_without_ask_user_cannot_ask(make_client, wait_run, project_dir):
     snap = wait_run(client, cid, run_id)
     # (show and recall_output: every agent's, slice 39 and K-gecmis-zengin)
     assert names(model.tool_args[0]) == ["read_file", "show", "recall_output"]
-    assert "ask_user is not available to the Lead role" in snap["tool_calls"][0]["result"]
+    assert "ask_user is not available to the Orchestrator role" in snap["tool_calls"][0]["result"]
     assert snap["questions"] == []
 
 

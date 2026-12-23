@@ -47,8 +47,6 @@ test.describe('a role run inside Claude Code', () => {
         await page.request.patch(`/api/conversations/${id}`, { data: { permission_mode: 'full_auto' }, headers: OWN })
       ).ok(),
     ).toBe(true)
-    // Native is offered only with experimental features shown (0.1.10): on for this spec, off after it.
-    await request.put('/api/experimental-clis', { data: { show: true }, headers: OWN })
     await page.getByRole('button', { name: 'Models', exact: true }).click()
     await page.getByRole('button', { name: /Add a provider/ }).click()
     await page.getByLabel('Name').fill('Claude Code')
@@ -56,7 +54,9 @@ test.describe('a role run inside Claude Code', () => {
     await page.getByLabel('Path to the command').fill(FAKE_CLAUDE)
     await page.getByLabel('How it runs').selectOption('native')
     await page.getByRole('button', { name: 'Add provider' }).click()
-    await expect(page.getByRole('button', { name: /^Claude Code/ })).toBeVisible()
+    // (Added, its window goes on at its Setup.)
+    await expect(page.getByRole('dialog', { name: 'Claude Code' })).toBeVisible()
+    await page.keyboard.press('Escape')
     // B-385: a sub-agent runs only on a provider the user opened to agents.
     const added: { id: string; name: string }[] = await (await request.get('/api/providers')).json()
     const claude = added.find(p => p.name === 'Claude Code')!
@@ -67,7 +67,6 @@ test.describe('a role run inside Claude Code', () => {
 
   test.afterEach(async ({ request }) => {
     await cleanUp(request)
-    await request.put('/api/experimental-clis', { data: { show: false }, headers: OWN })
   })
 
   test('its option says what it costs, and its sub-agent says whose role it runs', async ({ page }) => {
@@ -81,7 +80,7 @@ test.describe('a role run inside Claude Code', () => {
     // CLI); its card says what it costs.
     const label = panel.locator('#role-part-inside')
     await expect(label).toContainText(
-      'Only when the agent opening it runs in Claude Code or GitHub Copilot CLI, Native - experimental',
+      'Only when the agent opening it runs in Claude Code or GitHub Copilot CLI, Native.',
     )
     await expect(label).toContainText('cheaper')
     await label.scrollIntoViewIfNeeded()

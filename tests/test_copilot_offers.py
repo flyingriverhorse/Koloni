@@ -32,6 +32,7 @@ from app.llm.limits import CHAT, PREMIUM, Limits, account, at_limit, copilot_quo
 from app.llm.model_client import ModelUnavailable
 from app.llm.model_session import CopilotSessionClient
 from app.llm.providers import Providers, list_providers
+from tests.test_agy_agent import read_record
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 FAKE_COPILOT = [sys.executable, str(Path(__file__).with_name("fake_copilot_headless.py"))]
@@ -245,7 +246,7 @@ async def test_one_headless_start_says_the_quota_and_what_the_account_offers(tmp
     told = await copilot_quota(None, "gho_provider", 20, launcher=FAKE_COPILOT)
     assert told["quotaSnapshots"] == MEASURED_QUOTA["quotaSnapshots"]
     assert offers_of(told["listed"]) == OFFERS
-    seen = json.loads(record.read_text("utf-8"))
+    seen = read_record(record)
     assert seen["models_asked"] and "create" not in seen and "prompt" not in seen
 
 
@@ -313,7 +314,7 @@ def test_the_account_is_asked_at_most_once_in_ten_minutes_and_its_rows_follow_it
     made = client.post(
         "/api/providers",
         headers=ORIGIN,
-        json={"name": "Copilot", "kind": "copilot_cli", "models": rows},
+        json={"name": "Copilot", "kind": "copilot_cli", "mode": "session", "models": rows},
     ).json()
     assert made["offers"] is None  # not asked yet
     shown = offers_of_api(client, made["id"])
@@ -349,7 +350,12 @@ def test_a_model_refused_while_it_is_listed_stays_off_after_the_read_it_starts(c
     made = client.post(
         "/api/providers",
         headers=ORIGIN,
-        json={"name": "Copilot", "kind": "copilot_cli", "models": [{"name": "gpt-6-luna"}]},
+        json={
+            "name": "Copilot",
+            "kind": "copilot_cli",
+            "mode": "session",
+            "models": [{"name": "gpt-6-luna"}],
+        },
     ).json()
     assert offers_of_api(client, made["id"])["models"][0]["enabled"] is None
     limits = client.app.state.providers.limits
@@ -582,6 +588,7 @@ def test_room_elsewhere_is_judged_for_the_model_an_agent_there_would_run(client)
         json={
             "name": "Copilot",
             "kind": "copilot_cli",
+            "mode": "session",
             "for_agents": True,
             "models": [
                 {"name": "auto", "tier": "fast"},
@@ -616,6 +623,7 @@ def test_a_page_from_before_does_not_make_koloni_s_off_the_user_s(client, monkey
         json={
             "name": "Copilot",
             "kind": "copilot_cli",
+            "mode": "session",
             "models": [{"name": "gpt-6-luna"}, {"name": "gpt-x", "enabled": False}],
         },
     ).json()
@@ -638,7 +646,12 @@ def test_a_row_koloni_switched_off_that_you_switch_on_and_off_again_is_yours(cli
     made = client.post(
         "/api/providers",
         headers=ORIGIN,
-        json={"name": "Copilot", "kind": "copilot_cli", "models": [{"name": "gpt-6-luna"}]},
+        json={
+            "name": "Copilot",
+            "kind": "copilot_cli",
+            "mode": "session",
+            "models": [{"name": "gpt-6-luna"}],
+        },
     ).json()
     (row,) = offers_of_api(client, made["id"])["models"]
     assert (row["enabled"], row["off_why"]) == (False, NO_PREMIUM)
@@ -684,6 +697,7 @@ def test_a_copilot_on_a_server_of_ones_own_is_never_asked(client, monkeypatch):
         json={
             "name": "Copilot local",
             "kind": "copilot_cli",
+            "mode": "session",
             "base_url": "http://localhost:8080/v1",
             "default_model": "qwen-local",
         },
@@ -708,7 +722,7 @@ def test_opening_the_model_panel_or_the_models_page_asks_no_account(client, monk
     made = client.post(
         "/api/providers",
         headers=ORIGIN,
-        json={"name": "Copilot", "kind": "copilot_cli", "models": rows},
+        json={"name": "Copilot", "kind": "copilot_cli", "mode": "session", "models": rows},
     ).json()
     pid = made["id"]
     for path in (
@@ -727,7 +741,9 @@ def test_opening_the_model_panel_or_the_models_page_asks_no_account(client, monk
 def test_a_fill_and_a_models_list_offer_only_what_the_account_offers(client, monkeypatch):
     stand_in(monkeypatch, [measured()])
     made = client.post(
-        "/api/providers", headers=ORIGIN, json={"name": "Copilot", "kind": "copilot_cli"}
+        "/api/providers",
+        headers=ORIGIN,
+        json={"name": "Copilot", "kind": "copilot_cli", "mode": "session"},
     ).json()
     fill = client.post(f"/api/providers/{made['id']}/fill-from-catalogue", headers=ORIGIN).json()
     assert [m["name"] for m in fill["models"]] == ["fusion"]  # (its one routed row, M1)
@@ -752,7 +768,7 @@ def test_fill_tiers_holds_copilot_to_its_account_or_leaves_it_as_it_is(client, m
     client.post(
         "/api/providers",
         headers=ORIGIN,
-        json={"name": "Copilot", "kind": "copilot_cli", "models": rows},
+        json={"name": "Copilot", "kind": "copilot_cli", "mode": "session", "models": rows},
     )
     filled = client.post("/api/providers/fill-all", headers=ORIGIN).json()
     (copilot,) = [p for p in filled["providers"] if p["name"] == "Copilot"]
@@ -767,7 +783,9 @@ def test_an_account_that_offers_nothing_at_all_is_filled_with_nothing(client, mo
     nothing = {**MEASURED_AUTO, "tiers": [{**MEASURED_AUTO["tiers"][1]}]}  # fusion, off
     stand_in(monkeypatch, [measured(auto=nothing)])
     made = client.post(
-        "/api/providers", headers=ORIGIN, json={"name": "Copilot", "kind": "copilot_cli"}
+        "/api/providers",
+        headers=ORIGIN,
+        json={"name": "Copilot", "kind": "copilot_cli", "mode": "session"},
     ).json()
     fill = client.post(f"/api/providers/{made['id']}/fill-from-catalogue", headers=ORIGIN).json()
     assert fill["models"] == [] and fill["note"] == NONE_LISTED

@@ -31,8 +31,8 @@ The page reads from the top:
   priced, else the tokens the models reported. A day that ran with nothing known has a dashed stub, never a zero.
   Under it: the first day, the day that spent most, and today.
 - **By provider and model**: answers, agents, tokens and cost for each model. A CLI on a subscription, or an API
-  key marked as a plan, says **plan** instead of a cost; Copilot's AI credits stand beside it, such as "plan · 41
-  AI credits". A model's **Agents** count KOLONİ's own requests to it outside a message too, and the line under
+  key marked as a plan, says **plan** instead of a cost; what its CLI says it spent stands beside it, such as
+  "plan · 41 AI credits" ([What each CLI says](#what-each-cli-says)). A model's **Agents** count KOLONİ's own requests to it outside a message too, and the line under
   the table says how many there were: 12 agents and 1 request are 13 there.
 - **Chats that spent most**: the top three, each opening its chat. **All N chats, in numbers** unfolds the full
   table, which every column sorts.
@@ -50,12 +50,30 @@ instead, and a sum of only part of them says "≥".
 "Nothing is estimated": tokens are only what the models reported, and what was not reported shows as
 "–".
 
-**GitHub Copilot CLI** reports what it spent in its usage checkpoint: its tokens, and its own unit,
-AI credits (or premium requests, its older unit). They show on the agent's context line, under
-**Details** in its window, such as "1,200 in / 300 out · 0.42 AI credits", and added up by model on the
-Usage page, beside its cost. Run as a session, they are
-counted from that checkpoint as in **Native**: measured with `copilot -p` (CLI 1.0.103), not yet seen in a
-live session.
+## What each CLI says { #what-each-cli-says }
+
+What a CLI run **Native** says of itself, as measured on 22 December 2026. KOLONİ keeps it on the agent's record,
+so it is there after the answer and after a reload; what a CLI does not say stays "–".
+
+| CLI | Tokens | Context (how full, of what window) | Known cost |
+|---|---|---|---|
+| Claude Code | yes | yes | what the answer is worth at list prices, in USD |
+| Codex | yes | yes | – (it says none) |
+| GitHub Copilot CLI | yes | yes | its AI credits, or premium requests, its older unit |
+| agy | – | – | – |
+
+- **Tokens** are the agent's model calls of that answer added up. So a native CLI's tokens in are far more than its
+  context holds, and the two are shown apart: "context 5%" in the top bar and the agent's window is the CLI's own word.
+- **Claude Code's amount** is shown as "worth ≈ 0.0018 USD at list prices". It is no bill: on a subscription you pay
+  your plan. It counts in no budget, no limit of spend and no sum of prices, and is left out where Claude Code does
+  not say it is by list prices, or runs on a model server of your own. "≥" means some of the runs added up said none, or
+  were cut short.
+- **Copilot's** tokens come from its session's usage checkpoint, or, where that says none (as today's does), from its
+  model calls. Run as a session, only the checkpoint is read, so with today's Copilot its tokens may stay "–" there.
+- **Known cost** under an answer's **details** has these beside what is priced. They also show in the agent's window,
+  such as "1,200 in / 300 out · 0.42 AI credits", and added up by model on the Usage page.
+- Run **One session per agent**, Claude Code says its tokens and its amount but not its context; **One run per model
+  step**, its tokens alone.
 
 ## Cards
 
@@ -70,7 +88,8 @@ KOLONİ shows money only from prices:
 1. your own price for a model, if you set one;
 2. otherwise the price in the bundled models.dev catalogue, in USD.
 
-A CLI on a plan has no price for a token, so it never has a cost here. Neither does an API key marked
+A CLI on a plan has no price for a token, so it never has a cost here (what it says itself is
+[shown apart](#what-each-cli-says)). Neither does an API key marked
 **This key is a plan: count no money**. A cost shown with "≥" means part of it has no price. Amounts in
 different currencies are never added together.
 
@@ -108,7 +127,8 @@ Settings › Limits and money › **Stop the work on a message over this many to
 monthly budget - in every project and in chats with no folder. A job is the work on one message. KOLONİ checks
 it before each model step (and as a CLI session's messages arrive) and stops the job once all its agents together
 have gone over it: "the work on this message used N tokens, over the limit of M". It counts tokens, not money, so it holds a
-CLI on a plan too, where the CLI reports them. A job tried again, or a message that goes on with it, starts from zero.
+CLI on a plan too, where the CLI reports them. A CLI run **Native** reports them only as its answer ends: its own tokens
+stop it only before an answer begins, never in the middle of one. A job tried again, or a message that goes on with it, starts from zero.
 
 The limits few change - how many agents work at once in all of KOLONİ, the sub-agents', a discussion's tokens -
 are under **More limits** in the same section. No agent counts steps (none has since 0.2.0): these limits on
@@ -122,7 +142,7 @@ tab on the Models page. See [Limits](../models/limits.md).
 ## Plan meters
 
 For Claude Code, Codex, agy and Copilot, the top bar shows how much of the plan is used, from what each
-CLI last reported. Copilot's chat requests and premium requests show apart
+CLI last reported. Copilot's chat requests and its premium requests or AI credits show apart
 ([Copilot on your GitHub account](../models/copilot.md#plan-limits)). Near the limit (90%), KOLONİ tells you. A plan
 used up that your account's credits carry on says "on credits" beside its meter, how many are left on hover; its
 row of **Plan limits** says the number ("on credits: 15,476.37 left"). On the Usage page, **Plan limits** shows the

@@ -11,9 +11,10 @@ import json
 import pytest
 
 from app.agent.words import WORD_MAYBE_UNREAD
+from app.llm import copilot_own
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents, copilot_tools
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
-from tests.test_copilot_headless_scenarios import APPROVE, REJECT, answers, judged
+from tests.test_copilot_headless_scenarios import APPROVE, REJECT, answers
 from tests.test_copilot_resume import copilot  # noqa: F401  (a fixture)
 from tests.test_send_now import now
 from tests.test_send_now_cli import started
@@ -34,9 +35,9 @@ STOPPED = "ran a tool of its own without KOLONİ being asked"
 
 
 def p4(copilot_native, script, *roles, open_to_agents=True, **more):  # noqa: F811
-    """A Copilot that speaks protocol 4, as 1.0.114 does, with these roles run inside the CLI - on
-    a provider in the team guide (else its own sub-agents would run on a model closed to agents)."""
-    client, provider = copilot_native(script, **{"protocol": 4, "version": "1.0.114", **more})
+    """A Copilot with these roles run inside the CLI - on a provider in the team guide (else its
+    own sub-agents would run on a model closed to agents)."""
+    client, provider = copilot_native(script, **more)
     opened = client.patch(f"/api/providers/{provider['id']}", json={"for_agents": open_to_agents})
     assert opened.status_code == 200, opened.text
     for role in roles:
@@ -92,7 +93,7 @@ def test_roles_go_to_copilot_as_agents_of_its_own_only_with_none_of_its_built_in
 
 @pytest.mark.parametrize(
     "how",
-    ["role off", "protocol 3", "closed to agents"],
+    ["role off", "closed to agents"],
 )
 def test_no_role_and_no_task_tool_where_none_may_be_offered(
     copilot_native,
@@ -104,14 +105,12 @@ def test_no_role_and_no_task_tool_where_none_may_be_offered(
         copilot_native,
         [{"say": "Done."}],
         {**CHECKER, "inside_cli": how != "role off"},
-        **({"protocol": 3, "version": "1.0.91-fake"} if how == "protocol 3" else {}),
         open_to_agents=how != "closed to agents",
     )
     _cid, snap = run(client, project_dir, provider, wait_run)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     made = copilot_native.record()["create"]
-    available = made.get("tools", {}).get("availableTools") or made.get("availableTools")
-    assert "agents" not in made and "task" not in available, made
+    assert "agents" not in made and "task" not in made["tools"]["availableTools"], made
 
 
 @pytest.mark.parametrize("start_at", ["before", "after"])
@@ -166,8 +165,7 @@ def test_a_role_inside_copilot_works_under_its_task_call_held_to_its_tools(
     assert "It prints hi." not in "".join(words) and "Done." in words, words
 
 
-@pytest.mark.judge
-def test_a_role_that_changes_things_opens_and_a_tool_of_it_that_harms_is_judged(
+def test_a_role_that_changes_things_opens_and_its_command_is_its_checks_to_let(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
@@ -179,18 +177,17 @@ def test_a_role_that_changes_things_opens_and_a_tool_of_it_that_harms_is_judged(
                 "task": "koloni-runner",
                 "mode": "sync",
                 "prompt": "Run the build.",
-                # (a delete: judged at Full auto)
                 "steps": [{"shell": "Remove-Item build", "touches": {"ran.txt": "x"}}],
             },
             {"say": "Done."},
         ],
         RUNNER,
     )
-    judge = judged(client, default="fine")
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert (project_dir / "ran.txt").exists() and judge.asked == ["Remove-Item build"]
+    assert (project_dir / "ran.txt").exists()
+    assert snap["commands"][0]["judged"]["why"].startswith(copilot_own.APPROVED)
     (sub,) = [c for c in snap["tool_calls"] if c["name"] == "copilot__task"]
     assert json.loads(sub["arguments"])["koloni_role"] == "Runner" and sub["status"] == "succeeded"
     (ran,) = [c for c in snap["tool_calls"] if c["id"] == snap["commands"][0]["tool_call_id"]]
@@ -404,7 +401,8 @@ def test_a_sub_agents_usage_model_and_idle_are_not_its_leads(
     _cid, snap = run(client, project_dir, provider, wait_run)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     lead = snap["agents"][0]
-    assert (lead["input_tokens"], lead["premium_requests"]) == (None, None), lead
+    # (its own model call's 10 alone: its checkpoint said nothing)
+    assert (lead["input_tokens"], lead["premium_requests"]) == (10, None), lead
     assert lead["model_id"] != "sub-model", lead
     words = [m["content"] for m in snap["messages"] if m["role"] == "assistant"]
     assert words[-1] == "Done.", words  # (its turn went on past the sub-agent's idle)
@@ -437,7 +435,7 @@ def test_a_sub_agents_events_never_count_a_word_sent_now_as_taken(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert "LATE WORD" not in copilot_native.record()["prompt"]  # never sent again
     said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert WORD_MAYBE_UNREAD.format(name="Lead", words='"LATE WORD"') in said, said
+    assert WORD_MAYBE_UNREAD.format(name="Orchestrator", words='"LATE WORD"') in said, said
 
 
 # --- the gate itself, past what the stand-in sends --------------------------------------------
@@ -607,7 +605,7 @@ def test_a_start_naming_a_role_by_name_but_another_type_or_no_call_opens_nothing
         assert own.translator(lambda _event: [], {})(started) == [] and own.agents == {}, data
 
 
-def test_a_sub_agents_command_runs_where_its_folder_is_not_known_and_a_delete_needs_its_shell():
+def test_a_delete_of_a_sub_agents_needs_its_shell():
     asked: list = []
 
     async def call_tool(name, arguments):
@@ -619,13 +617,11 @@ def test_a_sub_agents_command_runs_where_its_folder_is_not_known_and_a_delete_ne
 
     own = opened({"koloni-x": ["view", "edit", "apply_patch"]})
     _told, asking = own.held({"agentId": "a1"}, on_item, call_tool)
-    bash = {"tool_name": "Bash", "input": {"command": "git status", "new_shell": True}}
     delete = {"tool_name": "Edit", "input": {"file_path": "a.py", "kind": "delete"}}
     edit = {"tool_name": "Edit", "input": {"file_path": "a.py", "kind": "update"}}
-    for one in (bash, delete, edit):
+    for one in (delete, edit):
         asyncio.run(asking("approve", json.dumps(one)))
-    assert asked[0]["input"]["new_shell"] is False  # (KOLONİ's prefix is not applied: C6)
-    assert asked[1]["tool_name"] == "Delete" and asked[2]["tool_name"] == "Edit"
+    assert asked[0]["tool_name"] == "Delete" and asked[1]["tool_name"] == "Edit"
     runner = opened({"koloni-x": ["view", "edit", "apply_patch", "powershell"]})
     _told, asking = runner.held({"agentId": "a1"}, on_item, call_tool)
     asyncio.run(asking("approve", json.dumps(delete)))
@@ -662,20 +658,30 @@ def test_a_sub_agents_own_usage_is_counted_in_its_turn_never_twice_nor_kept_as_s
     assert turn_counts(500, [(None, 100), ("a1", 400)])[0] == 500
     # with no sub-agent, as before: the checkpoint less what was spent
     assert turn_counts(300, [(None, 999)], {"input_tokens": 100})[0] == 200
+    # a checkpoint that says no tokens (22 Dec 2026's form): the turn's calls, a sub-agent's once
+    first, kept = turn_counts(None, [(None, 8850), (None, 9000), ("a1", 400)])
+    assert (first, kept["input_tokens"]) == (18250, None)
+    # its session goes on: only this turn's calls - also where an older checkpoint's total was kept,
+    # or one says its total again with nothing known before it
+    assert turn_counts(None, [(None, 70)], kept)[0] == 70
+    assert turn_counts(None, [(None, 70)], {"input_tokens": 100}) == (
+        70,
+        {**kept, "input_tokens": 100},
+    )
+    assert turn_counts(900, [(None, 70)], kept)[0] == 70
+    # no call said any: not known, never a zero
+    assert turn_counts(None)[0] is None
     own = OwnAgents(set())
     # its context is never its Lead's
     assert own.apart({"type": "session.usage_info", "agentId": "a1", "data": {}}) is True
 
 
-@pytest.mark.judge  # (Full auto's judge stands aside in tests unless marked: conftest)
-def test_at_full_auto_a_sub_agents_git_line_is_judged_where_its_folder_is_not_known(
+def test_a_sub_agents_command_is_not_known_to_start_in_the_project_as_its_leads_is(
     copilot_native,
     wait_run,
-    project_dir,
-    monkeypatch,  # noqa: F811
+    project_dir,  # noqa: F811
 ):
-    # (Its hook's modifiedArgs is not applied to a sub-agent's command - C6 -: never read as run at
-    # the root, as its Lead's is, so its git is the judge's: `risk_judge.git_below`.)
+    # (Its hook's modifiedArgs is not applied to a sub-agent's command: C6.)
     client, provider = p4(
         copilot_native,
         [
@@ -685,17 +691,8 @@ def test_at_full_auto_a_sub_agents_git_line_is_judged_where_its_folder_is_not_kn
         ],
         RUNNER,
     )
-    runner, judged = client.app.state.runner, []
-
-    async def judging(ctx, command, cwd, root, known, *_more):
-        judged.append((command, cwd, known))
-        return "", None
-
-    monkeypatch.setattr(runner, "_risk_judging", judging)
     _cid, snap = run(client, project_dir, provider, wait_run)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert ("git status", None, False) in judged, judged
-    assert [one for one in judged if one[1] == "."] == [("git status", ".", True)], judged
     lead, sub = sorted(snap["commands"], key=lambda c: c["cwd"] is None)
     assert (lead["cwd"], sub["cwd"]) == (".", None), snap["commands"]
 

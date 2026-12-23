@@ -61,8 +61,8 @@ test('the places never opened are The app’s, shown with why (Your data); a new
   expect(
     within(screen.getByRole('list', { name: 'New chats’ other folders' })).getByRole('listitem'),
   ).toHaveTextContent('D:\\notes read only')
-  // B-58: Codex and Copilot ask before their changes now; what they are given, their own tools write in
-  expect(screen.getByText(/given no folder to Read/)).toHaveTextContent(
-    'Codex, agy and Copilot are given no folder to Read: a folder Codex or Copilot is given, its own tools may write in, and agy is given none outside the project.',
+  // (0.2.1: Native is on the CLI's own check; Copilot's session is handed no folder, agy's only at Full auto)
+  expect(screen.getByText(/handed a folder to Read/)).toHaveTextContent(
+    'A CLI run as a session uses these with KOLONİ’s tools, as set here. Run Native, it is told of them, and its own check, not KOLONİ, holds it to them: Claude Code is handed the read and write ones, Codex and agy too at Full auto, Copilot none; no CLI is handed a folder to Read, nor any folder on a branch of its own. At Full access nothing holds a Native CLI to them.',
   )
 })

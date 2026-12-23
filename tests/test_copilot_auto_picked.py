@@ -18,6 +18,7 @@ from app.teams.team import Entry
 from app.todo import topics
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
+from tests.test_agy_agent import read_record
 from tests.test_copilot_agent import FAKE, HEADLESS, PAGE, start
 from tests.test_spawn import role_id
 
@@ -76,7 +77,7 @@ def ran_on_auto(
     cid, run_id = start(client, project_dir, made.json())
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == status, snap["runs"][0]["error"]
-    return client, snap, json.loads(record.read_text(encoding="utf-8"))
+    return client, snap, read_record(record)
 
 
 @pytest.mark.parametrize("routed", ["auto", "fusion"])

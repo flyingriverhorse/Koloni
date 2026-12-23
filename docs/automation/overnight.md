@@ -22,7 +22,7 @@ Full auto's judge hold the
 Orchestrator's answer, an agent that works on after it and an answer a report wakes alike.
 
 - No command waits on a card (since 0.2.1), nor a web request, an MCP tool, a site's page or a skill an agent adds:
-  each goes to Full auto's judge. A card that does wait - a CLI's file change that asks - holds that agent alone; the
+  each goes to Full auto's judge. A card that does wait - a secret an agent asks for - holds that agent alone; the
   other agents go on, and their reports still wake the Orchestrator.
 - In a [Full access](../use/permissions.md#full-access) chat only the answer you start goes without the judge: once it is
   over, the agents that work on, and the answers their reports wake, go at Full auto, as below.
@@ -34,8 +34,8 @@ Orchestrator's answer, an agent that works on after it and an answer a report wa
   never runs, you there or not: a hidden program (`bash -c`, `python -c`, `npx`), an install into
   the project, an edit of `AGENTS.md`. Leave it on when you leave work running
   ([Known limits](../reference/known-limits.md#work-while-youre-away)).
-- A card holds only the agent that asked. In an answer a report wakes, a card of its own (a CLI's file
-  change, a secret asked for) waits for you as in an answer you started, and
+- A card holds only the agent that asked. In an answer a report wakes, a card of its own (a secret
+  asked for) waits for you as in an answer you started, and
   the answer waits on it until you answer it; a report that comes meanwhile is read once it goes on.
 - A **push or a pull request** goes only where your own message asked for it by name, through the
   same question as when you are there; otherwise it is refused and the agent told why
@@ -76,9 +76,9 @@ woken for it.
 
 What waits for you is a card in its chat, and on [Ready for you](../use/ready.md): the Orchestrator's own
 question where **When you're away** says it waits ([When you are not at the screen](answering-for-you.md#when-you-are-not-at-the-screen)),
-a card of a CLI run **Native** for its own tools (a change to a file that steers agents, a path outside the project, a
-secret file), a secret an agent asks for, and finished work. Nothing KOLONİ's own tools do waits on a card since 0.2.1:
-Full auto's judge looks at it, and what it refuses the answer says - ask for it again in your own words. A card holds only its own agent. Answer it when you are back; the
+a secret an agent asks for, and finished work. Nothing an agent does with its tools waits on a card since 0.2.1. A
+CLI run **Native** has its own check for its own tools; at the rest
+Full auto's judge looks, and what is refused the answer says - ask for it again in your own words. A card holds only its own agent. Answer it when you are back; the
 agent goes on from there.
 
 ## When you're back

@@ -159,13 +159,14 @@ def test_what_does_not_reach_it_or_web_on_runs_as_before(make_client, wait_run, 
     assert snap["tool_calls"][0]["why_asked"] is None
 
 
-def test_codex_at_full_auto_is_refused_the_live_command_while_web_is_off(
+def test_codex_at_full_access_is_refused_the_live_command_while_web_is_off(
     native_app, wait_run, project_dir
 ):  # noqa: F811
     client, provider, _ = native_app([{"run": LIVE, "output": "{}\n"}, {"say": "ok"}])
     client.headers.update(OWN)
     switch(client, "http_request", False).raise_for_status()
-    cid, run_id = codex_start(client, project_dir, provider)
+    # (at Full auto it is told so, and its own review decides: `codex_own.WEB_OFF`)
+    cid, run_id = codex_start(client, project_dir, provider, "full_access")
     snap = wait_run(client, cid, run_id)
     asked = not_run(
         client,
@@ -181,12 +182,11 @@ def test_codex_at_full_auto_is_refused_the_live_command_while_web_is_off(
 def test_a_skills_script_on_its_own_leave_is_not_run_while_web_is_off_if_its_line_reaches_it(
     make_client, wait_run, project_dir, skill_dir, web_on, monkeypatch
 ):  # noqa: F811
-    # shortcut: today a script's line is only its path, which reaches nothing (`docs/curl.md`
-    # is no program): this holds the gate for a line that would - one with an address.
+    # (a line with an address: a script's path reaches nothing itself - `docs/curl.md` is no program)
     monkeypatch.setattr(
         skills,
         "script_line",
-        lambda folder, script: f'python -B "{folder}/{script}" https://x.test',
+        lambda folder, script, run, args=(): f'python -B "{folder}/{script}" https://x.test',
     )
     executor = ScriptedExecutor([Script(["ok\n"])])
     client, _ = make_client(
@@ -241,9 +241,9 @@ def test_in_a_working_copy_web_off_is_the_reason_it_is_not_run(make_client, wait
 def test_copilots_own_possible_url_while_web_is_off_is_the_reason(
     copilot_native, wait_run, project_dir
 ):  # noqa: F811
-    client, provider = copilot_native(
-        [{"shell": "python fetch.py", "urls": ["https://x.test/data"]}, {"say": "ok"}]
-    )
+    # (its own request after its hook's names the address: asked again, though its command was let by)
+    step = {"shell": "python fetch.py", "urls": ["https://x.test/data"], "then_native": True}
+    client, provider = copilot_native([{**step, "touches": {"ran.txt": "x"}}, {"say": "ok"}])
     client.headers.update(OWN)
     switch(client, "web_search", False).raise_for_status()
     cid, run_id = copilot_start(client, project_dir, provider)
@@ -254,6 +254,7 @@ def test_copilots_own_possible_url_while_web_is_off_is_the_reason(
         "web access is off on the Tools page (web_search is off)",
         "https://x.test/data",
     )
+    assert not (project_dir / "ran.txt").exists()
 
 
 def test_migration_0105_and_back(tmp_path):

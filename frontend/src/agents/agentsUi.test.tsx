@@ -59,11 +59,11 @@ const tester = role({
 })
 const summary = () => screen.getByText(/^be called/).closest('[aria-live]') as HTMLElement
 
-test('the library keeps its filter at the top of its own scroll, and it filters', async () => {
+test('the roles keep their filter at the top of their scroll, and it filters', async () => {
   render(<AgentsPage roles={[coder, tester]} categories={categories} {...handlers()} />)
-  const library = screen.getByRole('complementary', { name: 'Roles' })
+  const library = screen.getByRole('region', { name: 'Roles' })
   const filter = within(library).getByRole('searchbox', { name: 'Search roles' })
-  // its head and filter are one block before the list, the block that stays (position: sticky)
+  // the filter's block is before the cards, the block that stays (position: sticky)
   expect(filter.closest('.role-lib-top')).toBe(library.firstElementChild)
   expect(filter).toHaveAttribute('placeholder', 'Filter roles…')
   await userEvent.type(filter, 'test')

@@ -49,7 +49,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 </tr>
 </table>
 
-<sub>The recording above is a real run of an older version (Claude Code, haiku), sped up five times: its teams are gone since 0.2.1 - the Orchestrator opens the roles itself -, today's card is a branch's <b>Merge</b>, and the rail has no Ready, Board or Triggers. The screenshots are from the app with a scripted test model, so their model names read "fake-qwen"; the canvas and the agent's window were taken before 0.2.1 and still show the level <b>Auto-edit</b> and a <b>No teams</b> picker, both gone.</sub>
+<sub>The recording above is a real run of an older version (Claude Code, haiku), sped up five times: its teams are gone since 0.2.1 - the Orchestrator opens the roles itself -, today's card is a branch's <b>Merge</b>, and the rail has no Ready, Board or Triggers. The screenshots are from the app with a scripted test model, so their model names read "fake-qwen".</sub>
 
 ## How it works
 
@@ -71,7 +71,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 
 ## What is in the box
 
-- **Agents**: roles in one list, each with its on / off switch - the Orchestrator opens the ones it judges
+- **Agents**: roles, each a card with its on / off switch - the Orchestrator opens the ones it judges
   the work needs, each agent on a git branch and card of its own, in the order you ask for where you ask
   for one; discussions; Candidates from the chat (`/candidates`: the Orchestrator has a role try your
   message several ways, each on a branch of its own; KOLONİ measures each and tells their order, and the
@@ -79,7 +79,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   first on, each writes a plan and the Orchestrator proposes one for you to approve); a sub-agent that goes
   round in circles, or moves nothing for 10 minutes under an answer still at work, is told so, and so is
   the agent that opened it, which decides at its next step (one waiting for it, with its report) -
-  KOLONİ stops nothing for it; the token limit, the budget and Stop hold it meanwhile.
+  KOLONİ stops nothing for it; the token limit and Stop hold it meanwhile.
   [Which way to work](docs/agents/which-way.md) · [Roles](docs/agents/roles.md) · [Candidates](docs/use/candidates.md) · [What stops an agent](docs/agents/step-limits.md)
 - **Talk while agents work**: the Orchestrator's answer ends while its agents work, and each agent's
   report wakes its next answer; **Send now** puts your message into the answer at work and the
@@ -108,12 +108,13 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   outside the project, a file named like a secret, a line it cannot read, a file that steers agents): its fine runs
   it, its risky refuses it, the agent goes on and its answer says so - ask again in your own words to have it run; where it
   cannot look, the command runs on the agent's own reading and its row says so. A few things never run, whatever is
-  said, such as a change of `.koloni/`, a path inside KOLONİ's own data, a stop of KOLONİ itself, the internet with web access off. A push goes only on your
+  said, such as a change of `.koloni/`, a path inside KOLONİ's own data, a stop of KOLONİ itself, the internet with web access off. **A CLI run Native** (how a new Claude Code, Codex or Copilot provider starts) is on that
+  CLI's own check for its own tools, not on this judge, and Codex at Full auto is only told KOLONİ's limits; run it as a session to have KOLONİ's judge look. A push goes only on your
   word: a sentence you typed asking for this very push, as your judge model reads it - else it is refused, the agent
   told why. KOLONİ's other tools go the same way where a step leaves the ordinary - a file step outside the project, on a secret
   file or on one that steers agents, a web request that sends data, an MCP tool you have not let run, a form or a payment
   on a site's page, a skill an agent adds: the judge, no card. What still asks you: the Orchestrator's own question, Plan
-  first's plan, a CLI run **Native** for some of its own tools, and a key an agent needs (`ask_secret`), on a hidden card:
+  first's plan, finished work, and a key an agent needs (`ask_secret`), on a hidden card:
   it reaches only the commands of that work. [Permissions](docs/use/permissions.md) · [Security model](docs/security/model.md)
 - **Agents side by side**: each sub-agent on a branch of its own; a command that reaches another agent's worktree,
   your linked `node_modules` or `.venv`, or stops programs by name goes to Full auto's judge, told so.
@@ -132,7 +133,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   one Settings list for every project. [The Project page](docs/use/project-page.md) · [Settings](docs/settings.md)
 - **Work over time**: a To-do list of stories and their tasks and bugs - a rough note written
   as one by the Hive keeper - that you and the Orchestrator both edit: tell it which tasks to work
-  on, nothing starts by itself (each story, and each task of no story, with a short notebook); the
+  on, nothing starts by itself; the
   Orchestrator adds what is left itself. Going away? Say so - "do these two, I'm going": the agents work on in the background,
   each report wakes the Orchestrator's next answer, and a card holds only its own agent; one rule set
   holds whether you are there or not, and the token limit for one message bounds the whole chain.
@@ -155,10 +156,10 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 
 | Provider | How it runs | Sign in |
 |---|---|---|
-| Claude Code | session (KOLONİ's tools over MCP) or native (experimental; goes on in its session on its own sign-in) | `claude auth login` |
-| Codex | session (KOLONİ's tools over MCP) or native (experimental; goes on in its thread on its own sign-in) | `codex login` |
-| GitHub Copilot CLI | session or native (experimental; goes on in its session; asks before its tools; from 1.0.114 on through KOLONİ's own hook); `fusion` picks the model, with a routing (Standard, High, Max, Fast); on GitHub's plan, only the models your Copilot plan lists | `gh auth login` |
-| agy (experimental) | reads (its default) or native | agy's own sign-in |
+| Claude Code | native (a new provider's way: on its own check, not KOLONİ's judge; goes on in its session through a topic, on either sign-in) or session (KOLONİ's tools over MCP; goes on so too) | `claude auth login` |
+| Codex | native (a new provider's way: on its own sandbox and review, not KOLONİ's judge; KOLONİ itself sees a step only after it ran; goes on in its thread through a topic, on either sign-in) or session (KOLONİ's tools over MCP; goes on so too) | `codex login` |
+| GitHub Copilot CLI | native (a new provider's way: on its own check, not KOLONİ's judge; goes on in its session) or session (KOLONİ's tools over MCP; goes on so too); `fusion` picks the model, with a routing (Standard, High, Max, Fast); on GitHub's plan, only the models your Copilot plan lists | `gh auth login` |
+| agy (experimental) | session (KOLONİ's tools over MCP; a new provider's way) or native (on its own check, not KOLONİ's judge) | agy's own sign-in |
 | llama.cpp `llama-server` | OpenAI-compatible, started with `--jinja`; the Server tab starts and stops it | — |
 | Anthropic API, any OpenAI-compatible API | per token | your key |
 
@@ -219,7 +220,8 @@ The Docker image was built and run once. macOS: not yet. Details: [Install](docs
   wall](docs/use/permissions.md#the-judge-is-not-a-wall)). A file tool's step outside the project, on a secret file or on
   one that steers agents (`.claude/`, `.git/`, `.mcp.json`, …), a web request that sends data and an MCP call go to the same
   judge, with no card; a push goes only on a sentence you typed asking for it, as the judge model reads it (where it cannot
-  look, an ordinary push goes on the Orchestrator's own reading, said on its row).
+  look, an ordinary push goes on the Orchestrator's own reading, said on its row). A CLI run **Native** is on its own
+  check instead, its own `git push` too: a check by a model as well, no wall.
 - A secret given on a card goes only into the environment of that work's commands, never into the chat, the
   record or the model. A branch holding a secret given for that work is deleted, not merged.
 - An agent's git on its branch runs none of your repository's hooks, and a pull request never pushes

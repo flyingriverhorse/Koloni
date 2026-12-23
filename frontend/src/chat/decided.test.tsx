@@ -65,7 +65,6 @@ const on = {
   onDecideWeb: vi.fn(),
   onSelectAgent: vi.fn(),
   onDecideSpawn: vi.fn(),
-  onDecideRole: vi.fn(),
   onDecideMerge: vi.fn(async () => {}),
   onAnswer: vi.fn(async () => {}),
 }

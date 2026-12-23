@@ -1,7 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { errorText } from '../api/client'
-import type { Availability, ClaudeSessionSetup } from '../api/types'
-import type { ProviderKind } from './ModelsPage'
+import type { ClaudeSessionSetup } from '../api/types'
 
 /** A Copy button for a text shown beside it. */
 export function Copy({ text, label = 'Copy the command' }: { text: string; label?: string }) {
@@ -28,70 +27,11 @@ export function Copy({ text, label = 'Copy the command' }: { text: string; label
       >
         {copied === 'copied' ? 'Copied' : 'Copy'}
       </button>{' '}
-      {copied === 'failed' && <span>Copy failed — select the text </span>}
+      {/* (Said aloud too: the button's own words are its label.) */}
+      <span role="status" className={copied === 'failed' ? undefined : 'visually-hidden'}>
+        {copied === 'failed' ? 'Copy failed — select the text ' : copied && 'Copied'}
+      </span>
     </>
-  )
-}
-
-type RunCommand = NonNullable<Availability['install']>
-
-/** A command for the user's own terminal, to copy, and its docs. KOLONİ never runs it. */
-export function RunIt({ label, text, link, told }: { label: string; text: string; link: string; told: RunCommand }) {
-  return (
-    <div role="note" aria-label={label} className="composer-warning provider-note">
-      {text}{' '}
-      {told.cmd ? (
-        // K-giris-cmd: cmd.exe takes no $env:, so its own form beside PowerShell's.
-        [
-          ['PowerShell', told.command],
-          ['Command Prompt', told.cmd],
-        ].map(([shell, command]) => (
-          <div key={shell}>
-            {shell}: <code className="mono">{command}</code> <Copy text={command} label={`Copy the ${shell} command`} />
-          </div>
-        ))
-      ) : (
-        <>
-          <code className="mono">{told.command}</code> <Copy text={told.command} />
-        </>
-      )}
-      <a href={told.docs} target="_blank" rel="noreferrer">
-        {link}
-      </a>
-    </div>
-  )
-}
-
-/** K-claude-hesap: logging in to a provider's own sign-in folder - in the user's own terminal, never in KOLONİ's. */
-export function LogIn({ kind, told, onCheck }: { kind: ProviderKind; told: RunCommand; onCheck?: () => void }) {
-  const [shown, setShown] = useState(false)
-  const product = kind === 'claude_cli' ? 'Claude' : 'Codex'
-  return (
-    <div className="provider-note">
-      <button type="button" className="btn btn-small" aria-expanded={shown} onClick={() => setShown(!shown)}>
-        Log in to {product} for this provider
-      </button>
-      {shown && (
-        <>
-          <RunIt
-            label={`How to log in to ${product} for this provider`}
-            text={`Run this in your own ${told.cmd ? 'PowerShell or Command Prompt' : 'terminal'}. Log in there once; KOLONİ never sees the token.`}
-            link="Sign-in docs"
-            told={told}
-          />
-          {onCheck && (
-            <button
-              type="button"
-              className="btn btn-small"
-              title="Reads its sign-in again; no model is run"
-              onClick={onCheck}
-            >
-              Check again
-            </button>
-          )}
-        </>
-      )}
-    </div>
   )
 }
 

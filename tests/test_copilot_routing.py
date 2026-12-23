@@ -4,8 +4,6 @@ Auto's Fast): set on the model's row, only on the user's GitHub account, sent as
 never both. Since 0.1.13 an `auto` typed by hand is saved with no routing (the page shows none for
 it); a stored one, from before, is still sent as it was."""
 
-import json
-
 import pytest
 
 from app.config import load_settings
@@ -15,6 +13,7 @@ from app.llm.model_native import CopilotNativeClient
 from app.llm.model_session import CopilotSessionClient
 from app.llm.providers import Providers
 from tests.keyed import NO_ORIGIN
+from tests.test_agy_agent import read_record
 from tests.test_copilot_agent import HEADLESS
 from tests.test_copilot_signin import plan, run_once
 
@@ -27,7 +26,13 @@ def made(client, **more):
     return client.post(
         "/api/providers",
         headers=ORIGIN,
-        json={"name": "Copilot", "kind": "copilot_cli", "default_model": "auto", **more},
+        json={
+            "name": "Copilot",
+            "kind": "copilot_cli",
+            "mode": "session",
+            "default_model": "auto",
+            **more,
+        },
     )
 
 
@@ -176,31 +181,29 @@ def test_the_catalogue_offers_fusion_at_the_tier_auto_had_and_no_auto():
 
 
 @pytest.mark.parametrize(
-    ("model", "routing", "protocol", "sent"),
+    ("model", "routing", "sent"),
     [
-        ("auto", "intelligence", 3, {"capi": {"autoTier": "intelligence"}}),
-        ("auto", "fast", 4, {"github": {"capi": {"autoTier": "fast"}}}),  # (not dropped)
-        ("fusion", "high", 4, {"github": {"capi": {"fusionTier": "high"}}}),
-        ("fusion", "fast", 4, {"github": {"capi": {"autoTier": "fast"}}}),  # (M1: sent as auto)
-        ("gpt-x", "high", 4, {}),
+        ("auto", "intelligence", {"github": {"capi": {"autoTier": "intelligence"}}}),
+        ("auto", "fast", {"github": {"capi": {"autoTier": "fast"}}}),  # (not dropped)
+        ("fusion", "high", {"github": {"capi": {"fusionTier": "high"}}}),
+        ("fusion", "fast", {"github": {"capi": {"autoTier": "fast"}}}),  # (M1: sent as auto)
+        ("gpt-x", "high", {}),
     ],
 )
 def test_natively_its_routing_goes_in_its_session(
-    settings_env, tmp_path, wait_run, project_dir, monkeypatch, model, routing, protocol, sent
+    settings_env, tmp_path, wait_run, project_dir, monkeypatch, model, routing, sent
 ):
     record = plan(
         tmp_path,
         monkeypatch,
         script=[{"say": "hello"}],
-        protocol=protocol,
-        version="1.0.105" if protocol == 3 else "1.0.114",
     )
     cli = CopilotNativeClient(
         None, model, timeout=30, launcher=HEADLESS, options={}, routing=routing
     )
     run = run_once(settings_env, cli, project_dir, wait_run)
     assert run["status"] == "completed", run["error"]
-    seen = json.loads(record.read_text(encoding="utf-8"))
+    seen = read_record(record)
     made = seen["create"]
     assert {key: made[key] for key in ("capi", "github") if key in made} == sent
     capi = made.get("capi") or made.get("github", {}).get("capi") or {}

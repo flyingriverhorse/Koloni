@@ -129,6 +129,13 @@ class _Record(dict):
     the user's there."""
 
 
+class _ById(dict):
+    """A message of the user's or a note of an agent's in a history, known by its row's id
+    (`_session_marks`)."""
+
+    message_id = ""
+
+
 def _theirs(message: dict) -> bool:
     """Never summarised: a user-role message (the user's own, and what KOLONİ hands an
     agent in their place - a task, a note), and what the user answered to a question."""

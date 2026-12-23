@@ -17,7 +17,9 @@ use, and the models you choose, in one place on your own machine, and shows you 
   is shown as unknown.
 - **Your words decide.** What leaves the ordinary is looked at first by a second model you choose, Full auto's judge:
   what it finds risky is refused, and you ask for it again in your own words. A push goes only where you asked for it,
-  and an agent's finished work waits on a card with its diff until it is taken in.
+  and an agent's finished work waits on a card with its diff until it is taken in. (The own tools of a CLI run
+  **Native**, as a new Claude Code, Codex or Copilot starts, go by [its own check](../models/setup-cli.md#how-it-runs),
+  its `git push` too.)
 - **Memory with sources.** Facts rest on lines of files and are checked again each time; a fact whose
   source changed is not used until you look.
 - **Work that goes on.** Work you leave running goes on: say "do these two,

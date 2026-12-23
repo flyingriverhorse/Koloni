@@ -54,7 +54,7 @@ for (const theme of ['light', 'dark'] as const) {
     )
     // (Slice 81b, 63b: its panel says its tier rule; where it runs is said in its form.)
     await page
-      .getByRole('complementary', { name: 'Roles' })
+      .getByRole('region', { name: 'Roles', exact: true })
       .getByRole('button', { name: /^Summarizer/ })
       .click()
     await expect(page.getByRole('complementary', { name: 'Role Summarizer' })).toContainText(

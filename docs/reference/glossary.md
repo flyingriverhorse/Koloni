@@ -38,7 +38,7 @@ KOLONİ's own words, as they appear on screen.
   the one at work). Its own **Stop** or **Stop everything** ends it - **Stop** on the answer does not -, and
   so do the token limit for its message, **Stuck after this many minutes with no progress** and, as a last
   resort, **A background agent runs at most (hours)** (Settings › Limits and money; 8 hours unless you
-  change it, never while a card of it waits for you). An agy Orchestrator
+  change it, never while a card of it waits for you). An agy Orchestrator that only reads
   waits for its agents, as every Orchestrator does for an agent that works in the project itself.
   See [Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background).
 
@@ -68,8 +68,8 @@ KOLONİ's own words, as they appear on screen.
   chat](../use/candidates.md).
 
 **Card**
-: A box in the chat that waits for your answer, for example a file change with **Approve** and **Reject**. There
-  are cards for a CLI's file changes and secret files, plans and more - never for a command, opening a sub-agent, a
+: A box in the chat that waits for your answer, for example a plan with **Approve** and **Reject**. There
+  are cards for plans, secrets, finished work and more - never for a command, a CLI's own tools, opening a sub-agent, a
   web request, an MCP tool, a site's page or a skill an agent adds since 0.2.1
   ([Permission levels](../use/permissions.md#the-cards)).
 
@@ -115,9 +115,8 @@ KOLONİ's own words, as they appear on screen.
 **Kept card**
 : A card that holds an agent's work kept on disk as files - a copy, or a branch's worktree - rather than as a
   branch to merge: "…'s changes did not reach the project - take in what it had changed?", with **Take in**
-  and **Discard**. It comes from before 0.2.0, or is kept where a branch's worktree could not be read or its
-  work could not be finished on the branch, as KOLONİ closed while an agent the answer waited for still
-  worked, or after a crash. Only your click takes it in: **Take in** writes every file your project did not change since, and
+  and **Discard**. It comes from before 0.2.0, or is kept where a branch's worktree could not be read, or on an
+  error. Only your click takes it in: **Take in** writes every file your project did not change since, and
   lists the rest under **Copy by hand**. See [Taking work in](../use/workspace.md#taking-work-in).
 
 **Knowledge**
@@ -152,16 +151,14 @@ KOLONİ's own words, as they appear on screen.
 : A piece of memory an agent wrote with its **Remember** tool. See [Memory](../memory.md).
 
 **Notebook**
-: A job's short notebook - a To-do story's, or a task's of no story (a task's chat) -
-  given to every answer of the job as data, for as long as the job runs. KOLONİ, the Orchestrator, the agents'
-  notes for the whole answer and yours go in. See
+: A To-do story's short notes, for you to read: the Hive keeper's, from the draft the story came from. Only a chat
+  To-do worked in before 0.2.0 is still given its job's. (An answer's shared notebook is the chat's **Notes** tab.) See
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 
 **Orchestrator**
 : The agent you talk to in a chat. It plans, asks and checks, and hands parts of the work to
   sub-agents; a small job it does itself, and it decides what to hand on. Its role's Tools tiles say what
-  it may do: untick its write tiles and it hands every change on. (Behind the scenes its role is named
-  Lead.)
+  it may do: untick its write tiles and it hands every change on.
 
 **Outside content**
 : Text that comes from outside your messages: web pages and searches, MCP tools' results, Knowledge
@@ -278,8 +275,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Story**
 : On To-do (a tab of Work), tasks and bugs that go on together. Its state comes from its tasks; it is done
-  only when you close it (**Close story** only closes it: no branch, no merge). It has a short notebook,
-  given to its answers as data. A **bug** is a task about something that works wrong. See
+  only when you close it (**Close story** only closes it: no branch, no merge). It can have a short notebook,
+  for you to read. A **bug** is a task about something that works wrong. See
   [Stories](../automation/todo.md#goals-and-stories) and
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 
@@ -360,7 +357,7 @@ A CLI provider has a setting **How it runs**:
 
 | On screen | What it means |
 |---|---|
-| One session per agent, with KOLONİ's tools (recommended) | One CLI session per agent, using KOLONİ's tools. |
+| One session per agent, with KOLONİ's tools | One CLI session per agent, using KOLONİ's tools. |
 | One run per model step, with KOLONİ's tools | Claude Code only: the CLI runs once for each model step, slower, and the answer arrives all at once. |
-| Native: its own tools, in the project | The CLI uses its own tools in your folder and asks KOLONİ before each one. Experimental: offered with **Show experimental features** on. |
-| Reads with its own tools; started without leave to write or run | agy only: it reads with its own tools and cannot change anything. |
+| Native: its own tools, in the project | The CLI uses its own tools in your folder, on its own check: Claude Code, Codex and Copilot (where a new provider starts), and agy, which is experimental. |
+| Reads with its own tools; started without leave to write or run | agy only, saved so before 0.2.1: it reads with its own tools and cannot change anything. |

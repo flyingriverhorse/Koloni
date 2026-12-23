@@ -16,7 +16,7 @@ from app.llm.model_native import ClaudeNativeClient, schema_errors
 from tests.test_agent_talk import message
 from tests.test_attachment_agents import FAKE_CLAUDE, plan, record
 from tests.test_chat_flow import text
-from tests.test_claude_native import ORIGIN, claude_app, start  # noqa: F401  (a fixture)
+from tests.test_claude_native import ORIGIN, claude_app, hooked, start  # noqa: F401  (a fixture)
 from tests.test_codex_app_server_scenarios import answered
 from tests.test_spawn import role_id, spawn
 
@@ -50,7 +50,7 @@ def test_a_check_role_hands_its_report_back_in_the_schema_and_its_fields_are_rea
     reviewer, notes, seen = run_as(claude_app, wait_run, project_dir, [GOOD])
     argv = seen["argv"]
     assert json.loads(argv[argv.index("--json-schema") + 1]) == REPORT_SCHEMA
-    assert seen["handed"] == ["allow"]  # its StructuredOutput is no card
+    assert seen["handed"] == [None]  # its StructuredOutput is no limit's
     # told to put its findings in the schema, not in its words
     assert "Hand your report in with StructuredOutput" in seen["stdin"]
     assert "`## Findings`" not in seen["stdin"]
@@ -183,7 +183,7 @@ def test_the_lead_is_given_no_schema_and_its_structured_output_goes_as_its_own_t
     assert not snap["questions"]
     seen = claude_app.record()
     assert "--json-schema" not in seen["argv"]
-    assert [one["behavior"] for one in seen["asked"]] == ["allow"], seen["asked"]
+    assert hooked(claude_app) == [None]
 
 
 @pytest.mark.anyio
@@ -224,7 +224,7 @@ async def test_a_report_handed_back_before_a_steered_turn_is_kept(tmp_path):
         on_live=lambda door: door and doors.append(door),
         report_schema=REPORT_SCHEMA,
     )
-    assert (await trying).outcome == UNKNOWN and record(tmp_path)["handed"] == ["allow"]
+    assert (await trying).outcome == UNKNOWN and record(tmp_path)["handed"] == [None]
     assert [one for one in items if one.get("type") == "structured_report"] == [
         {"type": "structured_report", "report": GOOD}
     ]

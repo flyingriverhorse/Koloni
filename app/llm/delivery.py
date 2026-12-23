@@ -33,6 +33,9 @@ class Delivery:
         self.text = text
         self.outcome = outcome
         self.key: object = None  # what its CLI names it by, where it does (Copilot's messageId)
+        # Told where its CLI shows it took it only after the turn was over (Claude Code: it answers
+        # it in one turn more of the same run), the outcome said unknown by then.
+        self.late: Callable[[], None] | None = None
         self._waiting: list[Callable[[str], None]] = []
 
     def then(self, do: Callable[[str], None]) -> None:
@@ -79,6 +82,7 @@ class Deliveries:
 
     def __init__(self) -> None:
         self.open: list[Delivery] = []
+        self.left: list[Delivery] = []  # (open as the turn ended: one may be shown taken yet)
         self.seen: set[object] = set()  # (ids it showed taken before KOLONİ knew them)
         # (Those sent as a request, by its number, with the field of the answer that names one.)
         self.asked: dict[object, tuple[Delivery, str | None]] = {}
@@ -115,6 +119,10 @@ class Deliveries:
             self.settle(one, TAKEN)
         elif key is not None:
             self.seen.add(key)
+        elif (left := next((one for one in self.left if one.text == text), None)) is not None:
+            self.left.remove(left)
+            if (late := left.late) is not None:
+                _tell(lambda _outcome: late(), UNKNOWN)
 
     def answered(self, number: object, message: dict) -> None:
         """Settle the word sent by a request of `steer_asked` from the CLI's answer to it.
@@ -154,6 +162,7 @@ class Deliveries:
         Requests still being written are cancelled. True if any delivery was still open."""
         self.closed = True
         left, self.open = self.open, []
+        self.left += left
         for one in left:
             one.settle(UNKNOWN)
         for asking in list(self.asking):

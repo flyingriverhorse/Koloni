@@ -18,6 +18,7 @@ import app.toolbox.web
 from app.db.models import AllowedWeb, Event
 from app.llm.model_cli import ClaudeSearch, CodexSearch
 from app.teams.roles import BROWSER
+from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import said
 from tests.test_judge_scenarios import judged, judging  # noqa: F401
@@ -47,7 +48,7 @@ def searcher(tmp_path):
         plan.write_text(json.dumps({"record": str(record), **plan_fields}), encoding="utf-8")
         return kind(model=model, timeout=20.0, launcher=FAKE, env={"FAKE_CLI_PLAN": str(plan)})
 
-    return make, lambda: json.loads(record.read_text(encoding="utf-8"))
+    return make, lambda: read_record(record)
 
 
 # --- a CLI asked to search ---------------------------------------------------------------

@@ -142,6 +142,7 @@ class ScriptedExecutor:
     def __init__(self, scripts):
         self.scripts = list(scripts)
         self.started: list[tuple[str, str]] = []  # (command, cwd)
+        self.argvs: list = []  # what each was handed to start with no shell (None: the shell)
         self.copies: list = []  # the working copy each ran in (None: the project folder)
         self.killed: list[str] = []
         self.closed: list[str] = []
@@ -152,12 +153,13 @@ class ScriptedExecutor:
         return self
 
     async def start(
-        self, command_id: str, command: str, cwd, copy=None, secrets=None, env=None
+        self, command_id: str, command: str, cwd, copy=None, secrets=None, env=None, argv=None
     ) -> ScriptedCommand:
         script = self.scripts.pop(0)
         if script.start_error:
             raise StartError(script.start_error)
         self.started.append((command, str(cwd)))
+        self.argvs.append(argv)
         for rel, content in script.writes.items():
             (Path(cwd) / rel).parent.mkdir(parents=True, exist_ok=True)
             (Path(cwd) / rel).write_bytes(content.encode("utf-8"))

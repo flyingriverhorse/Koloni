@@ -11,7 +11,7 @@ from app.toolbox.tools import _search
 from app.workspace import Workspace, WorkspaceError, copies, has_other_names
 from tests.conftest import Gate
 from tests.test_chat_flow import text
-from tests.test_claude_native import WRITE, claude_app  # noqa: F401 (a fixture)
+from tests.test_claude_native import WRITE, claude_app, reasons  # noqa: F401 (a fixture)
 from tests.test_claude_native import start as claude_start
 from tests.test_git_view import own_git  # noqa: F401  (a fixture)
 from tests.test_hardening_scenarios import link
@@ -270,8 +270,8 @@ def test_claude_code_gets_no_leave_to_write_a_file_with_another_name(
     assert snap["file_changes"] == []  # nothing proposed, nobody asked
     (tool,) = snap["tool_calls"]
     assert tool["status"] == "failed" and "hard link" in tool["result"]
-    verdict = claude_app.record()["asked"][0]
-    assert verdict["behavior"] == "deny" and "hard link" in verdict["message"]
+    (why,) = reasons(claude_app)
+    assert "hard link" in why
 
 
 # --- after the review: no race, no failing open, the copy's own note, the setting --------------

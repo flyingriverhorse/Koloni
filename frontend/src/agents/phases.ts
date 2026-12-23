@@ -149,6 +149,7 @@ const MISHAP: Partial<Record<ToolCall['status'], string>> = {
   failed: 'failed',
   denied: 'refused',
   interrupted: 'interrupted',
+  unknown: 'end not known',
 }
 
 /** Words counted, in the order first seen: "2 failed, 1 refused"; each count with its noun where one is given. */
@@ -189,6 +190,7 @@ const WORDS: Partial<Record<Command['status'], string>> = {
   failed_to_start: 'did not start',
   blocked: 'blocked by its sandbox',
   interrupted: 'interrupted',
+  unknown: 'end not known',
 }
 // A CLI's own command that failed is on record as ended with no exit code, its call as failed (`callFailed`).
 function outcome(command: Command, fine: string, callFailed = false): string {
@@ -275,7 +277,7 @@ export function phaseTone(state: ConvState, phase: Phase): Tone {
     commands.some(c => commandStatus(c).tone === 'del')
   )
     return 'bad'
-  if (bare.some(c => c.status === 'denied' || c.status === 'interrupted') || words.some(word => word !== 'OK'))
+  if (bare.some(c => ['denied', 'interrupted', 'unknown'].includes(c.status)) || words.some(word => word !== 'OK'))
     return 'warn'
   return 'ok'
 }

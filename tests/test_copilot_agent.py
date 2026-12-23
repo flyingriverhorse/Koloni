@@ -14,6 +14,7 @@ from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
+from tests.test_agy_agent import read_record
 from tests.test_migration_0002 import _config
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_copilot_cli.py"))]
@@ -60,12 +61,13 @@ def copilot_app(settings_env, tmp_path):
         client.__enter__()
         opened.append(client)
         made = client.post(
-            "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", **SERVER}
+            "/api/providers",
+            json={"name": "Copilot", "kind": "copilot_cli", "mode": "session", **SERVER},
         )
         assert made.status_code == 201, made.text
         return client, made.json()
 
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    make.record = lambda: read_record(record)
     make.record_path = str(record)
     yield make
     for client in opened:
@@ -197,6 +199,7 @@ def test_copilot_that_never_says_what_it_starts_with_is_not_served(
 
 
 def test_copilot_provider_settings_are_checked_and_the_key_stays_put(client):
+    # (no way named: on a model server of one's own a new one starts as a session)
     made = client.post("/api/providers", json={"name": "Copilot", "kind": "copilot_cli", **SERVER})
     assert made.status_code == 201, made.text
     body = made.json()
@@ -223,7 +226,8 @@ def test_copilot_provider_settings_are_checked_and_the_key_stays_put(client):
     ]
     for more in bad:
         refused = client.post(
-            "/api/providers", json={"name": "X", "kind": "copilot_cli", **{**SERVER, **more}}
+            "/api/providers",
+            json={"name": "X", "kind": "copilot_cli", "mode": "session", **{**SERVER, **more}},
         )
         assert refused.status_code == 422, (more, refused.text)
         assert KEY not in refused.text
@@ -261,7 +265,8 @@ def test_model_names_are_offered_where_they_can_be_known(client, monkeypatch):
 
     monkeypatch.setattr(api, "served_models", listed)
     copilot = client.post(
-        "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", **SERVER}
+        "/api/providers",
+        json={"name": "Copilot", "kind": "copilot_cli", "mode": "session", **SERVER},
     ).json()
     claude = client.post("/api/providers", json={"name": "CC", "kind": "claude_cli"}).json()
     codex = client.post("/api/providers", json={"name": "Cx", "kind": "codex_cli"}).json()
@@ -315,7 +320,7 @@ def test_the_model_claude_code_reports_is_the_one_on_record(
     app = create_app(load_settings(settings_env), model=ScriptedModel([]), clients={"Session": cli})
     with TestClient(app, base_url="http://127.0.0.1:8790", headers=PAGE) as client:
         provider = client.post(
-            "/api/providers", json={"name": "Session", "kind": "claude_cli"}
+            "/api/providers", json={"name": "Session", "kind": "claude_cli", "mode": "session"}
         ).json()
         cid, run_id = start(client, project_dir, provider)
         snap = wait_run(client, cid, run_id)
@@ -407,11 +412,14 @@ def test_a_request_for_a_tool_that_is_not_kolonis_ends_the_session(
 
 def test_copilot_is_added_without_a_token_or_a_model_server(client):
     # The user's own GitHub sign-in (gh's) is Copilot's then: no token is asked for.
-    made = client.post("/api/providers", json={"name": "Copilot", "kind": "copilot_cli"})
+    made = client.post(
+        "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", "mode": "session"}
+    )
     assert made.status_code == 201, made.text
     assert (made.json()["base_url"], made.json()["has_key"]) == (None, False)
     served = client.post(
-        "/api/providers", json={"name": "Copilot 2", "kind": "copilot_cli", **SERVER}
+        "/api/providers",
+        json={"name": "Copilot 2", "kind": "copilot_cli", "mode": "session", **SERVER},
     ).json()
     # taking the address and the key away leaves it on the user's own sign-in
     taken = client.patch(f"/api/providers/{served['id']}", json={"base_url": "", "api_key": ""})
@@ -453,6 +461,7 @@ def test_copilot_on_a_github_account_runs_with_a_token_and_a_home_of_its_own(
             json={
                 "name": "Copilot",
                 "kind": "copilot_cli",
+                "mode": "session",
                 "api_key": token,
                 "default_model": "gpt-x",
             },
@@ -475,7 +484,7 @@ def test_copilot_on_a_github_account_runs_with_a_token_and_a_home_of_its_own(
         cid, run_id = start(client, project_dir, body)
         run = wait_run(client, cid, run_id)["runs"][0]
     assert "exited with code 3" in run["error"] and token not in run["error"]
-    seen = json.loads(record.read_text(encoding="utf-8"))
+    seen = read_record(record)
     env, argv = seen["env"], seen["argv"]
     assert sorted(env) == ["COPILOT_GITHUB_TOKEN", "COPILOT_HOME"]
     assert env["COPILOT_GITHUB_TOKEN"] == token and seen["github_tokens"] == []
@@ -488,7 +497,8 @@ def test_copilot_on_a_github_account_runs_with_a_token_and_a_home_of_its_own(
 
 def test_offline_is_on_unless_it_was_switched_off_and_survives_other_changes(client):
     made = client.post(
-        "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", **SERVER}
+        "/api/providers",
+        json={"name": "Copilot", "kind": "copilot_cli", "mode": "session", **SERVER},
     ).json()
     assert made["options"]["offline"] is True
     off = client.patch(
@@ -513,7 +523,8 @@ def test_a_model_server_that_answers_oddly_is_a_note_not_a_crash(client, monkeyp
     from app.llm import model_client
 
     made = client.post(
-        "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", **SERVER}
+        "/api/providers",
+        json={"name": "Copilot", "kind": "copilot_cli", "mode": "session", **SERVER},
     ).json()
 
     def odd(request):
@@ -558,7 +569,8 @@ def test_only_the_agent_whose_cli_spoke_gets_the_reported_model(
     app = create_app(load_settings(settings_env), model=default, clients={"Copilot": cli})
     with TestClient(app, base_url="http://127.0.0.1:8790", headers=PAGE) as client:
         provider = client.post(
-            "/api/providers", json={"name": "Copilot", "kind": "copilot_cli", **SERVER}
+            "/api/providers",
+            json={"name": "Copilot", "kind": "copilot_cli", "mode": "session", **SERVER},
         ).json()
         client.patch(
             f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]}
@@ -619,7 +631,7 @@ def copilot_native(settings_env, tmp_path):
         return client, made.json()
 
     make.rescript = write_plan
-    make.record = lambda: json.loads(record.read_text(encoding="utf-8"))
+    make.record = lambda: read_record(record)
     yield make
     for client in opened:
         client.__exit__(None, None, None)
@@ -865,17 +877,19 @@ def test_copilot_works_natively_and_what_it_did_is_on_record(copilot_native, wai
     )
     assert ran["output"].strip() == "hello"
     lead = snap["agents"][0]
-    assert lead["model_id"] == "qwen-as-served" and lead["input_tokens"] is None
+    # (its one model call's: it sent no checkpoint)
+    assert (lead["model_id"], lead["input_tokens"]) == ("qwen-as-served", 10)
+    assert lead["output_tokens"] is None  # (not said: never a zero)
     assert (lead["nano_aiu"], lead["premium_requests"]) == (None, None)  # it said nothing
     seen = copilot_native.record()
     argv = seen["argv"]
     # headless, asking first (slice 89c): never with leave for every tool of its own
     assert "--allow-all-tools" not in argv and "--available-tools" not in argv
     assert argv[-5:] == ["--headless", "--no-auto-update", "--log-level", "error", "--stdio"]
-    assert seen["create"]["requestPermission"] is True
+    assert seen["create"]["permissions"]["request"] is True
     assert seen["create"]["workingDirectory"] == str(project_dir)
     assert seen["create"]["model"] == "qwen-local"
-    assert seen["create"]["mcpServers"]["koloni"]["tools"] == ["*"]
+    assert seen["create"]["mcp"]["servers"]["koloni"]["tools"] == ["*"]
     assert "what does it print?" in seen["prompt"]  # the turn, as session.send's prompt
     # B-389: a change is made with its own file tool (apply_patch too), not a patch as a command
     assert (
@@ -1088,7 +1102,7 @@ async def test_copilot_is_given_its_level_flag_only_when_a_level_is_asked(tmp_pa
         await cli.run_session(
             "gpt-x", [{"role": "user", "content": "hi"}], [], no_tool, quiet, effort=effort
         )
-        argv = json.loads(record.read_text(encoding="utf-8"))["argv"]
+        argv = read_record(record)["argv"]
         assert (
             argv[:2] == ["--reasoning-effort", sent] if sent else ("--reasoning-effort" not in argv)
         )
@@ -1129,7 +1143,7 @@ async def test_copilot_auto_is_sent_no_level_as_a_session_or_natively(tmp_path):
     await cli.run_session(
         "auto", [{"role": "user", "content": "hi"}], [], no_tool, quiet, effort="medium"
     )
-    assert "--reasoning-effort" not in json.loads(record.read_text(encoding="utf-8"))["argv"]
+    assert "--reasoning-effort" not in read_record(record)["argv"]
     native = CopilotNativeClient(None, "auto", options={})
     line = native._native_arguments(tmp_path, tmp_path / "bridge.json")
     assert native.level_named and native.efforts == ()

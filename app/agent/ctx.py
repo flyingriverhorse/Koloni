@@ -52,6 +52,23 @@ NO_FOLDER = (
     "folder button at the top of the chat."
 )
 
+# What an agent in a branch's worktree is told of git there (`_told_of_copy`). It has the user's
+# repository: what runs there unasked is `commands._own_git`'s list, not `reaches_shared_git`.
+GIT_ON_BRANCH = (
+    "It is a git worktree on a branch of its own, {branch}: git status, diff, log, show, add and "
+    "commit work there with a few plain options, and your commits go onto {branch}. Any other "
+    "option, and what reaches the user's own repository - switching branches, stashing, reset, "
+    "merge, push, config - "
+)
+# ...and who looks at those: KOLONİ's judge, or, of a CLI on its own check, nobody of KOLONİ's.
+GIT_JUDGED = "goes to KOLONİ's judge every time."
+GIT_UNREAD = "is not read by KOLONİ's judge first: run it only where your task asks for it."
+# Said after `ALONGSIDE` to a CLI on its own check, whose file tools may (`_kept_from_a_copy`).
+ASKED_OUTSIDE = (
+    " A file your task itself asks for outside the project, by its path, is the exception: write "
+    "that one there."
+)
+
 
 @dataclass(frozen=True)
 class Ctx:
@@ -110,6 +127,13 @@ class Ctx:
     part: str | None = None
 
     @property
+    def own_check(self) -> bool:
+        """Whether its CLI's own check decides on the CLI's own tools (Claude Code, Codex, Copilot
+        and agy run Native: `app.llm.own_check` and the `*_own` files): they meet KOLONİ's
+        code limits, no judge and no card of KOLONİ's."""
+        return getattr(self.model, "own_check", False)
+
+    @property
     def folder(self) -> str:
         """Its root, where what it does needs one.
         Raises `ToolError` (`NO_FOLDER`) in a plain chat, which has none."""
@@ -125,7 +149,7 @@ class _GateRefused(ToolError):
 
 class _NobodyToAsk(ToolError):
     """Refused where nobody can be asked (a night's job), or by
-    the user's no on a card (a CLI's own path outside the project, a secret), or Full auto's judge's
+    the user's no on a card (a secret), or Full auto's judge's
     risky (a file step, a send, an MCP call, a site's page, a skill);
     on record as denied, not as failed."""
 
@@ -278,11 +302,6 @@ class _Watch:
         # there all the same, by a path outside its copy, is seen with what was before.
         self.project: ProjectView | None = None
         self.straight: set[str] = set()  # the project's files it was found to have changed
-        # Its CLI is held to no folder (`_sandboxed`: native agy), as set at its start; and whether
-        # something holds its commands' writes (`commands_held`; Copilot's own session says so,
-        # `_observe`'s "commands_held"): `unheld`.
-        self.unboxed = False
-        self.held = True
         # KOLONİ's own tools this run offered it, by name: what its server serves (`_approve`).
         self.koloni: frozenset[str] = frozenset()
         self.commands: dict[str, tuple[str, str]] = {}  # item id -> (call id, command id)
@@ -292,15 +311,16 @@ class _Watch:
         # Whose work is being watched, and where it is written down.
         self.ctx: Ctx | None = None
         self.transcript: _Transcript | None = None
-        # Its place among the agents with tools of their own: stepped away from while
-        # a request of its CLI waits for a file another agent holds.
-        self.hold: _Hold | None = None
         # For a CLI that asks leave first, by the id of its tool use: a change that was
         # approved (call id, change id), another tool that was allowed (call id), and
         # what was refused - which must not be written down as done when it reports.
         self.asked: dict[str, tuple[str, str]] = {}
         self.asked_other: dict[str, str] = {}
         self.denied: set[str] = set()
+        # What its CLI said it wrote in each file, as its tools ended (`_mark_told`), and the digest
+        # of what a file held as the CLI asked to write it whole, by the id of that tool use.
+        self.told: dict[str, list[dict]] = {}
+        self.over: dict[str, str | None] = {}
         # The tool uses the CLI has said it wants: leave is given for these and no others.
         self.announced: set[str] = set()
         # The CLI's own sub-agents: the call each is on record as, by the id of the tool
@@ -315,16 +335,6 @@ class _Watch:
         # The roles offered to its CLI as sub-agents of its own, by the name each is
         # offered by: the role's name, and the CLI's tools it may use.
         self.roles: dict[str, tuple[str, list[str]]] = {}
-
-    @property
-    def unheld(self) -> bool:
-        """For a CLI in a copy: its CLI is held to no folder (`unboxed`), or its commands are not
-        (`held`: Claude Code's never; Copilot's not until its own session says it has a
-        sandbox - none where this machine has none, or secrets are not hidden; said for this watch
-        alone, never on the client every chat shares): a command of it can write in the project
-        without a path being named, so the project is looked at after each. False where no view
-        of the project is kept (`project` is None)."""
-        return self.project is not None and (self.unboxed or not self.held)
 
     def under(self, use_id: str) -> str | None:
         """The call of the sub-agent this tool use was made in, if it was made in one."""

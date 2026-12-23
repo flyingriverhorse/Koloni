@@ -29,13 +29,12 @@ from app.db.models import (
     now,
 )
 from app.judge import injection
-from app.llm import raw
 from app.llm.model_native import CLAUDE_WRITES
 from app.teams.record import TURNED_DOWN
 from app.teams.roles import shown_name
 from app.teams.team import quoted
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
-from app.workspace import in_trees, unified_diff
+from app.workspace import in_trees
 
 DAYS = 30  # an agent that ended longer ago is not handed on
 MOST = 3  # agents handed on to one
@@ -317,31 +316,6 @@ def _ended(agent: Agent) -> str:
     # (An error is KOLONİ's, the provider's or the CLI's own words: in quotes.)
     said = quoted(why) if why else "no reason on record"
     return f"stopped by KOLONİ: {said}" if agent.stopped_by_koloni else f"failed: {said}"
-
-
-# shortcut: one budget for all of the diff, filled file by file in order; give each file
-# its share when long changes to one file crowd the rest out.
-DIFF_CHARS = 8000
-
-
-def diffs(changes) -> str:
-    """Changes to files as a model is given them: a diff each, quoted with its path, kind
-    and where it got to - all of them within one budget."""
-    shown, room = [], DIFF_CHARS
-    for change in changes:
-        if room <= 0:
-            shown.append(kept.CUT)  # the budget is spent: the rest is not even made
-            break
-        # Masked before it is cut: a secret is not left half shown at the cut.
-        diff = raw.hidden(
-            unified_diff(change.before_content or "", change.after_content or "", change.path)[0]
-        )
-        cut = diff if len(diff) <= room else diff[:room] + " " + kept.CUT
-        shown.append(
-            f"{quoted(raw.hidden(change.path))} ({change.kind}, {change.status}): " + quoted(cut)
-        )
-        room -= len(diff)
-    return "\n".join(shown)
 
 
 def _cut(said: str, most: int = SAID) -> str:

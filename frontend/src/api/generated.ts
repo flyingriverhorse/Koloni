@@ -1201,31 +1201,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/experimental-clis": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Experimental Clis
-         * @description Whether experimental features are shown.
-         */
-        get: operations["experimental_clis_api_experimental_clis_get"];
-        /**
-         * Set Experimental Clis
-         * @description Show experimental features (Settings › How agents work) - the user's, from the app's
-         *     own page.
-         */
-        put: operations["set_experimental_clis_api_experimental_clis_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/file-changes/{change_id}/approve": {
         parameters: {
             query?: never;
@@ -3875,7 +3850,8 @@ export interface paths {
         /**
          * Provider Models
          * @description Model names worth offering for this provider: the user's own list first, then the
-         *     catalogue's (none being retired), then what the provider lists itself. Nothing is made
+         *     catalogue's (none being retired; of Copilot's and agy's only those they list: another ends in
+         *     their refusal), then what the provider lists itself. Nothing is made
          *     up: where there is no list at all, the answer is empty and says what to type instead.
          */
         get: operations["provider_models_api_providers__provider_id__models_get"];
@@ -3943,10 +3919,8 @@ export interface paths {
         put?: never;
         /**
          * Answer
-         * @description The user's answer to a question an agent asked. A card of KOLONİ's own takes one of its
-         *     options (whatever its case) and nothing else (422), unless it offers Ask for changes, which
-         *     takes the user's own words; 404 for an unknown question, 422 for an empty answer, 409 where
-         *     the question is no longer waiting for an answer.
+         * @description The user's answer to a question an agent asked; 404 for an unknown question, 422 for an empty
+         *     answer, 409 where the question is no longer waiting for an answer.
          */
         post: operations["answer_api_questions__question_id__answer_post"];
         delete?: never;
@@ -4513,46 +4487,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tool-calls/{call_id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve Call
-         * @description Approve a tool call that waits on the user (a CLI's own tool, outside the project).
-         */
-        post: operations["approve_call_api_tool_calls__call_id__approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tool-calls/{call_id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reject Call
-         * @description Reject a tool call that waits on the user.
-         */
-        post: operations["reject_call_api_tool_calls__call_id__reject_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/tool-calls/{call_id}/secret": {
         parameters: {
             query?: never;
@@ -4735,6 +4669,10 @@ export interface components {
             chosen: boolean;
             /** Chosen Why */
             chosen_why: string | null;
+            /** Cli Context Used */
+            cli_context_used: number | null;
+            /** Cli Context Window */
+            cli_context_window: number | null;
             /** Compacts Itself */
             compacts_itself: boolean;
             /** Context Window */
@@ -4773,6 +4711,8 @@ export interface components {
             input_tokens: number | null;
             /** Last Event At */
             last_event_at: string | null;
+            /** List Cost */
+            list_cost: number | null;
             /** Mcp */
             mcp: string[];
             /** Model From */
@@ -4935,8 +4875,6 @@ export interface components {
             evolve_rounds: number;
             /** Full Auto Judge */
             full_auto_judge: boolean;
-            /** Hide Secrets */
-            hide_secrets: boolean;
             /** Longest Command */
             longest_command: number;
             /** Max Agents */
@@ -4999,8 +4937,6 @@ export interface components {
             evolve_rounds?: number | null;
             /** Full Auto Judge */
             full_auto_judge?: boolean | null;
-            /** Hide Secrets */
-            hide_secrets?: boolean | null;
             /** Longest Command */
             longest_command?: number | null;
             /** Max Agents */
@@ -5760,7 +5696,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "proposed" | "approved" | "running" | "exited" | "timed_out" | "killed" | "rejected" | "failed_to_start" | "interrupted" | "blocked" | "refused" | "parked";
+            status: "proposed" | "approved" | "running" | "exited" | "timed_out" | "killed" | "rejected" | "failed_to_start" | "interrupted" | "blocked" | "refused" | "parked" | "unknown";
             /** Timeout Seconds */
             timeout_seconds: number;
             /** Tool Call Id */
@@ -5869,6 +5805,8 @@ export interface components {
             lead_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
             model_id: string | null;
+            /** Named In */
+            named_in: string[];
             /** Page Scripts */
             page_scripts: boolean;
             /** Part */
@@ -5918,6 +5856,8 @@ export interface components {
             lead_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
             model_id: string | null;
+            /** Named In */
+            named_in: string[];
             /** Page Scripts */
             page_scripts: boolean;
             /** Part */
@@ -6244,7 +6184,7 @@ export interface components {
              * Undo
              * @enum {string}
              */
-            undo: "change" | "change_and_redo" | "none";
+            undo: "change" | "change_and_redo" | "revert" | "none";
             /** Undo Reason */
             undo_reason: string | null;
             /** What */
@@ -6402,15 +6342,6 @@ export interface components {
             tasks: components["schemas"]["BacklogTaskIn"][];
             /** Title */
             title: string;
-        };
-        /**
-         * ExperimentalClis
-         * @description Whether the Models page offers what is experimental - agy, and Codex run one step
-         *     at a time (`providers.EXPERIMENTAL_FLAG`). Off by default; a provider already set so runs.
-         */
-        ExperimentalClis: {
-            /** Show */
-            show: boolean;
         };
         /**
          * ExpertIn
@@ -8586,6 +8517,10 @@ export interface components {
             cost: components["schemas"]["CostOut"] | null;
             /** Input Tokens */
             input_tokens: number | null;
+            /** List Cost */
+            list_cost?: number | null;
+            /** List Cost At Least */
+            list_cost_at_least?: boolean | null;
             /** Model Id */
             model_id: string | null;
             /** Nano Aiu */
@@ -10576,15 +10511,6 @@ export interface components {
             /** Stories */
             stories: components["schemas"]["StoryOut"][];
         };
-        /** ToolCallDecision */
-        ToolCallDecision: {
-            /**
-             * Scope
-             * @default once
-             * @enum {string}
-             */
-            scope: "once" | "folder";
-        };
         /**
          * ToolCallOut
          * @description One tool call of an agent as the API gives it.
@@ -10625,7 +10551,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending" | "running" | "succeeded" | "failed" | "denied" | "interrupted";
+            status: "pending" | "running" | "succeeded" | "failed" | "denied" | "interrupted" | "unknown";
             /** Why Asked */
             why_asked: string | null;
         };
@@ -12818,59 +12744,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DiscussionPostOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    experimental_clis_api_experimental_clis_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExperimentalClis"];
-                };
-            };
-        };
-    };
-    set_experimental_clis_api_experimental_clis_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExperimentalClis"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExperimentalClis"];
                 };
             };
             /** @description Validation Error */
@@ -18497,72 +18370,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TiersOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    approve_call_api_tool_calls__call_id__approve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                call_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ToolCallDecision"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ToolCallOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reject_call_api_tool_calls__call_id__reject_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                call_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ToolCallOut"];
                 };
             };
             /** @description Validation Error */

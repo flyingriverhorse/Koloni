@@ -25,7 +25,6 @@ from tests.conftest import scaled
 from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
-from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_full_auto_judge import (
@@ -420,23 +419,6 @@ def test_with_no_judge_to_decide_it_runs(judging, wait_run, project_dir, monkeyp
     if why == "no model":  # (said once, as of any line it would look at: K1)
         (said_once,) = koloni_lines(client, cid)
         assert said_once.startswith("Full auto's judge could not be asked in this answer")
-
-
-def test_a_clis_line_where_its_folder_is_not_known_is_judged(
-    agy_app,  # noqa: F811
-    wait_run,
-    project_dir,
-):
-    ask = {"tool": "run_command", "asks": True, "parameters": {"CommandLine": "rm -rf src"}}
-    client, cli, default = agy_app(
-        [{**ask, "output": ""}, {"say": "left"}],
-        mode="native",
-        default_steps=[said("risky", "Not asked for.")],
-    )
-    judged_by_local(client, cli)
-    _, cid, run_id = go(client, project_dir, provider=cli)
-    (refused,) = wait_run(client, cid, run_id, 30)["commands"]
-    assert refused["status"] == "refused" and len(default.calls) == 1
 
 
 def test_a_to_do_tasks_delete_is_judged_as_a_watched_turns(judging, wait_run, project_dir):

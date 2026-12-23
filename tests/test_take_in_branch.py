@@ -6,12 +6,17 @@ not at work, only into the branch the card was made for. A Stop, an error, closi
 nothing."""
 
 import asyncio
+import os
+import subprocess
 import threading
+from pathlib import Path
 
 import pytest
 
+from app import git as kgit
 from app.agent import card_closed
 from app.agent.take_in_texts import (
+    COMMIT_FIRST,
     CONFLICTED,
     MERGED,
     MERGED_NOTHING,
@@ -193,9 +198,10 @@ def test_a_take_in_of_another_name_says_the_users_kept_cards_never_that_nothing_
 def test_after_a_crash_while_its_agent_worked_the_orchestrator_and_the_chat_hear_of_its_kept_card(
     make_client, wait_run, project_dir
 ):
-    """G56 (live): KOLONİ died while a Coder worked; at the next start its worktree was a kept card
+    """G56 (live): KOLONİ died while a Coder worked; at the next start its work was a kept card
     of the user's - and take_in said "nothing named Coder waits ... No work waits to be taken in
-    now", read_status "Cards: none.", and the chat said nothing of it."""
+    now", read_status "Cards: none.", and the chat said nothing of it. (Since 22 Dec 2026 only work
+    of no branch - here - or that cannot be read is such a card: `test_cut_off`.)"""
     from app.agent.merge import CLOSED_KEPT
     from app.agent.take_in_texts import USERS_CARD, USERS_TAKES
     from app.agent.waiting import NONE_WAITS
@@ -207,16 +213,10 @@ def test_after_a_crash_while_its_agent_worked_the_orchestrator_and_the_chat_hear
     )
     (coder,) = [a for a in snap["agents"] if a["name"] == "Coder"]
     root = client.app.state.settings.runtime_root
-    copy = copies.make_branch(project_dir, root, coder["id"], "coder-x")  # (at work: a crash)
+    copy = copies.make(project_dir, root, coder["id"])  # (at work, on no branch: a crash)
     with client.app.state.session_factory() as session:
         agent = session.get_one(Agent, coder["id"])
-        agent.copy = {
-            "state": "own",
-            "tree": str(copy.root),
-            "on_branch": copy.branch,
-            "start": list(copy.start),
-            "snapshot": copy.snapshot_sha,
-        }
+        agent.copy = {"state": "own", "tree": str(copy.root)}
         agent.status, agent.ended_at = "running", None
         session.commit()
     meanwhile(copy.root, "two", "TWO-agent")
@@ -276,9 +276,7 @@ def test_a_waiting_card_with_no_start_is_no_waiting_branch():
 
 
 def test_take_in_in_the_same_turn_merges_it(make_client, wait_run, project_dir):
-    client, _cid, snap = finished(
-        make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]
-    )
+    client, _cid, snap = finished(make_client, wait_run, project_dir, [take(), text("merged")])
     answer = result_of(model_of(client), "t")
     sha = git(project_dir, "rev-parse", "HEAD")[:12]  # (as the git tool's log and revert say one)
     assert answer == MERGED.format(sha=sha, branch="koloni/two", into="main")
@@ -318,9 +316,7 @@ def test_the_git_line_knows_the_branch_take_in_merged(make_client, wait_run, pro
 def test_take_in_tells_the_sha_to_revert(make_client, wait_run, project_dir):
     # (no Undo turn since 0.2.0: what takes the merge out is git's revert of its commit, which
     # the git tool's revert does - the model is told which commit)
-    client, _cid, _snap = finished(
-        make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]
-    )
+    client, _cid, _snap = finished(make_client, wait_run, project_dir, [take(), text("merged")])
     sha = git(project_dir, "rev-parse", "HEAD")[:12]  # (as the git tool's log and revert say one)
     answer = result_of(model_of(client), "t")
     assert answer == MERGED.format(sha=sha, branch="koloni/two", into="main"), answer
@@ -1097,6 +1093,102 @@ def test_a_conflict_goes_back_to_its_agent_which_brings_its_branch_up_to_date(
     assert branches(project_dir) == "" and worktrees(project_dir) == 1
 
 
+@pytest.mark.parametrize("later", [False, True], ids=["same turn", "later turn"])
+@pytest.mark.parametrize("clashes", [True, False])
+def test_an_agent_called_back_before_any_take_in_of_its_own_is_brought_up_to_date(
+    make_client, wait_run, project_dir, clashes, later
+):
+    """Seen live (22 Dec 2026): the first piece taken in, the second's agent told to bring its branch
+    up to date with no take_in of it before - its card was from before the first went in and said
+    no clash, so nothing was brought into its copy and it was left to do git itself. Looked at
+    afresh; where nothing clashes its branch is left as it is."""
+    spawn2 = {"role": "Coder", "task": "more", "on_branch": "more", "background": False}
+    opened = step(call("spawn_agent", spawn2, "s2"))
+    up = step(call("message_agent", {"to": "Coder 2", "message": "bring it up to date"}, "m"))
+    then = [take(id="t"), up, take(agent="Coder 2", id="t2"), text("in")]
+    lead = [opened, text("both wait")] if later else [opened, *then]
+    client, _pid, cid, run_id = branched(make_client, project_dir, lead)
+    model = model_of(client)
+    old, new = ("two", "TWO-other") if clashes else ("six", "SIX-other")
+    both = LINES.replace("two", "TWO-both")
+    settled = [step(call("write_file", {"path": "lines.txt", "content": both}, "w"))]
+    model.by_agent["Coder 2"] = [
+        step(edit(old, new)),
+        text("done"),
+        step(call("read_file", {"path": "lines.txt"}, "r")),
+        *(settled if clashes else []),
+        text("up to date"),
+    ]
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    if later:
+        assert [m["branch"]["conflicts"] for m in snap["merges"]] == [[], []]
+        model.by_agent["Lead"] += then
+        snap = again(client, cid, "take both in", wait_run)
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    assert result_of(model, "t").startswith("MERGED "), result_of(model, "t")
+    read = result_of(model, "r", "Coder 2")
+    said = [str(m.get("content")) for m in model.calls_of["Coder 2"][-1]]
+    told = any("now hold git's conflict marks" in one and "lines.txt" in one for one in said)
+    assert told is clashes and ("<<<<<<<" in read) is clashes, read
+    assert clashes or "TWO-agent" not in read  # (nothing was merged into its copy)
+    assert result_of(model, "t2").startswith("MERGED "), result_of(model, "t2")
+    assert (line(project_dir), line(project_dir, 5)) == (
+        ("TWO-both", "six") if clashes else ("TWO-agent", "SIX-other")
+    )
+    assert branches(project_dir) == "" and worktrees(project_dir) == 1
+
+
+def test_a_clash_over_changes_not_committed_is_told_and_nothing_is_merged(
+    make_client, wait_run, project_dir
+):
+    coder = [step(edit("two", "TWO-agent")), text("done"), text("on it")]
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("waits")], coder=coder)
+    listed = git(project_dir, "worktree", "list", "--porcelain").splitlines()
+    tree = Path([one[9:] for one in listed if one.startswith("worktree ")][1])
+    held = (tree / "lines.txt").read_bytes() + b"not committed\n"
+    (tree / "lines.txt").write_bytes(held)
+    target = project_dir / "lines.txt"
+    target.write_bytes(target.read_bytes().replace(b"two", b"TWO-user"))
+    git(project_dir, "commit", "-q", "-am", "mine")
+    seen, runner = {}, client.app.state.runner
+    real = runner._bring_up
+
+    def bring_up(owner, copy, card):
+        real(owner, copy, card)
+        seen["held"] = (tree / "lines.txt").read_bytes()
+
+    runner._bring_up = bring_up
+    model = model_of(client)
+    up = step(call("message_agent", {"to": "Coder", "message": "bring it up to date"}, "m"))
+    model.by_agent["Lead"] += [up, text("ok")]
+    again(client, cid, "go on", wait_run)
+    said = [str(m.get("content")) for m in model.calls_of["Coder"][-1]]
+    told = COMMIT_FIRST.format(branch="koloni/two", into="main")
+    assert any(told in one for one in said), said[-3:]
+    assert seen["held"] == held  # (its work as it was, no marks)
+
+
+def test_a_go_on_that_breaks_off_leaves_no_link_in_a_waiting_cards_folder(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    from types import SimpleNamespace
+
+    (project_dir / ".gitignore").write_text(".venv/\n", encoding="utf-8")
+    (project_dir / ".venv").mkdir()
+    client, _cid, snap = finished(make_client, wait_run, project_dir, [text("waits")])
+    listed = git(project_dir, "worktree", "list", "--porcelain").splitlines()
+    tree = Path([one[9:] for one in listed if one.startswith("worktree ")][1])
+
+    def breaks(_root):
+        raise RuntimeError("made-up")
+
+    monkeypatch.setattr("app.judge.push_judge.at_start", breaks)
+    coder = snap["merges"][0]["agent_id"]
+    with pytest.raises(RuntimeError, match="made-up"):
+        client.app.state.runner._waiting_back(SimpleNamespace(agent_id=coder), coder)
+    assert tree.is_dir() and not os.path.lexists(tree / ".venv")
+
+
 # --- the fourth review of the plain copies' slice ----------------------------------------------
 
 
@@ -1297,3 +1389,37 @@ def test_a_pull_requests_ask_is_said_on_the_card_and_nothing_goes_up_before_a_cl
     third = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert third.status_code == 200, third.text
     assert third.json()["commit"]["state"] == "pull_request"
+
+
+def test_a_second_branch_goes_in_where_git_knows_no_identity(project_dir, monkeypatch):
+    """Two agents' branches from one commit, no `user.name` anywhere: the second merge is no
+    fast-forward, and git asks `merge --squash` for a committer - KOLONİ's own, as its commit's."""
+    empty = project_dir.parent / "gitconfig"
+    empty.write_text("[user]\n\tuseConfigOnly = true\n")  # (no guess from the host's name)
+    home = str(project_dir.parent)
+    for name, value in (("GIT_CONFIG_GLOBAL", str(empty)), ("GIT_CONFIG_NOSYSTEM", "1")):
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("HOME", home)
+    monkeypatch.setenv("XDG_CONFIG_HOME", home)
+    for name in ("AUTHOR_NAME", "AUTHOR_EMAIL", "COMMITTER_NAME", "COMMITTER_EMAIL"):
+        monkeypatch.delenv(f"GIT_{name}", raising=False)
+    monkeypatch.delenv("EMAIL", raising=False)
+    who = ("-c", "user.name=a", "-c", "user.email=a@example.com", "-c", "commit.gpgsign=false")
+    git(project_dir, "init", "-q", "-b", "main")
+    git(project_dir, *who, "commit", "-q", "--allow-empty", "-m", "start")
+    tips = []
+    for one in ("one", "two"):
+        git(project_dir, "switch", "-q", "-c", f"koloni/{one}", "main")
+        (project_dir / f"{one}.txt").write_text(one)
+        git(project_dir, "add", f"{one}.txt")
+        git(project_dir, *who, "commit", "-q", "-m", one)
+        tips.append(git(project_dir, "rev-parse", "HEAD"))
+        git(project_dir, "switch", "-q", "main")
+    asked = subprocess.run(
+        ["git", "var", "GIT_COMMITTER_IDENT"], cwd=project_dir, capture_output=True
+    )
+    assert asked.returncode != 0, asked.stdout
+    for tip in tips:
+        kgit.merge_branch(project_dir, tip, "Merge", project_dir.parent / "nh", "main")
+    assert (project_dir / "two.txt").read_text() == "two"
+    assert git(project_dir, "log", "-2", "--format=%ae %ce").split() == ["koloni@localhost"] * 4

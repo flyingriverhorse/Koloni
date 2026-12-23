@@ -29,6 +29,7 @@ from app.llm.model_client import (
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient
 from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
 from app.workspace.attachments import MAX_BYTES
+from tests.test_agy_agent import read_record
 from tests.test_attachments import EXE, MP4, PNG, attach
 from tests.test_chat_flow import text
 from tests.test_usage_scenarios import began
@@ -458,6 +459,7 @@ def test_a_cli_lead_is_shown_the_picture_and_its_card_says_whose_model_saw_it(
             json={
                 "name": "Copilot",
                 "kind": "copilot_cli",
+                "mode": "session",
                 "models": [{"name": "q", "inputs": ["image"]}],
             },
         )
@@ -502,7 +504,7 @@ def plan(tmp_path, script=(), **more) -> dict:
 
 
 def record(tmp_path) -> dict:
-    return json.loads((tmp_path / "record.json").read_text(encoding="utf-8"))
+    return read_record(tmp_path / "record.json")
 
 
 def with_picture(tmp_path) -> list[dict]:

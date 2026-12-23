@@ -38,7 +38,7 @@ import { hasCard, pendingMerge } from '../changes/copies'
 import { MergeCard, type Shown } from '../changes/MergeCard'
 import { NotApplied, takenInLater } from '../changes/NotApplied'
 import { callWaits } from '../claims/claims'
-import { OutsideApproval, type OutsideDecision } from '../commands/OutsideApproval'
+import { SecretWanted } from '../commands/SecretWanted'
 import { CallCommands, commandsOf } from '../commands/CallCommands'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { discussionLine } from '../discussion/discussionText'
@@ -58,13 +58,14 @@ import { TurnSummary } from './TurnSummary'
 import { callsByMessage, stepIcon, toolRuns } from './toolRuns'
 import { answerLast, isLeadAsk } from './chatLine'
 import { AskedRow, AskLine } from './AskCard'
-import { asksOutside } from './toolSummary'
+import { asksSecret } from './toolSummary'
 import { PARTS, type Waiting, decidedOf, waitingId, waitingOf } from './waiting'
 import { Decided } from './DecidedLine'
 import { type Group, type Piece, splitTurn } from './splitTurn'
 import { TurnSteps } from './TurnSteps'
 import { took } from '../canvas/timeline'
 import { CompareView } from './CompareView'
+import { isCli } from '../models/ModelsPage'
 import { modelName } from '../shell/modelName'
 import { foldRepeats } from '../shell/repeats'
 import { usePanel } from '../shell/usePanel'
@@ -78,8 +79,6 @@ interface Props {
   onOpenChange: (changeId: string) => void
   onDecide: (changeId: string, action: ChangeAction) => Promise<void>
   onSelectAgent?: (agentId: string) => void
-  /** A path outside the project a CLI's own tool asked for: once, or its whole folder. */
-  onDecideRole?: (toolCallId: string, decision: CardDecision, scope?: 'once' | 'folder') => Promise<void>
   /** Approve a plan turn's plan (as edited) or turn it down (with why). */
   onDecidePlan?: (runId: string, decision: CardDecision, text?: string, overBudget?: boolean) => Promise<void>
   /** Take an agent's changes into the project (a branch's Merge, a kept copy's Take in) or discard them. */
@@ -98,6 +97,8 @@ interface Props {
   onShowTurn?: (runId: string) => void
   /** Open the Source Control bar, where the work is (slice 70; 0.1.11): from KOLONİ's line on what a turn did to git. */
   onShowGit?: () => void
+  /** Open a CLI's Setup on the Models page, by its provider's id: from an answer that failed as it is not signed in. */
+  onSetup?: (providerId: string) => void
 }
 
 /** A side of a comparison as its section names it: "provider · model", from its lead's record. */
@@ -106,7 +107,14 @@ function sideName(state: ConvState, runId: string): string {
   return [lead?.provider_name ?? 'A side', lead?.model_id && modelName(lead.model_id)].filter(Boolean).join(' · ')
 }
 
-type Notice = { title: string; text?: string; alert: boolean; step?: string | null; console?: string | null }
+type Notice = {
+  title: string
+  text?: string
+  alert: boolean
+  step?: string | null
+  console?: string | null
+  setup?: string
+}
 
 const KOLONI_LINES = new Set<Message['role']>(['git', 'landed', 'koloni'])
 // KOLONİ's lines that stay in sight beside a turn's fold: news the user may act on - a sub-agent's question nobody
@@ -131,7 +139,7 @@ const UNFOLDED = [
 ]
 
 /** A turn's end as a card that only tells: a failure is said at once - an alert - with the one thing to do about it. */
-function RunNotice({ notice }: { notice: Notice }) {
+function RunNotice({ notice, onSetup }: { notice: Notice; onSetup?: Props['onSetup'] }) {
   return (
     <div role={notice.alert ? 'alert' : undefined} className="cmd-approval card-tell">
       <div className="kicker cmd-approval-kicker">{notice.title}</div>
@@ -142,9 +150,23 @@ function RunNotice({ notice }: { notice: Notice }) {
           See what is left in Alibaba's console
         </a>
       )}
+      {notice.setup && onSetup && (
+        <button type="button" className="btn btn-small" onClick={() => onSetup(notice.setup!)}>
+          Open Setup
+        </button>
+      )}
     </div>
   )
 }
+
+/**
+ * The CLI whose Setup says what to do about a failure: one not signed in (on a model server of your own it signs in to nothing).
+ * shortcut: a CLI that is not installed has no class of failure on record (`tiers_mixin._why`: an OwnStop keeps none); offer it there too once it has.
+ */
+const setupOf = (failed: Pick<Agent, 'failure'>, provider?: Provider) =>
+  failed.failure === 'signed_out' && provider && isCli(provider.kind) && !provider.base_url && !provider.off_why
+    ? provider.id
+    : undefined
 
 /** What to say under a turn once its run has ended without completing: its title and why. */
 function runNotice(run: Run, lead?: Agent, providers: Provider[] = []): Notice | null {
@@ -162,6 +184,7 @@ function runNotice(run: Run, lead?: Agent, providers: Provider[] = []): Notice |
         // The one thing to do about it, as the inspector says it (slice 38f).
         step: nextStep(failed, provider),
         console: planConsole(failed, provider),
+        setup: setupOf(failed, provider),
       }
     }
     case 'cancelled':
@@ -180,12 +203,6 @@ interface ChangeLineProps {
   change: FileChange
   onOpen: () => void
   onDecide: (action: ChangeAction) => Promise<void>
-}
-
-/** The decision on a path outside the project, as the tool-call route takes it. */
-function outsideWord(decide: Handlers['onDecideRole'], callId: string) {
-  return (decision: OutsideDecision) =>
-    decision === 'reject' ? decide(callId, 'reject') : decide(callId, 'approve', decision)
 }
 
 /**
@@ -209,7 +226,7 @@ type CallParts = Record<'asked' | 'waits', unknown>
 /** Something of a call waits for your word now: a card, a row that waits for you, a change you decide. */
 function waitsOnYou(call: ToolCall, change: FileChange | undefined, { waits }: CallParts) {
   const decides = change?.status === 'proposed' || change?.status === 'approved'
-  return Boolean(waits || decides || asksOutside(call))
+  return Boolean(waits || decides || asksSecret(call))
 }
 
 /** A call that is more than a row: something of it asks or waits for you, or you decide its change - or a line of its own. */
@@ -248,6 +265,7 @@ type Handlers = Required<
     | 'onDecideCompare'
     | 'onShowTurn'
     | 'onShowGit'
+    | 'onSetup'
   >
 >
 /** A call as the chat shows it (`callView`). */
@@ -294,15 +312,11 @@ export function SubtreeRequests({ root, state, on }: { root: Agent; state: ConvS
           </Fragment>
         ))}
       {state.toolCalls
-        .filter(t => asksOutside(t) && inside.has(t.agent_id))
+        .filter(t => asksSecret(t) && inside.has(t.agent_id))
         .map(t => (
           <Fragment key={t.id}>
             {asks(t.agent_id)}
-            <OutsideApproval
-              call={t}
-              who={inside.get(t.agent_id)?.name || 'Agent'}
-              onDecide={outsideWord(on.onDecideRole, t.id)}
-            />
+            <SecretWanted call={t} who={inside.get(t.agent_id)?.name || 'Agent'} />
           </Fragment>
         ))}
       {state.fileChanges
@@ -443,14 +457,8 @@ export function WaitingCard({ state, row, on, onDecidePlan }: WaitingProps & { r
           onDecide={action => on.onDecide(row.item.id, action)}
         />
       )
-    case 'outside':
-      return (
-        <OutsideApproval
-          call={row.item}
-          who={nameOf(row.item.agent_id)}
-          onDecide={outsideWord(on.onDecideRole, row.item.id)}
-        />
-      )
+    case 'secret':
+      return <SecretWanted call={row.item} who={nameOf(row.item.agent_id)} />
     default:
       return turnCard(state, row, on, onDecidePlan)
   }
@@ -682,7 +690,6 @@ export function MessageList({
   onOpenChange,
   onDecide,
   onSelectAgent = () => {},
-  onDecideRole = async () => {},
   onDecidePlan = async () => {},
   onDecideMerge = async () => {},
   onAnswer = async () => {},
@@ -694,13 +701,13 @@ export function MessageList({
   onDecideCompare,
   onShowTurn,
   onShowGit,
+  onSetup,
 }: Props) {
   const { backlog, stories } = useTodo()
   const on: Handlers = {
     onOpenChange,
     onDecide,
     onSelectAgent,
-    onDecideRole,
     onDecideMerge,
     onAnswer,
   }
@@ -887,9 +894,7 @@ export function MessageList({
           {/* (Nothing of it runs before the user's yes: it waits, it does not run.) */}
           <ToolRow call={call} waits={waits} icon={<Kind size={13} />} />
           {question}
-          {asksOutside(call) && (
-            <OutsideApproval call={call} who={nameOf(call.agent_id)} onDecide={outsideWord(onDecideRole, call.id)} />
-          )}
+          {asksSecret(call) && <SecretWanted call={call} who={nameOf(call.agent_id)} />}
           {change && (
             <ChangeLine
               change={change}
@@ -1231,7 +1236,7 @@ export function MessageList({
         />,
       ])
     }
-    if (notice) cards.push(['notice', <RunNotice key="notice" notice={notice} />])
+    if (notice) cards.push(['notice', <RunNotice key="notice" notice={notice} onSetup={onSetup} />])
     // 0.1.8: a To-do task's Done?, Stuck or its story's Story done?, under its turn here.
     if (run?.task_id) cards.push(['todo', <TodoTurnCards key="todo" runs={state.runs} runId={run.id} />])
     return cards.map(([key, node]) => ({ key, node, folds: false }))

@@ -1,8 +1,6 @@
 // Record builders shared by tests.
 import { within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { onTestFinished, vi } from 'vitest'
-import { api } from './api/client'
 import type {
   Agent,
   AppSettings,
@@ -29,7 +27,6 @@ export const appSettings: AppSettings = {
   when_away: 'lead',
   away_minutes: 5,
   longest_command: 0,
-  hide_secrets: true,
   canary: true,
   monthly_budget: null,
   turn_token_limit: null,
@@ -63,6 +60,7 @@ export const conversation: Conversation = {
   lead_effort: null,
   also_in: [],
   read_in: [],
+  named_in: [],
   part: null,
   created_at: '2026-10-05T10:00:00Z',
   updated_at: '2026-10-05T10:00:00Z',
@@ -287,6 +285,9 @@ export function agent(runId: string, status: Agent['status'] = 'running', over: 
     cache_write_tokens: null,
     nano_aiu: null,
     premium_requests: null,
+    list_cost: null,
+    cli_context_used: null,
+    cli_context_window: null,
     created_at: '2026-10-05T10:00:00Z',
     started_at: '2026-10-05T10:00:00Z',
     ended_at: null,
@@ -460,21 +461,4 @@ export async function openAgentFold(name: string, root: HTMLElement = document.b
   const fold = summary.closest('details') as HTMLElement
   if (!fold.hasAttribute('open')) await userEvent.click(summary)
   return fold
-}
-
-/** Settings › How agents work › More's Show experimental features on, for this test: agy and Native offered. Any
- *  other GET goes where it went: to a stand-in a test set (kept after), else the real one. */
-export function showExperimental() {
-  const was = api.get
-  const before = vi.isMockFunction(was) ? was.getMockImplementation() : was
-  const spy = vi
-    .spyOn(api, 'get')
-    .mockImplementation(((path: string, signal?: AbortSignal) =>
-      path === '/experimental-clis'
-        ? Promise.resolve({ show: true })
-        : (before?.(path, signal) ?? Promise.reject(new Error(path)))) as typeof api.get)
-  onTestFinished(() => {
-    if (before && vi.isMockFunction(was)) spy.mockImplementation(before)
-    else spy.mockRestore()
-  })
 }

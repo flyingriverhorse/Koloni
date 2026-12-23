@@ -12,7 +12,14 @@ from app.llm import raw
 from app.workspace import standing_names
 
 
-def count_here(root: Path, tip: str, remote: str = "origin") -> int | None:
+def _not_on(remote: str | None) -> tuple[str, ...]:
+    """What leaves the commits `remote` holds, by this repository's refs of it, out of a listing;
+    None: a remote that said itself it holds no branch - nothing is left out, whatever refs of an
+    older address of it are still here."""
+    return ("--not", f"--remotes={remote}") if remote else ()
+
+
+def count_here(root: Path, tip: str, remote: str | None = "origin") -> int | None:
     """How many commits to `tip` no ref of `remote` this repository keeps holds - the push
     question's fact of how many it sends, beside the newest subjects (`subjects_here`); read with
     nothing reaching the remote. None where git does not answer."""
@@ -27,15 +34,14 @@ def count_here(root: Path, tip: str, remote: str = "origin") -> int | None:
         "rev-list",
         "--count",
         tip,
-        "--not",
-        f"--remotes={remote}",
+        *_not_on(remote),
         seconds=git.SHORT_SECONDS,
         **git.UNASKED_ENV,
     )
     return int(out) if code == 0 and out.strip().isdigit() else None
 
 
-def subjects_here(root: Path, tip: str, remote: str = "origin") -> list[str]:
+def subjects_here(root: Path, tip: str, remote: str | None = "origin") -> list[str]:
     """The subjects of the commits to `tip` that no ref of `remote` this repository keeps holds,
     newest first, at most 10 - read with nothing reaching origin, for the push question alone
     (`JudgeMixin._push_leave`, once a model may be asked it); [] where git does not answer."""
@@ -52,8 +58,7 @@ def subjects_here(root: Path, tip: str, remote: str = "origin") -> list[str]:
         "-n10",
         "--format=%s",
         tip,
-        "--not",
-        f"--remotes={remote}",
+        *_not_on(remote),
         "--",
         seconds=git.SHORT_SECONDS,
         **git.UNASKED_ENV,
@@ -65,7 +70,7 @@ def subjects_here(root: Path, tip: str, remote: str = "origin") -> list[str]:
 MOST_GITHUB = 50
 
 
-def sent_github(root: Path, tip: str, remote: str = "origin") -> list[str]:
+def sent_github(root: Path, tip: str, remote: str | None = "origin") -> list[str]:
     """The files under .github (`workspace.standing_names`) that the commits to `tip` that no ref
     of `remote` holds add or change, and `tip` holds - the push question's fact of them (0.2.1,
     gate (d): GitHub may run them by itself as workflows), read off git with nothing reaching the
@@ -79,6 +84,8 @@ def sent_github(root: Path, tip: str, remote: str = "origin") -> list[str]:
         root,
         exe,
         *git.UNASKED,
+        "-c",
+        "log.showRoot=true",  # (a first commit's files too, whatever the user's config says)
         "log",
         *git.READ_PLAIN,
         "-z",
@@ -86,8 +93,7 @@ def sent_github(root: Path, tip: str, remote: str = "origin") -> list[str]:
         "--name-only",
         "--format=",
         tip,
-        "--not",
-        f"--remotes={remote}",
+        *_not_on(remote),
         "--",
         seconds=git.SHORT_SECONDS,
         **git.UNASKED_ENV,
@@ -100,6 +106,14 @@ def sent_github(root: Path, tip: str, remote: str = "origin") -> list[str]:
         return []
     github = github[: MOST_GITHUB * 4]  # (a command line's length: the first ones)
     # (one its commits added and a later one took away is not sent: what `tip` holds)
+    held = held_at(root, tip, *github)
+    return [one for one in github if one in held][:MOST_GITHUB]
+
+
+def held_at(root: Path, tip: str, *names: str) -> set[str]:
+    """Of `names` (none given: of all its files), those the commit `tip` holds. git.Refused where
+    git does not say. Blocking."""
+    exe, _folder = git.repository(root)
     code, out, _said = git._in(
         root,
         exe,
@@ -110,14 +124,13 @@ def sent_github(root: Path, tip: str, remote: str = "origin") -> list[str]:
         "--name-only",
         tip,
         "--",
-        *github,
+        *names,
         seconds=git.SHORT_SECONDS,
         **git.UNASKED_ENV,
     )
     if code != 0:
         raise git.Refused("git did not say which files the push sends")
-    held = set(out.decode("utf-8", "replace").split("\0"))
-    return [one for one in github if one in held][:MOST_GITHUB]
+    return set(out.decode("utf-8", "replace").split("\0"))
 
 
 def drops_here(
@@ -312,6 +325,15 @@ def _ancestor(root: Path, exe: str, sha: str, tip: str) -> bool:
     return code == 0
 
 
+def still_holds(root: Path, sha: str, tip: str) -> bool:
+    """Whether commit `sha`, an earlier push's, is in `tip`'s history (`judge_mixin._secrets_of`);
+    False where git does not say (rewritten and gone). Blocking."""
+    try:
+        return _ancestor(root, git.repository(root)[0], sha, tip)
+    except git.Refused:
+        return False
+
+
 def _a_sha(word: str) -> bool:
     return bool(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", word))
 
@@ -355,7 +377,12 @@ def rewritten(root: Path, head: str, tip: str) -> dict | None:
 
 
 def from_others(
-    root: Path, branch: str, head: str, tip: str, tips: dict[str, str], remote: str = "origin"
+    root: Path,
+    branch: str,
+    head: str,
+    tip: str,
+    tips: dict[str, str],
+    remote: str | None = "origin",
 ) -> dict | None:
     """Of the commits a push of `branch` at `tip` sends that the work of the answer did not begin
     on (after `head`, the commit it began on; none any ref of `remote` here holds), how many the
@@ -371,7 +398,7 @@ def from_others(
         return None
     exe, _folder = git.repository(root)
     # (`--stdin` before `--not`: git reads what it is fed where it stands, each `^sha` as written)
-    sends = ("rev-list", tip, f"^{head}", "--stdin", "--not", f"--remotes={remote}")
+    sends = ("rev-list", tip, f"^{head}", "--stdin", *_not_on(remote))
     sent = set(git._said_or_refused(root, exe, b"", *sends).decode("ascii", "replace").split())
     if not sent:
         return None
