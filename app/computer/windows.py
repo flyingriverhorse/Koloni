@@ -510,12 +510,16 @@ class Hands:
             time.sleep(PACE)
 
     def move(self, x: int, y: int) -> None:
-        """As a hand moves it. (Put there by SetCursorPos, with an empty move after it, Windows 11's
-        Paint drew nothing of a drag, 0 of 3; so 3 of 3.)"""
+        self.send(self.moved(x, y))
+
+    def moved(self, x: int, y: int) -> Input:
+        """The mouse moved as a hand moves it. (Put there by SetCursorPos, with an empty move after
+        it, Windows 11's Paint drew nothing of a drag, 0 of 3; so 3 of 3.) Sent in one call with a
+        button, the user's own hand on the mouse does not come between the two."""
         left, top, width, height = _screen()
         moved = self.mouse(0xC001)  # MOUSEEVENTF_MOVE | ABSOLUTE | VIRTUALDESK
         moved.mi.dx, moved.mi.dy = _absolute(x, left, width), _absolute(y, top, height)
-        self.send(moved)
+        return moved
 
     def idle(self) -> int:
         """How long the user has touched neither, in ms."""
@@ -1224,8 +1228,9 @@ class Windows:
             self._nap(0.04)
             for _ in range(2 if double else 1):
                 self._reach(window, *at)
-                down, up = BUTTONS[button]
-                with self.hands.held([self.hands.mouse(down)], [self.hands.mouse(up)]):
+                there = self.hands.moved(*at)
+                down, up = (self.hands.mouse(one) for one in BUTTONS[button])
+                with self.hands.held([there, down], [there, up]):
                     time.sleep(0.025)
                 time.sleep(0.06)
             self._nap(0.12)
@@ -1235,13 +1240,15 @@ class Windows:
     def _dragged(self, at: tuple[int, int], end: tuple[int, int]) -> None:
         self.hands.move(*at)
         self._nap(0.06)
-        down, up = BUTTONS["left"]
-        with self.hands.held([self.hands.mouse(down)], [self.hands.mouse(up)]):
+        down, up = (self.hands.mouse(one) for one in BUTTONS["left"])
+        with self.hands.held([self.hands.moved(*at), down], [up]):
             for step in range(1, 21):
                 self._nap(0.012)
                 x, y = (a + (b - a) * step // 20 for a, b in zip(at, end, strict=True))
                 self.hands.move(x, y)
             self._nap(0.06)
+            # (only now: stopped before, it is let go where it is and not dropped at the end)
+            self.hands.down.insert(0, self.hands.moved(*end))
         self._nap(0.12)
 
     def type(self, window: int, element: int | None, text: str) -> str:
