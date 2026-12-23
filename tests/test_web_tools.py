@@ -17,7 +17,7 @@ from sqlalchemy import select
 import app.toolbox.web
 from app.db.models import AllowedWeb, Event
 from app.llm.model_cli import ClaudeSearch, CodexSearch
-from app.teams.roles import BROWSER
+from app.teams.roles import BROWSER, COMPUTER
 from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import said
@@ -580,24 +580,12 @@ def test_half_a_character_in_the_arguments_does_not_end_the_turn(
 def test_a_role_can_be_given_the_web_tools(client):
     roles = {role["name"]: role["tools"] for role in client.get("/api/roles").json()}
     # after the tools that act on the project, before the ones agents work together with
-    # (slice 51: the browser's tools between the web's and the team's; 28e: view_image a READ;
+    # (slice 51: the browser's tools between the web's and the team's, and since 0.2.2 the
+    # computer's after them; 28e: view_image a READ;
     # K-drawio: diagram_image after the file tools and show)
-    assert roles["Lead"][8:21] == [
-        "run_command",
-        "web_search",
-        "http_request",
-        "read_page",
-        *BROWSER,
-        "notify",
-    ]
-    assert roles["Researcher"][2:15] == [
-        "search",
-        "view_image",
-        "web_search",
-        "http_request",
-        "read_page",
-        *BROWSER,
-    ]
+    web = ["web_search", "http_request", "read_page", *BROWSER, *COMPUTER]
+    assert roles["Lead"][8:][: len(web) + 2] == ["run_command", *web, "notify"]
+    assert roles["Researcher"][2:][: len(web) + 2] == ["search", "view_image", *web]
     for name in ("Planner", "Coder", "Tester", "Reviewer"):
         assert not {"web_search", "http_request", "notify"} & set(roles[name]), name
     made = client.post("/api/roles", json={"name": "Forager", "tools": ["notify", "web_search"]})
