@@ -7,12 +7,11 @@ The chain of an agent that goes on from itself (`app.todo.topics.chain`) is anot
 left as it is."""
 
 import re
-from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, load_only
 
 from app import git
@@ -31,7 +30,7 @@ from app.db.models import (
 )
 from app.judge import injection
 from app.llm.model_native import CLAUDE_WRITES
-from app.llm.told_changes import BESIDE, apart
+from app.llm.told_changes import on_record
 from app.teams.record import TURNED_DOWN
 from app.teams.roles import shown_name
 from app.teams.team import quoted
@@ -464,26 +463,6 @@ def earlier_on(
     ), [agent.id for agent in agents]
 
 
-# What a change's row is asked for here (`apart`'s): never its texts, there for every change of the
-# file.
-_LIGHT = load_only(
-    FileChange.run_id,
-    FileChange.path,
-    FileChange.after_sha,
-    FileChange.status,
-    FileChange.created_at,
-    FileChange.origin,
-)
-
-
-def _known(changes: Iterable[FileChange]) -> set[str]:
-    """The ids of the changes on record as somebody's: `apart`, each turn by itself."""
-    turns: dict[str, list[FileChange]] = {}
-    for one in changes:
-        turns.setdefault(one.run_id, []).append(one)
-    return {one.id for turn in turns.values() for one in apart(turn)[0]}
-
-
 def on_file(session: Session, project_id: str, rel: str) -> list[dict] | None:
     """The last `MOST` changes KOLONİ has on record of one file of the project, newest first.
     Each is who made it, when, what it did and whether that is in the project (`_STATUS`); None
@@ -502,17 +481,16 @@ def on_file(session: Session, project_id: str, rel: str) -> list[dict] | None:
         .where(
             Conversation.project_id == project_id,
             FileChange.path == rel,
+            on_record(),  # (nobody is named for the others)
         )
         .options(
-            _LIGHT,
-            load_only(FileChange.kind),
+            load_only(FileChange.created_at, FileChange.kind, FileChange.status),
             load_only(Agent.role_name, Agent.name),
             load_only(Conversation.title),
         )
         .order_by(FileChange.created_at.desc(), FileChange.id.desc())
+        .limit(MOST)
     ).all()
-    known = _known(row[0] for row in rows)
-    rows = [row for row in rows if row[0].id in known]  # (nobody is named for the others)
     return [
         {
             "at": change.created_at,
@@ -524,7 +502,7 @@ def on_file(session: Session, project_id: str, rel: str) -> list[dict] | None:
             "kind": change.kind,
             "status": _STATUS.get(change.status, NOT_TAKEN),
         }
-        for change, agent, conversation in rows[:MOST]
+        for change, agent, conversation in rows
     ] or None
 
 
@@ -541,27 +519,31 @@ def last_on(session: Session, project_id: str, paths: list[str]) -> dict[str, di
     asked = [path for path in paths[:LAST_ON_MOST] if not in_trees(path)]
     if not asked:
         return {}
-    rows = session.execute(
-        select(FileChange, Agent.name, Agent.role_name, Conversation.id)
+    newest = (FileChange.created_at.desc(), FileChange.id.desc())
+    ranked = (
+        select(
+            FileChange.path,
+            FileChange.created_at,
+            func.coalesce(func.nullif(Agent.name, ""), Agent.role_name).label("agent"),
+            Conversation.id.label("cid"),
+            func.row_number().over(partition_by=FileChange.path, order_by=newest).label("n"),
+        )
         .join(Agent, Agent.id == FileChange.agent_id)
         .join(Run, Run.id == FileChange.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
         .where(
             Conversation.project_id == project_id,
             FileChange.path.in_(asked),
-            # (one not known whose says so of its twin whatever became of it)
-            (FileChange.origin == BESIDE) | FileChange.status.in_(("applied", "merged")),
+            on_record(),  # (as in `on_file`)
+            FileChange.status.in_(("applied", "merged")),
         )
-        .options(_LIGHT)
-        .order_by(FileChange.created_at.desc(), FileChange.id.desc())
-    ).all()
-    known = _known(row[0] for row in rows)
-    found: dict[str, dict] = {}
-    for one, name, role, cid in rows:  # (newest first: the first of a path is its last)
-        if one.id in known:  # (as in `on_file`)
-            by = {"agent": name or role, "at": one.created_at, "conversation_id": cid}
-            found.setdefault(one.path, by)
-    return found
+        .subquery()
+    )
+    rows = session.execute(select(ranked).where(ranked.c.n == 1))
+    return {
+        one.path: {"agent": one.agent, "at": one.created_at, "conversation_id": one.cid}
+        for one in rows
+    }
 
 
 def commits(root: str) -> str:
