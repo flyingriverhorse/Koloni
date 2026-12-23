@@ -120,6 +120,17 @@ def test_a_click_into_the_window_held_in_front_makes_it_the_users(mac, clicked, 
     assert mac.in_front == front and events == [{"event": "touched"}]
 
 
+def test_a_click_into_a_dialog_of_the_window_held_in_front_leaves_both_to_the_user(mac):
+    one, _events = told(mac)
+    one.leads("front")
+    one.keys(1, "down", 1)
+    time.sleep(macos_hands.SLACK + 0.02)
+    touch(mac, clicked=True)
+    mac.under = Item("AXButton", AXWindow=mac.also(9, NOTES, "Sure?"))
+    mac.under.pid = NOTES
+    assert one.watched() is False and mac.in_front == NOTES
+
+
 # (held in front, for one step alone, for the steps of a call, in front already)
 PATHS = [("front", BROWSER), ("behind", BROWSER), ("call", BROWSER), ("behind", NOTES)]
 
@@ -349,8 +360,12 @@ def a_list(mac, *cell, settable=("AXSelectedRows",), row=(), **said):
 
 def test_a_point_on_a_row_chooses_the_row_through_its_program(mac):
     one, table, row = a_list(mac, Item("AXStaticText", AXValue="Anna"), row=["AXPress"])
+    one.clicks = True  # (a single left press)
     seen = one.target(1, x=5, y=5)
-    assert (seen.kind, seen.name) == ("row", "Anna")  # (what the judge is told)
+    assert (seen.kind, seen.name, seen.chooses) == ("row", "Anna", True)  # (as the judge is told)
+    one.clicks = False  # (a double click, a drag: the mouse's)
+    seen = one.target(1, x=5, y=5)
+    assert (seen.kind, seen.name, seen.chooses) == ("text", "Anna", False)
     assert "what is at the point" in one.press(1, None, 5, 5, "left", False, None)
     assert table.said["AXSelectedRows"] == [row] and row.done == [] and not mac.did("mouse")
     assert mac.in_front == BROWSER
@@ -390,9 +405,9 @@ def asking(one):
         return helper.answer({"id": 1, "op": op, "args": asked, "port": 8790})
 
     def told(element=None):
-        seen = call("target", element)["ok"]
-        target = base.Target(shell=False, kind=seen["kind"], name=seen["name"])
-        return seen["expect"], base.weighs("press", more, target)
+        seen = call("target", element, clicks=base.clicks("press", more))["ok"]
+        reached = {key: seen[key] for key in ("kind", "name", "chooses", "shell")}
+        return seen["expect"], base.weighs("press", more, base.Target(**reached))
 
     def press(expect, element=None):
         said = call("press", element, **more, expect=expect)
@@ -447,7 +462,7 @@ def test_a_row_that_does_not_let_itself_be_chosen_is_not_clicked_unasked(mac, el
 
 
 @pytest.mark.parametrize("shell", [False, True])
-def test_a_row_that_is_clicked_or_opened_is_weighed_as_any_press(mac, shell):
+def test_a_row_its_program_does_not_choose_is_weighed_and_clicked_never_opened(mac, shell):
     """By its number, and by a point on a part of it that says nothing of itself."""
     said = {"AXDescription": "Invoice 12 Delete"}
     one, _table, first = a_list(mac, Item("AXGroup"), settable=(), row=["AXPress"], **said)
@@ -455,11 +470,21 @@ def test_a_row_that_is_clicked_or_opened_is_weighed_as_any_press(mac, shell):
     told, press = asking(one)
     for element in (None, 1):
         expect, weighed = told(element)
-        assert weighed == 'press the list "Invoice 12 Delete"'
+        assert weighed == 'press the row "Invoice 12 Delete"'
         reached = base.Target(shell=shell, kind=expect["kind"], name=expect["name"])
         assert base.weighs("press", {}, reached) == weighed
-    press(expect, 1)
-    assert first.done == ["AXPress"]
+    assert "clicked" in press(expect, 1) and mac.did("mouse") and first.done == []
+
+
+def test_a_row_listed_itself_is_not_clicked_where_it_was_chosen_since(mac):
+    said = {"AXDescription": "Invoice 12"}
+    one, _table, first = a_list(mac, Item("AXGroup"), **said)
+    one.read(1)
+    told, press = asking(one)
+    expect, weighed = told(1)
+    assert weighed is None and expect["chooses"]
+    first.said["AXSelected"] = True
+    assert "not what it was" in press(expect, 1) and not mac.did("mouse")
 
 
 def test_words_that_a_field_or_a_document_holds_are_read_where_a_dialog_says_them_too(mac):

@@ -179,6 +179,7 @@ class Worker:
             return {**about, "idle": backend.idle()}
         else:
             self.expected = args.pop("expect", None)
+            backend.clicks = args.pop("clicks", base.clicks(op, args))
             self.op, self.args = op, args
             self.at = {key: args.get(key) for key in ("window", "element", "x", "y")}
             one = self._steady(self.checked) if op in ("target", "read", "look") else self.checked()
@@ -339,7 +340,7 @@ def _target(same: dict) -> base.Target:
 def _same(one: base.Target) -> dict:
     """What of a target must still be so when it is acted on (a title changes by itself)."""
     kept = asdict(one)
-    keys = ("window", "path", "shell", "kind", "name", "password", "front", "outside")
+    keys = ("window", "path", "shell", "kind", "name", "password", "chooses", "front", "outside")
     return {key: kept[key] for key in keys} | {"site": base.site(one)}
 
 

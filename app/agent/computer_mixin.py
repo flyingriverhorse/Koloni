@@ -609,7 +609,7 @@ class ComputerMixin:
             seen = base.Target(title=SCREEN, program=SCREEN, path=SCREEN, browser=False)
             expect = None
         else:
-            got = await self._step_reaches(step, after is not None and bool(after[1]))
+            got = await self._step_reaches(op, step, after is not None and bool(after[1]))
             seen, expect = _target(got), got["expect"]
         told = step
         if after is not None and after[0] is not None:
@@ -636,11 +636,12 @@ class ComputerMixin:
             self._desk.typed[seen.window] = _once_run(line)
         return seen, said
 
-    async def _step_reaches(self: "AgentRunner", step: dict, later: bool) -> dict:
+    async def _step_reaches(self: "AgentRunner", op: str, step: dict, later: bool) -> dict:
         """What a step reaches now. Of a call's `later` step, an element made anew by the one before
         it is found again: the only one of its kind and name."""
         window, element = step["window"], step.get("element")
         aimed = {"window": window, "element": element, "x": step.get("x"), "y": step.get("y")}
+        aimed["clicks"] = base.clicks(op, step)
         try:
             return await self._asked_helper("target", **aimed)
         except base.ComputerError as gone:

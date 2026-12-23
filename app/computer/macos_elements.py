@@ -204,16 +204,20 @@ class Reader:
 
     def pressed(self, item: Any) -> bool:
         """An element pressed through its own program, the mouse left alone; False for one that
-        offers no such way. A row is chosen, never opened, where its list lets it."""
-        if self.mac.get(item, "AXRole") == "AXRow" and (of := self._list(item)) is not None:
+        offers no such way. As a click does, it chooses a row and does not open it: its AXPress is
+        not used."""
+        row = self.mac.get(item, "AXRole") == "AXRow"
+        if row and (of := self._list(item)) is not None:
             # (it alone: AXSelected of its own may add it to those chosen)
             return self.mac.put(of, "AXSelectedRows", [item])
-        if "AXPress" in self.mac.actions(item):
+        if not row and "AXPress" in self.mac.actions(item):
             # (one that opens a dialog may answer only once that closes: it is not waited for)
             if (failed := self.mac.do(item, "AXPress")) in (0, WAITS):
                 return True
             if failed == GONE:
                 raise ComputerError("that element is gone: call computer_read on the window again")
+            return False
+        if self.mac.get(item, "AXSelected"):  # (the mouse's: choosing it does nothing)
             return False
         return self.mac.can_put(item, "AXSelected") and self.mac.put(item, "AXSelected", True)
 

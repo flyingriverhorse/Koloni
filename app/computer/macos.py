@@ -457,8 +457,8 @@ class MacOS(base.Backend):
             item = self._chosen(one)
             about = self.reader.about(item) if item is not None else None
         seen.outside = seen.browser and item is not None and self.reader.outside(item)
-        if element is not None or x is not None:
-            about = self._told(item, about)
+        if self.clicks and (element is not None or x is not None):
+            about, seen.chooses = self._told(item, about)
         if about is not None:
             # (a terminal's screen is a text area to macOS: a click on it chooses no field)
             if seen.shell and about.kind == "text field" and program not in FIELDS:
@@ -476,15 +476,15 @@ class MacOS(base.Backend):
         done = whole == self.last or self.mac.get(whole, "AXSelected")
         return None if done else whole, True
 
-    def _told(self, item: Any, about: Element | None) -> Element | None:
-        """What the judge is told a press reaches, by the same rule as `press` goes by (`_goes`): a
-        row, which asks nothing, only where it is chosen so. Else the mouse clicks what is there,
-        and that is named; a row itself then counts as a part of its list, which is weighed."""
+    def _told(self, item: Any, about: Element | None) -> tuple[Element | None, bool]:
+        """What a single left press reaches, by the same rule as `press` goes by (`_goes`), and
+        whether it only chooses a row (`base.Target.chooses`). Where the mouse clicks, what lies
+        there is named."""
         goes, row = self._goes(item)
         if goes is None:
-            return replace(about, kind="list") if about and about.kind == "row" else about
-        kind = "row" if row else getattr(self.reader.about(goes), "kind", "")
-        return replace(about or Element("", "", False), kind=kind)
+            return about, False
+        kind = getattr(self.reader.about(goes), "kind", "")
+        return replace(about or Element("", "", False), kind=kind), row
 
     def _in_front(self, one: Window) -> bool:
         """Whether a window is the user's: its program's others are behind it."""
@@ -769,7 +769,8 @@ class MacOS(base.Backend):
         if held is None or self.hands.idle() >= time.monotonic() - held.since:
             return False
         self.took = True
-        if self.hands.clicked(held.since) and self._reaches(held.window, *self.mac.cursor()) == []:
+        reached = self.hands.clicked(held.since) and self._under(*self.mac.cursor())[0]
+        if reached and held.window.pid in reached:  # (they went there, or to its dialog)
             self.held = None
             self.hands.release()
         else:

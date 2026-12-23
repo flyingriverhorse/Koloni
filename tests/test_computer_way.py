@@ -285,7 +285,7 @@ def machine(monkeypatch):
     monkeypatch.setattr(one, "_under_mouse", lambda: seen.under)
     monkeypatch.setattr(one.reader, "at", lambda *_at: dict(seen.at))
     monkeypatch.setattr(one.reader, "pressed", pressed)
-    monkeypatch.setattr(one.reader, "stands_for", {"words": "row", "item": "item"}.get)
+    monkeypatch.setattr(one.reader, "stands_for", lambda item: item)
     monkeypatch.setattr(
         one.reader, "one", types.SimpleNamespace(CompareElements=lambda a, b: a == b)
     )
@@ -335,7 +335,9 @@ def test_in_front_a_window_stays_there_till_the_user_touches_anything(machine):
     assert machine.leads("front")
 
 
-@pytest.mark.parametrize(("clicked", "under"), [(True, OURS), (True, USERS), (False, OURS)])
+@pytest.mark.parametrize(
+    ("clicked", "under"), [(True, OURS), (True, OTHER), (True, USERS), (False, OURS)]
+)
 def test_a_click_into_the_window_held_in_front_makes_it_the_users(machine, clicked, under):
     seen = machine.seen
     machine.leads("front")
@@ -343,7 +345,7 @@ def test_a_click_into_the_window_held_in_front_makes_it_the_users(machine, click
     machine.held.since -= 1
     seen.idle, seen.clicked, seen.under = 0, clicked, under
     assert not machine.watched() and seen.told == ["touched"] and machine.held is None
-    assert seen.front == (OURS if clicked and under == OURS else USERS)
+    assert seen.front == (OURS if clicked and under != USERS else USERS)
 
 
 @pytest.fixture
@@ -562,7 +564,7 @@ def test_a_point_over_a_button_is_pressed_through_its_program_the_mouse_left_alo
     point(machine)  # (it may not have answered: the mouse, this time)
     assert "hands" in seen.did
     for more in ({"button": "right"}, {"double": True}):
-        machine.last = None
+        machine.reader.last = None
         seen.did.clear()
         point(machine, **more)
         assert "through" not in seen.did and "hands" in seen.did
@@ -571,15 +573,160 @@ def test_a_point_over_a_button_is_pressed_through_its_program_the_mouse_left_alo
     assert "through" not in seen.did
 
 
-def test_a_rows_own_words_are_pressed_by_number_as_the_row_and_again_with_the_mouse(
-    machine, monkeypatch
-):
-    monkeypatch.setattr(machine, "_item", lambda _window, _element: "words")
-    monkeypatch.setattr(machine, "_middle", lambda _window, _element: (5, 5))
-    number(machine)
-    assert machine.seen.did == ["through"] and machine.last == "row"
-    number(machine)
-    assert "hands" in machine.seen.did
+ROW, TABLE_ROW, BUTTON, WORDS, GROUP, PICTURE = 50007, 50029, 50000, 50020, 50026, 50006
+
+
+def elements(did):
+    """The stand-in for UI Automation's elements; what is done to one goes to `did`."""
+
+    class Element:
+        def __init__(self, kind, name, *parts, ways=(), chosen=False):
+            self.CurrentControlType, self.CurrentName, self.CachedName = kind, name, name
+            self.CurrentIsPassword, self.ways, self.chosen, self.up = False, ways, chosen, None
+            self.CurrentBoundingRectangle = types.SimpleNamespace(left=0, top=0, right=9, bottom=9)
+            self.parts = parts
+            for one in parts:
+                one.up = self
+
+        def FindAll(self, _how, _what):  # noqa: N802
+            return types.SimpleNamespace(Length=len(self.parts), GetElement=lambda n: self.parts[n])
+
+        def GetCurrentPattern(self, number):  # noqa: N802
+            return self if number in self.ways else None
+
+        def QueryInterface(self, _kind):  # noqa: N802
+            return self
+
+        def GetCurrentPropertyValue(self, _number):  # noqa: N802
+            return self.chosen
+
+        def Invoke(self):  # noqa: N802
+            did.append(f"invoked {self.CurrentName}")
+
+        def Select(self):  # noqa: N802
+            did.append(f"chose {self.CurrentName}")
+
+    return Element
+
+
+@pytest.fixture
+def tree(machine, monkeypatch):
+    """A window's elements, one tree of stand-ins for the real `Reader`, under the real `Worker`:
+    `press` asks what the step reaches, has it weighed, and does it, as KOLONİ's own steps go."""
+    from app.computer import windows
+    from app.computer import windows_reading as reading
+
+    did = machine.seen.did
+    Element = elements(did)  # noqa: N806
+
+    class Every:
+        def __getattr__(self, _name):
+            return None
+
+    reader = reading.Reader.__new__(reading.Reader)
+    reader.uia, seen = Every(), types.SimpleNamespace(element=Element, did=did, asks=lambda: None)
+    reader.one = types.SimpleNamespace(
+        AutoSetFocus=True,
+        TransactionTimeout=1,
+        CreateTrueCondition=lambda: None,
+        ElementFromHandle=lambda _window: seen.top,
+        ControlViewWalker=types.SimpleNamespace(GetParentElement=lambda one: one.up),
+        CompareElements=lambda a, b: a is b,
+    )
+    monkeypatch.setattr(machine, "reader", reader)
+    monkeypatch.setattr(windows, "_found", lambda window: window)
+    monkeypatch.setattr(
+        machine, "_target", lambda window: base.Target(window=window, path="p", browser=False)
+    )
+    monkeypatch.setattr(machine, "_item", lambda _window, _element: seen.words)
+    worker = Worker(machine, lambda _event: None)
+
+    def shows(row):
+        seen.top = Element(50032, "window", Element(50008, "", row))
+        seen.words = row
+        while seen.words.parts:
+            seen.words = seen.words.parts[0]
+
+    def press(by, **more):
+        did.clear()
+        at = (
+            {"element": 1, "x": None, "y": None}
+            if by == "number"
+            else {"element": None, "x": 5, "y": 5}
+        )
+        step = {"button": "left", "double": False, "to": None, **more}
+        aimed = {"window": OURS, **at}
+        got = worker.does("target", {**aimed, "clicks": base.clicks("press", step)})
+        expect = got.pop("expect")
+        one = base.Target(**{key: got[key] for key in ("kind", "name", "chooses")})
+        weighed = base.weighs("press", step, one)
+        seen.asks()
+        worker.does("press", {**aimed, **step, "expect": expect})
+        by_mouse = "hands" in did
+        return one.name, weighed, "mouse" if by_mouse else did[0]
+
+    seen.shows, seen.press, seen.reader = shows, press, reader
+    return seen
+
+
+def words_in(tree, kind, *between, **row):
+    inner = tree.element(WORDS, "Delete")
+    for one in between:
+        inner = tree.element(*one[:2], inner, ways=one[2:])
+    found = tree.element(kind, "Invoice 12 Delete", inner, **row)
+    tree.shows(found)
+    return found
+
+
+@pytest.mark.parametrize("by", ["number", "point"])
+@pytest.mark.parametrize("kind", [ROW, TABLE_ROW])
+def test_a_row_is_what_is_pressed_only_where_its_program_chooses_it(tree, by, kind):
+    """Else the real mouse clicks the words, and it is they that the judge is asked about."""
+    invoke, select = 10000, 10010
+    words = ("Delete", 'press the text "Delete"', "mouse")
+    row = words_in(tree, kind, (GROUP, ""), ways=(select, invoke))
+    assert tree.press(by) == ("Invoice 12 Delete", None, "chose Invoice 12 Delete")
+    assert tree.press(by) == words  # (once more: it may not have answered)
+    tree.reader.last, row.chosen = None, True
+    assert tree.press(by) == words
+    row.chosen = False
+    for other in ({"double": True}, {"button": "right"}):
+        assert tree.press(by, **other) == words
+    for ways in ((), (invoke,)):  # (its Invoke may open a file)
+        words_in(tree, kind, ways=ways)
+        assert tree.press(by) == words
+
+
+@pytest.mark.parametrize("by", ["number", "point"])
+def test_a_row_chosen_while_the_judge_was_asked_is_not_clicked_instead(tree, by):
+    row = words_in(tree, ROW, ways=(10010,))
+    tree.asks = lambda: setattr(row, "chosen", True)
+    with pytest.raises(base.ComputerError, match="it is not what it was a moment ago"):
+        tree.press(by)
+    assert "hands" not in tree.did
+
+
+def test_what_can_be_pressed_between_words_and_their_row_is_not_passed_over(tree):
+    words_in(tree, ROW, (GROUP, "", 10000), ways=(10010,))
+    for by in ("number", "point"):
+        assert tree.press(by) == ("Delete", 'press the text "Delete"', "mouse")
+    words_in(tree, ROW, (GROUP, "Undo", 10000), ways=(10010,))
+    assert tree.press("point") == ("Undo", 'press the group "Undo"', "invoked Undo")
+
+
+@pytest.mark.parametrize("bin_", [(BUTTON, ()), (PICTURE, (10000,)), (50016, ())])
+def test_a_button_with_no_name_in_a_row_is_asked_about(tree, bin_):
+    kind, ways = bin_
+    row = tree.element(ROW, "Invoice 12", tree.element(kind, "", ways=ways), ways=(10010,))
+    tree.shows(row)
+    assert tree.press("point") == ("", "press a point with no name on it", "mouse")
+
+
+def test_a_row_by_its_own_number_is_never_invoked(tree):
+    tree.shows(tree.element(ROW, "setup.exe", ways=(10000,)))
+    assert tree.press("number")[2] == "mouse"
+    tree.shows(tree.element(TABLE_ROW, "setup.exe", ways=(10000,)))
+    assert tree.press("number") == ("setup.exe", 'press the row "setup.exe"', "mouse")
 
 
 def test_a_row_is_chosen_by_a_click_and_a_chosen_one_is_left_to_the_mouse():
@@ -616,14 +763,14 @@ def test_a_row_is_chosen_by_a_click_and_a_chosen_one_is_left_to_the_mouse():
     for one, says_, does in (
         (item(row, *both), True, ["chosen"]),
         (item(row, *both, chosen=True), False, []),
-        (item(row, reading.INVOKE), True, ["opened"]),
+        (item(row, reading.INVOKE), False, []),
         (item(row), False, []),
         (item(button, *both), True, ["opened"]),
     ):
         did.clear()
         assert reader.pressed(one) is says_ and did == does
     # (a button is not given the keyboard: that would bring its program to the front)
-    assert focus == [True, True, False]
+    assert focus == [True, False]
     assert (reader.one.AutoSetFocus, reader.one.TransactionTimeout) == (True, 20_000)
 
 
@@ -646,9 +793,10 @@ def test_the_holder_of_words_is_the_nearest_button_or_row():
     words, group, row, field, window = 50020, 50026, 50007, 50004, 50032
     deep = item(words, *[group] * 12, 50036, row, 50008)
     assert reader.holder(deep).CurrentControlType == row
-    assert reader.stands_for(deep).CurrentControlType == row
-    for alone in (item(-words, group, row), item(words, window), item(row, 50008)):
-        assert reader.stands_for(alone) is alone  # (the first can be pressed by itself)
+    # (what can be pressed by itself, or lies beyond something that can)
+    for kinds in ((-words, group, row), (words, -group, row), (words, 50003, row)):
+        assert reader.holder(item(*kinds)) is None
+    assert reader.holder(item(words, -group, 50000)).CurrentControlType == 50000
     for kinds in ((words, group, window), (words, field, row), (row, 50008), (words,)):
         assert reader.holder(item(*kinds)) is None
 
@@ -664,11 +812,27 @@ def test_a_program_that_comes_to_the_front_a_moment_late_goes_behind_again(machi
     assert seen.front == USERS
 
 
+def test_no_alt_is_sent_among_the_users_keys(machine, monkeypatch):
+    from app.computer import windows
+
+    sent, seen = [], machine.seen
+    monkeypatch.setattr(machine, "_front", types.MethodType(windows.Windows._front, machine))
+    monkeypatch.setattr(machine.hands, "combination", sent.append)
+    monkeypatch.setattr(machine.hands, "any_down", lambda: seen.switched)
+    monkeypatch.setattr(windows.time, "sleep", lambda _seconds: None)
+    for name in ("SetForegroundWindow", "BringWindowToTop", "IsIconic", "AttachThreadInput"):
+        monkeypatch.setattr(windows.user32, name, lambda *_more: False)
+    for idle, down, alts in ((100, False, 0), (700, True, 0), (700, False, 1)):
+        seen.idle, seen.switched = idle, down
+        assert not machine._front(OURS) and len(sent) == alts
+
+
 @pytest.mark.parametrize(
     ("how", "goes"),
     [
         ({}, False),  # (they type in their own window)
         ({"clicked": True}, False),  # (or click in it)
+        ({"clicked": True, "under": USERS + 1}, False),  # (or in a dialog of its program)
         ({"clicked": True, "under": OURS}, True),
         ({"clicked": True, "under": 99}, True),  # (the taskbar)
         ({"switched": True}, True),
@@ -743,11 +907,12 @@ def test_a_buttons_own_words_are_the_button(monkeypatch):
     assert at(item(50000, "Save", item(50026, "", words))) == ("button", "Save", True)
     assert at(item(50031, "Save", words)) == ("text", "Save it", False)  # (two halves)
     # (of a row the row, but for what can be pressed by itself in it)
-    assert at(item(50007, "a mail", item(50026, "", words))) == ("list item", "a mail", True)
+    mail = item(50007, "a mail", item(50026, "", words))
+    assert at(mail) == ("text", "Save it", False)  # (no row that a press chooses)
+    mail.GetCurrentPattern = lambda number: number == 10010
+    mail.GetCurrentPropertyValue = lambda _number: False
+    assert at(mail) == ("list item", "a mail", True)
     assert at(item(50007, "a mail", item(50000, "Delete"))) == ("button", "Delete", True)
-    assert at(item(50007, "a mail", item(50000, ""))) == ("list item", "a mail", False)
-    assert at(item(50007, "a mail", item(50020, "Undo", invoke=True))) == ("text", "Undo", True)
-    assert at(item(50007, "a mail", item(50006, "", invoke=True))) == ("list item", "a mail", False)
     assert at(item(50000, "Open", item(50000, "Close"))) == ("button", "Close", True)
 
 

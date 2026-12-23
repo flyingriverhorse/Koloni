@@ -87,6 +87,7 @@ BROWSERS = frozenset(
 BROWSER_WINDOWS = frozenset(("Chrome_WidgetWin_1", "MozillaWindowClass"))
 # Windows' own search and Start: what is typed there is opened by Enter.
 LAUNCHERS = frozenset(("searchhost", "searchapp", "startmenuexperiencehost"))
+TASKBARS = frozenset(("Shell_TrayWnd", "Shell_SecondaryTrayWnd"))
 # Windows' prompts for a password or an administrator's yes, and its lock screen.
 PROMPTS = frozenset(("consent", "credentialuibroker", "logonui", "lockapp"))
 # What starts programs for others: never the one that was opened (all the user has open stands below
@@ -486,6 +487,10 @@ class Hands:
         return any([user32.GetAsyncKeyState(one) & 0x8001 for one in (0xA4, 0x5B, 0x5C)])
 
     @staticmethod
+    def any_down() -> bool:
+        return any(user32.GetAsyncKeyState(one) < 0 for one in range(1, 255))
+
+    @staticmethod
     def pressed() -> bool:
         """Whether the user holds a button or a modifier down."""
         held = (0x01, 0x02, VK["ctrl"], VK["shift"], VK["alt"])
@@ -528,7 +533,6 @@ class Windows(base.Backend):
         self.late: tuple[int | None, int, float] | None = None
         # What the Start menu has under a name, as the judge was told it (`named`).
         self.menu: dict[str, tuple[list[str], list[str]]] = {}
-        self.last: Any = None  # the element last pressed through its program
         self.above = {pid for pid, _ in _line(kernel32.GetCurrentProcessId(), _parents())}
 
     def missing(self) -> list[str]:
@@ -590,14 +594,16 @@ class Windows(base.Backend):
         assert window is not None
         one = self._target(_found(window))
         one.front = in_front() == window
+        self.reader.clicks = self.clicks
         if element is not None:
             about = self._about(window, element)
             item = self.reader.stands_for(about["item"])
-            if item is not about["item"]:  # (a row's own words are the row)
+            if item is not about["item"]:
                 about = self.reader.about(item)
+            one.chooses = self.reader.chooses(item)
         elif x is not None and y is not None:
             about = self.reader.at(window, *self._frame(window).point(x, y))
-            about.pop("whole", None)
+            one.chooses = about.pop("whole", False) and self.reader.chooses(about["item"])
         else:
             about = self.reader.focused(window, _pid(window)[1])
         item = about.pop("item", None)
@@ -739,7 +745,7 @@ class Windows(base.Backend):
         self._late_back()
         self.elements[window] = kept = []
         lines, more = [], 0
-        listed = Listed(_title(window))
+        listed = Listed(_title(window), self.reader.within)
         for item in self.reader.all(window):
             if self.stop.is_set():
                 raise Stopped("stopped")
@@ -859,7 +865,8 @@ class Windows(base.Backend):
         if held is None or self.hands.idle() >= (time.monotonic() - held.since) * 1000:
             return False
         self.took = True
-        if self.hands.clicked() and self._under_mouse() == held.window:  # (they went there)
+        under = self._under_mouse() if self.hands.clicked() else 0
+        if under and _same_program(under, held.window):  # (they went there, or to its dialog)
             self.held = None
             self.hands.release()
         else:
@@ -912,8 +919,11 @@ class Windows(base.Backend):
             return
         front, worked, since = self.late
         # (they click in it or on the taskbar, or switch by the keys: it is their choice. What they
-        # type or click in their own window is not.)
-        went = self.hands.switched() or (self.hands.clicked() and self._under_mouse() != front)
+        # type or click in their own window, or in a dialog of its program, is not.)
+        clicked, went = self.hands.clicked(), self.hands.switched()
+        if clicked and not went:
+            under = self._under_mouse()
+            went = _class(under) in TASKBARS or not front or not _same_program(under, front)
         if went or time.monotonic() - since > LATE:
             self.late = None
         else:
@@ -931,7 +941,9 @@ class Windows(base.Backend):
             theirs = _pid(front)[1] if front else 0
             joined = bool(theirs) and user32.AttachThreadInput(mine, theirs, True)
             try:
-                if attempt == 1 and not self.stop.is_set():  # (an empty Alt is input enough)
+                # (an empty Alt is input enough, but not among keys of the user's own)
+                rests = self.hands.idle() > 500 and not self.hands.any_down()
+                if attempt == 1 and rests and not self.stop.is_set():
                     self.hands.combination([VK["alt"]])
                 user32.BringWindowToTop(window)
                 user32.SetForegroundWindow(window)
@@ -1014,9 +1026,7 @@ class Windows(base.Backend):
             if point:
                 item = self._whole(window, *point)
             else:
-                listed = self._item(window, element or 0)
-                item = self.reader.stands_for(listed)
-                item = item if item is listed else self._not_last(item)
+                item = self.reader.stands_for(self._item(window, element or 0))
             if self.way == "front":
                 self._leads(window)
             front, worked = in_front(), _draws(window)
@@ -1024,10 +1034,11 @@ class Windows(base.Backend):
             try:
                 pressed = item is not None and self.reader.pressed(item)
             except ComputerError:
-                if element is not None:  # (at a point the mouse may still do it)
+                # (at a point the mouse may still do it, but for a row: nobody was asked)
+                if element is not None or self.reader.chooses(item):
                     raise
             if pressed:
-                self.last = item
+                self.reader.last = item
                 self._nap(0.15)
                 self._pressed_in(front, worked)
                 return f"pressed {what}, the user's mouse left alone"
@@ -1056,14 +1067,9 @@ class Windows(base.Backend):
         """What a point of a window is pressed through instead of with the mouse; None for none, and
         for what was pressed so last: it may not have answered."""
         about = self.reader.at(window, x, y)
-        return self._not_last(about["item"] if about.get("whole") else None)
-
-    def _not_last(self, item: Any) -> Any:
-        with contextlib.suppress(Exception):
-            if item is not None and self.last is not None:
-                same = self.reader.one.CompareElements(item, self.last)
-                item = None if same else item
-        return item
+        if not about.get("whole") or self.reader.same(about["item"], self.reader.last):
+            return None
+        return about["item"]
 
     def _dragged(self, at: tuple[int, int], end: tuple[int, int]) -> None:
         self.hands.move(*at)

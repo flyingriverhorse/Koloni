@@ -20,7 +20,9 @@ SYSTEMS = ("win32", "darwin")
 MAC = sys.platform == "darwin"
 # A reading of no more lines says next to nothing: the window still loads, or draws its controls.
 FEW = 3
-MOST_TYPED = 400  # characters typed one by one while the user waits for their keyboard: 13 s
+# Characters typed one by one while the user waits for their keyboard: two of Windows' steps of
+# 16 ms each, three where its stamp comes late, so 13 to 19 s.
+MOST_TYPED = 400
 AWAY = 60.0  # s without a touch of mouse or keyboard after which the user counts as away
 FAKE = "KOLONI_COMPUTER_FAKE"  # (tests: a script run as the helper process)
 
@@ -62,6 +64,9 @@ class Target:
     kind: str = ""  # the element's kind (`KINDS`), "" where there is none or it is not known
     name: str = ""  # the words on it
     password: bool = False
+    chooses: bool = (
+        False  # a press only chooses it (a row), through its program: nothing is clicked
+    )
     # Whether the window is in front: of one behind, what has the keyboard may be named wrongly.
     front: bool = True
     # A browser, or a program made as one: what is let through in it is let through by `site`.
@@ -227,7 +232,7 @@ def combo(keys: str) -> tuple[tuple[str, ...], str]:
 # --- what is put to the judge ----------------------------------------------------------------
 
 # What a single left press only goes into, chooses or opens to view.
-VIEWS = ("text field", "tab", "list item", "tree item", "row", "combo box", "menu bar")
+VIEWS = ("text field", "tab", "list item", "tree item", "combo box", "menu bar")
 # What a terminal is made of: a press there only brings it the keyboard.
 TERMINALS_OWN = ("", "text", "document", "pane", "group", "item")
 
@@ -287,6 +292,12 @@ def place(op: str, args: dict, one: Target) -> str:
     return f"{one.path} {site(one)}".rstrip()
 
 
+def clicks(op: str, args: dict) -> bool:
+    """Whether a step is a single press with the left button."""
+    other = args.get("button") == "right" or args.get("double") or args.get("to")
+    return op == "press" and not other
+
+
 def weighs(op: str, args: dict, one: Target) -> str | None:
     """What a step does, in words for Full auto's judge, where it may be one that cannot be taken
     back: any press but of a field or a tab, a key but one that moves about or selects, a line
@@ -298,7 +309,7 @@ def weighs(op: str, args: dict, one: Target) -> str | None:
     if op == "press":
         if args.get("to"):
             return f"drag from {what}"
-        if one.kind in VIEWS and not (args.get("button") == "right" or args.get("double")):
+        if (one.kind in VIEWS or one.chooses) and clicks(op, args):
             return None
         return f"press {what}"
     if op == "keys":
@@ -350,6 +361,9 @@ class Backend(Protocol):
     # another window of the same program is reached - with the kind of what lies at the point, for
     # a press by one. It raises where that is one no agent uses.
     onward: Callable[..., object]
+    # Whether what `target` is asked about is `clicks`: it may then name what that press reaches
+    # through the program (`Target.chooses`), which another press there, by the mouse, does not.
+    clicks: bool = False
 
     def leads(self, way: str) -> bool:
         """How windows are worked in from now on: "behind" the user's; "front" - the one worked in
