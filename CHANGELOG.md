@@ -23,8 +23,11 @@ How to write an entry (every release looks the same):
 
 ### Added
 - **Chat**: KOLONİ watches GitHub's checks while you go on. After a push the Orchestrator - on an API model or a CLI - asks for it and its answer ends; when the checks end, a new answer starts by itself with the result, and on red it finds out why, fixes and commits. It pushes again where your message asked for that ("fix it until GitHub is green and push each fix"), else the push waits for your word. A line in the chat says how far they are - "Watching GitHub's checks of #12 · 8 of 49 done" - with its own **Stop**. It watches a pull request or, where there is none, the GitHub Actions runs of the branch's commit, for at most 3 hours, and goes on after a restart ([docs](docs/tools/built-in.md#waiting-for-githubs-checks)).
+- **Chat**: **Talk**, beside the message box: say it, it is sent to the Orchestrator as a message marked **Spoken**, and its answer is read to you while KOLONİ listens on. Talk to cut in; "Dur" or "Stop" alone stops the answer, "Sesi kapat" or "Stop listening" ends the talk. A line over the box says what it heard, with **Mute** and **End**. Speech is written down and read on this computer, in Turkish and English: nothing of it goes to a speech service ([docs](docs/use/voice.md)).
+- **Settings**: **Voice** has the two speech models with **Download** and **Remove** (0.7 GB from GitHub, once), your **Microphone** and ten voices ([docs](docs/settings.md#voice)).
 
 ### Changed
+- **Chat**: **Breaking:** **Dictate**, **Read aloud** and **Auto-read** use the speech models on this computer in place of the browser's own speech; until they are downloaded, each opens the window that does it. The dictation language and **Pitch** are gone; your other voice settings are kept ([docs](docs/reference/upgrade-notes.md#022)).
 - **Tools**: the Orchestrator's `wait_for_ci`, which held its answer for up to 30 minutes and which only an API model had, is gone: `watch_ci` takes its place and holds nothing ([docs](docs/tools/built-in.md#waiting-for-githubs-checks)).
 
 ### Fixed
@@ -42,6 +45,9 @@ How to write an entry (every release looks the same):
 - **CLIs**: your answer to a question of GitHub Copilot run **Native** also reaches its own check when another message is on its way to it at the same moment, and the question's result waits for it: before, the check could refuse what you had just allowed.
 - **Source Control**: a branch that follows no remote branch though the remote has one of its name (pushed once without `-u`, say) is no longer said to be on no remote: the bar says **tracks no branch (origin/main is there)**, and **Publish branch** asks whether to push to it and track it.
 - **Git**: the `koloni/…` branch of merged work whose working copy could only be deleted at the next start goes with it, and an agent whose working copy failed while it was being made leaves no empty branch. A branch with work of its own, or one you chose to keep, stays.
+
+### Removed
+- **Settings**: **Breaking:** Gemini's reading is gone, and the Gemini API key saved for it is deleted from KOLONİ. If you use that key for nothing else, revoke it at Google. Gemini as a model provider stays ([docs](docs/reference/upgrade-notes.md#022)).
 
 ## [0.2.1] - 2026-12-23
 

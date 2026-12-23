@@ -88,6 +88,9 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   Orchestrator's step, what waits and what the answer cost; the Orchestrator can ask a second model for
   advice, note a decision for you and read a pull request's reviews. **Stop** on a running command's row
   ends that command alone (a CLI's own: that CLI's current answer), and a command has no time limit unless you or its agent set one. [Talking while agents work](docs/use/talk-while-agents-work.md)
+- **Voice**: press **Talk**, say it, and the Orchestrator's answer is read to you; talk to cut in. Two speech
+  models on your computer do it, in Turkish and English, once you download them: no sound and no word of it goes
+  to a speech service. [Voice](docs/use/voice.md)
 - **Evidence**: the canvas and each agent's window show the tools, commands and real diffs as
   recorded; a link to a project file in an answer opens it in the Workspace, with **Show in folder** and
   **Open** for a document or a picture. Say "take that back" and the Orchestrator reverts the commit with git; Stop or Stop everything keeps half-done work behind a card.
@@ -227,7 +230,7 @@ The Docker image was built and run once. macOS: not yet. Details: [Install](docs
 - An agent's git on its branch runs none of your repository's hooks, and a pull request never pushes
   commits of yours that origin does not have.
 - Keys are stored in plain text in `runtime/data/koloni.db`; keep `runtime/` private. What leaves
-  your machine (model providers, web searches, the catalogue): [Data and privacy](docs/security/privacy.md).
+  your machine (model providers, web searches, the catalogue, the voice models' download): [Data and privacy](docs/security/privacy.md).
 - Report a security problem privately: [SECURITY.md](SECURITY.md). Where the walls end:
   [Security model](docs/security/model.md).
 

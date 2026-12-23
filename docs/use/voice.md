@@ -1,31 +1,81 @@
 # Voice
 
-## Reading answers aloud
+Talk with the Orchestrator: you say it, it is sent, and the answer is read to you. Two speech models on your
+computer do both, in Turkish and English. What you say is written down on this computer and answers are read on
+it: no sound and no word of it goes to a speech service.
 
-- **Read aloud**, under an answer in the chat, reads that answer; **Stop reading** stops.
-- **Auto-read** is the 🔈 beside 🎙 (Dictate) in the message box's row; lit while it is on.
-- **Auto-read** reads each answer when the work ends: the **Whole answer**, or a **Short summary** ("A
-  sentence or two the Orchestrator adds to be said").
-- **How the Orchestrator speaks** (up to 300 characters) is sent with your message when Auto-read reads a
-  short summary.
+## Before the first time
 
-Answers are read with this computer's voices, or with Gemini's:
+Press **Talk** beside the message box. Until the models are on your computer, a window opens that downloads them:
 
-- **Gemini**: add a **Gemini API key** and **Save key**. The key stays in KOLONİ; the page never sees it
-  again. "When off, this computer's voices read."
+| Part | Model | To download | On disk |
+|---|---|---|---|
+| Reads aloud | Supertonic 3 (licence OpenRAIL-M) | 129 MB | 145 MB |
+| Writes down what you say | Whisper turbo (licence MIT), with the Silero voice detector | 0.6 GB | 1.0 GB |
+
+They come from GitHub (`k2-fsa/sherpa-onnx`), each file is checked, and they are kept in KOLONİ's own data folder.
+**Cancel** stops a download; **Try again** starts it from the beginning. To read answers aloud only the first part
+is needed, to dictate only the second. **Remove** takes a part off the disk: Settings › **Voice**.
+
+The browser asks once whether the page may use the microphone. It gives it only to a page on this computer or
+over https.
+
+## Talk
+
+**Talk** is in the message box's row, beside **Dictate**. While it is on:
+
+- What you say goes to the Orchestrator as a message once you pause, marked **Spoken** in the chat. While an answer
+  is being made it goes into that work, as **Send now** does; where the Orchestrator asked you something, it is the
+  answer. The question itself is not read aloud.
+- The answer is read to you, as [Auto-read](#reading-answers-aloud) would, whether Auto-read is on or not.
+- **Cut in** by talking: the reading stops at once, and KOLONİ listens on.
+- "**Dur**" or "**Stop**", said alone, stops the answer, as **Stop** does. "**Sesi kapat**" or "**Stop listening**",
+  said alone, ends the talk.
+- A line over the message box says what it does now and what it heard last, with **Mute** and **End**. What you
+  have written in the box stays there.
+- Opening another chat ends the talk. One page listens at a time: starting Talk or Dictate in another takes it over.
+
+The Orchestrator is told that a message was spoken, so that it can ask you back when a name or a number may have
+been misheard. A message that did not go (over the month's budget, say) is put into the box with the reason, and
+the talk ends.
+
+What you began to say while KOLONİ was reading aloud may hold its own voice from the speakers: it counts as pasted,
+so it never [allows a push](permissions.md#two-keys-for-a-push). Headphones keep the two apart best.
 
 ## Dictating
 
-**Dictate**: "what you say is written into the box, and nothing is sent". **Dictation language** sets the
-language you speak; it also sets the language answers are read in.
+**Dictate** writes what you say into the message box where the cursor is, and nothing is sent. Press it again to
+stop; typing stops it too.
+
+## Reading answers aloud
+
+- **Read aloud**, under an answer, reads all of that answer; **Stop reading** stops. Code is not read out: it is
+  said to be there.
+- **Auto-read**, in the message box's row, reads each answer as it comes; it is lit while it is on.
+- **What is read**, in Settings › **Voice**: a **Short summary** (a sentence or two the Orchestrator adds to be
+  said, read when the work ends and shown under the answer; where it added none, the first two sentences) or the
+  **Whole answer**, sentence by sentence as it is written.
+
+Typing, sending a message and **Stop** end the reading.
+
+## Settings
+
+Settings › **Voice**, kept in this browser for every chat: the models, what is read, the **Microphone**, the
+**Voice** (one of ten), its **Rate**, and **How the Orchestrator speaks** (up to 300 characters, sent with your
+message when a short summary is to be read).
+
+## When something is wrong
+
+- **"Nothing comes from this microphone"**: the chosen microphone gives plain silence, often because the browser
+  took another device than the one you speak into. Choose yours in the list beside the words. KOLONİ never changes
+  it by itself.
+- **The first words take long**: the models are opened when you start, and the listening one is large. You can
+  talk already; it catches up.
+- **A word is written wrong**: names and short words are misheard most. Say it again in a sentence, or write it.
+- **"What runs the voice models … is not installed"**: run KOLONİ's update, then open the page again.
 
 ## Privacy
 
-- "Speech recognition is your browser's: in Chrome and Edge what you say is sent to Google's or
-  Microsoft's service to be written down."
-- A computer voice marked online sends what it reads to its maker.
-- "Text read with Gemini is sent to Google. On the free tier Google may use it to improve its products; on
-  a paid key it does not."
-- "KOLONİ keeps no sound and sends none anywhere."
-
-Voice settings are kept in this browser: Settings › **Voice**.
+KOLONİ keeps no sound, and writes no word you said into its log. Your spoken message is a message like any other:
+it goes to the model provider you chose for the Orchestrator. Downloading the models is the one time Voice reaches
+the internet ([Data and privacy](../security/privacy.md#what-leaves-your-machine)).

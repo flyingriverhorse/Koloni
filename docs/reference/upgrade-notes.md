@@ -20,11 +20,26 @@ Only what needs your attention after an update; everything else is in the [Chang
 
 ### 0.2.2
 
+**Gemini's reading is gone, and its key is removed from KOLONİ.** Answers are read by a voice on this computer now, and
+what you say is written down on it too; the browser's own speech is not used any more. Migration 0246 deletes the
+**Gemini API key** you had saved for reading, with its model, voice and style. A backup made before the upgrade still
+holds it. If you use that key for nothing else, revoke it at Google. A Gemini model you added as a provider, and
+agy, stay as they are.
+
+**Voice needs its models once.** Until you download them (129 MB to read aloud, 0.6 GB more to listen), **Read aloud**,
+**Auto-read** and **Dictate** open the window that does. This browser's Auto-read, **What is read**, **Rate** and **How the
+Orchestrator speaks** are kept; the voice starts at the first of the ten, and the dictation language and pitch are
+gone. Where nothing was chosen before, a short summary is read. See [Voice](../use/voice.md).
+
+**Reload a page left open from before the upgrade**: with Auto-read of a short summary on, its messages are refused
+until you do.
+
 #### Migrations { #022-migrations }
 
 | Migration | What it does to your data |
 |---|---|
 | 0244 | A new table, `ci_watches`: GitHub's checks KOLONİ watches for a chat, and how each watch ended. Nothing you have changes. Going back drops it: nothing is watched any more, and what was is not kept. |
+| 0246 | The Gemini API key saved for reading aloud, its model, voice and style are deleted. Going back does not bring them back. |
 
 ### 0.2.1
 

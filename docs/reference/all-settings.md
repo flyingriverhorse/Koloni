@@ -23,8 +23,8 @@ web, what **Knowledge reads at most**. **Let agy search too** shows where you ha
 is under its section's **More**; nothing was deleted. The monthly budget and the agents at work count all of KOLONİ:
 every project and every chat with no folder together.
 
-Then **Voice** (this browser's: Auto-read reads, the dictation language, reading aloud with the browser's voice or
-Gemini, how the Orchestrator speaks) and **Your data** (Export, Restore, kept working copies, Always blocked).
+Then **Voice** (the speech models on this computer, and this browser's: what is read, the microphone, the voice and
+its rate, how the Orchestrator speaks) and **Your data** (Export, Restore, kept working copies, Always blocked).
 
 Where the sections were before (Ctrl+K finds them by either name):
 
@@ -61,7 +61,7 @@ rules** (`.koloni/rules.md`, read only) and **Delete project…**.
 
 On the line over the box: the model button (**Provider**, **Model name**, **Thinking**, on GitHub
 Copilot's `fusion` **Routing**). Under the message: **Attach**, the permission level (its menu holds **Full auto's judge**
-and **Plan first**), **Auto-read**, **Dictate** and **Send**. Under the box: **Workspace**, **New
+and **Plan first**), **Auto-read**, **Talk**, **Dictate** and **Send**. Under the box: **Workspace**, **New
 topic** and **More** (**Candidates**, **Evolve**) - no settings (in a chat with no folder, ⚙ beside the folder button opens
 **Runs without asking in this chat**). Over a web
 page's preview in the Workspace: **Run once**, **Always run in this chat**, **Don’t run** / **Ask each time** (**Turn off Always** over a page its agents never showed). See [Chat and canvas](../use/chat-and-canvas.md) and

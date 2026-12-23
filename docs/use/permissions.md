@@ -1124,7 +1124,7 @@ What the question shows as your words, and how they are marked:
   can only take back.
 - **What you pasted is marked so.** The message box knows which characters you pasted, dropped or had
   the page put in for you (a quote from **Ask about this**, an **Ask Orchestrator** request, your own
-  command's text, a fence around pasted code, words dictated while KOLONİ reads aloud, a value set
+  command's text, a fence around pasted code, words said or dictated while KOLONİ reads aloud, a value set
   with no keystroke) and sends that with the message. A line of your message - up to any line break
   (LF, CRLF, CR, a form feed, U+2028 …) - that holds any pasted character, a pasted line break marking
   both lines it parts, is shown as `[can only take back]` - "Push it" typed before a pasted "once Ali
