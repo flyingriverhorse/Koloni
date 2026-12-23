@@ -1381,9 +1381,11 @@ _CLIMBS = re.compile(r"(?i)\.\.|\b(?:dirname|parents?|split-path|pardir)\b")
 
 def as_own(command: str, root: object = None) -> str:
     """`command` with the full path of the tree it is judged in (`root`, else `OWN_TREE`) as `.`.
-    One that climbs anywhere (`_CLIMBS`: `cd <own>; echo x > ../base.json`) is judged as spelt."""
+    One that climbs anywhere (`cd <own>; echo x > ../base.json`) is judged as spelt: by a name too
+    (`_CLIMBS`) where it is only asked for it, by `..` alone for a limit (`root` given)."""
     tree = str(root) if root else OWN_TREE.get()
-    climbs = _CLIMBS.search(re.sub(r"[`^'\"]", "", command))
+    read = re.sub(r"[`^'\"]", "", command)
+    climbs = ".." in read if root else _CLIMBS.search(read)
     return command if tree is None or climbs else _spelt(tree).sub(".", command)
 
 
