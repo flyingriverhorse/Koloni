@@ -485,42 +485,6 @@ class TopicPatch(BaseModel):
     title: str = Field(max_length=200)
 
 
-class GeminiVoiceOut(BaseModel):
-    """Reading aloud with Gemini: whether a key is saved - never the key."""
-
-    has_key: bool
-    model: str
-    voice: str
-    # How Gemini says what it reads, in the user's words ("" for none). Not the Lead's manner:
-    # that one goes to the model that writes.
-    style: str
-    # Said once, on the answer to a save: "the key is saved, but ...".
-    note: str | None = None
-
-
-class GeminiVoiceIn(BaseModel):
-    """Changes to the Gemini voice settings; None keeps a value, "" removes a saved key or style."""
-
-    model_config = ConfigDict(extra="forbid")
-    # None: as it is; "": the saved key (or manner) is removed.
-    api_key: str | None = None
-    model: str | None = None
-    voice: str | None = None
-    # (At most 200: what one row of `flags` holds.)
-    style: str | None = Field(None, max_length=200)
-
-
-class GeminiSayIn(BaseModel):
-    """A text to be read aloud with Gemini."""
-
-    model_config = ConfigDict(extra="forbid")
-    # shortcut: 4000 characters at most (the page sends a sentence at a time); Google's own
-    # limit is not on its page - upgrade if a longer one is ever needed.
-    text: str = Field(min_length=1, max_length=4000)
-    voice: str | None = None
-    style: str | None = Field(None, max_length=300)
-
-
 class AttachmentOut(Out):
     """A file the user added to a message."""
 

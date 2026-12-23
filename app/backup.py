@@ -7,7 +7,8 @@ the next start, before anything opens the database (`apply_staged`), the live da
 to a dated folder first. A restore is never staged while a turn runs (`app.api.backup.restore`
 refuses it), and no agent's tool makes an export or a restore.
 Not in it: the projects (the user's own folders - their `.koloni/` knowledge too), working
-copies, the CLIs' homes, logs, previews, and the database's own migration backups."""
+copies, the CLIs' homes, logs, previews, the speech models (downloaded again), and the
+database's own migration backups."""
 
 import json
 import logging
@@ -28,7 +29,6 @@ from alembic.script import ScriptDirectory
 from alembic.util import CommandError
 
 from app.api.providers import SESSION_KEY
-from app.api.voice import KEY as VOICE_KEY
 from app.config import REPO_ROOT
 from app.db.models import now
 from app.extensions.mcp_client import command_shown, keys_in
@@ -55,8 +55,6 @@ LIVE = ("data", *FOLDERS, *FILES)
 MAX_UPLOAD = 4 * 2**30
 MAX_UNPACKED = 16 * 2**30
 MAX_MEMBERS = 200_000
-# Flags that hold a key: Gemini's voice key and Claude Code's status line key.
-SECRET_FLAGS = (VOICE_KEY, SESSION_KEY)
 
 
 class Refused(Exception):
@@ -87,7 +85,7 @@ def _revision(db: Path) -> str | None:
 def _without_secrets(db: Path) -> list[str]:
     """Blank every secret the copy `db` holds (`main.known_secrets` names them all), on disk too.
     A provider's key is set to NULL; an MCP server's variables keep their names with empty values
-    and the keys in its command are masked; the flags in `SECRET_FLAGS` are deleted; the freed
+    and the keys in its command are masked; the flag `SESSION_KEY` is deleted; the freed
     bytes are overwritten and the file vacuumed. Returns, in words, what needs its key again."""
     need: list[str] = []
     with closing(sqlite3.connect(db)) as conn:
@@ -110,17 +108,10 @@ def _without_secrets(db: Path) -> list[str]:
                 "UPDATE mcp_servers SET command = ?, env = ? WHERE id = ?",
                 (json.dumps(command_shown(command)), json.dumps(dict.fromkeys(env, "")), server_id),
             )
-        for flag, what in zip(
-            SECRET_FLAGS,
-            ("Gemini voice", "Claude Code's status line (set it up again)"),
-            strict=True,
-        ):
-            if conn.execute("SELECT 1 FROM flags WHERE name = ?", (flag,)).fetchone():
-                need.append(what)
+        if conn.execute("SELECT 1 FROM flags WHERE name = ?", (SESSION_KEY,)).fetchone():
+            need.append("Claude Code's status line (set it up again)")
         conn.execute("UPDATE providers SET api_key = NULL")
-        conn.execute(
-            f"DELETE FROM flags WHERE name IN ({','.join('?' * len(SECRET_FLAGS))})", SECRET_FLAGS
-        )
+        conn.execute("DELETE FROM flags WHERE name = ?", (SESSION_KEY,))
         conn.commit()
         conn.execute("VACUUM")
     return need

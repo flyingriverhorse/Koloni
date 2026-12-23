@@ -1,0 +1,146 @@
+"""Small decisions on the words that were heard.
+Its lists and limits are from Kovan (`source/voice/src/words.rs`, AGPL-3.0-or-later, the same
+author)."""
+
+import re
+
+# (Python's `lower` makes "İ" two characters and "I" an "i": Turkish has it otherwise.)
+_TURKISH = str.maketrans({"I": "ı", "İ": "i"})
+# What cuts KOLONİ's reading at once, whatever else is not sure yet.
+STOPS = frozenset(
+    ["dur", "durdur", "sus", "stop", "bekle", "wait", "yeter", "enough", "iptal", "cancel"]
+)
+SHORT = frozenset(["tamam", "hayır", "evet", "no", "yes", "okay"])
+# What Whisper makes up of silence or noise: left over from subtitles.
+MADE_UP = frozenset(
+    (
+        "altyazı",
+        "altyazı m k",
+        "abone ol",
+        "abone olmayı unutmayın",
+        "izlediğiniz için teşekkürler",
+        "izlediğiniz için teşekkür ederim",
+        "dinlediğiniz için teşekkürler",
+        "thank you for watching",
+        "thanks for watching",
+        "subtitles by the amara org community",
+        "bir sonraki videoda görüşmek üzere",
+        "you",
+        "bye",
+        "müzik",
+        "alkış",
+        "thank you",
+        "teşekkürler",
+        "teşekkür ederim",
+    )
+)
+ENGLISH = frozenset(
+    [
+        "the",
+        "is",
+        "a",
+        "to",
+        "and",
+        "of",
+        "you",
+        "i",
+        "it",
+        "in",
+        "on",
+        "for",
+        "your",
+        "have",
+        "are",
+        "this",
+        "that",
+        "okay",
+        "done",
+        "opened",
+        "what",
+        "with",
+        "now",
+        "ı",
+        "ıt",
+        "ıs",
+        "ın",
+    ]
+)
+TURKISH = frozenset(
+    [
+        "bir",
+        "ve",
+        "bu",
+        "tamam",
+        "ne",
+        "var",
+        "mi",
+        "de",
+        "da",
+        "ile",
+        "evet",
+        "daha",
+        "olarak",
+        "hemen",
+        "bitti",
+        "tamamen",
+        "dosya",
+        "ekran",
+        "oldu",
+        "ben",
+        "sen",
+        "yok",
+        "sonra",
+    ]
+)
+
+
+def plain(text: str) -> list[str]:
+    """The words of `text`, lower case, without marks."""
+    lower = text.translate(_TURKISH).lower()
+    return "".join(c if c.isalnum() else " " for c in lower).split()
+
+
+def is_echo(heard: str, spoken: str) -> bool:
+    """Whether what was heard is KOLONİ's own voice from the speakers: most of its words are in
+    what it just read."""
+    words, read = plain(heard), set(plain(spoken))
+    return not words or sum(word in read for word in words) / len(words) >= 0.6
+
+
+def cuts_in(heard: str, anything: bool) -> bool:
+    """Whether the words are enough to cut the reading: a single one may be noise, "dur" is not.
+    `anything`: any two words are, not a word to stop alone."""
+    words = plain(heard)
+    if not words:
+        return False
+    return words[0] in STOPS or (anything and (len(words) >= 2 or words[0] in SHORT))
+
+
+def made_up(text: str) -> bool:
+    """Whether Whisper made it up of silence or noise."""
+    words = " ".join(plain(text))
+    return (
+        not words or words in MADE_UP or (words.startswith("altyazı") and len(words.encode()) < 24)
+    )
+
+
+def without_repeat(text: str) -> str:
+    """`text` without what it says twice ("Show it. Show it."), the second time maybe cut short."""
+    text = " ".join(text.split())
+    for end in re.finditer(r"[.!?]", text):
+        one, rest = text[: end.end()], text[end.end() :].strip()
+        a, b = " ".join(plain(one)), " ".join(plain(rest))
+        if len(b) >= 8 and (
+            a.startswith(b) or (b.startswith(a) and len(a) >= 8 and len(b) <= len(a) * 3)
+        ):
+            return one
+    return text
+
+
+def language_of(text: str) -> str:
+    """The language to read `text` in: "tr" or "en"."""
+    if re.search("[ğĞşŞıİçÇöÖüÜ]", text):
+        return "tr"
+    words = plain(text)
+    english, turkish = (sum(word in known for word in words) for known in (ENGLISH, TURKISH))
+    return "tr" if turkish > english else "en"

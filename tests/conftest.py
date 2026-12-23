@@ -223,18 +223,6 @@ def no_catalogue_of_the_users(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
-def google_is_never_reached(monkeypatch):
-    """What `app.speech` asks of Google is answered by a stand-in that takes any key and has
-    no sound; a test that needs another answer puts in its own."""
-    import httpx2
-
-    from app.toolbox import speech
-
-    answer = httpx2.MockTransport(lambda request: httpx2.Response(200, json={"models": []}))
-    monkeypatch.setattr(speech, "_transport", answer)
-
-
-@pytest.fixture(autouse=True)
 def models_dev_is_never_reached(monkeypatch):
     """A catalogue downloaded in a test - an app started without KOLONI_CATALOGUE_REFRESH=0
     keeps it fresh - is refused here, never fetched; a test that needs an answer puts in its

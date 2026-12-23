@@ -1307,12 +1307,6 @@ http
       res.setHeader('Content-Type', 'application/json')
       return res.end(JSON.stringify({ data: [{ id: 'fake-qwen' }] }))
     }
-    // Also a stand-in for Google's list of models, where a Gemini key is checked (slice 32e):
-    // every key is taken, and nothing leaves the machine.
-    if (req.url.startsWith('/v1beta/models')) {
-      res.setHeader('Content-Type', 'application/json')
-      return res.end(JSON.stringify({ models: [] }))
-    }
     // Also a stand-in for the user's own SearXNG (a project's search address may be on this
     // machine): a web search in a spec is answered here, and nothing leaves the machine.
     // The address of the image above: whatever asks for it gets an empty picture.

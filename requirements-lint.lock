@@ -76,6 +76,10 @@ markupsafe==3.0.3
     # via
     #   -c requirements-dev.lock
     #   mako
+numpy==2.5.5
+    # via
+    #   -c requirements-dev.lock
+    #   koloni-agent (pyproject.toml)
 pydantic==2.14.1
     # via
     #   -c requirements-dev.lock
@@ -100,6 +104,14 @@ pyyaml==6.0.3
     #   -c requirements-dev.lock
     #   koloni-agent (pyproject.toml)
     #   uvicorn
+sherpa-onnx==2.0.4
+    # via
+    #   -c requirements-dev.lock
+    #   koloni-agent (pyproject.toml)
+sherpa-onnx-core==2.0.4
+    # via
+    #   -c requirements-dev.lock
+    #   sherpa-onnx
 sqlalchemy==2.0.52
     # via
     #   -c requirements-dev.lock

@@ -313,7 +313,6 @@ def start_app(label: str, tree: Path, root: Path, model: int, seconds: float, ru
             "KOLONI_PAGE_KEY": key,
             "KOLONI_OPEN_BROWSER": "0",
             "KOLONI_MODEL_BASE_URL": f"http://127.0.0.1:{model}/v1",
-            "KOLONI_GEMINI_URL": f"http://127.0.0.1:{model}",
             "KOLONI_DETECT_CLI": "0",
             "KOLONI_CATALOGUE_REFRESH": "0",
             "KOLONI_CLOCK": "0",

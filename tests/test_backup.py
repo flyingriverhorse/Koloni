@@ -26,7 +26,6 @@ from tests.keyed import TestClient
 OWN = {"Origin": "http://127.0.0.1:8790"}
 KEY = "sk-test-0123456789abcdefghijklmnop"
 MCP_KEY = "ghp_0123456789abcdefghijklmnopqrstuvwxyz"
-VOICE = "AIzaVoiceKey0123456789abcdefghij"
 
 
 def _fill(app_) -> None:
@@ -40,7 +39,6 @@ def _fill(app_) -> None:
                 name="gh", command=["gh-mcp", "--token", MCP_KEY], env={"GITHUB_TOKEN": MCP_KEY}
             )
         )
-        session.add(Flag(name="gemini_key", value=VOICE))
         session.add(Flag(name="claude_session_key", value="c" * 64))
         session.add(Conversation(id="c1"))
         session.flush()
@@ -55,6 +53,8 @@ def _fill(app_) -> None:
     (root / "skills" / "s1" / "SKILL.md").write_text("# a skill\n", "utf-8")
     (root / "attachments" / "c1").mkdir(parents=True)
     (root / "attachments" / "c1" / "a1").write_bytes(b"\x89PNG picture")
+    (root / "voice" / "reading").mkdir(parents=True)
+    (root / "voice" / "reading" / "voice.bin").write_bytes(b"a speech model")
     (root / "local-server.json").write_text(
         json.dumps(
             {"executable": "C:/llama/llama-server.exe", "args": ["-m", "x.gguf", "--api-key", KEY]}
@@ -109,7 +109,8 @@ def test_export_holds_the_database_the_stores_and_a_manifest_and_no_secret(
         "local-server.json",
     } <= names
     assert not any(
-        name.startswith(("agy-home", "cli-homes", "copies", "data/backups")) for name in names
+        name.startswith(("agy-home", "cli-homes", "copies", "data/backups", "voice"))
+        for name in names
     )
     manifest = json.loads(archive.read(backup.MANIFEST))
     assert manifest["secrets"] is False
@@ -118,7 +119,6 @@ def test_export_holds_the_database_the_stores_and_a_manifest_and_no_secret(
     assert {
         "provider Keyed",
         "MCP server gh",
-        "Gemini voice",
         "Claude Code's status line (set it up again)",
         "the local model server's key",
     } == set(manifest["need_keys"])
@@ -130,7 +130,7 @@ def test_export_holds_the_database_the_stores_and_a_manifest_and_no_secret(
     # Every secret the house knows of is gone - and gone from the file's bytes, too.
     assert _secrets_in(db, settings) == []
     raw = db.read_bytes() + archive.read("local-server.json")
-    for secret in (KEY, MCP_KEY, VOICE):
+    for secret in (KEY, MCP_KEY):
         assert secret.encode() not in raw
     # ...from the copy only: the live database keeps them.
     assert KEY in _secrets_in(settings.db_path, settings)
@@ -141,7 +141,7 @@ def test_export_with_the_secrets_keeps_them(client, tmp_path, settings):
     archive = _export(client, secrets=True)
     manifest = json.loads(archive.read(backup.MANIFEST))
     assert manifest["secrets"] is True and manifest["need_keys"] == []
-    assert {KEY, MCP_KEY, VOICE} <= set(_secrets_in(_snapshot(archive, tmp_path), settings))
+    assert {KEY, MCP_KEY} <= set(_secrets_in(_snapshot(archive, tmp_path), settings))
     assert KEY in archive.read("local-server.json").decode()
 
 

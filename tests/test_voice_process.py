@@ -1,0 +1,314 @@
+"""Talking with KOLONİ: the speech models' process (`app.voice.worker`, `app.voice.engine`) and
+what the page asks of it (`app.api.voice`), with a stand-in for the models."""
+
+import asyncio
+import io
+import logging
+import sys
+import time
+import wave
+from pathlib import Path
+
+import pytest
+
+from app.main import NoRawStreamReads
+from app.voice import engine, models
+from app.voice.engine import Broken, NotHere, Taken, Voice
+from app.voice.models import File, Part
+from tests.conftest import scaled
+from tests.fake_voice_worker import CRASH, FAILS, FILES, HELLO, WORDS, sound
+from tests.kept_helpers import OWN
+
+FAKE = [sys.executable, "-m", "tests.fake_voice_worker"]
+
+
+@pytest.fixture
+def both_here(monkeypatch, settings):
+    """Both parts of the models "downloaded": a file of one byte each."""
+    monkeypatch.setattr(
+        models, "PARTS", {name: Part((), "", (File("m", 1, ""),)) for name in models.PARTS}
+    )
+    for name in models.PARTS:
+        folder = settings.runtime_root / "voice" / name
+        folder.mkdir(parents=True)
+        (folder / "m").write_bytes(b"m")
+
+
+@pytest.fixture
+def run(settings):
+    """Run a test's steps with a `Voice` whose process is the stand-in; it is ended after."""
+
+    def go(steps):
+        async def all_of_it():
+            voice = Voice(settings.runtime_root, FAKE)
+            try:
+                async with asyncio.timeout(scaled(60)):
+                    return await steps(voice)
+            finally:
+                await voice.close()
+
+        return asyncio.run(all_of_it())
+
+    return go
+
+
+async def hear(voice, listener, value, seconds, **how) -> list[dict]:
+    """The sound sent in the pieces a page sends."""
+    whole, came = sound(value, seconds), []
+    for at in range(0, len(whole), 8000):
+        piece = whole[at : at + 8000]
+        came.append(
+            await voice.hear(listener, piece, how.get("reading", False), how.get("end", False))
+        )
+    return came
+
+
+async def said_by(voice, listener, value) -> str:
+    """What is said of a second of `value` once it was over."""
+    came = await hear(voice, listener, value, 1.0)
+    until = time.monotonic() + scaled(20)
+    while not (said := [one["text"] for part in came for one in part["said"]]):
+        assert time.monotonic() < until, came
+        came = await hear(voice, listener, 0, 0.5)
+        await asyncio.sleep(0.02)
+    return said[0]
+
+
+@pytest.mark.usefixtures("both_here")
+def test_it_listens_and_reads_in_a_process_of_its_own(run):
+    async def steps(voice):
+        assert not voice.running  # (nothing is opened before it is needed)
+        listener = await voice.listen()
+        assert await said_by(voice, listener, HELLO) == WORDS[HELLO][0]
+        wav = await voice.say("Tamam, açtım.", 3, 1.5)
+        with wave.open(io.BytesIO(wav)) as heard:
+            assert (heard.getframerate(), heard.getnchannels(), heard.getsampwidth()) == (
+                8000,
+                1,
+                2,
+            )
+            rows = memoryview(heard.readframes(9)).cast("h")
+        assert list(rows) == [13, 3, 15, 1]
+        return voice._process._process
+
+    process = run(steps)
+    assert process.returncode is not None  # (KOLONİ ended: so did it)
+
+
+@pytest.mark.usefixtures("both_here")
+def test_the_last_words_are_waited_for_at_the_end(run):
+    async def steps(voice):
+        listener = await voice.listen()
+        await hear(voice, listener, FILES, 1.0)
+        return await voice.hear(listener, b"", False, True)
+
+    assert [one["text"] for one in run(steps)["said"]] == [WORDS[FILES][0]]
+
+
+@pytest.mark.usefixtures("both_here")
+def test_the_newest_page_listens(run):
+    async def steps(voice):
+        first = await voice.listen()
+        second = await voice.listen()
+        with pytest.raises(Taken):
+            await voice.hear(first, b"", False, False)
+        assert (await voice.hear(second, b"", False, False))["state"] == "quiet"
+
+    run(steps)
+
+
+@pytest.mark.usefixtures("both_here")
+def test_a_crash_is_told_and_the_next_word_is_heard(run):
+    async def steps(voice):
+        listener = await voice.listen()
+        until = time.monotonic() + scaled(20)
+        while "note" not in (came := (await hear(voice, listener, CRASH, 0.25))[0]):
+            assert time.monotonic() < until
+        assert came["note"] == engine.STARTED_AGAIN
+        assert await said_by(voice, listener, HELLO) == WORDS[HELLO][0]
+
+        with pytest.raises(Broken, match="ended as it read"):
+            await voice.say("crash", 0, 1.0)
+        assert await voice.say("Fine again.", 0, 1.0)
+
+    run(steps)
+
+
+@pytest.mark.usefixtures("both_here")
+def test_a_process_that_keeps_ending_is_not_started_for_ever(run):
+    async def steps(voice):
+        listener = await voice.listen()
+        with pytest.raises(Broken, match="keeps ending"):
+            for _ in range(int(scaled(400))):
+                await hear(voice, listener, CRASH, 1.5)
+
+    run(steps)
+
+
+@pytest.mark.usefixtures("both_here")
+def test_what_the_models_say_went_wrong_reaches_the_page(run):
+    async def steps(voice):
+        listener = await voice.listen()
+        with pytest.raises(Broken, match="no room for it"):
+            for _ in range(int(scaled(400))):
+                await hear(voice, listener, FAILS, 1.0)
+                await asyncio.sleep(0.01)
+        # The page ended its listening with it; the process is still there for the next one.
+        listener = await voice.listen()
+        assert await said_by(voice, listener, HELLO) == WORDS[HELLO][0]
+
+    run(steps)
+
+
+@pytest.mark.usefixtures("both_here")
+def test_it_ends_by_itself_when_nothing_is_asked_of_it(run, monkeypatch):
+    monkeypatch.setattr(engine, "IDLE", 0.2)
+
+    async def steps(voice):
+        await voice.say("Done.", 0, 1.0)
+        until = time.monotonic() + scaled(20)
+        while voice.running or voice._process:
+            assert time.monotonic() < until
+            await asyncio.sleep(0.02)
+        assert await voice.say("Here again.", 0, 1.0)
+
+    run(steps)
+
+
+def test_without_its_models_nothing_is_started(run):
+    async def steps(voice):
+        with pytest.raises(NotHere):
+            await voice.listen()
+        with pytest.raises(NotHere):
+            await voice.say("Done.", 0, 1.0)
+        assert not voice.running
+
+    run(steps)
+
+
+@pytest.mark.usefixtures("both_here")
+def test_a_missing_package_is_said_plainly(run, monkeypatch):
+    # (The real process: neither the package nor a model is opened in it.)
+    if any(map(engine_has, ("sherpa_onnx", "numpy"))):
+        pytest.skip("the speech package is installed here")
+
+    async def steps(voice):
+        voice.command = [sys.executable, "-m", "app.voice.worker"]
+        with pytest.raises(Broken, match="is not installed"):
+            await voice.say("Done.", 0, 1.0)
+
+    run(steps)
+
+
+def engine_has(name: str) -> bool:
+    from importlib.util import find_spec
+
+    return find_spec(name) is not None
+
+
+# What the page asks.
+
+
+@pytest.fixture
+def page(client, both_here):
+    client.app.state.voice.command = FAKE
+    client.headers.update(OWN)
+    return client
+
+
+def test_the_page_listens_and_has_a_text_read(page):
+    status = page.get("/api/voice/models").json()
+    assert [(one["name"], one["state"]) for one in status["parts"]] == [
+        ("reading", "here"),
+        ("listening", "here"),
+    ]
+    listener = page.post("/api/voice/listen").json()["listener"]
+    page.post(f"/api/voice/hear?listener={listener}", content=sound(HELLO, 1.0))
+    came = page.post(f"/api/voice/hear?listener={listener}&end=true", content=b"")
+    assert came.json()["said"] == [{"text": WORDS[HELLO][0], "over": False}]
+    assert came.json()["note"] is None
+
+    said = page.post("/api/voice/say", json={"text": "Done.", "voice": 9})
+    assert said.headers["content-type"] == "audio/wav" and said.content[:4] == b"RIFF"
+    assert page.post("/api/voice/say", json={"text": "Done.", "voice": 10}).status_code == 422
+    assert page.post("/api/voice/say", json={"text": "a" * 4001}).status_code == 422
+
+    assert page.post("/api/voice/listen").status_code == 200
+    old = page.post(f"/api/voice/hear?listener={listener}", content=b"")
+    assert old.status_code == 409 and "Another page" in old.json()["detail"]
+
+
+def test_a_piece_of_sound_has_a_size(page):
+    listener = page.post("/api/voice/listen").json()["listener"]
+    at = f"/api/voice/hear?listener={listener}"
+    assert page.post(at, content=sound(0, 10.1)).status_code == 413
+    assert page.post(at, content=b"odd").status_code == 422
+
+
+def test_only_the_apps_own_page_uses_the_voice(client, both_here):
+    for method, path in [
+        ("POST", "models/reading"),
+        ("DELETE", "models/reading"),
+        ("POST", "listen"),
+        ("POST", "hear?listener=x"),
+        ("POST", "say"),
+    ]:
+        assert client.request(method, f"/api/voice/{path}").status_code in (403, 422), path
+        there = client.request(
+            method,
+            f"/api/voice/{path}",
+            headers={"Origin": "http://elsewhere"},
+            json={"text": "Done."} if path == "say" else None,
+        )
+        assert there.status_code == 403, path
+    assert not client.app.state.voice.running
+
+
+def test_without_the_models_the_page_is_told(client):
+    client.headers.update(OWN)
+    assert all(one["state"] == "none" for one in client.get("/api/voice/models").json()["parts"])
+    for answer in (
+        client.post("/api/voice/listen"),
+        client.post("/api/voice/say", json={"text": "Done."}),
+    ):
+        assert answer.status_code == 409 and "not downloaded" in answer.json()["detail"]
+    assert client.post("/api/voice/models/other").status_code == 422
+
+
+def test_a_part_is_removed(page):
+    page.post("/api/voice/say", json={"text": "Done."})
+    left = page.delete("/api/voice/models/reading").json()["parts"]
+    assert [one["state"] for one in left] == ["none", "here"]
+    voice = page.app.state.voice
+    assert not voice.running and not (voice.models.folder / "reading").exists()
+
+
+def test_a_listening_page_does_not_fill_the_access_log():
+    def shown(method: str, path: str, status: int) -> bool:
+        told = ("127.0.0.1:1", method, path, "1.1", status)
+        record = logging.LogRecord("uvicorn.access", 20, "", 0, "", told, None)
+        return NoRawStreamReads().filter(record)
+
+    assert not shown("POST", "/api/voice/hear?listener=a&reading=true", 200)
+    assert shown("POST", "/api/voice/hear?listener=a", 503)
+    assert shown("POST", "/api/voice/listen", 200)
+    assert not shown("GET", "/api/agents/a/raw?after=1", 200)
+
+
+def test_the_speech_process_gets_no_secret(run, both_here, monkeypatch, tmp_path):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-not-for-it")
+    monkeypatch.setenv("KOLONI_PAGE_KEY", "page-not-for-it")
+    told = tmp_path / "env.txt"
+    script = tmp_path / "says_env.py"
+    script.write_text(
+        f"import os, pathlib\npathlib.Path({str(told)!r}).write_text(repr(dict(os.environ)))\n",
+        "utf-8",
+    )
+
+    async def steps(voice):
+        voice.command = [sys.executable, str(script)]
+        with pytest.raises(Broken):
+            await voice.say("Done.", 0, 1.0)
+
+    run(steps)
+    assert "not-for-it" not in Path(told).read_text()

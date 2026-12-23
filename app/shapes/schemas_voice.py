@@ -1,0 +1,64 @@
+"""What the page and KOLONİ say to each other of the speech models on this computer
+(`app.voice`): their files, what is heard, and what is read aloud."""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class VoicePartOut(BaseModel):
+    """A part of the speech models: "reading" (reads aloud) or "listening" (writes down)."""
+
+    name: Literal["reading", "listening"]
+    state: Literal["none", "downloading", "unpacking", "failed", "here"]
+    # Of its download, in bytes: what came so far, and all of it; then what it takes on the disk.
+    got: int
+    size: int
+    disk: int
+    # Why its last download failed.
+    error: str | None
+
+
+class VoiceModelsOut(BaseModel):
+    """The speech models. `package`: whether what runs them is installed with KOLONİ."""
+
+    package: bool
+    parts: list[VoicePartOut]
+
+
+class ListeningOut(BaseModel):
+    """A listening just begun: its name, which each piece of sound carries."""
+
+    listener: str
+
+
+class SaidOut(BaseModel):
+    """Something the user said, once it was over."""
+
+    text: str
+    # It began while KOLONİ read aloud, or just after: it may hold KOLONİ's own voice.
+    over: bool
+
+
+class HeardOut(BaseModel):
+    """What came of the sound since the last piece of it."""
+
+    state: Literal["quiet", "hearing", "writing"]
+    # The model that writes down is open: until then what is said waits for it.
+    open: bool
+    # What is being said, as far as it is written down.
+    partial: str
+    said: list[SaidOut]
+    # The user cut in: the reading stops.
+    cut: bool
+    # Something the user is told, and the listening goes on.
+    note: str | None = None
+
+
+class VoiceSayIn(BaseModel):
+    """A text to be read aloud, in one of the ten voices."""
+
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=1, max_length=4000)
+    voice: int = Field(0, ge=0, le=9)
+    rate: float = Field(1.0, ge=0.5, le=2.0)
