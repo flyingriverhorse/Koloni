@@ -19,9 +19,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from app import git
-from app.agent import lead_tools_mixin
+from app.agent import AgentRunner, ci_watch_mixin, lead_tools_mixin
 from app.agent.ci_watch_mixin import CI_NOT_HERE, ENDED, MOST_WATCHES, TOLD_ALREADY, CiWatchMixin
 from app.agent.living_mixin import WOKEN_CI
 from app.checked import ci_checks, failures
@@ -170,6 +171,8 @@ def gh(repo, tmp_path, monkeypatch):  # noqa: F811
     monkeypatch.setattr(git, "gh", lambda: [sys.executable, str(fake)])
     monkeypatch.setattr(ci_checks, "POLL_SECONDS", 0.05)
     monkeypatch.setattr(ci_checks, "clock", lambda: next(ticks) * 30.0)
+    # (a slow machine's start of the fake gh is no gh that hangs: watch_ci would refuse)
+    monkeypatch.setattr(ci_checks, "SECONDS", scaled(ci_checks.SECONDS))
     monkeypatch.setenv("FAKE_GH_LOG", str(log))
     monkeypatch.setenv("FAKE_GH_CHECKS", str(answers))
     monkeypatch.setenv("FAKE_GH_RUNLOG", str(runlog))
@@ -776,8 +779,9 @@ def test_a_later_call_for_the_same_takes_its_place(make_client, wait_run, gh, re
     client, model, cid, _run_id = asked(
         make_client, wait_run, repo, {"pull_request": 7}, {"branch": "main"}, {"pull_request": 8}
     )
-    assert [one.what for one in rows(client, CiWatch.status == "watching")] == ["#7", "#8"]
-    assert [one.status for one in rows(client)] == ["replaced", "watching", "watching"]
+    found = [(one.what, one.status) for one in rows(client)]
+    expected = [("#7", "replaced"), ("#7", "watching"), ("#8", "watching")]
+    assert found == expected, (told(model, "w2"), told(model, "w3"), notes(client, cid))
     assert notes(client, cid) == [] and told(model, "w2").startswith("Watching GitHub's checks")
     until_true(lambda: len(client.app.state.runner._ci_watches) == 2, 20)
 
@@ -942,6 +946,60 @@ def test_the_mark_of_a_result_is_its_checks_runs_and_how_each_stands():
     assert red != mark(target, "c" * 40, PENDING)
     # Another commit's checks: its head alone - they may move on, no push of ours in them.
     assert mark(target, "d" * 40, RED) == mark(target, "d" * 40, PENDING) != red
+
+
+def busy(monkeypatch, whose, name, times):
+    """`whose.name` raises as a locked database does, the first `times` times it is asked."""
+    real, left = getattr(whose, name), [times]
+
+    def asked_of(*args, **kwargs):
+        if left[0]:
+            left[0] -= 1
+            raise OperationalError("UPDATE", {}, Exception("database is locked"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(whose, name, asked_of)
+    return left
+
+
+def test_a_busy_database_ends_no_watch(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811
+    """Neither where a read's count is written, nor at its end: the note, the line, the wake."""
+    gh.answer((8, PENDING), (8, PENDING), (0, GREEN))
+    failed = [
+        busy(monkeypatch, CiWatchMixin, "_count_seen", 1),
+        busy(monkeypatch, CiWatchMixin, "_note_left", 2),
+    ]
+    real, left = AgentRunner._wake, [1]
+
+    def wake(self, *args):
+        if left[0] and any(one.status != "watching" for one in rows(client)):
+            left[0] -= 1
+            raise OperationalError("INSERT", {}, Exception("database is locked"))
+        return real(self, *args)
+
+    monkeypatch.setattr(AgentRunner, "_wake", wake)
+    client, _model, cid, _run_id = asked(make_client, wait_run, repo, {}, lead=[text("Seen.")])
+    woken_one(client, cid)
+    (note,) = notes(client, cid)
+    assert note.startswith(ENDED + ci_checks.GREEN) and rows(client)[0].status == "green"
+    assert client.get(f"/api/conversations/{cid}").json()["ci_watches"] == []
+    assert failed == [[0], [0]] and left == [0]
+
+
+def test_a_watch_whose_note_cannot_be_left_still_ends(  # noqa: F811
+    make_client,
+    wait_run,
+    gh,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    monkeypatch.setattr(ci_watch_mixin, "OVER_TRIES", 2)
+    busy(monkeypatch, CiWatchMixin, "_note_left", 2)
+    gh.answer((0, GREEN))
+    client, _model, cid, _run_id = asked(make_client, wait_run, repo, {})
+    until_true(lambda: rows(client)[0].status == "not read", 30)
+    assert not notes(client, cid)
+    assert client.get(f"/api/conversations/{cid}").json()["ci_watches"] == []
 
 
 def test_at_most_five_a_chat(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811

@@ -10,6 +10,8 @@ bounds). Nothing here writes or sends anything."""
 import asyncio
 import contextlib
 import logging
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -43,6 +45,7 @@ TOLD_ALREADY = (
     "Not watched again: this is what you were told of the same commit, and nothing of it has "
     "changed on GitHub since. A new push, or its checks run again there, can be watched."
 )
+OVER_TRIES = 20  # (ten minutes: a database that is busy that long is not coming back)
 OWN_FAULT = "KOLONİ could not go on watching (an error of its own)."
 
 
@@ -180,7 +183,9 @@ class CiWatchMixin:
         """`_watch_on`'s task: the watch to its end, and what comes of it. Cancelled (Stop, KOLONİ
         closing) it leaves no note."""
         with self._factory() as session:
-            watch = session.get_one(CiWatch, watch_id)
+            watch = session.get(CiWatch, watch_id)
+            if watch is None:  # (its chat deleted meanwhile)
+                return
             root = Path(session.get_one(Project, watch.project_id).root_path)
             target = ci_checks.Target(watch.repo, watch.pull_request, watch.branch, watch.commit)
             spent = (now() - watch.created_at).total_seconds()
@@ -192,9 +197,16 @@ class CiWatchMixin:
             log.warning("ci watch %s failed", watch_id, exc_info=True)
             text = f"{ci_checks.FAILED} - {target.shown}. {OWN_FAULT}"
             found = ci_checks.Found(ci_checks.FAILED, text, "")
-        self._watch_over(watch_id, found)
+        await self._watch_over(watch_id, found)
 
     def _watch_seen(self: "AgentRunner", watch_id: str, done: int, total: int) -> None:
+        """`_count_seen`; where it fails (a busy database), the next read says it."""
+        try:
+            self._count_seen(watch_id, done, total)
+        except Exception:
+            log.warning("ci watch %s: a read not noted", watch_id, exc_info=True)
+
+    def _count_seen(self: "AgentRunner", watch_id: str, done: int, total: int) -> None:
         """How many checks had ended at a read, on the row and the page's line. One no longer there
         (its chat deleted) is watched no more."""
         with self._factory() as session:
@@ -208,14 +220,36 @@ class CiWatchMixin:
             payload = ci_watch_out(watch)
         self.bus.emit(payload["conversation_id"], payload["run_id"], "ci_watch.updated", payload)
 
-    def _watch_over(self: "AgentRunner", watch_id: str, found: ci_checks.Found) -> None:
-        """A watch ended by itself: its note left for the Orchestrator that asked - KOLONİ's, never
-        the user's word, GitHub's words in it fenced (`ci_checks.answer`) -, the user warned where
-        those read like orders, and an answer woken for it where none is at work (`_wake`)."""
+    async def _watch_over(self: "AgentRunner", watch_id: str, found: ci_checks.Found) -> None:
+        """A watch ended by itself: its note left (`_note_left`), the user warned where GitHub's
+        words in it read like orders, and an answer woken for it where none is at work (`_wake`).
+        Each is tried again where it fails (`_till_done`). A watch whose note cannot be left at all
+        ends all the same."""
+        left: list[tuple[str, str, str, dict, dict]] = []
+        if not await _till_done(lambda: left.extend(self._note_left(watch_id, found))):
+            await _till_done(
+                lambda: self.end_watches(CiWatch.id == watch_id, status="not read"),
+            )
+        for cid, run_id, agent_id, payload, message in left:
+            emit = partial(self.bus.emit, cid, run_id)
+            await _till_done(partial(emit, "ci_watch.updated", payload))
+            await _till_done(partial(emit, "message.created", message))
+            if rules := injection.scan(found.raw, "web"):
+                with contextlib.suppress(Exception):  # (a warning not written stops nothing)
+                    of = (cid, run_id, agent_id, rules, "web", "GitHub's checks")
+                    injection.warn(self._factory, self.bus, *of)
+            await _till_done(partial(self._wake, cid, run_id))
+
+    def _note_left(
+        self: "AgentRunner", watch_id: str, found: ci_checks.Found
+    ) -> list[tuple[str, str, str, dict, dict]]:
+        """A watch's end on its row and, in the same write, its note for the Orchestrator that
+        asked: KOLONİ's, never the user's word, GitHub's words in it fenced (`ci_checks.answer`).
+        Its chat, turn and agent, and both as the page has them; [] where it is watched no more."""
         with self._factory() as session:
             watch = session.get(CiWatch, watch_id)
             if watch is None or watch.status != "watching":
-                return
+                return []
             watch.status, watch.ended_at = found.said.removeprefix("CI: "), now()
             note = Message(
                 conversation_id=watch.conversation_id,
@@ -230,15 +264,22 @@ class CiWatchMixin:
             )
             session.add(note)
             session.commit()
-            cid, run_id, agent_id = watch.conversation_id, watch.run_id, watch.agent_id
-            payload, message = ci_watch_out(watch), message_out(note)
-        self.bus.emit(cid, run_id, "ci_watch.updated", payload)
-        self.bus.emit(cid, run_id, "message.created", message)
-        if rules := injection.scan(found.raw, "web"):
-            with contextlib.suppress(Exception):  # (a warning not written stops nothing)
-                where = "GitHub's checks"
-                injection.warn(self._factory, self.bus, cid, run_id, agent_id, rules, "web", where)
-        self._wake(cid, run_id)
+            of = (watch.conversation_id, watch.run_id, watch.agent_id)
+            return [(*of, ci_watch_out(watch), message_out(note))]
+
+
+async def _till_done(step: Callable[[], object]) -> bool:
+    """`step`, tried again where it fails, POLL_SECONDS apart and OVER_TRIES times at most; whether
+    it went through."""
+    for left in reversed(range(OVER_TRIES)):
+        try:
+            step()
+            return True
+        except Exception:
+            log.warning("the end of a ci watch: failed, %d tries left", left, exc_info=True)
+        if left:
+            await asyncio.sleep(ci_checks.POLL_SECONDS)
+    return False
 
 
 def _of(one: CiWatch | ci_checks.Target) -> str:
