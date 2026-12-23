@@ -1,14 +1,17 @@
 """KOLONİ's own tools switched on or off on the Tools page: one switched off is
 offered to no agent, whatever its role lists. Switching is taken only from the app's own page."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Flag
 from app.shapes.schemas import BuiltinToolIn, BuiltinToolOut
-from app.teams.roles import OFF, switches, tools_off
+from app.teams.roles import COMPUTER_WAY, OFF, computer_way, switches, tools_off
 
 router = APIRouter(prefix="/api/builtin-tools", tags=["builtin tools"])
 
@@ -18,6 +21,30 @@ def builtin_tools(session: Session = Depends(get_session)):
     """Each tool that can be switched here, and whether it is on."""
     off = tools_off(session)
     return [{"name": name, "on": name not in off} for name in switches()]
+
+
+class ComputerWay(BaseModel):
+    """Where agents work at the computer: behind the user's windows, in front, or each time as the
+    agent judges ("own")."""
+
+    way: Literal["own", "behind", "front"]
+
+
+@router.get("/computer/way", response_model=ComputerWay)
+def way_at_the_computer(session: Session = Depends(get_session)):
+    """Where agents work at the computer."""
+    return {"way": computer_way(session) or "own"}
+
+
+@router.put("/computer/way", response_model=ComputerWay, dependencies=[Depends(require_own_origin)])
+def set_way_at_the_computer(body: ComputerWay, session: Session = Depends(get_session)):
+    """Say where agents work at the computer, from their next step on."""
+    if body.way == "own":
+        session.execute(delete(Flag).where(Flag.name == COMPUTER_WAY))
+    else:
+        session.merge(Flag(name=COMPUTER_WAY, value=body.way))
+    session.commit()
+    return body
 
 
 @router.put(

@@ -30,6 +30,7 @@ class FakeBackend(base.Backend):
         self.folder, self.tell = folder, tell
         self.stop = threading.Event()
         self.again = self.onward = lambda *_: None
+        self.way = "behind"
 
     def scene(self) -> dict:
         return json.loads((self.folder / "scene.json").read_text(encoding="utf-8"))
@@ -37,6 +38,15 @@ class FakeBackend(base.Backend):
     def did(self, what: str, **more) -> None:
         with (self.folder / "did.jsonl").open("a", encoding="utf-8") as out:
             out.write(json.dumps({"did": what, **more}) + "\n")
+
+    def leads(self, way):
+        if way != self.way:  # (only a change is written down)
+            self.did("way", way=way)
+        self.way = way
+        return way == "front"
+
+    def idle(self):
+        return self.scene().get("idle")
 
     def missing(self):
         return self.scene().get("missing", [])
@@ -96,6 +106,8 @@ class FakeBackend(base.Backend):
                 pass
             self.tell({"event": "resumed"})
         self.did(what, **more)
+        if scene.get("touches"):  # (the user, while a window is held in front)
+            self.tell({"event": "touched"})
         if scene.get("leads_to"):  # (what is there once something was done)
             self.write(scene | scene["leads_to"])
         return f"did {what}"

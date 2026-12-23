@@ -115,6 +115,16 @@ def switches() -> tuple[str, ...]:
     return (*SWITCHABLE, *here)
 
 
+COMPUTER_WAY = "computer_way"  # a Flag: "behind" or "front"; none is the agent's own choice
+
+
+def computer_way(session: Session) -> str:
+    """How agents use the computer, as the Tools page says: "behind" the user's windows, "front",
+    or "" - each time as the agent judges."""
+    kept = session.get(Flag, COMPUTER_WAY)
+    return kept.value if kept is not None else ""
+
+
 def tools_off(session: Session) -> frozenset[str]:
     """The tools switched off on the Tools page.
     Only tools that can still be switched count: one that left `SWITCHABLE` is never kept off by a

@@ -35,8 +35,10 @@ COMPUTER_SCHEMAS = [
         "computer_windows",
         "List the open windows of the user's computer: each one's id, program, title and place. "
         "Start here to see and use a desktop program - one you built, or one the user asked you to "
-        f"use. {_WEB} What you do goes on "
-        "behind the user's own window: say which window at each step. Each step's answer shows the "
+        f"use. {_WEB} Say which window at each step. Work behind the user's windows while they "
+        "are at the computer; in front (computer_window) where they are not and it is quicker or "
+        "the program needs it, or where they ask to watch. This list says when they last touched "
+        "mouse or keyboard. Each step's answer shows the "
         "window as it is after it: go on from that, without looking again. Do what the user asked "
         "to its end, its ordinary effects with it (a mail opened to be read is then marked read): "
         "do not stop short to spare them. Change no more of a program's view than the work needs.",
@@ -129,9 +131,9 @@ COMPUTER_SCHEMAS = [
     ),
     fn(
         "computer_keys",
-        "Press a key or a combination in a window: enter, esc, ctrl+s, alt+f4, shift+tab, f5. The "
-        "user's window has the keyboard back after each step: for what closes then (a rename box, "
-        "a menu), bring the window to the front first (computer_window), then press and type.",
+        "Press a key or a combination in a window: enter, esc, ctrl+s, alt+f4, shift+tab, f5. "
+        "Where you work behind, the user's window has the keyboard back after each step: for what "
+        "closes then (a rename box, a menu) give the steps in one call (computer_press).",
         {
             "window": _WINDOW,
             "keys": {"type": "string"},
@@ -154,14 +156,15 @@ COMPUTER_SCHEMAS = [
     ),
     fn(
         "computer_window",
-        "Bring a window to the front, minimize, maximize, restore, move or close it. You work in "
-        "windows behind the user's: front is only for one the user should see now, or one that "
-        "must keep the keyboard between steps.",
+        "Minimize, maximize, restore, move or close a window, or say where you work from now on: "
+        "front - the window you work in comes to the front and stays there between steps, till the "
+        "user touches mouse or keyboard; behind - the user's windows stay in front (so it is till "
+        "you say front).",
         {
             "window": _WINDOW,
             "action": {
                 "type": "string",
-                "enum": ["front", "minimize", "maximize", "restore", "move", "close"],
+                "enum": ["front", "behind", "minimize", "maximize", "restore", "move", "close"],
             },
             "left": {"type": "integer", "description": "For move, in the screen's pixels."},
             "top": {"type": "integer", "description": "For move."},
@@ -173,8 +176,8 @@ COMPUTER_SCHEMAS = [
     ),
     fn(
         "computer_open",
-        "Open a program (Notepad, or a .exe of the project), or a file in its own program, behind "
-        "the user's window; the answer names the window that came and shows it. It is held to what "
+        "Open a program (Notepad, or a .exe of the project), or a file in its own program; the "
+        "answer names the window that came and shows it. It is held to what "
         f"run_command is, and needs it. {_WEB}",
         {
             "program": {
@@ -183,6 +186,11 @@ COMPUTER_SCHEMAS = [
                 "project folder.",
             },
             "arguments": {"type": "string", "description": "What it is started with, if anything."},
+            "front": {
+                "type": "boolean",
+                "description": "Work in front from here on, as computer_window's front does; not "
+                "given: as before, at first behind the user's windows.",
+            },
             "then": _THEN,
         },
         ["program"],

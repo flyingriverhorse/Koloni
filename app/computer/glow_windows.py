@@ -16,7 +16,7 @@ from ctypes import wintypes as w
 
 assert sys.platform == "win32"  # (a type checker for another system reads no further)
 
-from app.computer.windows import BitmapInfo, gdi32, kernel32, user32  # noqa: E402
+from app.computer.windows_calls import BitmapInfo, gdi32, kernel32, user32  # noqa: E402
 
 COLOUR = (240, 178, 62)
 MOST = 0.62  # how strong the light is at the very edge

@@ -4,6 +4,7 @@ import type { BuiltinTool } from '../api/types'
 import { ROLE_TOOLS, groupsHere } from '../agents/roleTools'
 import { Cell } from '../shell/Cell'
 import { builtinRuns, runsCell } from './cells'
+import { ComputerWay } from './ComputerWay'
 
 /** Its name as a role's tile says it. */
 const tileOf = (name: string) => ROLE_TOOLS.find(tool => tool.name === name)?.label ?? name
@@ -136,6 +137,7 @@ export function BuiltIn({
                 </div>
               )
             })}
+            {group === 'Computer' && <ComputerWay />}
           </div>
         ))}
       </div>

@@ -729,8 +729,14 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   by its process. Where KOLONİ was started in an editor's terminal, no agent uses that editor, its other windows too.
 - Text that cannot be put into a field at once is typed letter by letter, about 35 letters a second: some programs mix up
   faster ones. You wait for your keyboard that long, 11 seconds at most for plain text (400 characters).
-- A rename box or a menu in a window behind yours closes after the step that opened it, as your window has the keyboard
-  back: the agent has to bring that window to the front first.
+- A rename box or a menu in a window behind yours closes after the call that opened it, as your window has the keyboard
+  back: the agent has to give its steps in one call, or work in front.
+- Behind you, a window still comes to the front for a moment, once you pause, for: a right click, a double click, a drag,
+  the mouse wheel, keys, text into a field that takes none through its program, and a point with no button, link, menu
+  item, tab or tick box under it. Maximizing one brings it to the front, and so do some programs by themselves as they
+  open or are pressed: your window is put back at once, or within three seconds. A link that opens in another program (a
+  browser) is not put back.
+- In front, a press of yours that falls between two looks (a fifth of a second) reaches the agent's window.
 - What a step led to is shown once the window has not changed for a tenth of a second, and after two seconds at the
   latest (three for a program just opened). What comes later is seen at the next step.
 - In a call of several steps, an element that the step before it made anew is found again by its kind and name where it is

@@ -30,6 +30,7 @@ FRONT = (
 # What a step led to is shown once two looks this far apart are alike; where nothing has changed yet
 # it is given this long to. (s)
 LOOKS, QUIET = 0.1, 0.6
+WATCHES = 0.2  # s between two looks for the user's touch, while a window is held in front
 FINDS = 1.0  # s an element is given to come (a menu just opened)
 
 
@@ -139,20 +140,26 @@ class Worker:
         """One call; what it gives back."""
         backend = self.backend
         if op == "show":
-            backend.show(args["words"], args["light"])
+            leads = backend.leads(args["way"])
+            words = args["words"] and f"{args['words']}, {'in front' if leads else 'behind you'}"
+            backend.show(words, args["light"])
+        elif op == "way":
+            backend.leads(args["way"])
         elif op == "forget":
             backend.forget()
             self.seen.clear()
         elif op == "came":
             return self._came(args["window"])
         elif op == "windows":
-            return {"missing": backend.missing(), "windows": self._windows()}
+            listed = self._windows()
+            return {"missing": backend.missing(), "windows": listed, "idle": backend.idle()}
         elif op == "find":
             return {"element": self._found(**args)}
         elif op == "open":
             said, process, came = backend.open(args["program"], args["arguments"], args["folder"])
             listed = [{**asdict(one), "never": base.never(one, self.port)} for one in came]
-            return {"said": said, "process": process, "windows": listed}
+            about = {"said": said, "process": process, "windows": listed}
+            return {**about, "idle": backend.idle()}
         else:
             self.expected = args.pop("expect", None)
             self.op, self.args = op, args
@@ -163,6 +170,12 @@ class Worker:
                 return {**asdict(one), "expect": _same(one)}
             return self._acts(op, args, one)
         return {}
+
+    def watched(self) -> bool:
+        try:
+            return self.backend.watched()
+        except Exception:  # (a window gone as it was given back: never the end of the helper)
+            return False
 
     def _windows(self) -> list[dict]:
         return [
@@ -234,9 +247,11 @@ class Worker:
             return {"lines": lines, "same": same}
         if op not in ("press", "type", "keys", "scroll", "window"):
             raise base.ComputerError(f"no such step: {op}")
+        if op == "window" and args["action"] == "behind":  # (`leads`, just before, has done it)
+            return {"said": "you work behind the user's windows", "idle": self.backend.idle()}
         self.of = one.line[0][0] if one is not None and one.line else 0
         self.before = {*self.backend.beside(self.of)} if self.of else set()
-        return {"said": getattr(self.backend, op)(**args)}
+        return {"said": getattr(self.backend, op)(**args), "idle": self.backend.idle()}
 
     def answer(self, asked: dict) -> dict:
         """The line a call is answered with: whatever fails is said, never the end of the helper."""
@@ -295,7 +310,11 @@ def serve(make: Callable[[Callable[[dict], None]], base.Backend]) -> None:
 
     threading.Thread(target=hear, daemon=True).start()
     while True:
-        tell(worker.answer(calls.get()))
+        try:
+            asked = calls.get(timeout=WATCHES if worker.watched() else None)
+        except queue.Empty:
+            continue
+        tell(worker.answer(asked))
 
 
 def main() -> None:

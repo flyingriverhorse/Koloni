@@ -136,7 +136,7 @@ def test_a_program_the_chat_opened_is_used_unasked_and_the_bar_says_which(
     assert prompts(held) == []
     assert computer.did("show")[0] == {
         "did": "show",
-        "words": "KOLONİ is using notes.exe",
+        "words": "KOLONİ is using notes.exe, behind you",
         "light": True,
     }
     assert computer.did("type")[0]["text"] == "tea"

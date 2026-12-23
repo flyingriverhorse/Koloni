@@ -25,7 +25,7 @@ if sys.platform != "win32":
 
 from ctypes import wintypes
 
-from app.computer import base, glow_windows, start_menu, windows
+from app.computer import base, glow_windows, start_menu, windows, windows_pictures
 from app.computer.client import Computer, picture
 
 REAL = os.environ.get("KOLONI_REAL_DESKTOP") == "1" or os.environ.get("GITHUB_ACTIONS") == "true"
@@ -51,8 +51,10 @@ def test_the_structures_are_windows_own_sizes():
 
 def test_a_picture_is_a_png_of_its_pixels():
     pixels = bytes((3, 2, 1, 0, 6, 5, 4, 0))  # (blue, green, red)
-    assert decoded(windows.png(2, 1, pixels)) == (2, 1, bytes((1, 2, 3, 4, 5, 6)))
-    assert windows.fitted(2800, 700) == (1400, 350) and windows.fitted(20, 10) == (20, 10)
+    assert decoded(windows_pictures.png(2, 1, pixels)) == (2, 1, bytes((1, 2, 3, 4, 5, 6)))
+    assert windows_pictures.fitted(2800, 700) == (1400, 350) and windows_pictures.fitted(
+        20, 10
+    ) == (20, 10)
 
 
 def test_a_point_of_a_smaller_picture_is_a_point_of_the_screen():

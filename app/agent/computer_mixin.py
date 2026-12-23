@@ -32,7 +32,7 @@ from app.shell import own_data
 from app.shell.command_facts import context_fact
 from app.shell.command_runner import refused_by_rule
 from app.shell.commands import hide_keys
-from app.teams.roles import COMPUTER_LIGHT
+from app.teams.roles import COMPUTER_LIGHT, computer_way
 from app.toolbox import web
 from app.toolbox.computer_tools import THEN
 from app.toolbox.tools import ToolError
@@ -89,6 +89,14 @@ FIRST_DONE = "Of {n} steps the first {done} are done."
 ELSEWHERE = "the window shows another program or site than at the first step"
 ANOTHER = "the step before it led to another window"
 EARLIER = "done_before_it_in_the_same_call"  # (as the judge is shown a call's earlier steps)
+# The agent's choice (Tools page: "Its choice"), and what it cannot know of the user.
+IDLE = "The user last touched the mouse or keyboard {ago} ago."
+TOUCHED = "The user touched the mouse or keyboard: their window is in front again, you go on behind"
+SET_BEHIND = (
+    "not done: the user set that agents work behind their windows. Go on there: what must keep the "
+    "keyboard between steps (a rename box, a menu) goes in one call of computer_press, as steps"
+)
+SET_FRONT = "not done: the user set that agents work in front, where they can watch"
 OWN_STEP = "read it in a step of its own (computer_read)"
 NO_WINDOW = "No new window yet: it may still be starting, or it was open already (computer_windows)"
 OPENED = "an agent of this chat opened that program"
@@ -156,6 +164,11 @@ class Desk:
     idle: asyncio.TimerHandle | None = None  # (`FREE_AFTER`)
     stopped: float = -SAME_STOP  # when the user last pressed Stop
     paused: bool = False  # it waits for the user to pause
+    front: bool = False  # its agent chose to work in front of the user's windows
+    call: bool = False  # several steps of one call are under way (`_front_kept`)
+    touched: bool = False  # the user took that front back, and its agent is not told yet
+    # agent id -> whether the user was away, as it was told last.
+    away: dict[str, bool] = field(default_factory=dict)
     last: str = ""  # who used it last (the numbers of its last look are its own)
     freed: asyncio.Condition = field(default_factory=asyncio.Condition)
     # run id -> the programs let through for it (`_let`), by path.
@@ -255,8 +268,8 @@ def _scroll_step(args: dict) -> dict:
 
 def _window_step(args: dict) -> dict:
     action = args.get("action")
-    if action not in ("front", "minimize", "maximize", "restore", "move", "close"):
-        raise ToolError("action is front, minimize, maximize, restore, move or close")
+    if action not in ("front", "behind", "minimize", "maximize", "restore", "move", "close"):
+        raise ToolError("action is front, behind, minimize, maximize, restore, move or close")
     sides = ("left", "top", "width", "height")
     return {
         "action": action,
@@ -456,12 +469,15 @@ class ComputerMixin:
                 return await self._steps_done(ctx, ws, call_id, args)
             step, then, led = _step(op, args), _then(args), ""
             async with self._at_computer(ctx):
+                if (action := step.get("action")) in ("front", "behind"):
+                    self._chosen(action == "front")
                 seen, said = await self._step_done(ctx, ws, call_id, op, step)
                 if op in ("look", "read"):
                     self._desk.way[seen.window] = op
                 else:
                     how = then or self._way(step)
-                    led = await self._led_to(ctx, ws, call_id, seen.window, how)
+                    led = self._idle_said(ctx, said)
+                    led += await self._led_to(ctx, ws, call_id, seen.window, how)
         except base.ComputerError as exc:
             why = raw.hidden(str(exc))
             named = f"\n{self._from_window(exc.seen)}" if exc.seen else ""
@@ -481,8 +497,9 @@ class ComputerMixin:
         steps, then, desk = _several(ctx, args), _then(args), self._desk
         window, stopped = _whole(args, "window"), desk.stopped
         did: list[str] = []
+        said: dict = {}
         first: base.Target | None = None
-        async with self._at_computer(ctx):
+        async with self._at_computer(ctx), self._front_kept():
             for op, step, name in steps:
                 try:
                     if desk.stopped != stopped:  # (pressed between two steps)
@@ -496,9 +513,7 @@ class ComputerMixin:
                             "find", window=window, element=None, name=name
                         )
                         step["element"] = got["element"]
-                    seen, _said = await self._step_done(
-                        ctx, ws, call_id, op, step, (first, did) if first else None
-                    )
+                    seen, said = await self._step_done(ctx, ws, call_id, op, step, (first, did))
                 except (base.ComputerError, ToolError) as exc:
                     if first is None:
                         raise
@@ -514,10 +529,24 @@ class ComputerMixin:
                 first = first or seen
                 did.append(_did(op, step, seen))
             how = then or self._way(steps[-1][1])
-            led = await self._led_to(ctx, ws, call_id, window, how)
+            led = self._idle_said(ctx, said)
+            led += await self._led_to(ctx, ws, call_id, window, how)
         return raw.hidden(f"{first.program if first else ''}: ") + (
             STEPS_DONE.format(n=len(steps)) + led
         )
+
+    @contextlib.asynccontextmanager
+    async def _front_kept(self: "AgentRunner") -> AsyncGenerator[None]:
+        """The steps of one call: a window that needs the real mouse or keyboard stays in front from
+        one to the next (a rename box, an open menu), and is given back as the call ends."""
+        self._desk.call = True
+        try:
+            yield
+        finally:
+            self._desk.call = False
+            if not self._in_front():
+                with contextlib.suppress(base.ComputerError):
+                    await self._asked_helper("way", way="behind")
 
     async def _step_done(
         self: "AgentRunner",
@@ -526,17 +555,17 @@ class ComputerMixin:
         call_id: str,
         op: str,
         step: dict,
-        after: tuple[base.Target, list[str]] | None = None,
+        after: tuple[base.Target | None, list[str]] | None = None,
     ) -> tuple[base.Target, dict]:
-        """A step let through and done: what it reached, and what the helper gave back. `after`:
-        what the first step of its call reached, and what was done in it so far."""
+        """A step let through and done: what it reached, and what the helper gave back. `after`, of
+        a call of several: what its first step reached, and what was done in it so far."""
         if step["window"] is None:
             seen, expect = base.Target(title=SCREEN, program=SCREEN, path=SCREEN), None
         else:
-            got = await self._step_reaches(step, after is not None)
+            got = await self._step_reaches(step, after is not None and bool(after[1]))
             seen, expect = _target(got), got["expect"]
         told = step
-        if after is not None:
+        if after is not None and after[0] is not None:
             if (seen.path, base.site(seen)) != (after[0].path, base.site(after[0])):
                 raise ToolError(ELSEWHERE)
             told = {**step, EARLIER: after[1]}
@@ -546,7 +575,7 @@ class ComputerMixin:
         if expect is not None:
             step["expect"] = self._held_to(ctx, op, step, seen, expect)
         try:
-            if "settle" not in step and after is None:
+            if "settle" not in step and (after is None or not after[1]):
                 await self._shown_at_work(ctx, seen.program)
             said = await self._asked_helper(op, **step)
         except BaseException:  # (how much of it reached the line is not known, nor whether it ran)
@@ -677,6 +706,8 @@ class ComputerMixin:
             self._computer_stopped()
         elif said["event"] in ("waiting", "resumed"):
             self._pause_awaited(said["event"] == "waiting")
+        elif said["event"] == "touched":
+            self._desk.front, self._desk.touched = False, True
         elif said["event"] == "unshown" and (ctx := self._ctxs.get(self._desk.last)):
             self._koloni_says(ctx, UNSHOWN.format(why=raw.hidden(str(said["why"]))[:200]))
 
@@ -699,6 +730,7 @@ class ComputerMixin:
             self._desk.users.insert(0, ctx.agent_id)
         said = await self._asked_helper("windows")
         lines = [f"KOLONİ cannot do this here now: {one}" for one in said["missing"]]
+        lines += self._idle_said(ctx, said, always=True).splitlines()[-1:]
         listed = []
         for one in said["windows"]:
             of = _target(one)
@@ -759,6 +791,7 @@ class ComputerMixin:
                 await self._asked_helper("forget")
                 desk.last = ctx.agent_id
                 desk.way.clear()
+                desk.front, desk.touched = False, False
             yield
         finally:
             desk.steps -= 1
@@ -767,13 +800,49 @@ class ComputerMixin:
                 desk.idle = loop.call_later(FREE_AFTER, self._computer_idle)
 
     async def _shown_at_work(self: "AgentRunner", ctx: Ctx, program: str) -> None:
-        """The bar at the top of the screen says what is used, with its Stop; the light at the
-        edges where it is on."""
+        """The bar at the top of the screen says what is used, and whether behind the user or in
+        front, with its Stop; the light at the edges where it is on."""
+        behind = "call" if self._desk.call else "behind"
         await self._asked_helper(
             "show",
             words=f"KOLONİ is using {program}",
             light=COMPUTER_LIGHT not in self._off(),
+            way="front" if self._in_front() else behind,
         )
+
+    def _in_front(self: "AgentRunner") -> bool:
+        """Whether its agent works in front of the user's windows: as the Tools page says, else as
+        it chose."""
+        return (self._ways() or ("front" if self._desk.front else "behind")) == "front"
+
+    def _ways(self: "AgentRunner") -> str:
+        """The Tools page's word on it: "behind", "front", or "" - the agent's choice."""
+        with self._factory() as session:
+            return computer_way(session)
+
+    def _chosen(self: "AgentRunner", front: bool) -> None:
+        """Its agent's choice, kept till it ends or the user touches mouse or keyboard; ToolError
+        where the user set the other one."""
+        if (says := self._ways()) and (says == "front") != front:
+            raise ToolError(SET_FRONT if says == "front" else SET_BEHIND)
+        self._desk.front = front
+
+    def _idle_said(self: "AgentRunner", ctx: Ctx, said: dict, always: bool = False) -> str:
+        """What the agent cannot know, for its choice: that the user took the front back, and how
+        long ago they touched mouse or keyboard - where that is asked for (`always`), else as they
+        come or go. "" for nothing new."""
+        desk, told = self._desk, []
+        if desk.touched:
+            desk.touched = False
+            told.append(TOUCHED)
+        idle = said.get("idle")
+        if idle is not None and not self._ways():
+            away = idle >= base.AWAY
+            if always or desk.away.get(ctx.agent_id, away) != away:
+                ago = f"{idle / 60:.0f} min" if away else f"{idle:.0f} s"
+                told.append(IDLE.format(ago=ago))
+            desk.away[ctx.agent_id] = away
+        return "".join(f"\n{one}" for one in told)
 
     def _computer_idle(self: "AgentRunner") -> None:
         """No step came for `FREE_AFTER`: the computer is free, the light and the bar go. The helper
@@ -806,7 +875,7 @@ class ComputerMixin:
                 await over.close()
             elif desk.helper is not None and not desk.line:
                 with contextlib.suppress(base.ComputerError):
-                    await desk.helper.call("show", words="", light=False)
+                    await desk.helper.call("show", words="", light=False, way="")
             async with desk.freed:
                 desk.freed.notify_all()
 
@@ -1113,7 +1182,7 @@ class ComputerMixin:
         with contextlib.suppress(WorkspaceError, OSError, ValueError):
             if (found := ws.resolve(program)).exists():
                 program = str(found)
-        line = f'"{program}" {arguments}'.strip()
+        then, line = _then(args), f'"{program}" {arguments}'.strip()
         name = program.replace("\\", "/").rsplit("/", 1)[-1]
         facts = []
         if address:
@@ -1121,8 +1190,9 @@ class ComputerMixin:
         elif not self._not_judged(ctx):
             facts.append(context_fact("opens", OPENS, names=[name]))
         let = await self._as_command(ctx, ws, call_id, "computer_open", line, facts)
-        then = _then(args)
         async with self._at_computer(ctx):
+            if args.get("front") is not None and not self._ways():
+                self._desk.front = args["front"] is True
             await self._shown_at_work(ctx, name)
             said = await self._asked_helper(
                 "open", program=program, arguments=arguments, folder=str(ws.root)
@@ -1132,6 +1202,7 @@ class ComputerMixin:
                 self._desk.opened.setdefault(ctx.cid, set()).add((pid, started))
             for one in said["windows"]:
                 self._settled(ctx, _target(one), let.get("work"))
+            told = self._idle_said(ctx, said, always=True)
             first = next((one["window"] for one in said["windows"] if not one["never"]), None)
             led = ""
             if first is not None and then != "nothing":
@@ -1140,9 +1211,14 @@ class ComputerMixin:
                 )
                 led = self._joined(ctx, call_id, parts, shot)
         if not said["windows"]:
-            return raw.hidden(f"{said['said']}. {NO_WINDOW}")
+            return raw.hidden(f"{said['said']}. {NO_WINDOW}") + told
         new = "\n".join(_listed(one, "") for one in said["windows"])
-        return raw.hidden(f"{said['said']}. New windows since:\n") + self._from_window(new) + led
+        return (
+            raw.hidden(f"{said['said']}. New windows since:\n")
+            + self._from_window(new)
+            + told
+            + led
+        )
 
     def _settled(self: "AgentRunner", ctx: Ctx, one: base.Target, work: str | None) -> None:
         """What the judge said of the work in a program as it let it be opened (`work`), kept as its

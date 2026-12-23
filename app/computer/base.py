@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 SYSTEMS = ("win32",)
 # A reading of no more lines says next to nothing: the window still loads, or draws its controls.
 FEW = 3
+AWAY = 60.0  # s without a touch of mouse or keyboard after which the user counts as away
 FAKE = "KOLONI_COMPUTER_FAKE"  # (tests: a script run as the helper process)
 
 
@@ -341,6 +342,24 @@ class Backend(Protocol):
     # each Enter and Tab of a text with more to come, before each repetition of keys, and wherever
     # another window of the same program is reached. It raises where that is one no agent uses.
     onward: Callable[[int], object]
+
+    def leads(self, way: str) -> bool:
+        """How windows are worked in from now on: "behind" the user's; "front" - the one worked in
+        comes to the front and stays there between steps, without waiting for a pause, till the user
+        touches mouse or keyboard: then the front and the mouse are theirs again, `tell({"event":
+        "touched"})`, and it is worked behind till they are away (`AWAY`) or it is asked for again;
+        "call" - as behind, but what the real mouse or keyboard needed in front stays there till
+        "behind" is said again (several steps of one call). Whether it goes on in front now."""
+        return False
+
+    def watched(self) -> bool:
+        """Asked several times a second between two calls while it says yes: a window is held in
+        front. It is given back here where the user touched mouse or keyboard."""
+        return False
+
+    def idle(self) -> float | None:
+        """How long the user has touched neither mouse nor keyboard, in s; None: not known."""
+        return None
 
     def missing(self) -> list[str]:
         """What it cannot do here now and why, a sentence each (a permission not given)."""

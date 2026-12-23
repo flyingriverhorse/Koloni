@@ -22,7 +22,7 @@ as you would any other.
 | **Write** | Puts text into a field, or where the keyboard is in that window |
 | **Press keys** | Enter, Esc, Ctrl+S and the like |
 | **Scroll** | Turns the mouse wheel in a window |
-| **Move windows** | To the front, minimize, maximize, restore, move, close |
+| **Move windows** | Work in front or behind from here on; minimize, maximize, restore, move, close |
 | **Open a program** | A program by its name in the Start menu ("Outlook" and "Outlook (classic)" are two), a file in its own program, or an address. The step's result names the window that came, or says that none did yet. Only a role with **Run commands** has it |
 
 **Each step shows what it led to.** The step's own result has the window as it is once it stops changing: read again
@@ -34,12 +34,29 @@ refused or finds another window than it expects, and says which were done.
 
 Every agent uses the same tools by the same rules, on an API model or a CLI, run as **One session** or **Native**.
 
-## You go on working
+## Behind you, or in front { #behind-or-in-front }
 
-An agent works behind your window. A button is pressed and a field is filled through the program itself, and a window
+On the **Tools** page, **KOLONİ's tools** tab, group **Computer**, **Where it works** has three choices:
+
+| Choice | What it does |
+|---|---|
+| **Its choice** (at first) | The agent says which. It is told how long ago you last touched the mouse or keyboard, and to work behind your windows while you are at the computer, in front while you are not and it is quicker, or where you ask to watch ("open Paint and draw a house, I want to see it") |
+| **Behind you** | Your window stays in front, but for the moments [below](#behind-you) |
+| **In front** | The window it works in comes to the front and stays there from step to step, with no wait for a pause. Quicker, for when you are away or want to watch |
+
+**Your own touch always wins.** Once you move the mouse or press a key while an agent's window is in front, your window is
+in front again and the mouse is yours. The agent is told, stops a text it was typing, and goes on behind you. With
+**In front** set it comes to the front again once you have touched nothing for a minute; with **Its choice** the agent
+has to ask for it anew. When its work ends the window stays where it is. The bar at the top of the screen says which it
+is: "KOLONİ is using notepad.exe, behind you".
+
+### Behind you { #behind-you }
+
+A button is pressed and a field is filled through the program itself, and a window
 draws its own picture, so your mouse and keyboard stay yours. Some programs draw their own controls and offer no such
 way. There the agent needs the real mouse or keyboard: KOLONİ waits until you have touched neither for two seconds,
-brings the window to the front, does the one step, and puts your window and your mouse back. Meanwhile the bar and the
+brings the window to the front, does the one step, or the steps of one call, and puts your window and your mouse back. A
+point an agent presses goes through the program too, where a button, a link or a tick box lies there. Meanwhile the bar and the
 step in the chat say that it waits for you to pause. If you do not for five minutes, the step fails and the agent is told
 to find another way.
 
@@ -49,7 +66,7 @@ taken no step there for a minute; its next step takes a turn again.
 
 ## What you see, and Stop { #stop }
 
-While an agent uses the computer, a bar at the top of the screen says so - "KOLONİ is using notepad.exe" - and a warm
+While an agent uses the computer, a bar at the top of the screen says so - "KOLONİ is using notepad.exe, behind you" - and a warm
 light glows at the edges of every screen. Clicks go through the light. Neither is in the pictures agents take. With
 Windows' **Animation effects** off, the light stands still. A minute after the last step both go. The bar moves to the
 bottom of the screen where an agent has to press something under it. If Windows cannot show them, KOLONİ says so in the
@@ -99,6 +116,7 @@ that window. That holds for what a step brings back too. KOLONİ says so once, i
 On the **Tools** page, **KOLONİ's tools** tab, group **Computer**:
 
 - **Use this computer** - off, no agent is given any of these tools.
+- **Where it works** - [behind you, in front, or as the agent judges](#behind-or-in-front).
 - **Light at the screen's edges** - off, only the light goes. The bar with Stop always shows.
 
 ## If something does not work
