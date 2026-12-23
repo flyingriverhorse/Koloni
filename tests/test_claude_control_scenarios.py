@@ -726,12 +726,11 @@ async def test_a_steer_it_echoes_in_its_turn_is_taken_and_none_after_it_ended_is
 
 
 @pytest.mark.anyio
-async def test_a_steer_it_echoes_only_after_its_result_is_unknown_and_its_turn_on_it_is_read(
+async def test_a_steer_it_echoes_only_after_its_result_is_taken_and_its_turn_on_it_is_read(
     tmp_path,
 ):
     # C2, measured: a line it did not take in its turn is echoed after its result, and one more
-    # turn taken on it - read on to that turn's end, this run's (never one nobody reads); no
-    # sign by its turn's end: unknown.
+    # turn taken on it - read on to that turn's end, this run's (never one nobody reads).
     client = ClaudeNativeClient(
         launcher=FAKE_CLAUDE,
         **plan(
@@ -743,7 +742,7 @@ async def test_a_steer_it_echoes_only_after_its_result_is_unknown_and_its_turn_o
         ),
     )
     took, usage, said, _items, _steer = await steered(client, tmp_path, said_first=True)
-    assert took.outcome == UNKNOWN and "heard it late" in "".join(said)
+    assert took.outcome == TAKEN and "heard it late" in "".join(said)
     assert usage.output_tokens == 35  # (both turns)
 
 

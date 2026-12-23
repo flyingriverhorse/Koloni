@@ -3053,7 +3053,7 @@ class ClaudeNativeClient(CodexNativeClient):
                                     for key in told
                                 }
                                 live = False  # (a steer now could start a turn nobody reads)
-                                unread = deliveries.over()  # (not echoed by now: unknown)
+                                unread = deliveries.closing()
                                 if event.get("more"):
                                     # Its sub-agent works on in the background, and it will
                                     # take another turn on its report.

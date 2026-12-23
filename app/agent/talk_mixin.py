@@ -885,12 +885,11 @@ class TalkMixin:
             if outcome == TAKEN:
                 self._steered_ids.setdefault(ctx.cid, set()).update(ids)  # (its session has them)
                 self._deliver(ctx, ids)
-            if outcome != UNKNOWN:  # (that: till the run ends - a late sign may come)
+            if outcome != UNKNOWN:  # (that: till the run ends)
                 on_way.difference_update(ids)
 
         sent = await self._steer_sent(ctx, "\n\n".join(parts), kept=True)
         if isinstance(sent, Delivery):
-            sent.then_late(went)
             sent.then(went)
         else:
             went(NOT_SENT)
