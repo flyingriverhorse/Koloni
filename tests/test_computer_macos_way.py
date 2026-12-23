@@ -378,6 +378,102 @@ def test_what_is_no_plain_part_of_a_row_is_clicked(mac, part, more):
     assert "AXSelectedRows" not in table.said and mac.did("mouse")
 
 
+def asking(one):
+    """The helper on that Mac: `told()` what a press of what is at the point, or of an element,
+    reaches, with what the judge is asked of it; `press()` the step let through as that."""
+    helper = Worker(one, lambda _event: None)
+    more = {"button": "left", "double": False, "to": None}
+
+    def call(op, element, **args):
+        at = {"x": 5, "y": 5} if element is None else {"x": None, "y": None}
+        asked = {"window": 1, "element": element, **at, **args}
+        return helper.answer({"id": 1, "op": op, "args": asked, "port": 8790})
+
+    def told(element=None):
+        seen = call("target", element)["ok"]
+        target = base.Target(shell=False, kind=seen["kind"], name=seen["name"])
+        return seen["expect"], base.weighs("press", more, target)
+
+    def press(expect, element=None):
+        said = call("press", element, **more, expect=expect)
+        return said.get("error") or said["ok"]["said"]
+
+    return told, press
+
+
+@pytest.mark.parametrize("element", [None, 1], ids=["point", "number"])
+@pytest.mark.parametrize("row", [(), ("AXPress",)], ids=["plain", "opens"])
+def test_a_row_is_chosen_unasked_and_a_click_on_its_words_is_weighed(mac, element, row):
+    """`Delete` in the row takes a click alone: its program says of it no more than of words."""
+    one, table, first = a_list(mac, Item("AXStaticText", AXValue="Delete"), row=row)
+    one.read(1)
+    told, press = asking(one)
+    expect, weighed = told(element)
+    assert (expect["kind"], weighed) == ("row", None)
+    assert "mouse left alone" in press(expect, element)
+    assert table.said["AXSelectedRows"] == [first] and first.done == [] and not mac.did("mouse")
+    # (once more: choosing it does nothing, so the mouse would click the words)
+    assert "not what it was" in press(expect, element) and not mac.did("mouse")
+    expect, weighed = told(element)
+    assert weighed == 'press the text "Delete"'
+    assert "clicked" in press(expect, element) and mac.did("mouse") and first.done == []
+
+
+@pytest.mark.parametrize("element", [None, 1], ids=["point", "number"])
+def test_a_row_chosen_since_the_judge_was_told_is_not_clicked(mac, element):
+    one, _table, first = a_list(mac, Item("AXStaticText", AXValue="Delete"))
+    one.read(1)
+    told, press = asking(one)
+    expect, _weighed = told(element)
+    first.said["AXSelected"] = True  # (by the user, or by the program)
+    assert "not what it was" in press(expect, element) and not mac.did("mouse")
+    # (...and where it happens once the step is under way)
+    first.said["AXSelected"] = False
+    one._need = lambda _permission: first.said.update(AXSelected=True)
+    assert "not what it was" in press(expect, element) and not mac.did("mouse")
+
+
+@pytest.mark.parametrize("element", [None, 1], ids=["point", "number"])
+def test_a_row_that_does_not_let_itself_be_chosen_is_not_clicked_unasked(mac, element):
+    one, _table, _first = a_list(mac, Item("AXStaticText", AXValue="Delete"))
+    one.read(1)
+    told, press = asking(one)
+    put = mac.put
+    mac.put = lambda item, name, value: name != "AXSelectedRows" and put(item, name, value)
+    assert "did not let itself be chosen" in press(told(element)[0], element)
+    assert not mac.did("mouse")
+    expect, weighed = told(element)
+    assert weighed == 'press the text "Delete"' and "clicked" in press(expect, element)
+
+
+@pytest.mark.parametrize("shell", [False, True])
+def test_a_row_that_is_clicked_or_opened_is_weighed_as_any_press(mac, shell):
+    """By its number, and by a point on a part of it that says nothing of itself."""
+    said = {"AXDescription": "Invoice 12 Delete"}
+    one, _table, first = a_list(mac, Item("AXGroup"), settable=(), row=["AXPress"], **said)
+    one.read(1)
+    told, press = asking(one)
+    for element in (None, 1):
+        expect, weighed = told(element)
+        assert weighed == 'press the list "Invoice 12 Delete"'
+        reached = base.Target(shell=shell, kind=expect["kind"], name=expect["name"])
+        assert base.weighs("press", {}, reached) == weighed
+    press(expect, 1)
+    assert first.done == ["AXPress"]
+
+
+def test_words_that_a_field_or_a_document_holds_are_read_where_a_dialog_says_them_too(mac):
+    warns = "Delete all?"
+    mac.ax(NOTES).holds(
+        Item("AXTextArea", AXValue=warns),
+        Item("AXSheet").holds(Item("AXStaticText", AXValue=warns)),
+        Item("AXRow").holds(
+            Item("AXTextField", AXValue=warns), Item("AXStaticText", AXValue=warns)
+        ),
+    )
+    assert sum(warns in line for line in on(mac).read(1)) == 4
+
+
 def test_a_button_in_a_row_is_pressed_not_the_row(mac):
     button = Item("AXButton", AXTitle="Delete", actions=["AXPress"])
     one, table, _row = a_list(mac, button)

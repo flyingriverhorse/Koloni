@@ -197,24 +197,18 @@ class Reader:
     def reached(self, item: Any) -> tuple[Any, Element | None]:
         """What a press at a point reaches, by what lies there: of a button's own words the button;
         else that, by the nearest name around it."""
-        if (whole := self.whole(item)) is not None:
-            about = self.about(whole)
-            if about is not None and about.kind == "row" and not about.name:
-                about.name = getattr(self.named(item), "name", "")  # (macOS names few rows)
-            return whole, about
+        whole = self.whole(item)
+        if whole is not None and self.mac.get(whole, "AXRole") != "AXRow":
+            return whole, self.about(whole)
         return item, None if item is None else self.named(item)
 
-    def pressed(self, item: Any, click: bool = False) -> bool:
+    def pressed(self, item: Any) -> bool:
         """An element pressed through its own program, the mouse left alone; False for one that
-        offers no such way. `click`: as a click there does - a row is chosen, not opened. A row
-        chosen already is left to the mouse: choosing it does nothing."""
-        presses = "AXPress" in self.mac.actions(item)
-        row = self.mac.get(item, "AXRole") == "AXRow" and (click or not presses)
-        if row and (of := self._list(item)) is not None:
+        offers no such way. A row is chosen, never opened, where its list lets it."""
+        if self.mac.get(item, "AXRole") == "AXRow" and (of := self._list(item)) is not None:
             # (it alone: AXSelected of its own may add it to those chosen)
-            chosen = self.mac.get(item, "AXSelected")
-            return not chosen and self.mac.put(of, "AXSelectedRows", [item])
-        if presses:
+            return self.mac.put(of, "AXSelectedRows", [item])
+        if "AXPress" in self.mac.actions(item):
             # (one that opens a dialog may answer only once that closes: it is not waited for)
             if (failed := self.mac.do(item, "AXPress")) in (0, WAITS):
                 return True

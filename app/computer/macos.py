@@ -22,7 +22,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Generator, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import chain, islice
 from pathlib import Path
 from typing import Any
@@ -457,12 +457,34 @@ class MacOS(base.Backend):
             item = self._chosen(one)
             about = self.reader.about(item) if item is not None else None
         seen.outside = seen.browser and item is not None and self.reader.outside(item)
+        if element is not None or x is not None:
+            about = self._told(item, about)
         if about is not None:
             # (a terminal's screen is a text area to macOS: a click on it chooses no field)
             if seen.shell and about.kind == "text field" and program not in FIELDS:
                 about.kind = "document"
             seen.kind, seen.name, seen.password = about.kind, about.name, about.password
         return seen
+
+    def _goes(self, item: Any) -> tuple[Any, bool]:
+        """What a plain press on an element goes to through its program, None for the mouse; and
+        whether it is in a row of a list. One chosen already, or pressed last, is the mouse's:
+        choosing it does nothing."""
+        whole = self.reader.whole(item)
+        if whole is None or self.mac.get(whole, "AXRole") != "AXRow":
+            return whole, False
+        done = whole == self.last or self.mac.get(whole, "AXSelected")
+        return None if done else whole, True
+
+    def _told(self, item: Any, about: Element | None) -> Element | None:
+        """What the judge is told a press reaches, by the same rule as `press` goes by (`_goes`): a
+        row, which asks nothing, only where it is chosen so. Else the mouse clicks what is there,
+        and that is named; a row itself then counts as a part of its list, which is weighed."""
+        goes, row = self._goes(item)
+        if goes is None:
+            return replace(about, kind="list") if about and about.kind == "row" else about
+        kind = "row" if row else getattr(self.reader.about(goes), "kind", "")
+        return replace(about or Element("", "", False), kind=kind)
 
     def _in_front(self, one: Window) -> bool:
         """Whether a window is the user's: its program's others are behind it."""
@@ -967,15 +989,21 @@ class MacOS(base.Backend):
             if point is None:
                 item, what = self._item(window, element or 0)[0], f"element {element}"
             else:
-                item, what = self.reader.whole(self._at(one, *point)), "what is at the point"
+                item, what = self._at(one, *point), "what is at the point"
+            goes, row = self._goes(item)
+            if point is not None:
                 # (the one pressed so last may not have answered)
-                item = None if item == self.last else item
-            if item is not None and self._pressed(one, item, point is not None):
+                goes = None if goes == self.last else goes
+            elif goes is None and not row:
+                goes = item
+            if goes is not None and self._pressed(one, goes, point is not None or goes != item):
                 return f"pressed {what}, the user's mouse left alone"
-            # (the words of a row, by their number: the row)
-            up = self.reader.whole(item) if point is None else None
-            if up not in (None, item, self.last) and self._pressed(one, up, True):
-                return f"pressed {what}, the user's mouse left alone"
+            if goes is not None and row:  # (nobody was asked about a click on what is in it)
+                self.last = goes
+                raise ComputerError(
+                    "not pressed: that row did not let itself be chosen. Press it again, and it is "
+                    "clicked with the mouse"
+                )
         at = point or self._middle(window, element or 0)
         end = self._frame(window).point(*to) if to else None
         with self._borrowed(one), self._clear(at, *([end] if end else [])):
@@ -995,20 +1023,20 @@ class MacOS(base.Backend):
         what = f"element {element}" if element is not None else "the point"
         return f"{'double ' if double else ''}clicked {what} with the {button} button"
 
-    def _pressed(self, one: Window, item: Any, click: bool) -> bool:
-        """An element pressed through its program; False where it offers no way. `click`: as a click
-        there does, and one that fails so may still be pressed with the mouse."""
+    def _pressed(self, one: Window, item: Any, by_mouse: bool) -> bool:
+        """An element pressed through its program; False where it offers no way. `by_mouse`: one
+        that fails so may still be pressed with the mouse."""
         if self.way == "front":
             self._leads(one)
         front, menu = self._fronted(), self.mac.get(item, "AXRole") == "AXMenuItem"
         try:
             with self._made_main(one) if menu else contextlib.nullcontext():
-                pressed = self.reader.pressed(item, click)
+                pressed = self.reader.pressed(item)
                 self._nap(0.15 if pressed else 0)
         except Stopped:
             raise
         except ComputerError:
-            if click:
+            if by_mouse:
                 return False
             raise
         if pressed:
