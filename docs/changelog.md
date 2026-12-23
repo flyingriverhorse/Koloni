@@ -6,6 +6,9 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
 
+### Fixed
+- **Agents**: two reports that reach Claude Code run **Native** together, as its answer is ending, count as read once it takes them. Seen live: it took both in, and KOLONİ then woke one more answer that found nothing new.
+
 ## [0.2.1] - 2026-12-23
 
 ### Added
