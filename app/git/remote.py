@@ -115,7 +115,7 @@ def _gh_env(project: Path, empty: str) -> dict[str, str]:
 def gh_repo(project: Path) -> tuple[str | None, str | None]:
     """The GitHub repository ("owner/name") gh takes the project for, and None - or None and
     why there is none: gh is not installed, not logged in, did not answer (or the project is no
-    git repository's top folder), or no remote is GitHub's."""
+    git repository's top folder), failed by its own words (no network), or no remote is GitHub's."""
     command = core.gh()
     if command is None:
         return None, core.NO_GH
@@ -124,7 +124,7 @@ def gh_repo(project: Path) -> tuple[str | None, str | None]:
             env = core._gh_env(project, empty)
             if core.run([*command, "auth", "status"], project, core.SHORT_SECONDS, **env)[0] != 0:
                 return None, core.NOT_IN
-            code, out, _said = core.run(
+            code, out, said = core.run(
                 [*command, "repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"],
                 project,
                 core.SHORT_SECONDS,
@@ -134,7 +134,15 @@ def gh_repo(project: Path) -> tuple[str | None, str | None]:
         return None, core.NO_ANSWER
     name = out.decode("utf-8", "replace").strip()
     if code != 0 or "/" not in name or name.startswith("-") or len(name.split()) != 1:
-        return None, "no remote of the project is on GitHub"
+        # shortcut: told apart by origin alone, not by gh's words (not measured); read every
+        # remote's address if one on GitHub beside an origin elsewhere is seen
+        if not core.github_remote(project):
+            return None, "no remote of the project is on GitHub"
+        from app.git.pr_words import masked  # (here: they read app.git)
+        from app.memory import one_line
+
+        first = one_line(masked(core._text(said)).partition("\n")[0])[:300]
+        return None, f"gh could not say: {first}" if first else core.NO_ANSWER
     return name, None
 
 
