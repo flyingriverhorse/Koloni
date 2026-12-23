@@ -1340,6 +1340,8 @@ class AtWorkMixin:
         that is told at once, after its door's own record; hand `then` to the door if a waiter
         must ever be told before the run's next line is read."""
         name = title_of(ctx.name or ctx.role)
+        while ctx.agent_id in self._changing and self._on_way.get(ctx.agent_id):  # (notes: wait)
+            await asyncio.sleep(0.05)
         if ctx.agent_id in self._changing:  # (one at a time while it is written: each is settled)
             return f"can't be sent now: another message to {name} is on its way"
         self._changing.add(ctx.agent_id)

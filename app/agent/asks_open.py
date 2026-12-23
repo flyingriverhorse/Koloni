@@ -206,6 +206,12 @@ async def _later(
     return "the user", told, note
 
 
+def an_answer(note: Message) -> bool:
+    """Whether a note is a let-go call's answer (`_later`): it may hold outside text, only framed,
+    so it goes with a KOLONİ result, never on a CLI's user line (`_steer_notes`)."""
+    return note.from_agent_id is None and CAME_LATER.split("{what}")[1] in note.content
+
+
 def only_answers(runner: "AgentRunner", ctx: "Ctx") -> bool:
     """Whether all that waits unread for this agent is the answer to its questions (`_later`)."""
     with runner._factory() as session:

@@ -16,11 +16,11 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, literal_column, or_, select, update
 
 from app import git
-from app.agent import candidates_plans, lead_questions, message_modes
+from app.agent import asks_open, candidates_plans, lead_questions, message_modes
 from app.agent.cards import _changes_nothing
 from app.agent.ctx import Ctx, announce
 from app.agent.summary import _ById, _lines_written_out
-from app.agent.words import CANT_UNDO, FROM, NOT_HEARD, NOTES_STEERED
+from app.agent.words import CANT_UNDO, FROM, NOT_HEARD, NOTES_STEERED, OWN_STEERED
 from app.db.models import (
     Agent,
     BoardPost,
@@ -837,14 +837,15 @@ class TalkMixin:
 
     def _unread_notes(self: "AgentRunner", session, ctx: Ctx) -> list[Message]:
         """The notes left for this agent in its turn that it has not read, oldest first."""
-        return list(
-            session.scalars(
-                select(Message)
-                .where(Message.agent_id == ctx.agent_id, Message.role == "agent")
-                .where(Message.delivered_at.is_(None), Message.run_id == ctx.run_id)
-                .order_by(Message.created_at, literal_column("messages.rowid"))
-            )
+        waiting = session.scalars(
+            select(Message)
+            .where(Message.agent_id == ctx.agent_id, Message.role == "agent")
+            .where(Message.delivered_at.is_(None), Message.run_id == ctx.run_id)
+            .order_by(Message.created_at, literal_column("messages.rowid"))
         )
+        # (a message left is its own work's to read)
+        aside = self._left.get(ctx.run_id, ()) if ctx.answering or ctx.discussion else ()
+        return [one for one in waiting if one.id not in aside]
 
     def _notes_now(self: "AgentRunner", ctx: Ctx) -> None:
         """A note was left for an agent at work: into its CLI's turn at once, where that has a door
@@ -856,10 +857,11 @@ class TalkMixin:
             task.add_done_callback(self._telling.discard)
 
     async def _steer_notes(self: "AgentRunner", ctx: Ctx) -> None:
-        """The unread notes of an agent at work in its CLI's turn, written into that turn as data
-        (`_steer_sent`). On their way (`_on_way`) no KOLONİ result hands them too; read, on record
-        so, once its CLI shows it took them (`_deliver`) - also only after its result, in the turn
-        more it then takes. Not taken: unread still, read as any note, or waking an answer."""
+        """The unread notes of an agent at work in its CLI's turn, written into that turn
+        (`_steer_sent`): agents' as data, KOLONİ's own apart from them, as KOLONİ's. On their way
+        (`_on_way`) no KOLONİ result hands them too; read, on record so, once its CLI shows it took
+        them (`_deliver`) - also only after its result, in the turn more it then takes. Not taken:
+        unread still, read as any note, or waking an answer."""
         while ctx.agent_id in self._changing:  # (one at a time: the user's Send now, say)
             await asyncio.sleep(0.05)
         if ctx.agent_id not in self._doors:
@@ -867,26 +869,22 @@ class TalkMixin:
         on_way = self._on_way.setdefault(ctx.agent_id, set())
         with self._factory() as session:
             waiting = [*self._adoptable(session, ctx), *self._unread_notes(session, ctx)]
-            notes = [one for one in waiting if one.id not in on_way]
+            notes = [
+                one for one in waiting if one.id not in on_way and not asks_open.an_answer(one)
+            ]
             if not notes:
                 return
             ids = {one.id for one in notes}
             names, earlier, far = self._senders(session, ctx, notes)
-            said = [
-                self._note_read(
-                    ctx,
-                    (
-                        one.id,
-                        one.from_agent_id,
-                        names.get(one.from_agent_id or "", "another agent"),
-                        one.content,
-                    ),
-                    earlier,
-                    far,
-                    quote=True,
-                )
-                for one in notes
-            ]
+            own: list[str] = []
+            theirs: list[str] = []
+            for one in notes:
+                name = names.get(one.from_agent_id or "", "another agent")
+                note = (one.id, one.from_agent_id, name, one.content)
+                said = self._note_read(ctx, note, earlier, far, quote=True)
+                (theirs if one.from_agent_id else own).append(said)
+            parts = [OWN_STEERED, *own] if own else []
+            parts += [NOTES_STEERED, *theirs] if theirs else []
         on_way |= ids
 
         def went(outcome: str) -> None:
@@ -896,7 +894,7 @@ class TalkMixin:
             if outcome != UNKNOWN:  # (that: till the run ends - a late sign may come)
                 on_way.difference_update(ids)
 
-        sent = await self._steer_sent(ctx, "\n\n".join([NOTES_STEERED, *said]), kept=True)
+        sent = await self._steer_sent(ctx, "\n\n".join(parts), kept=True)
         if isinstance(sent, Delivery):
             sent.late = partial(went, TAKEN)
             sent.then(went)
@@ -922,8 +920,6 @@ class TalkMixin:
                 for one in self._unread_notes(session, ctx)
                 if (one.id in taken if taken else one.id not in on_way)
             ]
-            if ctx.answering or ctx.discussion:  # (a message left is its own work's to read)
-                waiting = [one for one in waiting if one.id not in self._left.get(ctx.run_id, ())]
             if not waiting and not handed:
                 return []
             names, earlier, far = self._senders(session, ctx, waiting)
