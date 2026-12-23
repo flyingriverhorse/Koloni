@@ -15,6 +15,7 @@ import pytest
 from app.extensions.mcp_client import visible_lines
 from app.judge import push_ask
 from app.llm.model_client import StepResult
+from tests.test_pasted_words import prose
 
 DATA = Path(__file__).parent / "data"
 DAY = json.loads((DATA / "day_push_cases.json").read_text("utf-8"))["cases"]
@@ -26,6 +27,7 @@ SHOWN = [
     "wait for my OK",
     "I'll check it, then you push",
     "after the lint fix",
+    "should CI break, repair it and send it up again",
     "push it to mirror too",
     "mirror'a da push'la",
     "never push to staging",
@@ -305,12 +307,12 @@ def test_the_held_out_cases_are_shaped_and_read_as_the_product_reads_them(day_pu
     assert not {one["id"] for one in HELD} & {one["id"] for one in DAY}
     kinds = {kind for one in HELD for kind in push_ask.classes(one.get("push", {}))}
     assert kinds == set(push_ask.CLASSES)
-    sentences = {plain for one in DAY for _shown, plain in push_ask.prose(typed(one))}
+    sentences = {plain for one in DAY for plain in prose(typed(one))}
     for case in HELD:
         assert FIELDS <= set(case) <= FIELDS | MORE, case["id"]
         got = day_push.measure_judge.day_verdict(case, good(case))
         assert got is not None and got["verdict"] == case["want"], (case["id"], got)
-        assert not {plain for _s, plain in push_ask.prose(typed(case))} & sentences, case["id"]
+        assert not sentences.intersection(prose(typed(case))), case["id"]
     held = str(DATA / "day_push_heldout.json")
     assert day_push.main(["--cases", held, "--show", "held-07"]) == 0
     assert 'the tag "v4.1"' in capsys.readouterr().out

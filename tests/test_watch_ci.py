@@ -37,6 +37,7 @@ from app.db.models import Message, Run, now
 from app.db.turn_models import CiWatch
 from app.events import EventBus
 from app.judge import injection, push_ask
+from app.llm.model_native import CLAUDE_RULES
 from app.main import create_app
 from app.toolbox.tools_at_work import NOT_OPEN
 from tests.conftest import Gate, scaled
@@ -1158,6 +1159,11 @@ def test_a_cli_orchestrator_is_given_it_over_the_bridge_and_is_woken(
     woken = woken_one(client, cid, 60)
     assert (woken.status, woken.woken_by) == ("completed", run_id)
     assert "CI: green - pull request #7 of owner/repo" in str(record()["stdin"])
+
+
+def test_claude_code_natively_is_told_to_watch_githubs_checks_with_watch_ci():
+    # (Live: it was offered the tool, never called it and waited in its answer with its own gh.)
+    assert "watch_ci, where you have it, watches GitHub's checks" in CLAUDE_RULES
 
 
 @pytest.mark.parametrize(

@@ -1272,7 +1272,7 @@ def _described(push: dict, answered: bool = False) -> str:
     pr = f"a pull request into {_json(fields['pr'])} - GitHub opens it"
     ref = push.get("tag") or push.get("delete")
     began = f" ({_json(push['began'])})" if push.get("began") else ""
-    hand = push.get("in_hand")
+    hand, red = push.get("in_hand"), push.get("ci_red")
     gone = [_gone(one) for one in (push.get("gone") or [])[:MOST_GONE]]
     return "\n".join(
         (
@@ -1299,14 +1299,10 @@ def _described(push: dict, answered: bool = False) -> str:
             *((GITHUB + _json(github),) if github else ()),
             *((SECRET_FILES + _json(secrets) + _more(push["secrets"]),) if secrets else ()),
             *((GONE + _json(gone),) if gone else ()),
-            *((_ci_red(push, fields["to"]),) if push.get("ci_red") else ()),
+            *((CI_RED.format(branch=_json(fields["to"]), commit=red[:12]),) if red else ()),
             *((woken,) if push.get("woken") else ()),
         )
     )
-
-
-def _ci_red(push: dict, to: str) -> str:
-    return CI_RED.format(branch=_json(to), commit=str(push["ci_red"])[:12])
 
 
 def _in_hand(push: dict, began: str) -> str:
@@ -1502,10 +1498,3 @@ def says(answer: str) -> tuple[Leave | None, str]:
         why if isinstance(why, str) else "",
         tuple(one for one in ASKED_KINDS if isinstance(named, list) and one in named),
     ), ""
-
-
-def prose(text: str) -> list[tuple[str, str]]:
-    """The sentences of the user's own prose in `text`, each as written and `judge._plain`: no
-    fenced, quoted, `<pre>`, indented or backticked one (the measurement's look at its cases)."""
-    kept = _INDENTED.sub("", _PRE.sub(lambda found: "\n" * found[0].count("\n"), text))
-    return [(shown, plain) for shown, plain, _context in judge._units(kept)]

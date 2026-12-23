@@ -1117,13 +1117,6 @@ def test_claude_code_natively_is_told_to_answer_in_the_users_language_after_its_
     assert "say briefly, once, what you did" in CLAUDE_RULES
 
 
-def test_claude_code_natively_is_told_to_watch_githubs_checks_with_watch_ci():
-    # (Live: it was offered the tool, never called it and waited in its answer with its own gh.)
-    from app.llm.model_native import CLAUDE_RULES
-
-    assert "watch_ci, where you have it, watches GitHub's checks" in CLAUDE_RULES
-
-
 def test_a_failed_command_of_its_own_says_its_exit_code(claude_app, wait_run, project_dir):
     # (Live, B-136's run: a PowerShell command of Claude Code's said "no exit code reported".)
     failing = {
