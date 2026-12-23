@@ -173,8 +173,10 @@ async def _gh(project: Path, *args: str, tail: int | None = None) -> tuple[int, 
         env = await asyncio.to_thread(git._gh_env, project, empty)
         said_to = subprocess.PIPE if tail is None else subprocess.DEVNULL
         # (off the loop: a start takes a moment on Windows. A Stop meanwhile ends what it started)
-        begin = (git._started, [*command, *args], project, subprocess.DEVNULL, said_to, "gh", env)
-        starting = asyncio.create_task(asyncio.to_thread(*begin))
+        argv, no_input = [*command, *args], subprocess.DEVNULL
+        starting = asyncio.create_task(
+            asyncio.to_thread(git._started, argv, project, no_input, said_to, "gh", env)
+        )
         stopped = await _through_stops(starting)
         process, job = starting.result()
         try:
