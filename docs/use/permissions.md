@@ -1133,6 +1133,9 @@ What the question shows as your words, and how they are marked:
   inside a fence (```), quoted with `>`, in `<pre>`, or indented three spaces or more is shown as
   `[shown - never an ask]`, line by line. A backticked word inside a typed line is not marked: the
   judge reads it.
+- **What you said aloud is marked so**: a message sent with [Talk](voice.md), or a question of the Orchestrator's answered
+  with it, may ask as a typed one does, and carries `[said aloud]`: a word of it may be misheard, or be someone else's
+  voice. The judge weighs that.
 - **Your other words can only take it back**: your answer to a question card ("No, don't push.") and
   your word to an agent at work are shown too - marked as words that can only take an ask back. All
   your words are shown in the order you said them, a message's lines in the order they stand: a

@@ -162,7 +162,9 @@ export async function speak(heard: Partial<Heard> = {}, loud = 1000, seconds = 0
 }
 
 /** What is said and over. */
-export const saying = (text: string, over = false): Partial<Heard> => ({ said: [{ text, over }] })
+export const saying = (text: string, over = false, order: Heard['said'][number]['order'] = ''): Partial<Heard> => ({
+  said: [{ text, over, order }],
+})
 
 /** The sound that plays now ends, and the next, till all that waits is read. */
 export async function readToTheEnd() {

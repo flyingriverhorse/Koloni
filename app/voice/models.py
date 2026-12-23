@@ -40,7 +40,8 @@ class Download:
 
     path: str
     size: int
-    sha256: str | None = None  # (Whisper's archive has none given: each file of it is checked)
+    # None: not known - GitHub gives none for Whisper's archive; each file of it is checked.
+    sha256: str | None = None
     file: File | None = None
 
 
@@ -120,7 +121,7 @@ PARTS = {
     "listening": Part(
         (
             Download("asr-models/silero_vad.onnx", SILERO.size, SILERO.sha256, SILERO),
-            Download(f"asr-models/{WHISPER}.tar.bz2", 563_790_207),
+            Download(f"asr-models/{WHISPER}.tar.bz2", 563_790_207, None),
         ),
         WHISPER,
         (
@@ -159,6 +160,7 @@ class _Going:
     state: str = "downloading"  # "unpacking", "failed"
     got: int = 0
     error: str | None = None
+    ends: bool = False
 
 
 def unpack(archive: Path, part: Part, into: Path, stopped: Callable[[], bool]) -> None:
@@ -190,6 +192,18 @@ def unpack(archive: Path, part: Part, into: Path, stopped: Callable[[], bool]) -
             del wanted[f"{part.folder}/{one.name}"]
     if wanted:
         raise Bad(f"the archive has no {next(iter(wanted.values())).name}")
+
+
+def _why(exc: Exception) -> str:
+    """How a download failed, for the page."""
+    match exc:
+        case tarfile.TarError() | EOFError():
+            return "the archive cannot be read"
+        case Bad() | OSError():
+            return str(exc)
+        case MemoryError():
+            return "there is not enough memory to unpack it"
+    return f"GitHub could not be reached ({type(exc).__name__})"
 
 
 async def _moved(source: Path, to: Path) -> None:
@@ -263,7 +277,8 @@ class Models:
         """Stop a part's download and take what came of it off the disk."""
         task = self._tasks.get(name)
         if task is not None:
-            task.cancel()
+            if not self._going[name].ends:  # (then it only takes away what is left)
+                task.cancel()
             await asyncio.gather(task, return_exceptions=True)
         self._going.pop(name, None)
 
@@ -304,17 +319,20 @@ class Models:
                         raise
             await _gone(self.folder / name)
             await _moved(made, self.folder / name)
-            self._going.pop(name, None)
-        except (Bad, tarfile.TarError, EOFError, httpx2.HTTPError, OSError) as exc:
+            going.ends = True
+        except (Bad, tarfile.TarError, EOFError, httpx2.HTTPError, OSError, MemoryError) as exc:
             log.warning("the voice models' download failed: %r", exc)
-            said = f"GitHub could not be reached ({type(exc).__name__})"
-            going.error = str(exc) if isinstance(exc, Bad | OSError) else said
-            if isinstance(exc, tarfile.TarError | EOFError):
-                going.error = "the archive cannot be read"
-            going.state = "failed"
+            going.error, going.ends = _why(exc), True
         finally:
-            self._tasks.pop(name, None)
-            await _gone(temporary)
+            # (`failed` once another try can begin: nothing of this one is left)
+            try:
+                await _gone(temporary)
+            finally:
+                self._tasks.pop(name, None)
+        if going.error is None:
+            self._going.pop(name, None)
+        else:
+            going.state = "failed"
 
     async def _fetch(self, one: Download, at: Path, going: _Going) -> None:
         """One download to the file `at`, of the size and sum it should have."""
@@ -332,6 +350,7 @@ class Models:
                     got += len(chunk)
                     if got > one.size:
                         break
+                    # (some 70 us for 64 KB: a hop to a thread takes four times that)
                     digest.update(chunk)
                     out.write(chunk)
                     going.got += len(chunk)

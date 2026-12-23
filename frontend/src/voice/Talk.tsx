@@ -6,22 +6,13 @@ import { ready, stopReading, useVoice } from './voice'
 import { askForModels } from './VoiceControls'
 import { MicChoice } from './VoiceSettings'
 
-/** Said alone: the answer stops, as with Stop. */
-const STOPS = ['dur', 'stop']
-/** Said alone: the conversation is over. */
-const ENDS = ['sesi kapat', 'stop listening']
-/** The words alone, as they are matched. */
-const plain = (text: string) =>
-  text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
-
 interface With {
   /** The chat it is in; '' before there is one. Another chat ends it. */
   scope: string
   /** An answer is being made: what is said goes into it. */
   running: boolean
+  /** The Orchestrator's question waits: what is said answers it. */
+  asks: boolean
   onStop: () => void
   /** Sends what was said; `over`: KOLONİ read aloud as it began. Throws where it did not go. */
   onSay: (words: string, over: boolean) => Promise<void>
@@ -32,7 +23,8 @@ interface With {
 
 /**
  * Talk (0.2.2): the user speaks, each thing they say goes to the Orchestrator as a message, what it answers is read
- * aloud, and it listens on. `Dur` / `Stop` alone stops the answer, `Sesi kapat` / `Stop listening` the conversation.
+ * aloud, and it listens on. A word said alone may be an order (`order`, app/voice/words.py): `Dur` / `Stop` stops the
+ * answer, `Bekle` / `Wait` the reading alone, `Sesi kapat` / `Stop listening` the conversation.
  */
 export function useTalk(p: With) {
   const now = useRef(p)
@@ -98,16 +90,19 @@ export function useTalk(p: With) {
         sending.current = false
       }
     }
-    function said({ text, over: began }: Heard['said'][number]) {
-      const words = plain(text)
-      if (ENDS.includes(words)) return mine.stop()
+    function said({ text, over: began, order }: Heard['said'][number]) {
+      if (order === 'end') return mine.stop()
       setLast(text)
-      if (STOPS.includes(words)) {
-        stopReading()
-        if (now.current.running) now.current.onStop()
-        return
-      }
       const spokenIn = now.current
+      if (order) {
+        stopReading()
+        // (Alone while a question waits, it is the answer to it - "Shall I go on?" "Stop." -, the Orchestrator's to
+        // read: the turn is not stopped unasked. Said over the reading, it was for the reading.)
+        if (!spokenIn.asks || began) {
+          if (order === 'stop' && spokenIn.running && !spokenIn.asks) spokenIn.onStop()
+          return
+        }
+      }
       queue = queue.then(() => say(text, began, spokenIn))
     }
     const mine = listen({
@@ -157,6 +152,7 @@ export function useTalk(p: With) {
       heard={heard}
       last={last}
       running={p.running}
+      asks={p.asks}
       muted={muted}
       silent={silent && !muted}
       onMute={mute}
@@ -167,14 +163,19 @@ export function useTalk(p: With) {
 }
 
 /** What the talk does now, in a few words. */
-function stateOf(heard: Heard | null, muted: boolean, silent: boolean, speaking: boolean, running: boolean): string {
+function stateOf(
+  p: { heard: Heard | null; muted: boolean; silent: boolean; asks: boolean; running: boolean },
+  speaking: boolean,
+) {
+  const { heard, muted, silent } = p
   if (muted) return 'Muted'
   if (silent) return 'Nothing comes from this microphone. Choose another'
   if (!heard?.open) return 'Opening the models: you can already talk'
   if (heard.state === 'hearing') return 'Hearing you'
   if (heard.state === 'writing') return 'Writing it down'
   if (speaking) return 'Reading the answer: talk to cut in'
-  if (running) return 'The Orchestrator works: say more, or “Stop”'
+  if (p.asks) return 'The Orchestrator asked you something: say your answer'
+  if (p.running) return 'The Orchestrator works: say more, or “Stop”'
   return 'Listening'
 }
 
@@ -183,6 +184,7 @@ function TalkLine(p: {
   heard: Heard | null
   last: string
   running: boolean
+  asks: boolean
   muted: boolean
   silent: boolean
   onMute: () => void
@@ -190,7 +192,7 @@ function TalkLine(p: {
 }) {
   const speaking = useVoice(s => s.speaking !== null)
   const mic = useId()
-  const state = stateOf(p.heard, p.muted, p.silent, speaking, p.running)
+  const state = stateOf(p, speaking)
   const partial = p.heard?.partial
   return (
     <div role="group" aria-label="Talk" className="talk-line">

@@ -197,6 +197,16 @@ def test_a_download_that_is_cut_wrong_or_not_there_fails_and_can_be_tried_again(
     assert bring(folder)[1]["state"] == "here"
 
 
+def test_a_download_with_no_memory_left_fails_and_says_so(github, tmp_path, monkeypatch):
+    def full(*_said):
+        raise MemoryError
+
+    monkeypatch.setattr(models, "unpack", full)
+    status = bring(tmp_path / "voice")[1]
+    assert (status["state"], "memory" in status["error"]) == ("failed", True)
+    assert list((tmp_path / "voice").iterdir()) == []
+
+
 def test_a_download_is_stopped_and_leaves_nothing(github, tmp_path):
     folder = tmp_path / "voice"
     github.held.clear()

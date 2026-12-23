@@ -10350,6 +10350,11 @@ export interface components {
          * @description Something the user said, once it was over.
          */
         SpeechOut: {
+            /**
+             * Order
+             * @enum {string}
+             */
+            order: "" | "stop" | "hush" | "end";
             /** Over */
             over: boolean;
             /** Text */

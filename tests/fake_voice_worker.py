@@ -11,6 +11,7 @@ from app.voice import worker
 from app.voice.ear import RATE
 
 HELLO, FILES, STOP, SHORT, NOISE, CRASH, FAILS, READ, MORE = range(100, 1000, 100)
+HANGS, STOP_NL, STOP_EN, BANG, WAIT = range(1000, 1500, 100)
 WORDS = {
     HELLO: ("Merhaba, nasılsın?", "tr"),
     FILES: ("Show me the files.", "en"),
@@ -19,6 +20,10 @@ WORDS = {
     NOISE: ("Thanks for watching!", "en"),
     READ: ("Dosyaları şimdi okuyorum.", "tr"),  # what KOLONİ reads aloud
     MORE: ("and then run the tests", "en"),
+    STOP_NL: ("Dur.", "nl"),  # (its language mistaken)
+    STOP_EN: ("Stop.", "en"),
+    BANG: ("*BANG*", "en"),
+    WAIT: ("Bekle.", "tr"),
 }
 
 
@@ -47,6 +52,8 @@ class Fake:
             os._exit(3)
         if FAILS in values:
             raise worker.Failed("no room for it")
+        if HANGS in values:
+            threading.Event().wait(120)
         if values and SHORT in values and language == "tr":
             return "evet", "tr"
         said = [WORDS[value] for value in values if value]

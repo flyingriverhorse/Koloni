@@ -86,6 +86,19 @@ test('typing while dictating stops it: what was typed is not written over', asyn
   expect(box().value).toBe('fix the greeting')
 })
 
+test('another chat ends the dictation: nothing more of it is written, there or here', async () => {
+  page()
+  await userEvent.click(dictate())
+  await speak({ partial: 'fix the' })
+  show({ ...opened, conversation: { ...opened.conversation, id: 'other' } })
+  await settle()
+  expect(dictate()).toHaveAttribute('aria-pressed', 'false')
+  expect(mic.closed).toBe(1)
+  await speak({ partial: 'fix the greeting' })
+  expect(box().value).toBe('')
+  expect(useApp.getState().drafts).toEqual({ c: 'fix the' })
+})
+
 test('a refused microphone is said beside it', async () => {
   mic.fails = 'NotAllowedError'
   page()

@@ -16,10 +16,15 @@ from app.voice import engine, models
 from app.voice.engine import Broken, NotHere, Taken, Voice
 from app.voice.models import File, Part
 from tests.conftest import scaled
-from tests.fake_voice_worker import CRASH, FAILS, FILES, HELLO, WORDS, sound
+from tests.fake_voice_worker import CRASH, FAILS, FILES, HANGS, HELLO, WORDS, sound
 from tests.kept_helpers import OWN
 
 FAKE = [sys.executable, "-m", "tests.fake_voice_worker"]
+# ...that gives a model a second in place of `worker.HUNG`.
+HURRIED = (
+    "from app.voice import worker; from tests.fake_voice_worker import Fake; "
+    "worker.HUNG = worker.END_SECONDS = 1.0; worker.main(Fake)"
+)
 
 
 @pytest.fixture
@@ -161,6 +166,48 @@ def test_what_the_models_say_went_wrong_reaches_the_page(run):
 
 
 @pytest.mark.usefixtures("both_here")
+@pytest.mark.parametrize("at_the_end", [False, True])
+def test_a_model_that_never_answers_is_told_and_started_again(run, at_the_end):
+    async def steps(voice):
+        voice.command = [sys.executable, "-c", HURRIED]
+        listener = await voice.listen()
+        await hear(voice, listener, HANGS, 1.0)
+        hung = voice._process
+        with pytest.raises(Broken, match="does not answer"):
+            if at_the_end:
+                await voice.hear(listener, b"", False, True)
+            while True:  # (what is said after it does not wait for ever)
+                await hear(voice, listener, HELLO, 0.5)
+                await asyncio.sleep(0.05)
+        assert hung.ended
+        listener = await voice.listen()
+        assert await said_by(voice, listener, HELLO) == WORDS[HELLO][0]
+
+    run(steps)
+
+
+@pytest.mark.usefixtures("both_here")
+def test_the_listening_model_is_removed_while_a_page_listens(run):
+    async def steps(voice):
+        listener = await voice.listen()
+
+        async def listens() -> str:
+            try:
+                while True:
+                    await voice.hear(listener, sound(0, 0.25), False, False)
+            except Broken as exc:
+                return str(exc)
+
+        page = asyncio.create_task(listens())
+        await asyncio.sleep(0.05)
+        await voice.remove("listening")
+        assert "is over" in await page
+        assert not voice.running and not voice.models.here("listening")
+
+    run(steps)
+
+
+@pytest.mark.usefixtures("both_here")
 def test_it_ends_by_itself_when_nothing_is_asked_of_it(run, monkeypatch):
     monkeypatch.setattr(engine, "IDLE", 0.2)
 
@@ -225,7 +272,7 @@ def test_the_page_listens_and_has_a_text_read(page):
     listener = page.post("/api/voice/listen").json()["listener"]
     page.post(f"/api/voice/hear?listener={listener}", content=sound(HELLO, 1.0))
     came = page.post(f"/api/voice/hear?listener={listener}&end=true", content=b"")
-    assert came.json()["said"] == [{"text": WORDS[HELLO][0], "over": False}]
+    assert came.json()["said"] == [{"text": WORDS[HELLO][0], "over": False, "order": ""}]
     assert came.json()["note"] is None
 
     said = page.post("/api/voice/say", json={"text": "Done.", "voice": 9})

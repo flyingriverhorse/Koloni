@@ -64,10 +64,8 @@ async def download_model(part: PartName, request: Request):
 async def remove_model(part: PartName, request: Request):
     """Stop a part's download, or take the part off the disk. 409 where a file of it is held."""
     voice = request.app.state.voice
-    if voice.models.here(part):
-        await voice.stop()  # (it holds the files open)
     try:
-        await voice.models.remove(part)
+        await voice.remove(part)
     except OSError as exc:
         raise HTTPException(409, f"It could not be removed: {exc.strerror or exc}") from None
     return _models(voice)

@@ -4,8 +4,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ChatPanel } from '../chat/ChatPanel'
 import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
-import { agent, assistantMessage, convState, run, userMessage } from '../test-fixtures'
-import { useVoice } from './voice'
+import { agent, assistantMessage, convState, question, run, userMessage } from '../test-fixtures'
+import { reader, useVoice } from './voice'
 import { gone, mic, modelsOf, playing, saying, server, settle, speak, standIn } from './voiceStandIn'
 
 beforeEach(() => {
@@ -86,20 +86,53 @@ test('cutting in stops the reading at once; what began over KOLONİ’s voice co
   expect(server.messages()).toEqual([expect.objectContaining({ content: 'Wait, ünlü.', pasted: [[0, 11]] })])
 })
 
-test.each(['Dur.', 'Stop!', 'DUR'])('“%s” alone stops the answer and is not sent; the talk goes on', async word => {
+test('a word alone that means stop stops the answer and is not sent; the talk goes on', async () => {
   await talk(working())
-  await speak(saying(word))
+  await speak(saying('Dur.', false, 'stop'))
   expect(server.requests.filter(r => r.path === '/runs/r1/cancel')).toHaveLength(1)
   expect(server.messages()).toEqual([])
   expect(talking()).toBe(true)
+  // One that means wait does nothing to the answer, nor is it sent.
+  await speak(saying('Bekle.', false, 'hush'))
+  expect(server.requests.filter(r => r.path === '/runs/r1/cancel')).toHaveLength(1)
+  expect(server.messages()).toEqual([])
   // In a sentence it is a word as any other.
   await speak(saying('Stop the server first.'))
   expect(server.messages()).toHaveLength(1)
 })
 
-test.each(['Sesi kapat.', 'Stop listening.'])('“%s” ends the talk and nothing is sent', async words => {
+test.each(['stop', 'hush'] as const)(
+  'a word alone (%s) stops the reading, also where the server did not cut it',
+  async order => {
+    await talk()
+    show(working())
+    show(working('completed', 'It passed, and there is more to say.'))
+    await settle()
+    expect(playing()).toBe(1)
+    await speak(saying('Dur.', true, order))
+    expect(playing()).toBe(0)
+    expect(useVoice.getState().speaking).toBeNull()
+    expect(server.messages()).toEqual([])
+  },
+)
+
+test('“Stop” alone while the Orchestrator’s question waits is the answer to it, not a Stop; said over the reading it is neither', async () => {
+  const asked = working()
+  const lead = asked.agents.find(one => one.run_id === 'r1')!
+  await talk({ ...asked, questions: [question('q1', 'r1', { agent_id: lead.id })] })
+  await speak(saying('Stop.', true, 'stop'))
+  expect(line()).toHaveTextContent('The Orchestrator asked you something')
+  expect(server.messages()).toEqual([])
+  await speak(saying('Stop.', false, 'stop'))
+  expect(server.messages()).toEqual([
+    expect.objectContaining({ content: 'Stop.', now: true, by_voice: true, pasted: [] }),
+  ])
+  expect(server.requests.some(r => r.path === '/runs/r1/cancel')).toBe(false)
+})
+
+test('a word that means the end of the talk ends it and nothing is sent', async () => {
   await talk()
-  await speak(saying(words))
+  await speak(saying('Sesi kapat.', false, 'end'))
   expect(talking()).toBe(false)
   expect(mic.closed).toBe(1)
   expect(server.messages()).toEqual([])
@@ -198,4 +231,24 @@ test('without both models Talk opens their window and no microphone', async () =
   await talk()
   expect(screen.getByRole('dialog', { name: 'Talk with KOLONİ' })).toBeInTheDocument()
   expect(mic.opened).toEqual([])
+})
+
+test('each piece of sound says whether KOLONİ read aloud as it was taken, however late it goes', async () => {
+  await talk()
+  let answer = () => {}
+  const usual = fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url.includes('/voice/hear')) await new Promise<void>(resolve => (answer = resolve))
+    return usual(url, init)
+  })
+  const takes = (reading: boolean) => act(() => ((reader.sounding = reading), mic.sound!(1000, 0.5)))
+  await takes(false) // (on its way: the next two wait)
+  await takes(true)
+  await takes(false)
+  for (let at = 0; at < 3; at++) {
+    answer()
+    await settle()
+  }
+  const heard = server.requests.filter(r => r.path.startsWith('/voice/hear')).map(r => /reading=(\w+)/.exec(r.path)![1])
+  expect(heard.slice(-3)).toEqual(['false', 'true', 'false'])
 })

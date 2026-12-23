@@ -6,10 +6,12 @@ import re
 
 # (Python's `lower` makes "İ" two characters and "I" an "i": Turkish has it otherwise.)
 _TURKISH = str.maketrans({"I": "ı", "İ": "i"})
-# What cuts KOLONİ's reading at once, whatever else is not sure yet.
-STOPS = frozenset(
-    ["dur", "durdur", "sus", "stop", "bekle", "wait", "yeter", "enough", "iptal", "cancel"]
-)
+# Said alone, they are an order and never a message (`order_of`); as the first word, they cut
+# KOLONİ's reading at once, whatever else is not sure yet. ENDING: the answer is to stop too.
+ENDING = frozenset(["dur", "durdur", "stop", "yeter", "enough", "iptal", "cancel"])
+STOPS = ENDING | {"sus", "bekle", "wait"}
+# Said alone: the conversation is over.
+OVER = frozenset(["sesi kapat", "stop listening"])
 SHORT = frozenset(["tamam", "hayır", "evet", "no", "yes", "okay"])
 # What Whisper makes up of silence or noise: left over from subtitles.
 MADE_UP = frozenset(
@@ -100,6 +102,17 @@ def plain(text: str) -> list[str]:
     return "".join(c if c.isalnum() else " " for c in lower).split()
 
 
+def order_of(text: str) -> str:
+    """What a word said alone tells KOLONİ itself: "stop" (the reading, and the answer), "hush"
+    (the reading), "end" (the conversation); "" for all else."""
+    words = [word.replace("ı", "i") for word in plain(text)]  # ("WAIT", as `plain` lowers it)
+    if " ".join(words) in OVER:
+        return "end"
+    if not words or not STOPS.issuperset(words):
+        return ""
+    return "hush" if ENDING.isdisjoint(words) else "stop"
+
+
 def is_echo(heard: str, spoken: str) -> bool:
     """Whether what was heard is KOLONİ's own voice from the speakers: most of its words are in
     what it just read."""
@@ -109,16 +122,24 @@ def is_echo(heard: str, spoken: str) -> bool:
 
 def cuts_in(heard: str, anything: bool) -> bool:
     """Whether the words are enough to cut the reading: a single one may be noise, "dur" is not.
-    `anything`: any two words are, not a word to stop alone."""
+    `anything`: any two words are, not a word to stop alone; four always are."""
     words = plain(heard)
     if not words:
         return False
-    return words[0] in STOPS or (anything and (len(words) >= 2 or words[0] in SHORT))
+    return (
+        words[0] in STOPS
+        or len(words) >= 4
+        or (anything and (len(words) >= 2 or words[0] in SHORT))
+    )
+
+
+# What Whisper calls a sound that is no speech: "*BANG*", "[Music]", "(coughs)", "♪ la la ♪".
+_NO_SPEECH = re.compile(r"\*[^*]*\*|\[[^\]]*\]|\([^)]*\)|♪[^♪]*♪")
 
 
 def made_up(text: str) -> bool:
-    """Whether Whisper made it up of silence or noise."""
-    words = " ".join(plain(text))
+    """Whether Whisper made it up of silence or noise, or only names a sound."""
+    words = " ".join(plain(_NO_SPEECH.sub(" ", text)))
     return (
         not words or words in MADE_UP or (words.startswith("altyazı") and len(words.encode()) < 24)
     )

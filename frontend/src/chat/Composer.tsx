@@ -271,6 +271,7 @@ export function Composer({
   const talk = useTalk({
     scope,
     running,
+    asks: conv !== null && leadQuestion(conv) !== undefined,
     onStop,
     onError: setError,
     async onSay(words, over) {
@@ -292,6 +293,7 @@ export function Composer({
   const list = useId()
   const voice = (
     <Dictate
+      key={key} // (another chat ends it)
       // Written where the cursor is: what is said takes the place of what was selected.
       onStart={() => {
         heard.current = useVoice.getState().speaking !== null

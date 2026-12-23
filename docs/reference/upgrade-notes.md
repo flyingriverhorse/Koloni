@@ -22,8 +22,9 @@ Only what needs your attention after an update; everything else is in the [Chang
 
 **Gemini's reading is gone, and its key is removed from KOLONİ.** Answers are read by a voice on this computer now, and
 what you say is written down on it too; the browser's own speech is not used any more. Migration 0246 deletes the
-**Gemini API key** you had saved for reading, with its model, voice and style. A backup made before the upgrade still
-holds it. If you use that key for nothing else, revoke it at Google. A Gemini model you added as a provider, and
+**Gemini API key** you had saved for reading, with its model, voice and style. The copies of the database made before
+the upgrade, in `runtime/data/backups/`, still hold it, as does any copy or export you keep elsewhere: **revoke the key at
+Google** if you use it for nothing else - then no copy of it is worth anything. A Gemini model you added as a provider, and
 agy, stay as they are.
 
 **Voice needs its models once.** Until you download them (129 MB to read aloud, 0.6 GB more to listen), **Read aloud**,
@@ -39,7 +40,7 @@ until you do.
 | Migration | What it does to your data |
 |---|---|
 | 0244 | A new table, `ci_watches`: GitHub's checks KOLONİ watches for a chat, and how each watch ended. Nothing you have changes. Going back drops it: nothing is watched any more, and what was is not kept. |
-| 0246 | The Gemini API key saved for reading aloud, its model, voice and style are deleted. Going back does not bring them back. |
+| 0246 | The Gemini API key saved for reading aloud, its model, voice and style are deleted; copies in `runtime/data/backups/` made before it still hold the key. A question keeps whether its answer was said aloud. Going back does not bring the key back. |
 
 ### 0.2.1
 

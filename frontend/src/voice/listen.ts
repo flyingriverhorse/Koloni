@@ -50,7 +50,8 @@ const level = (sound: Int16Array) =>
 export function listen(ears: Ears, dictates = false): Listening {
   current?.stop()
   let listener: string | null = null
-  let waiting: Int16Array<ArrayBuffer>[] = []
+  // Each with whether KOLONİ read aloud as it was taken: it may wait long for its turn.
+  let waiting: { sound: Int16Array<ArrayBuffer>; reading: boolean }[] = []
   let close = () => {}
   let [over, busy, muted, last, silent] = [false, false, false, false, false]
   // How long nothing at all came of this microphone. Heard once, it is the right one: the browser takes the noise out,
@@ -72,23 +73,24 @@ export function listen(ears: Ears, dictates = false): Listening {
     works ||= !muted && level(sound) > NOTHING
     quiet = muted || works ? 0 : quiet + sound.length
     if (silent !== quiet > SILENT) ears.onSilent?.((silent = !silent))
-    waiting.push(muted ? new Int16Array(sound.length) : sound)
+    waiting.push({ sound: muted ? new Int16Array(sound.length) : sound, reading: reader.sounding })
     void send()
   }
 
   async function send() {
-    const ready = waiting.reduce((sum, one) => sum + one.length, 0)
+    const ready = waiting.reduce((sum, one) => sum + one.sound.length, 0)
     if (over || busy || listener === null || (ready < PIECE && !last)) return
     busy = true
     let size = 0
-    const upTo = waiting.findIndex(one => (size += one.length) > MOST)
+    const reading = waiting[0]?.reading ?? false
+    const upTo = waiting.findIndex(one => one.reading !== reading || (size += one.sound.length) > MOST)
     const taken = upTo < 0 ? waiting : waiting.slice(0, Math.max(1, upTo))
     waiting = waiting.slice(taken.length)
     const ends = last && waiting.length === 0
     try {
       const heard = await api.upload<Heard>(
-        `/voice/hear?listener=${listener}&reading=${reader.sounding}&end=${ends}`,
-        new Blob(taken),
+        `/voice/hear?listener=${listener}&reading=${reading}&end=${ends}`,
+        new Blob(taken.map(one => one.sound)),
       )
       if (over) return
       ears.onHeard(heard)

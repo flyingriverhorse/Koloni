@@ -100,6 +100,8 @@ class _Process:
             if waits.done() and not waits.cancelled():
                 waits.exception()  # (looked at: also where nobody waits any more)
         if error := answer.get("error"):
+            if answer.get("hung"):
+                await self.end()  # (the next listening starts another)
             raise Broken(error)
         return answer, sound
 
@@ -176,12 +178,26 @@ class Voice:
     async def stop(self) -> None:
         """End the process; the next thing to hear or read starts it again."""
         async with self._lock:
-            process, self._process = self._process, None
-            if self._idle is not None:
-                self._idle.cancel()
-                self._idle = None
-            if process is not None:
-                await process.end()
+            await self._end()
+
+    async def _end(self) -> None:
+        process, self._process = self._process, None
+        if self._idle is not None:
+            self._idle.cancel()
+            self._idle = None
+        if process is not None:
+            await process.end()
+
+    async def remove(self, part: str) -> None:
+        """Stop a part's download, or take the part off the disk: the process, which holds its
+        files open, is ended, and none is started till they are gone. Without `listening` no page
+        listens on. Raises OSError where a file is held all the same."""
+        async with self._lock:
+            if self.models.here(part):
+                if part == "listening":
+                    self._listener = None
+                await self._end()
+            await self.models.remove(part)
 
     async def close(self) -> None:
         """KOLONİ ends: so do the process and the downloads."""
@@ -197,9 +213,18 @@ class Voice:
             await self._begun(self._listener)
         return self._listener
 
+    def _still(self, listener: str) -> None:
+        """Raises where this listening is over: another began, or its model was removed (or
+        KOLONİ started again) since."""
+        if self._listener is None:
+            raise Broken("this listening is over: press the button again")
+        if listener != self._listener:
+            raise Taken
+
     async def _begun(self, listener: str) -> _Process:
         """The process, told to begin for this listener."""
         process = await self._running()
+        self._still(listener)  # (over, maybe, as it waited for the process)
         if process.heard_by != listener:
             await self._ask(process, {"do": "begin"})
             process.heard_by = listener
@@ -208,13 +233,13 @@ class Voice:
     async def hear(self, listener: str, sound: bytes, reading: bool, end: bool) -> dict:
         """The listener's next piece of sound, and what came of it since the last
         (`Ear.take`). Raises `Taken` where another listens now."""
-        if listener != self._listener:
-            raise Taken
+        self._still(listener)
         try:
             process = await self._begun(listener)
             asked = {"do": "hear", "reading": reading, "end": end}
             answer, _ = await self._ask(process, asked, sound)
         except _Ended:
+            self._still(listener)
             self._ends += 1
             if self._ends >= ENDS:
                 raise Broken("the speech process keeps ending") from None

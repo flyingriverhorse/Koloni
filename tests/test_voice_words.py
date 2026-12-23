@@ -5,9 +5,19 @@ import queue
 
 import pytest
 
+from app.voice import ear
 from app.voice.ear import RATE, Ear, Read, write_down
-from app.voice.words import cuts_in, is_echo, language_of, made_up, plain, without_repeat
+from app.voice.words import (
+    cuts_in,
+    is_echo,
+    language_of,
+    made_up,
+    order_of,
+    plain,
+    without_repeat,
+)
 from tests.fake_voice_worker import (
+    BANG,
     FAILS,
     FILES,
     HELLO,
@@ -16,6 +26,9 @@ from tests.fake_voice_worker import (
     READ,
     SHORT,
     STOP,
+    STOP_EN,
+    STOP_NL,
+    WAIT,
     WORDS,
     Fake,
     sound,
@@ -32,6 +45,9 @@ def test_plain_lowers_turkish_as_turkish_does():
         ("Altyazı M.K.", True),
         ("Thank you.", True),
         ("...", True),
+        ("*BANG*", True),
+        ("[Müzik] (coughs) ♪ la la ♪", True),
+        ("*BANG* Run the tests", False),
         ("Altyazı dosyasını projeye ekler misin", False),
         ("thank you, now run the tests", False),
     ],
@@ -55,9 +71,32 @@ def test_a_repeat_is_dropped(text, once):
 
 def test_what_cuts_in_and_what_is_an_echo():
     assert cuts_in("dur", False) and not cuts_in("peki dur", False) and cuts_in("peki dur", True)
+    assert not cuts_in("üç dosya var", False) and cuts_in("üç dosya var mı", False)
     assert not cuts_in("şey", True) and cuts_in("tamam", True)
     assert is_echo("three files changed", "I changed three files today")
     assert not is_echo("push it now", "I changed three files today")
+
+
+@pytest.mark.parametrize(
+    ("text", "order"),
+    [
+        ("Dur.", "stop"),
+        ("DURDUR!", "stop"),
+        ("Dur, dur!", "stop"),
+        ("İptal.", "stop"),
+        ("Iptal", "stop"),
+        ("Yeter.", "stop"),
+        ("Bekle.", "hush"),
+        ("WAIT!", "hush"),
+        ("Sus", "hush"),
+        ("Sesi kapat.", "end"),
+        ("STOP LISTENING", "end"),
+        ("Stop the server.", ""),
+        ("...", ""),
+    ],
+)
+def test_a_word_said_alone_may_be_an_order(text, order):
+    assert order_of(text) == order
 
 
 def test_the_language_to_read_in():
@@ -155,7 +194,7 @@ def test_the_end_says_what_was_being_said():
     heard = Heard()
     heard.hears(HELLO, 1.0)
     heard.ear.end(1)
-    assert heard.ear.take()["said"] == [{"text": WORDS[HELLO][0], "over": False}]
+    assert heard.ear.take()["said"] == [{"text": WORDS[HELLO][0], "over": False, "order": ""}]
 
 
 def test_its_own_voice_is_not_the_users():
@@ -173,9 +212,13 @@ def test_stop_cuts_the_reading_at_once_and_a_sentence_once_the_echo_is_learnt():
     assert any(part["cut"] for part in heard.hears(STOP, 1.5, reading=True))
     assert said(heard.hears(0, 1.0)) == ["Dur."]
 
+    # (two words in the first seconds may be its own voice, half taken out; four are not)
     heard = Heard()
     heard.read.add(WORDS[READ][0])
-    assert not any(part["cut"] for part in heard.hears(FILES, 1.5, reading=True))
+    came = heard.hears(HELLO, 1.5, reading=True) + heard.hears(0, 1.0, reading=True)
+    assert said(came) == [] and not any(part["cut"] for part in came)
+    came = heard.hears(FILES, 1.5, reading=True) + heard.hears(0, 1.0)
+    assert said(came) == [WORDS[FILES][0]] and any(part["cut"] for part in came)
     heard = Heard()
     heard.read.add(WORDS[READ][0])
     heard.hears(0, 5.0, reading=True)
@@ -183,8 +226,57 @@ def test_stop_cuts_the_reading_at_once_and_a_sentence_once_the_echo_is_learnt():
     assert any(part["cut"] for part in came)
     came += heard.hears(0, 1.0)
     assert [one for part in came for one in part["said"]] == [
-        {"text": WORDS[FILES][0], "over": True}
+        {"text": WORDS[FILES][0], "over": True, "order": ""}
     ]
+
+
+@pytest.mark.parametrize(
+    ("value", "read", "order"),
+    [
+        (STOP_NL, WORDS[READ][0], "stop"),  # (its language not sure)
+        (STOP_EN, "Press Stop to end the server, then start it again.", "stop"),
+        (WAIT, "Bekle, dosyaları açıyorum.", "hush"),
+    ],
+)
+def test_a_word_to_stop_alone_is_never_lost_as_it_reads(value, read, order):
+    heard = Heard()
+    heard.read.add(read)
+    came = heard.hears(0, 1.0, reading=True) + heard.hears(value, 0.4, reading=True)
+    came += heard.hears(0, 1.0, reading=True)
+    assert any(part["cut"] for part in came)
+    (one,) = [one for part in came for one in part["said"]]
+    assert (one["text"], one["order"]) == (WORDS[value][0], order)
+
+
+def test_a_stop_word_left_of_its_own_voice_cuts_nothing():
+    # (what it read ends with the word: once the rest is taken off, only that is heard)
+    heard = Heard()
+    heard.read.add(f"{WORDS[READ][0]} {WORDS[STOP_EN][0]}")
+    came = heard.hears(READ, 2.0, reading=True) + heard.hears(STOP_EN, 1.5, reading=True)
+    came += heard.hears(0, 1.0, reading=True)
+    assert said(came) == [] and not any(part["cut"] for part in came)
+
+
+def test_its_own_voice_is_known_however_long_its_sound_took_to_make(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(ear.time, "monotonic", lambda: clock[0])
+    heard = Heard()
+    read = heard.read.add(WORDS[READ][0])
+    clock[0] += 20  # (a long text on a slow machine, the page listening meanwhile)
+    heard.hears(0, 0.5)
+    read.made = clock[0]
+    clock[0] += 4
+    came = heard.hears(0, 0.5) + heard.hears(0, 4.5, reading=True)
+    came += heard.hears(READ, 2.0, reading=True) + heard.hears(0, 1.2, reading=True)
+    assert said(came) == [] and not any(part["cut"] for part in came)
+    clock[0] += 6
+    heard.hears(0, 1.5)
+    assert heard.read.said() == ""
+
+
+def test_a_sound_that_is_no_speech_says_nothing():
+    heard = Heard()
+    assert said(heard.hears(BANG, 1.0) + heard.hears(0, 1.0)) == []
 
 
 def test_a_model_that_fails_is_told():

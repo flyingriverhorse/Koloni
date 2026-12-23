@@ -29,8 +29,11 @@ over https.
   answer. The question itself is not read aloud.
 - The answer is read to you, as [Auto-read](#reading-answers-aloud) would, whether Auto-read is on or not.
 - **Cut in** by talking: the reading stops at once, and KOLONİ listens on.
-- "**Dur**" or "**Stop**", said alone, stops the answer, as **Stop** does. "**Sesi kapat**" or "**Stop listening**",
-  said alone, ends the talk.
+- A word said alone can be an order, and is not sent: "**Dur**", "**Stop**", "**Yeter**", "**Enough**", "**İptal**" or
+  "**Cancel**" stops the reading and the answer, as **Stop** does; "**Sus**", "**Bekle**" or "**Wait**" stops the reading
+  alone; "**Sesi kapat**" or "**Stop listening**" ends the talk. In a sentence they are words as any other.
+- While the Orchestrator's question waits, such a word is your answer to it ("Shall I go on?" - "Stop."): the
+  Orchestrator reads it, and nothing is stopped behind your back. Press **Stop** to stop the work itself.
 - A line over the message box says what it does now and what it heard last, with **Mute** and **End**. What you
   have written in the box stays there.
 - Opening another chat ends the talk. One page listens at a time: starting Talk or Dictate in another takes it over.
@@ -39,13 +42,15 @@ The Orchestrator is told that a message was spoken, so that it can ask you back 
 been misheard. A message that did not go (over the month's budget, say) is put into the box with the reason, and
 the talk ends.
 
-What you began to say while KOLONİ was reading aloud may hold its own voice from the speakers: it counts as pasted,
-so it never [allows a push](permissions.md#two-keys-for-a-push). Headphones keep the two apart best.
+You can ask for a push aloud: a spoken message is your own word. The model that reads whether you asked for it is told
+that it was said aloud, so that a misheard word, or somebody else's voice, can be weighed. What you began to say while
+KOLONİ was reading aloud may hold its own voice from the speakers: it counts as pasted, so it never
+[allows a push](permissions.md#two-keys-for-a-push). Headphones keep the two apart best.
 
 ## Dictating
 
 **Dictate** writes what you say into the message box where the cursor is, and nothing is sent. Press it again to
-stop; typing stops it too.
+stop; typing stops it too, and so does opening another chat.
 
 ## Reading answers aloud
 
@@ -72,6 +77,8 @@ message when a short summary is to be read).
 - **The first words take long**: the models are opened when you start, and the listening one is large. You can
   talk already; it catches up.
 - **A word is written wrong**: names and short words are misheard most. Say it again in a sentence, or write it.
+- **"The speech model does not answer"**: it took more than 30 seconds for one thing you said. The talk ends; press
+  **Talk** again and the model is started afresh.
 - **"What runs the voice models … is not installed"**: run KOLONİ's update, then open the page again.
 
 ## Privacy

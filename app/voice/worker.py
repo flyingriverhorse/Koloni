@@ -14,6 +14,7 @@ import os
 import queue
 import sys
 import threading
+import time
 import wave
 from collections.abc import Callable
 from pathlib import Path
@@ -24,11 +25,19 @@ from app.voice.words import language_of
 
 # The longest wait for the words of what was said as the listening ended.
 END_SECONDS = 30.0
+# The longest the model takes for one speech: past it, it hangs (30 s of sound take a second or
+# two on an ordinary machine).
+HUNG = 30.0
+NO_WORDS = "the speech model does not answer; it is started again when you next talk"
 NO_PACKAGE = "the speech package (sherpa-onnx) is not installed: update KOLONİ"
 
 
 class Failed(Exception):
     """The models cannot be used; the message is for the user."""
+
+
+class Hung(Failed):
+    """A model does not come back: only a new process helps."""
 
 
 class Engine(Protocol):
@@ -207,6 +216,7 @@ class Worker:
         self._ear: Ear | None = None
         self._open = False
         self._opening: str | None = None  # why the model that writes down could not be opened
+        self._began: float | None = None  # when it began on the speech it writes down now
 
     def _answer(self, asked: dict, head: dict, body: bytes = b"") -> None:
         with self._writing:
@@ -233,24 +243,28 @@ class Worker:
                     job = newer
                 else:
                     after = newer
+            self._began = time.monotonic()
             try:
                 job.done.put(write_down(self._engine, job))
             except Exception as exc:
                 job.done.put(exc)
+            self._began = None
             job = after or self._jobs.get()
 
     def _say(self) -> None:
         """The thread that reads aloud."""
         while True:
             asked = self._texts.get()
+            text = asked["text"]
+            read = self._read.add(text)
             try:
-                text = asked["text"]
-                self._read.add(text)
                 sound, rate = self._engine.say(
                     text, language_of(text), asked["voice"], asked["rate"]
                 )
+                read.made = time.monotonic()
                 self._answer(asked, {}, wav(sound, rate))
             except Exception as exc:
+                read.made = 0.0  # (never heard)
                 self._answer(asked, {"error": _why(exc)})
 
     def _hear(self, asked: dict, sound: bytes) -> dict:
@@ -258,9 +272,11 @@ class Worker:
             raise Failed("nothing listens")
         if self._opening is not None:
             raise Failed(self._opening)
+        if (began := self._began) is not None and time.monotonic() - began > HUNG:
+            raise Hung(NO_WORDS)
         self._ear.feed(sound, asked["reading"])
-        if asked["end"]:
-            self._ear.end(END_SECONDS)
+        if asked["end"] and not self._ear.end(END_SECONDS):
+            raise Hung(NO_WORDS)
         return {**self._ear.take(), "open": self._open}
 
     def run(self, source: BinaryIO) -> None:
@@ -282,7 +298,7 @@ class Worker:
                     case "say":
                         self._texts.put(head)
             except Exception as exc:
-                self._answer(head, {"error": _why(exc)})
+                self._answer(head, {"error": _why(exc), "hung": isinstance(exc, Hung)})
 
 
 def main(made: Callable[[Path], Engine] = Sherpa) -> None:

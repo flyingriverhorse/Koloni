@@ -4,11 +4,12 @@ author).
 Times are the sound's own, counted in samples: it comes from the page in pieces."""
 
 import queue
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from app.voice.words import cuts_in, is_echo, made_up, without_repeat
+from app.voice.words import cuts_in, is_echo, made_up, order_of, without_repeat
 
 RATE = 16_000
 PART = 512  # the samples the voice detector takes at a time
@@ -21,7 +22,8 @@ BEFORE = int(RATE * 0.45)  # kept from before the voice: the first syllable is n
 LONG, LONGEST = RATE * 22, RATE * 28
 # After KOLONİ's reading ends, what the microphone hears may still be it.
 ECHO = int(RATE * 0.9)
-# The browser's echo canceller learns the room first: until then only "dur" and its like cut in.
+# The browser's echo canceller learns the room first: until then only "dur" and its like, or a
+# whole sentence, cut in.
 LEARNS = RATE * 4
 KNOWN = ("tr", "en")
 
@@ -64,24 +66,40 @@ class Speech:
     text: tuple[int, str] | None = None
     sure: bool = False
     cut: bool = False  # it cut the reading
+    shorn: bool = False  # KOLONİ's own voice was taken off its start: some may be left
     goes_on: bool = False  # too long for one job: the next one is the rest of it
 
 
 @dataclass
+class Text:
+    """A text KOLONİ reads aloud; `made`: when its sound was handed to the page, None before."""
+
+    text: str
+    made: float | None = None
+
+
+@dataclass
 class Read:
-    """What KOLONİ read aloud lately, to know its own voice by."""
+    """What KOLONİ read aloud lately, to know its own voice by. (Two threads use it.)"""
 
-    texts: list[tuple[float, str]] = field(default_factory=list)
+    texts: list[Text] = field(default_factory=list)
+    lock: threading.Lock = field(default_factory=threading.Lock)
 
-    def add(self, text: str) -> None:
-        self.texts.append((time.monotonic(), text))
+    def add(self, text: str) -> Text:
+        """A text whose sound is being made: kept until it is `made`, and a while after."""
+        with self.lock:
+            self.texts.append(one := Text(text))
+        return one
 
     def said(self) -> str:
-        return " ".join(text for _at, text in self.texts)
+        with self.lock:
+            return " ".join(one.text for one in self.texts)
 
     def quiet(self) -> None:
         """Nothing is read now: only what is about to be is kept."""
-        self.texts = [one for one in self.texts if time.monotonic() - one[0] < 5]
+        since = time.monotonic() - 5
+        with self.lock:
+            self.texts = [one for one in self.texts if one.made is None or one.made > since]
 
 
 def write_down(engine, job: Job) -> Written:
@@ -140,8 +158,9 @@ class Ear:
         self._rest = self._rest[whole:]
         self._collect()
 
-    def end(self, seconds: float) -> None:
-        """No more sound comes: what is being said is over, and its words are waited for."""
+    def end(self, seconds: float) -> bool:
+        """No more sound comes: what is being said is over, and its words are waited for. Whether
+        they all came."""
         if self._speech is not None:
             self._close(self._speech)
         until = time.monotonic() + seconds
@@ -151,6 +170,7 @@ class Ear:
             except queue.Empty:
                 break
         self._let_go()
+        return not self._closing
 
     def take(self) -> dict:
         """What came since the last call: the state, what is being heard, the words said."""
@@ -266,6 +286,11 @@ class Ear:
     def _echo(self, text: str) -> bool:
         return is_echo(text, self._read.said())
 
+    def _orders(self, speech: Speech, text: str) -> bool:
+        """Whether it is a word to stop alone: the user's, also where the language is not sure or
+        the text being read holds that word - but for what may be left of KOLONİ's own voice."""
+        return bool(order_of(text)) and not (speech.shorn and self._echo(text))
+
     def _written(self, words: "Written | Exception") -> None:
         """Words came back: a speech that is over is said, one that goes on shows them."""
         if isinstance(words, Exception):
@@ -281,9 +306,10 @@ class Ear:
         if speech is None or speech.number != words.speech:
             return
         waits = speech.over and not speech.cut  # (may be KOLONİ's own voice)
-        echo = waits and self._echo(words.text)
-        noise = echo or made_up(words.text) or not words.sure
-        if waits and self._reading and not noise and self._may_cut(words.text):
+        orders = waits and self._orders(speech, words.text)
+        echo = waits and not orders and self._echo(words.text)
+        noise = not orders and (echo or made_up(words.text) or not words.sure)
+        if waits and self._reading and not noise and (orders or self._may_cut(words.text)):
             self._cut = speech.cut = True
         if (
             not echo
@@ -294,6 +320,7 @@ class Ear:
         if waits and self._reading and noise:
             # So far it was KOLONİ's own voice: not part of what is said after it.
             old = min(max(0, words.used - int(RATE * 0.8) * WIDE), len(speech.sound))
+            speech.shorn = speech.shorn or old > 0
             del speech.sound[:old]
             speech.voiced = max(0, speech.voiced - old // WIDE)
         speech.text, speech.sure = (words.version, words.text), words.sure
@@ -310,6 +337,9 @@ class Ear:
     def _is_the_users(self, speech: Speech, text: str) -> bool:
         if not speech.over or speech.cut:
             return True
+        if self._orders(speech, text):
+            self._cut = True
+            return True
         if self._echo(text) or not speech.sure:
             return False
         if self._reading:
@@ -321,10 +351,7 @@ class Ear:
     def _let_go(self) -> None:
         """What was held of a long speech is said, with its last part."""
         if self._held and not self._closing:
-            self._said.append(
-                {
-                    "text": " ".join(text for text, _over in self._held),
-                    "over": any(over for _text, over in self._held),
-                }
-            )
+            text = " ".join(text for text, _over in self._held)
+            over = any(over for _text, over in self._held)
+            self._said.append({"text": text, "over": over, "order": order_of(text)})
             self._held = []

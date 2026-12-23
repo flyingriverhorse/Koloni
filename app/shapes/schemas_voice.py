@@ -38,6 +38,9 @@ class SpeechOut(BaseModel):
     text: str
     # It began while KOLONİ read aloud, or just after: it may hold KOLONİ's own voice.
     over: bool
+    # A word said alone that is for KOLONİ itself, not a message (`words.order_of`): stop the
+    # reading and the answer, the reading alone, or end the conversation.
+    order: Literal["", "stop", "hush", "end"]
 
 
 class HeardOut(BaseModel):
