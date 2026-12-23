@@ -24,8 +24,8 @@ previous push's.
 view <run id> --log-failed` that of each failed job of a run, for a branch's (5.6 s, 537 KB, five
 jobs): lines `job<TAB>UNKNOWN STEP<TAB>time text`, a BOM before a job's first time; `##[error]`
 begins the error's line, and what follows a job's last one is clean-up.
-shortcut: `startedAt` in `gh run list --json` and `isCrossRepository` in `gh pr view / list --json`
-are fields gh names, their answers not measured live. Measure them once."""
+`isCrossRepository` in `gh pr view / list --json` is true or false; `gh run list --json` has
+`startedAt`."""
 
 import asyncio
 import hashlib
