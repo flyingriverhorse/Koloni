@@ -1441,7 +1441,7 @@ class BacklogTask(Base):
     # `conversation_id` is not; and whether it is a task or a bug.
     story_id: Mapped[str | None] = mapped_column(String(32), default=None, index=True)
     kind: Mapped[str] = mapped_column(String(4), default="task", server_default="task")
-    # Its notebook, as a story's, where it is of no story (`stories.notebook_of`).
+    # Its notebook from before 0.2.0, where it is of no story: read on the page, written no more.
     notes: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
 
     @property

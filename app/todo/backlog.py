@@ -8,13 +8,11 @@ from sqlalchemy import and_, case, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models import (
-    Agent,
     BacklogTask,
     Conversation,
     Flag,
     Goal,
     Merge,
-    Message,
     Project,
     Run,
     Story,
@@ -240,40 +238,6 @@ def wait_for(session: Session, task: BacklogTask, after: list[str]) -> None:
 
 
 ENDED = stories.ENDED  # (a turn's statuses once it is over)
-
-
-HOW = {"failed": "failed", "cancelled": "was stopped", "interrupted": "was cut short by a restart"}
-
-
-def last_word(session: Session, run: Run) -> str:
-    """What the turn's Orchestrator said last in it ("" if nothing)."""
-    return (
-        session.scalar(
-            select(Message.content)
-            .join(Agent, Agent.id == Message.agent_id)
-            .where(Message.run_id == run.id, Message.role == "assistant", Agent.depth == 0)
-            .order_by(Message.created_at.desc())
-            .limit(1)
-        )
-        or ""
-    )
-
-
-def turn_ended(session: Session, run: Run, status: str) -> list[str]:
-    """An earlier ☾ Away job's turn ended (`Run.task_id` of a task of a night - since 0.2.0 only
-    an old one's, cut at a restart): its task waits for the user's review where it completed, else
-    it is todo again - only a task still "doing". A task or a run
-    deleted since moves nothing. Returns the tasks moved; not committed. A side of a comparison is
-    not the chat's own turn."""
-    task = session.get(BacklogTask, run.task_id) if run.task_id and not run.compare_id else None
-    if task is None or task.away_run_id is None:
-        return []
-    if task.status == "doing":
-        task.status = "review" if status == "completed" else "todo"
-        stories.turn_notes(session, run, task, last_word(session, run))
-    elif task.status == "done" and (task.po or {}).get("done"):  # (its turn's change_task said so)
-        stories.turn_notes(session, run, task, last_word(session, run))
-    return [task.id]
 
 
 # "Write it with the Hive keeper": the user's rough note as stories and their tasks, the way that

@@ -71,7 +71,7 @@ from app.shell.commands import recallable
 from app.teams import board, handoff, record
 from app.teams.roles import DIAGRAM, LEARN, WRITE, find_role, shown_name, tools_off
 from app.teams.team import guide, quoted
-from app.todo import stories, topics
+from app.todo import topics
 from app.toolbox import browser, web
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
 from app.toolbox.tools_at_work import KEEP_PROMPT
@@ -129,8 +129,7 @@ KEPT_ENGLISH = (
     "`Already failing before:`, `Pre-existing:`, `(pre-existing)`, `(already failing before)`, "
     "`| fixed:`, `| disputed:`, "
     + ", ".join(f"`## {heading}`" for heading in handoff.HEADINGS)
-    + f", `{stories.STORY_NOTE}`, "
-    f"`{stories.TASK_NOTE}`, `Say:`, and the keys of JSON and StructuredOutput; for nothing "
+    + ", `Say:`, and the keys of JSON and StructuredOutput; for nothing "
     "found write exactly `Findings: none`"
 )
 # Told to the Orchestrator only, in a turn whose message asked for it: the user listens.
@@ -1053,8 +1052,8 @@ class ContextMixin:
         """What this agent has seen, as chat-completions messages trimmed to the budget.
 
         The Orchestrator sees the conversation of its own topic between the user and Orchestrators
-        (of the conversation's other topics, their names and how each stands: `stories.for_lead`); a
-        sub-agent sees only its own work. `offered` are the tool schemas that go out
+        (of the conversation's other topics, their names: `topics.titles_line`); a sub-agent sees
+        only its own work. `offered` are the tool schemas that go out
         with this request (none for a model that takes no tools): the memory and the
         list of providers are spoken of only to an agent that has the tool for them.
         `quiet`: no step follows (`_compact_idle`): nothing is handed to it or put on record.
@@ -1102,7 +1101,7 @@ class ContextMixin:
                 if links
                 else (Message.agent_id == ctx.agent_id)
             )
-            others = stories.for_lead(session, turn) if ctx.depth == 0 and turn else ""
+            others = topics.titles_line(session, turn, quoted) if ctx.depth == 0 and turn else ""
             system, write_in = self._history_system(session, ctx, has, turn)
             # Who sent what to whom, for the messages agents sent each other.
             agents = list(
@@ -1571,8 +1570,7 @@ class ContextMixin:
         carried = None
         if ctx.depth == 0:
             try:
-                job = stories.notebook_of_run(session, session.get_one(Run, ctx.run_id))
-                before = [] if job else self._notes_before(session, ctx)  # (a job's: its notebook)
+                before = self._notes_before(session, ctx)
                 carried = board.pushed(
                     before,
                     {agent_id: name for agent_id, (name, _parent) in family.items()},

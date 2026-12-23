@@ -3548,7 +3548,7 @@ class BacklogTaskOut(Out):
     # Its story (None: of no story), and whether it is a task or a bug.
     story_id: str | None = None
     kind: TaskKind = "task"
-    # Its notebook, where it is of no story (`stories.notebook_of`); always a list here.
+    # Its notebook from before 0.2.0, where it is of no story; always a list here.
     notes: "list[StoryNoteOut] | None" = None
     # Its story's title and its goal's, and who opened each ("agent": an agent's proposal opened
     # it, the user has not added one of its tasks yet) - read by the backlog's list only, so that a

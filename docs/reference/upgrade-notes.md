@@ -20,6 +20,11 @@ Only what needs your attention after an update; everything else is in the [Chang
 
 ### 0.2.2
 
+**Chats To-do worked in before 0.2.0** go on as any other chat: their answers are no longer given the
+[job's notebook](../automation/todo.md#the-storys-notebook), nothing said there goes into it, and an answer's end
+no longer moves the task. A task of an old night's job whose answer the update cuts off stays **doing**: change it on
+To-do. The notes already there stay to read.
+
 #### Migrations { #022-migrations }
 
 | Migration | What it does to your data |

@@ -713,8 +713,7 @@ POST_NOTE_SCHEMA = _fn(
     "when it next takes a step, and the user sees it; nobody waits for it and nobody replies. Use"
     " it for what the others should know while they work: what you found, a file you are "
     "changing, something not to touch. To ask something, use message_agent. A note has at most "
-    "1500 characters. In a job's turn (To-do, a night's job) a note for the whole turn goes into "
-    "the job's notebook too.",
+    "1500 characters.",
     {
         "text": {"type": "string", "description": "The note, at most 1500 characters."},
     },

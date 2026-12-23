@@ -28,7 +28,6 @@ import type {
 } from '../api/types'
 import { todoLabel, useTodo } from './todo'
 import { topicDividers } from './topicDividers'
-import { TopicLine } from './TopicLine'
 import { TodoTurnCards } from './TodoCards'
 import { TodoMessage } from './TodoMessage'
 import { Minis } from './Attach'
@@ -706,7 +705,7 @@ export function MessageList({
   onShowGit,
   onSetup,
 }: Props) {
-  const { backlog, stories } = useTodo()
+  const backlog = useTodo()
   const on: Handlers = {
     onOpenChange,
     onDecide,
@@ -766,7 +765,7 @@ export function MessageList({
     ).map(([m, count]) => [m.id, count]),
   )
 
-  const dividers = topicDividers(state, ordered, runs, stories)
+  const dividers = topicDividers(state, ordered, runs)
   const todoOf = (run: Run | undefined) => (run?.task_id ? backlog.find(task => task.id === run.task_id) : undefined)
 
   // A comparison (slice 54): its message once, under the first side's turn, with the two side by side;
@@ -1138,7 +1137,7 @@ export function MessageList({
     const body = messageBody(message, run, count, compare)
     const line = (
       <div role="separator" className="topic-divider">
-        {divider && <TopicLine {...divider} />}
+        <span>{divider}</span>
       </div>
     )
     return [

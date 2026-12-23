@@ -24,7 +24,6 @@ from app.db.models import (
     BoardPost,
     Command,
     FileChange,
-    Project,
     Provider,
     Run,
     ToolCall,
@@ -38,7 +37,7 @@ from app.shapes.serialize import attachment_out, file_change_out
 from app.shell.commands import MAX_STORED_OUTPUT, OutputMask, recallable, secret_values
 from app.teams import board
 from app.teams.team import quoted
-from app.todo import stories, topics
+from app.todo import topics
 from app.toolbox import web
 from app.toolbox.tools import MAX_LINE_CHARS, ToolError
 from app.workspace import Workspace, WorkspaceError, attachments, stands_over_later_turns, views
@@ -581,9 +580,7 @@ class AttachmentsMixin:
     def _read_notes(self: "AgentRunner", ctx: Ctx) -> str:
         """The notebook as this agent knows it: what it wrote and what it was handed. What it has
         not been handed yet is not repeated here: it reaches the agent once, the usual way, right
-        after this result. In a job's turn (a story's, a To-do task's, a night's job's) the job's
-        notebook follows, for every agent of it - in place of the Orchestrator's notebook of the
-        turn before, which a plain chat's Orchestrator is given."""
+        after this result. The Orchestrator's is followed by the notebook of the turn before."""
         with self._factory() as session:
             seen = session.scalar(select(Agent.board_seen).where(Agent.id == ctx.agent_id)) or 0
             posts = list(
@@ -610,14 +607,8 @@ class AttachmentsMixin:
                 for post in posts
                 if post.seq <= seen or post.agent_id == ctx.agent_id
             ]
-            book = stories.notebook_of_run(session, session.get_one(Run, ctx.run_id))
-            job = (
-                stories.notebook_text(book, session.get_one(Project, book.project_id).pass_env)
-                if book is not None
-                else ""
-            )
             # The Orchestrator got a short block of the turn before (`board.pushed`): here is all.
-            before = self._notes_before(session, ctx) if ctx.depth == 0 and book is None else []
+            before = self._notes_before(session, ctx) if ctx.depth == 0 else []
             if before:
                 names |= dict(
                     session.execute(
@@ -625,8 +616,6 @@ class AttachmentsMixin:
                     ).all()
                 )
         listed = board.listing(known, len(posts) - len(known))
-        if book is not None:
-            return f"{listed}\n\n{job or stories.EMPTY_NOTEBOOK}"
         return (
             listed
             + "\n\n"

@@ -22,7 +22,6 @@ from app.shapes.schemas import (
 )
 from app.shapes.schemas_at_work import PostMessageOut, RunSpentOut
 from app.shapes.serialize import agent_out, conversation_out, message_out, run_out
-from app.todo import backlog
 from app.toolbox.tools import ToolError
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
@@ -51,8 +50,6 @@ def stop(session: Session, request: Request, run: Run) -> None:
     was_queued = run.status == "queued"
     run.status = "cancelled" if was_queued else "interrupted"
     run.ended_at = now()
-    if not was_queued:  # (a queued one is not the turn a backlog task is worked in)
-        backlog.turn_ended(session, run, run.status)
     settled = _recover_agents(session, Agent.run_id == run.id)  # (as a restart leaves them)
     session.commit()
     bus = request.app.state.bus
@@ -120,7 +117,7 @@ async def send_again(
     "/{run_id}/notes",
     response_model=BoardPostOut,
     status_code=201,
-    dependencies=[Depends(require_own_origin)],  # (it may go into a job's notebook)
+    dependencies=[Depends(require_own_origin)],  # (every agent at work reads it as the user's)
 )
 async def write_note(
     run_id: str, body: BoardPostIn, request: Request, session: Session = Depends(get_session)
