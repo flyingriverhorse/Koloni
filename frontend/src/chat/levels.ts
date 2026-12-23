@@ -75,8 +75,23 @@ export function confirmFullAccess() {
   }
 }
 
-/** What Plan first does (slice 49). */
-export const PLAN_FIRST = 'Each new message gets a plan to approve before anything changes'
+/** Whether the work is agreed on first (`plan_first`): Plan first (slice 49), Spec and plan (0.2.2) or neither. */
+export type PlanFirst = Conversation['plan_first']
+
+/** Each choice: its name, its short name after the level's on the button, and what it does. */
+export const PLAN_FIRST: Record<PlanFirst, { name: string; short: string; says: string }> = {
+  off: { name: 'Off', short: '', says: 'The work starts with your message' },
+  plan: {
+    name: 'Plan first',
+    short: 'plan',
+    says: 'Each new message gets a plan to approve before anything changes',
+  },
+  spec: {
+    name: 'Spec and plan',
+    short: 'spec',
+    says: 'A big or unclear job is talked over first: the agent writes a design and a plan in .koloni, and asks you before it starts',
+  },
+}
 
 /** A chat's level (null: before the first chat, not known yet), Plan first and model. */
 export type Start = Pick<Conversation, 'plan_first' | 'provider_id' | 'model_id'> & {
@@ -111,7 +126,7 @@ export function startOf(chat: Conversation | undefined, app: AppSettings | null,
   if (chat) return chat
   return {
     permission_mode: startLevel(app, providers, app?.new_chat_provider_id ?? null),
-    plan_first: app?.new_chat_plan_first ?? false,
+    plan_first: app?.new_chat_plan_first ?? 'off',
     provider_id: app?.new_chat_provider_id ?? null,
     model_id: app?.new_chat_model_id ?? null,
   }

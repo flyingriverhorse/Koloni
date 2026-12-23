@@ -10,7 +10,7 @@ const conversation: Conversation = {
   permission_mode: 'full_auto',
   provider_id: null,
   model_id: null,
-  plan_first: false,
+  plan_first: 'off',
   page_scripts: false,
   lead_effort: null,
   also_in: [],

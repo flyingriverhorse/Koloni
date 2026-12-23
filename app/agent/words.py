@@ -239,6 +239,31 @@ REVIEW_YOURS = (
     "call it done. It is told not to change files, and its commands are judged as any "
     "agent's: name the branch the work is on in its task. " + REVIEW_TESTS_WHERE
 )
+# Spec and plan (`Conversation.plan_first` "spec"; the owner, 23 Dec 2026: "as here" - no card, no
+# stages, no gate): how the Orchestrator agrees on the work, said at every step of an answer in a
+# project, whatever runs it (`LeadToolsMixin._spec_told`). KOLONİ checks none of it. "This text": a
+# session kept from before is sent its instructions as they stand now, so off is this one gone.
+SPEC_AND_PLAN = (
+    "The user has Spec and plan on in this chat, as long as this text is here.\n"
+    "- A small, clear job needs no document: do it.\n"
+    "- A big or unclear one is agreed on first. Read the project, then ask the user only what "
+    "would change the result, one question at a time; never what you can find out yourself.\n"
+    "- Once it is clear, write the design to .koloni/specs/YYYY-MM-DD-<name>.md: what is wanted "
+    "and why, what is left out, the ways you weighed and the one chosen, the decisions, and "
+    '"Done when", a numbered list of what can be shown at the end.\n'
+    "- Tell the user the design in a few sentences and ask whether to go ahead. Change nothing "
+    "else until they say so. If they already told you not to ask, decide yourself, say in the "
+    "document what you decided, and go on.\n"
+    "- Then write the plan to .koloni/plans/ under the same file name: the steps in order, the "
+    "files, who does each step and which Done when it is for. Do not ask about the plan again. An "
+    "agent you open gets its own part of it in its task, and the full paths of the plan and the "
+    "spec: its copy of the project may not hold them. Mark a step in the plan when it is done.\n"
+    "- If what is wanted changes, update the spec and ask again: their yes was to the old one.\n"
+    "- At the end give one line for each Done when: done and how that was shown, not done and why, "
+    "or for the user to look at. Whether to run tests or open a Reviewer is yours to judge.\n"
+    "- An answer a report or a check's end woke goes on with the work under way: it starts no "
+    "new document."
+)
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
 # the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it).
 PLAN_GO = "Go ahead: carry out the approved plan below."

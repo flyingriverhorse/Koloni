@@ -31,7 +31,7 @@ const menuOf = async () => {
 
 test('Full access is asked once in this browser, with a sentence that promises no wall', async () => {
   const onMode = vi.fn()
-  const { unmount } = render(<LevelMenu mode="full_auto" onMode={onMode} planFirst={false} />)
+  const { unmount } = render(<LevelMenu mode="full_auto" onMode={onMode} planFirst="off" />)
   await userEvent.click(within(await menuOf()).getByRole('menuitemradio', { name: 'Full access' }))
   const asked = screen.getByRole('alertdialog')
   expect(asked).toHaveTextContent(FULL_ACCESS_CONFIRM)
@@ -42,14 +42,14 @@ test('Full access is asked once in this browser, with a sentence that promises n
   expect(onMode).toHaveBeenCalledWith('full_access')
   unmount()
   // (asked once: the next pick goes at once)
-  render(<LevelMenu mode="full_auto" onMode={onMode} planFirst={false} />)
+  render(<LevelMenu mode="full_auto" onMode={onMode} planFirst="off" />)
   await userEvent.click(within(await menuOf()).getByRole('menuitemradio', { name: 'Full access' }))
   expect(screen.queryByRole('alertdialog')).toBeNull()
   expect(onMode).toHaveBeenCalledTimes(2)
 })
 
 test('at Full access the button wears it: two cells, its name, the warning; no judge switch under it', async () => {
-  render(<LevelMenu mode="full_access" onMode={vi.fn()} planFirst={false} judge onJudge={vi.fn()} warn />)
+  render(<LevelMenu mode="full_access" onMode={vi.fn()} planFirst="off" judge onJudge={vi.fn()} warn />)
   const button = screen.getByRole('button', { name: 'Permission level: Full access' })
   expect(button).toHaveAttribute('data-level', 'full_access')
   expect(button).toHaveTextContent(/^Full access$/)
@@ -63,7 +63,7 @@ test('at Full access the button wears it: two cells, its name, the warning; no j
 test('where KOLONİ runs as administrator Full access is not offered, and says why', async () => {
   act(() => useSettings.setState({ settings: { ...appSettings, elevated: true } }))
   const onMode = vi.fn()
-  render(<LevelMenu mode="full_auto" onMode={onMode} planFirst={false} />)
+  render(<LevelMenu mode="full_auto" onMode={onMode} planFirst="off" />)
   const access = within(await menuOf()).getByRole('menuitemradio', { name: 'Full access' })
   expect(access).toHaveAttribute('aria-disabled', 'true')
   expect(access).toHaveAccessibleDescription(ELEVATED_SAID)
@@ -228,7 +228,7 @@ test('a chat the box makes starts at its model’s provider’s own level, sent 
     providers: [provider({ id: 'first', mode: 'native', options: { level: 'full_access' } })],
     openConversation: vi.fn(async () => {}),
   })
-  await pick({ plan_first: true })
-  expect(posted).toEqual([{ project_id: 'p', permission_mode: 'full_access', plan_first: true }])
+  await pick({ plan_first: 'plan' })
+  expect(posted).toEqual([{ project_id: 'p', permission_mode: 'full_access', plan_first: 'plan' }])
   forgetFirstChat()
 })
