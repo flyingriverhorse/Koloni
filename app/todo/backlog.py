@@ -139,7 +139,7 @@ def renumber(
 def add(session: Session, project_id: str, fields: dict, created_by: str) -> BacklogTask:
     """A new task at the end of the order: todo from the user, proposed from an agent. A story
     closed before is open again with a task added to it: it is not done any more."""
-    # (its story is one of the project's: `_in_story`, `_check_tree`, `_story_for`, `open_story`)
+    # (its story is one of the project's: `_in_story`, `_check_tree`, `_story_for`)
     if (story := session.get(Story, fields.get("story_id") or "")) is not None:
         story.closed_at = None
     last = session.scalar(

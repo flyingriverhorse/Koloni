@@ -712,7 +712,7 @@ def _delete_for_good(session: Session, ids: list[str]) -> None:
     """Delete the conversations and everything that hangs off them; a To-do task worked on in
     them is todo again, and what points at them by id alone is kept, pointing nowhere."""
     for task in session.scalars(select(BacklogTask).where(BacklogTask.conversation_id.in_(ids))):
-        if task.status == "doing" and task.away_run_id is None:
+        if task.status == "doing":
             task.status = "todo"
     runs = select(Run.id).where(Run.conversation_id.in_(ids))
     agents = select(Agent.id).where(Agent.run_id.in_(runs))

@@ -241,6 +241,31 @@ test('a new CLI account is for agents unless the user turns it off, an API or a 
   expect(await add('openai_compat', true)).toEqual([true, true])
 })
 
+test('a model on a new provider’s list follows its kind and address, until the user says who may use it', async () => {
+  const h = handlers()
+  render(<ModelsPage providers={[provider({})]} {...h} />)
+  await userEvent.click(screen.getByRole('button', { name: /Add a provider/ }))
+  const kind = (to: string) => userEvent.selectOptions(screen.getByLabelText('Kind'), to)
+  const add = async (name: string) => {
+    await userEvent.click(screen.getByRole('button', { name: 'Add a model' }))
+    await userEvent.type(screen.getByLabelText('New model’s name'), `${name}{Enter}`)
+  }
+  const mayUse = (name: string) => screen.getByRole('switch', { name: `Agents may use ${name}` })
+  await kind('anthropic')
+  await add('one')
+  expect(mayUse('one')).not.toBeChecked()
+  await kind('codex_cli') // off under an API, on for a CLI account
+  expect(mayUse('one')).toBeChecked()
+  await add('two')
+  await userEvent.click(mayUse('two')) // the user's word: it stays
+  await userEvent.type(screen.getByLabelText(/server/i), 'http://127.0.0.1:8080/v1')
+  expect(mayUse('one')).not.toBeChecked() // and off again on a model server
+  await userEvent.click(mayUse('two'))
+  await kind('anthropic')
+  expect(mayUse('one')).not.toBeChecked()
+  expect(mayUse('two')).toBeChecked()
+})
+
 test('the model a real run reported can be put on the list with one click', async () => {
   const h = handlers()
   h.onTest.mockResolvedValue({

@@ -475,8 +475,6 @@ class TopicOut(Out):
     # The trigger whose turns these are (it may be gone since); None for the user's own.
     trigger_id: str | None
     created_at: datetime
-    # The To-do story whose tasks go on in it; None for any other.
-    story_id: str | None = None
 
 
 class TopicPatch(BaseModel):

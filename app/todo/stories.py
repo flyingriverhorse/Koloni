@@ -337,13 +337,6 @@ def story_of(session: Session, story_id: str | None, project_id: str | None) -> 
     return story if story is not None and story.project_id == project_id else None
 
 
-def open_story(session: Session, story_id: str | None, project_id: str) -> Story | None:
-    """The story of this id where it is one of the project's, and not closed; None else (a
-    story's id on a topic or a task is no key: it may be gone)."""
-    story = story_of(session, story_id, project_id)
-    return story if story is not None and story.closed_at is None else None
-
-
 def adopt(session: Session, story_id: str | None, project_id: str) -> None:
     """A proposal's story added by the user's word: it, and its goal where an agent opened it,
     are the user's from then on - kept though its tasks go, as one the user made. A story of

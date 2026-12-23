@@ -27,7 +27,7 @@ How to write an entry (every release looks the same):
 ### Changed
 - **Tools**: the Orchestrator's `wait_for_ci`, which held its answer for up to 30 minutes and which only an API model had, is gone: `watch_ci` takes its place and holds nothing ([docs](docs/tools/built-in.md#waiting-for-githubs-checks)).
 - **Models**: where an answer fails because its CLI is not installed, the error says so with a next step, and **Open Setup** opens that CLI's Setup box, as for one not signed in. A sub-agent whose CLI is not installed goes on with the next model of its role's list or tier, as after any failure of a provider ([docs](docs/models/setup-cli.md#the-setup-box)).
-- **Models**: a CLI account you add (Claude Code, Codex, GitHub Copilot CLI, agy) starts with **Agents may use this provider** on, and so does each model you put on its list; one click turns it off, before or after you add it. Accounts you already have keep what they had, and an API key or a model server, a CLI on one too, still starts off ([docs](docs/models/tiers.md#agents-may-use)).
+- **Models**: a CLI account you add (Claude Code, Codex, GitHub Copilot CLI, agy) starts with **Agents may use this provider** on, and so does each model you put on its list; one click turns it off, before or after you add it. Claude Code and Codex, which KOLONİ adds by itself at its very first start, start so too. Accounts you already have keep what they had, and an API key or a model server, a CLI on one too, still starts off ([docs](docs/models/tiers.md#agents-may-use)).
 - **To-do**: a chat To-do worked in before 0.2.0 goes on as any other. Its answers are no longer given the job's notebook, notes written there and `Story note:` lines no longer go into it, and an answer's end no longer moves the task: ask the Orchestrator to, or change it on To-do. The notes already in a notebook stay to read ([docs](docs/automation/todo.md#the-storys-notebook)).
 
 ### Fixed
@@ -47,6 +47,7 @@ How to write an entry (every release looks the same):
 - **Git**: the `koloni/…` branch of merged work whose working copy could only be deleted at the next start goes with it, and an agent whose working copy failed while it was being made leaves no empty branch. A branch with work of its own, or one you chose to keep, stays.
 - **Agents**: where a file of an agent's work could not be opened and stayed out as the rest went into the project, the Orchestrator is told, as the last words of `take_in`'s answer, to name it to you. Seen live: Codex's cheap model left it out of its answer, though the card said it.
 - **Git**: where a lock file git left behind (`index.lock`, after a git that was cut off) stops a commit, what KOLONİ says begins with it: which file it is, and that you can delete it if no git is running there. KOLONİ never deletes it ([docs](docs/troubleshooting.md#taking-work-in)).
+- **To-do**: deleting a chat in which a night's job from before 0.2.0 was still marked **doing** puts its task back to do, as for any other task.
 
 ## [0.2.1] - 2026-12-23
 

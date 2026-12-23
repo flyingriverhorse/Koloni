@@ -29,7 +29,7 @@ test('an answer that failed as its CLI is not signed in, or not installed, opens
   for (const over of [{}, { base_url: 'http://127.0.0.1:8080/v1' }]) {
     cleanup()
     failed('not_installed', over)
-    expect(screen.getByText('Install it, or pick another model.')).toBeInTheDocument()
+    expect(screen.getByText('Install it, or check its path in the provider.')).toBeInTheDocument()
     await userEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Open Setup' }))
   }
   expect(onSetup).toHaveBeenCalledTimes(3)

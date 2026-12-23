@@ -60,7 +60,7 @@ export function nextStep(
     case 'signed_out':
       return 'Sign in to it again, or pick another model.'
     case 'not_installed':
-      return 'Install it, or pick another model.'
+      return 'Install it, or check its path in the provider.'
     case 'cli_crashed':
     case 'empty_output':
       return 'Send the message again.'

@@ -12,7 +12,7 @@ test('a failure says the one step to take, where one is known', () => {
     'Add credits to that account, or pick another model.',
   )
   expect(nextStep({ ...failed, failure: 'signed_out' })).toBe('Sign in to it again, or pick another model.')
-  expect(nextStep({ ...failed, failure: 'not_installed' })).toBe('Install it, or pick another model.')
+  expect(nextStep({ ...failed, failure: 'not_installed' })).toBe('Install it, or check its path in the provider.')
   expect(nextStep({ ...failed, failure: 'cli_crashed' })).toBe('Send the message again.')
   expect(nextStep({ ...failed, failure: 'empty_output' })).toBe('Send the message again.')
   expect(nextStep({ ...failed, failure: 'other', error: 'model server unreachable: [Errno 111] refused' })).toBe(

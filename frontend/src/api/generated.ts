@@ -10635,8 +10635,6 @@ export interface components {
             created_at: string;
             /** Id */
             id: string;
-            /** Story Id */
-            story_id?: string | null;
             /** Title */
             title: string;
             /** Trigger Id */

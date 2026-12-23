@@ -85,8 +85,9 @@ your words as your answer, also when they say something else ("forget it, do X i
 its question, not as a message too. Where it asked several, your words answer the one it asked first. A message an
 answer cannot carry stays a message, and the question stays open: one with files, a role picked for it, `/candidates`
 or `/evolve`, one in a **New topic** or another topic, one you sent on over the budget, one over 4,000 characters.
-Text you paste answers too (since 0.2.2), but is marked as pasted: a line that holds any of it never counts as your
-word for a push, nor opens a role you switched off by its name - click or type that yourself. **After this answer** queues your message as ever, and
+Text you paste answers too (since 0.2.2), but is marked as pasted. A line that holds any of it never counts as your
+word for a push: type that on a line of its own. A role you switched off is not opened by its name in a paste; its
+name typed by you counts, on the same line as a paste too. **After this answer** queues your message as ever, and
 answers nothing.
 
 ### When an answer at work reads a report { #when-an-answer-at-work-reads-a-report }

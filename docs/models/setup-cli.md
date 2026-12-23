@@ -17,7 +17,8 @@ never signs in for you. Read [Subscription rules](subscription-rules.md) first.
 6. **Test** only checks that the command is found; it does not run it. **Try a real run** runs it once
    on a one-word question, on your plan.
 
-At the first start, KOLONİ adds Claude Code and Codex by itself if they are installed. It never adds
+At the first start, KOLONİ adds Claude Code and Codex by itself if they are installed, open to agents too (since
+0.2.2; what an older KOLONİ added keeps what it has). It never adds
 Copilot or agy by itself (agy is [experimental](#experimental-clis), and Google's terms forbid using
 Antigravity through another app: see [Subscription rules](subscription-rules.md)). An agy card on the
 Models page, switched on or off, says "Google's terms forbid using Antigravity through another app; your

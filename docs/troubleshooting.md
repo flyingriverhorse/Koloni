@@ -143,7 +143,7 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 | limit reached, resets {time} | "Wait until it resets, or pick another model." |
 | out of credits | "Add credits to that account, or pick another model." |
 | not signed in, or its key was refused | "Sign in to it again, or pick another model."; for a CLI on your plan, **Open Setup** opens its [Setup box](models/setup-cli.md#the-setup-box) |
-| not installed on this machine | "Install it, or pick another model."; **Open Setup** opens the CLI's [Setup box](models/setup-cli.md#the-setup-box), with the command that installs it |
+| not installed on this machine | "Install it, or check its path in the provider."; **Open Setup** opens the CLI's [Setup box](models/setup-cli.md#the-setup-box), with the command that installs it |
 | the CLI stopped without finishing | "Send the message again." |
 | it ended without an answer | "Send the message again." |
 | model server unreachable | "Check that the model server is running, or pick another model." |

@@ -1043,3 +1043,13 @@ def test_a_lock_git_left_is_named_and_never_deleted(repo, tmp_path):
         assert lock.exists()
         lock.unlink()
         commits()
+
+
+@pytest.mark.parametrize("quotes", ["''", "«»", "“”", '""'])
+def test_a_lock_is_found_whatever_quotes_git_puts_around_it(tmp_path, quotes):
+    lock = tmp_path / "Murat's repo" / "index.lock"
+    said = f"fatal: Unable to create {quotes[0]}{lock.as_posix()}{quotes[1]}: File exists."
+    assert git._text(said.encode()) == said  # (no such file: nothing to delete)
+    lock.parent.mkdir()
+    lock.touch()
+    assert git._text(said.encode()) == f"{git.LOCKED.format(file=lock)}\n{said}"

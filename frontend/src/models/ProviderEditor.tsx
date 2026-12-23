@@ -157,6 +157,13 @@ function runsOf(kind: ProviderKind, mode: Mode | null, provider: Provider | null
  * too -, which may cost money per token, is not. */
 const agentsFromStart = (kind: ProviderKind, address: string) => isCli(kind) && !address.trim()
 
+/** A model added joins the provider's way: agents may use it when they may use one of the others already (or, with none
+ * listed yet, the provider itself). On a provider not added yet it then follows the kind and address. */
+function joinsOf(rows: GuideRow[], provider: Provider | null, forAgents: boolean) {
+  const agents = rows.length ? rows.some(row => row.agents) : provider ? provider.for_agents : forAgents
+  return { agents, follows: !provider && agents === forAgents }
+}
+
 export function ProviderEditor({
   provider,
   onlyOne,
@@ -263,13 +270,12 @@ export function ProviderEditor({
       ...(m.context && { context: m.context }),
       ...(m.routing && { routing: m.routing }),
     }))
-  const [rows, setRows] = useState(() => savedRows())
+  const [ownRows, setRows] = useState(() => savedRows())
   // A provider with no list says it of itself (a CLI or a server on its default model): on Connection.
   const [saidForAgents, setForAgents] = useState(start.forAgents)
   const forAgents = saidForAgents ?? agentsFromStart(kind, address)
-  // A model added joins the provider's way: agents may use it when they may use one of the others already (or,
-  // with none listed yet, the provider itself).
-  const usual = rows.length ? rows.some(row => row.agents) : provider ? provider.for_agents : forAgents
+  const rows = ownRows.map(row => (row.follows ? { ...row, agents: forAgents } : row))
+  const joins = joinsOf(rows, provider, forAgents)
   const [onlyListed, setOnlyListed] = useState(start.onlyListed)
   // How many a catalogue fill left out, while what it proposed is not saved yet (null: no such proposal).
   const [leftOut, setLeftOut] = useState<number | null>(null)
@@ -335,7 +341,7 @@ export function ProviderEditor({
     if (!named) return setModelsError('A model needs its name, as the provider knows it.')
     if (rows.some(row => row.name === named)) return setModelsError(`${named} is on the list already.`)
     setAdding(null)
-    void persist([...rows, { name: named, note: '', tier: null, agents: usual }], `${named} added.`)
+    void persist([...rows, { name: named, note: '', tier: null, ...joins }], `${named} added.`)
   }
   // "Never run a model that is not on this list" means something only while there is a list.
   const only = onlyListed && listed.length > 0
@@ -504,7 +510,7 @@ export function ProviderEditor({
       setRows={setRows}
       savedRows={savedRows}
       listed={listed}
-      usual={usual}
+      joins={joins}
       avail={avail}
       used={used}
       onFacts={onFacts}
@@ -651,7 +657,7 @@ export function ProviderEditor({
           canAdd={canAdd}
           onAdd={() =>
             reported &&
-            void persist([...rows, { name: reported, note: '', tier: null, agents: usual }], `${reported} added.`)
+            void persist([...rows, { name: reported, note: '', tier: null, ...joins }], `${reported} added.`)
           }
         />
       )}
