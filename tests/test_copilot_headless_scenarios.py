@@ -9,6 +9,7 @@ import time
 import pytest
 
 import app.llm.model_native
+from app.agent import observe_mixin
 from app.agent.observe_mixin import NOT_SAID
 from app.agent.tiers_mixin import REFUSED_LAST
 from app.llm import cli_surface, raw
@@ -587,6 +588,34 @@ def test_a_command_moved_to_the_background_goes_on_and_its_end_is_what_copilot_s
         assert (command["status"], command["exit_code"]) == ("unknown", None)
         assert (call["status"], call["result"]) == ("unknown", NOT_SAID)
     assert moved_said in command["output"] and "new user message" not in command["output"]
+
+
+@pytest.mark.parametrize("read", ["to its end, no more said", "never"])
+def test_a_command_moved_to_the_background_with_a_long_output_says_only_part_of_it_is_kept(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+    monkeypatch,
+    read,
+):
+    monkeypatch.setattr(observe_mixin, "MAX_STORED_OUTPUT", 100)
+    follow = {
+        "tool_call": "read_powershell",
+        "args": {"shellId": 0},
+        "no_hook": True,
+        "result": "<shellId: 0 completed with exit code 0>",
+    }
+    client, provider = copilot_native(
+        [
+            {"shell": "pytest -q", "output": "x" * 200, "moved": True},
+            *([] if read == "never" else [follow]),
+            {"say": "ok"},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    (command,) = wait_run(client, cid, run_id)["commands"]
+    assert command["status"] == ("unknown" if read == "never" else "exited")
+    assert (command["output"], command["output_truncated"]) == ("x" * 100, True)
 
 
 def test_a_command_moved_to_the_background_that_ran_unasked_is_still_said_to_have(
