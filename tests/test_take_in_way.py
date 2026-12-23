@@ -764,13 +764,23 @@ def test_a_discard_whose_folder_could_not_be_deleted_says_what_the_next_start_le
 
 @pytest.mark.parametrize(
     ("since", "left"),
-    [("nothing", False), ("the project went on", False), ("kept", True), ("a commit more", True)],
+    [
+        ("nothing", False),
+        ("the project went on", False),
+        ("kept", True),
+        ("a commit more", True),
+        ("git reset --hard", True),
+        ("undo of the last commit", True),
+        ("the branch it went into is gone", True),
+    ],
 )
 def test_a_merged_branch_whose_folder_could_not_be_deleted_goes_with_it_at_the_next_start(
     make_client, wait_run, project_dir, monkeypatch, since, left
 ):
-    """Only at the commit its merge took in, and not where the user kept it."""
+    """Only at the commit its merge took in, not where the user kept it - and not where that merge
+    was taken back since: the branch is then all that holds its commits."""
     from app.agent.merge import recover_copies
+    from app.git import undo_commit
     from app.workspace import copies
 
     client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
@@ -790,6 +800,12 @@ def test_a_merged_branch_whose_folder_could_not_be_deleted_goes_with_it_at_the_n
         (project_dir / "lines.txt").write_text("another text\n", encoding="utf-8")
     if since == "a commit more":
         git(folder, "commit", "-q", "--allow-empty", "-m", "since")
+    if since == "git reset --hard":
+        git(project_dir, "reset", "-q", "--hard", "HEAD~1")
+    if since == "undo of the last commit":
+        undo_commit(project_dir)
+    if since == "the branch it went into is gone":  # (git cannot say)
+        git(project_dir, "branch", "-m", "elsewhere")
     monkeypatch.undo()
     runner = client.app.state.runner
     recover_copies(runner._factory, runner.settings.runtime_root)

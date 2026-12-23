@@ -758,6 +758,7 @@ from app.git.merge import (  # noqa: E402, F401
     branch_look,
     branch_tip,
     drop_branch,
+    has_commit,
     merge_base,
     merge_branch,
     merge_file,
