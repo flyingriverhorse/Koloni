@@ -41,7 +41,6 @@ from app.shell.commands import (
     _CHAIN,
     _ENCODED,
     _PARTS,
-    _RENAMES,
     _as_read,
     _blanked,
     _data_bodies,
@@ -728,46 +727,10 @@ _SAYS = re.compile(r"(?i)^\s*(?:echo|printf|write-output|write-host)\s[^>]*")
 _NOWHERE = Path(os.path.abspath(os.sep), "no-folder")
 
 
-# What stands right before a quoted regular expression that is no path in any shell (G186): .NET's
-# `[regex]::Matches($x, `, PowerShell's operators after a value in brackets, or after `$_` in a
-# pipe's block. Never a second text, which may be handed on. Not grep's nor Select-String's: their
-# quoted text may be a file (`sls '.k*/w*' -Pattern x`; sh's `$_`, a function, text glued to it).
-_PATTERN_NEXT = re.compile(
-    r"""(?i)(?<![\\`^>&])(?:(?:^|[|;({]|&&)\s*(?:\$[\w.:]{1,100}(?:\s*\+?=|\s+in\s)\s*)?(?:"""
-    r"""\[(?:system\.text\.regularexpressions\.)?regex\]::(?:ismatch|match|matches|replace|split)"""
-    r"""\([^,'"]{0,200},\s*"""
-    r"""|\([^()'"|;&{}\n]{0,200}\)\s+-[ic]?(?:match|notmatch|replace|split)\s+)"""
-    r"""|\|\s*(?:where-object|where|foreach-object|foreach|[?%])\s*\{\s*\$_[\w.]{0,100}"""
-    r"""\s+-[ic]?(?:match|notmatch|replace|split)\s+)$"""
-)
-# ...what keeps such a text read as before: a name of what is held, a command after a join (cmd's
-# `'` is no quote), and, in the line, sh's function or assignment (it may be the block's name).
-_NO_PATTERN = re.compile(rf"(?i)koloni|{'|'.join(CLOSED)}|[;&|\n]\s*[^\s;&|]+\s")
-_OTHER_NAMES = re.compile(r"(?:^|[\s;&|('\"])[\w%?-]+(?:\s*\(\s*\)|\+?=)")
-
-
-def _patterns(line: str) -> list[tuple[int, int]]:
-    """Where in a line regular expressions in single quotes stand (`_PATTERN_NEXT`; a double quote
-    is one to cmd too, to which the rest is words): their `.*?^\\}` was a wildcard for `.koloni` and
-    a built name in it. None in a line whose quotes do not pair surely, or that may rename one."""
-    renames = _RENAMES.search(QUOTED.sub("''", line)) or _OTHER_NAMES.search(line)
-    if renames or quotes_unsure(line):
-        return []
-    return [
-        (found.start() + 1, found.end() - 1)
-        for found in QUOTED.finditer(line)
-        if found[0][0] == "'"
-        and _PATTERN_NEXT.search(line, max(0, found.start() - 400), found.start())
-        and not _NO_PATTERN.search(found[0])
-    ]
-
-
 def _done(line: str) -> str:
     """A line for the looks at `.koloni`, without the text it only writes: a here-document's body
     handed to what keeps it as text, unless it runs something in it, a here-string written to a
-    file - nor its regular expressions (`_patterns`).
-    shortcut: a script written so and run by the same line is not seen, as in two."""
-    line = _blanked(line, _patterns(line))
+    file. shortcut: a script written so and run by the same line is not seen, as in two."""
     bodies = [
         (start, end)
         for start, end, quoted in _data_bodies(line)
