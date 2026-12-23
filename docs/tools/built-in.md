@@ -354,11 +354,13 @@ Orchestrator is told so at once. Everything GitHub says is data, never your word
 (the checks' names too), fenced, marked where it reads like orders - and the chat warns you then, as it does for a
 pull request's comments. It only reads - no card, no judge.
 
-**Until it is green.** On red the woken answer finds out why, fixes it and commits. Its push goes through the
+**Until it is green.** On red the woken answer finds out why. Where you asked for that, it fixes it, commits and
+pushes again; where you only asked how the tests ended, it tells you what failed and why, and what it would do,
+and changes nothing. The push goes through the
 **git** tool and on [one key](../use/permissions.md#two-keys-for-a-push), as any push: your own words in the message
-that began the work, read by the judge. "Fix it until GitHub is green and push each fix" asks for every round;
-where you only asked it to open the pull request, it fixes and commits, and the push waits for your word. After a restart of
-KOLONİ it waits for it too. Merging the pull request stays yours to ask for.
+that began the work, read by the judge. "Fix it until GitHub is green and push each fix" or "if the tests fail,
+fix it and push" asks for every round; where you asked for the fix but not to push it, the push waits for your
+word. After a restart of KOLONİ it waits for it too. Merging the pull request stays yours to ask for.
 
 ## Big files
 

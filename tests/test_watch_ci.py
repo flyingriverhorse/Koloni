@@ -326,6 +326,9 @@ def test_red_reads_the_failed_jobs_log(make_client, wait_run, gh, repo):  # noqa
     assert "tests/test_cart.py::test_total" in note
     assert KEY not in note and "``` end" not in note
     assert note.endswith(ci_checks.FIX)
+    # (G165, live: asked only how the tests ended, it fixed, committed and tried to push)
+    for told_so in (ci_checks.FIX, WOKEN):
+        assert "the user asked for that" in told_so and "what you would do" in told_so
 
 
 def test_a_branch_with_no_pull_request_is_watched_by_its_commits_runs(

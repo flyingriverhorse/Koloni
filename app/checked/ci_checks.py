@@ -85,8 +85,9 @@ SHOWN = {
 }
 COUNTED = ("failed", "cancelled", "running", "passed", "skipped")
 FIX = (
-    "You may fix what failed and push again - the push goes through the git tool and is "
-    "judged as any push - then call watch_ci again."
+    "Where the user asked for that, fix what failed and push again - the push goes through the git "
+    "tool and is judged as any push - then call watch_ci again. Else change nothing: tell the user "
+    "what failed and why, and what you would do."
 )
 ODD_BRANCH = "the branch has a name gh is not given ({why}): give the pull request's number"
 NO_COMMIT = (
