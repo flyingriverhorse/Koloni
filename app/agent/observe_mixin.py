@@ -372,7 +372,7 @@ class ObserveMixin:
                     after_sha=sha256_text(after) or DELETED_SHA,
                     status="in_copy" if copy else "applied",
                     decided_at=None if copy else now(),
-                    origin="cli",
+                    origin=told_changes.BESIDE if how == IN_THE_PROJECT else "cli",
                 )
                 session.add(row)
                 session.commit()

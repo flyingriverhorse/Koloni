@@ -180,7 +180,9 @@ These have a grey edge. Nothing waits on them.
   [When an agent stops](workspace.md#when-an-agent-stops).
 - Under an answer of the Orchestrator's that changed files, KOLONİ says where the work is,
   from its own records rather than the model's words: "In the project: server.py (+1 −1).", "Outside the project:
-  C:\work\notes.md (+3 −0)." of a file written elsewhere, "Not in
+  C:\work\notes.md (+3 −0)." of a file written elsewhere, "Changed in the project meanwhile, by whom is not
+  known: my-notes.txt (+8 −0)." of a file that changed there while a CLI agent run **Native** worked in its own copy (your own
+  save, say: no record says that agent wrote it), "Not in
   the project yet: server.py waits in Ready for you - Take in to apply it." (of a branch's card, "…
   waits on its card in Ready for you - Merge puts it in."), or "Nothing reached the project." The line
   is written when the answer ends, from KOLONİ's records at that moment, and again when a kept copy

@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from app.agent.words import IN_THE_PROJECT
+from app.checked import ledger
 from app.config import load_settings
 from app.workspace import copies
 from tests.conftest import Gate
@@ -128,10 +129,16 @@ def test_a_hand_change_in_the_project_while_an_asking_cli_works_in_its_copy_is_o
 ):
     """B4-04 (live, 25 Oct): a CLI that asks first and keeps to its copy (Codex, Claude Code)
     had the project watched by no look - a file changed there by hand was on no record, and
-    nothing said it. Now it is, as one whose maker is not known (K-70-kimin)."""
+    nothing said it. Now it is, as one whose maker is not known (K-70-kimin) - and no record says
+    the agent wrote it (G158, live: "wrote 4 ("my-notes.txt", …)", "In the project: my-notes.txt")."""
     go = project_dir.parent / "go"
-    client, provider, _ = native_app(
-        [{"say": "Looking."}, {"wait_for": str(go)}, {"say": "Done."}],
+    client, provider, default = native_app(
+        [
+            {"write": "mine.py", "content": "x = 1\n"},
+            {"say": "Looking."},
+            {"wait_for": str(go)},
+            {"say": "Done."},
+        ],
         default_steps=LEAD,
     )
     cid, run_id = begin(client, project_dir, provider, "full_auto")
@@ -141,6 +148,18 @@ def test_a_hand_change_in_the_project_while_an_asking_cli_works_in_its_copy_is_o
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert any(said.startswith(f"{IN_THE_PROJECT}: notes.md") for said in by_the_cli(snap))
+    report = default.calls[1][-1]["content"]
+    assert 'wrote 1 ("mine.py")' in report
+    assert ledger.DID_BESIDE.format(files='"notes.md"') in report
+    (line,) = [m["content"] for m in snap["messages"] if m["role"] == "landed"]
+    assert line.startswith(
+        "Changed in the project meanwhile, by whom is not known: notes.md (+1 −0)."
+    )
+    assert "In the project:" not in line and "mine.py waits" in line
+    with client.app.state.session_factory() as session:
+        turn = ledger.of_turn(session, run_id)
+    assert '- files changed: "mine.py" (+1 -0)\n' in turn
+    assert '- changed in the project meanwhile, by whom is not known: "notes.md"' in turn
     assert (project_dir / "notes.md").read_text(encoding="utf-8") == "by hand\n"
 
 

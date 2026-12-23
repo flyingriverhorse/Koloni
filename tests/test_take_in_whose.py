@@ -412,6 +412,45 @@ def test_in_the_way_says_its_own_both_and_the_users_files_each_once(repo, monkey
     assert alone == IN_THE_WAY_MIXED.format(files="m.txt", holds="holds"), alone
 
 
+def test_a_change_only_seen_while_its_cli_worked_is_never_said_to_be_its_own_to_commit(
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    # (G158, live: the user's save while the Orchestrator's CLI worked: "commit what you changed")
+    from app.agent.take_in_texts import IN_THE_WAY_UNSURE, IN_THE_WAY_YOURS
+
+    (repo / "n.txt").write_bytes(LF)
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "n")
+    row = wrote(repo, LF, LF + b"more\n", "n.txt")
+    monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: {"n.txt": [row]})
+    said = {}
+    for origin in ("cli", "cli_told", "koloni"):
+        rows = [(*row, LF.decode(), LF.decode() + "more\n", origin, datetime.now(UTC))]
+        monkeypatch.setattr(waiting, "own_texts", lambda _factory, _cid, _path, rows=rows: rows)
+        said[origin] = waiting.in_the_way(None, "c", ["n.txt"], repo)
+    yours = IN_THE_WAY_YOURS.format(files="n.txt")
+    unsure = IN_THE_WAY_UNSURE.format(files="n.txt")
+    assert said == {"cli": unsure, "cli_told": yours, "koloni": yours}
+
+
+def test_the_same_change_seen_by_two_clis_is_not_known_whose_on_either():
+    from app.db.models import FileChange
+    from app.llm.told_changes import BESIDE, apart
+
+    def seen(path, origin, status="applied", sha="s"):
+        return FileChange(path=path, origin=origin, status=status, after_sha=sha)
+
+    beside, by_lead = seen("n.md", BESIDE), seen("n.md", "cli")
+    own = [
+        seen("n.md", "cli", sha="other"),
+        seen("n.md", "cli_told"),
+        seen("n.md", "cli", "in_copy"),
+        seen("a.py", "koloni"),
+    ]
+    assert apart([by_lead, *own, beside]) == (own, [by_lead, beside])
+
+
 def test_a_file_too_big_to_read_at_the_commit_is_never_its_own(repo):  # noqa: F811
     # (review: over 2 MiB at HEAD read as "not there", so a "create" row of a smaller file in its
     # place came out "yours")

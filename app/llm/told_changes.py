@@ -4,16 +4,35 @@ the file held after, the change is the CLI's to the last line and nobody else's:
 beside it would make the two differ (`AgentRunner._mark_told`). Pure: no file is read here."""
 
 import re
+from collections.abc import Iterable
 from io import StringIO
 
+from app.db.models import FileChange
 from app.workspace import sha256_text
 
 # `FileChange.origin` of a change a look found that is exactly what its CLI said; "cli" is one only
 # seen in the folder while it worked, which can hold the user's own save.
 TOLD = "cli_told"
+# ...and of one found in the project itself while a CLI worked in its own copy: by it (by a full
+# path), the user or another agent - not known whose, so no record says the agent wrote it.
+BESIDE = "beside"
 # shortcut: a file's last reports alone are matched; raise it if a CLI is seen to make more edits of
 # one file between two looks.
 MOST_SAID = 20
+
+
+def apart(changes: Iterable[FileChange]) -> tuple[list[FileChange], list[FileChange]]:
+    """A turn's changes: those on record as somebody's, and those not known whose (`BESIDE`) - with
+    them the same change where a CLI at work in the project itself was seen beside it too."""
+    changes = list(changes)
+    beside = {(one.path, one.after_sha) for one in changes if one.origin == BESIDE}
+    sides: tuple[list[FileChange], list[FileChange]] = ([], [])
+    for one in changes:
+        seen = one.origin == "cli" and one.status == "applied"
+        unknown = one.origin == BESIDE or seen and (one.path, one.after_sha) in beside
+        sides[unknown].append(one)
+    return sides
+
 
 NUMBERED = re.compile(r"@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@")
 

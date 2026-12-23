@@ -30,6 +30,7 @@ from app.db.models import (
 )
 from app.judge import injection
 from app.llm.model_native import CLAUDE_WRITES
+from app.llm.told_changes import BESIDE
 from app.teams.record import TURNED_DOWN
 from app.teams.roles import shown_name
 from app.teams.team import quoted
@@ -299,6 +300,8 @@ def _files(session: Session, root: str, agent: Agent) -> list[str]:
     # both if a next agent is misled.
     for path, change in list(last.items())[:MAX_FILES]:
         how = [_KIND.get(change.kind, change.kind), _TOLD.get(change.status, NOT_TAKEN)]
+        if change.origin == BESIDE:
+            how[1] = "in the project while it worked in its own copy: by whom is not known"
         if change.status == "applied":
             how.append(_as_now(root, change))
         # (The path is the model's or the file system's: in quotes, as `memory.shown` has it.)

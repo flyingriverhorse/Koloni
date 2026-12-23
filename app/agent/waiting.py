@@ -383,9 +383,15 @@ def own_texts(factory, cid: str, path: str) -> list[tuple]:
 def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
     """Why a merge waits for uncommitted files (`dirty`, in project `root`): told to take_in of chat
     `cid`, a file whose every uncommitted change is the chat Orchestrator's own (`_whose_now`) is
-    its own to commit, the rest the user's; None (the user's own click) - all the user's. Reads
-    git: called off the event loop."""
+    its own to commit - not one only seen to change while its CLI worked, maybe the user's save
+    (`own_stage.watched`: told as not known) -, the rest the user's; None (the user's own click) -
+    all the user's. Reads git: called off the event loop."""
+    from app.agent import own_stage  # (it imports this module)
+
     by = _whose_now(factory, cid, root, dirty)
+    for path in dirty:
+        if cid and by[path] == "yours" and own_stage.watched(factory, cid, root, path):
+            by[path] = "unsure"
     yours, mixed, theirs, unsure = ([path for path in dirty if by[path] == one] for one in WHOSE)
     holds = "holds" if len(mixed) == 1 else "hold"
     said = [IN_THE_WAY_MIXED.format(files=paths_said(mixed), holds=holds)] if mixed else []

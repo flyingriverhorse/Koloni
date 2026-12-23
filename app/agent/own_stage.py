@@ -114,10 +114,15 @@ def whole(factory, cid: str | None, root: Path, paths: list[str]) -> dict[str, s
         for path in paths
         for now in [copies.digest(root / path)]
         if waiting.whose(root, path, writes.get(waiting.path_key(path)), now={now}) == "yours"
-        and not any(
-            row[5] == "cli" for row in _since(root, path, waiting.own_texts(factory, cid, path))[0]
-        )
+        and not watched(factory, cid, root, path)
     }
+
+
+def watched(factory, cid: str, root: Path, path: str) -> bool:
+    """Whether a write of `path` since HEAD is on record only as seen while a CLI worked: it can be
+    the user's own save (`WHY_WATCHED`). Blocking: it reads git."""
+    rows = _since(root, path, waiting.own_texts(factory, cid, path))[0]
+    return any(row[5] == "cli" for row in rows)
 
 
 def _whole_in(
