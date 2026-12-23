@@ -18,7 +18,17 @@ export const modelsOf = (
   reading: Partial<VoicePart> = {},
   listening: Partial<VoicePart> = {},
   installed = true,
-): VoiceModels => ({ package: installed, parts: [part('reading', reading), part('listening', listening)] })
+): VoiceModels => ({
+  package: installed,
+  parts: [part('reading', reading), part('listening', listening)],
+  writer: { choice: 'auto', by: 'processor', card: '', why: 'no library for this computer', failed: false },
+})
+/** On a computer whose graphics card can write down. */
+export const withCard = (card: Partial<VoicePart>, writer: Partial<VoiceModels['writer']>): VoiceModels => {
+  const { parts, writer: usual, ...rest } = modelsOf()
+  const its = part('card', { size: 618_000_000, disk: 618_000_000, ...card })
+  return { ...rest, parts: [...parts, its], writer: { ...usual, why: '', ...writer } }
+}
 
 const NOTHING: Heard = { state: 'quiet', open: true, partial: '', said: [], cut: false, holds: false, note: null }
 

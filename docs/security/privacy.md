@@ -62,7 +62,8 @@ Only these, and each only when you set it up or an agent is allowed to:
    fetches the page itself.
 4. **The agents' browser**: previews on this machine, and public sites - one you marked **Ask first** goes to Full auto's
    judge first.
-5. **The voice models' download**: from GitHub, when you press **Download**. After that speech is written down and
+5. **The voice models' download**: from GitHub, and for the graphics card from Hugging Face too, when you press
+   **Download**. After that speech is written down and
    read aloud on this computer: no sound and no word of it goes to a speech service, and KOLONİ keeps no
    sound ([Voice](../use/voice.md)).
 6. **The model catalogue** (models.dev): when you press **Update catalogue**, and at a start once your

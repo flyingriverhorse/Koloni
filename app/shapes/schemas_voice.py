@@ -7,9 +7,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class VoicePartOut(BaseModel):
-    """A part of the speech models: "reading" (reads aloud) or "listening" (writes down)."""
+    """A part of the speech models: "reading" (reads aloud), "listening" (writes down) or "card"
+    (writes down on the graphics card; only where KOLONİ has a library for this computer)."""
 
-    name: Literal["reading", "listening"]
+    name: Literal["reading", "listening", "card"]
     state: Literal["none", "downloading", "unpacking", "failed", "here"]
     # Of its download, in bytes: what came so far, and all of it; then what it takes on the disk.
     got: int
@@ -19,11 +20,31 @@ class VoicePartOut(BaseModel):
     error: str | None
 
 
+class VoiceWriterIn(BaseModel):
+    """What is to write down what the user says; "auto": the graphics card where it can."""
+
+    model_config = ConfigDict(extra="forbid")
+    choice: Literal["auto", "card", "processor"]
+
+
+class VoiceWriterOut(BaseModel):
+    """What writes down what the user says: as it was chosen, and as it is."""
+
+    choice: Literal["auto", "card", "processor"]
+    by: Literal["card", "processor"]
+    # The graphics card's name, once it was opened.
+    card: str
+    # Why the processor does it though it was not chosen; `failed`: the card was tried.
+    why: str
+    failed: bool
+
+
 class VoiceModelsOut(BaseModel):
     """The speech models. `package`: whether what runs them is installed with KOLONİ."""
 
     package: bool
     parts: list[VoicePartOut]
+    writer: VoiceWriterOut
 
 
 class ListeningOut(BaseModel):

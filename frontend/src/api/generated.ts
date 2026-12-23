@@ -4701,8 +4701,8 @@ export interface paths {
         put?: never;
         /**
          * Download Model
-         * @description Start to download a part of the speech models from GitHub: from the app's own page alone,
-         *     and from no address but the one KOLONİ knows.
+         * @description Start to download a part of the speech models: from the app's own page alone, and from no
+         *     address but those KOLONİ knows.
          */
         post: operations["download_model_api_voice_models__part__post"];
         /**
@@ -4729,6 +4729,27 @@ export interface paths {
          * @description Read a text aloud, in Turkish or English as it is written, as WAV.
          */
         post: operations["say_api_voice_say_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/writer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Writer
+         * @description Choose what writes down what the user says, for every page of this KOLONİ. A graphics card
+         *     that failed is tried again.
+         */
+        put: operations["choose_writer_api_voice_writer_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10899,10 +10920,12 @@ export interface components {
             package: boolean;
             /** Parts */
             parts: components["schemas"]["VoicePartOut"][];
+            writer: components["schemas"]["VoiceWriterOut"];
         };
         /**
          * VoicePartOut
-         * @description A part of the speech models: "reading" (reads aloud) or "listening" (writes down).
+         * @description A part of the speech models: "reading" (reads aloud), "listening" (writes down) or "card"
+         *     (writes down on the graphics card; only where KOLONİ has a library for this computer).
          */
         VoicePartOut: {
             /** Disk */
@@ -10915,7 +10938,7 @@ export interface components {
              * Name
              * @enum {string}
              */
-            name: "reading" | "listening";
+            name: "reading" | "listening" | "card";
             /** Size */
             size: number;
             /**
@@ -10941,6 +10964,39 @@ export interface components {
              * @default 0
              */
             voice: number;
+        };
+        /**
+         * VoiceWriterIn
+         * @description What is to write down what the user says; "auto": the graphics card where it can.
+         */
+        VoiceWriterIn: {
+            /**
+             * Choice
+             * @enum {string}
+             */
+            choice: "auto" | "card" | "processor";
+        };
+        /**
+         * VoiceWriterOut
+         * @description What writes down what the user says: as it was chosen, and as it is.
+         */
+        VoiceWriterOut: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "card" | "processor";
+            /** Card */
+            card: string;
+            /**
+             * Choice
+             * @enum {string}
+             */
+            choice: "auto" | "card" | "processor";
+            /** Failed */
+            failed: boolean;
+            /** Why */
+            why: string;
         };
         /**
          * WaitingForOut
@@ -18911,7 +18967,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                part: "reading" | "listening";
+                part: "reading" | "listening" | "card";
             };
             cookie?: never;
         };
@@ -18942,7 +18998,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                part: "reading" | "listening";
+                part: "reading" | "listening" | "card";
             };
             cookie?: never;
         };
@@ -18988,6 +19044,39 @@ export interface operations {
                 };
                 content: {
                     "audio/wav": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_writer_api_voice_writer_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceWriterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceModelsOut"];
                 };
             };
             /** @description Validation Error */

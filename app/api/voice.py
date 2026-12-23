@@ -10,13 +10,20 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from app.api.deps import require_own_origin
-from app.shapes.schemas_voice import HeardOut, ListeningOut, VoiceModelsOut, VoiceSayIn
+from app.shapes.schemas_voice import (
+    HeardOut,
+    ListeningOut,
+    VoiceModelsOut,
+    VoiceSayIn,
+    VoiceWriterIn,
+)
+from app.voice import models as files
 from app.voice.ear import RATE, WIDE
 from app.voice.engine import Broken, NotHere, Taken, Voice
 
 router = APIRouter(prefix="/api/voice", tags=["voice"])
 
-PartName = Literal["reading", "listening"]
+PartName = Literal["reading", "listening", "card"]
 # The longest piece of sound taken at once: ten seconds.
 MOST_SOUND = 10 * RATE * WIDE
 
@@ -24,7 +31,14 @@ MOST_SOUND = 10 * RATE * WIDE
 def _models(voice: Voice) -> dict:
     """The speech models as the page shows them."""
     installed = all(find_spec(name) is not None for name in ("sherpa_onnx", "numpy"))
-    return {"package": installed, "parts": voice.models.status()}
+    return {"package": installed, "parts": voice.models.status(), "writer": voice.writes()}
+
+
+def _part(part: PartName) -> PartName:
+    """A part there is for this computer."""
+    if part not in files.PARTS:
+        raise HTTPException(404, "KOLONİ has no graphics card library for this computer.")
+    return part
 
 
 @contextmanager
@@ -50,9 +64,9 @@ async def models(request: Request):
 @router.post(
     "/models/{part}", response_model=VoiceModelsOut, dependencies=[Depends(require_own_origin)]
 )
-async def download_model(part: PartName, request: Request):
-    """Start to download a part of the speech models from GitHub: from the app's own page alone,
-    and from no address but the one KOLONİ knows."""
+async def download_model(request: Request, part: PartName = Depends(_part)):
+    """Start to download a part of the speech models: from the app's own page alone, and from no
+    address but those KOLONİ knows."""
     voice = request.app.state.voice
     voice.models.download(part)
     return _models(voice)
@@ -61,13 +75,22 @@ async def download_model(part: PartName, request: Request):
 @router.delete(
     "/models/{part}", response_model=VoiceModelsOut, dependencies=[Depends(require_own_origin)]
 )
-async def remove_model(part: PartName, request: Request):
+async def remove_model(request: Request, part: PartName = Depends(_part)):
     """Stop a part's download, or take the part off the disk. 409 where a file of it is held."""
     voice = request.app.state.voice
     try:
         await voice.remove(part)
     except OSError as exc:
         raise HTTPException(409, f"It could not be removed: {exc.strerror or exc}") from None
+    return _models(voice)
+
+
+@router.put("/writer", response_model=VoiceModelsOut, dependencies=[Depends(require_own_origin)])
+async def choose_writer(body: VoiceWriterIn, request: Request):
+    """Choose what writes down what the user says, for every page of this KOLONİ. A graphics card
+    that failed is tried again."""
+    voice = request.app.state.voice
+    await voice.choose(body.choice)
     return _models(voice)
 
 

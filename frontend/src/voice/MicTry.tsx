@@ -2,7 +2,7 @@ import { Microphone } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import type { Heard } from '../api/types'
 import { type Listening, listen } from './listen'
-import { ready, stopReading, useVoice } from './voice'
+import { loadModels, ready, stopReading, useVoice } from './voice'
 
 /** So long without a word, the try is over. */
 const QUIET = 15_000
@@ -56,6 +56,7 @@ export function MicTry() {
       onEnd(why) {
         setOn(false)
         setError(why)
+        void loadModels() // (which card wrote it down, or why none did: WrittenBy)
       },
     })
     trying.current = mine

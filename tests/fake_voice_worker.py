@@ -12,6 +12,7 @@ from app.voice.ear import RATE
 
 HELLO, FILES, STOP, SHORT, NOISE, CRASH, FAILS, READ, MORE = range(100, 1000, 100)
 HANGS, STOP_NL, STOP_EN, BANG, WAIT = range(1000, 1500, 100)
+CARD_CRASH, CARD_FAILS = 1500, 1600  # (of the graphics card alone)
 WORDS = {
     HELLO: ("Merhaba, nasılsın?", "tr"),
     FILES: ("Show me the files.", "en"),
@@ -24,6 +25,8 @@ WORDS = {
     STOP_EN: ("Stop.", "en"),
     BANG: ("*BANG*", "en"),
     WAIT: ("Bekle.", "tr"),
+    CARD_CRASH: ("Dosyayı aç.", "tr"),
+    CARD_FAILS: ("Dosyayı kapat.", "tr"),
 }
 
 
@@ -33,7 +36,8 @@ def sound(value: int, seconds: float) -> bytes:
 
 
 class Fake:
-    def __init__(self, folder: Path | None = None) -> None:
+    def __init__(self, folder: Path | None = None, card: bool = False) -> None:
+        self.card, self.no_card = "A card" if card else "", ""
         self.heard: list[tuple[float, str]] = []  # seconds, language asked for
         self.hold = threading.Event()  # nothing is written down till it is set
         self.hold.set()
@@ -48,8 +52,10 @@ class Fake:
         self.hold.wait(30)
         self.heard.append((len(heard) / 2 / RATE, language))
         values = list(dict.fromkeys(array("h", heard)))
-        if CRASH in values:
+        if CRASH in values or (self.card and CARD_CRASH in values):
             os._exit(3)
+        if self.card and CARD_FAILS in values:
+            self.card, self.no_card = "", "no room on it"
         if FAILS in values:
             raise worker.Failed("no room for it")
         if HANGS in values:

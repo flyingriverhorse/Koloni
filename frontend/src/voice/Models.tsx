@@ -1,12 +1,18 @@
 import { DownloadSimple } from '@phosphor-icons/react'
 import { useId, useState } from 'react'
-import type { VoicePart } from '../api/types'
+import type { VoiceModels as Models, VoicePart } from '../api/types'
 import { Modal } from '../shell/Modal'
 import { download, loadModels, remove, useVoice } from './voice'
 
 const WHAT: Record<VoicePart['name'], { label: string; model: string }> = {
   reading: { label: 'Reads aloud', model: 'Supertonic 3, licence OpenRAIL-M' },
   listening: { label: 'Writes down what you say', model: 'Whisper turbo, licence MIT, with the Silero voice detector' },
+  card: {
+    label: 'Writes down on the graphics card',
+    model:
+      'Whisper turbo, licence MIT, from Hugging Face (ggerganov/whisper.cpp), with KOLONİ’s own library from GitHub. ' +
+      'It needs “Writes down what you say” too, which goes on where the card cannot',
+  },
 }
 /** Where they come from, and that nothing goes out after. */
 export const WHERE = 'They come from GitHub (k2-fsa/sherpa-onnx); after that everything stays on this computer.'
@@ -14,7 +20,33 @@ export const WHERE = 'They come from GitHub (k2-fsa/sherpa-onnx); after that eve
 export const amount = (bytes: number) =>
   bytes >= 1e9 / 2 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`
 
-/** The two parts of the speech models: each downloaded, stopped, tried again or removed by itself. */
+/** The two parts that talking needs; the graphics card's is offered in Settings alone (WrittenBy.tsx). */
+const two = (models: Models) => models.parts.filter(part => part.name !== 'card')
+
+type Act = (what: Promise<string | null>) => void
+
+/** One part of the speech models: downloaded, stopped, tried again or removed by itself. */
+export function ModelPart({ part, act }: { part: VoicePart; act: Act }) {
+  const { label, model } = WHAT[part.name]
+  return (
+    <div className="voice-model" role="group" aria-label={label}>
+      <div>
+        {label}
+        <span className="choice-note">
+          {model} · {amount(part.size)} to download, {amount(part.disk)} on disk
+        </span>
+      </div>
+      <PartAct part={part} act={act} />
+      {part.state === 'failed' && (
+        <div role="alert" className="alert">
+          The download did not work: {part.error}.
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** The two parts of the speech models. */
 export function VoiceModels() {
   const models = useVoice(s => s.models)
   const [error, setError] = useState<string | null>(null)
@@ -36,21 +68,8 @@ export function VoiceModels() {
           again.
         </div>
       )}
-      {models.parts.map(part => (
-        <div key={part.name} className="voice-model" role="group" aria-label={WHAT[part.name].label}>
-          <div>
-            {WHAT[part.name].label}
-            <span className="choice-note">
-              {WHAT[part.name].model} · {amount(part.size)} to download, {amount(part.disk)} on disk
-            </span>
-          </div>
-          <Act part={part} act={act} />
-          {part.state === 'failed' && (
-            <div role="alert" className="alert">
-              The download did not work: {part.error}.
-            </div>
-          )}
-        </div>
+      {two(models).map(part => (
+        <ModelPart key={part.name} part={part} act={act} />
       ))}
       {error && (
         <div role="alert" className="alert">
@@ -62,7 +81,7 @@ export function VoiceModels() {
 }
 
 /** A part's one button, and how far its download is. */
-function Act({ part, act }: { part: VoicePart; act: (what: Promise<string | null>) => void }) {
+function PartAct({ part, act }: { part: VoicePart; act: Act }) {
   const { label } = WHAT[part.name]
   if (part.state === 'downloading' || part.state === 'unpacking')
     return (
@@ -103,7 +122,7 @@ export function VoiceWindow() {
   const title = useId()
   if (!open) return null
   const close = () => useVoice.setState({ asks: false })
-  const parts = models?.parts ?? []
+  const parts = models ? two(models) : []
   const missing = parts.filter(part => part.state === 'none' || part.state === 'failed')
   const sum = (of: 'size' | 'disk') => amount(missing.reduce((all, part) => all + part[of], 0))
   return (

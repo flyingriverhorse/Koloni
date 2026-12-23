@@ -154,6 +154,18 @@ export async function remove(name: VoicePart['name']): Promise<string | null> {
   }
 }
 
+/** What is to write down what the user says; a graphics card that failed is tried again. Answers why not, or null. */
+export async function chooseWriter(choice: VoiceModels['writer']['choice']): Promise<string | null> {
+  try {
+    await api.put('/voice/writer', { choice })
+    return null
+  } catch (err) {
+    return errorText(err)
+  } finally {
+    await loadModels()
+  }
+}
+
 /** Why nothing can be read aloud as things stand; null when it can. */
 export function cannotRead(): string | null {
   if (typeof Audio === 'undefined') return 'This browser cannot play sound.'

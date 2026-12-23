@@ -14,12 +14,20 @@ from types import SimpleNamespace
 import pytest
 
 from app.main import NoRawStreamReads
-from app.voice import engine, models, worker
+from app.voice import engine, graphics, models, worker
 from app.voice.ear import PART, Ear, Read
 from app.voice.engine import Broken, NotHere, Taken, Voice
 from app.voice.models import File, Part
 from tests.conftest import scaled
-from tests.fake_voice_worker import CRASH, FAILS, FILES, HANGS, HELLO, WORDS, sound
+from tests.fake_voice_worker import (
+    CRASH,
+    FAILS,
+    FILES,
+    HANGS,
+    HELLO,
+    WORDS,
+    sound,
+)
 from tests.kept_helpers import OWN
 
 FAKE = [sys.executable, "-m", "tests.fake_voice_worker"]
@@ -32,14 +40,24 @@ HURRIED = (
 
 @pytest.fixture
 def both_here(monkeypatch, settings):
-    """Both parts of the models "downloaded": a file of one byte each."""
-    monkeypatch.setattr(
-        models, "PARTS", {name: Part((), "", (File("m", 1, ""),)) for name in models.PARTS}
-    )
-    for name in models.PARTS:
-        folder = settings.runtime_root / "voice" / name
-        folder.mkdir(parents=True)
-        (folder / "m").write_bytes(b"m")
+    """Both parts of the models "downloaded": a file of one byte each. (No graphics card.)"""
+    monkeypatch.setattr(models, "PARTS", {})
+    for name in ("reading", "listening"):
+        put_here(name, settings, monkeypatch)
+
+
+def put_here(name, settings, monkeypatch) -> None:
+    monkeypatch.setitem(models.PARTS, name, Part((), "", (File("m", 1, ""),)))
+    folder = settings.runtime_root / "voice" / name
+    folder.mkdir(parents=True)
+    (folder / "m").write_bytes(b"m")
+
+
+@pytest.fixture
+def card_here(both_here, monkeypatch, settings):
+    """The graphics card's part too, on a computer whose card goes without asking."""
+    put_here("card", settings, monkeypatch)
+    monkeypatch.setattr(graphics, "automatic", lambda: True)
 
 
 @pytest.fixture

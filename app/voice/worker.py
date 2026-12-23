@@ -1,9 +1,11 @@
-"""The process the speech models run in: `python -m app.voice.worker <the models' folder>`.
+"""The process the speech models run in: `python -m app.voice.worker <the models' folder> [card]`
+(`card`: the graphics card writes down what is heard, as long as it can).
 KOLONİ (`app.voice.engine`) writes to its stdin and reads its stdout, both in frames: one line of
 JSON, then as many bytes as its `bytes` says (sound: 16-bit, one channel). Each frame is answered
 by one with the same `id`; what went wrong is its `error`. Asked:
   begin                       a new listening
-  hear  reading, end + sound  the next piece of it; answered with what came of it (`Ear.take`);
+  hear  reading, end + sound  the next piece of it; answered with what came of it (`Ear.take`),
+                              the `card` that writes and, where it no longer does, `why`;
                               `interrupt`, `pause`, `now`: as `Ear.feed`'s
   say   text, voice, rate     answered with the text read aloud, as WAV
 It ends with its stdin, so with KOLONİ. A model is opened the first time it is needed."""
@@ -23,6 +25,7 @@ from pathlib import Path
 from typing import BinaryIO, Protocol
 
 from app.voice.ear import RATE, Ear, Job, Read, write_down
+from app.voice.graphics import Card
 from app.voice.words import language_of
 
 # The longest wait for the words of what was said as the listening ended.
@@ -33,6 +36,8 @@ OPENS = 50.0
 # The longest the model takes for one speech: past it, it hangs (30 s of sound take a second or
 # two on an ordinary machine).
 HUNG = 30.0
+# Names the graphics card's Whisper is told it may hear; "": none.
+NAMES = ""
 NO_WORDS = "the speech model does not answer; it is started again when you next talk"
 NO_PACKAGE = "the speech package (sherpa-onnx) is not installed: update KOLONİ"
 
@@ -47,6 +52,9 @@ class Hung(Failed):
 
 class Engine(Protocol):
     """The speech models, as `Worker` uses them."""
+
+    card: str  # the graphics card that writes down, once it is open; "": the processor does
+    no_card: str  # why the card, asked for, does not
 
     def listen(self) -> Callable[[bytes], bool]:
         """A new voice detector: whether a part of `ear.PART` samples has a voice in it."""
@@ -77,9 +85,12 @@ def brightened(numpy, sound, last: float):
 class Sherpa:
     """The real ones, from `folder` (`app.voice.models`)."""
 
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, card: bool = False) -> None:
         self._folder = folder
         self._ears = self._mouth = None
+        self._wants_card = card
+        self._card: Card | None = None
+        self.card = self.no_card = ""
         # shortcut: half of the logical processors stands for the physical ones (more is slower);
         # count them if a machine without two threads a core is found slow.
         self._threads = min(8, max(2, (os.cpu_count() or 4) // 2))
@@ -131,8 +142,19 @@ class Sherpa:
 
         return voiced
 
+    def _lost_card(self, exc: Exception) -> None:
+        """The processor writes from now on."""
+        self._wants_card, self._card, self.card = False, None, ""
+        self.no_card = f"the graphics card could not be used ({exc})"
+
     def open_ears(self) -> None:
-        if self._ears is not None:
+        if self._wants_card and self._card is None:
+            try:
+                self._card = Card(self._folder / "card")
+                self.card = self._card.name
+            except Exception as exc:
+                self._lost_card(exc)
+        if self._card is not None or self._ears is not None:
             return
         at = self._folder / "listening"
         self._ears = self._package("sherpa_onnx").OfflineRecognizer.from_whisper(
@@ -145,7 +167,6 @@ class Sherpa:
 
     def hear(self, sound: bytes, language: str) -> tuple[str, str]:
         self.open_ears()
-        assert self._ears is not None
         numpy = self._package("numpy")
         heard = self._floats(sound)
         # A quiet voice is heard too: its loudest is brought to the same place.
@@ -153,6 +174,13 @@ class Sherpa:
         heard = numpy.concatenate(
             [heard * min(12.0, 0.5 / loudest), numpy.zeros(RATE * 6 // 10, numpy.float32)]
         )
+        if self._card is not None:
+            try:
+                return self._card.hear(heard, language, NAMES)
+            except Exception as exc:
+                self._lost_card(exc)
+                self.open_ears()
+        assert self._ears is not None
         stream = self._ears.create_stream()
         if language:
             stream.set_option("language", language)
@@ -314,7 +342,8 @@ class Worker:
         )
         if asked["end"] and not self._ear.end(END_SECONDS):
             raise Hung(NO_WORDS)
-        return {**self._ear.take(), "open": self._opened.is_set()}
+        writes = {"card": self._engine.card, "why": self._engine.no_card}
+        return {**self._ear.take(), "open": self._opened.is_set(), **writes}
 
     def run(self, source: BinaryIO) -> None:
         """Answers till `source` ends."""
@@ -338,12 +367,15 @@ class Worker:
                 self._answer(head, {"error": _why(exc), "hung": isinstance(exc, Hung)})
 
 
-def main(made: Callable[[Path], Engine] = Sherpa) -> None:
+def main(made: Callable[[Path, bool], Engine] = Sherpa) -> None:
     """The process: frames alone go to its stdout - what a library prints there goes to stderr,
-    which KOLONİ does not read."""
-    out = os.fdopen(os.dup(1), "wb")
+    which KOLONİ does not read. They are read from a copy of its stdin: on Windows a library that
+    is loaded (the graphics driver's are, one after the other) looks at stdin itself, and would
+    wait there till the next frame came."""
+    out, source = os.fdopen(os.dup(1), "wb"), os.fdopen(os.dup(0), "rb")
     os.dup2(2, 1)
-    Worker(made(Path(sys.argv[1])), out).run(sys.stdin.buffer)
+    os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
+    Worker(made(Path(sys.argv[1]).resolve(), "card" in sys.argv[2:]), out).run(source)
     os._exit(0)  # (a model at work in a thread does not hold the end up)
 
 

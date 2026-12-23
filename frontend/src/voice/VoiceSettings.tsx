@@ -7,6 +7,7 @@ import { MicTry } from './MicTry'
 import { VoiceModels, WHERE } from './Models'
 import { PAUSES, read, ready, useVoice, VOICES } from './voice'
 import { ReadFailed } from './VoiceControls'
+import { WrittenBy } from './WrittenBy'
 
 const SAMPLE = 'This is how the answers will sound. Yanıtlar böyle okunacak.'
 
@@ -81,12 +82,13 @@ export function VoiceSettings() {
       <p className="set-said">{voiceSaid(settings)}</p>
       <p className="choice-note">
         What you say is written down, and answers are read, by two models on this computer, in Turkish and English. The
-        choices below are this browser’s, for every chat.
+        choices below the models are this browser’s, for every chat.
       </p>
       <div className="voice-panel">
         <div className="kicker">The models</div>
         <VoiceModels />
         <div className="muted cmd-approval-note">{WHERE} KOLONİ keeps no sound.</div>
+        <WrittenBy />
         <fieldset className="voice-modes">
           <legend className="kicker">What is read</legend>
           {(

@@ -1,14 +1,17 @@
 """The speech models' files, in the runtime folder's `voice/`: brought from sherpa-onnx's GitHub
 releases when the user presses Download, each file checked, and moved into place in one step - a
-half-unpacked model does not open. Two parts, each on its own: `reading` (Supertonic 3) and
-`listening` (Whisper turbo, with the voice detector). Not in a backup: they are downloaded again."""
+half-unpacked model does not open. Each part on its own: `reading` (Supertonic 3), `listening`
+(Whisper turbo, with the voice detector) and, where KOLONİ has a library for this computer, `card`
+(Whisper turbo for the graphics card). Not in a backup: they are downloaded again."""
 
 import asyncio
 import contextlib
 import hashlib
 import logging
 import os
+import platform
 import shutil
+import sys
 import tarfile
 import threading
 import uuid
@@ -17,6 +20,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx2
+
+from app.voice import graphics
 
 log = logging.getLogger(__name__)
 
@@ -36,7 +41,8 @@ class File:
 
 @dataclass(frozen=True)
 class Download:
-    """One download: a file kept as it is (`file`), or an archive the files of a part are in."""
+    """One download: a file kept as it is (`file`), or an archive the files of a part are in.
+    `path`: under `FROM`, or a whole address."""
 
     path: str
     size: int
@@ -147,6 +153,39 @@ PARTS = {
     ),
 }
 
+# The library for the graphics card (`app/voice/card`), by system and processor, from a release of
+# KOLONİ's: the files of one run of voice-card.yml, with the sizes and sums it says. Size 0: not
+# released, so not offered. (The tag does not begin with "v": those are KOLONİ's own versions.)
+LIBRARY_FROM = "https://github.com/flyingriverhorse/Koloni/releases/download/card-1"
+LIBRARIES = {
+    ("win32", "AMD64"): File(graphics.LIBRARY["win32"], 0, ""),
+    ("darwin", "arm64"): File(graphics.LIBRARY["darwin"], 0, ""),
+}
+CARD_MODEL = File(
+    graphics.MODEL,
+    574_041_195,
+    "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+)
+CARD_MODEL_FROM = (
+    "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1"
+)
+
+
+def card_part(system: str, machine: str) -> Part | None:
+    """What the graphics card needs on this system; None where there is no library for it."""
+    library = LIBRARIES.get((system, machine))
+    if library is None or not library.size:
+        return None
+    downloads = tuple(
+        Download(f"{place}/{one.name}", one.size, one.sha256, one)
+        for place, one in ((LIBRARY_FROM, library), (CARD_MODEL_FROM, CARD_MODEL))
+    )
+    return Part(downloads, "", ())
+
+
+if _card := card_part(sys.platform, platform.machine()):
+    PARTS["card"] = _card
+
 
 class Bad(Exception):
     """A download is not what it should be; the message says how."""
@@ -206,7 +245,7 @@ def _why(exc: Exception) -> str:
             return str(exc)
         case MemoryError():
             return "there is not enough memory to unpack it"
-    return f"GitHub could not be reached ({type(exc).__name__})"
+    return f"its address could not be reached ({type(exc).__name__})"
 
 
 async def _moved(source: Path, to: Path) -> None:
@@ -340,14 +379,15 @@ class Models:
     async def _fetch(self, one: Download, at: Path, going: _Going) -> None:
         """One download to the file `at`, of the size and sum it should have."""
         digest, got = hashlib.sha256(), 0
+        address = one.path if "://" in one.path else f"{FROM}/{one.path}"
         async with (
             httpx2.AsyncClient(
                 timeout=httpx2.Timeout(SECONDS, connect=10.0), follow_redirects=True
             ) as http,
-            http.stream("GET", f"{FROM}/{one.path}") as answer,
+            http.stream("GET", address) as answer,
         ):
             if answer.status_code != 200:
-                raise Bad(f"GitHub answered {answer.status_code}")
+                raise Bad(f"{answer.url.host} answered {answer.status_code}")
             with open(at, "xb") as out:
                 async for chunk in answer.aiter_raw():
                     got += len(chunk)
