@@ -314,7 +314,7 @@ class Hands:
     @contextlib.contextmanager
     def drag(self, at: tuple[float, float]) -> Generator[None]:
         """`button` for a drag. Stopped on its way, Esc comes first: what is dragged is not dropped
-        where the mouse is."""
+        where the mouse is. shortcut: that Esc ends a drag in every program is not measured."""
         with self.button("left", at):
             self._drags = not self.stop.is_set()
             yield
@@ -489,7 +489,8 @@ class Reader:
 
     def outside(self, item: Any) -> bool:
         """Whether an element of a browser's is in none of its pages, and is no field (the address
-        bar). One that cannot be told counts as the page's."""
+        bar). shortcut: from Apple's documentation, not measured on a Mac; one that cannot be told
+        counts as the page's."""
         if KINDS.get(str(self.mac.get(item, "AXRole"))) == "text field":
             return False
         for _ in range(200):
@@ -1271,7 +1272,8 @@ class MacOS:
         """A window closed with no Accessibility: its program asked to quit, where it has no other
         window, and is none that may show KOLONİ's own page unseen."""
         theirs = [w for w in self.mac.windows(shown=False) if w.pid == one.pid and w.layer == 0]
-        if self._browser(self.mac.app_path(one.pid)):
+        path = self.mac.app_path(one.pid)
+        if path.endswith(".app") and self._browser(path):
             raise ComputerError(f"{lacks((False, True), self.who)[ACCESSIBILITY]}. {NO_WAY_AROUND}")
         if sum(w.shown for w in theirs) != 1:
             raise ComputerError(

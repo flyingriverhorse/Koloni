@@ -295,6 +295,8 @@ def test_a_program_with_one_window_is_asked_to_quit_where_no_window_can_be_close
     mac = FakeMac((False, False))
     assert "asked to quit" in on(mac).window(1, "close", {})
     assert mac.did("quit") == [("quit", NOTES)]
+    mac.listed.append(Window(8, 4321, "a script's", 0, True, (0.0, 0.0, 300.0, 300.0)))
+    assert "asked to quit" in on(mac).window(8, "close", {})  # (no app)
     mac.listed.append(Window(9, NOTES, "other", 0, True, (0.0, 0.0, 300.0, 300.0)))
     with pytest.raises(base.ComputerError, match="more than one window"):
         on(mac).window(1, "close", {})
