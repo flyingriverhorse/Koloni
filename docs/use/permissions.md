@@ -1352,6 +1352,14 @@ skill is added. A judge is a second model's reading, not a wall: on loose words 
 not undone** - nor an MCP tool's act where the server reaches. Turn the web tools or a server off on the Tools page
 where you want none at all.
 
+### A step in a program on your computer { #a-step-on-your-computer }
+
+On Windows an agent may use the programs open on your computer (0.2.2, [Your computer](../tools/computer.md)). One this
+chat's agents opened is used freely. Any other is put to Full auto's judge once an answer, and there each press of a
+button or of a point with no name, each key that does more than move about and each closing of a window is asked about,
+with the button's name. A line written into a terminal is held to what a command is. KOLONİ's own page, password managers
+and Windows' own prompts are refused in code at every level, Full access included.
+
 ### A read outside the project
 
 An agent's read outside the project - `read_file` of a file, `list_dir` or `search` of a folder, outside the project

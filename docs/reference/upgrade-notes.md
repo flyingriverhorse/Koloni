@@ -20,11 +20,19 @@ Only what needs your attention after an update; everything else is in the [Chang
 
 ### 0.2.2
 
+#### Agents can use your computer (Windows) { #022-computer }
+
+Every role with the browser tools is given the [computer tools](../tools/computer.md) by the upgrade: its agents can see
+and use the programs open on your computer, a program of yours only as Full auto's judge lets them. To have none of it,
+switch **Use this computer** off on the Tools page, or take the tiles of the group **Computer** off a role. It needs one
+more Python package on Windows, `comtypes`, which the update script installs.
+
 #### Migrations { #022-migrations }
 
 | Migration | What it does to your data |
 |---|---|
 | 0244 | A new table, `ci_watches`: GitHub's checks KOLONİ watches for a chat, and how each watch ended. Nothing you have changes. Going back drops it: nothing is watched any more, and what was is not kept. |
+| 0246 | Every role that has the browser tools gets the computer tools too, your own roles included. Going back takes them off every role. |
 
 ### 0.2.1
 

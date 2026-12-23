@@ -697,6 +697,22 @@ Nothing stricter holds these either, you there or not - read from the code, not 
   `DISPLAY` or `WAYLAND_DISPLAY` set) are shown as herdr shows them and are tested with stand-ins only: not yet
   seen on a Mac or a Linux desktop. A text that starts with a dash is shown after a space.
 
+## Your computer { #your-computer }
+
+Agents' use of [your computer](../tools/computer.md) (0.2.2):
+
+- Windows only. On a Mac and on Linux no agent is offered these tools.
+- Whether a program was opened by the chat is read from which process started it. A program whose starter ended first, a
+  Store app, or one that hands its window to a copy you had open counts as yours: the judge is asked.
+- A terminal inside another program (an editor's) is not known for one, so what is written there is not held to the
+  limits of a command. In a program of yours its Enter goes to the judge; in an editor the chat itself opened nothing does.
+- Password managers are known by their program's name, a fixed list. One not on it, and a browser's own page of saved
+  passwords, are not refused.
+- Windows Terminal with KOLONİ's own console in it is not always known as KOLONİ's: the judge is asked then.
+- A program that runs as administrator cannot be used, nor can a locked screen.
+- Before Windows 10 version 2004 the light and the bar are in the pictures agents take.
+- Every step that is judged is one more call of the judge's model.
+
 ## Systems
 
 macOS, Linux and the Docker image have been tested less than Windows. See

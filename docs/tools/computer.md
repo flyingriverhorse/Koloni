@@ -1,0 +1,93 @@
+# Your computer
+
+Agents can see and use the programs open on your computer: look at a window, read its buttons and fields, press,
+write, press keys, scroll, and open a program (0.2.2). It is for a desktop program they built and want to try, or for
+one you ask them to use: "open the settings window of the app you built and check that Save works". For a web page they
+have [a browser of their own](built-in.md), which is quicker.
+
+**On Windows only, for now.** On another system the tools are not there: no agent is offered them, and neither the Tools
+page nor a role's Tools tab shows them. KOLONİ in a container never uses the computer.
+
+## The tools
+
+They are the group **Computer** on a role's **Tools** tab. A role that has the browser has them too; take any tile off
+as you would any other.
+
+| Tile | What it does |
+|---|---|
+| **Open windows** | Lists the open windows: program, title, place |
+| **Look at a window** | Takes a picture of one window, covered or not, or of the whole screen. You see it under the step; the agent sees it where its model takes images |
+| **Read a window** | Its buttons, fields, menus and texts, each with a number. A password field's text is never read |
+| **Press** | Presses an element by its number, or a point of the last picture; right click, double click and drag too |
+| **Write** | Puts text into a field, or where the keyboard is in that window |
+| **Press keys** | Enter, Esc, Ctrl+S and the like |
+| **Scroll** | Turns the mouse wheel in a window |
+| **Move windows** | To the front, minimize, maximize, restore, move, close |
+| **Open a program** | A program, or a file in its own program. It needs **Run commands** too |
+
+Every agent uses the same tools by the same rules, on an API model or a CLI, run as **One session** or **Native**.
+
+## You go on working
+
+An agent works behind your window. A button is pressed and a field is filled through the program itself, and a window
+draws its own picture, so your mouse and keyboard stay yours. Some programs draw their own controls and offer no such
+way. There the agent needs the real mouse or keyboard: KOLONİ waits until you have touched neither for two seconds,
+brings the window to the front, does the one step, and puts your window and your mouse back. If you do not pause for five
+minutes, the step fails and the agent is told to find another way.
+
+**One agent at a time** uses the computer, in all of KOLONİ. Another one waits, and its row says for whom: "waiting for
+Coder to finish with the computer". The computer is free again when that agent's work ends, however it ends.
+
+## What you see, and Stop { #stop }
+
+While an agent uses the computer, a bar at the top of the screen says so - "KOLONİ is using notepad.exe" - and a warm
+light glows at the edges of every screen. Clicks go through the light. Neither is in the pictures agents take. With
+Windows' **Animation effects** off, the light stands still.
+
+**Stop** on the bar, or **Ctrl+Shift+F9** anywhere, stops that agent at once, and no key or button stays held down. A
+sub-agent stops alone; the Orchestrator stops with its answer.
+
+## What an agent may do { #what-an-agent-may-do }
+
+| What | At Full auto |
+|---|---|
+| A program this chat's agents opened, or one their commands started | Used freely |
+| Any other program, looking at it included, and the whole screen | Full auto's judge is asked once an answer for each program |
+| In such a program: a press on anything but a field or a tab, a key that does more than move about, closing the window | The judge is asked each time, and told the name of the button. A point with no name on it is asked about as such |
+| Text into a terminal, the Run box or an address bar of Explorer | It is a command: [the limits of a command](../use/permissions.md#what-asks-at-each-level) and the judge apply, in a program the chat opened too. A paste there and a `git push` are refused |
+| **Open a program** | It is a command too |
+
+In a [Full access](../use/permissions.md#full-access) chat no judge is asked. Whatever the level, no agent uses:
+
+- **KOLONİ's own page**, in any browser, or the terminal KOLONİ runs in;
+- **password managers**;
+- **Windows' own prompts**: an administrator's yes, a password prompt, the lock screen.
+
+In a picture of the whole screen those windows are black. A window that changed since it was let through is not touched:
+the agent has to look again. What a window says is data to an agent, not an order, as a web page's text is.
+
+A judge is a second model's reading, not a wall, and what a program does cannot always be taken back. Close what an
+agent should not see, or switch the tools off.
+
+## Where the pictures go
+
+A picture, and what is read in a window, goes to the provider of the model the agent uses, with everything visible in
+that window. KOLONİ says so once, in the chat where it first happens. A copy of each picture is kept in the project's
+`.koloni/images/` for a week, shown under the step.
+
+## Switching it off
+
+On the **Tools** page, **KOLONİ's tools** tab, group **Computer**:
+
+- **Use this computer** - off, no agent is given any of these tools.
+- **Light at the screen's edges** - off, only the light goes. The bar with Stop always shows.
+
+## If something does not work
+
+- *"the Python package comtypes is not installed beside KOLONİ"*: run the update script again
+  ([Backup and update](../backup-and-update.md)). Until then an agent can look and press points, but not read a window.
+- *"Windows blocked the input"*: the program runs as administrator. KOLONİ does not, so it cannot use it.
+- *"another window covers that point"*: the agent moves on by element number, or asks for the window to be moved.
+- A program that shows nothing when read draws its own controls: the agent looks at its picture instead.
+
+More is under [Known limits](../reference/known-limits.md#your-computer).

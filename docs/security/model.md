@@ -520,6 +520,12 @@ What is not framed:
   request of the project's own repository; what reviewers and checks wrote is framed as data, masked
   and cut, and there is no way to reply with it.
 
+- **Your computer's programs** (Windows, 0.2.2): KOLONİ's own page and terminal, password managers and Windows' own
+  prompts are looked at just before each step and refused at every level; they are black in a picture of the screen. A
+  password field's text is never read. A window's words come to an agent framed as data. In a program the chat did not
+  open, each step that may not be one to take back goes to Full auto's judge
+  ([how](../tools/computer.md#what-an-agent-may-do)). A program let through runs with your rights and your sign-ins.
+
 ## Where protection ends
 
 - At [Full access](#full-access) nothing is between an agent's commands and your machine but KOLONİ's few code
