@@ -8,13 +8,15 @@ import json
 import pytest
 
 import app.llm.model_native
+from app.agent.observe_mixin import NOT_SAID
 from app.agent.tiers_mixin import REFUSED_LAST
 from app.llm import cli_surface, raw
-from app.llm.model_native import _edits_patch, _heredoc_patch
+from app.llm.model_native import MOVED_SAID, _edits_patch, _heredoc_patch
 from tests.kept_helpers import patch_role, spawn
 from tests.test_chat_flow import text
 from tests.test_codex_app_server_scenarios import heredoc
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
+from tests.test_parallel import until
 from tests.test_spawn import begin, step
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
@@ -522,6 +524,58 @@ def test_a_command_with_no_exit_code_is_no_success(
     assert quiet["status"] == "failed"
     assert quiet["result"].startswith("no exit code reported\ncut off")
     assert [c["status"] for c in snap["commands"]] == ["exited"]
+
+
+@pytest.mark.parametrize("read", ["to its end", "never", "another shell"])
+def test_a_command_moved_to_the_background_goes_on_and_its_end_is_what_copilot_says(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+    tmp_path,
+    read,
+):
+    # (live, 23 Dec 2026: "failed", "moved to background for a new user message" - an agent's report
+    # had come, and the command went on)
+    go = tmp_path / "go"
+    shell = "0" if read == "to its end" else "1"
+    follow = {
+        "tool_call": "read_powershell",
+        "args": {"shellId": shell},
+        "no_hook": True,
+        "result": f"1 failed\n<shellId: {shell} completed with exit code 1>",
+    }
+    client, provider = copilot_native(
+        [
+            {"shell": "pytest -q", "output": "collecting", "moved": True},
+            {"say": "a report came"},
+            {"wait_for": str(go)},
+            *([] if read == "never" else [follow]),
+            {"say": "ok"},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider)
+
+    def rows():
+        snap = client.get(f"/api/conversations/{cid}").json()
+        (call,) = [t for t in snap["tool_calls"] if t["name"] == "run_command"]
+        (command,) = snap["commands"]
+        return call, command
+
+    until(client, cid, lambda s: any("a report came" in m["content"] for m in s["messages"]), 30)
+    call, command = rows()
+    assert (call["status"], command["status"]) == ("running", "running")
+    assert command["output"] == f"collecting\n{MOVED_SAID}"
+    go.write_text("", encoding="utf-8")
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    call, command = rows()
+    if read == "to its end":
+        assert (command["status"], command["exit_code"]) == ("exited", 1)
+        assert call["status"] == "succeeded" and call["result"].startswith("exit code 1\n"), call
+        assert "1 failed" in call["result"]
+    else:  # (nothing made up)
+        assert (command["status"], command["exit_code"]) == ("unknown", None)
+        assert (call["status"], call["result"]) == ("unknown", NOT_SAID)
+    assert MOVED_SAID in command["output"] and "new user message" not in command["output"]
 
 
 # --- 11. A patch it sends as a bash command: each odd one stays a command (rev-r183) ---------

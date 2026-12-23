@@ -23,6 +23,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 - **Agents**: two reports that reach Claude Code run **Native** together, as its answer is ending, count as read once it takes them. Seen live: it took both in, and KOLONİ then woke one more answer that found nothing new.
+- **CLIs**: a command GitHub Copilot run **Native** moves to the background when a message or a report comes in stays running on its row, which says so, and ends with the exit code once Copilot reads it to its end. If Copilot never says, the row says how it ended is not known. Before, it read "failed … moved to background for a new user message" though the command went on.
 
 ## [0.2.1] - 2026-12-23
 
