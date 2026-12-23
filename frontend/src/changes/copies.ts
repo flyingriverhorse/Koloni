@@ -97,6 +97,15 @@ export function cardMerges(state: Pick<ConvState, 'merges'>, agentId: string): M
   return state.merges.filter(m => m.agent_id === agentId && hasCard(m))
 }
 
+/** Not known whose: found in the project while a CLI worked in its own copy (app/llm/told_changes.py BESIDE). It is on that
+ *  agent's record, and is never counted as its work. */
+export const isBeside = (change: Pick<FileChange, 'origin'>): boolean => change.origin === 'beside'
+/** Whether a call is only where such a change stands on record: no tool of the agent's. */
+export const isBesideCall = (changes: FileChange[], callId: string): boolean =>
+  changes.some(f => f.tool_call_id === callId && isBeside(f))
+/** The words for it, as under the answer (app/agent/merge.py BESIDE_LANDED). */
+export const BESIDE = 'Changed in the project meanwhile, by whom is not known'
+
 /** The changes that are in the project, or were: what "Changes" counts. One still in a copy is not. */
 export function inProject(changes: FileChange[]): FileChange[] {
   return changes.filter(c => c.status !== 'in_copy')

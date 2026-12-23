@@ -1,4 +1,5 @@
 import type { Agent, Provider, ToolCall } from '../api/types'
+import { isBeside } from '../changes/copies'
 import type { ConvState } from '../state/applyEvent'
 
 /**
@@ -67,7 +68,10 @@ export const LET_THROUGH = ' (your agy settings let something through)'
  * more: "reads only" is how it was started, not a promise.
  */
 export function letThrough(state: Pick<ConvState, 'commands' | 'fileChanges'>, agentId: string): boolean {
-  return state.commands.some(c => c.agent_id === agentId) || state.fileChanges.some(f => f.agent_id === agentId)
+  return (
+    state.commands.some(c => c.agent_id === agentId) ||
+    state.fileChanges.some(f => f.agent_id === agentId && !isBeside(f))
+  )
 }
 
 /** The calls made inside one of a CLI's own sub-agents, in order. */

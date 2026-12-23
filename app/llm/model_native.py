@@ -3688,13 +3688,15 @@ EXIT_CODE = re.compile(r"<shellId: \d+ completed with exit code (-?\d+)>\s*$")
 # ... and a shell id said without it: the command is still at work (not failed).
 STILL_RUNNING_SHELL = re.compile(r"<shellId: \d+(?!\d| completed with exit code)")
 # ... and one it moved aside as a word came into its turn, still at work: its result's line, as four
-# live runs had it (22 and 23 Dec 2026: "for a new user message", whoever's the word was - KOLONİ's
-# record says it in its own words, MOVED_SAID). How it ended is said by a read of that shell
-# (EXIT_CODE: of these runs only its first words are kept, "<shellId: 0 co").
+# live runs had it (22 and 23 Dec 2026: MOVED_FOR, whoever's the word was - KOLONİ's record says it
+# in its own words, MOVED_SAID). Its end may be cut off. How it ended is said by a read of that
+# shell (EXIT_CODE: of these runs only its first words are kept, "<shellId: 0 co").
 # shortcut: "You will be automatically notified when it completes", it tells its model: that event
 # was not recorded, so one it never reads ends as not known; read its end there once measured.
-MOVED = re.compile(r"<command with shellId: (\d+) moved to background [^>]*>\s*$")
-MOVED_SAID = "Copilot moved it to the background as a message came in: it goes on there"
+MOVED = re.compile(r"<command with shellId: (\d+) moved\b[^>\n]*>?\s*$")
+MOVED_FOR = "for a new user message"
+MOVED_SAID = "Copilot moved it to the background{why}: it goes on there"
+MOVED_WHY = " as a message came in"
 # The protocols of Copilot headless KOLONİ speaks (3: measured on 1.0.91, 24 Oct 2026; 4: 1.0.114,
 # 20 Nov 2026, only through KOLONİ's preToolUse hook; `ping` and `status.get` say it). Any other
 # runs the old way (`cli_surface.checked`); 3 has no permission mode, and is stopped.
@@ -3902,11 +3904,13 @@ def _ran(
     call_id: str, given: dict, said: str, data: dict, unasked: bool, moved: dict[str, str]
 ) -> dict:
     """A shell call of Copilot's as its tool returned. One moved to the background (`MOVED`) goes
-    on: its shell is kept in `moved`, for `_read_to_end`."""
+    on: its shell is kept in `moved`, for `_read_to_end`. Never one with an exit code: that line is
+    then only what the command printed."""
     code = _exit_code(said, data)
-    if aside := MOVED.search(said):
+    if code is None and (aside := MOVED.search(said)):
         moved[aside[1]] = call_id
-        said, status = MOVED.sub(MOVED_SAID, said), "background"
+        why = MOVED_WHY if MOVED_FOR in aside[0] else ""
+        said, status = said[: aside.start()] + MOVED_SAID.format(why=why), "background"
     else:
         # Its shell ends what it ran with the code (EXIT_CODE): one it ran to its end with none
         # did not end as it should, and is no success on record. One still running - started
@@ -3938,7 +3942,7 @@ def _ran(
 def _read_to_end(name: str, given: dict, said: str, moved: dict[str, str]) -> list[dict]:
     """The end of a command Copilot moved to the background (`_ran`), where this is its read of that
     shell and says its exit code; [] for anything else."""
-    shell, end = str(given.get("shellId") or ""), EXIT_CODE.search(said)
+    shell, end = str(given.get("shellId", "")), EXIT_CODE.search(said)
     if name not in COPILOT_FOLLOWS or shell not in moved or end is None:
         return []
     if not end[0].startswith(f"<shellId: {shell} "):

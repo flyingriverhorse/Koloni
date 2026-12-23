@@ -1217,6 +1217,7 @@ def landed(session, run_id: str) -> str | None:
     inside = {path: how for path, how in went.items() if path not in outside}
     said = [_in_the_project(inside)] if inside else []
     said += [_in_the_project(outside, "Outside the project")] if outside else []
+    unknown = {path: how for path, how in unknown.items() if path not in went}  # (said once)
     said += [_in_the_project(unknown, BESIDE_LANDED)] if unknown else []
     said += sent
     if waiting:  # (by the button their cards show - F636: a branch's said Take in)

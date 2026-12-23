@@ -829,6 +829,8 @@ class ObserveMixin:
         with self._factory() as session:
             row = session.get_one(Command, command_id)
             output = f"{row.output}\n{output}".strip() if row.output else output  # (moved aside)
+            if item.get("unasked") is True:
+                watch.unasked.add(command_id)
             if goes_on:
                 row.judged, row.output = judged or row.judged, output[:MAX_STORED_OUTPUT]
                 session.commit()
@@ -872,7 +874,7 @@ class ObserveMixin:
         if blocked:
             ended += f", {blocked}"
         # (One it never asked about - its own rules let it, say - is said to be.)
-        unasked = f"{_unasked_note(ctx)}\n" if item.get("unasked") is True else ""
+        unasked = f"{_unasked_note(ctx)}\n" if command_id in watch.unasked else ""
         result = f"{unasked}{ended}\n{shown}".rstrip()
         status = "failed" if failed else "succeeded"
         if row.status == "unknown":
@@ -1091,7 +1093,8 @@ class ObserveMixin:
                 cut = row.started_at is None
                 state, said = ("interrupted", UNFINISHED) if cut else (how, why)
                 if not cut and row.output:  # (moved to the background: `_observe_command`)
-                    state, said = "unknown", NOT_SAID
+                    unasked = f"{_unasked_note(ctx)}\n" if command_id in watch.unasked else ""
+                    state, said = "unknown", f"{unasked}{NOT_SAID}"
                 if row.status in ("proposed", "approved", "running"):
                     row.status, row.ended_at = state, now()
                     session.commit()

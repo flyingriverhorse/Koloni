@@ -9,6 +9,7 @@ import {
   Wrench,
 } from '@phosphor-icons/react'
 import type { Command, FileChange, Message, ToolCall } from '../api/types'
+import { isBesideCall } from '../changes/copies'
 import { commandStatus } from '../commands/commandStatus'
 import { toolName, toolSummary } from './toolSummary'
 
@@ -61,6 +62,12 @@ const KINDS: Record<string, [string, string, string]> = {
   recall: ['recalled', 'memory', 'memories'],
   run_command: ['ran', 'command', 'commands'],
   edit_file: ['edited', 'file', 'files'],
+  // (`isBesideCall`: not its own)
+  beside: [
+    'saw',
+    'file change in the project, by whom is not known',
+    'file changes in the project, by whom is not known',
+  ],
   // Slice 51: every call on the agent's own browser, as one kind.
   browser: ['tried the page in', 'step', 'steps'],
 }
@@ -69,6 +76,7 @@ const rank = (kind: string) => (ORDER.includes(kind) ? ORDER.indexOf(kind) : ORD
 
 /** The kind a call is counted under: a change to a file, a command, the agent's browser, its own (KINDS), else its tool as shown. */
 export function kindOf(call: ToolCall, commands: Command[], fileChanges: FileChange[]): string {
+  if (isBesideCall(fileChanges, call.id)) return 'beside'
   const changes =
     fileChanges.some(f => f.tool_call_id === call.id) || call.name === 'write_file' || call.name === 'edit_file'
   const ran = commands.some(c => c.tool_call_id === call.id) || call.name === 'run_command'
@@ -153,6 +161,7 @@ const ICONS: Record<string, Icon> = {
   recall: MagnifyingGlass,
   run_command: TerminalWindow,
   edit_file: PencilSimple,
+  beside: PencilSimple,
   browser: Browser,
   web_search: Globe,
   http_request: Globe,

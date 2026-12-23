@@ -451,6 +451,38 @@ def test_the_same_change_seen_by_two_clis_is_not_known_whose_on_either():
     assert apart([by_lead, *own, beside]) == (own, [by_lead, beside])
 
 
+def test_a_file_on_record_as_its_own_is_said_once_where_its_work_is(monkeypatch):
+    # (review: "In the project: a.py …" and "by whom is not known: a.py" in one line)
+    from types import SimpleNamespace
+
+    from app.agent import merge
+    from app.llm.told_changes import BESIDE
+
+    def row(path, origin, sha):
+        return SimpleNamespace(
+            path=path,
+            origin=origin,
+            status="applied",
+            after_sha=sha,
+            after_from=None,
+            kind="create",
+            before_content=None,
+            after_content="x\n",
+        )
+
+    class Session:
+        def scalars(self, asked):
+            rows = [row("a.py", "koloni", "1"), row("a.py", BESIDE, "2"), row("b.py", BESIDE, "3")]
+            files = asked.column_descriptions[0]["entity"].__tablename__ == "file_changes"
+            return SimpleNamespace(all=lambda: []) if not files else iter(rows)
+
+    monkeypatch.setattr(merge, "_drawn_in_project", lambda *_: [])
+    monkeypatch.setattr(merge.request_kept, "as_on_disk", lambda _session, _run, went: went)
+    assert merge.landed(Session(), "r") == (
+        f"In the project: a.py (+1 −0). {merge.BESIDE_LANDED}: b.py (+1 −0)."
+    )
+
+
 def test_a_file_too_big_to_read_at_the_commit_is_never_its_own(repo):  # noqa: F811
     # (review: over 2 MiB at HEAD read as "not there", so a "create" row of a smaller file in its
     # place came out "yours")

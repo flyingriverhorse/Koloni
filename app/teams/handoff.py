@@ -477,7 +477,11 @@ def on_file(session: Session, project_id: str, rel: str) -> list[dict] | None:
         .join(Agent, Agent.id == FileChange.agent_id)
         .join(Run, Run.id == FileChange.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
-        .where(Conversation.project_id == project_id, FileChange.path == rel)
+        .where(
+            Conversation.project_id == project_id,
+            FileChange.path == rel,
+            FileChange.origin != BESIDE,  # (whose is not known: nobody is named for it)
+        )
         .order_by(FileChange.created_at.desc(), FileChange.id.desc())
         .limit(MOST)
     ).all()
@@ -517,6 +521,7 @@ def last_on(session: Session, project_id: str, paths: list[str]) -> dict[str, di
         .where(
             Conversation.project_id == project_id,
             FileChange.path.in_(asked),
+            FileChange.origin != BESIDE,  # (as in `on_file`)
             FileChange.status.in_(("applied", "merged")),
         )
         .order_by(FileChange.created_at.desc(), FileChange.id.desc())

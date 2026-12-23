@@ -121,6 +121,16 @@ function More({ title, open, children }: { title: string; open: boolean; childre
   )
 }
 
+const changeRows = ({ state, phase, onOpenChange }: BodyProps) =>
+  phase.calls.map(call => {
+    const change = state.fileChanges.find(f => f.tool_call_id === call.id)
+    return change ? (
+      <ChangeRow key={call.id} change={change} onOpenChange={onOpenChange} />
+    ) : (
+      <ToolRow key={call.id} call={call} waits={callWaits(state, call)} sized />
+    )
+  })
+
 const toolRows = ({ state, phase, open }: BodyProps) => (
   <More title="What it did" open={open}>
     {phase.calls.map(call => (
@@ -141,15 +151,8 @@ const BODY: Record<Phase['kind'], (props: BodyProps) => ReactNode> = {
     </More>
   ),
   // A write with no change on record (it failed, or waits for a file another agent holds) is its call's row.
-  change: ({ state, phase, onOpenChange }) =>
-    phase.calls.map(call => {
-      const change = state.fileChanges.find(f => f.tool_call_id === call.id)
-      return change ? (
-        <ChangeRow key={call.id} change={change} onOpenChange={onOpenChange} />
-      ) : (
-        <ToolRow key={call.id} call={call} waits={callWaits(state, call)} sized />
-      )
-    }),
+  change: changeRows,
+  beside: changeRows,
   command: ({ state, phase, open }) => (
     <More title="What happened" open={open}>
       {phase.calls.map(call => {

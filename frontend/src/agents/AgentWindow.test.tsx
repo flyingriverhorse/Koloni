@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { sentAt, topicOf } from '../canvas/thread.fixtures'
+import { workOf } from '../canvas/turns'
 import type { Provider } from '../api/types'
 import {
   agent,
@@ -1204,6 +1205,37 @@ test('Did counts what it did itself: not its CLI sub-agent’s calls, a command 
   expect(screen.getByText('Did').nextElementSibling).toHaveTextContent('1 file changed · 2 tools · 1 command')
   // the thrown-away change is still listed, as what became of it
   expect(fold('Changes').querySelector('summary')).toHaveTextContent('Changes 2 files')
+})
+
+test('G158: a file that changed in the project while it worked in its own copy is said apart, and is no work of its', () => {
+  const beside = 'Changed in the project meanwhile, by whom is not known'
+  const s = convState({
+    runs: [run('r', 'completed')],
+    agents: [agent('r', 'completed', { provider_name: 'Codex' })],
+    messages: [userMessage('r', 'go'), assistantMessage('m1', 'r', 'Working.')],
+    toolCalls: [
+      toolCall('w', 'r', 'write_file', 'succeeded', '{"path":"a.py"}', { message_id: 'm1', origin: 'cli' }),
+      toolCall('u', 'r', 'write_file', 'succeeded', '{"path":"my-notes.txt"}', { message_id: 'm1', origin: 'cli' }),
+    ],
+    fileChanges: [
+      fileChange('f1', 'r', { tool_call_id: 'w', path: 'a.py', status: 'in_copy', origin: 'cli' }),
+      fileChange('f2', 'r', { tool_call_id: 'u', path: 'my-notes.txt', origin: 'beside' }),
+    ],
+  })
+  const { container } = render(
+    <AgentWindow state={s} agentId="r" onClose={() => {}} onOpenChange={() => {}} onSelectAgent={() => {}} />,
+  )
+  expect(screen.getByText('Did').nextElementSibling).toHaveTextContent('1 file changed · 1 tool ·')
+  const changes = fold('Changes')
+  expect(changes.querySelector('summary')).toHaveTextContent('Changes 1 file')
+  expect(changes).toHaveTextContent(new RegExp(`a\\.py.*${beside}:.*my-notes\\.txt`))
+  const story = container.querySelector('.agent-story') as HTMLElement
+  expect(
+    within(story)
+      .getAllByRole('heading', { level: 4 })
+      .map(h => h.textContent),
+  ).toEqual(['Changed a.py', beside])
+  expect(workOf(s, ['r'])).toEqual({ agents: 0, files: 0 })
 })
 
 test('K-38b-sinirlar: steps that come while another window is in front are counted on its header, till the window is pressed', async () => {

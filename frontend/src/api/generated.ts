@@ -6399,7 +6399,7 @@ export interface components {
              * Origin
              * @enum {string}
              */
-            origin: "koloni" | "cli";
+            origin: "koloni" | "cli" | "beside";
             /** Path */
             path: string;
             /** Run Id */

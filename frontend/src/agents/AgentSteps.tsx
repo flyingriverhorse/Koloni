@@ -1,7 +1,7 @@
 import { Markdown } from '../chat/Markdown'
 import type { Agent } from '../api/types'
 import { titleOf } from './agentStatus'
-import { pendingMerge } from '../changes/copies'
+import { BESIDE, isBeside, pendingMerge } from '../changes/copies'
 import { TalkRow } from '../chat/TalkRow'
 import { ToolRow } from '../chat/ToolRow'
 import { callWaits } from '../claims/claims'
@@ -125,6 +125,7 @@ export function AgentSteps({ state, agent, onOpenChange, onSelectAgent, without 
               return (
                 <div key={call.id} className="chat-change">
                   <span className="mono chat-change-path">{change.path}</span>
+                  {isBeside(change) && <span className="muted">{BESIDE}</span>}
                   <span className="mono" style={{ color: 'var(--ok)' }}>
                     +{change.additions}
                   </span>

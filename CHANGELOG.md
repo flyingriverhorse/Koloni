@@ -24,7 +24,7 @@ How to write an entry (every release looks the same):
 ### Fixed
 - **Agents**: two reports that reach Claude Code run **Native** together, as its answer is ending, count as read once it takes them. Seen live: it took both in, and KOLONİ then woke one more answer that found nothing new.
 - **CLIs**: a command GitHub Copilot run **Native** moves to the background when a message or a report comes in stays running on its row, which says so, and ends with the exit code once Copilot reads it to its end. If Copilot never says, the row says how it ended is not known. Before, it read "failed … moved to background for a new user message" though the command went on.
-- **Agents**: a file you save in the project while a CLI agent run **Native** works in its own copy is no longer said to be that agent's. Its "wrote …" counts only its copy, and the report and the line under the answer say the file apart: "Changed in the project meanwhile, by whom is not known: …". `take_in` no longer tells the Orchestrator to commit, as its own, a file that KOLONİ only saw change while its CLI worked.
+- **Agents**: a file you save in the project while a CLI agent run **Native** works in its own copy is no longer said to be that agent's. Its "wrote …" counts only its copy, and the report, the line under the answer and the agent's window say the file apart: "Changed in the project meanwhile, by whom is not known: …". A file's **Last on this file** names nobody for it. `take_in` no longer tells the Orchestrator to commit, as its own, a file that KOLONİ only saw change while its CLI worked.
 
 ## [0.2.1] - 2026-12-23
 
