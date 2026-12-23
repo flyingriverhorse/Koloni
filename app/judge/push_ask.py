@@ -112,7 +112,7 @@ running the tests first is such a step ("push it when the tests pass": none) (a 
 a wait: "asks": "no", above). A test, a check or a build that the agent is asked to fix and push \
 again when it fails is none too ("should CI break, repair it and send it up again": none): that is \
 the work's own loop, no condition on someone else, and such a sentence is a standing word - it \
-covers each fix of that work, however many.
+covers each fix of that work, however many, and no push of other work.
 - "standing": true if it asks for every later push, else false;
 - "named": {named};
 - "why": one short sentence.

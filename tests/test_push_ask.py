@@ -108,7 +108,9 @@ def test_the_question_says_an_order_of_steps_is_no_condition_and_shows_words_tha
         '("push it when the tests pass": none) (a step of theirs is a wait' in asked
     )
     # (G164, live: "if they fail, fix it and push each fix" was read as someone else's condition)
-    assert "is none too" in asked and "it covers each fix of that work, however many" in asked
+    assert (
+        "is none too" in asked and "it covers each fix of that work, however many, and no" in asked
+    )
     assert "test" not in asked.split("[The push]")[1].split("Question:")[0]  # (no tests line)
     assert "These can take an ask back, never make one" in asked
     assert "A later word that takes the push back beats an earlier ask" in asked
