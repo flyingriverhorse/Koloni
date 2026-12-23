@@ -177,7 +177,7 @@ def test_a_save_beside_a_cli_that_writes_in_the_project_itself_is_said_only_seen
     go.write_text("", encoding="utf-8")
     snap = wait_run(client, cid, run_id, timeout=60)
     (report,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
-    assert "wrote 2" in report, report
+    assert 'wrote 1 ("a.py")' in report, report
     # (what it said it wrote, to the letter, is its own: `cli_told`)
     assert ledger.DID_SEEN.format(files='"README.md"') in report, report
 
@@ -263,7 +263,9 @@ def test_what_agy_reading_only_says_it_wrote_is_its_own(opened, wait_run, projec
     snap = wait_run(client, cid, run_id, timeout=60)
     assert changes(snap) == [("hello.py", "applied", "cli")], by_the_cli(snap)
     report = report_of(snap)
-    assert "wrote 1" in report and "do not undo it" not in report, report
+    # (Not matched to the letter, so it can hold the user's save: named apart, off the agent's words.)
+    assert "\n\n" + ledger.DID_SEEN.format(files='"hello.py"') in report, report
+    assert "wrote" not in report.split("KOLONİ only saw")[0], report
 
 
 @needs_git

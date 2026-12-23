@@ -274,6 +274,8 @@ def of_turn(session: Session, run_id: str, agents: Collection[str] | None = None
 # What a sub-agent did, counted from the record and said under its report to its opener.
 DID = "What it did{under}, from KOLONİ's record: "
 NAMED = 3  # files named in that line; the rest counted
+# ...and those that may be the user's (`did_beside`): one only counted could not be left alone.
+NAMED_BESIDE = 20
 # (Asked and not run: not.)
 RAN = ("exited", "running", "timed_out", "killed", "failed_to_start", "blocked", "unknown")
 FAILED = re.compile(r"\b[1-9]\d* failed\b", re.IGNORECASE)  # (its sum: "1 failed, 3 passed")
@@ -1045,10 +1047,12 @@ DID_BY_COMMAND = (
     "else, the user too: look at the lines before you undo any."
 )
 # ...and those on record as its own that KOLONİ only saw change there while its CLI, which can write
-# there, worked (`FileChange.origin` "cli"): the user's save is seen no other way.
+# there, worked (`FileChange.origin` "cli"): the user's save is seen no other way. Of a CLI whose
+# writes no event tells, these are all it wrote: its task and its own report say which are its work.
 DID_SEEN = (
-    "KOLONİ only saw these change in the project itself while it worked: {files}. It or someone "
-    "else, the user too, can have written there: look at the lines before you undo any."
+    "KOLONİ only saw these change in the project itself while it worked: {files}. What it was "
+    "asked for, or its report says it wrote, is its work. Anything else there may be the user's "
+    "own save: do not undo it as this agent's, tell the user of it."
 )
 
 
@@ -1085,8 +1089,8 @@ def did_beside(session: Session, agent_id: str, by_command: bool = False) -> str
         (DID_SEEN, [one for one in changes if one.id not in unknown and _only_seen(one)]),
     ):
         named = list(dict.fromkeys(_quoted(one.path) for one in which if not in_trees(one.path)))
-        more = f", +{len(named) - NAMED} more" if len(named) > NAMED else ""
-        said += [words.format(files=", ".join(named[:NAMED]) + more)] if named else []
+        more = f", +{len(named) - NAMED_BESIDE} more" if len(named) > NAMED_BESIDE else ""
+        said += [words.format(files=", ".join(named[:NAMED_BESIDE]) + more)] if named else []
     return "\n".join(said) or None
 
 
@@ -1097,7 +1101,8 @@ def did_parts(
     it ended), "web" -, in its order, and "under" (the agents it opened, for `DID`); {}: nothing
     to say. "wrote": each file
     it wrote, and where not all stand, how many are kept (a candidate not picked: none) - never
-    "wrote 0" of work let go after, nor what is not known to be its (`did_beside`). `seen`: its
+    "wrote 0" of work let go after, nor what is not known to be its, or only seen to change
+    (`did_beside`). `seen`: its
     reads and web calls are on record (`handoff.counted_on`); where not, only what it is
     known to have done is said (no zero). `by_command`: as `did_beside`'s - no "wrote 0" where a
     command of its may have written what changed there.
@@ -1118,8 +1123,10 @@ def did_parts(
     # Written: what stands (kept: in the project, a copy, a branch), and what was written and let go
     # after - undone, a candidate not picked, a copy turned down (its write succeeded); a change
     # turned down on its card never was.
-    written = session.execute(
-        select(FileChange.path, FileChange.status.in_((*KEPT, "merged")))
+    # What was only seen to change is said apart (`DID_SEEN`), and may be the user's.
+    found = session.scalars(
+        select(FileChange)
+        .options(load_only(FileChange.path, FileChange.status, FileChange.origin))
         .outerjoin(ToolCall, ToolCall.id == FileChange.tool_call_id)
         .where(
             FileChange.run_id == run_id,
@@ -1130,8 +1137,9 @@ def did_parts(
         )
         .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
     ).all()
-    changed = list(dict.fromkeys(path for path, _ in written if not in_trees(path)))
-    stands = {path for path, kept in written if kept}
+    written = [one for one in found if not _only_seen(one)]
+    changed = list(dict.fromkeys(one.path for one in written if not in_trees(one.path)))
+    stands = {one.path for one in written if one.status in (*KEPT, "merged")}
     kept = sum(path in stands for path in changed)
     commands = _commands_of(session, run_id, ids)
     # (No exit code reported - Claude Code's pass - fails only where its output counts a failure.)
@@ -1164,7 +1172,7 @@ def did_parts(
         FileChange.run_id == run_id, FileChange.agent_id.in_(ids), FileChange.id.in_(unknown)
     )
     maybe = by_command and commands and session.scalar(beside.limit(1))
-    if changed or seen and not maybe:
+    if changed or seen and not maybe and len(written) == len(found):
         more = f", +{len(changed) - NAMED} more" if len(changed) > NAMED else ""
         parts["wrote"] = (
             f"wrote {len(changed)}"

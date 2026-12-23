@@ -1136,8 +1136,8 @@ class SpawnMixin:
             seen, by_command = handoff.counted_on(child.model), _writes_by_command(child)
             did = ledger.did(session, child.agent_id, seen, by_command)
             beside = ledger.did_beside(session, child.agent_id, by_command)
-        counted += f"\n\n{did}" if did else ""
-        counted += f"\n{beside}" if beside else ""
+        if said := [one for one in (did, beside) if one]:  # (apart from the report's own words)
+            counted += "\n\n" + "\n".join(said)
         self._did[child.agent_id] = did  # (and as data for a note left for it: `_comes_later`)
         if status == "completed":
             report = self._said_unchanged(ctx, child, report, left_out)

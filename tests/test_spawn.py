@@ -117,7 +117,8 @@ def reported(result: str) -> str:
     `test_child_runs_with_a_clean_context_...`, and what it was only seen to change
     (`ledger.DID_SEEN`: `test_beside_readers`), nor the line on a role that writes and changed
     nothing (L1), asserted in `test_no_change`."""
-    said = re.sub(r"\n\nWhat it did\b[^\n]*(\nKOLONİ only saw these [^\n]*)?", "", result)
+    seen = r"KOLONİ only saw these [^\n]*"
+    said = re.sub(rf"\n\n(What it did\b[^\n]*(\n{seen})?|{seen})", "", result)
     return said.replace(f"\n\n{NO_CHANGE}", "")
 
 

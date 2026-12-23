@@ -29,7 +29,8 @@ message, folded to one line - KOLONİ says what that agent did, counted from its
 agent's words: under a small "What it did · from
 KOLONİ's record", "read 4 files · wrote 3 · ran 1 command · ✓ tests passed · 0 web" (a failed run "✗
 tests failed · exit 1"; work it wrote and that was let go after - a copy you turned
-down - "wrote 2, none kept"), then, under "files it wrote", the files it wrote, and on a row of its own the test command
+down - "wrote 2, none kept"; a file KOLONİ only saw change in the project itself while a CLI agent worked is not
+counted, as it can be your own save: a sentence under the report names it), then, under "files it wrote", the files it wrote, and on a row of its own the test command
 it last ran. A long path is cut in its middle; point at it for the whole of it. **✓ tests passed**, with its tick,
 is said only of a run KOLONİ could read as the whole suite - a tests folder given to the runner (`pytest tests`,
 `unittest discover -s tests`) counts as the whole suite. A run that picked particular tests - by name, by file,
