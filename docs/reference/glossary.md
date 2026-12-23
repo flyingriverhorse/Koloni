@@ -151,8 +151,8 @@ KOLONİ's own words, as they appear on screen.
 : A piece of memory an agent wrote with its **Remember** tool. See [Memory](../memory.md).
 
 **Notebook**
-: A To-do story's short notes, for you to read: the Hive keeper's, from the draft the story came from. Only a chat
-  To-do worked in before 0.2.0 is still given its job's. (An answer's shared notebook is the chat's **Notes** tab.) See
+: A To-do story's short notes, for you to read: the Hive keeper's, from the draft the story came from. No
+  answer is given it. (An answer's shared notebook is the chat's **Notes** tab.) See
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 
 **Orchestrator**

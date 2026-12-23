@@ -51,7 +51,6 @@ from app.shapes.serialize import (
 )
 from app.teams import board
 from app.teams.roles import shown_name
-from app.todo import backlog
 from app.workspace import in_trees
 
 if TYPE_CHECKING:
@@ -529,16 +528,13 @@ class RecordMixin:
             log.warning("run %s: the git tool's calls were not read: %r", run_id, exc)
         return set()
 
-    def _finish(
-        self: "AgentRunner", run_id: str, cid: str, status: str, error: str | None
-    ) -> list[str]:
+    def _finish(self: "AgentRunner", run_id: str, cid: str, status: str, error: str | None) -> None:
         """Put the turn on record as over, with `status` and `error`, and do what follows at
-        once: the chat is marked updated, and seen where it is on screen as the turn ends; a To-do
-        task worked on here moves (`backlog.turn_ended`); what was said in the turn is indexed for
-        recall (`app.memory.earlier`; where that cannot be written the turn ends all the same and is
-        indexed at the next start); its agents are closed and a note of where the work stands is
-        written (`_continuation_note`); the events go out; then the user's own message queued behind
-        the turn starts (`start_next`). Returns the backlog tasks it moved."""
+        once: the chat is marked updated, and seen where it is on screen as the turn ends; what was
+        said in the turn is indexed for recall (`app.memory.earlier`; where that cannot be written
+        the turn ends all the same and is indexed at the next start); its agents are closed and a
+        note of where the work stands is written (`_continuation_note`); the events go out; then the
+        user's own message queued behind the turn starts (`start_next`)."""
         with self._factory() as session:
             run = session.get(Run, run_id)
             run.status, run.error, run.ended_at = status, error, now()
@@ -546,13 +542,8 @@ class RecordMixin:
             conversation.updated_at = now()
             if self.bus.looking(cid):  # (herdr: on screen as it ends - not "done, not seen")
                 conversation.seen_at = now()
-            # A backlog task worked on here waits for review - with the turn, not after it
-            # (and goes back to todo where a turn ends otherwise: `_force_fail`,
-            # `recover_interrupted`, a Stop with nothing to stop).
-            moved = backlog.turn_ended(session, run, status)
             session.commit()
             payload, conversation_payload = run_out(run), conversation_out(conversation)
-            project_id = conversation.project_id
         # What was said in it is found from here on (`app.memory.earlier`). If that cannot be
         # written the turn ends all the same: it is indexed when the app next starts.
         if self._living.get(run_id):  # (agents of it at work past it: once they end)
@@ -574,9 +565,6 @@ class RecordMixin:
             self.wake_held(cid)
         except Exception:  # (never the answer's end: what follows it goes on)
             log.warning("chat %s: a waiting report woke no answer", cid, exc_info=True)
-        if project_id is not None and moved:  # (a plain chat has none: None names every one)
-            announce(self._factory, self.bus, project_id, "backlog.changed")
-        return moved
 
     @staticmethod
     def _still_waiting(session, cid: str, run_id: str | None, but: str | None = None) -> list[str]:

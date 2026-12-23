@@ -794,8 +794,9 @@ def seed_providers(
 ) -> None:
     """On the very first start, offer what is at hand.
     That is the local server from the environment and, if `settings.detect_cli`, the CLIs that are
-    installed, except Copilot and agy (agy is experimental). After that the
-    list is the user's and is left alone."""
+    installed, except Copilot and agy (agy is experimental) - open to agents, as one the user adds
+    (the page's own rule: `ProviderEditor.tsx`). After that the list is the user's and is left
+    alone."""
     if session.scalar(select(func.count()).select_from(Provider)):
         return
     session.add(
@@ -823,6 +824,7 @@ def seed_providers(
                         kind=kind,
                         position=position,
                         mode=new_mode(kind, False),
+                        for_agents=True,
                     )
                 )
     session.commit()

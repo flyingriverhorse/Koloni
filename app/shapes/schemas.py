@@ -484,8 +484,6 @@ class TopicOut(Out):
     # The trigger whose turns these are (it may be gone since); None for the user's own.
     trigger_id: str | None
     created_at: datetime
-    # The To-do story whose tasks go on in it; None for any other.
-    story_id: str | None = None
 
 
 class TopicPatch(BaseModel):
@@ -838,9 +836,8 @@ class WebRequestOut(Out):
     run_id: str
     agent_id: str
     tool_call_id: str
-    # "page": a site the agent's browser would open, its address the target;
-    # "form", "password", "sign", "field": what it would do on a site's page, said in the
-    # target - the site in `host`.
+    # "page": a site the agent's browser would open, its address the target; "form", "password",
+    # "sign", "field": what it would do on a site's page, said in the target - the site in `host`.
     kind: Literal["search", "http", "page", "form", "password", "sign", "field"]
     # A request's method; None for a search.
     method: str | None
@@ -1269,7 +1266,13 @@ class MergeOut(Out):
 
 
 Failure = Literal[
-    "rate_limited", "credits_exhausted", "signed_out", "cli_crashed", "empty_output", "other"
+    "rate_limited",
+    "credits_exhausted",
+    "signed_out",
+    "not_installed",
+    "cli_crashed",
+    "empty_output",
+    "other",
 ]
 
 
@@ -3551,7 +3554,7 @@ class BacklogTaskOut(Out):
     # Its story (None: of no story), and whether it is a task or a bug.
     story_id: str | None = None
     kind: TaskKind = "task"
-    # Its notebook, where it is of no story (`stories.notebook_of`); always a list here.
+    # Its notebook from before 0.2.0, where it is of no story; always a list here.
     notes: "list[StoryNoteOut] | None" = None
     # Its story's title and its goal's, and who opened each ("agent": an agent's proposal opened
     # it, the user has not added one of its tasks yet) - read by the backlog's list only, so that a

@@ -50,6 +50,7 @@ from app.agent.take_in_texts import (
     STORED_WORD,
     TAKE_BACK,
     TAKE_BACK_FIRST,
+    TELL_SHUT,
     USERS_CARD,
     USERS_DISCARDS,
     USERS_MERGE,
@@ -242,6 +243,12 @@ def stays_said(commit: dict) -> list[str]:
     says = tuple(one.partition("{")[0] for one in (WORKTREE_KEPT, WORKTREE_STAYS))
     notes = [one for one in commit.get("notes") or [] if one.startswith(says)]
     return [f"{masking.masked(one)}." for one in notes]
+
+
+def tell_shut(files: list[dict]) -> list[str]:
+    """`TELL_SHUT` of a merged, or sent, card's files that stayed out unopened (`left_out`)."""
+    shut = [one["path"] for one in files if (one.get("note") or "").startswith(NOT_MERGED)]
+    return [TELL_SHUT.format(files=paths_said(shut))] if shut else []
 
 
 def left_out(tree: Path, files: dict[str, dict], holds: str | None) -> list[str]:

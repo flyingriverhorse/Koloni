@@ -416,9 +416,8 @@ class FileChange(Base):
     # Who did it: "koloni" ran it for an agent; "cli" - a native CLI, seen in the folder after;
     # "cli_told" - and just what it said it wrote; "beside" - not known who (all: `told_changes`).
     origin: Mapped[str] = mapped_column(String(8), default="koloni", server_default="koloni")
-    # A file the user attached, saved into the project as it is: where KOLONİ
-    # keeps its bytes. Its shas are of those bytes; `after_content` is its text, or a line
-    # that says what it is.
+    # A file the user attached, saved into the project as it is: where KOLONİ keeps its bytes. Its
+    # shas are of those bytes; `after_content` is its text, or a line that says what it is.
     after_from: Mapped[str | None] = mapped_column(Text, default=None)
 
 
@@ -558,9 +557,10 @@ class Agent(Base):
     error: Mapped[str | None] = mapped_column(Text, default=None)
     # Read by nothing since 0.2.0 (the step limit is gone; no migration): steps given on top.
     steps_given: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # Why its model failed, from what the provider itself said (`app.llm.limits.FAILURES`),
-    # and when the limit it ran into resets, where that was said. None for an agent that
-    # did not fail there - stopped by KOLONİ's own rules, say - and from before this.
+    # Why its model failed, from what the provider itself said, or as its CLI is not installed
+    # (`app.llm.limits.FAILURES`), and when the limit it ran into resets, where that was said.
+    # None for an agent that did not fail there - stopped by KOLONİ's own rules, say - and from
+    # before this.
     failure: Mapped[str | None] = mapped_column(String(20), default=None)
     failure_resets_at: Mapped[datetime | None] = mapped_column(default=None)
     # What its last step sent (the size of its context), and all it wrote.
@@ -1058,6 +1058,9 @@ class Question(Base):
     # the work it asked about changed since: asked again)
     status: Mapped[str] = mapped_column(String(12), default="pending")
     answer: Mapped[str | None] = mapped_column(Text, default=None)
+    # What of `answer` the user pasted into the message box (`push_ask.ranges`): it asks for no push
+    # and names no role. None: nothing of it - a card's answer too, which is not marked.
+    pasted: Mapped[list | None] = mapped_column(JSON, default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
     answered_at: Mapped[datetime | None] = mapped_column(default=None)
     # The Lead answered it for the user, who was away, and said why; None: it
@@ -1438,7 +1441,7 @@ class BacklogTask(Base):
     # `conversation_id` is not; and whether it is a task or a bug.
     story_id: Mapped[str | None] = mapped_column(String(32), default=None, index=True)
     kind: Mapped[str] = mapped_column(String(4), default="task", server_default="task")
-    # Its notebook, as a story's, where it is of no story (`stories.notebook_of`).
+    # Its notebook from before 0.2.0, where it is of no story: read on the page, written no more.
     notes: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
 
     @property

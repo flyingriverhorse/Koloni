@@ -746,7 +746,7 @@ def test_the_user_writes_a_note_and_the_agents_at_work_read_it(make_client, wait
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
     a.wait_partial()
-    # (0.1.10: it may go into a job's notebook as the user's - from the app's own page alone)
+    # (every agent at work reads it as the user's: from the app's own page alone)
     assert client.post(f"/api/runs/{run_id}/notes", json={"content": "x"}).status_code == 403
     said = client.post(
         f"/api/runs/{run_id}/notes", headers=OWN, json={"content": "  leave check.py alone "}

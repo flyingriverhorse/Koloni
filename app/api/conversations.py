@@ -6,6 +6,7 @@ page."""
 import asyncio
 import contextlib
 import os
+import re
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -711,7 +712,7 @@ def _delete_for_good(session: Session, ids: list[str]) -> None:
     """Delete the conversations and everything that hangs off them; a To-do task worked on in
     them is todo again, and what points at them by id alone is kept, pointing nowhere."""
     for task in session.scalars(select(BacklogTask).where(BacklogTask.conversation_id.in_(ids))):
-        if task.status == "doing" and task.away_run_id is None:
+        if task.status == "doing":
             task.status = "todo"
     runs = select(Run.id).where(Run.conversation_id.in_(ids))
     agents = select(Agent.id).where(Agent.run_id.in_(runs))
@@ -1112,6 +1113,11 @@ def _users_turn(
     return run, message, None, why
 
 
+# How the page begins a message to a role the user picked (`Composer.tsx`'s `sentOf`): its own
+# words, marked as pasted from the first character - a job for a sub-agent, no question's answer.
+FOR_A_ROLE = re.compile(r"Ask a sub-agent in the .+ role to do this:")
+
+
 async def _as_answer(
     request: Request, session: Session, conversation: Conversation, body: MessageIn
 ) -> Run | None:
@@ -1119,16 +1125,21 @@ async def _as_answer(
     answered, as its card's answer does; None where they go as a message: sent for after this
     answer, no question waits in that topic, it closed meanwhile, or the message carries what an
     answer has no place for - files, a wish, a new topic, the user's word to go on over the budget,
-    more than a card takes (`ANSWER_MOST`). And only words the page marked as all typed (`pasted`
-    []): an answer may ask for a push, and what is pasted, not marked (KOLONİ's own text of a
-    decision's Change) or put around their words by the page (`typed`) may not (`push_ask`).
-    Whether they answer it is the Orchestrator's to read, never read here."""
+    more than a card takes (`ANSWER_MOST`). What they pasted answers too, marked so on record
+    (`Question.pasted`): an answer may ask for a push, and what is pasted may not (`push_ask`). Not
+    words the page did not mark (KOLONİ's own text of a decision's Change), or put its own around
+    (`typed`; a role picked: `FOR_A_ROLE`). Whether they answer it is the Orchestrator's to read,
+    never read here."""
     content = body.content.strip()
     if not body.now or not content or len(content) > ANSWER_MOST:
         return None
     if body.attachments or body.candidates or body.new_topic or body.over_budget:
         return None
-    if body.typed is not None or body.pasted != []:
+    pasted = _pasted(body)
+    if body.typed is not None or pasted is None:
+        return None
+    role = FOR_A_ROLE.match(content)
+    if role and pasted and pasted[0][0] == 0 and pasted[0][1] >= role.end():
         return None
     topic_id = body.topic_id
     if topic_id is None and (last := topics.latest_of_user(session, conversation.id)):
@@ -1137,7 +1148,7 @@ async def _as_answer(
     asked = runner.question_here(conversation.id, topic_id) if topic_id else None
     if asked is None:
         return None
-    taken = await runner.take_answer(asked, content)
+    taken = await runner.take_answer(asked, content, pasted)
     session.rollback()  # (nothing written yet: what was read before the wait is read again)
     if taken:
         return session.get_one(Run, session.get_one(Question, asked).run_id)
@@ -1218,8 +1229,8 @@ async def post_message(
     above the level the box showed (`shown_level`), or where KOLONİ is over its monthly budget
     or the Lead's provider over its limit, unless `over_budget` is set (which needs the app's
     own page). With `now` (the app's own page only) it goes into the turn at work where one
-    takes it - or, while the Orchestrator's own question waits in that topic, words typed (`pasted`
-    []) answer it (`_as_answer`: no message of its own, `message` is null)."""
+    takes it - or, while the Orchestrator's own question waits in that topic, answers it, what was
+    pasted marked so (`_as_answer`: no message of its own, `message` is null)."""
     conversation = _conversation(session, conversation_id)
     require_own_page_message(request)
     refuse_above_shown(conversation, body.shown_level)  # (before anything is written or marked)

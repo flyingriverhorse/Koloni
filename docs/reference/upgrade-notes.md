@@ -35,12 +35,18 @@ Only what needs your attention after an update; everything else is in the [Chang
 `plan_first` and the settings' `new_chat_plan_first` read `"off"`, `"plan"` or `"spec"`; `true` and `false` are still
 taken. If you made a slash command of your own named `/spec`, the built-in one now comes before it: rename yours.
 
+**Chats To-do worked in before 0.2.0** go on as any other chat: their answers are no longer given the
+[job's notebook](../automation/todo.md#the-storys-notebook), nothing said there goes into it, and an answer's end
+no longer moves the task. A task of an old night's job whose answer the update cuts off stays **doing**: change it on
+To-do. The notes already there stay to read.
+
 #### Migrations { #022-migrations }
 
 | Migration | What it does to your data |
 |---|---|
 | 0244 | A new table, `ci_watches`: GitHub's checks KOLONİ watches for a chat, and how each watch ended. Nothing you have changes. Going back drops it: nothing is watched any more, and what was is not kept. |
 | 0245 | **Plan first** becomes one of three choices, each kept as it was: on is **Plan first**, off is **Off**. Going back, **Spec and plan** is lost: such a chat is at off. |
+| 0246 | A question of the Orchestrator's gets `pasted`: which characters of your answer you pasted into the message box. Empty for the answers you gave before. Going back drops it: an answer you pasted since then reads as typed. |
 
 ### 0.2.1
 

@@ -143,6 +143,7 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 | limit reached, resets {time} | "Wait until it resets, or pick another model." |
 | out of credits | "Add credits to that account, or pick another model." |
 | not signed in, or its key was refused | "Sign in to it again, or pick another model."; for a CLI on your plan, **Open Setup** opens its [Setup box](models/setup-cli.md#the-setup-box) |
+| not installed on this machine | "Install it, or check its path in the provider."; **Open Setup** opens the CLI's [Setup box](models/setup-cli.md#the-setup-box), with the command that installs it |
 | the CLI stopped without finishing | "Send the message again." |
 | it ended without an answer | "Send the message again." |
 | model server unreachable | "Check that the model server is running, or pick another model." |
@@ -239,6 +240,11 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 
 **"Your uncommitted changes are in the way (commit, stash or unstage them first): {files}"**
 : Commit, stash or unstage your own changes to those files, then try again.
+
+**"git's lock file is in the way: {file} - if no git is running in this repository now, delete that file (KOLONİ does not) and try again."**
+: git holds `index.lock` while it writes. One that was cut off (the machine went down, a program ended it) leaves the
+  file behind, and every later commit there fails. Look that no git command, editor or other program works in the
+  repository, delete the file the message names, then commit or take the work in again. No work is lost meanwhile.
 
 ## Folders
 

@@ -525,7 +525,11 @@ def parts(text: str, pasted: Sequence[Sequence[int]], when: str = "") -> list[Sa
     (`_shown_lines`: never an ask) - each line marked on its own (`_timeline`). A pasted or shown
     run longer than `RUN_CHARS` or `RUN_LINES` lines is shown cut (`_run_cut`): what they typed is
     shown whole."""
-    lines = _lines(text, pasted)
+    return _runs(_lines(text, pasted), when)
+
+
+def _runs(lines: list[tuple[str, bool]], when: str) -> list[Said]:
+    """`parts` of a text's `lines`, each with whether it holds a pasted character (`_lines`)."""
     shown = _shown_lines([line for line, _marked in lines])
     kinds = [
         ("pasted" if marked else "shown" if seen else "typed", line)
@@ -557,18 +561,21 @@ def cut_words(text: str) -> str:
     return _run_cut(LINE_BREAK.split(text), True)
 
 
-def answered(question: str, answer: str, when: str = "") -> list[Said]:
+def answered(
+    question: str, answer: str, when: str = "", pasted: Sequence[Sequence[int]] = ()
+) -> list[Said]:
     """The Orchestrator's own question and the user's answer to it, as the timeline shows them
     (`push_words._others`, the measurement's cases): the question its words - never an ask, cut as
     a card's answer is (`cut_words`) -, then what the user chose or typed, their own line that may
     ask (of `when`'s message, `WHEN`). Both as the page shows them: each character that does not
     show written out, line by line (`mcp_client.visible_lines`; the card's are stored so -
-    `tools.plan_question` - and a typed answer may hold one pasted)."""
+    `tools.plan_question` - and a typed answer may hold one pasted). A line that holds what they
+    pasted (`pasted`: `Question.pasted`) can only take back, as a message's (`parts`)."""
     from app.extensions.mcp_client import visible_lines  # (a heavy module: only where shown)
 
     # (its lines inside a fence, a > quote or an indented block are what they show, as a typed
     # message's are - `parts`: `[shown - never an ask]`)
-    shown = parts(visible_lines(answer), [], when)
+    shown = _runs([(visible_lines(one), hit) for one, hit in _lines(answer, pasted)], when)
     return [
         Said(False, cut_words(visible_lines(question)), asked=True),
         *(one._replace(answer=one.asks) for one in shown),
@@ -1211,9 +1218,8 @@ MADE_IN_HAND = (
     "answer began on{began}"
 )
 # ...the branch it began on, whose tip no longer holds the commit it began on (`push.rewritten`,
-# `push_judge.rewritten` - k-push-4 G117: an amend or a rebase needs a force push exactly then;
-# before, "in hand: no" was said of it). Said only where it was rewritten: every other prompt as
-# it was.
+# `push_judge.rewritten` - k-push-4 G117: an amend or a rebase needs a force push exactly then).
+# Said only where it was rewritten.
 REWRITTEN = (
     "rewritten in this answer: its tip no longer holds the commit it began on - {dropped} it held "
     "then {verb} not on it now"
@@ -1229,8 +1235,7 @@ BROUGHT = (
 # A branch pushed by its name that is not the one open in the project (`_described`: `push.open`,
 # `push_judge.refused`'s - k-push-3, G113).
 OPEN = "open in the project: {open} - this push sends another branch, {branch}"
-# How many commits it sends, where more than the subjects shown (`_described`: `push.count` -
-# k-push-3, the owner: "this block goes" - no hold for a long push, its count a fact).
+# How many commits it sends, where more than the subjects shown (`push.count`): a fact, no hold.
 COUNT = "it sends {count} commits in all - the newest {shown} are listed above"
 # What a force push drops (`_described`: `push.drops`, `push_judge.drops_here` - this repository's
 # own ref of the remote's branch; the gate holds it where the remote is elsewhere: `_drops_moved`) -

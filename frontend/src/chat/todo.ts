@@ -17,9 +17,6 @@ export function todoLabel(task: BacklogTask, backlog: BacklogTask[]): string {
   return at < 0 ? `From To-do · ${task.kind}` : `From To-do · task ${at + 1} / ${mine.length}`
 }
 
-/** The line over a story's topic in the chat. */
-export const storyDivider = (story: Pick<Story, 'title'>) => `Topic · Story · ${story.title} · 📓 notes`
-
 /** Whether a story's every task is done - and it is not closed yet: "Story done?" is asked. */
 export const storyDone = (story: Story, backlog: BacklogTask[]) => {
   const mine = storyTasks(story.id, backlog)
@@ -27,9 +24,6 @@ export const storyDone = (story: Story, backlog: BacklogTask[]) => {
 }
 
 const NO_TASKS: BacklogTask[] = []
-const NO_STORIES: Story[] = []
 
-/** The open project's To-do as the chat draws it: its tasks and stories, none until read. */
-export function useTodo() {
-  return { backlog: useApp(s => s.backlog) ?? NO_TASKS, stories: useApp(s => s.stories) ?? NO_STORIES }
-}
+/** The open project's To-do tasks as the chat draws them: none until read. */
+export const useTodo = () => useApp(s => s.backlog) ?? NO_TASKS

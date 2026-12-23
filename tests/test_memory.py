@@ -239,11 +239,11 @@ def without_memory(tools):
             fn["description"] = said.replace(lead + CAN["note"], lead + ANSWERED_WAS)
         tool["function"]["description"] = tool["function"]["description"].replace(*ASKED)
         if tool["function"]["name"] == "post_note":
-            # A note for every team (K-not-oda), a job's notebook (0.1.10), candidates (0.1.12).
+            # A note for every team (K-not-oda), candidates (0.1.12).
             fn, said = tool["function"], tool["function"]["description"]
             fn["parameters"]["properties"].pop("everyone", None)
             said = re.sub(r" \(of your team[^)]*\)", "", said)
-            fn["description"] = said.replace("ask s", "ask somebody s").split(" In a job's turn")[0]
+            fn["description"] = said.replace("ask s", "ask somebody s")
         if tool["function"]["name"] == "spawn_agent":
             # An agent the Orchestrator opens goes on by default (0.2.0): one sentence for another.
             fn, by = tool["function"], (SPAWN_GOES_ON, WAITS_FOR_IT)

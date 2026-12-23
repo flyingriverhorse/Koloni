@@ -23,7 +23,6 @@ from app.agent.words import CANT_UNDO, FROM, NOT_HEARD, NOTES_STEERED, OWN_STEER
 from app.db.models import (
     Agent,
     BoardPost,
-    Conversation,
     Message,
     Run,
     ShownFile,
@@ -43,7 +42,7 @@ from app.teams import board
 from app.teams.discussion import MEMORY_HEAD
 from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, title_of, tools_off
 from app.teams.team import guide, quoted
-from app.todo import backlog, stories, topics
+from app.todo import backlog, topics
 from app.toolbox import web
 from app.toolbox.tools import (
     ATTACHMENTS_PROPERTY,
@@ -1062,23 +1061,6 @@ class TalkMixin:
         self.bus.emit(cid, run_id, "board.posted", payload)
         return payload
 
-    def _into_notebook(
-        self: "AgentRunner", run_id: str, by: str, content: str, agent: bool = True
-    ) -> str | None:
-        """Put a note for the whole turn into the job's notebook too, in a job's turn: a story's, a
-        To-do task's or a night job's (`stories.from_board`). Returns what its writer is told of
-        that; None in a plain chat's turn."""
-        with self._factory() as session:
-            run = session.get_one(Run, run_id)
-            said = stories.from_board(session, run, by, content, agent)
-            if said is None:
-                return None
-            project_id = session.get_one(Conversation, run.conversation_id).project_id
-            session.commit()
-        if project_id:
-            announce(self._factory, self.bus, project_id, "backlog.changed")
-        return said
-
     def _backlog(self: "AgentRunner", ctx: Ctx, name: str, args: dict) -> str:
         """read_backlog, add_task, change_task or assess_task on the backlog of the
         conversation's project (`app.todo.backlog`, whose functions bear the tools' names)."""
@@ -1126,8 +1108,6 @@ class TalkMixin:
         """An agent writes on the turn's notebook; nobody is waited for."""
         note = board.plan_note(args)
         self._write_note(ctx.run_id, ctx.cid, ctx.agent_id, note)
-        kept = self._into_notebook(ctx.run_id, ctx.name or ctx.role, note)
-        also = f" {kept[0].upper()}{kept[1:]}." if kept else ""
         at_work = sum(
             1
             for agent_id, known in self._who(ctx.run_id).items()
@@ -1138,14 +1118,14 @@ class TalkMixin:
         if not at_work:
             return (
                 "noted: nobody else is at work right now; an agent that starts or goes on "
-                "later in this turn sees it if it takes a step." + also
+                "later in this turn sees it if it takes a step."
             )
         who = (
             "1 other agent at work sees this at its next step, if it takes one"
             if at_work == 1
             else f"{at_work} other agents at work see this at their next step, if they take one"
         )
-        return f"noted: {who}. Nobody replies to a note; go on with your own work.{also}"
+        return f"noted: {who}. Nobody replies to a note; go on with your own work."
 
     async def _record_made(
         self: "AgentRunner", ctx: Ctx, root: Path, paths: Collection[str], copy: copies.Copy | None

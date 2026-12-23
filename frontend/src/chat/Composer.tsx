@@ -461,7 +461,8 @@ function wishIn(content: string, most: number | null, now: boolean, files: numbe
 
 /**
  * What the box sends: its words trimmed - with a role, KOLONİ's words asking for it before them, `head` (the chip) not sent -
- * and what of that was pasted (`pastedMarks`: KOLONİ's own words count too).
+ * and what of that was pasted (`pastedMarks`: KOLONİ's own words count too). By those words the server knows a role's
+ * job from an answer to an open question (`conversations.FOR_A_ROLE`): change both.
  */
 function sentOf(draft: string, head: string, role: { name: string } | null | undefined, marks: Range[]) {
   const task = draft.slice(head.length).trim()

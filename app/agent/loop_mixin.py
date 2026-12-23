@@ -62,7 +62,6 @@ from app.memory import earlier, knowledge, knows
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams.roles import LEARN, LOOKUP, find_role, shown_name
 from app.teams.team import ClosedToAgents, quoted, tier_of
-from app.todo import backlog
 from app.toolbox import web
 from app.toolbox.tools import ToolError
 from app.workspace import in_trees, project_map
@@ -614,7 +613,6 @@ class LoopMixin:
                     return None
                 if run.status not in TERMINAL:
                     run.status, run.error, run.ended_at = status, error, now()
-                    backlog.turn_ended(session, run, status)
                     session.commit()
                 cid, payload = run.conversation_id, run_out(run)
             self.bus.emit(cid, run_id, "run.finished", payload)

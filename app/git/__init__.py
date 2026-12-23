@@ -339,9 +339,26 @@ def _nul(paths: Iterable[str]) -> bytes:
     return b"".join(path.encode("utf-8", "surrogateescape") + b"\0" for path in paths)
 
 
+# git's lock of its index in the way: a git at work now, or one killed as it wrote. KOLONİ never
+# deletes it: whether a git still works there is the user's to say. git names it by its whole path,
+# in the quotes of its language: read from where a path begins on the line to the file's name.
+_PATH_BEGINS = re.compile(r"(?:\b[A-Za-z]:)?[/\\]")
+LOCKED = (
+    "git's lock file is in the way: {file} - if no git is running in this repository now, delete "
+    "that file (KOLONİ does not) and try again."
+)
+
+
 def _text(*said: bytes) -> str:
-    """What git said as one text: each non-empty part decoded and stripped, joined by newlines."""
-    return "\n".join(part.decode("utf-8", "replace").strip() for part in said if part.strip())
+    """What git said as one text: each non-empty part decoded and stripped, joined by newlines -
+    after `LOCKED` where its index's lock file, which it names, is there."""
+    text = "\n".join(part.decode("utf-8", "replace").strip() for part in said if part.strip())
+    for line in text.splitlines():
+        before, name, _after = line.partition("index.lock")
+        begins = _PATH_BEGINS.search(before) if name else None
+        if begins and os.path.exists(lock := before[begins.start() :] + name):
+            return f"{LOCKED.format(file=Path(lock))}\n{text}"
+    return text
 
 
 def repository(project: Path, seconds: float = SHORT_SECONDS) -> tuple[str, Path]:

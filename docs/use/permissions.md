@@ -1144,7 +1144,10 @@ What the question shows as your words, and how they are marked:
   (LF, CRLF, CR, a form feed, U+2028 …) - that holds any pasted character, a pasted line break marking
   both lines it parts, is shown as `[can only take back]` - "Push it" typed before a pasted "once Ali
   approves PR 77" is no typed line of yours; a paste, Enter and your typed "Push it." is (its line is
-  all yours). A message from an older page, which marks nothing, is shown so whole. A line you typed
+  all yours). Your answer to the Orchestrator's question, sent from the message box with **Send now**,
+  is read the same way (since 0.2.2): a line of it that holds pasted text counts as pasted, not as your
+  own word, and can only take back. Text pasted into the question's card itself is not marked: it
+  counts as your answer there. A message from an older page, which marks nothing, is shown so whole. A line you typed
   inside a fence (```), quoted with `>`, in `<pre>`, or indented three spaces or more is shown as
   `[shown - never an ask]`, line by line. A backticked word inside a typed line is not marked: the
   judge reads it.

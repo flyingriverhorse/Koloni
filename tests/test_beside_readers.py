@@ -16,10 +16,9 @@ from app.agent import own_stage, waiting
 from app.agent.observe_mixin import ObserveMixin
 from app.agent.words import IN_THE_PROJECT
 from app.checked import ledger
-from app.db.models import Agent, BacklogTask, Conversation, FileChange, Message, Project, Run, now
+from app.db.models import Message, now
 from app.llm.told_changes import BESIDE
 from app.teams import handoff, record
-from app.todo import stories
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_copy_guards import by_the_cli
@@ -294,41 +293,3 @@ def test_what_the_user_saves_beside_a_native_orchestrator_is_told_with_care(
     run(project_dir, "add", "-A")
     staged = waiting.not_yours(factory, cid, project_dir, ["a.py", "README.md"])
     assert staged == [("README.md", "unsure")]
-
-
-@pytest.mark.parametrize("origin", [BESIDE, "cli_told"])
-def test_a_storys_notebook_names_only_the_files_its_turn_changed(make_client, origin):
-    """The turn's lists of its own files (`told_changes.on_record`): not one changed beside it."""
-    client, _ = make_client([])
-    with client.app.state.session_factory() as session:
-        project = Project(name="p", root_path="p")
-        session.add(project)
-        session.flush()
-        chat = Conversation(project_id=project.id)
-        task = BacklogTask(
-            project_id=project.id, title="Greet", status="done", position=1, created_by="user"
-        )
-        session.add_all([task, chat])
-        session.flush()
-        turn = Run(conversation_id=chat.id, status="completed")
-        session.add(turn)
-        session.flush()
-        lead = Agent(run_id=turn.id, role_name="Lead", tools=[])
-        session.add(lead)
-        session.flush()
-        session.add(
-            FileChange(
-                run_id=turn.id,
-                agent_id=lead.id,
-                path="README.md",
-                kind="modify",
-                after_content="x",
-                after_sha="x",
-                status="applied",
-                origin=origin,
-            )
-        )
-        session.flush()
-        stories.turn_notes(session, turn, task, "")
-        notes = str(stories.notebook_text(task, None))
-    assert ("README.md" in notes) == (origin != BESIDE), notes

@@ -36,7 +36,7 @@ export function NotebookNotes({ notes, of }: { notes: StoryNote[]; of: 'story' |
             <span className="muted">
               · {titleOf(note.by)} · <time dateTime={note.at}>{stamp(note.at)}</time>
             </span>
-            {/* (kept, not left out: models are handed it after KOLONİ's note to treat it as data - `stories._marked`) */}
+            {/* (kept, not left out: the user sees what reads like orders, marked) */}
             {note.injection && note.injection.length > 0 && (
               <span role="note" className="muted">
                 {' '}

@@ -590,10 +590,11 @@ def test_a_word_sent_now_while_a_question_waits_is_answered_and_the_turn_waits_a
     lead = until(client, cid, lambda s: s["agents"], timeout=30)["agents"][0]["id"]
     until(client, cid, lambda s: runs.exists() and runner._out.get(lead), timeout=30)
     assert runs.read_text().split() == ["script"]
-    # (It holds a paste: plain words would answer the question - test_question_typed_answer.py.)
+    # (Not marked as typed or pasted: the user's own words would answer the question -
+    # test_question_typed_answer.py.)
     said = client.post(
         f"/api/conversations/{cid}/messages",
-        json={"content": "ZZWORD how is it?", "now": True, "pasted": [[0, 6]]},
+        json={"content": "ZZWORD how is it?", "now": True},
     )
     assert said.status_code < 300, said.text
     # One turn to answer the word, in which it only reads; then it waits again.

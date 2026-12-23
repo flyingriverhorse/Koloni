@@ -94,6 +94,7 @@ test('agy is added by its command’s name and runs as a session unless native i
     default_model: '',
     executable: '',
     mode: 'session',
+    for_agents: true,
   })
 })
 
