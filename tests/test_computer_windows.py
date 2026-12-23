@@ -142,6 +142,11 @@ def test_a_window_nobody_sees_is_listed_and_drawn_by_itself(monkeypatch):
             part = machine.look(window, [0, 0, 50, 40], lambda _one: False)
             with pytest.raises(base.ComputerError):
                 machine.target(window + 1)
+            assert machine.target(window, x=5, y=5).window == window
+            machine.window(window, "move", {"left": 60, "top": 60})
+            with pytest.raises(base.ComputerError, match="moved since"):
+                machine.target(window, x=5, y=5)
+            machine.window(window, "move", {"left": 20, "top": 20})
             return window, listed, machine.target(window), shown, part
         finally:
             windows.user32.DestroyWindow(window)

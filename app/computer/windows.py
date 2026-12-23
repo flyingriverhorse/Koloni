@@ -889,6 +889,11 @@ class Windows:
     def _frame(self, window: int | None) -> Frame:
         if (frame := self.frames.get(window)) is None:
             raise ComputerError("a point is one of a picture: call computer_look on the window")
+        now = self._place(window)
+        if (frame.left, frame.top, frame.width, frame.height) != (
+            *(now.left, now.top, now.width, now.height),
+        ):
+            raise ComputerError("it was moved since the last picture of it: call computer_look")
         return frame
 
     def look(
@@ -1256,8 +1261,15 @@ class Windows:
         if self.light is None:
             from app.computer.glow_windows import Glow
 
-            self.light = Glow(lambda: self.tell({"event": "stop"}))
+            self.light = Glow(self._stopped)
         self.light.show(words, light)
+
+    def _stopped(self) -> None:
+        """Stop pressed: not a key more, whatever KOLONİ is at (it clears `stop` with its next
+        call, which the agent it ends does not make)."""
+        self.stop.set()
+        self.release()
+        self.tell({"event": "stop"})
 
     def forget(self) -> None:
         self.elements.clear()
