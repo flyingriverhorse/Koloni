@@ -119,7 +119,7 @@ COMPUTER_SCHEMAS = [
         "computer_open",
         "Open a program (notepad, or a .exe of the project), or a file in its own program, behind "
         "the user's window; then computer_windows shows it. It is held to what run_command is, and "
-        "needs it. A web address is for browser_open.",
+        "needs it. A web page of your own work is quicker in browser_open.",
         {
             "program": {
                 "type": "string",

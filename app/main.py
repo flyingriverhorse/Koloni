@@ -318,8 +318,8 @@ def show_link(port: int, key: str, opening: Callable[[], str] | None = None) -> 
 
 def name_window(port: int) -> Callable[[], None]:
     """The console KOLONİ runs in says so in its title, and what gives it its old one back: no agent
-    uses the window with that title (`app.computer.base.never`). Its process says it only of a
-    classic console: one that Windows Terminal shows has no line to KOLONİ."""
+    uses the window with that title (`app.computer.base.never`). A classic console is known by its
+    line of processes too; one that Windows Terminal shows, by this alone."""
     if sys.platform != "win32":
         return lambda: None
     kernel32 = ctypes.windll.kernel32

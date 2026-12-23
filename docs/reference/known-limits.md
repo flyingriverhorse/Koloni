@@ -702,14 +702,21 @@ Nothing stricter holds these either, you there or not - read from the code, not 
 Agents' use of [your computer](../tools/computer.md) (0.2.2):
 
 - Windows only. On a Mac and on Linux no agent is offered these tools.
-- Whether a program was opened by the chat is read from which process started it. A program whose starter ended first, a
-  Store app, or one that hands its window to a copy you had open counts as yours: the judge is asked.
+- Whether a command of the chat started a program is read from the processes above it, and otherwise from where its file
+  is. A program whose starter ended first, a Store app, or one that hands its window to a copy you had open counts as
+  yours: the judge is asked.
 - A terminal inside another program (an editor's) is not known for one, so what is written there is not held to the
-  limits of a command. In a program of yours its Enter goes to the judge; in an editor the chat itself opened nothing does.
-- Password managers are known by their program's name, a fixed list. One not on it, and a browser's own page of saved
-  passwords, are not refused.
-- Windows Terminal with KOLONİ's own console in it is not always known as KOLONİ's: the judge is asked then.
-- A program that runs as administrator cannot be used, nor can a locked screen.
+  limits of a command: its Enter goes to the judge.
+- What a terminal's line holds is known from what agents wrote there. What you typed on the same line is not in it.
+- In a file dialog a path is held to the file tools' limits only where it is written whole. A name with no folder, or a
+  file chosen with the mouse, is not.
+- Password managers are known by their program's name, a fixed list, and a browser's page of saved passwords by its
+  address. One not on the list is not refused.
+- KOLONİ's own terminal is known by the title KOLONİ gives it (Windows Terminal) or by its process. In an editor's
+  terminal KOLONİ is not known: do not let agents use the editor KOLONİ runs in.
+- After Enter, Tab or a repeated key the window is looked at again after a short moment. A program slower than that is seen
+  at the next key.
+- A program that runs as administrator is not used, nor is a locked screen.
 - Before Windows 10 version 2004 the light and the bar are in the pictures agents take.
 - Every step that is judged is one more call of the judge's model.
 
