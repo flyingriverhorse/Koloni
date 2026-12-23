@@ -20,6 +20,7 @@ from sqlalchemy import select
 from app import git
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
+from app.agent.story_branch_mixin import _secret_given
 from app.checked import ci_checks
 from app.db.models import Message, Project, now
 from app.db.turn_models import CiWatch
@@ -59,6 +60,7 @@ class CiWatchMixin:
     def _ci_watch_init(self: "AgentRunner") -> None:
         """`_lead_tools_init`'s part."""
         self._ci_watches: dict[str, asyncio.Task] = {}  # (a row's id -> the task that reads it)
+        self._ci_since = now()  # (KOLONİ's start: a secret given before it is known no more)
 
     def _watch_ci_offered(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether watch_ci is this agent's: the Orchestrator's git tool is (`_lead_offered`), in a
@@ -190,18 +192,18 @@ class CiWatchMixin:
     async def _watching(self: "AgentRunner", watch_id: str) -> None:
         """`_watch_on`'s task: the watch to its end, and what comes of it. Cancelled (Stop, KOLONİ
         closing) it leaves no note."""
-        of: list[tuple[Path, ci_checks.Target, float, list[str]]] = []
+        of: list[tuple[Path, ci_checks.Target, float, list[str], bool]] = []
         if not await _till_done(lambda: of.extend(self._asked_of(watch_id))):
             await _till_done(lambda: self.end_watches(CiWatch.id == watch_id, status="not read"))
         if not of:
             return
-        root, target, spent, chain = of[0]
+        root, target, spent, chain, forgotten = of[0]
         try:
             seen, secrets = (
                 partial(self._watch_seen, watch_id),
                 partial(self._chain_spellings, chain),
             )
-            found = await ci_checks.watched(root, target, spent, seen, secrets)
+            found = await ci_checks.watched(root, target, spent, seen, secrets, forgotten)
         except Exception:
             log.warning("ci watch %s failed", watch_id, exc_info=True)
             text = f"{ci_checks.FAILED} - {target.shown}. {OWN_FAULT}"
@@ -214,9 +216,10 @@ class CiWatchMixin:
 
     def _asked_of(
         self: "AgentRunner", watch_id: str
-    ) -> list[tuple[Path, ci_checks.Target, float, list[str]]]:
-        """What a watch's row asks for: the project's folder, the target, how long ago it was asked
-        and the chain it was asked in; [] where it is gone (its chat deleted)."""
+    ) -> list[tuple[Path, ci_checks.Target, float, list[str], bool]]:
+        """What a watch's row asks for: the project's folder, the target, how long ago it was asked,
+        the chain it was asked in and whether a secret given in that is known no more (KOLONİ was
+        restarted since: it is never written down); [] where it is gone (its chat deleted)."""
         with self._factory() as session:
             watch = session.get(CiWatch, watch_id)
             if watch is None:
@@ -224,7 +227,8 @@ class CiWatchMixin:
             root = Path(session.get_one(Project, watch.project_id).root_path)
             target = ci_checks.Target(watch.repo, watch.pull_request, watch.branch, watch.commit)
             spent = (now() - watch.created_at).total_seconds()
-            return [(root, target, spent, chain_of(session, watch.run_id))]
+            forgotten = _secret_given(session, watch.run_id, before=self._ci_since)
+            return [(root, target, spent, chain_of(session, watch.run_id), forgotten)]
 
     def _watch_seen(self: "AgentRunner", watch_id: str, done: int, total: int, commit: str) -> None:
         """`_count_seen`; where it fails (a busy database), the next read says it."""

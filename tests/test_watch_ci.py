@@ -50,6 +50,8 @@ from tests.test_chat_flow import text
 from tests.test_claim_scenarios import setup
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_full_auto_judge import go
+from tests.test_hidden_secret_scenarios import asked as asked_secret
+from tests.test_hidden_secret_scenarios import give
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as native_start
 from tests.test_outlive_scenarios import until_true
@@ -195,7 +197,7 @@ def gh(repo, tmp_path, monkeypatch):  # noqa: F811
     def answer(*said):
         answers.write_text(json.dumps([[code, json.dumps(rows), ""] for code, rows in said]))
 
-    return SimpleNamespace(log=log, answer=answer)
+    return SimpleNamespace(log=log, answer=answer, runlog=runlog)
 
 
 def calls(log, *head):
@@ -1297,6 +1299,45 @@ def test_a_restart_goes_on_watching(settings_env, gh, repo, wait_run, monkeypatc
         gh.answer((0, GREEN))
         assert woken_one(client, cid, 30).woken_by == run_id
         assert rows(client)[0].status == "green" and len(notes(client, cid)) == 1
+
+
+@pytest.mark.parametrize("given", [True, False])
+def test_after_a_restart_no_log_is_told_where_a_secret_was_given(  # noqa: F811
+    settings_env,
+    gh,
+    repo,
+    wait_run,
+    given,  # noqa: F811
+):
+    """KOLONİ knows the value no more, and could not hide it. With none given: as without one."""
+    secret = "plain-words-given-ninety-one"
+    gh.answer((8, PENDING))
+    gh.runlog.write_text(LOG.replace("token: ", f"used {secret} token: "), encoding="utf-8")
+
+    def opened(steps):
+        app = create_app(load_settings(settings_env), model=ScriptedModel({"Lead": steps}))
+        return TestClient(app, base_url="http://127.0.0.1:8790")
+
+    ask = step(call("ask_secret", {"name": "DEPLOY_KEY", "why": "to deploy"}, "q1"))
+    with opened(
+        [*([ask] if given else []), step(call("watch_ci", {}, "w1")), text("on")]
+    ) as client:
+        make = lambda _steps: (client, None)  # noqa: E731
+        client, _none, cid, run_id = setup(make, repo, {})
+        if given:
+            card = asked_secret(client, cid)
+            assert give(client, card["id"], secret, OWN).status_code == 200
+        wait_run(client, cid, run_id)
+        until_true(lambda: rows(client)[0].total, 20)
+    gh.answer((1, RED))
+    with opened([text("Red."), text("x")]) as client:
+        until_true(lambda: notes(client, cid), 60)
+        (note,) = notes(client, cid)
+        assert note.startswith(ENDED + ci_checks.RED) and "- pytest (3.12)" in note
+        assert (secret in note, "assert 3 == 4" in note, JOB in note) == (
+            (False, False, True) if given else (True, True, False)
+        )
+        settled(client, cid, 30)
 
 
 @pytest.mark.judge

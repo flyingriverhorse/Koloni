@@ -104,7 +104,11 @@ NOT_READ = (
     "said last:"
 )
 LOG = "The end of the log of row {row} above:"
-NO_LOG = "The log of row {row} above could not be read ({why})."
+NO_LOG = "The log of row {row} above is not shown ({why})."
+FORGOTTEN = (
+    "it may hold a secret the user gave before KOLONİ was restarted, which KOLONİ knows no more "
+    "and could not hide; the user can read it at {link}"
+)
 TOO_SOON = "Not green yet: the push is too recent for GitHub to have listed all its checks."
 NO_ACTIONS = (
     "Not green yet: the project's GitHub Actions workflows run on pull requests, and none of their "
@@ -599,6 +603,7 @@ async def watched(
     spent: float,
     seen: Callable[[int, int, str], None],
     secrets: Callable[[], Iterable[str]] = tuple,
+    forgotten: bool = False,
 ) -> Found:
     """A watch to its end. The target is read until its head is the target's commit, no check of it
     is pending and the answer is not too early (`early`: counted here, never the time KOLONİ was
@@ -607,7 +612,8 @@ async def watched(
     request is watched on in its place, from its start, and the end says so. `seen`: told how many
     checks ended, how many there are and of which commit, at
     each read. A read gh failed is tried again; UNREAD_SECONDS without a good one end it, with
-    why. `secrets`: what the user gave by its end, hidden before a name or a log is cut."""
+    why. `secrets`: what the user gave by its end, hidden before a name or a log is cut.
+    `forgotten`: one of them is known no more, so no log is read: its link is said."""
     actions = target.number is not None and await asyncio.to_thread(runs_on_prs, project)
     good = clock()  # (the last good read, or the start)
     start, over, look = good, good - spent + MOST_SECONDS, _Look()
@@ -647,7 +653,13 @@ async def watched(
     words = ("name", "workflow")
     rows = [{**one, **{key: hide(str(one.get(key) or "")) for key in words}} for one in rows]
     rows = ordered(rows)
-    logs = await _logs(project, target.repo, rows, hide) if said == RED else []
+    logs: list[tuple[int, str | None, str]] = []
+    if said == RED and forgotten:
+        logs = [
+            (row, None, FORGOTTEN.format(link=rows[row - 1]["link"])) for row, _which in jobs(rows)
+        ]
+    elif said == RED:
+        logs = await _logs(project, target.repo, rows, hide)
     raw = "\n".join([*rows_text(rows), *(log for _row, log, _why in logs if log)])
     text = answer(said, target, rows, logs, note, moved)
     return Found(said, text, raw, target, mark)

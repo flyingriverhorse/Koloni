@@ -320,6 +320,8 @@ watch them, and goes on or ends its answer: nobody waits. You can write on and g
   commit it had, which the result names.
 - **A secret you gave on a card** for the message goes on to the woken answer, hidden in the result as anywhere.
 - **A restart** of KOLONİ goes on with them; such a secret is not kept over it, and is asked for again.
+  Where you gave one for the message before the restart, a failed job's log is left out of the result, which gives
+  its link instead: KOLONİ could no longer hide the value in it.
 
 It is not offered to a sub-agent, nor in an answer whose end nothing can wake a new one after: one that works in a
 copy, a To-do task's, or an Orchestrator on agy that only reads.
