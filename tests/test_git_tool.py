@@ -209,6 +209,9 @@ def test_a_branch_that_conflicts_with_main_is_settled_with_the_tool_alone(
     wait_run(client, cid, run_id)
     said = told(model, 1)
     assert "In conflict: a.txt." in said and "then commit: that ends the merge" in said, said
+    assert "stage it (without own)" in said, (
+        said
+    )  # (`own` stages no file in conflict: 3 of 3 tried it)
     assert "a merge is under way" in told(model, 2) and "In conflict (1):\n  U a.txt" in told(
         model, 2
     )

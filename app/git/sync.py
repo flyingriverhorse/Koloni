@@ -38,8 +38,8 @@ ABORTED = "The rebase met a conflict and was aborted: the branch is as it was."
 # A pull of another branch git could not end by itself (`pull`'s `of`), before git's words.
 MERGE_OPEN = (
     "The merge of {of} is begun and not finished. In conflict: {files}. Settle each of them (git's "
-    "marks <<<<<<< show both sides in the text), stage it, then commit: that ends the merge. "
-    "Or call pull with abort true: it gives the merge up."
+    "marks <<<<<<< show both sides in the text), stage it (without own), then commit: "
+    "that ends the merge. Or call pull with abort true: it gives the merge up."
 )
 NO_MERGE = "no merge is under way: there is none to give up"
 
