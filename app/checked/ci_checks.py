@@ -36,7 +36,7 @@ import stat
 import subprocess
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -339,15 +339,18 @@ def jobs(rows: list[dict]) -> list[tuple[int, str]]:
     return found[:MOST_LOGS]
 
 
-def log_text(out: bytes) -> str:
+def log_text(out: bytes, hide: Callable[[str], str] = _masked) -> str:
     """A failed job's log as the project's tools wrote it: its end, each line's job, step and time
-    taken off, its colours too - masked as a command's output is."""
-    text = _ANSI.sub("", out[-READ_BYTES:].decode("utf-8", "replace"))
+    taken off, its colours too - masked (`hide`) as a command's output is, before more is cut."""
+    if len(out) >= READ_BYTES:  # (its first line is cut: perhaps through a secret)
+        out = out[-READ_BYTES:]
+        out = out[out.find(b"\n") + 1 :]
+    text = _ANSI.sub("", out.decode("utf-8", "replace"))
     lines = [
         line[found.end() :] if (found := _LOG_LINE.match(line)) else line
         for line in text.splitlines()
     ]
-    return _masked("\n".join(lines))
+    return hide("\n".join(lines))
 
 
 def _log_said(row: int, log: str | None, why: str) -> str:
@@ -511,9 +514,11 @@ async def _rows(project: Path, target: Target) -> list[dict]:
     return checks(*await _gh(project, "pr", "checks", str(target.number), of, f"--json={FIELDS}"))
 
 
-async def _logs(project: Path, repo: str, rows: list[dict]) -> list[tuple[int, str | None, str]]:
-    """The failed jobs' logs: each its row's number, and its text - or None and why it was not
-    read."""
+async def _logs(
+    project: Path, repo: str, rows: list[dict], hide: Callable[[str], str]
+) -> list[tuple[int, str | None, str]]:
+    """The failed jobs' logs: each its row's number, and its text (`log_text`) - or None and why it
+    was not read."""
     logs: list[tuple[int, str | None, str]] = []
     for row, which in jobs(rows):
         args = ("run", "view", which, "--log-failed", f"--repo={repo}")
@@ -522,7 +527,9 @@ async def _logs(project: Path, repo: str, rows: list[dict]) -> list[tuple[int, s
         except git.Refused as refused:
             logs.append((row, None, str(refused)))
             continue
-        logs.append((row, log_text(out), "") if code == 0 else (row, None, "gh run view failed"))
+        logs.append(
+            (row, log_text(out, hide), "") if code == 0 else (row, None, "gh run view failed")
+        )
     return logs
 
 
@@ -593,7 +600,11 @@ class Found(NamedTuple):
 
 
 async def watched(
-    project: Path, target: Target, spent: float, seen: Callable[[int, int, str], None]
+    project: Path,
+    target: Target,
+    spent: float,
+    seen: Callable[[int, int, str], None],
+    secrets: Callable[[], Iterable[str]] = tuple,
 ) -> Found:
     """A watch to its end. The target is read until its head is the target's commit, no check of it
     is pending and the answer is not too early (`early`: counted here, never the time KOLONİ was
@@ -601,7 +612,7 @@ async def watched(
     was asked for. A later push to the pull request is watched on in its place, from its start, and
     the end says so. `seen`: told how many checks ended, how many there are and of which commit, at
     each read. A read gh failed is tried again; UNREAD_SECONDS without a good one end it, with
-    why."""
+    why. `secrets`: what the user gave by its end, hidden before a name or a log is cut."""
     actions = target.number is not None and await asyncio.to_thread(runs_on_prs, project)
     good = clock()  # (the last good read, or the start)
     start, over, look = good, good - spent + MOST_SECONDS, _Look()
@@ -632,11 +643,15 @@ async def watched(
         await asyncio.sleep(min(POLL_SECONDS, till - good))
     # (a green too early, or another commit's checks: not settled)
     note = why if look.matched is None or verdict(rows) == GREEN else None
-    said, rows = RUNNING if note else verdict(rows), ordered(rows)
-    logs = await _logs(project, target.repo, rows) if said == RED else []
+    said, mark = RUNNING if note else verdict(rows), marked(target, look.head, rows)
+    hide = OutputMask(secrets()).hide
+    words = ("name", "workflow")
+    rows = [{**one, **{key: hide(str(one.get(key) or "")) for key in words}} for one in rows]
+    rows = ordered(rows)
+    logs = await _logs(project, target.repo, rows, hide) if said == RED else []
     raw = "\n".join([*rows_text(rows), *(log for _row, log, _why in logs if log)])
     text = answer(said, target, rows, logs, note, moved)
-    return Found(said, text, raw, target, marked(target, look.head, rows))
+    return Found(said, text, raw, target, mark)
 
 
 def failed(target: Target, why: str) -> Found:

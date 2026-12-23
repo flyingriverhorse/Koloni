@@ -571,9 +571,8 @@ class LivingMixin:
                 ):
                     self._chain_secrets.pop(head, None)
 
-    def _chain_spellings(self: "AgentRunner", session, run_id: str) -> list[str]:
-        """The secrets given anywhere in a turn's chain, as `given_spellings` gives a turn's."""
-        chain = chain_of(session, run_id)
+    def _chain_spellings(self: "AgentRunner", chain: list[str]) -> list[str]:
+        """The secrets given in a chain (`chain_of`), as `given_spellings` gives a turn's."""
         kept = spellings_of(self._chain_secrets.get(chain[0], {}).values())
         return [*kept, *(one for run in chain for one in self.given_spellings(run))]
 

@@ -197,10 +197,13 @@ class CiWatchMixin:
             root = Path(session.get_one(Project, watch.project_id).root_path)
             target = ci_checks.Target(watch.repo, watch.pull_request, watch.branch, watch.commit)
             spent = (now() - watch.created_at).total_seconds()
+            chain = chain_of(session, watch.run_id)
         try:
-            found = await ci_checks.watched(
-                root, target, spent, partial(self._watch_seen, watch_id)
+            seen, secrets = (
+                partial(self._watch_seen, watch_id),
+                partial(self._chain_spellings, chain),
             )
+            found = await ci_checks.watched(root, target, spent, seen, secrets)
         except Exception:
             log.warning("ci watch %s failed", watch_id, exc_info=True)
             text = f"{ci_checks.FAILED} - {target.shown}. {OWN_FAULT}"
@@ -270,7 +273,7 @@ class CiWatchMixin:
                 agent_id=watch.agent_id,
                 role="agent",
                 # (the secrets the user gave in its chain too: no turn of it may be at work now)
-                content=OutputMask(self._chain_spellings(session, watch.run_id)).hide(
+                content=OutputMask(self._chain_spellings(chain_of(session, watch.run_id))).hide(
                     ENDED + found.text
                 ),
                 blocks={"ci_watch": watch.what, "ci_of": _of(found.target), "ci_mark": found.mark},

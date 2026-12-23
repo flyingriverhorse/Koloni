@@ -457,7 +457,7 @@ def test_a_branchs_runs_are_read_as_checks_the_newest_of_each_workflow():
         ci_checks.runs(1, b"", b"HTTP 502")
 
 
-def watched(monkeypatch, target, spent, answers):
+def watched(monkeypatch, target, spent, answers, secrets=()):
     """`ci_checks.watched` with gh's part played by `answers(args, second)` - what it writes, at
     that second of KOLONİ's clock, which only the watch's own waits move: (its end, the second)."""
     at = [0.0]
@@ -473,7 +473,7 @@ def watched(monkeypatch, target, spent, answers):
     monkeypatch.setattr(ci_checks, "clock", lambda: at[0])
     monkeypatch.setattr(ci_checks.asyncio, "sleep", slept)
     seen = lambda _done, _total, _commit: None  # noqa: E731
-    return asyncio.run(ci_checks.watched(Path("."), target, spent, seen)), at[0]
+    return asyncio.run(ci_checks.watched(Path("."), target, spent, seen, lambda: secrets)), at[0]
 
 
 CLOSED = 10 * 3600.0  # (KOLONİ was closed longer than a watch lasts)
@@ -537,6 +537,30 @@ def test_a_push_between_the_checks_and_the_end_is_not_told_the_old_ones(monkeypa
 
     found, _second = watched(monkeypatch, PR, 0.0, answers)
     assert found.said == ci_checks.RUNNING and found.target.commit == "e" * 40
+
+
+def test_a_given_secret_is_hidden_before_anything_is_cut(monkeypatch):
+    """A name of a check, a failing test's line and the log's end are cut: never through a secret."""
+    secret = "s3cr3t-value-123456"
+
+    def one(pad):
+        def answers(args, _second):
+            if args[:2] == ("pr", "view"):
+                return view_of("c")
+            if args[:2] == ("run", "view"):
+                failing = f"FAILED tests/test_a.py::test_a - {'y' * pad}{secret}\n"
+                return f"{failing}{secret}{'z' * (ci_checks.TAIL_CHARS - pad % 25)}\n"
+            return [check(f"{'n' * (pad % 130)}{secret}", "fail", workflow=f"{'w' * 110}{secret}")]
+
+        return watched(monkeypatch, PR, 0.0, answers, [secret])[0]
+
+    for pad in range(0, 2100, 7):
+        found = one(pad)
+        for said in (found.text, found.raw):
+            left = [
+                secret[at : at + 5] for at in range(len(secret) - 4) if secret[at : at + 5] in said
+            ]
+            assert not left, (pad, left)
 
 
 def test_a_full_list_of_runs_is_read_on_before_it_is_green(monkeypatch):
