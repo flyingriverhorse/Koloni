@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from app import git
+from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
 from app.checked import ci_checks
 from app.db.models import Message, Project, now
@@ -38,6 +39,10 @@ CI_NOT_HERE = (
 TOO_MANY = "KOLONİ watches {n} already in this chat, the most at once: {what}"
 # Before the result, in the note the Orchestrator reads.
 ENDED = "KOLONİ, of your watch_ci: "
+TOLD_ALREADY = (
+    "Not watched again: this is what you were told of the same commit, and nothing of it has "
+    "changed on GitHub since. A new push, or its checks run again there, can be watched."
+)
 OWN_FAULT = "KOLONİ could not go on watching (an error of its own)."
 
 
@@ -64,8 +69,10 @@ class CiWatchMixin:
     async def _watch_ci(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The watch_ci tool: what is asked for looked up on GitHub (`ci_checks.target`: of the
         model only an int, or a branch's name `name_why` passes, reaches gh) and watched from now
-        on, in place of an earlier watch of the same. Refused, with why, where it is not offered or
-        gh, GitHub, the pull request or the branch is not there."""
+        on, in place of an earlier watch of the same. Where its chain was told how the same commit's
+        checks ended and nothing of them changed since, that is the answer (`_told_already`): a
+        watch and the answer it wakes never go round with no push. Refused, with why, where it is
+        not offered or gh, GitHub, the pull request or the branch is not there."""
         if not self._watch_ci_offered(ctx):
             raise ToolError(CI_NOT_HERE)
         number, branch = args.get("pull_request"), args.get("branch")
@@ -77,6 +84,10 @@ class CiWatchMixin:
             raise ToolError("give pull_request or branch, not both")
         try:
             target = await ci_checks.target(Path(ctx.root or "."), number, branch)
+            if (known := self._told_already(ctx, target)) is not None and (
+                known[0] == await ci_checks.mark_now(Path(ctx.root or "."), target)
+            ):
+                return f"{TOLD_ALREADY}\n{known[1]}"
         except git.Refused as refused:
             raise ToolError(str(refused)) from None
         with self._factory() as session:
@@ -110,6 +121,25 @@ class CiWatchMixin:
         self.bus.emit(ctx.cid, ctx.run_id, "ci_watch.updated", payload)
         self._watch_on(watch_id)
         return WATCHING.format(what=what, commit=target.commit[:12])
+
+    def _told_already(
+        self: "AgentRunner", ctx: Ctx, target: ci_checks.Target
+    ) -> tuple[str, str] | None:
+        """The newest result of the same commit's checks left in this answer's chain: what it was
+        of (`ci_checks.marked`) and what it said. None: none, or nothing had been read."""
+        with self._factory() as session:
+            note = session.scalar(
+                select(Message)
+                .where(
+                    Message.run_id.in_(chain_of(session, ctx.run_id)),
+                    Message.role == "agent",
+                    Message.blocks["ci_of"].as_string() == _of(target),
+                )
+                .order_by(Message.created_at.desc())
+                .limit(1)
+            )
+            mark = note and (note.blocks or {}).get("ci_mark")
+            return (mark, note.content.removeprefix(ENDED)) if note and mark else None
 
     def watch_ci_again(self: "AgentRunner") -> None:
         """At KOLONİ's start: every watch its last end cut off goes on."""
@@ -160,8 +190,9 @@ class CiWatchMixin:
             )
         except Exception:
             log.warning("ci watch %s failed", watch_id, exc_info=True)
-            found = ci_checks.FAILED, f"{ci_checks.FAILED} - {target.shown}. {OWN_FAULT}", ""
-        self._watch_over(watch_id, *found)
+            text = f"{ci_checks.FAILED} - {target.shown}. {OWN_FAULT}"
+            found = ci_checks.Found(ci_checks.FAILED, text, "")
+        self._watch_over(watch_id, found)
 
     def _watch_seen(self: "AgentRunner", watch_id: str, done: int, total: int) -> None:
         """How many checks had ended at a read, on the row and the page's line. One no longer there
@@ -177,7 +208,7 @@ class CiWatchMixin:
             payload = ci_watch_out(watch)
         self.bus.emit(payload["conversation_id"], payload["run_id"], "ci_watch.updated", payload)
 
-    def _watch_over(self: "AgentRunner", watch_id: str, said: str, text: str, raw: str) -> None:
+    def _watch_over(self: "AgentRunner", watch_id: str, found: ci_checks.Found) -> None:
         """A watch ended by itself: its note left for the Orchestrator that asked - KOLONİ's, never
         the user's word, GitHub's words in it fenced (`ci_checks.answer`) -, the user warned where
         those read like orders, and an answer woken for it where none is at work (`_wake`)."""
@@ -185,15 +216,17 @@ class CiWatchMixin:
             watch = session.get(CiWatch, watch_id)
             if watch is None or watch.status != "watching":
                 return
-            watch.status, watch.ended_at = said.removeprefix("CI: "), now()
+            watch.status, watch.ended_at = found.said.removeprefix("CI: "), now()
             note = Message(
                 conversation_id=watch.conversation_id,
                 run_id=watch.run_id,
                 agent_id=watch.agent_id,
                 role="agent",
                 # (the secrets the user gave in its chain too: no turn of it may be at work now)
-                content=OutputMask(self._chain_spellings(session, watch.run_id)).hide(ENDED + text),
-                blocks={"ci_watch": watch.what},
+                content=OutputMask(self._chain_spellings(session, watch.run_id)).hide(
+                    ENDED + found.text
+                ),
+                blocks={"ci_watch": watch.what, "ci_of": _of(watch), "ci_mark": found.mark},
             )
             session.add(note)
             session.commit()
@@ -201,11 +234,17 @@ class CiWatchMixin:
             payload, message = ci_watch_out(watch), message_out(note)
         self.bus.emit(cid, run_id, "ci_watch.updated", payload)
         self.bus.emit(cid, run_id, "message.created", message)
-        if rules := injection.scan(raw, "web"):
+        if rules := injection.scan(found.raw, "web"):
             with contextlib.suppress(Exception):  # (a warning not written stops nothing)
                 where = "GitHub's checks"
                 injection.warn(self._factory, self.bus, cid, run_id, agent_id, rules, "web", where)
         self._wake(cid, run_id)
+
+
+def _of(one: CiWatch | ci_checks.Target) -> str:
+    """What a watch is of, commit and all, in one word for its note."""
+    number = one.pull_request if isinstance(one, CiWatch) else one.number
+    return f"{one.repo}#{number or one.branch}@{one.commit}"
 
 
 def _same(watch: CiWatch, target: ci_checks.Target) -> bool:

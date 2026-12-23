@@ -21,7 +21,7 @@ import pytest
 
 from app import git
 from app.agent import lead_tools_mixin
-from app.agent.ci_watch_mixin import CI_NOT_HERE, ENDED, MOST_WATCHES, CiWatchMixin
+from app.agent.ci_watch_mixin import CI_NOT_HERE, ENDED, MOST_WATCHES, TOLD_ALREADY, CiWatchMixin
 from app.agent.living_mixin import WOKEN_CI
 from app.checked import ci_checks, failures
 from app.config import load_settings
@@ -637,7 +637,9 @@ def test_a_result_left_just_before_its_answer_ended_wakes_one(make_client, wait_
     with client.app.state.session_factory() as session:
         session.get_one(Run, run_id).ended_at = now() + timedelta(hours=1)
         session.commit()
-    client.portal.call(runner._watch_over, watch.id, ci_checks.GREEN, "CI: green - it.", "")
+    client.portal.call(
+        runner._watch_over, watch.id, ci_checks.Found(ci_checks.GREEN, "CI: green - it.", "")
+    )
     assert woken_one(client, cid, 30).woken_by == run_id
 
 
@@ -759,6 +761,62 @@ def test_the_secrets_go_with_a_watch_that_leaves_no_note(make_client, wait_run, 
     until_true(lambda: not runner._chain_secrets, 20)
 
 
+@pytest.mark.parametrize("how", ["never pushed", "red, no push"])
+def test_the_same_result_is_told_once_and_wakes_once(  # noqa: F811
+    make_client,
+    wait_run,
+    gh,
+    repo,  # noqa: F811
+    monkeypatch,
+    how,
+):
+    """Watch, wake, watch the same commit again: the tool says at once what came of it - else the
+    two would go round with no push, each round a model's answer."""
+    if how == "never pushed":
+        monkeypatch.setenv("FAKE_HEAD", "1" * 40)
+    gh.answer((1, RED))
+    again = [step(call("watch_ci", {}, f"w{n}")) for n in (2, 3)]
+    lead = [*again, text("The user must look.")]
+    client, model, cid, _run_id = asked(make_client, wait_run, repo, {}, lead=lead)
+    until_true(lambda: notes(client, cid), 60)
+    settled(client, cid, 30)
+    (note,) = notes(client, cid)
+    assert len(rows(client)) == 1 and len(woken_runs(client, cid)) <= 1
+    for n in (2, 3):
+        assert told(model, f"w{n}") == f"{TOLD_ALREADY}\n{note.removeprefix(ENDED)}"
+    if how == "never pushed":
+        assert ci_checks.AGAIN not in note and "once it is pushed" in note
+
+
+def test_the_same_commit_run_again_on_github_is_watched_again(make_client, wait_run, gh, repo):  # noqa: F811
+    hold = Gate()
+    gh.answer((1, RED))
+    lead = [hold.step(step(call("watch_ci", {}, "w2"))), text("Watching again.")]
+    client, _model, cid, _run_id = setup(
+        make_client,
+        repo,
+        {"Lead": [step(call("watch_ci", {}, "w1")), text("on"), *lead, text("x")]},
+    )
+    until_true(lambda: notes(client, cid), 60)
+    reached(hold)
+    # (the failed job run again: a new job, the same run and commit)
+    gh.answer((1, [*RED[:2], check("pytest (3.12)", "fail", link=JOB[:-3] + "999"), RED[3]]))
+    hold.release()
+    until_true(lambda: len(rows(client)) == 2 and len(notes(client, cid)) == 2, 60)
+
+
+def test_the_mark_of_a_result_is_its_checks_runs_and_how_each_stands():
+    mark = ci_checks.marked
+    target = ci_checks.Target("o/r", 1, "main", "c" * 40)
+    red = mark(target, "c" * 40, RED)
+    assert red == mark(target, "c" * 40, RED[::-1])  # (gh's order is not of it)
+    run_again = [*RED[:2], check("pytest (3.12)", "fail", took=(5, 600)), RED[3]]
+    assert red != mark(target, "c" * 40, run_again)
+    assert red != mark(target, "c" * 40, PENDING)
+    # Another commit's checks: its head alone - they may move on, no push of ours in them.
+    assert mark(target, "d" * 40, RED) == mark(target, "d" * 40, PENDING) != red
+
+
 def test_at_most_five_a_chat(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811
     monkeypatch.setattr(ci_checks, "POLL_SECONDS", 600.0)
     gh.answer((8, PENDING))
@@ -863,7 +921,7 @@ def test_the_push_of_the_answer_it_wakes_rests_on_the_users_words(
     async def watched(*_args):
         while not going.released:
             await asyncio.sleep(0.01)
-        return ci_checks.RED, "CI: red - pull request #7 of owner/repo: 1 failed.", ""
+        return ci_checks.Found(ci_checks.RED, "CI: red - pull request #7: 1 failed.", "")
 
     monkeypatch.setattr(lead_tools_mixin, "_on_github", lambda _root: True)
     monkeypatch.setattr(ci_checks, "target", target)
