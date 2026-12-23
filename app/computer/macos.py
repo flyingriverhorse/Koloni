@@ -1216,9 +1216,11 @@ class MacOS(base.Backend):
         said += f"\n{APPS[0].upper()}{APPS[1:]} also has: {also}" if others else ""
         opened = [self._target(one, known) for one in came]
         for one in opened:
-            # (what a program started now starts is its; not what one that ran before did)
+            # (what a program started now starts is its; not what one that ran before did - nor is
+            # a program the user had open, which macOS chose for a file or an address)
             line = one.line if ran is not None else one.line[:1]
-            one.opened = bool(pid) and pid in (each for each, _started in line)
+            asked = bool(new) or path.rstrip("/").endswith(".app")
+            one.opened = asked and pid in (each for each, _started in line)
             one.before = one.window in there
         return said, (pid, new.started) if new else None, opened
 

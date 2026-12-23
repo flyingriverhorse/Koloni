@@ -574,7 +574,8 @@ def test_the_judge_is_told_what_the_start_menu_opens_by_a_name(
     asks = [opens("Notes"), opens("Reset"), opens("mspaint")]
     _c, _snap, held = run(judging, project_dir, wait_run, asks, [lets("fine")] * 3)
     one, two, none = prompts(held)
-    assert "by this id" in one and "Notes_8we!App" in one
+    where = "Applications folder" if base.MAC else "Start menu"
+    assert f"the {where} opens that name by this id" in one and "Notes_8we!App" in one
     assert "several entries of that name" in two and "wipe.exe" in two
     assert "Start menu" not in none.split("[The command")[-1]
 

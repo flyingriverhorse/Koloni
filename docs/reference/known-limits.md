@@ -773,8 +773,8 @@ On a Mac, beside these:
   KOLONİ's. So one while it types a text or drags is seen only if you go on after it.
 - A dialog that hangs on its window (a sheet) is a window of its own in a picture, but macOS reads it with the window it
   hangs on: a step that opened one names both, and says of the dialog alone that it cannot be read.
-- Which program a file or an address was opened in is macOS' own word. Where it gives none, no window counts as the
-  opened program's, and the judge is asked about it as about one of yours. A program that was open already and shows no
+- Which program a file or an address was opened in is macOS' own word. Where it gives none, or chose one
+  you had open, no window counts as the opened program's, and the judge is asked about it as about one of yours. A program that was open already and shows no
   new window within a second and a half is named by the one it has.
 - Letters are typed one by one there too, slower than on Windows: how long was not measured.
 - Two windows of one program that lie exactly over each other cannot always be told apart: neither is used then.

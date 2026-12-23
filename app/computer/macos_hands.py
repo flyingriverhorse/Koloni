@@ -83,6 +83,7 @@ class Hands:
                 self._up = up
                 for one in down:
                     one()
+                self._ours = time.monotonic()  # (a drag looks for the user's touch while it holds)
             yield
         finally:
             with self._one:

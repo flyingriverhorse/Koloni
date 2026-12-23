@@ -20,11 +20,12 @@ from tests.test_computer_macos import (
 )
 
 
-@pytest.fixture
-def mac():
-    """The user has the browser in front; the agent works in Notes."""
+@pytest.fixture(params=[True, False], ids=["counted", "not counted"])
+def mac(request):
+    """The user has the browser in front; the agent works in Notes. macOS counts KOLONİ's own input
+    as input, or does not: that is not known."""
     one = FakeMac()
-    one.in_front = BROWSER
+    one.in_front, one.counts = BROWSER, request.param
     return one
 
 
@@ -79,6 +80,28 @@ def test_a_window_is_brought_to_the_front_again_where_the_agent_asks_after_a_tou
     mac.since = macos.PAUSE + 1
     assert "in front now" in one.window(1, "front", {})
     assert mac.in_front == NOTES and one.watched()
+
+
+PLACES = ["drag", "press", "scroll", "type", "keys"]
+
+
+@pytest.mark.parametrize("does", PLACES)
+def test_in_front_kolonis_own_input_is_never_the_users_touch(mac, does):
+    one = looked(mac)
+    mac.in_front, events = BROWSER, []
+    one.tell = events.append
+    one.leads("front")
+    for _ in range(2):
+        {
+            "drag": lambda: one.press(1, None, 5, 5, "left", False, [200, 200]),
+            "press": lambda: one.press(1, None, 5, 5, "left", True, None),
+            "scroll": lambda: one.scroll(1, 5, 5, 3),
+            "type": lambda: one.type(1, None, "tea\n"),
+            "keys": lambda: one.keys(1, "down", 3),
+        }[does]()
+        time.sleep(macos_hands.SLACK + 0.03)
+        assert one.watched()
+    assert mac.in_front == NOTES and events == []
 
 
 @pytest.mark.parametrize(
@@ -358,15 +381,27 @@ def test_a_program_opened_is_the_systems_word_and_comes_to_the_front_where_agent
     mac.also(60, TERMINAL, "new", new.place)
     mac.listed.pop()
     mac.comes, mac.opened = [new, Window(61, NOTES, "?", 0, True, new.place)], (TERMINAL, "")
+    app = tmp_path / "Terminal.app"
+    app.mkdir()
     one, _events = told(mac)
     one.leads(way)
-    _said, process, came = one.open(str(tmp_path), "", str(tmp_path))
+    _said, process, came = one.open(str(app), "", str(tmp_path))
     assert process is None  # (it ran before)
     assert [(it.window, it.opened, it.before) for it in came] == [
         (60, True, False),
         (61, False, False),
     ]
     assert mac.in_front == (TERMINAL if way == "front" else BROWSER)
+
+
+@pytest.mark.parametrize("ran", [True, False])
+def test_a_file_in_a_program_the_user_had_open_makes_that_none_of_the_agents(mac, tmp_path, ran):
+    mac.comes = [Window(60, NOTES, "a.txt", 0, True, (500.0, 300.0, 600.0, 400.0))]
+    mac.opened, every = (NOTES, ""), mac.processes()
+    before = every if ran else {pid: one for pid, one in every.items() if pid != NOTES}
+    mac.processes = lambda: every if mac.did("open") else before
+    (it,) = on(mac).open(str(tmp_path), "", str(tmp_path))[2]
+    assert it.window == 60 and it.opened is not ran
 
 
 def test_without_macos_word_on_the_program_no_window_is_taken_for_its_own(mac, tmp_path):
