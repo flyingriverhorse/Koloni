@@ -315,7 +315,8 @@ watch them, and goes on or ends its answer: nobody waits. You can write on and g
 - **No round without a push**: asked again about a commit whose result it was already told, for the same message of
   yours, it gets that result at once: no new watch, no new answer. A new push can be watched, and so can the same
   commit once a check of it was run again on GitHub.
-- **A restart** of KOLONİ goes on with them.
+- **A secret you gave on a card** for the message goes on to the woken answer, hidden in the result as anywhere.
+- **A restart** of KOLONİ goes on with them; such a secret is not kept over it, and is asked for again.
 
 It is not offered to a sub-agent, nor in an answer whose end nothing can wake a new one after: one that works in a
 copy, a To-do task's, or an Orchestrator on agy that only reads.
