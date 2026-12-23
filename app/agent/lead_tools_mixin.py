@@ -6,6 +6,7 @@ keep of a turn goes with it (`_lead_tools_forget`)."""
 import asyncio
 import logging
 import os
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -18,6 +19,7 @@ from app.agent.ci_watch_mixin import CiWatchMixin
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.take_in_mixin import TakeInMixin
+from app.agent.words import SPEC_AND_PLAN
 from app.db.models import (
     Conversation,
     Memory,
@@ -379,6 +381,16 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
             session.commit()
             told = NOTED.format(id=row.id, what=quoted(row.what))
             return told + (REPLACES.format(id=old.id) if old is not None else "")
+
+    def _spec_told(self: "AgentRunner", session, ctx: Ctx) -> str:
+        """How to agree on the work first, where the chat has Spec and plan on (`SPEC_AND_PLAN`) -
+        as it is set now: switched in the middle, the next step or answer is told so. Not in a chat
+        with no folder, nor in a plan answer Plan first queued before the switch."""
+        on = session.get_one(Conversation, ctx.cid).plan_first == "spec"
+        planning = session.get_one(Run, ctx.run_id).plan_turn
+        work = bool(ctx.root) and not (planning or ctx.answering or ctx.discussion)
+        # (the day by this machine's clock, as the user's files are dated: no model knows it)
+        return SPEC_AND_PLAN.format(today=date.today().isoformat()) if on and work else ""
 
     def _noted_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:
         """The decisions noted for the user earlier in this chat that still stand (not seen, not

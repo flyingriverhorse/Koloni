@@ -247,11 +247,12 @@ def limits(settings_env):
         return {"tool": "Bash", "input": {"command": line}, "write": ["ran.txt", "x"]}
 
     return [
-        write("PROJECT/.koloni/rules.md"),
+        write("PROJECT/.koloni/copies/a.md"),
+        write("PROJECT/.koloni/specs/../browser/a.md"),
         write(data),
         {"tool": "Read", "input": {"file_path": data}},
         {"tool": "Grep", "input": {"pattern": "x", "path": data}},
-        bash("echo x > .koloni/rules.md"),
+        bash("echo x > .koloni/copies/a.md"),
         bash(f'cat "{data}"'),
         bash(f"curl http://127.0.0.1:{port}/api/settings"),
     ]
@@ -270,7 +271,7 @@ def test_kolonis_own_places_stay_kolonis_at_both_levels(
     cid, run_id = start(client, project_dir, provider, level)
     snap = wait_run(client, cid, run_id)
     assert hooked(claude_app) == ["deny"] * len(steps), reasons(claude_app)
-    assert not (project_dir / ".koloni" / "rules.md").exists()
+    assert not (project_dir / ".koloni" / "copies" / "a.md").exists()
     assert not (project_dir / "ran.txt").exists()
     assert [c["status"] for c in snap["commands"]] == ["refused"] * 3
     assert {t["status"] for t in snap["tool_calls"]} <= {"denied", "failed"}, snap["tool_calls"]
@@ -328,7 +329,7 @@ def test_an_address_or_a_command_its_other_tools_are_handed_meets_kolonis_limits
         ({"CommandLine": "ls"}, ("ls", [])),
         ({"url": "https://example.com/", "n": 8790}, ("", [])),
         ({"url": "http://localhost:5173/"}, ("", [])),
-        ({"prompt": f"open {page} and echo x > .koloni/rules.md"}, ("", [])),
+        ({"prompt": f"open {page} and echo x > .koloni/copies/a.md"}, ("", [])),
         ({"query": page}, ("", [])),  # (words to search for: they open nothing)
         ({"query": {"url": page}}, ("", [page])),
     ):

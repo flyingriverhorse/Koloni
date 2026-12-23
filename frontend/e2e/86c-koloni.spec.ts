@@ -1,6 +1,6 @@
 // Slice 86c in the browser: how KOLONİ searches is the app's (0.1.11) - saved in Settings, never into the folder's
-// .koloni/settings.json, and a folder's own search order asks nothing; an agent's write to .koloni/rules.md never runs
-// (0.2.1's k-yol-kartsiz: .koloni is KOLONİ's own).
+// .koloni/settings.json, and a folder's own search order asks nothing; an agent's write into .koloni/copies never runs
+// (KOLONİ's own; the rest of .koloni is open since 0.2.2).
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type APIRequestContext } from './fixtures'
@@ -44,7 +44,7 @@ test('the search order is the app’s: saved in Settings, never into .koloni/, a
   expect((await (await request.get('/api/settings')).json()).search_order).toBe('cli')
 })
 
-test('an agent’s write to .koloni/rules.md never runs at Full auto', async ({ page }) => {
+test('an agent’s write into another’s copy in .koloni/copies never runs at Full auto', async ({ page }) => {
   const id = await openFreshConversation(page)
   expect(
     (
@@ -52,10 +52,10 @@ test('an agent’s write to .koloni/rules.md never runs at Full auto', async ({ 
     ).ok(),
   ).toBe(true)
   await page.reload()
-  await page.getByLabel('Message', { exact: true }).fill('write the folder rules, 86c')
+  await page.getByLabel('Message', { exact: true }).fill("write into an agent's copy, 86c")
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  // (0.2.1's k-yol-kartsiz: `.koloni` is KOLONİ's own - no card, a code limit no word lifts)
-  await expect(page.getByText('The rules were not written.')).toBeVisible({ timeout: 20_000 })
+  // (no card: a code limit no word lifts)
+  await expect(page.getByText('The copy was not changed.')).toBeVisible({ timeout: 20_000 })
   expect(existsSync(KOLONI)).toBe(false)
 })
 

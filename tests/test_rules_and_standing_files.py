@@ -137,9 +137,9 @@ def junction(link: Path, target: Path) -> None:
         "AGENTS.md",
         "CLAUDE.md",
         "GEMINI.md",
-        ".koloni/rules.md",
-        ".koloni/settings.json",
-        ".KOLONI./recipes/x.json",
+        ".koloni/worktrees/a/x.py",
+        ".koloni/copies",
+        ".KOLONI./browser/x.json",
         # at any depth, in any case, with either slash
         "sub/deep/.claude/x",
         "sub/AGENTS.md",

@@ -1398,14 +1398,14 @@ class ContextMixin:
                 f"\n\nYou are the {self._titled(session, cid, ctx.role, 'agent')}. "
                 f"{ctx.instructions}"
             )
-        if still := self._waiting_told(session, ctx):  # (earlier turns' work for take_in)
-            system += "\n\n" + still
-        if noted := self._noted_told(session, ctx, has):  # (decisions of earlier answers, G101)
-            system += "\n\n" + noted
-        if woken := self._woken_told(session, ctx):  # (no message woke it: a report)
-            system += "\n\n" + woken
-        if others:
-            system += "\n\n" + others
+        for told in (
+            self._spec_told(session, ctx),  # (Spec and plan on)
+            self._waiting_told(session, ctx),  # (earlier turns' work for take_in)
+            self._noted_told(session, ctx, has),  # (decisions of earlier answers, G101)
+            self._woken_told(session, ctx),  # (no message woke it: a report)
+            others,
+        ):
+            system += f"\n\n{told}" if told else ""
         project_id = session.get_one(Conversation, cid).project_id
         # A knowledge its role uses as a map: where its guide is, as a sub-agent's role is told.
         if mapped := knows.map_of(

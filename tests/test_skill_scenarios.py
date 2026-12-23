@@ -271,7 +271,7 @@ def test_a_script_s_own_place_in_the_store_is_no_fact_for_the_judge(
         ["{home}/.ssh/id_rsa"],
         ["~/.claude/.credentials.json"],
         ["--out", "{outside}/x.txt"],
-        ["x" * 17_000, ".koloni/rules.md"],
+        ["x" * 17_000, ".koloni/copies/a.md"],
     ],
     ids=["env", "ssh", "credentials", "outside", "padded"],
 )
@@ -372,7 +372,7 @@ def test_a_skill_s_script_is_handed_its_arguments_with_no_shell_and_within_the_l
         [
             step(call("run_skill_script", {**TITLE, "args": given}, "c1")),
             step(call("run_skill_script", {**TITLE, "args": "--title x"}, "c2")),
-            step(call("run_skill_script", {**TITLE, "args": [">", ".koloni/rules.md"]}, "c3")),
+            step(call("run_skill_script", {**TITLE, "args": [">", ".koloni/copies/a.md"]}, "c3")),
             step(call("run_skill_script", TITLE, "c4")),
             text("ran"),
         ],

@@ -645,7 +645,7 @@ export function ChatPanel({ onSetup }: PanelProps) {
         onStop={() => void useApp.getState().stop()}
         onPermissionMode={mode => useApp.getState().setPermissionMode(mode)}
         planFirst={start.plan_first}
-        onPlanFirst={on => useApp.getState().setPlanFirst(on)}
+        onPlanFirst={to => useApp.getState().setPlanFirst(to)}
         judge={appSettings?.full_auto_judge}
         onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
         ownCheck={whoLooks(chosen)}

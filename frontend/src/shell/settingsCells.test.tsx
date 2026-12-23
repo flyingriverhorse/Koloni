@@ -80,7 +80,7 @@ test('a row kept by its own endpoint has no cell until its value is read: none i
       String(label),
     ).toBeNull()
   // (the section's own rows, read with the settings, have theirs)
-  expect(cellOf(/^Plan first/)).toBe('the default')
+  expect(cellOf('Before the work starts')).toBe('the default')
   await choose(/^Limits and money/)
   for (const label of ['Stuck after this many minutes with no progress', 'A background agent runs at most (hours)'])
     expect(screen.getByLabelText(label).closest('.set-row')!.querySelector('.cell'), label).toBeNull()

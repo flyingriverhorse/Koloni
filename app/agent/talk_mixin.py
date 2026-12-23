@@ -508,6 +508,7 @@ class TalkMixin:
             raise ToolError(f"a message has at most {MAX_MESSAGE_CHARS} characters")
         if to.casefold() == ctx.name.casefold():
             raise ToolError("you cannot message yourself")
+        body = self._plans_said(ctx, body)
         handed_files = self._named_files(ctx, args.get("attachments"))
         if (given := lead_questions.answered(self, ctx, to, body, handed_files)) is not None:
             return "succeeded", given  # (its answer to a question it read, which waits for it)

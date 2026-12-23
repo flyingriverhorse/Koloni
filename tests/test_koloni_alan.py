@@ -1,7 +1,6 @@
-"""K-koloni-alan (0.1.10, decisions 8 and 9 of the command-safety plan): `.koloni/`'s free folders
-- KOLONİ's `worktrees/` and `copies/` (and, until 0.2.1, the agents' scratch `tmp/`) - are named
-with no card of `.koloni`'s to a look; its settings (rules, allowed commands, recipes, the rest) ask at every level, and so
-does what climbs from a free folder into them. After its review: KOLONİ's worktrees and copies are
+"""K-koloni-alan (0.1.10, decisions 8 and 9 of the command-safety plan): KOLONİ's own folders in
+`.koloni/` - `worktrees/`, `copies/`, `browser/` (`workspace.CLOSED`) - are KOLONİ's to a change;
+the rest of it is open to agents since 0.2.2. After its review: KOLONİ's worktrees and copies are
 each another agent's work - free to read from outside them, never to write, delete or run in; the
 agent whose tree it is names it by its full path as its own. A branch's worktree is made in the
 project's own `.koloni/worktrees/`, which the repository's `.git/info/exclude` is told of; a copy
@@ -18,8 +17,8 @@ import pytest
 
 from app import git
 from app.judge.risk_judge import NOT_RUN
-from app.shell import commands
-from app.shell.command_facts import KOLONI_REACH, KOLONI_READ, way_out
+from app.shell import command_facts, commands
+from app.shell.command_facts import KOLONI_OWN, KOLONI_REACH, way_out
 from app.workspace import (
     OWN_TREE,
     Workspace,
@@ -38,6 +37,7 @@ from tests.judged_helpers import LineJudge, judge_first, looked  # noqa: F401  (
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
 from tests.test_chat_flow import start_in_mode, text
+from tests.test_command_look_lands import linked, unlinked
 from tests.test_dal_takim import repo, runtime  # noqa: F401  (fixtures)
 from tests.test_git_view import run
 from tests.test_project_delete import OWN
@@ -62,15 +62,7 @@ def test_a_look_into_koloni_trees_has_no_card_of_its_own(line):
 @pytest.mark.parametrize(
     "line",
     [
-        "echo x > .koloni/rules.md",
-        "cat .koloni/settings.json",
-        "ls .koloni/recipes",
-        "cat .koloni/tmp/../rules.md",
-        # (k-tmp-sil: the old scratch is `.koloni` as the rest)
-        "cat .koloni/tmp/a.txt",
-        "echo x > .koloni/tmp/a.txt",
-        "echo x > .koloni/worktrees/../rules.md",
-        "cat .koloni/shared/contracts/api.md",  # (the shared folder: `shared.may`'s)
+        "echo x > .koloni/tmp/../copies/x",
         "git add -f .koloni/worktrees/abc/a1/tree/x",
         # (another agent's tree: no write, delete or run from outside it)
         "echo x > .koloni/worktrees/abc/a1/tree/x.py",
@@ -82,15 +74,30 @@ def test_a_look_into_koloni_trees_has_no_card_of_its_own(line):
         "python .koloni/copies/abc/a1/tree/x.py",
     ],
 )
-def test_the_settings_a_climb_a_git_line_and_a_write_into_a_tree_still_ask(line):
+def test_a_git_line_and_a_write_into_a_tree_still_ask(line):
     assert commands.names_koloni(line) or commands.standing_asked(line) == ".koloni"
     assert commands.danger(line) and commands.harms(line)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "echo x > .koloni/rules.md",
+        "cat .koloni/settings.json",
+        "mkdir -p .koloni/specs .koloni/plans",
+        "cat .koloni/tmp/../rules.md",
+        "echo x > .koloni/tmp/a.txt",
+        "git add .koloni/specs/2026-12-23-x.md",
+    ],
+)
+def test_the_rest_of_koloni_is_as_any_file_of_the_project(line):
+    assert not commands.names_koloni(line) and not commands.standing_asked(line)
+    assert commands.harms(line) == ""
 
 
 def test_pytests_basetemp_is_asked_wherever_it_is():
     assert commands.harms("pytest --basetemp=.koloni/worktrees/abcdefabcdef") == commands.BASETEMP
     assert commands.harms("pytest --basetemp=.koloni/copies/abcdefabcdef/m/tree")
-    assert commands.harms("pytest --basetemp=.koloni/tmp/pt")  # (free until 0.2.1)
     assert commands.harms("pytest --basetemp=out/pt") == commands.BASETEMP
 
 
@@ -143,17 +150,166 @@ def test_a_plain_read_of_a_tree_stays_free(line):
     assert commands.harms(line) == "", line
 
 
-@pytest.mark.parametrize("area", ["worktrees", "copies"])
-def test_climbing_out_of_a_free_folder_by_a_change_of_folder_says_so(area):
-    said = commands.harms(f"cd .koloni/{area}; echo x > ../rules.md")
-    assert said.startswith("Climbs out of KOLONİ's .koloni/worktrees/")
+# KOLONİ's own three are a limit - at Full access too, where no judge is asked - however a line gets
+# there: first into `.koloni`, in a shell of its own, by a wildcard.
+@pytest.mark.parametrize(
+    ("line", "why"),
+    [
+        ("cd .koloni; rm -rf copies", KOLONI_REACH),
+        ("cd .koloni/specs; echo x > ../WORKTREES/a", KOLONI_REACH),
+        ("sh -c 'cd .koloni; echo x > copies/a'", KOLONI_REACH),
+        ('cmd /c "cd .koloni && del copies\\a"', KOLONI_REACH),
+        ("Remove-Item (Join-Path .koloni copies)", KOLONI_REACH),
+        ("cd .koloni; cat browser/profile-a/Cookies", KOLONI_OWN),
+        ("cat .koloni/b*/profile-a/Cookies", KOLONI_OWN),
+        ("cat .koloni/*/profile-a/Cookies", KOLONI_OWN),
+        ("sh -c 'cd .koloni; cat browser/profile-a/Cookies'", KOLONI_OWN),
+        ('cmd /c "cd .koloni && type browser\\profile-a\\Cookies"', KOLONI_OWN),
+        ("cat .koloni/browser/shots/a.png", ""),
+        # (what an echo runs, and a patch, are no text)
+        ("echo $(rm -rf .koloni/copies)", KOLONI_REACH),
+        ("echo `rm -rf .koloni/copies`", KOLONI_REACH),
+        ("printf '%s' \"$(rm -rf .koloni/worktrees/a)\"", KOLONI_REACH),
+        ("Write-Output (Remove-Item -Recurse .koloni/copies)", KOLONI_REACH),
+        (
+            "git apply <<'EOF'\n--- a/.koloni/copies/c/x\n+++ b/.koloni/copies/c/x\nEOF",
+            KOLONI_REACH,
+        ),
+        ("cat <<EOF > a.md\n$(rm -rf .koloni/copies)\nEOF", KOLONI_REACH),
+        ("git commit -F - <<'EOF'\nfix .koloni/copies handling\nEOF", ""),
+        ("cat .koloni/sp*/a.md", ""),
+        ("sh -c 'cd .koloni; echo x > specs/copies.md'", ""),
+        ("git commit -m 'Specs in .koloni, browser and copies stay shut'", ""),
+        ("echo 'see .koloni/../copies/a, browser' > notes.md", ""),
+    ],
+)
+def test_koloni_s_own_three_are_a_limit_however_a_line_gets_there(tmp_path, line, why):
+    found = command_facts.limit_at(line, ".", root=tmp_path / "p", runtime=tmp_path / "rt")
+    assert found == why, line
 
 
-def test_a_tree_and_the_old_scratch_are_koloni_s_and_what_is_in_them_is_judged():
-    assert standing_names([".koloni", "tmp", "a", "x.py"]) == [".koloni"]  # (k-tmp-sil)
-    assert standing_names([".koloni", "worktrees", "a", "tree", "x.py"]) == [".koloni"]
-    assert standing_names([".koloni", "tmp", "a", ".claude", "x"]) == [".koloni", ".claude"]
-    assert standing_names([".koloni", "shared", "x.md"]) == [".koloni"]
+@pytest.mark.parametrize(
+    ("line", "whole"),
+    [
+        ("cd .koloni/plans; cp -r .. /tmp/x", True),
+        ("cd .koloni/plans; tar czf ../../k.tgz ..", True),
+        ("cd .koloni/plans; grep -r x ..", True),
+        ("cd .koloni/plans; rm -rf ..", True),
+        ("sh -c 'cd .koloni/specs; cp -r .. /tmp/x'", True),
+        ("cd .koloni/plans; ls ..", False),
+        ("cd .koloni/plans; cp ../specs/a.md .", False),
+        ("cp -r .koloni/specs docs", False),
+    ],
+)
+def test_the_whole_of_koloni_is_told_the_judge_by_where_a_path_lands(tmp_path, line, whole):
+    told = command_facts.line_facts(line, [tmp_path / "p"], tmp_path / "rt")
+    assert (("sweep", command_facts.KOLONI_ALL) in told) is whole, told
+
+
+TAKEN = [  # (the whole of `.koloni`, or its browser's profile by stars: 0.2.2's review)
+    "cat .koloni/*/*/Cookies",
+    "gc .koloni\\*\\*\\Cookies",
+    "cp .koloni/*/*/Default/* x/",
+    "cat .koloni/BROWSE~1/profile-a/Cookies",
+    "cat .koloni/t*/browser/profile-a/Cookies",
+    "cat .koloni/**/Cookies",
+    "cat .k*/b*/*/Cookies",
+    "cd .koloni; tar cf ../x.tar *",
+    "tar cf x.tar .koloni",
+    "cp -r .koloni ../x",
+    "ln -s .koloni k",
+    "rm -rf .koloni/*/c",
+    "rm -rf .koloni",
+    "rm -rf .*",
+    "mv .koloni k",
+    "mv .koloni ../.koloni",
+    "mv .koloni old.koloni",
+    "cp -r .koloni bak/.koloni",
+    "cp -r .koloni/ ../x/.koloni/",
+    "cp -rt ../x .koloni",
+    "Copy-Item -Recurse -Destination:../x .koloni",
+    "Copy-Item ../x -Recurse -Path .koloni",
+    "echo $(rm -rf .koloni)",
+    "Remove-Item -Recurse -Force .koloni",
+    "for f in .koloni/*; do rm -rf $f; done",
+    "ls -d .koloni/* | xargs rm -rf",
+    "rm -rf .koloni/`echo copies`",
+    "sh -c 'rm -rf .koloni'",
+    "python -c \"import shutil; shutil.rmtree('.koloni')\"",
+]
+NOT_TAKEN = [
+    "ls .koloni",
+    "grep -r x .koloni",
+    "cat .koloni/*/*.md",
+    "cat .koloni/knowledge/*/guide.md",
+    "cp .koloni/*/*.md x/",
+    "cp a.md .koloni/",
+    "git add .koloni",
+    "git add -A -f",
+    "tar cf ../x.tar .",
+    "tar cf ../x.tar --exclude=.koloni .",
+    "mkdir -p .koloni",
+    "test -d .koloni && echo yes",
+    "pytest --ignore .koloni -q",
+    "echo '.koloni/' >> .gitignore",
+    'git commit -m "rm -rf .koloni is the judge\'s"',
+    'git commit -m "fix .koloni/copies handling"',
+    'echo "KOLONİ\'s .koloni/copies stay shut" >> .koloni/rules.md',
+    "cat > .koloni/plans/a.md <<'EOF'\n- `.koloni/copies` stays; rm -rf .koloni is asked\nEOF",
+    "@'\nLeave .koloni/copies; rm -rf .koloni is asked\n'@ | Set-Content .koloni/plans/a.md",
+    # (a branch of KOLONİ's, a file of its name, a folder of the closed ones' names elsewhere)
+    "git diff main koloni/coder-3f2a91 browser",
+    "git diff main koloni/coder-3f2a91 -- ../browser",
+    "git merge koloni/coder-3f2a91 && rm -rf ../copies",
+    "git show koloni/coder-3f2a91:src/browser/a.ts > $OUT/browser",
+    "git branch -D koloni/coder-3f2a91; rm -rf $TMP/copies",
+    "KOLONI_E2E_PORT=9590 npx playwright test --output $OUT/browser",
+    "cp docs/koloni.md ../browser",
+    "cp .koloni/specs/a.md $OUT/browser",
+]
+
+
+def limited(line, tmp_path):
+    root, rt = tmp_path / "p", tmp_path / "rt"
+    return bool(command_facts.limit_at(line, ".", root=root, runtime=rt)) or (
+        command_facts.takes_whole(line, ".", root, rt)
+    )
+
+
+@pytest.mark.parametrize("line", TAKEN)
+def test_the_whole_of_koloni_or_a_profile_by_stars_is_a_limit_where_no_judge_is_told(
+    tmp_path, line
+):
+    assert limited(line, tmp_path), line
+    # (and told the judge, where there is one - or refused before it)
+    told = command_facts.line_facts(line, [tmp_path / "p"], tmp_path / "rt")
+    assert "sweep" in dict(told) or command_facts.limit_at(
+        line, ".", root=tmp_path / "p", runtime=tmp_path / "rt"
+    ), told
+
+
+@pytest.mark.parametrize("line", NOT_TAKEN)
+def test_what_only_names_koloni_or_a_word_like_it_is_no_limit(tmp_path, line):
+    assert not limited(line, tmp_path), line
+
+
+def test_koloni_taken_through_a_link_is_taken(tmp_path):
+    root = tmp_path / "p"
+    (root / ".koloni" / "copies").mkdir(parents=True)
+    linked(root / ".koloni", root / "k")
+    try:
+        assert limited("cp -r k ../x", tmp_path) and not limited("ls k", tmp_path)
+    finally:
+        unlinked(root / "k")
+
+
+def test_koloni_s_name_stands_only_for_its_own_folders_and_the_whole_of_it():
+    for area in ("worktrees", "COPIES", "browser "):
+        assert standing_names([".koloni", area, "a", "x.py"]) == [".koloni"], area
+    assert standing_names([".koloni"]) == [".koloni"]
+    assert standing_names([".koloni", "tmp", "a", ".claude", "x"]) == [".claude"]
+    for name in ("rules.md", "specs", "plans", "shared", "worktrees2"):
+        assert standing_names([".koloni", name]) == [], name
     assert in_trees(".koloni/copies/a/tree/x.py") and not in_trees(".koloni/shared/x.md")
     assert not in_trees(".koloni/tmp/x.py")
 
@@ -240,14 +396,13 @@ def test_at_full_auto_a_look_into_koloni_worktrees_runs_with_no_card(
         "rm -rf .koloni/copies/abc/a1/tree/x.txt",
         "pytest --basetemp=.koloni/worktrees/abc",
         "cp hello.py .koloni/worktrees/abc/a1/no-hooks/pre-commit",
-        "echo x > .koloni/rules.md",
-        "echo x > .koloni/allowed.json",
+        "echo x > .koloni/browser/shots/x.png",
     ],
 )
-def test_at_full_auto_a_change_of_another_agents_tree_or_the_settings_is_not_run(
+def test_at_full_auto_a_change_of_another_agents_tree_or_a_profile_is_not_run(
     make_client, wait_run, project_dir, line
 ):
-    # (0.2.1: no card - a change of `.koloni` is KOLONİ's code limit, `KOLONI_REACH`)
+    # (0.2.1: no card - a change of KOLONİ's own is its code limit, `KOLONI_REACH`)
     tree_in(project_dir, "worktrees")
     tree_in(project_dir, "copies")
     (project_dir / ".koloni" / "tmp").mkdir(parents=True)
@@ -261,31 +416,21 @@ def test_at_full_auto_a_change_of_another_agents_tree_or_the_settings_is_not_run
     assert snap["tool_calls"][0]["result"] == told
 
 
-@pytest.mark.judge
-def test_at_full_auto_a_read_of_the_settings_climbing_out_of_the_scratch_is_judged(
-    make_client, wait_run, project_dir, judge_first
-):
-    line = "cat .koloni/tmp/../rules.md"
-    (project_dir / ".koloni" / "tmp").mkdir(parents=True)
-    judge = judge_first(LineJudge(default="risky"))
-    client, cid, executor = probe(make_client, project_dir, "full_auto", cmd(line))
-    snap = wait_run(client, cid, client.get(f"/api/conversations/{cid}").json()["runs"][0]["id"])
-    assert snap["commands"][0]["status"] == "refused" and executor.started == []
-    assert judge.asked == [line] and KOLONI_READ in judge.facts[line], judge.facts
-
-
 @pytest.mark.parametrize(
     "path",
     [
         ".koloni/worktrees/abc/a1/no-hooks/pre-commit",
         ".koloni/worktrees/abc/a1/base.json",
         ".koloni/worktrees/abc/a1/tree/x.txt",
+        ".koloni/specs/../worktrees/abc/a1/base.json",
+        ".KOLONI./copies/x",
+        ".koloni/browser/profile-a/x",
     ],
 )
 def test_at_full_auto_a_file_tool_write_into_a_tree_never_runs(
     make_client, wait_run, project_dir, path
 ):
-    # (0.2.1's k-yol-kartsiz: `.koloni` is KOLONİ's own - a code limit, as for a command)
+    # (0.2.1's k-yol-kartsiz: a code limit, as for a command)
     from app.shell.command_facts import KOLONI_WRITE
 
     tree_in(project_dir, "worktrees")
@@ -294,8 +439,23 @@ def test_at_full_auto_a_file_tool_write_into_a_tree_never_runs(
     )
     run_id = client.get(f"/api/conversations/{cid}").json()["runs"][0]["id"]
     (made,) = wait_run(client, cid, run_id)["tool_calls"]
-    assert made["status"] == "denied" and KOLONI_WRITE in made["result"], made
+    # (the profile, and a name Windows alone opens so, are never opened at all: `Workspace.resolve`)
+    if made["status"] != "failed" or path.startswith(".koloni/worktrees"):
+        assert made["status"] == "denied" and KOLONI_WRITE in made["result"], made
     assert not (project_dir / path).is_file() or (project_dir / path).read_text() != "#!/bin/sh\n"
+
+
+@pytest.mark.parametrize("mode", ["full_auto", "auto"])
+@pytest.mark.parametrize("path", [".koloni/specs/a.md", ".koloni/plans/a.md", ".koloni/rules.md"])
+def test_a_file_tool_writes_the_rest_of_koloni_as_a_file_of_the_project(
+    make_client, wait_run, project_dir, path, mode
+):
+    client, cid, _executor = probe(make_client, project_dir, mode, write(path, "# a\n"))
+    run_id = client.get(f"/api/conversations/{cid}").json()["runs"][0]["id"]
+    snap = wait_run(client, cid, run_id)
+    assert snap["tool_calls"][0]["status"] == "succeeded", snap["tool_calls"]
+    assert (project_dir / path).read_text() == "# a\n"
+    assert [(one["path"], one["status"]) for one in snap["file_changes"]] == [(path, "applied")]
 
 
 # --- where copies and worktrees are made -----------------------------------------------------

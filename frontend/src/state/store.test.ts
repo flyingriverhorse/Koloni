@@ -523,7 +523,7 @@ test('a new chat is made in the open chat’s folder, or the one asked for, or n
     '{"project_id":"p"}',
     '{"project_id":"q"}',
     '{"project_id":null}',
-    '{"project_id":null,"permission_mode":"full_auto","plan_first":false}',
+    '{"project_id":null,"permission_mode":"full_auto","plan_first":"off"}',
   ])
 })
 

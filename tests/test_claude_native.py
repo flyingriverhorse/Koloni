@@ -455,7 +455,8 @@ STANDING = [
     ".git/hooks/pre-commit",
     ".github/workflows/ci.yml",
     "sub/.claude/settings.json",
-    ".koloni/settings.json",
+    ".koloni/copies/a.json",
+    ".koloni/rules.md",
 ]
 
 
@@ -469,12 +470,11 @@ def standing_write(named):
 
 @pytest.mark.parametrize("named", ["CLAUDE.md", "sub/AGENTS.md", *STANDING])
 def test_only_koloni_s_own_record_is_kept_from_its_writes(claude_app, wait_run, project_dir, named):
-    """A file that tells later turns what they may do is its own check's to keep, at any depth;
-    `.koloni` KOLONİ's, always."""
+    """What later turns obey is its own check's to keep; KOLONİ's own in `.koloni` never written."""
     client, provider, _ = claude_app([standing_write(named), {"say": "done"}])
     cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id)
-    kept = named.startswith(".koloni/")
+    kept = named.startswith(".koloni/copies/")
     assert snap["questions"] == [] and hooked(claude_app) == ["deny" if kept else None]
     assert (project_dir / named).exists() is not kept
 

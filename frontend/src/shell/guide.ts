@@ -40,6 +40,7 @@ export const GUIDE = {
   neverOpened: 'security/model/#places-agents-never-open',
   planMeters: 'money/usage/#plan-meters',
   prices: 'money/usage/#where-the-money-comes-from',
+  permissionLevels: 'use/permissions/',
   fullAutoJudge: 'use/permissions/#full-autos-judge',
   neverRuns: 'use/permissions/#what-never-runs',
 } as const

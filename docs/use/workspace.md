@@ -53,8 +53,8 @@ A file of the project has two small buttons: over it once it is open, at its row
 
 Both work on the project's own files only: not a branch you look at, nor a file still in an agent's working copy
 or waiting at **Ready for you** (take it in first). KOLONİ refuses what it would not show you - a secret, a path
-out of the project or through a link - and anything in its own folder `.koloni/` (the agents' working copies, its
-browser's files and settings) or in git's `.git/`; a path on a network share; and a path with a character your system
+out of the project or through a link - and anything in its own folders in `.koloni/` (the agents' working copies, its
+browser's files) or in git's `.git/`; a path on a network share; and a path with a character your system
 could read as something else (a comma, a quote, `%`, `&`, a name that starts with `-`). The reason is said beside
 the button - whole over or under the file opened; on a row, cut short, the whole of it in its tooltip.
 

@@ -32,20 +32,26 @@ def test_words_in_quotes_are_no_limit(line):
 @pytest.mark.parametrize(
     ("line", "why"),
     [
-        ('bash -c "rm -rf .koloni x"', command_facts.KOLONI_REACH),
-        ("python -c \"import shutil; shutil.rmtree('.koloni')\"", command_facts.KOLONI_REACH),
-        ('rm -rf ".koloni "', command_facts.KOLONI_REACH),  # (no words: Windows trims its end)
-        ("echo x > .koloni/rules.md", command_facts.KOLONI_REACH),
-        ("rm -rf '.k*'", command_facts.KOLONI_WRITE),
+        ('bash -c "rm -rf .koloni/worktrees x"', command_facts.KOLONI_REACH),
+        (
+            "python -c \"import shutil; shutil.rmtree('.koloni/worktrees')\"",
+            command_facts.KOLONI_REACH,
+        ),
+        (
+            'rm -rf ".koloni /worktrees "',
+            command_facts.KOLONI_REACH,
+        ),  # (no words: Windows trims its end)
+        ("echo x > .koloni/worktrees/a", command_facts.KOLONI_REACH),
+        ("rm -rf '.k*/worktrees'", command_facts.KOLONI_REACH),
         # (a quote it cannot pair surely - escaped, doubled, cmd's `'` - reads the line whole)
-        ('echo "a \\" b"; rm -rf .koloni; echo "c d"', command_facts.KOLONI_REACH),
-        ('echo "a "" b"; rm -rf .koloni; echo "c d"', command_facts.KOLONI_REACH),
-        ("echo 'it''s x'; rm -rf .koloni; echo 'c d'", command_facts.KOLONI_REACH),
-        ("echo don't; rm -rf .koloni; echo 'c d'", command_facts.KOLONI_REACH),
+        ('echo "a \\" b"; rm -rf .koloni/worktrees; echo "c d"', command_facts.KOLONI_REACH),
+        ('echo "a "" b"; rm -rf .koloni/worktrees; echo "c d"', command_facts.KOLONI_REACH),
+        ("echo 'it''s x'; rm -rf .koloni/worktrees; echo 'c d'", command_facts.KOLONI_REACH),
+        ("echo don't; rm -rf .koloni/worktrees; echo 'c d'", command_facts.KOLONI_REACH),
         # (M1 of the re-check: two quoted words are two words, never one text that hides the second)
-        ("rm -rf 'a' '.koloni'", command_facts.KOLONI_REACH),
-        ('Set-Content -Path ".koloni/rules.md" -Value "a b"', command_facts.KOLONI_REACH),
-        ("echo 'a b' > '.koloni/rules.md'", command_facts.KOLONI_REACH),
+        ("rm -rf 'a' '.koloni/worktrees'", command_facts.KOLONI_REACH),
+        ('Set-Content -Path ".koloni/worktrees/a" -Value "a b"', command_facts.KOLONI_REACH),
+        ("echo 'a b' > '.koloni/worktrees/a'", command_facts.KOLONI_REACH),
         ('taskkill /F /IM "a.exe" /IM "python.exe"', command_facts.STOPS_KOLONI),
     ],
 )
