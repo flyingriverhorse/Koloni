@@ -298,7 +298,13 @@ def line_facts(
     shell = as_shell_splits(line)
     if _sweeps_top(shell) or _lists_and_sweeps(shell):
         facts.append(("sweep", SWEEPS))
-    elif names_koloni(line) or ".koloni" in standing_names(line) or _globs_koloni(plain):
+    elif (
+        names_koloni(line)
+        or ".koloni" in standing_names(line)
+        or _globs_koloni(plain)
+        or "koloni" in plain.casefold()
+        and own_data.takes_koloni(plain, roots[0] if roots else None)
+    ):
         facts.append(("sweep", KOLONI_ALL))
     lost: list = []
     if found := own_data.holders(line, roots[0] if roots else None, runtime, lost):

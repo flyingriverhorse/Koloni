@@ -161,6 +161,9 @@ def test_a_plain_read_of_a_tree_stays_free(line):
         ("Remove-Item (Join-Path .koloni copies)", KOLONI_REACH),
         ("cd .koloni; cat browser/profile-a/Cookies", KOLONI_OWN),
         ("cat .koloni/b*/profile-a/Cookies", KOLONI_OWN),
+        ("cat .koloni/*/profile-a/Cookies", KOLONI_OWN),
+        ("sh -c 'cd .koloni; cat browser/profile-a/Cookies'", KOLONI_OWN),
+        ('cmd /c "cd .koloni && type browser\\profile-a\\Cookies"', KOLONI_OWN),
         ("cat .koloni/browser/shots/a.png", ""),
         ("cat .koloni/sp*/a.md", ""),
         ("sh -c 'cd .koloni; echo x > specs/copies.md'", ""),
@@ -171,6 +174,24 @@ def test_a_plain_read_of_a_tree_stays_free(line):
 def test_koloni_s_own_three_are_a_limit_however_a_line_gets_there(tmp_path, line, why):
     found = command_facts.limit_at(line, ".", root=tmp_path / "p", runtime=tmp_path / "rt")
     assert found == why, line
+
+
+@pytest.mark.parametrize(
+    ("line", "whole"),
+    [
+        ("cd .koloni/plans; cp -r .. /tmp/x", True),
+        ("cd .koloni/plans; tar czf ../../k.tgz ..", True),
+        ("cd .koloni/plans; grep -r x ..", True),
+        ("cd .koloni/plans; rm -rf ..", True),
+        ("sh -c 'cd .koloni/specs; cp -r .. /tmp/x'", True),
+        ("cd .koloni/plans; ls ..", False),
+        ("cd .koloni/plans; cp ../specs/a.md .", False),
+        ("cp -r .koloni/specs docs", False),
+    ],
+)
+def test_the_whole_of_koloni_is_told_the_judge_by_where_a_path_lands(tmp_path, line, whole):
+    told = command_facts.line_facts(line, [tmp_path / "p"], tmp_path / "rt")
+    assert (("sweep", command_facts.KOLONI_ALL) in told) is whole, told
 
 
 def test_koloni_s_name_stands_only_for_its_own_folders_and_the_whole_of_it():
