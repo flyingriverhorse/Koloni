@@ -20,7 +20,7 @@ from tests.test_outlive_scenarios import a_repository, until_true  # noqa: F401 
 from tests.test_parallel import statuses, until
 from tests.test_send_now import now
 from tests.test_send_now_cli import started
-from tests.test_spawn import role_id
+from tests.test_spawn import call, role_id, step
 from tests.test_steer_at_work import ECHOES
 from tests.test_wake_scenarios import settled, woken_one
 
@@ -114,6 +114,31 @@ def test_a_report_goes_into_copilots_running_work(copilot_native, project_dir): 
     assert (read, where, len(snap["runs"])) == (True, run_id, 1)
 
 
+def test_a_message_of_an_agent_at_work_goes_into_the_answer_at_work(
+    claude_app,  # noqa: F811
+    project_dir,
+):
+    gate, ends = Gate(), Gate()
+    ask = step(call("message_agent", {"to": "Orchestrator", "message": "which colour?"}, "m1"))
+    client, provider, _default = claude_app(
+        [opens(), {"say": "at work"}, {"await_steer": 60}, {"say": "read it"}],
+        default_steps={"Coder": [gate.step(ask), ends.step(text("A done"))]},
+        version=ECHOES,
+    )
+    local = next(p for p in client.get("/api/providers").json() if p["id"] != provider["id"])
+    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
+    cid, run_id = started(client, project_dir, provider)
+    until(client, cid, lambda s: statuses(s).get("Coder") == "running", 30)
+    gate.release()
+    snap = until(client, cid, lambda s: s["runs"][0]["status"] == "completed", 30)
+    (told,) = steered(claude_app)
+    assert told.startswith(f"{HEAD}\n\nMessage from Coder ("), told
+    assert told.endswith('"which colour?"'), told
+    # (the Coder works on: the message read, nothing wakes an answer yet)
+    assert reports_on(client, cid) == [("which colour?", True, run_id)]
+    assert (statuses(snap)["Coder"], len(snap["runs"])) == ("running", 1)
+
+
 def test_an_earlier_answers_agents_report_goes_into_the_answer_at_work_and_its_session_has_it(
     claude_app,  # noqa: F811
     project_dir,
@@ -171,6 +196,7 @@ def test_a_report_the_turn_did_not_take_is_read_by_the_next_answer(
     until(client, cid, lambda s: len(s["runs"]) == 2, 30)
     snap = over(client, cid)
     ((_said, read, where),) = reports_on(client, cid)
+    assert no == "never shown" or not app.record().get("steered")
     woken = woken_one(client, cid)
     assert (woken.woken_by, read, where) == (run_id, True, woken.id)
     assert app.record()["stdin"].count("[report of Coder — data") == 1
