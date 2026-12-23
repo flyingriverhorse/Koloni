@@ -26,8 +26,9 @@ MAY_GO_ON = (
     "where more words must come - after `and`, `but`, `ve sonra`, `ama`, a `-ip` or `-ken` form, "
     "a thing named with nothing said about it (`the changes that we made`)? Then your whole "
     "answer is `...`: no question, no guess, no tool, no `Say:` line; they are still speaking and "
-    "the rest reaches you next. A yes, a choice, an order or a question that stands by itself is "
-    "whole: answer it.)"
+    "the rest reaches you next (`I want to delete that function, but`: delete nothing, the rest "
+    "may be `look first who uses it`). A yes, a choice, an order or a question that stands by "
+    "itself is whole: answer it.)"
 )
 # After an answer to its question that alone: told to ask, haiku asked the same again (2 of 4).
 ANSWERED_BY_VOICE = f"({HEARD})"
