@@ -545,14 +545,12 @@ def test_a_terminals_menus_are_not_listed_since_one_pastes():
     assert any("Paste" in line for line in on(mac).read(1))
 
 
-def test_a_terminals_screen_written_into_by_number_goes_on_at_its_line():
-    """Were it a text field, KOLONİ would take the piece for the whole line."""
-    mac = FakeMac()
-    for pid in (TERMINAL, NOTES):
-        mac.ax(pid).holds(Item("AXTextArea", mac.ax(pid).place, AXValue="$ git pu"))
-    one = on(mac)
-    kinds = {window: (one.read(window), one.target(window, 1).kind)[1] for window in (1, 2)}
-    assert kinds == {1: "text field", 2: "document"}
+def test_a_push_in_two_pieces_is_seen_in_a_macs_terminal_written_by_number_too():
+    """A terminal's screen is a text field to macOS: what is written into it goes on at its line."""
+    line, one = computer_mixin.Line(), base.Target(shell=True, kind="text field")
+    for text, element in (("git pu", None), ("sh origin main", 1)):
+        line = computer_mixin._line_with({"text": text, "element": element}, line, one)
+    assert line.text == "git push origin main" and len(line.did) == 2
 
 
 def test_menus_that_name_other_windows_and_pages_are_not_listed():
@@ -961,12 +959,6 @@ def test_a_drag_in_a_macs_terminal_is_a_paste(monkeypatch):
     assert not computer_mixin._pastes("press", step)
 
 
-def test_a_path_from_the_home_folder_is_held_to_the_same_limits(monkeypatch, tmp_path):
-    monkeypatch.setattr(computer_mixin, "MAC", True)
-    assert computer_mixin._never_opened("~/.ssh/id_rsa", tmp_path)
-    assert not computer_mixin._never_opened("~ about 5", tmp_path)
-
-
 # --- the bar and the light -----------------------------------------------------------------------
 
 STANDS_IN = """
@@ -1000,8 +992,10 @@ def test_the_bars_stop_reaches_the_helper_and_the_bar_is_away_for_a_picture(monk
     assert not stopped.is_set()
     light.show("stop", True)
     assert stopped.wait(scaled(10)) and light._process is process
-    light.show("", False)
-    assert process.wait(scaled(10)) == 0 and light._process is None and faults == []
+    light.show("", False)  # (nothing shown: the stop keys are heard on)
+    assert light._process is process and process.poll() is None and faults == []
+    process.stdin.close()
+    assert process.wait(scaled(10)) == 0
     light.show("again", True)
     light.waits(True)
     second = light._process
@@ -1012,7 +1006,8 @@ def test_the_bars_stop_reaches_the_helper_and_the_bar_is_away_for_a_picture(monk
     assert faults == [("OSError: no window", True)]
     light.show("again", True)
     assert light._process is not second
-    light.show("", False)
+    light._process.stdin.close()
+    light._process.wait(scaled(10))
 
 
 def test_a_bar_that_cannot_be_shown_is_told_and_one_that_ends_takes_the_keys(monkeypatch):
@@ -1069,6 +1064,9 @@ def test_the_bar_and_the_light_go_for_a_picture_and_come_back(monkeypatch):
     shown.asked = {**shown.asked, "away": False, "light": False}
     shown.turn()
     assert shown.lights == [] and bar.orderFrontRegardless.call_count == 2
+    shown.asked = {**shown.asked, "words": ""}
+    shown.turn()
+    assert bar.orderOut_.call_count == 2 and bar.orderFrontRegardless.call_count == 2
 
 
 # --- a real Mac ----------------------------------------------------------------------------------

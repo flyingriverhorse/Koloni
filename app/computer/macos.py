@@ -690,12 +690,6 @@ class MacOS:
         about = None
         if element is not None:
             about = self._about(window, element)
-            # (a terminal's screen: what is written into it goes on at its line, and replaces none)
-            if (
-                seen.shell
-                and self.mac.get(self._item(window, element)[0], "AXRole") == "AXTextArea"
-            ):
-                about.kind = "document"
         elif x is not None and y is not None:
             about = self._at(one, *self._frame(window).point(x, y))
         elif self._uses():
@@ -1117,11 +1111,10 @@ class MacOS:
                 self.hands.combination(["meta"], CODES["up"])
                 self.hands.combination(["meta", "shift"], CODES["down"])
             moved = False
-            for count, letter in enumerate(text.replace("\r\n", "\n")):
-                if moved:
-                    self._goes_on(one)
-                elif count % 16 == 0 or self.stop.is_set():
-                    self._still(one)
+            # shortcut: macOS is asked a few things before each letter; ask less often if the first
+            # Mac shows that the user waits long for their keyboard.
+            for letter in text.replace("\r\n", "\n"):
+                self._goes_on(one) if moved else self._still(one)
                 if moved := letter in "\n\r\t":
                     self.hands.combination([], CODES["tab" if letter == "\t" else "enter"])
                 else:

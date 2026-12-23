@@ -34,27 +34,22 @@ def command() -> list[str]:
 
 
 class Light:
-    """The bar and the light, in a process that lives while they are shown. `on_fault`: they cannot
+    """The bar and the light, in their process from the first `show` on: with nothing shown it still
+    hears the stop keys. `on_fault`: they cannot
     be, with why, and whether the stop keys are heard all the same."""
 
     def __init__(self, on_stop: Callable[[], None], on_fault: Callable[[str, bool], None]):
         self.on_stop, self.on_fault = on_stop, on_fault
         self.pid = 0
-        self.words, self.light = "", False
+        self.words = ""
         self._faulted = False  # (said once: the next step starts it anew)
         self._process: subprocess.Popen[bytes] | None = None
         self._gone = threading.Event()
 
     def show(self, words: str, light: bool) -> None:
-        """`words` "": the process ends, so that Ctrl+Shift+F9 is the user's own again too."""
-        self.words, self.light = words, light
-        if not words:
-            if self._process is not None and self._process.stdin is not None:
-                with contextlib.suppress(OSError):
-                    self._process.stdin.close()
-            self._process, self.pid = None, 0
-            return
-        if self._process is None or self._process.poll() is not None:
+        """`words` "": nothing is shown, till the next."""
+        self.words = words
+        if words and (self._process is None or self._process.poll() is not None):
             try:
                 self._process = subprocess.Popen(  # noqa: S603  (this module, on this Python)
                     command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE
@@ -101,7 +96,7 @@ class Light:
         assert process.stdout is not None
         for line in process.stdout:
             word, _, why = line.decode("utf-8", "replace").strip().partition(" ")
-            if word == "stop" and self._process is process:
+            if word == "stop":
                 self.on_stop()
             elif word == "away":
                 self._gone.set()
@@ -210,7 +205,7 @@ class Shown:
             if asked["words"]:
                 self._write(asked["words"])
             for one in (*self.lights, *([self.bar] if self.bar else [])):
-                if away:
+                if away or (one is self.bar and not asked["words"]):
                     one.orderOut_(None)
                 else:
                     one.orderFrontRegardless()
