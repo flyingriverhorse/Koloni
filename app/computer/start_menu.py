@@ -4,7 +4,10 @@ import contextlib
 import importlib
 from typing import Any
 
+from app.computer import base
+
 APPS = "shell:AppsFolder"  # the Start menu's list
+WHERE = "the Start menu"
 # Why Windows did not open something, by its code.
 NOT_OPENED = {
     2: "Windows could not find it",
@@ -27,9 +30,4 @@ def names() -> list[tuple[str, str]]:
 def found(program: str) -> tuple[str, list[str]]:
     """The id of what the Start menu has under this name, "" for none; the other names there that
     hold it."""
-    word = program.casefold().removesuffix(".exe")
-    if not word or any(one in program for one in "\\/:"):  # (a path, an address)
-        return "", []
-    listed = names()
-    exact = next((app for name, app in listed if name.casefold() == program.casefold()), "")
-    return exact, sorted({name for name, app in listed if word in name.casefold() and app != exact})
+    return base.named(program, names)

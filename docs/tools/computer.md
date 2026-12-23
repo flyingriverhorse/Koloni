@@ -24,7 +24,7 @@ as you would any other.
 | **Press keys** | Enter, Esc, Ctrl+S and the like |
 | **Scroll** | Turns the mouse wheel in a window |
 | **Move windows** | To the front, minimize, maximize, restore, move, close |
-| **Open a program** | A program by its name in the Start menu ("Outlook" and "Outlook (classic)" are two), a file in its own program, or an address. The step's result names the window that came, or says that none did yet. Only a role with **Run commands** has it |
+| **Open a program** | A program by its name in the Start menu ("Outlook" and "Outlook (classic)" are two), on a Mac in the Applications folder, a file in its own program, or an address. The step's result names the window that came, or says that none did yet. Only a role with **Run commands** has it |
 
 Every agent uses the same tools by the same rules, on an API model or a CLI, run as **One session** or **Native**.
 

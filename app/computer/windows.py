@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.computer import base, start_menu
-from app.computer.base import ComputerError, Picture, Stopped, Target
+from app.computer.base import COMES_WITHIN, ComputerError, Picture, Stopped, Target
 
 assert sys.platform == "win32"  # (a type checker for another system reads no further)
 
@@ -265,7 +265,6 @@ STARTERS = frozenset(
         *("backgroundtaskhost", "openwith"),
     )
 )
-COMES_WITHIN = 5.0  # s a program opened is given to show a window
 
 
 # --- the windows -----------------------------------------------------------------------------
@@ -1379,7 +1378,6 @@ class Windows:
         app, others = start_menu.found(program)
         # shortcut: whether arguments reach a program opened by its id is not measured
         app = "" if arguments else app
-        also = f"has: {', '.join(others[:8])}"
         front, before, running = user32.GetForegroundWindow(), {*_listed()}, _parents()
         since = time.monotonic()
         asked = ShellExecute(
@@ -1393,9 +1391,7 @@ class Windows:
         if not shell32.ShellExecuteExW(ctypes.byref(asked)):
             code = ctypes.get_last_error()
             why = start_menu.NOT_OPENED.get(code, f"Windows could not open it (code {code})")
-            raise ComputerError(
-                f"{program}: {why}" + (f"; the Start menu {also}" if others else "")
-            )
+            raise base.not_opened(program, why, start_menu.WHERE, others)
         process = None
         if asked.hProcess:
             # (a Store app is started by Windows, which does not say as which process)
@@ -1411,8 +1407,7 @@ class Windows:
             untouched = self.hands.idle() > (time.monotonic() - since) * 1000
             if untouched or user32.GetForegroundWindow() in came:
                 self._back(front)
-        said = f"Windows was asked to open {program}"
-        said += f" (the Start menu also {also})" if others else ""
+        said = base.asked_to_open("Windows", program, start_menu.WHERE, others)
         return said, process, [self._target(one) for one in came if user32.IsWindow(one)]
 
     # --- the bar and the light ---------------------------------------------------------------

@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from app.computer import base, macos_calls
-from app.computer.base import ComputerError, Picture, Stopped, Target
+from app.computer.base import COMES_WITHIN, ComputerError, Picture, Stopped, Target
 from app.computer.glow_macos import BAR_HIGH, Light
 from app.computer.macos_calls import Process, Rect, Window
 
@@ -78,6 +78,7 @@ BROWSERS = frozenset(
     )
 )
 ENGINES = ("Electron Framework.framework", "Chromium Embedded Framework.framework")
+APPS = "the Applications folder"  # (what Finder calls it; Launchpad shows the same)
 # The title KOLONİ gives its terminal (`app.main.name_window`), anywhere in one: Terminal puts the
 # folder's name before it.
 KOLONIS = "KOLONİ - "
@@ -1286,37 +1287,59 @@ class MacOS:
         gone = self.mac.window(one.id) is None
         return "closed" if gone else "its program was asked to quit: it may ask something first"
 
-    def open(self, program: str, arguments: str, folder: str) -> tuple[str, tuple[int, int] | None]:
+    def open(
+        self, program: str, arguments: str, folder: str
+    ) -> tuple[str, tuple[int, int] | None, list[Target]]:
         try:
             words = shlex.split(arguments)
         except ValueError as exc:
             raise ComputerError(f"the arguments cannot be read ({exc})") from None
-        front, before = self.mac.front(), self.mac.processes()
-        path = os.path.expanduser(program)
+        front, running = self.mac.front(), self.mac.processes()
+        before, since = {one.id for one in self.mac.windows()}, time.monotonic()
+        path, others = os.path.expanduser(program), []
         if not os.path.isabs(path):
             name = program.removesuffix(".app")
-            path = self.mac.app_named(name) or shutil.which(program) or ""
+            path, others = base.named(name, self.mac.programs)
+            # (an app's file may have another name than Finder shows: "Notes")
+            path = path or self.mac.app_named(name) or shutil.which(program) or ""
         if not os.path.exists(path):
-            raise ComputerError(f"{program}: macOS could not find it")
+            raise base.not_opened(program, "macOS could not find it", APPS, others)
         ran, pid, why = _started(path, words, folder), 0, ""
         if ran is None:
             pid, why = self.mac.open(path, words)
         if why:
-            raise ComputerError(f"{program}: {why}")
+            raise base.not_opened(program, why, APPS, others)
+        came: list[Window] = []
         try:
-            self._nap(1.2)
-            if ran is not None and (code := ran.poll()):
-                raise ComputerError(
-                    f"{program} ended at once (exit code {code}): run_command shows what it says"
-                )
-        finally:  # (some programs come to the front all the same)
-            if self._uses():
+            until = time.monotonic() + COMES_WITHIN
+            while not came and time.monotonic() < until:
+                self._nap(0.2)
+                if ran is not None and (code := ran.poll()):
+                    raise ComputerError(
+                        f"{program} ended at once (exit code {code}): run_command shows what it "
+                        "says"
+                    )
+                came = self._came(before)
+            self._nap(0.4)
+            came = self._came(before)  # (one that only said hello is gone, and it has its title)
+        finally:  # (some programs come to the front all the same; the user may have gone elsewhere)
+            untouched = self.hands.idle() > time.monotonic() - since
+            if self._uses() and (untouched or self.mac.front() in {one.pid for one in came}):
                 self._back(front)
         # (one that was open already is the user's; so is one macOS does not name)
-        pid = ran.pid if ran is not None else pid
-        new = self.mac.processes().get(pid) if pid not in before else None
-        said = f"opened {program} behind the user's window: computer_windows lists it"
-        return said, (pid, new.started) if new else None
+        pid, known = ran.pid if ran is not None else pid, self.mac.processes()
+        new = known.get(pid) if pid not in running else None
+        said = base.asked_to_open("macOS", program, APPS, others)
+        opened = [self._target(one, known) for one in came]
+        return said, (pid, new.started) if new else None, opened
+
+    def _came(self, before: set[int]) -> list[Window]:
+        """The windows on the screen that were not there before: an app that was open with none, or
+        with one put away, shows that again. shortcut: all of a desktop (Space) the user goes to
+        meanwhile count too; ask for the opened program's own if that is seen to mislead."""
+        new = [one for one in self.mac.windows() if one.id not in before]
+        known = self.mac.processes() if new else {}
+        return [one for one in new if self._usable(one, self._program(one.pid, known))]
 
     # --- the bar and the light ---------------------------------------------------------------
 

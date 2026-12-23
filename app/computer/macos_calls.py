@@ -26,6 +26,11 @@ FRAMEWORKS = "/System/Library/Frameworks"
 PS = ("/bin/ps", "-axww", "-o", "pid=,ppid=,lstart=,comm=")
 PS_LINE = re.compile(r"\s*(\d+)\s+(\d+)\s+(\w{3} \w{3}\s+\d+ [\d:]+ \d{4})\s+(.*)")
 OPEN_MOST = 30.0  # s a program may take to open
+# (Safari is in the last one: macOS updates it apart from the rest)
+APPS_IN = (
+    *("/Applications", "~/Applications", "/System/Applications"),
+    "/System/Cryptexes/App/System/Applications",
+)
 PICTURES = "koloni-look-"  # (the folder a picture is made in, in the system's temp folder)
 
 
@@ -195,6 +200,17 @@ class Mac:
     def app_named(self, name: str) -> str:
         """Where a program of that name is; "" where there is none."""
         return str(self.kit.NSWorkspace.sharedWorkspace().fullPathForApplication_(name) or "")
+
+    def programs(self) -> list[tuple[str, str]]:
+        """The apps where Finder and Launchpad show them from, by the name they show, which may be
+        in the user's language; each with its path."""
+        files = self.kit.NSFileManager.defaultManager()
+        return [
+            (str(files.displayNameAtPath_(str(one))).removesuffix(".app"), str(one))
+            for folder in APPS_IN
+            for deep in ("*.app", "*/*.app")  # (Utilities, a maker's own folder)
+            for one in sorted(Path(folder).expanduser().glob(deep))
+        ]
 
     def open(self, path: str, arguments: list[str]) -> tuple[int, str]:
         """An app, or a file in its own, opened behind the user's window: its process (0 where that

@@ -76,6 +76,8 @@ class FakeMac:
             self.apps[one.pid].said["AXWindows"] = [shown]
         self.in_front, self.log, self.under, self.asked = NOTES, [], None, []
         self.since, self.opened = 100.0, (0, "")
+        self.comes: list[Window] = []  # (the windows of what is opened)
+        self.named: list[tuple[str, str]] = []
         self.at_mouse = (5.0, 5.0)
         self.dark = False
 
@@ -121,8 +123,12 @@ class FakeMac:
     def app_named(self, name):
         return next((path for path in APPS.values() if path.endswith(f"/{name}.app")), "")
 
+    def programs(self):
+        return self.named
+
     def open(self, path, arguments):
         self.log.append(("open", path, arguments))
+        self.listed = [*self.comes, *self.listed]
         return self.opened
 
     def app(self, pid):
@@ -1021,22 +1027,64 @@ def test_the_whole_screen_is_black_where_a_window_no_agent_looks_at_is():
 # --- opening -------------------------------------------------------------------------------------
 
 
-def test_a_program_opened_is_the_chats_only_where_it_was_not_open_before(tmp_path):
+def test_a_program_opened_is_the_chats_only_where_it_was_not_open_before(tmp_path, monkeypatch):
+    monkeypatch.setattr(macos, "COMES_WITHIN", 0.1)
     mac = FakeMac()
     one = on(mac)
     mac.opened = (NOTES, "")
     app = tmp_path / "Notes.app"
     app.mkdir()
     mac.app_named = {"Notes": str(app)}.get
-    _said, process = one.open("Notes", "", str(tmp_path))
-    assert process is None  # (the user's own, that was open)
+    _said, process, came = one.open("Notes", "", str(tmp_path))
+    assert came == [] and process is None  # (the user's own, that was open)
     assert mac.did("open") == [("open", str(app), [])]
     mac.opened = (777, "")
     before = mac.processes()
-    seen = iter([before, {**before, 777: Process(1, 99, "/x")}])
-    mac.processes = lambda: next(seen)
+    mac.processes = lambda: (
+        {**before, 777: Process(1, 99, "/x")} if len(mac.did("open")) > 1 else before
+    )
     assert one.open("Notes", "--new 'a b'", str(tmp_path))[1] == (777, 99)
     assert mac.did("open")[-1] == ("open", str(app), ["--new", "a b"])
+
+
+def test_an_app_is_opened_by_the_name_finder_shows_and_the_window_that_came_is_told(tmp_path):
+    mac = FakeMac()
+    mail, old = tmp_path / "Mail.app", tmp_path / "Outlook.app"
+    mail.mkdir()
+    mac.named = [("Posta", str(mail)), ("Posta (eski)", str(old)), ("Notlar", APPS[NOTES])]
+    # (put away till now: Notes was open with no window on the screen)
+    mac.listed[0] = Window(**{**vars(mac.listed[0]), "shown": False})
+    mac.in_front, mac.since, came = BROWSER, 0.0, Window(**{**vars(mac.listed[0]), "shown": True})
+    mac.comes = [came, Window(60, NOTES, "", 101, True, (0.0, 0.0, 300.0, 200.0))]  # (a menu)
+    opens = mac.open
+
+    def opened(path, arguments):
+        mac.listed.pop(0)
+        mac.in_front = NOTES
+        return opens(path, arguments)
+
+    mac.open = opened
+    since = time.monotonic()
+    said, _process, windows = on(mac).open("posta", "", str(tmp_path))
+    assert mac.did("open") == [("open", str(mail), [])]
+    assert "the Applications folder also has: Posta (eski)" in said
+    assert [(one.window, one.program) for one in windows] == [(1, "Notes")]
+    assert time.monotonic() - since < base.COMES_WITHIN  # (no longer than it takes)
+    assert mac.in_front == BROWSER  # (it had taken the front)
+    with pytest.raises(base.ComputerError, match=r"folder has: Posta, Posta \(eski\)$"):
+        on(mac).open("post", "", str(tmp_path))
+
+
+@pytest.mark.parametrize(("since", "front"), [(0.0, TERMINAL), (100.0, BROWSER)])
+def test_a_user_who_went_elsewhere_while_a_program_opens_is_left_there(
+    tmp_path, monkeypatch, since, front
+):
+    monkeypatch.setattr(macos, "COMES_WITHIN", 0.1)
+    mac = FakeMac()
+    mac.in_front, mac.since = BROWSER, since
+    monkeypatch.setattr(mac, "app_named", lambda _name: str(tmp_path))
+    monkeypatch.setattr(mac, "open", lambda *_: setattr(mac, "in_front", TERMINAL) or (0, ""))
+    assert on(mac).open("x", "", str(tmp_path))[2] == [] and mac.in_front == front
 
 
 def test_what_cannot_be_opened_is_said(tmp_path):
@@ -1272,6 +1320,12 @@ def test_the_users_keyboard_is_asked_where_its_characters_are():
     keys = macos_calls.layout()
     assert keys["a"] == (0, False) and keys["z"] == (6, False)  # (GitHub's is a US one)
     assert keys["1"] == (18, False) and keys["+"] == (24, True)
+
+
+@needs_a_mac
+def test_the_apps_are_listed_by_the_names_finder_shows():
+    listed = dict(macos_calls.Mac().programs())
+    assert listed["TextEdit"].endswith("/TextEdit.app") and "Terminal" in listed
 
 
 @needs_a_mac

@@ -326,6 +326,30 @@ class Picture:
     note: str = ""  # what the agent is told of it (a window that did not draw itself)
 
 
+COMES_WITHIN = 5.0  # s a program opened is given to show a window
+
+
+def named(program: str, listed: Callable[[], list[tuple[str, str]]]) -> tuple[str, list[str]]:
+    """What the system opens a program of this name by, "" for none; the other names it lists that
+    hold it. `listed`: the names the user sees, each with that."""
+    word = program.casefold().removesuffix(".exe")
+    if not word or any(one in program for one in "\\/:"):  # (a path, an address)
+        return "", []
+    every = listed()
+    exact = next((by for name, by in every if name.casefold() == program.casefold()), "")
+    return exact, sorted({name for name, by in every if word in name.casefold() and by != exact})
+
+
+def asked_to_open(system: str, program: str, where: str, others: list[str]) -> str:
+    also = f" ({where} also has: {', '.join(others[:8])})" if others else ""
+    return f"{system} was asked to open {program}{also}"
+
+
+def not_opened(program: str, why: str, where: str, others: list[str]) -> ComputerError:
+    has = f"; {where} has: {', '.join(others[:8])}" if others else ""
+    return ComputerError(f"{program}: {why}{has}")
+
+
 class Backend(Protocol):
     """What a system's module does (`make(tell)` in it returns one). Every call comes on one
     thread, the helper's main one; `release` and `stop.set()` on another. A window is named by
