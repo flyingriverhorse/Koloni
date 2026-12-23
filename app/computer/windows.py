@@ -9,7 +9,6 @@ Carried from Kovan (`desktop/win.rs`; AGPL-3.0, the same owner). Runs in the hel
 
 import contextlib
 import ctypes
-import importlib
 import struct
 import sys
 import threading
@@ -26,7 +25,6 @@ assert sys.platform == "win32"  # (a type checker for another system reads no fu
 
 from app.computer.windows_calls import (  # noqa: E402
     EACH_WINDOW,
-    GuiThread,
     Input,
     KeyInput,
     LastInput,
@@ -47,6 +45,13 @@ from app.computer.windows_pictures import (  # noqa: E402
     _paint_window,
     _screen,
     _taken,
+)
+from app.computer.windows_reading import (  # noqa: E402
+    LAYOUT,
+    NO_READING,
+    Reader,
+    element_line,
+    short,
 )
 
 MOST_ELEMENTS = 350
@@ -169,11 +174,6 @@ def _found(window: int) -> int:
     if user32.IsHungAppWindow(window):
         raise ComputerError("that window does not answer: its program hangs")
     return window
-
-
-def _short(text: str, most: int) -> str:
-    line = " ".join(text.split())
-    return line if len(line) <= most else f"{line[:most]}…"
 
 
 # --- the processes ---------------------------------------------------------------------------
@@ -476,228 +476,6 @@ class Hands:
         return any(user32.GetAsyncKeyState(one) < 0 for one in held)
 
 
-# --- UI Automation ---------------------------------------------------------------------------
-
-KINDS = {
-    50000: "button",
-    50002: "check box",
-    50003: "combo box",
-    50004: "text field",
-    50005: "link",
-    50006: "image",
-    50007: "list item",
-    50008: "list",
-    50010: "menu bar",
-    50011: "menu item",
-    50013: "radio button",
-    50015: "slider",
-    50019: "tab",
-    50020: "text",
-    50024: "tree item",
-    50026: "group",
-    50029: "row",
-    50030: "document",
-    50031: "button",
-    50033: "pane",
-    50037: "title bar",
-}
-# What a press on it, or on its own words, does whole: pressed through the program. Not a button of
-# two halves (50031), nor a row of a list, which may hold buttons that say no such thing.
-WHOLE = frozenset((50000, 50002, 50005, 50011, 50013, 50019))
-LAYOUT = frozenset((50006, 50020, 50025, 50026, 50027, 50033, 50038))  # (with no name: left out)
-NAME, KIND, BOUNDS, FOCUSED, ENABLED, CONTROL, PASSWORD, OFFSCREEN, VALUE = (
-    *(30005, 30003, 30001, 30008, 30010, 30016, 30019, 30022, 30045),
-)
-CHILDREN, DESCENDANTS = 2, 4
-BUSY = 0x80131505  # UIA_E_TIMEOUT
-NO_READING = (
-    "it cannot read what is in a window, nor press by an element's number: {why}. Look at the "
-    "window, and press a point of the picture"
-)
-
-
-class Reader:
-    """UI Automation: the elements of a window."""
-
-    def __init__(self) -> None:
-        self.why = ""
-        self.uia: Any = None
-        self.one: Any = None
-        try:
-            setattr(sys, "coinit_flags", 0)  # noqa: B010  (comtypes reads it: no message loop here)
-            client: Any = importlib.import_module("comtypes.client")
-            client.GetModule("UIAutomationCore.dll")
-            self.uia = importlib.import_module("comtypes.gen.UIAutomationClient")
-            self.one = client.CreateObject(
-                "{ff48dba4-60ef-4201-aa87-54103eef594e}", interface=self.uia.IUIAutomation
-            )
-        except ImportError:
-            self.why = "the Python package comtypes is not installed beside KOLONİ"
-        except Exception as exc:  # (COM's own refusals)
-            self.why = f"Windows' UI Automation did not start ({exc})"
-
-    def ready(self) -> Any:
-        if self.one is None:
-            raise ComputerError(NO_READING.format(why=self.why))
-        return self.one
-
-    def all(self, window: int) -> list[Any]:
-        """What is shown in a window, in one go, what is asked of each read with it."""
-        one = self.ready()
-        cache = one.CreateCacheRequest()
-        for number in (NAME, KIND, BOUNDS, FOCUSED, ENABLED, PASSWORD, VALUE):
-            cache.AddProperty(number)
-        shown = one.CreateAndCondition(
-            one.CreatePropertyCondition(OFFSCREEN, False),
-            one.CreatePropertyCondition(CONTROL, True),
-        )
-        found = one.ElementFromHandle(window).FindAllBuildCache(DESCENDANTS, shown, cache)
-        return [found.GetElement(n) for n in range(found.Length)] if found else []
-
-    def about(self, item: Any) -> dict:
-        """An element as it is now: its kind, its name, whether it holds a password."""
-        return {
-            "kind": KINDS.get(item.CurrentControlType, "item"),
-            "name": _short(item.CurrentName or "", 120),
-            "password": bool(item.CurrentIsPassword),
-            "item": item,
-        }
-
-    def runs_a_line(self, item: Any) -> bool:
-        """Whether a field of Explorer's is its address bar, whose line runs: none in a list (a
-        file's new name) and none of its search. One that cannot be told counts as it.
-        shortcut: read by the elements above it and their ids, as measured on Windows 11 (the
-        address bar in PART_AutoSuggestBox, the search in FileExplorerSearchBox, a rename in its
-        list item); look at them again where another Windows is seen to differ."""
-        with contextlib.suppress(Exception):
-            walker = self.one.ControlViewWalker
-            for _ in range(12):
-                if not item or item.CurrentControlType in (50007, 50008, 50024):  # (list, tree)
-                    return not item
-                if "search" in f"{item.CurrentAutomationId} {item.CurrentClassName}".casefold():
-                    return False
-                item = walker.GetParentElement(item)
-        return True
-
-    def outside(self, item: Any) -> bool:
-        """Whether an element of a browser's is in none of its pages, and is no field (the address
-        bar). shortcut: by the elements above it, from their documentation, not measured; one that
-        cannot be told counts as the page's."""
-        with contextlib.suppress(Exception):
-            walker = self.one.ControlViewWalker
-            if not item or item.CurrentControlType == 50004:
-                return False
-            for _ in range(200):
-                if item.CurrentControlType == 50030:  # (a document)
-                    return False
-                if not (item := walker.GetParentElement(item)):
-                    return True
-        return False
-
-    def address(self, window: int) -> str:
-        """The address of the page a browser's window shows, "" where it could not be read.
-        shortcut: a browser gives its page's address as the value of the document, else of its first
-        field, the address bar - from their documentation, not measured in each."""
-        if self.one is None or user32.IsHungAppWindow(window) or user32.IsIconic(window):
-            return ""
-        with contextlib.suppress(Exception):
-            top = self.one.ElementFromHandle(window)
-            for kind in (50030, 50004):  # (a document, a text field)
-                found = top.FindFirst(DESCENDANTS, self.one.CreatePropertyCondition(KIND, kind))
-                value = found.GetCurrentPropertyValue(VALUE) if found else ""
-                if isinstance(value, str) and value.strip():
-                    return value.strip()[:2000]
-        return ""
-
-    def at(self, window: int, x: int, y: int) -> dict:
-        """The innermost element with a name at a point of a window, covered or not; of a button's
-        own words the button (`whole`: a press there does what a press of it does)."""
-        if self.one is None:
-            return {}
-        every, item, named = self.one.CreateTrueCondition(), None, {}
-        with contextlib.suppress(Exception):  # (one that goes as it is read: what is known so far)
-            item = self.one.ElementFromHandle(window)
-            for _ in range(40):
-                parts = item.FindAll(CHILDREN, every)
-                item = next(
-                    (
-                        part
-                        for part in (parts.GetElement(n) for n in range(parts.Length))
-                        if (r := part.CurrentBoundingRectangle).left <= x < r.right
-                        and r.top <= y < r.bottom
-                    ),
-                    None,
-                )
-                if item is None:
-                    break
-                about = self.about(item)
-                kind = item.CurrentControlType
-                if named.get("whole") and kind in LAYOUT:
-                    continue
-                if about["name"] or about["password"]:
-                    named = {**about, "whole": kind in WHOLE}
-        return named
-
-    def focused(self, window: int, thread: int) -> dict:
-        """What has the keyboard in a window; {} where that is not known (of a window behind, only
-        a classic control's is)."""
-        if self.one is None:
-            return {}
-        with contextlib.suppress(Exception):
-            if user32.GetForegroundWindow() == window:
-                return self.about(self.one.GetFocusedElement())
-            info = GuiThread(cbSize=ctypes.sizeof(GuiThread))
-            user32.GetGUIThreadInfo(thread, ctypes.byref(info))
-            if info.hwndFocus and info.hwndFocus != window:
-                return self.about(self.one.ElementFromHandle(info.hwndFocus))
-        return {}
-
-    def pressed(self, item: Any) -> bool:
-        """An element pressed through its own program, the mouse left alone; False for one that
-        offers no such way. A button that opens a dialog may answer only once that closes: it is
-        not waited for."""
-        uia = self.uia
-        patient = None
-        with contextlib.suppress(Exception):
-            patient = self.one.QueryInterface(uia.IUIAutomation2)
-        before = patient.TransactionTimeout if patient else 0
-        if patient:
-            patient.TransactionTimeout = 3000
-        try:
-            for number, kind, does in (
-                (10000, uia.IUIAutomationInvokePattern, lambda one: one.Invoke()),
-                (10015, uia.IUIAutomationTogglePattern, lambda one: one.Toggle()),
-                (10010, uia.IUIAutomationSelectionItemPattern, lambda one: one.Select()),
-                (10005, uia.IUIAutomationExpandCollapsePattern, _opened_or_closed),
-            ):
-                if way := item.GetCurrentPattern(number):
-                    try:
-                        does(way.QueryInterface(kind))
-                    except Exception as exc:
-                        if getattr(exc, "hresult", 0) & 0xFFFFFFFF != BUSY:
-                            raise ComputerError(f"it could not be pressed: {exc}") from None
-                    return True
-            return False
-        finally:
-            if patient:
-                patient.TransactionTimeout = before
-
-    def written(self, item: Any, text: str) -> bool:
-        """A field given `text` through its own program; False where it takes none so."""
-        with contextlib.suppress(Exception):
-            if way := item.GetCurrentPattern(10002):
-                way.QueryInterface(self.uia.IUIAutomationValuePattern).SetValue(text)
-                return True
-        return False
-
-
-def _opened_or_closed(one: Any) -> None:
-    if one.CurrentExpandCollapseState == 1:  # expanded
-        one.Collapse()
-    else:
-        one.Expand()
-
-
 # --- the module's own ------------------------------------------------------------------------
 
 
@@ -766,7 +544,7 @@ class Windows(base.Backend):
         browser = stem in BROWSERS or kind in BROWSER_WINDOWS
         return Target(
             window=window,
-            title=_short(_title(window), 200),
+            title=short(_title(window), 200),
             # (one that cannot be opened runs as administrator, or is the system's: `base.never`)
             program=name or "a program run as administrator",
             path=path,
@@ -825,7 +603,7 @@ class Windows(base.Backend):
             raise ComputerError(
                 "that element is gone: call computer_read on the window again"
             ) from None
-        was = _short(item.CachedName or "", 120)
+        was = short(item.CachedName or "", 120)
         if about["name"] != was and about["kind"] in ("button", "menu item", "link"):
             raise ComputerError(
                 f"element {element} is not the one it was: call computer_read on the window again",
@@ -917,11 +695,11 @@ class Windows(base.Backend):
     def find(self, window: int, element: int | None, name: str | None) -> int:
         known = self.elements.setdefault(window, [])
         was = None if element is None else self._item(window, element)
-        wanted = _short((was.CachedName if was else name) or "", 160).casefold()
+        wanted = short((was.CachedName if was else name) or "", 160).casefold()
         found = [
             one
             for one in self.reader.all(window)
-            if _short(one.CachedName or "", 160).casefold() == wanted
+            if short(one.CachedName or "", 160).casefold() == wanted
             and (was is None or one.CachedControlType == was.CachedControlType)
         ]
         if was is None:  # (a button's own words are a text of the same name)
@@ -950,7 +728,7 @@ class Windows(base.Backend):
         for item in found:
             if self.stop.is_set():
                 raise Stopped("stopped")
-            line = _element_line(item)
+            line = element_line(item)
             if line is None:
                 continue
             if len(kept) >= MOST_ELEMENTS:
@@ -1450,27 +1228,6 @@ class Windows(base.Backend):
     def release(self) -> None:
         with contextlib.suppress(ComputerError):
             self.hands.release()
-
-
-def _element_line(item: Any) -> str | None:
-    """An element as `read` lists it; None for one that is there for layout alone. A password
-    field's text is not asked for."""
-    kind, name = item.CachedControlType, item.CachedName or ""
-    secret = bool(item.CachedIsPassword)
-    value = "" if secret else item.GetCachedPropertyValue(VALUE)
-    value = value if isinstance(value, str) else ""
-    if not name.strip() and not value.strip() and not secret and kind in LAYOUT:
-        return None
-    line = f'{KINDS.get(kind, "item")} "{_short(name, 160)}"'
-    if value.strip() and value != name:
-        line += f' holds "{_short(value, 300)}"'
-    if secret:
-        line += ", a password field"
-    if not item.CachedIsEnabled:
-        line += ", disabled"
-    if item.CachedHasKeyboardFocus:
-        line += ", has the keyboard"
-    return line
 
 
 def make(tell: Callable[[dict], None]) -> Windows:
