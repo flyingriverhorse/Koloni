@@ -9,6 +9,7 @@ import hashlib
 import itertools
 import os
 import re
+import time
 import unicodedata
 from collections.abc import Collection
 from pathlib import Path
@@ -32,6 +33,7 @@ from app.agent.take_in_texts import (
     IN_THE_WAY,
     IN_THE_WAY_BOTH,
     IN_THE_WAY_MIXED,
+    IN_THE_WAY_UNSURE,
     IN_THE_WAY_YOURS,
     IN_WORKTREE,
     LOCK_FACT,
@@ -380,14 +382,14 @@ def own_texts(factory, cid: str, path: str) -> list[tuple]:
 
 def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
     """Why a merge waits for uncommitted files (`dirty`, in project `root`): told to take_in of chat
-    `cid`, a file whose every uncommitted change is the chat Orchestrator's own (`whose`) is
+    `cid`, a file whose every uncommitted change is the chat Orchestrator's own (`_whose_now`) is
     its own to commit, the rest the user's; None (the user's own click) - all the user's. Reads
     git: called off the event loop."""
-    writes = own_writes(factory, cid)
-    by = {path: whose(root, path, writes.get(path_key(path))) for path in dirty}
-    yours, mixed, theirs = ([path for path in dirty if by[path] == one] for one in WHOSE)
+    by = _whose_now(factory, cid, root, dirty)
+    yours, mixed, theirs, unsure = ([path for path in dirty if by[path] == one] for one in WHOSE)
     holds = "holds" if len(mixed) == 1 else "hold"
     said = [IN_THE_WAY_MIXED.format(files=paths_said(mixed), holds=holds)] if mixed else []
+    said += [IN_THE_WAY_UNSURE.format(files=paths_said(unsure))] if unsure else []
     if yours and theirs:
         said.insert(0, IN_THE_WAY_BOTH.format(yours=paths_said(yours), theirs=paths_said(theirs)))
     elif yours or theirs:
@@ -397,7 +399,28 @@ def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
     return "; ".join(said)
 
 
-WHOSE = ("yours", "mixed", "theirs")
+WHOSE = ("yours", "mixed", "theirs", "unsure")
+
+
+def _whose_now(factory, cid: str | None, root: Path, paths: list[str]) -> dict[str, str]:
+    """Whose the uncommitted change of each of `paths` is (`whose`, since HEAD) - a file the chat
+    wrote that is not wholly its own looked at closer, as digests alone cannot say it (its own
+    writes committed, the user's lines in the file all the while): "mixed" where a change of its own
+    is not in HEAD yet, "theirs" where none is, "unsure" where that cannot be told, or the looks
+    took over `own_stage.MOST_SECONDS`. Blocking: it reads git."""
+    from app.agent import own_lines, own_stage  # (it imports this module)
+
+    writes = own_writes(factory, cid)
+    by = {path: whose(root, path, writes.get(path_key(path))) for path in paths}
+    until = time.monotonic() + own_stage.MOST_SECONDS
+    for path in [one for one in paths if by[one] != "yours" and writes.get(path_key(one))]:
+        left = None
+        if cid is not None and time.monotonic() <= until:
+            token = own_lines.UNTIL.set(until)
+            left = own_stage.left(root, path, own_texts(factory, cid, path))
+            own_lines.UNTIL.reset(token)
+        by[path] = {True: "mixed", False: "theirs", None: "unsure"}[left]
+    return by
 
 
 def lead_look(factory, cid: str, copy: copies.Copy, look: dict) -> tuple[dict, str | None]:
@@ -459,19 +482,15 @@ def merged_over(name: str, files: list[str], sha: str) -> str:
 def not_yours(factory, cid: str | None, root: Path, paths: list[str]) -> list[tuple[str, str]]:
     """G109: of `paths`, those staged whole now (all of their change staged: of one staged in part
     KOLONİ cannot tell whose lines are staged) whose change is not wholly the chat Orchestrator's
-    own writes (`whose`) - a file it never wrote too: each with whose it is ("mixed", "theirs").
+    own writes (`_whose_now`) - a file it never wrote too: each with whose it is ("mixed",
+    "theirs", "unsure").
     Blocking: it reads git."""
     seen = git.state(root)
     if seen is None:
         return []
     staged = {path_key(one["path"]) for one in seen["staged"]}
     staged -= {path_key(one["path"]) for one in seen["changed"]}
-    writes = own_writes(factory, cid)
-    by = {
-        path: whose(root, path, writes.get(path_key(path)))
-        for path in paths
-        if path_key(path) in staged
-    }
+    by = _whose_now(factory, cid, root, [path for path in paths if path_key(path) in staged])
     return [(path, one) for path, one in by.items() if one != "yours"]
 
 
@@ -505,6 +524,8 @@ def commits_not_yours(
     `MOST_COMMITS` files - and another chat's or the user's own commit meanwhile is taken as this
     answer's, as `_git_after`'s line takes them; tell them apart (by the commands' times) if
     users are misled."""
+    from app.agent import own_stage  # (it imports this module)
+
     try:
         exe, folder = git.repository(root)
         logged = git._reflog(folder / "logs" / "HEAD")
@@ -540,7 +561,12 @@ def commits_not_yours(
             path
             for path, (now, one) in by.items()
             if (one == "mixed" or (beside and one == "theirs"))
-            and (sha[:12] in told or copies.digest(root / path) in now)
+            and (
+                copies.digest(root / path) in now
+                or sha[:12] in told
+                # (staged with own beside one staged whole: only its own changes went in)
+                and not own_stage.alone(root, path, own_texts(factory, cid, path), sha)
+            )
         ]
         if files:
             said = COMMIT_NOT_YOURS.format(sha=sha[:12], subject=subject, files=paths_said(files))

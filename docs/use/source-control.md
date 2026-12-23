@@ -323,15 +323,17 @@ A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes`
 **Only its own changes of a file.** Its `stage` with `own` stages only what the Orchestrator wrote in this chat
 of each file and leaves the rest - your unfinished block, say - uncommitted in the file, as `git add -p` would if
 you picked its lines yourself. KOLONİ builds that itself from its record of the chat's writes (it keeps the text
-of the file before and after each): the file as git's index holds it, with the Orchestrator's writes since then
-put on it - each changed run of lines where it still stands unchanged there, a new line beside the one it
-followed or came before - and writes that to the index alone (no hook, no filter); the file in your folder is not
-touched, and `git diff` shows what stays. Then it makes sure what it stages is in the file as it is now, following
-its record write by write: where nobody saved the file after its writes, the record itself says where its lines
-are, so its new function right above your unfinished block and its change to the `module.exports` line right
-below it are staged, and your block is left, however many `}` and blank lines repeat around them (before, that
-was refused: "lines you wrote there were changed again after you wrote them"). Only where you saved the file
-between or after its writes are its lines looked for by their text. Its answer says what it did and that it is as
+of the file before and after each): it starts from what is uncommitted now, the lines that differ between git's
+copy and the file, tells from the record whose each one is - what changed between two of its writes is yours -,
+puts only its own into git's copy and writes that to the index alone (no hook, no filter); the file in your folder
+is not touched, and `git diff` shows what stays. What git holds already is no uncommitted line, so who committed
+it, when and how does not matter: as many commits of its own in a row as it makes with your lines uncommitted in
+the file all the while, a commit of yours in between, half of a change (`git add -p`), an amend, a rebase, a pull.
+(Where such a half ends inside a function, among lines equal to others, the other half can read as yours: it is not
+staged then, and is among the lines the answer says stay uncommitted.)
+Its new function right above your unfinished block and its change to the `module.exports` line right below it are
+staged, and your block is left, however many `}` and blank lines repeat around them (before, that was refused:
+"lines you wrote there were changed again after you wrote them"). Its answer says what it did and that it is as
 KOLONİ's record has the chat's writes: "Staged your own changes in lib/text.js (1 changed part) as KOLONİ's record
 has them; the rest stays uncommitted in the file: lines 1-4 (git diff -- lib/text.js shows it). Look at git diff
 --cached -- lib/text.js before you commit." - where lines repeat right beside your edits, which lines its change
@@ -363,12 +365,13 @@ Where it cannot be done exactly, nothing of that file is staged and it says why 
 - lines it took out stand there again, in a save of yours after it took them out;
 - where its lines stand in the file as it is now cannot be told: you saved the file right beside them between or
   after its writes, and the lines there repeat;
-- over 500 of the file's lines differ from git's copy, or were changed by a save of yours after one of its writes;
+- too many of its lines differ from git's copy or repeat - some 600 of them in one stretch, with no line there that
+  stands only once - to tell whose is whose;
 - the file is not text, a link, in conflict, over 1 MiB or over 4000 lines, or a filter runs on it;
 - placing its lines exactly would take too long in a file this repetitive - over 15 seconds, where nearly every
   line repeats (a look at such a file took one and a half minutes before);
-- it wrote the file over 50 times since its last commit: too many writes to follow one by one;
-- KOLONİ keeps only digests of a write there, or a write of its deleted it;
+- KOLONİ keeps only digests of a write there that git does not hold yet, or a write of its deleted it;
+- git cannot give its copy of the file (a clone made without all its files, say);
 - a write KOLONİ recorded by watching the folder while a CLI Orchestrator worked, where it is not exactly what the
   CLI said it wrote (a command of its changed the file, or you saved it at the same moment: what KOLONİ saw change
   then can hold your own save too, and such lines are never staged as its own). An edit Claude Code, Codex or
@@ -383,7 +386,9 @@ it is its own, stages the whole file without `own`; where it is not, it stages a
 the patch: its sandbox keeps `.git` closed to its own commands. A file that is staged already, with nothing more to
 stage, is said to be so, and the others of the call are staged. Where one call stages one file and refuses another, its answer says which stay
 staged and that a patch must hold only the refused file - one that also covers a file staged there does not
-apply. A commit of what it staged so is no "staged only in part" one, and KOLONİ's line below says nothing of it.
+apply. A commit of what it staged so is no "staged only in part" one, and KOLONİ's line below says nothing of it -
+also where KOLONİ was started again between the two and it wrote nothing more there, or where a command of its
+staged exactly what `own` would.
 
 **Your uncommitted work in a file it commits.** The plain `stage` stages whole files. Where a file it stages, or
 one in a commit it makes, holds uncommitted changes KOLONİ has no record of the Orchestrator making in this chat -
