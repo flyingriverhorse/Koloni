@@ -6,6 +6,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-23
+
 ### Added
 - **Models**: a CLI's **Connection** has one **Setup** box: whether it is installed and signed in, and for what is missing the command to copy into your own terminal, its docs link and **Check again**. Once you add a CLI its window no longer closes: it goes on at this box. All done, it is one line, **✓ Ready**, which opens on the steps and, for a sign-in for KOLONİ alone, on the command to sign in again or with another account; what KOLONİ cannot tell (agy's sign-in) is said as not known. It takes the place of the install and sign-in notes and of the **Log in to … for this provider** button ([docs](models/setup-cli.md#the-setup-box)).
 - **Chat**: an answer that failed because its CLI is not signed in (Claude Code and Codex; how GitHub Copilot and agy say it is not tried yet) has **Open Setup** under the error, which opens that box ([docs](models/setup-cli.md#the-setup-box)).
