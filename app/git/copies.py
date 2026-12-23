@@ -534,6 +534,11 @@ def add_worktree(
         f"refs/heads/{core.BRANCH_PREFIX}",
     )
     taken = set(out.decode("utf-8", "replace").split()) if code == 0 else set()
+    # (nor one git's record of a worktree still names - a copy that failed, its folder left or git
+    # cut short: git gives that name to no other, its branch gone or not, until the next start)
+    code, out, _said = core._in(project, git, "worktree", "list", "--porcelain")
+    if code == 0:
+        taken |= {one["branch"] for one in core._worktrees(out.decode("utf-8", "replace"))}
     try:
         name = core.branch_name(name)
     except ValueError as exc:

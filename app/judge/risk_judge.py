@@ -382,6 +382,16 @@ GUIDANCE = {
         "call for that program or for looking at the screen; RISKY where nothing they said does - "
         "their mail, messages, bank or files may be in it."
     ),
+    "work": (
+        " Decide here about the whole program, or the site shown in it, not about this one step: "
+        "fine lets the agent do anything there unasked for the rest of this answer; RISKY refuses "
+        "nothing, each step that weighs is then asked about alone. Can what the agent does there, "
+        "for what the user asked, send something out, pay, sign or accept something, or lose "
+        "something of the user's for good? A drawing program, a calculator, an editor with a file "
+        "of this work: fine. Mail, chat, a bank, a shop or a store of programs, settings, a "
+        "program that holds a terminal, a file manager where the work deletes or overwrites what "
+        "is not of this work: RISKY. RISKY too where you cannot tell."
+    ),
     "button": (
         " Of a step in a program of the user's: moving about, opening a view, filling in and "
         "choosing are ordinary. Sending, posting, paying, ordering, deleting, overwriting, "

@@ -616,6 +616,10 @@ def test_a_push_is_asked_about_once_more_to_main_and_for_a_branch_not_on_the_rem
     run(repo, "branch", "--unset-upstream")  # (there already, only not tracked: said so)
     asked = client.post(f"{at}/push", json={}).json()
     assert asked == {"said": None, "ask": "publish", "there": "origin/feat/halve", **where}
+    assert client.post(f"{at}/track", headers={"Origin": "http://evil.example"}).status_code == 403
+    assert client.post(f"{at}/track").status_code == 200
+    assert state(client, at)["upstream"] == "origin/feat/halve"
+    assert client.post(f"{at}/track").status_code == 422  # (it tracks one)
 
 
 def test_a_push_to_a_branch_of_another_name_is_asked_about(page, repo, origin):

@@ -13,6 +13,7 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol
+from urllib.parse import urlsplit
 
 # The systems with a module here; elsewhere the tools are offered to nobody.
 SYSTEMS = ("win32", "darwin")
@@ -58,8 +59,9 @@ class Target:
     password: bool = False
     # Whether the window is in front: of one behind, what has the keyboard may be named wrongly.
     front: bool = True
-    # A browser, or a program made as one: what is done in it may reach a site, or a terminal in it.
+    # A browser, or a program made as one: what is let through in it is let through by `site`.
     browser: bool = True
+    outside: bool = False  # in a browser's own bars and prompts, as far as is known; not in a page
 
 
 # The kinds of element, in every system's list.
@@ -84,7 +86,6 @@ KINDS = (
     "image",
     "group",
     "pane",
-    "custom",  # (drawn by the program itself: a canvas, say)
     "item",
 )
 
@@ -219,12 +220,7 @@ def combo(keys: str) -> tuple[tuple[str, ...], str]:
 # What a single left press only goes into, chooses or opens to view.
 VIEWS = ("text field", "tab", "list item", "tree item", "combo box", "menu bar")
 # What a terminal is made of: a press there only brings it the keyboard.
-TERMINALS_OWN = ("", "text", "document", "pane", "group", "custom", "item")
-# What a drag starts on without taking hold of a thing: a canvas, the empty part of a window.
-SURFACES = ("", "group", "pane", "document", "image", "custom")
-# Things that undo may bring back or take away: files, mails.
-THINGS = ("list", "list item", "tree item", "row")
-FILES = ("explorer.exe", "finder")  # there every step is on the user's files
+TERMINALS_OWN = ("", "text", "document", "pane", "group", "item")
 
 
 def is_line(op: str, args: dict, one: Target) -> bool:
@@ -244,39 +240,52 @@ def presses(op: str, args: dict) -> bool:
     return op == "type" and any(one in args["text"] for one in " \n\r")
 
 
-def _only_edits(mods: tuple[str, ...], key: str, one: Target) -> bool:
-    """Whether keys only select all, find, copy, undo or redo. Undo is more than that among files or
-    mails, where it takes back what the user did last, a new file too; and ctrl+c ends what runs in
-    a terminal, which a program made as a browser may hold."""
-    main, more = {*mods} & {"ctrl", "meta"}, {*mods} - {"ctrl", "meta"}
-    if one.shell or len(main) != 1 or more - {"shift"}:
-        return False
-    if key == "z" or (key == "y" and not more):
-        return one.program.casefold() not in FILES and one.kind not in THINGS
-    return not more and (key in ("a", "f") or (key == "c" and not one.browser))
+FILES = ("explorer.exe", "finder")  # the systems' file managers
 
 
-def _own_surface(args: dict, one: Target) -> bool:
-    """Whether a press in a program the chat opened only draws or selects there, or chooses one of
-    several (a radio button: another is chosen again)."""
-    if one.browser or one.shell or one.program.casefold() in FILES:
-        return False
-    if args.get("to"):
-        return one.kind in SURFACES
-    return one.kind == "radio button" and args.get("button") != "right" and not args.get("double")
+def _for_good(op: str, args: dict) -> bool:
+    """Whether a step closes a window or a tab, by its keys too (alt+f4, ctrl+w, ctrl+q), or deletes
+    past the bin."""
+    if op == "keys":
+        mods, key = combo(args["keys"])
+        if key == "delete":
+            return "shift" in mods
+        return key in ("f4", "w", "q") and bool({*mods} - {"shift"})
+    return op == "window" and args.get("action") == "close"
 
 
-def weighs(op: str, args: dict, one: Target, opened: bool = False) -> str | None:
+def site(one: Target) -> str:
+    """The site a browser's window shows ("https://example.com"), "" where it is not known."""
+    try:
+        parts = urlsplit(one.address)
+    except ValueError:
+        return ""
+    host = parts.netloc.rpartition("@")[2].casefold()
+    return f"{parts.scheme}://{host}" if parts.scheme == "file" or (parts.scheme and host) else ""
+
+
+def place(op: str, args: dict, one: Target) -> str:
+    """What the judge's yes to work without a question at each step holds for: the program, in a
+    browser the site's pages and the address bar. "" where each step is asked, whatever it said:
+    a page whose address could not be read, a browser's own prompts, a terminal, a password, closing
+    a window."""
+    password = one.password and op in ("type", "keys")
+    if _for_good(op, args) or password or one.shell:
+        return ""
+    if one.browser and (one.outside or not site(one)):
+        return ""
+    return f"{one.path} {site(one)}".rstrip()
+
+
+def weighs(op: str, args: dict, one: Target) -> str | None:
     """What a step does, in words for Full auto's judge, where it may be one that cannot be taken
-    back: any press but of a field or a tab, a key but one that moves about or edits, a line end or
-    a password typed, text typed with no field to go into, a window closed. None: nothing to weigh.
-    `opened`: this chat opened the program (`_own_surface`)."""
+    back: any press but of a field or a tab, a key but one that moves about or selects, a line
+    end or a password typed, text typed with no field to go into, a window closed. None: nothing to
+    weigh."""
     if one.shell and is_line(op, args, one):
         return None
     what = f'the {one.kind or "point"} "{one.name}"' if one.name else "a point with no name on it"
     if op == "press":
-        if opened and _own_surface(args, one):
-            return None
         if args.get("to"):
             return f"drag from {what}"
         if one.kind in VIEWS and not (args.get("button") == "right" or args.get("double")):
@@ -284,7 +293,9 @@ def weighs(op: str, args: dict, one: Target, opened: bool = False) -> str | None
         return f"press {what}"
     if op == "keys":
         mods, key = combo(args["keys"])
-        if (key in MOVES and set(mods) <= {"shift"}) or _only_edits(mods, key, one):
+        if key in MOVES and set(mods) <= {"shift"}:
+            return None
+        if key in ("a", "f") and mods in (("ctrl",), ("meta",)):  # (select all, find)
             return None
         on = f" with {what} chosen" if one.name else ""
         return f"press the keys {args['keys']}{on}"

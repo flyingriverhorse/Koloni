@@ -4,6 +4,7 @@ may use and what a press may do unwatched, and that one agent uses it at a time 
 
 import asyncio
 import contextlib
+import logging
 import os
 import re
 import sys
@@ -17,7 +18,8 @@ from urllib.parse import unquote
 
 from app.agent.cards import _who
 from app.agent.ctx import Ctx, _NobodyToAsk
-from app.agent.outside_mixin import SHOWN_CHARS, TOOL_ORDERS, _by, _shown_cut
+from app.agent.outside_mixin import SHOWN_CHARS, STEP_NOT_LOOKED, TOOL_ORDERS, _by, _shown_cut
+from app.agent.risk_judge_mixin import NO_REASON, UNLOOKED
 from app.agent.words import IMAGE_HERE, IMAGE_SHOWN, STOP_FINISHED
 from app.computer import base
 from app.computer.client import Computer, picture
@@ -37,6 +39,8 @@ from app.workspace import Workspace, WorkspaceError, attachments, is_secret, ope
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
+
+log = logging.getLogger("app.agent")
 
 # How long a call waits for another agent to be done with the computer; how long the computer stays
 # an agent's after its last step there; a second Stop so soon after the first is the same one.
@@ -66,10 +70,20 @@ FIRST_USE = (
     "at the top of the screen, stops it at once; the Tools page switches the Computer tools off."
 )
 
-# What Full auto's judge is told (`risk_judge.GUIDANCE`: "program", "button").
+# What Full auto's judge is told (`risk_judge.GUIDANCE`: "program", "work", "button").
 PROGRAM = "it would use a program no agent of this chat opened, the user's own - its name: {names}"
 WHOLE_SCREEN = "it would look at the whole screen, with everything the user has open on it"
+WORK = "it would go on working in {names} for the rest of this answer, not asked at each step"
+OPENED = "an agent of this chat opened that program"
+FILES = "it is the system's file manager: what is deleted or overwritten in it are the user's files"
+TERMINAL = "it is a program made as a browser, with no web address: it may hold a terminal"
+BEHIND = (
+    "its window is behind the user's: what has the keyboard in it may be another thing than named"
+)
+EACH = "each step in it that may not be taken back is asked about: {said}"
 ACT = "in the program {names} it would {said}"
+# ...and what the row of the step says where it may.
+WORKS = "KOLONİ's judge let the agent work in {where} for this answer: {why}"
 UNSEEN_LINE = (
     "in the terminal of {names} it would press Enter on a line KOLONİ did not see whole: it may "
     "run any command"
@@ -126,6 +140,8 @@ class Desk:
     freed: asyncio.Condition = field(default_factory=asyncio.Condition)
     # run id -> the programs let through for it (`_let`), by path.
     allowed: dict[str, set[str]] = field(default_factory=dict)
+    # run id -> whether its agents work there unasked, as the judge said, by `base.place`.
+    free: dict[str, dict[str, bool]] = field(default_factory=dict)
     # window -> its terminal's line, not yet run - whoever wrote it.
     typed: dict[int, Line] = field(default_factory=dict)
     # conversation id -> the processes computer_open started for it (id, when it started).
@@ -262,6 +278,11 @@ def _leaves(step: dict) -> bool:
     return "meta" in mods or (key == "tab" and "alt" in mods) or (key == "esc" and bool(mods))
 
 
+def _orders(one: base.Target) -> bool:
+    """Whether a window's words (a program's, never KOLONİ's) read like orders to a model."""
+    return bool(injection.scan(f"{one.title}\n{one.name}", "command"))
+
+
 def _pastes(op: str, step: dict, kind: str = "") -> bool:
     """Whether a step puts the clipboard into a terminal, or opens a menu of it that can."""
     if op == "press":
@@ -393,7 +414,7 @@ class ComputerMixin:
             seen, expect = _target(got), got["expect"]
         line = await self._let(ctx, ws, call_id, (op, step), seen)
         if expect is not None:
-            step["expect"] = expect
+            step["expect"] = self._held_to(ctx, op, step, seen, expect)
         try:
             await self._shown_at_work(ctx, seen.program)
             said = await self._asked_helper(op, **step)
@@ -632,9 +653,10 @@ class ComputerMixin:
         """Whether the step goes on; raises where it does not. Gives a terminal's line with it
         (`_typed_into`). A line written into a terminal is a command, whoever opened it; keys of
         the system's own go to the judge, as no program's. Beyond that the program the chat works on
-        is the agent's to use (`_built_here`). In any other each step that may not be one to take
-        back (`base.weighs`) is put to Full auto's judge, told what it presses by name - and so is
-        its first use in an answer, unless this chat opened it."""
+        is the agent's to use (`_built_here`). In any other the first step that may not be one to
+        take back (`base.weighs`), or its first use where this chat did not open it, asks Full
+        auto's judge about the program (`_program_free`). Where that is no yes, or never holds
+        (`base.place`), each such step is asked about, told what it presses by name."""
         op, step = does
         line = await self._typed_into(ctx, ws, call_id, does, one) if one.shell else None
         if _leaves(step):
@@ -648,13 +670,17 @@ class ComputerMixin:
             raise ToolError(NOT_THERE.format(why=why))
         if self._built_here(ctx, one):
             return line
-        opened_here = self._opened_here(ctx, one)
-        weighed = base.weighs(op, step, one, opened_here)
+        weighed = base.weighs(op, step, one)
         allowed = self._desk.allowed.setdefault(ctx.run_id, set())
-        known = one.path in allowed or opened_here
-        if known and weighed is None:
+        known = one.path in allowed or self._opened_here(ctx, one)
+        orders = _orders(one)  # (then this step is asked about, whatever was said of the program)
+        if known and weighed is None and not orders:
             return line
         facts: list[Shown] = []
+        place = "" if orders else base.place(op, step, one)
+        if place and await self._program_free(ctx, call_id, does, one, place, facts):
+            allowed.add(one.path)
+            return line
         if not known:
             facts.append(
                 ("program", WHOLE_SCREEN)
@@ -663,9 +689,68 @@ class ComputerMixin:
             )
         if weighed is not None:
             facts.append(context_fact("button", ACT, weighed, [one.program]))
+        if op == "keys" and not one.front:
+            facts.append(("button", BEHIND))
         await self._screen_judged(ctx, call_id, does, one, facts)
         allowed.add(one.path)
         return line
+
+    def _held_to(
+        self: "AgentRunner", ctx: Ctx, op: str, step: dict, one: base.Target, expect: dict
+    ) -> dict:
+        """What must still be so when the step is done. `free`: let through for where it is done,
+        not for what it does - a browser's then for its site, but where no judge is asked."""
+        if self._built_here(ctx, one) or self._not_judged(ctx):
+            return {**expect, "free": True, "site": ""}
+        said = self._desk.free.get(ctx.run_id, {})
+        return {**expect, "free": said.get(base.place(op, step, one), False)}
+
+    async def _program_free(
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        does: tuple[str, dict],
+        one: base.Target,
+        place: str,
+        each: list[Shown],
+    ) -> bool:
+        """Whether the agent goes on unasked in a program, in a browser on a site: Full auto's
+        judge asked once an answer, whether the user's words call for it too where this chat did not
+        open it. Its risky refuses nothing: what it says of the program is one more fact (`each`)
+        for the step's own question. Where it could not look, this step runs, as any."""
+        free = self._desk.free.setdefault(ctx.run_id, {})
+        if place in free:
+            return free[place]
+        if self._not_judged(ctx) or self._turn_refusals(ctx)[2]:  # (`_judged` says it on the row)
+            return False
+        where = f"{one.program} {base.site(one)}".strip()
+        facts = [context_fact("work", WORK, names=[where])]
+        facts.append(
+            ("work", OPENED)
+            if self._opened_here(ctx, one)
+            else context_fact("program", PROGRAM, names=[one.program])
+        )
+        if one.program.casefold() in base.FILES:
+            facts.append(("work", FILES))
+        shown = self._screen_shown(ctx, does, one, facts)
+        try:
+            record, why = await self._file_asked(ctx, shown, facts, "plain", (does[1], None))
+        except (asyncio.CancelledError, ToolError):
+            raise
+        except Exception:  # (KOLONİ's own failing: it runs, as a step's does)
+            log.warning("run %s: Full auto's judge failed on a program", ctx.run_id, exc_info=True)
+            record, why = None, STEP_NOT_LOOKED
+        if record is not None:
+            why = record["why"] or NO_REASON
+            free[place] = record["verdict"] == "fine"
+            if not free[place]:
+                each.append(context_fact("each", EACH, why))
+                return False
+        said = UNLOOKED.format(why=why) if record is None else WORKS.format(where=where, why=why)
+        kept = {"why": said, "model": record["model"] if record else ""}
+        self._judged_row(ctx, call_id, shown["tool"], one.program, shown, kept)
+        self._said_on_row(ctx, call_id, facts, said)
+        return True
 
     async def _screen_judged(
         self: "AgentRunner",
@@ -677,9 +762,21 @@ class ComputerMixin:
     ) -> None:
         """A step put to Full auto's judge, asked each time (`keep` None: what a button sends was
         written before it). What goes into a password field is shown by its length."""
+        shown = self._screen_shown(ctx, does, one, facts)
+        name = shown["tool"]
+        await self._judged(
+            ctx, call_id, name, shown, facts, args=does[1], where=one.program, keep=None
+        )
+
+    @staticmethod
+    def _screen_shown(
+        ctx: Ctx, does: tuple[str, dict], one: base.Target, facts: list[Shown]
+    ) -> dict:
+        """A step as its judge is shown it; what is cut of it, and orders in it, go to `facts`."""
         op, step = does
         shown: dict = {"tool": f"computer_{op}", "program": one.program}
-        for key, text in (("title", one.title), ("on", f"{one.kind} {one.name}".strip())):
+        on = f"{one.kind} {one.name}".strip()
+        for key, text in (("title", one.title), ("site", base.site(one)), ("on", on)):
             if text:
                 shown[key] = _shown_cut("program", key, text, facts)
         for key, value in step.items():
@@ -689,14 +786,14 @@ class ComputerMixin:
                 else:
                     shown[key] = _shown_cut("program", key, value, facts)
             elif key not in ("window", "element", "x", "y") and value:
-                shown[key] = value
-        # (the window's words: a program's, never KOLONİ's)
-        if injection.scan(f"{one.title}\n{one.name}", "command"):
+                # ("action" in what is shown is a file read's: `_judged`)
+                shown["does" if key == "action" else key] = value
+        if one.browser and not base.site(one).startswith("http"):
+            facts.append(("terminal", TERMINAL))
+        if _orders(one):
             facts.append(("orders", TOOL_ORDERS))
         shown["by"] = _by(ctx)
-        await self._judged(
-            ctx, call_id, f"computer_{op}", shown, facts, args=step, where=one.program, keep=None
-        )
+        return shown
 
     async def _typed_into(
         self: "AgentRunner",

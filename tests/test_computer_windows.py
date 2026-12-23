@@ -180,7 +180,7 @@ def test_a_button_goes_down_and_up_in_one_call_with_the_move_to_its_point(monkey
             [
                 (one.mi.dx * 1000 // 65536, one.mi.dy * 1000 // 65536)
                 if one.mi.dwFlags == 0xC001
-                else one.mi.dwFlags
+                else (one.mi.dwFlags if one.type == 0 else one.ki.wVk)
                 for one in inputs
             ]
         )
@@ -193,12 +193,34 @@ def test_a_button_goes_down_and_up_in_one_call_with_the_move_to_its_point(monkey
     sent.clear()
     machine._dragged(at, end)
     assert sent[:2] == [[at], [at, down]] and sent[-2:] == [[end], [end, up]] and len(sent) == 23
-    # (stopped on its way, the button is let go where it is)
+    # (stopped on its way, Esc before the button is let go: nothing is dropped there)
     sent.clear()
     monkeypatch.setattr(machine.hands, "move", lambda *_: machine.stop.set() if sent else None)
     with pytest.raises(base.Stopped):
         machine._dragged(at, end)
-    assert sent == [[at, down], [up]]
+    esc = windows.VK["esc"]
+    assert sent == [[at, down], [esc, esc, up]] and not machine.hands.down
+
+
+def test_what_is_in_no_page_of_a_browser_is_its_own():
+    """On stand-ins for its elements: their kinds, the innermost first."""
+    from types import SimpleNamespace
+
+    def item(*kinds):
+        return SimpleNamespace(CurrentControlType=kinds[0], above=kinds[1:]) if kinds else None
+
+    reader = windows.Reader.__new__(windows.Reader)
+    walker = SimpleNamespace(GetParentElement=lambda one: item(*one.above))
+    reader.one = SimpleNamespace(ControlViewWalker=walker)
+    button, field, group, page, window = 50000, 50004, 50026, 50030, 50032
+    for kinds, own in (
+        ((button, group, page, window), False),
+        ((button, group, window), True),
+        ((field, group, window), False),
+        ((page, window), False),
+        ((), False),
+    ):
+        assert reader.outside(item(*kinds)) is own, kinds
 
 
 def test_a_field_of_explorers_runs_a_line_only_where_it_is_the_address_bar():
