@@ -70,12 +70,23 @@ class Worker:
             raise base.ComputerError(f"KOLONİ does not use this window: {why}")
         return one
 
-    def onward(self, window: int) -> None:
+    def onward(self, window: int, at: str = "") -> None:
         """A step goes on in `window`: the one it was let through for, or another of its program (a
         dialog it opened) - what is in it has moved with the keys, but no agent uses it still, and
-        no key presses a button nobody was asked about."""
+        no key presses a button nobody was asked about. `at`: the kind of what a press by a point
+        reaches there."""
         one = self._used(window)
         was = self.expected or {}
+        asked = not was.get("free") or was["site"]  # (else each step there is let through)
+        other = one.browser and window != self.at["window"] and not base.site(one)
+        if self.op == "press" and other and asked:
+            # (a list a page drops down is a window of its own as well, and goes on)
+            if at == "button":
+                raise base.ComputerError(
+                    "a prompt of the browser's covers that point: read it (computer_windows has "
+                    "its window) and press by an element's number"
+                )
+            return
         if self._elsewhere(base.site(one), was) or (
             window == self.at["window"]
             and any(
@@ -88,7 +99,7 @@ class Worker:
                 "stopped part of the way: the keyboard is in a password field now. Write into it "
                 "in a step of its own"
             )
-        if (one.kind, one.name) != (was.get("kind"), was.get("name")):
+        if not was.get("free") and (one.kind, one.name) != (was.get("kind"), was.get("name")):
             self._no_button(one.kind, one.name)
 
     @staticmethod
@@ -153,6 +164,8 @@ class Worker:
         elif op == "windows":
             listed = self._windows()
             return {"missing": backend.missing(), "windows": listed, "idle": backend.idle()}
+        elif op == "named":
+            return {"ids": backend.named(args["program"])}
         elif op == "find":
             return {"element": self._found(**args)}
         elif op == "open":

@@ -245,3 +245,4 @@ class ClaimsMixin:
                 self._computer_over(agent_id, lives_on=True)
         self._desk.allowed.pop(run_id, None)
         self._desk.free.pop(run_id, None)
+        self._desk.words.pop(run_id, None)

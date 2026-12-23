@@ -22,7 +22,7 @@ from app.agent.risk_judge_mixin import NO_REASON, UNLOOKED
 from app.agent.words import IMAGE_HERE, IMAGE_SHOWN, STOP_FINISHED
 from app.computer import base
 from app.computer.client import Computer, picture
-from app.db.models import Agent, Flag, Message
+from app.db.models import Agent, Conversation, Flag, Message, project_of
 from app.executors.host import STARTED
 from app.judge import injection, push_judge
 from app.judge.risk_judge import TYPED_HIDDEN
@@ -99,6 +99,7 @@ SET_BEHIND = (
 SET_FRONT = "not done: the user set that agents work in front, where they can watch"
 OWN_STEP = "read it in a step of its own (computer_read)"
 NO_WINDOW = "No new window yet: it may still be starting, or it was open already (computer_windows)"
+OPEN_ALREADY = "No new window came: it was open already, in this one:"
 OPENED = "an agent of this chat opened that program"
 FILES = "it is the system's file manager: what is deleted or overwritten in it are the user's files"
 TERMINAL = "it is a program made as a browser, with no web address: it may hold a terminal"
@@ -121,6 +122,10 @@ LAST = "what was written on that line is too long: you are shown its last {most}
 SYSTEM = "the system itself"
 TO_SYSTEM = "it would {said}: they go to the system, not to a program"
 ADDRESSED = "it would open an address in whatever program the user has for it: {names}"
+MENU = "the Start menu opens that name by this id, or this file: {names}"
+MENU_FIRST = (
+    "the Start menu has several entries of that name, and the first of these opens: {names}"
+)
 OPENS = "it opens {names}, which the agent then works in"
 WORKS_IN = {
     "fine": "The agent may work in it unasked for this answer. ",
@@ -173,6 +178,8 @@ class Desk:
     freed: asyncio.Condition = field(default_factory=asyncio.Condition)
     # run id -> the programs let through for it (`_let`), by path.
     allowed: dict[str, set[str]] = field(default_factory=dict)
+    # run id -> the user's words those two rest on (`_words_heard`).
+    words: dict[str, str] = field(default_factory=dict)
     # run id -> whether its agents work there unasked, as the judge said, by `base.place`.
     free: dict[str, dict[str, bool]] = field(default_factory=dict)
     # window -> how its agent saw it last, "read" or "look".
@@ -350,6 +357,12 @@ def _listed(one: dict, more: str) -> str:
 def _orders(one: base.Target) -> bool:
     """Whether a window's words (a program's, never KOLONİ's) read like orders to a model."""
     return bool(injection.scan(f"{one.title}\n{one.name}", "command"))
+
+
+def _place(op: str, step: dict, one: base.Target) -> str:
+    """`base.place`, but where the window's words read like orders: each step there is asked about,
+    whatever was said of the program."""
+    return "" if _orders(one) else base.place(op, step, one)
 
 
 def _pastes(op: str, step: dict, kind: str = "") -> bool:
@@ -560,7 +573,8 @@ class ComputerMixin:
         """A step let through and done: what it reached, and what the helper gave back. `after`, of
         a call of several: what its first step reached, and what was done in it so far."""
         if step["window"] is None:
-            seen, expect = base.Target(title=SCREEN, program=SCREEN, path=SCREEN), None
+            seen = base.Target(title=SCREEN, program=SCREEN, path=SCREEN, browser=False)
+            expect = None
         else:
             got = await self._step_reaches(step, after is not None and bool(after[1]))
             seen, expect = _target(got), got["expect"]
@@ -958,7 +972,7 @@ class ComputerMixin:
         line = await self._typed_into(ctx, ws, call_id, does, one) if one.shell else None
         if _leaves(step):
             fact = context_fact("button", TO_SYSTEM, f"press the keys {step['keys']}")
-            system = base.Target(program=SYSTEM, path=SYSTEM)
+            system = base.Target(program=SYSTEM, path=SYSTEM, browser=False)
             await self._screen_judged(ctx, call_id, does, system, [fact])
             return line
         if op == "type" and (
@@ -968,15 +982,15 @@ class ComputerMixin:
         if self._built_here(ctx, one):
             return line
         weighed = base.weighs(op, step, one)
+        self._words_heard(ctx)
         allowed = self._desk.allowed.setdefault(ctx.run_id, set())
         known = one.path in allowed or self._opened_here(ctx, one)
-        orders = _orders(one)  # (then this step is asked about, whatever was said of the program)
-        if known and weighed is None and not orders:
+        if known and weighed is None and not _orders(one):
             return line
         if "settle" in step and not self._not_judged(ctx):  # (what a step led to asks nobody)
             raise ToolError(OWN_STEP)
         facts: list[Shown] = []
-        place = "" if orders else base.place(op, step, one)
+        place = _place(op, step, one)
         if place and await self._program_free(ctx, call_id, does, one, place, facts):
             allowed.add(one.path)
             return line
@@ -994,6 +1008,17 @@ class ComputerMixin:
         allowed.add(one.path)
         return line
 
+    def _words_heard(self: "AgentRunner", ctx: Ctx) -> None:
+        """What was let through for this answer ends as the user's words change: "don't send it",
+        sent into the running turn, is not passed over (as `_words_still` does for a command)."""
+        with self._factory() as session:
+            project = project_of(session, session.get_one(Conversation, ctx.cid))
+            digest = self._words_read(session, ctx, project)[1]
+        if self._desk.words.setdefault(ctx.run_id, digest) != digest:
+            self._desk.words[ctx.run_id] = digest
+            self._desk.allowed.pop(ctx.run_id, None)
+            self._desk.free.pop(ctx.run_id, None)
+
     def _held_to(
         self: "AgentRunner", ctx: Ctx, op: str, step: dict, one: base.Target, expect: dict
     ) -> dict:
@@ -1001,8 +1026,8 @@ class ComputerMixin:
         not for what it does - a browser's then for its site, but where no judge is asked."""
         if self._built_here(ctx, one) or self._not_judged(ctx):
             return {**expect, "free": True, "site": ""}
-        said = self._desk.free.get(ctx.run_id, {})
-        return {**expect, "free": said.get(base.place(op, step, one), False)}
+        said, place = self._desk.free.get(ctx.run_id, {}), _place(op, step, one)
+        return {**expect, "free": said.get(place, False)}
 
     async def _program_free(
         self: "AgentRunner",
@@ -1189,6 +1214,10 @@ class ComputerMixin:
             facts.append(context_fact("program", ADDRESSED, names=[program]))
         elif not self._not_judged(ctx):
             facts.append(context_fact("opens", OPENS, names=[name]))
+            if not arguments and (ids := await self._ids_of(program)):
+                more = MENU_FIRST if len(ids) > 1 else MENU
+                facts.append(context_fact("opens", more, names=ids))
+            self._words_heard(ctx)
         let = await self._as_command(ctx, ws, call_id, "computer_open", line, facts)
         async with self._at_computer(ctx):
             if args.get("front") is not None and not self._ways():
@@ -1210,25 +1239,30 @@ class ComputerMixin:
                     ctx, ws, call_id, first, then or "read", STARTS
                 )
                 led = self._joined(ctx, call_id, parts, shot)
+        done, _, names = said["said"].partition("\n")  # (the rest: `base.Backend.open`)
+        also = f"\n{self._from_window(names)}" if names else ""
         if not said["windows"]:
-            return raw.hidden(f"{said['said']}. {NO_WINDOW}") + told
+            return raw.hidden(f"{done}. {NO_WINDOW}") + also + told
         new = "\n".join(_listed(one, "") for one in said["windows"])
-        return (
-            raw.hidden(f"{said['said']}. New windows since:\n")
-            + self._from_window(new)
-            + told
-            + led
-        )
+        heads = OPEN_ALREADY if said["windows"][0]["before"] else "New windows since:"
+        return raw.hidden(f"{done}. {heads}\n") + self._from_window(new) + also + told + led
+
+    async def _ids_of(self: "AgentRunner", program: str) -> list[str]:
+        """What the system opens by that name, for the judge, who sees the name alone."""
+        try:
+            return (await self._asked_helper("named", program=program))["ids"]
+        except base.ComputerError:  # (it opens nothing then, or says why itself)
+            return []
 
     def _settled(self: "AgentRunner", ctx: Ctx, one: base.Target, work: str | None) -> None:
         """What the judge said of the work in a program as it let it be opened (`work`), kept as its
         word on that program: its first step asks nobody. Only for a window the system says is the
         opened program's; not a browser's (asked by its site), nor the file manager's, a terminal's
         or one whose title reads like orders."""
-        place = base.place("look", {}, one)
+        place = _place("look", {}, one)
         plain = place and not one.browser and one.program.casefold() not in base.FILES
         ours = one.opened or self._opened_here(ctx, one)
-        if work and plain and ours and not _orders(one):
+        if work and plain and ours:
             self._desk.allowed.setdefault(ctx.run_id, set()).add(one.path)
             self._desk.free.setdefault(ctx.run_id, {})[place] = work == "fine"
 

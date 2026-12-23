@@ -202,6 +202,7 @@ for _dll, _name, _gives, _takes in (
     ),
     (kernel32, "GetProcessTimes", w.BOOL, (w.HANDLE, *[ctypes.POINTER(w.FILETIME)] * 4)),
     (kernel32, "GetProcessId", w.DWORD, (w.HANDLE,)),
+    (kernel32, "WaitForSingleObject", w.DWORD, (w.HANDLE, w.DWORD)),
     (kernel32, "GetTickCount", w.DWORD, ()),
     (kernel32, "GetCurrentThreadId", w.DWORD, ()),
     (kernel32, "GetCurrentProcessId", w.DWORD, ()),

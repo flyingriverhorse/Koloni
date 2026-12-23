@@ -736,6 +736,12 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   item, tab or tick box under it. Maximizing one brings it to the front, and so do some programs by themselves as they
   open or are pressed: your window is put back at once, or within three seconds. A link that opens in another program (a
   browser) is not put back.
+- A program that is open already and answers **Open a program** with no new window is known at once if it is a Store app,
+  if its Start menu entry names its file, or if what was started hands over to it and ends. Of any other the agent waits
+  five seconds and then looks through the open windows. A second window that takes longer than a second and a half to
+  come is taken for none, and the program's earlier window is named.
+- A program whose process Windows does not name counts as opened by the chat if it is the only new one whose window
+  comes within those seconds. One you started yourself in the same moment may be taken for it.
 - In front, a press of yours that falls between two looks (a fifth of a second) reaches the agent's window.
 - What a step led to is shown once the window has not changed for a tenth of a second, and after two seconds at the
   latest (three for a program just opened). What comes later is seen at the next step.

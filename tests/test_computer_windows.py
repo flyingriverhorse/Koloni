@@ -237,14 +237,14 @@ MENU = [
 @pytest.mark.parametrize(
     ("program", "app", "others"),
     [
-        ("outlook", "New_8we!Outlook", ["Outlook (classic)"]),
-        ("Outlook (classic)", "Office.OUTLOOK.15", []),
-        ("outlook.exe", "", ["Outlook", "Outlook (classic)"]),
-        ("look", "", ["Outlook", "Outlook (classic)"]),
-        ("mspaint", "", []),
-        (r"C:\work\Paint", "", []),
-        ("https://paint", "", []),
-        (r"shell:AppsFolder\New_8we!Olk", "", []),
+        ("outlook", ["New_8we!Outlook"], ["Outlook (classic)"]),
+        ("Outlook (classic)", ["Office.OUTLOOK.15"], []),
+        ("outlook.exe", [], ["Outlook", "Outlook (classic)"]),
+        ("look", [], ["Outlook", "Outlook (classic)"]),
+        ("mspaint", [], []),
+        (r"C:\work\Paint", [], []),
+        ("https://paint", [], []),
+        (r"shell:AppsFolder\New_8we!Olk", [], []),
     ],
 )
 def test_a_program_is_known_by_its_name_in_the_start_menu(monkeypatch, program, app, others):
@@ -278,6 +278,9 @@ def opening(monkeypatch):
     monkeypatch.setattr(machine, "_back", seen.back.append)
     monkeypatch.setattr(machine, "_target", lambda one: base.Target(window=one))
     monkeypatch.setattr(machine.hands, "idle", lambda: seen.idle)
+    monkeypatch.setattr(windows, "_draws", lambda window: window * 10)
+    monkeypatch.setattr(windows, "_process", lambda _pid: ("", 0))
+    monkeypatch.setattr(windows, "_app", lambda _pid: "")
     seen.machine = machine
     seen.open = lambda program, arguments="": machine.open(program, arguments, "C:/work")
     return seen
@@ -287,7 +290,10 @@ def test_a_start_menus_name_is_opened_by_its_id_and_the_window_that_came_is_told
     opening.after, opening.front, opening.process = [2, 1], 2, 5
     said, process, came = opening.open("Outlook")
     assert opening.asked == [(r"shell:AppsFolder\New_8we!Outlook", None)]
-    assert "also has: Outlook (classic)" in said and [one.window for one in came] == [2]
+    # (a name anybody's program may plant: behind the first line, which alone is KOLONİ's)
+    assert said.splitlines()[1:] == ["The Start menu also has: Outlook (classic)"] and [
+        one.window for one in came
+    ] == [2]
     # (its window took the front: the user's is there again. A Store app's process is not known)
     assert opening.back == [1] and process is None
 
@@ -295,7 +301,7 @@ def test_a_start_menus_name_is_opened_by_its_id_and_the_window_that_came_is_told
 @pytest.mark.parametrize("ran_before", [False, True])
 def test_a_store_apps_window_is_known_by_the_id_it_was_opened_by(monkeypatch, opening, ran_before):
     ids = {70: "new_8we!outlook", 80: "Paint_8we!App"}
-    monkeypatch.setattr(windows, "_app", ids.get)
+    monkeypatch.setattr(windows, "_app", lambda pid: ids.get(pid, ""))
     monkeypatch.setattr(windows, "_parents", lambda: {70: 1} if ran_before else {})
     monkeypatch.setattr(
         opening.machine, "_target", lambda one: base.Target(window=one, line=[(one * 10, 5)])
@@ -314,10 +320,71 @@ def test_what_is_no_name_there_is_opened_as_before_and_no_window_is_no_window(op
     opening.open("outlook", "/safe")
     assert opening.asked == [("outlook", "/safe")] and opening.back == [1]
     opening.code = 2
-    with pytest.raises(base.ComputerError, match=r"Start menu has: Outlook, Outlook \(classic\)"):
+    with pytest.raises(base.ComputerError, match="Start menu has other names$") as failed:
         opening.open("look")
+    assert failed.value.seen == "Outlook, Outlook (classic)"
     opening.code = 0
     assert "also has: Snip {beta}" in opening.open("snip")[0]
+
+
+def test_two_entries_of_one_name_are_said_and_the_first_the_judge_was_told_is_opened(
+    monkeypatch, opening
+):
+    monkeypatch.setattr(
+        start_menu, "names", lambda: [("Notes", "A!App"), ("notes", r"{G}\evil.exe")]
+    )
+    assert opening.machine.named("Notes") == ["A!App", r"{G}\evil.exe"]
+    monkeypatch.setattr(start_menu, "names", lambda: 1 / 0)  # (not looked up again)
+    assert "the first of 2 entries" in opening.open("Notes")[0]
+    assert opening.asked == [(r"shell:AppsFolder\A!App", None)]
+
+
+@pytest.mark.parametrize("came", [[7, 1], [7, 8, 1], [6, 1], [5, 1]])
+def test_the_program_of_the_one_window_that_came_is_the_one_opened(monkeypatch, opening, came):
+    """Where the Start menu's id does not say it; not one that ran before (6), nor Explorer (5), nor
+    either of two."""
+    names = {5: "explorer.exe", 7: "notes.exe", 8: "other.exe", 6: "old.exe"}
+    monkeypatch.setattr(windows, "_parents", lambda: {60: 1})
+    line = lambda one: base.Target(window=one, program=names[one], line=[(one * 10, 5)])  # noqa: E731
+    monkeypatch.setattr(opening.machine, "_target", line)
+    opening.after = came
+    assert opening.open("Outlook (classic)")[1] == ((70, 5) if came == [7, 1] else None)
+
+
+@pytest.mark.parametrize("known", ["a store app", "a file of the menu", "a program that ended"])
+def test_a_program_that_was_open_is_known_by_its_window_and_not_waited_for(
+    monkeypatch, opening, known
+):
+    path = r"C:\Apps\Notes\notes.exe"
+    menu = [("Notes", "Notes_8we!App" if known == "a store app" else r"{GUID}\Notes\notes.exe")]
+    monkeypatch.setattr(start_menu, "names", lambda: menu if "ended" not in known else [])
+    monkeypatch.setattr(windows, "_app", lambda pid: "notes_8we!app" * (pid == 10))
+    monkeypatch.setattr(windows, "_process", lambda pid: (path if pid in (10, 99) else "", 0))
+    monkeypatch.setattr(windows.kernel32, "GetProcessId", lambda _handle: 99)
+    monkeypatch.setattr(windows.kernel32, "WaitForSingleObject", lambda *_: 0)
+    monkeypatch.setattr(windows, "_started", lambda _handle: 7)
+    monkeypatch.setattr(windows, "COMES_WITHIN", 60.0)
+    monkeypatch.setattr(windows, "COMES_AGAIN", 0.05)
+    line = lambda one: base.Target(window=one, line=[(one * 10, 5)])  # noqa: E731
+    monkeypatch.setattr(opening.machine, "_target", line)
+    opening.process = 5 if "ended" in known else 0
+    since = time.monotonic()
+    _said, _process, (one,) = opening.open("Notes")
+    assert time.monotonic() - since < 30
+    assert (one.window, one.before, one.opened) == (1, True, known == "a store app")
+
+
+def test_what_lies_at_a_point_of_another_window_is_told(monkeypatch):
+    machine = windows.Windows(lambda _event: None)
+    monkeypatch.setattr(windows.user32, "WindowFromPoint", lambda _point: 8)
+    monkeypatch.setattr(windows.user32, "GetAncestor", lambda window, _how: window)
+    monkeypatch.setattr(windows, "_pid", lambda _window: (5, 1))
+    monkeypatch.setattr(machine.reader, "at", lambda *_at: {"kind": "button", "name": "Allow"})
+    told = []
+    machine.onward = lambda *what: told.append(what)
+    machine._reach(7, 1, 1)
+    machine._reach(8, 1, 1)
+    assert told == [(8, "button")]
 
 
 def test_a_process_that_starts_others_or_ran_before_is_never_the_one_opened(monkeypatch):

@@ -90,6 +90,8 @@ STARTERS = frozenset(
     )
 )
 COMES_WITHIN = 5.0  # s a program opened is given to show a window
+# ...where it has one already. shortcut: not measured; longer if a second window is missed.
+COMES_AGAIN = 1.5
 
 
 # --- the windows -----------------------------------------------------------------------------
@@ -216,6 +218,12 @@ def _app(pid: int) -> str:
         kernel32.CloseHandle(handle)
 
 
+def _draws(window: int) -> int:
+    """The process that draws in a window: a Store app's window is a frame's of Windows' own."""
+    inner = user32.FindWindowExW(window, None, "Windows.UI.Core.CoreWindow", None)
+    return _pid(inner or window)[0]
+
+
 def _started(handle: int) -> int:
     times = [w.FILETIME() for _ in range(4)]
     if not kernel32.GetProcessTimes(handle, *(ctypes.byref(one) for one in times)):
@@ -241,6 +249,38 @@ def _own(process: int, before: dict[int, int]) -> tuple[int, int] | None:
     pid = kernel32.GetProcessId(process)
     stem = _process(pid)[0].rsplit("\\", 1)[-1].casefold().removesuffix(".exe")
     return None if pid in before or not stem or stem in STARTERS else (pid, _started(process))
+
+
+def _is_its(window: int, app: str, process: int | None) -> bool:
+    """Whether a window that was there is of the program opened, which hands itself to the one that
+    runs: by its id in the Start menu, or by the file of what was started, once that ended."""
+    pid = _draws(window)
+    if "!" in app:
+        return _app(pid).casefold() == app.casefold()
+    path = _process(pid)[0].casefold()
+    if app.startswith("{"):  # (a known folder's id, then the path in it)
+        return path.endswith(app.partition("}")[2].casefold())
+    if not process or not path or kernel32.WaitForSingleObject(process, 0):
+        return False
+    if path.rsplit("\\", 1)[-1].removesuffix(".exe") in STARTERS:  # (another folder's window)
+        return False
+    return path == _process(kernel32.GetProcessId(process))[0].casefold()
+
+
+def _began(came: list[Target], running: dict[int, int]) -> tuple[int, int] | None:
+    """The process of the windows that came, where Windows named none for what was opened: one that
+    started since - the opened program's by the Start menu's id, else the only one there is."""
+    new = {
+        one.line[0]: one.opened
+        for one in came
+        if one.line
+        and one.line[0][0] not in running
+        and one.program.casefold().removesuffix(".exe") not in STARTERS
+    }
+    its = [line for line, opened in new.items() if opened]
+    if its or any(one.opened for one in came):
+        return its[0] if its else None
+    return next(iter(new)) if len(new) == 1 else None
 
 
 # --- the user's mouse and keyboard -----------------------------------------------------------
@@ -640,7 +680,7 @@ class Windows(base.Backend):
         self.tell = tell
         self.stop = threading.Event()
         self.again: Callable[[], object] = lambda: None
-        self.onward: Callable[[int], object] = lambda _window: None
+        self.onward: Callable[..., object] = lambda _window: None
         self.reader = Reader()
         self.hands = Hands(self.stop)
         self.elements: dict[int, list[Any]] = {}
@@ -651,6 +691,8 @@ class Windows(base.Backend):
         self.took = False  # the user took the front back: it is theirs till they are away
         # What a press may still bring to the front: the user's window, the one pressed in, when.
         self.late: tuple[int | None, int, float] | None = None
+        # What the Start menu has under a name, as the judge was told it (`named`).
+        self.menu: dict[str, tuple[list[str], list[str]]] = {}
         self.last: Any = None  # the element last pressed through its program
         self.above = {pid for pid, _ in _line(kernel32.GetCurrentProcessId(), _parents())}
 
@@ -676,11 +718,7 @@ class Windows(base.Backend):
 
     def _target(self, window: int, parents: dict[int, int] | None = None) -> Target:
         """A window, with nothing of what is in it."""
-        pid = _pid(window)[0]
-        # (a Store app's window is a frame's; the program is the one that draws in it)
-        inner = user32.FindWindowExW(window, None, "Windows.UI.Core.CoreWindow", None)
-        if inner:
-            pid = _pid(inner)[0]
+        pid = _draws(window)
         path = _process(pid)[0]
         name = path.rsplit("\\", 1)[-1]
         stem, kind = name.casefold().removesuffix(".exe"), _class(window)
@@ -1093,7 +1131,7 @@ class Windows(base.Backend):
                 "number (computer_read)"
             )
         if top != window:
-            self.onward(top)
+            self.onward(top, self.reader.at(top, x, y).get("kind", ""))
 
     def _middle(self, window: int, element: int) -> tuple[int, int]:
         rect = self._item(window, element).CurrentBoundingRectangle
@@ -1275,10 +1313,10 @@ class Windows(base.Backend):
     def open(
         self, program: str, arguments: str, folder: str
     ) -> tuple[str, tuple[int, int] | None, list[Target]]:
-        app, others = start_menu.found(program)
+        ids, others = self.menu.pop(program, None) or start_menu.found(program)
         # shortcut: whether arguments reach a program opened by its id is not measured
-        app = "" if arguments else app
-        also = f"has: {', '.join(others[:8])}"
+        app = ids[0] if ids and not arguments else ""
+        also = ", ".join(others[:8])
         front, before, running = user32.GetForegroundWindow(), {*_listed()}, _parents()
         since = time.monotonic()
         asked = ShellExecute(
@@ -1293,32 +1331,42 @@ class Windows(base.Backend):
             code = ctypes.get_last_error()
             why = start_menu.NOT_OPENED.get(code, f"Windows could not open it (code {code})")
             raise ComputerError(
-                f"{program}: {why}" + (f"; the Start menu {also}" if others else "")
+                f"{program}: {why}" + ("; the Start menu has other names" if others else ""), also
             )
-        process = None
-        if asked.hProcess:
-            # (a Store app is started by Windows, which does not say as which process: `_app`)
-            process = None if "!" in app else _own(asked.hProcess, running)
-            kernel32.CloseHandle(asked.hProcess)
-        came: list[int] = []
+        process, came, had = None, [], []
         try:
-            while not came and time.monotonic() - since < COMES_WITHIN:
+            if asked.hProcess and "!" not in app:
+                # (a Store app is started by Windows, which does not say as which process: `_app`)
+                process = _own(asked.hProcess, running)
+            while not came and time.monotonic() - since < (COMES_AGAIN if had else COMES_WITHIN):
                 self._nap(0.2)
                 came = [one for one in _listed() if one not in before]
+                if not came and not had:
+                    had = [one for one in before if _is_its(one, app, asked.hProcess)]
             self._nap(0.4)
+            had = [one for one in _listed() if one in had][:1]  # (the one that is in front most)
+            came = came or had
         finally:  # (some programs come to the front all the same; the user may have gone elsewhere)
             untouched = self.hands.idle() > (time.monotonic() - since) * 1000
             led = bool(came) and self.way == "front" and self._leads(came[0], front)
             if not led and (untouched or user32.GetForegroundWindow() in came):
                 self._back(front)
+            if asked.hProcess:
+                kernel32.CloseHandle(asked.hProcess)
         said = f"Windows was asked to open {program}"
-        said += f" (the Start menu also {also})" if others else ""
+        if app and len(ids) > 1:
+            said += f" (the first of {len(ids)} entries of that name in the Start menu)"
+        said += f"\nThe Start menu also has: {also}" if others else ""
         shown = [self._target(one) for one in came if user32.IsWindow(one)]
-        for one in shown if "!" in app else ():
-            one.opened = bool(one.line) and _app(one.line[0][0]).casefold() == app.casefold()
-            if one.opened and one.line[0][0] not in running:
-                process = one.line[0]
-        return said, process, shown
+        for one in shown:
+            one.before = one.window in before
+            if "!" in app and one.line:
+                one.opened = _app(one.line[0][0]).casefold() == app.casefold()
+        return said, process or _began(shown, running), shown
+
+    def named(self, program: str) -> list[str]:
+        self.menu = {program: start_menu.found(program)}
+        return self.menu[program][0]
 
     # --- the bar and the light ---------------------------------------------------------------
 

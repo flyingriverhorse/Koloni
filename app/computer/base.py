@@ -68,6 +68,7 @@ class Target:
     # Of a window `open` gives: whether the system says it is the opened program's, one that ran
     # before too (one whose process it gave is known by that).
     opened: bool = False
+    before: bool = False  # ...and one that was there before: no new one came
 
 
 # The kinds of element, in every system's list.
@@ -340,8 +341,9 @@ class Backend(Protocol):
     again: Callable[[], object]
     # Called with the window that has the keyboard (or is under the mouse) as a step goes on: after
     # each Enter and Tab of a text with more to come, before each repetition of keys, and wherever
-    # another window of the same program is reached. It raises where that is one no agent uses.
-    onward: Callable[[int], object]
+    # another window of the same program is reached - with the kind of what lies at the point, for
+    # a press by one. It raises where that is one no agent uses.
+    onward: Callable[..., object]
 
     def leads(self, way: str) -> bool:
         """How windows are worked in from now on: "behind" the user's; "front" - the one worked in
@@ -432,8 +434,15 @@ class Backend(Protocol):
         self, program: str, arguments: str, folder: str
     ) -> tuple[str, tuple[int, int] | None, list[Target]]:
         """Opens a program or a file behind the user's window: what is said of it, the process it
-        started (id, when it started) where it is known, and the windows that are new since."""
+        started (id, when it started) where it is known, and the windows that are new since - else
+        the one it had already (`Target.before`). What the system's own list of programs says goes
+        behind the first line, or into `seen` of its error: anybody's program is named there."""
         ...
+
+    def named(self, program: str) -> list[str]:
+        """What the system's own list of programs has under that name, by its ids or paths, the one
+        `open` opens first. [] for nothing, or where that is not known."""
+        return []
 
     def show(self, words: str, light: bool) -> None:
         """The bar with `words` and Stop, and the light at the edges of the screens (`light`);

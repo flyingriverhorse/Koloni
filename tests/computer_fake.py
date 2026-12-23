@@ -143,7 +143,13 @@ class FakeBackend(base.Backend):
         self._act("open", program=program, arguments=arguments)
         scene = self.scene()
         came = [self.target(one) for one in scene.get("came", [])]
-        return f"Windows was asked to open {program}", scene.get("started"), came
+        said = f"Windows was asked to open {program}{scene.get('menu', '')}"
+        if scene.get("fails"):
+            raise base.ComputerError(f"{program}: Windows could not find it", scene["fails"])
+        return said, scene.get("started"), came
+
+    def named(self, program):
+        return self.scene().get("ids", {}).get(program, [])
 
     def show(self, words, light):
         self.did("show", words=words, light=light)
