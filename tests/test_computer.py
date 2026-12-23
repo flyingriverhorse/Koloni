@@ -872,6 +872,34 @@ def test_keys_to_a_button_nobody_named_are_refused_only_where_they_would_press_i
     assert held("keys", {"keys": "enter"}, button, button) == ["", ""]
 
 
+def test_what_has_the_keyboard_in_a_window_behind_is_known_once_it_is_in_front():
+    """Nothing known of it before: that alone is no difference."""
+    f2, text = ("keys", {"keys": "f2"}), ("type", {"text": "word"})
+    item, line = {"kind": "list item", "name": "yeni"}, {"kind": "text field", "shell": True}
+    secret = {"kind": "text field", "password": True}
+    assert held(*f2, {}, item)[0] == held(*text, {}, item)[0] == held(*f2, {}, secret)[0] == ""
+    for does, became, what in (
+        (f2, line, "shell: False, now True"),
+        (text, line, "shell: False, now True"),
+        (text, secret, "password: False, now True"),
+        (f2, {**item, "path": "other"}, "path: 'p', now 'other'"),
+    ):
+        told = held(*does, {}, became)[0]
+        assert "not what it was a moment ago" in told and what in told, (does, became)
+    # (Explorer behind the user's window names its list, in front the file chosen in it)
+    seen = {"kind": "list", "name": "Items View"}
+    behind, button = {**seen, "front": False}, {"kind": "button", "name": "Delete all"}
+    enter = ("keys", {"keys": "enter"})
+    for does in (f2, text, enter):
+        assert held(*does, behind, item)[0] == "", does
+        assert "name: 'Items View', now 'yeni'" in held(*does, seen, item)[0], does
+    assert "on a button" in held(*enter, behind, button)[0]
+    assert held(*enter, {**button, "front": False}, button)[0] == ""  # (asked about by name)
+    assert "shell: False, now True" in held(*f2, behind, line)[0]
+    assert "password: False, now True" in held(*text, behind, secret)[0]
+    assert "path: 'p', now 'other'" in held(*f2, behind, {**item, "path": "other"})[0]
+
+
 def test_a_step_goes_on_in_a_dialog_of_its_program_but_never_in_kolonis_page():
     text = {"text": "a\tb"}
     field = {"kind": "text field", "name": "Name"}

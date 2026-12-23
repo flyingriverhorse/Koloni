@@ -61,6 +61,22 @@ def test_a_point_of_a_smaller_picture_is_a_point_of_the_screen():
         frame.point(1400, 10)
 
 
+def test_the_mouse_is_moved_to_the_very_pixel(monkeypatch):
+    """Over all the screens together, by Windows' own way back; nothing is moved."""
+    for start, size in ((0, 1366), (0, 1920), (-1920, 4480), (-2560, 7680), (-1080, 2520), (0, 1)):
+        for at in range(start, start + size):
+            told = windows._absolute(at, start, size)
+            assert 0 <= told < 65536 and start + told * size // 65536 == at, (start, size, at)
+    hands, sent = windows.Hands(threading.Event()), []
+    screens = {76: -1920, 77: -300, 78: 4480, 79: 1740}
+    monkeypatch.setattr(windows.user32, "GetSystemMetrics", screens.__getitem__)
+    monkeypatch.setattr(hands, "send", lambda *inputs: sent.extend(inputs))
+    hands.move(-1, 1439)
+    (moved,) = sent
+    assert (moved.type, moved.mi.dwFlags) == (0, 0xC001)
+    assert moved.mi.dx * 4480 // 65536 == 1919 and moved.mi.dy * 1740 // 65536 == 1739
+
+
 def test_keys_are_windows_codes_in_the_order_they_go_down():
     assert windows.codes("ctrl+shift+s") == [0x11, 0x10, 0x53]
     assert windows.codes("alt+f4") == [0x12, 0x73] and windows.codes("win") == [0x5B]
@@ -124,12 +140,16 @@ def test_what_is_typed_and_pressed_again_stops_where_the_window_is_refused(monke
     did: list[str] = []
     monkeypatch.setattr(machine, "_borrowed", lambda _window: contextlib.nullcontext())
     monkeypatch.setattr(machine.hands, "combination", lambda keys: did.append(f"keys {keys}"))
-    monkeypatch.setattr(machine.hands, "letter", did.append)
+    monkeypatch.setattr(machine.hands, "send", lambda down, _up: did.append(f"{down.ki.wScan:04x}"))
 
     def refused(_window) -> None:
         raise base.ComputerError("KOLONİ's page")
 
-    assert machine.type(7, None, "ab\n") and did == ["a", "b", "keys [13]"]
+    with monkeypatch.context() as patch:
+        patch.setattr(windows.time, "sleep", lambda s: did.append(f"{s * 1000:.0f} ms"))
+        # (faster, Windows 11's Notepad mixes the letters up)
+        assert machine.type(7, None, "a🙂\n")
+    assert did == ["0061", "15 ms", "d83d", "15 ms", "de42", "15 ms", "keys [13]", "15 ms"]
     machine.onward = refused
     for does in (lambda: machine.type(7, None, "a\tb"), lambda: machine.keys(7, "tab", 3)):
         did.clear()

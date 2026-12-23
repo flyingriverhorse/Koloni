@@ -229,7 +229,10 @@ for _dll, _name, _gives, _takes in (
 
 MOST_EDGE = 1400  # a picture's longer side
 MOST_ELEMENTS = 350
-MOST_TYPED = 400  # characters typed one by one while the user waits for their keyboard
+MOST_TYPED = 400  # characters typed one by one while the user waits for their keyboard: 11 s
+# s after each UTF-16 unit: Windows 11's Notepad garbled a sentence at 4 ms (3 of 3), not at 10 (1)
+# or 15 (5).
+PACE = 0.015
 PAUSE = 2000  # ms the user has touched nothing
 PAUSE_MOST = 300.0  # s waited for it
 
@@ -437,6 +440,12 @@ def codes(keys: str) -> list[int]:
     return [*found, *(one for one in takes if one not in found), code & 0xFF]
 
 
+def _absolute(at: int, start: int, size: int) -> int:
+    """A pixel as SendInput takes it, in 65536ths of all the screens together: its middle, so that
+    Windows' rounding down lands on it."""
+    return (2 * (at - start) + 1) * 65536 // (2 * size)
+
+
 class Hands:
     """The real mouse and keyboard, and what of them is down now. With `stop` set nothing more goes
     down."""
@@ -491,17 +500,22 @@ class Hands:
             time.sleep(0.025)
 
     def letter(self, one: str) -> None:
+        """(an emoji is two units or more: with no wait between them Notepad broke it)"""
         raw = one.encode("utf-16-le")
         for unit in struct.unpack(f"<{len(raw) // 2}H", raw):
             self.send(
                 Input(type=1, ki=KeyInput(wScan=unit, dwFlags=UNICODE)),
                 Input(type=1, ki=KeyInput(wScan=unit, dwFlags=UNICODE | KEY_UP)),
             )
+            time.sleep(PACE)
 
     def move(self, x: int, y: int) -> None:
-        if not user32.SetCursorPos(x, y):
-            raise ComputerError("the mouse cannot be moved now: is the screen locked?")
-        self.send(self.mouse(0x1))  # (a real move too: some programs notice only that)
+        """As a hand moves it. (Put there by SetCursorPos, with an empty move after it, Windows 11's
+        Paint drew nothing of a drag, 0 of 3; so 3 of 3.)"""
+        left, top, width, height = _screen()
+        moved = self.mouse(0xC001)  # MOUSEEVENTF_MOVE | ABSOLUTE | VIRTUALDESK
+        moved.mi.dx, moved.mi.dy = _absolute(x, left, width), _absolute(y, top, height)
+        self.send(moved)
 
     def idle(self) -> int:
         """How long the user has touched neither, in ms."""
@@ -717,7 +731,9 @@ class Reader:
     def runs_a_line(self, item: Any) -> bool:
         """Whether a field of Explorer's is its address bar, whose line runs: none in a list (a
         file's new name) and none of its search. One that cannot be told counts as it.
-        shortcut: read by the elements above it and their ids, not measured on each Windows."""
+        shortcut: read by the elements above it and their ids, as measured on Windows 11 (the
+        address bar in PART_AutoSuggestBox, the search in FileExplorerSearchBox, a rename in its
+        list item); look at them again where another Windows is seen to differ."""
         with contextlib.suppress(Exception):
             walker = self.one.ControlViewWalker
             for _ in range(12):
@@ -909,6 +925,7 @@ class Windows:
     ) -> Target:
         assert window is not None
         one = self._target(_found(window))
+        one.front = user32.GetForegroundWindow() == window
         if element is not None:
             about = self._about(window, element)
         elif x is not None and y is not None:
@@ -1254,9 +1271,9 @@ class Windows:
                 self._goes_on(window) if moved else self._still(window)
                 if moved := one in "\n\r\t":
                     self.hands.combination([VK["tab" if one == "\t" else "enter"]])
+                    time.sleep(PACE)
                 else:
                     self.hands.letter(one)
-                time.sleep(0.004)
             self._nap(0.08)
         return said
 

@@ -716,6 +716,10 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   Their browser extensions are known by the page's title.
 - KOLONİ's own terminal is known by the title KOLONİ gives it (Windows Terminal, only while KOLONİ's tab is in front) or
   by its process. Where KOLONİ was started in an editor's terminal, no agent uses that editor, its other windows too.
+- Text that cannot be put into a field at once is typed letter by letter, about 35 letters a second: some programs mix up
+  faster ones. You wait for your keyboard that long, 11 seconds at most for plain text (400 characters).
+- A rename box or a menu in a window behind yours closes after the step that opened it, as your window has the keyboard
+  back: the agent has to bring that window to the front first.
 - After Enter, Tab or a repeated key the window is looked at again after a short moment. A program slower than that is seen
   at the next key.
 - A program that runs as administrator is not used, nor is a locked screen.

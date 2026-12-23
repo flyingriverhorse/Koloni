@@ -72,7 +72,9 @@ COMPUTER_SCHEMAS = [
     fn(
         "computer_type",
         "Write text: into a field by its number (what it held is replaced), or where the keyboard "
-        "is in the window. What you write into a terminal is a command, and is held to what "
+        "is in the window: there it is typed letter by letter while the user waits for their "
+        "keyboard, at most a few hundred. Write long text by number, or into a file the program "
+        "opens. What you write into a terminal is a command, and is held to what "
         "run_command is; run_command itself is better for one.",
         {"window": _WINDOW, "element": _ELEMENT, "text": {"type": "string"}},
         ["window", "text"],
@@ -80,7 +82,9 @@ COMPUTER_SCHEMAS = [
     fn(
         "computer_keys",
         "Press a key or a combination in a window: enter, esc, ctrl+s, alt+f4, shift+tab, f5 - on "
-        "a Mac cmd+s, cmd+w.",
+        "a Mac cmd+s, cmd+w. The user's window has the keyboard back after each step: for what "
+        "closes then (a rename box, a menu), bring the window to the front first "
+        "(computer_window), then press and type.",
         {
             "window": _WINDOW,
             "keys": {"type": "string"},
@@ -102,7 +106,8 @@ COMPUTER_SCHEMAS = [
     fn(
         "computer_window",
         "Bring a window to the front, minimize, maximize, restore, move or close it. You work in "
-        "windows behind the user's: front is only for one the user should see now.",
+        "windows behind the user's: front is only for one the user should see now, or one that "
+        "must keep the keyboard between steps.",
         {
             "window": _WINDOW,
             "action": {
