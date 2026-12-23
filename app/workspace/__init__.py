@@ -1375,10 +1375,10 @@ def _spelt(tree: str) -> re.Pattern:
     return re.compile("(?:" + "|".join(forms) + ")" + up, re.I if os.name == "nt" else 0)
 
 
-def as_own(command: str) -> str:
-    """`command` with the full path of the tree it is judged in (`OWN_TREE`) written as `.`.
+def as_own(command: str, root: object = None) -> str:
+    """`command` with the full path of the tree it is judged in (`root`, else `OWN_TREE`) as `.`.
     A line that climbs with `..` anywhere (`cd <own>; echo x > ../base.json`) is judged as spelt."""
-    tree = OWN_TREE.get()
+    tree = str(root) if root else OWN_TREE.get()
     climbs = ".." in re.sub(r"[`^'\"]", "", command)
     return command if tree is None or climbs else _spelt(tree).sub(".", command)
 

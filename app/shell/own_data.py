@@ -53,7 +53,7 @@ from app.shell.commands import (
     only_searches,
     runs_another,
 )
-from app.workspace import CLOSED, _name, far_or_device, home_of
+from app.workspace import CLOSED, _name, as_own, far_or_device, home_of
 from app.workspace.browser_profile import PROFILE_FILES, browser_own
 
 # The folders of a runtime root that hold the database and the keys (`docs/reference/folders.md`),
@@ -656,12 +656,23 @@ def _names_koloni(part: str) -> bool:
     return False
 
 
+def _tops(root: Path) -> set[str]:
+    """The folder a line works in as `_plain` spells it: as given, as it really is, by its short
+    name, and as Git Bash writes a drive's (`/c/...`)."""
+    given = (str(root), os.path.realpath(root))
+    tops = {_plain(form) for one in given for form in (one, _short(one))} - {""}
+    return tops | {f"/{top[0]}{top[2:]}" for top in tops if top[1:2] == ":"}
+
+
 def _in_koloni(path: str, root: Path) -> list[list[str]]:
     """What follows each part of an absolute path that is `.koloni` (`_names_koloni`), any project's
-    - but not in the working copy the line runs in (`root`); [] in the list: the folder itself."""
+    - but not in the working copy the line runs in (`root`), nor that copy itself, which stands in
+    one: it is the agent's; [] in the list: the folder itself."""
     landed = _plain(path)
-    for top in {_plain(str(root)), _plain(os.path.realpath(root))}:
-        landed = landed.removeprefix(f"{top}/")
+    # (wherever it stands in a word: `PYTHONPATH=<copy>`, `r'<copy>'` - its `..` are resolved)
+    for top in _tops(root):
+        landed = re.sub(re.escape(top) + r"(?![\w.-])", "", landed)
+    landed = landed.lstrip("/")
     parts = landed.split("/")
     # (a wildcard with no dot of its own only at the top: `src/*i` is no `.koloni`)
     return [
@@ -760,13 +771,14 @@ def reaches_shut(line: str, root: Path | None = None, runtime: Path | None = Non
     than look, one of those there by a path it builds (`_BUILT_SHUT`: a quoted text of words is
     none, a commit's message)."""
     line = _done(line)
-    named = re.search(f"(?i){_KOLONI}", _as_read(line))
+    text = as_own(line, root)
+    named = re.search(f"(?i){_KOLONI}", _as_read(text))
     if (
         named
         and (
-            any(one.search(_as_read(as_shell_splits(line))) for one in _BUILT_SHUT[:-1])
-            or _BUILT_SHUT[-1].search(line)
-            or _CODE_SHUT.search(_unread_code(line))
+            any(one.search(_as_read(as_shell_splits(text))) for one in _BUILT_SHUT[:-1])
+            or _BUILT_SHUT[-1].search(text)
+            or _CODE_SHUT.search(_unread_code(text))
         )
         and not _looks_only(line)
     ):
@@ -826,7 +838,7 @@ def takes_koloni(
     or a listing of all of it too. Told the judge (`command_facts.KOLONI_ALL`); a limit where no
     judge is told (`command_facts.takes_whole`)."""
     line = _done(line)
-    if re.search(rf"(?i){_KOLONI}[\\/]*[\"']", _unread_code(line)):
+    if re.search(rf"(?i){_KOLONI}[\\/]*[\"']", _unread_code(as_own(line, root))):
         return True
     root, piped = root or _NOWHERE, _piped_on(line)
     for part, word, landed in _koloni_words(line, root, runtime):
