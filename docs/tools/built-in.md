@@ -302,7 +302,8 @@ watch them, and goes on or ends its answer: nobody waits. You can write on and g
   on. For a branch that is its open pull request's checks - or, where it has none, the GitHub Actions runs of its
   commit.
 - **How**: KOLONİ asks GitHub itself, with your own `gh`, every 30 seconds, for at most 3 hours; no model step is
-  spent on it. One read that fails is tried again; five in a row end the watch, and the result says why.
+  spent on it. A read that fails is tried again; 15 minutes without one good read end the watch, and the
+  result says why.
 - **On the page**: a line in the chat, also with no answer running - "Watching GitHub's checks of #12 · 8 of 49
   done" - with a **Stop** of its own. **Stop** on the answer leaves the watch; **Stop everything** ends it too. A
   watch you stop wakes nothing.
@@ -311,7 +312,11 @@ watch them, and goes on or ends its answer: nobody waits. You can write on and g
   [an agent's report wakes](../use/talk-while-agents-work.md#agents-in-the-background) is.
 - **A later call** for the same pull request or branch (a new push) takes the earlier one's place. A chat has at
   most five at once.
-- **A restart** of KOLONİ goes on with them.
+- **No round without a push**: asked again about a commit whose result it was already told, for the same message of
+  yours, it gets that result at once: no new watch, no new answer. A new push can be watched, and so can the same
+  commit once a check of it was run again on GitHub.
+- **A secret you gave on a card** for the message goes on to the woken answer, hidden in the result as anywhere.
+- **A restart** of KOLONİ goes on with them; such a secret is not kept over it, and is asked for again.
 
 It is not offered to a sub-agent, nor in an answer whose end nothing can wake a new one after: one that works in a
 copy, a To-do task's, or an Orchestrator on agy that only reads.
@@ -320,9 +325,10 @@ The result is not given too early. It comes once:
 
 - the pull request's head is the commit its branch has here - right after a push GitHub may still
   show the previous push's checks (if it is still another commit after two minutes, the result says
-  so plainly: the push was not taken yet, or not made);
+  so plainly: the push was not taken yet, or not made - watching helps only after it). A pull request from a fork
+  is compared with GitHub's head alone, and a branch's name never picks a fork's pull request;
 - no check is pending;
-- a green has stood long enough: at least a minute after the watch began (a quick check such as SonarCloud
+- a green has stood long enough: at least a minute after KOLONİ first saw that commit's checks (a quick check such as SonarCloud
   may be listed alone at first), and - where the project has GitHub Actions workflows that run on
   pull requests (`.github/workflows/*.yml`) - one of their jobs is listed (after half an hour with none, the
   result says so).
@@ -331,11 +337,11 @@ It starts with:
 
 - `CI: green` - every check passed or was skipped;
 - `CI: red` - one failed or was cancelled: for at most two failed GitHub Actions jobs, what KOLONİ read
-  of their failing tests and the end of their failed steps' log (4,000 characters);
+  of their failing tests and the end of the job's log, up to its last error (4,000 characters);
 - `CI: still running` - the 3 hours are over, or it could not be settled: what has finished so far, and why;
 - `CI: none` - GitHub reports no check for it (said only after a minute: right after a push GitHub may not list
   its checks yet);
-- `CI: not read` - `gh` failed five times in a row;
+- `CI: not read` - `gh` gave no good answer for 15 minutes;
 
 then a line a check (name · workflow · result · how long it ran), at most 30. Where `gh` is not logged
 in, the origin is not the repository `gh` opens pull requests on, or the branch is neither here nor on origin, the

@@ -15,16 +15,20 @@ with an empty `workflow`. `gh pr list --head=<b> --state=open --json=number` giv
 is none, `gh pr view N --json=headRefOid,headRefName` both; `gh run list --commit=<full sha>` a list
 whose rows have `status` ("completed", "in_progress") and `conclusion` ("" till it ends) - a short
 sha gives `[]`.
-Not green too early: a green is taken only NONE_SECONDS after the watch began (right after a push
-GitHub may list a quick check alone) and, where the project has GitHub Actions workflows that run on
-pull requests, once one of their jobs is listed; and only once the pull request's head is the commit
-the branch has here (`_heads`): until then its checks may be the previous push's.
-shortcut: the answers of `gh run view --job=<id> --log-failed` (each line
-`job<TAB>step<TAB>time line`) and of `gh run view <run id> --log-failed` (a whole run's, for a
-branch's failed run) are not measured live; plain log lines are read too (`_LOG_LINE` leaves them
-alone). Measure them once."""
+Not green too early: a green is taken only NONE_SECONDS after the first read of the commit's checks
+(right after a push GitHub may list a quick check alone) and, where the project has GitHub Actions
+workflows that run on pull requests, once one of their jobs is listed; and only once the pull
+request's head is the commit the branch has here (`_heads`): until then its checks may be the
+previous push's.
+`gh run view --job=<id> --log-failed` gives the failed job's whole log (6.5 s, 114 KB) and `gh run
+view <run id> --log-failed` that of each failed job of a run, for a branch's (5.6 s, 537 KB, five
+jobs): lines `job<TAB>UNKNOWN STEP<TAB>time text`, a BOM before a job's first time; `##[error]`
+begins the error's line, and what follows a job's last one is clean-up.
+shortcut: `startedAt` in `gh run list --json` and `isCrossRepository` in `gh pr view / list --json`
+are fields gh names, their answers not measured live. Measure them once."""
 
 import asyncio
+import hashlib
 import json
 import os
 import re
@@ -36,16 +40,18 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
 from app import git
 from app.checked import failures
 from app.judge import injection
 from app.judge.push_ask import name_why
 from app.shell.commands import OutputMask
+from app.stops import _through_stops
 
 POLL_SECONDS = 30.0  # between two reads of the checks
 MOST_SECONDS = 3 * 3600.0  # a watch, at most
-MOST_ERRORS = 5  # reads gh failed in a row: the watch ends with why
+UNREAD_SECONDS = 900.0  # this long without one good read: the watch ends with why
 NONE_SECONDS = 60.0  # right after a push GitHub lists few checks or none: none or green after this
 ACTIONS_SECONDS = 1800.0  # how long an Actions job is waited to be listed (a path filter: never)
 HEAD_SECONDS = 120.0  # how long the pull request's head may lag behind the branch's commit here
@@ -56,8 +62,9 @@ TAIL_CHARS = 4000  # of a failed job's log
 READ_BYTES = 200_000  # of a log's end: all that is kept of it as it is read
 WORKFLOWS_MOST = 50  # workflow files looked at
 WORKFLOW_BYTES = 65_536  # of each, read as plain text
-RUNS_MOST = 20  # Actions runs of a commit asked for
-RUN_FIELDS = "databaseId,status,conclusion,workflowName,headSha,event,url"
+RUNS_MOST = 20  # Actions runs of a commit asked for; where it has more, RUNS_ALL
+RUNS_ALL = 1000
+RUN_FIELDS = "databaseId,status,conclusion,workflowName,headSha,event,url,startedAt"
 FIELDS = "name,state,bucket,workflow,link,startedAt,completedAt"
 clock = time.monotonic  # (a test drives it)
 
@@ -87,9 +94,15 @@ NO_COMMIT = (
 )
 NO_CHECK = "GitHub reports no check for it."
 NO_RUN = "GitHub lists no Actions run of that commit: not pushed, or no workflow runs on a push."
-AGAIN = "KOLONİ watches it no more: call watch_ci again to go on."
-NOT_READ = "gh failed {n} times in a row, so KOLONİ watches it no more. What it said last:"
-LOG = "The end of the failed steps' log of row {row} above:"
+AGAIN = (
+    "KOLONİ watches it no more. watch_ci goes on with it only once a check of it has changed: "
+    "until then it says this again."
+)
+NOT_READ = (
+    "gh gave no answer KOLONİ could read for {n:.0f} minutes, so it watches them no more. What it "
+    "said last:"
+)
+LOG = "The end of the log of row {row} above:"
 NO_LOG = "The log of row {row} above could not be read ({why})."
 TOO_SOON = "Not green yet: the push is too recent for GitHub to have listed all its checks."
 NO_ACTIONS = (
@@ -99,7 +112,8 @@ NO_ACTIONS = (
 HEAD_DIFFERS = (
     "The pull request's head is {head}, the commit watched is {local}: these checks are not of "
     "it. GitHub has not taken the push yet, the branch was not pushed (the git tool's push), or "
-    "its head on GitHub is a later one."
+    "its head on GitHub is a later one. Watching helps only once it is pushed: where the push "
+    "waits for the user, say so and end your answer."
 )
 
 # An Actions job's or run's address, whole: only its digits go on to gh.
@@ -108,6 +122,7 @@ _JOB = re.compile(
 )
 _SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _LOG_LINE = re.compile(r"[^\t\n]*\t[^\t\n]*\t\ufeff?\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z ?")
+_ERROR_LINE = re.compile(r"^##\[error\].*$", re.MULTILINE)
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 
@@ -161,10 +176,18 @@ async def _gh(project: Path, *args: str, tail: int | None = None) -> tuple[int, 
     with tempfile.TemporaryDirectory(prefix="no-hooks-") as empty:
         env = await asyncio.to_thread(git._gh_env, project, empty)
         said_to = subprocess.PIPE if tail is None else subprocess.DEVNULL
-        process, job = git._started(
-            [*command, *args], project, subprocess.DEVNULL, said_to, "gh", env
+        # (off the loop: a start takes a moment on Windows. A Stop meanwhile ends what it started)
+        argv, no_input = [*command, *args], subprocess.DEVNULL
+        starting = asyncio.create_task(
+            asyncio.to_thread(git._started, argv, project, no_input, said_to, "gh", env)
         )
+        stopped = await _through_stops(starting)
+        if stopped and starting.exception() is not None:  # (nothing started: the Stop stands)
+            raise asyncio.CancelledError
+        process, job = starting.result()
         try:
+            if stopped:
+                raise asyncio.CancelledError
             async with asyncio.timeout(SECONDS):
                 if tail is None:
                     out, said = await asyncio.to_thread(process.communicate)
@@ -213,6 +236,7 @@ def runs(code: int, out: bytes, said: bytes) -> list[dict]:
         over = one.get("status") == "completed"
         bucket = ended.get(str(one.get("conclusion")), "fail") if over else "pending"
         row = {"name": name, "workflow": event, "bucket": bucket, "link": one.get("url")}
+        row["startedAt"] = one.get("startedAt")  # (run again on GitHub: the same id, a new start)
         rows.setdefault((name, event), row)
     return list(rows.values())
 
@@ -323,11 +347,13 @@ def log_text(out: bytes) -> str:
 
 def _log_said(row: int, log: str | None, why: str) -> str:
     """What KOLONİ read of the failures in one failed job's log, then its words and the log's
-    end fenced - or why it could not be read. KOLONİ's note first where the log reads like orders,
-    by every rule (GitHub's words, not an agent's)."""
+    end, up to its last error, fenced - or why it could not be read. KOLONİ's note first where the
+    log reads like orders, by every rule (GitHub's words, not an agent's)."""
     if log is None:
         return NO_LOG.format(row=row, why=why)
-    tail = log[-TAIL_CHARS:].replace("```", "'''")
+    errors = list(_ERROR_LINE.finditer(log))
+    shown = log[: errors[-1].end()] if errors else log  # (after a job's last error: its clean-up)
+    tail = shown[-TAIL_CHARS:].replace("```", "'''")
     note = f"{injection.NOTE}\n" if injection.scan(log) else ""
     read = failures.said([("", log)])
     return f"{note}{read}{LOG.format(row=row)}\n```\n{tail}\n```"
@@ -357,7 +383,7 @@ def answer(
         return "\n".join([*parts, NO_RUN if target.number is None else NO_CHECK])
     parts.append(_fenced("\n".join(rows_text(rows))))
     parts += [_log_said(row, log, why) for row, log, why in logs]
-    if said in (RED, RUNNING):
+    if said == RED or verdict(rows) == RUNNING and not note:
         parts.append(FIX if said == RED else AGAIN)
     return "\n".join(parts)
 
@@ -402,14 +428,17 @@ def _json(code: int, out: bytes) -> object:
 
 async def _of_branch(project: Path, repo: str, branch: str) -> int | None:
     """The number of the open pull request whose head is `branch` (`--head`: a branch named by
-    digits alone is never taken for a number); None where there is none. Refused where gh failed."""
-    args = ("list", f"--head={branch}", "--state=open", f"--repo={repo}", "--json=number")
-    code, out, said = await _gh(project, "pr", *args)
+    digits alone is never taken for a number), of the repository itself: a fork's branch of that
+    name is another one. None where there is none. Refused where gh failed."""
+    args = ("list", f"--head={branch}", "--state=open", f"--repo={repo}", "--limit=100")
+    code, out, said = await _gh(project, "pr", *args, "--json=number,isCrossRepository")
     found = _json(code, out)
     if not isinstance(found, list):
         raise git.Refused(f"gh pr list failed: {_masked(git._text(out, said))[-git.TAIL :]}")
-    number = found[0].get("number") if found and isinstance(found[0], dict) else None
-    return number if type(number) is int else None
+    for one in found:
+        if isinstance(one, dict) and one.get("isCrossRepository") is False:
+            return one["number"] if type(one.get("number")) is int else None
+    return None
 
 
 def _local(project: Path, branch: str, where: str = "refs/heads/") -> str | None:
@@ -429,15 +458,16 @@ def _local(project: Path, branch: str, where: str = "refs/heads/") -> str | None
 
 async def _heads(project: Path, repo: str, number: int) -> tuple[str, str | None, str]:
     """The pull request's head commit, as GitHub has it now, the commit its branch has here (None:
-    the branch is not here) and that branch's name. Refused where GitHub does not say it."""
-    code, out, said = await _gh(
-        project, "pr", "view", str(number), f"--repo={repo}", "--json=headRefOid,headRefName"
-    )
+    the branch is not here - never is a fork's, whatever its name) and that branch's name ("" for a
+    fork's). Refused where GitHub does not say it."""
+    fields = "--json=headRefOid,headRefName,isCrossRepository"
+    code, out, said = await _gh(project, "pr", "view", str(number), f"--repo={repo}", fields)
     found = _json(code, out)
     head = found.get("headRefOid") if isinstance(found, dict) else None
     if not isinstance(head, str) or not _SHA.fullmatch(head) or not isinstance(found, dict):
         raise git.Refused(f"gh pr view failed: {_masked(git._text(out, said))[-git.TAIL :]}")
-    branch = str(found.get("headRefName") or "")
+    own = found.get("isCrossRepository") is False
+    branch = str(found.get("headRefName") or "") if own else ""
     return head, await asyncio.to_thread(_local, project, branch), branch
 
 
@@ -468,8 +498,12 @@ async def _rows(project: Path, target: Target) -> list[dict]:
     """The target's checks now: the pull request's, or the branch's runs."""
     of = f"--repo={target.repo}"
     if target.number is None:
-        asked = (f"--commit={target.commit}", f"--limit={RUNS_MOST}", f"--json={RUN_FIELDS}")
-        return runs(*await _gh(project, "run", "list", of, *asked))
+        for most in (RUNS_MOST, RUNS_ALL):
+            asked = (f"--commit={target.commit}", f"--limit={most}", f"--json={RUN_FIELDS}")
+            code, out, said = await _gh(project, "run", "list", of, *asked)
+            if not isinstance(found := _json(code, out), list) or len(found) < most:
+                return runs(code, out, said)
+        raise git.Refused(f"the commit has {RUNS_ALL} Actions runs or more: too many to read")
     return checks(*await _gh(project, "pr", "checks", str(target.number), of, f"--json={FIELDS}"))
 
 
@@ -490,69 +524,105 @@ async def _logs(project: Path, repo: str, rows: list[dict]) -> list[tuple[int, s
 
 @dataclass
 class _Look:
-    """What a watch knows as of its last read: `matched`, whether the pull request's head is (or
-    once was: a later push is a later call's) the target's commit."""
+    """What a watch knows as of its last read: `matched`, when (`clock`) the pull request's head
+    first was the target's commit (a later push is a later call's) - or a branch's runs were first
+    read; None: not yet."""
 
-    matched: bool
+    matched: float | None = None
     head: str = ""
     rows: list[dict] | None = None
 
 
 async def _look(project: Path, target: Target, look: _Look) -> None:
     """One read of the target into `look`. Refused where gh failed."""
-    if not look.matched and target.number is not None:
+    right = True
+    if look.matched is None and target.number is not None:
         look.head, _local_now, _branch = await _heads(project, target.repo, target.number)
-        look.matched = look.head == target.commit
+        right = look.head == target.commit
     look.rows = await _rows(project, target)
+    if look.matched is None and right:
+        look.matched = clock()
 
 
-def _early(target: Target, look: _Look, spent: float, actions: bool) -> str | None:
-    """Why what `look` read is not settled: another commit's checks, or `early`'s."""
-    if not look.matched:
+def marked(target: Target, head: str, rows: list[dict]) -> str:
+    """What a result is of, to know the same again: each check's run and how it stands (one run
+    again on GitHub has a new job, or a new start) - or, where the pull request's head is another
+    commit than the target's, that head alone."""
+    of = sorted(
+        [str(one.get(key)) for key in ("name", "workflow", "bucket", "link", "startedAt")]
+        for one in rows
+    )
+    differs = target.number is not None and head != target.commit
+    said = json.dumps(["head", head] if differs else of)
+    return hashlib.sha256(said.encode()).hexdigest()
+
+
+async def mark_now(project: Path, target: Target) -> str:
+    """`marked` of what GitHub says of the target now. Refused where gh failed."""
+    look = _Look()
+    await _look(project, target, look)
+    return marked(target, look.head, look.rows or [])
+
+
+def _early(target: Target, look: _Look, at: float, actions: bool) -> str | None:
+    """Why what `look` read, at `at`, is not settled: another commit's checks, or `early`'s."""
+    if look.matched is None:
         return HEAD_DIFFERS.format(head=look.head[:12], local=target.commit[:12])
     rows = look.rows or []
-    return early(verdict(rows), rows, spent, actions)
+    return early(verdict(rows), rows, at - look.matched, actions)
+
+
+class Found(NamedTuple):
+    """A watch's end: its verdict (`GREEN`, `RED`, `RUNNING`, `NONE`, `FAILED`), what the
+    Orchestrator is told, what of that is GitHub's words (for the user's warning), and what it is of
+    (`marked`; None: nothing was read)."""
+
+    said: str
+    text: str
+    raw: str
+    mark: str | None = None
 
 
 async def watched(
     project: Path, target: Target, spent: float, seen: Callable[[int, int], None]
-) -> tuple[str, str, str]:
-    """A watch to its end: its verdict (`GREEN`, `RED`, `RUNNING`, `NONE`, `FAILED`), what the
-    Orchestrator is told, and what of that is GitHub's words (for the user's warning). The target is
-    read until its head is the target's commit, no check of it is pending and the answer is not
-    too early (`early`), or till MOST_SECONDS: then what is known, as still running. `spent`: how
-    long it was watched already (KOLONİ closed meanwhile). `seen`: told how many checks ended and
-    how many there are, at each read. A read gh failed is tried again; MOST_ERRORS in a row end it,
-    with why."""
+) -> Found:
+    """A watch to its end. The target is read until its head is the target's commit, no check of it
+    is pending and the answer is not too early (`early`: counted here, never the time KOLONİ was
+    closed), or till MOST_SECONDS: then what is known, as still running. `spent`: how long ago it
+    was asked for. `seen`: told how many checks ended and how many there are, at each read. A read
+    gh failed is tried again; UNREAD_SECONDS without a good one end it, with why."""
     actions = target.number is not None and await asyncio.to_thread(runs_on_prs, project)
-    began, errors, look = clock() - spent, 0, _Look(matched=target.number is None)
+    good = clock()  # (the last good read, or the start)
+    start, over, look = good, good - spent + MOST_SECONDS, _Look()
     while True:
         try:
             await _look(project, target, look)
         except git.Refused as refused:
-            errors += 1
-            if errors >= MOST_ERRORS:
+            if clock() - good >= UNREAD_SECONDS:
                 return failed(target, str(refused))
             await asyncio.sleep(POLL_SECONDS)
             continue
-        errors, rows, spent = 0, look.rows or [], clock() - began
+        good = clock()
+        rows = look.rows or []
         seen(sum(_shown(one) != "running" for one in rows), len(rows))
-        why = _early(target, look, spent, actions)
-        most = MOST_SECONDS if look.matched else HEAD_SECONDS
-        if why == NO_ACTIONS:
-            most = ACTIONS_SECONDS
-        if spent >= most or (verdict(rows) != RUNNING and not why):
+        why, till = _early(target, look, good, actions), over
+        if look.matched is None:
+            till = start + HEAD_SECONDS
+        elif why in (TOO_SOON, NO_ACTIONS):
+            till = look.matched + (NONE_SECONDS if why == TOO_SOON else ACTIONS_SECONDS)
+        if good >= till or (verdict(rows) != RUNNING and not why):
             break
-        await asyncio.sleep(min(POLL_SECONDS, most - spent))
+        await asyncio.sleep(min(POLL_SECONDS, till - good))
     # (a green too early, or another commit's checks: not settled)
-    note = why if not look.matched or verdict(rows) == GREEN else None
+    note = why if look.matched is None or verdict(rows) == GREEN else None
     said, rows = RUNNING if note else verdict(rows), ordered(rows)
     logs = await _logs(project, target.repo, rows) if said == RED else []
     raw = "\n".join([*rows_text(rows), *(log for _row, log, _why in logs if log)])
-    return said, answer(said, target, rows, logs, note), raw
+    mark = marked(target, look.head if look.matched is None else target.commit, rows)
+    return Found(said, answer(said, target, rows, logs, note), raw, mark)
 
 
-def failed(target: Target, why: str) -> tuple[str, str, str]:
-    """`watched`'s answer where gh failed MOST_ERRORS times in a row: `why` may quote GitHub."""
-    told = [f"{FAILED} - {target.shown}.", NOT_READ.format(n=MOST_ERRORS), _fenced(why)]
-    return FAILED, "\n".join(told), why
+def failed(target: Target, why: str) -> Found:
+    """`watched`'s answer where gh gave no good read for UNREAD_SECONDS: `why` may quote GitHub."""
+    told = [f"{FAILED} - {target.shown}.", NOT_READ.format(n=UNREAD_SECONDS / 60), _fenced(why)]
+    return Found(FAILED, "\n".join(told), why)
