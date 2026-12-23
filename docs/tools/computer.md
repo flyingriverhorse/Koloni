@@ -134,6 +134,9 @@ what does not go and work with the rest. A web page they built they can always t
 
 Different on a Mac:
 
+- [Where it works](#behind-or-in-front) needs **Accessibility**. Without it an agent can press and write nowhere, so the
+  Tools page leaves the choice out. Your own touch gives your window back as on Windows, but one that falls while the
+  agent types a text or drags may be seen only after it.
 - Cmd is a program's own shortcut key. **Cmd+Space**, **Cmd+Tab**, **Cmd+Q**, Cmd+Esc and the keys of a screenshot are
   asked of the judge each time, in a program the chat opened too. So are Cmd+W, and the Delete key with Option+Cmd (past
   the Trash) or Shift+Cmd (empties it). Cmd+A and Cmd+F are not asked about; Ctrl+A and Ctrl+F are like any other key.

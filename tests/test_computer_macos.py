@@ -75,7 +75,7 @@ class FakeMac:
             shown.pid = one.pid
             self.apps[one.pid].said["AXWindows"] = [shown]
         self.in_front, self.log, self.under, self.asked = NOTES, [], None, []
-        self.since, self.opened = 100.0, (0, "")
+        self.since, self.click, self.opened = 100.0, 100.0, (0, "")
         self.comes: list[Window] = []  # (the windows of what is opened)
         self.named: list[tuple[str, str]] = []
         self.at_mouse = (5.0, 5.0)
@@ -205,6 +205,9 @@ class FakeMac:
 
     def since_input(self):
         return self.since
+
+    def since_click(self):
+        return self.click
 
     def held(self):
         return False
@@ -711,7 +714,7 @@ def refusing(one, *windows):
     """`onward` as KOLONİ's: these windows are for nobody."""
     seen = []
 
-    def onward(window):
+    def onward(window, _at=""):
         seen.append(window)
         if window in windows:
             raise base.ComputerError(base.KOLONIS)
@@ -1036,7 +1039,8 @@ def test_a_program_opened_is_the_chats_only_where_it_was_not_open_before(tmp_pat
     app.mkdir()
     mac.app_named = {"Notes": str(app)}.get
     _said, process, came = one.open("Notes", "", str(tmp_path))
-    assert came == [] and process is None  # (the user's own, that was open)
+    # (the user's own, that was open: its window is named)
+    assert [(it.window, it.before, it.opened) for it in came] == [(1, True, True)] and not process
     assert mac.did("open") == [("open", str(app), [])]
     mac.opened = (777, "")
     before = mac.processes()
@@ -1404,7 +1408,8 @@ def test_a_real_window_is_seen_read_written_into_pressed_and_closed(tmp_path):
     shown = subprocess.Popen([sys.executable, str(script)])
 
     async def uses() -> None:
-        helper = Computer(lambda _said: None, 8790)
+        events: list[dict] = []
+        helper = Computer(events.append, 8790)
 
         async def found() -> dict | None:
             every = (await helper.call("windows"))["windows"]
@@ -1437,7 +1442,7 @@ def test_a_real_window_is_seen_read_written_into_pressed_and_closed(tmp_path):
             missing = (await helper.call("windows"))["missing"]
             assert not missing, f"a window is listed; not more: {' '.join(missing)}"
             assert "smoke window" in window["title"], window
-            await helper.call("show", words="KOLONİ is using a test", light=True)
+            await helper.call("show", words="KOLONİ is using a test", light=True, way="behind")
             whole = await helper.call("look", window=None)
             assert whole["width"] > 400
             picture = await helper.call("look", window=number)
@@ -1453,15 +1458,17 @@ def test_a_real_window_is_seen_read_written_into_pressed_and_closed(tmp_path):
                 "type", window=number, element=numbered("text field"), text="çay"
             )
             assert "left alone" in wrote["said"]
-            assert "left alone" in await press(element=numbered('button "Finish"'))
+            # (a point over the button: pressed through the program all the same)
+            across = picture["width"] / 420
+            finish = {"x": 80 * across, "y": picture["height"] - (60 + 16) * across}
+            assert "what is at the point" in await press(**finish)
             await titled(": çay")
             # (the real mouse at the field's end, then the real keyboard)
-            across = picture["width"] / 420
             down = picture["height"] - (150 + 12) * across
             await press(x=390 * across, y=down)
             await helper.call("type", window=number, element=None, text="!")
             await helper.call("keys", window=number, keys="shift+1", times=1)
-            await press(element=numbered('button "Finish"'))
+            assert "left alone" in await press(element=numbered('button "Finish"'))
             await titled(": çay!!")
             # (all of it chosen by a real drag, and written over at the pace of real letters)
             sentence = "Kahve 🙂 içelim mi, yoksa çay mı?"
@@ -1469,6 +1476,15 @@ def test_a_real_window_is_seen_read_written_into_pressed_and_closed(tmp_path):
             await helper.call("type", window=number, element=None, text=sentence)
             await press(element=numbered('button "Finish"'))
             await titled(f"window: {sentence}")
+            # (kept in front from step to step, and KOLONİ's own input never taken for the user's)
+            await helper.call("way", way="front")
+            for _ in range(2):
+                await helper.call("keys", window=number, keys="right", times=3)
+                await asyncio.sleep(1)
+            now = await found()
+            assert now and "in front" in now["where"], now
+            assert {"event": "touched"} not in events, events
+            await helper.call("way", way="behind")
             await helper.call("window", window=number, action="move", place={"left": 60})
             await helper.call("window", window=number, action="close", place={})
         finally:

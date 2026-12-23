@@ -377,6 +377,12 @@ class Mac:
         # (kCGEventSourceStateHIDSystemState, kCGAnyInputEventType)
         return float(self.quartz.CGEventSourceSecondsSinceLastEventType(1, 0xFFFFFFFF))
 
+    def since_click(self) -> float:
+        """How long ago a button of the mouse last went down, in s."""
+        # (kCGEventLeftMouseDown, …RightMouseDown)
+        asked = self.quartz.CGEventSourceSecondsSinceLastEventType
+        return min(float(asked(1, 1)), float(asked(1, 3)))
+
     def held(self) -> bool:
         """Whether a button or a modifier key is down."""
         quartz = self.quartz

@@ -122,10 +122,8 @@ LAST = "what was written on that line is too long: you are shown its last {most}
 SYSTEM = "the system itself"
 TO_SYSTEM = "it would {said}: they go to the system, not to a program"
 ADDRESSED = "it would open an address in whatever program the user has for it: {names}"
-MENU = "the Start menu opens that name by this id, or this file: {names}"
-MENU_FIRST = (
-    "the Start menu has several entries of that name, and the first of these opens: {names}"
-)
+MENU = "the {where} opens that name by this id, or this file: {{names}}"
+MENU_FIRST = "the {where} has several entries of that name, and the first of these opens: {{names}}"
 OPENS = "it opens {names}, which the agent then works in"
 WORKS_IN = {
     "fine": "The agent may work in it unasked for this answer. ",
@@ -1257,7 +1255,8 @@ class ComputerMixin:
         elif not self._not_judged(ctx):
             facts.append(context_fact("opens", OPENS, names=[name]))
             if not arguments and (ids := await self._ids_of(program)):
-                more = MENU_FIRST if len(ids) > 1 else MENU
+                where = "Applications folder" if base.MAC else "Start menu"
+                more = (MENU_FIRST if len(ids) > 1 else MENU).format(where=where)
                 facts.append(context_fact("opens", more, names=ids))
             self._words_heard(ctx)
         let = await self._as_command(ctx, ws, call_id, "computer_open", line, facts)

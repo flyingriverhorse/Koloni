@@ -138,8 +138,11 @@ export function BuiltIn({
                 </div>
               )
             })}
-            {group === 'Computer' && <ComputerAccess />}
-            {group === 'Computer' && <ComputerWay />}
+            {group === 'Computer' && (
+              <ComputerAccess>
+                <ComputerWay />
+              </ComputerAccess>
+            )}
           </div>
         ))}
       </div>

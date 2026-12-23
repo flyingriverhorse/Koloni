@@ -53,6 +53,10 @@ LAYOUT = frozenset(("group", "pane", "image", "text", "list", "row", "item"))  #
 WHOLE = frozenset(
     ("button", "check box", "radio button", "combo box", "text field", "text", "tab", "link")
 )
+# What a press at a point goes through the program for, and what may lie on it: its words, its
+# picture.
+PRESSED = frozenset(("button", "link", "menu item", "tab", "check box", "radio button"))
+ON_IT = frozenset(("text", "image", "group", "item"))
 # (a long list says which of its rows show)
 LISTS = {"AXTable": "AXVisibleRows", "AXOutline": "AXVisibleRows", "AXList": "AXVisibleChildren"}
 SECURE = "AXSecureTextField"
@@ -155,6 +159,25 @@ class Reader:
             if item is None:
                 return None
         return None
+
+    def whole(self, item: Any) -> Any:
+        """The button, link, menu item, tab or box that a thing at a point is, or is on; None for
+        none."""
+        for _ in range(6):
+            about = self.about(item) if item is not None else None
+            if about is None or about.kind in PRESSED:
+                return item if about is not None else None
+            if about.kind not in ON_IT:
+                return None
+            item = self.mac.get(item, "AXParent")
+        return None
+
+    def reached(self, item: Any) -> tuple[Any, Element | None]:
+        """What a press at a point reaches, by what lies there: of a button's own words the button;
+        else that, by the nearest name around it."""
+        if (whole := self.whole(item)) is not None:
+            return whole, self.about(whole)
+        return item, None if item is None else self.named(item)
 
     def pressed(self, item: Any) -> bool:
         """An element pressed through its own program, the mouse left alone; False for one that

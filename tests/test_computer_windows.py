@@ -677,7 +677,7 @@ def test_a_real_window_is_seen_written_into_and_closed(tmp_path):
                 pytest.skip("no desktop to show a window on")
             number = window["window"]
             assert shown.pid in [pid for pid, _ in window["line"]]
-            await helper.call("show", words="KOLONİ is using a test", light=True)
+            await helper.call("show", words="KOLONİ is using a test", light=True, way="behind")
             looked = await helper.call("look", window=number)
             assert decoded(picture(looked))[0] > 200
             field = {"window": number, "x": looked["width"] // 2, "y": 60}

@@ -25,6 +25,21 @@ test('on a Mac the tools are tagged Experimental, and a permission not given is 
   expect(screen.getByText('Experimental')).toBeInTheDocument()
 })
 
+test('where agents work is offered but where macOS lets them press nowhere', async () => {
+  const lacks = [{ permission: 'accessibility', why: 'it cannot press' }]
+  const get = vi.spyOn(api, 'get').mockResolvedValue({ experimental: true, lacks } as never)
+  const shown = render(<ComputerAccess>the choice</ComputerAccess>)
+  expect(await screen.findByText(/can be chosen once macOS allows Accessibility/)).toBeInTheDocument()
+  expect(screen.queryByText('the choice')).toBeNull()
+  shown.unmount()
+  for (const experimental of [true, false]) {
+    get.mockResolvedValue({ experimental, lacks: [] } as never)
+    const { unmount, container } = render(<ComputerAccess>the choice</ComputerAccess>)
+    await waitFor(() => expect(container).toHaveTextContent('the choice'))
+    unmount()
+  }
+})
+
 test('what macOS could not be asked is said; on another system nothing is shown', async () => {
   const get = vi.spyOn(api, 'get').mockResolvedValue({ experimental: true, lacks: null } as never)
   const { unmount } = render(<ComputerAccess />)
