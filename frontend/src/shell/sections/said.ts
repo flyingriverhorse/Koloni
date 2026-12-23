@@ -126,7 +126,7 @@ export function folderSaid(koloni: Project['koloni'] | undefined) {
 
 /** Settings › Voice: this browser’s. */
 export function voiceSaid(now: Pick<VoiceSettings, 'autoRead' | 'mode' | 'voice'>) {
-  const reads = now.mode === 'summary' ? 'a short summary when the work ends' : 'the whole answer as it is written'
+  const reads = now.mode === 'summary' ? 'a summary when the work ends' : 'the whole answer as it is written'
   return `Auto-read is ${now.autoRead ? 'on' : 'off'}; what is read is ${reads}, in voice ${now.voice + 1}. Kept in this browser.`
 }
 

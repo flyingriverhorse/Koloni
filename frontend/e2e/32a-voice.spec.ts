@@ -167,7 +167,7 @@ test('Auto-read of a short summary: the message asks for a line to say, it is ke
   // (Voice is a section of Settings: this browser's.)
   const panel = await voiceSettings(page)
   await expect(panel).toContainText('KOLONİ keeps no sound.')
-  await expect(panel.getByLabel(/^Short summary/)).toBeChecked()
+  await expect(panel.getByLabel(/^Summary/)).toBeChecked()
   await panel.getByLabel('How the Orchestrator speaks').fill('short and friendly')
   await page.getByRole('button', { name: 'Close settings' }).click()
   await chat.getByRole('button', { name: 'Auto-read' }).click()

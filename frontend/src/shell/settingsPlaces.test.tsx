@@ -168,7 +168,7 @@ const WHERE: [string | RegExp, string][] = [
   ['Knowledge reads at most (MB)', 'Memory and web'], // under More; # The app › Agents
   [/^Show a desktop notification/, 'Notifications'],
   [/^Whole answer/, 'Voice'],
-  [/^Short summary/, 'Voice'],
+  [/^Summary/, 'Voice'],
   ['Microphone', 'Voice'],
   ['Voice', 'Voice'],
   ['Rate', 'Voice'],

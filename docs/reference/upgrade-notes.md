@@ -30,9 +30,9 @@ agy, stay as they are.
 **Voice needs its models once.** Until you download them (129 MB to read aloud, 0.6 GB more to listen), **Read aloud**,
 **Auto-read** and **Dictate** open the window that does. This browser's Auto-read, **What is read**, **Rate** and **How the
 Orchestrator speaks** are kept; the voice starts at the first of the ten, and the dictation language and pitch are
-gone. Where nothing was chosen before, a short summary is read. See [Voice](../use/voice.md).
+gone. Where nothing was chosen before, a summary is read. See [Voice](../use/voice.md).
 
-**Reload a page left open from before the upgrade**: with Auto-read of a short summary on, its messages are refused
+**Reload a page left open from before the upgrade**: with Auto-read of a summary on, its messages are refused
 until you do.
 
 **Agents may write in `.koloni/`.** Before, no agent changed anything there. Now it is as any folder of the project -

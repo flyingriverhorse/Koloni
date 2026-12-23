@@ -51,19 +51,22 @@ GOES_ON_HERE = (
 # (`_to_say`): the user listens. With the words, not in its instructions: there a CLI's session
 # took no notice of the manner (0 of 3); so, 12 of 12.
 # As long as the answer calls for: "at most two sentences" told one of an answer of 4,000
-# characters; so, haiku told four, and still one where the answer was short.
+# characters. "No measure for it": after a few short ones in a chat haiku copied their length. A
+# long answer after four short spoken ones, 6 runs each, 24 Dec 2026: said 308 characters on
+# average (202 at least) before, 420 (358 at least) now.
 SAY_PROMPT = (
-    "The user listens to your answer. End your final answer with one line of its own that "
-    "starts with `Say:` and gives what to say aloud, as people speak, with no code, lists or "
-    "addresses. As long as the answer calls for: a sentence for a "
-    "short one; for a long one tell its main points one after the other, up to about eight "
-    "sentences."
+    "The user listens to your answer. End your final answer with one line of its own that starts "
+    "with `Say:` and gives what to say aloud, as people speak, with no code, lists or addresses. "
+    "They may only listen, so it tells them what the answer above tells who reads it, and is as "
+    "long as that needs: a sentence or two for a short answer; for one with several points, a "
+    "sentence or two on each point, with what matters about it - up to about eight sentences. The "
+    "`Say:` lines before this one are no measure for it. To name the points is not to tell them."
 )
 # Measured on haiku, 4 styles x 2 questions: heard in 8 of 8 ("Say it as the user asked": 2-3).
 SAY_STYLE = (
     "The user set how that line is to sound, in their own words: {style}. Write the `Say:` line "
-    "that way - its tone, its words, how it addresses them, its length - even where the answer "
-    "above it is plain."
+    "that way - its tone, its words, how it addresses them, its length if they name one - even "
+    "where the answer above it is plain. A manner alone makes it no shorter."
 )
 # Last of it. ("In the language of the user's message": Turkish to an English one after a Turkish
 # one, 5 of 8.)

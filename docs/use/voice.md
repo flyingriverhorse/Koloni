@@ -72,8 +72,8 @@ stop; typing stops it too, and so does opening another chat.
 - **Read aloud**, under an answer, reads all of that answer; **Stop reading** stops. Code is not read out: it is
   said to be there.
 - **Auto-read**, in the message box's row, reads each answer as it comes; it is lit while it is on.
-- **What is read**, in Settings › **Voice**: a **Short summary** (what the Orchestrator adds to be said: a
-  sentence for a short answer, the main points for a long one. It is read when the work ends and shown under the answer;
+- **What is read**, in Settings › **Voice**: a **Summary** (what the Orchestrator adds to be said: a
+  sentence or two for a short answer, that much on each point for a long one. It is read when the work ends and shown under the answer;
   where it added none, the first two sentences are read) or the
   **Whole answer**, sentence by sentence as it is written.
 
@@ -92,7 +92,7 @@ Settings › **Voice**: the models, for every browser, and this browser's own ch
   say over the reading is not heard: for loud speakers whose sound the microphone hears.
 - **How long it waits when you pause**, in a talk: **Short** (0.8 seconds), **Normal** (1.5) or **Long** (2.5). Then what
   you said is sent; in the middle of a sentence it waits for four seconds. A word to stop acts sooner, whichever you choose, and **Dictate** sends nothing, so it does not wait.
-- **How the Orchestrator speaks**: up to 300 characters, sent with your message when a short summary is to be read.
+- **How the Orchestrator speaks**: up to 300 characters, sent with your message when a summary is to be read.
 
 ## When something is wrong
 

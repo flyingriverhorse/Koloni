@@ -93,7 +93,7 @@ export function VoiceSettings() {
             [
               [
                 'summary',
-                'Short summary',
+                'Summary',
                 'What the Orchestrator adds to be said, longer for a long answer; read when the work ends',
               ],
               ['whole', 'Whole answer', 'Sentence by sentence, as it is written'],
@@ -190,7 +190,7 @@ export function VoiceSettings() {
             placeholder="short and friendly"
             onChange={e => set({ style: e.target.value })}
           />
-          <span className="choice-note">Sent with your message when a short summary is to be read.</span>
+          <span className="choice-note">Sent with your message when a summary is to be read.</span>
         </label>
       </div>
     </section>

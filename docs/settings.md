@@ -284,7 +284,7 @@ too, titled "KOLONİ" (with the project's name where the chat has a folder).
 
 Its sentence says whether Auto-read is on, what is read, and in which voice. **The models** are on this computer, for
 every browser: **Reads aloud** and **Writes down what you say**, each with **Download**, **Cancel** or **Remove**. The
-rest is this browser's, for every chat: **What is read** (a short summary or the whole answer), the **Microphone**,
+rest is this browser's, for every chat: **What is read** (a summary or the whole answer), the **Microphone**,
 with **Try the microphone**, the **Voice** (one of ten) and its **Rate**, a sample read as you choose (**Listen** reads it
 again), **Let me interrupt while it reads**, **How long it waits when you pause** in a talk (0.8, 1.5 or 2.5 seconds; four in the middle of a sentence), and **How the Orchestrator speaks**. **Talk**, **Dictate** and **Auto-read** stay beside the message box. See [Voice](use/voice.md).
 

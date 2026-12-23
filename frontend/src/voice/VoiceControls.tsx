@@ -48,7 +48,7 @@ export function AutoRead() {
   const mode = useVoice(s => s.mode)
   const about = useId()
   useVoice(s => s.models)
-  const what = mode === 'whole' ? 'the whole answer, as it is written' : 'a short summary, when the work ends'
+  const what = mode === 'whole' ? 'the whole answer, as it is written' : 'a summary, when the work ends'
   const why = cannotRead()
   const says = why ?? (on ? `Auto-read is on: ${what}.` : 'Auto-read is off: answers are read from their 🔊 button.')
   return (

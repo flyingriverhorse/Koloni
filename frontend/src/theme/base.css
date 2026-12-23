@@ -2036,7 +2036,7 @@ button.turn-name:hover {
   white-space: normal;
 }
 
-/* Whole answer / Short summary: a group with its name, drawn as the panel's other parts. */
+/* Whole answer / Summary: a group with its name, drawn as the panel's other parts. */
 .voice-modes {
   display: flex;
   flex-direction: column;
