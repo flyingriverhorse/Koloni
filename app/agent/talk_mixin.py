@@ -16,7 +16,7 @@ from sqlalchemy import func, literal_column, or_, select, update
 
 from app import git
 from app.agent import asks_open, candidates_plans, lead_questions, message_modes
-from app.agent.cards import _changes_nothing
+from app.agent.cards import _cannot_write
 from app.agent.ctx import Ctx, announce
 from app.agent.summary import _ById, _lines_written_out
 from app.agent.words import CANT_UNDO, FROM, NOT_HEARD, NOTES_STEERED, OWN_STEERED
@@ -507,6 +507,7 @@ class TalkMixin:
             raise ToolError(f"a message has at most {MAX_MESSAGE_CHARS} characters")
         if to.casefold() == ctx.name.casefold():
             raise ToolError("you cannot message yourself")
+        body = self._plans_said(ctx, body)
         handed_files = self._named_files(ctx, args.get("attachments"))
         if (given := lead_questions.answered(self, ctx, to, body, handed_files)) is not None:
             return "succeeded", given  # (its answer to a question it read, which waits for it)
@@ -1139,7 +1140,7 @@ class TalkMixin:
         first keeps it (not another whose look finds it taken in, or put back), made again it
         keeps its first place in the list. Not from `_look_at_project` (a CLI in a copy
         writing the project by its path): look there too if such outputs are missed."""
-        if _changes_nothing(ctx):  # (what changed beside it, at work at once: not its)
+        if _cannot_write(ctx):  # (what changed beside it, at work at once: not its)
             return
         owner = (
             None

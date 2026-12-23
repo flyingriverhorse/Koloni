@@ -226,7 +226,7 @@ def _made(
 
 def _picked(session: Session, conversation: Conversation, body: NewChatIn, own: bool) -> None:
     """Apply what the page picked for a new chat; from elsewhere only Plan first on counts."""
-    if body.plan_first is not None and (own or body.plan_first):
+    if body.plan_first is not None and (own or body.plan_first == "plan"):
         conversation.plan_first = body.plan_first
     if not own:
         return
@@ -745,10 +745,10 @@ def _remove(session: Session, table, where) -> None:
 
 def _change_switches(request: Request, conversation: Conversation, body: ConversationPatch) -> None:
     """Apply Plan first and page scripts of a patch: Plan first needs the app's own page only to
-    turn it off, page scripts only to turn them on."""
+    leave it (off, or Spec and plan), page scripts only to turn them on."""
     if body.plan_first is not None:
-        if conversation.plan_first and not body.plan_first:
-            # Off, the next turns act unplanned: leave given, as a level raised is - the
+        if conversation.plan_first == "plan" and body.plan_first != "plan":
+            # Left, the next turns act unplanned: leave given, as a level raised is - the
             # user's from the app's own page, not an agent's command against its address.
             require_own_origin(request)
         conversation.plan_first = body.plan_first
@@ -941,7 +941,7 @@ def requeued(
     where the chat plans first, with what it asked of a spoken answer (`spoken`, by word), the
     user's own as the turn was (a word is sent now only from their own page). Not committed."""
     conversation = session.get_one(Conversation, turn.conversation_id)
-    plans = conversation.plan_first and project_of(session, conversation) is not None
+    plans = conversation.plan_first == "plan" and project_of(session, conversation) is not None
     runs = []
     for word, asked in zip(words, spoken, strict=True):
         run = Run(
@@ -1101,7 +1101,7 @@ def _users_turn(
         # approved plan never plan first - nor a plain chat, with no project to plan in, nor
         # `/evolve` (its candidates are measured); `/candidates` with Plan first on plans too,
         # its candidates each writing a plan (`chat_candidates`).
-        plan_turn=conversation.plan_first
+        plan_turn=conversation.plan_first == "plan"
         and project is not None
         and (body.candidates is None or _plans(conversation, body)),
     )
@@ -1193,7 +1193,9 @@ def _plans(conversation: Conversation, body: MessageIn) -> bool:
     """Whether the wish's candidates write plans (Plan first on, `/candidates`): its turn plans
     (`candidates_plans`)."""
     return bool(
-        body.candidates and conversation.plan_first and body.candidates.kind == "candidates"
+        body.candidates
+        and conversation.plan_first == "plan"
+        and body.candidates.kind == "candidates"
     )
 
 

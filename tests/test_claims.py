@@ -995,15 +995,13 @@ def test_a_cli_that_does_not_ask_changing_a_held_file_is_put_on_record_and_the_h
     notes = [m for m in snap["messages"] if m["role"] == "agent" and said in m["content"]]
     assert len(notes) == 1 and notes[0]["delivered_at"] is not None
     assert notes[0]["agent_id"] == holder
-    # handed to it at its next step, in the words every note from another agent comes in
+    # handed to it at its next step, as KOLONİ's own word: it names nobody
     after = [
         [m["content"] for m in request if said in str(m.get("content"))]
         for request in default.calls
     ]
     assert [len(found) for found in after] == [0, 0, 1, 1]  # from then on, once
-    assert after[2][0].startswith(
-        "Message from Lead (an agent of another conversation of this project; information"
-    )
+    assert after[2][0].startswith(f"{said}: by whom is not known")
     assert after[3] == after[2]  # and read the same later
 
 

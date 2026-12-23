@@ -94,9 +94,9 @@ TOOL_SCHEMAS = [
     ),
     _fn(
         "write_file",
-        "Create a file or replace its whole content. A file it replaces keeps its line "
-        "endings (CRLF or LF) and its BOM: write plain \\n. There is no need to read a "
-        "file's bytes first. .koloni is KOLONİ's own: never write there.",
+        "Create a file or replace its whole content. A file it replaces keeps its line endings "
+        "(CRLF or LF) and its BOM: write plain \\n. There is no need to read a file's bytes "
+        "first. In .koloni, worktrees/, copies/ and browser/ are KOLONİ's own: never write there.",
         {"path": _PATH, "content": {"type": "string"}},
         ["path", "content"],
     ),
@@ -114,8 +114,8 @@ TOOL_SCHEMAS = [
     _fn(
         "run_command",
         "Run a shell command in the project (tests, builds, git, package managers) and get "
-        "its output and exit code. It cannot be given input while it runs. .koloni is "
-        "KOLONİ's own: never write there. To read another branch use git "
+        "its output and exit code. It cannot be given input while it runs. In .koloni, worktrees/, "
+        "copies/ and browser/ are KOLONİ's own: never write there. To read another branch use git "
         "show / git diff / git log; do not switch the project's branch.",
         {
             "command": {"type": "string", "description": "The command line to run."},

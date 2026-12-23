@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 from alembic import command
 
+from app.checked import ledger
 from app.config import load_settings
 from app.llm import codex_own
 from app.llm.model_client import ToolCallRequest
@@ -398,7 +399,9 @@ def test_the_next_turn_hands_codex_what_it_did_before(native_app, wait_run, proj
         "user",
         "user",
     ]
-    assert conversation[-3]["content"].endswith('- files changed: "hello.py" (+1 -1)')
+    assert conversation[-3]["content"].endswith(
+        f'- files changed: "hello.py" (+1 -1{ledger.ONLY_SEEN})'
+    )
     assert conversation[-2]["content"].startswith(PUSHED)
     assert conversation[1]["tool_calls"][0]["function"]["name"] == "edit_file"
     assert "hello.py" in conversation[2]["content"]

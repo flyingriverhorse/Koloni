@@ -44,6 +44,7 @@ from app.db.models import (
     now,
 )
 from app.judge import injection
+from app.llm.told_changes import on_record
 from app.teams.roles import shown_name
 from app.teams.team import quoted
 from app.workspace import Workspace, WorkspaceError, project_files, views
@@ -1535,7 +1536,11 @@ def _last_change(session: Session, record: Memory) -> dict | None:
         .join(Run, Run.id == FileChange.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
         .join(Agent, Agent.id == FileChange.agent_id)
-        .where(Conversation.project_id == record.project_id, FileChange.status == "applied")
+        .where(
+            Conversation.project_id == record.project_id,
+            FileChange.status == "applied",
+            on_record(),  # (nobody is named for the others)
+        )
         .order_by(FileChange.created_at.desc())
     )
     # The same file whatever the case it was written in, as `changed_in_turn` tells it.

@@ -4931,8 +4931,11 @@ export interface components {
             new_chat_mode: "full_auto" | "full_access";
             /** New Chat Model Id */
             new_chat_model_id: string | null;
-            /** New Chat Plan First */
-            new_chat_plan_first: boolean;
+            /**
+             * New Chat Plan First
+             * @enum {string}
+             */
+            new_chat_plan_first: "off" | "plan" | "spec";
             /** New Chat Provider Id */
             new_chat_provider_id: string | null;
             /** Notify Desktop */
@@ -4991,7 +4994,7 @@ export interface components {
             /** New Chat Model Id */
             new_chat_model_id?: string | null;
             /** New Chat Plan First */
-            new_chat_plan_first?: boolean | null;
+            new_chat_plan_first?: ("off" | "plan" | "spec") | null;
             /** New Chat Provider Id */
             new_chat_provider_id?: string | null;
             /** Notify Desktop */
@@ -5849,7 +5852,7 @@ export interface components {
             /** Permission Mode */
             permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
-            plan_first?: boolean | null;
+            plan_first?: ("off" | "plan" | "spec") | null;
             /** Project Id */
             project_id?: string | null;
             /** Provider Id */
@@ -5889,8 +5892,11 @@ export interface components {
              * @enum {string}
              */
             permission_mode: "full_auto" | "full_access";
-            /** Plan First */
-            plan_first: boolean;
+            /**
+             * Plan First
+             * @enum {string}
+             */
+            plan_first: "off" | "plan" | "spec";
             /** Project Id */
             project_id: string | null;
             /** Provider Id */
@@ -5940,8 +5946,11 @@ export interface components {
              * @enum {string}
              */
             permission_mode: "full_auto" | "full_access";
-            /** Plan First */
-            plan_first: boolean;
+            /**
+             * Plan First
+             * @enum {string}
+             */
+            plan_first: "off" | "plan" | "spec";
             /** Project Id */
             project_id: string | null;
             /** Provider Id */
@@ -5978,7 +5987,7 @@ export interface components {
             /** Permission Mode */
             permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
-            plan_first?: boolean | null;
+            plan_first?: ("off" | "plan" | "spec") | null;
             /** Project Id */
             project_id?: string | null;
             /** Provider Id */
@@ -8651,7 +8660,7 @@ export interface components {
             /** Permission Mode */
             permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
-            plan_first?: boolean | null;
+            plan_first?: ("off" | "plan" | "spec") | null;
             /** Provider Id */
             provider_id?: string | null;
         };

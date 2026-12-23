@@ -393,12 +393,7 @@ def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
     its own to commit - not one only seen to change while its CLI worked, maybe the user's save
     (`own_stage.watched`: told as not known) -, the rest the user's; None (the user's own click) -
     all the user's. Reads git: called off the event loop."""
-    from app.agent import own_stage  # (it imports this module)
-
     by = _whose_now(factory, cid, root, dirty)
-    for path in dirty:
-        if cid and by[path] == "yours" and own_stage.watched(factory, cid, root, path):
-            by[path] = "unsure"
     yours, mixed, theirs, unsure = ([path for path in dirty if by[path] == one] for one in WHOSE)
     holds = "holds" if len(mixed) == 1 else "hold"
     said = [IN_THE_WAY_MIXED.format(files=paths_said(mixed), holds=holds)] if mixed else []
@@ -433,6 +428,9 @@ def _whose_now(factory, cid: str | None, root: Path, paths: list[str]) -> dict[s
             left = own_stage.left(root, path, own_texts(factory, cid, path))
             own_lines.UNTIL.reset(token)
         by[path] = {True: "mixed", False: "theirs", None: "unsure"}[left]
+    for path in paths:  # (one only seen to change while its CLI worked: maybe the user's save)
+        if cid and by[path] == "yours" and own_stage.watched(factory, cid, root, path):
+            by[path] = "unsure"
     return by
 
 

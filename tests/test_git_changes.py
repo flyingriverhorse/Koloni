@@ -196,16 +196,15 @@ def test_a_folder_named_to_a_diff_brings_none_of_its_files_a_secret_least(client
     )
 
 
-def test_what_a_cli_left_in_koloni_is_no_change_listed_but_kolonis_own_files_are(repo):
-    # R125: a Chrome profile in .koloni/browser-smoke/ filled the tab; the rules are the user's.
-    (repo / ".koloni" / "browser-smoke" / "Default").mkdir(parents=True)
-    (repo / ".koloni" / "browser-smoke" / "Default" / "Cookies").write_text("x")
-    (repo / ".koloni" / "rules.md").write_text("Answer briefly.\n")
-    (repo / ".koloni" / "recipes").mkdir()
-    (repo / ".koloni" / "recipes" / "fix.json").write_text("{}")
+def test_only_kolonis_own_in_koloni_is_no_change_listed(repo):
+    # (0.2.2: agents write in `.koloni/` as anywhere, and `git add -A` takes it: all else shows.
+    # KOLONİ's own is left out by its place, no .gitignore there yet)
+    for name in ("browser/profile-a/Cookies", "copies/c/a.py", "tools/run.sh", "rules.md"):
+        (repo / ".koloni" / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / ".koloni" / name).write_text("x")
     assert [one["path"] for one in git.changes(repo)] == [
-        ".koloni/recipes/fix.json",
         ".koloni/rules.md",
+        ".koloni/tools/run.sh",
     ]
 
 

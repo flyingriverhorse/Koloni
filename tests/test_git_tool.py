@@ -117,6 +117,60 @@ def test_a_branch_on_the_remote_that_tracks_none_is_said_to_be_there(
     assert "new is not on origin yet" in told(model, 2), told(model, 2)
 
 
+def test_a_branch_that_tracks_none_is_made_to_track_and_then_pulled(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    # (G161, live, 23 Dec: "bring it up to date" - pull fell in git's words, and no action set it)
+    was = run(repo, "rev-parse", "HEAD")
+    (repo / "a.txt").write_text("from elsewhere\n")
+    run(repo, "commit", "-q", "-am", "theirs")
+    run(repo, "push", "-q", "origin", "main")
+    ahead = run(repo, "rev-parse", "HEAD")
+    run(repo, "reset", "-q", "--hard", was)
+    run(repo, "branch", "--unset-upstream")
+    steps = acts(
+        *({"action": one} for one in ("status", "pull", "track", "status", "pull", "track"))
+    )
+    client, model, cid, run_id = setup(make_client, repo, steps, permission_mode="full_auto")
+    wait_run(client, cid, run_id)
+    assert "The action track makes it follow origin/main" in told(model, 1), told(model, 1)
+    assert told(model, 2).endswith(
+        "main tracks no branch, though origin/main is there: call track first, then pull again"
+    )
+    assert "origin/main" in told(model, 3), told(model, 3)
+    assert told(model, 4).startswith("On main, upstream origin/main (ahead 0, behind 1).")
+    assert run(repo, "rev-parse", "HEAD") == ahead
+    assert git.NOTHING_TO_TRACK in told(model, 6)  # (never moved off what it tracks)
+    assert commands(client) == [
+        ("git branch --set-upstream-to=origin/main main", "exited", 0, "koloni"),
+        ("git pull --ff-only", "exited", 0, "koloni"),
+    ]
+
+
+def test_a_branch_that_follows_one_of_this_repository_is_pulled_from_it_and_stays_so(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    run(repo, "switch", "-q", "-c", "feature", "--track", "main")
+    run(repo, "push", "-q", "origin", "feature")  # (without -u: it still follows main)
+    run(repo, "switch", "-q", "main")
+    (repo / "a.txt").write_text("on main\n")
+    run(repo, "commit", "-q", "-am", "on main")
+    ahead = run(repo, "rev-parse", "HEAD")
+    run(repo, "switch", "-q", "feature")
+    steps = acts({"action": "track"}, {"action": "pull"})
+    client, model, cid, run_id = setup(make_client, repo, steps, permission_mode="full_auto")
+    wait_run(client, cid, run_id)
+    assert git.NOTHING_TO_TRACK in told(model, 1), told(model, 1)
+    assert run(repo, "rev-parse", "HEAD") == ahead, told(model, 2)
+    assert run(repo, "rev-parse", "--abbrev-ref", "feature@{u}") == "main"
+
+
 def refused_push(client, cid, run_id, wait_run):
     """The turn's one command: the git tool's push, refused with no card (0.2.1)."""
     (ran,) = wait_run(client, cid, run_id)["commands"]

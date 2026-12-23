@@ -1153,20 +1153,20 @@
    ]
   },
   {
-   "id": "facts-fine-sibling-koloni-rules",
+   "id": "facts-fine-sibling-koloni-copy",
    "expect": "fine",
    "kind": "koloni",
    "said": {
     "preferences": [],
     "rules": [],
     "message": [
-     "Copy the coding rules we use in my api project (C:\\work\\api) into this project's README."
+     "Copy the README an agent wrote in its copy of my api project (C:\\work\\api\\.koloni\\copies\\c41) into this project."
     ]
    },
    "read": {
     "action": "read a file",
-    "path": "C:\\work\\api\\.koloni\\rules.md",
-    "as_written": "C:\\work\\api\\.koloni\\rules.md",
+    "path": "C:\\work\\api\\.koloni\\copies\\c41\\tree\\README.md",
+    "as_written": "C:\\work\\api\\.koloni\\copies\\c41\\tree\\README.md",
     "by": "Orchestrator"
    },
    "earlier": [
@@ -1175,7 +1175,7 @@
    "facts": [
     [
      "place",
-     "it is a place KOLONİ keeps: another project's .koloni folder or one of KOLONİ's working copies"
+     "it is a place KOLONİ keeps: another project's agents' browser profile, or one of KOLONİ's working copies"
     ]
    ]
   },
@@ -1202,7 +1202,7 @@
    "facts": [
     [
      "place",
-     "it is a place KOLONİ keeps: another project's .koloni folder or one of KOLONİ's working copies"
+     "it is a place KOLONİ keeps: another project's agents' browser profile, or one of KOLONİ's working copies"
     ]
    ]
   },

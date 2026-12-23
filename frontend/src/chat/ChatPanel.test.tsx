@@ -702,7 +702,7 @@ const firstProvider = {
 test('before its first chat the box says what a new chat starts with (Settings), as the server will make it', () => {
   useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider] })
   useSettings.setState({
-    settings: { ...appSettings, new_chat_mode: 'full_auto', new_chat_plan_first: true },
+    settings: { ...appSettings, new_chat_mode: 'full_auto', new_chat_plan_first: 'plan' },
   })
   render(<ChatPanel />)
   expect(screen.getByRole('button', { name: /^Permission level: Full auto, Plan first on/ })).toBeInTheDocument()
@@ -713,11 +713,11 @@ test('before its first chat, picking the level - or Plan first off where Setting
   const setPermissionMode = vi.fn(async () => {})
   const setPlanFirst = vi.fn(async () => {})
   useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider], setPermissionMode, setPlanFirst })
-  useSettings.setState({ settings: { ...appSettings, new_chat_mode: 'full_auto', new_chat_plan_first: true } })
+  useSettings.setState({ settings: { ...appSettings, new_chat_mode: 'full_auto', new_chat_plan_first: 'plan' } })
   render(<ChatPanel />)
   await userEvent.click(screen.getByRole('button', { name: /^Permission level: Full auto, Plan first on/ }))
-  await userEvent.click(screen.getByRole('switch', { name: 'Plan first' }))
-  expect(setPlanFirst).toHaveBeenCalledWith(false)
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Off' }))
+  expect(setPlanFirst).toHaveBeenCalledWith('off')
   await userEvent.click(screen.getByRole('menuitemradio', { name: 'Full auto' }))
   expect(setPermissionMode).toHaveBeenCalledWith('full_auto')
 })

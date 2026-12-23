@@ -242,6 +242,15 @@ LEVEL_GONE_SAID = (
 )
 # A chat's permission level (0.2.1: Full auto, and Full access above it - `app.levels`).
 PermissionMode = Annotated[Literal["full_auto", "full_access"], BeforeValidator(_level_gone)]
+
+
+def _plan_was(value: object) -> object:
+    """Plan first as it was sent before 0.2.2, on or off (a page left open, a script)."""
+    return {True: "plan", False: "off"}[value] if isinstance(value, bool) else value
+
+
+# How a chat's messages start: at once, with a plan to approve, or Spec and plan.
+PlanFirst = Annotated[Literal["off", "plan", "spec"], BeforeValidator(_plan_was)]
 # How strong the user says a model is (`app.teams.team.TIERS`).
 Tier = Literal["fast", "balanced", "strongest"]
 # What a model may take besides text (`app.llm.providers.INPUTS`).
@@ -261,8 +270,8 @@ class ConversationOut(Out):
     permission_mode: PermissionMode
     provider_id: str | None
     model_id: str | None
-    # Each new message starts with a plan turn the user approves first.
-    plan_first: bool
+    # "plan": each new message starts with a plan turn the user approves first.
+    plan_first: PlanFirst
     # A page shown in the Workspace runs its scripts without asking ("Always run in
     # this chat"); off, each page asks.
     page_scripts: bool
@@ -313,7 +322,7 @@ class NewChatIn(BaseModel):
     elsewhere only what narrows is taken (`conversations._made`)."""
 
     permission_mode: PermissionMode | None = None
-    plan_first: bool | None = None
+    plan_first: PlanFirst | None = None
     # As a chat's own choice (`ConversationPatch`): a null provider is the Models page's first.
     provider_id: str | None = None
     model_id: str | None = Field(default=None, max_length=200)
@@ -372,7 +381,7 @@ class ConversationPatch(BaseModel):
     # Sent as null to go back to the default; left out to keep what is chosen.
     provider_id: str | None = None
     model_id: str | None = Field(default=None, max_length=200)
-    plan_first: bool | None = None
+    plan_first: PlanFirst | None = None
     page_scripts: bool | None = None
     # Sent as null to go back to the Lead role's level; left out to keep it.
     lead_effort: Effort | None = None

@@ -6,16 +6,16 @@ they ask for no push. An answer of before has none: a card's, or typed. Nothing 
 
 Going back drops the column: an answer pasted since then reads as typed.
 
-Revision ID: 0245
-Revises: 0244
+Revision ID: 0246
+Revises: 0245
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0245"
+revision = "0246"
 # (Written on the k-kucuk-022 branch: re-chain after the newest at its merge.)
-down_revision = "0244"
+down_revision = "0245"
 branch_labels = None
 depends_on = None
 

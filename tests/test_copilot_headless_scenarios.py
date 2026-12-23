@@ -504,15 +504,15 @@ def test_a_command_meets_kolonis_limits_in_the_folder_it_says_it_runs_in(
     project_dir,  # noqa: F811
 ):
     # denetim-010 #18: the line names no `.koloni`, its folder does.
-    kept = project_dir / ".koloni"
-    kept.mkdir(exist_ok=True)
+    kept = project_dir / ".koloni" / "copies"
+    kept.mkdir(parents=True)
     client, provider = copilot_native(
         [{"shell": "Set-Content rules.md x", "cwd": str(kept)}, {"say": "ok"}]
     )
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     assert answers(copilot_native) == [("shell", REJECT)]
-    assert [(c["status"], c["cwd"]) for c in snap["commands"]] == [("refused", ".koloni")]
+    assert [(c["status"], c["cwd"]) for c in snap["commands"]] == [("refused", ".koloni/copies")]
 
 
 # --- 12. A command that did not say how it ended ----------------------------------------------

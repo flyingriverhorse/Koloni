@@ -114,9 +114,11 @@ def begin(client, project_dir, mode="full_auto", content="please check my greeti
 
 def reported(result: str) -> str:
     """A spawn_agent result without its record line (K-kanit), asserted in
-    `test_child_runs_with_a_clean_context_...`, nor the line on a role that writes and changed
+    `test_child_runs_with_a_clean_context_...`, and what it was only seen to change
+    (`ledger.DID_SEEN`: `test_beside_readers`), nor the line on a role that writes and changed
     nothing (L1), asserted in `test_no_change`."""
-    said = re.sub(r"\n\nWhat it did\b[^\n]*", "", result)
+    seen = r"KOLONİ only saw these [^\n]*"
+    said = re.sub(rf"\n\n(What it did\b[^\n]*(\n{seen})?|{seen})", "", result)
     return said.replace(f"\n\n{NO_CHANGE}", "")
 
 
@@ -878,6 +880,71 @@ def test_a_task_naming_the_copy_and_the_project_says_them_two_ways():
         f"Proje klasörü: {temp} hayır, proje klasörü: {proj}",
         [(_path_in_text(proj), "the project folder"), (CLI_TEMP, "the caller's own temp folder")],
     ) == ("Proje klasörü: the caller's own temp folder hayır, proje klasörü: ./")
+
+
+def test_the_projects_specs_and_plans_keep_their_full_path_in_a_task():
+    # (0.2.2, live: made relative, an agent on a branch looked for the plan in its own copy)
+    from app.agent import _path_in_text, _said_from_here
+    from app.agent.spawn_mixin import _NOT_ITS_PLANS
+
+    base = "C:" if os.name == "nt" else "/"
+    proj = os.path.join(base, "work", "proj")
+    copy = os.path.join(proj, ".koloni", "worktrees", "a1", "tree")
+    folders = [
+        (_path_in_text(copy), "./"),
+        (_path_in_text(proj, _NOT_ITS_PLANS), "the project folder"),
+    ]
+    for sep in {os.sep, "/"}:
+        at = proj.replace(os.sep, sep)
+        plan, spec = (
+            sep.join([at, ".koloni", one, "2026-12-23-a.md"]) for one in ("plans", "specs")
+        )
+        said = f"In {at}: read `{plan}` and {spec}, then fix "
+        assert _said_from_here(f"{said}{at}{sep}src{sep}a.py", folders) == (
+            f"In ./: read `{plan}` and {spec}, then fix src{sep}a.py"
+        )
+        for rest in (f".koloni{sep}rules.md", f".koloni{sep}plans.md", f"src{sep}plans{sep}a.md"):
+            assert _said_from_here(f"Read {at}{sep}{rest}", folders) == f"Read {rest}"
+        # (its opener's own copy is the one it works in: the plan there is said as any file of it)
+        own = sep.join([copy.replace(os.sep, sep), ".koloni", "plans", "a.md"])
+        assert _said_from_here(f"Read {own}", folders) == f"Read .koloni{sep}plans{sep}a.md"
+    assert _said_from_here("Read .koloni/plans/a.md", folders) == "Read .koloni/plans/a.md"
+
+
+def test_a_plan_named_by_a_relative_path_is_said_in_full_where_the_project_holds_it(tmp_path):
+    # (0.2.2, live: models write it so half the time)
+    from app.agent.spawn_mixin import _plans_in_full
+
+    proj, copy = tmp_path / "proj", tmp_path / "copy"
+    for held in (
+        proj / ".koloni/plans/a.md",
+        proj / ".koloni/specs/a.md",
+        copy / ".koloni/plans/a.md",
+    ):
+        held.parent.mkdir(parents=True)
+        held.write_text("x", encoding="utf-8")
+    plan = proj / ".koloni" / "plans" / "a.md"
+    for written, full in (
+        (".koloni/plans/a.md", plan.as_posix()),
+        ("./.koloni/plans/a.md", plan.as_posix()),
+        (r".koloni\plans\a.md", str(plan)),
+        (r".\.koloni\plans\a.md", str(plan)),
+    ):
+        for around in ("Read {}.", "Read `{}`; then go", "({}), step 1", "{}:12", "Plan: {}"):
+            said = around.format(written)
+            assert _plans_in_full(said, proj, None) == around.format(full)
+            assert _plans_in_full(said, proj, copy) == said  # (its opener's own copy holds it)
+    spec = (proj / ".koloni/specs/a.md").as_posix()
+    assert _plans_in_full("Read .koloni/specs/a.md", proj, copy) == f"Read {spec}"
+    for stays in (
+        ".koloni/plans/b.md",
+        "sub/.koloni/plans/a.md",
+        "../.koloni/plans/a.md",
+        str(plan),
+        ".koloni/plans/../plans/a.md",
+        "all of .koloni/plans/",
+    ):
+        assert _plans_in_full(stays, proj, None) == stays
 
 
 def test_line_breaks_a_model_wrote_out_are_real_ones():

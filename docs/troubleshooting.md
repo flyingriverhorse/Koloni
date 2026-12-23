@@ -219,7 +219,7 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
       now"): the judge reads your new message when it looks again ([A refused command](use/permissions.md#not-done-this-turn);
       a push goes on its own question: say "push it").
     - **"Not run: …"** - one of the few things KOLONİ never runs, whatever anyone says: the internet while web access
-      is off on the Tools page, a change of `.koloni/`, a path inside KOLONİ's own data folder, shutting the machine
+      is off on the Tools page, a change of KOLONİ's own folders in `.koloni/`, a path inside KOLONİ's own data folder, shutting the machine
       or session down, a stop of KOLONİ itself. Nothing lifts it; do it yourself if you mean it.
     - **"Not run: what it names changed after KOLONİ's judge looked"** (or "the user wrote while KOLONİ's judge was
       reading") - the agent was told to run it again if it still needs it; "it names more than 256 paths, or is
