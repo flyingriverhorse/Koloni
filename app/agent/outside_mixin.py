@@ -144,7 +144,7 @@ MCP_START = (
 )
 MCP_CHANGED = "what the server runs changed since the user last started it"
 MCP_NOT_STARTED = "the user has not started the server as it is now"
-# What a write of KOLONİ's own `.koloni` by a file tool is (K2, a code limit: `_write`).
+# What a write of KOLONİ's own in a `.koloni` by a file tool is (a code limit: `_write`).
 KOLONI_WRITE = command_facts.KOLONI_WRITE
 
 
@@ -1136,15 +1136,15 @@ class OutsideMixin:
 
     async def _reads_left_out(self: "AgentRunner", ctx: Ctx, name: str, target: Path) -> bool:
         """Whether a read tool may open a place of the project itself from the agent's copy: one
-        a copy of what git tracks left out (`Copy.left_out`), or another part than the one a
-        copy of a part holds. A read alone, never a change or a command.
+        a copy of what git tracks left out (`Copy.left_out`), another part than the one a copy of a
+        part holds, or of the project's `.koloni/` (a plan). A read alone, never a change or a
+        command.
         shortcut: KOLONİ's own read tools; a CLI's own Read there - another part's too - is as
         any read outside its copy: let its hook through too if CLIs are seen to need it."""
         copy = self._copies.get(self._copy_owner(ctx) or "")
         return (
             name in READ_TOOLS
             and copy is not None
-            and bool(copy.git or copy.part)
             and (await asyncio.to_thread(copy.left_out, target))
         )
 
@@ -1185,8 +1185,8 @@ class OutsideMixin:
         """Why a place KOLONİ keeps is never opened, "" elsewhere - at Full access, where no judge
         is told the place is KOLONİ's: its runtime as this app runs (`never` holds the one it finds
         in the environment, not this app's - a test's), and `outside_read.kolonis` - another
-        project's `.koloni` (its agents' browser profiles), its working copies in the user's data
-        folder (S2 of the Full access review)."""
+        project's `.koloni` where it is KOLONİ's (its agents' browser profiles), its working copies
+        in the user's data folder (S2 of the Full access review)."""
         runtime = self.settings.runtime_root.resolve()
         if folder == runtime or folder.is_relative_to(runtime):
             return f"{path!r} is never opened: {OWN_RECORD}"

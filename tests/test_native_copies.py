@@ -156,6 +156,42 @@ def test_a_native_claude_sub_agent_works_in_its_worktree_and_its_changes_wait_fo
     assert worktrees(project_dir) == []
 
 
+def test_a_native_sub_agent_reads_the_plan_in_the_project_and_nothing_of_kolonis_own(
+    claude_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    """Spec and plan (0.2.2): the plan is the project's, not in the branch - read by its full path,
+    never written there; KOLONİ's own folders beside it, and a way back out of it, stay shut."""
+    for name in ("plans/a.md", "specs/.env", "copies/x/a.txt", "browser/profile-a/x"):
+        (project_dir / ".koloni" / name).parent.mkdir(parents=True, exist_ok=True)
+        (project_dir / ".koloni" / name).write_text("1. Do it.", encoding="utf-8")
+
+    def read(path):
+        return {"tool": "Read", "input": {"file_path": f"PROJECT/{path}"}}
+
+    plan = "PROJECT/.koloni/plans/a.md"
+    client, provider, _ = claude_app(
+        [
+            read(".koloni/plans/a.md"),
+            {"tool": "Grep", "input": {"pattern": "Do", "path": "PROJECT/.koloni/plans"}},
+            {"tool": "Write", "input": {"file_path": plan, "content": "x"}, "write": [plan, "x"]},
+            read(".koloni/plans/../../hello.py"),
+            read(".koloni/plans/../copies/x/a.txt"),
+            read(".koloni/browser/profile-a/x"),
+            read(".koloni/specs/.env"),
+            read(".koloni"),
+            {"say": "Read it."},
+        ],
+        default_steps=LEAD,
+    )
+    cid, run_id = begin(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=20)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert hooked(claude_app) == [None, None, *["deny"] * 6]
+    assert (project_dir / ".koloni" / "plans" / "a.md").read_text(encoding="utf-8") == "1. Do it."
+
+
 def test_what_a_native_sub_agent_asks_for_outside_its_copy_is_refused(
     claude_app,
     wait_run,
@@ -236,7 +272,7 @@ def test_what_a_native_sub_agents_file_tool_may_write_outside_the_project(
         # (another project's agent's)
         str(
             away / "other" / ".koloni" / "worktrees" / "x" / "tree" / "new.py"
-        ): "another project's .koloni",
+        ): "one of KOLONİ's working copies",
         str(runtime / "data" / "new.txt"): never_opened,
         str(REPO_ROOT / "app" / "zz_new.py"): never_opened,
         str(home / ".ssh" / "config"): never_opened,
