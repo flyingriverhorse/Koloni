@@ -47,7 +47,7 @@ from app.shell.commands import OutputMask
 
 POLL_SECONDS = 30.0  # between two reads of the checks
 MOST_SECONDS = 3 * 3600.0  # a watch, at most
-MOST_ERRORS = 5  # reads gh failed in a row: the watch ends with why
+UNREAD_SECONDS = 900.0  # this long without one good read: the watch ends with why
 NONE_SECONDS = 60.0  # right after a push GitHub lists few checks or none: none or green after this
 ACTIONS_SECONDS = 1800.0  # how long an Actions job is waited to be listed (a path filter: never)
 HEAD_SECONDS = 120.0  # how long the pull request's head may lag behind the branch's commit here
@@ -93,7 +93,10 @@ AGAIN = (
     "KOLONİ watches it no more. watch_ci goes on with it only once a check of it has changed: "
     "until then it says this again."
 )
-NOT_READ = "gh failed {n} times in a row, so KOLONİ watches it no more. What it said last:"
+NOT_READ = (
+    "gh gave no answer KOLONİ could read for {n:.0f} minutes, so it watches them no more. What it "
+    "said last:"
+)
 LOG = "The end of the failed steps' log of row {row} above:"
 NO_LOG = "The log of row {row} above could not be read ({why})."
 TOO_SOON = "Not green yet: the push is too recent for GitHub to have listed all its checks."
@@ -559,20 +562,21 @@ async def watched(
     read until its head is the target's commit, no check of it is pending and the answer is not
     too early (`early`), or till MOST_SECONDS: then what is known, as still running. `spent`: how
     long it was watched already (KOLONİ closed meanwhile). `seen`: told how many checks ended and
-    how many there are, at each read. A read gh failed is tried again; MOST_ERRORS in a row end it,
-    with why."""
+    how many there are, at each read. A read gh failed is tried again; UNREAD_SECONDS
+    without a good one end it, with why."""
     actions = target.number is not None and await asyncio.to_thread(runs_on_prs, project)
-    began, errors, look = clock() - spent, 0, _Look(matched=target.number is None)
+    good = clock()  # (the last good read, or the start)
+    began, look = good - spent, _Look(matched=target.number is None)
     while True:
         try:
             await _look(project, target, look)
         except git.Refused as refused:
-            errors += 1
-            if errors >= MOST_ERRORS:
+            if clock() - good >= UNREAD_SECONDS:
                 return failed(target, str(refused))
             await asyncio.sleep(POLL_SECONDS)
             continue
-        errors, rows, spent = 0, look.rows or [], clock() - began
+        good = clock()
+        rows, spent = look.rows or [], good - began
         seen(sum(_shown(one) != "running" for one in rows), len(rows))
         why = _early(target, look, spent, actions)
         most = MOST_SECONDS if look.matched else HEAD_SECONDS
@@ -591,6 +595,6 @@ async def watched(
 
 
 def failed(target: Target, why: str) -> Found:
-    """`watched`'s answer where gh failed MOST_ERRORS times in a row: `why` may quote GitHub."""
-    told = [f"{FAILED} - {target.shown}.", NOT_READ.format(n=MOST_ERRORS), _fenced(why)]
+    """`watched`'s answer where gh gave no good read for UNREAD_SECONDS: `why` may quote GitHub."""
+    told = [f"{FAILED} - {target.shown}.", NOT_READ.format(n=UNREAD_SECONDS / 60), _fenced(why)]
     return Found(FAILED, "\n".join(told), why)
