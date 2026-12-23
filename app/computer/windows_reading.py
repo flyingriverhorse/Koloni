@@ -51,7 +51,10 @@ KINDS = {
 # What a press on it, or on its own words, does whole: pressed through the program. Not a button of
 # two halves (50031).
 WHOLE = frozenset((50000, 50002, 50005, 50011, 50013, 50019))
-ROWS = frozenset((50007, 50024))  # (of a list or a tree: so too, but for what is a button in it)
+# Of a list, a tree or a table: so too, but for what is a button in it.
+ROWS = frozenset((50007, 50024, 50029))
+# What no words' own button or row is looked for beyond: a field, a list, a tree, a page, a window.
+ENDS = frozenset((50004, 50008, 50023, 50028, 50030, 50031, 50032))
 INVOKE, SELECT, CHOSEN = 10000, 10010, 30079  # what a program lets be done; that a row is chosen
 LAYOUT = frozenset((50006, 50020, 50025, 50026, 50027, 50033, 50038))
 # What holds others, and does nothing itself (a list, a menu bar, a scroll bar, a window ...). With
@@ -95,8 +98,9 @@ class Reader:
             client: Any = importlib.import_module("comtypes.client")
             client.GetModule("UIAutomationCore.dll")
             self.uia = importlib.import_module("comtypes.gen.UIAutomationClient")
+            # (CUIAutomation8: the older one has no TransactionTimeout and no AutoSetFocus)
             self.one = client.CreateObject(
-                "{ff48dba4-60ef-4201-aa87-54103eef594e}", interface=self.uia.IUIAutomation
+                "{e22ad333-b25f-460c-83d0-0581107395c9}", interface=self.uia.IUIAutomation2
             )
         except ImportError:
             self.why = "the Python package comtypes is not installed beside KOLONİ"
@@ -228,49 +232,60 @@ class Reader:
         """The button, link or row whose own words an element is; None for none."""
         with contextlib.suppress(Exception):
             walker = self.one.ControlViewWalker
-            for _ in range(8):
-                if item.CurrentControlType not in LAYOUT:
-                    break
+            if item.CurrentControlType not in LAYOUT:
+                return None
+            for _ in range(40):
                 item = walker.GetParentElement(item)
-                if item and item.CurrentControlType in WHOLE | ROWS:
+                if not item or item.CurrentControlType in ENDS:
+                    return None
+                if item.CurrentControlType in WHOLE | ROWS:
                     return item
         return None
 
-    def pressed(self, item: Any, click: bool = False) -> bool:
+    def stands_for(self, item: Any) -> Any:
+        """What a press of an element presses: the button or row whose own words it is, where it
+        cannot be pressed itself; else the element."""
+        with contextlib.suppress(Exception):
+            if not item.GetCurrentPattern(INVOKE):
+                return self.holder(item) or item
+        return item
+
+    def pressed(self, item: Any) -> bool:
         """An element pressed through its own program, the mouse left alone; False for one that
         offers no such way. A button that opens a dialog may answer only once that closes: it is
-        not waited for. `click`: as a click there does - a row is chosen, not opened (as Explorer
-        opens a file). A row chosen already is left to the mouse: choosing it does nothing."""
-        uia, row = self.uia, item.CurrentControlType in ROWS
+        not waited for. As a click does, it chooses a row and does not open it (Explorer opens a
+        file by its Invoke). A row chosen already is left to the mouse: choosing it does nothing."""
+        uia, one, kind = self.uia, self.one, item.CurrentControlType
+        row = kind in ROWS
         ways = [
             (INVOKE, uia.IUIAutomationInvokePattern, lambda one: one.Invoke()),
             (10015, uia.IUIAutomationTogglePattern, lambda one: one.Toggle()),
             (SELECT, uia.IUIAutomationSelectionItemPattern, lambda one: one.Select()),
             (10005, uia.IUIAutomationExpandCollapsePattern, _opened_or_closed),
         ]
-        if row and click:
-            ways = [ways[2], ways[0]]
-        patient = None
-        with contextlib.suppress(Exception):
-            patient = self.one.QueryInterface(uia.IUIAutomation2)
-        before = patient.TransactionTimeout if patient else 0
-        if patient:
-            patient.TransactionTimeout = 3000
+        if row:
+            ways = [ways[2], ways[0], ways[3]]
+        # Windows gives what is pressed the keyboard, which brings a program behind to the front: a
+        # button needs none. A row does, for the keys that come next, as a field written into.
+        before, one.TransactionTimeout, one.AutoSetFocus = (
+            one.TransactionTimeout,
+            3000,
+            kind not in WHOLE,
+        )
         try:
-            for number, kind, does in ways:
+            for number, pattern, does in ways:
                 if way := item.GetCurrentPattern(number):
                     if number == SELECT and row and item.GetCurrentPropertyValue(CHOSEN):
                         return False
                     try:
-                        does(way.QueryInterface(kind))
+                        does(way.QueryInterface(pattern))
                     except Exception as exc:
                         if getattr(exc, "hresult", 0) & 0xFFFFFFFF != BUSY:
                             raise ComputerError(f"it could not be pressed: {exc}") from None
                     return True
             return False
         finally:
-            if patient:
-                patient.TransactionTimeout = before
+            one.TransactionTimeout, one.AutoSetFocus = before, True
 
     def written(self, item: Any, text: str) -> bool:
         """A field given `text` through its own program; False where it takes none so."""

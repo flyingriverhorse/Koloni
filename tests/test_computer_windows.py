@@ -536,6 +536,24 @@ def test_a_reading_says_each_word_once_and_nothing_that_no_step_can_use(monkeypa
     assert [one.CachedName for one in machine.elements[1][4:6]] == ["Flag", "Are you free at noon"]
 
 
+def test_a_rows_own_words_are_shown_to_the_judge_as_the_row(monkeypatch):
+    machine = windows.Windows(lambda _event: None)
+    monkeypatch.setattr(windows, "_found", lambda window: window)
+    monkeypatch.setattr(machine, "_target", lambda window: base.Target(window=window))
+    abouts = {"words": ("text", "Lunch?"), "row": ("list item", "Ada Lunch?")}
+    about = lambda item: dict(  # noqa: E731
+        zip(("kind", "name", "item"), (*abouts[item], item), strict=True)
+    )
+    monkeypatch.setattr(machine, "_about", lambda _window, _element: about("words"))
+    monkeypatch.setattr(machine.reader, "about", about)
+    monkeypatch.setattr(machine.reader, "outside", lambda _item: False)
+    monkeypatch.setattr(machine.reader, "stands_for", lambda _item: "row")
+    one = machine.target(1, 5)
+    assert (one.kind, one.name) == ("list item", "Ada Lunch?")
+    assert base.weighs("press", {"element": 5}, one) is None
+    assert base.weighs("press", {"element": 5, "double": True}, one)
+
+
 def test_a_light_that_fails_is_told_and_the_stop_keys_still_work(monkeypatch):
     told: list[str] = []
     ended = threading.Event()

@@ -251,10 +251,7 @@ def machine(monkeypatch):
         seen.did.append(("front", window))
         return True
 
-    def pressed(item, click=False):
-        seen.click = click
-        if item == "words":
-            return False
+    def pressed(_item):
         seen.did.append("through")
         if seen.takes == "raises":
             seen.front = OURS
@@ -288,7 +285,7 @@ def machine(monkeypatch):
     monkeypatch.setattr(one, "_under_mouse", lambda: seen.under)
     monkeypatch.setattr(one.reader, "at", lambda *_at: dict(seen.at))
     monkeypatch.setattr(one.reader, "pressed", pressed)
-    monkeypatch.setattr(one.reader, "holder", lambda item: "row" if item == "words" else None)
+    monkeypatch.setattr(one.reader, "stands_for", {"words": "row", "item": "item"}.get)
     monkeypatch.setattr(
         one.reader, "one", types.SimpleNamespace(CompareElements=lambda a, b: a == b)
     )
@@ -561,7 +558,7 @@ def test_the_steps_of_a_call_wait_once_and_give_back_at_its_end(machine):
 def test_a_point_over_a_button_is_pressed_through_its_program_the_mouse_left_alone(machine):
     seen = machine.seen
     seen.at = {"kind": "button", "name": "Save", "whole": True, "item": "save"}
-    assert "mouse left alone" in point(machine) and seen.did == ["through"] and seen.click
+    assert "mouse left alone" in point(machine) and seen.did == ["through"]
     point(machine)  # (it may not have answered: the mouse, this time)
     assert "hands" in seen.did
     for more in ({"button": "right"}, {"double": True}):
@@ -591,10 +588,11 @@ def test_a_row_is_chosen_by_a_click_and_a_chosen_one_is_left_to_the_mouse():
         pytest.skip("Windows' own calls")
     from app.computer import windows_reading as reading
 
-    did = []
+    did, focus = [], []
 
     class Way:
         def QueryInterface(self, kind):  # noqa: N802
+            focus.append(reader.one.AutoSetFocus)
             return self
 
         Invoke = lambda _self: did.append("opened")  # noqa: E731
@@ -612,19 +610,21 @@ def test_a_row_is_chosen_by_a_click_and_a_chosen_one_is_left_to_the_mouse():
             return None
 
     reader = reading.Reader.__new__(reading.Reader)
-    reader.uia, reader.one = Every(), types.SimpleNamespace()
+    reader.uia = Every()
+    reader.one = types.SimpleNamespace(AutoSetFocus=True, TransactionTimeout=20_000)
     both, row, button = (reading.INVOKE, reading.SELECT), 50007, 50000
-    for one, click, says_, does in (
-        (item(row, *both), True, True, ["chosen"]),
-        (item(row, *both, chosen=True), True, False, []),
-        (item(row, reading.INVOKE), True, True, ["opened"]),
-        (item(row, *both), False, True, ["opened"]),
-        (item(row, reading.SELECT, chosen=True), False, False, []),
-        (item(row), True, False, []),
-        (item(button, *both), True, True, ["opened"]),
+    for one, says_, does in (
+        (item(row, *both), True, ["chosen"]),
+        (item(row, *both, chosen=True), False, []),
+        (item(row, reading.INVOKE), True, ["opened"]),
+        (item(row), False, []),
+        (item(button, *both), True, ["opened"]),
     ):
         did.clear()
-        assert reader.pressed(one, click) is says_ and did == does
+        assert reader.pressed(one) is says_ and did == does
+    # (a button is not given the keyboard: that would bring its program to the front)
+    assert focus == [True, True, False]
+    assert (reader.one.AutoSetFocus, reader.one.TransactionTimeout) == (True, 20_000)
 
 
 def test_the_holder_of_words_is_the_nearest_button_or_row():
@@ -633,13 +633,22 @@ def test_the_holder_of_words_is_the_nearest_button_or_row():
     from app.computer import windows
 
     def item(*kinds):
-        return types.SimpleNamespace(CurrentControlType=kinds[0], up=kinds[1:]) if kinds else None
+        if not kinds:
+            return None
+        invokes = lambda _number: kinds[0] < 0 or None  # noqa: E731
+        return types.SimpleNamespace(
+            CurrentControlType=abs(kinds[0]), up=kinds[1:], GetCurrentPattern=invokes
+        )
 
     reader = windows.Reader.__new__(windows.Reader)
     walker = types.SimpleNamespace(GetParentElement=lambda one: item(*one.up))
     reader.one = types.SimpleNamespace(ControlViewWalker=walker)
     words, group, row, field, window = 50020, 50026, 50007, 50004, 50032
-    assert reader.holder(item(words, group, row, 50008)).CurrentControlType == row
+    deep = item(words, *[group] * 12, 50036, row, 50008)
+    assert reader.holder(deep).CurrentControlType == row
+    assert reader.stands_for(deep).CurrentControlType == row
+    for alone in (item(-words, group, row), item(words, window), item(row, 50008)):
+        assert reader.stands_for(alone) is alone  # (the first can be pressed by itself)
     for kinds in ((words, group, window), (words, field, row), (row, 50008), (words,)):
         assert reader.holder(item(*kinds)) is None
 

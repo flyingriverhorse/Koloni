@@ -737,8 +737,10 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   themselves as they open or are pressed: your window is put back at once, or where the program comes later, for three
   seconds after the press. A click outside your own window, Alt or the Windows key in that time counts as your going
   there, and it stays. A link that opens in another program (a browser) is not put back.
-- A press at a point of a list's row chooses the row, as a click does; a row that is chosen already, or was pressed so
-  just before, is clicked with the real mouse. A part of a row that a click would act on, but which the program does not
+- A button pressed behind your window is not given the keyboard, so that its program stays behind. A row of a list and a
+  field written into are given it, for the keys that come next: their program may come to the front for a moment.
+- A press on a row of a list, by its number, its words or a point, chooses the row as a click does and opens no file; a
+  row that is chosen already, or whose words were pressed so just before, is clicked with the real mouse. A part of a row that a click would act on, but which the program does not
   say can be pressed, is taken for the row's own words the first time.
 - A window's reading leaves out what no step can use: containers without a name, Windows' own layers, a title bar's
   buttons where the program names them twice, and words that the button or the row they stand in says already.
@@ -752,8 +754,8 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   only when the last input was, in steps of 16 ms: a single one of yours in the few thousandths of a second between
   KOLONİ's own and the end of that step is not told from it, but the next one is (a key gives two, down and up).
 - What a step led to is shown once the window has not changed for a tenth of a second, and after two seconds at the
-  latest. A program that just started is shown once it has a control to use and no more came for 0.6 seconds, after
-  three seconds at the latest. What comes later is seen at the next step. A window
+  latest. Where the window is being drawn anew and gives no reading, it is asked again for two seconds. A program that
+  just started is shown once it has a control to use and no more came for 0.6 seconds, after three seconds at the latest. What comes later is seen at the next step. A window
   that comes later is named at one of the next steps of the same call, else in the list of open windows alone.
 - In a call of several steps, an element that the step before it made anew is found again by its kind and name where it is
   the only one, and waited for a second. Whether a program's open menu can be read so was not tried in each.

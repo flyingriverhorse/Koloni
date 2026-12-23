@@ -17,6 +17,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import asdict
+from functools import partial
 from typing import Any
 
 from app.computer import base
@@ -33,6 +34,7 @@ LOOKS, QUIET = 0.1, 0.6
 WATCHES = 0.2  # s between two looks for the user's touch, while a window is held in front
 # (kinds of what a program that just started shows before anything to use: its frame, a picture)
 STILL_EMPTY = frozenset(("title bar", "text", "image", "group", "pane", "item"))
+REDRAWN = 2.0  # s a window that is being drawn anew, and fails to answer, is asked again
 FINDS = 1.0  # s an element is given to come (a menu just opened)
 
 
@@ -179,7 +181,7 @@ class Worker:
             self.expected = args.pop("expect", None)
             self.op, self.args = op, args
             self.at = {key: args.get(key) for key in ("window", "element", "x", "y")}
-            one = self.checked()
+            one = self._steady(self.checked) if op in ("target", "read", "look") else self.checked()
             if op == "target":
                 assert one is not None
                 return {**asdict(one), "expect": _same(one)}
@@ -206,9 +208,26 @@ class Worker:
                 return self.backend.find(window, element, name)
             except base.Stopped:
                 raise
-            except base.ComputerError:
+            except Exception:  # (or the system's own fault: a window being drawn anew)
                 if time.monotonic() > until:
                     raise
+            if self.backend.stop.wait(LOOKS):
+                raise base.Stopped("stopped")
+
+    def _steady(self, take: Callable[[], Any]) -> Any:
+        """What is read of a window, asked again for a while where the system fails at it: it is
+        being drawn anew."""
+        until = time.monotonic() + REDRAWN
+        while True:
+            try:
+                return take()
+            except base.ComputerError:
+                raise
+            except Exception as exc:
+                if time.monotonic() > until:
+                    raise base.ComputerError(
+                        f"that window cannot be read now ({exc}): look at it"
+                    ) from None
             if self.backend.stop.wait(LOOKS):
                 raise base.Stopped("stopped")
 
@@ -244,7 +263,7 @@ class Worker:
                 break
             if self.backend.stop.wait(LOOKS):
                 raise base.Stopped("stopped")
-            self.checked()
+            self._steady(self.checked)
             before, now = now, take()
             if len(now) != len(before) if op == "read" else now != before:
                 grew = time.monotonic()
@@ -252,6 +271,7 @@ class Worker:
 
     def _acts(self, op: str, args: dict, one: base.Target | None) -> dict:
         window, most = args["window"], args.pop("settle", 0)
+        read = partial(self._steady, partial(self.backend.read, window))
         starts = args.pop("starts", False)
         if op == "look":
             part = args.get("part")
@@ -270,7 +290,7 @@ class Worker:
             about = {"width": shown.width, "height": shown.height, "note": shown.note}
             return {"png": png, **about}
         if op == "read":
-            lines = self._settled(op, window, lambda: self.backend.read(window), most, starts)
+            lines = self._settled(op, window, read, most, starts)
             same, self.seen[window, op] = self.seen.get((window, op)) == lines, lines
             return {"lines": lines, "same": same}
         if op not in ("press", "type", "keys", "scroll", "window"):

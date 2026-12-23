@@ -84,7 +84,10 @@ COMPUTER_SCHEMAS = [
             "x": _X,
             "y": _Y,
             "button": {"type": "string", "enum": ["left", "right"]},
-            "double": {"type": "boolean", "description": "A double click."},
+            "double": {
+                "type": "boolean",
+                "description": "A double click: it opens a file in a list, which a press chooses.",
+            },
             "to_x": {"type": "number", "description": "Drag from the point to here."},
             "to_y": {"type": "number", "description": "Drag from the point to here."},
             "steps": {

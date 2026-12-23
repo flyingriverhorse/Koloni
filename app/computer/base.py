@@ -224,7 +224,7 @@ def combo(keys: str) -> tuple[tuple[str, ...], str]:
 # --- what is put to the judge ----------------------------------------------------------------
 
 # What a single left press only goes into, chooses or opens to view.
-VIEWS = ("text field", "tab", "list item", "tree item", "combo box", "menu bar")
+VIEWS = ("text field", "tab", "list item", "tree item", "row", "combo box", "menu bar")
 # What a terminal is made of: a press there only brings it the keyboard.
 TERMINALS_OWN = ("", "text", "document", "pane", "group", "item")
 
