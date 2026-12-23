@@ -836,9 +836,8 @@ class WebRequestOut(Out):
     run_id: str
     agent_id: str
     tool_call_id: str
-    # "page": a site the agent's browser would open, its address the target;
-    # "form", "password", "sign", "field": what it would do on a site's page, said in the
-    # target - the site in `host`.
+    # "page": a site the agent's browser would open, its address the target; "form", "password",
+    # "sign", "field": what it would do on a site's page, said in the target - the site in `host`.
     kind: Literal["search", "http", "page", "form", "password", "sign", "field"]
     # A request's method; None for a search.
     method: str | None

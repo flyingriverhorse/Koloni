@@ -20,7 +20,6 @@ from app.db.models import (
 )
 from app.judge import injection
 from app.llm import raw
-from app.llm.told_changes import on_record
 from app.shell.commands import OutputMask, secret_values
 from app.teams.team import quoted
 from app.todo import topics

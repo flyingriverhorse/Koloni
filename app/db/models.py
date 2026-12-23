@@ -416,9 +416,8 @@ class FileChange(Base):
     # Who did it: "koloni" ran it for an agent; "cli" - a native CLI, seen in the folder after;
     # "cli_told" - and just what it said it wrote; "beside" - not known who (all: `told_changes`).
     origin: Mapped[str] = mapped_column(String(8), default="koloni", server_default="koloni")
-    # A file the user attached, saved into the project as it is: where KOLONİ
-    # keeps its bytes. Its shas are of those bytes; `after_content` is its text, or a line
-    # that says what it is.
+    # A file the user attached, saved into the project as it is: where KOLONİ keeps its bytes. Its
+    # shas are of those bytes; `after_content` is its text, or a line that says what it is.
     after_from: Mapped[str | None] = mapped_column(Text, default=None)
 
 
