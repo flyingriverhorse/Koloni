@@ -3,6 +3,7 @@ gh (faked here: never the network), only a number or a github.com address reachi
 line, and the issue's text framed as data all the way to the model."""
 
 import json
+import subprocess
 import sys
 
 import pytest
@@ -28,8 +29,8 @@ if args[:2] == ["auth", "status"]:
     sys.exit(0 if os.environ.get("FAKE_GH_IN") == "1" else 1)
 if args[:2] == ["repo", "view"]:
     if not os.environ.get("FAKE_GH_REPO"):
-        print("none of the git remotes configured for this repository point to a known GitHub "
-              "host", file=sys.stderr)
+        print(os.environ.get("FAKE_GH_SAID") or "none of the git remotes configured for this "
+              "repository point to a known GitHub host", file=sys.stderr)
         sys.exit(1)
     print(os.environ["FAKE_GH_REPO"])
     sys.exit(0)
@@ -163,6 +164,14 @@ def test_without_gh_signed_in_or_a_github_remote_none_is_listed_and_why_is_said(
 
     monkeypatch.setenv("FAKE_GH_REPO", "")
     assert listed() == {"why_not": "no remote of the project is on GitHub", "issues": []}
+    # (G166, live: a network that failed was told as that too, though origin is on GitHub)
+    at = ["git", "remote", "add", "origin", "https://github.com/owner/repo.git"]
+    subprocess.run(at, cwd=repo, check=True)
+    token = "ghp_" + "a1B2" * 9
+    monkeypatch.setenv("FAKE_GH_SAID", f"error connecting to api.github.com {token}\ncheck it")
+    said = listed()["why_not"]
+    assert said.startswith("gh could not say: error connecting to api.github.com ")
+    assert token not in said and "check it" not in said
     monkeypatch.setenv("FAKE_GH_IN", "0")
     assert listed() == {"why_not": "gh is not logged in: run gh auth login", "issues": []}
     answer = client.post(f"/api/conversations/{cid}/attachments/github-issue", params={"ref": "#3"})
