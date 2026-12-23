@@ -22,6 +22,7 @@ from app.db.models import Message, Project, now
 from app.db.turn_models import CiWatch
 from app.judge import injection
 from app.shapes.serialize import ci_watch_out, message_out
+from app.shell.commands import OutputMask
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import WATCHING
 
@@ -137,7 +138,13 @@ class CiWatchMixin:
         """Read a watch's checks till they end, in a task of its own."""
         task = asyncio.create_task(self._watching(watch_id), name=f"ci-{watch_id}")
         self._ci_watches[watch_id] = task
-        task.add_done_callback(lambda _done: self._ci_watches.pop(watch_id, None))
+        task.add_done_callback(lambda _done: self._watch_gone(watch_id))
+
+    def _watch_gone(self: "AgentRunner", watch_id: str) -> None:
+        """A watch's task is over, however: the secrets of its chain it alone held go."""
+        self._ci_watches.pop(watch_id, None)
+        if not self._closing:
+            self._let_go_secrets()
 
     async def _watching(self: "AgentRunner", watch_id: str) -> None:
         """`_watch_on`'s task: the watch to its end, and what comes of it. Cancelled (Stop, KOLONİ
@@ -184,7 +191,8 @@ class CiWatchMixin:
                 run_id=watch.run_id,
                 agent_id=watch.agent_id,
                 role="agent",
-                content=ENDED + text,
+                # (the secrets the user gave in its chain too: no turn of it may be at work now)
+                content=OutputMask(self._chain_spellings(session, watch.run_id)).hide(ENDED + text),
                 blocks={"ci_watch": watch.what},
             )
             session.add(note)

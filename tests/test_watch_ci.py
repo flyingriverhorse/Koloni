@@ -208,6 +208,11 @@ def told(model, call_id="w1"):
     return tool_result(model.calls_of["Lead"][-1], call_id)
 
 
+def reached(gate):
+    """Once the held step runs: after a watch_ci, whose few starts of gh take a while under load."""
+    until_true(gate._partial_seen.is_set, 30)
+
+
 def rows(client, *where):
     with client.app.state.session_factory() as session:
         return session.query(CiWatch).filter(*where).order_by(CiWatch.created_at).all()
@@ -614,7 +619,7 @@ def test_an_answer_at_work_reads_the_result_and_none_wakes(make_client, wait_run
             ]
         },
     )
-    hold.wait_partial()
+    reached(hold)
     until_true(lambda: notes(client, cid), 60)
     hold.release()
     wait_run(client, cid, run_id)
@@ -658,7 +663,7 @@ def test_a_woken_answer_watches_again_until_green(make_client, wait_run, gh, rep
     )
     gh.answer((1, RED))
     until_true(lambda: rows(client)[0].status == "red", 60)
-    hold.wait_partial()
+    reached(hold)
     gh.answer((8, PENDING))
     hold.release()
     assert woken_one(client, cid, 30).status == "completed"
@@ -675,6 +680,83 @@ def test_a_woken_answer_watches_again_until_green(make_client, wait_run, gh, rep
         (first.id, "green"),
     ]
     assert all(offered(model)) and len(notes(client, cid)) == 2
+
+
+def test_the_secrets_you_gave_are_the_woken_answers_too(make_client, wait_run, gh, repo):  # noqa: F811
+    """Given on a card in the asking answer: masked in KOLONİ's note and in what the woken answer
+    reads, held through a second watch, and let go as the chain ends."""
+    secret, at_work, woken = "s3cr3t-value-123456", Gate(), Gate()
+    gh.answer((8, PENDING))
+    again = step(call("watch_ci", {"pull_request": 8}, "w2"))
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        {
+            "Lead": [
+                step(call("watch_ci", {}, "w1")),
+                at_work.step(text("on")),
+                woken.step(again),
+                text("on it"),
+                text("x"),
+            ]
+        },
+    )
+    runner = client.app.state.runner
+    reached(at_work)
+    client.portal.call(lambda: runner._secrets_given.setdefault(run_id, {}).update(TOKEN=secret))
+    at_work.release()
+    wait_run(client, cid, run_id)
+    gh.answer((1, [check(f"deploy {secret}", "fail", link=SONAR)]))
+    reached(woken)
+    (first,) = woken_runs(client, cid)
+    assert secret in runner.given_spellings(first.id)
+    (note,) = notes(client, cid)
+    assert secret not in note and "- deploy ***" in note
+    assert secret not in str(model.calls_of["Lead"])
+    gh.answer((8, PENDING))
+    woken.release()
+    until_true(lambda: rows(client)[-1].total == 2 and first.id not in runner._secrets_given, 30)
+    assert runner._chain_secrets == {run_id: {"TOKEN": secret}}  # (the second watch holds them)
+    gh.answer((0, GREEN))
+    until_true(lambda: len(woken_runs(client, cid)) == 2, 30)
+    settled(client, cid, 30)
+    until_true(lambda: not runner._secrets_given and not runner._chain_secrets, 20)
+
+
+@pytest.mark.parametrize("how", ["stopped", "replaced", "its chat deleted"])
+def test_the_secrets_go_with_a_watch_that_leaves_no_note(make_client, wait_run, gh, repo, how):  # noqa: F811
+    hold = Gate()
+    gh.answer((8, PENDING))
+    client, _model, cid, run_id = setup(
+        make_client,
+        repo,
+        {
+            "Lead": [
+                step(call("watch_ci", {}, "w1")),
+                hold.step(text("on")),
+                step(call("watch_ci", {}, "w2")),
+                text("again"),
+                text("x"),
+            ]
+        },
+    )
+    runner = client.app.state.runner
+    reached(hold)
+    client.portal.call(lambda: runner._secrets_given.setdefault(run_id, {}).update(TOKEN="s3cr3t"))
+    hold.release()
+    wait_run(client, cid, run_id)
+    until_true(lambda: run_id not in runner._secrets_given, 20)
+    assert runner._chain_secrets == {run_id: {"TOKEN": "s3cr3t"}}
+    if how == "stopped":
+        url = f"/api/ci-watches/{rows(client)[0].id}/stop"
+        assert client.post(url, headers=OWN).status_code == 204
+    elif how == "replaced":  # (by an answer to your next message: a chain of its own)
+        client.post(f"/api/conversations/{cid}/messages", json={"content": "again"}, headers=OWN)
+        until_true(lambda: len(rows(client)) == 2, 20)
+    else:
+        client.patch(f"/api/conversations/{cid}", json={"archived": True}, headers=OWN)
+        client.post("/api/conversations/delete", json={"ids": [cid]}, headers=OWN)
+    until_true(lambda: not runner._chain_secrets, 20)
 
 
 def test_at_most_five_a_chat(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811
@@ -732,7 +814,7 @@ def test_the_answers_own_stop_leaves_the_watch(make_client, wait_run, gh, repo):
             ]
         },
     )
-    hold.wait_partial()
+    reached(hold)
     assert client.post(f"/api/runs/{run_id}/cancel").status_code in (200, 202)
     hold.release()
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "cancelled"
