@@ -4,8 +4,10 @@
 cmake_minimum_required(VERSION 3.24)
 set(CMAKE_POLICY_DEFAULT_CMP0091 NEW)
 set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded) # no library of the compiler to install
-set(CMAKE_OSX_ARCHITECTURES arm64 CACHE STRING "" FORCE)
-set(CMAKE_OSX_DEPLOYMENT_TARGET 13.3 CACHE STRING "" FORCE) # the oldest ggml's own releases are made for
+if(CMAKE_HOST_APPLE) # (set on Windows too, ggml takes that for ARM)
+  set(CMAKE_OSX_ARCHITECTURES arm64 CACHE STRING "" FORCE)
+  set(CMAKE_OSX_DEPLOYMENT_TARGET 13.3 CACHE STRING "" FORCE) # the oldest ggml's own releases are made for
+endif()
 project(koloni-card C CXX)
 
 if(APPLE)
