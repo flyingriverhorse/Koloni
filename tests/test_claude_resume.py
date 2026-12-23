@@ -28,6 +28,9 @@ from tests.keyed import TestClient
 from tests.test_agy_agent import read_record
 from tests.test_claude_native import FAKE, WRITE, hello, hooked, start
 
+# (a provider's id, as its sign-in folder is named: `kept_sessions.FOLDER`)
+P1, P2 = "1" * 32, "2" * 32
+
 OWN = {"Origin": "http://127.0.0.1:8790"}  # (what is gone for good is asked from the app)
 SYSTEM = {"role": "system", "content": "You are the Lead."}
 FIRST = [SYSTEM, {"role": "user", "content": "fix the greeting"}]
@@ -41,7 +44,7 @@ SECOND = [
 @pytest.fixture
 def fake(tmp_path):
     record, plan = tmp_path / "record.json", tmp_path / "plan.json"
-    home = tmp_path / "runtime" / "cli-homes" / "p1"  # (as `limits.cli_home` lays it out)
+    home = tmp_path / "runtime" / "cli-homes" / P1  # (as `limits.cli_home` lays it out)
 
     def make(
         script=({"say": "Done."},),
@@ -204,7 +207,7 @@ def test_another_level_folder_leave_or_account_starts_anew(fake, tmp_path, chang
             launcher=FAKE,
             timeout=30,
             env=dict(cli._env),
-            home=tmp_path / "runtime" / "cli-homes" / "p2",
+            home=tmp_path / "runtime" / "cli-homes" / P2,
         )
     result = run(
         cli,
@@ -219,8 +222,13 @@ def test_another_level_folder_leave_or_account_starts_anew(fake, tmp_path, chang
     assert result.session["under"] != kept["under"]
 
 
-def test_with_the_users_own_claude_folder_nothing_is_kept_or_resumed(fake, tmp_path):
+def test_on_a_model_server_nothing_is_kept_or_resumed(fake, tmp_path, monkeypatch):
+    async def answering(_self):
+        return None
+
+    monkeypatch.setattr(ClaudeNativeClient, "_answering", answering)  # (no server is there)
     cli = fake(home_given=False)
+    cli.server, cli._homes = "http://127.0.0.1:9/v1", tmp_path / "server-homes"
     result = run(cli, tmp_path, FIRST)
     assert result.session is None
     kept = {
@@ -248,15 +256,15 @@ def test_only_what_came_after_its_last_answer_is_new():
 
 def test_a_session_forgotten_leaves_no_transcript_and_nothing_outside_kolonis_folders(tmp_path):
     runtime = tmp_path / "runtime"
-    home = runtime / "cli-homes" / "p1"
+    home = runtime / "cli-homes" / P1
     gone, other = transcript(home), transcript(home, "sess-0002")
     (home / "file-history" / "sess-0001").mkdir(parents=True)
     forget_session({"id": "sess-0001", "home": str(home)}, runtime)
     assert not gone.exists() and not (home / "file-history" / "sess-0001").exists()
     own = tmp_path / "own" / ".claude"
     # The user's own folder, one planted to climb back into it, another place's `cli-homes`.
-    kept = [transcript(own), transcript(tmp_path / "x" / "cli-homes" / "p1")]
-    for planted in (own, own / "cli-homes" / "..", tmp_path / "x" / "cli-homes" / "p1"):
+    kept = [transcript(own), transcript(tmp_path / "x" / "cli-homes" / P1)]
+    for planted in (own, own / "cli-homes" / "..", tmp_path / "x" / "cli-homes" / P1):
         forget_session({"id": "sess-0001", "home": str(planted)}, runtime)
     forget_session({"id": "*", "home": str(home)}, runtime)
     assert all(one.exists() for one in kept) and other.exists()
@@ -439,9 +447,10 @@ def test_what_its_session_never_saw_of_its_turn_starts_the_next_anew(chat, fake,
 # --- Codex, Copilot, agy (measured 5 Nov 2026: cli-surdurme-olcum.md) ----------------------
 
 
-def test_codex_copilot_and_agy_go_on_in_no_session(tmp_path):
-    # (Codex's app-server keeps its threads `ephemeral`; agy's is never measured. Copilot goes on
-    # only where given a folder of KOLONİ's for its sessions: test_copilot_resume.)
-    for cli in (CodexNativeClient(), CopilotNativeClient(), AgyClient()):
+def test_codex_on_a_model_server_copilot_and_agy_go_on_in_no_session(tmp_path):
+    # (Codex's home there is made anew; agy's is never measured. Copilot goes on only where given
+    # a folder of KOLONİ's for its sessions: test_copilot_resume.)
+    server = CodexNativeClient(server="http://127.0.0.1:9/v1")
+    for cli in (server, CopilotNativeClient(), AgyClient()):
         assert not cli.resumes
     assert CopilotNativeClient(sessions=tmp_path).resumes

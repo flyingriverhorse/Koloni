@@ -127,14 +127,20 @@ messages.
   Windows alone, in short runs, Native at both levels and as a session. Not measured: what its check costs on your plan, Linux and
   macOS, a browser of its own, a long session, and whether its first words can come before KOLONİ knows it runs on its check
   (no tool can).
-- A CLI run **Native** is sent a screenshot of KOLONİ's browser in the tool's answer. That its model sees it was measured
-  for Claude Code and Copilot as a session, not Native, and not for Codex or agy: where it does not, it can save the
-  picture in the project (`browser_screenshot`'s `path`) and open it with its own tools.
+- A CLI run **Native** is sent a screenshot of KOLONİ's browser in the tool's answer. Claude Code (haiku), Codex (luna)
+  and Copilot (fusion) saw the picture (measured 22 Dec 2026); agy is not measured: where a model does not see it, it can
+  save the picture in the project (`browser_screenshot`'s `path`) and open it with its own tools.
+- On Windows Codex's sandbox cannot enter a `%TEMP%\pytest-of-<name>` folder your own account made: tests that use
+  pytest's `tmp_path` fail there with a PermissionError. With `--basetemp` in a folder git ignores they run; you can write
+  that into the project's `AGENTS.md`.
 - Claude Code, Copilot and agy run **Native** have no
   sandbox of KOLONİ's: it can stop what they do only at their hook. What they write outside the project - a
   command's write to the Startup folder or a PowerShell profile too - their own check decides, and at
-  [Full access](../use/permissions.md#full-access) nobody; KOLONİ refuses its own places, and a file
-  their file tools name outside a working copy.
+  [Full access](../use/permissions.md#full-access) nobody; KOLONİ refuses its own places, and, by their file tools from a
+  working copy, a read or a write of the
+  project itself, another agent's copy or a [secret place](../use/workspace.md#working-copies). A change
+  elsewhere that KOLONİ cannot work out from the request (a notebook, an edit that does not match its file, a file over
+  1 MiB) is made with no record; any other is on record.
 - Claude Code run **Native** does not say where its commands run, so KOLONİ reads each one, for its limits, as
   run in the project folder. If the CLI keeps a `cd` from an earlier command, later relative paths are
   judged at the wrong place: after a `cd ..` ran, reading a file there by its name is taken for a
@@ -161,8 +167,8 @@ messages.
 - A GitHub Copilot CLI agent run **Native** works on its own branch, in its worktree, since 0.2.0 -
   measured with the real CLI on 13 Dec 2026 (Windows, model `fusion`): its work waited on its card, the
   answer ended while it worked, and two shell commands it tried outside its worktree were cards (at Auto-edit
-  files, then). A write of its own file tool (`create`, `edit`, `apply_patch`) outside its
-  worktree - into your project, say - is refused, as Claude Code's is: its request names the file, and
+  files, then). A write of its own file tool (`create`, `edit`, `apply_patch`) into your
+  project itself is refused, as Claude Code's is: its request names the file, and
   KOLONİ judges it as Claude Code's Write. With the real CLI (13 Dec 2026) an `apply_patch` that named a
   file in the project by its whole path was declined - as a patch KOLONİ could not read file by file -
   and nothing was written there; `create` and `edit` outside the worktree were tried only with a
@@ -177,9 +183,14 @@ messages.
   tool (measured on 27 Nov 2026 with its app-server, which **One session per agent** and **Native** use).
   Where KOLONİ runs `codex exec` - its web search, and a Codex that runs the old way - it gets the same
   switch, not measured there; nor is the key measured on a Codex older than 0.172.0.
-- Codex with **Sign-in: Its own for KOLONİ** goes on in its thread from the topic's
-  previous answer, **Native** and as **One session per agent** (both measured on 22 Dec 2026). Run
-  **Native** on a Windows without a sandbox of its own (MXC), Codex stops before it acts until its older one [is set
+- Claude Code's and Codex's sessions of KOLONİ's answers stay in your own `~/.claude` or `~/.codex` with **Sign-in:
+  My own**: KOLONİ removes none, so they pile up there until you or the CLI clears them. A session run as **One session
+  per agent** was started in an empty folder of KOLONİ's that goes with its topic, so Claude Code may list it but not go
+  on in it in a terminal. Tokens you
+  spend yourself in one of those Codex threads count in KOLONİ's next answer there.
+- Codex goes on in its thread from the topic's
+  previous answer, **Native** and as **One session per agent** (both measured on 22 Dec 2026, with either
+  **Sign-in**). With **Its own for KOLONİ**, run **Native** on a Windows without a sandbox of its own (MXC), Codex stops before it acts until its older one [is set
   up](../models/setup-cli.md#codex); as **One session per agent** it needs none (that tested with a stand-in only).
   Codex has
   also been seen to answer while one of KOLONİ's tools it called still ran; why is not known. KOLONİ
@@ -212,8 +223,10 @@ messages.
   Claude Code (a second user line; 2.1.332), Codex (`turn/steer`; 0.172) and GitHub Copilot CLI run
   **Native** (`session.send` with mode "immediate"; 1.0.114) - each measured on 27 Nov 2026. agy
   takes it only after its run (1.5.18): an agy agent's box sends your word to the Orchestrator, and
-  an agy Orchestrator reads it in one more run of the same answer. A CLI run as a session reads it at
-  its next run too. Where a CLI Orchestrator waits for its agents (an agent that works in
+  an agy Orchestrator reads it in one more run of the same answer. A CLI run as a session is
+  given its message once, its input then closed: it reads your word at the end of the next KOLONİ tool's
+  result, behind a mark made for that run which it was told of beforehand (so that no file or command can
+  pass for you), or, with no such call, at its next run. Where a CLI Orchestrator waits for its agents (an agent that works in
   the project itself) it reads their reports once all are back; in a chat whose agents
   outlive its answer each report wakes a new run of its CLI - not of an agy that only reads: it has no hook, so
   that Orchestrator waits for its agents. A woken agy, as a session or Native, was not measured on the real CLI.
@@ -304,8 +317,8 @@ messages.
   out) - a `git push` a model types, or KOLONİ's git tool's push - goes only on
   [one key](../use/permissions.md#two-keys-for-a-push) - and since 20 Dec 2026 such files are a fact
   the push question shows its judge ("files it sends whose names look like secrets: .env"), not a
-  hold: a plain "push it" does not ask to publish one, a sentence that names the very file does - the
-  judge's reading, and the push's row and Decided for you name the files it sent (the judge is
+  hold: a plain "push it" or "push it to main" does not ask to publish one, a sentence that names the
+  file, or says such files go too, does - the judge's reading, and the push's row and Decided for you name the files it sent (the judge is
   shown 20 and how many more). Since 21 Dec 2026 nothing is refused for such a name in code: a push
   that sends files named like secrets is the judge's to read, and where no judge can look (no judge
   model, a failed request, an answer that says neither) an ordinary one goes as any other does -
@@ -332,10 +345,12 @@ messages.
   you want it ([one key](../use/permissions.md#two-keys-for-a-push)).
 - A file in a folder named like a secret (`conf/.env/x.txt`) is committed on an agent's branch: only a
   file's own name is held back there.
-- After you merge a card whose worktree held a file named as a secret back, the worktree - in the
-  project's `.koloni/` folder, with that file in it, uncommitted - and its `koloni/…` branch stay:
-  nothing deletes them by itself, and the merged card only says where ("Its worktree is kept in …"),
-  with no **Discard** of its own.
+- After a card is merged whose worktree held a file back - one that holds a secret, a new one your project
+  has its own of, or a new one that could not be opened - the worktree (in the project's `.koloni/` folder,
+  with that file in it, uncommitted) and its `koloni/…` branch stay: nothing deletes them by itself, and
+  nothing looks at the file again. The merged card says where, and which files ("Its worktree is kept in …:
+  it holds what the merge did not take (made.txt)"; one that holds a secret is not named there), with no
+  **Discard** of its own: copy out what you want, then delete it with git.
 
 ## GitHub
 

@@ -8,6 +8,7 @@ import contextlib
 import json
 import logging
 import re
+import secrets
 import time
 import uuid
 from dataclasses import replace
@@ -24,7 +25,13 @@ from app.agent.context_mixin import _koloni_compacts, _older
 from app.agent.ctx import FLUSH_SECONDS, TERMINAL, Ctx, _Transcript, joined, sent_effort
 from app.agent.questions_mixin import USER_TOLD
 from app.agent.summary import _size, compact_at
-from app.agent.words import AGENT_TERMINAL, NATIVE_NEEDS_A_FOLDER, STEERED
+from app.agent.words import (
+    AGENT_TERMINAL,
+    HEARD_IN_RESULT,
+    NATIVE_NEEDS_A_FOLDER,
+    STEERED,
+    KoloniWord,
+)
 from app.db.models import (
     Agent,
     Conversation,
@@ -881,6 +888,16 @@ class LoopMixin:
         if (known := self._ctxs.get(ctx.agent_id)) is not None:
             self._ctxs[ctx.agent_id] = replace(known, model=model)
 
+    @staticmethod
+    def _told_how_heard(history: list[dict], mark: str) -> list[dict]:
+        """`history` with its instructions saying how the user's word comes to a session CLI at
+        work (`HEARD_IN_RESULT`), by its run's own `mark`."""
+        if not history or history[0]["role"] != "system":
+            return history
+        first = history[0]
+        said = f"{first['content']}\n\n{HEARD_IN_RESULT.format(mark=mark)}"
+        return [{**first, "content": said}, *history[1:]]
+
     def _word_on_result(self: "AgentRunner", ctx: Ctx) -> list[str]:
         """G54 (live: a word was read 12 minutes late, in a run more): the user's words no step of
         a session CLI Orchestrator read, handed with its next KOLONİ result, as a note rides
@@ -931,8 +948,12 @@ class LoopMixin:
             notes = (
                 self._deliver(ctx)
                 + self._no_longer_given(ctx)
-                + self._heard_later.pop(ctx.agent_id, [])
-                + self._word_on_result(ctx)  # (the user's word sent now: G54)
+                # (the user's marked: its instructions say what the mark means, `_told_how_heard`)
+                + [
+                    one if isinstance(one, KoloniWord) else f"[KOLONİ {mark}] {one}"
+                    for one in self._heard_later.pop(ctx.agent_id, [])
+                ]
+                + [f"[KOLONİ {mark}] {one}" for one in self._word_on_result(ctx)]  # (G54)
             )
             # Told near its limit to report, each wording once (`_near_a_limit`). Its tokens are
             # known only at its end: that repeats.
@@ -947,6 +968,7 @@ class LoopMixin:
             )
 
         told_near: set[str] = set()
+        mark = secrets.token_hex(4)  # (this run's alone: no file, page or command knows it)
         # (show as a step is given it, `_model_step`)
         offered = self._offered(
             ctx, ctx.tools, always=True, show=not ctx.answering and ctx.root is not None
@@ -971,6 +993,7 @@ class LoopMixin:
             model = cast(CliSessionClient, self._model_of(ctx))
             history = self._history(ctx, offered)
             keeps, kept = self._session_taken(ctx, model, history)
+            history = self._told_how_heard(history, mark) if offered else history
             more: dict[str, Any] = {"effort": effort} if effort else {}
             if keeps:
                 level = levels.FULL_ACCESS if self._full_access(ctx) else "full_auto"

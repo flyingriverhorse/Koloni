@@ -445,8 +445,10 @@ class MemoryMixin:
         waited = left is None and not ctx.depth and not let_go
         if waited:
             self._waited_on.add(target.agent_id)
+        began = False
         try:
             async with self._working(turn):
+                began = True
                 self._reply_turn_start(ctx, target, kind)
                 self._in_reply.add(target.agent_id)
                 status, error = await self._run_child(turn)
@@ -469,6 +471,8 @@ class MemoryMixin:
                 self._interrupt_open_calls(
                     turn.run_id, turn.cid, turn.agent_id, turn.calls_from, turn.own_calls
                 )
+            if kind == "continue" and not began:  # (cut in line for its place: over, as it was)
+                self._set_agent(ctx.cid, target.agent_id, status=previous)
             raise
         finally:
             self._in_reply.discard(target.agent_id)

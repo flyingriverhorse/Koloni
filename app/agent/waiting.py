@@ -14,7 +14,7 @@ import unicodedata
 from collections.abc import Collection
 from pathlib import Path
 
-from sqlalchemy import literal_column, or_, select
+from sqlalchemy import func, literal_column, or_, select
 
 from app import git
 from app.agent.merge import _as_branch, _few, closed_gone
@@ -29,16 +29,20 @@ from app.agent.take_in_texts import (
     COMMIT_UNSEEN,
     FILES_MANY,
     FILES_ONE,
+    IN_FOLDER,
     IN_THE_WAY,
     IN_THE_WAY_BOTH,
     IN_THE_WAY_MIXED,
     IN_THE_WAY_UNSURE,
     IN_THE_WAY_YOURS,
+    IN_WORKTREE,
     LOCK_FACT,
     MAY,
     MERGED_OVER,
     NAMED_AGAIN,
     NAMED_FACT,
+    NOT_MERGED,
+    NOT_OPENED,
     NOTHING_WAITS,
     ON_BRANCH,
     ON_CARD,
@@ -50,10 +54,13 @@ from app.agent.take_in_texts import (
     USERS_DISCARDS,
     USERS_MERGE,
     USERS_TAKES,
+    USERS_WHY,
     WAITING_HEAD,
     WAITING_LINE,
     WAITS_FACTS,
     WAITS_FOR_USER,
+    WORKTREE_KEPT,
+    WORKTREE_STAYS,
 )
 from app.agent.words import AGENT_TERMINAL, SECRET_IN_COPY, SECRET_NOT_SHOWN
 from app.db.models import Agent, FileChange, Merge, Run
@@ -79,6 +86,8 @@ BY_USER_FACT = "the user stopped it before it finished"
 # ...and where its agent stopped otherwise before it finished (the answer's Stop, an error, a limit,
 # KOLONİ's own stop): the Orchestrator cannot know it from its list (`branch["unfinished"]`).
 UNFINISHED_FACT = "its agent stopped before it finished"
+# ...and where KOLONİ closed, or died, under it (`branch["cut_off"]`).
+CUT_OFF_FACT = "its agent was cut off as KOLONİ closed: the work so far may be half done"
 # take_in of a name no waiting card bears (G25, live: "WAITS: nothing named ... Nothing was taken
 # in: tell the user it waits on its card" five times - no reason, and a card it named had been
 # withdrawn as its agent went on): so, plainly, and what does wait, by the handle take_in wants.
@@ -137,7 +146,10 @@ def files_said(files: list[dict]) -> str:
     return FILES_ONE if n == 1 else FILES_MANY.format(n=n)
 
 
-def place(branch: str | None) -> str:
+def place(branch: str | None, folder: str | None = None) -> str:
+    """Where work waits; `folder`: its worktree, where nothing of it is committed."""
+    if branch and folder:
+        return IN_FOLDER.format(branch=branch, folder=masking.masked(folder))
     return ON_BRANCH.format(branch=branch) if branch else ON_CARD
 
 
@@ -153,14 +165,7 @@ def nothing_in(session, cid: str, name: tuple, at: tuple, handles: list[str]) ->
         for old in session.scalars(olds.where(Merge.id.startswith(handle)))
         if (old.taken or {}).get("waits")
     )
-    busy = session.scalars(
-        select(Agent.name).where(
-            or_(Agent.run_id.in_(at[0]), Agent.id.in_(at[1])),
-            Agent.depth > 0,
-            Agent.status.not_in(AGENT_TERMINAL),
-        )
-    )
-    busy = [one for one in dict.fromkeys(busy) if one.casefold() == key]
+    busy = _busy(session, key, at)
     kept = session.execute(
         select(Merge, Agent.name)
         .join(Run, Run.id == Merge.run_id)
@@ -171,7 +176,7 @@ def nothing_in(session, cid: str, name: tuple, at: tuple, handles: list[str]) ->
         .order_by(Merge.created_at)
     ).all()
     cards = [  # (the user's kept cards: never take_in's - `_waiting` lists those that wait)
-        (who.casefold(), users_card(who, card.files, card.kept_in))
+        (who.casefold(), users_card(who, card.files, card.kept_in, (card.taken or {}).get("why")))
         for card, who in kept
         if not (card.taken or {}).get("waits")
     ]
@@ -180,18 +185,112 @@ def nothing_in(session, cid: str, name: tuple, at: tuple, handles: list[str]) ->
     return nothing_named(named, went, busy, handles, (mine, others))
 
 
+def _busy(session, key: str, at: tuple) -> list[str]:
+    """The agents of that name (casefolded) at work, in `nothing_in`'s `at`."""
+    found = session.scalars(
+        select(Agent.name).where(
+            or_(Agent.run_id.in_(at[0]), Agent.id.in_(at[1])),
+            Agent.depth > 0,
+            Agent.status.not_in(AGENT_TERMINAL),
+        )
+    )
+    return [one for one in dict.fromkeys(found) if one.casefold() == key]
+
+
+def went_in(session, chain: list[str], key: str, handle: str | None = None) -> Merge | None:
+    """The newest card of an agent of that name (casefolded) - of that handle, where one names it -
+    the Orchestrator decided earlier in this turn's chain (taken in, sent, discarded); None for
+    none."""
+    found = session.execute(
+        select(Merge, Agent.name)
+        .join(Agent, Agent.id == Merge.agent_id)
+        .where(func.json_type(Merge.taken) == "object", Merge.status.in_(("applied", "discarded")))
+        .order_by(Merge.decided_at.desc())
+    ).tuples()
+    return next(
+        (
+            merge
+            for merge, name in found
+            if (merge.taken or {}).get("run") in chain
+            and (merge.taken or {}).get("by") == "orchestrator"
+            and name.casefold() == key
+            and (handle is None or merge.id.startswith(handle))
+        ),
+        None,
+    )
+
+
+def newer_than(session, cid: str, key: str, done: Merge, at: tuple) -> bool:
+    """Whether an agent of that name has work newer than its piece `done`: on a card - the user's
+    too, a worktree that could not be read - or under way (`at`, as `nothing_in`'s)."""
+    kept = session.execute(
+        select(Merge.created_at, Agent.name)
+        .join(Run, Run.id == Merge.run_id)
+        .join(Agent, Agent.id == Merge.agent_id)
+        .where(
+            Run.conversation_id == cid, Merge.status == "interrupted", Merge.kept_in.is_not(None)
+        )
+    ).tuples()
+    since = done.decided_at or done.created_at
+    return any(made > since and name.casefold() == key for made, name in kept) or bool(
+        _busy(session, key, at)
+    )
+
+
+def stays_said(commit: dict) -> list[str]:
+    """Of a merged, or sent, card's notes, that its worktree is there still: for take_in."""
+    says = tuple(one.partition("{")[0] for one in (WORKTREE_KEPT, WORKTREE_STAYS))
+    notes = [one for one in commit.get("notes") or [] if one.startswith(says)]
+    return [f"{masking.masked(one)}." for one in notes]
+
+
+def left_out(tree: Path, files: dict[str, dict], holds: str | None) -> list[str]:
+    """A merged, or sent, card's note of its worktree, kept for what git did not commit (`holds`:
+    `git.unsaved`), with those files by name - one that holds a secret by none; [] where nothing
+    keeps it. Of `files`, one that waited to be opened (`copies.SHUT`) says that it stayed out:
+    nothing looks at it again. Blocking."""
+    for one in files.values():
+        if one.get("note") == copies.SHUT:
+            one["note"] = NOT_MERGED + (IN_WORKTREE if holds else "")
+    if not holds:
+        return []
+    hidden = [path for path, one in files.items() if one.get("note") == SECRET_IN_COPY]
+    names = [path for path in _unsaved_names(tree) if path != "?"]
+    shown = [path for path in names if not held_name(path, hidden)]
+    told = [paths_said(shown)] if shown else []
+    told += [SECRET_NOT_SHOWN] if len(shown) < len(names) else []
+    which = f" ({'; '.join(told)})" if told else ""
+    return [WORKTREE_KEPT.format(folder=tree, files=which)]
+
+
+def gone_but(copy: copies.Copy) -> str:
+    """`unopened` of a worktree that went with nothing to merge, and where it stays: such a folder
+    cannot be deleted."""
+    if not copy.unread or not copy.root.exists():
+        return unopened(copy)
+    folder = masking.masked(str(copy.root))
+    return f"{unopened(copy)} {WORKTREE_STAYS.format(folder=folder)}."
+
+
+def unopened(copy: copies.Copy) -> str:
+    """`NOT_OPENED` of what the last look at a finished agent's worktree could not open."""
+    closed = [*copy.unread, *copy.shut_files]
+    return NOT_OPENED.format(files=paths_said(closed)) if closed else ""
+
+
 def takes_in(files: list[dict]) -> bool:
     """Whether a kept card offers Take in: a file of it is ready (as the page's card counts)."""
     return any(one.get("state") == "ready" for one in counted(files))
 
 
-def users_card(name: str, files: list[dict], folder: str | None) -> str:
+def users_card(name: str, files: list[dict], folder: str | None, why: str | None = None) -> str:
     """`USERS_CARD` of a kept card that is no waiting branch's: its agent, files, folder (masked, as
-    read_status says it) and what the card offers."""
+    read_status says it) and what the card offers - and why it is there, where that is on record."""
     offers = USERS_TAKES if takes_in(files) else USERS_DISCARDS
-    return USERS_CARD.format(
+    card = USERS_CARD.format(
         name=name, files=files_said(files), folder=masking.masked(folder or ""), offers=offers
     )
+    return USERS_WHY.format(card=card, why=cleaned(why, 300)) if why else card
 
 
 def nothing_named(
@@ -581,10 +680,13 @@ def clashes_of(files: list[dict]) -> str:
 
 def stopped(state: dict) -> str:
     """The facts' {stopped}, from a card's branch state: `BY_USER_FACT` where the user stopped the
-    work's agent or the one it worked for (`by_user`), `UNFINISHED_FACT` where it stopped otherwise
-    before it finished (`unfinished`); "" where it finished."""
+    work's agent or the one it worked for (`by_user`), `CUT_OFF_FACT` where KOLONİ's end cut it off
+    (`cut_off`), `UNFINISHED_FACT` where it stopped otherwise before it finished (`unfinished`); ""
+    where it finished."""
     if state.get("by_user"):
         return f"; {BY_USER_FACT}"
+    if state.get("cut_off"):
+        return f"; {CUT_OFF_FACT}"
     return f"; {UNFINISHED_FACT}" if state.get("unfinished") else ""
 
 
@@ -595,13 +697,15 @@ def facts_line(
     may: str,
     clash: list[str] | None = None,
     stopped_said: str = "",
+    folder: str | None = None,
 ):
-    """`WAITS_FACTS`: under the agent's report, where its work waits. `clash`: of a branch, the
-    files git does not put together with the project's; `stopped_said`: `stopped`'s words."""
+    """`WAITS_FACTS`: under the agent's report, where its work waits (`folder`: as `place`'s).
+    `clash`: of a branch, the files git does not put together with the project's; `stopped_said`:
+    `stopped`'s words."""
     return WAITS_FACTS.format(
         name=name,
         files=files_said(files),
-        place=place(branch),
+        place=place(branch, folder),
         clashes=clashes_said(files, branch, clash),
         stopped=stopped_said,
         may=may,
@@ -616,16 +720,17 @@ def waiting_line(
     may: str,
     clash: list[str] | None = None,
     stopped_said: str = "",
+    folder: str | None = None,
 ) -> str:
     """`WAITING_LINE`: a piece of an earlier turn, in the list each turn's instructions hold
-    (`clash`, `stopped_said`: as `facts_line`'s)."""
+    (`clash`, `stopped_said`, `folder`: as `facts_line`'s)."""
     first = masking.masked(" ".join((task or "").split()))
     task = first if len(first) <= TASK_MOST else first[: TASK_MOST - 1] + "…"
     return WAITING_LINE.format(
         name=name,
         task=task or "its task",
         files=files_said(files),
-        place=place(branch),
+        place=place(branch, folder),
         clashes=clashes_said(files, branch, clash),
         stopped=stopped_said,
         may=may,
@@ -641,15 +746,15 @@ def held_why(files: list[dict], but: Collection[str] = ()) -> str | None:
     asked - a clash with the project's own change, one refused (a secret, a path through a link),
     left out, a file that stands over later turns (its card's note) - each reason once with its
     files, a secret's file by none; a stored "on the user's word" said as their click
-    (`CLICK_ONLY`). None where every file goes in by itself. `but`: paths left out - an
-    instruction file or a file under .github, which take_in puts in like any other
-    (`steering`)."""
+    (`CLICK_ONLY`). None where every file goes in by itself; one that could not be opened
+    (`copies.SHUT`) keeps none of the others. `but`: paths left out - an instruction file or a file
+    under .github, which take_in puts in like any other (`steering`)."""
     by: dict[str, list[str]] = {}
     hidden = 0
     for one in counted(files):
         if one["state"] == "applied" or one["state"] in TAKEN_ALONE and not one.get("note"):
             continue
-        if one["path"] in but:
+        if one["path"] in but or one.get("note") == copies.SHUT:
             continue
         if one.get("note") == SECRET_IN_COPY:
             hidden += 1

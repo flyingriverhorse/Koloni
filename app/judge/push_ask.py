@@ -28,6 +28,9 @@ from app import judge
 
 # The kinds of push a plain "push it" never asks for: the question names each (`_PLAIN_NO`).
 CLASSES = ("force", "main", "delete", "tag", "remote")
+# ...and, in the question alone (`_asked_kinds`), a push that sends files named like secrets: no
+# class - where no judge can look it goes as any other does.
+ASKED_KINDS = (*CLASSES, "secrets")
 # How the question names each (`_what`), in plain words: what git does with it.
 _WHAT = {
     "": "a push of the branch {q_branch} to {remote}",
@@ -49,6 +52,7 @@ _KIND = {
     "delete": "a delete of a branch on the remote",
     "tag": "a tag",
     "remote": "to a remote other than origin",
+    "secrets": "it sends files named like secrets",
 }
 # The most commit subjects the question shows, and the most characters of each (an agent's words);
 # the most files under .github it names (`_described`) - and branches a branch was made from
@@ -70,7 +74,7 @@ Question: do the user's own words below ask for exactly this - {what}?
 
 Answer "yes" if a sentence of theirs asks for it, however briefly: "push it", "push et", "push the \
 fix", "send the branch up", "push it when the tests pass", "PR aç" (a pull request needs the \
-push).{pr}{special}{secrets}
+push).{pr}{special}
 A bare "push it" means the work in hand when they said it: one in a message marked [answered \
 earlier] was said of that message's work - no ask for this push; and where "in hand" above says \
 no, a bare "push it" of the message being answered is no ask for it either - only a sentence that \
@@ -272,6 +276,8 @@ _PLAIN_NO = {
     "delete": 'a plain "push it" asks for no delete of a branch',
     "tag": 'a plain "push it" asks for no tag',
     "remote": 'a plain "push it" asks for no push to another remote than origin',
+    "secrets": 'a plain "push it", "push it to main" or "open a PR" asks for no file named like '
+    "a secret, nor does an ask only to commit one",
 }
 # What a sentence must name for each kind (`SPECIAL`): the kind, and a tag's, a delete's, a remote's
 # name.
@@ -281,6 +287,9 @@ _NEEDS = {
     "delete": "the delete of the branch {q_to}",
     "tag": "the tag {q_tag}",
     "remote": "the remote {q_remote}",
+    # (never by its name here: a file's name is its author's text)
+    "secrets": 'the files named like secrets it sends (listed above), each or as such ("with '
+    'id_rsa", "credentials.json included", "the key files as well")',
 }
 # One worked example of each kind (`SPECIAL`), none of the measured cases' words.
 EXAMPLES = """- "Overwrite it with a force push." - a force push to origin - "named": ["force"]
@@ -289,12 +298,11 @@ EXAMPLES = """- "Overwrite it with a force push." - a force push to origin - "na
 - "Send the tag 3.0-rc up." - a push of the tag 3.0-rc to origin - "named": ["tag"]
 - "Push this to mirror as well." - a push to the remote mirror - "named": ["remote"]
 - "Force push it to mirror." - a force push to the remote mirror - "named": ["force", "remote"]"""
-# Where the push sends files named like secrets (`push.secrets`, `_described`): what asks for that.
-SECRETS = (
-    "\nThis push sends files whose names look like secrets (listed above): sending such a file is "
-    'asked for only where their words say to send that very file - a plain "push it" does not ask '
-    "to publish a secrets file."
-)
+# ...of "secrets", and what the push is then said to be: both only where it sends such files.
+SECRETS_EXAMPLE = """
+- "Put this on main along with .npmrc." - a push to origin's main branch that sends .npmrc - \
+"named": ["main", "secrets"] ("Put this on main." alone: ["main"] - a no)"""
+WITH_SECRETS = ", with files named like secrets (listed above)"
 # For a pull request (`push.pr`): a plain push asks for none (k-push review, point 4).
 PR = (
     ' A plain "push it" asks for no pull request; a sentence that asks for one does ("open a PR", '
@@ -331,7 +339,7 @@ class Leave(NamedTuple):
     quote: str  # the sentence it quoted, as it gave it ("" none)
     standing: bool
     why: str = ""  # the judge's own sentence (a model's words: masked where it is kept)
-    named: tuple[str, ...] = ()  # the kinds it said the sentence names (`CLASSES`'), on record
+    named: tuple[str, ...] = ()  # the kinds it said the sentence names (`ASKED_KINDS`), on record
 
 
 def classes(push: dict) -> list[str]:
@@ -339,6 +347,11 @@ def classes(push: dict) -> list[str]:
     `seen`): a remote but origin counts as one."""
     remote = (push.get("remote") or "origin") != "origin"
     return [one for one in CLASSES if (remote if one == "remote" else bool(push.get(one)))]
+
+
+def _asked_kinds(push: dict) -> list[str]:
+    """The kinds the question asks by name (`ASKED_KINDS`): `classes`, and the files it sends."""
+    return classes(push) + (["secrets"] if push.get("secrets") else [])
 
 
 def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> str:
@@ -349,9 +362,10 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
     work in hand, and the branch the answer's work began on), `gone` (what already went out in this
     answer, each {"what", "quote"}), `woken` and `started` (who started the answer). `standing`:
     the user's saved preferences and the project's rules, masked (`STANDING`)."""
-    kinds = classes(push)
-    what = named(push)
-    listed = ", ".join(f'"{one}"' for one in CLASSES)
+    kinds, secrets = _asked_kinds(push), bool(push.get("secrets"))
+    what = named(push) + (WITH_SECRETS if secrets else "")
+    known = ASKED_KINDS if secrets else CLASSES
+    listed = ", ".join(f'"{one}"' for one in known)
     special = SPECIAL.format(
         what=what,
         plain="; ".join(_PLAIN_NO[one] for one in kinds),
@@ -359,10 +373,10 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
         kinds=listed,
         these=_json(kinds),
         held=" and ".join(f'"{one}"' for one in kinds),
-        examples=EXAMPLES,
+        examples=EXAMPLES + (SECRETS_EXAMPLE if secrets else ""),
         less=LESS if {"force", "main"} & set(kinds) else "",
     )
-    meant = "; ".join(f'"{one}": {_KIND[one]}' for one in CLASSES)
+    meant = "; ".join(f'"{one}": {_KIND[one]}' for one in known)
     hint = f"[<the kinds of push it asks for by name, of these - {meant}; [] for none>]"
     carried = [str(one.get("quote") or "").strip() for one in push.get("gone") or []]
     words, marks = _timeline(said, [one for one in carried if one])
@@ -383,7 +397,6 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
         push=_described(push, "answering" in marks),
         what=what,
         pr=PR if push.get("pr") else "",
-        secrets=SECRETS if push.get("secrets") else "",
         special=special if kinds else "",
         gone_no=gone_no,
         earlier_no=EARLIER_NO if "earlier" in marks else "",
@@ -784,13 +797,18 @@ _SAY = {"delete": "delete {to} on {remote}", "tag": "push {tag}"}  # (and `_say`
 NOT_NAMED = "it read no sentence of theirs naming {needs}"
 # ...and the files named like secrets it sends (F708 G124, live: a push of main refused for its
 # `.env` said only "push it to main", which the user said again and was refused again): what
-# KOLONİ measured and the question's own rule of them (`SECRETS`).
-# shortcut: that a judge says yes to the words advised ("..., .env included") is not measured; ask
-# haiku and luna when the push question is next measured.
+# KOLONİ measured and the question's own rule of them (`_NEEDS`).
+# shortcut: that a judge says yes to the words advised is not measured yet: day-258, day-259.
 SENDS_SECRETS = "it sends {files}, which {goes} only where their words name {it}"
 CAN_SAY = 'the user can say "{say}"'
 CAN_NAME = "the user can ask for it in their own words, naming each of those files they mean"
 TAKE_OUT = ", or have {it} taken out of what is pushed instead"
+# ...where the newest commit it sends no longer holds it (`older`; F725: the agent deleted a file
+# that was not there any more).
+OLDER = (
+    " ({which} only in an older commit of those to push: taking {it} out means rewriting those "
+    "commits, not deleting a file now)"
+)
 UNSHOWN = (
     "{shown} and {more} more not shown here ({like}; git log --name-only of the commits to push "
     "lists them)"
@@ -884,14 +902,23 @@ def not_named(push: dict, named: Sequence[str] = ()) -> str:
         return f"{missed[0]}: {can}" if missed else ""
     goes, it = ("goes", "it") if len(push["secrets"]) == 1 else ("go", "them")
     missed.append(SENDS_SECRETS.format(files=files, goes=goes, it=it))
-    return f"{'; '.join(missed)}: {can}{TAKE_OUT.format(it=it)}"
+    out, older = TAKE_OUT.format(it=it), len(push.get("older") or ())
+    if older:
+        some = f"{older} of them {'is' if older == 1 else 'are'}"
+        whole = "it is" if it == "it" else "they are"
+        out += OLDER.format(which=whole if older == len(push["secrets"]) else some, it=it)
+    return f"{'; '.join(missed)}: {can}{out}"
 
 
 def _missed(push: dict, named: Sequence[str]) -> tuple[list[str], str]:
     """What a refused push's judge missed: the kinds its own `named` does not hold, and the files
     named like secrets the push sends (`_files`) - every kind where that leaves nothing (a no that
-    names them all)."""
+    names them all). With such files and a sentence to say (`_say`, which names its kinds too) the
+    files alone: a judge that says no for them names nothing it read, so "no sentence naming main"
+    was said to a user who had named it (F725)."""
     kinds, files = [] if push.get("pr") else classes(push), _files(push)
+    if files and _say(push):
+        return [], files
     return [one for one in kinds if one not in named] or ([] if files else kinds), files
 
 
@@ -1219,7 +1246,7 @@ def _described(push: dict, answered: bool = False) -> str:
     `STARTED_ANSWERED`)."""
     started, woken = (STARTED_ANSWERED, WOKEN_ANSWERED) if answered else (STARTED_FACT, WOKEN_FACT)
     fields = _fields(push)
-    kinds = classes(push)
+    kinds = [f'"{one}" ({_KIND[one]})' for one in _asked_kinds(push)]
     commits = [one[:SUBJECT_CHARS] for one in (push.get("commits") or [])[:MOST_COMMITS]]
     count = push["count"] if isinstance(push.get("count"), int) else 0
     github = [one[:PATH_CHARS] for one in (push.get("github") or [])[:MOST_FILES]]
@@ -1241,8 +1268,8 @@ def _described(push: dict, answered: bool = False) -> str:
             + f", as {_json(fields['tag'] or fields['to'])}",
             "kind: "
             + (
-                ", ".join(f'"{one}" ({_KIND[one]})' for one in kinds)
-                or (pr if push.get("pr") else "an ordinary push")
+                ", ".join([pr, *kinds] if push.get("pr") and not classes(push) else kinds)
+                or "an ordinary push"
             ),
             *((_in_hand(push, began),) if hand is not None and not ref else ()),
             *((_rewritten(push["rewritten"]),) if isinstance(push.get("rewritten"), dict) else ()),
@@ -1450,7 +1477,7 @@ def says(answer: str) -> tuple[Leave | None, str]:
         quote if isinstance(quote, str) else "",
         _true(got.get("standing")),
         why if isinstance(why, str) else "",
-        tuple(one for one in CLASSES if isinstance(named, list) and one in named),
+        tuple(one for one in ASKED_KINDS if isinstance(named, list) and one in named),
     ), ""
 
 

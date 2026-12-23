@@ -284,6 +284,11 @@ async def ask(runner: AgentRunner, ctx: Ctx, text: str, options: list[str]) -> t
         )
         if runner._lead_of(ctx.run_id) is lead:  # (its answer at work: its waits wake for it)
             runner._word.setdefault(lead.run_id, asyncio.Event()).set()
+            # Into its CLI's turn too - not where it waits in a call: that is let go, and hands it.
+            # shortcut: one its CLI took just before it calls a long wait is read after that wait;
+            # look for a question taken and unanswered there if askers are seen to wait on it.
+            if not runner._waits(lead.agent_id):
+                runner._notes_now(lead)
         elif why := runner._wake(ctx.cid, lead.run_id):  # ("": an answer at work takes it)
             log.info("agent %s: no Orchestrator could be woken for its question: %s", name, why)
             no_answer(runner, asked)

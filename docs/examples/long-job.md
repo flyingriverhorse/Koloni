@@ -7,8 +7,8 @@ back" and its git tool reverts it.
 ## Before you go
 
 1. Open a chat with the project's folder. It is at **Full auto**, the default level: the agents run what
-   Full auto's judge finds fine, and what it refuses the answer says - no command
-   stops an agent on a card. If the Orchestrator may ask you something, Settings › When you're asked ›
+   Full auto's judge finds fine - a CLI run **Native** what [its own check](../models/setup-cli.md#how-it-runs) lets
+   through -, and what is refused the answer says - no command stops an agent on a card. If the Orchestrator may ask you something, Settings › When you're asked ›
    **When you're away** says whether its question waits for you or it decides what can be undone after
    its minutes.
 2. Write what to do, and say you are going:
@@ -21,8 +21,9 @@ back" and its git tool reverts it.
 Each agent's report wakes a new answer of the Orchestrator's in the chat - "after Coder's report"
 over it, no message of yours. It takes the work in when it judges it ready, unless you said you want to look first (`take_in`), runs
 the project's tests once the work is together and marks the task done; what it decided by itself is noted under **Decided
-for you**. What stops the work: the token limit for one message, your monthly budget, your provider's
-limit, and each agent's minutes and hours under Settings › Limits and money.
+for you**. What stops the work: the token limit for one message, your provider's
+limit, and each agent's minutes and hours under Settings › Limits and money. Your monthly budget stops nothing in
+the middle: past it, a report wakes no next answer.
 
 ## When you are back
 

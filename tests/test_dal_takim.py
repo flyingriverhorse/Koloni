@@ -1984,7 +1984,7 @@ def test_a_secret_amended_away_is_still_found_in_the_branchs_reflog(repo, runtim
 def test_no_merge_in_over_a_change_the_line_left_uncommitted(repo, runtime):
     copy = clash(repo, runtime)
     (copy.root / "a.txt").write_bytes(b"held back\n")
-    with pytest.raises(git.Refused, match="not committed"):
+    with pytest.raises(git.NotCommitted, match="not committed"):
         git.merge_in(copy.root, copy.branch, "main", runtime / "no-hooks")
     assert (copy.root / "a.txt").read_bytes() == b"held back\n"
     assert not (copy.root / "lines.txt").read_bytes().count(b"<<<<<<<")

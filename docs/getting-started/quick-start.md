@@ -61,7 +61,8 @@ Next to the message box is the permission level. A new chat is at **Full auto**:
 judge model looks at a command first and refuses one that looks risky -, and each file change can be reverted on its
 row. KOLONİ reads a command's line, it does not wall it in:
 see [Permission levels](../use/permissions.md) for what that holds, and for
-**Full access**, the level with no judge.
+**Full access**, the level with no judge. A Claude Code, Codex or Copilot you added runs **Native**, with its own
+tools: [its own check](../models/setup-cli.md#how-it-runs) looks at those, not KOLONİ's judge.
 
 Write what you want done, for example "Add a README that explains how to run this project", and
 send it.
@@ -78,7 +79,7 @@ Orchestrator's answer may end while it works: you can write on, and the sub-agen
 Orchestrator's next answer. Nothing asks you before a sub-agent opens (0.2.1): its row in the chat says its role
 and its task, and its window's Details the model it runs on - and who picked that model, and why. What asks you does so on a card in the chat.
 
-A command never waits on a card: it runs, or Full auto's judge refuses it and the answer says so. Its row says why;
+A command never waits on a card: it runs, or Full auto's judge (a Native CLI's own check) refuses it and the answer says so. Its row says why;
 to have it run, ask for it again in your own words ([A refused
 command](../use/permissions.md#not-done-this-turn)).
 

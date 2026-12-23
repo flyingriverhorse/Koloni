@@ -6,6 +6,7 @@ with its code limits alone, no judge and no card."""
 import asyncio
 import json
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -224,6 +225,71 @@ def test_in_a_home_koloni_made_codex_is_started_on_windows_own_sandbox(
     assert (thread_of(codex.record()) == ASKED["read-only"]) == (way == "reads")
     asked = ["features.prefer_mxc=true"] if windows and home != "user" else []
     assert [one for one in argv if "mxc" in one] == asked
+
+
+def trust_in(argv):
+    """The folders its line says are trusted."""
+    said = [tomllib.loads(one)["projects"] for one in argv if one.startswith("projects=")]
+    assert all(how == {"trust_level": "trusted"} for one in said for how in one.values())
+    return {name for one in said for name in one}
+
+
+@pytest.mark.parametrize("home", ["koloni", "user"])
+@pytest.mark.parametrize("way", ["native", FULL, "goes on", "session", "reads"])
+def test_its_folder_is_trusted_on_its_line_so_codex_writes_it_in_no_config(
+    codex,  # noqa: F811
+    tmp_path,
+    way,
+    home,
+):
+    made = codex(**({} if home == "koloni" else {"home": None}))
+    build = CodexSessionClient if way == "session" else CodexNativeClient
+    cli = build(None, None, timeout=30, launcher=made._launcher, env=made._env, home=made.home)
+    withheld = ("read_only", "run") if way == "reads" else ()
+    level = FULL if way == FULL else "full_auto"
+    kept = run(cli, tmp_path, FIRST, level=level, withheld=withheld)[0].session
+    if way == "goes on":
+        run(cli, tmp_path, SECOND, session=kept)
+    seen = codex.record()
+    assert seen["argv"][-1] == "app-server"
+    # (Read-only Codex writes nothing there, and takes no project's config: as before.)
+    cwd = {seen["thread"]["cwd"]} if way != "reads" else set()
+    assert trust_in(seen["argv"]) >= cwd and bool(trust_in(seen["argv"])) == bool(cwd)
+
+
+def test_what_the_users_config_says_of_a_folder_or_its_repository_stands(tmp_path):
+    main, tree = tmp_path / "O'Neil v1.2 ığü", tmp_path / "copies" / "a.b"
+    admin = main / ".git" / "worktrees" / "a.b"
+    admin.mkdir(parents=True)
+    (tree / "sub").mkdir(parents=True)
+    (tree / ".git").write_text(f"gitdir: {admin.as_posix()}\n", encoding="utf-8")
+    config = tmp_path / "config.toml"
+
+    def said(root, shim=False):
+        return trust_in(codex_own.trusted(root, config, shim))
+
+    assert said(tree / "sub") >= {str(tree / "sub"), str(main)}
+    assert said(main) >= {str(main)} and said(tmp_path / "plain") >= {str(tmp_path / "plain")}
+    # (a .cmd is given no double quote, nor what its interpreter acts on: the setting is left out)
+    assert not said(main, shim=True) and not said(tmp_path / "a&b", shim=True)
+    assert said(tmp_path / "plain", shim=True)
+    for name, how, stands in (
+        (tree / "sub", "untrusted", True),
+        (tree, "untrusted", True),
+        (main, "trusted", True),
+        (tmp_path, "untrusted", False),  # (above its repository: not of it)
+        (tmp_path / "other", "trusted", False),
+    ):
+        whole = f"[projects.{json.dumps(str(name), ensure_ascii=False)}]\ntrust_level = '{how}'\n"
+        config.write_text(whole, encoding="utf-8")
+        assert (not said(tree / "sub")) == stands, name
+        assert config.read_text(encoding="utf-8") == whole
+    config.write_text("projects = [", encoding="utf-8")
+    assert not said(main)
+    config.unlink()
+    for broken in ("", "gitdir: /worktrees/x", "gitdir: /a/b\0/.git/worktrees/x"):
+        (tree / ".git").write_text(broken, encoding="utf-8")
+        assert str(tree) in said(tree) and str(main) not in said(tree), broken
 
 
 def test_a_kept_thread_is_asked_all_again_and_not_gone_on_in_as_another(codex, tmp_path):  # noqa: F811

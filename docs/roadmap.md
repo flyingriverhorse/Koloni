@@ -15,7 +15,9 @@ its nights, To-do starting work by itself, KOLONİ's own Undo, and smaller check
 
 0.2.1 goes on the same way, and takes more out than it puts in: recipes, teams and team leads, Docker for agents'
 commands, KOLONİ's own test runs, the permission level Auto-edit files and nearly every approval card. What leaves the
-ordinary now goes to Full auto's judge, a second model, and a push goes on your own words. See the
+ordinary now goes to Full auto's judge, a second model, and a push goes on your own words. New are **Full access**, a
+level you pick for a chat, with no judge and no card, and **Native** as the way a new Claude Code, Codex or Copilot
+starts: with its own tools, on its own check, in one session for a whole topic. See the
 [Upgrade notes](reference/upgrade-notes.md#021).
 
 ## Planned next

@@ -71,11 +71,10 @@ TAKE_IN_SCHEMA = _fn(
 
 # Under a sub-agent's report, where its work waits (the spawn result); {files}: `FILES_ONE` or
 # `FILES_MANY`, {place}: `ON_BRANCH` or `ON_CARD`, {clashes}: none or the files, {stopped}: "" or
-# "; " and `waiting.BY_USER_FACT` (the user stopped its agent) or `waiting.UNFINISHED_FACT` (it
-# stopped otherwise before it finished: `waiting.stopped`), {may}: the one clause (`MAY`, after
-# `STEERS_FACT` where it changes one), `WAITS_FOR_USER` where the card is the user's alone
-# (`waiting.clause_of`). No word
-# on tests: KOLONİ runs none before take_in (0.2.0) - the agent's report above says what it ran.
+# "; " and how its agent ended before it finished (`waiting.stopped`), {may}: the one clause
+# (`MAY`, after `STEERS_FACT` where it changes one), `WAITS_FOR_USER` where the card is the user's
+# alone (`waiting.clause_of`). No word on tests: KOLONİ runs none before take_in (0.2.0) -
+# the agent's report above says what it ran.
 WAITS_FACTS = (
     "WAITS: {name}'s work is not in the project - {files} {place}; clashes: {clashes}{stopped}. "
     "{may}"
@@ -83,6 +82,23 @@ WAITS_FACTS = (
 FILES_ONE = "1 file"
 FILES_MANY = "{n} files"
 ON_BRANCH = "on {branch}"
+# ...a refused card's, with nothing committed (`_refused_waits`).
+IN_FOLDER = "on {branch} (its files are not committed: they are in its folder, {folder})"
+# A Take in click on a card that came to wait on its branch as it was carried out (409).
+CARD_CHANGED = "the card changed, look at it again"
+# ...where files from its worktree came onto it that it had not named (`_shut_again`).
+CARD_GREW = CARD_CHANGED + " - these would go in with it too now: {files}"
+# A card with nothing to merge but files that could not be opened, nor now (`_shut_again`).
+STILL_SHUT = (
+    "nothing of it can be merged yet - {files} could not be opened (another program may hold it, "
+    "or it is gone): take it in again later, or look in {folder}"
+)
+# ...nor ever from it: a secret was given while the work was done (`_secret_given`).
+SHUT_SECRET = (
+    "nothing of it can be merged - {files} could not be opened as its agent ended, and a secret "
+    "was given in this chat: KOLONİ does not commit a file it could not look for that secret in "
+    "then. Copy it by hand from {folder}"
+)
 ON_CARD = "on its card"  # (a card with no branch: made by a build before K3b-2)
 # The one clause, at every level, the turn the work began to wait and every later one (the owner,
 # 13 Dec 2026): taking it in is the Orchestrator's judgement, as in his own session - unless the
@@ -193,6 +209,8 @@ LEFT_ON_BRANCH = (
     "removed, with what git ignores there. If you tell its agent to go on (message_agent), it "
     "works on that branch again."
 )
+# ...where that folder could not be deleted (`WORKTREE_STAYS`).
+LEFT_STAYS = "It is left on branch {branch} at commit {tip}: git keeps it. {stays}."
 LEFT_IN_FOLDER = "Its folder stays on disk as it was: {folder}"
 # ...where its worktree's HEAD is not the branch's tip: a commit on no branch, or another.
 LEFT_OFF_BRANCH = (
@@ -213,6 +231,10 @@ LEFT_BOTH = (
 USERS_CARD = (
     "{name}'s work is kept on a card of the user's ({files}, in {folder}): only the user {offers}"
 )
+# ...why it is kept there, where its worktree could not be read (`_branch_unread`).
+USERS_WHY = "{card} - {why}"
+# ...and of an agent whose earlier piece did go in this turn (its newer one is what is told of).
+WENT_BEFORE = " Its earlier work of this turn is in the project; this newer work is not."
 USERS_TAKES = "takes it in, with Take in on the card, or discards it"
 USERS_DISCARDS = "discards it, with Discard on the card: nothing on it can be taken in now"
 # ...and what a branch that moved since its card holds that the card did not show (after MOVED).
@@ -422,8 +444,19 @@ FROM_HEAD_FACT = (
     "{branch} began from the project's last commit, not the user's folder as it was ({why}): the "
     "user's uncommitted changes are not in it."
 )
-# ...on a merged card, where its worktree held what the merge did not take (the user's to look at).
-WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"
+# What a look at a finished agent's worktree passed by (`Copy.unread`), after its facts.
+NOT_OPENED = "Not looked at, it cannot be opened: {files}."
+# ...on a merged card, where its worktree held what the merge did not take (the user's to look at);
+# `files`: which, in brackets, where git says (`waiting.left_out`).
+WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take{files}"
+# The note there of a file that waited to be opened (`copies.SHUT`): nothing looks at it again.
+NOT_MERGED = "it could not be opened as its agent ended, so it was not merged"
+IN_WORKTREE = ": it is in its worktree"
+# ...or could not be deleted (a folder in it nobody may open).
+WORKTREE_STAYS = (
+    "Its worktree folder could not be deleted: what is left of it stays in {folder} - KOLONİ may "
+    "delete it at a later start, so copy out first what is wanted from it"
+)
 # Open pull request clicked where git's config names no origin on GitHub (`_pr_now`: no gh asked).
 NOT_ON_GITHUB = "origin is not on GitHub"
 # git gave no digest of its config (`config_digest`): no push on a config nobody looked at.

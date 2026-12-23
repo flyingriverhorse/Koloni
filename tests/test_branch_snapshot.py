@@ -422,6 +422,21 @@ def test_a_share_git_cannot_make_is_refused(repo, runtime):
         git.agents_share(repo, copy.snapshot_sha, "0" * 40)
 
 
+def test_a_git_status_that_fails_is_not_said_a_change_left_uncommitted(repo, runtime, monkeypatch):
+    copy = test_dal_takim.clash(repo, runtime)
+    real = git._in
+
+    def failing(tree, found, *args, **more):
+        if "status" in args:
+            return 128, b"", b"fatal: index file corrupt"
+        return real(tree, found, *args, **more)
+
+    monkeypatch.setattr(git, "_in", failing)
+    with pytest.raises(git.Refused, match="index file corrupt") as said:
+        git.merge_in(copy.root, copy.branch, "main", runtime / "no-hooks")
+    assert not isinstance(said.value, git.NotCommitted)
+
+
 # --- the runner merges, shows and pushes the agents' work alone (W-1 Task 3, (A).3, answer 3) ----
 
 MINE = {"notes.txt": "the user's own\n", "a.txt": "one\ntwo-mine\n"}

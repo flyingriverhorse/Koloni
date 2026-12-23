@@ -174,6 +174,25 @@ test('the library: every role once by category, a card with what it does, on / o
   ).toEqual(['Check'])
 })
 
+test('a role switched on under Off leaves the list, and the focus goes to the next card, then to the search', async () => {
+  const h = handlers()
+  const off = role({ id: 'o', name: 'Security', kind: 'check', enabled: false })
+  const page = (roles: Role[]) => <AgentsPage roles={[lead, coder, ...roles]} {...h} />
+  const { rerender } = render(page([devops, off]))
+  await userEvent.click(screen.getByRole('button', { name: 'Off · 2' }))
+  await userEvent.click(screen.getByRole('switch', { name: 'DevOps on' }))
+  rerender(page([{ ...devops, enabled: true }, off]))
+  expect(screen.queryByRole('switch', { name: 'DevOps on' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Security/ })).toHaveFocus()
+  // open beside the cards: closed, with no card to go back to, the page's own button
+  await userEvent.keyboard('{Enter}')
+  await userEvent.click(screen.getAllByRole('switch', { name: 'Security on' })[0])
+  rerender(page([devops, off].map(one => ({ ...one, enabled: true }))))
+  expect(screen.getByRole('searchbox', { name: 'Search roles' })).toHaveFocus()
+  await userEvent.click(screen.getByRole('button', { name: 'Close the role' }))
+  expect(screen.getByRole('button', { name: 'New role' })).toHaveFocus()
+})
+
 test('the tabs: Roles and History, with the arrows, Home and End; the head makes a role, and no team', async () => {
   const h = handlers()
   render(<AgentsPage roles={[lead, coder, tester]} {...h} />)

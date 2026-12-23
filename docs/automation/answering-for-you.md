@@ -21,7 +21,8 @@ note of the question either. What the Orchestrator does not know, or what you sa
 you with its own question, then passes your answer on. A question whose words read like orders is marked so for the
 Orchestrator, and you are warned, as for any agent's message to it.
 
-The Orchestrator hears the question where it is: at its next step, while it waits for its agents, or - its answer
+The Orchestrator hears the question where it is: in its answer at work, [as it reads a
+report](../use/talk-while-agents-work.md#when-an-answer-at-work-reads-a-report), while it waits for its agents, or - its answer
 over - in an answer woken for it as for an agent's report, also where the agent asks just as the answer ends. Where
 it waits for that agent inside its own call - it opened it with `background: false` or in a plan turn; on a CLI that
 works with its own tools (Claude Code, Codex), it opened an agent on such a CLI that works in its own place - one
@@ -118,8 +119,9 @@ you - keeps its **OK**, and **Change and redo →** once the agent that asked ha
 agent's work went in 0.2.1. A chat with no folder keeps its own **Decided for you** box, **OK** only.
 
 An agent's work the Orchestrator took into the project with `take_in` (0.2.0) is a row too: "Took
-Coder's work into the project (2 files) - on its own judgement", or "quoting words it gave as
-yours" with those words; in the work of a plan you approved, "- on the plan you approved", with no quote
+Coder's work into the project (2 files) - on its own judgement", or "quoting your words" with
+those words, which KOLONİ found in what you wrote in the chat (a row from before 0.2.1 says "quoting words it gave as
+yours": not looked for then); in the work of a plan you approved, "- on the plan you approved", with no quote
 (KOLONİ knows that work by the answer your Approve started, never by its words). The row says nothing of
 the work's tests: none runs before a take-in (0.2.0)
 ([Sub-agents](../use/permissions.md#sub-agents)). Ask the Orchestrator to take it back: its git tool reverts

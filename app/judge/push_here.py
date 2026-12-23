@@ -106,6 +106,14 @@ def sent_github(root: Path, tip: str, remote: str | None = "origin") -> list[str
         return []
     github = github[: MOST_GITHUB * 4]  # (a command line's length: the first ones)
     # (one its commits added and a later one took away is not sent: what `tip` holds)
+    held = held_at(root, tip, *github)
+    return [one for one in github if one in held][:MOST_GITHUB]
+
+
+def held_at(root: Path, tip: str, *names: str) -> set[str]:
+    """Of `names` (none given: of all its files), those the commit `tip` holds. git.Refused where
+    git does not say. Blocking."""
+    exe, _folder = git.repository(root)
     code, out, _said = git._in(
         root,
         exe,
@@ -116,14 +124,13 @@ def sent_github(root: Path, tip: str, remote: str | None = "origin") -> list[str
         "--name-only",
         tip,
         "--",
-        *github,
+        *names,
         seconds=git.SHORT_SECONDS,
         **git.UNASKED_ENV,
     )
     if code != 0:
         raise git.Refused("git did not say which files the push sends")
-    held = set(out.decode("utf-8", "replace").split("\0"))
-    return [one for one in github if one in held][:MOST_GITHUB]
+    return set(out.decode("utf-8", "replace").split("\0"))
 
 
 def drops_here(

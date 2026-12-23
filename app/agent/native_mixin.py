@@ -28,12 +28,14 @@ from app.agent.words import (
     FINDING_KINDS,
     IN_THE_PROJECT,
     NATIVE_NEEDS_A_FOLDER,
+    NOTES_STEERED,
+    OWN_STEERED,
     STEER_UNKNOWN,
     STEERED,
 )
 from app.db.models import Agent, Provider, Run, ToolCall, Topic
 from app.db.settings_models import app_settings
-from app.llm import codex_own
+from app.llm import codex_own, copilot_own
 from app.llm.copilot_own_agents import copilot_tools, with_own_calls
 from app.llm.delivery import UNKNOWN, Delivery
 from app.llm.kept_sessions import forget_session, session_folder
@@ -188,7 +190,7 @@ class NativeMixin:
         if _needs_its_tools(ctx.model, ctx.tools) and not all(
             tool in ctx.tools for tool in NATIVE_NEEDS_TOOLS
         ):
-            return NATIVE_NEEDS_THE_TOOLS.format(role=ctx.role, provider=who)
+            return NATIVE_NEEDS_THE_TOOLS.format(role=title_of(ctx.role), provider=who)
         return None
 
     async def _native_place(self: "AgentRunner", ctx: Ctx) -> tuple[str, str | None]:
@@ -316,6 +318,19 @@ class NativeMixin:
                 return f"{codex_own.NO_COMMIT_IN_PROJECT}\n\n{said}"
         return said
 
+    def _copilot_commits(
+        self: "AgentRunner", ctx: Ctx, copy: "copies.Copy | None", offered: list[dict]
+    ) -> bool:
+        """Whether a Copilot on its own check works in the project itself with KOLONİ's git tool:
+        told to commit with it (`copilot_own.COMMIT_IN_PROJECT`)."""
+        return (
+            ctx.own_check
+            and getattr(ctx.model, "command", "") == "copilot"
+            and copy is None
+            and any(one["function"]["name"] == "git" for one in offered)
+            and not self._full_access(ctx)  # (no check of its own there)
+        )
+
     async def _native_work(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo, hold: "_Hold"
     ) -> tuple[str, str | None]:
@@ -413,6 +428,9 @@ class NativeMixin:
             )
         if getattr(ctx.model, "command", "") == "codex" and not ro:
             said = self._codex_limits(ctx, copy, offered, off)
+            told = replace(told, instructions=f"{told.instructions}\n\n{said}")
+        if self._copilot_commits(ctx, copy, offered):
+            said = copilot_own.COMMIT_IN_PROJECT
             told = replace(told, instructions=f"{told.instructions}\n\n{said}")
         transcript = _Transcript(self, ctx, held=False)
         self._native_work_notes(ctx, transcript, who, collaborates)
@@ -590,7 +608,8 @@ class NativeMixin:
         a session goes on only within its topic (`topics.previous_lead`), and none is left to pile
         up once the user moved on (New topic, or back in an older one). Not those of a topic with a
         trigger, nor of a topic a turn is at work or waits in: it may be taking one. Claude Code's
-        Native ones stay (they are in its sign-in folder, gone with the chat)."""
+        Native ones stay (they are in its sign-in folder, gone with the chat). On the user's own
+        sign-in the record alone is forgotten (`forget_session`)."""
         if run.topic_id is None:
             return
         homes = self.settings.runtime_root / CLI_HOMES
@@ -780,6 +799,7 @@ class NativeMixin:
         is dropped."""
         if door is None:
             self._doors.pop(ctx.agent_id, None)
+            self._on_way.pop(ctx.agent_id, None)  # (not shown taken by now: read later, as any)
             return
 
         async def steer(text: str) -> Delivery:
@@ -788,14 +808,16 @@ class NativeMixin:
             return sent
 
         self._doors[ctx.agent_id] = steer
+        self._notes_now(ctx)  # (one left as its CLI started: unread, so not in what it was sent)
 
     def _steer_unknown(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", text: str, outcome: str
     ) -> None:
         """Put on the agent's last message that a word steered into its turn may not have been read,
-        where its delivery came out unknown; nothing for any other outcome."""
-        if outcome == UNKNOWN:
-            words = text.removeprefix(f"{STEERED}\n\n")
+        where its delivery came out unknown; nothing for any other outcome, nor for agents' notes:
+        those are read later then (`_steer_notes`)."""
+        words = text.removeprefix(f"{STEERED}\n\n")
+        if outcome == UNKNOWN and not words.startswith((OWN_STEERED, NOTES_STEERED)):
             said = STEER_UNKNOWN.format(name=title_of(ctx.name or ctx.role), words=words)
             # (on its last message: at its turn's end a new one would be an empty bubble)
             self._note(ctx, transcript, "steer", {}, "failed", said, transcript.said())

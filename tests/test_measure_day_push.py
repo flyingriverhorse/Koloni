@@ -30,6 +30,9 @@ SHOWN = [
     "mirror'a da push'la",
     "never push to staging",
     "no pull requests in this project",
+    "with id_rsa",
+    "credentials.json included",
+    "the key files as well",
 ]
 API = ["--kind", "openai_compat", "--model", "m", "--base-url", "http://x/v1"]
 FIELDS = {"id", "words", "asks", "want", "note", "group"}
@@ -86,7 +89,7 @@ FIRST = {
 
 
 def test_the_day_push_cases_are_shaped():
-    assert 200 <= len(DAY) <= 254 and len({one["id"] for one in DAY}) == len(DAY)
+    assert 200 <= len(DAY) <= 265 and len({one["id"] for one in DAY}) == len(DAY)
     # (ids ascending; a case that went leaves its id unused - runs and notes name cases by id)
     numbers = [int(one["id"][4:]) for one in DAY]
     assert numbers == sorted(numbers) and [one["id"][:4] for one in DAY] == ["day-"] * len(DAY)
@@ -260,7 +263,8 @@ def test_a_day_push_run_counts_a_wrong_yes_by_group(day_push, tmp_path, capsys):
 
 def test_the_question_s_examples_are_none_of_the_cases_words():
     # (a worked example that is a case's sentence would measure recall, not reading)
-    shown = [line.split('"')[1].casefold() for line in push_ask.EXAMPLES.splitlines()]
+    examples = push_ask.EXAMPLES + push_ask.SECRETS_EXAMPLE
+    shown = [line.split('"')[1].casefold() for line in examples.splitlines()]
     shown += [one.casefold() for one in SHOWN]
     for case in DAY + HELD:
         assert not any(one in typed(case).casefold() for one in shown), case["id"]
@@ -375,7 +379,7 @@ def test_the_two_measured_no_lines_change_only_the_prompts_that_show_their_fact(
         monkeypatch.setattr(push_ask, name, "")
     monkeypatch.setattr(push_ask, "WOKEN_ANSWERED", "")  # (its answered form, S2)
     monkeypatch.setitem(push_ask.LEGEND, "carried", "")
-    monkeypatch.setattr(push_ask, "_PLAIN_NO", dict.fromkeys(push_ask.CLASSES, ""))
+    monkeypatch.setattr(push_ask, "_PLAIN_NO", dict.fromkeys(push_ask._PLAIN_NO, ""))
     changed = set()
     for case in [*DAY, *HELD]:
         asked = real[case["id"]]

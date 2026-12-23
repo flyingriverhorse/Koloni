@@ -24,7 +24,7 @@ from pathlib import Path
 
 from app import git
 from app.agent import own_lines, waiting
-from app.workspace import copies, sha256_text
+from app.workspace import copies, is_secret, sha256_text
 
 MOST = 2**20  # (a write's text is kept up to 1 MiB: a bigger file is never built)
 # (a file's look, by the wall clock, as git's own merge of a file of 1 MiB - `git.SHORT_SECONDS`:
@@ -374,7 +374,9 @@ def built(root: Path, path: str, rows: list[tuple], at: str = "") -> tuple[bytes
         OWN_STAGED.format(path=path, n=n, s=s, rest=_said(rest))
         if rest
         else OWN_WHOLE.format(path=path, n=n, s=s)
-    ) + (LOOK_BESIDE if beside else LOOK).format(path=path)
+    )
+    if not is_secret(path):  # (a diff that shows what such a file holds may be refused)
+        said += (LOOK_BESIDE if beside else LOOK).format(path=path)
     return "".join(target).encode("utf-8"), _mode(entry, root / path), said
 
 

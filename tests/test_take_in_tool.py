@@ -597,7 +597,7 @@ def test_said_with_a_secret_shape_is_masked_on_the_card_and_in_the_log(
     rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
     (row,) = [one for one in rows if one["kind"] == "take_in"]
     assert key not in (row["quote"] or "") and "Took Coder's work into the project" in row["what"]
-    assert "quoting words it gave as yours" in row["what"]
+    assert row["what"].endswith("- quoting your words"), row
 
 
 @pytest.mark.parametrize(
@@ -614,7 +614,7 @@ def test_the_models_words_never_make_a_take_in_the_plans(make_client, wait_run, 
     pid = snap["conversation"]["project_id"]
     rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
     (row,) = [one for one in rows if one["kind"] == "take_in"]
-    assert row["what"].endswith("- quoting words it gave as yours") and row["quote"], row
+    assert row["what"].endswith("- quoting your words") and row["quote"], row
 
 
 def test_told_to_go_on_its_work_waits_again_and_nothing_goes_in_behind_the_model(

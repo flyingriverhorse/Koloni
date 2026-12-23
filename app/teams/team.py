@@ -31,7 +31,7 @@ from app.llm.providers import (
     mode_of,
     resolved,
 )
-from app.teams.roles import LEAD, shown_name
+from app.teams.roles import LEAD, shown_name, title_of
 
 KIND_NAMES = {
     "openai_compat": "OpenAI-compatible server",
@@ -267,7 +267,7 @@ def tier_for(role: Role | None, asked: str | None = None) -> str | None:
     if role.tier == CONVERSATION:
         if asked is not None:
             raise ValueError(
-                f"the {role.name} role runs on the conversation's model: that is "
+                f"the {title_of(role.name)} role runs on the conversation's model: that is "
                 "the user's rule. Leave tier out."
             )
         return None
@@ -279,11 +279,11 @@ def tier_for(role: Role | None, asked: str | None = None) -> str | None:
         return asked
     if role.tier:
         raise ValueError(
-            f"the {role.name} role always runs on the {role.tier} tier: that is "
+            f"the {title_of(role.name)} role always runs on the {role.tier} tier: that is "
             "the user's rule. Leave tier out."
         )
     raise ValueError(
-        f"the {role.name} role may be given {allowed[0]} to {allowed[-1]}: "
+        f"the {title_of(role.name)} role may be given {allowed[0]} to {allowed[-1]}: "
         f"choose one of {', '.join(allowed)}, or leave tier out."
     )
 
@@ -489,7 +489,7 @@ def _in_the_way(role: Role | None, has: list[str], one: Provider) -> str | None:
     # role short of NATIVE_NEEDS_TOOLS.)
     # shortcut: judged by the kind's table, not the client (`AgentRunner._needs_its_tools`);
     # `spawn_agent` judges the client again. Judge it here too if the two are seen to part.
-    return cannot_pick(_runs(one) == RUNS_OWN, shown_name(one.name), has, role.name)
+    return cannot_pick(_runs(one) == RUNS_OWN, shown_name(one.name), has, title_of(role.name))
 
 
 def _role_list(role: Role | None, by_entry: dict, by_id: dict) -> tuple[list, list]:

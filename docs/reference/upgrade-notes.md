@@ -27,6 +27,11 @@ upgrades the database with migrations 0227 to 0243 ([the table](#021-migrations)
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files, nor your recipes,
 teams and team leads.
 
+**Write down which of your projects run their commands in Docker.** After the upgrade
+nothing in KOLONİ says which they were. In 0.2.0 such a project shows a `docker` tag beside the folder button,
+and its Project page › **Commands** › **Run commands on** has **Docker container** chosen.
+[What changes for them](#no-docker).
+
 **Recipes, teams and team leads are gone, and the upgrade deletes them.** Your saved recipes and teams, every
 team's lead role - the ready teams' and the lead of each team you made, with anything you changed on it (its
 instructions, description, tools, model, skills, MCP servers and knowledge links) - and the built-in Judge role are
@@ -68,8 +73,8 @@ asks KOLONİ before its own tools: KOLONİ's judge does not look at them and no 
 Code runs in its auto mode - a check by a model of Claude's, no wall -, in a Full access chat with no check. What asked
 on a card before (a secret file, a path outside the project, a file that steers agents, its own settings) is its own
 check's to decide, and so is its own `git push`, which KOLONİ refused before. KOLONİ still records its tools and refuses
-what reaches its own data, what the role may not do, and a file its file tools name outside the working copy (a command
-is its own check's). If you want KOLONİ's judge to look, set **How it runs** to
+what reaches its own data, what the role may not do, and, by its file tools from a working copy, a read or a write of
+the project itself, another agent's copy or a [secret place](../use/workspace.md#working-copies) (a command is its own check's). If you want KOLONİ's judge to look, set **How it runs** to
 **One session per agent**. Where auto mode is not on offer (an older Claude Code, your plan, a model server
 of your own), a native run stops and says so ([its own check](../use/permissions.md#claude-codes-own-check)).
 
@@ -90,7 +95,9 @@ internet with no review (measured with Codex 0.179.0); in Windows' own, which a 
 before its commands and patches, which refuses only its own limits: KOLONİ sees more of it there than at Full auto. Its
 `git push`, refused by KOLONİ before, is its own. If you want KOLONİ's judge to look, set **How it runs** to **One
 session per agent**. Where Codex does not offer its review (an older Codex, your account, a model server of
-your own), a native run stops and says so ([its own check](../use/permissions.md#codexs-own-check)).
+your own), a native run stops and says so ([its own check](../use/permissions.md#codexs-own-check)). With **Sign-in: Its
+own for KOLONİ** it stops on an older Windows too: update Windows 11, or run the command the message gives, once, as
+administrator ([Codex's sandbox](../models/setup-cli.md#codex)).
 
 **GitHub Copilot CLI run Native is checked by its own check now, and a new Copilot provider starts at Native.** One
 you already have keeps the way it runs, and on a model server of your own a new one starts as a session. An agent on a
@@ -99,7 +106,8 @@ own check - its `assisted` mode, a check by a model, no wall - looks at each ste
 no check. What asked on a card before (a secret file, a path outside the project, a file
 that steers agents) is its own check's to decide, and so is its own `git push`, which KOLONİ refused before. KOLONİ
 still sees each step before it runs, records it, and refuses what reaches its own data, what the role may not do, and
-a file its file tools name outside the working copy (a command is its own check's); if a step ever runs
+by its file tools from a working copy, a read or a write of
+the project itself, another agent's copy or a [secret place](../use/workspace.md#working-copies) (a command is its own check's); if a step ever runs
 past KOLONİ's hook, the run is stopped after it. KOLONİ gives it no sandbox any more, at either
 level, as Copilot itself has none unless asked: a write outside the project was refused in it even when you asked for
 it, and a program kept outside the project may not run there. So its commands can read any file your account can and reach the internet, unless that check
@@ -108,12 +116,19 @@ commands**, which covered that sandbox alone, is gone with it (migration 0242). 
 set **How it runs** to **One session per agent**. A Copilot older than 1.0.114, or one without that mode, is stopped before it acts and says so:
 update it, or run it as a session ([its own check](../use/permissions.md#copilots-own-check)).
 
-**A CLI's session goes on for the whole topic, run as One session per agent too.** GitHub Copilot, and Claude Code and
-Codex on their own sign-in for KOLONİ, go on in their session from one answer of a topic to the next, run **Native** or
-as **One session per agent** (which started anew each answer before), and none is started anew once it is large: the CLI
-compacts it itself. On your own sign-in Claude Code and Codex start each answer anew, as before.
+**A CLI's session goes on for the whole topic, on your own sign-in too.** GitHub Copilot, Claude Code and Codex go on in
+their session from one answer of a topic to the next, run **Native** or as **One session per agent** (which started anew
+each answer before), and none is started anew once it is large: the CLI compacts it itself. **On your own sign-in**, the
+default, Claude Code and Codex started each answer anew and left nothing behind. Now KOLONİ's sessions lie in your own
+`~/.claude` or `~/.codex`, `claude --resume` or `codex resume` can list them, and KOLONİ never removes them there. If you
+do not want that, set **Sign-in** to **Its own for KOLONİ** ([more](../models/setup-cli.md#sessions-in-your-own-folder)).
 A long Copilot chat can cost more credits; **New topic** starts fresh ([Going on from the last
-answer](../models/setup-cli.md#going-on-from-the-last-turn)).
+answer](../models/setup-cli.md#going-on-from-the-last-turn)). **Compact now** is gone for an Orchestrator on a CLI: a
+line in its place says who compacts it.
+
+**A CLI provider's Setup box takes the place of Log in to … for this provider.** On the Models page it says whether the
+CLI is installed and signed in, and gives the command for what is missing ([The Setup
+box](../models/setup-cli.md#the-setup-box)).
 
 **No file tool of KOLONİ's waits on a card either**. A secret file read or written with a file
 tool, a file that steers agents, a read or a change outside the project (a folder listed to read in only too) and a
@@ -211,11 +226,7 @@ reload. What this costs is said once, plainly, in [The judge is not a wall](../u
   (`cp -r`, `rm -rf`) is refused at Full access, and the judge's at Full auto. If agents of yours change KOLONİ's
   own checkout or call its API, that ends here ([What never runs](../use/permissions.md#what-never-runs)).
 
-**Before you upgrade, write down which of your projects run their commands in Docker.** After the upgrade
-nothing in KOLONİ says which they were. In 0.2.0 such a project shows a `docker` tag beside the folder button,
-and its Project page › **Commands** › **Run commands on** has **Docker container** chosen.
-
-- **Commands no longer run in Docker.** A project set to run its agents' commands in a Docker container runs
+- <a id="no-docker"></a>**Commands no longer run in Docker.** A project set to run its agents' commands in a Docker container runs
   them on this machine after the upgrade, as you: with your files, your network and your environment (less the
   secret variables KOLONİ holds back). Nothing asks you about it at the start. For such a project this also
   lifts what the container held back:
@@ -402,7 +413,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   paid per token - KOLONİ's move of an agent there (its first model had no room) or the Orchestrator's pick of one.
   What you lose: you are no longer asked before an agent runs on a provider paid per token; its row is marked
   **paid per token**, its window's **Details** say which ("… is paid per token, … is not"), and the Orchestrator is
-  told the same as it starts. Within one answer, what holds it is yours to set: Settings › Limits and money › **Sub-agents per request** (6 at first) and **Sub-agent levels**, **Stop the work on a message over this many tokens** (none at first), a role's **At most this many tokens**, and a provider's day or month limit (no agent opens on a provider past it). **Stop the work on a message over this many tokens** is the one that stops a whole answer in its middle (a role's limit stops that agent alone). The monthly [budget](../money/usage.md) is checked before a new message and before a woken answer, not in the middle of one, and counts only models with a price. With no budget and no token limit set, a chain of answers is held only by each answer's own **Sub-agents per request**, a provider's limit where set, and each agent's time limits (**Stuck after this many minutes with no progress**, **A background agent runs at most (hours)**). Set a budget and a token limit if you relied on the card. Settings › When you're asked › **Opening a sub-agent**
+  told the same as it starts. Within one answer, what holds it is yours to set: Settings › Limits and money › **Sub-agents per request** (6 at first) and **Sub-agent levels**, **Stop the work on a message over this many tokens** (none at first), a role's **At most this many tokens**, and a provider's day or month limit (no agent opens on a provider past it). **Stop the work on a message over this many tokens** is the one that stops a whole answer in its middle - a CLI run **Native** by its own tokens only before an answer begins - (a role's limit stops that agent alone). The monthly [budget](../money/usage.md) is checked before a new message and before a woken answer, not in the middle of one, and counts only models with a price. With no budget and no token limit set, a chain of answers is held only by each answer's own **Sub-agents per request**, a provider's limit where set, and each agent's time limits (**Stuck after this many minutes with no progress**, **A background agent runs at most (hours)**). Set a budget and a token limit if you relied on the card. Settings › When you're asked › **Opening a sub-agent**
   (`app_settings.spawn_approval`) is dropped by migration 0238; a page left open from before that saves it is
   refused (422), as is the old **Open agent** / **Reject** (410): reload it. A sub-agent Claude Code or Copilot opens
   by itself is never asked about either. An old chat's agent that waited on the card when KOLONİ stopped reads
@@ -426,7 +437,7 @@ an agy provider.
 **GitHub Copilot CLI's tokens count in your token limits now.** Run **Native**, today's Copilot says them only with its
 model calls, and KOLONİ did not read them there: they were "–" and held by no limit. Now they count toward Settings ›
 Limits and money › **Stop the work on a message over this many tokens** and a role's **At most this many tokens**, so
-work on Copilot can stop where it did not before: raise a limit you set too low for it
+work on Copilot can stop where it did not before - before its next answer begins, not in the middle of one: raise a limit you set too low for it
 ([What each CLI says](../money/usage.md#what-each-cli-says)).
 
 **A new Claude Code or Codex provider starts at Native.** One you add, and one KOLONİ adds at its first start,
@@ -535,7 +546,7 @@ at most (hours)** under Settings › Limits and money
 project's `.koloni/worktrees/`. What it changes is committed there and waits on a card, **Merge
 koloni/coder-3f2a91 into main?**, until you or the Orchestrator take it in. An agent you stop, or one at
 work as KOLONİ closes, leaves its work committed there, on that card (after a crash, its worktree is a kept
-card of yours instead: **Take in** or **Discard**). Such a card is merged whole: to take
+card of yours instead, **Take in** or **Discard**, until 0.2.1). Such a card is merged whole: to take
 one file of it, ask the Orchestrator. Two agents that change one file no longer wait for each other: they
 meet at the merge, and a branch that does not merge cleanly goes back to its agent. Where git can hold no
 branch - a repository with no commit yet, a subfolder of a repository, a detached HEAD, a path too long for
@@ -674,7 +685,8 @@ night parked it and went on): choose the level before you go.
 
 **To-do starts nothing.** Tell the Orchestrator in a chat which tasks to work on ("work through the login
 story"): it opens agents as for any message and marks the task it works on **doing** - a label, which
-starts nothing. A task an older version left queued or doing simply sits on the list. **Close story** only
+starts nothing. A task an older version left queued or doing simply sits on the list. No new chat's answer is given a story's
+[notebook](../automation/todo.md#the-storys-notebook): it is there for you to read. **Close story** only
 closes the story; work an earlier version left on a story's branch stays in git: merge it with plain git, or
 ask the Orchestrator ([Working through To-do](../automation/todo.md#working-through-to-do)).
 
@@ -804,10 +816,17 @@ A saved choice stays in the database, read by nothing. A script that sends `git_
 chat's PATCH, is refused (422, naming it); so is a KOLONİ page left open from before the upgrade where it sends that
 row: reload it. Ctrl+K no longer lists the section; an old link to it opens Settings at its top.
 
+**Work a crash cut off is the Orchestrator's to take in too.** Where KOLONİ closed or died while an agent
+worked, the work is put on the agent's branch at the next start and waits on its card like a stopped agent's:
+**Merge** or **Discard** it, or tell the Orchestrator to go on. A kept card a crash of 0.2.0 left becomes such a card
+at the first start too - not one you took some files of already, one that holds only files git ignores, nor one whose agent you gave a
+secret on a card.
+An agent cut off with nothing written leaves no `koloni/` branch any more; one left before the upgrade stays:
+delete it with git.
+
 **A kept card is Take in and Discard.** A card's side choice (**Take …'s file** / **Keep the project's file**),
 taking in some of its files, **Let an agent resolve the conflicts** and the commit step after a Take in are
-gone. A card kept from before the upgrade - and one 0.2.0 keeps, where a branch's worktree could not be read,
-on an error, when KOLONİ closed while the work was under way, or after a crash - offers **Take in** and
+gone. A card kept from before the upgrade - and one kept now, where a branch's worktree could not be read, or on an error - offers **Take in** and
 **Discard**: Take in writes every file your project did not change since the card was made, and lists the
 rest under **Copy by hand**, with the card's folder: copy what you want of them from there before you
 **Discard** it. A file such a card had put together line by line before the upgrade is copied by hand too.

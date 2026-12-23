@@ -5,6 +5,7 @@ is a stand-in CLI."""
 import asyncio
 import io
 import json
+import re
 import struct
 import sys
 import time
@@ -16,6 +17,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.agent.limits_mixin import WATCHED_SLOW_MINUTES
+from app.agent.words import HEARD_IN_RESULT
 from app.config import load_settings
 from app.llm import codex_own
 from app.llm.model_agy import AgyClient
@@ -346,7 +348,10 @@ def judge_says(monkeypatch, verdict="refuse", why="It is risky.", only=None):
 
 
 def without_limits(client, sent: str) -> str:
-    """What a native Codex was sent, without KOLONİ's limits, which hold this test's own folder."""
+    """What a CLI was sent, without KOLONİ's limits, which hold this test's own folder (a native
+    Codex), or what it is told of the user's words, whose mark is each run's own (a session)."""
+    heard = json.dumps(f"\n\n{HEARD_IN_RESULT}", ensure_ascii=False)[1:-1]
+    sent = re.sub(re.escape(heard).replace(re.escape("{mark}"), r"\w+"), "", sent)
     settings = client.app.state.settings
     limits = codex_own.limits(settings.runtime_root, settings.port, False)
     return sent.replace(json.dumps(f"\n\n{limits}", ensure_ascii=False)[1:-1], "")

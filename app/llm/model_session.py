@@ -53,6 +53,7 @@ from app.llm.model_cli import (
     classed,
     complaints,
     conversation,
+    error_words,
     level_in_name,
     levels_of,
     own_error,
@@ -695,7 +696,7 @@ class CliSessionClient(CliStepClient):
         try:
             return self._keep(await conversed(given, folder, None), under, folder, None)
         except BaseException:
-            drop_folder(folder)
+            drop_folder(folder, folders.parent)
             raise
 
     def _keep(
@@ -705,10 +706,12 @@ class CliSessionClient(CliStepClient):
         names no session leaves its folder to go. `spent`: Copilot's."""
         number = str((result.session or {}).get("id"))
         if not SESSION_ID.fullmatch(number):
-            drop_folder(folder)
+            folders = self._kept_in()
+            assert folders is not None  # (`_kept_turn`)
+            drop_folder(folder, folders.parent)
             return replace(result, session=None)
-        home = str(self.home)
-        kept = {"id": number, "under": under, "home": home, "folder": str(folder)}
+        home = {"home": str(self.home)} if self.home else {}
+        kept = {"id": number, "under": under, **home, "folder": str(folder)}
         return replace(result, session=kept)
 
     async def run_session(
@@ -821,6 +824,7 @@ class CliSessionClient(CliStepClient):
         picked_why: str | None = None  # why Copilot's auto picked it, where it said so
         limited = None  # what it said of its plan's limit, if it turned this run away
         own_word: tuple | None = None  # what its own word says a failure is (`own_error`)
+        held: str | None = None  # its words with it: an answer only if it goes on
         heard = time.monotonic()  # when the CLI last said anything
         # The CLI says which tools it starts with before anything else. Until it has,
         # and they are all KOLONİ's, nothing it writes is taken and no tool is run.
@@ -859,7 +863,7 @@ class CliSessionClient(CliStepClient):
 
         async def talk() -> None:  # noqa: C901
             nonlocal result, counted, announced, heard, text_open, reported, limited, own_word
-            nonlocal picked_why, outran
+            nonlocal picked_why, outran, held
             with contextlib.suppress(BrokenPipeError, ConnectionResetError):
                 stdin.write(prompt.encode("utf-8"))
                 await stdin.drain()
@@ -903,8 +907,12 @@ class CliSessionClient(CliStepClient):
                             f"{self.label} did not say which tools it started with; "
                             "the session was stopped"
                         )
+                    if held and kind in ("assistant", "result") and not event.get("is_error"):
+                        await on_text(("\n\n" if text_open else "") + held)
+                        text_open, held = True, None
+                    if (words := error_words(event)) is not None:
+                        own_word, held = own_error(event) or own_word, words
                     elif kind == "assistant":
-                        own_word = own_error(event) or own_word
                         message = _dict(event.get("message"))
                         if on_message:
                             # Claude Code writes one event for each piece of a message,
@@ -971,11 +979,13 @@ class CliSessionClient(CliStepClient):
         if result is None:
             reason = _brief(self._hide(complaint.decode("utf-8", errors="replace")))
             code = process.returncode or 0
-            failed = ModelUnavailable(
-                f"{self.label} exited with code {code}: {reason}"
-                if reason
-                else f"{self.label} ended without finishing (exit code {code})"
-            )
+            if held:
+                why = f"reported an error: {_reason(self._hide(held))}"
+            elif reason:
+                why = f"exited with code {code}: {reason}"
+            else:
+                why = f"ended without finishing (exit code {code})"
+            failed = ModelUnavailable(f"{self.label} {why}")
             failed.failure = classed(limited, own_word)
             failed.model, failed.picked_why = reported, picked_why
             raise failed
@@ -1016,11 +1026,15 @@ class ClaudeSessionClient(CliSessionClient):
     efforts = levels_of("claude_cli")
 
     def _kept_in(self) -> Path | None:
-        """Beside its sign-in folder, where it is signed in for KOLONİ alone (`home`): as natively,
-        never with the user's own ~/.claude, which would keep every transcript.
+        """In this runtime's `cli-homes`, on the user's own sign-in too (its transcript is then in
+        their ~/.claude); None on a model server, whose home is made anew.
         It files a session by the folder it is started in, and goes on in one only there: so each
         is started in an empty folder of its own (`session_folder`)."""
-        return self.home.parent / CLAUDE_SESSIONS if self.home is not None else None
+        if self.home:
+            return self.home.parent / CLAUDE_SESSIONS
+        # (`_homes`: `server-homes`, beside it)
+        beside = None if self.server else self._homes
+        return beside.with_name("cli-homes") / CLAUDE_SESSIONS if beside else None
 
     def _kept_line(self, arguments: list[str], resume: str | None) -> list[str]:
         """As natively: its session written to its sign-in folder, and gone on in by its id."""

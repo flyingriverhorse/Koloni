@@ -229,9 +229,12 @@ def test_only_an_agent_that_ran_and_ended_by_itself_is_gone_on_with(
     assert names == (["Coder"] if found else [])
 
 
+@pytest.mark.parametrize(
+    "status,said", [("cancelled", "stopped by the user"), ("interrupted", "interrupted")]
+)
 @pytest.mark.parametrize("unattended", [False, True])
 def test_one_stopped_with_its_work_kept_on_its_branch_is_gone_on_with_only_in_a_watched_turn(
-    make_client, wait_run, project_dir, unattended
+    make_client, wait_run, project_dir, unattended, status, said
 ):
     """B-405: an agent the user stopped whose work stays on its branch (a tip on its record) can
     be gone on with - not by a turn nobody watches (a trigger's next turn): that is the user's."""
@@ -240,13 +243,13 @@ def test_one_stopped_with_its_work_kept_on_its_branch_is_gone_on_with_only_in_a_
     with db(client) as session:
         session.get_one(Run, later).unattended = unattended
         row = session.get_one(Agent, old["id"])
-        row.status, row.copy = "cancelled", {"state": "own", "on_branch": "koloni/x", "tip": "ab"}
+        row.status, row.copy = status, {"state": "own", "on_branch": "koloni/x", "tip": "ab"}
         session.commit()
         found = topics.continuable(session, later)
     assert [e.name for e in found] == ([] if unattended else ["Coder"])
     if found:
         (one,) = found
-        assert "stopped by the user in turn 1" in earlier_line(
+        assert f"{said} in turn 1" in earlier_line(
             one.name, one.role, one.provider, one.model, one.status, one.task, one.turn
         )
 

@@ -832,7 +832,7 @@ def test_decided_for_you_says_a_discard_and_a_pull_request_by_what_was_done(
     assert row["what"].startswith(
         f'Sent Coder\'s work as a pull request ({url}), titled "fix two", its text "'
     ), row["what"]
-    assert row["what"].endswith('" - quoting words it gave as yours'), row["what"]
+    assert row["what"].endswith('" - quoting your words'), row["what"]
     assert row["undo_reason"] == "the pull request is on GitHub: close it there"
 
 

@@ -19,7 +19,7 @@ import pytest
 from app import git
 from app.judge.risk_judge import NOT_RUN
 from app.shell import commands
-from app.shell.command_facts import KOLONI_REACH, KOLONI_READ
+from app.shell.command_facts import KOLONI_REACH, KOLONI_READ, way_out
 from app.workspace import (
     OWN_TREE,
     Workspace,
@@ -256,7 +256,9 @@ def test_at_full_auto_a_change_of_another_agents_tree_or_the_settings_is_not_run
     (asked,) = snap["commands"]
     assert asked["status"] == "refused" and executor.started == []
     assert looked(client, asked["id"])["not_run"] is True
-    assert snap["tool_calls"][0]["result"] == NOT_RUN.format(why=KOLONI_REACH)
+    # (one that names a tree of `.koloni/worktrees` is told how it may be read, too)
+    told = NOT_RUN.format(why=KOLONI_REACH) + way_out(KOLONI_REACH, line)
+    assert snap["tool_calls"][0]["result"] == told
 
 
 @pytest.mark.judge

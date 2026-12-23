@@ -590,6 +590,7 @@ def signed_in_from(kind: str, exit_code: int | None, output: str) -> bool | None
     key) is kept."""
     said = output.strip()
     if kind == "codex_cli":
+        said = said.rpartition("\n")[2]  # (a WARNING of its own may stand before it)
         # Read in its source: "Logged in using …" exits 0, "Not logged in" exits 1.
         if exit_code == 0 and said.startswith("Logged in"):
             return True

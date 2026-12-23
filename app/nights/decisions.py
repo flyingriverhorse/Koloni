@@ -1053,9 +1053,10 @@ BODY_SHOWN = 300
 
 
 def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
-    """A row of a take-in: "Took Coder 2's work into the project (3 files) - quoting words it gave
-    as yours" (the quote the row's: the model's, never checked as the user's) or "- on its own
-    judgement". No word on tests: none runs before a take-in (0.2.0)."""
+    """A row of a take-in: "Took Coder 2's work into the project (3 files) - quoting your words"
+    (the quote the row's, found in the chat's own: `theirs`; of a record from before that look,
+    "words it gave as yours") or "- on its own judgement". No word on tests: none runs before a
+    take-in (0.2.0)."""
     taken = merge.taken or {}
     # (what that take_in brought in; a record from before it said so: the card's files in)
     brought = taken.get("files")
@@ -1064,7 +1065,8 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
     words = taken.get("said")
     # (`taken["plan"]`: an approved plan's work, as KOLONİ read the run - never the model's words)
     alone = "on the plan you approved" if taken.get("plan") else "on its own judgement"
-    how = "quoting words it gave as yours" if words else alone
+    quoting = "quoting your words" if taken.get("theirs") else "quoting words it gave as yours"
+    how = quoting if words else alone
     n = f"{files} file{'' if files == 1 else 's'}"
     # (0.2.1: its way is the card's - a pull request sent, or a discard that left it on its branch)
     commit, branch = merge.commit or {}, (merge.branch or {}).get("name")

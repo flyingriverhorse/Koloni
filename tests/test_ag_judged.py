@@ -307,6 +307,32 @@ def test_a_skill_an_agent_adds_is_judged_and_its_scripts_ask_until_the_user_lets
     assert rows(client)[0][:2] == ("add_skill", "tidy")
 
 
+@pytest.mark.parametrize("named", ["orchestrator", "Lead"])
+def test_a_skill_for_the_orchestrator_is_said_so_by_that_name(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+    tmp_path,
+    named,
+):
+    # (live, 23 Dec: "The user asked to add the skill for Orchestrator, but this command adds it for
+    # Lead": the title is taken and said, KOLONİ's stored name for the role is not)
+    folder = skill_folder(tmp_path)
+    make, held = judged(judging, [said("fine", "The user asked for it.")])
+    client, _ = make(
+        [step(call("add_skill", {"folder": str(folder), "roles": [named]})), text("done")]
+    )
+    words = "Add the skill in that folder for the Orchestrator."
+    cid, run_id = begin(client, project_dir, mode="full_auto", content=words)
+    (made,) = wait_run(client, cid, run_id)["tool_calls"]
+    (prompt,) = prompts(held)
+    assert 'for ["Orchestrator"]' in prompt and '"roles": ["Orchestrator"]' in prompt, prompt
+    assert '"Lead"' not in prompt and "for Lead" not in prompt, prompt
+    assert made["result"].endswith("and given to Orchestrator."), made
+    lead = next(r for r in client.get("/api/roles").json() if r["name"] == "Lead")
+    assert lead["skills"] == ["tidy"]
+
+
 def test_a_skill_whose_text_reads_like_orders_is_told_so(
     judging,  # noqa: F811
     wait_run,

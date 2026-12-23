@@ -44,6 +44,7 @@ from app.teams.roles import (
     find_role,
     landing_kind,
     name_taken,
+    title_of,
 )
 from app.toolbox.tools import ToolError
 
@@ -194,7 +195,7 @@ class RoomsMixin:
         if known and (missing := knowledge.web_tools(known) - set(ctx.tools)):
             raise ToolError(
                 f"an address or a topic to learn from is a web request "
-                f"({', '.join(sorted(missing))}), and the {ctx.role} role makes none: "
+                f"({', '.join(sorted(missing))}), and the {title_of(ctx.role)} role makes none: "
                 "give the expert files of the project, or none"
             )
         with self._factory() as session:
@@ -204,10 +205,10 @@ class RoomsMixin:
             given = [*(maker.tools if maker else ctx.tools), *(EXPERT_TILES if known else ())]
             if more := [tool for tool in tools if tool not in given]:
                 raise ToolError(
-                    f"your own role, {ctx.role}, has no {', '.join(more)}, and a role you make has "
-                    "at most your own role's tools: leave those out; open an existing role that "
-                    f"already has them with spawn_agent; or ask the user to tick them for the "
-                    f"{ctx.role} role on the Agents page"
+                    f"your own role, {title_of(ctx.role)}, has no {', '.join(more)}, and a role "
+                    "you make has at most your own role's tools: leave those out; open an "
+                    "existing role that already has them with spawn_agent; or ask the user to "
+                    f"tick them for the {title_of(ctx.role)} role on the Agents page"
                 )
             if known:  # (an expert's tiles to ask, look up and learn - whatever its maker holds:
                 # its learning reaches no web its maker cannot, checked above)
@@ -293,8 +294,9 @@ class RoomsMixin:
                 role = find_role(session, ctx.role)
                 ticked = role is not None and LOOKUP in role.tools
             if not ticked:
-                raise ToolError(f"lookup is not available to the {ctx.role} role")
-            raise ToolError(f"lookup is not available: the {ctx.role} role uses no knowledge here")
+                raise ToolError(f"lookup is not available to the {title_of(ctx.role)} role")
+            none_here = f"the {title_of(ctx.role)} role uses no knowledge"
+            raise ToolError(f"lookup is not available: {none_here} here")
         question, topic = args.get("question"), args.get("topic")
         if not isinstance(question, str) or not question.strip():
             raise ToolError("question: say what you want to know")
@@ -310,7 +312,7 @@ class RoomsMixin:
                 )
             ]
         if not known:
-            raise ToolError(f"the {ctx.role} role uses no knowledge here any more")
+            raise ToolError(f"the {title_of(ctx.role)} role uses no knowledge here any more")
         # (In a thread: it reads every page each knowledge kept.)
         return await asyncio.to_thread(knows.looked_up, ctx.folder, known, question, topic)
 
@@ -329,7 +331,7 @@ class RoomsMixin:
                 session, find_role(session, ctx.role), project.id if project is not None else None
             )
             if known is None:
-                raise ToolError(f"the {ctx.role} role has no sources to learn")
+                raise ToolError(f"the {title_of(ctx.role)} role has no sources to learn")
             # (Checked as it runs too: its sources may have changed since the step offered it.)
             if not knowledge.learns_itself(known):
                 raise ToolError(

@@ -46,8 +46,10 @@ When all is done the box is one line, **✓ Ready**; click it to see the steps. 
 step then has **To sign in again, or with another account**, with the same command. Your browser may still be on
 another account - with several, look which one it is on before you run the command.
 
-When a chat's answer fails because its CLI is not signed in, **Open Setup** under the error opens this box. (An error
-that says the command was not found has no such button yet: open the provider on the Models page.)
+When a chat's answer fails because its CLI is not signed in, **Open Setup** under the error opens this box. KOLONİ
+knows it by the CLI's own words: Claude Code's and Codex's are tried; GitHub Copilot's and agy's are not, so the
+button may be missing there. (An error that says the command was not found has no such button yet either: open the
+provider on the Models page.)
 
 ## The CLIs
 
@@ -113,8 +115,7 @@ with** says, or, for a Native provider, what you pick under it (**New chats star
   KOLONİ's own tools of the **Team** group reach a Native CLI over its tool bridge: opening sub-agents, asking you, the
   To-do list, notes and memory, and **Notify you** (only where **Show a desktop notification** is on,
   Settings › Notifications, and in a chat with a folder; at most 6 a minute for one chat, as for any agent).
-  So do KOLONİ's **browser**, **Diagram pictures** and `show` (a file put beside the chat), which no CLI has here of its
-  own: the first two where the role has them and the Tools page has them on ([more](../tools/built-in.md)).
+  So do KOLONİ's **browser**, **Diagram pictures** and `show` (a file put beside the chat): the first two where the role has them and the Tools page has them on ([more](../tools/built-in.md)).
 - **Reads with its own tools** (an agy provider saved so before 0.2.1): it reads, and is started without leave to write or run.
 
 ## Experimental CLIs
@@ -131,20 +132,19 @@ provider, or where it is already ticked.
 
 ## Going on from the last answer { #going-on-from-the-last-turn }
 
-Claude Code and Codex with **Sign-in: Its own for KOLONİ**, and GitHub Copilot CLI on any sign-in, go on in their own
-session from one answer to the next, run **Native** or as **One session per agent**: each is sent only what is new, and
-compacts that session itself. On **Sign-in: My own**, the default, Claude Code and Codex start each answer anew, sent the
-whole chat, whichever way they run; agy and a CLI run **One run per model step** always do. They go on only from the same
-topic's previous answer, run the same way with the same model, folder, permission level and setup: **New topic**
-starts a new session ([Topics](../memory.md#topics)), and so does changing **How it runs**. KOLONİ keeps Copilot's
-session in a folder of its own under its runtime, and Claude Code's and Codex's in the provider's sign-in folder there
+Claude Code, Codex and GitHub Copilot CLI, on any sign-in, go on in their own session from one answer to the next, run
+**Native** or as **One session per agent**: each is sent only what is new, and compacts that session itself. agy, a CLI
+run **One run per model step**, and Claude Code and Codex on a model server of your own start each answer anew, sent
+the whole chat. The others go on only from the same topic's previous answer, run the same way with the same model,
+folder, permission level and setup: **New topic** starts a new session ([Topics](../memory.md#topics)), and so does changing **How it runs**. KOLONİ keeps Copilot's
+session in a folder of its own under its runtime. Claude Code's and Codex's are in their sign-in folder: the provider's
+own under the runtime, or with **Sign-in: My own** [your own `~/.claude` or `~/.codex`](#sessions-in-your-own-folder)
 ([Data and privacy](../security/privacy.md#where-your-data-is)). Where the CLI cannot go on in it (the session is gone),
-it starts a new one sent the whole chat, and the agent's record says so once (Claude Code's only as One session per
-agent). Copilot's AI credits and Codex's tokens are counted per answer, not as the session's growing total.
+it starts a new one sent the whole chat, and the agent's record says so once. Copilot's AI credits and Codex's tokens
+are counted per answer, not as the session's growing total.
 
-Measured with the real CLIs on 22 Dec 2026: Claude Code (haiku) and Codex, run either way, and Copilot as **One session
-per agent** went on in one session over several answers. Claude Code (run either way) and Codex (as **One session per
-agent**) did so past their own compaction too, and still knew the first message's word and rule; Codex no longer knew the
+Measured with the real CLIs on 22 Dec 2026: Claude Code (haiku), Codex and Copilot, run either way, went on in one
+session over several answers, Claude Code and Codex with either **Sign-in**. Claude Code (run either way) and Codex (as **One session per agent**) did so past their own compaction too, and still knew the first message's word and rule; Codex no longer knew the
 details of files it had read earlier. Copilot past its own compaction is not measured.
 
 Such a session goes on for the whole topic, whatever its size: KOLONİ never ends it for that, and neither
@@ -159,8 +159,8 @@ much for input past 272,000 - and others do not (claude-sonnet-5.6 costs the sam
 How full Copilot, Codex or Claude Code says its context is shows in the top bar and the agent's details, while it
 works and after ([What each CLI says](../money/usage.md#what-each-cli-says)); that figure is of the CLI's own window.
 
-Every other CLI Orchestrator starts each answer anew and is sent the whole chat. KOLONİ compacts that, as it does for an API model, past
-**Summarise a long context at (%)** of the window set on its role, or with none set there, of the window the
+Every other CLI Orchestrator starts each answer anew and is sent the whole chat. KOLONİ compacts that, as it does for an API
+model, past **Summarise a long context at (%)** of the window set on its role, or with none set there, of the window the
 catalogue has for its model (Claude Code's, Codex's and Copilot's models; none for agy's, where it is summarised
 only against a window set on its role; **New topic** starts without it). Against a catalogued window this is seldom reached: what is measured is the chat
 KOLONİ sends, with its older tool outputs already left out past about 240,000 characters, so only a chat whose own
@@ -170,8 +170,9 @@ sent a trimmed history.
 
 When the context of an Orchestrator on a CLI fills during an answer in a chat you are in and it was working alone, KOLONİ
 summarises its earlier work and starts the answer again from the summary by itself, once, with a line in the chat
-saying so - one that goes on in its own session starts again in a new one; **Stop** stops that too, and what the summary costs counts in the answer (the CLI's refused start reports
-no tokens). If its context fills again, the answer fails and says so: start a **New topic** or set a smaller context
+saying so - one that goes on in its own session starts again in a new one; **Stop** stops that too, and what the summary
+costs counts in the answer (the CLI's refused start reports no tokens). If its context fills again, the answer fails and
+says so: start a **New topic** or set a smaller context
 window on the role. Where nothing of its earlier work is left to summarise - a single message larger than its
 model takes, say - nothing is started again, and the failure says that after the CLI's own line: send a shorter
 message, or use a model with a larger context window. Where the Orchestrator had opened sub-agents, the answer is not started
@@ -208,30 +209,40 @@ chat runs on the default; and if it is your only provider, add another: the last
 
 **Sign-in** offers **My own** (the sign-in in your home folder) or **Its own for KOLONİ**: a sign-in
 folder for this provider alone, so that several accounts can run side by side. For its own, save the
-provider, then the [Setup box](#the-setup-box) gives the command to log in to it in your own terminal. KOLONİ never
-sees the token. Run **Native** or as **One session per agent**, a provider on its own sign-in goes on in its session (Claude
-Code's) or thread (Codex's) from a topic's previous answer; on yours, the default, each answer starts anew and is sent the whole chat. An
-answer an agent's report wakes follows the same rule ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)):
-on its own sign-in it goes on in the session; on yours it starts anew, and KOLONİ starts it so that
-it keeps no session (Claude Code's `--no-session-persistence`, Codex's `ephemeral` thread). Each wake is a
-full run of the CLI on your plan.
+provider, then the [Setup box](#the-setup-box) gives the command to log in to it in your own terminal. KOLONİ never sees the
+token. Run **Native** or as **One session per agent**, a provider goes on in its session (Claude Code's) or thread
+(Codex's) from a topic's previous answer, on either sign-in. So does an answer an agent's report wakes ([Agents in the
+background](../use/talk-while-agents-work.md#agents-in-the-background)). Each wake is a full run of the CLI on your plan.
 
 Claude Code and Codex can also **Use a model server of your own instead (optional)**: a **Model server
 address** on this machine or your network.
 
+### With My own, KOLONİ's chats are in your own history { #sessions-in-your-own-folder }
+
+The sessions of KOLONİ's agents, sub-agents' too - your messages, what the agents read and wrote - lie in your own
+`~/.claude` or `~/.codex`, beside those of your terminal, and `claude --resume` or `codex resume` can list them.
+
+- **KOLONİ never removes anything there**: not at **New topic**, not when you delete a chat, a project or the provider.
+  It only forgets which session it went on in. They stay until you delete them in Claude Code or Codex, or the CLI
+  clears old ones itself. Nor are KOLONİ's projects written into your `~/.codex/config.toml` as trusted: KOLONİ tells
+  Codex so for the one run, unless your own settings already say something of that folder or its repository. To keep KOLONİ's sessions apart, choose **Its own for KOLONİ**.
+- **If you delete one**, or the CLI does not take it any more, the next answer starts a new one sent the whole chat,
+  and says so.
+- **If you go on in one from a terminal**, KOLONİ's next answer goes on from there too (not tried).
+- **If you sign in to another account**, the next answer is on that account, in the same session where the CLI takes it
+  (not tried).
+
 ## Codex
 
-**Going on in its thread (only with Sign-in: Its own for KOLONİ).** **Sign-in: My own** stays the default and
-needs no sign-in of KOLONİ's: Codex runs as before, each answer a new thread that is not written to disk and
-is sent the whole chat. A Codex provider set to **Its own for KOLONİ** goes on in its own thread
-from the topic's previous answer, as Claude Code does: each answer starts a new `codex app-server` that resumes the
-thread with this answer's folder, permission level and sandbox given again, and is sent only what came since its
-last answer. The thread is kept by Codex itself in the provider's sign-in folder,
-`runtime/cli-homes/<provider id>/sessions/…/rollout-…-<thread>.jsonl` - never in your own `~/.codex` ([Data and
-privacy](../security/privacy.md#where-your-data-is)). Choosing it means a login of its own: on the **Models**
-page set the provider's **Sign-in** to **Its own for KOLONİ**, save, and run
-the command the [Setup box](#the-setup-box) gives in your own terminal (it sets `CODEX_HOME` to that folder and runs
-`codex login`), finish the login in your browser, then press **Check again**: the box says **Signed in** once Codex's own
+**Going on in its thread.** Codex goes on in its own thread from the topic's previous answer, as Claude Code does:
+each answer starts a new `codex app-server` that resumes the thread with this answer's folder, permission level and sandbox given again, and is sent only what came since its
+last answer. The thread is kept by Codex itself, as `sessions/…/rollout-…-<thread>.jsonl`, in your own `~/.codex` with
+**Sign-in: My own**, the default ([it stays there](#sessions-in-your-own-folder)), or in the provider's sign-in folder,
+`runtime/cli-homes/<provider id>/`, with **Its own for KOLONİ** ([Data and
+privacy](../security/privacy.md#where-your-data-is)). **Its own for KOLONİ** means a login of its own: on the **Models**
+page set the provider's **Sign-in** to **Its own for KOLONİ**, save,
+and run the command the [Setup box](#the-setup-box) gives in your own terminal (it sets `CODEX_HOME` to that folder and runs `codex login`),
+finish the login in your browser, then press **Check again**: the box says **Signed in** once Codex's own
 `codex login status` says so. KOLONİ never sees the token. Until it is logged in, that provider does not run.
 
 **Codex's sandbox.** Run **Native**, Codex writes and runs commands in a sandbox of its own. With **Sign-in: Its own
@@ -267,7 +278,7 @@ commands (where Codex has no sandbox, tested with a stand-in only).
 - The thread goes on for the whole topic, and Codex compacts it itself near its window; the agent's record says so
   when it does. Where Codex compacts by itself is not measured: a thread grew to 166,000 tokens of a 258,400-token
   window without it.
-- The thread of another topic is removed when an answer to your message starts in another topic, with its chat or
+- On **Its own for KOLONİ**, the thread of another topic is removed when an answer to your message starts in another topic, with its chat or
   project, and at KOLONİ's start for one no agent goes on in; so is one whose answer failed or was stopped,
   and one that is not gone on in.
 
@@ -277,8 +288,8 @@ answer then waits for that call to end by its own limit - a command's time limit
 set a **Longest command**; **Stop** ends the wait), a sub-agent's run - and
 Codex's answer ends with a line saying so: what the call comes to is on its record, not in the answer.
 **Stop** ends the wait, and the call with it, at once. A question to you that is still open (`ask_user`, or a secret asked for) is not waited for: nobody would read its card once the answer is over, so it
-closes with the answer, as before. Why Codex answered early is not known yet. With **Sign-in: Its own for KOLONİ**,
-the next answer does not go on in the thread of such an answer - it never saw that call's end -, but in a new one sent
+closes with the answer, as before. Why Codex answered early is not known yet.
+The next answer does not go on in the thread of such an answer - it never saw that call's end -, but in a new one sent
 the whole chat.
 
 ## GitHub Copilot CLI

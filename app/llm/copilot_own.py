@@ -57,6 +57,13 @@ REFUSED_TOLD = (
     "not run: your own check refused this step ({why}). That is a decision, not an error: do not "
     "do it another way. Go on with the rest, and say in your answer what was not done"
 )
+# Its check refused `git commit` where the user's own unfinished lines stood in the same file
+# ("staged contents are unknown"; 22 Dec 2026, live, 3 of 3): KOLONİ's git tool knows whose lines
+# are whose.
+COMMIT_IN_PROJECT = (
+    "Commit with the koloni server's git tool, not with `git commit` in your shell: your own check "
+    "cannot see what is staged and may refuse it."
+)
 # One asked again once refused.
 REFUSED_AGAIN = "not run: this step was refused already, and that stands. Go on with the rest"
 WHY_CHARS = 300  # (as `risk_judge.WHY_CHARS`)

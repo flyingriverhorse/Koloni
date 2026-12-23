@@ -259,14 +259,44 @@ def test_kolonis_own_and_its_quiet_tools_pass_its_hook_without_a_card(
     assert copilot_native.record()["results"][0] is not None  # by KOLONİ's own rules
 
 
+@pytest.mark.parametrize("tool", ["read_powershell", "stop_powershell", "list_powershell"])
+def test_following_a_command_it_was_let_run_is_no_way_past_kolonis_hook(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+    tool,
+):
+    # (G151, live: it moved its running command to the background for the user's word sent now and
+    # read it, which its hook is not asked of - and its turn was stopped)
+    client, provider = copilot_native(
+        [
+            {"shell": "pytest -q", "output": "ok"},
+            {"tool_call": tool, "args": {"shellId": "0"}, "no_hook": True},
+            {"say": "ok"},
+        ],
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    rows = [(t["name"], t["status"]) for t in snap["tool_calls"]]  # (on record all the same)
+    assert rows[-1] == (f"copilot__{tool}", "succeeded"), rows
+
+
+@pytest.mark.parametrize(
+    ("tool", "args"),
+    [
+        ("web_fetch", {"url": "https://example.com"}),
+        ("write_powershell", {"shellId": "0", "input": "y"}),  # (types into a running command)
+    ],
+)
 def test_a_tool_koloni_does_not_know_is_declined_at_its_hook_and_on_record(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
+    tool,
+    args,
 ):
-    client, provider = copilot_native(
-        [{"tool_call": "web_fetch", "args": {"url": "https://example.com"}}, {"say": "ok"}],
-    )
+    client, provider = copilot_native([{"tool_call": tool, "args": args}, {"say": "ok"}])
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]

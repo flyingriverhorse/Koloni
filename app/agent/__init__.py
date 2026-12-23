@@ -99,6 +99,10 @@ from app.agent.context_mixin import _taken_from as _taken_from
 from app.agent.context_mixin import git_prompt as git_prompt
 from app.agent.context_mixin import shell_note as shell_note
 from app.agent.ctx import (
+    ASKED_OUTSIDE,
+    GIT_JUDGED,
+    GIT_ON_BRANCH,
+    GIT_UNREAD,
     NO_FOLDER,
     Ctx,
     _GateRefused,
@@ -166,7 +170,7 @@ from app.agent.record_mixin import RecordMixin
 from app.agent.review_mixin import ReviewMixin
 from app.agent.risk_judge_mixin import RiskJudgeMixin
 from app.agent.rooms_mixin import RoomsMixin
-from app.agent.skills_mixin import SkillsMixin
+from app.agent.skills_mixin import Script, SkillsMixin
 from app.agent.slots_mixin import SlotsMixin
 from app.agent.spawn_mixin import CLI_TEMP as CLI_TEMP
 from app.agent.spawn_mixin import SpawnMixin
@@ -290,6 +294,7 @@ from app.teams.roles import (
     WEB,
     find_role,
     shown_name,
+    title_of,
     tools_off,
 )
 from app.teams.team import Entry, only_in_project, quoted, would_run
@@ -525,15 +530,8 @@ ALONGSIDE = (
     "pkill, Stop-Process -Name): KOLONİ, the user's programs and other agents' runs share this "
     "machine. A server or test you start listens on a free port, never a fixed one."
 )
-# Its {git}: a copy has no `.git`. A branch's worktree has the user's repository - what an agent
-# runs there unasked is `commands._own_git`'s list, the rest asked (`reaches_shared_git`).
+# Its {git}: a copy has no `.git`. (A branch's worktree: `GIT_ON_BRANCH`.)
 NO_GIT = "git does not work in the copy."
-GIT_ON_BRANCH = (
-    "It is a git worktree on a branch of its own, {branch}: git status, diff, log, show, add and "
-    "commit work there with a few plain options, and your commits go onto {branch}. Any other "
-    "option, and what reaches the user's own repository - switching branches, stashing, reset, "
-    "merge, push, config - goes to KOLONİ's judge every time."
-)
 # Said with it to an agent with the user's MCP servers' tools (a CLI session was told the root).
 MCP_IN_A_COPY = (
     " The copy's full path is {root}: give the tools of MCP servers full paths under it, "
@@ -607,7 +605,7 @@ TAKEN_IN_FIRST = (
 MOST_TAKEN_IN = 20
 # What of the user's a branch's snapshot left out (`git._snapshot`): said quietly on its card.
 NOT_IN_BRANCH = (
-    "Not in its branch: {count} of your files ({files}) - a secret by its name, or through a link"
+    "Not in its branch: {count} of your files ({files}) - a secret's name, a link, or unreadable"
 )
 NAMED_LEFT = 3
 # A branch that began from the user's last commit, and why.
@@ -1056,6 +1054,7 @@ class AgentRunner(
         # An agent at work in its CLI's own turn -> its run's steer (`delivery`); and
         # words for one in a CLI session, with its next KOLONİ tool result (`steer`).
         self._doors: dict[str, Steer] = {}
+        self._on_way: dict[str, set[str]] = {}  # (an agent -> notes written in: `_steer_notes`)
         self._heard_later: dict[str, list[str]] = {}
         # agent id -> the user's queued messages it was handed instead of asking
         self._read_first: dict[str, set[str]] = {}
@@ -1817,7 +1816,10 @@ class AgentRunner(
             if held
             else TAKEN_LATER.format(when="your" if mine else f"{name}'s")
         )
-        said_of_git = GIT_ON_BRANCH.format(branch=copy.branch) if copy and copy.branch else NO_GIT
+        said_of_git = NO_GIT
+        if copy and copy.branch:
+            looks = GIT_UNREAD if ctx.own_check else GIT_JUDGED
+            said_of_git = GIT_ON_BRANCH.format(branch=copy.branch) + looks
         return (
             "\n\n"
             + IN_A_COPY.format(
@@ -1827,7 +1829,7 @@ class AgentRunner(
                 )[bool(copy and copy.branch)][not mine],
                 taken=taken,
                 git=said_of_git,
-                alongside=ALONGSIDE,
+                alongside=ALONGSIDE + (ASKED_OUTSIDE if ctx.own_check else ""),
                 folders=linked_words(ctx.own_check, bool(copy and copy.links)),
             )
             + (MCP_IN_A_COPY.format(root=copy.root) if copy is not None and self._mcp(ctx) else "")
@@ -1982,9 +1984,9 @@ class AgentRunner(
             copies.unlink(self.settings.runtime_root, copy.name)
         if copy.secrets():  # (refused after the turn too: `copies.load`, `_merge_file`)
             with contextlib.suppress(OSError, ValueError):
-                found = [path for path, *_ in copy.changes() if _secret_in(copy, path)]
-                # (an earlier turn's stay held: its value is gone from memory, nothing can look)
-                copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *found)))
+                found = {p for p, *_ in copy.changes() if _secret_in(copy, p)} - {*copy.shut_files}
+                # (an earlier turn's stay held: its value is gone; a shut one is looked at again)
+                copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *sorted(found))))
         # shortcut: where this save fails, `secret_held` found above is not on disk - after a
         # restart such a file is looked at again (`_secret_in` needs the turn's value, gone by
         # then) and may read "ready"; keep the card's own refused row as the hold if that is seen.
@@ -2027,14 +2029,14 @@ class AgentRunner(
         and on Discard, the folder is removed. False where nothing is decided: no such kept copy, a
         decision on it that is under way (the first is the decision), or Take in where the card has
         nothing to take or the copy is not read at all (no record says where its files are, or its
-        folder or tree is a link) - such a copy is only to discard. One with nothing to say what it
-        was made from is taken as its card showed it: against the project alone (`copies.kept`). A
-        waiting branch's Merge is its one step (`_merge_waiting`; `said`: whether the user clicked,
-        and their "Keep this branch") - `git.Refused`, with why, where it is not merged."""
+        folder or tree is a link) - such a copy is only to discard. One with no base is taken
+        against the project alone (`copies.kept`). A waiting branch's Merge is its one step
+        (`_merge_waiting`; `said`: the click, "Keep this branch"): `git.Refused` where refused."""
         if merge_id in self._deciding:
             return False  # a decision on it is being carried out: that one is the decision
         self._deciding.add(merge_id)
         try:
+            await self._cut_off_first(merge_id, decision, said or {})
             return await self._decide_kept(merge_id, decision, said or {})
         finally:
             self._deciding.discard(merge_id)
@@ -3148,21 +3150,19 @@ class AgentRunner(
             return await self._command_later(ctx, call_id, request, args)
         run_id, cid = ctx.run_id, ctx.cid
         # A skill's script is a command, with the leave the user gave the skill.
-        unasked, told = False, []
-        if request.name == "run_skill_script":
-            args, unasked, told = self._skill_script(ctx, args)
+        of_skill = request.name == "run_skill_script"
+        script = await self._skill_script(ctx, args) if of_skill else Script(args)
+        args, unasked, told = script.args, script.leave, list(script.facts)
         # Where it runs: the project, or its working copy (made by its first command).
         owner = self._works_in(ctx)
         judged_in((made := self._copies.get(owner) if owner else None) and made.root)  # (its tree)
         linked = self._copy_linked(ctx, owner)
         planned = plan_command(ws, args, self.commands.longest(cid))
         web_off = web_off_reason(planned.command, self._off())
-        # (where it runs: a copy not made yet is not known)
-        place = made.root if made else None if owner else ws.root
+        place = made.root if made else None if owner else ws.root  # (None: a copy not made yet)
         told += self._command_facts.pop(call_id, [])  # (`_outside`'s: a folder it runs or names)
-        # (a sub-agent's first command: its copy is made only once it may run - the judge looks
-        # at the project's tree, and a harm's "fine" holds in the copy only where what it names
-        # is as the judge saw it: `CommandRunner.run`, K3)
+        # (a sub-agent's first command: its copy is made only once it may run - the judge sees the
+        # project's tree, its "fine" on a harm held to that in the copy: `CommandRunner.run`, K3)
         context = [
             *told,
             *self._command_context(
@@ -3170,16 +3170,10 @@ class AgentRunner(
             ),
             *await self._searched(planned.command, place or ws.root, planned.cwd_rel),
         ]
-        judged = (
-            None
-            if unasked
-            else await self._limited(
-                ctx,
-                self._limits_read(request.name, planned.command),
-                planned.cwd_rel,
-                root=place or ws.root,
-            )
-        )
+        read = self._limits_read(request.name, planned.command)
+        judged = None
+        if not unasked:  # (never so with arguments: those are the agent's, `_skill_script`)
+            judged = await self._limited(ctx, read, planned.cwd_rel, root=place or ws.root)
         if judged is None:
             judged = await self._risk_judged(
                 ctx,
@@ -3188,7 +3182,10 @@ class AgentRunner(
                 place or ws.root,
                 context,
                 exempt=unasked,
+                program=script.program,
+                read=read,
             )
+        judged = script.on(judged)
         await self._why_on(ctx, call_id, planned.command, planned.cwd_rel, place, "", judged)
 
         async def in_copy(owner: str = owner or "", ws: Workspace = ws) -> Workspace:
@@ -3214,14 +3211,14 @@ class AgentRunner(
             web_off=bool(web_off),
             judgement=judged,
             seen=made.root if made else None,  # (the copy the judge looked at, made)
+            argv=script.argv,
         )
         if push_judge.settled(judged):  # (a push that went: the answer's `gone`, its upstream)
             output += await self._upstream_said(self._went(ctx, call_id=call_id))
-        # What it made (where it ran: its line's copy, made by this very command
-        # maybe). shortcut: by when files were written - in the project, another agent's
-        # command or a Take in at the same moment is put down to it too; a server
-        # (keep_running) is looked at once it is up.
-        # Snapshot per command if any of it is seen.
+        # What it made (where it ran: its line's copy, made by this very command maybe).
+        # shortcut: by when files were written - in the project, another agent's command or a Take
+        # in at the same moment is put down to it too; a server (keep_running) is looked at once it
+        # is up. Snapshot per command if any of it is seen.
         made_in = self._copies.get(owner) if owner else None
         if status != "denied" and (made_in is not None or not owner):
             root = made_in.root if made_in else ws.root
@@ -3377,7 +3374,7 @@ class AgentRunner(
         # (show is every agent's at its own work, no role's; lookup says why not itself: `_lookup`)
         role_tool = request.name in ALL_TOOLS and request.name not in ("show", LOOKUP)
         if role_tool and not held & set(ctx.tools):
-            raise ToolError(f"{request.name} is not available to the {ctx.role} role")
+            raise ToolError(f"{request.name} is not available to the {title_of(ctx.role)} role")
         if request.name in self._off():  # (offered before it was switched off)
             raise ToolError(f"{request.name} is not available")
         return args

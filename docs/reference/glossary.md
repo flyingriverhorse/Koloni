@@ -115,9 +115,8 @@ KOLONİ's own words, as they appear on screen.
 **Kept card**
 : A card that holds an agent's work kept on disk as files - a copy, or a branch's worktree - rather than as a
   branch to merge: "…'s changes did not reach the project - take in what it had changed?", with **Take in**
-  and **Discard**. It comes from before 0.2.0, or is kept where a branch's worktree could not be read or its
-  work could not be finished on the branch, as KOLONİ closed while an agent the answer waited for still
-  worked, or after a crash. Only your click takes it in: **Take in** writes every file your project did not change since, and
+  and **Discard**. It comes from before 0.2.0, or is kept where a branch's worktree could not be read, or on an
+  error. Only your click takes it in: **Take in** writes every file your project did not change since, and
   lists the rest under **Copy by hand**. See [Taking work in](../use/workspace.md#taking-work-in).
 
 **Knowledge**
@@ -152,16 +151,14 @@ KOLONİ's own words, as they appear on screen.
 : A piece of memory an agent wrote with its **Remember** tool. See [Memory](../memory.md).
 
 **Notebook**
-: A job's short notebook - a To-do story's, or a task's of no story (a task's chat) -
-  given to every answer of the job as data, for as long as the job runs. KOLONİ, the Orchestrator, the agents'
-  notes for the whole answer and yours go in. See
+: A To-do story's short notes, for you to read: the Hive keeper's, from the draft the story came from. Only a chat
+  To-do worked in before 0.2.0 is still given its job's. (An answer's shared notebook is the chat's **Notes** tab.) See
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 
 **Orchestrator**
 : The agent you talk to in a chat. It plans, asks and checks, and hands parts of the work to
   sub-agents; a small job it does itself, and it decides what to hand on. Its role's Tools tiles say what
-  it may do: untick its write tiles and it hands every change on. (Behind the scenes its role is named
-  Lead.)
+  it may do: untick its write tiles and it hands every change on.
 
 **Outside content**
 : Text that comes from outside your messages: web pages and searches, MCP tools' results, Knowledge
@@ -278,8 +275,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Story**
 : On To-do (a tab of Work), tasks and bugs that go on together. Its state comes from its tasks; it is done
-  only when you close it (**Close story** only closes it: no branch, no merge). It has a short notebook,
-  given to its answers as data. A **bug** is a task about something that works wrong. See
+  only when you close it (**Close story** only closes it: no branch, no merge). It can have a short notebook,
+  for you to read. A **bug** is a task about something that works wrong. See
   [Stories](../automation/todo.md#goals-and-stories) and
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 

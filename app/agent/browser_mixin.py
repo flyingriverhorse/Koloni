@@ -506,9 +506,11 @@ class BrowserMixin:
         owner = self._works_in(ctx)
         copy = await self._working_copy(ctx, owner) if owner else None
         ws = copy.workspace() if copy else ws
-        if Path(path).is_absolute():  # (as a native CLI names its files)
-            with contextlib.suppress(ValueError):
-                rel = Path(path).relative_to(ws.root).as_posix()
+        if Path(path).is_absolute():  # (as a native CLI names its files: by a short name too)
+            try:
+                rel = ws.rel(ws.resolve(path))
+            except WorkspaceError as exc:
+                return f"not saved at {path}: {exc}; "
         # (As `_copy_ws`: never where a copy does not reach the project.)
         if copy and copies.under(rel.split("/"), copies.NOT_COPIED | copies.LINKED):
             return f"not saved at {path}: that folder is not taken in from a working copy; "

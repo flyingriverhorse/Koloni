@@ -1,4 +1,4 @@
-import { Article, CaretDown, DotsThree, PaperPlaneRight } from '@phosphor-icons/react'
+import { Article, CaretDown, ClockCountdown, DotsThree, PaperPlaneRight } from '@phosphor-icons/react'
 import {
   type ClipboardEvent,
   type KeyboardEvent,
@@ -790,7 +790,8 @@ function ComposerBar(p: {
             disabled={!p.canSend}
             onClick={p.onLater}
           >
-            After this answer
+            <ClockCountdown size={14} className="composer-icon" aria-hidden />
+            <span className="composer-words">After this answer</span>
           </button>
         )}
         <button

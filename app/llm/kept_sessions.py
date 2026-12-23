@@ -25,7 +25,7 @@ SESSION_ID = re.compile(r"[0-9A-Za-z][0-9A-Za-z-]{7,63}")
 # is a secret by name (`commands.SECRET_NAMES`); one folder per session, named so (`new_folder`).
 # Copilot's is its home; Claude Code's run as a session is the empty one it is started in (it files
 # its sessions by that folder, and goes on in one only there), its transcript being in its sign-in
-# folder.
+# folder - the user's own ~/.claude where it has none of KOLONİ's.
 COPILOT_SESSIONS = "copilot-sessions"
 CLAUDE_SESSIONS = "claude-sessions"
 FOLDER = re.compile(r"[0-9a-f]{32}")
@@ -73,38 +73,52 @@ def session_folder(session: dict, homes: Path) -> Path | None:
     return None
 
 
-def drop_folder(folder: Path) -> None:
+def drop(path: Path, homes: Path) -> None:
+    """A file or folder in `homes`, this runtime's `cli-homes`, removed - never one that really is
+    elsewhere, by a link or not. Every removal of a CLI's sessions or sign-in folder comes through
+    here: on the user's own sign-in they lie in their ~/.claude or ~/.codex, where KOLONİ removes
+    nothing (it forgets their ids alone). One that cannot be removed stays."""
+    # (`homes` as KOLONİ names it, not resolved: `cli-homes` may be a link of the user's.)
+    if homes.name != "cli-homes" or homes.resolve() not in path.resolve().parents:
+        return
+    if path.is_dir():
+        shutil.rmtree(path, ignore_errors=True)
+    else:
+        with contextlib.suppress(OSError):
+            path.unlink(missing_ok=True)
+
+
+def drop_folder(folder: Path, homes: Path) -> None:
     """A kept session's own folder removed (`session_folder`), and what Claude Code filed under it
-    in the sign-in folders beside.
+    in KOLONİ's sign-in folders beside.
     shortcut: that it files a session in `projects/<its folder's path, as one name>` is read off its
     folder layout, not measured (`forget_session`)."""
-    shutil.rmtree(folder, ignore_errors=True)
+    drop(folder, homes)
     if folder.parent.name == CLAUDE_SESSIONS:
-        for filed in folder.parent.parent.glob(f"*/projects/*{folder.name}"):
-            shutil.rmtree(filed, ignore_errors=True)
+        # (only the sign-in folders KOLONİ made, by a provider's id: where `cli-homes` is a link to
+        # the user's home folder, `*` was their ~/.claude too)
+        for home in homes.glob("*"):
+            if FOLDER.fullmatch(home.name):
+                for filed in home.glob(f"projects/*{folder.name}"):
+                    drop(filed, homes)
 
 
 def sweep_session_folders(runtime_root: Path, kept: list) -> None:
     """At KOLONİ's start: each kept session's own folder (`session_folder`) that no agent's record
     names (`kept`: their `cli_session`s) is removed - one a turn left as KOLONİ was closed in its
     middle, its session taken off its agent's record (`AgentRunner._cli_session`) or new."""
-    homes = (runtime_root / "cli-homes").resolve()  # (limits.CLI_HOMES: limits imports this)
+    homes = runtime_root / "cli-homes"  # (limits.CLI_HOMES: limits imports this)
     named = {session_folder(one, homes) for one in kept if isinstance(one, dict)}
     for kind in (COPILOT_SESSIONS, CLAUDE_SESSIONS):
         for folder in (homes / kind).glob("*"):
             if FOLDER.fullmatch(folder.name) and folder.resolve() not in named:
-                drop_folder(folder)
+                drop_folder(folder, homes)
 
 
 def _drop_rollouts(home: Path, number: str) -> None:
-    """The rollout files of thread `number` in Codex's `home`, only those really
-    inside it once resolved (never through a link out of it), each one that cannot be removed
-    left as it is."""
-    inside = home.resolve()
+    """The rollout files of thread `number` in Codex's `home`, a sign-in folder of KOLONİ's."""
     for rollout in home.glob(CODEX_ROLLOUTS.format(id=number)):
-        if rollout.resolve().is_relative_to(inside):
-            with contextlib.suppress(OSError):
-                rollout.unlink(missing_ok=True)
+        drop(rollout, home.parent)
 
 
 def sweep_codex_threads(runtime_root: Path, kept: list, providers: list[str]) -> None:
@@ -113,20 +127,16 @@ def sweep_codex_threads(runtime_root: Path, kept: list, providers: list[str]) ->
     (`kept`: their `cli_session`s) is removed. It is one a turn left as KOLONİ was closed in its
     middle, its thread taken off its agent's record (`AgentRunner._cli_session`), or of another
     step's."""
-    homes = (runtime_root / "cli-homes").resolve()  # (limits.CLI_HOMES: limits imports this)
+    homes = runtime_root / "cli-homes"  # (limits.CLI_HOMES: limits imports this)
     named = {
         f"-{one.get('id')}" for one in kept if isinstance(one, dict) and one.get("cli") == "codex"
     }
     for provider in providers:
-        home = (homes / provider).resolve()
-        if home.parent != homes:
+        if (homes / provider).resolve().parent != homes.resolve():
             continue
-        for rollout in home.glob(CODEX_ROLLOUTS.format(id="*")):
-            named_one = any(rollout.stem.endswith(id_) for id_ in named)
-            # (Never through a link out of its home; one it cannot remove stays.)
-            if not named_one and rollout.resolve().is_relative_to(home):
-                with contextlib.suppress(OSError):
-                    rollout.unlink(missing_ok=True)
+        for rollout in (homes / provider).glob(CODEX_ROLLOUTS.format(id="*")):
+            if not any(rollout.stem.endswith(id_) for id_ in named):
+                drop(rollout, homes)
 
 
 def forget_session(session: dict, runtime_root: Path) -> None:
@@ -134,24 +144,27 @@ def forget_session(session: dict, runtime_root: Path) -> None:
     deleted. It is done only in a sign-in folder of KOLONİ's: one right inside this runtime's
     `cli-homes` once resolved (`app.llm.limits.cli_home`; as a provider's folder is deleted) - and
     the folder it has of its own there, all of it (`drop_folder`). A Codex thread's rollout file
-    there too (`CODEX_ROLLOUTS`).
+    there too (`CODEX_ROLLOUTS`). One on the user's own sign-in names no "home": nothing of theirs
+    is looked for.
     shortcut: where Claude Code keeps a session (`projects/<folder>/<id>.jsonl`, and
     `file-history/<id>`) is read off its folder layout, not measured; anything else it keeps of one
     stays. Measure live and add them. Codex's index of its threads (a database in its home) may
     still name one: it is not read."""
-    homes = (runtime_root / "cli-homes").resolve()  # (limits.CLI_HOMES: limits imports this)
+    homes = runtime_root / "cli-homes"  # (limits.CLI_HOMES: limits imports this)
     if own := session_folder(session, homes):
-        drop_folder(own)
+        drop_folder(own, homes)
     home = Path(str(session.get("home"))).resolve()
     number = str(session.get("id"))
-    if home.parent != homes or not SESSION_ID.fullmatch(number):
+    ours = home.parent == homes.resolve() and FOLDER.fullmatch(home.name)  # (a provider's id)
+    if not ours or not SESSION_ID.fullmatch(number):
         return
+    home = homes / home.name
     if session.get("cli") == "codex":
         _drop_rollouts(home, number)
         return
     for transcript in home.glob(f"projects/*/{number}.jsonl"):
-        transcript.unlink(missing_ok=True)
-    shutil.rmtree(home / "file-history" / number, ignore_errors=True)
+        drop(transcript, homes)
+    drop(home / "file-history" / number, homes)
 
 
 class NotResumed(OwnStop):

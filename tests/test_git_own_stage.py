@@ -799,6 +799,19 @@ def test_a_plain_stage_tells_own_first_only_of_a_file_that_holds_its_own_lines(
     assert "own true" in IN_THE_WAY_MIXED and "git apply" not in IN_THE_WAY_MIXED
 
 
+def test_files_named_like_secrets_are_committed_without_a_diff_to_look_at(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # (G147, live: told to look at `git diff --cached` of a `.env` alone, which the judge refuses)
+    (repo / ".env").write_text("TOKEN=x\n")
+    lead = [step(call("git", {"action": "stage", "paths": [".env"]}, "g1")), text("done")]
+    _client, model, _cid = chat(make_client, wait_run, repo, lead, "commit the .env")
+    said = tool_result(model.calls_of["Lead"][-1], "g1")
+    assert "without opening them" in said and "look at" not in said, said
+
+
 def words(text: str) -> list[str]:
     return [one + "\n" for one in text.split()]
 

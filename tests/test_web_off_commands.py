@@ -182,12 +182,11 @@ def test_codex_at_full_access_is_refused_the_live_command_while_web_is_off(
 def test_a_skills_script_on_its_own_leave_is_not_run_while_web_is_off_if_its_line_reaches_it(
     make_client, wait_run, project_dir, skill_dir, web_on, monkeypatch
 ):  # noqa: F811
-    # shortcut: today a script's line is only its path, which reaches nothing (`docs/curl.md`
-    # is no program): this holds the gate for a line that would - one with an address.
+    # (a line with an address: a script's path reaches nothing itself - `docs/curl.md` is no program)
     monkeypatch.setattr(
         skills,
         "script_line",
-        lambda folder, script: f'python -B "{folder}/{script}" https://x.test',
+        lambda folder, script, run, args=(): f'python -B "{folder}/{script}" https://x.test',
     )
     executor = ScriptedExecutor([Script(["ok\n"])])
     client, _ = make_client(

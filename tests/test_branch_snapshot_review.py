@@ -258,7 +258,8 @@ def test_a_snapshot_git_refuses_leaves_the_branch_from_head_saying_why(repo, run
 
 @windows_only
 @needs_merge_base
-def test_a_file_another_program_holds_leaves_the_branch_from_head(repo, runtime):
+@pytest.mark.parametrize("name", ["a.txt", "app.log"])
+def test_a_file_another_program_holds_is_left_out_unless_git_tracks_it(repo, runtime, name):
     import ctypes
     from ctypes import wintypes
 
@@ -266,12 +267,17 @@ def test_a_file_another_program_holds_leaves_the_branch_from_head(repo, runtime)
     (repo / "app.log").write_text("log\n")
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.CreateFileW.restype = wintypes.HANDLE
-    handle = kernel.CreateFileW(str(repo / "app.log"), 0x80000000, 0, None, 3, 0x80, None)
+    handle = kernel.CreateFileW(str(repo / name), 0x80000000, 0, None, 3, 0x80, None)
     try:
         copy = copies.make_branch(repo, runtime, "agent1", "x")
     finally:
         kernel.CloseHandle(wintypes.HANDLE(handle))
-    assert copy.snapshot_sha is None and copy.from_head and copy.branch == "koloni/x"
+    assert copy.branch == "koloni/x"
+    if name == "a.txt":  # (git tracks it: its change would be missing)
+        assert copy.snapshot_sha is None and copy.from_head
+    else:
+        assert copy.snapshot_sha and copy.not_taken == ("app.log",)
+        assert (copy.root / "a.txt").read_text() == "changed\n"
 
 
 @windows_only

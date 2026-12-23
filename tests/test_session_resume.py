@@ -1,7 +1,7 @@
 """A CLI run as one session per agent goes on in its session from one answer of a topic to the next,
-as a Native one does: sent only what is new, its CLI compacting it - Claude Code and Codex signed in
-for KOLONİ alone, Copilot always. (Natively: `test_claude_resume`, `test_codex_resume`,
-`test_copilot_resume`.)"""
+as a Native one does: sent only what is new, its CLI compacting it. (Natively: `test_claude_resume`,
+`test_codex_resume`, `test_copilot_resume`; on the user's own sign-in, both ways:
+`test_own_sign_in_sessions`.)"""
 
 import asyncio
 import json
@@ -24,6 +24,7 @@ from app.llm.kept_sessions import (
     resumable,
     sweep_session_folders,
 )
+from app.llm.model_cli import HOMES
 from app.llm.model_native import (
     CALLS_OUTLIVED,
     ClaudeNativeClient,
@@ -40,6 +41,9 @@ from tests.test_agy_agent import read_record
 from tests.test_copilot_agent import PAGE, start
 from tests.test_outlive_scenarios import until_true
 from tests.test_send_now import now
+
+# (a provider's id, as its sign-in folder is named: `kept_sessions.FOLDER`)
+P1 = "1" * 32
 
 HERE = Path(__file__).parent
 FAKES = {
@@ -70,7 +74,7 @@ class Stand:
     """One CLI's stand-in, its plan and record, and where KOLONİ keeps its sessions."""
 
     def __init__(self, kind: str, tmp_path: Path, homes: Path):
-        self.kind, self.homes, self.home = kind, homes, homes / "p1"
+        self.kind, self.homes, self.home = kind, homes, homes / P1
         self._plan, self._record = tmp_path / "plan.json", tmp_path / "record.json"
 
     def plan(self, script=({"say": "Done."},), **more) -> None:
@@ -80,18 +84,23 @@ class Stand:
 
     def client(self, native=False, signed_in=True, **more):
         build = CLIENTS[self.kind]
-        launcher = [sys.executable, str(HERE / FAKES[self.kind])]
+        fake = FAKES[self.kind]
         if native:
+            fake = "fake_claude_native_cli.py" if self.kind == "claude" else fake
             build = {
                 "claude": ClaudeNativeClient,
                 "codex": CodexNativeClient,
                 "copilot": CopilotNativeClient,
             }[self.kind]
+        launcher = [sys.executable, str(HERE / fake)]
         if self.kind == "copilot":
-            more = {"sessions": self.homes / COPILOT_SESSIONS, "provider": "p1", **more}
+            more = {"sessions": self.homes / COPILOT_SESSIONS, "provider": P1, **more}
         elif signed_in:
             more = {"home": self.home, **more}
-        env = {"FAKE_CLI_PLAN": str(self._plan)}
+        else:  # (the user's own, never the real one: a `home` of the test's)
+            more = {"homes": self.homes.with_name("server-homes"), **more}
+            more["env"] = {HOMES[self.kind]: str(self.home)}
+        env = {"FAKE_CLI_PLAN": str(self._plan), **more.pop("env", {})}
         return build(None, "a-model", timeout=30, launcher=launcher, env=env, **more)
 
     def record(self) -> dict:
@@ -236,17 +245,31 @@ def test_claude_codes_folder_is_gone_with_its_session_and_a_closed_turns_is_swep
 
 
 @pytest.fixture
-def chat(kind, settings_env, tmp_path, project_dir, wait_run):
-    """An app whose provider runs `kind` as a session: chat(words) sends the next message."""
+def native() -> bool:
+    return False
+
+
+@pytest.fixture
+def users_home() -> str | None:
+    """The CLI on the user's own sign-in: that folder, in the test's own."""
+    return None
+
+
+@pytest.fixture
+def chat(kind, native, users_home, settings_env, tmp_path, project_dir, wait_run):
+    """An app whose provider runs `kind` as a session (`native`: with its own tools): chat(words)
+    sends the next message."""
     settings = load_settings(settings_env)
     stand = Stand(kind, tmp_path, settings.runtime_root / "cli-homes")
     stand.plan(usage=[spent(1)]) if kind == "copilot" else stand.plan()
-    # (One client for the app: `signed_in` False has the CLI on the user's own sign-in.)
-    clients = {"Cli": stand.client()}
+    if users_home:
+        stand.home = tmp_path / users_home
+    clients = {"Cli": stand.client(native=native, signed_in=not users_home)}
     app = create_app(settings, model=ScriptedModel([]), clients=clients)
     with TestClient(app, base_url="http://127.0.0.1:8790", headers=PAGE) as client:
         provider = client.post(
-            "/api/providers", json={"name": "Cli", "kind": f"{kind}_cli", "mode": "session"}
+            "/api/providers",
+            json={"name": "Cli", "kind": f"{kind}_cli", "mode": "native" if native else "session"},
         ).json()
         cid, run_id = start(client, project_dir, provider)
         first = wait_run(client, cid, run_id, 30.0)
@@ -260,7 +283,7 @@ def chat(kind, settings_env, tmp_path, project_dir, wait_run):
             return snap
 
         turn.client, turn.cid, turn.db = client, cid, app.state.session_factory
-        turn.stand, turn.cli = stand, clients["Cli"]
+        turn.stand, turn.cli, turn.provider = stand, clients["Cli"], provider["id"]
         yield turn
 
 
@@ -345,24 +368,6 @@ def test_a_session_that_is_gone_starts_anew_sent_everything_said_once(chat):
     why = {"claude": "No conversation found", "codex": "no rollout found", "copilot": "No session"}
     assert why[chat.stand.kind] in line
     assert lines(chat("and the docs")) == [line] and chat.stand.resumed() == anew
-
-
-@pytest.mark.parametrize("kind", ["claude", "codex"])
-def test_on_the_users_own_sign_in_each_answer_starts_anew_and_nothing_is_kept(
-    chat, tmp_path, monkeypatch
-):
-    monkeypatch.setattr(chat.cli, "home", None)
-    snap = chat("now the tests")  # (the one kept before is not gone on in either)
-    seen = chat.stand.record()
-    assert chat.stand.resumed() is None and not lines(snap)
-    assert "what does it print?" in seen["stdin"]
-    if chat.stand.kind == "claude":
-        assert "--no-session-persistence" in seen["argv"]
-    else:
-        assert seen["thread"]["ephemeral"] is True
-    assert leads(chat)[-1].cli_session is None
-    chat("and the docs")
-    assert chat.stand.resumed() is None and "now the tests" in chat.stand.record()["stdin"]
 
 
 @pytest.mark.parametrize("kind", ["copilot"])

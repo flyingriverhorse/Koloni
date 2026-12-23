@@ -19,6 +19,7 @@ from sqlalchemy import literal_column, select
 from app.agent.cards import _changes_nothing, _unasked_note
 from app.agent.ctx import Ctx, _Transcript, _Watch
 from app.agent.merge import (
+    TooLarge,
     _as_dict,
     _file_now,
 )
@@ -74,6 +75,17 @@ CHANGED_UNDER_YOU = (
 )
 
 OBSERVED_RESULT_CHARS = 4000
+# KOLONİ's word on an answer kept cut (`_kept`), as any reader of the record is told it - and as the
+# agent that read it is, in its own conversation (`read_it_all`: haiku took "the agent" for another,
+# and its whole reading for half of one, 4 of 4 live, 22 Dec 2026).
+KEPT_CUT = (
+    f"\n[KOLONİ kept only the first {OBSERVED_RESULT_CHARS:,} characters here; the agent was given "
+    "all of it then]"
+)
+KEPT_CUT_YOURS = (
+    f"\n[KOLONİ kept only the first {OBSERVED_RESULT_CHARS:,} characters of this in its record. "
+    "You were given all of it when you read it: your answer then was made from the whole.]"
+)
 MAX_CHANGES_PER_LOOK = 200
 
 
@@ -83,10 +95,14 @@ def _kept(said: str) -> str:
     the CLI's whole reading of a file for one cut off there."""
     if len(said) <= OBSERVED_RESULT_CHARS:
         return said
-    return (
-        f"{said[:OBSERVED_RESULT_CHARS]}\n[KOLONİ kept only the first {OBSERVED_RESULT_CHARS:,} "
-        "characters here; the agent was given all of it then]"
-    )
+    return said[:OBSERVED_RESULT_CHARS] + KEPT_CUT
+
+
+def read_it_all(result: str | None) -> str | None:
+    """A call's result as the agent that made the call reads it again (`_kept`'s note)."""
+    if result and result.endswith(KEPT_CUT):
+        return result.removesuffix(KEPT_CUT) + KEPT_CUT_YOURS
+    return result
 
 
 def _within(target: Path, root: Path) -> str | None:
@@ -321,7 +337,7 @@ class ObserveMixin:
         hidden = {one[0] for one in found if how == IN_THE_PROJECT and secret_in_project(one[0])}
         for relative in sorted(hidden)[:MAX_CHANGES_PER_LOOK]:
             # Maybe the user's own: what a secret file holds is kept nowhere and shown to no
-            # model (a task's changes go to the Scout: `handoff.diffs`) - its name only.
+            # model - its name only.
             self._note(
                 ctx,
                 transcript,
@@ -1085,11 +1101,15 @@ class ObserveMixin:
         in what the files differed is not measured)."""
         with self._factory() as session:
             change = session.get_one(FileChange, change_id)
+            unmade = "it was approved, and the CLI never made the change"
             try:
                 # (`wide`: wherever it may write, `_native_outside`)
                 held = _file_now(session, change, wide=True)
-            except WorkspaceError:
+            except TooLarge:  # (it was not before - `_planned_edit`: written; its record as asked)
+                held = change.after_content
+            except (WorkspaceError, OSError):
                 held = None
+                unmade = "KOLONİ could not read the file: whether it changed is not known"
             sha = sha256_text(held)
             applied = (
                 failure is None
@@ -1098,7 +1118,7 @@ class ObserveMixin:
             )
             if applied and held is not None:
                 change.after_content, change.after_sha = held, sha
-            failure = failure or "it was approved, and the CLI never made the change"
+            failure = failure or unmade
             change.status, change.decided_at = ("applied" if applied else "failed"), now()
             session.commit()
             payload = file_change_out(change)

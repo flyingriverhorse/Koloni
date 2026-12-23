@@ -19,6 +19,7 @@ from app.main import create_app
 from app.teams.board import PUSHED
 from app.teams.roles import BROWSER, DIAGRAM
 from app.workspace import copies
+from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_talk import in_project
@@ -167,12 +168,12 @@ def test_what_codex_does_with_its_own_tools_is_recorded_as_its_own(
     seen = native_app.record()
     argv = seen["argv"]
     assert argv[-1] == "app-server" and "exec" not in argv
-    # its own sandbox and review decide, in a thread nothing is kept of
+    # its own sandbox and review decide, in a thread kept for the topic's next answer
     thread = seen["thread"]
     assert (thread["approvalPolicy"], thread["sandbox"], thread["ephemeral"]) == (
         "on-request",
         "workspace-write",
-        True,
+        False,
     )
     assert Path(thread["cwd"]) == project_dir  # it works in the project
     assert Path(seen["cwd"]) == project_dir
@@ -465,11 +466,10 @@ def test_migration_0007_and_back(tmp_path):
 def test_the_diff_is_against_what_the_file_held_when_the_agent_started(
     native_app, wait_run, project_dir
 ):
-    # Codex does not wait to be watched: by the time its change is seen the file is
-    # already new. The old content comes from what KOLONİ read before it started, and
-    # a second change to the same file is diffed against the first.
-    # (Each change must be looked at before the next write to its file: if it is not, the
-    # two are one change. A busy machine took more than 0.4 s, so the pause there is long.)
+    # By the time Codex's change is seen the file is already new: the old content is what
+    # KOLONİ read before it started, and a second change is diffed against the first.
+    # (Each is looked at before the next write to its file, or the two are one change: a long
+    # pause there. One look that finds both files' changes puts them down by name: sorted.)
     client, provider, _ = native_app(
         [
             {"write": "hello.py", "content": "print('hello')\n"},
@@ -482,7 +482,8 @@ def test_the_diff_is_against_what_the_file_held_when_the_agent_started(
         ]
     )
     cid, run_id = start(client, project_dir, provider)
-    first, second, created, edited = wait_run(client, cid, run_id)["file_changes"]
+    changes = wait_run(client, cid, run_id)["file_changes"]
+    created, edited, first, second = sorted(changes, key=lambda c: c["path"])
     assert "-print('hi')" in first["diff"] and "+print('hello')" in first["diff"]
     assert "-print('hello')" in second["diff"] and "+print('hello, world')" in second["diff"]
     assert (created["kind"], edited["kind"]) == ("create", "modify")
@@ -598,7 +599,7 @@ def test_the_first_files_of_an_empty_project_are_recorded(native_app, wait_run, 
     client, provider, _ = native_app(
         [
             {"write": "app.py", "content": "print(1)\n"},
-            {"pause": 0.3},
+            {"pause": scaled(0.3)},
             {"run": "touch", "touches": {"b.py": "x = 1\n"}},
         ]
     )
@@ -619,7 +620,7 @@ def test_what_a_sub_agent_changed_is_not_also_put_down_to_the_native_agent(
     client, provider, default = native_app(
         [
             {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "make a file"}},
-            {"pause": 0.3},
+            {"pause": scaled(0.3)},
             {"run": "pytest", "output": "ok\n"},
             {"say": "Done."},
         ],
@@ -1209,7 +1210,6 @@ def test_a_native_agents_look_never_reads_a_file_take_in_is_half_way_through(tmp
     from app.agent.ctx import _Watch
     from app.agent.observe_mixin import ObserveMixin
     from app.workspace.project_view import ProjectView
-    from tests.conftest import scaled
 
     got = []  # (a look had the folder to itself)
 

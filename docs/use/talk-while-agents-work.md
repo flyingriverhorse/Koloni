@@ -79,6 +79,21 @@ closes it unanswered, and the chat says so: *Orchestrator's question was closed 
 was decided by it: "Median or mean?"*. The agent is told the same - it never reads a closed
 question as your yes.
 
+### When an answer at work reads a report { #when-an-answer-at-work-reads-a-report }
+
+An agent's report, or its message, that comes while the Orchestrator answers is read in that answer where
+its model can be handed it:
+
+| The Orchestrator runs on | It reads the report |
+|---|---|
+| an API model, or Claude Code step by step | at its next step |
+| Claude Code (from 2.1.332), Codex, Copilot run **Native** | at once: KOLONİ writes it into the answer at work, as Send now does |
+| agy run **Native**, an older Claude Code, and any CLI run **One session per agent** | with the next result of a KOLONİ tool it calls; if it calls none, once the answer is over, in the answer the report wakes |
+
+It is handed over as that agent's words, in quotes, never as yours, and counts as read only once the CLI
+shows it took it. One the CLI did not take - its answer was ending, say - stays unread and wakes the next
+answer.
+
 ### What came of a word sent to a CLI at work { #what-came-of-a-word-sent-into-a-clis-turn }
 
 A word written into a CLI while it works - Send now to a CLI Orchestrator, an agent's Tell box, or
@@ -128,8 +143,8 @@ Claude Code session does:
 - **Stop** on the answer stops the answer only. The agent's own **Stop**, **Stop everything**, the
   message's token limit (Settings › Limits) and its test key stop it, and so does the Orchestrator of
   any later answer in the chat - its `agents_at_work` lists the chat's agents still at work, and
-  `stop_agent` stops one ("stop the Coder"). A restart ends it as interrupted; its work stays on its
-  card. Its cards and questions stay its own: the answer's Stop leaves them waiting for you.
+  `stop_agent` stops one ("stop the Coder"). A restart ends it as interrupted; its work so far waits
+  on its branch's card, after a crash too, and "go on" has the Orchestrator send it on there. Its cards and questions stay its own: the answer's Stop leaves them waiting for you.
 - When it ends, **its report wakes a new answer** of the Orchestrator's - no message of yours above it,
   "after Coder's report" where your message would stand. That answer reads the report and may do only
   what can be undone: take the work in unless you said you want to look first (`take_in`, with the
@@ -150,12 +165,13 @@ Claude Code session does:
   lost: that answer reads it once it goes on, or the answer it wakes after it does. **Send now** goes into
   the waiting answer as into any answer. Each push asked in a woken answer is put to the
   judge model, one small request. An agent's own card holds that agent alone.
-- An answer at work reads a report at its next step; reports that come together wake one answer; your own
+- An answer at work reads a report by what the Orchestrator runs on
+  ([above](#when-an-answer-at-work-reads-a-report)); reports that come together wake one answer; your own
   message goes first and reads the report itself.
 - An agent that works on can write to the Orchestrator ("give me the diff") as it would to any agent.
   Its message wakes an answer as its report does - handed over as the agent's data, never as your line -
-  and each such wake is a run on your plan like any other; an answer at work is handed it at its next
-  step. Where nothing can wake (Stop everything holds, a limit below is reached) it is kept for the
+  and each such wake is a run on your plan like any other; an answer at work reads it as it does a
+  report. Where nothing can wake (Stop everything holds, a limit below is reached) it is kept for the
   Orchestrator's next answer, and the agent is told why. Messages between agents are not counted: no
   number of them is refused (until 0.2.0 an answer took 30).
 - What stops a chain of woken answers is measured, never counted: the token limit for one message
@@ -174,12 +190,9 @@ Claude Code session does:
 - <a id="a-cli-as-the-orchestrator"></a>**A CLI as the Orchestrator.** With Claude Code, Codex or Copilot as the Orchestrator, in any mode (one
   session per agent; Claude Code step by step; Native), the answer ends too, the agent works
   on, and its report wakes an answer - handed to it framed, as data, in KOLONİ's conversation, never as a
-  line of yours. On your own sign-in (**Sign-in: My own**, the default) the woken answer starts anew and is
-  sent the chat, as your next message would be: KOLONİ starts Claude Code so that it keeps no session
-  (`--no-session-persistence`) and Codex with a thread kept nowhere (`ephemeral`). Claude Code or Codex
-  signed in for KOLONİ alone (the provider's own sign-in folder), run **Native** or as **One session per agent**, go on
-  in the same session instead, and so does Copilot on any sign-in (its sessions are kept in a folder of
-  KOLONİ's). Codex run **Native** on your own sign-in runs the commands your own `~/.codex` rules allow
+  line of yours. Run **Native** or as **One session per agent**, the woken answer goes on in the same session of the CLI,
+  on any sign-in, as your next message would ([where it is kept](../models/setup-cli.md#sessions-in-your-own-folder)).
+  Run step by step, or on a model server of your own (Claude Code, Codex), it starts anew and is sent the chat. Codex run **Native** on your own sign-in runs the commands your own `~/.codex` rules allow
   without asking - in a woken answer too, as in any answer. In a woken answer a native Claude Code's tools
   of your own MCP servers (with **Use my own Claude Code setup**: a pull request, a chat post) go
   exactly as in an answer you typed for - at Full auto on its own check, as in a Claude Code session, each on the

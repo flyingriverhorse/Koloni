@@ -47,7 +47,7 @@ Like every agent, it counts no steps. What stops it:
   at most (hours)** holds an answer of the Orchestrator's - one a report wakes neither, nor an agent
   such an answer waits for. They hold only an agent that works on after the answer
   ([below](#when-an-agent-moves-nothing));
-- tokens, where you set them: the token limit for a message, the Lead role's **At most this many
+- tokens, where you set them: the token limit for a message, the Orchestrator role's **At most this many
   tokens** (KOLONİ's monthly budget is checked before a new message and before a woken answer, not
   in the middle of one);
 - **Stop**.
@@ -94,7 +94,7 @@ is said as a fact:
   note of KOLONİ's it reads at its next step: "KOLONİ counted of Coder's work: read_file failed 5
   times …". Whether to let it go on, message it, or stop it (the Orchestrator's `stop_agent`) is the
   opener's to decide - when it reads the note: an opener that waits for that agent in its
-  `spawn_agent` call reads it only with its report, and meanwhile the token limit, the budget and
+  `spawn_agent` call reads it only with its report, and meanwhile the token limit and
   **Stop** hold the agent. Where the opener is the Orchestrator, the note
   is in the chat under its answer, from KOLONİ, as its other notes are; an Orchestrator waiting for
   agents in the background reads it as the next of them comes back.

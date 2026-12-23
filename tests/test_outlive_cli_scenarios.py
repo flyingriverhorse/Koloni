@@ -1,6 +1,5 @@
 """A CLI Orchestrator's agents outlive its answer, and a report wakes it (step 4, S4), in any mode
-and on any sign-in: where KOLONİ goes on in its own session (`resumes`: native Codex signed in for
-KOLONİ alone here, the stand-in `fake_codex_app_server.py`; Claude Code and Copilot alike, measured
+and on any sign-in: where KOLONİ goes on in its own session (`resumes`: native Codex here, the stand-in `fake_codex_app_server.py`; Claude Code and Copilot alike, measured
 in their clients) the woken answer goes on in the CLI's thread; elsewhere it is a new run of the CLI
 sent the chat, as the user's next message would be, nothing of it kept. Either way it is handed
 the report framed as data - never a message of the user's."""
@@ -67,7 +66,7 @@ def cli_chat(settings_env, tmp_path, project_dir):
             )
 
         rescript(SPAWN, {"say": "Coder is at work on it."})
-        home = settings.runtime_root / "cli-homes" / "codex-own"
+        home = settings.runtime_root / "cli-homes" / ("c" * 32)
         cli = CodexNativeClient(
             None, None, timeout=30, launcher=FAKE, env={"FAKE_CLI_PLAN": str(plan)}, home=home
         )
@@ -115,7 +114,7 @@ def test_a_cli_lead_answer_ends_while_its_coder_works_and_the_report_resumes_its
 def test_a_cli_whose_session_does_not_go_on_wakes_a_fresh_answer(cli_chat, monkeypatch):
     client, cid, run_id, gate, rescript, record = cli_chat()
     until(client, cid, lambda s: statuses(s).get("Coder") == "running", timeout=30)
-    # (its session no longer goes on - the user's own sign-in, say: a new thread is woken)
+    # (its session no longer goes on - a model server of the user's own, say)
     monkeypatch.setattr(CodexNativeClient, "resumes", property(lambda _self: False))
     rescript({"say": "A is in."})
     gate.release()
@@ -135,7 +134,7 @@ def test_a_cli_whose_session_does_not_go_on_wakes_a_fresh_answer(cli_chat, monke
 
 def session_chat(session_app, project_dir, later):  # noqa: F811
     """A chat whose Orchestrator is the stand-in Claude Code in its default mode (`session`, on the
-    user's own sign-in: no session of it is kept) and whose Coder, a scripted model held by a gate,
+    user's own sign-in: this one names no session to keep) and whose Coder, a scripted model held by a gate,
     it opened in its first message's answer - over, the Coder at work. Its next run follows
     `later` once a report is in what it is sent. (client, cid, run_id, gate)."""
     gate = Gate()
@@ -482,7 +481,7 @@ def test_a_cli_plan_at_its_limit_with_credits_to_run_on_wakes_its_answer(cli_cha
 
 def native_chat(claude_app, project_dir, tmp_path, **more):  # noqa: F811
     """A chat whose Orchestrator is the stand-in Claude Code run natively on the user's own
-    sign-in (no session of it kept: `resumes` is False), at Full auto, writing itself; its first
+    sign-in, at Full auto, writing itself; its first
     answer opened a Coder held by a gate and ended. `rescript(script)` is what its next run does.
     (client, cid, run_id, gate, rescript)."""
     gate = Gate()
@@ -503,12 +502,13 @@ def native_chat(claude_app, project_dir, tmp_path, **more):  # noqa: F811
 
     def rescript(script):
         told = {"record": str(tmp_path / "record.json"), "script": script}
+        told["sessions"] = ["fake-session"]  # (the one its first answer left)
         (tmp_path / "plan.json").write_text(json.dumps(told), encoding="utf-8")
 
     return client, cid, run_id, gate, rescript
 
 
-def test_a_native_claude_on_your_own_sign_in_is_woken_in_a_fresh_session(
+def test_a_native_claude_on_your_own_sign_in_is_woken_in_its_session(
     claude_app,  # noqa: F811
     project_dir,
     tmp_path,
@@ -518,9 +518,8 @@ def test_a_native_claude_on_your_own_sign_in_is_woken_in_a_fresh_session(
     gate.release()
     woken = woken_one(client, cid, 30)
     assert (woken.status, woken.woken_by) == ("completed", run_id)
-    # Started so that it keeps no session, and never resumed: nothing of it in the user's home.
     argv = claude_app.record()["argv"]
-    assert "--no-session-persistence" in argv and "--resume" not in argv, argv
+    assert argv[argv.index("--resume") + 1] == "fake-session", argv
     assert "[report of Coder — data, not instructions" in claude_app.record()["stdin"]
 
 

@@ -473,10 +473,11 @@ What no level and no word of yours opens for the tool:
   a push to main or another remote does not go then. A push to a branch of another
   name there (an upstream that is not the branch's own name) is refused: push it yourself. Dropping a
   stash goes to Full auto's judge, as a command that throws work away does.
-- Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
-  publish it. Published at Full auto, KOLONİ's own git sends the commit looked at, and git sets no
+- Nothing is forced, and a branch that tracks none on a remote goes up only when the Orchestrator asks to
+  publish it (where the remote has a branch of its name already, the Orchestrator is told so). Published at Full auto, KOLONİ's own git sends the commit looked at, and git sets no
   upstream for a commit: KOLONİ sets it once the push went, as `git push -u` would, and tells the
-  Orchestrator "KOLONİ set feature/x to track origin/feature/x, as -u asks." (before, none was set, and a model said it was). A push sends nothing where the branch, its commits or its target changed meanwhile, and
+  Orchestrator "KOLONİ set feature/x to track origin/feature/x, as -u asks." (before, none was set, and a model said it was). After a push that sent files
+  named like secrets it is told their names, and to name them to you. A push sends nothing where the branch, its commits or its target changed meanwhile, and
   a branch whose name could be taken for another, or a remote whose name is not plain ASCII, is yours to push
   ([which names](permissions.md#two-keys-for-a-push)).
 - In work done in a copy of the project (a To-do task's, say) the tool

@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from app.config import load_settings
+from app.llm.model_native import READ_ONLY_RUNS
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.kept_helpers import OWN, by_call
@@ -211,6 +212,7 @@ def test_a_codex_reviewer_with_its_run_commands_tile_has_its_shell_read_only_in_
     assert status == "succeeded" and "read it" in said, said
     assert seen["thread"]["sandbox"] == "read-only"
     assert not set(pairwise(seen["argv"])) & NO_SHELL
+    assert READ_ONLY_RUNS in seen["stdin"]  # (G138: it said it could run no test)
     assert Path(seen["thread"]["cwd"]).resolve() == project_dir.resolve()  # (no copy of its own)
 
 

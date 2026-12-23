@@ -9,6 +9,7 @@ replaces it patches both.
 import contextlib
 import hashlib
 import os
+import re
 import shutil
 import time
 from collections.abc import Callable, Collection, Mapping
@@ -48,7 +49,6 @@ from app.db.models import (
     WebRequest,
     now,
 )
-from app.judge import masking
 from app.llm.told_changes import edited
 from app.todo import backlog
 from app.toolbox import web
@@ -261,8 +261,8 @@ def _branch_files(
     unasked; an instruction file or one under .github by its own path (`waiting._steers`, never a
     folder named so: `AGENTS.md/x.sh` is a plain file) says the fact alone. `held`:
     files not committed, each with why (a secret given this turn, the project's own file
-    there) - refused, as Take in refuses them; one the branch has all the same (an agent's own
-    commit) is shown as the branch holds it.
+    there; `Copy.shut_files` too) - refused, as Take in refuses them; one the branch has all the
+    same (an agent's own commit) is shown as the branch holds it.
     For a thread."""
     from app.agent.waiting import _steers  # (it imports this module)
 
@@ -294,7 +294,7 @@ def _branch_files(
             "additions": sum(line.startswith("+") for line in body) if body else None,
             "deletions": sum(line.startswith("-") for line in body) if body else None,
         }
-    for path, why in (held or {}).items():
+    for path, why in {**(held or {}), **dict.fromkeys(copy.shut_files, copies.SHUT)}.items():
         found.setdefault(
             path,
             {
@@ -648,16 +648,21 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
     (`copies.kept`). The others are deleted, and what is on record of a copy that is
     not there is closed - but a waiting branch's whose branch git still has (C18: merged from
     its ref). A candidate's copy no pick took in (`left` on its agent's record) stays, no card.
-    A waiting branch's of a watched turn is not looked at (`_waits_watched`): it stays."""
+    A waiting branch's of a watched turn is not looked at (`_waits_watched`): it stays. A branch
+    whose worktree goes here, still at the commit it began from, goes too, as where an agent ends
+    with nothing written. (What a close or a crash cut off is put on its branch once the app has
+    started: `AgentRunner.settle_cut_off`.)"""
+    empty: list[tuple[Path, Path, dict | None]] = []
     with session_factory() as session:
         # (C18's cards, looked at before the sweep below deletes anything: their lines stay too)
         still, kept = _on_ref(session)
 
         def keep(name: str) -> bool:
-            line = _line_on_record(session, name.split("-")[0])
+            held = copies.place(runtime_root, name)
+            first = name.split("-")[0]
+            line = _line_on_record(session, _last_in(session, held / copies.TREE) or first)
             if not line:
                 return False
-            held = copies.place(runtime_root, name)
             agent = session.get_one(Agent, line[0])
             if (agent.copy or {}).get("left") == str(held / copies.TREE):  # (`_leave_copy`)
                 return True  # (its work is nowhere else: the user's to copy or discard)
@@ -667,10 +672,11 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             )
             tree, recorded, part = _kept_as(session, line[0], held)
             copy = fresh = None
+            record = _kept_branch(session, line[0], held)
             try:
                 copy = _as_branch(
                     copies.kept(Path(project.root_path), runtime_root, name, tree, recorded, part),
-                    _kept_branch(session, line[0], held),
+                    record,
                 )
                 # Looked at once: whether it holds anything, and what its card shows - but a
                 # waiting branch's card of a watched turn, which shows what its branch changes and
@@ -681,6 +687,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
                     else _kept_files(copy, run.unattended)
                 )
                 if fresh == {}:
+                    empty.append((copy.project, copy.root, record))
                     return False  # all it held is in the project
             except Exception:
                 # Whatever is wrong with this copy, the app starts: it is kept, only to discard.
@@ -693,7 +700,6 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             if found is None:
                 return False
             shown_on(agent, copy)  # (a branch's: the commit its card shows, for its Discard)
-            _closed_said(session, found)
             if (
                 copy is None
                 and tree is None
@@ -705,12 +711,13 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
                 agent.copy = {**(agent.copy or {}), "tree": None}
             elif copy is not None and fresh is not None:
                 _shown_at_start(found, fresh)
-            kept.extend(line)
+            kept.extend({*line, *_line_on_record(session, first)})
             session.flush()  # one made just now has its id
             still.append(found.id)
             return True
 
         copies.clear(runtime_root, keep)
+        _drop_empty(empty, runtime_root)
         # git's records of KOLONİ's own worktrees whose folder is gone go, in each project an
         # agent worked on a branch of: git keeps them, locked (`git.LOCK_REASON`).
         # shortcut: a crash between `git worktree add` and its agent's record leaves that one
@@ -743,34 +750,48 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
         ).tuples():
             # (its copy deleted by hand, if a kept one - a waiting branch's: its branch too, if
             # git says so: GONE_WHOLE)
-            closed_gone(merge, gone_said(merge, Path(root) if root else None))
+            _closed_there(merge, Path(root) if root else None)
         session.commit()
 
 
+def _drop_empty(empty: list[tuple[Path, Path, dict | None]], runtime_root: Path) -> None:
+    """The branches of copies that held nothing (`recover_copies`: project, tree, `_kept_branch`),
+    each once its worktree is gone and only at the commit it began from: no work is on it."""
+    for project, tree, record in empty:
+        if record is not None and not os.path.lexists(tree):
+            began = record["snapshot"] or record["start"][1]
+            with contextlib.suppress(git.Refused, OSError):
+                git.drop_branch(
+                    project, tree, record["branch"], runtime_root / "no-hooks", at=began
+                )
+
+
+def _closed_there(merge: Merge, project: Path | None) -> None:
+    """`closed_gone` - but where the project's own folder is not there either (its drive is away),
+    a kept card's copy is not known to be gone: it stays."""
+    if not (merge.kept_in and project is not None and not project.is_dir()):
+        closed_gone(merge, gone_said(merge, project))
+
+
+def _last_in(session, tree: Path) -> str | None:
+    """The agent that worked last in a kept copy's `tree`, as the records say: one sent on in a
+    later answer works in the folder of the agent it goes on from (`_waiting_back`), whose id names
+    that folder."""
+    return session.scalar(
+        select(Agent.id)
+        .where(Agent.copy["tree"].as_string() == str(tree))
+        .order_by(Agent.created_at.desc(), literal_column("agents.rowid").desc())
+        .limit(1)
+    )
+
+
 # G56 (live): KOLONİ closed - or died - while an agent worked, and its work was kept on a card of
-# the user's: the chat said nothing of it. A line of KOLONİ's own, for the user (no agent reads it).
+# the user's: the chat said nothing of it. A line of KOLONİ's own, for the user (no agent reads it),
+# where that work could not be put on its branch (`AgentRunner.settle_cut_off`).
 CLOSED_KEPT = (
     "KOLONİ closed while {name} was at work: its changes so far are kept on a card ({folder}): "
     "Take in or Discard it there."
 )
-
-
-def _closed_said(session, merge: Merge) -> None:
-    """`CLOSED_KEPT` in the chat of a card `recover_copies` keeps for work KOLONİ's close cut
-    short - its agent "interrupted" (`recover_interrupted`; a Stop's is "cancelled", an error's
-    "failed") - once a card: not where the chat says it already. Not of a waiting branch's card."""
-    agent = session.get_one(Agent, merge.agent_id)
-    if agent.status != "interrupted" or _branch_waits(merge):
-        return
-    # (Its files are not looked at yet - each held until the card's next look: what it offers is
-    # the card's to say; the folder masked, as read_status says it.)
-    text = CLOSED_KEPT.format(name=agent.name, folder=masking.masked(merge.kept_in or ""))
-    cid = session.get_one(Run, merge.run_id).conversation_id
-    said = select(Message.id).where(
-        Message.conversation_id == cid, Message.role == "koloni", Message.content == text
-    )
-    if session.scalar(said.limit(1)) is None:
-        session.add(Message(conversation_id=cid, run_id=merge.run_id, role="koloni", content=text))
 
 
 def closed_gone(merge: Merge, gone: str) -> None:
@@ -980,9 +1001,13 @@ def _recover_agents(session, *where) -> list[Agent]:
     return found
 
 
+class TooLarge(WorkspaceError):
+    """A changed file larger than a change record holds (`MAX_WRITE_BYTES`): it is not read."""
+
+
 def _file_now(session, change: FileChange, wide: bool = False) -> str | None:
     """What a change's file holds now, None where there is none; WorkspaceError where it is not
-    read (`wide`: `Workspace.resolve`'s)."""
+    read (`wide`: `Workspace.resolve`'s), TooLarge for its size."""
     root = session.scalar(
         select(Project.root_path)
         .join(Conversation, Conversation.project_id == Project.id)
@@ -991,14 +1016,21 @@ def _file_now(session, change: FileChange, wide: bool = False) -> str | None:
     )
     if root is None:
         raise WorkspaceError("it is no project's")
-    return for_change(root, change.path, wide).read_text_or_none(change.path)
+    ws = for_change(root, change.path, wide)
+    target = ws.resolve(change.path)
+    if target.is_file() and target.stat().st_size > MAX_WRITE_BYTES:
+        raise TooLarge(f"{change.path!r} is larger than 1 MiB")
+    return ws.read_text_or_none(change.path)
 
 
 def _is_on_disk(session, change: FileChange) -> bool:
-    """Whether the project file currently holds exactly this change's new content."""
+    """Whether the project file currently holds exactly this change's new content; one too large to
+    compare is a CLI's to have written (as `_close_asked_change` has it): KOLONİ writes none so."""
     try:
         return sha256_text(_file_now(session, change)) == change.after_sha
-    except WorkspaceError:
+    except TooLarge:
+        return change.origin == "cli"
+    except (WorkspaceError, OSError):
         return False
 
 
@@ -1075,14 +1107,37 @@ def _went_in(changes: list[FileChange]) -> dict[str, tuple[int, int] | str | Non
     return went
 
 
+# The states (`Agent.copy`) of an agent that got no copy: it works in the project itself.
+NO_COPY = ("too_big", "no_branch", "failed")
+
+
 def _ran_in_project(session, run_id: str) -> bool:
     """Whether an agent of the turn ran a command in the project itself, not in a copy: what such
     a command wrote is on no record."""
     ran = Command.run_id == run_id, Command.started_at.is_not(None), ledger.agents_own()
     on = Command.agent_id == Agent.id
     copies_of = session.scalars(select(Agent.copy).join(Command, on).where(*ran))
-    in_project = ("too_big", "no_branch", "failed")
-    return any(copy is None or copy.get("state") in in_project for copy in copies_of)
+    return any(copy is None or copy.get("state") in NO_COPY for copy in copies_of)
+
+
+def _drawn_in_project(session, run_id: str) -> list[str]:
+    """The pictures diagram_image wrote in the project itself in a turn, off its results: they are
+    on no change record (`AgentRunner._diagram`). One drawn in a copy is among its card's files.
+    shortcut: one a sub-agent drew before its copy was made is not counted; tell them apart in the
+    call's record if that is seen."""
+    calls = session.execute(
+        select(ToolCall.result, Agent.copy)
+        .join(Agent, ToolCall.agent_id == Agent.id)
+        .where(
+            ToolCall.run_id == run_id,
+            ToolCall.name == "diagram_image",
+            ToolCall.status == "succeeded",
+        )
+        .order_by(ToolCall.started_at, literal_column("tool_calls.rowid"))
+    )
+    said = [one or "" for one, copy in calls if copy is None or copy.get("state") in NO_COPY]
+    found = (re.match(r"drew .+?\.\w+ as (.+) \([\d,]+ bytes\)", one) for one in said)
+    return [one[1] for one in found if one]
 
 
 def _in_the_project(
@@ -1117,11 +1172,13 @@ def landed(session, run_id: str) -> str | None:
     merges = session.scalars(
         select(Merge).where(Merge.run_id == run_id).order_by(Merge.created_at)
     ).all()
-    if not changes and not merges:
+    drawn = _drawn_in_project(session, run_id)
+    if not changes and not merges and not drawn:
         return None
     went, waiting, sent = request_kept.as_on_disk(session, run_id, _went_in(changes)), [], []
     buttons: set[str] = set()  # (on the cards of what waits: a kept branch's too is Take in)
     recorded = {change.path for change in changes if change.status == "applied"}
+    went |= {path: None for path in drawn if path not in recorded}
     for merge in merges:
         if (merge.commit or {}).get("state") == "pull_request":
             url = merge.commit.get("url")

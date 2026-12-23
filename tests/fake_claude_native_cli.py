@@ -11,12 +11,14 @@ init and hooks say - or in the plan's "permission_mode" -, and `set_permission_m
 "die" | "flood" (it refuses, never answers, exits with a complaint, or says ~12 KB of other
 lines on each stream and never answers), "hooks_applied": false (it
 answers without taking the hook) and "account": {...} and "models": [...] (M1), given back in
-its answer. "version"
+its answer. "signed_out": true: never signed in - `auth status` says so, and its script is the one "fail"
+measured there. "version"
 is what its --version says (2.1.310 by default) and "commands" the user's own commands and
 skills its answer lists (none with --disable-slash-commands; KOLONİ's plugin's are added).
 
     {"say": "text"}
-    {"wait_for": "path"}                go on only once that file is there ("take": True - and take it)
+    {"wait_for": "path"}                go on only once that file is there ("turn": True - each CLI
+                                        its own: the first to wait path.1, the second path.2)
     {"tool": "Write", "input": {...}, "write": ["a.txt", "x"], "result": "ok"}
         its own tool: announce it, ask the hook, do it ("write": really write the file;
         "delete": really remove it), then report the result ("error": the tool fails;
@@ -35,7 +37,9 @@ skills its answer lists (none with --disable-slash-commands; KOLONİ's plugin's 
     {"die": 7}                          it crashes with that exit code (`die`)
     {"sleep": 3}                        seconds of silence
     {"emit": {...}}                     any other line of its stream, as given
-    {"fail": "reason"}                  finish with an error result
+    {"fail": "reason", "error": "authentication_failed"}   finish with an error result, said
+        before it as the CLI's own message where "error" names its kind; it lives on until its
+        stdin is closed, then exit 1 (measured on 2.1.356, 22 Dec 2026)
     {"complain": "reason"}              exit 1 with that on stderr
     {"await_steer": 5}                  up to 5 seconds for a user line after the prompt (89d)
 
@@ -71,6 +75,7 @@ user line, "again_say" said before it; "handed" the hook's word on each Structur
 import json
 import os
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -83,21 +88,26 @@ if sys.argv[1:] == ["--help"]:
     print("Commands:")
     print("  auth  Manage authentication")
     sys.exit(0)
+told = (
+    json.loads(Path(os.environ["FAKE_CLI_PLAN"]).read_text(encoding="utf-8"))
+    if os.environ.get("FAKE_CLI_PLAN")
+    else {}
+)
 if sys.argv[1:] == ["auth", "status"]:
-    print(json.dumps({"loggedIn": True, "authMethod": "claude.ai"}))
-    sys.exit(0)
+    out = bool(told.get("signed_out"))
+    print(json.dumps({"loggedIn": not out, "authMethod": "none" if out else "claude.ai"}))
+    sys.exit(int(out))
 if sys.argv[1:] == ["--version"]:
-    told = (
-        json.loads(Path(os.environ["FAKE_CLI_PLAN"]).read_text(encoding="utf-8"))
-        if os.environ.get("FAKE_CLI_PLAN")
-        else {}
-    )
     print(f"{told.get('version', '2.1.310')} (Claude Code)")
     sys.exit(0)
 
 argv = sys.argv[1:]
 plan = json.loads(Path(os.environ["FAKE_CLI_PLAN"]).read_text(encoding="utf-8"))
 cwd = Path.cwd()
+if plan.get("signed_out"):
+    plan["script"] = [
+        {"fail": "Not logged in · Please run /login", "error": "authentication_failed"}
+    ]
 # "CWD" in the script: the folder it was started in, which a test cannot always know; and
 # "PLUGIN_DIR" its --plugin-dir.
 plugged = argv[argv.index("--plugin-dir") + 1] if "--plugin-dir" in argv else "no-plugin"
@@ -171,7 +181,8 @@ def die(code: int) -> None:
 save()
 # 27: every start's line, after the record's ("<record>.starts", one JSON line each). Its session
 # is the plan's "session_id"; a --resume of one not in its "sessions" ends it before anything (as
-# the real CLI is guessed to: not measured) - or, with "resume_late", once it has connected to its
+# the real CLI is guessed to: not measured; with no "sessions" one not filed in its config folder, as
+# fake_session_cli.py files them) - or, with "resume_late", once it has connected to its
 # MCP server. "no_session": [exit code, stderr] it ends with then.
 with open(plan["record"] + ".starts", "a", encoding="utf-8") as starts:
     starts.write(json.dumps(argv) + "\n")
@@ -179,7 +190,14 @@ with open(plan["record"] + ".starts", "a", encoding="utf-8") as starts:
 with open(plan["record"] + ".starts", encoding="utf-8") as starts:
     plan["script"] = plan.get("at_start", {}).get(str(len(starts.readlines())), plan["script"])
 resumed = argv[argv.index("--resume") + 1] if "--resume" in argv else None
-unknown_session = resumed is not None and resumed not in plan.get("sessions", [])
+config = os.environ.get("CLAUDE_CONFIG_DIR")
+filed = Path(config or cwd) / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(cwd))
+known = plan.get("sessions", [one.stem for one in filed.glob("*.jsonl")])
+unknown_session = resumed is not None and resumed not in known
+keeps = config and "session_id" in plan and "--no-session-persistence" not in argv
+if keeps and not unknown_session:
+    filed.mkdir(parents=True, exist_ok=True)
+    (filed / f"{plan['session_id']}.jsonl").write_text("{}\n", encoding="utf-8")
 if unknown_session and not plan.get("resume_late"):
     code, said = plan.get("no_session") or (1, f"No conversation found with session ID: {resumed}")
     sys.stderr.write(said.replace("{id}", resumed) + "\n")
@@ -305,7 +323,8 @@ def listen() -> None:
     lines.put(None)
 
 
-threading.Thread(target=listen, daemon=True).start()
+listening = threading.Thread(target=listen, daemon=True)
+listening.start()
 
 
 def next_line() -> dict:
@@ -547,19 +566,23 @@ def actions():
         yield from next(again, [])
 
 
+def in_turn(path: str) -> str:
+    """The file this CLI of several waits for: `path.1` the first to ask, `path.2` the next."""
+    number = 1
+    while True:
+        try:
+            open(f"{path}.{number}.asked", "x").close()
+            return f"{path}.{number}"
+        except FileExistsError:
+            number += 1
+
+
 for number, action in enumerate(actions()):
     message = {"id": f"msg_{number}", "content": []}
-    while "wait_for" in action:  # (held there until the test lets it go on)
-        try:  # ("take": the file let one CLI go, which takes it away, the next waits for another)
-            if action.get("take"):
-                os.rename(action["wait_for"], f"{action['wait_for']}.{os.getpid()}")
-                break
-            if Path(action["wait_for"]).exists():
-                break
-        except OSError:
-            pass
-        time.sleep(0.02)
-    if "wait_for" in action:
+    if "wait_for" in action:  # (held there until the test lets it go on)
+        gate = in_turn(action["wait_for"]) if action.get("turn") else action["wait_for"]
+        while not Path(gate).exists():
+            time.sleep(0.02)
         continue
     if "say" in action:
         message["content"].append({"type": "text", "text": action["say"]})
@@ -722,7 +745,21 @@ for number, action in enumerate(actions()):
     elif "emit" in action:
         emit(action["emit"])  # any other line of its stream, as given
     elif "fail" in action:
-        emit({"type": "result", "is_error": True, "result": action["fail"]})
+        if "error" in action:
+            emit(
+                {
+                    "type": "assistant",
+                    "error": action["error"],
+                    "message": {
+                        "id": "msg_synthetic",
+                        "model": "<synthetic>",
+                        "content": [{"type": "text", "text": action["fail"]}],
+                    },
+                    "parent_tool_use_id": None,
+                }
+            )
+        emit({"type": "result", "subtype": "success", "is_error": True, "result": action["fail"]})
+        listening.join()
         sys.exit(1)
 
 

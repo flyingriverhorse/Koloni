@@ -70,6 +70,7 @@ from app.teams.roles import (
     effective_tools,
     find_role,
     list_roles,
+    named_role,
     names_said,
     shown_name,
     title_of,
@@ -253,7 +254,7 @@ def _untiered(role: Role | None, tier: Any) -> str | None:
         try:
             if tier is not None and role.provider_id:
                 raise ValueError(
-                    f"the {role.name} role runs on its own model, which "
+                    f"the {title_of(role.name)} role runs on its own model, which "
                     "the user set: leave tier out"
                 )
             tier_for(role, tier)
@@ -290,7 +291,7 @@ def _agents_pick(
             not_to_be_had = str(exc)
             if role is not None and role.pick_from is not None:
                 # A provider the tool lists is not there for this role: said why.
-                not_to_be_had = f"for the {shown_name(role.name)} role: {exc}"
+                not_to_be_had = f"for the {title_of(role.name)} role: {exc}"
         else:
             if (entry.provider_id, entry_model) != (provider.id, model_name):
                 provider = session.get_one(Provider, entry.provider_id)
@@ -385,7 +386,7 @@ class SpawnMixin:
         """The roles an agent of this turn may be opened in, by the names agents are shown: those
         that are on, and those the user's message names (`_named`)."""
         named = self._named(session, ctx.run_id)
-        return [shown_name(r.name) for r in list_roles(session) if not closed(r, named)]
+        return [title_of(r.name) for r in list_roles(session) if not closed(r, named)]
 
     # --- sub-agents ----------------------------------------------------------
 
@@ -396,7 +397,8 @@ class SpawnMixin:
         on (MCP's notifications/cancelled: `ToolServer`), its session over (its tool server
         closes with the call open), or Stop - is closed "interrupted" with what hangs on it, as
         Stop closes it: in a turn that completes no Stop comes (seen 20 Nov, Codex as the
-        Orchestrator: its run_command and message_agent stayed "running"). Not a
+        Orchestrator: its run_command and message_agent stayed "running") - an agent that hangs on
+        it too (`_cut_with_call`: 22 Dec, one in line stayed "queued" for good). Not a
         question or a read's card, which stays the user's (`asks_open`); meanwhile it only reads."""
         if (refused := asks_open.refused(self, ctx, call_id, request.name)) is not None:
             return "denied", refused
@@ -409,6 +411,11 @@ class SpawnMixin:
                 self._interrupt_open_calls(ctx.run_id, ctx.cid, ctx.agent_id, only={call_id})
             with contextlib.suppress(Exception):
                 self._at_work_again(ctx)
+            with contextlib.suppress(Exception):  # (the agent it was opening, or going on with)
+                with self._factory() as session:
+                    opened = session.scalar(select(Agent.id).where(Agent.tool_call_id == call_id))
+                if opened is not None:
+                    await self._cut_with_call(ctx, opened)
             raise
 
     def _at_work_again(self: "AgentRunner", ctx: Ctx) -> None:
@@ -446,7 +453,8 @@ class SpawnMixin:
         if copy is None or self._closing and not (copy.branch and self._held_for_lead(owner, copy)):
             return
         with contextlib.suppress(Exception):  # (kept as a kept copy there: `_into_project`)
-            said = await self._into_project(owner, copy, "cancelled", lambda: None)
+            ended = "interrupted" if self._closing else "cancelled"
+            said = await self._into_project(owner, copy, ended, lambda: None)
             if said:
                 self._koloni_line(child.cid, child.run_id, said)
 
@@ -519,7 +527,7 @@ class SpawnMixin:
         folder, part, on_branch = await self._spawn_where(ctx, args)
         chosen, not_to_be_had, shut = False, None, None
         with self._factory() as session:
-            role = find_role(session, " ".join(wanted.split()))
+            role = named_role(session, wanted)
             conversation = session.get_one(Conversation, ctx.cid)
             named = self._named(session, ctx.run_id)
             untiered = _untiered(role, tier)
@@ -1013,7 +1021,7 @@ class SpawnMixin:
             raise ToolError(over)
         if not set(tools) - NOT_WORK:
             raise ToolError(
-                f"the {role.name} role would have no tools here: none of its tools are "
+                f"the {title_of(role.name)} role would have no tools here: none of its tools are "
                 "had in this turn (a chat with no folder, a plan's turn)"
             )
         if not_to_be_had:
@@ -1046,7 +1054,10 @@ class SpawnMixin:
         if started is not None:
             started()
         await self._place_then_told(child, told)
-        async with contextlib.nullcontext() if told is not None else self._handing_over(ctx):
+        async with (
+            self._kept_if_cut(ctx, child.agent_id) as came,
+            contextlib.nullcontext() if told is not None else self._handing_over(ctx),
+        ):
             # Until it is back its opener goes nowhere: a file the opener holds is not
             # one the sub-agent's work may come to hang on, by whatever way round. (An
             # opener that goes on is refused a file its sub-agent holds: `_claim`.)
@@ -1096,6 +1107,23 @@ class SpawnMixin:
             finally:
                 self.claims.returned(ctx.agent_id, child.agent_id)
                 let_go()
+            came.append(
+                self._see_through_said(ctx, child, status, error, report, found, left_out, looked)
+            )
+        return came[0]
+
+    def _see_through_said(
+        self: "AgentRunner",
+        ctx: Ctx,
+        child: Ctx,
+        status: str,
+        error: str | None,
+        report: str,
+        found: list[dict] | None,
+        left_out: str | None,
+        looked: str,
+    ) -> tuple[str, str]:
+        """`_see_through`'s result, once its work is over: what the call that opened it says."""
         # (A candidate of the user's /candidates: KOLONİ's measure - the last, its order.)
         looked += chat_candidates.after(self, child, status == "completed")
         counted = self._sign_of(child.agent_id)

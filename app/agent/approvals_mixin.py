@@ -48,6 +48,7 @@ from app.shell.commands import (
     switches_branch,
 )
 from app.shell.web_reach import web_off_reason
+from app.teams.roles import title_of
 from app.teams.team import reads_only
 from app.toolbox.tools import WRITE_TOOLS, ToolError
 from app.workspace import (
@@ -55,6 +56,7 @@ from app.workspace import (
     OWN_CODE,
     OWN_RECORD,
     Workspace,
+    WorkspaceError,
     _cased,
     _never_places,
     browser_profile,
@@ -62,8 +64,10 @@ from app.workspace import (
     far_or_device,
     has_other_names,
     home_of,
+    is_secret,
     judged_in,
     not_written_as_named,
+    opened,
     secret_files,
     sha256_text,
     standing_names,
@@ -104,7 +108,7 @@ LEFT_TO = {"copilot": copilot_own.LEFT, "agy": agy_own.LEFT}
 
 OUTSIDE_THE_COPY = (
     "{path} is outside your working copy ({root}): you work on the copy of the project "
-    "there, and on nothing else - name the file by its path in the copy"
+    "there - name the file by its path in the copy"
 )
 
 KOLONI_IN_SEARCH = (
@@ -155,14 +159,37 @@ def koloni_tool(tool: str) -> bool:
     return rest != tool and rest[:1] not in ("", "_")
 
 
-def _searched(tool: str, given: dict) -> str:
+def _kept_from_a_copy(named: str, target: Path, copy: copies.Copy) -> str | None:
+    """Why a CLI at work in a working copy may not read or write the path outside it that it names;
+    None: decided as the Orchestrator's own step there is. Kept from it: the project itself by any
+    spelling or link (the other agents' copies and worktrees in its `.koloni` with it), a folder
+    that holds it (a search there reads it), and what KOLONİ's own file tools never open - a
+    secret, a key folder, a share, KOLONİ's own places."""
+    try:
+        real = opened(str(target), judged=True)
+    except WorkspaceError as exc:
+        return str(exc)
+    at, project = _cased(real), _cased(copy.project.resolve())
+    own = _cased(copy.root.resolve())
+    if at.is_relative_to(project) or project.is_relative_to(at) or at.is_relative_to(own):
+        return OUTSIDE_THE_COPY.format(path=named, root=copy.root)
+    if is_secret(str(target)) or is_secret(str(real)):
+        return f"{named!r} is never opened: it is a secret"
+    return None
+
+
+def _searched(tool: str, given: dict, whole: bool = False) -> str:
     """The place a CLI's own Grep or Glob looks in: its `path`, or "." for the folder it works in.
     For a Glob, the fixed part of its pattern (up to the first `*`, `?`, `[` or `{`) from there,
-    unless that is absolute or starts with `~`: a pattern is a path too."""
+    unless that is absolute or starts with `~`: a pattern is a path too. `whole`: up to the last
+    whole folder's name (`../pro*` looks in `..`)."""
     start = given.get("path") if isinstance(given.get("path"), str) and given["path"] else None
     if tool != "Glob" or not isinstance(given.get("pattern"), str):
         return start or "."
-    base = re.split(r"[*?\[{]", given["pattern"])[0] or "."
+    base = re.split(r"[*?\[{]", given["pattern"])[0]
+    if whole and base != given["pattern"]:
+        base = re.sub(r"[^\\/]+$", "", base)
+    base = base or "."
     return (
         base
         if start is None or Path(base).is_absolute() or base.startswith("~")
@@ -508,13 +535,13 @@ class ApprovalsMixin:
                 "run_command",
                 noted,
                 "denied",
-                f"the {ctx.role} role may not run commands",
+                f"the {title_of(ctx.role)} role may not run commands",
                 parent=under,
             )
             # One started read-only reads with KOLONİ's tools - Codex looks at files
             # only by running commands, and is not to stop at this no.
             return deny(
-                f"the {ctx.role} role may not run commands; "
+                f"the {title_of(ctx.role)} role may not run commands; "
                 + (READ_ONLY_READS if reads_only(ctx.model, ctx.tools) else NO_COMMANDS),
                 fixed=True,
             )
@@ -589,9 +616,10 @@ class ApprovalsMixin:
     ) -> dict:
         """`_approve`'s answer to a write of the CLI's own (`CLAUDE_WRITES`): allow, or deny with
         the words the CLI is told. Refused: by the role (`_write_by_role`); in a working copy, a
-        path outside the copy, one the copy leaves out, one shared with the project or not of its
-        part - the user is asked once, for what is in the copy, when its work is over; outside the
-        project, KOLONİ's own places (`_native_outside`); a device, a stream, or a file with other
+        path of the project itself or a secret's (`_kept_from_a_copy`), one the copy leaves out,
+        one shared with the project or not of its part - the user is asked once, for what is in the
+        copy, when its work is over; outside the project, KOLONİ's own places
+        (`_native_outside`); a device, a stream, or a file with other
         hard links (as for KOLONİ's own write tools); a `.koloni`; a file another agent holds.
         Allowed, a change in the project is recorded when the CLI reports it done; one outside it
         at once - but one KOLONİ cannot work out as a diff, which has no record of its own."""
@@ -604,11 +632,10 @@ class ApprovalsMixin:
             return no
         target, relative = inside(named)
         if copy is not None:
-            # In a working copy only what will be taken into the project is written:
-            # nothing outside the copy (the project itself least of all), nothing in
-            # a folder it shares with the project or leaves out - as for KOLONİ's
-            # own write tools. Refused, not asked about: the user is asked once, for
-            # what is in the copy, when its work is over.
+            # Of the project only what will be taken into it is written, in the copy:
+            # nothing in the project itself, nothing in a folder the copy shares with
+            # it or leaves out - as for KOLONİ's own write tools. Refused, not asked
+            # about: the user is asked once, for what is in the copy, when its work is over.
             # (By the folders' names as Windows reads them: `dist./x` is in `dist`.)
             parts = (relative or "").split("/")
             left_out = copies.under(parts, copies.NOT_COPIED)
@@ -617,7 +644,7 @@ class ApprovalsMixin:
                 if left_out
                 else SHARED_WITH_PROJECT.format(path=relative or named)
                 if _shared(copy, target) or copies.under(parts, copies.LINKED)
-                else OUTSIDE_THE_COPY.format(path=named, root=root)
+                else _kept_from_a_copy(named, target, copy)
                 if relative is None
                 else NOT_IN_THE_PART.format(path=relative, part=copy.part, project=copy.project)
                 if not copy.holds(relative)
@@ -636,7 +663,7 @@ class ApprovalsMixin:
                 return deny(why, fixed=True)
         outside = relative is None
         if outside:
-            # (Not in a working copy: refused above.) On record by its full path.
+            # On record by its full path.
             why = await self._native_outside(ctx, transcript, under, "edit_file", named, target)
             if why:
                 return deny(why, fixed=True)
@@ -745,13 +772,13 @@ class ApprovalsMixin:
                 "edit_file",
                 {"path": named},
                 "denied",
-                f"the {ctx.role} role may not change files",
+                f"the {title_of(ctx.role)} role may not change files",
                 parent=under,
             )
-            return deny(NO_CHANGES.format(role=ctx.role), fixed=True)
+            return deny(NO_CHANGES.format(role=title_of(ctx.role)), fixed=True)
         if reads_only(ctx.model, ctx.tools):
             # Started read-only, it writes with KOLONİ's write tools, not its own.
-            why = READ_ONLY_WRITE.format(who=who, role=ctx.role, tool=tool)
+            why = READ_ONLY_WRITE.format(who=who, role=title_of(ctx.role), tool=tool)
             self._note(ctx, transcript, "edit_file", {"path": named}, "denied", why, parent=under)
             return deny(why, fixed=True)
         return None
@@ -772,8 +799,9 @@ class ApprovalsMixin:
         """`_approve`'s refusals of any other tool, a read's above all: None where none refuses it,
         and `_approve` goes on. Refused: a tool KOLONİ does not know (an MCP server of the user's, a
         sub-agent), for a role not allowed both to run commands and to change files; in a working
-        copy, a read outside the copy (what the copy shares with the project may be read) or of
-        another part; outside the project, KOLONİ's own places (`_native_outside`); a Grep or
+        copy, a read of the project itself or a secret's (`_kept_from_a_copy`; what the copy shares
+        with the project may be read) or of another part; outside the project, KOLONİ's own places
+        (`_native_outside`); a Grep or
         Glob over a folder that holds KOLONİ's own checkout or record, or a search or listing that
         reads its browser profile, at every level, with the place to leave out."""
         lacks = [
@@ -797,39 +825,43 @@ class ApprovalsMixin:
                 )[:64],
                 given,
                 "denied",
-                f"the {ctx.role} role has no {' nor '.join(lacks)}",
+                f"the {title_of(ctx.role)} role has no {' nor '.join(lacks)}",
                 parent=under,
             )
-            return deny(ONLY_READS.format(role=ctx.role, tool=tool, lacks=" nor ".join(lacks)))
-        if copy is not None and tool in CLAUDE_READS:
-            # It asks about a read only where it leaves its own folders. Out of a working
-            # copy that is the project itself, or anywhere: read in the copy, or in what
-            # the copy shares with the project.
-            named = next(
-                (
-                    given[key]
-                    for key in ("file_path", "path", "notebook_path")
-                    if isinstance(given.get(key), str) and given[key]
-                ),
-                None,
+            return deny(
+                ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=" nor ".join(lacks))
             )
-            why = None
+        named: list[str] = []
+        globbed = None
+        if tool in CLAUDE_READS:
+            named = [
+                given[key]
+                for key in ("file_path", "path", "notebook_path")
+                if isinstance(given.get(key), str) and given[key]
+            ]
             # (A Glob's pattern is a path too: `../../**` or a full one looks outside.)
-            glob_at = _searched(tool, given) if tool == "Glob" else None
-            if named and inside(named)[1] is None and not _shared(copy, inside(named)[0]):
-                why = OUTSIDE_THE_COPY.format(path=named, root=root)
-            elif glob_at and inside(glob_at)[1] is None and not _shared(copy, inside(glob_at)[0]):
-                why = OUTSIDE_THE_COPY.format(path=given.get("pattern"), root=root)
-            elif (
-                named
-                and copy.part
-                and (in_copy := inside(named)[1]) is not None
-                and not (os.path.lexists(inside(named)[0]))
-                and not copy.holds(in_copy)
-            ):
-                # Another part, by its path in a copy of one part - why it is
-                # not there, rather than "not found".
-                why = NOT_IN_THE_PART.format(path=in_copy, part=copy.part, project=copy.project)
+            if tool == "Glob" and isinstance(given.get("pattern"), str):
+                globbed = _searched(tool, given, whole=copy is not None)
+                named.append(globbed)
+        if copy is not None:
+            # The project itself is read in the copy, or in what the copy shares with it.
+            named = [one for one in named if not _shared(copy, inside(one)[0])]
+            why = None
+            for one in named:
+                target, in_copy = inside(one)
+                if in_copy is None:
+                    why = why or _kept_from_a_copy(one, target, copy)
+                elif (
+                    copy.part
+                    and one != globbed
+                    and not os.path.lexists(target)
+                    and not copy.holds(in_copy)
+                ):
+                    # Another part, by its path in a copy of one part - why it is
+                    # not there, rather than "not found".
+                    why = why or NOT_IN_THE_PART.format(
+                        path=in_copy, part=copy.part, project=copy.project
+                    )
             if why:
                 self._note(
                     ctx,
@@ -843,24 +875,15 @@ class ApprovalsMixin:
                     parent=under,
                 )
                 return deny(why)
-        if copy is None and tool in CLAUDE_READS:
-            # A look outside the project: never one of KOLONİ's own places.
-            named = [
-                given[key]
-                for key in ("file_path", "path", "notebook_path")
-                if isinstance(given.get(key), str) and given[key]
-            ]
-            if tool == "Glob" and isinstance(given.get("pattern"), str):
-                named.append(_searched(tool, given))
-            looks = {"Grep": "search", "Glob": "search", "LS": "list_dir"}
-
-            for one in named:
-                if inside(one)[1] is None:
-                    why = await self._native_outside(
-                        ctx, transcript, under, looks.get(tool, "read_file"), one, inside(one)[0]
-                    )
-                    if why:
-                        return deny(why)
+        # A look outside the project: never one of KOLONİ's own places.
+        looks = {"Grep": "search", "Glob": "search", "LS": "list_dir"}
+        for one in named:
+            if inside(one)[1] is None:
+                why = await self._native_outside(
+                    ctx, transcript, under, looks.get(tool, "read_file"), one, inside(one)[0]
+                )
+                if why:
+                    return deny(why)
         if tool in ("Grep", "Glob"):
             # KOLONİ's own checkout or record in the project (a folder that holds it, the
             # Desktop: `not_a_project` refuses one in it) is never opened by name; a search

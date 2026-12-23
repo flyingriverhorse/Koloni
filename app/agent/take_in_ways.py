@@ -28,6 +28,7 @@ from app.agent.take_in_texts import (
     LEFT_IN_FOLDER,
     LEFT_OFF_BRANCH,
     LEFT_ON_BRANCH,
+    LEFT_STAYS,
     NAMED_TOLD,
     NOT_ALONE,
     NOT_THEIRS,
@@ -35,6 +36,7 @@ from app.agent.take_in_texts import (
     PUSHED_ONLY,
     PUSHED_ROW,
     WAITS,
+    WORKTREE_STAYS,
 )
 from app.agent.waiting import _unsaved_names
 from app.agent.words import PLAN_GO
@@ -304,6 +306,9 @@ class TakeInWaysMixin:
         )
         on = {"branch": branch["branch"], "tip": (tip or "?")[:12], "folder": shown}
         said_where = (LEFT_OFF_BRANCH if off else LEFT_BOTH) if kept else LEFT_ON_BRANCH
+        if not kept and folder and copies.shut_in(Path(folder)):
+            said_where = LEFT_STAYS
+            on["stays"] = WORKTREE_STAYS.format(folder=masking.masked(folder))
         return DISCARDED.format(name=name, where=said_where.format(**on))
 
 
@@ -317,9 +322,12 @@ def _by_lead(
     in, never a push or a discard."""
     plan = plan_work(session, ctx.run_id)
     words = None if plan and (said or "").lstrip().startswith(PLAN_GO) else said
+    kept = waiting.said_kept(words)
     return {
         "by": "orchestrator",
-        "said": waiting.said_kept(words),
+        "said": kept,
+        # (each caller's words went through `_said_theirs`: a record from before it says nothing)
+        **({"theirs": True} if kept else {}),
         **({"plan": True} if plan and merged else {}),
         "run": ctx.run_id,
         "files": files,
