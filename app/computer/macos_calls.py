@@ -10,12 +10,14 @@ import importlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 Rect = tuple[float, float, float, float]  # left, top, width, height: points from the first screen
@@ -24,6 +26,7 @@ FRAMEWORKS = "/System/Library/Frameworks"
 PS = ("/bin/ps", "-axww", "-o", "pid=,ppid=,lstart=,comm=")
 PS_LINE = re.compile(r"\s*(\d+)\s+(\d+)\s+(\w{3} \w{3}\s+\d+ [\d:]+ \d{4})\s+(.*)")
 OPEN_MOST = 30.0  # s a program may take to open
+PICTURES = "koloni-look-"  # (the folder a picture is made in, in the system's temp folder)
 
 
 @dataclass
@@ -34,7 +37,6 @@ class Window:
     pid: int
     title: str  # "" without the Screen Recording permission
     layer: int  # 0: a program's own; above it panels, menus, the system's prompts
-    solid: bool
     shown: bool  # on the screen now: not minimized, hidden or on another desktop
     place: Rect
 
@@ -61,6 +63,17 @@ def parsed(listed: str) -> dict[int, Process]:
             when = time.mktime(time.strptime(" ".join(started.split()), "%a %b %d %H:%M:%S %Y"))
             found[int(pid)] = Process(int(parent), int(when), path)
     return found
+
+
+def sweep() -> None:
+    """The pictures a helper that was killed left behind. (A newer one may be another KOLONİ's, at
+    work now.)"""
+    for old in Path(tempfile.gettempdir()).glob(f"{PICTURES}*"):
+        try:
+            if time.time() - old.stat().st_mtime > 300:
+                shutil.rmtree(old, ignore_errors=True)
+        except OSError:  # (gone meanwhile)
+            continue
 
 
 def access() -> tuple[bool, bool]:
@@ -143,7 +156,6 @@ class Mac:
                 pid=int(one["kCGWindowOwnerPID"]),
                 title=str(one.get("kCGWindowName") or ""),
                 layer=int(one["kCGWindowLayer"]),
-                solid=float(one.get("kCGWindowAlpha", 1)) == 1,
                 shown=bool(one.get("kCGWindowIsOnscreen")),
                 place=place(one["kCGWindowBounds"]),
             )
@@ -271,7 +283,7 @@ class Mac:
             if window is None
             else ("-o", f"-l{window}")
         )
-        with tempfile.TemporaryDirectory(prefix="koloni-look-") as folder:
+        with tempfile.TemporaryDirectory(prefix=PICTURES) as folder:
             path = os.path.join(folder, "look.png")
             command = ["/usr/sbin/screencapture", "-x", *what, path]
             subprocess.run(command, capture_output=True, timeout=30)  # noqa: S603

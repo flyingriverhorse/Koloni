@@ -115,7 +115,8 @@ PASSWORD_PAGES = re.compile(
     re.IGNORECASE,
 )
 PASSWORD_TITLES = re.compile(
-    r"^(?:(?:google |microsoft )?password manager|settings - passwords|about:logins) ?(?:-|–|—|$)",
+    r"^(?:(?:google |microsoft )?password manager"
+    r"|settings [-–] (?:passwords|payment methods)|about:logins) ?(?:-|–|—|$)",
     re.IGNORECASE,
 )
 # KOLONİ's page's title in a browser's: alone, with how many wait before it, with the browser's
@@ -124,7 +125,7 @@ OWN_TITLE = re.compile(r"^(?:\(\d+\+?\) *)?KOLONİ(?:$| *[-–—|]| \D{1,20}\d+
 KOLONIS = "it shows KOLONİ's own page: only the user presses its cards and settings"
 KEEPER = "it is a password manager: no agent looks at one or uses it"
 SYSTEMS_OWN = "it is the system's own question for a password or an administrator's yes"
-HOSTS = "KOLONİ itself runs in that terminal"
+HOSTS = "KOLONİ itself runs in it"
 UNSEEN = "the system does not say which program it is: it runs as administrator, say"
 
 

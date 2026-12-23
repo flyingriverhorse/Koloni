@@ -319,7 +319,14 @@ def show_link(port: int, key: str, opening: Callable[[], str] | None = None) -> 
 def name_window(port: int) -> Callable[[], None]:
     """The console KOLONİ runs in says so in its title, and what gives it its old one back: no agent
     uses the window with that title (`app.computer.base.never`). A classic console is known by its
-    line of processes too; one that Windows Terminal shows, by this alone."""
+    line of processes too; one that Windows Terminal shows, or a tmux on a Mac, by this alone."""
+    if sys.platform == "darwin" and sys.stdout.isatty():
+        # (xterm's way, which Terminal and iTerm know; an empty one gives their own back)
+        def named(title: str) -> None:
+            print(f"\x1b]0;{title}\x07", end="", flush=True)
+
+        named(f"KOLONİ - its server, port {port}")
+        return lambda: named("")
     if sys.platform != "win32":
         return lambda: None
     kernel32 = ctypes.windll.kernel32

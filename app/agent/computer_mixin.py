@@ -48,8 +48,10 @@ STILL_USED = (
 YOU = {"agent_id": "", "agent_name": "you", "path": "the mouse and keyboard"}
 UNSHOWN = (
     "The bar and the light at the edges of the screen could not be shown while an agent uses your "
-    "computer ({why}). Ctrl+Shift+F9 and this chat's Stop still stop it."
+    "computer ({why}). {stops} it."
 )
+STOPS = "Ctrl+Shift+F9 and this chat's Stop still stop"
+STOPS_HERE = "This chat's Stop still stops"  # (on a Mac the keys may be gone with the bar)
 # What a window says is data: named so in its frame (`web.framed`).
 IN_A_WINDOW = "content of a window on the user's computer"
 SCREEN = "the whole screen"
@@ -80,8 +82,8 @@ NEEDS_COMMANDS = (
     "instead"
 )
 NO_PASTE = (
-    "not done: KOLONİ cannot see what a paste would run in a terminal, nor what is chosen in its "
-    "menu. Write the command itself, with run_command or computer_type"
+    "not done: KOLONİ cannot see what a paste would run in a terminal, nor what is dropped or "
+    "chosen in a menu there. Write the command itself, with run_command or computer_type"
 )
 NO_PUSH = "not done: push with run_command, where KOLONİ can look at what goes out"
 MAC = sys.platform == "darwin"
@@ -256,7 +258,8 @@ def _leaves(step: dict) -> bool:
 def _pastes(op: str, step: dict) -> bool:
     """Whether a step puts the clipboard into a terminal, or opens a menu of it that can."""
     if op == "press":
-        return step["button"] == "right"
+        # (a Mac's terminals write what is chosen in them where it is dropped; Windows' only choose)
+        return step["button"] == "right" or (MAC and bool(step["to"]))
     if op != "keys":
         return False
     mods, key = base.combo(step["keys"])
@@ -301,7 +304,7 @@ def _never_opened(text: str, runtime: Path) -> str:
     KOLONİ's opens: its own data and code, a secret place. "" for any other text.
     shortcut: a name with no folder, a path written in pieces and one chosen with the mouse are not
     seen; docs/reference/known-limits.md says so."""
-    path = text.strip().strip('"')
+    path = os.path.expanduser(text.strip().strip('"'))  # (a Mac's dialog knows "~")
     if len(path) > 1000 or "\n" in path or not os.path.isabs(path):
         return ""
     try:
@@ -388,7 +391,9 @@ class ComputerMixin:
         elif said["event"] in ("waiting", "resumed"):
             self._pause_awaited(said["event"] == "waiting")
         elif said["event"] == "unshown" and (ctx := self._ctxs.get(self._desk.last)):
-            self._koloni_says(ctx, UNSHOWN.format(why=raw.hidden(str(said["why"]))[:200]))
+            stops = STOPS if said.get("keys", True) else STOPS_HERE
+            why = raw.hidden(str(said["why"]))[:200]
+            self._koloni_says(ctx, UNSHOWN.format(why=why, stops=stops))
 
     def _pause_awaited(self: "AgentRunner", on: bool) -> None:
         """The agent at the computer waits for the user's hands to rest, or goes on: its row says

@@ -4,8 +4,8 @@ Ctrl+Shift+F9 is Stop too.
 
 A process of its own (`python -m app.computer.glow_macos`), since Cocoa shows windows on a
 process' main thread alone, and the helper's is at the agent's work: `Light` is the helper's side of
-it. A line of JSON in ({"words", "light", "away"}), "stop" or "away" out; its stdin at its end ends
-it, so it goes with the helper. Needs neither of the two permissions.
+it. A line of JSON in ({"words", "light", "away"}), "stop", "away" or "unshown" and why out; its
+stdin at its end ends it, so it goes with the helper. Needs neither of the two permissions.
 """
 
 import contextlib
@@ -25,6 +25,7 @@ THICK = 26.0  # points
 BAR_HIGH, STOP_WIDE = 34.0, 170.0
 STOP, STOP_ALONE = "Stop  (Ctrl+Shift+F9)", "Stop"
 STOP_KEY = 101, 0x1200  # F9; controlKey | shiftKey
+WAITS = "waiting for you to pause"
 AWAY_MOST = 2.0  # s waited for the bar and the light to be gone from the screen
 
 
@@ -33,22 +34,46 @@ def command() -> list[str]:
 
 
 class Light:
-    """The bar and the light, in their process from the first `show` on."""
+    """The bar and the light, in a process that lives while they are shown. `on_fault`: they cannot
+    be, with why, and whether the stop keys are heard all the same."""
 
-    def __init__(self, on_stop: Callable[[], None]):
-        self.on_stop = on_stop
+    def __init__(self, on_stop: Callable[[], None], on_fault: Callable[[str, bool], None]):
+        self.on_stop, self.on_fault = on_stop, on_fault
         self.pid = 0
+        self.words, self.light = "", False
+        self._faulted = False  # (said once: the next step starts it anew)
         self._process: subprocess.Popen[bytes] | None = None
         self._gone = threading.Event()
 
     def show(self, words: str, light: bool) -> None:
+        """`words` "": the process ends, so that Ctrl+Shift+F9 is the user's own again too."""
+        self.words, self.light = words, light
+        if not words:
+            if self._process is not None and self._process.stdin is not None:
+                with contextlib.suppress(OSError):
+                    self._process.stdin.close()
+            self._process, self.pid = None, 0
+            return
         if self._process is None or self._process.poll() is not None:
-            self._process = subprocess.Popen(  # noqa: S603  (this module, on this Python)
-                command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE
-            )
+            try:
+                self._process = subprocess.Popen(  # noqa: S603  (this module, on this Python)
+                    command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE
+                )
+            except OSError as exc:
+                self._failed(str(exc), keys=False)
+                return
             self.pid = self._process.pid
             threading.Thread(target=self._hear, args=(self._process,), daemon=True).start()
         self._say({"words": words, "light": light})
+
+    def waits(self, on: bool) -> None:
+        """The bar says that the user's pause is waited for, or not any more."""
+        self._say({"words": f"{self.words} - {WAITS}" if on else self.words})
+
+    def _failed(self, why: str, keys: bool) -> None:
+        if not self._faulted:
+            self._faulted = True
+            self.on_fault(why, keys)
 
     @contextlib.contextmanager
     def away(self) -> Generator[None]:
@@ -75,10 +100,16 @@ class Light:
     def _hear(self, process: subprocess.Popen[bytes]) -> None:
         assert process.stdout is not None
         for line in process.stdout:
-            if line.strip() == b"stop":
+            word, _, why = line.decode("utf-8", "replace").strip().partition(" ")
+            if word == "stop" and self._process is process:
                 self.on_stop()
-            elif line.strip() == b"away":
+            elif word == "away":
                 self._gone.set()
+            elif word == "unshown":
+                keys, _, why = why.partition(" ")
+                self._failed(why, keys == "keys")
+        if code := process.wait():
+            self._failed(f"what shows them ended, with exit code {code}", keys=False)
 
 
 # --- the process -----------------------------------------------------------------------------
@@ -156,6 +187,15 @@ class Shown:
         )
         self.key = stop_key(lambda: say("stop"))
         self.edge, self.button = _classes(kit, lambda: say("stop"))
+
+    def beat_once(self, timer: Any) -> None:
+        """A turn; one that fails is told, and is the last: the keys are heard on."""
+        try:
+            self.turn()
+        except Exception as exc:
+            timer.invalidate()
+            why = " ".join(f"{type(exc).__name__}: {exc}".split())[:200]
+            self.say(f"unshown {'keys' if self.key else 'none'} {why}")
 
     def turn(self) -> None:
         asked, away = dict(self.asked), self.asked["away"]
@@ -276,7 +316,7 @@ def main() -> None:
     program.setActivationPolicy_(1)  # …Accessory: no icon in the Dock, never in front
 
     def say(word: str) -> None:
-        sys.stdout.write(word + "\n")
+        sys.stdout.buffer.write(word.encode() + b"\n")
         sys.stdout.flush()
 
     shown = Shown(kit, say)
@@ -287,7 +327,9 @@ def main() -> None:
         os._exit(0)
 
     threading.Thread(target=hear, daemon=True).start()
-    kit.NSTimer.scheduledTimerWithTimeInterval_repeats_block_(0.05, True, lambda _: shown.turn())
+    kit.NSTimer.scheduledTimerWithTimeInterval_repeats_block_(
+        0.05, True, lambda timer: shown.beat_once(timer)
+    )
     program.run()
 
 
