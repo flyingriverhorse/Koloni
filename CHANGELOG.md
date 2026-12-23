@@ -27,6 +27,7 @@ How to write an entry (every release looks the same):
 - **Chat**: the permission level's menu has **What agents may do →**, which opens the guide's page on it.
 
 ### Changed
+- **Install**: KOLONİ's bee is now 3D: in the app's side rail, the guide's header and the website, and on a white tile as the app's icon. The browser tab's small icon stays flat.
 - **Tools**: the Orchestrator's `wait_for_ci`, which held its answer for up to 30 minutes and which only an API model had, is gone: `watch_ci` takes its place and holds nothing ([docs](docs/tools/built-in.md#waiting-for-githubs-checks)).
 - **Agents**: agents may read and write the project's `.koloni/` folder - its rules, specs, plans and guides - as any other folder. Only KOLONİ's own three in it stay shut: the agents' working copies (`worktrees/`, `copies/`) and their browser (`browser/`). What an agent writes into `rules.md` is given to the next agents as the folder's rules, never as your words, and Full auto's judge goes only by the rules you saved. A command that takes the whole folder away, `rm -rf .koloni`, is now for Full auto's judge to decide, told what goes with it; at Full access, and for a CLI on its own check, it is still not run ([docs](docs/use/permissions.md#the-folders-koloni)).
 - **Workspace**: files in `.koloni/specs/` and `.koloni/plans/` show in Workspace and Changes as the project's own, and a sub-agent working on a branch can read them in the project, with a command too. Anything else an agent writes in `.koloni/`, outside KOLONİ's own folders, shows there as well.
