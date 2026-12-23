@@ -406,6 +406,28 @@ def test_a_sentence_that_begins_with_a_stop_word_is_never_cut_down_to_it(monkeyp
     ]
 
 
+@pytest.mark.parametrize(
+    ("read", "language", "as_heard", "words", "order"),
+    [
+        (ALOUD, "tr", "Тур.", "Dur.", "stop"),
+        (ALOUD, "tr", "Durumne.", "Durum ne?", ""),
+        ("The tests pass, and I left the file as it was.", "en", "Стоп.", "Stop.", "stop"),
+    ],
+)
+def test_words_taken_for_another_language_over_a_reading_are_heard_again_in_its_own(
+    monkeypatch, read, language, as_heard, words, order
+):
+    heard = Heard()
+    heard.read.add(read)
+    again = {language: (words, language)}
+    monkeypatch.setattr(heard.engine, "hear", lambda _, asked: again.get(asked, (as_heard, "ru")))
+    came = heard.hears(0, 5.0, reading=True) + heard.hears(HELLO, 1.5, reading=True)
+    assert any(part["cut"] for part in came)
+    came += heard.hears(0, 1.0)
+    (one,) = [one for part in came for one in part["said"]]
+    assert (one["text"], one["order"], one["unsure"]) == (words, order, False)
+
+
 def test_what_was_heard_once_or_never_the_same_is_not_sent(monkeypatch):
     cut, came = over_the_reading(monkeypatch, ALOUD, "Mr. Mason.", "Bana bir kahve getirir misin")
     assert not cut and [one["unsure"] for one in came] == [True]
