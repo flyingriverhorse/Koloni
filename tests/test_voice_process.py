@@ -187,6 +187,36 @@ def test_a_model_that_never_answers_is_told_and_started_again(run, at_the_end):
 
 
 @pytest.mark.usefixtures("both_here")
+def test_a_model_slow_to_open_is_no_model_that_hangs(run):
+    slow = (
+        "import time; from app.voice import worker; from tests.fake_voice_worker import Fake; "
+        "worker.HUNG = worker.END_SECONDS = 1.0; Fake.open_ears = lambda _: time.sleep(3); "
+        "worker.main(Fake)"
+    )
+
+    async def steps(voice):
+        voice.command = [sys.executable, "-c", slow]
+        listener = await voice.listen()
+        came = await hear(voice, listener, HELLO, 1.0)
+        assert not came[-1]["open"]
+        came = await voice.hear(listener, b"", False, True)
+        assert [one["text"] for one in came["said"]] == [WORDS[HELLO][0]]
+
+    run(steps)
+
+
+@pytest.mark.usefixtures("both_here")
+def test_of_two_that_begin_at_once_each_is_told_its_own_name_or_that_another_listens(run):
+    async def steps(voice):
+        await voice.listen()  # (the process is there)
+        first, second = await asyncio.gather(voice.listen(), voice.listen(), return_exceptions=True)
+        assert first != second and isinstance(second, str)
+        assert (await voice.hear(second, b"", False, False))["state"] == "quiet"
+
+    run(steps)
+
+
+@pytest.mark.usefixtures("both_here")
 def test_the_listening_model_is_removed_while_a_page_listens(run):
     async def steps(voice):
         listener = await voice.listen()
@@ -272,7 +302,9 @@ def test_the_page_listens_and_has_a_text_read(page):
     listener = page.post("/api/voice/listen").json()["listener"]
     page.post(f"/api/voice/hear?listener={listener}", content=sound(HELLO, 1.0))
     came = page.post(f"/api/voice/hear?listener={listener}&end=true", content=b"")
-    assert came.json()["said"] == [{"text": WORDS[HELLO][0], "over": False, "order": ""}]
+    assert came.json()["said"] == [
+        {"text": WORDS[HELLO][0], "over": False, "order": "", "unsure": False}
+    ]
     assert came.json()["note"] is None
 
     said = page.post("/api/voice/say", json={"text": "Done.", "voice": 9})

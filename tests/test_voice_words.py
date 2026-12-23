@@ -12,6 +12,7 @@ from app.voice.words import (
     is_echo,
     language_of,
     made_up,
+    order_after,
     order_of,
     plain,
     without_repeat,
@@ -79,11 +80,39 @@ def test_what_cuts_in_and_what_is_an_echo():
     # (four words are enough once they are all that was said; numbers are not words)
     assert cuts_in("üç dosya var mı", False, True) and not cuts_in("üç dosya var mı", False, False)
     assert not cuts_in("üç dosya var", False, True) and not cuts_in("3-4-3-3", True, True)
-    assert is_echo("three files changed", "I changed three files today")
+    assert is_echo("three files today", "I changed three files today")
+    assert not is_echo("today three files changed", "I changed three files today")  # (its words)
     assert not is_echo("push it now", "I changed three files today")
     assert is_echo("bu", "Bu tamam") and not is_echo("bu", "Bulut tamam")
     assert not is_echo("3", "Üç yol var") and is_echo("3", "1, 2 ya da 3")
     assert is_echo("Dosyaları", "Üç dosya") and is_echo("Dosyada", "Dosyayı açtım")
+
+
+def test_a_word_to_stop_after_its_own_voice_is_heard():
+    assert order_after("Testler geçti. Dur, dur!", ALOUD) == "dur dur"
+    assert order_after("start it again. Stop.", "Press Stop, then start it again now.") == "stop"
+    # (what it reads goes on so, the rest is not its own, or there is no word to stop)
+    assert order_after("Then press stop", "Then press Stop, and start it again.") == ""
+    assert order_after("Şunu hemen durdur", ALOUD) == order_after("Testler geçti", ALOUD) == ""
+
+
+@pytest.mark.parametrize(
+    ("read", "said"),
+    [
+        (
+            "I changed the store so that it waits for the event, and I added a test for it. All the "
+            "tests in that folder pass now. The same pattern is used in the settings page.",
+            ["Show me the test", "What is the event for?", "Run the tests in the store folder"],
+        ),
+        (
+            "Depoyu olayı bekleyecek şekilde değiştirdim ve bunun için bir test ekledim. O "
+            "klasördeki bütün testler şimdi geçiyor. Aynı düzen ayarlar sayfasında da var.",
+            ["Şimdi bütün testleri çalıştır", "Testleri değiştir", "Hangi klasörü değiştirdin?"],
+        ),
+    ],
+)
+def test_what_follows_up_on_the_reading_is_no_echo_of_it(read, said):
+    assert [text for text in said if is_echo(text, read)] == []
 
 
 ALOUD = (
@@ -220,7 +249,9 @@ def test_the_end_says_what_was_being_said():
     heard = Heard()
     heard.hears(HELLO, 1.0)
     heard.ear.end(1)
-    assert heard.ear.take()["said"] == [{"text": WORDS[HELLO][0], "over": False, "order": ""}]
+    assert heard.ear.take()["said"] == [
+        {"text": WORDS[HELLO][0], "over": False, "order": "", "unsure": False}
+    ]
 
 
 def test_its_own_voice_is_not_the_users():
@@ -259,8 +290,13 @@ def test_its_own_voice_written_down_long_after_the_reading_is_known():
     ("whole", "message", "order"),
     [
         (ALOUD, "Dur. Dur.", "stop"),
-        ("Testler, geç bir şeyler, dur.", "Dur. Dur.", "stop"),  # (its own voice, garbled)
+        ("Altyazı M.K.", "Dur. Dur.", "stop"),  # (Whisper made the whole of it up)
+        ("Testler geçti. Dur.", "dur", "stop"),
         ("Dur, onu yapma, günlüğe bak.", "Dur, onu yapma, günlüğe bak.", ""),
+        # (heard halfway, the word was the beginning of another)
+        ("Durum ne?", "Durum ne?", ""),
+        ("Durdurma, devam et.", "Durdurma, devam et.", ""),
+        ("Beklemeden devam et lütfen.", "Beklemeden devam et lütfen.", ""),
     ],
 )
 def test_a_speech_that_cut_with_a_word_to_stop_says_only_that(monkeypatch, whole, message, order):
@@ -277,17 +313,53 @@ def test_a_speech_that_cut_with_a_word_to_stop_says_only_that(monkeypatch, whole
     heard.writes()
     came += heard.hears(0, 0.5)
     assert [one for part in came for one in part["said"]] == [
-        {"text": message, "over": True, "order": order}
+        {"text": message, "over": True, "order": order, "unsure": False}
     ]
 
 
-def test_a_speech_that_cut_and_was_its_own_voice_after_all_says_nothing(monkeypatch):
+def test_an_order_is_never_joined_to_what_is_said_after_it(monkeypatch):
+    heard = Heard()
+    heard.held = True
+    heard.read.add(ALOUD)
+    came = heard.hears(0, 1.0, reading=True) + heard.hears(STOP, 0.5, reading=True)
+    came += heard.hears(0, 0.8) + heard.hears(FILES, 1.0) + heard.hears(0, 0.8)
+    heard.writes()  # (the words of both come late, together)
+    came += heard.hears(0, 0.5)
+    came = [one for part in came for one in part["said"]]
+    assert [(one["text"], one["order"]) for one in came] == [
+        ("Dur.", "stop"),
+        (WORDS[FILES][0], ""),
+    ]
+
+
+def test_an_answer_just_after_the_reading_is_the_users_but_for_its_echo():
+    heard = Heard()
+    heard.read.add(WORDS[READ][0])
+    came = heard.hears(0, 1.0, reading=True) + heard.hears(0, 0.25)
+    came += heard.hears(SHORT, 0.4) + heard.hears(0, 1.0)
+    (one,) = [one for part in came for one in part["said"]]
+    assert (one["text"], one["over"]) == ("evet", False)
+    came = heard.hears(0, 1.0, reading=True) + heard.hears(0, 0.25) + heard.hears(READ, 0.6)
+    assert said(came + heard.hears(0, 1.0)) == []
+
+
+def test_only_what_was_read_near_it_is_its_echo():
+    heard = Heard()
+    for text in (WORDS[FILES][0], "One.", "Two.", "Three."):
+        heard.read.add(text)
+    came = heard.hears(FILES, 1.0, reading=True) + heard.hears(0, 1.0, reading=True)
+    assert said(came) == [WORDS[FILES][0]]
+
+
+def test_a_speech_that_cut_and_sounds_as_its_own_voice_after_all_is_told_so(monkeypatch):
     heard = Heard()
     heard.read.add(ALOUD).made = 0.0
     heard.hears(0, 5.0, reading=True)
     assert any(part["cut"] for part in heard.hears(HELLO, 1.0, reading=True))
     monkeypatch.setitem(WORDS, HELLO, (ALOUD, "tr"))
-    assert said(heard.hears(HELLO, 1.0) + heard.hears(0, 3.0)) == []
+    came = heard.hears(HELLO, 1.0) + heard.hears(0, 3.0)
+    (one,) = [one for part in came for one in part["said"]]
+    assert one == {"text": ALOUD, "over": True, "order": "", "unsure": True}
 
 
 def test_a_sentence_with_words_of_the_reading_cuts_once_it_is_over(monkeypatch):
@@ -321,7 +393,7 @@ def test_stop_cuts_the_reading_at_once_and_a_sentence_once_the_echo_is_learnt():
     assert any(part["cut"] for part in came)
     came += heard.hears(0, 1.0)
     assert [one for part in came for one in part["said"]] == [
-        {"text": WORDS[FILES][0], "over": True, "order": ""}
+        {"text": WORDS[FILES][0], "over": True, "order": "", "unsure": False}
     ]
 
 

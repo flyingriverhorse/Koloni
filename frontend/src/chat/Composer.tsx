@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { errorText, overWhat } from '../api/client'
+import { ApiError, errorText, overWhat } from '../api/client'
 import type { PermissionMode } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { type ChatTab, useApp } from '../state/store'
@@ -46,7 +46,8 @@ interface Props {
   /**
    * `fresh`: the message starts a new topic. Otherwise it goes on with the one `topic` names. `overBudget`: the user's word to
    * start it over the month's budget. `files`: the files added to it (slice 85b), and whether they go into the project too.
-   * `pasted`: what of `content` was pasted (`pastedMarks`; none: nothing). `byVoice`: the user said it (Talk).
+   * `pasted`: what of `content` was pasted (`pastedMarks`; none: nothing). `onSaid`: the user said it (Talk), and hears
+   * which turn it went into.
    */
   onSend: (
     content: string,
@@ -55,7 +56,7 @@ interface Props {
     files?: { attachments: string[]; save_to_project: boolean },
     now?: boolean,
     pasted?: Range[],
-    byVoice?: boolean,
+    onSaid?: (run: string) => void,
   ) => Promise<string | null | void>
   /**
    * The topic the next message goes on with; 'new' when there are turns but no topic of
@@ -277,9 +278,17 @@ export function Composer({
     async onSay(words, over) {
       stopReading()
       const pasted: Range[] = over ? [[0, [...words].length]] : []
-      const why = await onSend(words, fresh, undefined, undefined, running || undefined, pasted, true)
+      let turn = ''
+      const went = (run: string) => void (turn = run)
+      const why = await onSend(words, fresh, undefined, undefined, running || undefined, pasted, went)
       setQueued(typeof why === 'string' ? { key, said: `Queued: ${why}` } : null)
       setFreshIn(null)
+      return turn
+    },
+    onStopTurn(turn) {
+      // (409: it is over already, as where the word went into the turn that was stopped.)
+      const failed = (err: unknown) => (err instanceof ApiError && err.status === 409 ? null : setError(errorText(err)))
+      useApp.getState().cancelRun(turn).catch(failed)
     },
     onKeep(words, over, err) {
       const was = useApp.getState().drafts[key] ?? ''

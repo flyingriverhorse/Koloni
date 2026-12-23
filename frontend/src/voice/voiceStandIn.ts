@@ -142,9 +142,11 @@ export function standIn(change: Partial<VoiceSettings> = {}) {
           ? { listener: 'l1' }
           : path.startsWith('/voice/models')
             ? server.models
-            : method === 'POST'
-              ? {}
-              : []
+            : path.endsWith('/messages')
+              ? { message: null, run: { id: 'new' }, queued_why: null }
+              : method === 'POST'
+                ? {}
+                : []
       return new Response(JSON.stringify(said), { status: 200 })
     }),
   )
@@ -163,7 +165,7 @@ export async function speak(heard: Partial<Heard> = {}, loud = 1000, seconds = 0
 
 /** What is said and over. */
 export const saying = (text: string, over = false, order: Heard['said'][number]['order'] = ''): Partial<Heard> => ({
-  said: [{ text, over, order }],
+  said: [{ text, over, order, unsure: false }],
 })
 
 /** The sound that plays now ends, and the next, till all that waits is read. */

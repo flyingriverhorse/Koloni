@@ -3,6 +3,7 @@ Its lists and limits are from Kovan (`source/voice/src/words.rs`, AGPL-3.0-or-la
 author)."""
 
 import re
+from difflib import SequenceMatcher
 
 # (Python's `lower` makes "İ" two characters and "I" an "i": Turkish has it otherwise.)
 _TURKISH = str.maketrans({"I": "ı", "İ": "i"})
@@ -102,10 +103,15 @@ def plain(text: str) -> list[str]:
     return "".join(c if c.isalnum() else " " for c in lower).split()
 
 
+def _folded(text: str) -> list[str]:
+    """Its words as `STOPS` has them ("WAIT", which `plain` makes a Turkish "waıt")."""
+    return [word.replace("ı", "i") for word in plain(text)]
+
+
 def order_of(text: str) -> str:
     """What a word said alone tells KOLONİ itself: "stop" (the reading, and the answer), "hush"
     (the reading), "end" (the conversation); "" for all else."""
-    words = [word.replace("ı", "i") for word in plain(text)]  # ("WAIT", as `plain` lowers it)
+    words = _folded(text)
     if " ".join(words) in OVER:
         return "end"
     if not words or not STOPS.issuperset(words):
@@ -119,13 +125,36 @@ def _no_numbers(text: str) -> list[str]:
 
 
 def is_echo(heard: str, spoken: str) -> bool:
-    """Whether what was heard is KOLONİ's own voice from the speakers: most of its words are in
-    what it just read, whatever their ending ("dosya", "dosyada": the last one heard is a guess).
-    Numbers alone are taken as they are: "3" may be the user's answer."""
-    words, read = _no_numbers(heard) or plain(heard), plain(spoken)
+    """Whether what was heard is KOLONİ's own voice from the speakers: most of its words come one
+    after the other in what it just read, whatever their ending ("dosya", "dosyada": the last one
+    heard is a guess). Numbers alone are taken as they are: "3" may be the user's answer."""
     # shortcut: four letters alike are one word ("commit", "command"), till a sentence is lost by it
-    known = {word if len(word) < 4 else word[:4] for word in read}
-    return not words or sum(word[:4] in known for word in words) / len(words) >= 0.6
+    words = [word[:4] for word in _no_numbers(heard) or plain(heard)]
+    read = [word[:4] for word in plain(spoken)]
+    wide = len(words) + 2  # (a word it misheard or left out, a number)
+    in_order = max(
+        sum(
+            same.size
+            for same in SequenceMatcher(
+                None, words, read[at : at + wide], autojunk=False
+            ).get_matching_blocks()
+        )
+        for at in range(max(1, len(read) - wide + 1))
+    )
+    return in_order >= len(words) * 0.7
+
+
+def order_after(heard: str, spoken: str) -> str:
+    """The words to stop the user said after KOLONİ's own voice in one breath ("Testler geçti.
+    Dur."); "" where there are none, or what it read goes on so itself."""
+    words, folded, read = plain(heard), _folded(heard), [word[:4] for word in plain(spoken)]
+    at = len(words)
+    while at and folded[at - 1] in STOPS:
+        at -= 1
+    if at in (0, len(words)) or not is_echo(" ".join(words[:at]), spoken):
+        return ""
+    goes_on = (words[at - 1][:4], words[at][:4]) in zip(read, read[1:], strict=False)
+    return "" if goes_on else " ".join(words[at:])
 
 
 def cuts_in(heard: str, anything: bool, whole: bool) -> bool:

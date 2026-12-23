@@ -34,7 +34,7 @@ function silence(ms: number) {
 type Heard = {
   state?: string
   partial?: string
-  said?: { text: string; over: boolean; order: string }[]
+  said?: { text: string; over: boolean; order: string; unsure: boolean }[]
   cut?: boolean
 }
 
@@ -91,7 +91,7 @@ test('Talk: what is said is sent, marked as spoken, and its short line is read; 
   expect(voice.bytes % 2).toBe(0)
 
   const sent = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/messages'))
-  voice.hears.push({ said: [{ text: 'How is the total worked out?', over: false, order: '' }] })
+  voice.hears.push({ said: [{ text: 'How is the total worked out?', over: false, order: '', unsure: false }] })
   expect((await sent).postDataJSON()).toMatchObject({
     content: 'How is the total worked out?',
     by_voice: true,
@@ -106,7 +106,7 @@ test('Talk: what is said is sent, marked as spoken, and its short line is read; 
 
   voice.hears.push({ state: 'hearing', cut: true })
   await expect(chat.getByRole('button', { name: 'Stop reading' })).toHaveCount(0)
-  voice.hears.push({ said: [{ text: 'Sesi kapat.', over: false, order: 'end' }] })
+  voice.hears.push({ said: [{ text: 'Sesi kapat.', over: false, order: 'end', unsure: false }] })
   await expect(line).toHaveCount(0)
   await expect(chat.getByRole('button', { name: 'Talk', exact: true })).toHaveAttribute('aria-pressed', 'false')
 })
@@ -138,7 +138,7 @@ test('what is said is written into the message box and not sent; Auto-read reads
     if (request.method() === 'POST' && request.url().endsWith('/messages')) posted.push(request.postData() ?? '')
   })
   await chat.getByRole('button', { name: 'Dictate' }).click()
-  voice.hears.push({ said: [{ text: 'how is the total worked out?', over: false, order: '' }] })
+  voice.hears.push({ said: [{ text: 'how is the total worked out?', over: false, order: '', unsure: false }] })
   await expect(box(page)).toHaveValue('how is the total worked out?')
   await chat.getByRole('button', { name: 'Dictate' }).click()
   await expect(chat.getByRole('button', { name: 'Dictate' })).toHaveAttribute('aria-pressed', 'false')
@@ -231,7 +231,7 @@ for (const theme of ['light', 'dark'] as const)
     const chat = chatOf(page)
     await chat.getByRole('button', { name: 'Talk', exact: true }).click()
     await expect(chat.getByRole('status').getByText('Listening')).toBeVisible()
-    voice.hears.push({ said: [{ text: 'How is the total worked out?', over: false, order: '' }] })
+    voice.hears.push({ said: [{ text: 'How is the total worked out?', over: false, order: '', unsure: false }] })
     await expect(chat.locator('.msg-said')).toBeVisible({ timeout: 20_000 })
     // (Being read: its sound is a minute long, so the answer's button is ■.)
     await expect(chat.getByRole('button', { name: 'Stop reading' })).toBeVisible()

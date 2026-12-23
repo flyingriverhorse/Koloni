@@ -99,7 +99,7 @@ def github(monkeypatch):
                 hashlib.sha256(DETECTOR).hexdigest(),
                 file("detector.onnx", DETECTOR),
             ),
-            Download("pack.tar.bz2", len(GOOD)),
+            Download("pack.tar.bz2", len(GOOD), hashlib.sha256(GOOD).hexdigest()),
         ),
         "pack",
         (file("encoder.onnx", ENCODER), file("words.txt", WORDS)),
@@ -164,8 +164,9 @@ def test_an_archive_that_is_not_what_it_should_be_is_not_kept(
 ):
     github.files["/pack.tar.bz2"] = archive
     part = models.PARTS["listening"]
-    as_long = (part.downloads[0], Download("pack.tar.bz2", len(archive)))
-    monkeypatch.setitem(models.PARTS, "listening", Part(as_long, part.folder, part.files))
+    known = Download("pack.tar.bz2", len(archive), hashlib.sha256(archive).hexdigest())
+    other = Part((part.downloads[0], known), part.folder, part.files)
+    monkeypatch.setitem(models.PARTS, "listening", other)
     folder = tmp_path / "voice"
     _, status = bring(folder)
     assert status["state"] == "failed" and said in status["error"], status
@@ -236,6 +237,7 @@ def test_what_a_crash_left_is_taken_away_at_the_start(github, tmp_path):
 
 def test_the_real_parts_say_what_is_downloaded():
     for part in models.PARTS.values():
-        assert all(len(one.sha256) == 64 and one.size for one in part.all_files)
+        for one in (*part.all_files, *part.downloads):
+            assert len(one.sha256) == 64 and one.size
     assert round(models.PARTS["reading"].size / 1e6) == 129
     assert round(models.PARTS["listening"].size / 1e6) == 564

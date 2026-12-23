@@ -30,9 +30,11 @@ over https.
 - The answer is read to you, as [Auto-read](#reading-answers-aloud) would, whether Auto-read is on or not.
 - **Cut in** by talking: the reading stops, and KOLONİ listens on. In its first four seconds of reading, only a word to
   stop does so at once; a sentence of four words or more does once you have said it.
+- What sounds like the reading itself is taken for KOLONİ's own voice from the speakers and left out. Where your words
+  had already stopped the reading, they are put into the box instead, with a line that says so: send them if you said them.
 - A word said alone can be an order, and is not sent: "**Dur**", "**Stop**", "**Yeter**", "**Enough**", "**İptal**" or
-  "**Cancel**" stops the reading and the answer, as **Stop** does; "**Sus**", "**Bekle**" or "**Wait**" stops the reading
-  alone; "**Sesi kapat**" or "**Stop listening**" ends the talk. In a sentence they are words as any other.
+  "**Cancel**" stops the reading and the answer, as **Stop** does, and what you said just before it does not go
+  where it has not gone yet; "**Sus**", "**Bekle**" or "**Wait**" stops the reading alone; "**Sesi kapat**" or "**Stop listening**" ends the talk. In a sentence they are words as any other.
 - While the Orchestrator's question waits, such a word is your answer to it ("Shall I go on?" - "Stop."): the
   Orchestrator reads it, and nothing is stopped behind your back. Press **Stop** to stop the work itself.
 - A line over the message box says what it does now and what it heard last, with **Mute** and **End**. What you

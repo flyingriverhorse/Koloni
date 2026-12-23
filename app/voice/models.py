@@ -40,8 +40,7 @@ class Download:
 
     path: str
     size: int
-    # None: not known - GitHub gives none for Whisper's archive; each file of it is checked.
-    sha256: str | None = None
+    sha256: str
     file: File | None = None
 
 
@@ -121,7 +120,11 @@ PARTS = {
     "listening": Part(
         (
             Download("asr-models/silero_vad.onnx", SILERO.size, SILERO.sha256, SILERO),
-            Download(f"asr-models/{WHISPER}.tar.bz2", 563_790_207, None),
+            Download(
+                f"asr-models/{WHISPER}.tar.bz2",
+                563_790_207,
+                "b11acbbcd660b44a8e0df33724feb5aaa709cf65668f2823d59f656312544f22",
+            ),
         ),
         WHISPER,
         (
@@ -354,5 +357,5 @@ class Models:
                     digest.update(chunk)
                     out.write(chunk)
                     going.got += len(chunk)
-        if got != one.size or (one.sha256 and digest.hexdigest() != one.sha256):
+        if got != one.size or digest.hexdigest() != one.sha256:
             raise Bad("the download is not the file it should be")

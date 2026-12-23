@@ -205,13 +205,15 @@ class Voice:
         await self.stop()
 
     async def listen(self) -> str:
-        """A new listening, in place of any before it: its name, for `hear`."""
+        """A new listening, in place of any before it: its name, for `hear`. Raises `Taken` where
+        another began meanwhile."""
         if not self.models.here("listening"):
             raise NotHere("listening")
-        self._listener, self._ends = secrets.token_hex(8), 0
+        listener = secrets.token_hex(8)
+        self._listener, self._ends = listener, 0
         with contextlib.suppress(_Ended):  # (`hear` starts it again, and says so)
-            await self._begun(self._listener)
-        return self._listener
+            await self._begun(listener)
+        return listener
 
     def _still(self, listener: str) -> None:
         """Raises where this listening is over: another began, or its model was removed (or

@@ -116,6 +116,42 @@ test.each(['stop', 'hush'] as const)(
   },
 )
 
+test('“Dur” drops what was said before it and has not gone, and stops the turn that is just being made of it', async () => {
+  await talk()
+  let answer = () => {}
+  const usual = fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const res = await usual(url, init)
+    if (!url.endsWith('/messages')) return res
+    await new Promise<void>(resolve => (answer = resolve))
+    return res
+  })
+  await speak({ said: [...saying('Run it.').said!, ...saying('Then push.').said!] })
+  await speak(saying('Dur.', false, 'stop'))
+  const cancelled = () => server.requests.filter(r => r.path.endsWith('/cancel')).map(r => r.path)
+  expect(cancelled()).toEqual([])
+  answer()
+  await settle()
+  expect(cancelled()).toEqual(['/runs/new/cancel'])
+  expect(server.messages().map(body => body.content)).toEqual(['Run it.'])
+  expect(screen.getByLabelText('Message')).toHaveValue('')
+  // What is said after it goes.
+  await speak(saying('Now this.'))
+  answer()
+  await settle()
+  expect(server.messages().map(body => body.content)).toEqual(['Run it.', 'Now this.'])
+  expect(cancelled()).toHaveLength(1)
+})
+
+test('words that cut the reading and sound like it after all are put in the box, with why; the talk goes on', async () => {
+  await talk()
+  await speak({ said: [{ text: 'the tests pass', over: true, order: '', unsure: true }] })
+  expect(screen.getByLabelText('Message')).toHaveValue('the tests pass')
+  expect(screen.getByRole('alert')).toHaveTextContent('send it if you said it')
+  expect(server.messages()).toEqual([])
+  expect(talking()).toBe(true)
+})
+
 test('“Stop” alone while the Orchestrator’s question waits is the answer to it, not a Stop; said over the reading it is neither', async () => {
   const asked = working()
   const lead = asked.agents.find(one => one.run_id === 'r1')!

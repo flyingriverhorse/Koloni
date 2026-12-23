@@ -4618,7 +4618,8 @@ export interface paths {
          * Hear
          * @description The next piece of what the microphone hears (16 kHz, 16-bit, one channel), and what came of
          *     it since the last. `reading`: the page reads aloud as it listens; `end`: nothing more comes -
-         *     the last words are waited for; `interrupt` false: only words to stop cut the reading. The sound is held in memory till it is written down.
+         *     the last words are waited for; `interrupt` false: only words to stop cut the reading.
+         *     The sound is held in memory till it is written down.
          */
         post: operations["hear_api_voice_hear_post"];
         delete?: never;
@@ -10359,6 +10360,8 @@ export interface components {
             over: boolean;
             /** Text */
             text: string;
+            /** Unsure */
+            unsure: boolean;
         };
         /**
          * SpokenIn

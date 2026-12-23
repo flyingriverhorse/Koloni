@@ -26,6 +26,9 @@ from app.voice.words import language_of
 
 # The longest wait for the words of what was said as the listening ended.
 END_SECONDS = 30.0
+# ...and for the model to open before that: on a slow disk its first opening takes long. (Together
+# less than `engine.SECONDS`.)
+OPENS = 50.0
 # The longest the model takes for one speech: past it, it hangs (30 s of sound take a second or
 # two on an ordinary machine).
 HUNG = 30.0
@@ -215,7 +218,7 @@ class Worker:
         self._texts: queue.Queue[dict] = queue.Queue()
         self._read = Read()
         self._ear: Ear | None = None
-        self._open = False
+        self._opened = threading.Event()  # the model that writes down is open, or cannot be
         self._opening: str | None = None  # why the model that writes down could not be opened
         self._began: float | None = None  # when it began on the speech it writes down now
 
@@ -228,10 +231,11 @@ class Worker:
         """The thread that writes down what is heard; of one speech, only its newest state."""
         try:
             self._engine.open_ears()
-            self._open = True
         except Exception as exc:
             self._opening = _why(exc)
             return
+        finally:
+            self._opened.set()
         job = self._jobs.get()
         while True:
             after = None
@@ -271,6 +275,8 @@ class Worker:
     def _hear(self, asked: dict, sound: bytes) -> dict:
         if self._ear is None:
             raise Failed("nothing listens")
+        if asked["end"] and not self._opened.wait(OPENS):
+            raise Failed("the speech model is still opening: try again in a moment")
         if self._opening is not None:
             raise Failed(self._opening)
         if (began := self._began) is not None and time.monotonic() - began > HUNG:
@@ -278,7 +284,7 @@ class Worker:
         self._ear.feed(sound, asked["reading"], asked.get("interrupt", True))
         if asked["end"] and not self._ear.end(END_SECONDS):
             raise Hung(NO_WORDS)
-        return {**self._ear.take(), "open": self._open}
+        return {**self._ear.take(), "open": self._opened.is_set()}
 
     def run(self, source: BinaryIO) -> None:
         """Answers till `source` ends."""

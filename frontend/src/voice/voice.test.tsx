@@ -261,6 +261,10 @@ test('without the models each voice button opens the window that downloads them:
   await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(asked().slice(2)).toEqual(['POST /voice/models/listening', 'DELETE /voice/models/reading'])
 
+  // (All of it is here, and it takes half a minute more: said so, with no bar at 100%.)
+  server.models = modelsOf({}, { state: 'unpacking', got: 564_434_061 })
+  expect(await screen.findByText('Unpacking and checking')).toBeInTheDocument()
+  expect(window).not.toHaveTextContent('100%')
   // (Asked again by itself while one is on its way.)
   server.models = modelsOf()
   expect(await screen.findByText('Both are here: press Talk beside the message box.')).toBeInTheDocument()
