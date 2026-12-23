@@ -280,7 +280,8 @@ def test_a_missing_package_is_said_plainly(run, monkeypatch):
 def test_the_first_text_is_read_with_nothing_more_asked(run, both_here):
     # The real process with the real numpy, whose loading is what waited (on Windows); only the
     # model is a stand-in, so that none is opened.
-    pytest.importorskip("numpy")
+    if not engine_has("numpy"):
+        pytest.skip("the speech package is not installed here")
     script = """
 from app.voice import worker
 class One(worker.Sherpa):

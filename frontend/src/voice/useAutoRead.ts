@@ -8,6 +8,9 @@ import { loadModels, read, useVoice } from './voice'
 /** Read to its end, or stopped: nothing more of it is read by itself. */
 const DONE = -1
 
+/** The label of a last line to say: a Lead once asked for one (a short summary) may go on writing it. The server takes it off at the turn's end, after this has read it. */
+const LABEL = /(^|\n)\*{0,2}Say:\*{0,2}[ \t]*(?=[^\n]*$)/
+
 /** By the conversation (`cid`): what it held when opened, how many sentences of each answer were queued, and the stops counted so far. */
 type Known = { cid: string; past: Set<string>; queued: Map<string, number>; stops: number }
 
@@ -51,7 +54,11 @@ export function AutoReader() {
     }
     const stopped = k.stops !== stops
     k.stops = stops
-    for (const message of answers) readWhole(k, message, !autoRead || mode !== 'whole' || stopped)
+    const saidBefore = answers.some(m => m.spoken)
+    for (const message of answers) {
+      const content = saidBefore ? message.content.trimEnd().replace(LABEL, '$1') : message.content
+      readWhole(k, { ...message, content }, !autoRead || mode !== 'whole' || stopped)
+    }
     for (const run of conv.runs) readSummary(k, run, answers, !autoRead || mode !== 'summary')
   }, [conv, autoRead, mode, stops])
   return null

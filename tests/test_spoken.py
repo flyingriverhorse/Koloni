@@ -76,7 +76,7 @@ def test_the_line_to_say_is_found_bold_too_and_a_long_one_is_cut_only_in_what_is
     assert (answer["content"], answer["spoken"]) == (written or spoken, spoken)
 
 
-def test_a_line_to_say_written_out_of_habit_is_taken_off_too(make_client, wait_run, project_dir):
+def test_a_line_to_say_written_out_of_habit_loses_its_label(make_client, wait_run, project_dir):
     whole = ["Say: is how it begins.\n\nDone.", "```\nSay: hi\n```", "Left open:\n```\nSay: hi"]
     client, model, cid = start(
         make_client,
@@ -86,7 +86,7 @@ def test_a_line_to_say_written_out_of_habit_is_taken_off_too(make_client, wait_r
     say(client, wait_run, cid, "one", {})
     answer = say(client, wait_run, cid, "two", None)["messages"][-1]
     assert SAY not in model.calls_of["Lead"][1][0]["content"]  # (not asked for)
-    assert (answer["content"], answer["spoken"]) == ("Two.", "Okay.")
+    assert (answer["content"], answer["spoken"]) == ("Two.\n\nOkay.", None)
     # what only has such a line in it, or in its code, stays whole
     for written in whole:
         answer = say(client, wait_run, cid, "more", None)["messages"][-1]

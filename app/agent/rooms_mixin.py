@@ -140,7 +140,8 @@ class RoomsMixin:
     def _take_say(self: "AgentRunner", run_id: str, ctx: Ctx) -> None:
         """In a turn whose message asked for it, the `Say:` line that ends the Orchestrator's last
         answer is taken off the written answer into the message's `spoken`, cut to 400 characters.
-        Not asked for, too, in a chat where one was taken before: a model goes on writing it.
+        Not asked for, in a chat where one was taken before, a model goes on writing it: only the
+        label goes, the words stay in the answer (nothing was said aloud).
         Only a last line: nothing is cut out of the middle, and an Orchestrator that wrote none
         leaves it empty. Not taken, it is not lost: the turn is over all the same, the line in the
         answer."""
@@ -157,8 +158,11 @@ class RoomsMixin:
                 return
             line = said[1].strip()
             # (An Orchestrator that wrote that line alone: it is its answer, too.)
-            message.content = "\n".join(lines[:-1]).rstrip() or line
-            message.spoken = line[:400]  # (what is said is cut; the answer is not)
+            if run.spoken:
+                message.content = "\n".join(lines[:-1]).rstrip() or line
+                message.spoken = line[:400]  # (what is said is cut; the answer is not)
+            else:
+                message.content = "\n".join([*lines[:-1], line])
             session.commit()
             self.bus.emit(ctx.cid, run_id, "message.completed", message_out(message))
 

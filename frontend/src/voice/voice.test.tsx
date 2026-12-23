@@ -171,6 +171,18 @@ test('Auto-read of the whole answer reads it as it is written, a sentence once i
   expect(useVoice.getState().speaking).toBeNull()
 })
 
+test('the whole answer in a chat whose Lead was once asked for a line to say: the label it goes on writing is not read', async () => {
+  useVoice.setState({ autoRead: true, mode: 'whole' })
+  page()
+  const first = going('One.', 'complete', { spoken: 'One.', run: 'completed' })
+  show(first)
+  await readToTheEnd()
+  const next = { ...assistantMessage('a2', 'r1', 'Say: is how it begins.\n\nSay: Okay.', 'complete'), spoken: null }
+  show({ ...first, messages: [...first.messages, next] })
+  await readToTheEnd()
+  expect(server.read()).toEqual(['One.', 'Say: is how it begins.', 'Okay.'])
+})
+
 test('typing stops the reading, and what is still being written of that answer is not read after it', async () => {
   useVoice.setState({ autoRead: true, mode: 'whole' })
   page()

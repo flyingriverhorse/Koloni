@@ -3,8 +3,8 @@ the code.
 
 A message can ask for a spoken answer. The turn's lead - and nobody else - is then told to end
 its answer with one line of what to say, in the language the user writes in and the manner they chose. That
-line is taken off the written answer and kept beside it; where it was not asked for, nothing
-is taken off anything.
+line is taken off the written answer and kept beside it; in a chat where it was never asked for,
+nothing is taken off anything.
 """
 
 import json
