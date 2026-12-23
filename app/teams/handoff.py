@@ -295,14 +295,15 @@ def _files(session: Session, root: str, agent: Agent) -> list[str]:
     ):
         if not in_trees(change.path):
             last[change.path] = change
+    unknown = ledger.not_known_whose(session, agent.run_id)
     lines = []
     # shortcut: a path's last change speaks for it - one rejected after an earlier one of the
     # agent's was applied reads "turned down" though the file holds the earlier change; say
     # both if a next agent is misled.
     for path, change in list(last.items())[:MAX_FILES]:
         how = [_KIND.get(change.kind, change.kind), _TOLD.get(change.status, NOT_TAKEN)]
-        if change.origin == BESIDE:
-            how[1] = "in the project while it worked in its own copy: by whom is not known"
+        if change.id in unknown:
+            how[1] = "in the project: by whom is not known"
         if change.status == "applied":
             how.append(_as_now(root, change))
         # (The path is the model's or the file system's: in quotes, as `memory.shown` has it.)
