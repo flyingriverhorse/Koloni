@@ -8,13 +8,14 @@ import pytest
 from app.voice import ear
 from app.voice.ear import RATE, Ear, Read, write_down
 from app.voice.words import (
+    agrees,
     cuts_in,
-    is_echo,
     language_of,
     made_up,
     order_after,
     order_of,
     plain,
+    whose,
     without_repeat,
 )
 from tests.fake_voice_worker import (
@@ -34,6 +35,10 @@ from tests.fake_voice_worker import (
     Fake,
     sound,
 )
+
+
+def is_echo(heard: str, spoken: str) -> bool:
+    return whose(heard, spoken) == "own"
 
 
 def test_plain_lowers_turkish_as_turkish_does():
@@ -315,6 +320,96 @@ def test_a_speech_that_cut_with_a_word_to_stop_says_only_that(monkeypatch, whole
     assert [one for part in came for one in part["said"]] == [
         {"text": message, "over": True, "order": order, "unsure": False}
     ]
+
+
+LOGIN = (
+    "Giriş sayfasındaki hatayı düzelttim. Artık yanlış parola girince uyarı çıkıyor.",
+    "Artık yalnızca bir şey yapmak istedim.",
+    "Artık yanlış parola yapmak için bir şey yok.",
+    "Yince uyarı çıkıyor.",
+    "İnce uyarı çıkıyor.",
+)
+AGENTS = (
+    "İki ajan çalışıyor: biri testleri yazıyor, öteki belgeleri düzenliyor. Bitince haber vereceğim.",
+    "Bir tane çalışıyor, bir tane çalışıyor, bir tane çalışıyor.",
+    "Biri test edilir.",
+    "Şimdi haber vereceğim.",
+    "Şimdi haber vereceğim.",
+)
+PROJECT = (
+    "Değişiklikleri projeye aldım ama henüz göndermedim. Göndermemi ister misin?",
+    "Göndermemi isterdim.",
+    "Mr. Mason.",
+    "ister misin?",
+)
+NOTES = (ALOUD, "Sonra da değişiklik notunu yazın.", "Kutunu yazıyorum.", "Kutunu yazıyorum.")
+SETTINGS = (
+    "The tests pass, and I left the settings file as it was.",
+    "file as it was.",
+    "It was",
+    "It was",
+)
+SUMMARY = (
+    "İkisi düzeltildi, biri için kararını bekliyorum.",
+    "İzlediğiniz için teşekkür ederim.",
+    "Biri için kararını bekle.",
+    "bekliyorum.",
+)
+
+
+def over_the_reading(monkeypatch, read: str, *texts: str) -> tuple[bool, list[dict]]:
+    """What came of a speech over `read`, heard as `texts` one after the other, the last of them
+    once it was over: whether it cut the reading, and what is said."""
+    heard = Heard()
+    heard.held = True
+    heard.read.add(read)
+    came = heard.hears(0, 5.0, reading=True)
+    for text in texts[:-1]:
+        came += heard.hears(READ, 1.0, reading=True)
+        monkeypatch.setitem(WORDS, READ, (text, "tr"))
+        heard.writes()
+    came += heard.hears(READ, 0.5, reading=True) + heard.hears(0, 1.0, reading=True)
+    monkeypatch.setitem(WORDS, READ, (texts[-1], "tr"))
+    heard.writes()
+    came += heard.hears(0, 0.5, reading=True)
+    return any(part["cut"] for part in came), [one for part in came for one in part["said"]]
+
+
+@pytest.mark.parametrize("case", [LOGIN, AGENTS, PROJECT, NOTES, SETTINGS, SUMMARY])
+def test_its_own_voice_as_whisper_misheard_it_cuts_and_says_nothing(monkeypatch, case):
+    # (what Whisper turbo wrote of KOLONİ's own voice at a 5 % and a 20 % echo, nobody speaking)
+    assert over_the_reading(monkeypatch, *case) == (False, [])
+
+
+@pytest.mark.parametrize(
+    "texts",
+    [
+        ("Testler hangi dost?", "Testler hangi dosyada onu?", "Testler hangi dosyada onu söyle."),
+        ("Durum ne? Durum ne?", "Durum ne?", "durum ne?"),
+        ("Durdu. Durdu.", "Durdurma devamı.", "Durdurma devam et.", "Durdurma devam et."),
+        ("Hangi", "Hangi dosyaları?", "Hangi dosyaları değiştirdin?"),
+        ("Dur onu yap.", "Dur onu yapma, önce", "Dur onu yapma, önce günlüğe bak."),
+    ],
+)
+def test_the_users_words_stay_and_grow_so_they_cut_and_are_said(monkeypatch, texts):
+    cut, came = over_the_reading(monkeypatch, ALOUD, *texts)
+    assert cut and [(one["text"], one["order"], one["unsure"]) for one in came] == [
+        (texts[-1], "", False)
+    ]
+
+
+def test_a_sentence_that_begins_with_a_stop_word_is_never_cut_down_to_it(monkeypatch):
+    read = "Testleri çalıştırıyorum, sonra da üç dosyayı değiştireceğim."
+    cut, came = over_the_reading(monkeypatch, read, "Dur.", "Dur, testleri çalıştırma.")
+    assert cut and [(one["text"], one["order"], one["unsure"]) for one in came] == [
+        ("Dur, testleri çalıştırma.", "", True)  # (as near to what was read as an echo is)
+    ]
+
+
+def test_what_was_heard_once_or_never_the_same_is_not_sent(monkeypatch):
+    cut, came = over_the_reading(monkeypatch, ALOUD, "Mr. Mason.", "Bana bir kahve getirir misin")
+    assert not cut and [one["unsure"] for one in came] == [True]
+    assert agrees("Hangi dost", "Hangi dosyaları") and not agrees("Mr. Mason.", "Bir kahve")
 
 
 @pytest.mark.parametrize(

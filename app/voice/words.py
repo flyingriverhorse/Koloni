@@ -3,6 +3,7 @@ Its lists and limits are from Kovan (`source/voice/src/words.rs`, AGPL-3.0-or-la
 author)."""
 
 import re
+from collections.abc import Sequence
 from difflib import SequenceMatcher
 
 # (Python's `lower` makes "İ" two characters and "I" an "i": Turkish has it otherwise.)
@@ -121,33 +122,65 @@ def order_of(text: str) -> str:
 
 def _no_numbers(text: str) -> list[str]:
     """Its words but for numbers: Whisper writes "üç" as "3", and echo as "3-4-3-3"."""
-    return [word for word in plain(text) if not word.isdigit()]
+    return [word for word in _folded(text) if not word.isdigit()]
 
 
-def is_echo(heard: str, spoken: str) -> bool:
-    """Whether what was heard is KOLONİ's own voice from the speakers: most of its words come one
-    after the other in what it just read, whatever their ending ("dosya", "dosyada": the last one
-    heard is a guess). Numbers alone are taken as they are: "3" may be the user's answer."""
-    # shortcut: four letters alike are one word ("commit", "command"), till a sentence is lost by it
-    words = [word[:4] for word in _no_numbers(heard) or plain(heard)]
-    read = [word[:4] for word in plain(spoken)]
-    wide = len(words) + 2  # (a word it misheard or left out, a number)
-    in_order = max(
+def _in_order(heard: Sequence, read: Sequence, run: int) -> int:
+    """How much of `heard` comes in its order somewhere in `read`, in runs of `run` or more."""
+    wide = len(heard) + max(2, len(heard) // 4)  # (some of it was misheard or left out)
+    return max(
         sum(
             same.size
             for same in SequenceMatcher(
-                None, words, read[at : at + wide], autojunk=False
+                None, heard, read[at : at + wide], autojunk=False
             ).get_matching_blocks()
+            if same.size >= run
         )
-        for at in range(max(1, len(read) - wide + 1))
+        for at in range(max(1, len(read) - len(heard) + 1))
     )
-    return in_order >= len(words) * 0.7
+
+
+def _once(text: str) -> list[str]:
+    """Its words, each once: Whisper says a short sound over and over."""
+    return list(dict.fromkeys(_no_numbers(text) or _folded(text)))
+
+
+def words_there(heard: str, spoken: str) -> float:
+    """How many of its words (1: all) come one after the other in what was read, whatever their
+    ending ("dosya", "dosyada": the last one heard is a guess)."""
+    # shortcut: four letters alike are one word ("commit", "command"), till a sentence is lost by it
+    words = [one[:4] for one in _once(heard)]
+    return _in_order(words, [one[:4] for one in _folded(spoken)], 1) / len(words) if words else 1
+
+
+def whose(heard: str, spoken: str) -> str:
+    """Whose voice was heard while `spoken` was read: "own", KOLONİ's from the speakers; "maybe" its
+    own; "" the user's, as far as the words tell. Whisper mishears a quiet echo ("girince" as
+    "ince"), so letters count, not words alone - the limits are measured on real echo (23 Dec 2026).
+    Numbers alone are taken as they are: "3" may be the user's answer."""
+    words, same = _once(heard), words_there(heard, spoken)
+    if same == 1 or len(words) == 1:  # (one word's letters are in many others)
+        return "own" if same == 1 else ""
+    letters = "".join(words)
+    alike = _in_order(letters, "".join(_folded(spoken)), 2) / len(letters)
+    if alike >= (0.7 if len(words) <= 3 else 0.75):
+        return "own"
+    return "maybe" if alike >= 0.65 or same >= 0.7 else ""
+
+
+def agrees(earlier: str, later: str) -> bool:
+    """Whether what is heard now holds what was heard before it (its last word was a guess): the
+    user's words stay and grow, a mishearing changes from one time to the next."""
+    before = list(dict.fromkeys(one[:4] for one in _folded(earlier)))
+    before = before[:-1] or before
+    now = [one[:4] for one in _folded(later)]
+    return bool(before) and _in_order(before, now, 1) >= len(before) * 2 / 3
 
 
 def begins_there(order: str, spoken: str) -> bool:
     """Whether a word of `order` is in what was read, or begins one there: "dur" heard halfway may
-    be KOLONİ's own "duruyor"."""
-    return any(one.startswith(word) for word in plain(order) for one in plain(spoken))
+    be KOLONİ's own "duruyor", and "bekle" its "bekliyorum"."""
+    return any(one.startswith(word[:4]) for word in plain(order) for one in plain(spoken))
 
 
 def order_after(heard: str, spoken: str) -> str:
@@ -157,10 +190,10 @@ def order_after(heard: str, spoken: str) -> str:
     at = len(words)
     while at and folded[at - 1] in STOPS:
         at -= 1
-    if at in (0, len(words)) or not is_echo(" ".join(words[:at]), spoken):
+    if at in (0, len(words)) or whose(" ".join(words[:at]), spoken) != "own":
         return ""
     goes_on = any(
-        one[:4] == words[at - 1][:4] and then.startswith(words[at])
+        one[:4] == words[at - 1][:4] and then.startswith(words[at][:4])
         for one, then in zip(read, read[1:], strict=False)
     )
     return "" if goes_on else " ".join(words[at:])
@@ -191,7 +224,10 @@ def made_up(text: str) -> bool:
     if len(heard) >= 3 and len(set(heard)) == 1:  # ("Bu, bu, bu, bu" - but "no, no, no" is said)
         return not order_of(words) and heard[0] not in SHORT
     return (
-        not words or words in MADE_UP or (words.startswith("altyazı") and len(words.encode()) < 24)
+        not words
+        or words in MADE_UP
+        or words.startswith("subtitles by")
+        or (words.startswith("altyazı") and len(words.encode()) < 24)
     )
 
 

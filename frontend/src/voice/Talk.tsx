@@ -7,7 +7,7 @@ import { askForModels } from './VoiceControls'
 import { MicChoice } from './VoiceSettings'
 
 const UNSURE =
-  'What was heard over the reading sounds like the reading itself, so it was not sent. It is in the box: send it if you said it.'
+  'What was heard over the reading may be the voice that reads, so it was not sent. It is in the box: send it if you said it.'
 
 interface With {
   /** The chat it is in; '' before there is one. Another chat ends it. */
