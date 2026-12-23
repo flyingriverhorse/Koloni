@@ -3,7 +3,8 @@ KOLONİ (`app.voice.engine`) writes to its stdin and reads its stdout, both in f
 JSON, then as many bytes as its `bytes` says (sound: 16-bit, one channel). Each frame is answered
 by one with the same `id`; what went wrong is its `error`. Asked:
   begin                       a new listening
-  hear  reading, end + sound  the next piece of it; answered with what came of it (`Ear.take`)
+  hear  reading, end + sound  the next piece of it; answered with what came of it (`Ear.take`);
+                              `interrupt` false: only words to stop cut the reading
   say   text, voice, rate     answered with the text read aloud, as WAV
 It ends with its stdin, so with KOLONİ. A model is opened the first time it is needed."""
 
@@ -274,7 +275,7 @@ class Worker:
             raise Failed(self._opening)
         if (began := self._began) is not None and time.monotonic() - began > HUNG:
             raise Hung(NO_WORDS)
-        self._ear.feed(sound, asked["reading"])
+        self._ear.feed(sound, asked["reading"], asked.get("interrupt", True))
         if asked["end"] and not self._ear.end(END_SECONDS):
             raise Hung(NO_WORDS)
         return {**self._ear.take(), "open": self._open}

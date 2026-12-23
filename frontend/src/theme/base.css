@@ -2063,6 +2063,25 @@ button.turn-name:hover {
   accent-color: var(--accent);
 }
 
+/* Try the microphone, under its choice. */
+.mic-try {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.mic-try meter {
+  width: 120px;
+}
+
+.mic-try > :is(p, .alert) {
+  flex-basis: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .voice-style {
   display: flex;
   flex-direction: column;

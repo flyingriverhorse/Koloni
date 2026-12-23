@@ -18,13 +18,23 @@ export interface VoiceSettings {
   rate: number
   /** The microphone's id in this browser; '': the browser's own choice. */
   mic: string
+  /** Any words of the user's cut the reading; else only those to stop. */
+  interrupt: boolean
   /** How the Lead speaks, in the user's words: sent with the message (at most 300 characters). */
   style: string
 }
 
 export const VOICE_KEY = 'koloni-voice'
 export const VOICES = 10
-export const DEFAULTS: VoiceSettings = { autoRead: false, mode: 'summary', voice: 0, rate: 1, mic: '', style: '' }
+export const DEFAULTS: VoiceSettings = {
+  autoRead: false,
+  mode: 'summary',
+  voice: 0,
+  rate: 1,
+  mic: '',
+  interrupt: true,
+  style: '',
+}
 
 /** A number within these, or `usual`. */
 const within = (kept: unknown, least: number, most: number, usual: number) =>
@@ -34,13 +44,14 @@ const within = (kept: unknown, least: number, most: number, usual: number) =>
 function stored(): VoiceSettings {
   try {
     const kept = JSON.parse(localStorage.getItem(VOICE_KEY) ?? '{}') as Partial<Record<keyof VoiceSettings, unknown>>
-    const { autoRead, mode, voice, rate, mic, style } = kept
+    const { autoRead, mode, voice, rate, mic, interrupt, style } = kept
     return {
       autoRead: autoRead === true,
       mode: mode === 'whole' ? 'whole' : 'summary',
       voice: Math.floor(within(voice, 0, VOICES - 1, 0)),
       rate: within(rate, 0.5, 2, 1),
       mic: typeof mic === 'string' ? mic : '',
+      interrupt: interrupt !== false,
       style: typeof style === 'string' ? style : '',
     }
   } catch {
@@ -80,9 +91,9 @@ export const useVoice = create<VoiceState>()(set => ({
   failed: null,
   set(change) {
     set(change)
-    const { autoRead, mode, voice, rate, mic, style } = useVoice.getState()
+    const { autoRead, mode, voice, rate, mic, interrupt, style } = useVoice.getState()
     try {
-      localStorage.setItem(VOICE_KEY, JSON.stringify({ autoRead, mode, voice, rate, mic, style }))
+      localStorage.setItem(VOICE_KEY, JSON.stringify({ autoRead, mode, voice, rate, mic, interrupt, style }))
     } catch {
       // the choice just does not persist
     }

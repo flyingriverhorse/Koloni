@@ -1,7 +1,7 @@
 /**
  * One listening: the microphone's sound goes to KOLONİ in pieces of a quarter of a second, one request at a time, and
- * each answer says what came of it (app/api/voice.py). One at a time in the page: Talk and Dictate take it from each
- * other.
+ * each answer says what came of it (app/api/voice.py). One at a time in the page: Talk, Dictate and Settings' try of the
+ * microphone take it from each other. Another microphone chosen meanwhile takes the place of the open one.
  */
 import { api, errorText } from '../api/client'
 import type { Heard } from '../api/types'
@@ -18,6 +18,8 @@ const NOTHING = 0.0004
 
 export interface Ears {
   onHeard: (heard: Heard) => void
+  /** How loud the piece that just came is (`level`). */
+  onLevel?: (loud: number) => void
   /** The microphone has given nothing but plain silence so far, or now it gives more. */
   onSilent?: (silent: boolean) => void
   /** It is over, once: null, or why. */
@@ -27,8 +29,6 @@ export interface Ears {
 export interface Listening {
   /** Silence goes on in the microphone's place, or its sound again. */
   mute: (on: boolean) => void
-  /** The microphone chosen now takes the place of the open one. */
-  otherMic: () => void
   /** No more is heard; the words not written down yet still come, then its end. */
   finish: () => void
   /** Over at once: nothing more comes of it. */
@@ -63,6 +63,7 @@ export function listen(ears: Ears, dictates = false): Listening {
   function end(error: string | null) {
     if (over) return
     over = true
+    unwatch()
     close()
     if (current === mine) current = null
     ears.onEnd(error)
@@ -70,7 +71,9 @@ export function listen(ears: Ears, dictates = false): Listening {
 
   function onSound(sound: Int16Array<ArrayBuffer>) {
     if (over || last) return
-    works ||= !muted && level(sound) > NOTHING
+    const loud = level(sound)
+    ears.onLevel?.(loud)
+    works ||= !muted && loud > NOTHING
     quiet = muted || works ? 0 : quiet + sound.length
     if (silent !== quiet > SILENT) ears.onSilent?.((silent = !silent))
     waiting.push({ sound: muted ? new Int16Array(sound.length) : sound, reading: reader.sounding })
@@ -89,7 +92,7 @@ export function listen(ears: Ears, dictates = false): Listening {
     const ends = last && waiting.length === 0
     try {
       const heard = await api.upload<Heard>(
-        `/voice/hear?listener=${listener}&reading=${reading}&end=${ends}`,
+        `/voice/hear?listener=${listener}&reading=${reading}&interrupt=${useVoice.getState().interrupt}&end=${ends}`,
         new Blob(taken.map(one => one.sound)),
       )
       if (over) return
@@ -120,6 +123,9 @@ export function listen(ears: Ears, dictates = false): Listening {
 
   const mine = { stop: () => end(null), dictates }
   current = mine
+  const unwatch = useVoice.subscribe((now, was) => {
+    if (now.mic !== was.mic && !last) void open()
+  })
   void open()
   api.post<{ listener: string }>('/voice/listen').then(
     begun => {
@@ -130,7 +136,6 @@ export function listen(ears: Ears, dictates = false): Listening {
   )
   return {
     mute: on => void (muted = on),
-    otherMic: () => void open(),
     finish() {
       last = true
       close()

@@ -66,9 +66,16 @@ Typing, sending a message and **Stop** end the reading.
 
 ## Settings
 
-Settings › **Voice**, kept in this browser for every chat: the models, what is read, the **Microphone**, the
-**Voice** (one of ten), its **Rate**, and **How the Orchestrator speaks** (up to 300 characters, sent with your
-message when a short summary is to be read).
+Settings › **Voice**: the models, for every browser, and this browser's own choices, for every chat:
+
+- **What is read**, as above.
+- **Microphone**, with **Try the microphone** under it: speak, and see a bar move with how loud it comes, and the words
+  as they are written down. Press again to end it; 15 seconds without a word end it too. Nothing of it is sent to a chat
+  or kept. It ends a talk that is on.
+- **Voice** (one of ten) and its **Rate**: choose another and a sample is read in it at once. **Listen** reads it again.
+- **Let me interrupt while it reads**: on, any words of yours cut in. Off, only the words to stop do, and what else you
+  say over the reading is not heard: for loud speakers whose sound the microphone hears.
+- **How the Orchestrator speaks**: up to 300 characters, sent with your message when a short summary is to be read.
 
 ## When something is wrong
 
@@ -77,6 +84,9 @@ message when a short summary is to be read).
   it by itself.
 - **The first words take long**: the models are opened when you start, and the listening one is large. You can
   talk already; it catches up.
+- **"Stop" does nothing while it reads**: where the text being read holds the word "Stop" itself, a lone "Stop" may be
+  taken for the reading's own voice. Say "Dur", or press **Stop**.
+- **KOLONİ hears itself**: turn the speakers down, use headphones, or turn off **Let me interrupt while it reads**.
 - **A word is written wrong**: names and short words are misheard most. Say it again in a sentence, or write it.
 - **"The speech model does not answer"**: it took more than 30 seconds for one thing you said. The talk ends; press
   **Talk** again and the model is started afresh.

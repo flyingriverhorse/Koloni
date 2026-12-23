@@ -53,13 +53,6 @@ export function useTalk(p: With) {
     talk.current?.stop()
   }, [p.scope])
   useEffect(() => () => talk.current?.stop(), [])
-  // Another microphone chosen while it listens.
-  const mic = useVoice(s => s.mic)
-  const open = useRef(mic)
-  useEffect(() => {
-    if (open.current !== mic) talk.current?.otherMic()
-    open.current = mic
-  }, [mic])
 
   function start() {
     if (!canTalk) return askForModels()

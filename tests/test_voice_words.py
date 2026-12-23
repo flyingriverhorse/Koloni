@@ -133,6 +133,7 @@ class Heard:
     def __init__(self) -> None:
         self.engine, self.read, self.jobs = Fake(), Read(), queue.Queue()
         self.held = False
+        self.interrupt = True
         self.ear = Ear(self.engine.listen(), self._ask, self.read)
 
     def _ask(self, job) -> None:
@@ -158,7 +159,7 @@ class Heard:
         piece = RATE // 2  # a quarter of a second
         came = []
         for at in range(0, len(whole), piece):
-            self.ear.feed(whole[at : at + piece], reading)
+            self.ear.feed(whole[at : at + piece], reading, self.interrupt)
             came.append(self.ear.take())
         return came
 
@@ -321,6 +322,21 @@ def test_stop_cuts_the_reading_at_once_and_a_sentence_once_the_echo_is_learnt():
     came += heard.hears(0, 1.0)
     assert [one for part in came for one in part["said"]] == [
         {"text": WORDS[FILES][0], "over": True, "order": ""}
+    ]
+
+
+def test_where_the_user_does_not_interrupt_only_a_word_to_stop_cuts():
+    heard = Heard()
+    heard.read.add(ALOUD)
+    heard.interrupt = False
+    came = heard.hears(0, 5.0, reading=True) + heard.hears(FILES, 1.5, reading=True)
+    came += heard.hears(0, 1.0, reading=True)
+    assert said(came) == [] and not any(part["cut"] for part in came)
+    came = heard.hears(STOP, 0.6, reading=True) + heard.hears(0, 1.0, reading=True)
+    assert said(came) == ["Dur."] and any(part["cut"] for part in came)
+    # ...and what is said once it reads no more is heard as ever.
+    assert said(heard.hears(0, 2.0) + heard.hears(FILES, 1.0) + heard.hears(0, 1.0)) == [
+        WORDS[FILES][0]
     ]
 
 

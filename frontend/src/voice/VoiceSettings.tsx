@@ -1,10 +1,12 @@
 import { SpeakerHigh } from '@phosphor-icons/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { voiceSaid } from '../shell/sections/said'
 import { microphones } from './mic'
+import { MicTry } from './MicTry'
 import { VoiceModels, WHERE } from './Models'
 import { read, ready, useVoice, VOICES } from './voice'
+import { ReadFailed } from './VoiceControls'
 
 const SAMPLE = 'This is how the answers will sound. Yanıtlar böyle okunacak.'
 
@@ -41,10 +43,32 @@ export function MicChoice({ id }: { id: string }) {
 export function VoiceSettings() {
   // (Its settings only: what is being read changes at every key, and is none of its business.)
   const settings = useVoice(
-    useShallow(s => ({ autoRead: s.autoRead, mode: s.mode, voice: s.voice, rate: s.rate, style: s.style, set: s.set })),
+    useShallow(s => ({
+      autoRead: s.autoRead,
+      mode: s.mode,
+      voice: s.voice,
+      rate: s.rate,
+      interrupt: s.interrupt,
+      style: s.style,
+      set: s.set,
+    })),
   )
   const { set } = settings
   const canRead = useVoice(s => ready(s, 'reading'))
+  const soon = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const listen = () => read('preview', SAMPLE)
+  /** The choice as it sounds: once it rests, so that arrow keys through ten voices do not have each of them made. */
+  function choose(change: { voice: number } | { rate: number }) {
+    set(change)
+    clearTimeout(soon.current)
+    soon.current = setTimeout(listen, 200)
+  }
+  /** The slider let go: the browser's own `change`, which React gives only as every step on the way (`onChange`). */
+  function letGo(slider: HTMLInputElement | null) {
+    const chosen = () => choose({ rate: Number(slider!.value) })
+    slider?.addEventListener('change', chosen)
+    return () => slider?.removeEventListener('change', chosen)
+  }
   return (
     <section aria-label="Voice" className="voice-settings">
       <h2 tabIndex={-1}>Voice</h2>
@@ -87,12 +111,13 @@ export function VoiceSettings() {
         <div className="voice-fields">
           <label htmlFor="voice-mic">Microphone</label>
           <MicChoice id="voice-mic" />
+          <MicTry />
           <label htmlFor="voice-voice">Voice</label>
           <select
             id="voice-voice"
             className="input"
             value={settings.voice}
-            onChange={e => set({ voice: Number(e.target.value) })}
+            onChange={e => choose({ voice: Number(e.target.value) })}
           >
             {Array.from({ length: VOICES }, (_, at) => (
               <option key={at} value={at}>
@@ -102,6 +127,7 @@ export function VoiceSettings() {
           </select>
           <label htmlFor="voice-rate">Rate</label>
           <input
+            ref={letGo}
             id="voice-rate"
             type="range"
             min={0.5}
@@ -112,10 +138,23 @@ export function VoiceSettings() {
             onChange={e => set({ rate: Number(e.target.value) })}
           />
         </div>
-        <button type="button" className="btn btn-small" disabled={!canRead} onClick={() => read('preview', SAMPLE)}>
-          <SpeakerHigh size={13} />
-          Preview
-        </button>
+        <div className="voice-model-act">
+          <button type="button" className="btn btn-small" disabled={!canRead} onClick={listen}>
+            <SpeakerHigh size={13} />
+            Listen
+          </button>
+          {!canRead && <span className="muted">To hear the voice, download “Reads aloud” above.</span>}
+        </div>
+        <ReadFailed />
+        <label className="choice">
+          <input type="checkbox" checked={settings.interrupt} onChange={e => set({ interrupt: e.target.checked })} />
+          <span>
+            Let me interrupt while it reads
+            <span className="choice-note">
+              Off, only the words to stop (“Dur”, “Stop”) cut in: for loud speakers whose sound the microphone hears.
+            </span>
+          </span>
+        </label>
         <label className="voice-style" htmlFor="voice-style">
           How the Orchestrator speaks
           <textarea

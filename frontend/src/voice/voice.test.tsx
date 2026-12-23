@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ChatPanel } from '../chat/ChatPanel'
@@ -280,18 +280,131 @@ test('Settings › Voice: the models, the microphone, the voice, its rate and wh
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Microphone' }), 'Desk microphone')
   await userEvent.click(screen.getByLabelText(/^Whole answer/))
   expect(JSON.parse(localStorage.getItem(VOICE_KEY) ?? '{}')).toMatchObject({ voice: 3, mic: 'desk', mode: 'whole' })
-  await userEvent.click(screen.getByRole('button', { name: 'Preview' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Listen' }))
   await settle()
-  expect(server.read()[0]).toBe('This is how the answers will sound.')
+  expect(server.read()).toContain('This is how the answers will sound.')
   await userEvent.click(screen.getByRole('button', { name: 'Remove: Reads aloud' }))
   expect(server.requests.some(r => r.method === 'DELETE' && r.path === '/voice/models/reading')).toBe(true)
+})
+
+/** The samples asked for: how each is read. (Its second sentence is asked for once the first sounds.) */
+const says = () => server.requests.filter(r => String(r.body?.text).startsWith('This is how')).map(r => r.body)
+
+test('another voice is heard at once, and another rate once the slider is let go: one sample at a time, the last one', async () => {
+  render(<VoiceSettings />)
+  const voice = screen.getByRole('combobox', { name: 'Voice' })
+  await userEvent.selectOptions(voice, 'Voice 2')
+  await userEvent.selectOptions(voice, 'Voice 5')
+  await waitFor(() => expect(playing()).toBe(1))
+  expect(says()).toEqual([expect.objectContaining({ voice: 4, rate: 1 })])
+  const rate = screen.getByRole<HTMLInputElement>('slider', { name: 'Rate' })
+  fireEvent.input(rate, { target: { value: '1.4' } }) // (on the way)
+  await act(() => new Promise(resolve => setTimeout(resolve, 250)))
+  expect(says()).toHaveLength(1)
+  fireEvent(rate, new Event('change', { bubbles: true }))
+  await waitFor(() => expect(says()).toHaveLength(2))
+  expect(says()[1]).toMatchObject({ voice: 4, rate: 1.4 })
+  await settle()
+  expect(playing()).toBe(1)
+})
+
+test('a sample that cannot be read says why; without the voice on this computer nothing plays and it says what to download', async () => {
+  server.refuse['/voice/say'] = { status: 503, detail: 'The voice failed: no room.' }
+  render(<VoiceSettings />)
+  await userEvent.click(screen.getByRole('button', { name: 'Listen' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('The voice failed: no room.')
+  act(() => useVoice.setState({ models: modelsOf({ state: 'none' }) }))
+  expect(screen.getByText('To hear the voice, download “Reads aloud” above.')).toBeInTheDocument()
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Voice' }), 'Voice 3')
+  await act(() => new Promise(resolve => setTimeout(resolve, 250)))
+  expect(says()).toHaveLength(1)
+})
+
+const trying = () => screen.getByRole('group', { name: 'Try the microphone' })
+const tryIt = () => userEvent.click(screen.getByRole('button', { name: 'Try the microphone' }))
+
+test('trying the microphone shows how loud it comes and the words as they are written, and sends nothing to a chat', async () => {
+  render(<VoiceSettings />)
+  await tryIt()
+  const meter = () => screen.getByRole<HTMLMeterElement>('meter', { name: 'Microphone level' })
+  expect(meter().getAttribute('aria-valuetext')).toBe('hears nothing')
+  await speak({ state: 'hearing', partial: 'merhaba' }, 3000)
+  expect(meter().getAttribute('aria-valuetext')).toBe('hears you')
+  expect(meter().value).toBeGreaterThan(0.5)
+  expect(trying()).toHaveTextContent('Hears you“merhaba”')
+  await speak(saying('Merhaba, nasılsın?'), 0)
+  await speak(saying('Dur.', false, 'stop'), 0)
+  expect(meter().value).toBe(0)
+  expect(trying()).toHaveTextContent('“Merhaba, nasılsın? Dur.”')
+  await userEvent.click(screen.getByRole('button', { name: 'Stop trying' }))
+  expect(mic.closed).toBe(1)
+  expect(screen.queryByRole('meter')).toBeNull()
+  expect(server.requests.filter(r => !/^\/voice\/(listen|hear)/.test(r.path))).toEqual([])
+})
+
+test('a try ends after 15 seconds without a word, not while the model opens; another microphone takes over in it', async () => {
+  render(<VoiceSettings />)
+  await tryIt()
+  await settle()
+  const start = Date.now()
+  const at = vi.spyOn(Date, 'now')
+  at.mockReturnValue(start + 40_000)
+  await speak({ open: false })
+  expect(trying()).toHaveTextContent('Opening the model')
+  at.mockReturnValue(start + 54_000)
+  await speak()
+  expect(trying()).toHaveTextContent('Hears nothing')
+  await screen.findByRole('option', { name: 'Desk microphone' })
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Microphone' }), 'Desk microphone')
+  await settle()
+  expect(mic.opened).toEqual(['', 'desk'])
+  await speak({}, 0, 9)
+  expect(trying()).toHaveTextContent('Nothing comes from this microphone. Choose another above')
+  at.mockReturnValue(start + 56_000)
+  await speak({}, 0)
+  expect(screen.getByRole('button', { name: 'Try the microphone' })).toBeInTheDocument()
+  expect(mic.closed).toBe(2)
+  // (Still said, now that it is over.)
+  expect(trying()).toHaveTextContent('Nothing comes from this microphone')
+})
+
+test('a try ends a talk that is on; one that cannot begin says why; without its model it says what to download', async () => {
+  page()
+  render(<VoiceSettings />)
+  await userEvent.click(screen.getByRole('button', { name: 'Talk' }))
+  await settle()
+  await tryIt()
+  await settle()
+  expect(screen.getByRole('button', { name: 'Talk' })).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByRole('button', { name: 'Stop trying' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Stop trying' }))
+  mic.fails = 'NotAllowedError'
+  await tryIt()
+  await settle()
+  expect(trying()).toHaveTextContent('The microphone was not allowed.')
+  act(() => useVoice.setState({ models: modelsOf({}, { state: 'none' }) }))
+  expect(screen.getByRole('button', { name: 'Try the microphone' })).toBeDisabled()
+  expect(trying()).toHaveTextContent('To try it, download “Writes down what you say” above.')
+})
+
+test('whether any words cut the reading, or only those to stop, goes with the sound', async () => {
+  render(<VoiceSettings />)
+  await tryIt()
+  await speak()
+  await userEvent.click(screen.getByRole('checkbox', { name: /^Let me interrupt while it reads/ }))
+  await speak()
+  const sent = server.requests
+    .filter(r => r.path.startsWith('/voice/hear'))
+    .map(r => /interrupt=(\w+)/.exec(r.path)![1])
+  expect(sent).toEqual(['true', 'false'])
+  expect(JSON.parse(localStorage.getItem(VOICE_KEY)!)).toMatchObject({ interrupt: false })
 })
 
 test('where what runs the models is not installed, Settings say so', () => {
   useVoice.setState({ models: modelsOf({}, {}, false) })
   render(<VoiceSettings />)
   expect(screen.getByRole('note')).toHaveTextContent('is not installed with KOLONİ')
-  expect(screen.getByRole('button', { name: 'Preview' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Listen' })).toBeDisabled()
 })
 
 test('a browser that kept the settings of before 0.2.2 opens with what still means something', async () => {
@@ -310,8 +423,8 @@ test('a browser that kept the settings of before 0.2.2 opens with what still mea
   )
   vi.resetModules()
   const { useVoice: again } = await import('./voice')
-  const { autoRead, mode, voice, rate, style, mic: chosen } = again.getState()
-  expect({ autoRead, mode, voice, rate, style, mic: chosen }).toEqual({
+  const { autoRead, mode, voice, rate, style, interrupt, mic: chosen } = again.getState()
+  expect({ autoRead, mode, voice, rate, style, interrupt, mic: chosen }).toEqual({
     ...DEFAULTS,
     autoRead: true,
     mode: 'whole',

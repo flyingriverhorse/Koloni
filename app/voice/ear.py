@@ -140,15 +140,17 @@ class Ear:
         self._reading = False
         self._read_at = -ECHO
         self._heard_reading = 0
+        self._interrupt = True
         self._took = 0.0
         self._count = 0
         self._partial = ""
         self._said: list[dict] = []
         self._cut = False
 
-    def feed(self, sound: bytes, reading: bool) -> None:
-        """The next piece of 16 kHz, 16-bit sound; `reading`: KOLONİ reads aloud in the page."""
-        self._reading = reading
+    def feed(self, sound: bytes, reading: bool, interrupt: bool = True) -> None:
+        """The next piece of 16 kHz, 16-bit sound; `reading`: KOLONİ reads aloud in the page.
+        `interrupt`: any words may cut that; else only those to stop."""
+        self._reading, self._interrupt = reading, interrupt
         # (what began over the reading is known by it, however late its words come)
         waits = any(one.over for one in (self._speech, *self._closing) if one)
         if not reading and not self._just_read() and not waits:
@@ -284,7 +286,8 @@ class Ear:
                 return
 
     def _may_cut(self, text: str, whole: bool) -> bool:
-        return cuts_in(text, self._heard_reading > LEARNS, whole)
+        learnt = self._heard_reading > LEARNS
+        return cuts_in(text, self._interrupt and learnt, self._interrupt and whole)
 
     def _echo(self, text: str) -> bool:
         return is_echo(text, self._read.said())
