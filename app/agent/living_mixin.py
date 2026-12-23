@@ -6,8 +6,8 @@ session does: the answer is over (its record, its Stop), the agent is not. What 
 its place, its copy, its files, the secrets given in its turn and the canary planted there - stays
 while it works; what the turn held is let go when its last such agent ends (`_ended_living`). Its
 report is a note left for the Orchestrator that opened it (`_comes_later`): an answer of the chat
-that is at work reads it at its next step (`_adopt_notes`); with none at work, it wakes a new
-answer (`_wake`).
+that is at work reads it at its next step (`_adopt_notes`), or in its CLI's turn
+(`_steer_notes`); with none at work, it wakes a new answer (`_wake`).
 """
 
 import asyncio
@@ -110,9 +110,9 @@ LEAD_WOKEN = (
     "message. It does not reply unless it messages you; go on with your own work."
 )
 LEAD_NOTED = (
-    "noted: the Orchestrator has an answer at work in this chat and is handed this at its next "
-    "step; if that answer ends first, it is handed to the Orchestrator's next answer. It does not "
-    "reply unless it messages you; go on with your own work."
+    "noted: the Orchestrator has an answer at work in this chat and is handed this now or at "
+    "its next step; if that answer ends first, it is handed to the Orchestrator's next answer. "
+    "It does not reply unless it messages you; go on with your own work."
 )
 LEAD_KEPT = (
     "kept for the Orchestrator's next answer: it is not woken now, because {why}. It does not "
@@ -719,30 +719,40 @@ class LivingMixin:
                 self._set_agent(known.cid, agent_id, stopped_by_koloni=True)
                 work.cancel()
 
-    def _adopt_notes(self: "AgentRunner", ctx: Ctx) -> None:
+    def _adoptable(self: "AgentRunner", session, ctx: Ctx) -> list[Message]:
+        """The notes `_adopt_notes` moves under this answer's Orchestrator."""
+        if ctx.depth or ctx.answering or ctx.discussion or not self._users_chain(ctx.run_id):
+            return []
+        run = session.get_one(Run, ctx.run_id)
+        mine = None if run.by_user else chain_of(session, ctx.run_id)
+        return [
+            one
+            for one in self._waiting_notes(session, ctx.cid, ctx.run_id)
+            if mine is None or one.run_id in mine
+        ]
+
+    def _adopt_notes(self: "AgentRunner", ctx: Ctx, taken: set[str] | None = None) -> None:
         """The notes an earlier answer's Orchestrator in this chat never read - its agents' reports,
         left after it ended or as it did - are this answer's Orchestrator's now, moved under it:
         the API Orchestrator of a plain chat answer at its own work only (`_users_chain`); a woken
         answer takes only its own chain's (`chain_of`: one answer a chain), an answer to the user's
         message every one. Never another chat's, one left for an answer still at work, nor
         KOLONİ's own line an answer left unread as it ended (said in the chat then: `TOLD_UNREAD`).
+        `taken`: of them only these, which its CLI took into its turn (`_steer_notes`); else none
+        on its way there.
         shortcut: no topic filter and no age bound - an old stopped answer's unread report is read
         once too; bound it to the topic or an age if that is seen to confuse an answer."""
         # (a CLI's too: they reach it in its conversation, framed as data, as an API model's)
-        if ctx.depth or ctx.answering or ctx.discussion or not self._users_chain(ctx.run_id):
-            return
+        on_way = self._on_way.get(ctx.agent_id, ())
         with self._factory() as session:
-            run = session.get_one(Run, ctx.run_id)
-            mine = None if run.by_user else chain_of(session, ctx.run_id)
-            notes = [
-                one
-                for one in self._waiting_notes(session, ctx.cid, ctx.run_id)
-                if mine is None or one.run_id in mine
-            ]
+            waiting = self._adoptable(session, ctx)
+            notes = [one for one in waiting if (one.id in taken if taken else one.id not in on_way)]
             if not notes:
                 return
-            for one in notes:  # (read now: what was kept of their chains' secrets for a wake goes)
-                self._chain_secrets.pop(chain_of(session, one.run_id)[0], None)
+            # (read now: what was kept of their chains' secrets for a wake goes - with the last)
+            left = {chain_of(session, one.run_id)[0] for one in waiting if one not in notes}
+            for head in {chain_of(session, one.run_id)[0] for one in notes} - left:
+                self._chain_secrets.pop(head, None)
             session.execute(
                 update(Message)
                 .where(Message.id.in_([one.id for one in notes]))
@@ -790,6 +800,8 @@ class LivingMixin:
             )
             if busy is not None or backlog.held(session):
                 self._wake_due.add((cid, run_id))
+                if busy is not None and (lead := self._lead_of(busy)) is not None:
+                    self._notes_now(lead)
                 return "" if busy is not None else WAKE_STOPPED
             chain = chain_of(session, run_id)
             notes = [one for one in self._waiting_notes(session, cid, None) if one.run_id in chain]

@@ -21,7 +21,8 @@ note of the question either. What the Orchestrator does not know, or what you sa
 you with its own question, then passes your answer on. A question whose words read like orders is marked so for the
 Orchestrator, and you are warned, as for any agent's message to it.
 
-The Orchestrator hears the question where it is: at its next step, while it waits for its agents, or - its answer
+The Orchestrator hears the question where it is: in its answer at work, [as it reads a
+report](../use/talk-while-agents-work.md#when-an-answer-at-work-reads-a-report), while it waits for its agents, or - its answer
 over - in an answer woken for it as for an agent's report, also where the agent asks just as the answer ends. Where
 it waits for that agent inside its own call - it opened it with `background: false` or in a plan turn; on a CLI that
 works with its own tools (Claude Code, Codex), it opened an agent on such a CLI that works in its own place - one

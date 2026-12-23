@@ -79,6 +79,21 @@ closes it unanswered, and the chat says so: *Orchestrator's question was closed 
 was decided by it: "Median or mean?"*. The agent is told the same - it never reads a closed
 question as your yes.
 
+### When an answer at work reads a report { #when-an-answer-at-work-reads-a-report }
+
+An agent's report, or its message, that comes while the Orchestrator answers is read in that answer where
+its model can be handed it:
+
+| The Orchestrator runs on | It reads the report |
+|---|---|
+| an API model, or Claude Code step by step | at its next step |
+| Claude Code (from 2.1.332), Codex, Copilot run **Native** | at once: KOLONİ writes it into the answer at work, as Send now does |
+| agy run **Native**, an older Claude Code, and any CLI run **One session per agent** | with the next result of a KOLONİ tool it calls; if it calls none, once the answer is over, in the answer the report wakes |
+
+It is handed over as that agent's words, in quotes, never as yours, and counts as read only once the CLI
+shows it took it. One the CLI did not take - its answer was ending, say - stays unread and wakes the next
+answer.
+
 ### What came of a word sent to a CLI at work { #what-came-of-a-word-sent-into-a-clis-turn }
 
 A word written into a CLI while it works - Send now to a CLI Orchestrator, an agent's Tell box, or
@@ -150,12 +165,13 @@ Claude Code session does:
   lost: that answer reads it once it goes on, or the answer it wakes after it does. **Send now** goes into
   the waiting answer as into any answer. Each push asked in a woken answer is put to the
   judge model, one small request. An agent's own card holds that agent alone.
-- An answer at work reads a report at its next step; reports that come together wake one answer; your own
+- An answer at work reads a report by what the Orchestrator runs on
+  ([above](#when-an-answer-at-work-reads-a-report)); reports that come together wake one answer; your own
   message goes first and reads the report itself.
 - An agent that works on can write to the Orchestrator ("give me the diff") as it would to any agent.
   Its message wakes an answer as its report does - handed over as the agent's data, never as your line -
-  and each such wake is a run on your plan like any other; an answer at work is handed it at its next
-  step. Where nothing can wake (Stop everything holds, a limit below is reached) it is kept for the
+  and each such wake is a run on your plan like any other; an answer at work reads it as it does a
+  report. Where nothing can wake (Stop everything holds, a limit below is reached) it is kept for the
   Orchestrator's next answer, and the agent is told why. Messages between agents are not counted: no
   number of them is refused (until 0.2.0 an answer took 30).
 - What stops a chain of woken answers is measured, never counted: the token limit for one message

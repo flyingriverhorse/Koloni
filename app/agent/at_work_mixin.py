@@ -24,7 +24,7 @@ from app.agent.living_mixin import USERS_STOP, _opened_by
 from app.agent.message_modes import HOW_PROPERTY
 from app.agent.questions_mixin import USER_TOLD
 from app.agent.spawn_mixin import INTERNAL, SPAWN_ENDED, SPAWN_ENDED_SEE
-from app.agent.summary import _UserWords
+from app.agent.summary import _ById
 from app.agent.words import (
     AGENT_TERMINAL,
     CALL_LET_GO,
@@ -794,6 +794,8 @@ class AtWorkMixin:
         (`turn/steer`) and Copilot 1.0.114 (`session.send`, mode "immediate") take it into that
         turn. What came of it, once its CLI shows it: `_word_went`; its door shut, it stays
         unheard."""
+        while lead.agent_id in self._changing:  # (an agent's note going in: right after it)
+            await asyncio.sleep(0.05)
         sent = await self._steer_sent(lead, USER_TOLD.format(words=quoted(words)), kept=True)
         if isinstance(sent, Delivery):
             sent.then(lambda outcome: self._word_went(lead, message_id, words, outcome))
@@ -816,20 +818,19 @@ class AtWorkMixin:
 
     def _session_marks(self: "AgentRunner", ctx: Ctx, messages: list[dict]) -> None:
         """What its run is sent, marked for a session it goes on in (`since_its_last_word`); a new
-        one is sent it all. `steered`: the words of the user's its CLI read steered into a turn of
-        its (`_word_went`) - not sent again. `unread`: what stands before its last answer though it
-        never read it - the user's words sent now, and KOLONİ's own to it (`_heard_later`: handed
-        with this run, so no more with its next KOLONİ result) - sent.
+        one is sent it all. `steered`: the user's words and the notes its CLI read steered into a
+        turn of its (`_word_went`, `_steer_notes`) - not sent again. `unread`: what stands before
+        its last answer though it never read it - the user's words sent now, and KOLONİ's own to
+        it (`_heard_later`: handed with this run, so no more with its next KOLONİ result) - sent.
         shortcut: known while KOLONİ runs: a word steered before a restart is sent again once."""
-        if not ctx.depth:
-            steered = self._steered_ids.get(ctx.cid, ())
-            unread = () if ctx.answering or ctx.discussion else self._unheard.get(ctx.run_id, ())
-            for one in messages:
-                if isinstance(one, _UserWords):
-                    if one.message_id in steered:
-                        one["steered"] = True
-                    elif one.message_id in unread:
-                        one["unread"] = True
+        steered, unread = self._steered_ids.get(ctx.cid, ()), self._unheard.get(ctx.run_id, ())
+        unread = () if ctx.depth or ctx.answering or ctx.discussion else unread
+        for one in messages:
+            if isinstance(one, _ById):
+                if one.message_id in steered:
+                    one["steered"] = True
+                elif one.message_id in unread:
+                    one["unread"] = True
         if ctx.answering or ctx.discussion:  # (beside its work, whose words they are)
             return
         for words in self._heard_later.pop(ctx.agent_id, []):
@@ -1295,13 +1296,11 @@ class AtWorkMixin:
                 delivered=False,
                 koloni=True,
             )
-        return (
-            name,
-            said,
-            self._send(
-                replace(ctx, agent_id=child_id), opener, said, delivered=False, record=record
-            ),
-        )
+        sender = replace(ctx, agent_id=child_id)
+        note = self._send(sender, opener, said, delivered=False, record=record)
+        if child_id not in self._living.get(ctx.run_id, ()):  # (else once it is over: `_wake`)
+            self._notes_now(opener)
+        return name, said, note
 
     def _nudge(self: "AgentRunner", ctx: Ctx, words: str) -> None:
         """`words` follow the agent's last message in what it sees from its next step on."""
@@ -1341,6 +1340,8 @@ class AtWorkMixin:
         that is told at once, after its door's own record; hand `then` to the door if a waiter
         must ever be told before the run's next line is read."""
         name = title_of(ctx.name or ctx.role)
+        while ctx.agent_id in self._changing and self._on_way.get(ctx.agent_id):  # (notes: wait)
+            await asyncio.sleep(0.05)
         if ctx.agent_id in self._changing:  # (one at a time while it is written: each is settled)
             return f"can't be sent now: another message to {name} is on its way"
         self._changing.add(ctx.agent_id)

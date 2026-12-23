@@ -19,6 +19,7 @@ from app.agent.cards import _answer, _hands_back, folders_of
 from app.agent.ctx import Ctx, announce_memory
 from app.agent.observe_mixin import read_it_all
 from app.agent.summary import (
+    _ById,
     _compacted,
     _in_words,
     _last_exchange,
@@ -30,7 +31,6 @@ from app.agent.summary import (
     _Summary,
     _theirs,
     _trim_to_budget,
-    _UserWords,
     compact_at,
 )
 from app.agent.words import (
@@ -1702,7 +1702,7 @@ class ContextMixin:
                     messages.append({"role": "user", "content": row.content})
                 continue
             if row.role == "agent":
-                self._history_agent_row(h, row)
+                self._history_note(h, row)
                 continue
             if row.role in ("away", "git", "koloni", "landed", "checked"):
                 continue  # (KOLONİ's line in the chat - a night's end, git: the user's to read)
@@ -1803,7 +1803,7 @@ class ContextMixin:
                 }
             )
         if row.role == "user" and len(messages) > before:
-            messages[-1] = words = _UserWords(messages[-1])
+            messages[-1] = words = _ById(messages[-1])
             words.message_id = row.id
         if row.role == "user" and row.run_id in h.told_of_rooms:
             messages.append({"role": "user", "content": h.told_of_rooms[row.run_id]})

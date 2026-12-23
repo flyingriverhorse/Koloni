@@ -28,6 +28,8 @@ from app.agent.words import (
     FINDING_KINDS,
     IN_THE_PROJECT,
     NATIVE_NEEDS_A_FOLDER,
+    NOTES_STEERED,
+    OWN_STEERED,
     STEER_UNKNOWN,
     STEERED,
 )
@@ -797,6 +799,7 @@ class NativeMixin:
         is dropped."""
         if door is None:
             self._doors.pop(ctx.agent_id, None)
+            self._on_way.pop(ctx.agent_id, None)  # (not shown taken by now: read later, as any)
             return
 
         async def steer(text: str) -> Delivery:
@@ -805,14 +808,16 @@ class NativeMixin:
             return sent
 
         self._doors[ctx.agent_id] = steer
+        self._notes_now(ctx)  # (one left as its CLI started: unread, so not in what it was sent)
 
     def _steer_unknown(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", text: str, outcome: str
     ) -> None:
         """Put on the agent's last message that a word steered into its turn may not have been read,
-        where its delivery came out unknown; nothing for any other outcome."""
-        if outcome == UNKNOWN:
-            words = text.removeprefix(f"{STEERED}\n\n")
+        where its delivery came out unknown; nothing for any other outcome, nor for agents' notes:
+        those are read later then (`_steer_notes`)."""
+        words = text.removeprefix(f"{STEERED}\n\n")
+        if outcome == UNKNOWN and not words.startswith((OWN_STEERED, NOTES_STEERED)):
             said = STEER_UNKNOWN.format(name=title_of(ctx.name or ctx.role), words=words)
             # (on its last message: at its turn's end a new one would be an empty bubble)
             self._note(ctx, transcript, "steer", {}, "failed", said, transcript.said())
