@@ -666,6 +666,7 @@ KINDS = {
     50019: "tab",
     50020: "text",
     50024: "tree item",
+    50025: "custom",
     50026: "group",
     50029: "row",
     50030: "document",
@@ -898,6 +899,7 @@ class Windows:
         name = path.rsplit("\\", 1)[-1]
         stem, kind = name.casefold().removesuffix(".exe"), _class(window)
         terminal = stem in TERMINALS or kind == "ConsoleWindowClass"
+        browser = stem in BROWSERS or kind in BROWSER_WINDOWS
         return Target(
             window=window,
             title=_short(_title(window), 200),
@@ -910,9 +912,8 @@ class Windows:
             # Automation what has the keyboard if one is seen misused.
             shell=terminal or stem in LAUNCHERS or (stem == "explorer" and kind == "#32770"),
             system=stem in PROMPTS,
-            address=self.reader.address(window)
-            if stem in BROWSERS or kind in BROWSER_WINDOWS
-            else "",
+            browser=browser,
+            address=self.reader.address(window) if browser else "",
             # (a Windows Terminal that took KOLONİ's console over is not above it: it is known by
             # the title KOLONİ gives its console, `app.main.name_window`)
             # (an editor whose terminal it was started in is; Explorer, which starts what is

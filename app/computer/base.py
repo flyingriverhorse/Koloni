@@ -58,6 +58,8 @@ class Target:
     password: bool = False
     # Whether the window is in front: of one behind, what has the keyboard may be named wrongly.
     front: bool = True
+    # A browser, or a program made as one: what is done in it may reach a site, or a terminal in it.
+    browser: bool = True
 
 
 # The kinds of element, in every system's list.
@@ -82,6 +84,7 @@ KINDS = (
     "image",
     "group",
     "pane",
+    "custom",  # (drawn by the program itself: a canvas, say)
     "item",
 )
 
@@ -214,7 +217,12 @@ def combo(keys: str) -> tuple[tuple[str, ...], str]:
 # What a single left press only goes into, chooses or opens to view.
 VIEWS = ("text field", "tab", "list item", "tree item", "combo box", "menu bar")
 # What a terminal is made of: a press there only brings it the keyboard.
-TERMINALS_OWN = ("", "text", "document", "pane", "group", "item")
+TERMINALS_OWN = ("", "text", "document", "pane", "group", "custom", "item")
+# What a drag starts on without taking hold of a thing: a canvas, the empty part of a window.
+SURFACES = ("", "group", "pane", "document", "image", "custom")
+# Things that undo may bring back or take away: files, mails.
+THINGS = ("list", "list item", "tree item", "row")
+FILES = ("explorer.exe", "finder")  # there every step is on the user's files
 
 
 def is_line(op: str, args: dict, one: Target) -> bool:
@@ -234,14 +242,39 @@ def presses(op: str, args: dict) -> bool:
     return op == "type" and any(one in args["text"] for one in " \n\r")
 
 
-def weighs(op: str, args: dict, one: Target) -> str | None:
+def _only_edits(mods: tuple[str, ...], key: str, one: Target) -> bool:
+    """Whether keys only select all, find, copy, undo or redo. Undo is more than that among files or
+    mails, where it takes back what the user did last, a new file too; and ctrl+c ends what runs in
+    a terminal, which a program made as a browser may hold."""
+    main, more = {*mods} & {"ctrl", "meta"}, {*mods} - {"ctrl", "meta"}
+    if one.shell or len(main) != 1 or more - {"shift"}:
+        return False
+    if key == "z" or (key == "y" and not more):
+        return one.program.casefold() not in FILES and one.kind not in THINGS
+    return not more and (key in ("a", "f") or (key == "c" and not one.browser))
+
+
+def _own_surface(args: dict, one: Target) -> bool:
+    """Whether a press in a program the chat opened only draws or selects there, or chooses one of
+    several (a radio button: another is chosen again)."""
+    if one.browser or one.shell or one.program.casefold() in FILES:
+        return False
+    if args.get("to"):
+        return one.kind in SURFACES
+    return one.kind == "radio button" and args.get("button") != "right" and not args.get("double")
+
+
+def weighs(op: str, args: dict, one: Target, opened: bool = False) -> str | None:
     """What a step does, in words for Full auto's judge, where it may be one that cannot be taken
-    back: any press but of a field or a tab, a key but one that moves about, a line end or a
-    password typed, text typed with no field to go into, a window closed. None: nothing to weigh."""
+    back: any press but of a field or a tab, a key but one that moves about or edits, a line end or
+    a password typed, text typed with no field to go into, a window closed. None: nothing to weigh.
+    `opened`: this chat opened the program (`_own_surface`)."""
     if one.shell and is_line(op, args, one):
         return None
     what = f'the {one.kind or "point"} "{one.name}"' if one.name else "a point with no name on it"
     if op == "press":
+        if opened and _own_surface(args, one):
+            return None
         if args.get("to"):
             return f"drag from {what}"
         if one.kind in VIEWS and not (args.get("button") == "right" or args.get("double")):
@@ -249,7 +282,7 @@ def weighs(op: str, args: dict, one: Target) -> str | None:
         return f"press {what}"
     if op == "keys":
         mods, key = combo(args["keys"])
-        if key in MOVES and set(mods) <= {"shift"}:
+        if (key in MOVES and set(mods) <= {"shift"}) or _only_edits(mods, key, one):
             return None
         on = f" with {what} chosen" if one.name else ""
         return f"press the keys {args['keys']}{on}"

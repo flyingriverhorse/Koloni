@@ -337,7 +337,7 @@ def test_a_window_nobody_sees_is_listed_and_drawn_by_itself(monkeypatch):
             with pytest.raises(base.ComputerError):
                 machine.target(window + 1)
             assert machine.target(window, x=5, y=5).window == window
-            assert not machine.target(window).hosts_koloni
+            assert not machine.target(window).hosts_koloni and not machine.target(window).browser
             machine.above = {os.getpid()}  # (an editor KOLONİ was started in is no terminal)
             assert machine.target(window).hosts_koloni
             machine.window(window, "move", {"left": 60, "top": 60})

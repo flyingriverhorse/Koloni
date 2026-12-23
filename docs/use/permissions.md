@@ -1357,7 +1357,9 @@ where you want none at all.
 On Windows an agent may use the programs open on your computer (0.2.2, [Your computer](../tools/computer.md)). The one
 being built - a command of this chat started it, or its file is in the project - is used freely. Any other is put to Full
 auto's judge once an answer, unless an agent of this chat opened it, and in it each press of a button or of a point with
-no name, each key that does more than move about and each closing of a window is asked about, with the button's name. A
+no name, each key that does more than move about and each closing of a window is asked about, with the button's name.
+Not asked, since they can be undone: select all, find, copy and undo, and drawing in a program an agent of this chat
+opened ([which exactly](../tools/computer.md#what-an-agent-may-do)). A
 line written into a terminal is held to what a command is, and one KOLONİ did not see whole goes to the judge at Enter.
 KOLONİ's own page, password managers and Windows' own prompts are refused in code at every level, Full access included.
 
