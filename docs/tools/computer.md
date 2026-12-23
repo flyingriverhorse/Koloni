@@ -92,10 +92,10 @@ macOS lets a program see and use others only with two permissions, and only you 
 
 You give them to the program KOLONİ was started from: **Terminal**, iTerm or your editor. The **Computer** group on the
 **Tools** page names it, says what is missing, and opens the right page of System Settings. If the program is not in the
-list there, add it with **+**. KOLONİ can only tell that program from the processes above it. Started inside **tmux**, or
-over **ssh**, it cannot: give the permission to the terminal tmux was first started in (as we understand it, not tried), or, over ssh, start KOLONİ at the
-Mac itself. Then quit that program, open it again and start KOLONİ again. What you give counts for
-everything you run in that program, not for KOLONİ alone.
+list there, add it with **+**. KOLONİ can only tell that program from the processes above it. Started inside **tmux**,
+or over **ssh**, it cannot: give the permission to the terminal tmux was first started in (as we understand it, not
+tried), or, over ssh, start KOLONİ at the Mac itself. Then quit that program, open it again and start KOLONİ again. What
+you give counts for everything you run in that program, not for KOLONİ alone.
 
 On a company's Mac an administrator may have closed these settings. KOLONİ looks for no way around that: agents are told
 what does not go and work with the rest. A web page they built they can always try in
