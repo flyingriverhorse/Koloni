@@ -16,6 +16,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 
 from app import git
@@ -982,13 +983,16 @@ def test_after_a_restart_no_log_is_told_where_a_secret_was_given(  # noqa: F811
 
 @pytest.mark.judge
 @pytest.mark.no_po
-def test_the_push_of_the_answer_it_wakes_rests_on_the_users_words(
+@pytest.mark.parametrize("woken", [True, False])
+def test_the_push_after_a_red_watch_rests_on_the_users_words_and_says_it_ended_red(
     measured,  # noqa: F811
     pushed,  # noqa: F811
     monkeypatch,
+    woken,
 ):
     """No agent outlived the answer: the watch alone keeps the repository as its message found it,
-    so the judge is asked about the woken answer's push with the user's own words."""
+    so the judge is asked about the woken answer's push with the user's own words - and told what
+    KOLONİ measured of its branch, also where the note came into the answer that asked for it."""
     going = Gate()
 
     async def target(_project, number, branch):
@@ -1004,17 +1008,38 @@ def test_the_push_of_the_answer_it_wakes_rests_on_the_users_words(
     monkeypatch.setattr(ci_checks, "watched", watched)
     words = "Fix the login until GitHub is green, pushing each fix."
     push = step(call("git", {"action": "push", "publish": True}, "g1"))
-    lead = [step(call("watch_ci", {}, "w1")), text("on"), push, text("pushed"), text("x")]
+    hold = Gate()
+    on = [text("on"), push] if woken else [hold.step(push)]
+    lead = [step(call("watch_ci", {}, "w1")), *on, text("pushed"), text("x")]
     client, _model, judge, _executor = measured(
         {"Lead": lead}, [day("yes", "pushing each fix")], [Script([])]
     )
-    _, cid, _run_id = go(client, pushed, words, mode="full_auto")
-    settled(client, cid, 30)
-    going.release()
-    woken = woken_one(client, cid, 30)
-    assert woken.status == "completed" and origin_has(pushed)
+    _, cid, run_id = go(client, pushed, words, mode="full_auto")
+    if woken:
+        settled(client, cid, 30)
+        going.release()
+        run_id = woken_one(client, cid, 30).id
+    else:
+        reached(hold)
+        going.release()
+        until_true(lambda: notes(client, cid), 60)
+        hold.release()
+        settled(client, cid, 30)
+    assert origin_has(pushed)
     _commands, (question,) = asked_of(judge)
-    assert words in question and push_ask.WOKEN_FACT in question
+    fact = push_ask.CI_RED.format(branch='"feature/login"', commit="c" * 12)
+    assert words in question and fact in question
+    assert (push_ask.WOKEN_FACT in question) is woken
+    # Said of a push to that very branch on origin alone, and only while its last watch is red.
+    ctx, runner = SimpleNamespace(run_id=run_id), client.app.state.runner
+    to = {"branch": "x", "to": "feature/login"}
+    assert runner._ci_red(ctx, to) == "c" * 40
+    for other in ({"to": "x"}, {"remote": "fork"}, {"tag": "v1"}, {"delete": "y"}, {"pr": "main"}):
+        assert runner._ci_red(ctx, {**to, **other}) == ""
+    with client.app.state.session_factory() as session:
+        session.scalars(select(CiWatch)).one().status = "green"
+        session.commit()
+    assert runner._ci_red(ctx, to) == ""
 
 
 # --- what it refuses ----------------------------------------------------------------------------

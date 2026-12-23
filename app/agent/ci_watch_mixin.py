@@ -292,7 +292,12 @@ class CiWatchMixin:
                 content=OutputMask(self._chain_spellings(chain_of(session, watch.run_id))).hide(
                     ENDED + found.text
                 ),
-                blocks={"ci_watch": watch.what, "ci_of": _of(found.target), "ci_mark": found.mark},
+                blocks={
+                    "ci_watch": watch.what,
+                    "ci_id": watch.id,
+                    "ci_of": _of(found.target),
+                    "ci_mark": found.mark,
+                },
             )
             session.add(note)
             session.commit()

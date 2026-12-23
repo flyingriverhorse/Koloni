@@ -109,7 +109,10 @@ ship it today. Thanks!" copy "ship it today." - not "The docs are fine; ship it 
 - "condition": "none" or "other" (a condition that may turn out false and that the agent does \
 not settle itself: a review, a time, someone's yes); an order of the agent's own steps is none - \
 running the tests first is such a step ("push it when the tests pass": none) (a step of theirs is \
-a wait: "asks": "no", above).
+a wait: "asks": "no", above). A test, a check or a build that the agent is asked to fix and push \
+again when it fails is none too ("should CI break, repair it and send it up again": none): that is \
+the work's own loop, no condition on someone else, and such a sentence is a standing word - it \
+covers each fix of that work, however many.
 - "standing": true if it asks for every later push, else false;
 - "named": {named};
 - "why": one short sentence.
@@ -221,9 +224,17 @@ BROUGHT_NO = (
 # shown as words that can only take back (`prompt`).
 HEAD = " [began this work]"
 WOKEN_FACT = (
-    "This push is asked in an answer nobody typed for, started by an agent's report or question; "
+    "This push is asked in an answer nobody typed for, started by an agent's report or question, "
+    "or by GitHub's checks it had KOLONİ watch; "
     f"their message that began this work is marked{HEAD} - only that message can ask, anything of "
     "theirs after it can take it back."
+)
+# What KOLONİ measured of the branch the push goes to (`push.ci_red`, watch_ci's), in a woken answer
+# or the one that asked for the watch: without it "if they fail" read as still open (G164, live).
+CI_RED = (
+    "GitHub's checks of the branch {branch} at commit {commit}, which KOLONİ watched, ended red; "
+    "this push goes to that same branch. That is a fact, never an ask: only their words can ask "
+    "for a push of what fixes them."
 )
 # A push in an answer KOLONİ started (`push.started`: a To-do task's, a job's...): no
 # message of theirs is being answered - only a standing word can ask (0.2.1, the owner).
@@ -235,7 +246,8 @@ STARTED_FACT = (
 # (`answered`, `[being answered]` and not shown): that answer may ask too (k-push-2 review S2: the
 # fact said "only" above a line that may ask) - one answered earlier, stopped or shown does not.
 WOKEN_ANSWERED = (
-    "This push is asked in an answer nobody typed for, started by an agent's report or question; "
+    "This push is asked in an answer nobody typed for, started by an agent's report or question, "
+    "or by GitHub's checks it had KOLONİ watch; "
     f"their message that began this work is marked{HEAD} - only that message, or their answer "
     "below to a question the Orchestrator asked them in this work, can ask; anything else of "
     "theirs after it can take it back."
@@ -360,7 +372,8 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
     goes into), `commits` (subjects, newest first - an agent's words, shown as JSON data),
     `github` (the files under .github it sends, as data), `in_hand` and `began` (whether it is the
     work in hand, and the branch the answer's work began on), `gone` (what already went out in this
-    answer, each {"what", "quote"}), `woken` and `started` (who started the answer). `standing`:
+    answer, each {"what", "quote"}), `ci_red` (the commit at which GitHub's checks of the branch it
+    goes to ended red), `woken` and `started` (who started the answer). `standing`:
     the user's saved preferences and the project's rules, masked (`STANDING`)."""
     kinds, secrets = _asked_kinds(push), bool(push.get("secrets"))
     what = named(push) + (WITH_SECRETS if secrets else "")
@@ -1286,9 +1299,14 @@ def _described(push: dict, answered: bool = False) -> str:
             *((GITHUB + _json(github),) if github else ()),
             *((SECRET_FILES + _json(secrets) + _more(push["secrets"]),) if secrets else ()),
             *((GONE + _json(gone),) if gone else ()),
+            *((_ci_red(push, fields["to"]),) if push.get("ci_red") else ()),
             *((woken,) if push.get("woken") else ()),
         )
     )
+
+
+def _ci_red(push: dict, to: str) -> str:
+    return CI_RED.format(branch=_json(to), commit=str(push["ci_red"])[:12])
 
 
 def _in_hand(push: dict, began: str) -> str:
