@@ -310,7 +310,8 @@ In a project that is a git repository the Orchestrator has one tool, **git**, fo
 one action a call: `status`, `log` (the branch's last commits), `stage`, `unstage`, `commit`, `revert`
 (one new commit that takes a commit of the branch's history out again), `branch`
 (switch to a branch, or make one
-where the project stands - what is not committed comes along), `fetch`, `pull`, `push`, `pull_request`
+where the project stands - what is not committed comes along), `fetch`, `track` (the branch follows the remote's
+branch of its name from then on, where it followed none; nothing is sent), `pull`, `push`, `pull_request`
 (open one of the branch, once it is pushed, with your own `gh`), `stash` (save, list, apply, pop, drop) and `pr_comments` (one pull request's
 reviews and checks, read only, with your own `gh`). Sub-agents do not have it.
 

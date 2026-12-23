@@ -96,6 +96,7 @@ ACTIONS = (
     "revert",
     "branch",
     "fetch",
+    "track",
     "pull",
     "push",
     "pull_request",
@@ -191,6 +192,7 @@ def _texts(seen: dict, there: str = "") -> str:
         )
         + (f"; {seen['under_way']} is under way" if seen["under_way"] else "")
         + "."
+        + (f" The action track makes it follow {there}, for pull and push." if there else "")
     ]
     for name, title in (
         ("staged", "Staged"),
@@ -596,7 +598,17 @@ class GitToolMixin:
             return _filters_asked(root, action, args, self._git_branch(root, args))
         if action == "fetch":
             return _line("git", "fetch"), False, lambda: git.fetch(root) or "Fetched."
+        if action == "track":
+            if not (there := self._git_there(root)):
+                raise ToolError(git.NOTHING_TO_TRACK)
+            line = _line("git", "branch", f"--set-upstream-to={there}", there.partition("/")[2])
+            return line, False, lambda: git.track(root) or f"Tracks {there}."
         if action == "pull":
+            if there := self._git_there(root):  # (git's own words for it name no action of these)
+                raise ToolError(
+                    f"{there.partition('/')[2]} tracks no branch, though {there} is there: call "
+                    "track first, then pull again"
+                )
             rebase = args.get("rebase") is True
             how = "--rebase" if rebase else "--ff-only"
             pulled = (_line("git", "pull", how), False, lambda: git.pull(root, rebase) or "Pulled.")
