@@ -546,6 +546,8 @@ def _conflicts(found: dict) -> str:
     BEHIND is no conflict.) A name `name_why` does not pass is not said."""
     if found.get("mergeable") != "CONFLICTING":
         return ""
+    # shortcut: `mergeable`'s values are GitHub's documentation's, not measured; measure them with
+    # one `gh pr view` of a pull request that conflicts, just pushed and a minute later
     base = str(found.get("baseRefName") or "")
     return base if base and not name_why(base) else "its base branch"
 
