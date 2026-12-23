@@ -11,7 +11,7 @@ import pytest
 
 from app.agent import _koloni_s
 from app.shell import command_facts
-from app.shell.commands import with_cwd
+from app.shell.commands import harms, with_cwd
 from app.workspace import Workspace, judged_in
 from tests.test_koloni_limits_must_run import ORDINARY
 
@@ -285,6 +285,33 @@ def test_what_is_not_its_own_copy_stays_shut(places, line):
     tree, koloni, runtime = places
     said = written(line, tree, koloni)
     assert command_facts.limit_at(said, ".", root=tree, runtime=runtime), said
+
+
+@pytest.mark.parametrize(
+    ("line", "refused"),
+    [
+        (
+            'python -c "import os, shutil; '
+            "shutil.rmtree(os.path.dirname(os.path.dirname(r'{own}')) + '/b')\"",
+            True,
+        ),
+        (
+            'python -c "import pathlib, shutil; '
+            "shutil.rmtree(pathlib.Path(r'{own}').parent.parent)\"",
+            True,
+        ),
+        ("Remove-Item -Recurse (Split-Path (Split-Path '{own}'))", False),
+        ("rm -rf $(dirname $(dirname {own}))/b", False),
+        ("echo parent > {own}/a.txt", False),
+        ("pytest {own} -k parent", False),
+    ],
+)
+def test_a_way_up_from_its_copy_by_name_is_read_as_it_is_spelt(places, line, refused):
+    # (code that climbs is refused, a shell's line asked; the word alone no more than asked)
+    tree, koloni, runtime = places
+    said = written(line, tree, koloni)
+    assert bool(command_facts.limit_at(said, ".", root=tree, runtime=runtime)) is refused, said
+    assert harms(said), said
 
 
 def test_a_file_tool_writes_in_its_own_copy_by_any_path_and_in_no_other(places):
