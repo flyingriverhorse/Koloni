@@ -22,7 +22,7 @@ import pytest
 from sqlalchemy.exc import OperationalError
 
 from app import git
-from app.agent import AgentRunner, ci_watch_mixin, lead_tools_mixin
+from app.agent import AgentRunner, ci_watch_mixin, lead_tools_mixin, living_mixin
 from app.agent.ci_watch_mixin import (
     CI_NOT_HERE,
     ENDED,
@@ -36,6 +36,7 @@ from app.checked import ci_checks, failures
 from app.config import load_settings
 from app.db.models import Message, Run, now
 from app.db.turn_models import CiWatch
+from app.events import EventBus
 from app.judge import injection, push_ask
 from app.main import create_app
 from app.toolbox.tools_at_work import NOT_OPEN
@@ -1106,6 +1107,42 @@ def test_a_busy_database_ends_no_watch(make_client, wait_run, gh, repo, monkeypa
     assert note.startswith(ENDED + ci_checks.GREEN) and rows(client)[0].status == "green"
     assert client.get(f"/api/conversations/{cid}").json()["ci_watches"] == []
     assert failed == [[0], [0]] and left == [0]
+
+
+@pytest.mark.parametrize("where", ["its line", "its row"])
+def test_an_answer_that_is_woken_starts_where_the_database_is_busy(  # noqa: F811
+    make_client,
+    wait_run,
+    gh,
+    repo,  # noqa: F811
+    monkeypatch,
+    where,
+):
+    """The woken answer's row is on record only to be started: never "running" with no one at it."""
+    gh.answer((0, GREEN))
+    left = [1]
+    real, out = EventBus.emit, living_mixin.run_out
+
+    def busy_once():
+        if left[0]:
+            left[0] -= 1
+            raise OperationalError("INSERT", {}, Exception("database is locked"))
+
+    def emit(self, cid, run_id, kind, payload):
+        if where == "its line" and kind == "run.started" and payload["woken_by"]:
+            busy_once()
+        return real(self, cid, run_id, kind, payload)
+
+    def run_out(run):
+        if where == "its row":
+            busy_once()
+        return out(run)
+
+    monkeypatch.setattr(EventBus, "emit", emit)
+    monkeypatch.setattr(living_mixin, "run_out", run_out)
+    client, _model, cid, _run_id = asked(make_client, wait_run, repo, {}, lead=[text("Seen.")])
+    until_true(lambda: [one.status for one in woken_runs(client, cid)] == ["completed"], 20)
+    assert left == [0]
 
 
 def test_a_watch_whose_note_cannot_be_left_still_ends(  # noqa: F811

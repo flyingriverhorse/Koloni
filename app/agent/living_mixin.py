@@ -861,10 +861,12 @@ class LivingMixin:
                     woken_by=woke.id,
                 )
                 session.add(run)
-                session.commit()
-                started, payload = run.id, run_out(run)
+                session.flush()
+                payload = run_out(run)
                 # (the secrets given in its chain: masked and held back in it, gone with it)
                 given = [self._secrets_given.get(one, {}) for one in chain_of(session, woke.id)]
+                session.commit()  # (nothing after it may fail before the answer starts)
+                started = run.id
                 given.append(self._chain_secrets.pop(chain[0], {}))
                 if kept := {name: value for one in given for name, value in one.items()}:
                     self._secrets_given[started] = kept
@@ -873,8 +875,10 @@ class LivingMixin:
                 self._wake_said.add(chain[0])
                 self._koloni_line(cid, woke.id, WAKE_HELD.format(why=why))
             return f"it is over {why}" if why else WAKE_NONE
-        self.bus.emit(cid, started, "run.started", payload)
-        self.start(started)
+        try:
+            self.bus.emit(cid, started, "run.started", payload)
+        finally:  # (its row is on record: it starts, though the page was not told of it)
+            self.start(started)
         return None
 
     def _wake_bound(self: "AgentRunner", session, conversation: Conversation, run_id: str) -> str:
