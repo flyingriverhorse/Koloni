@@ -428,25 +428,6 @@ commit does not revert cleanly, KOLONİ takes its own revert back at once (`git 
 Orchestrator is told "does not revert cleanly: form.py"; nothing is left half done (should the abort
 itself fail, it says the revert is still under way, for you to end with `git revert --abort`).
 
-### A pull request that conflicts with main { #a-pull-request-that-conflicts-with-main }
-
-`pull` with `from` merges another branch of the remote into the branch the project is on, as
-`git pull --no-rebase origin main` does: the way to settle a pull request that conflicts with its base. The remote is
-`origin`, or the first one where none is called so. Nothing is sent: the push after it is asked about as any push.
-It works for every CLI and API model - for a native Codex too, whose sandbox keeps `.git` closed to its own commands.
-
-- **No conflict**: the merge is committed as you, with your hooks, as any `pull` runs them.
-- **A conflict**: it stays in the files with git's marks. The Orchestrator is told which files, settles them, stages
-  them and commits; that commit ends the merge. `status` says that a merge is under way until then.
-- **Uncommitted changes in a file the merge would write**, or anything staged where a merge commit is needed: git
-  begins no merge and says which files. Nothing of yours is touched or set aside.
-- **Giving it up**: `pull` with `abort` is `git merge --abort`. The branch and its files are as before the merge; what
-  was settled so far is gone - of a merge you began yourself in a terminal too. With Full auto's judge on, the judge
-  looks at it first, as at every `pull`. Git refuses it where a file the merge brought was changed since and is not staged.
-
-It is refused, saying why, while another merge, a rebase or the like is under way, where the project is on no branch,
-where git does not know who commits, and for a name that is no branch's.
-
 `status`, `log`, `stash list` and `pr_comments` only read and are never asked about (what a commit
 says of itself is its author's words: the Orchestrator is told so where it reads like an instruction). Each action shows in the chat as a
 command does, with what git said - each secret KOLONİ knows masked. A branch the tool switched the
@@ -523,6 +504,25 @@ nothing does): **Write the commit message** (something is staged - also **✎** 
 conflict** (a merge or rebase is stuck). Each writes a sentence into the message box of the open chat,
 after what you typed there. Nothing is sent until you send it - change the words first if you like -
 and what the Orchestrator then does with its git tool goes by your level, as above.
+
+### A pull request that conflicts with main { #a-pull-request-that-conflicts-with-main }
+
+`pull` with `from` merges another branch of the remote into the branch the project is on, as
+`git pull --no-rebase origin main` does: the way to settle a pull request that conflicts with its base. The remote is
+`origin`, or the first one where none is called so. Nothing is sent: the push after it is asked about as any push.
+It works for every CLI and API model - for a native Codex too, whose sandbox keeps `.git` closed to its own commands.
+
+- **No conflict**: the merge is committed as you, with your hooks, as any `pull` runs them.
+- **A conflict**: it stays in the files with git's marks. The Orchestrator is told which files, settles them, stages
+  them and commits; that commit ends the merge. `status` says that a merge is under way until then.
+- **Uncommitted changes in a file the merge would write**, or anything staged where a merge commit is needed: git
+  begins no merge and says which files. Nothing of yours is touched or set aside.
+- **Giving it up**: `pull` with `abort` is `git merge --abort`. The branch and its files are as before the merge; what
+  was settled so far is gone - of a merge you began yourself in a terminal too. With Full auto's judge on, the judge
+  looks at it first, as at every `pull`. Git refuses it where a file the merge brought was changed since and is not staged.
+
+It is refused, saying why, while another merge, a rebase or the like is under way, where the project is on no branch,
+where git does not know who commits, and for a name that is no branch's.
 
 ## Where it stops
 
