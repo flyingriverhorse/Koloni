@@ -711,6 +711,9 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   it is not asked about either; the judge is told to call a program that holds a terminal one where each step is asked.
 - In a program the judge let the agent work in, a button that deletes, a file saved over another one in its dialog, or
   "Don't save" is not asked about: the judge answered for the program, from its name, its title and what you asked.
+- A small judge may let the agent go on unasked where you asked it only to read: in 20 cases measured on 23 Dec 2026
+  Claude Code haiku did so for a bank page, a chat and a shop, Codex luna for none. The step's row says what the judge
+  let through.
 - What has the keyboard in a window behind yours may be read only roughly (Explorer names its list, not the chosen
   file). The judge is told so where it is asked about keys there. Keys that would act on something nobody was asked
   about are refused, and the agent is told to bring the window to the front.

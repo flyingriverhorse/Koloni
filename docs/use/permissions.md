@@ -1356,13 +1356,14 @@ where you want none at all.
 
 On Windows and on a Mac an agent may use the programs open on your computer (0.2.2, [Your computer](../tools/computer.md)). The one
 being built - a command of this chat started it, or its file is in the project - is used freely. Of any other Full auto's
-judge is asked once an answer: whether the work there can send something out, pay, sign or accept something, or lose
-something of yours for good - and, where no agent of this chat opened it, whether your words call for it. After its yes
-the agent works there unasked for the rest of the answer; the step's row says so ("let the agent work in mspaint.exe
-for this answer"). Its "it may" refuses nothing: each press of a button or of a point with no name, and each key that
-does more than move about, is then asked about, with the button's name. In a browser a yes holds for the pages of
-the site shown. Typing into a password field, closing a window and deleting past the bin (Shift+Delete) are asked about
-each time. A line
+judge is asked once an answer whether the agent may work there unasked - and, where no agent of this chat opened it,
+whether your words call for it. What you asked for is free, a mail or a post to be sent too; the step's row says so
+("let the agent work in mspaint.exe for this answer"). Three cases are not: money is paid or moved there, or files of
+yours are deleted or overwritten; the program can send or order and you asked only to read or compare; it holds a
+terminal, or the judge cannot tell what it is. That refuses nothing: each press of a button or of a point with no name,
+and each key that does more than move about, is then asked about, with the button's name. In a browser a yes holds for the pages of
+the site shown. Typing into a password field, closing a window and deleting past the bin (Shift+Delete)
+are asked about each time. A line
 written into a terminal is held to what a command is, and one KOLONİ did not see whole goes to the judge at Enter.
 KOLONİ's own page, password managers and the system's own prompts are refused in code at every level, Full access included.
 
