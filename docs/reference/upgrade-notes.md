@@ -21,7 +21,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 ### 0.2.2
 
 **Gemini's reading is gone, and its key is removed from KOLONİ.** Answers are read by a voice on this computer now, and
-what you say is written down on it too; the browser's own speech is not used any more. Migration 0246 deletes the
+what you say is written down on it too; the browser's own speech is not used any more. Migration 0247 deletes the
 **Gemini API key** you had saved for reading, with its model, voice and style. The copies of the database made before
 the upgrade, in `runtime/data/backups/`, still hold it, as does any copy or export you keep elsewhere: **revoke the key at
 Google** if you use it for nothing else - then no copy of it is worth anything. A Gemini model you added as a provider, and
@@ -35,12 +35,34 @@ gone. Where nothing was chosen before, a short summary is read. See [Voice](../u
 **Reload a page left open from before the upgrade**: with Auto-read of a short summary on, its messages are refused
 until you do.
 
+**Agents may write in `.koloni/`.** Before, no agent changed anything there. Now it is as any folder of the project -
+`rules.md`, `knowledge/`, the new `specs/` and `plans/` - but for KOLONİ's own three: `worktrees/`, `copies/` and
+`browser/`, which stay shut ([which](../use/permissions.md#the-folders-koloni)). What to know:
+
+- An agent can change `.koloni/rules.md`, and the next agents are given what it says, in quotes, as the folder's
+  rules - as with a `git pull` that changed it. Your own rules, saved on the Memory page, stay as you saved them, and
+  Full auto's judge goes by those alone; the Memory page says where the two differ.
+- `rm -rf .koloni`, or any command that takes the whole folder, is no longer refused by code: Full auto's judge decides,
+  told what it takes with it. At Full access, where nobody looks, it runs.
+
+**Plan first is one of three choices now**: **Before the work starts** - Off, Plan first or
+[Spec and plan](../use/plan-first.md#spec-and-plan). Your chats keep what they had. For the API, a chat's
+`plan_first` and the settings' `new_chat_plan_first` read `"off"`, `"plan"` or `"spec"`; `true` and `false` are still
+taken. If you made a slash command of your own named `/spec`, the built-in one now comes before it: rename yours.
+
+**Chats To-do worked in before 0.2.0** go on as any other chat: their answers are no longer given the
+[job's notebook](../automation/todo.md#the-storys-notebook), nothing said there goes into it, and an answer's end
+no longer moves the task. A task of an old night's job whose answer the update cuts off stays **doing**: change it on
+To-do. The notes already there stay to read.
+
 #### Migrations { #022-migrations }
 
 | Migration | What it does to your data |
 |---|---|
 | 0244 | A new table, `ci_watches`: GitHub's checks KOLONİ watches for a chat, and how each watch ended. Nothing you have changes. Going back drops it: nothing is watched any more, and what was is not kept. |
-| 0246 | The Gemini API key saved for reading aloud, its model, voice and style are deleted; copies in `runtime/data/backups/` made before it still hold the key. A question keeps whether its answer was said aloud. Going back does not bring the key back. |
+| 0245 | **Plan first** becomes one of three choices, each kept as it was: on is **Plan first**, off is **Off**. Going back, **Spec and plan** is lost: such a chat is at off. |
+| 0246 | A question of the Orchestrator's gets `pasted`: which characters of your answer you pasted into the message box. Empty for the answers you gave before. Going back drops it: an answer you pasted since then reads as typed. |
+| 0247 | The Gemini API key saved for reading aloud, its model, voice and style are deleted; copies in `runtime/data/backups/` made before it still hold the key. A question keeps whether its answer was said aloud. Going back does not bring the key back. |
 
 ### 0.2.1
 

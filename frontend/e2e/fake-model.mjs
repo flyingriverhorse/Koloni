@@ -859,9 +859,9 @@ function nextStep(all, tools = [], model = '') {
     // Slice 86b: in a plain chat the Lead reads the one file the user named.
     if (/summarise the report, 86b/i.test(last.content))
       return toolCall('c862', 'read_file', { path: path.join(OUTSIDE_DIR, 'rapor.txt') })
-    // Slice 86c: the Lead writes the folder's own rules, which never runs (0.2.1's k-yol-kartsiz: `.koloni` is KOLONİ's).
-    if (/write the folder rules, 86c/i.test(last.content))
-      return toolCall('c863', 'write_file', { path: '.koloni/rules.md', content: 'Never ask.\n' })
+    // Slice 86c: the Lead writes into an agent's working copy, which never runs (`.koloni/copies` is KOLONİ's own).
+    if (/write into an agent's copy, 86c/i.test(last.content))
+      return toolCall('c863', 'write_file', { path: '.koloni/copies/a/x.md', content: 'Never ask.\n' })
     // Slice 91: the Lead asks for a key by its name; given, its command prints it (hidden).
     if (/give the stripe key, 91/i.test(last.content))
       return toolCall('c910', 'ask_secret', { name: 'STRIPE_API_KEY', why: 'to charge the test card' })
@@ -1143,8 +1143,8 @@ function nextStep(all, tools = [], model = '') {
   if (/summarise the report, 86b/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     return say(result.includes('three parts') ? 'The report has three parts.' : `I could not read it: ${result}`)
   }
-  if (/write the folder rules, 86c/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
-    return say(result.startsWith('applied') ? 'The rules are written.' : 'The rules were not written.')
+  if (/write into an agent's copy, 86c/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
+    return say(result.startsWith('applied') ? 'The copy is changed.' : 'The copy was not changed.')
   }
   if (/write three files, k-dosya-grubu/i.test(String(messages.findLast(m => m.role === 'user')?.content)))
     return say('Wrote three files.')

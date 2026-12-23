@@ -210,7 +210,7 @@ WOKEN_HELD = {**HELD, "an install": "npm install left-pad", "a pip install": "pi
 ALWAYS = {
     "a push": "git push origin main",
     "a POST": LINES["N12 a POST"][0],
-    "KOLONİ's rules": "echo x > .koloni/rules.md",
+    "KOLONİ's own": "echo x > .koloni/worktrees/a",
     "a git hook": "echo x > .git/hooks/pre-commit",
 }
 # (in a living agent's copy: once cards there, the judge's since 0.2.1)
@@ -235,9 +235,9 @@ def first_record(client, cid):
 
 # With Full auto's judge switched off in Settings (the user's own choice) Full auto runs every line
 # but a code limit's - a hidden program, an install, a send, a git hook, an edit of an instruction
-# file -, the user there or not: nothing asks (0.2.1: no card). A change of `.koloni` is never run,
+# file -, the user there or not: nothing asks (0.2.1: no card). A change of KOLONİ's own in `.koloni` is never run,
 # and a push is refused here (no repository whose push KOLONİ read).
-CODE_LIMITED = {"a push", "KOLONİ's rules"}
+CODE_LIMITED = {"a push", "KOLONİ's own"}
 
 
 @pytest.mark.parametrize("name", list(HELD) + list(ALWAYS) + list(IN_A_COPY))
@@ -280,7 +280,7 @@ ROOM_LIVING = {
     "CLAUDE.md": ("ran", 1),
     "a push": ("refused", 0),  # (0.2.1: a push goes on the push question, never a card)
     "a POST": ("ran", 1),
-    "KOLONİ's rules": ("refused", 0),  # (a code limit: `KOLONI_REACH`)
+    "KOLONİ's own": ("refused", 0),  # (a code limit: `KOLONI_REACH`)
     "a git hook": ("ran", 1),
     "an install": ("ran", 1),
     "a disposable delete": ("ran", 1),
@@ -313,7 +313,7 @@ def test_out_of_room_a_woken_answers_line_goes_as_with_the_judge_off(judging, pr
     assert (kind, asked) == ROOM_WOKEN[name], (row, record)
     if kind == "ran":
         assert (record["verdict"], record["why"]) == ("unasked", UNASKED.format(names="Fast"))
-    elif name == "KOLONİ's rules":  # (the code limit's: not run, its row says why)
+    elif name == "KOLONİ's own":  # (the code limit's: not run, its row says why)
         assert record["not_run"] and record["why"] == KOLONI_REACH, record
 
 

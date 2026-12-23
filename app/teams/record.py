@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Agent, Compare, FileChange, Merge, Message, ToolCall
+from app.llm.told_changes import on_record
 
 DAYS = 30
 # The lead is given only the rows of at least this many agents: a smaller one misleads.
@@ -125,7 +126,11 @@ def rows(
         (agent_id, status): count
         for agent_id, status, count in session.execute(
             select(FileChange.agent_id, FileChange.status, func.count())
-            .where(FileChange.agent_id.in_(ids), FileChange.status.in_(("applied", "rejected")))
+            .where(
+                FileChange.agent_id.in_(ids),
+                FileChange.status.in_(("applied", "rejected")),
+                on_record(),  # (not one only seen beside it)
+            )
             .group_by(FileChange.agent_id, FileChange.status)
         )
     }

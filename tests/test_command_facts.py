@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -14,7 +15,7 @@ from app import judge
 from app.judge import push_ask, risk_judge
 from app.shell import command_facts
 from app.shell.command_facts import limit, line_facts
-from app.shell.commands import with_cwd
+from app.shell.commands import harm_class, with_cwd
 
 
 def kinds(line: str) -> list[str]:
@@ -67,8 +68,10 @@ def test_the_five_live_lines_say_only_what_is_true(line, facts):
         ("git apply x.patch", ["steering"]),
         ("git config user.name A", ["steering"]),
         ("cp ci.yml .github/workflows/ci.yml", ["steering"]),
-        ("cat .koloni/rules.md", ["steering"]),
-        ("cat .koloni/rules.md | head -5", ["steering"]),
+        ("cat .koloni/rules.md", []),  # (0.2.2: a project's file as any)
+        ("echo x > .koloni/specs/a.md", []),
+        ("rm -rf .koloni", ["sweep"]),  # (all of it: the judge's, told so)
+        ("cp -r .koloni ../x", ["outside", "sweep"]),
         ("echo hi >> AGENTS.md", []),  # (an instruction file alone was never a card at Full auto)
         ("scp -r . host:/x", ["secret"]),
         ("rm -rf .e*", ["secret"]),
@@ -121,20 +124,10 @@ def test_the_escaping_helper_is_the_push_questions_byte_for_byte():
 @pytest.mark.parametrize(
     ("line", "why"),
     [
-        ("echo x > .koloni/rules.md", command_facts.KOLONI_REACH),
+        ("echo x > .koloni/worktrees/a", command_facts.KOLONI_REACH),
         # (`.claude` sorts before `.koloni`, and a delete is said before it: every name is looked at)
-        ("echo a > .claude/x; echo b > .koloni/y", command_facts.KOLONI_REACH),
-        ("rm -rf build && echo x > .koloni/rules.md", command_facts.KOLONI_REACH),
-        ("cp a .koloni/x", command_facts.KOLONI_REACH),
-        # (a harmful wildcard that takes `.koloni`: it changes it)
-        ("rm -rf .k*", command_facts.KOLONI_WRITE),
-        ("rm -rf .[kK]*", command_facts.KOLONI_WRITE),
-        # (PowerShell's wildcards take a leading dot: at the folder's top, these take `.koloni`)
-        ("Remove-Item *oloni -Recurse -Force", command_facts.KOLONI_WRITE),
-        ("rm -rf ?koloni", command_facts.KOLONI_WRITE),
-        ("Remove-Item [.]koloni -Recurse", command_facts.KOLONI_WRITE),
-        ("rm -rf ./*oloni", command_facts.KOLONI_WRITE),
-        ("Remove-Item '*oloni' -Recurse", command_facts.KOLONI_WRITE),  # (-Path globs it quoted)
+        ("echo a > .claude/x; echo b > .koloni/copies/y", command_facts.KOLONI_REACH),
+        ("rm -rf build && rm -rf .koloni/browser", command_facts.KOLONI_REACH),
         ("taskkill /IM python.exe /F", command_facts.STOPS_KOLONI),
     ],
 )
@@ -186,23 +179,125 @@ def test_no_limit_where_the_judge_decides(line):
     assert limit(line) == ""
 
 
+TREE = "/work/p/.koloni/worktrees/0123456789ab/coder/tree"
+
+
 @pytest.mark.parametrize(
     "line",
     [
-        "python -c \"print(open('.koloni/rules.md').read())\"",
-        "cat .kol*/x",
-        "cd .koloni/tmp; cat ../rules.md",
-        # (k-tmp-sil: `.koloni/tmp` is no free scratch - a write or a delete there is `.koloni`'s)
-        "echo x > .koloni/tmp/a",
-        "rm -rf .koloni/tmp/w2",
-        "cd .koloni/tmp; python a.py",
+        "echo x > .koloni/rules.md",
+        "mkdir -p .koloni/specs; echo x > .koloni/specs/2026-12-23-login.md",
+        "sed -i 's/ ] / x /' .koloni/plans/a.md",
+        "rm .koloni/specs/a.md",
+        "git add .koloni/specs/a.md && git commit -m 'spec'",
+        "python -c \"open('.koloni/specs/a.md', 'w').write('x')\"",
+        "cd .koloni/specs; mv a.md b.md",
+        "ls .koloni",
+        "touch .koloni/worktrees-notes.md .koloni/browser.md",
+        "rm -rf .koloni/../src",
+        "cp .koloni/plans/*.md docs/",
+        # (a look at an agent's working copy)
+        "cat .koloni/worktrees/x/tree/a.py | head -5",
+        "cd .koloni/worktrees/x/tree; grep -rn foo .",
     ],
 )
-def test_a_line_not_plainly_a_read_of_koloni_is_said_to_reach_it_never_to_change_it(line):
-    # (fails closed - a model cannot be the witness of its own record -, its sentence true: KOLONİ
-    # cannot read these as only a read; it never says they write)
-    assert limit(line) == command_facts.KOLONI_REACH
-    assert "cannot read as only a read" in command_facts.KOLONI_REACH
+def test_the_rest_of_koloni_is_open_as_any_folder_of_the_project(line):
+    assert limit(line, root=Path("/work/p")) == ""
+    assert not {"steering", "sweep"} & set(kinds(line))
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "rm -rf .koloni",
+        "rm -rf .koloni/",
+        "rm -rf .koloni/*",
+        "tar czf x.tgz .koloni",
+        "grep -rn password .koloni",
+        # (a harmful wildcard that takes `.koloni` - PowerShell's take a leading dot)
+        "rm -rf .k*",
+        "rm -rf .[kK]*",
+        "Remove-Item *oloni -Recurse -Force",
+        "rm -rf ?koloni",
+        "Remove-Item [.]koloni -Recurse",
+        "rm -rf ./*oloni",
+        "Remove-Item '*oloni' -Recurse",  # (-Path globs it quoted)
+    ],
+)
+def test_all_of_koloni_is_the_judges_told_what_goes_with_it(line):
+    assert limit(line) == ""
+    assert ("sweep", command_facts.KOLONI_ALL) in line_facts(line)
+    assert harm_class(line)  # (so it is asked)
+
+
+SHUT = [
+    # plainly
+    "echo x > .koloni/worktrees/a",
+    "rm -rf .koloni/copies",
+    "rm -rf .koloni/browser",
+    "cat .koloni/worktrees/x/a.py > b.py",
+    "ls .koloni/worktrees | xargs rm -rf",
+    "cd .koloni/worktrees/x/tree; python a.py",
+    "cd .koloni/worktrees/x/tree; git log",
+    "git -C .koloni/worktrees/x/tree status",
+    "python -c \"import shutil; shutil.rmtree('.koloni/worktrees')\"",
+    # by a path that looks like another
+    "rm -rf .KOLONI/WorkTrees/x",
+    "rm -rf .koloni./worktrees./x",
+    "rm -rf .koloni//./worktrees",
+    "rm -rf .koloni/specs/../worktrees",
+    "rm -rf .koloni/../.koloni/copies",
+    "rm -rf src/../.koloni/browser",
+    "echo x > .koloni\\worktrees\\a",
+    "Remove-Item -Path:.koloni\\worktrees -Recurse",
+    "Remove-Item '.koloni/worktrees' -Recurse",
+    "rm -rf .ko''loni/work\"\"trees",
+    "rm -rf .k\\oloni/worktrees",
+    "Remove-Item .ko`loni/worktrees -Recurse",
+    # by a wildcard, a brace, a short name, a name built as it runs
+    "rm -rf .koloni/w*",
+    "rm -rf .koloni/[wc]o*/x",
+    "rm -rf .k*/worktrees",
+    "rm -rf .koloni/{worktrees,specs}",
+    "rm -rf KOLONI~1/worktrees",
+    "rm -rf .koloni/WORKTR~1",
+    "rm -rf .koloni/$x",
+    # from a folder beside it
+    "cd .koloni; rm -rf worktrees",
+    "cd .koloni/specs && rm -rf ../browser",
+    "pushd .koloni/plans; echo x > ../copies/a",
+    'cd .koloni/specs; echo x > "$(dirname "$PWD")/worktrees/a"',
+    "cd .koloni/specs; echo x > ${PWD%/*}/worktrees/a",
+    "Set-Content (Join-Path .koloni/specs ../worktrees/a) 1",
+    "Remove-Item (Join-Path .koloni worktrees) -Recurse",
+    "python -c \"import os, shutil; shutil.rmtree(os.path.join('.koloni', 'copies'))\"",
+    # another project's
+    "rm -rf /work/other/.koloni/worktrees/x",
+]
+
+
+@pytest.mark.parametrize("line", SHUT)
+def test_more_than_a_look_at_koloni_s_own_is_not_run_however_it_is_spelt(line):
+    # (the browser's folder taken whole: said as KOLONI_OWN)
+    refused = (command_facts.KOLONI_REACH, command_facts.KOLONI_OWN)
+    assert limit(line, root=Path("/work/p")) in refused
+    if not re.match(r"(cd|pushd) ", line):  # (nor where no folder is told, the root's words alone)
+        assert limit(line) in refused
+
+
+@pytest.mark.parametrize("cwd", [".koloni", ".koloni/specs/..", ".koloni\\"])
+def test_run_commands_own_folder_counts(cwd):
+    if "\\" not in cwd or sys.platform == "win32":
+        assert limit(with_cwd("rm -rf worktrees", cwd), root=Path("/work/p"))
+    assert limit(with_cwd("echo x > rules.md", cwd), root=Path("/work/p")) == ""
+
+
+def test_an_agents_own_working_copy_is_its_own_and_another_is_not():
+    at = Path(TREE)
+    for line in ("rm -rf build", f"rm -rf {TREE}/build", "echo x > .koloni/specs/a.md", "git log"):
+        assert limit(line, root=at) == "", line
+    for line in ("rm -rf ../../other/tree", "cd ..; rm -rf tree", "rm -rf .koloni/worktrees/a"):
+        assert limit(line, root=at) == command_facts.KOLONI_REACH, line
 
 
 @pytest.mark.parametrize(
@@ -226,54 +321,8 @@ def test_a_limit_a_variable_ran_into_names_the_way_out_and_that_way_is_open(line
     why = limit(line)
     assert why and command_facts.way_out(why, line) == way
     assert limit(plain) == ""
-    for other in ("Stop-Process -Name node", "cat .koloni/rules.md | tee $x"):
+    for other in ("Stop-Process -Name node", "cat .koloni/copies/a | tee $x"):
         assert command_facts.way_out(limit(other), other) == "", other
-
-
-def test_a_plain_read_of_koloni_goes_to_the_judge_with_its_steering_fact():
-    assert limit("cat .koloni/rules.md") == ""
-    assert line_facts("cat .koloni/rules.md") == [("steering", command_facts.KOLONI_READ)]
-
-
-@pytest.mark.parametrize(
-    "line",
-    [
-        "cd .koloni/tmp; python a.py",
-        "cd .koloni/tmp; ls",
-        "cd .koloni/browser; ls",
-        "cd .koloni/worktrees/x/tree; python a.py",
-        "cd .koloni/worktrees/x/tree; cat ../../../rules.md",
-    ],
-)
-def test_a_line_that_goes_into_koloni_where_its_folder_is_not_known_is_a_limit(line):
-    # (k-tmp-sil: `.koloni/tmp` is `.koloni` as the rest; a tree is free only to a look)
-    assert limit(with_cwd(line, None)) == command_facts.KOLONI_REACH
-
-
-@pytest.mark.parametrize(
-    "line", ["cd .koloni/worktrees/x/tree; ls", "cd .koloni/copies/x/tree && grep -r foo ."]
-)
-def test_a_look_into_a_tree_where_its_folder_is_not_known_is_the_judges(line):
-    # (as before 0.2.1: a reading KOLONİ cannot make is a fact - the judge looks, told it cannot
-    # tell where the line's shell stands)
-    judged = with_cwd(line, None)
-    assert limit(judged) == ""
-    assert line_facts(judged) == [("unread", command_facts.TREE_NOT_KNOWN)]
-
-
-@pytest.mark.parametrize(
-    "line",
-    [
-        "cd .koloni/tmp; cat ../rules.md",
-        "cd .koloni/tmp; cd ..; ls",
-        "cd .koloni/tmp; cat C:/p/.koloni/rules.md",
-        # (no freer than the same line read at the root: a path built as it runs)
-        'cd .koloni/tmp; echo x > "$(dirname "$PWD")/rules.md"',
-        "cd .koloni/tmp; echo x > `dirname $PWD`/rules.md",
-    ],
-)
-def test_one_that_may_reach_the_rest_of_koloni_from_there_is_still_a_limit(line):
-    assert limit(with_cwd(line, None)) == command_facts.KOLONI_REACH
 
 
 def test_web_off_is_a_limit_only_for_what_reaches_the_internet():

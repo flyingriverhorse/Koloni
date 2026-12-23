@@ -1,5 +1,5 @@
 import type { Agent, FileChange, GitChange, Merge, Message } from '../api/types'
-import { copyStands } from '../changes/copies'
+import { copyStands, madeBy } from '../changes/copies'
 import type { TreeFile } from './TwoPane'
 import { fileName, keyOf } from './views'
 
@@ -128,7 +128,7 @@ export function changeRows({ changes, git, agents, merges, messages, name, branc
       key,
       path: change.path,
       group,
-      who: heading(change, name(change.agent_id), messages),
+      who: heading(change, madeBy(change, name(change.agent_id)), messages),
       at,
       words: saidOf(change, words),
     })

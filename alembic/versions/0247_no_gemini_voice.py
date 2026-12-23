@@ -6,16 +6,15 @@ and manner, are deleted from `flags` - the key's bytes zeroed, not left in a fre
 
 Going back brings nothing of Gemini's again: the key is given once more.
 
-Revision ID: 0246
-Revises: 0244
+Revision ID: 0247
+Revises: 0246
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0246"
-# (Written on the k-yerel-ses branch: re-chain after main's newest at its merge.)
-down_revision = "0244"
+revision = "0247"
+down_revision = "0246"
 branch_labels = None
 depends_on = None
 

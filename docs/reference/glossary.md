@@ -151,8 +151,8 @@ KOLONİ's own words, as they appear on screen.
 : A piece of memory an agent wrote with its **Remember** tool. See [Memory](../memory.md).
 
 **Notebook**
-: A To-do story's short notes, for you to read: the Hive keeper's, from the draft the story came from. Only a chat
-  To-do worked in before 0.2.0 is still given its job's. (An answer's shared notebook is the chat's **Notes** tab.) See
+: A To-do story's short notes, for you to read: the Hive keeper's, from the draft the story came from. No
+  answer is given it. (An answer's shared notebook is the chat's **Notes** tab.) See
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 
 **Orchestrator**
@@ -188,8 +188,8 @@ KOLONİ's own words, as they appear on screen.
 : A chat with no folder ("No folder · a plain chat"). It is only talk: no files and no commands.
 
 **Plan first**
-: A switch in the permission level's menu under the message box. Each new message first gets a plan
-  to approve before anything changes.
+: A choice in the permission level's menu under the message box. Each new message first gets a plan
+  to approve before anything changes. ([Plan first](../use/plan-first.md))
 
 **Project**
 : A folder your agents work in. Each project has its own settings, memory and To-do list.
@@ -267,6 +267,10 @@ KOLONİ's own words, as they appear on screen.
 **Skill**
 : A folder with a `SKILL.md` and its files, in the form Claude Code reads. You add skills on the
   Tools page and give them to roles; one an agent adds goes to Full auto's judge first (0.2.1).
+
+**Spec and plan**
+: The choice beside Plan first: for any job but a small, obvious one the Orchestrator first agrees with you on a design, written
+  in `.koloni/specs/`, then writes the plan and works by it. No card. ([Spec and plan](../use/plan-first.md#spec-and-plan))
 
 **Stop everything**
 : The button in the top bar that stops every answer and agent in every chat and holds what starts by

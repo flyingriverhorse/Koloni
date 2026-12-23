@@ -54,7 +54,7 @@ press them.
 A file's row has its name, its folder after it where it is not at the top, and at the far right one letter:
 **M** modified, **A** added, **D** deleted, **R** renamed (with the name it had), **U** new and not in git yet,
 **!** in conflict. A file that is staged and then changed again is in both lists. KOLONİ's own files under
-`.koloni/` are not listed; an agent's temporary files elsewhere in the project are, as any new file (0.2.1: agents
+`.koloni/` are not listed (its `rules.md`, `specs/` and `plans/` are); an agent's temporary files elsewhere in the project are, as any new file (0.2.1: agents
 have no scratch folder of KOLONİ's) - add a `.gitignore` line if you want them out.
 
 Beside a file, the chip "Coder · 22:16" names the last agent whose change of it KOLONİ has on record as taken
@@ -310,7 +310,8 @@ In a project that is a git repository the Orchestrator has one tool, **git**, fo
 one action a call: `status`, `log` (the branch's last commits), `stage`, `unstage`, `commit`, `revert`
 (one new commit that takes a commit of the branch's history out again), `branch`
 (switch to a branch, or make one
-where the project stands - what is not committed comes along), `fetch`, `pull`, `push`, `pull_request`
+where the project stands - what is not committed comes along), `fetch`, `track` (the branch follows the remote's
+branch of its name from then on, where it followed none; nothing is sent), `pull`, `push`, `pull_request`
 (open one of the branch, once it is pushed, with your own `gh`), `stash` (save, list, apply, pop, drop) and `pr_comments` (one pull request's
 reviews and checks, read only, with your own `gh`). Sub-agents do not have it.
 

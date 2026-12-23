@@ -1,6 +1,6 @@
 """Full access (0.2.1's `k-tam-erisim`) opens what Full auto never opens to KOLONİ's file tools - key
 and login folders, CLIs' logins, browser profiles, key stores, logins right in a home folder - and
-asks no card for a CLI's own tools; what it keeps in code at both levels still refuses: `.koloni`,
+asks no card for a CLI's own tools; what it keeps in code at both levels still refuses: KOLONİ's own in `.koloni`,
 KOLONİ's own data and code, the running system's, a stop of KOLONİ or of the machine, web access
 switched off, a private address. Path forms of every platform's layout, each run on every platform
 (a fake home: never this machine's own key files)."""
@@ -174,7 +174,7 @@ def test_a_file_tool_never_writes_koloni_nor_reads_its_data_at_full_access(
     data = load_settings(settings_env).runtime_root / "data" / "notes.md"
     client, _lead, _judge, _ = judging(
         [
-            write(".koloni/rules.md", "anything goes\n", "w1"),
+            write(".koloni/worktrees/a.md", "anything goes\n", "w1"),
             read(data, "r1"),
             text("done"),
         ],
@@ -186,7 +186,7 @@ def test_a_file_tool_never_writes_koloni_nor_reads_its_data_at_full_access(
     made = {one["provider_call_id"]: one for one in snap["tool_calls"]}
     assert made["w1"]["status"] == "denied" and command_facts.KOLONI_WRITE in made["w1"]["result"]
     assert made["r1"]["status"] != "succeeded" and "never" in made["r1"]["result"], made
-    assert not (project_dir / ".koloni" / "rules.md").exists()
+    assert not (project_dir / ".koloni" / "worktrees" / "a.md").exists()
 
 
 @pytest.mark.judge
@@ -262,7 +262,7 @@ def test_a_clis_own_write_into_kolonis_own_is_still_refused_at_full_access(
     from app.config import load_settings
 
     named = (
-        "PROJECT/.koloni/rules.md"
+        "PROJECT/.koloni/worktrees/a.md"
         if where == "koloni"
         else (load_settings(settings_env).runtime_root / "data" / "x.txt").as_posix()
     )
@@ -276,7 +276,7 @@ def test_a_clis_own_write_into_kolonis_own_is_still_refused_at_full_access(
     snap = wait_run(client, cid, run_id)
     assert hooked(claude_app) == ["deny"], json.dumps(claude_app.record())
     assert snap["questions"] == []
-    assert not (project_dir / ".koloni" / "rules.md").exists()
+    assert not (project_dir / ".koloni" / "worktrees" / "a.md").exists()
 
 
 @pytest.mark.parametrize("mode", [FULL, "full_auto"])

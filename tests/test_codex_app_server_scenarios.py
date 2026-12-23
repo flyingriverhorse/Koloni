@@ -365,17 +365,15 @@ def test_a_line_that_changes_koloni_is_not_run_whatever_its_quotes_or_cwd(
     wait_run,
     project_dir,  # noqa: F811
 ):
-    # (k-tmp-sil: from B-336 to 0.2.1 a delete in the agents' scratch at the root was free; now
-    # `.koloni/tmp` is `.koloni`, a code limit)
-    kept = project_dir / ".koloni" / "tmp" / "w2"
+    kept = project_dir / ".koloni" / "copies" / "w2"
     kept.mkdir(parents=True)
-    lines = ["rm -rf .koloni/tmp/w2", "Remove-Item -Recurse .koloni/tmp/w2"]
+    lines = ["rm -rf .koloni/copies/w2", "Remove-Item -Recurse .koloni/copies/w2"]
     client, provider, _ = native_app(
         [
             {"run": lines[0]},
             {"run": "rm -rf w2", "cwd": str(kept.parent)},
             {"run": WRAPPED.format(lines[1])},
-            {"run": DOUBLE.format(lines[1].replace(".koloni/tmp/w2", "'.koloni/tmp/w2'"))},
+            {"run": DOUBLE.format(lines[1].replace(".koloni/copies/w2", "'.koloni/copies/w2'"))},
             {"run": WRAPPED.format("pytest -q")},
             {"say": "ok"},
         ]
@@ -392,7 +390,7 @@ def test_a_patch_is_declined_whole_where_one_of_its_files_is_kolonis(
     wait_run,
     project_dir,  # noqa: F811
 ):
-    kept = project_dir / ".koloni" / "x.md"
+    kept = project_dir / ".koloni" / "copies" / "x.md"
     client, provider, _ = native_app(
         [{"write": "hello.py", "content": "changed\n", "also": [str(kept)]}, {"say": "ok"}]
     )
@@ -540,7 +538,7 @@ def test_a_patch_command_with_anything_more_stays_a_command(
     wait_run,
     project_dir,  # noqa: F811
 ):
-    more = heredoc(ADD_B, after="\nrm -rf .koloni")
+    more = heredoc(ADD_B, after="\nrm -rf .koloni/copies")
     client, provider, _ = native_app([{"run": more, "touches": {"b.py": "x"}}, {"say": "ok"}])
     cid, run_id = start(client, project_dir, provider, FULL)
     wait_run(client, cid, run_id)
@@ -614,8 +612,8 @@ def test_a_patch_command_to_a_place_of_kolonis_is_declined_and_writes_nothing(
     client, provider, _ = native_app(
         [
             {
-                "run": heredoc("*** Add File: .koloni/x.md\n+on: push"),
-                "touches": {".koloni/x.md": "on: push\n"},
+                "run": heredoc("*** Add File: .koloni/copies/x.md\n+on: push"),
+                "touches": {".koloni/copies/x.md": "on: push\n"},
             },
             {"say": "ok"},
         ]
@@ -623,4 +621,4 @@ def test_a_patch_command_to_a_place_of_kolonis_is_declined_and_writes_nothing(
     cid, run_id = start(client, project_dir, provider, FULL)
     wait_run(client, cid, run_id)
     assert answers(native_app) == [(RUN, DECLINE)]
-    assert not (project_dir / ".koloni" / "x.md").exists()
+    assert not (project_dir / ".koloni" / "copies" / "x.md").exists()

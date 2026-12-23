@@ -595,11 +595,12 @@ def test_kolonis_limits_refuse_what_its_check_or_full_access_lets(
     client, provider = copilot_native(
         [
             {"shell": f'cat "{data.as_posix()}"', "touches": {"ran.txt": "x"}},
-            {"shell": "echo x > .koloni/rules.md", "touches": {"ran.txt": "x"}},
+            {"shell": "echo x > .koloni/copies/a.md", "touches": {"ran.txt": "x"}},
             {"shell": f"curl http://127.0.0.1:{settings.port}/api/settings"},
             {"write": str(data), "content": "x"},
-            {"write": ".koloni/rules.md", "content": "x"},
-            {"patch": "*** Begin Patch\n*** Add File: .koloni/a.md\n+x\n*** End Patch"},
+            {"write": ".koloni/copies/a.md", "content": "x"},
+            {"write": ".koloni/specs/../browser/a.md", "content": "x"},
+            {"patch": "*** Begin Patch\n*** Add File: .koloni/copies/b.md\n+x\n*** End Patch"},
             {"read": str(data)},
             {"shell": "git push --force; rm -rf build", "output": "pushed"},
             {"write": "hello.py", "content": "print('hello')\n"},
@@ -612,9 +613,9 @@ def test_kolonis_limits_refuse_what_its_check_or_full_access_lets(
     snap = wait_run(client, cid, run_id)
     fine(snap)
     nothing_was_asked(snap, statuses)
-    assert answers(copilot_native) == [("hook", REJECT)] * 7 + [("hook", APPROVE)] * 2
+    assert answers(copilot_native) == [("hook", REJECT)] * 8 + [("hook", APPROVE)] * 2
     assert asked == [] and not data.exists() and not (project_dir / "ran.txt").exists()
-    assert not (project_dir / ".koloni" / "rules.md").exists()
+    assert not (project_dir / ".koloni" / "copies" / "a.md").exists()
     assert [c["status"] for c in snap["commands"]] == ["refused"] * 3 + ["exited"]
     # (no word of its check on what KOLONİ refused)
     assert not [w for w in why_of(snap)[:3] if "Copilot's own check" in w]

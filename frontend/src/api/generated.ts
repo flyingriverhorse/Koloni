@@ -1090,8 +1090,8 @@ export interface paths {
          *     above the level the box showed (`shown_level`), or where KOLONİ is over its monthly budget
          *     or the Lead's provider over its limit, unless `over_budget` is set (which needs the app's
          *     own page). With `now` (the app's own page only) it goes into the turn at work where one
-         *     takes it - or, while the Orchestrator's own question waits in that topic, words typed (`pasted`
-         *     []) answer it (`_as_answer`: no message of its own, `message` is null).
+         *     takes it - or, while the Orchestrator's own question waits in that topic, answers it, what was
+         *     pasted marked so (`_as_answer`: no message of its own, `message` is null).
          */
         post: operations["post_message_api_conversations__conversation_id__messages_post"];
         delete?: never;
@@ -4801,7 +4801,7 @@ export interface components {
             /** Facts Given */
             facts_given: string[] | null;
             /** Failure */
-            failure: ("rate_limited" | "credits_exhausted" | "signed_out" | "cli_crashed" | "empty_output" | "other") | null;
+            failure: ("rate_limited" | "credits_exhausted" | "signed_out" | "not_installed" | "cli_crashed" | "empty_output" | "other") | null;
             /** Failure Resets At */
             failure_resets_at: string | null;
             /** Findings */
@@ -4991,8 +4991,11 @@ export interface components {
             new_chat_mode: "full_auto" | "full_access";
             /** New Chat Model Id */
             new_chat_model_id: string | null;
-            /** New Chat Plan First */
-            new_chat_plan_first: boolean;
+            /**
+             * New Chat Plan First
+             * @enum {string}
+             */
+            new_chat_plan_first: "off" | "plan" | "spec";
             /** New Chat Provider Id */
             new_chat_provider_id: string | null;
             /** Notify Desktop */
@@ -5051,7 +5054,7 @@ export interface components {
             /** New Chat Model Id */
             new_chat_model_id?: string | null;
             /** New Chat Plan First */
-            new_chat_plan_first?: boolean | null;
+            new_chat_plan_first?: ("off" | "plan" | "spec") | null;
             /** New Chat Provider Id */
             new_chat_provider_id?: string | null;
             /** Notify Desktop */
@@ -5909,7 +5912,7 @@ export interface components {
             /** Permission Mode */
             permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
-            plan_first?: boolean | null;
+            plan_first?: ("off" | "plan" | "spec") | null;
             /** Project Id */
             project_id?: string | null;
             /** Provider Id */
@@ -5949,8 +5952,11 @@ export interface components {
              * @enum {string}
              */
             permission_mode: "full_auto" | "full_access";
-            /** Plan First */
-            plan_first: boolean;
+            /**
+             * Plan First
+             * @enum {string}
+             */
+            plan_first: "off" | "plan" | "spec";
             /** Project Id */
             project_id: string | null;
             /** Provider Id */
@@ -6000,8 +6006,11 @@ export interface components {
              * @enum {string}
              */
             permission_mode: "full_auto" | "full_access";
-            /** Plan First */
-            plan_first: boolean;
+            /**
+             * Plan First
+             * @enum {string}
+             */
+            plan_first: "off" | "plan" | "spec";
             /** Project Id */
             project_id: string | null;
             /** Provider Id */
@@ -6038,7 +6047,7 @@ export interface components {
             /** Permission Mode */
             permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
-            plan_first?: boolean | null;
+            plan_first?: ("off" | "plan" | "spec") | null;
             /** Project Id */
             project_id?: string | null;
             /** Provider Id */
@@ -8708,7 +8717,7 @@ export interface components {
             /** Permission Mode */
             permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
-            plan_first?: boolean | null;
+            plan_first?: ("off" | "plan" | "spec") | null;
             /** Provider Id */
             provider_id?: string | null;
         };
@@ -10731,8 +10740,6 @@ export interface components {
             created_at: string;
             /** Id */
             id: string;
-            /** Story Id */
-            story_id?: string | null;
             /** Title */
             title: string;
             /** Trigger Id */

@@ -8,9 +8,10 @@ from pathlib import Path
 
 import pytest
 
+from app import judge
 from app.agent import push_words
 from app.db.models import Message
-from app.judge import push_ask
+from app.judge import push_ask, shown_lines
 from tests.keyed import OWN
 from tests.test_chat_flow import text
 from tests.test_message_origin import chat_at, over
@@ -18,6 +19,13 @@ from tests.test_message_origin import chat_at, over
 FIXTURE = json.loads((Path(__file__).parent / "data" / "pasted_marks.json").read_text("utf-8"))[
     "cases"
 ]
+
+
+def prose(text):
+    """The sentences of the user's own prose in `text`, as `judge._plain` has them: no fenced,
+    quoted, `<pre>`, indented or backticked one."""
+    kept = shown_lines.PRE.sub(lambda found: "\n" * found[0].count("\n"), text)
+    return [plain for _s, plain, _c in judge._units(shown_lines.INDENTED.sub("", kept))]
 
 
 @pytest.mark.parametrize("case", FIXTURE, ids=[one["note"] for one in FIXTURE])
@@ -30,9 +38,7 @@ def test_the_server_cuts_the_very_characters_the_page_marked(case):
     # (what may be quoted: the lines with no pasted character - a line that mixes goes whole)
     typed, _lines = push_ask.cut(case["content"], marked)
     assert typed == case["typed"]
-    assert all(
-        "push" not in plain for _shown, plain in push_ask.prose(typed) if "glued" in case["note"]
-    )
+    assert all("push" not in plain for plain in prose(typed) if "glued" in case["note"])
 
 
 def test_offsets_are_of_the_words_as_sent_and_kept_as_offsets_of_what_is_kept():
@@ -87,7 +93,7 @@ def test_ten_thousand_marks_are_refused_before_one_is_read():
 def test_a_typed_sentence_never_joins_a_pasted_one():
     typed, pieces = push_ask.cut("Fix it.\nPush it to ma" + "in.", [[17, 24]])
     assert (typed, pieces) == ("Fix it.\n", ["Push it to main."])
-    assert [plain for _shown, plain in push_ask.prose(typed)] == ["fix it"]
+    assert prose(typed) == ["fix it"]
 
 
 def _message(client, cid):

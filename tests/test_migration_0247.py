@@ -1,4 +1,4 @@
-"""Migration 0246 (0.2.2, k-yerel-ses): Gemini's voice key and settings are deleted, the key from
+"""Migration 0247 (0.2.2, k-yerel-ses): Gemini's voice key and settings are deleted, the key from
 the file's bytes too; every other flag stays."""
 
 import sqlite3
@@ -14,7 +14,7 @@ KEY = "gemini-key-that-must-not-stay-behind"
 def test_the_gemini_voice_key_and_settings_go(tmp_path):
     db = tmp_path / "koloni.db"
     cfg = _config(db)
-    command.upgrade(cfg, "0244")
+    command.upgrade(cfg, "0246")
     with closing(sqlite3.connect(db)) as conn:
         conn.executemany(
             "INSERT INTO flags (name, value) VALUES (?, ?)",
@@ -29,7 +29,7 @@ def test_the_gemini_voice_key_and_settings_go(tmp_path):
         conn.commit()
     assert KEY.encode() in db.read_bytes()
 
-    command.upgrade(cfg, "0246")
+    command.upgrade(cfg, "0247")
     with closing(sqlite3.connect(db)) as conn:
         left = conn.execute("SELECT name, value FROM flags ORDER BY name").fetchall()
     assert ("claude_session_key", "stays") in left
@@ -42,6 +42,6 @@ def test_the_gemini_voice_key_and_settings_go(tmp_path):
 
     with closing(sqlite3.connect(db)) as conn:
         assert "by_voice" in [one[1] for one in conn.execute("PRAGMA table_info(questions)")]
-    command.downgrade(cfg, "0244")
+    command.downgrade(cfg, "0246")
     with closing(sqlite3.connect(db)) as conn:
         assert "by_voice" not in [one[1] for one in conn.execute("PRAGMA table_info(questions)")]

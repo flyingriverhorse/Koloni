@@ -83,9 +83,11 @@ You need not use the card: while the Orchestrator's question waits, **what you t
 send with Send now (Enter) answers it** - the question closes at once and the work goes on. The Orchestrator reads
 your words as your answer, also when they say something else ("forget it, do X instead"); the chat shows them under
 its question, not as a message too. Where it asked several, your words answer the one it asked first. A message an
-answer cannot carry stays a message, and the question stays open: one with files or pasted text (KOLONİ does not take
-a paste for your own word), a role picked for it, `/candidates` or `/evolve`, one in a **New topic** or another topic,
-one you sent on over the budget, one over 4,000 characters. **After this answer** queues your message as ever, and
+answer cannot carry stays a message, and the question stays open: one with files, a role picked for it, `/candidates`
+or `/evolve`, one in a **New topic** or another topic, one you sent on over the budget, one over 4,000 characters.
+Text you paste answers too (since 0.2.2), but is marked as pasted. A line that holds any of it never counts as your
+word for a push: type that on a line of its own. A role you switched off is not opened by its name in a paste; its
+name typed by you counts, on the same line as a paste too. **After this answer** queues your message as ever, and
 answers nothing.
 
 ### When an answer at work reads a report { #when-an-answer-at-work-reads-a-report }

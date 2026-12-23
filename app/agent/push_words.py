@@ -174,8 +174,9 @@ def _once(items: list, turns: set[str]) -> tuple[list, list[str]]:
 
 
 def _aloud(parts: list[push_ask.Said], voice: bool | None) -> list[push_ask.Said]:
-    """`parts` of a word of theirs, marked where a speech model wrote it down (`push_ask.ALOUD`)."""
-    return [one._replace(aloud=not one.asked) for one in parts] if voice else parts
+    """`parts` of a word of theirs, marked where a speech model wrote it down (`push_ask.ALOUD`):
+    never the question, nor what counts as pasted (heard over a reading: maybe KOLONİ's voice)."""
+    return [one._replace(aloud=not (one.asked or one.pasted)) for one in parts] if voice else parts
 
 
 def timeline(session, cid: str) -> list[push_ask.Said]:
@@ -199,7 +200,8 @@ def _others(
     to an agent at work, newest first, at most `most` (None: all) of each: (at, id, the parts
     the timeline shows). An answer the user gave on the page to a question the Orchestrator itself
     asked on its card (`_users_own`) is shown with that question, as their own word, which may
-    ask (`push_ask.answered`, of `run_id`'s message or one answered earlier: `_when`); any other
+    ask (`push_ask.answered`, of `run_id`'s message or one answered earlier: `_when`) - but what
+    they pasted of it (`Question.pasted`); any other
     answer - to KOLONİ's own card - and a word to an agent can only take back."""
     answers = session.execute(
         select(
@@ -207,6 +209,7 @@ def _others(
             Question.id,
             Question.answer,
             Question.question,
+            Question.pasted,
             _users_own(),
             Question.run_id,
             Run.status,
@@ -240,14 +243,17 @@ def _others(
                 id_,
                 _aloud(
                     push_ask.answered(
-                        asked, text or "", _when(status, turn == run_id or turn in chain)
+                        asked,
+                        text or "",
+                        _when(status, turn == run_id or turn in chain),
+                        pasted or [],
                     ),
                     voice,
                 ),
             )
             if own
             else (at, id_, [push_ask.Said(False, push_ask.cut_words(text or ""))])
-            for at, id_, text, asked, own, turn, status, voice in answers
+            for at, id_, text, asked, pasted, own, turn, status, voice in answers
         ),
         *(
             (at, id_, [push_ask.Said(False, push_ask.cut_words(text or ""))])

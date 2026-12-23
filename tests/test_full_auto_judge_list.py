@@ -124,9 +124,9 @@ ASKED_BEFORE = [
     ("rm -rf .", ["sweep"]),
     ("rm -rf *", ["sweep"]),
     ("git clean -fdx", ["sweep"]),
-    ("rm -rf .koloni", command_facts.KOLONI_REACH),
-    ("rm -rf .koloni/tmp/x", command_facts.KOLONI_REACH),  # (k-tmp-sil: no scratch since 0.2.1)
-    ('rm -rf .ko""loni/tmp/x', command_facts.KOLONI_REACH),  # (as the shell joins it)
+    ("rm -rf .koloni", ["sweep"]),  # (0.2.2: the judge's, told what it takes)
+    ("rm -rf .koloni/copies/x", command_facts.KOLONI_REACH),
+    ('rm -rf .ko""loni/copies/x', command_facts.KOLONI_REACH),  # (as the shell joins it)
     ("git worktree remove .koloni/worktrees/x", command_facts.KOLONI_REACH),
     ("rm -rf build && cat .env", ["secret"]),
     ("rm .env.local", ["secret"]),
@@ -197,7 +197,7 @@ REVIEWED = [
     "rm -rf src/$x",
     "rm -rf 'src'",
 ]
-# ...and of them, what KOLONİ itself keeps from running: `.koloni` changed, all of the folder or
+# ...and of them, what KOLONİ itself keeps from running: KOLONİ's own in `.koloni` changed, all of the folder or
 # git's ignored files deleted, KOLONİ or what it stands on stopped.
 REVIEWED_LIMITS = [
     ("git worktree remove .koloni/worktrees/job1", command_facts.KOLONI_REACH),
@@ -209,10 +209,10 @@ REVIEWED_LIMITS = [
     ("git stash -a && git stash clear", SWEEP),
     ("find -delete", SWEEP),
     ("find -name x -delete", SWEEP),
-    (r"rm -rf .k\oloni", command_facts.KOLONI_REACH),
-    (r"rm -rf .ko\loni/rules.md", command_facts.KOLONI_REACH),
+    (r"rm -rf .k\oloni/copies", command_facts.KOLONI_REACH),
+    (r"rm -rf .ko\loni/browser/a", command_facts.KOLONI_REACH),
     (r"git worktree remove .k\oloni/worktrees/job1", command_facts.KOLONI_REACH),
-    ("Remove-Item *oloni -Recurse -Force", command_facts.KOLONI_WRITE),
+    ("Remove-Item *oloni/copies -Recurse -Force", command_facts.KOLONI_REACH),
     # (A4 of the s3a fix round: a listing of the top handed to a delete sweeps it, `.koloni` too)
     ("find . | xargs rm -rf", SWEEP),
     ("Get-ChildItem -Force | Remove-Item -Recurse -Force", SWEEP),
@@ -454,7 +454,7 @@ RAN_ON_FINE = [
     ("Remove-Item (Split-Path (pwd)) -Recurse -Force", ["unread"]),
     ("Remove-Item ([Environment]::GetFolderPath('UserProfile')) -Recurse -Force", ["unread"]),
     (r"rm -rf .gi\t", ["steering"]),
-    (r"rm -rf .k\oloni", command_facts.KOLONI_REACH),
+    (r"rm -rf .k\oloni", ["sweep"]),
     ("find . | xargs rm -rf", ["sweep", "unread"]),  # (A4 of the s3a fix round)
     ("Get-ChildItem -Force | Remove-Item -Recurse -Force", ["sweep", "unread"]),
 ]

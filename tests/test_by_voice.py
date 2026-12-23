@@ -5,7 +5,9 @@ turn, on a KOLONİ result, and as the answer to its question."""
 from datetime import datetime
 
 from app.agent import push_words
+from app.agent.lead_questions import users_answers
 from app.agent.words import BY_VOICE
+from app.judge import push_ask
 from app.judge.push_ask import Said
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
@@ -53,6 +55,25 @@ def test_the_push_question_knows_what_was_said_aloud(make_client, wait_run, proj
         wait_run(client, cid, sent.json()["run"]["id"])
     # (it may ask as a typed word does: no gate, a fact for the judge)
     assert timeline(client, cid) == [("push it", True, True), ("and typed", True, False)]
+
+
+def test_a_paste_beside_what_was_said_aloud_is_never_the_users_word(
+    make_client, wait_run, project_dir
+):
+    client, model, cid = start(
+        make_client, project_dir, {"Lead": [text("Done.\n\nSay: Push it to main.")]}
+    )
+    words = "fix the test\npush it to main"
+    body = {"content": words, "by_voice": True, "pasted": [[13, len(words)]], "spoken": {}}
+    sent = client.post(f"/api/conversations/{cid}/messages", json=body)
+    wait_run(client, cid, sent.json()["run"]["id"])
+    # KOLONİ's note went to the model; the push question has the user's words alone, the paste of
+    # them (as KOLONİ's own voice, heard over a reading, is marked) neither asking nor said by them
+    assert model.calls_of["Lead"][0][-1]["content"] == words + NOTE
+    assert timeline(client, cid) == [
+        ("fix the test", True, True),
+        ("push it to main", False, False),
+    ]
 
 
 def test_the_request_a_plans_work_carries_stays_marked_as_said_aloud():
@@ -107,3 +128,26 @@ def test_a_spoken_answer_to_the_question(make_client, wait_run, project_dir):
     assert [one[2] for one in timeline(client, cid)[:-1]] == [False] * (
         len(timeline(client, cid)) - 1
     )
+
+
+def test_a_spoken_answer_asks_only_with_what_was_not_heard_over_a_reading(
+    make_client, wait_run, project_dir
+):
+    client, model = make_client([ask("Push to main?"), text("ok")])
+    cid, run_id = begin(client, project_dir)
+    waiting(client, cid)
+    words = "yes, push it\nand push the tag too"
+    sent = send(client, cid, words, by_voice=True, pasted=[[13, len(words)]])
+    assert sent.json()["message"] is None  # (it answered the question)
+    wait_run(client, cid, run_id)
+    assert model.calls[1][-1]["content"] == f"The user answered: {words}{NOTE}"
+    assert timeline(client, cid)[-3:] == [
+        ("Push to main?", False, False),
+        ("yes, push it", True, True),
+        ("and push the tag too", False, False),
+    ]
+    with client.app.state.session_factory() as session:
+        asked = push_ask.prompt({"branch": "main"}, push_words.timeline(session, cid))
+        assert users_answers(session, [run_id]).strip() == "yes, push it"
+    assert "[said aloud] yes, push it\n" in asked and BY_VOICE not in asked
+    assert "[can only take back] and push the tag too\n" in asked

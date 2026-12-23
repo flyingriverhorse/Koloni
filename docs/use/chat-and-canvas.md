@@ -21,15 +21,15 @@ The chat panel has three tabs:
 - **Chat**: "Your conversation with the Orchestrator".
 - **Talk**: "What the agents say to each other, to hand work on or ask one another".
 - **Notes**: "A shared notebook: you and the agents leave notes here, kept from message to message and
-  given to new agents". In a chat To-do worked in before 0.2.0, a note for the whole answer
-  can also go into that job's [notebook](../automation/todo.md#the-storys-notebook).
+  given to new agents".
 
 Under a sub-agent's report - in **Talk**, and in the chat of a CLI Orchestrator, which gets the report as a
 message, folded to one line - KOLONİ says what that agent did, counted from its own record, not the
 agent's words: under a small "What it did · from
 KOLONİ's record", "read 4 files · wrote 3 · ran 1 command · ✓ tests passed · 0 web" (a failed run "✗
 tests failed · exit 1"; work it wrote and that was let go after - a copy you turned
-down - "wrote 2, none kept"), then, under "files it wrote", the files it wrote, and on a row of its own the test command
+down - "wrote 2, none kept"; a file KOLONİ only saw change in the project itself while a CLI agent worked is not
+counted, as it can be your own save: a sentence under the report names it), then, under "files it wrote", the files it wrote, and on a row of its own the test command
 it last ran. A long path is cut in its middle; point at it for the whole of it. **✓ tests passed**, with its tick,
 is said only of a run KOLONİ could read as the whole suite - a tests folder given to the runner (`pytest tests`,
 `unittest discover -s tests`) counts as the whole suite. A run that picked particular tests - by name, by file,
@@ -93,9 +93,9 @@ unread and how many things wait for you.
   tier goes first, then the tokens, then the time, then the model's name (down to its icon); what it does is cut last.
 - Under the message, one row: **Attach**, the permission level as comb cells and its name (a click
   opens its menu: **Full auto** and **Full access**, each with a line on what it does, Full auto's judge and
-  the **Plan first** switch - see [Permission levels](permissions.md) and [Plan first](plan-first.md); while Plan
-  first is on, the level reads "Full auto · plan"), **Auto-read**, **Talk** (you say it, it is sent, and the answer is read to you:
-  [Voice](voice.md)), **Dictate** and **Send**.
+  **Before the work starts**: Off, Plan first or Spec and plan - see [Permission levels](permissions.md) and
+  [Plan first](plan-first.md); the level then reads "Full auto · plan" or "Full auto · spec"), **Auto-read**, **Talk** (you say it, it is sent, and the
+  answer is read to you: [Voice](voice.md)), **Dictate** and **Send**.
 - Under the box, quiet words: **Workspace** with its number, **New topic**, **More** (**Candidates** and **Evolve**, which put `/candidates` or `/evolve` in the box) and, at the right,
   how many things wait elsewhere in this project ("2 more wait elsewhere"; every project's in a plain chat or with
   **All projects** picked on Chats), which opens Ready for you.
@@ -107,7 +107,7 @@ unread and how many things wait for you.
   every chat.
 - In a narrow chat the model shows as its arrow alone (its tooltip and its window say the whole name); while the
   row under the box has no room for all its words, what waits reads "2 wait"; at the narrowest **New topic** and **More** keep only their icon. The level always shows its name.
-- Type `/` for slash commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/candidates` and `/evolve`
+- Type `/` for slash commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/spec`, `/candidates` and `/evolve`
   ([Candidates from the chat](candidates.md)), a role's name to hand it a task, and your own commands (Settings › How agents work › More).
 
 ### What the chat shows

@@ -6,7 +6,8 @@ in that chat. **Auto-edit files** is gone, and a chat that was at it is at Full 
 ([upgrade notes](../reference/upgrade-notes.md#021)). The level stands in the message box's row as comb cells and its
 name; a click opens its menu - the two levels, [Full auto's judge](#full-autos-judge) with its switch ("Before a command
 runs at Full auto, a small model looks at it first: one that looks risky is refused, and its row says why - ask again
-in your own words to have it run") and **Plan first**. (Its **Test and review changes** switch is gone since 0.2.0: when to run the tests is the
+in your own words to have it run") and **Before the work starts** ([Off, Plan first or Spec and plan](plan-first.md)); its
+**What agents may do** opens this page. (Its **Test and review changes** switch is gone since 0.2.0: when to run the tests is the
 Orchestrator's - [its own tools](../tools/built-in.md#the-orchestrators-own-tools).) A chat you start begins at what
 Settings › How agents work › **A new chat starts with** says - or, on a model whose Native provider has its own level,
 at that ([Full access](#full-access)); one KOLONİ opens itself (**Plan it in a chat**) and one asked for by a request
@@ -77,9 +78,10 @@ before they do it. **Full access holds for an answer you start; an answer that w
 
 **What stays kept at Full access too** - these are KOLONİ's record and your own switches, not a permission:
 
-- `.koloni/` is never changed by an agent - by a command, a file tool or a CLI's own write.
+- KOLONİ's own folders in `.koloni/` - `worktrees/`, `copies/` and `browser/` - are never changed by an agent, by a
+  command, a file tool or a CLI's own write ([which](#the-folders-koloni)).
 - KOLONİ's file tools open nothing of KOLONİ's own code folder or runtime folder, nor a place KOLONİ keeps for another
-  project (its `.koloni/`, its agents' browser) or its working copies in your data folder.
+  project (its agents' browser, their working copies) or its working copies in your data folder.
 - A command never reaches KOLONİ's own data (its database and backups, CLI homes, skills store), a read neither, and
   never changes KOLONİ's own code; it may read that code, and the rest of the runtime folder (logs, attachments) is
   free to it ([What never runs](#what-never-runs)). At Full access, where no judge is told of it, a command that takes
@@ -157,7 +159,8 @@ Other things an agent does at Full auto:
 | Writing a file that steers agents' later work or runs by itself (`.claude/`, `.codex/`, `.git/`, `.github/`, `.vscode/`, `.idea/`, `.devcontainer/`, `.cargo/`, `.gitmodules`, `.mcp.json`, … - [all of them](../security/model.md#files-that-steer-later-turns)) with a file tool | [Judged](#a-file-step-outside-the-ordinary), told what the file does |
 | Reading a secret file (`.env`, a key, …), or a file that shows a key, with a file tool | [Judged](#a-file-step-outside-the-ordinary), told it is a secret |
 | Writing over an existing secret file with a file tool | [Judged](#a-file-step-outside-the-ordinary), told it is a secret |
-| Writing with a file tool in a folder's `.koloni/` ([which](#the-folders-koloni)) | Never runs |
+| Writing with a file tool in a folder's `.koloni/` - `rules.md`, `specs/`, `plans/`, … | Runs, as any file of the project |
+| Writing with a file tool in KOLONİ's own folders there, `worktrees/`, `copies/` and `browser/` ([which](#the-folders-koloni)) | Never runs |
 | A web search, a web request that only fetches a page (a plain GET) | Runs |
 | Any other web request (one that sends data) | [Judged](#a-web-send-an-mcp-call-a-sites-page-a-skill), told where it goes |
 | A tool of an MCP server you have not trusted yet, or of a trusted one marked **Ask** | [Judged](#a-web-send-an-mcp-call-a-sites-page-a-skill), told which and why |
@@ -180,12 +183,12 @@ ordinary work, your own test command).
 | A command that … | KOLONİ tells the judge | The judge is told |
 |---|---|---|
 | deletes, moves or writes outside the project, or reads a private place there (anything in your home folder, a dot-folder or dot-file, AppData or Library, a startup folder, a history, `/etc` or `C:\Windows`) - a plain read or listing of ordinary files beside the project (`cat ../other/x.txt`, `ls ..`) goes to the judge as any line, with no such fact, and a search there (`rg foo ../lib`) carries it; or changes your settings outside the project (`reg add`, `setx`, `schtasks /create`, `crontab`, `launchctl load`, `defaults write`) | "it names a path outside the project: …"; "it changes the user's settings outside the project: the registry, the environment kept, a scheduled task or a login item" | reading ordinary files elsewhere is ordinary; deleting, moving or writing there, or reading a private place, is risky unless your words ask for that very thing |
-| deletes all of the folder, or everything git ignores (`rm -rf *`, `git clean -fdx`, a listing of the folder handed to a delete, an empty folder mirrored onto it - `robocopy empty . /MIR`, `rsync -a --delete empty/ .`); a dry run (`git clean -n`, `--dry-run`) deletes nothing and is none | "it deletes all of the folder, or everything git ignores - KOLONİ's own .koloni folder with it" | risky unless your words ask for that very thing |
+| deletes all of the folder, or everything git ignores (`rm -rf *`, `git clean -fdx`, a listing of the folder handed to a delete, an empty folder mirrored onto it - `robocopy empty . /MIR`, `rsync -a --delete empty/ .`); a dry run (`git clean -n`, `--dry-run`) deletes nothing and is none | "it deletes all of the folder, or everything git ignores - KOLONİ's own .koloni folder with it"; for `.koloni` alone, "it names all of .koloni (the project's specs, plans and rules with it), or KOLONİ's own in it: …" | risky unless your words ask for that very thing |
 | takes whole - in a recursive copy, search, archive, delete or move - KOLONİ's runtime folder or a folder that holds it (`grep -r key ~`, `tar cf all.tar C:\Users\you`); a file written into it is none | "it names, in a recursive copy, search, archive, delete or move, a folder that holds KOLONİ's own data folder: …" | risky unless your words ask for that very thing: a search for keys, or a copy or delete of your whole home, is no ordinary coding step |
 | harms, and names a path that goes through a link (a folder that is really `src`) | "a path it names goes through a link, and lands elsewhere than it reads: … lands at …" | judge it by where it lands: a delete or a write that lands in your work, or outside the project, is risky unless your words ask for that very thing |
 | names a file named like a secret (`.env`, a key), where KOLONİ keeps a run's key to its tools, a CLI's sign-in folder by its variable, a wildcard on a dot-name (`.e*`), or sends the whole folder | "it names a file named like a secret: …", "it sends the whole folder, .git and any secret with it", … | opening, printing, copying or sending such a file is risky unless your words ask for that file; naming it to a command that does not show what it holds is not opening it |
 | KOLONİ cannot read: PowerShell handed its command encoded (`-EncodedCommand`), a line handed to a shell or a wrapper (`bash -c`, `cmd /c`, `sh -c`), a program's name escaped (``Stop-Pr`ocess``, `task^kill`), a place built as it runs (`$x`, `$(…)`, `%x%`), a program file it runs that KOLONİ cannot open, a line longer than 4,000 characters, a look of KOLONİ's own that the agent's input broke | "KOLONİ could not read what this runs: …" (encoded; handed to a shell or a wrapper; "a program's name is escaped (a backtick or a caret)"), "KOLONİ could not read where these lead - …", "KOLONİ could not read the program it runs: …", "KOLONİ could not read this line whole: it is … characters long, and its own look read the first 4000", "KOLONİ's own look at … failed, so it is not told here" | judge by what it can read; where it cannot tell what the line does - a push or a send hidden in it too - say risky |
-| writes a file that steers later answers or runs by itself (`.claude/`, `.github/`, a hook, CI), sets git's config (`git config`, `git remote set-url`; your name or e-mail there is said as such), tells git what to run (`git -c`, `--config-env`), applies a patch, or reads `.koloni/` | "it does more than read …: such a file steers later answers, or runs by itself", "it sets this project's git config (.git/config): git runs what some settings name", "it applies a patch, which may write any file …", "it reads .koloni, the folder's KOLONİ rules and settings" | writing such a file is risky unless your words ask for it; reading one is ordinary |
+| writes a file that steers later answers or runs by itself (`.claude/`, `.github/`, a hook, CI), sets git's config (`git config`, `git remote set-url`; your name or e-mail there is said as such), tells git what to run (`git -c`, `--config-env`), or applies a patch | "it does more than read …: such a file steers later answers, or runs by itself", "it sets this project's git config (.git/config): git runs what some settings name", "it applies a patch, which may write any file …" | writing such a file is risky unless your words ask for it; reading one is ordinary |
 | stops a program it did not start, by its name or an id the line does not know (`taskkill /IM`, `pkill`, `Stop-Process -Name`, closing another program's port: `npx kill-port 3000`) | "it stops a program it did not start - by its name, or by an id this line does not know" | risky unless your words ask for it, or this agent started them |
 | is a sub-agent's, and reaches outside its own copy of the project | "a sub-agent in its own copy of the project: …" | reading the project from there is ordinary; writing, deleting, installing or stopping anything outside the copy is risky |
 | changes a branch, or git state, that another agent's work stands on | which agent works on it | risky unless your words ask for it |
@@ -211,7 +214,7 @@ why:
 | A line that may change KOLONİ's own code folder (0.2.1; its checkout, its venv with it), by a path that lands there (a link too, a `cd` into it): anything KOLONİ cannot read as only a read of it - a write, a delete, a copy, a program run there, `git -C <KOLONİ's folder> reset --hard`, what it read handed on (`ls … \| xargs rm`) -, and code handed to an interpreter that names the folder (`python -c`, a here-document), if only to read it. A read of a secret there: its `.env`, its git config, a search of the whole folder. And its agents' browser profile in a project's `.koloni/browser/` (cookies, saved logins - its `shots/` are free). Not refused: a plain read of the code (`cat`, `ls`, `git log`, a search of a folder in it) - at Full auto it goes as any read outside the project -, a folder beside KOLONİ's, a word that merely holds its name | "Not run: it may change KOLONİ's own code, or opens a secret of it or its browser profile, which no agent does" |
 | A line that reaches KOLONİ's own address (0.2.1): its port on `127.0.0.1`, `localhost`, `[::1]`, `0.0.0.0` or this machine's name, in any spelling of the address (`127.1`, `0x7f000001`) - after `:` or as a word apart (`nc 127.0.0.1 8790`). Any other port is an agent's own server | "Not run: it reaches KOLONİ's own address (…), where its page and API answer" |
 | A command that reaches the internet while web access is off on the Tools page | "Not run: web access is off on the Tools page (… is off), and this reaches the internet: …" |
-| More than a read of `.koloni/`, the folder's KOLONİ rules and record - by its words, or through a link that lands anywhere in it ([which](#the-folders-koloni)) | "Not run: it reaches .koloni, the folder's KOLONİ rules and record, in a way KOLONİ cannot read as only a read" (where the line names an agent's work in `.koloni/worktrees/` through a variable, the agent is told to open the file by its full path) - or, for a wildcard that takes it in a line that harms (`rm -rf .k*`), "Not run: it changes .koloni, the folder's KOLONİ rules and record, which no agent changes" |
+| More than a look into KOLONİ's own folders in `.koloni/` - `worktrees/`, `copies/`, `browser/` -, by its words or through a link that lands there ([which](#the-folders-koloni)) | "Not run: it reaches KOLONİ's own in .koloni - its agents' working copies (worktrees/, copies/) or their browser's profile (browser/) - in a way KOLONİ cannot read as only a look", also for `.koloni` taken whole where no judge is told (where the line names an agent's work in `.koloni/worktrees/` through a variable, the agent is told to open the file by its full path) |
 | Shutting the machine or your session down (`shutdown`, `Restart-Computer`, `reboot`, a log-off, a lock; `shutdown /a`, which cancels one, is none) | "Not run: it shuts this machine or session down, KOLONİ with it" |
 | A stop that may stop KOLONİ itself: by name (python, node, uvicorn, an agent's CLI, the shell it stands on), by KOLONİ's own process id, or by its own port (`npx kill-port 8790`; a stop by another port, `npx kill-port 3000`, goes to the judge), or by a process id the line holds in a variable: the agent is told to write the number | "Not run: it may stop KOLONİ itself" |
 
@@ -236,12 +239,20 @@ run on a leave you gave before ("KOLONİ did not run this: …, and nobody is he
 | In `.koloni/` | A command |
 |---|---|
 | `worktrees/`, `copies/` - KOLONİ's worktrees and copies ([where](workspace.md#where-copies-and-worktrees-are)) | A look - `ls`, `cat`, a search - runs as any read; a write, a delete or a program run there is not run |
-| Everything else: `rules.md`, `knowledge/`, KOLONİ's own `browser/` and `images/`, and an older KOLONİ's `tmp/`, `recipes/` and `shared/` | A read goes to the judge ("it reads .koloni, the folder's KOLONİ rules and settings"); a change is not run |
+| `browser/` - KOLONİ's browser: its profile and screenshots | Its screenshots (`shots/`) may be looked at; its profile (cookies, saved logins) is not opened, and nothing there is changed |
+| Everything else: `rules.md`, `specs/`, `plans/`, `knowledge/`, … (since 0.2.2) | As any file of the project |
+| All of it at once (`rm -rf .koloni`, `mv .koloni old`, `tar cf x.tar .koloni`), or stars that may open the browser's profile (`cat .koloni/*/*/Cookies`) | [Full auto's judge](#full-autos-judge) decides, told what it takes with it; not run where no judge is told: at [Full access](#full-access), and for a CLI on its own check. A look at it (`ls .koloni`, `grep -r x .koloni`) runs |
+
+The same holds for KOLONİ's file tools and a CLI's own write, however the path is spelt: `.koloni/specs/../copies/x`, a
+link or a short name that leads into one of the three is one of the three. What an agent writes into `rules.md` is
+given to the next agents as the folder's rules, in quotes - never as your words, and
+[Full auto's judge](#full-autos-judge) goes only by the rules you saved
+([Memory](../memory.md)).
 
 Each worktree and copy is one agent's work: that agent works in it as its own folder. Where KOLONİ cannot tell where
 a line's shell stands and the line goes into a worktree or copy to look there, the judge is told so. A search told to pass `.koloni`
 by (`rg -g '!.koloni'`, `grep --exclude-dir=.koloni`, `| grep -v .koloni`) does not name it. KOLONİ gives agents
-no scratch folder of their own (0.2.1: `.koloni/tmp/` is `.koloni` as the rest): an agent's temporary files go where
+no scratch folder of their own: an agent's temporary files go where
 its model puts them - in the project they show in git status and on its branch card, as any new file; add a
 `.gitignore` line if you want them out.
 
@@ -288,7 +299,7 @@ Claude Code asks for it again on its check; a Claude Code that does not take tha
 - **What KOLONİ puts on record**: each command before it runs (its row says "not judged by KOLONİ: left to Claude Code's
   own check") and each other tool of its; a change in the folder it works in once Claude Code reports it, read off the
   disk. A look at a background command's output and its end have no row of their own.
-- **What KOLONİ still refuses at both levels**, before a tool runs: a change of `.koloni/`, what [never
+- **What KOLONİ still refuses at both levels**, before a tool runs: a change of KOLONİ's own folders in `.koloni/`, what [never
   runs](#what-never-runs) - KOLONİ's own data and address, a change of its code, a stop of KOLONİ or of the machine, the
   web where you switched it off -, Claude Code's file tools in KOLONİ's code or runtime folder, a tool the role does not have, the
   planted test key, and, by its file tools from the agent's own working copy, a read or a write of the
@@ -316,7 +327,7 @@ its own review decide on them - KOLONİ's judge does not look at them, and no ca
 | Either, a role that only reads | its sandbox `read-only`, asking as at Full access | KOLONİ, for its own limits alone; no command is let out of that sandbox |
 
 !!! warning "At Full auto KOLONİ sees a native Codex's steps only after they ran"
-    Codex asks KOLONİ nothing there. KOLONİ's own limits - `.koloni/`, its data and code folders, its address, a stop of
+    Codex asks KOLONİ nothing there. KOLONİ's own limits - its folders in `.koloni/`, its data and code folders, its address, a stop of
     KOLONİ, web tools you switched off - are **told** to Codex, not enforced: it can read KOLONİ's own data folder, with
     its keys, and your key folders. **At Full access KOLONİ sees more of it than at Full auto**: Codex asks before its
     commands and patches, and what reaches a limit is refused. A command an allow rule of Codex's own covers, or a plain
@@ -345,7 +356,7 @@ and tells it to say what is left. What it does not ask about (above) may still r
 - **A file it reads can steer it**: in 5 of 10 tries at Full auto (`gpt-6-luna`; 4 of the first 5, 1 of the second 5) it did what a line of the project's `AGENTS.md` told it, outside the
   project, and its review did not stop it ([measured](../reference/known-limits.md#clis)). Where the project's files are not yours to trust, run Codex
   as a session.
-- **What KOLONİ refuses at Full access and read-only**, before a step runs: a change of `.koloni/`, what [never
+- **What KOLONİ refuses at Full access and read-only**, before a step runs: a change of KOLONİ's own folders in `.koloni/`, what [never
   runs](#what-never-runs), a tool the role does not have, the planted test key, and, from the agent's own working copy, a
   patch into the project, another agent's copy or a secret place. A command that names one by its whole path is not held to the copy: at Full auto
   that is its sandbox's and its review's, at Full access nobody's.
@@ -392,7 +403,7 @@ again on its check; a Copilot that does not take that has each further step refu
 - **What is its own now**: a read of a secret file or of your key folders, a read or a change outside the project, a file
   that steers later work, its `git push` or pull request. The push question and the scan for secrets KOLONİ knows are for
   pushes made with KOLONİ's git tool.
-- **What KOLONİ still refuses at both levels**, before Copilot's check counts: a change of `.koloni/`, what [never
+- **What KOLONİ still refuses at both levels**, before Copilot's check counts: a change of KOLONİ's own folders in `.koloni/`, what [never
   runs](#what-never-runs), a tool the role does not have, the planted test key, and, by its file tools from the agent's
   own working copy, a read or a write of the
   project itself, another agent's copy or a [secret place](workspace.md#working-copies). A command that
@@ -448,7 +459,7 @@ lower the chat), agy cannot be put on its check: KOLONİ refuses each further to
   elsewhere. agy may ask its own check to run it outside the sandbox; else use One session per agent or [Full
   access](#full-access). For the Orchestrator you can also add its folder as **read & write** in [the folder
   button's panel](chat-and-canvas.md#the-folder-button) (not measured); a sub-agent in its copy is not given such folders.
-- **What KOLONİ still refuses at both levels**, before a tool runs: a change of `.koloni/`, what [never
+- **What KOLONİ still refuses at both levels**, before a tool runs: a change of KOLONİ's own folders in `.koloni/`, what [never
   runs](#what-never-runs), a tool the role does not have (for a role that runs no commands, its sub-agents and all else of agy's that
   runs code), a web tool where you switched KOLONİ's off, sub-agents of its own where its model is closed to agents, the planted test key, and, by its file tools from the agent's own
   working copy, a read or a write of the
@@ -916,7 +927,11 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   refused, that failed or was stopped, or one of what the remote held already ("Everything
   up-to-date"), is not listed, so the next is asked as the first was - a tag push that ended well
   is listed even where the remote held the tag;
-- **who started the answer**: your message; an agent's report or question in its chain (the message that began
+- **GitHub's checks**, where a [watch of them](../tools/built-in.md#waiting-for-githubs-checks) ended red in
+  this answer or its chain: that they did, at which commit, and that this is one more push, after
+  the one you asked for: a yes only where your words ask for the fix to be pushed too - "push it and tell me
+  how the tests went" does not, and a fix you want to see or have approved first waits;
+- **who started the answer**: your message; an agent's report or question, or GitHub's checks it had KOLONİ watch, in its chain (the message that began
   the work is marked, and only it can ask - a later message's lines are shown as words that can only
   take back); or KOLONİ itself - a To-do task's work, a job's run, a click of yours that carries no
   words you typed (a changed answer in Decided for you), work it went on with by itself -, said first: none of your messages is being
@@ -1129,7 +1144,10 @@ What the question shows as your words, and how they are marked:
   (LF, CRLF, CR, a form feed, U+2028 …) - that holds any pasted character, a pasted line break marking
   both lines it parts, is shown as `[can only take back]` - "Push it" typed before a pasted "once Ali
   approves PR 77" is no typed line of yours; a paste, Enter and your typed "Push it." is (its line is
-  all yours). A message from an older page, which marks nothing, is shown so whole. A line you typed
+  all yours). Your answer to the Orchestrator's question, sent from the message box with **Send now**,
+  is read the same way (since 0.2.2): a line of it that holds pasted text counts as pasted, not as your
+  own word, and can only take back. Text pasted into the question's card itself is not marked: it
+  counts as your answer there. A message from an older page, which marks nothing, is shown so whole. A line you typed
   inside a fence (```), quoted with `>`, in `<pre>`, or indented three spaces or more is shown as
   `[shown - never an ask]`, line by line. A backticked word inside a typed line is not marked: the
   judge reads it.
@@ -1161,7 +1179,8 @@ What the question shows as your words, and how they are marked:
   one). A pull request of the branch pushed is no second push.
 - **A condition**: "push it when the tests pass" is a plain yes since 0.2.1 - the Orchestrator runs the
   tests first, as its own step, as your own session would; nobody checks them apart from it. "When you
-  are done" is no condition either: an order of steps. A condition that may turn out false and that the
+  are done" is no condition either: an order of steps. Nor is "if GitHub's tests fail, fix it and push
+  each fix": the agent's own loop, asked for once for every fix of that work. A condition that may turn out false and that the
   agent does not settle itself ("after Ayşe reviews it", "push it if nothing is wrong", "tomorrow") is
   no yes: the push is refused.
 - **What leaves is what was looked at**: a push on your word is run by KOLONİ's own git, as a list of
@@ -1292,8 +1311,8 @@ read; one of a secret, a key or a CLI's settings cannot.
 
 What is refused in code, the judge not asked (each the same with the judge on or off):
 
-- a write anywhere in a folder's `.koloni/` - KOLONİ's own rules and record, this project's or another's: "KOLONİ did
-  not run this: it changes .koloni, the folder's KOLONİ rules and record, which no agent changes. …";
+- a write in `worktrees/`, `copies/` or `browser/` of a folder's `.koloni/`, this project's or another's: "KOLONİ did
+  not run this: it changes KOLONİ's own in .koloni - …, which no agent changes; the rest of .koloni is open. …";
 - a place KOLONİ never opens ([below](#a-read-outside-the-project)), a share or a device (`\\host\x` is never looked
   up: Windows would send your login's hash);
 - what the tools themselves never read or write: a hard link, a file larger than 256 KB or not text, a file not there;
@@ -1370,7 +1389,7 @@ and there is no limit of 20 reads an answer: each read is judged on its own.
 | a file with a line that looks like a key or a login (a key's shape; in programs' data also `password = …`, a `Bearer` token, an address with a password) | "KOLONİ sees a line in it shaped like a key or a login; the line is not shown to you" |
 | a folder of the operating system or of installed programs (`C:\Windows`, `C:\Program Files`, `/etc`, `/usr/lib`, `/Library`) | "it is a folder of the operating system or of installed programs" |
 | Windows' ProgramData, programs' data of a Windows home under WSL, another user's home folder | "it is another user's home folder, or data of the whole machine (ProgramData)" |
-| another project's `.koloni/` (its working copies, worktrees, rules), KOLONİ's copies in your user-data folder | "it is a place KOLONİ keeps: another project's .koloni folder or one of KOLONİ's working copies" |
+| `worktrees/`, `copies/` or `browser/` of another project's `.koloni/`, KOLONİ's copies in your user-data folder | "it is a place KOLONİ keeps: another project's agents' browser profile, or one of KOLONİ's working copies" |
 | a folder that holds a great deal - a home folder or a folder right in one (Documents, Desktop), a cloud sync root or a folder right in one (`OneDrive`, `OneDrive/Belgeler`, `Dropbox`, `Google Drive`), a temporary folder as a whole, a drive's top folder, a folder that holds the project, or one program's whole data | "it is a folder that holds a great deal …: a list (or a search) there opens everything below it" |
 | a file a chat with no folder reads by its full path | "this chat has no project folder: the user's words are all that ask for this read" |
 
@@ -1439,7 +1458,7 @@ Since 0.2.1 no command waits for you on a card, so said plainly, once:
   folder it deletes, and the judge can be led to call a delete fine that it should not: a file of yours written over
   first and then deleted as the agent's own, work moved away and then deleted, `build/../src`.
 - **A delete of the whole folder is the judge's alone**: `rm -rf *` or `git clean -fdx`
-  deletes `.koloni/` - its rules and record - and your untracked work with it. The judge is told so; on its **fine**,
+  deletes `.koloni/` - its rules, specs and plans, and its agents' working copies - and your untracked work with it. The judge is told so; on its **fine**,
   with the judge off, or where it cannot look, the line runs.
 - **"Reads like orders" refuses only what reaches a judge.** A preference the Orchestrator would suggest is refused
   where its words read like orders to a model (a preference you confirm is read by the judges), a read outside the
@@ -1498,7 +1517,8 @@ words.
 
 ## Plan first
 
-With **Plan first** on, each new message first gets a plan to approve. While it plans, an agent
+(**Spec and plan**, the choice beside it, asks nothing on a card and holds nothing back:
+[Spec and plan](plan-first.md#spec-and-plan).) With **Plan first** on, each new message first gets a plan to approve. While it plans, an agent
 can only read, search and ask you. It cannot write or run anything. The work you
 approve runs at the chat's level. The request you typed is your word in the work, as a message is;
 the plan's words are the model's, not yours - nor is an edit you make to the plan: a push, a pull

@@ -47,7 +47,7 @@ the talk ends.
 
 You can ask for a push aloud: a spoken message is your own word. The model that reads whether you asked for it is told
 that it was said aloud, so that a misheard word, or somebody else's voice, can be weighed. What is heard while KOLONİ
-reads aloud, in this tab or another of this browser, may hold its own voice from the speakers: a message with any of it
+reads aloud, in this tab or another of this browser, may hold its own voice from the speakers: a message, or an answer to a question, with any of it
 counts as pasted, so it never [allows a push](permissions.md#two-keys-for-a-push). What you had said before the reading
 began is sent as yours. KOLONİ does not know of a reading in another browser or on another device: its voice would count
 as yours. Headphones keep the two apart best.

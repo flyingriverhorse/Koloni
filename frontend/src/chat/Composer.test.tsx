@@ -306,7 +306,7 @@ test('/ at the start opens the commands above the box; in the middle it is plain
   await userEvent.type(box, '/')
   expect(box).toHaveAttribute('aria-haspopup', 'listbox')
   expect(box).toHaveAttribute('aria-controls', menu()!.id)
-  expect(names()).toEqual(['/new', '/stop', '/model', '/mode', '/plan', '/candidates', '/evolve'])
+  expect(names()).toEqual(['/new', '/stop', '/model', '/mode', '/plan', '/spec', '/candidates', '/evolve'])
   // each says what it does; the first is the one Enter takes
   expect(option(/^\/stop/)).toHaveTextContent('Stop the work in progress')
   expect(box).toHaveAttribute('aria-activedescendant', within(menu()!).getAllByRole('option')[0].id)
@@ -418,6 +418,7 @@ test('/<role> task: a chip with its sign; the message asks the Lead to hand the 
     '/model',
     '/mode',
     '/plan',
+    '/spec',
     '/candidates',
     '/evolve',
     '/Coder',
@@ -521,22 +522,22 @@ test('a role of the user named as a command is not a second command of that name
   useApp.setState({ roles: roles('Stop', 'New', 'Coder') })
   render(<Composer {...props} running />)
   await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), '/')
-  expect(names()).toEqual(['/new', '/stop', '/model', '/mode', '/plan', '/candidates', '/evolve', '/Coder'])
+  expect(names()).toEqual(['/new', '/stop', '/model', '/mode', '/plan', '/spec', '/candidates', '/evolve', '/Coder'])
 })
 
 // --- plan first (slice 49) ---------------------------------------------------------------------
 
-test('Plan first is set in the level’s menu only: the row has no button for it, the menu’s switch turns it on', async () => {
+test('Plan first is set in the level’s menu only: the row has no button for it, the menu’s choice turns it on', async () => {
   const onPlanFirst = vi.fn()
-  const { rerender } = render(<Composer {...props} planFirst={false} onPlanFirst={onPlanFirst} />)
+  const { rerender } = render(<Composer {...props} planFirst="off" onPlanFirst={onPlanFirst} />)
   expect(screen.queryByRole('button', { name: /Plan first/ })).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: /^Permission level:/ }))
   const menu = () => within(screen.getByRole('dialog', { name: 'Permission level' }))
-  expect(menu().getByRole('switch', { name: 'Plan first' })).not.toBeChecked()
-  await userEvent.click(menu().getByRole('switch', { name: 'Plan first' }))
-  expect(onPlanFirst).toHaveBeenLastCalledWith(true)
-  rerender(<Composer {...props} planFirst onPlanFirst={onPlanFirst} />)
-  expect(menu().getByRole('switch', { name: 'Plan first' })).toBeChecked()
+  expect(menu().getByRole('menuitemradio', { name: 'Plan first' })).not.toBeChecked()
+  await userEvent.click(menu().getByRole('menuitemradio', { name: 'Plan first' }))
+  expect(onPlanFirst).toHaveBeenLastCalledWith('plan')
+  rerender(<Composer {...props} planFirst="plan" onPlanFirst={onPlanFirst} />)
+  expect(menu().getByRole('menuitemradio', { name: 'Plan first' })).toBeChecked()
   // On, the level says so; it is the row's only button that does.
   const level = screen.getByRole('button', { name: 'Permission level: Full auto, Plan first on' })
   expect(level).toHaveTextContent(/^Full auto · plan$/)
@@ -554,14 +555,19 @@ test('the level’s menu has no Test and review changes switch (0.2.0: whether t
 test('/plan turns Plan first over, before a Planner role of the same start; without a conversation it is off', async () => {
   useApp.setState({ roles: roles('Planner') })
   const onPlanFirst = vi.fn()
-  const { rerender } = render(<Composer {...props} planFirst onPlanFirst={onPlanFirst} />)
+  const { rerender } = render(<Composer {...props} planFirst="plan" onPlanFirst={onPlanFirst} />)
   const box = screen.getByRole('textbox', { name: 'Message' })
   await userEvent.type(box, '/plan')
   expect(names()).toEqual(['/plan', '/Planner'])
   expect(option(/^\/plan\b/)).toHaveTextContent('Switch Plan first off')
   await userEvent.keyboard('{Enter}')
-  expect(onPlanFirst).toHaveBeenLastCalledWith(false)
+  expect(onPlanFirst).toHaveBeenLastCalledWith('off')
   expect(box).toHaveValue('')
+  // (/spec, from Plan first: Spec and plan in its place)
+  await userEvent.type(box, '/spec')
+  expect(option(/^\/spec\b/)).toHaveTextContent('Switch Spec and plan on')
+  await userEvent.keyboard('{Enter}')
+  expect(onPlanFirst).toHaveBeenLastCalledWith('spec')
   rerender(<Composer {...props} />)
   await userEvent.type(box, '/plan')
   expect(option(/^\/plan\b/)).toHaveAttribute('aria-disabled', 'true')
@@ -582,6 +588,7 @@ test('own commands are listed under the built-ins, with their line', async () =>
     '/model',
     '/mode',
     '/plan',
+    '/spec',
     '/candidates',
     '/evolve',
     '/Coder',
@@ -652,7 +659,18 @@ test('an own command named like a role is not offered: the role’s chip is mean
   useApp.setState({ roles: roles('Coder'), ownCommands: [own('coder', 'x'), own('tidy', 'y')] })
   render(<Composer {...props} />)
   await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), '/')
-  expect(names()).toEqual(['/new', '/stop', '/model', '/mode', '/plan', '/candidates', '/evolve', '/Coder', '/tidy'])
+  expect(names()).toEqual([
+    '/new',
+    '/stop',
+    '/model',
+    '/mode',
+    '/plan',
+    '/spec',
+    '/candidates',
+    '/evolve',
+    '/Coder',
+    '/tidy',
+  ])
 })
 
 test('with no line of its own, the menu shows the text’s first line, cut at 80', async () => {

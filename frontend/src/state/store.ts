@@ -419,7 +419,7 @@ export interface AppStore extends CategoryActions, MemoryActions {
   sendAgain(runId: string, overBudget?: boolean): Promise<void>
   setPermissionMode(mode: PermissionMode): Promise<void>
   /** Each new message starts with a plan to approve first, or not. */
-  setPlanFirst(on: boolean): Promise<void>
+  setPlanFirst(to: Conversation['plan_first']): Promise<void>
   /** K-39-betik: the open chat's pages run their scripts without asking (true), or ask each time. Throws ApiError. */
   setPageScripts(on: boolean): Promise<void>
   /** Approve a plan turn's plan (`text`: as the user edited it) or turn it down (`text`: why); `overBudget`: the user's word to start it over the month's budget. Throws ApiError. */
@@ -1681,8 +1681,8 @@ export const useApp = create<AppStore>()((set, get) => {
       await pick({ permission_mode: mode })
     },
 
-    async setPlanFirst(on) {
-      await pick({ plan_first: on })
+    async setPlanFirst(to) {
+      await pick({ plan_first: to })
     },
 
     async setPageScripts(on) {

@@ -1,5 +1,5 @@
 """M2 of the security re-check: past 4,000 characters the code limits read nothing - `echo <4,100
-a's>; rm -rf .koloni` had no limit, and a path past the judge's cut swapped to a junction after the
+a's>; rm -rf .koloni/worktrees` had no limit, and a path past the judge's cut swapped to a junction after the
 look left the gate open. The limits read the whole line in windows of its whole commands
 (`command_facts._windows`), as far as their cost goes; what they do not read is no limit (the owner,
 24 Dec 2026) but the `unread` fact, and asked. The pin holds the whole line (`risk_judge.as_seen`)."""
@@ -16,11 +16,11 @@ PAD = "echo " + "a" * 3000 + "; echo " + "b" * 1100  # (past 4,000, in two comma
 @pytest.mark.parametrize(
     ("line", "why"),
     [
-        (f"{PAD}; rm -rf .koloni", command_facts.KOLONI_REACH),
-        (f"{PAD}; echo x > .koloni/rules.md", command_facts.KOLONI_REACH),
+        (f"{PAD}; rm -rf .koloni/worktrees", command_facts.KOLONI_REACH),
+        (f"{PAD}; echo x > .koloni/worktrees/a", command_facts.KOLONI_REACH),
         (f"{PAD}; taskkill /F /IM python.exe", command_facts.STOPS_KOLONI),
         (f"{PAD}; shutdown /s /t 0", command_facts.SHUTS_DOWN),
-        (f"rm -rf .koloni; echo {'a' * 5000}", command_facts.KOLONI_REACH),
+        (f"rm -rf .koloni/worktrees; echo {'a' * 5000}", command_facts.KOLONI_REACH),
     ],
 )
 def test_what_comes_after_4000_characters_is_still_limited(line, why):
@@ -35,10 +35,10 @@ def test_what_comes_after_4000_characters_is_still_limited(line, why):
         "; ".join(["git status"] * 700),
         'git commit -m "' + "word " * 1000 + '"',
         # (read no further: no limit of its length - the `unread` fact, asked)
-        "rm -rf b/y " + " ".join(f"q{at}" for at in range(900)) + " .koloni",
-        "echo " + "a" * 4100 + "; rm -rf .koloni",
+        "rm -rf b/y " + " ".join(f"q{at}" for at in range(900)) + " .koloni/worktrees",
+        "echo " + "a" * 4100 + "; rm -rf .koloni/worktrees",
         "x" * 20_000,
-        "echo " + "a" * 9000 + "/.koloni/rules.md && x",
+        "echo " + "a" * 9000 + "/.koloni/worktrees/a && x",
         " && ".join(["cd x"] * 2000),
     ],
 )
