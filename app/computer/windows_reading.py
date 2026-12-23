@@ -18,6 +18,12 @@ def short(text: str, most: int) -> str:
     return line if len(line) <= most else f"{line[:most]}…"
 
 
+def in_front() -> int:
+    """The window in front: of a Store app the frame, also where Windows names what is in it."""
+    now = user32.GetForegroundWindow()
+    return user32.GetAncestor(now, 2) or now  # GA_ROOT
+
+
 KINDS = {
     50000: "button",
     50002: "check box",
@@ -184,7 +190,7 @@ class Reader:
         if self.one is None:
             return {}
         with contextlib.suppress(Exception):
-            if user32.GetForegroundWindow() == window:
+            if in_front() == window:
                 return self.about(self.one.GetFocusedElement())
             info = GuiThread(cbSize=ctypes.sizeof(GuiThread))
             user32.GetGUIThreadInfo(thread, ctypes.byref(info))

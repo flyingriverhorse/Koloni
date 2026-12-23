@@ -31,6 +31,8 @@ FRONT = (
 # it is given this long to. (s)
 LOOKS, QUIET = 0.1, 0.6
 WATCHES = 0.2  # s between two looks for the user's touch, while a window is held in front
+# (kinds of what a program that just started shows before anything to use: its frame, a picture)
+STILL_EMPTY = frozenset(("title bar", "text", "image", "group", "pane", "item"))
 FINDS = 1.0  # s an element is given to come (a menu just opened)
 
 
@@ -222,23 +224,35 @@ class Worker:
         ]
         return {"gone": gone, "windows": listed}
 
-    def _settled(self, op: str, window: int | None, take: Callable[[], Any], most: float) -> Any:
+    def _settled(
+        self, op: str, window: int | None, take: Callable[[], Any], most: float, starts: bool
+    ) -> Any:
         """What a window shows (`take`) after a step, once it stopped changing: two looks alike, and
-        other than what its agent last saw. `most` s at the longest: a clock in it never stops."""
+        other than what its agent last saw. One of a program that just started (`starts`) comes in
+        parts: once there is something to use in it, and no more came for QUIET. `most` s at the
+        longest: a clock in it never stops."""
         since, before, now = time.monotonic(), None, take()
-        last = self.seen.get((window, op))
+        last, grew = self.seen.get((window, op)), time.monotonic()
         while (took := time.monotonic() - since) < most:
-            loading = last is None and op == "read" and len(now) <= base.FEW
-            if now == before and not loading and (now != last or took >= QUIET):
+            if starts:
+                empty = op == "read" and _still_empty(now)
+                done = not empty and time.monotonic() - grew >= QUIET
+            else:
+                loading = last is None and op == "read" and len(now) <= base.FEW
+                done = now == before and not loading and (now != last or took >= QUIET)
+            if done:
                 break
             if self.backend.stop.wait(LOOKS):
                 raise base.Stopped("stopped")
             self.checked()
             before, now = now, take()
+            if len(now) != len(before) if op == "read" else now != before:
+                grew = time.monotonic()
         return now
 
     def _acts(self, op: str, args: dict, one: base.Target | None) -> dict:
         window, most = args["window"], args.pop("settle", 0)
+        starts = args.pop("starts", False)
         if op == "look":
             part = args.get("part")
             shown = self._settled(
@@ -248,6 +262,7 @@ class Worker:
                     window, part, lambda one: bool(base.never(one, self.port))
                 ),
                 most,
+                starts,
             )
             if part is None:
                 self.seen[window, op] = shown
@@ -255,7 +270,7 @@ class Worker:
             about = {"width": shown.width, "height": shown.height, "note": shown.note}
             return {"png": png, **about}
         if op == "read":
-            lines = self._settled(op, window, lambda: self.backend.read(window), most)
+            lines = self._settled(op, window, lambda: self.backend.read(window), most, starts)
             same, self.seen[window, op] = self.seen.get((window, op)) == lines, lines
             return {"lines": lines, "same": same}
         if op not in ("press", "type", "keys", "scroll", "window"):
@@ -280,6 +295,18 @@ class Worker:
                 "id": asked["id"],
                 "error": f"it could not be done ({type(exc).__name__}: {exc})",
             }
+
+
+def _still_empty(lines: list[str]) -> bool:
+    """Whether a reading has nothing to use yet: no more than a title bar's own buttons (which
+    follow it), words and pictures."""
+    bar = False
+    for line in lines:
+        kind = line.partition("] ")[2].partition(' "')[0]
+        bar = kind == "title bar" or (bar and kind in ("button", "menu bar", "menu item"))
+        if not bar and kind and kind not in STILL_EMPTY:
+            return False
+    return True
 
 
 def _target(same: dict) -> base.Target:

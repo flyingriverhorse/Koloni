@@ -273,6 +273,10 @@ def opening(monkeypatch):
         windows.ctypes.set_last_error(seen.code)
         return not seen.code
 
+    def back(window):
+        seen.back.append(window)
+        seen.front = window
+
     monkeypatch.setattr(start_menu, "names", lambda: MENU)
     monkeypatch.setattr(windows, "COMES_WITHIN", 0.1)
     monkeypatch.setattr(windows, "_listed", lambda: seen.after if seen.asked else [1])
@@ -282,7 +286,7 @@ def opening(monkeypatch):
     monkeypatch.setattr(windows.user32, "GetForegroundWindow", front)
     monkeypatch.setattr(windows.user32, "IsWindow", lambda _window: True)
     monkeypatch.setattr(machine, "_nap", lambda _seconds: time.sleep(0.02))
-    monkeypatch.setattr(machine, "_back", seen.back.append)
+    monkeypatch.setattr(machine, "_back", back)
     monkeypatch.setattr(machine, "_target", lambda one: base.Target(window=one))
     monkeypatch.setattr(machine.hands, "idle", lambda: seen.idle)
     monkeypatch.setattr(windows, "_draws", lambda window: window * 10)

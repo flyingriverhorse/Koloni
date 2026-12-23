@@ -244,7 +244,7 @@ def machine(monkeypatch):
 
     one = windows.Windows(lambda event: seen.told.append(event["event"]))
     seen = types.SimpleNamespace(front=USERS, idle=10**7, did=[], told=[], at={}, takes=True)
-    seen.clicked, seen.under = False, USERS
+    seen.clicked, seen.switched, seen.under = False, False, USERS
 
     def fronted(window):
         seen.front = window
@@ -281,6 +281,7 @@ def machine(monkeypatch):
     monkeypatch.setattr(one.hands, "idle", lambda: seen.idle)
     monkeypatch.setattr(one.hands, "pressed", lambda: False)
     monkeypatch.setattr(one.hands, "clicked", lambda: seen.clicked)
+    monkeypatch.setattr(one.hands, "switched", lambda: seen.switched)
     monkeypatch.setattr(one, "_under_mouse", lambda: seen.under)
     monkeypatch.setattr(one.reader, "at", lambda *_at: dict(seen.at))
     monkeypatch.setattr(one.reader, "pressed", pressed)
@@ -416,6 +417,76 @@ def test_the_users_keys_among_kolonis_letters_are_seen(clock, after):
     assert clock.now < down + 150
 
 
+def test_a_single_tap_among_kolonis_letters_is_seldom_missed(clock):
+    """One input alone, wherever it falls in the two ticks a letter takes: KOLONİ's own of the same
+    tick hides it, so KOLONİ sends late in its tick."""
+    hands, missed = clock.hands, 0
+    for after in range(32):
+        for _letter in range(3):
+            hands.letter("a")
+        clock.passes(1.1)
+        for _letter in range(3):
+            hands.letter("a")
+        clock.theirs = [clock.now + after]
+        since = clock.now
+        for _letter in range(4):
+            hands.letter("a")
+        missed += hands.idle() > clock.now - since + 16
+    assert missed <= 6
+
+
+@pytest.fixture
+def whole(machine, clock, monkeypatch):
+    """The module with its real `Hands` and its real wait for the user, on the clock above."""
+    from app.computer import windows
+
+    seen = machine.seen
+    for name, does in {
+        "GetCursorPos": lambda _point: True,
+        "SetCursorPos": lambda *_at: True,
+        "IsWindow": lambda _window: True,
+        "GetAncestor": lambda window, _how: window,
+        "FindWindowExW": lambda *_more: None,
+    }.items():
+        setattr(windows.user32, name, does)
+    monkeypatch.setattr(windows, "in_front", lambda: seen.front)
+    seen.typed, clock.hands.stop, letter = [], machine.stop, clock.hands.letter
+
+    def typed(one):
+        seen.typed.append(one)
+        letter(one)
+
+    monkeypatch.setattr(clock.hands, "letter", typed)
+    monkeypatch.setattr(machine, "hands", clock.hands)
+    monkeypatch.setattr(machine, "_nap", clock.passes)
+    monkeypatch.setattr(machine, "_pause", types.MethodType(windows.Windows._pause, machine))
+    monkeypatch.setattr(machine, "onward", lambda *_at: None)
+    return machine
+
+
+PATHS = ["held in front", "in front already", "in front, after a touch", "of one call", "behind"]
+
+
+@pytest.mark.parametrize("path", PATHS)
+def test_a_text_stops_at_the_users_key_whichever_way_it_goes(whole, clock, path):
+    way = {"of one call": "call", "behind": "behind"}.get(path, "front")
+    for after in range(0, 40, 7):
+        clock.passes(40 if "after" in path else 100)  # (away, or not yet)
+        whole.leads("")
+        whole.seen.front = OURS if path == "in front already" else USERS
+        whole.took = path == "in front, after a touch"
+        clock.theirs, whole.seen.typed = [], []
+        whole.leads(way)
+        assert whole.type(OURS, None, "a" * 60)  # (nobody touches anything: to its end)
+        clock.theirs = [clock.now + 5000 + after, clock.now + 5000 + after + 90]
+        whole.seen.typed.clear()
+        with pytest.raises(base.ComputerError, match="the user took the mouse and keyboard back"):
+            whole.type(OURS, None, "a" * 400)
+        assert len(whole.seen.typed) < 175
+        assert whole.held is None and clock.hands.down == []
+        assert whole.seen.front == (OURS if path == "in front already" else USERS)
+
+
 def test_a_drag_stops_where_the_user_takes_the_mouse(machine, monkeypatch):
     machine.leads("front")
     machine.keys(OURS, "f2", 1)
@@ -508,10 +579,54 @@ def test_a_program_that_comes_to_the_front_a_moment_late_goes_behind_again(machi
     seen.front = OURS
     machine.read(OURS)
     assert seen.front == USERS
-    seen.front, seen.idle = OURS, 0  # (the user went there)
-    machine.late = (USERS, OURS, time.monotonic() - 1)
-    machine.read(OURS)
-    assert seen.front == OURS
+
+
+@pytest.mark.parametrize(
+    ("how", "goes"),
+    [
+        ({}, False),  # (they type in their own window)
+        ({"clicked": True}, False),  # (or click in it)
+        ({"clicked": True, "under": OURS}, True),
+        ({"clicked": True, "under": 99}, True),  # (the taskbar)
+        ({"switched": True}, True),
+    ],
+)
+def test_a_program_that_comes_late_stays_in_front_only_where_the_user_went_there(
+    machine, how, goes
+):
+    seen = machine.seen
+    seen.idle = 0
+    number(machine)
+    seen.front = OURS
+    vars(seen).update(how)
+    assert machine.watched() is not goes  # (looked after between two calls too)
+    assert seen.front == (OURS if goes else USERS) and seen.told == []
+    seen.front, seen.clicked, seen.switched = OURS, False, False
+    if not goes:
+        machine.late = (*machine.late[:2], time.monotonic() - 60)
+    assert not machine.watched() and seen.front == OURS
+
+
+def test_a_store_app_is_known_by_what_draws_in_its_frame(machine, monkeypatch):
+    """All their frames are of one process of Windows' own."""
+    from app.computer import windows
+
+    draws = {USERS: 1, OURS: 5, OTHER: 6, 99: 5}
+    monkeypatch.setattr(windows, "_pid", lambda _window: (7, 0))
+    monkeypatch.setattr(windows, "_draws", draws.get)
+    monkeypatch.setattr(machine, "onward", lambda *_at: None)
+    seen = machine.seen
+    number(machine)
+    seen.front = 99
+    machine.watched()
+    assert seen.front == USERS
+    seen.front = OTHER  # (another Store app the user went to)
+    machine.watched()
+    assert seen.front == OTHER
+    with pytest.raises(base.ComputerError, match="another window came to the front"):
+        machine._still(OURS)
+    seen.front = 99
+    machine._still(OURS)
 
 
 def test_a_buttons_own_words_are_the_button(monkeypatch):
