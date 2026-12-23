@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
 from pydantic import ValidationError
-from sqlalchemy import literal_column, select, text
+from sqlalchemy import Select, literal_column, select, text
 from sqlalchemy.orm import Session
 
 from app import memory as kept
@@ -66,6 +66,24 @@ def _as_said(line: str) -> str:
     return line[: ends[-1] if ends else SAY_MOST]
 
 
+def _answers(run_id: str, agent_id: str) -> Select[tuple[Message]]:
+    """What the agent wrote in the turn's chat, the last first - not in a shared place (a
+    discussion, a board or a room)."""
+    return (
+        select(Message)
+        .where(
+            Message.agent_id == agent_id,
+            Message.run_id == run_id,
+            Message.role == "assistant",
+            Message.content != "",
+            Message.discussion_id.is_(None),
+            Message.board_post_id.is_(None),
+            Message.room_post_id.is_(None),
+        )
+        .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
+    )
+
+
 def _taken(session: Session, role: Role) -> str:
     """What an agent that would make a role of a name already taken is told."""
     return f"there is already a role named {role.name}; open a sub-agent in it with spawn_agent"
@@ -104,22 +122,8 @@ class RoomsMixin:
 
     @staticmethod
     def last_answer(session, run_id: str, agent_id: str) -> Message | None:
-        """What the agent last wrote in the turn's chat, not in a shared place (a discussion, a
-        board or a room); None: nothing."""
-        return session.scalar(
-            select(Message)
-            .where(
-                Message.agent_id == agent_id,
-                Message.run_id == run_id,
-                Message.role == "assistant",
-                Message.content != "",
-                Message.discussion_id.is_(None),
-                Message.board_post_id.is_(None),
-                Message.room_post_id.is_(None),
-            )
-            .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
-            .limit(1)
-        )
+        """What the agent last wrote in the turn's chat (`_answers`); None: nothing."""
+        return session.scalar(_answers(run_id, agent_id).limit(1))
 
     def _take_plan(self: "AgentRunner", run_id: str, ctx: Ctx, strongest: bool) -> None:
         """A plan turn's last answer is its plan, put before the user to decide on. None
@@ -150,7 +154,8 @@ class RoomsMixin:
 
     def _take_say(self: "AgentRunner", run_id: str, ctx: Ctx) -> None:
         """In a turn whose message asked for it, the `Say:` line that ends the Orchestrator's last
-        answer is taken off the written answer into the message's `spoken` (`_as_said`).
+        answer is taken off the written answer into the message's `spoken` (`_as_said`). Off its
+        texts before that one too (the user went on speaking): nobody read those aloud.
         Not asked for, in a chat where one was taken before, a model goes on writing it: only the
         label goes, the words stay in the answer (nothing was said aloud).
         Only a last line: nothing is cut out of the middle, and an Orchestrator that wrote none
@@ -160,22 +165,24 @@ class RoomsMixin:
             run = session.get(Run, run_id)
             if run is None:
                 return
-            message = self.last_answer(session, run_id, ctx.agent_id)
-            if message is None:
-                return
-            lines = message.content.rstrip().split("\n")
-            said = SAY_LINE.match(lines[-1].strip())
-            if said is None or not (run.spoken or self._says_by_habit(session, run, lines)):
-                return
-            line = said[1].strip()
-            # (An Orchestrator that wrote that line alone: it is its answer, too.)
-            if run.spoken:
-                message.content = "\n".join(lines[:-1]).rstrip() or line
-                message.spoken = _as_said(line)  # (what is said is cut; the answer is not)
-            else:
-                message.content = "\n".join([*lines[:-1], line])
+            taken = []
+            for at, message in enumerate(session.scalars(_answers(run_id, ctx.agent_id)).all()):
+                lines = message.content.rstrip().split("\n")
+                said = SAY_LINE.match(lines[-1].strip())
+                if said is None or not (run.spoken or self._says_by_habit(session, run, lines)):
+                    continue
+                line = said[1].strip()
+                # (An Orchestrator that wrote that line alone: it is its answer, too.)
+                if run.spoken:
+                    message.content = "\n".join(lines[:-1]).rstrip() or line
+                    if at == 0:  # (what is said is cut; the answer is not)
+                        message.spoken = _as_said(line)
+                else:
+                    message.content = "\n".join([*lines[:-1], line])
+                taken.append(message)
             session.commit()
-            self.bus.emit(ctx.cid, run_id, "message.completed", message_out(message))
+            for message in reversed(taken):
+                self.bus.emit(ctx.cid, run_id, "message.completed", message_out(message))
 
     def _last_text(
         self: "AgentRunner", agent_id: str, final_only: bool, after: str | None = None

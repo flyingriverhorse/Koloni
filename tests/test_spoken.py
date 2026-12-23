@@ -8,6 +8,7 @@ import pytest
 from alembic import command
 
 from app.agent.words import SAY_AS_ASKED
+from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_discussion import TWO, discuss
 from tests.test_migration_0002 import _config
@@ -115,6 +116,33 @@ def test_a_line_to_say_written_out_of_habit_loses_its_label(make_client, wait_ru
     for written in whole:
         answer = say(client, wait_run, cid, "more", None)["messages"][-1]
         assert (answer["content"], answer["spoken"]) == (written, None)
+
+
+def test_he_goes_on_and_no_text_of_the_turn_keeps_its_line_to_say(
+    make_client, wait_run, project_dir
+):
+    gates = [Gate(), Gate()]
+    client, _model, cid = start(
+        make_client,
+        project_dir,
+        {
+            "Lead": [
+                gates[0].step(text("Elma, armut.\n\nSay: Two fruits.")),
+                gates[1].step(text("**Say:** A third.")),
+                text("Muz.\n\nSay: Three fruits."),
+            ]
+        },
+    )
+    path = f"/api/conversations/{cid}/messages"
+    run_id = client.post(path, json={"content": "two", "spoken": {}}).json()["run"]["id"]
+    for gate, more in zip(gates, ("a third", "and its name"), strict=True):
+        gate.wait_partial()
+        sent = client.post(path, json={"content": more, "now": True, "spoken": {}}).json()
+        assert sent["run"]["id"] == run_id
+        gate.release()
+    snap = wait_run(client, cid, run_id)
+    said = [(m["content"], m["spoken"]) for m in snap["messages"] if m["role"] == "assistant"]
+    assert said == [("Elma, armut.", None), ("A third.", None), ("Muz.", "Three fruits.")]
 
 
 def test_a_last_answer_with_no_words_leaves_the_line_in_the_one_before_it(

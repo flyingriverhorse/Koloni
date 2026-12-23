@@ -171,6 +171,13 @@ test('Auto-read of the whole answer reads it as it is written, a sentence once i
   expect(useVoice.getState().speaking).toBeNull()
 })
 
+test('while the turn runs the line to say stands in the answer without its label', () => {
+  page()
+  show(going('It adds the tax.\n\n**Say:** Twenty percent.', 'complete'))
+  expect(screen.getByText('Twenty percent.')).toBeInTheDocument()
+  expect(screen.queryByText(/Say:/)).toBeNull()
+})
+
 test('the whole answer in a chat whose Lead was once asked for a line to say: the label it goes on writing is not read', async () => {
   useVoice.setState({ autoRead: true, mode: 'whole' })
   page()

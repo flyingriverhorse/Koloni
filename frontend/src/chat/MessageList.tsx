@@ -42,6 +42,7 @@ import { CallCommands, commandsOf } from '../commands/CallCommands'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { discussionLine } from '../discussion/discussionText'
 import { MemoryTold } from '../memory/MemoryTold'
+import { withoutLabel } from '../voice/useAutoRead'
 import { SaidAloud } from '../voice/VoiceControls'
 import type { BranchSaid } from '../state/store'
 import { InjectionWarning } from './InjectionWarning'
@@ -652,6 +653,10 @@ const OPENERS = new Set<Message['role']>(['user', 'trigger'])
 const answerLook = (message: Message, answer: Message | undefined, run: Run | undefined) =>
   message === answer && run && TERMINAL.has(run.status) ? ' msg-answer' : ''
 
+/** Its words: while the turn runs without the label of a line to say, which the server takes off at the turn's end. */
+const answerText = (message: Message, run: Run | undefined) =>
+  run && !TERMINAL.has(run.status) ? withoutLabel(message.content) : message.content
+
 /** A turn's groups end with its answer's words: nothing - no call, no card - after them. */
 const endsInWords = (inside: Group[], answer: Message | undefined) => {
   const last = inside.at(-1)
@@ -1130,7 +1135,7 @@ export function MessageList({
       node: (
         <>
           <div className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}>
-            <AnswerMarkdown written={message.status === 'complete'}>{message.content}</AnswerMarkdown>
+            <AnswerMarkdown written={message.status === 'complete'}>{answerText(message, run)}</AnswerMarkdown>
           </div>
           <SaidAloud message={message} />
         </>

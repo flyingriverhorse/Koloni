@@ -10,6 +10,7 @@ const DONE = -1
 
 /** The label of a last line to say: a Lead once asked for one (a short summary) may go on writing it. The server takes it off at the turn's end, after this has read it. */
 const LABEL = /(^|\n)\*{0,2}Say:\*{0,2}[ \t]*(?=[^\n]*$)/
+export const withoutLabel = (answer: string) => answer.trimEnd().replace(LABEL, '$1')
 
 /** By the conversation (`cid`): what it held when opened, how many sentences of each answer were queued, and the stops counted so far. */
 type Known = { cid: string; past: Set<string>; queued: Map<string, number>; stops: number }
@@ -56,7 +57,7 @@ export function AutoReader() {
     k.stops = stops
     const saidBefore = answers.some(m => m.spoken)
     for (const message of answers) {
-      const content = saidBefore ? message.content.trimEnd().replace(LABEL, '$1') : message.content
+      const content = saidBefore ? withoutLabel(message.content) : message.content
       readWhole(k, { ...message, content }, !autoRead || mode !== 'whole' || stopped)
     }
     for (const run of conv.runs) readSummary(k, run, answers, !autoRead || mode !== 'summary')
@@ -85,8 +86,8 @@ function readSummary(k: Known, run: Run, answers: Message[], off: boolean) {
   if (off) return
   const last = answers.findLast(m => m.run_id === run.id && m.content)
   if (!last) return
-  // shortcut: the Lead's "Say:" line shows in the answer while it streams and is taken off at the
-  // turn's end; upgrade to hiding a trailing "Say:" line in the chat if it distracts.
+  // shortcut: the line to say shows in the answer while the turn runs, without its label, and is taken off at the
+  // turn's end; upgrade to hiding the line itself if it distracts.
   const said = last.spoken ?? firstTwo(last.content)
   if (!last.spoken) useVoice.setState(s => ({ fromStart: { ...s.fromStart, [last.id]: said } }))
   read(last.id, said)
