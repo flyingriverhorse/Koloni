@@ -202,35 +202,17 @@ def _spelled(pattern: str) -> list[str]:
 
 
 def _led_up(pattern: str) -> str:
-    """A glob (`_spelled`) as it leads once each `..` past a wildcard has taken back the folder
-    before it: `*/../../x*` is `../x*`. `**` stands for no folder too: `a/**/../x` is `a/../**/x`.
-    A `..` or `.` written as a class (`[.][.]`) is one.
-    shortcut: read so by the words alone - that a CLI's own Glob follows such a pattern is not
-    measured; a link a wildcard meets is not looked for."""
-    kept: list[tuple[str, bool]] = []  # (each folder with its separator; whether it is a wildcard)
-    wild = 0
-    for one in re.findall(r"[^\\/]*[\\/]|[^\\/]+$", pattern):
-        name = one.rstrip("\\/")
-        if "[" in name and not re.search(r"[*?]", name):
-            name = next((dots for dots in ("..", ".") if fnmatch.fnmatchcase(dots, name)), name)
-        if name == "." or not name and wild:
-            continue
-        if name != "..":
-            kept.append((one, is_wild := bool(re.search(r"[*?\[{]", name))))
-            wild += is_wild
-            continue
-        deep = False
-        while kept and re.fullmatch(r"\*\*+[\\/]", kept[-1][0]):
-            kept.pop()
-            wild, deep = wild - 1, True
-        if wild:
-            wild -= kept.pop()[1]
-        else:
-            kept.append(("../", False))
-        if deep:
-            kept.append(("**/", True))
-            wild += 1
-    return "".join(one for one, _ in kept)
+    """A glob (`_spelled`) with each `..` past its first wildcard put before that one: no further up
+    can it lead (`*/../../x*`; `**` may stand for no folder at all). A `..` written as a class
+    (`[.][.]`) is one.
+    shortcut: read so by the words alone - that a CLI's own Glob follows such a pattern, or an
+    extglob (`@(..)`), is not measured; a link a wildcard meets is not looked for."""
+    parts = [
+        ".." if re.fullmatch(r"[^*?]+", one) and fnmatch.fnmatchcase("..", one) else one
+        for one in re.split(r"[\\/]", pattern)
+    ]
+    wild = next((i for i, one in enumerate(parts) if re.search(r"[*?\[{]", one)), len(parts))
+    return "/".join([*parts[:wild], *[".."] * parts[wild:].count(".."), *parts[wild:]])
 
 
 def _searched(tool: str, given: dict, whole: bool = False) -> list[str]:
