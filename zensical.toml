@@ -108,8 +108,9 @@ nav = [
 [project.theme]
 # The system's own fonts: no page asks Google Fonts (docs/security/privacy.md lists none).
 font = false
-# KOLONİ's own logo (frontend/public/favicon.svg), in the header and as the tab icon.
-logo = "assets/logo.svg"
+# KOLONİ's own bee: its 3D render (scripts/brand/bee.py) in the header, the flat
+# frontend/public/favicon.svg as the tab icon.
+logo = "assets/koloni-96.png"
 favicon = "assets/logo.svg"
 language = "en"
 features = [

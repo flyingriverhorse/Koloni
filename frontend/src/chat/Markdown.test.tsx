@@ -125,7 +125,7 @@ test('there is no sixth place: Markdown is rendered by the shared component alon
   // slices 39, 42c; and coloured code, a diff's or a file's: highlight.js's own output, which escapes the text - 42a;
   // and a picture the user attached, at the app's own address, typed by its bytes - 85b;
   // and a browser screenshot of the agent's call, at the app's own address, its name KOLONİ's own - 51;
-  // and the rail's mark, the app's own fixed /favicon.svg - K-logo;
+  // and the rail's mark, the app's own fixed /brand/ picture - K-logo;
   // and the empty canvas's bee where motion is reduced, the app's own fixed /brand/ picture - K-logo)
   expect(rendering.sort()).toEqual([
     '../canvas/CanvasView.tsx',

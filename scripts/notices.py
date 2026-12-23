@@ -335,7 +335,7 @@ def render(today: datetime.date, out: Path) -> None:
             "sbom": [],
             "note": f"`frontend/public/brand/` ({', '.join(brand)}) is KOLONİ's bee, the user's "
             "own work; `frontend/public/favicon.svg`, `apple-touch-icon.png` and `icon-512.png` "
-            "are made from it.",
+            "are made from it (the 3D ones by `scripts/brand/bee.py`).",
         },
         {
             "name": "models.dev data trimmed copy",
