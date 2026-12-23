@@ -44,6 +44,8 @@ from app.agent.words import (
     OWN_TESTS,
     REVIEW_TESTS_WHERE,
     REVIEW_YOURS,
+    SAY_PROMPT,
+    SAY_STYLE,
     TESTS_YOURS,
     UNFINISHED,
 )
@@ -133,13 +135,6 @@ KEPT_ENGLISH = (
     + ", `Say:`, and the keys of JSON and StructuredOutput; for nothing "
     "found write exactly `Findings: none`"
 )
-# Told to the Orchestrator only, in a turn whose message asked for it: the user listens.
-SAY_PROMPT = (
-    "The user listens to your answer. End your final answer with one line of its own that "
-    "starts with `Say:` and gives what to say aloud: in the language {language}, as people "
-    "speak, at most two sentences, with no code, lists or addresses."
-)
-SAY_STYLE = "Say it as the user asked: {style}."
 
 ASK_PROMPT = (
     "When the request is ambiguous, or a decision is the user's to make, ask with ask_user "

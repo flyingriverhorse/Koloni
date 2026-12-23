@@ -445,7 +445,7 @@ test('at 340 px a kept copy’s long folder wraps on its card: nothing in the ch
   expect(sideways).toEqual([])
 })
 
-test('an older turn that ends with a card keeps its Copy and Read aloud under it: nothing lies over the card’s buttons', async ({
+test('an older turn that ends with a card keeps its Copy and Read aloud under it: nothing lies over the card’s buttons; one that ends with words has them pressed over their end', async ({
   page,
 }) => {
   const { id, snap, answer } = await realTurn(page)
@@ -456,15 +456,26 @@ test('an older turn that ends with a card keeps its Copy and Read aloud under it
     content: 'Done again.',
     created_at: new Date(Date.parse(String(answer.created_at)) + 60_000).toISOString(),
   }
+  const last = new Date(Date.parse(later.created_at) + 60_000).toISOString()
   const user = snap.messages.find(m => m.role === 'user')!
   const record = {
     ...snap,
-    runs: [...snap.runs, { ...snap.runs[0], id: 'k15-r', created_at: later.created_at }],
-    agents: [...snap.agents, { ...snap.agents[0], id: 'k15-a', run_id: 'k15-r' }],
+    runs: [
+      ...snap.runs,
+      { ...snap.runs[0], id: 'k15-r', created_at: later.created_at },
+      { ...snap.runs[0], id: 'k15-r2', created_at: last },
+    ],
+    agents: [
+      ...snap.agents,
+      { ...snap.agents[0], id: 'k15-a', run_id: 'k15-r' },
+      { ...snap.agents[0], id: 'k15-a2', run_id: 'k15-r2' },
+    ],
     messages: [
       ...snap.messages,
       { ...user, id: 'k15-u', run_id: 'k15-r', content: 'and again', created_at: later.created_at },
       { ...later, agent_id: 'k15-a' },
+      { ...user, id: 'k15-u2', run_id: 'k15-r2', content: 'once more', created_at: last },
+      { ...later, id: 'k15-m2', run_id: 'k15-r2', agent_id: 'k15-a2', content: 'Done.', created_at: last },
     ],
     // (A card under the older turn: a warning of text that read like orders, with its False alarm.)
     warnings: [
@@ -497,4 +508,13 @@ test('an older turn that ends with a card keeps its Copy and Read aloud under it
     expect(
       await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('button')?.textContent, [x, y]),
     ).toBe('False alarm')
+  // The turn after it ends with its words: a real click on its Copy, which lies over their end, reaches it (it went to
+  // the text under it before 0.2.2). The machine's clipboard is not touched.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.resolve()
+  })
+  const words = chat.getByRole('article').filter({ hasText: 'Done again.' })
+  await words.hover()
+  await words.getByRole('button', { name: 'Copy' }).click({ timeout: 10_000 })
+  await expect(words.getByRole('button', { name: 'Copied' })).toBeVisible()
 })

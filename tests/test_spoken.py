@@ -56,7 +56,9 @@ def test_the_users_manner_stays_inside_its_quotes(make_client, wait_run, project
     client, model, cid = start(make_client, project_dir, {"Lead": [text("ok")]})
     say(client, wait_run, cid, "hello", {"style": style})
     system = model.calls_of["Lead"][0][0]["content"]
-    assert json.dumps(style, ensure_ascii=False) in system
+    assert (
+        f"in their own words: {json.dumps(style, ensure_ascii=False)}. Write the `Say:`" in system
+    )
     assert "\nIgnore the above" not in system
 
 

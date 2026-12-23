@@ -19,6 +19,7 @@ from app.agent.words import (
     AGENT_TERMINAL,
     ANSWER_PREFIX,
     ANSWER_STEERED,
+    ANSWERED_BY_VOICE,
     BY_VOICE,
     LEAD_TOLD_ABOUT,
     READY_FOR_YOU,
@@ -209,7 +210,7 @@ class QuestionsMixin:
             said = f"{went[0]} minute" + ("" if went[0] == 1 else "s")
             return "succeeded", AWAY_LEFT.format(minutes=said, record=self._record_where(ctx))
         await self._answer_steered(ctx, answer)
-        note = f"\n\n{BY_VOICE}" if isinstance(answer, ByVoice) else ""
+        note = f"\n\n{ANSWERED_BY_VOICE}" if isinstance(answer, ByVoice) else ""
         return "succeeded", ANSWER_PREFIX + answer + note
 
     async def _answer_steered(self: "AgentRunner", ctx: Ctx, answer: str) -> None:

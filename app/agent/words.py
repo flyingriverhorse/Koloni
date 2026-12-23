@@ -13,10 +13,25 @@ ANSWER_PREFIX = "The user answered: "
 
 # Told to the Orchestrator after words of the user's that a speech model wrote down
 # (`Message.by_voice`, `ByVoice`) - where it reads them, never in what is on record.
+HEARD = "KOLONİ: the user said this aloud and a speech model wrote it down, so a word may be wrong."
 BY_VOICE = (
-    "(KOLONİ: the user said this aloud and a speech model wrote it down, so a word may be wrong. "
-    "Where it asks for something that cannot be undone, like a push or a delete, say what you "
-    "heard and ask before you do it.)"
+    f"({HEARD} Where it asks for something that cannot be undone, like a push or a delete, say "
+    "what you heard and ask before you do it.)"
+)
+# After an answer to its question that alone: told to ask, haiku asked the same again (2 of 4).
+ANSWERED_BY_VOICE = f"({HEARD})"
+
+# Told to the Orchestrator only, in a turn whose message asked for it: the user listens.
+SAY_PROMPT = (
+    "The user listens to your answer. End your final answer with one line of its own that "
+    "starts with `Say:` and gives what to say aloud: in the language {language}, as people "
+    "speak, at most two sentences, with no code, lists or addresses."
+)
+# Measured on haiku, 4 styles x 2 questions: heard in 8 of 8 ("Say it as the user asked": 2-3).
+SAY_STYLE = (
+    "The user set how that line is to sound, in their own words: {style}. Write the `Say:` line "
+    "that way - its tone, its words, how it addresses them, its length - even where the answer "
+    "above it is plain."
 )
 
 

@@ -6,7 +6,7 @@ from datetime import datetime
 
 from app.agent import push_words
 from app.agent.lead_questions import users_answers
-from app.agent.words import BY_VOICE
+from app.agent.words import ANSWERED_BY_VOICE, BY_VOICE
 from app.judge import push_ask
 from app.judge.push_ask import Said
 from tests.test_chat_flow import text
@@ -123,7 +123,7 @@ def test_a_spoken_answer_to_the_question(make_client, wait_run, project_dir):
     (question,) = snap_of(client, cid)["questions"]
     assert question["answer"] == WORDS  # (on record as it was heard)
     wait_run(client, cid, run_id)
-    assert model.calls[1][-1]["content"] == f"The user answered: {WORDS}{NOTE}"
+    assert model.calls[1][-1]["content"] == f"The user answered: {WORDS}\n\n{ANSWERED_BY_VOICE}"
     assert timeline(client, cid)[-1] == (WORDS, True, True)  # (its question is never marked)
     assert [one[2] for one in timeline(client, cid)[:-1]] == [False] * (
         len(timeline(client, cid)) - 1
@@ -140,7 +140,7 @@ def test_a_spoken_answer_asks_only_with_what_was_not_heard_over_a_reading(
     sent = send(client, cid, words, by_voice=True, pasted=[[13, len(words)]])
     assert sent.json()["message"] is None  # (it answered the question)
     wait_run(client, cid, run_id)
-    assert model.calls[1][-1]["content"] == f"The user answered: {words}{NOTE}"
+    assert model.calls[1][-1]["content"] == f"The user answered: {words}\n\n{ANSWERED_BY_VOICE}"
     assert timeline(client, cid)[-3:] == [
         ("Push to main?", False, False),
         ("yes, push it", True, True),
@@ -149,5 +149,5 @@ def test_a_spoken_answer_asks_only_with_what_was_not_heard_over_a_reading(
     with client.app.state.session_factory() as session:
         asked = push_ask.prompt({"branch": "main"}, push_words.timeline(session, cid))
         assert users_answers(session, [run_id]).strip() == "yes, push it"
-    assert "[said aloud] yes, push it\n" in asked and BY_VOICE not in asked
+    assert "[said aloud] yes, push it\n" in asked and ANSWERED_BY_VOICE not in asked
     assert "[can only take back] and push the tag too\n" in asked
