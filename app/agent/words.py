@@ -96,12 +96,13 @@ NATIVE_NEEDS_A_FOLDER = (
     "button at the top of the chat, or choose another model for this chat."
 )
 
-# How a change is on record that is found in the project while a CLI works in a copy: it
-# may be the CLI's, or the user's or another agent's (its row's Revert is the user's).
+# How a change is on record that is found in the project while a CLI works in a copy, or was
+# started with no write tool of its own (`cards._no_own_writes`): not known to be the CLI's, it may
+# be the user's or another agent's (its row's Revert is the user's).
 # Not the agent's work, so not in its record either: what the user wrote goes to no model.
 IN_THE_PROJECT = (
-    "changed in the project itself, outside the CLI's working copy, while it "
-    "worked: by the CLI or by someone else - who changed it is not known"
+    "changed in the project itself while the CLI worked, not known to be its doing: "
+    "who changed it is not known"
 )
 
 

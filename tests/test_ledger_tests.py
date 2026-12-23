@@ -637,7 +637,9 @@ def test_a_change_two_clis_saw_is_not_said_to_be_the_work_of_the_one_that_report
         s.add(change("o", "b.py", BESIDE))
         s.commit()
         assert ledger.did_parts(s, "t")["wrote"] == 'wrote 1 ("a.py")'
-        assert ledger.did_beside(s, "t") == ledger.DID_BESIDE.format(files='"b.py"')
+        # (a.py is its own as far as KOLONİ knows: seen while it worked)
+        both = [ledger.DID_BESIDE.format(files='"b.py"'), ledger.DID_SEEN.format(files='"a.py"')]
+        assert ledger.did_beside(s, "t") == "\n".join(both)
         assert ledger.did_beside(s, "o") == ledger.DID_BESIDE.format(files='"b.py"')
         own, beside = sorted(handoff._files(s, str(tmp_path), s.get_one(Agent, "t")))
         assert own.startswith('"a.py"') and "by whom is not known" not in own

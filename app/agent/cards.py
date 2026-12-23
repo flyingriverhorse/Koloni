@@ -15,7 +15,7 @@ from app.llm.model_native import ClaudeNativeClient
 from app.shell.commands import holds_a_key
 from app.teams.roles import can_change_things, shown_name
 from app.teams.team import reads_only
-from app.toolbox.tools import MAX_LINE_CHARS
+from app.toolbox.tools import MAX_LINE_CHARS, WRITE_TOOLS
 from app.workspace import Workspace, WorkspaceError, copies, far_or_device, never
 from app.workspace.claims import place
 
@@ -147,6 +147,24 @@ def _changes_nothing(ctx: Ctx) -> bool:
         and getattr(ctx.model, "asks", False)
         and (not can_change_things(ctx.tools))
     )
+
+
+def _cannot_write(ctx: Ctx) -> bool:
+    """Whether this is a CLI with tools of its own that was started unable to change a file: in
+    Codex's read-only sandbox, with Copilot's view tool alone, or with no tool that writes or runs
+    a command. Not agy reading only (`asks`): what the user's own agy settings let through is
+    written."""
+    return getattr(ctx.model, "asks", False) and (
+        reads_only(ctx.model, ctx.tools) or not can_change_things(ctx.tools)
+    )
+
+
+def _no_own_writes(ctx: Ctx) -> bool:
+    """Whether this CLI was started with no write tool of its own: it cannot write at all
+    (`_cannot_write`), or only a command of its could have (a Reviewer on Claude Code or Copilot,
+    whose commands no sandbox holds). What is found changed in the project while it works there is
+    then not known to be its: the user's save, most often."""
+    return _cannot_write(ctx) or not WRITE_TOOLS & set(ctx.tools)
 
 
 def _sandboxed(model: object) -> bool:

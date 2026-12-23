@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
 
-from app.agent.cards import _changes_nothing, _unasked_note
+from app.agent.cards import _changes_nothing, _no_own_writes, _unasked_note
 from app.agent.ctx import Ctx, _Transcript, _Watch
 from app.agent.merge import (
     TooLarge,
@@ -72,6 +72,11 @@ CHANGED_WHILE_HELD = "changed while {name} held it"
 CHANGED_UNDER_YOU = (
     "{path} changed on disk while you hold it: {name} works with tools of its own, "
     "which KOLONİ cannot hold back, and changed it. Read it again before you change it."
+)
+# ...and where the change is not known to be that CLI's (`IN_THE_PROJECT`).
+CHANGED_BY_SOMEBODY = (
+    "{path} changed on disk while you hold it: by whom is not known, it can be the user's own "
+    "save. Read it again before you change it, and keep what is not yours."
 )
 
 OBSERVED_RESULT_CHARS = 4000
@@ -247,6 +252,8 @@ class ObserveMixin:
         `parent`: the sub-agent of the CLI's own whose tool gave cause to look. What is
         found is put down to it - which is a guess, were the CLI itself changing files at
         the same moment."""
+        if watch.copy is None and _no_own_writes(ctx):
+            how = IN_THE_PROJECT
         async with watch.looking:
             found = await asyncio.to_thread(watch.view.changes)
             recorded = self._record_found(ctx, transcript, found, how, parent, watch.copy)
@@ -266,7 +273,7 @@ class ObserveMixin:
                     parent=parent,
                 )
             blocked = set(closed)
-        if watch.copy is None and recorded:
+        if watch.copy is None and recorded and how != IN_THE_PROJECT:
             # Its own in the project, not a change there of a CLI at work in a copy
             # beside it (`_look_at_project`, `IN_THE_PROJECT`).
             await self.seen_in_project(str(watch.view.root), recorded)
@@ -334,6 +341,8 @@ class ObserveMixin:
             found = [one for one in found if not self._still_wrote_for(here, one)]
         if _changes_nothing(ctx):  # (what changed beside it, at work at once: not its)
             return set()
+        if copy is None and _no_own_writes(ctx):
+            how = IN_THE_PROJECT
         hidden = {one[0] for one in found if how == IN_THE_PROJECT and secret_in_project(one[0])}
         for relative in sorted(hidden)[:MAX_CHANGES_PER_LOOK]:
             # Maybe the user's own: what a secret file holds is kept nowhere and shown to no
@@ -380,7 +389,7 @@ class ObserveMixin:
             self.bus.emit(ctx.cid, ctx.run_id, "file_change.created", payload)
             _, added, removed = unified_diff(before, after or "", relative)
             # (In a copy nothing was changed under anyone: taking it in compares.)
-            under_whom = "" if copy else self._changed_under(ctx, relative)
+            under_whom = "" if copy else self._changed_under(ctx, relative, how == IN_THE_PROJECT)
             self._set_call(
                 ctx.cid,
                 call_id,
@@ -402,21 +411,24 @@ class ObserveMixin:
             )
         return hidden | {relative for relative, _before, _after in found}
 
-    def _changed_under(self: "AgentRunner", ctx: Ctx, relative: str) -> str:
+    def _changed_under(self: "AgentRunner", ctx: Ctx, relative: str, beside: bool = False) -> str:
         """A change found on disk, made by a CLI that does not ask first, is to a file
         another agent holds: nothing could be held back, so it is said. Returns what the
         change's record adds ("" when nobody else held the file), and leaves the holder
-        a note for its next step - once, like any note."""
+        a note for its next step - once, like any note. `beside`: it is not known to be that
+        CLI's, which the note then does not say."""
         holder = self.claims.holder(ctx.folder, relative)
         if holder is None or holder == ctx.agent_id or holder in self._line(ctx):
             return ""
         held_by = self._ctxs.get(holder)
         if held_by is not None:
+            said = CHANGED_BY_SOMEBODY if beside else CHANGED_UNDER_YOU
             self._send(
                 ctx,
                 held_by,
-                CHANGED_UNDER_YOU.format(path=relative, name=ctx.name),
+                said.format(path=relative, name=ctx.name),
                 delivered=False,
+                koloni=beside,
             )
         return "; " + CHANGED_WHILE_HELD.format(name=self._name_of(holder))
 

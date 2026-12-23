@@ -12,7 +12,7 @@ import shlex
 from collections.abc import Collection, Iterator
 from typing import NamedTuple
 
-from sqlalchemy import literal_column, or_, select, true
+from sqlalchemy import and_, literal_column, or_, select, true
 from sqlalchemy.orm import Session, load_only
 
 from app.checked.finish_tests import did_not_start
@@ -1019,26 +1019,36 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
 # The project's files that changed while an agent worked, not known whose (`not_known_whose`): on a
 # line of their own - `DID`'s is of its work, and the page reads that one by its parts.
 DID_BESIDE = (
-    "Changed in the project itself while it worked, by it or by someone else - by whom is not "
-    "known: {files}."
+    "Changed in the project itself while it worked, not known to be its doing: {files}. It can be "
+    "the user's own save: do not undo it as this agent's."
+)
+# ...and those on record as its own that KOLONİ only saw change there while its CLI, which can write
+# there, worked (`FileChange.origin` "cli"): the user's save is seen no other way.
+DID_SEEN = (
+    "KOLONİ only saw these change in the project itself while it worked: {files}. It or someone "
+    "else, the user too, can have written there: look at the lines before you undo any."
 )
 
 
 def did_beside(session: Session, agent_id: str) -> str | None:
-    """`DID_BESIDE` of an agent and those it opened; None where there is none."""
+    """`DID_BESIDE` and `DID_SEEN` of an agent and those it opened; None where there is neither."""
     run_id, ids = _family(session, agent_id)
-    paths = session.scalars(
-        select(FileChange.path)
-        .where(
-            FileChange.run_id == run_id,
-            FileChange.agent_id.in_(ids),
-            FileChange.id.in_(not_known_whose(session, run_id)),
+    unknown = not_known_whose(session, run_id)
+    seen = and_(FileChange.origin == "cli", FileChange.status == "applied")
+    said = []
+    for words, which in (
+        (DID_BESIDE, FileChange.id.in_(unknown)),
+        (DID_SEEN, and_(seen, FileChange.id.not_in(unknown))),
+    ):
+        paths = session.scalars(
+            select(FileChange.path)
+            .where(FileChange.run_id == run_id, FileChange.agent_id.in_(ids), which)
+            .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
         )
-        .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
-    )
-    named = list(dict.fromkeys(_quoted(path) for path in paths))
-    more = f", +{len(named) - NAMED} more" if len(named) > NAMED else ""
-    return DID_BESIDE.format(files=", ".join(named[:NAMED]) + more) if named else None
+        named = list(dict.fromkeys(_quoted(path) for path in paths if not in_trees(path)))
+        more = f", +{len(named) - NAMED} more" if len(named) > NAMED else ""
+        said += [words.format(files=", ".join(named[:NAMED]) + more)] if named else []
+    return "\n".join(said) or None
 
 
 def did_parts(session: Session, agent_id: str, seen: bool = True) -> dict[str, str]:

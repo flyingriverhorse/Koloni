@@ -5,6 +5,7 @@ import { api, errorText, keyHeader } from '../api/client'
 import type { Agent, FileChange, FileHistory, GitChange, ProjectEntry, ProjectFile, View } from '../api/types'
 import { ChangeActions, type ChangeAction } from '../changes/ChangeActions'
 import { CHANGE_LABEL } from '../changes/changeLabel'
+import { isBeside, madeBy } from '../changes/copies'
 import { DiffView } from '../changes/DiffView'
 import { useWorkingCopy } from '../changes/WorkingCopy'
 import { AT_WORK } from '../agents/agentStatus'
@@ -92,7 +93,7 @@ function changedEntry(key: string, path: string, place: string, change: FileChan
   return {
     id: key,
     path: place,
-    title: [path, ...said, `by ${by}`, at(change.created_at)].join(' · '),
+    title: [path, ...said, isBeside(change) ? by : `by ${by}`, at(change.created_at)].join(' · '),
     meta: [words, ...said].join(', '),
     changed: live,
     mark: gone ? (
@@ -318,7 +319,7 @@ export function FilesWindow({
     }
     for (const [key, change] of latest) {
       const path = nameIn(key, change.path)
-      entries.set(key, changedEntry(key, path, inTree(path), change, who(change.agent_id)))
+      entries.set(key, changedEntry(key, path, inTree(path), change, madeBy(change, who(change.agent_id))))
     }
     for (const [key, entry] of entries) {
       const view = viewOf(key)
@@ -666,7 +667,7 @@ export function FilesWindow({
       shown={asShown(chosen)}
       projectId={project.id}
       branch={branch}
-      who={change ? who(change.agent_id) : view ? who(view.agent_id) : null}
+      who={change ? madeBy(change, who(change.agent_id)) : view ? who(view.agent_id) : null}
       // (Always: only a page of this chat's own - not one of the project's it never made.)
       live={running.has(chosen) || (always && view !== undefined)}
       always={always && view !== undefined}
