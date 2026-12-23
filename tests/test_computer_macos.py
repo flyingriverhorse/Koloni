@@ -18,7 +18,7 @@ import pytest
 from app import main
 from app.agent import computer_mixin
 from app.api import builtin_tools
-from app.computer import base, glow_macos, macos, macos_calls
+from app.computer import base, glow_macos, macos, macos_calls, macos_elements
 from app.computer.client import Computer
 from app.computer.macos_calls import Process, Window
 from app.computer.worker import Worker
@@ -630,7 +630,7 @@ def test_menus_that_name_other_windows_and_pages_are_not_listed():
 
 
 def test_every_kind_is_one_of_the_shared_list():
-    assert {*macos.KINDS.values(), "tab", "item"} <= {*base.KINDS}
+    assert {*macos_elements.KINDS.values(), "tab", "item"} <= {*base.KINDS}
 
 
 # --- acting --------------------------------------------------------------------------------------

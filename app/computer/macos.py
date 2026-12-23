@@ -21,9 +21,8 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Generator, Iterator, Sequence
+from collections.abc import Callable, Generator
 from dataclasses import dataclass
-from functools import partial
 from itertools import chain
 from pathlib import Path
 from typing import Any
@@ -32,6 +31,8 @@ from app.computer import base, macos_calls, start_menu
 from app.computer.base import ComputerError, Picture, Stopped, Target
 from app.computer.glow_macos import BAR_HIGH, Light
 from app.computer.macos_calls import Process, Rect, Window
+from app.computer.macos_elements import WAITS, Element, Reader, element_line, short
+from app.computer.macos_hands import CODES, WHEEL_LINES, Hands
 
 MOST_EDGE = 1400  # a picture's longer side
 MOST_ELEMENTS = 350
@@ -85,13 +86,9 @@ APPS = "the Applications folder"  # (what Finder calls it; Launchpad shows the s
 # The title KOLONİ gives its terminal (`app.main.name_window`), anywhere in one: Terminal puts the
 # folder's name before it.
 KOLONIS = "KOLONİ - "
-# Menus that are left out: they name the program's other windows and pages, and bring them up.
-# shortcut: in English and Turkish alone. What a press reaches does not hang on it (`_made_main`).
-OTHERS = frozenset(
-    (
-        *("window", "history", "bookmarks"),
-        *("pencere", "geçmiş", "yer imleri", "Yer İmleri".casefold(), "yer işaretleri"),
-    )
+BLACK = (
+    "it is black from end to end: the screen may be locked, the program may let nobody take a "
+    "picture of it, or only windows no agent looks at are there"
 )
 
 # --- the two permissions -----------------------------------------------------------------------
@@ -196,340 +193,6 @@ def around(places: list[Rect]) -> Rect:
 
 def _holds(place: Rect, x: float, y: float) -> bool:
     return place[0] <= x < place[0] + place[2] and place[1] <= y < place[1] + place[3]
-
-
-def _meet(one: Rect, other: Rect) -> bool:
-    return (
-        one[0] < other[0] + other[2]
-        and other[0] < one[0] + one[2]
-        and one[1] < other[1] + other[3]
-        and other[1] < one[1] + one[3]
-    )
-
-
-# --- the mouse and the keyboard ----------------------------------------------------------------
-
-# Keys that are where they are on every keyboard (Apple's kVK_ codes); a character's is asked of
-# the user's own (`macos_calls.layout`).
-CODES = {
-    **{"enter": 36, "tab": 48, "space": 49, "backspace": 51, "esc": 53, "delete": 117},
-    **{"home": 115, "end": 119, "pageup": 116, "pagedown": 121, "menu": 110},
-    **{"left": 123, "right": 124, "down": 125, "up": 126},
-    **{"f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97, "f7": 98, "f8": 100},
-    **{"f9": 101, "f10": 109, "f11": 103, "f12": 111, "f13": 105, "f14": 107, "f15": 113},
-    **{"f16": 106, "f17": 64, "f18": 79, "f19": 80, "f20": 90},
-}
-# A modifier's key, and what it sets on the keys pressed with it.
-MODIFIERS = {
-    "ctrl": (59, 0x40000),
-    "shift": (56, 0x20000),
-    "alt": (58, 0x80000),
-    "meta": (55, 0x100000),
-}
-MOVED, WHEEL_LINES = 5, 3
-BLACK = (
-    "it is black from end to end: the screen may be locked, the program may let nobody take a "
-    "picture of it, or only windows no agent looks at are there"
-)
-# A button's number and its events: down, up, dragged.
-BUTTONS = {"left": (0, 1, 2, 6), "right": (1, 3, 4, 7)}
-
-
-class Hands:
-    """The real mouse and keyboard, and what of them is down now. With `stop` set nothing more goes
-    down."""
-
-    def __init__(self, mac: Any, stop: threading.Event):
-        self.mac, self.stop = mac, stop
-        self._one = threading.Lock()  # (`release` comes from another thread, at any time)
-        # What lets go of each thing that is down, the last one last. Whoever pressed it sends that
-        # again from a list of its own: one let go of twice is up.
-        self._up: Sequence[Callable[[], None]] = []
-        self._drags = False  # (`drag`)
-        self._ours = 0.0  # when its own last input was: later input is the user's
-        self._theirs = 0.0
-
-    def codes(self, keys: str) -> tuple[list[str], int | None]:
-        """A combination as its modifiers and its key's code (None for modifiers alone)."""
-        mods, key = base.combo(keys)
-        if not key or key in CODES:
-            return [*mods], CODES.get(key)
-        found = self.mac.layout().get("+" if key == "plus" else key)
-        if found is None:
-            raise ComputerError(f"the keyboard has no key for {key!r}: write it with computer_type")
-        code, shift = found
-        return [*mods, *(["shift"] if shift and "shift" not in mods else [])], code
-
-    def combination(self, mods: list[str], code: int | None) -> None:
-        flags, keys = 0, []
-        for one in mods:
-            number, flag = MODIFIERS[one]
-            flags |= flag
-            keys.append((number, flags))
-        if code is not None:
-            keys.append((code, flags))
-        up = [partial(self.mac.key, number, False) for number, _ in keys]
-        with self._held(up, [partial(self.mac.key, number, True, flag) for number, flag in keys]):
-            time.sleep(0.025)
-
-    @contextlib.contextmanager
-    def _held(
-        self, up: Sequence[Callable[[], None]], down: Sequence[Callable[[], None]]
-    ) -> Generator[None]:
-        """`down` pressed, and let go of whatever happens."""
-        try:
-            with self._one:
-                if self.stop.is_set():
-                    raise Stopped("stopped")
-                self._up = up
-                for one in down:
-                    one()
-            yield
-        finally:
-            with self._one:
-                self._up = []
-                self._let_go(up)
-
-    def _let_go(self, up: Sequence[Callable[[], None]]) -> None:
-        esc: list[Callable[[], None]] = []
-        if self._drags:  # (once: a second one might close something)
-            self._drags = False
-            esc = [partial(self.mac.key, CODES["esc"], down) for down in (False, True)]
-        for one in reversed([*up, *esc]):
-            with contextlib.suppress(Exception):  # (the others go up all the same)
-                one()
-        self._ours = time.monotonic()
-
-    def letter(self, one: str) -> None:
-        self.mac.key(0, True, text=one)
-        self.mac.key(0, False, text=one)
-        self._ours = time.monotonic()
-
-    @contextlib.contextmanager
-    def button(self, which: str, at: tuple[float, float], clicks: int = 1) -> Generator[None]:
-        """A button held down, and let go of where the mouse is then, whatever happens."""
-        number, down, up, _dragged = BUTTONS[which]
-        with self._held(
-            [lambda: self.mac.mouse(up, *self.mac.cursor(), number, clicks)],
-            [partial(self.mac.mouse, down, *at, number, clicks)],
-        ):
-            yield
-
-    @contextlib.contextmanager
-    def drag(self, at: tuple[float, float]) -> Generator[None]:
-        """`button` for a drag. Stopped on its way, Esc comes first: what is dragged is not dropped
-        where the mouse is. shortcut: that Esc ends a drag in every program is not measured."""
-        with self.button("left", at):
-            self._drags = not self.stop.is_set()
-            yield
-            self._drags = False
-
-    def move(self, x: float, y: float, dragged: bool = False) -> None:
-        self.mac.mouse(BUTTONS["left"][3] if dragged else MOVED, x, y)
-        self._ours = time.monotonic()
-
-    def wheel(self, lines: int) -> None:
-        self.mac.wheel(lines)
-        self._ours = time.monotonic()
-
-    def release(self) -> None:
-        with self._one:
-            if self._up:
-                self._let_go(self._up)
-
-    def idle(self) -> float:
-        """How long the user has touched neither, in s."""
-        now = time.monotonic()
-        last = now - self.mac.since_input()
-        if not self._ours or last > self._ours + 0.05:
-            self._theirs = last
-        return now - self._theirs
-
-
-# --- elements ------------------------------------------------------------------------------------
-
-KINDS = {
-    "AXButton": "button",
-    "AXMenuButton": "button",
-    "AXDisclosureTriangle": "button",
-    "AXCheckBox": "check box",
-    "AXRadioButton": "radio button",
-    "AXPopUpButton": "combo box",
-    "AXComboBox": "combo box",
-    "AXTextField": "text field",
-    "AXTextArea": "text field",
-    "AXStaticText": "text",
-    "AXHeading": "text",
-    "AXLink": "link",
-    "AXImage": "image",
-    "AXList": "list",
-    "AXTable": "list",
-    "AXOutline": "list",
-    "AXRow": "row",
-    "AXMenuBar": "menu bar",
-    "AXMenuBarItem": "menu item",
-    "AXMenuItem": "menu item",
-    "AXSlider": "slider",
-    "AXWebArea": "document",
-    "AXGroup": "group",
-    "AXRadioGroup": "group",
-    "AXTabGroup": "group",
-    "AXToolbar": "group",
-    "AXSheet": "pane",
-    "AXScrollArea": "pane",
-    "AXSplitGroup": "pane",
-    "AXWindow": "pane",
-}
-LAYOUT = frozenset(("group", "pane", "image", "text", "list", "row", "item"))  # (no name: left out)
-# Kinds whose own parts say the same again, where they have a name.
-WHOLE = frozenset(
-    ("button", "check box", "radio button", "combo box", "text field", "text", "tab", "link")
-)
-# (a long list says which of its rows show)
-LISTS = {"AXTable": "AXVisibleRows", "AXOutline": "AXVisibleRows", "AXList": "AXVisibleChildren"}
-SECURE = "AXSecureTextField"
-WAITS, GONE = -25204, -25202  # kAXErrorCannotComplete, …InvalidUIElement
-
-
-def _short(text: str, most: int) -> str:
-    line = " ".join(text.split())
-    return line if len(line) <= most else f"{line[:most]}…"
-
-
-@dataclass
-class Element:
-    """An element as it says it is. A password field is never asked for its text."""
-
-    kind: str
-    name: str
-    password: bool
-    value: Any = None
-
-
-class Reader:
-    """The elements of a program."""
-
-    def __init__(self, mac: Any):
-        self.mac = mac
-
-    def about(self, item: Any) -> Element | None:
-        """An element as it is now; None for one that is gone."""
-        get = self.mac.get
-        role, sort = get(item, "AXRole"), get(item, "AXSubrole")
-        if not role:
-            return None
-        kind = "tab" if sort == "AXTabButton" else KINDS.get(str(role), "item")
-        secure = sort == SECURE
-        # (a check box's is 1 where it is on; a group's or a list's is not asked for)
-        value = None if secure or kind in ("group", "pane", "list") else get(item, "AXValue")
-        name = value if kind == "text" and isinstance(value, str) else ""
-        name = name.strip() or self._text(item, "AXTitle") or self._text(item, "AXDescription")
-        if not name and (label := get(item, "AXTitleUIElement")) is not None:
-            name = self._text(label, "AXValue") or self._text(label, "AXTitle")
-        name = name or self._text(item, "AXPlaceholderValue") or self._text(item, "AXHelp")
-        return Element(kind, _short(name, 120), secure, value)
-
-    def _text(self, item: Any, name: str) -> str:
-        said = self.mac.get(item, name)
-        return said if isinstance(said, str) and said.strip() else ""
-
-    def parts(self, item: Any) -> list[Any]:
-        """What is right in an element, only what shows of a long list."""
-        shown = LISTS.get(str(self.mac.get(item, "AXRole")))
-        return list(
-            (self.mac.get(item, shown) if shown else None) or self.mac.get(item, "AXChildren") or ()
-        )
-
-    def all(self, window: Any, place: Rect) -> Iterator[tuple[Any, Element | None]]:
-        """What shows in a window, from its top; None for a thing in it that does not."""
-        waiting = list(reversed(self.parts(window)))
-        while waiting:
-            item = waiting.pop()
-            at = self.mac.place(item)
-            out = at is not None and at[2] > 0 and at[3] > 0 and not _meet(at, place)
-            about = None if out else self.about(item)
-            yield item, about
-            if about is not None and not (about.name and about.kind in WHOLE):
-                waiting += reversed(self.parts(item))
-
-    def menus(self, app: Any) -> Iterator[tuple[Any, Element]]:
-        """What the program's menus hold, one deep: a press on one opens nothing on the screen. The
-        first menu, of the system's own (Restart, Lock Screen), and `OTHERS` are left out."""
-        bar = self.mac.get(app, "AXMenuBar")
-        for menu in self.parts(bar)[1:] if bar is not None else ():
-            title = self._text(menu, "AXTitle")
-            if title.strip().casefold() in OTHERS:
-                continue
-            for inside in self.parts(menu):
-                for item in self.parts(inside):
-                    name = self._text(item, "AXTitle")
-                    if name and self.mac.get(item, "AXEnabled"):
-                        yield item, Element("menu item", _short(f"{title} › {name}", 120), False)
-
-    def named(self, item: Any) -> Element | None:
-        """An element, or the nearest it is in that has a name - up to its window."""
-        for _ in range(12):
-            about = self.about(item)
-            if about is None or self.mac.get(item, "AXRole") == "AXWindow":
-                return None
-            if about.name or about.password:
-                return about
-            item = self.mac.get(item, "AXParent")
-            if item is None:
-                return None
-        return None
-
-    def pressed(self, item: Any) -> bool:
-        """An element pressed through its own program, the mouse left alone; False for one that
-        offers no such way."""
-        if "AXPress" in self.mac.actions(item):
-            # (one that opens a dialog may answer only once that closes: it is not waited for)
-            if (failed := self.mac.do(item, "AXPress")) in (0, WAITS):
-                return True
-            if failed == GONE:
-                raise ComputerError("that element is gone: call computer_read on the window again")
-            return False
-        return self.mac.can_put(item, "AXSelected") and self.mac.put(item, "AXSelected", True)
-
-    def outside(self, item: Any) -> bool:
-        """Whether an element of a browser's is in none of its pages, and is no field (the address
-        bar). shortcut: from Apple's documentation, not measured on a Mac; one that cannot be told
-        counts as the page's."""
-        if KINDS.get(str(self.mac.get(item, "AXRole"))) == "text field":
-            return False
-        for _ in range(200):
-            role = self.mac.get(item, "AXRole") if item is not None else None
-            if role in (None, "AXWebArea"):
-                return False
-            if role in ("AXWindow", "AXApplication"):
-                return True
-            item = self.mac.get(item, "AXParent")
-        return False
-
-    def written(self, item: Any, text: str, secure: bool) -> bool:
-        """A field given `text` through its own program; False where it takes none so."""
-        if not (self.mac.can_put(item, "AXValue") and self.mac.put(item, "AXValue", text)):
-            return False
-        return secure or self.mac.get(item, "AXValue") == text
-
-
-def element_line(one: Element, enabled: bool, chosen: bool) -> str | None:
-    """An element as `read` lists it; None for one that is there for layout alone."""
-    held = one.value if isinstance(one.value, str) and one.value.strip() else ""
-    if not one.name and not held and not one.password and one.kind in LAYOUT:
-        return None
-    said = f'{one.kind} "{one.name}"'
-    if held and _short(held, 120) != one.name:
-        said += f' holds "{_short(held, 300)}"'
-    if one.kind in ("check box", "radio button", "tab") and one.value == 1:
-        said += ", on"
-    if one.password:
-        said += ", a password field"
-    if not enabled:
-        said += ", disabled"
-    if chosen:
-        said += ", has the keyboard"
-    return said
 
 
 # --- the module's own ----------------------------------------------------------------------------
@@ -688,7 +351,7 @@ class MacOS(base.Backend):
             name = f"Passwords in {name}"  # (`base.KEEPERS`)
         return Target(
             window=one.id,
-            title=_short(title, 200),
+            title=short(title, 200),
             program=name,
             path=program.path,
             line=macos_calls.line(one.pid, known),
