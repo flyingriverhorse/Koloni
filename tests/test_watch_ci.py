@@ -30,6 +30,7 @@ from app.agent.ci_watch_mixin import (
     STILL_UNREAD,
     TOLD_ALREADY,
     CiWatchMixin,
+    _same,
 )
 from app.agent.living_mixin import WOKEN
 from app.checked import ci_checks, failures
@@ -871,6 +872,14 @@ def test_a_later_call_for_the_same_takes_its_place(make_client, wait_run, gh, re
     assert found == expected, (told(model, "w2"), told(model, "w3"), notes(client, cid))
     assert notes(client, cid) == [] and told(model, "w2").startswith("Watching GitHub's checks")
     until_true(lambda: len(client.app.state.runner._ci_watches) == 2, 20)
+
+
+def test_the_same_number_or_branch_of_another_repository_is_another_target():
+    pr, branch = CiWatch(repo="o/r", pull_request=7, branch="a"), CiWatch(repo="o/r", branch="a")
+    target = ci_checks.Target
+    assert _same(pr, target("o/r", 7, "b", "c")) and _same(branch, target("o/r", None, "a", "c"))
+    assert not _same(pr, target("o/fork", 7, "a", "c"))
+    assert not _same(branch, target("o/fork", None, "a", "c"))
 
 
 def test_a_woken_answer_watches_again_until_green(make_client, wait_run, gh, repo):  # noqa: F811

@@ -316,8 +316,10 @@ def _of(target: ci_checks.Target) -> str:
 
 
 def _same(watch: CiWatch, target: ci_checks.Target) -> bool:
-    """Whether a later call's `target` is what `watch` watches: the same pull request - or, where
-    one of them has none (it was opened between the two), the same branch."""
+    """Whether a later call's `target` is what `watch` watches: the same pull request of the same
+    repository - or, where one of them has none (it was opened between the two), the same branch."""
+    if watch.repo != target.repo:  # (the project's origin is another one since)
+        return False
     if watch.pull_request is not None and target.number is not None:
         return watch.pull_request == target.number
     return watch.branch == target.branch
