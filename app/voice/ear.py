@@ -245,7 +245,8 @@ class Ear:
 
     def _write(self, speech: Speech) -> None:
         speech.asked, speech.asked_at = speech.version, self._at
-        read = self._read.said(speech.since) if speech.over else ""
+        reads = speech.aloud and not speech.cut
+        read = self._read.said(speech.since) if reads else ""
         self._ask(
             Job(
                 speech.number,
