@@ -10,7 +10,7 @@ from alembic import command
 
 from app.agent.tiers_mixin import REFUSED_LAST
 from app.config import load_settings
-from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
+from app.llm.model_session import ASKING_WORKS, ClaudeSessionClient, CopilotSessionClient
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
@@ -1106,6 +1106,35 @@ async def test_copilot_is_given_its_level_flag_only_when_a_level_is_asked(tmp_pa
         assert (
             argv[:2] == ["--reasoning-effort", sent] if sent else ("--reasoning-effort" not in argv)
         )
+
+
+@pytest.mark.anyio
+async def test_copilot_as_a_session_is_told_it_can_ask_only_where_it_is_offered_ask_user(tmp_path):
+    # (G160, live: "I can't request the naming choice and wait interactively in this session")
+    record, plan = tmp_path / "record.json", tmp_path / "plan.json"
+    plan.write_text(
+        json.dumps({"record": str(record), "script": [{"say": "ok"}]}), encoding="utf-8"
+    )
+    cli = CopilotSessionClient(
+        None, "gpt-x", timeout=30, launcher=FAKE, env={"FAKE_CLI_PLAN": str(plan)}, options={}
+    )
+
+    async def quiet(_text):
+        pass
+
+    async def no_tool(_name, _arguments):
+        return True, ""
+
+    for name in ("ask_user", "read_file"):
+        offered = {"name": name, "description": "", "parameters": {"type": "object"}}
+        await cli.run_session(
+            "gpt-x",
+            [{"role": "user", "content": "ask me first and wait"}],
+            [{"type": "function", "function": offered}],
+            no_tool,
+            quiet,
+        )
+        assert (ASKING_WORKS in read_record(record)["stdin"]) is (name == "ask_user"), name
 
 
 def test_native_copilot_starts_its_headless_server_at_the_level_asked(tmp_path):

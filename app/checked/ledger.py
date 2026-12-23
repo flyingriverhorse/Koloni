@@ -13,11 +13,11 @@ from collections.abc import Collection, Iterator
 from typing import NamedTuple
 
 from sqlalchemy import literal_column, or_, select, true
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app.checked.finish_tests import did_not_start
 from app.db.models import Agent, Command, FileChange, Merge, ShownFile, ToolCall
-from app.llm.told_changes import BESIDE, apart
+from app.llm.told_changes import apart
 from app.shell.commands import RECALL_HINT, OutputMask, plain, recallable, secret_values
 from app.workspace import in_trees, stray_in_koloni, unified_diff
 
@@ -125,6 +125,18 @@ def agents_own():
     return or_(Command.tool_call_id.is_(None), Command.tool_call_id.not_in(koloni))
 
 
+def not_known_whose(session: Session, run_id: str) -> set[str]:
+    """The ids of a turn's changes not on record as somebody's (`told_changes.apart`)."""
+    changes = session.scalars(
+        select(FileChange)
+        .where(FileChange.run_id == run_id)
+        .options(
+            load_only(FileChange.path, FileChange.after_sha, FileChange.status, FileChange.origin)
+        )
+    )
+    return {one.id for one in apart(changes)[1]}
+
+
 def _files_changed(session: Session, run_id: str, whose) -> list[str]:
     """`of_turn`'s lines of the files changed (`whose`: a condition on the change's agent), those
     not known whose apart (`told_changes.BESIDE`)."""
@@ -145,7 +157,8 @@ def _files_changed(session: Session, run_id: str, whose) -> list[str]:
         counted = changed.setdefault(change.path, [0, 0])
         counted[0], counted[1] = counted[0] + added, counted[1] + removed
     said = [f"{_quoted(path)} (+{plus} -{minus})" for path, (plus, minus) in changed.items()]
-    unknown = list(dict.fromkeys(_quoted(one.path) for one in beside))
+    # (a file with a change of its own is counted there, once: as `merge.landed` says it)
+    unknown = list(dict.fromkeys(_quoted(one.path) for one in beside if one.path not in changed))
     lines = ["- files changed: " + _listed(said)] if said else []
     if unknown:
         lines.append(
@@ -1003,11 +1016,11 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
     return DID.format(under=under) + ", ".join(parts.values()) + "." if parts else None
 
 
-# The project's files that changed while an agent worked in its own copy (`told_changes.BESIDE`): on
-# a line of their own - `DID`'s is of its work, and the page reads that one by its parts.
+# The project's files that changed while an agent worked, not known whose (`not_known_whose`): on a
+# line of their own - `DID`'s is of its work, and the page reads that one by its parts.
 DID_BESIDE = (
-    "Changed in the project itself while it worked in its own copy, by it or by someone else - by "
-    "whom is not known: {files}."
+    "Changed in the project itself while it worked, by it or by someone else - by whom is not "
+    "known: {files}."
 )
 
 
@@ -1019,7 +1032,7 @@ def did_beside(session: Session, agent_id: str) -> str | None:
         .where(
             FileChange.run_id == run_id,
             FileChange.agent_id.in_(ids),
-            FileChange.origin == BESIDE,
+            FileChange.id.in_(not_known_whose(session, run_id)),
         )
         .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
     )
@@ -1058,7 +1071,7 @@ def did_parts(session: Session, agent_id: str, seen: bool = True) -> dict[str, s
         .where(
             FileChange.run_id == run_id,
             FileChange.agent_id.in_(ids),
-            FileChange.origin != BESIDE,
+            FileChange.id.not_in(not_known_whose(session, run_id)),
             FileChange.status.not_in(NOT_WRITTEN)
             | FileChange.status.in_(LET_GO) & (ToolCall.status == "succeeded"),
         )

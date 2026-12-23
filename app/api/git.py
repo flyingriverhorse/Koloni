@@ -316,8 +316,16 @@ async def git_push(project_id: str, body: GitPushIn, session: Session = Depends(
     same = where == {"branch": body.branch, "remote": body.remote, "to": body.to}
     for ask in ("publish", "elsewhere", "protected"):
         if to[ask] and not (getattr(body, ask) and same):
-            return {"said": None, "ask": ask, **where}
+            there = await _done(git.there, root) if ask == "publish" else ""
+            return {"said": None, "ask": ask, "there": there or None, **where}
     return {"said": await _done(git.push, root, body.publish), **where}
+
+
+@router.post("/track", response_model=GitSyncOut, dependencies=[Depends(require_own_origin)])
+async def git_track(project_id: str, session: Session = Depends(get_session)):
+    """The branch follows the remote's branch of its name (`state`'s `there`) from now on; nothing
+    is sent, and no file is touched."""
+    return {"said": await _done(git.track, Path(_project(session, project_id).root_path))}
 
 
 # --- stashes: what is set aside (it never leaves the machine) ---------------------------------

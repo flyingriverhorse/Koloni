@@ -3,6 +3,8 @@ its working copy and KOLONİ's code limits, with no judge and no card - its own 
 rest - `ApprovalsMixin`."""
 
 import asyncio
+import contextlib
+import fnmatch
 import json
 import os
 import re
@@ -178,23 +180,99 @@ def _kept_from_a_copy(named: str, target: Path, copy: copies.Copy) -> str | None
     return None
 
 
-def _searched(tool: str, given: dict, whole: bool = False) -> str:
-    """The place a CLI's own Grep or Glob looks in: its `path`, or "." for the folder it works in.
+# The most patterns a glob's braces are written out to, with the most characters of them all; and
+# the most places they may lead to, with the most characters of them all as the pattern has them,
+# and put after its `path`. With more it is refused: each place is looked up on the disk first.
+MOST_SPELLED, MOST_SPELT = 200, 20_000
+MOST_PLACES, MOST_PLACED, MOST_JOINED = 40, 2000, 10_000
+TOO_MANY = "this pattern names too many folders: use fewer alternatives"
+# A `[` class, as any reader has it: a `]` first in it, escaped, or of a `[:name:]` does not end it.
+_CLASS = re.compile(r"\[[!^]?\]?(?:\\.|\[[:.=][^\]]{0,40}[:.=]\]|[^\]\\])*+", re.DOTALL)
+BRACE_IN_CLASS = (
+    "this pattern has a brace in square brackets after another brace, which KOLONİ cannot read: "
+    "leave it out"
+)
+
+
+def _spelled(pattern: str) -> list[str]:
+    """A glob with its braces written out: `{a,b}/*` is `a/*` and `b/*` - and, where one is escaped
+    (`\\}`), also with that one for a character of a name: a CLI's own Glob may read it either way.
+    ValueError where they are too many (counted before they are written: MOST_SPELLED,
+    MOST_SPELT), or one stands in a class after a brace: whether it ends the group is each
+    reader's own."""
+    after = pattern.partition("{")[2]
+    if any(re.search(r"[{}]", one[0]) for one in _CLASS.finditer(after)):
+        raise ValueError(BRACE_IN_CLASS)
+    plain = re.sub(r"\\\\|\\[{}]", lambda m: m[0] if m[0] == "\\\\" else "\\?", pattern)
+    todo, done, made, spelt = [*{pattern, plain}], [], 0, 0
+    while todo:
+        one = todo.pop()
+        inner = re.search(r"\{([^{}]*)\}", one)
+        if inner is None:
+            done.append(one)
+            continue
+        more = inner[1].count(",") + 1
+        made += more
+        spelt += more * (len(one) - len(inner[0])) + len(inner[1])
+        if made > MOST_SPELLED or spelt > MOST_SPELT:
+            raise ValueError(TOO_MANY)
+        todo += [one[: inner.start()] + each + one[inner.end() :] for each in inner[1].split(",")]
+    return done
+
+
+# The longest name written with classes that is read for whether it is `..` (`fnmatch` takes the
+# square of a name of open brackets alone): a longer one is taken as one.
+MOST_CLASSES = 64
+
+
+def _is_up(name: str) -> bool:
+    """Whether a glob's folder name is `..`, also written as classes (`[.][.]`)."""
+    if "[" not in name or re.search(r"[*?]", name):
+        return name == ".."
+    return len(name) > MOST_CLASSES or fnmatch.fnmatchcase("..", name)
+
+
+def _led_up(pattern: str) -> str:
+    """A glob (`_spelled`) with each `..` past its first wildcard put before that one: no further up
+    can it lead (`*/../../x*`; `**` may stand for no folder at all). A `..` written as a class
+    (`[.][.]`) is one.
+    shortcut: read so by the words alone - that a CLI's own Glob follows such a pattern, or an
+    extglob (`@(..)`), is not measured; a link a wildcard meets is not looked for."""
+    parts = [".." if _is_up(one) else one for one in re.split(r"[\\/]", pattern)]
+    wild = next((i for i, one in enumerate(parts) if re.search(r"[*?\[{]", one)), len(parts))
+    return "/".join([*parts[:wild], *[".."] * parts[wild:].count(".."), *parts[wild:]])
+
+
+def _searched(tool: str, given: dict, whole: bool = False) -> list[str]:
+    """The places a CLI's own Grep or Glob looks in: its `path`, or "." for the folder it works in.
     For a Glob, the fixed part of its pattern (up to the first `*`, `?`, `[` or `{`) from there,
-    unless that is absolute or starts with `~`: a pattern is a path too. `whole`: up to the last
-    whole folder's name (`../pro*` looks in `..`)."""
+    unless that is absolute or starts with `~`: a pattern is a path too - and that of each it
+    stands for (`_spelled`, `_led_up`). `whole`: up to the last whole folder's name (`../pro*`
+    looks in `..`). ValueError, with why, where it is not to be looked up at all."""
     start = given.get("path") if isinstance(given.get("path"), str) and given["path"] else None
     if tool != "Glob" or not isinstance(given.get("pattern"), str):
-        return start or "."
-    base = re.split(r"[*?\[{]", given["pattern"])[0]
-    if whole and base != given["pattern"]:
-        base = re.sub(r"[^\\/]+$", "", base)
-    base = base or "."
-    return (
-        base
-        if start is None or Path(base).is_absolute() or base.startswith("~")
-        else str(Path(start) / base)
-    )
+        return [start or "."]
+    spelled = _spelled(given["pattern"])
+    written = dict.fromkeys((given["pattern"], *spelled, *map(_led_up, spelled)))
+    bases = {one: re.split(r"[*?\[{]", one)[0] for one in written}
+    places = set(bases.values())
+    if (
+        len(places) > MOST_PLACES
+        or sum(map(len, places)) > MOST_PLACED
+        or len(places) * len(start or "") > MOST_JOINED
+    ):
+        raise ValueError(TOO_MANY)
+    found = []
+    for pattern, base in bases.items():
+        if whole and base != pattern:
+            base = re.sub(r"[^\\/]+$", "", base)
+        base = base or "."
+        found.append(
+            base
+            if start is None or Path(base).is_absolute() or base.startswith("~")
+            else str(Path(start) / base)
+        )
+    return list(dict.fromkeys(found))
 
 
 def _koloni_in(folder: Path, runtime: Path) -> str | None:
@@ -216,19 +294,23 @@ def _profiles_reached(
     (`inside`: `Workspace.koloni_s`); this is the folder above it. Blocking.
     shortcut: Codex's search is a shell's, held as one (`commands.search_reason`)."""
     if tool in ("Grep", "Glob"):
-        named: object = _searched(tool, given)
+        named: list = _searched(tool, given)
     else:
-        named = next((given[k] for k in ("path", "file_path") if given.get(k)), None)
-    if tool not in ("Grep", "Glob", "LS", "Read") or not isinstance(named, str):
+        named = [next((given[k] for k in ("path", "file_path") if given.get(k)), None)]
+    if tool not in ("Grep", "Glob", "LS", "Read"):
         return []
-    target, rel = inside(named)
-    if rel is None or tool == "Read" and not target.is_dir():
+    looked = [inside(one) for one in named if isinstance(one, str)]
+    rels = [
+        rel for target, rel in looked if rel is not None and (tool != "Read" or target.is_dir())
+    ]
+    if not rels:
         return []
     glob = given.get("glob") if tool == "Grep" else given.get("pattern") if tool == "Glob" else None
     return [
         one
         for one in secret_files(root)
-        if browser_own(one.casefold().split("/")) and browser_profile.reached(rel, one, glob)
+        if browser_own(one.casefold().split("/"))
+        and any(browser_profile.reached(rel, one, glob) for rel in rels)
     ]
 
 
@@ -832,7 +914,7 @@ class ApprovalsMixin:
                 ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=" nor ".join(lacks))
             )
         named: list[str] = []
-        globbed = None
+        globbed: list[str] = []
         if tool in CLAUDE_READS:
             named = [
                 given[key]
@@ -841,8 +923,12 @@ class ApprovalsMixin:
             ]
             # (A Glob's pattern is a path too: `../../**` or a full one looks outside.)
             if tool == "Glob" and isinstance(given.get("pattern"), str):
-                globbed = _searched(tool, given, whole=copy is not None)
-                named.append(globbed)
+                try:
+                    globbed = _searched(tool, given, whole=copy is not None)
+                except ValueError as exc:
+                    self._note(ctx, transcript, "search", given, "denied", str(exc), parent=under)
+                    return deny(str(exc))
+                named += globbed
         if copy is not None:
             # The project itself is read in the copy, or in what the copy shares with it.
             named = [one for one in named if not _shared(copy, inside(one)[0])]
@@ -853,7 +939,7 @@ class ApprovalsMixin:
                     why = why or _kept_from_a_copy(one, target, copy)
                 elif (
                     copy.part
-                    and one != globbed
+                    and one not in globbed
                     and not os.path.lexists(target)
                     and not copy.holds(in_copy)
                 ):
@@ -892,13 +978,12 @@ class ApprovalsMixin:
             # (agy's searches come as Grep; Copilot is given none.)
             # shortcut: a glob that keeps the search off it is refused all the same; Codex's
             # own reads have no hook - refuse its searches too if it is ever given one.
-            try:
-                folder = inside(_searched(tool, given))[0].resolve()
-                held = Workspace(root).koloni_under(folder)
-                if held is None:
-                    held = _koloni_in(folder, self.settings.runtime_root)
-            except (OSError, ValueError):
-                held = None
+            held = None
+            for one in _searched(tool, given):
+                with contextlib.suppress(OSError, ValueError):
+                    folder = inside(one)[0].resolve()
+                    held = held or Workspace(root).koloni_under(folder)
+                    held = held or _koloni_in(folder, self.settings.runtime_root)
             if held is not None:
                 why = KOLONI_IN_SEARCH.format(place=held)
                 self._note(ctx, transcript, "search", given, "denied", why, parent=under)
