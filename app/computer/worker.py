@@ -61,6 +61,11 @@ class Worker:
             getattr(one, key) != was.get(key, getattr(one, key)) for key in ("path", "shell")
         ):
             raise base.ComputerError("stopped part of the way: it is not what it was any more")
+        if one.password and not was.get("password"):
+            raise base.ComputerError(
+                "stopped part of the way: the keyboard is in a password field now. Write into it "
+                "in a step of its own"
+            )
         if (one.kind, one.name) != (was.get("kind"), was.get("name")):
             self._no_button(one.kind, one.name)
 

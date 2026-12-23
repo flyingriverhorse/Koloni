@@ -143,6 +143,29 @@ def test_what_is_typed_and_pressed_again_stops_where_the_window_is_refused(monke
     assert did == []
 
 
+def test_a_field_of_explorers_runs_a_line_only_where_it_is_the_address_bar():
+    """On stand-ins for its elements: (kind, id), the innermost first."""
+
+    class Item:
+        CurrentClassName = ""
+
+        def __init__(self, *above):
+            (self.CurrentControlType, self.CurrentAutomationId), *self.above = above
+
+    class Walker:
+        @staticmethod
+        def GetParentElement(item):
+            return Item(*item.above) if item.above else None
+
+    reader = windows.Reader.__new__(windows.Reader)
+    reader.one = type("One", (), {"ControlViewWalker": Walker})
+    field, window = (50004, "TextBox"), (50032, "")
+    assert reader.runs_a_line(Item(field, (50026, "AddressBar"), window))
+    assert not reader.runs_a_line(Item(field, (50007, "3"), (50008, "Items"), window))
+    assert not reader.runs_a_line(Item(field, (50026, "FileExplorerSearchBox"), window))
+    assert reader.runs_a_line(None)  # (one that cannot be told)
+
+
 def test_a_light_that_fails_is_told_and_the_stop_keys_still_work(monkeypatch):
     told: list[str] = []
     ended = threading.Event()
@@ -256,6 +279,9 @@ def test_a_window_nobody_sees_is_listed_and_drawn_by_itself(monkeypatch):
             with pytest.raises(base.ComputerError):
                 machine.target(window + 1)
             assert machine.target(window, x=5, y=5).window == window
+            assert not machine.target(window).hosts_koloni
+            machine.above = {os.getpid()}  # (an editor KOLONİ was started in is no terminal)
+            assert machine.target(window).hosts_koloni
             machine.window(window, "move", {"left": 60, "top": 60})
             with pytest.raises(base.ComputerError, match="moved since"):
                 machine.target(window, x=5, y=5)

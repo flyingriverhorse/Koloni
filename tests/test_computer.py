@@ -2,12 +2,21 @@
 (`tests.computer_fake`): what is let through, one agent at a time, Stop, a helper that ends, a
 password field, and the picture to an API model."""
 
+import asyncio
 import base64
 
 import pytest
 from sqlalchemy import select
 
-from app.agent.computer_mixin import ComputerMixin, Desk, Line, _line_with, _once_run, _pastes
+from app.agent.computer_mixin import (
+    ComputerMixin,
+    Desk,
+    Line,
+    _line_with,
+    _never_opened,
+    _once_run,
+    _pastes,
+)
 from app.computer import base
 from app.db.judge_models import JudgedRead
 from app.db.models import Agent
@@ -251,7 +260,8 @@ def test_what_is_written_into_a_terminal_is_held_to_what_a_command_is(
     computer,  # noqa: F811
     monkeypatch,
 ):
-    """Even in a terminal the chat opened itself; piece by piece it is judged as the line it is."""
+    """Even in a terminal the chat opened itself: whole in one step as a command, any other Enter as
+    one on a line not seen whole."""
     from app.agent import AgentRunner
 
     monkeypatch.setattr(AgentRunner, "_built_here", lambda *_: True)
@@ -260,26 +270,28 @@ def test_what_is_written_into_a_terminal_is_held_to_what_a_command_is(
         project_dir,
         wait_run,
         [
-            call("computer_type", {"window": 3, "text": "rm -rf "}, "a"),
-            call("computer_type", {"window": 3, "text": "../other\n"}, "b"),
+            call("computer_keys", {"window": 3, "keys": "enter"}, "a"),
+            call("computer_type", {"window": 3, "text": "rm -rf ../other\n"}, "b"),
             call("computer_keys", {"window": 3, "keys": "ctrl+v"}, "c"),
             call("computer_press", {"window": 3, "x": 1, "y": 1, "button": "right"}, "d"),
-            call("computer_keys", {"window": 3, "keys": "enter"}, "e"),
-            call("computer_keys", {"window": 3, "keys": "enter"}, "f"),
-            call("computer_type", {"window": 3, "text": "git push\n"}, "g"),
+            call("computer_keys", {"window": 3, "keys": "win+v"}, "e"),
+            call("computer_type", {"window": 3, "text": "rm -rf "}, "f"),
+            call("computer_type", {"window": 3, "text": "../other\n"}, "g"),
+            call("computer_type", {"window": 3, "text": " && git push\n"}, "h"),
         ],
         [said("fine"), said("risky"), said("risky")],
     )
     ended = [one[1] for one in calls(snap)]
     assert ended == [
-        *("succeeded", "denied", "failed", "failed"),
+        *("succeeded", "denied", "failed", "failed", "failed"),
         *("succeeded", "denied", "failed"),
     ], calls(snap)
-    _first, whole, unseen = prompts(held)
-    assert "rm -rf ../other" in whole and "did not see whole" in unseen
+    first, whole, pieces = prompts(held)
+    assert "did not see whole" in first and "what was on it already" in first
+    assert "rm -rf ../other" in whole and "did not see whole" not in whole
+    assert "did not see whole" in pieces and "rm -rf " in pieces and "../other" in pieces
     assert [one["text"] for one in computer.did("type")] == ["rm -rf "]
-    # (the first Enter runs the line that was judged; the next, one KOLONİ saw nothing of)
-    assert len(computer.did("keys")) == 1 and computer.did("press") == []
+    assert computer.did("press") == []
 
 
 def test_a_role_that_runs_no_command_writes_none_into_a_terminal_and_opens_nothing(
@@ -382,6 +394,10 @@ def test_the_program_being_built_is_used_unasked_but_never_led_to_a_secret(
         ({"title": "Vault", "program": "1Password.exe"}, base.KEEPER),
         ({"title": "Vault", "address": "chrome://password-manager/passwords"}, base.KEEPER),
         ({"title": "Google Password Manager - Google Chrome"}, base.KEEPER),
+        (
+            {"title": "Bitwarden - Google Chrome", "address": "chrome-extension://nng/popup.html"},
+            base.KEEPER,
+        ),
         ({"title": "KOLONİ - its server, port 8790", "shell": True}, base.HOSTS),
         ({"title": "Setup", "path": ""}, base.UNSEEN),
         ({"title": "User Account Control", "system": True}, base.SYSTEMS_OWN),
@@ -715,27 +731,47 @@ def test_a_program_with_a_password_managers_name_in_the_middle_is_no_password_ma
     assert why(title="Password manager reviews - Chrome", address="https://example.com") is None
 
 
-def test_a_terminals_line_is_known_till_a_key_that_cannot_be_followed():
-    def after(*steps):
-        line = Line()
-        for op, given in steps:
-            step = {"text": given} if op == "type" else {"keys": given, "times": 1}
-            line, runs = _line_with(op, step, line)
-            line = _once_run(line, op == "keys") if runs else line
-        return line.text, line.known
+def test_a_terminals_line_is_empty_only_after_an_enter_that_ran():
+    terminal = base.Target(kind="tab", name="other")
 
-    typed, up = ("type", "git pusX"), ("keys", "up")
-    assert after(typed, ("keys", "backspace"), ("keys", "h")) == ("git push", True)
-    assert after(typed, ("keys", "left"), ("type", "h")) == ("git pusXh", False)
-    assert after(up, ("keys", "space")) == (" ", False)
-    assert after(up, ("keys", "enter"), ("type", "ls")) == ("ls", True)
-    assert after(("type", "a\tb")) == ("a\tb", False)
-    assert after(up, ("type", "a\nb")) == ("b", True)
+    def after(*steps):
+        line = Line(did=["before"])
+        for one in steps:
+            did = {"text": one, "element": None} if isinstance(one, str) else {"times": 1, **one}
+            line = _once_run(_line_with(did, line, terminal))
+        return line.text, line.did
+
+    keys = [{"keys": one} for one in ("ctrl+m", "backspace", "space", "shift+a")]
+    enter, back, space, big = keys
+    assert after("ls", enter) == after("ls\n") == after("ls\r\n") == ("", [])
+    wrote, did = after("git pusX", {**back, "times": 2}, space, big, {"kind": "press"})
+    assert wrote == "git pusX a" and len(did) == 6
+    assert "backspace, 2 times" in did[2] and "tab 'other'" in did[5]
+    assert after("a\nb") == ("b", ["wrote 'b'"])
     # (the shell waits for the rest of a line that ends so)
-    assert after(("type", "git \\\n"), ("type", "push")) == ("git \\\npush", True)
-    assert after(typed, ("keys", "ctrl+m")) == ("", True)
-    for keys in ("ctrl+v", "shift+insert", "alt+space", "alt", "menu", "shift+f10"):
-        assert _pastes("keys", {"keys": keys}), keys
+    assert after("ls\n", "git \\\n", "push")[0] == "git \\\npush"
+    for one in ("ctrl+v", "cmd+v", "win+v", "shift+insert", "alt+space", "alt", "menu"):
+        assert _pastes("keys", {"keys": one}, ""), one
+    assert _pastes("press", {"button": "left"}, "menu item")
+    assert not _pastes("press", {"button": "left"}, "tab")
+
+
+def test_a_secret_place_is_known_by_every_spelling_of_its_path(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    (home / ".ssh").mkdir(parents=True)
+    for name in ("HOME", "USERPROFILE", "MINE"):
+        monkeypatch.setenv(name, str(home))
+    key = f"{home.as_posix()}/.ssh/id_rsa"
+    for one in (
+        key,
+        f'"{key}"',
+        "~/.ssh/id_rsa",
+        "$MINE/.ssh/id_rsa",
+        f"file:///{key.lstrip('/')}",
+    ):
+        assert _never_opened(one, tmp_path / "runtime"), one
+    for one in ("~", "file:", "a note", "id_rsa", f"file:///{home.as_posix().lstrip('/')}/a%20b"):
+        assert not _never_opened(one, tmp_path / "runtime"), one
 
 
 # --- what the helper itself holds a step to -------------------------------------------------------
@@ -791,6 +827,7 @@ def test_a_step_goes_on_in_a_dialog_of_its_program_but_never_in_kolonis_page():
         ({"system": True}, base.SYSTEMS_OWN),
         ({"path": "other"}, "not what it was any more"),
         ({"shell": True}, "not what it was any more"),
+        ({"password": True}, "in a password field now"),
     ):
         assert why in held("type", text, field, {**field, **became})[1]
 
@@ -820,28 +857,30 @@ def test_a_line_in_pieces_is_judged_whole_or_told_as_not_seen_whole(
         project_dir,
         wait_run,
         [
-            types("git pusX", "a"),
-            keys("backspace", "b"),
-            types("h origin main", "c"),  # refused: a push
-            keys("ctrl+c", "d"),
-            keys("up", "e"),
-            types(port, "f"),  # refused: KOLONİ's own port
-            types(" --yes", "g"),
-            keys("enter", "h"),  # judged: not seen whole
-            types("echo hello", "i"),
-            keys("enter", "j"),
+            types("ls\n", "a"),  # judged: not known what was there
+            types("echo hello\n", "b"),  # judged as the command it is
+            types("git pusX", "c"),
+            keys("backspace", "d"),
+            types("h origin main", "e"),
+            keys("enter", "f"),  # judged: not seen whole
+            keys("up", "g"),
+            types(port, "h"),  # refused: KOLONİ's own port
+            types(" --yes", "i"),
+            keys("ctrl+m", "j"),  # judged: Enter by another name
             keys("alt+space", "k"),  # refused: a menu with Paste
         ],
-        [said("fine")] * 4,
+        [said("fine"), said("fine"), said("risky"), said("fine")],
     )
     ended = [one[1] for one in calls(snap)]
     assert ended == [
-        *("succeeded", "succeeded", "failed", "succeeded", "succeeded", "denied"),
-        *("succeeded", "succeeded", "succeeded", "succeeded", "failed"),
+        *("succeeded", "succeeded", "succeeded", "succeeded", "succeeded", "denied"),
+        *("succeeded", "denied", "succeeded", "succeeded", "failed"),
     ], calls(snap)
-    piece, unseen, whole = prompts(held_)
-    assert "git pusX" in piece and "echo hello" in whole
-    assert "did not see whole" in unseen and "git pus --yes" in unseen
+    first, whole, pieces, last = prompts(held_)
+    assert "what was on it already" in first and "did not see whole" not in whole
+    assert "git pusX" in pieces and "backspace" in pieces and "h origin main" in pieces
+    # (what was refused never reached the line; what was there before the refused Enter still is)
+    assert "git pusX" in last and " --yes" in last and "keys up" in last and port not in last
 
 
 def test_text_a_failing_step_left_on_the_line_is_not_taken_for_known(
@@ -860,10 +899,11 @@ def test_text_a_failing_step_left_on_the_line_is_not_taken_for_known(
             call("computer_type", {"window": 3, "text": "echo hello"}, "a"),
             call("computer_keys", {"window": 3, "keys": "enter"}, "b"),
         ],
-        [said("fine"), said("risky")],
+        [said("risky")],
     )
     assert [one[1] for one in calls(snap)] == ["failed", "denied"]
-    assert "did not see whole" in prompts(held_)[1]
+    (asked,) = prompts(held_)
+    assert "echo hello" in asked and "stopped part of the way" in asked
 
 
 def test_what_ends_a_terminals_work_is_judged_too_and_the_systems_keys_are_no_programs(
@@ -948,10 +988,35 @@ def test_the_computer_is_let_go_when_no_step_came_for_a_while(
     until(lambda: computer.did("release"), scaled(10))  # (the helper: with the last that used it)
 
 
+def test_stop_reaches_the_agent_that_used_the_computer_last_between_its_steps():
+    from types import SimpleNamespace
+
+    class Runner(ComputerMixin):
+        def __init__(self):
+            self._desk = Desk(users=["other", "lead"])
+            self._ctxs = {
+                one: SimpleNamespace(agent_id=one, run_id=f"run of {one}", depth=0, name=one)
+                for one in self._desk.users
+            }
+            self.ended: list = []
+
+        def cancel(self, run_id):
+            self.ended.append(run_id)
+
+    async def twice() -> list:
+        runner = Runner()
+        for _press in range(2):
+            runner._computer_stopped()  # type: ignore[misc]
+        await asyncio.gather(*runner._desk.ending)
+        return runner.ended
+
+    assert asyncio.run(twice()) == ["run of lead"]
+
+
 def test_an_agent_that_outlives_its_answer_keeps_the_helper_but_not_the_computer():
     class Runner(ComputerMixin):
         def __init__(self):
-            self._desk = Desk(line=["lead", "sub"], users={"lead", "sub"})
+            self._desk = Desk(line=["lead", "sub"], users=["lead", "sub"])
             self._desk.helper = "its helper"  # type: ignore[assignment]
             self.over: list = []
 

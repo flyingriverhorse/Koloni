@@ -704,7 +704,8 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
 - Windows, and a Mac as Experimental. On Linux no agent is offered these tools.
 - Whether a command of the chat started a program is read from the processes above it, and otherwise from where its file
   is. A program whose starter ended first, a Store app, or one that hands its window to a copy you had open counts as
-  yours: the judge is asked.
+  yours: the judge is asked. A program an agent copies into the project counts as the chat's: a browser copied there and
+  started with your profile is used unasked, but for its pages of passwords.
 - A terminal inside another program (an editor's) is not known for one, so what is written there is not held to the
   limits of a command: its Enter goes to the judge.
 - What a terminal's line holds is known from what agents wrote there. What you typed on the same line is not in it.
@@ -712,8 +713,9 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   file chosen with the mouse, is not.
 - Password managers are known by their program's name, a fixed list, and a browser's page of saved passwords by its
   address. One not on the list is not refused.
-- KOLONİ's own terminal is known by the title KOLONİ gives it (Windows Terminal) or by its process. In an editor's
-  terminal on Windows KOLONİ is not known: do not let agents use the editor KOLONİ runs in.
+  Their browser extensions are known by the page's title.
+- KOLONİ's own terminal is known by the title KOLONİ gives it (Windows Terminal, only while KOLONİ's tab is in front) or
+  by its process. Where KOLONİ was started in an editor's terminal, no agent uses that editor, its other windows too.
 - After Enter, Tab or a repeated key the window is looked at again after a short moment. A program slower than that is seen
   at the next key.
 - A program that runs as administrator is not used, nor is a locked screen.

@@ -51,6 +51,7 @@ for that moment). If they cannot be shown, KOLONİ says so in the chat, and whic
 
 **Stop** on the bar, or **Ctrl+Shift+F9** anywhere, stops that agent at once, and no key or button stays held down. A
 sub-agent stops alone; the Orchestrator stops with its answer. Two presses within two seconds count as one.
+The keys work as long as the agent that used the computer is at work, also after the bar has gone.
 
 ## What an agent may do { #what-an-agent-may-do }
 
@@ -60,13 +61,15 @@ sub-agent stops alone; the Orchestrator stops with its answer. Two presses withi
 | Any other program, looking at it included, and the whole screen | Full auto's judge is asked once an answer for each program. Not for one an agent of this chat opened with **Open a program** (Notepad, a git client) |
 | In any program but the one being built: a press on a button, a link or a point with no name, a drag, a key that does more than move about, closing the window | The judge is asked each time, and told the name of the button |
 | Windows' own keys (Win+R, Alt+Tab) | The judge is asked each time |
-| Text into a terminal, the Run box or an address bar of Explorer | It is a command: [the limits of a command](../use/permissions.md#what-asks-at-each-level) and the judge apply, in the program being built too. After a key KOLONİ cannot follow (an arrow, Tab), Enter goes to the judge as a line not seen whole. A paste there, the menu with Paste and a `git push` are refused |
+| Text into a terminal, the Run box or an address bar of Explorer | It is a command: [the limits of a command](../use/permissions.md#what-asks-at-each-level) and the judge apply, in the program being built too. A line written with its Enter in one step, where nothing stood before, is judged as that command. Any other Enter goes to the judge as one on a line not seen whole, with everything done there since the last. A paste there, a press in its menu and a `git push` are refused |
+| A file's new name, or a search, in Explorer | Text as in any other program, no command |
 | A path written into a field, in any program | One that KOLONİ's file tools never open (a secret, KOLONİ's own data or code) is refused |
 | **Open a program** | It is a command too |
 
 In a [Full access](../use/permissions.md#full-access) chat no judge is asked. Whatever the level, no agent uses:
 
-- **KOLONİ's own page**, in any browser, or the terminal KOLONİ runs in (on a Mac the whole program it was started from);
+- **KOLONİ's own page**, in any browser, or the terminal KOLONİ runs in (started in an editor's: the whole editor; on a
+  Mac every window of the program it was started from);
 - **password managers**, and a browser's own page of saved passwords;
 - **the system's own prompts**: an administrator's yes, a password prompt, the lock screen;
 - a program the system does not name to KOLONİ: on Windows, one that runs as administrator.
