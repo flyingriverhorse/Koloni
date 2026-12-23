@@ -736,6 +736,7 @@ async def test_a_steer_it_echoes_only_after_its_result_is_taken_and_its_turn_on_
         **plan(
             tmp_path,
             [{"say": "done"}, {"await_steer": 5}],
+            version="2.1.332",  # (the first asked to echo)
             echo="after",
             second_turn_on_steer=True,
             linger=True,
