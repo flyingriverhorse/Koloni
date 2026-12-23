@@ -21,13 +21,22 @@ BY_VOICE = (
 # After an answer to its question that alone: told to ask, haiku asked the same again (2 of 4).
 ANSWERED_BY_VOICE = f"({HEARD})"
 
-# Told to the Orchestrator only, in a turn whose message asked for it: the user listens.
+# ...and where nothing of an answer to their last spoken words was read to them (`goes_on`).
+# shortcut: its words are not measured; do so where an answer leaves the first half out.
+GOES_ON = (
+    "(KOLONİ: no answer to what the user said just before this has been read to them yet. Let "
+    "this answer cover both.)"
+)
+
+# Told to the Orchestrator only, after the user's words of a turn that asked for it
+# (`_to_say`): the user listens. With the words, not in its instructions: there a CLI's session
+# took no notice of the manner (0 of 3); so, 12 of 12.
 # As long as the answer calls for: "at most two sentences" told one of an answer of 4,000
 # characters; so, haiku told four, and still one where the answer was short.
 SAY_PROMPT = (
     "The user listens to your answer. End your final answer with one line of its own that "
-    "starts with `Say:` and gives what to say aloud: in the language {language}, as people "
-    "speak, with no code, lists or addresses. As long as the answer calls for: a sentence for a "
+    "starts with `Say:` and gives what to say aloud, as people speak, with no code, lists or "
+    "addresses. As long as the answer calls for: a sentence for a "
     "short one; for a long one tell its main points one after the other, up to about eight "
     "sentences."
 )
@@ -37,6 +46,13 @@ SAY_STYLE = (
     "that way - its tone, its words, how it addresses them, its length - even where the answer "
     "above it is plain."
 )
+# Last of it. ("In the language of the user's message": Turkish to an English one after a Turkish
+# one, 5 of 8.)
+SAY_AS_ASKED = (
+    "Write the `Say:` line in the language of this very message, as the answer above it, "
+    "whatever was spoken before: English to an English message, Turkish to a Turkish one."
+)
+SAY_IN = "Write the `Say:` line in {language}."
 
 
 class ByVoice(str):

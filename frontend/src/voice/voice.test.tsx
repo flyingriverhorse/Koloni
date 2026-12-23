@@ -445,6 +445,17 @@ test('whether any words cut the reading, or only those to stop, goes with the so
   expect(JSON.parse(localStorage.getItem(VOICE_KEY)!)).toMatchObject({ interrupt: false })
 })
 
+test('how long a talk waits is chosen and kept; a try of the microphone waits for nothing', async () => {
+  render(<VoiceSettings />)
+  const wait = screen.getByRole('combobox', { name: /^How long it waits when you pause/ })
+  expect(wait).toHaveDisplayValue('Normal (1.5 s)')
+  await userEvent.selectOptions(wait, 'Long (2.5 s)')
+  expect(JSON.parse(localStorage.getItem(VOICE_KEY)!)).toMatchObject({ pause: 2.5 })
+  await tryIt()
+  await speak()
+  expect(server.requests.at(-1)!.path).toContain('pause=0&now=false')
+})
+
 test('where what runs the models is not installed, Settings say so', () => {
   useVoice.setState({ models: modelsOf({}, {}, false) })
   render(<VoiceSettings />)
@@ -463,13 +474,14 @@ test('a browser that kept the settings of before 0.2.2 opens with what still mea
       rate: 1.2,
       pitch: 1.4,
       style: 'calm',
+      pause: 60,
       gemini: true,
     }),
   )
   vi.resetModules()
   const { useVoice: again } = await import('./voice')
-  const { autoRead, mode, voice, rate, style, interrupt, mic: chosen } = again.getState()
-  expect({ autoRead, mode, voice, rate, style, interrupt, mic: chosen }).toEqual({
+  const { autoRead, mode, voice, rate, style, interrupt, pause, mic: chosen } = again.getState()
+  expect({ autoRead, mode, voice, rate, style, interrupt, pause, mic: chosen }).toEqual({
     ...DEFAULTS,
     autoRead: true,
     mode: 'whole',

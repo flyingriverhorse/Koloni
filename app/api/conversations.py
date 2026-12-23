@@ -1278,7 +1278,7 @@ async def post_message(
     _attached(session, added, message, body.save_to_project)
     _users_own_message(project, conversation, run, _typed(body))
     message.typed, message.pasted = _typed(body), _pasted(body)
-    message.blocks = {"by_voice": True} if body.by_voice else None
+    message.blocks = {"by_voice": True, "goes_on": body.goes_on} if body.by_voice else None
     conversation.updated_at = now()
     session.commit()
 

@@ -48,10 +48,11 @@ class SpeechOut(BaseModel):
 class HeardOut(BaseModel):
     """What came of the sound since the last piece of it."""
 
-    state: Literal["quiet", "hearing", "writing"]
+    # "waiting": what was said is over in a moment, unless the user goes on.
+    state: Literal["quiet", "hearing", "writing", "waiting"]
     # The model that writes down is open: until then what is said waits for it.
     open: bool
-    # What is being said, as far as it is written down.
+    # What is being said, as far as it is written down, and not said as a whole yet.
     partial: str
     said: list[SpeechOut]
     # The user cut in: the reading stops.

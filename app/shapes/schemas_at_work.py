@@ -70,6 +70,9 @@ class MessageIn(BaseModel):
     # The user said it aloud and a speech model wrote it down (Talk): marked on the message, and
     # said to the Orchestrator.
     by_voice: bool = False
+    # ...before anything of an answer to what they said last was read to them: this answer is
+    # to cover both.
+    goes_on: bool = False
 
 
 class PostMessageOut(BaseModel):

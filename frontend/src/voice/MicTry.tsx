@@ -15,7 +15,7 @@ function stateOf(heard: Heard | null, silent: boolean) {
   if (silent) return 'Nothing comes from this microphone. Choose another above'
   if (!heard?.open) return 'Opening the model: you can already talk'
   if (heard.state === 'writing') return 'Writing it down'
-  return heard.state === 'hearing' ? 'Hears you' : 'Hears nothing'
+  return heard.state === 'quiet' ? 'Hears nothing' : 'Hears you'
 }
 
 /**

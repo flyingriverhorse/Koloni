@@ -69,7 +69,7 @@ def test_the_lead_is_asked_for_a_line_to_say_and_it_is_kept_beside_the_written_a
     assert snap["messages"][0]["spoken"] is None  # the user's own message has none
     # the lead was told what to end with, in the user's own language and manner
     told = json.dumps(model.calls_of["Lead"][0])
-    assert "Say:" in told and "the language of the user's message" in told and STYLE in told
+    assert "Say:" in told and "the language of this very message" in told and STYLE in told
     # and nobody else was
     assert "Say:" not in json.dumps(model.calls_of["Coder"])
 

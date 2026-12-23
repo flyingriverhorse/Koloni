@@ -18,6 +18,8 @@ const SILENT = RATE * 8
 const NOTHING = 0.0004
 
 export interface Ears {
+  /** What is said goes on over the pause the user chose (Talk); else each part of it is over at a short one. */
+  waits?: boolean
   onHeard: (heard: Heard) => void
   /** How loud the piece that just came is (`level`). */
   onLevel?: (loud: number) => void
@@ -30,6 +32,8 @@ export interface Ears {
 export interface Listening {
   /** Silence goes on in the microphone's place, or its sound again. */
   mute: (on: boolean) => void
+  /** What was said so far is over, without waiting for the pause. */
+  now: () => void
   /** No more is heard; the words not written down yet still come, then its end. */
   finish: () => void
   /** Over at once: nothing more comes of it. */
@@ -58,6 +62,7 @@ export function listen(ears: Ears, dictates = false): Listening {
   // How long nothing at all came of this microphone. Heard once, it is the right one: the browser takes the noise out,
   // so a user who is quiet may be plain silence too.
   let quiet = 0
+  let atOnce = false
   let works = false
   let mic = 0 // (which opening of a microphone: one that comes late is closed)
 
@@ -81,21 +86,28 @@ export function listen(ears: Ears, dictates = false): Listening {
     void send()
   }
 
-  async function send() {
-    const ready = waiting.reduce((sum, one) => sum + one.sound.length, 0)
-    if (over || busy || listener === null || (ready < PIECE && !last)) return
-    busy = true
+  /** The pieces that go next, as many as were taken alike, and how they are asked. */
+  function next() {
     let size = 0
     const reading = waiting[0]?.reading ?? false
     const upTo = waiting.findIndex(one => one.reading !== reading || (size += one.sound.length) > MOST)
     const taken = upTo < 0 ? waiting : waiting.slice(0, Math.max(1, upTo))
     waiting = waiting.slice(taken.length)
-    const ends = last && waiting.length === 0
+    const all = waiting.length === 0
+    const { interrupt, pause } = useVoice.getState()
+    const how = { reading, interrupt, pause: ears.waits ? pause : 0, now: all && atOnce, end: all && last }
+    if (all) atOnce = false
+    const query = Object.entries(how).map(([name, value]) => `&${name}=${value}`)
+    return { sound: taken.map(one => one.sound), ends: how.end, query: query.join('') }
+  }
+
+  async function send() {
+    const ready = waiting.reduce((sum, one) => sum + one.sound.length, 0)
+    if (over || busy || listener === null || (ready < PIECE && !last)) return
+    busy = true
+    const { sound, ends, query } = next()
     try {
-      const heard = await api.upload<Heard>(
-        `/voice/hear?listener=${listener}&reading=${reading}&interrupt=${useVoice.getState().interrupt}&end=${ends}`,
-        new Blob(taken.map(one => one.sound)),
-      )
+      const heard = await api.upload<Heard>(`/voice/hear?listener=${listener}${query}`, new Blob(sound))
       if (over) return
       ears.onHeard(heard)
       if (ends) end(null)
@@ -137,6 +149,7 @@ export function listen(ears: Ears, dictates = false): Listening {
   )
   return {
     mute: on => void (muted = on),
+    now: () => void (atOnce = true),
     finish() {
       last = true
       close()

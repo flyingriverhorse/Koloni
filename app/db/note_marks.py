@@ -26,3 +26,9 @@ class NoteMarks:
     def by_voice(self) -> bool:
         """Whether the user said it aloud: a speech model wrote it down (`MessageIn.by_voice`)."""
         return self.role == "user" and bool((self.blocks or {}).get("by_voice"))
+
+    @property
+    def goes_on(self) -> bool:
+        """Whether the user said it before an answer to what they said last was read to them
+        (`MessageIn.goes_on`)."""
+        return self.role == "user" and bool((self.blocks or {}).get("goes_on"))

@@ -20,12 +20,19 @@ export interface VoiceSettings {
   mic: string
   /** Any words of the user's cut the reading; else only those to stop. */
   interrupt: boolean
+  /** The seconds of silence after which what is said in a talk is sent: one of `PAUSES`. */
+  pause: number
   /** How the Lead speaks, in the user's words: sent with the message (at most 300 characters). */
   style: string
 }
 
 export const VOICE_KEY = 'koloni-voice'
 export const VOICES = 10
+export const PAUSES = [
+  [0.8, 'Short (0.8 s)'],
+  [1.5, 'Normal (1.5 s)'],
+  [2.5, 'Long (2.5 s)'],
+] as const
 export const DEFAULTS: VoiceSettings = {
   autoRead: false,
   mode: 'summary',
@@ -33,6 +40,7 @@ export const DEFAULTS: VoiceSettings = {
   rate: 1,
   mic: '',
   interrupt: true,
+  pause: 1.5,
   style: '',
 }
 
@@ -44,7 +52,7 @@ const within = (kept: unknown, least: number, most: number, usual: number) =>
 function stored(): VoiceSettings {
   try {
     const kept = JSON.parse(localStorage.getItem(VOICE_KEY) ?? '{}') as Partial<Record<keyof VoiceSettings, unknown>>
-    const { autoRead, mode, voice, rate, mic, interrupt, style } = kept
+    const { autoRead, mode, voice, rate, mic, interrupt, pause, style } = kept
     return {
       autoRead: autoRead === true,
       mode: mode === 'whole' ? 'whole' : 'summary',
@@ -52,6 +60,7 @@ function stored(): VoiceSettings {
       rate: within(rate, 0.5, 2, 1),
       mic: typeof mic === 'string' ? mic : '',
       interrupt: interrupt !== false,
+      pause: PAUSES.find(([one]) => one === pause)?.[0] ?? DEFAULTS.pause,
       style: typeof style === 'string' ? style : '',
     }
   } catch {
@@ -91,9 +100,9 @@ export const useVoice = create<VoiceState>()(set => ({
   failed: null,
   set(change) {
     set(change)
-    const { autoRead, mode, voice, rate, mic, interrupt, style } = useVoice.getState()
+    const { autoRead, mode, voice, rate, mic, interrupt, pause, style } = useVoice.getState()
     try {
-      localStorage.setItem(VOICE_KEY, JSON.stringify({ autoRead, mode, voice, rate, mic, interrupt, style }))
+      localStorage.setItem(VOICE_KEY, JSON.stringify({ autoRead, mode, voice, rate, mic, interrupt, pause, style }))
     } catch {
       // the choice just does not persist
     }
@@ -171,17 +180,17 @@ export function read(id: string, text: string, after = false) {
   if (parts.length === 0) return
   const { voice, rate } = useVoice.getState()
   const mine = round
+  const begins = left === 0
   left += parts.length
   // shortcut: one count for all that is queued, so ■ moves to the newer answer while an older one's
   // sentences are still read; upgrade to a count per answer if that confuses anyone.
   useVoice.setState({ speaking: id })
-  for (const part of parts) {
-    reader.speak(part, { voice, rate }, () => {
-      if (mine !== round) return
-      left -= 1
-      if (left === 0) useVoice.setState({ speaking: null })
-    })
+  const ended = () => {
+    if (mine !== round) return
+    left -= 1
+    if (left === 0) useVoice.setState({ speaking: null })
   }
+  parts.forEach((part, at) => reader.speak(part, { voice, rate }, ended, begins && at === 0))
 }
 
 /** Reads a whole answer: its words, with code passed over. */

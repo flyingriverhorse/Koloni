@@ -2,12 +2,15 @@ import { ChatCircleDots, Microphone, MicrophoneSlash, X } from '@phosphor-icons/
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { Heard } from '../api/types'
 import { type Listening, listen } from './listen'
-import { ready, stopReading, useVoice } from './voice'
+import { reader, ready, stopReading, useVoice } from './voice'
 import { askForModels } from './VoiceControls'
 import { MicChoice } from './VoiceSettings'
 
 const UNSURE =
   'What was heard over the reading may be the voice that reads, so it was not sent. It is in the box: send it if you said it.'
+
+/** A voice with no words yet holds a reading back for this long at most (ms): it may be a noise that goes on. */
+const WORDLESS = 4000
 
 interface With {
   /** The chat it is in; '' before there is one. Another chat ends it. */
@@ -17,8 +20,11 @@ interface With {
   /** The Orchestrator's question waits: what is said answers it. */
   asks: boolean
   onStop: () => void
-  /** Sends what was said; `over`: KOLONİ read aloud at some moment of it. Answers the turn it went into; throws where it did not go. */
-  onSay: (words: string, over: boolean) => Promise<string>
+  /**
+   * Sends what was said; `over`: KOLONİ read aloud at some moment of it; `goesOn`: nothing of an answer to what they
+   * said last was read to them yet. Answers the turn it went into; throws where it did not go.
+   */
+  onSay: (words: string, over: boolean, goesOn: boolean) => Promise<string>
   /** Stops a turn, where it still goes on. */
   onStopTurn: (turn: string) => void
   /** Puts what was said and did not go into the box, and says why (`err`). */
@@ -74,19 +80,24 @@ export function useTalk(p: With) {
     let queue = Promise.resolve()
     let over = false
     let stops = 0 // (“Dur” so far: what was said before one and has not gone yet does not go)
+    let asked: number | null = null // (what was read out as the last words went: still the same, no answer was)
+    let waits = '' // (heard, and not sent yet)
+    let then = now.current // (...where)
+    let since = 0 // (since when a voice is heard)
     async function say(words: string, began: boolean, spokenIn: With, before: number) {
       if (before !== stops) return
       // (The box shown now is the chat's own, maybe just made - unless the user went to another meanwhile.)
       const keep = (its: With, err?: unknown) => (left.current ? its : now.current).onKeep(words, began, err)
       if (over) return keep(spokenIn)
-      const asked = now.current
+      const here = now.current
       sending.current = true
       try {
-        const turn = await asked.onSay(words, began)
-        if (before !== stops) asked.onStopTurn(turn)
+        const turn = await here.onSay(words, began, asked === reader.count)
+        if (before === stops) asked = reader.count
+        else here.onStopTurn(turn)
       } catch (err) {
         mine.stop()
-        keep(asked, err)
+        keep(here, err)
       } finally {
         sending.current = false
       }
@@ -98,6 +109,7 @@ export function useTalk(p: With) {
       if (unsure) return spokenIn.onKeep(text, began, new Error(UNSURE))
       if (order) {
         stopReading()
+        asked = null // (they want no more of it)
         // (Alone while a question waits, it is the answer to it - "Shall I go on?" "Stop." -, the Orchestrator's to
         // read: the turn is not stopped unasked. Said over the reading, it was for the reading.)
         if (!spokenIn.asks || began) {
@@ -108,19 +120,31 @@ export function useTalk(p: With) {
           return
         }
       }
+      // (An answer to the first half alone, not begun to be read, is not: the next one covers both.)
+      stopReading()
       const at = stops
       queue = queue.then(() => say(text, began, spokenIn, at))
     }
     const mine = listen({
+      waits: true,
       onHeard(came) {
         setHeard(came)
+        waits = came.partial
+        then = now.current
         if (came.cut) stopReading()
         came.said.forEach(said)
+        since = came.state === 'quiet' ? 0 : since || Date.now()
+        reader.hold(!over && since > 0 && (waits !== '' || Date.now() - since < WORDLESS))
         if (came.note) now.current.onError(came.note)
       },
       onSilent: setSilent,
       onEnd(why) {
         over = true
+        // (What was heard and had not gone waits in the box.)
+        const words = waits
+        const its = then
+        if (words) queue = queue.then(() => (left.current ? its : now.current).onKeep(words, true))
+        reader.hold(false)
         talk.current = null
         setOn(false)
         useVoice.setState({ talking: false })
@@ -165,7 +189,8 @@ export function useTalk(p: With) {
       onEnd={end}
     />
   )
-  return { button, line }
+  /** What is heard and goes in a moment: `now` sends it at once. */
+  return { button, line, waits: on && Boolean(heard?.partial), now: () => talk.current?.now() }
 }
 
 /** What the talk does now, in a few words. */
@@ -179,6 +204,7 @@ function stateOf(
   if (!heard?.open) return 'Opening the models: you can already talk'
   if (heard.state === 'hearing') return 'Hearing you'
   if (heard.state === 'writing') return 'Writing it down'
+  if (heard.state === 'waiting') return 'Go on, or it is sent in a moment'
   if (speaking) return 'Reading the answer: talk to cut in'
   if (p.asks) return 'The Orchestrator asked you something: say your answer'
   if (p.running) return 'The Orchestrator works: say more, or “Stop”'

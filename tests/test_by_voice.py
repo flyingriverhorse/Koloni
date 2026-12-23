@@ -6,9 +6,10 @@ from datetime import datetime
 
 from app.agent import push_words
 from app.agent.lead_questions import users_answers
-from app.agent.words import ANSWERED_BY_VOICE, BY_VOICE
+from app.agent.words import ANSWERED_BY_VOICE, BY_VOICE, GOES_ON
 from app.judge import push_ask
 from app.judge.push_ask import Said
+from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_parallel import until
@@ -69,7 +70,7 @@ def test_a_paste_beside_what_was_said_aloud_is_never_the_users_word(
     wait_run(client, cid, sent.json()["run"]["id"])
     # KOLONİ's note went to the model; the push question has the user's words alone, the paste of
     # them (as KOLONİ's own voice, heard over a reading, is marked) neither asking nor said by them
-    assert model.calls_of["Lead"][0][-1]["content"] == words + NOTE
+    assert model.calls_of["Lead"][0][-1]["content"].startswith(words + NOTE)
     assert timeline(client, cid) == [
         ("fix the test", True, True),
         ("push it to main", False, False),
@@ -86,6 +87,34 @@ def test_the_request_a_plans_work_carries_stays_marked_as_said_aloud():
     )
     assert planned == ["asked"]
     assert [parts for _at, _id, parts, _row in items] == [[Said(True, "push it", aloud=True)]]
+
+
+def test_he_goes_on_before_an_answer_was_read_and_one_answer_covers_both(
+    make_client, wait_run, project_dir
+):
+    gate = Gate()
+    client, model, cid = start(
+        make_client,
+        project_dir,
+        {"Lead": [gate.step(text("Done.")), text("Both."), text("again")]},
+    )
+    path = f"/api/conversations/{cid}/messages"
+    # (sent as Talk sends every word: with no turn at work it starts its own)
+    first = client.post(path, json={"content": "run it", "by_voice": True, "now": True}).json()
+    gate.wait_partial()
+    more = {"content": "and list it", "by_voice": True, "now": True, "goes_on": True, "spoken": {}}
+    second = client.post(path, json=more).json()
+    assert second["run"]["id"] == first["run"]["id"] and second["queued_why"] is None
+    gate.release()
+    wait_run(client, cid, first["run"]["id"])
+    assert model.calls_of["Lead"][1][-1]["content"] == f"and list it{NOTE}\n\n{GOES_ON}"
+    assert timeline(client, cid)[-1] == ("and list it", False, True)
+    # Its turn just over, its answer not read: a turn of its own, told the same.
+    third = client.post(path, json=more).json()
+    assert third["run"]["id"] != first["run"]["id"]
+    wait_run(client, cid, third["run"]["id"])
+    asked = model.calls_of["Lead"][2][-1]["content"]
+    assert asked.startswith(f"and list it{NOTE}\n\n{GOES_ON}\n\n(KOLONİ, for this answer only")
 
 
 def test_a_spoken_word_into_a_clis_turn(claude_app, wait_run, project_dir):  # noqa: F811

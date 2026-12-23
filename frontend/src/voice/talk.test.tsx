@@ -5,7 +5,7 @@ import { ChatPanel } from '../chat/ChatPanel'
 import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, assistantMessage, convState, question, run, userMessage } from '../test-fixtures'
-import { reader, useVoice } from './voice'
+import { read, reader, stopReading, useVoice } from './voice'
 import { gone, mic, modelsOf, playing, readToTheEnd, saying, server, settle, speak, standIn } from './voiceStandIn'
 
 beforeEach(() => {
@@ -53,7 +53,9 @@ test('what is said goes as a message, marked as spoken, and the draft in the box
   expect(server.messages()).toEqual([
     expect.objectContaining({ content: 'Run the test.', by_voice: true, pasted: [], spoken: { style: '' } }),
   ])
-  expect(server.messages()[0]).not.toHaveProperty('now')
+  // (Into the turn at work, where one is: the page may not know of it yet. None is: it starts its own.)
+  expect(server.messages()[0]).toMatchObject({ now: true })
+  expect(server.messages()[0]).not.toHaveProperty('goes_on')
   expect(screen.getByLabelText('Message')).toHaveValue('half a thought')
 
   // Auto-read is off, and the answer is read all the same: the user talks.
@@ -164,6 +166,89 @@ test('“Stop” alone while the Orchestrator’s question waits is the answer t
     expect.objectContaining({ content: 'Stop.', now: true, by_voice: true, pasted: [] }),
   ])
   expect(server.requests.some(r => r.path === '/runs/r1/cancel')).toBe(false)
+})
+
+const sentWith = (what: string) =>
+  server.requests
+    .filter(r => r.path.startsWith('/voice/hear'))
+    .map(r => new RegExp(`[?&]${what}=([^&]+)`).exec(r.path)![1])
+
+test('in the wait the words stand there, not sent; Send or Enter with an empty box sends them at once, once', async () => {
+  useVoice.setState({ pause: 2.5 })
+  await talk()
+  const send = () => screen.getByRole('button', { name: 'Send' })
+  expect(send()).toBeDisabled()
+  await speak({ state: 'waiting', partial: 'run the test and' })
+  expect(line()).toHaveTextContent('Go on, or it is sent in a moment')
+  expect(line()).toHaveTextContent('run the test and')
+  expect(line()).not.toHaveTextContent('You said')
+  expect(server.messages()).toEqual([])
+  await userEvent.click(send())
+  await speak(saying('Run the test and.'))
+  await userEvent.type(screen.getByLabelText('Message'), '{Enter}') // (nothing waits any more)
+  await speak()
+  await speak({ state: 'hearing', partial: 'then' })
+  await userEvent.type(screen.getByLabelText('Message'), '{Enter}')
+  await speak(saying('Then.'))
+  expect(sentWith('now')).toEqual(['false', 'true', 'false', 'false', 'true'])
+  expect(new Set(sentWith('pause'))).toEqual(new Set(['2.5']))
+  expect(server.messages().map(body => body.content)).toEqual(['Run the test and.', 'Then.'])
+})
+
+test('words that wait as the talk ends are put in the box', async () => {
+  await talk()
+  await speak({ state: 'waiting', partial: 'run the test and' })
+  await userEvent.click(within(line()).getByRole('button', { name: 'End' }))
+  await settle()
+  expect(screen.getByLabelText('Message')).toHaveValue('run the test and')
+  expect(server.messages()).toEqual([])
+})
+
+test('an answer does not begin to be read over the user, who goes on: the next one covers both, and is read alone', async () => {
+  await talk()
+  await speak(saying('Run the test.'))
+  show(working())
+  await speak({ state: 'hearing' })
+  show(working('completed', 'It passed.'))
+  await settle()
+  expect(playing()).toBe(0)
+  await speak({ state: 'waiting', partial: 'and list the files' })
+  expect(playing()).toBe(0)
+  await speak(saying('And list the files.'))
+  expect(playing()).toBe(0)
+  expect(server.messages().at(-1)).toMatchObject({ content: 'And list the files.', now: true, goes_on: true })
+  const both = working('completed', 'It passed.')
+  both.runs.push(run('r2', 'completed'))
+  both.agents.push(agent('r2', 'completed'))
+  both.messages.push({ ...assistantMessage('a2', 'r2', 'Both.'), spoken: 'Passed, and there are two files.' })
+  show(both)
+  await settle()
+  expect(playing()).toBe(1)
+  expect(server.read().at(-1)).toBe('Passed, and there are two files.')
+  // Read to them, it was heard: what they say next stands alone.
+  await speak(saying('Thanks.', true))
+  expect(server.messages().at(-1)).not.toHaveProperty('goes_on')
+})
+
+test('a noise holds the reading back only till it is over, and for four seconds at most where no word comes of it', async () => {
+  await talk()
+  await speak({ state: 'hearing' })
+  show(working())
+  show(working('completed', 'It passed.'))
+  await settle()
+  expect(playing()).toBe(0)
+  await speak()
+  expect(playing()).toBe(1)
+  act(() => stopReading())
+  const start = Date.now()
+  const at = vi.spyOn(Date, 'now')
+  await speak({ state: 'hearing' })
+  act(() => read('a1', 'Once more.'))
+  await settle()
+  expect(playing()).toBe(0)
+  at.mockReturnValue(start + 5000)
+  await speak({ state: 'hearing' })
+  expect(playing()).toBe(1)
 })
 
 test('a word that means the end of the talk ends it and nothing is sent', async () => {

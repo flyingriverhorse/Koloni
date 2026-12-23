@@ -11,7 +11,9 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
+from sqlalchemy.orm import Session
 
+from app import memory as kept
 from app.agent import lead_questions
 from app.agent.ctx import Ctx
 from app.agent.push_words import USER_TELL
@@ -21,8 +23,13 @@ from app.agent.words import (
     ANSWER_STEERED,
     ANSWERED_BY_VOICE,
     BY_VOICE,
+    GOES_ON,
     LEAD_TOLD_ABOUT,
     READY_FOR_YOU,
+    SAY_AS_ASKED,
+    SAY_IN,
+    SAY_PROMPT,
+    SAY_STYLE,
     TOLD_UNREAD,
     WORD_MAYBE_UNREAD,
     WORD_NOT_SENT,
@@ -357,9 +364,31 @@ class QuestionsMixin:
         return next(waits, None)
 
     def _how_said(self: "AgentRunner", message_id: str) -> str:
-        """What goes after a word of the user's that a speech model wrote down; "" for others."""
+        """What goes after a word of the user's into a CLI's turn: `_said_how`, `_to_say`."""
         with self._factory() as session:
-            return f"\n\n{BY_VOICE}" if session.get_one(Message, message_id).by_voice else ""
+            word = session.get_one(Message, message_id)
+            return self._said_how(word) + self._to_say(session, session.get(Run, word.run_id))
+
+    @staticmethod
+    def _said_how(word: Message) -> str:
+        """What goes after words of the user's that a speech model wrote down; "" for others."""
+        notes = (BY_VOICE if word.by_voice else "", GOES_ON if word.goes_on else "")
+        return "".join(f"\n\n{note}" for note in notes if note)
+
+    @staticmethod
+    def _to_say(session: Session, turn: Run | None) -> str:
+        """What goes after the user's words in a turn that asked for a spoken answer: the line to
+        say, in the manner they chose; "" in any other. A later turn does not read it."""
+        if turn is None or not turn.spoken:
+            return ""
+        style, language = turn.spoken.get("style"), kept.answer_in(session)
+        parts = [
+            SAY_PROMPT,
+            SAY_STYLE.format(style=quoted(style)) if style else "",
+            # (in "Answer in" where set - one language for all it writes)
+            SAY_IN.format(language=language) if language else SAY_AS_ASKED,
+        ]
+        return f"\n\n(KOLONİ, for this answer only: {' '.join(filter(None, parts))})"
 
     async def tell_at_work(
         self: "AgentRunner", agent_id: str, words: str, to_lead: bool = False

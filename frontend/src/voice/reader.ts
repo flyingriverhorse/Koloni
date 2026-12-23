@@ -96,6 +96,9 @@ export function makeReader(onFail: (why: string) => void) {
   let played: Promise<unknown> = Promise.resolve()
   let started: Promise<unknown> = Promise.resolve()
   let round = new AbortController()
+  // While the user speaks (`hold`): done when they are.
+  let held: Promise<void> | null = null
+  let letGo = () => {}
   const sounds = (on: boolean) => {
     self.sounding = on
     tellTabs(on)
@@ -104,7 +107,18 @@ export function makeReader(onFail: (why: string) => void) {
   const self = {
     /** A sound of its comes out of the speakers now, or is about to: what is heard meanwhile may be it. */
     sounding: false,
-    speak(text: string, how: SpeakHow, onEnd?: () => void) {
+    /** How many sounds have begun: whether anything was read out since. */
+    count: 0,
+    /** The user speaks, or no more: a reading that has not begun does not begin over them. */
+    hold(on: boolean) {
+      if (on) held ??= new Promise(resolve => (letGo = resolve))
+      else {
+        held = null
+        letGo()
+      }
+    },
+    /** `begins`: the first text of a reading, which waits while the user speaks. */
+    speak(text: string, how: SpeakHow, onEnd?: () => void, begins = false) {
       const { signal } = round
       const before = started
       let begun = () => {}
@@ -114,8 +128,10 @@ export function makeReader(onFail: (why: string) => void) {
       played = played.then(async () => {
         try {
           const blob = await coming
+          while (begins && held && !signal.aborted) await held
           if (blob && !signal.aborted) {
             sounds(true)
+            self.count += 1
             await play(blob, signal, begun)
           }
         } catch (err) {

@@ -24,10 +24,14 @@ over https.
 
 **Talk** is in the message box's row, beside **Dictate**. While it is on:
 
-- What you say goes to the Orchestrator as a message once you pause, marked **Spoken** in the chat. While an answer
-  is being made it goes into that work, as **Send now** does; where the Orchestrator asked you something, it is the
-  answer. The question itself is not read aloud.
+- What you say goes to the Orchestrator as a message once you are quiet for a second and a half, marked **Spoken** in
+  the chat. Till then your words stand in the line over the box, and what you add belongs to the same message. **Send**
+  or Enter with nothing in the box sends it at once. Settings › **Voice** has a shorter and a longer wait.
+- While an answer is being made what you say goes into that work, as **Send now** does; where the Orchestrator asked
+  you something, it is the answer. The question itself is not read aloud.
 - The answer is read to you, as [Auto-read](#reading-answers-aloud) would, whether Auto-read is on or not.
+- You may go on after your words were sent. An answer that is ready meanwhile does not begin to be read over you: the
+  Orchestrator is told that you have not heard it, and its next answer covers both. The first stays in the chat to read.
 - **Cut in** by talking: the reading stops once your words were heard twice alike, a second or two into them, and
   KOLONİ listens on. A word to stop said alone does it at once.
 - What sounds like the reading itself is taken for KOLONİ's own voice from the speakers and left out. What may be
@@ -38,7 +42,7 @@ over https.
 - While the Orchestrator's question waits, such a word is your answer to it ("Shall I go on?" - "Stop."): the
   Orchestrator reads it, and nothing is stopped behind your back. Press **Stop** to stop the work itself.
 - A line over the message box says what it does now and what it heard last, with **Mute** and **End**. What you
-  have written in the box stays there.
+  have written in the box stays there. Words that had not gone when the talk ends are put into the box.
 - Opening another chat ends the talk. One page listens at a time: starting Talk or Dictate in another takes it over.
 
 The Orchestrator is told that a message was spoken, so that it can ask you back when a name or a number may have
@@ -80,6 +84,8 @@ Settings › **Voice**: the models, for every browser, and this browser's own ch
 - **Voice** (one of ten) and its **Rate**: choose another and a sample is read in it at once. **Listen** reads it again.
 - **Let me interrupt while it reads**: on, any words of yours cut in. Off, only the words to stop do, and what else you
   say over the reading is not heard: for loud speakers whose sound the microphone hears.
+- **How long it waits when you pause**, in a talk: **Short** (0.8 seconds), **Normal** (1.5) or **Long** (2.5). Then what
+  you said is sent. A word to stop acts sooner, whichever you choose, and **Dictate** sends nothing, so it does not wait.
 - **How the Orchestrator speaks**: up to 300 characters, sent with your message when a short summary is to be read.
 
 ## When something is wrong

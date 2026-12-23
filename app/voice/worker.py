@@ -4,7 +4,7 @@ JSON, then as many bytes as its `bytes` says (sound: 16-bit, one channel). Each 
 by one with the same `id`; what went wrong is its `error`. Asked:
   begin                       a new listening
   hear  reading, end + sound  the next piece of it; answered with what came of it (`Ear.take`);
-                              `interrupt` false: only words to stop cut the reading
+                              `interrupt`, `pause`, `now`: as `Ear.feed`'s
   say   text, voice, rate     answered with the text read aloud, as WAV
 It ends with its stdin, so with KOLONİ. A model is opened the first time it is needed."""
 
@@ -288,7 +288,13 @@ class Worker:
             raise Failed(self._opening)
         if (began := self._began) is not None and time.monotonic() - began > HUNG:
             raise Hung(NO_WORDS)
-        self._ear.feed(sound, asked["reading"], asked.get("interrupt", True))
+        self._ear.feed(
+            sound,
+            asked["reading"],
+            asked.get("interrupt", True),
+            asked.get("pause", 0.0),
+            asked.get("now", False),
+        )
         if asked["end"] and not self._ear.end(END_SECONDS):
             raise Hung(NO_WORDS)
         return {**self._ear.take(), "open": self._opened.is_set()}

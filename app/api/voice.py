@@ -85,10 +85,13 @@ async def hear(
     reading: bool = False,
     end: bool = False,
     interrupt: bool = True,
+    pause: float = Query(0.0, ge=0, le=5),
+    now: bool = False,
 ):
     """The next piece of what the microphone hears (16 kHz, 16-bit, one channel), and what came of
     it since the last. `reading`: the page reads aloud as it listens; `end`: nothing more comes -
     the last words are waited for; `interrupt` false: only words to stop cut the reading.
+    `pause`: the seconds of silence that end what is said, 0 for the shortest; `now`: it is over.
     The sound is held in memory till it is written down."""
     sound = bytearray()
     async for chunk in request.stream():
@@ -98,7 +101,9 @@ async def hear(
     if len(sound) % WIDE:
         raise HTTPException(422, "the sound is not 16-bit")
     with _said_why():
-        return await request.app.state.voice.hear(listener, bytes(sound), reading, end, interrupt)
+        return await request.app.state.voice.hear(
+            listener, bytes(sound), reading, end, interrupt=interrupt, pause=pause, now=now
+        )
 
 
 @router.post(

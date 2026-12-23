@@ -233,14 +233,14 @@ class Voice:
         return process
 
     async def hear(
-        self, listener: str, sound: bytes, reading: bool, end: bool, interrupt: bool = True
+        self, listener: str, sound: bytes, reading: bool, end: bool, **how: bool | float
     ) -> dict:
         """The listener's next piece of sound, and what came of it since the last
-        (`Ear.take`; `interrupt`: `Ear.feed`). Raises `Taken` where another listens now."""
+        (`Ear.take`; `how`: the rest of `Ear.feed`). Raises `Taken` where another listens now."""
         self._still(listener)
         try:
             process = await self._begun(listener)
-            asked = {"do": "hear", "reading": reading, "end": end, "interrupt": interrupt}
+            asked = {"do": "hear", "reading": reading, "end": end, **how}
             answer, _ = await self._ask(process, asked, sound)
         except _Ended:
             self._still(listener)

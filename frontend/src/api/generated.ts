@@ -4640,6 +4640,7 @@ export interface paths {
          * @description The next piece of what the microphone hears (16 kHz, 16-bit, one channel), and what came of
          *     it since the last. `reading`: the page reads aloud as it listens; `end`: nothing more comes -
          *     the last words are waited for; `interrupt` false: only words to stop cut the reading.
+         *     `pause`: the seconds of silence that end what is said, 0 for the shortest; `now`: it is over.
          *     The sound is held in memory till it is written down.
          */
         post: operations["hear_api_voice_hear_post"];
@@ -7273,7 +7274,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "quiet" | "hearing" | "writing";
+            state: "quiet" | "hearing" | "writing" | "waiting";
         };
         /**
          * HistoryCount
@@ -8468,6 +8469,11 @@ export interface components {
             candidates?: components["schemas"]["CandidatesWish"] | null;
             /** Content */
             content: string;
+            /**
+             * Goes On
+             * @default false
+             */
+            goes_on: boolean;
             /**
              * New Topic
              * @default false
@@ -18829,6 +18835,8 @@ export interface operations {
                 reading?: boolean;
                 end?: boolean;
                 interrupt?: boolean;
+                pause?: number;
+                now?: boolean;
             };
             header?: never;
             path?: never;

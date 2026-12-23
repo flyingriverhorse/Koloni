@@ -57,6 +57,7 @@ interface Props {
     now?: boolean,
     pasted?: Range[],
     onSaid?: (run: string) => void,
+    goesOn?: boolean,
   ) => Promise<string | null | void>
   /**
    * The topic the next message goes on with; 'new' when there are turns but no topic of
@@ -238,7 +239,8 @@ export function Composer({
 
   /** `now` (D2, 0.1.11): while a turn runs, into it - Send now, Enter's - else After this turn, into the queue. */
   async function send(overBudget = false, now = running) {
-    if (!canSend) return
+    // (Nothing written: what is being said in a talk goes at once.)
+    if (!canSend) return talk.waits ? talk.now() : undefined
     const { content, pasted } = sentOf(draft, head, role, useApp.getState().pastes[key] ?? [])
     const { wrong, into } = wishIn(role ? '' : content, candidates.most, now, files.length)
     if (wrong) return setError(wrong)
@@ -273,12 +275,13 @@ export function Composer({
     asks: conv !== null && leadQuestion(conv) !== undefined,
     onStop,
     onError: setError,
-    async onSay(words, over) {
+    async onSay(words, over, goesOn) {
       stopReading()
       const pasted: Range[] = over ? [[0, [...words].length]] : []
       let turn = ''
       const went = (run: string) => void (turn = run)
-      const why = await onSend(words, fresh, undefined, undefined, running || undefined, pasted, went)
+      // (Always into the turn at work, where one is: this page may not know of it yet.)
+      const why = await onSend(words, fresh, undefined, undefined, true, pasted, went, goesOn)
       setQueued(typeof why === 'string' ? { key, said: `Queued: ${why}` } : null)
       setFreshIn(null)
       return turn
@@ -433,6 +436,7 @@ export function Composer({
             }
             running={running}
             canSend={canSend}
+            says={talk.waits}
             onSend={() => void send()}
             onLater={() => void send(false, false)}
           />
@@ -802,6 +806,8 @@ function ComposerBar(p: {
   dictate: ReactNode
   running: boolean
   canSend: boolean
+  /** Words said in a talk wait to go. */
+  says: boolean
   onSend: () => void
   onLater: () => void
 }) {
@@ -838,7 +844,7 @@ function ComposerBar(p: {
           type="button"
           className="btn btn-primary composer-send"
           title={p.running ? 'Send now: the Orchestrator reads it while it answers' : say}
-          disabled={!p.canSend}
+          disabled={!p.canSend && !p.says}
           onClick={p.onSend}
         >
           <PaperPlaneRight size={14} />

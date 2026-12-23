@@ -172,6 +172,7 @@ const WHERE: [string | RegExp, string][] = [
   ['Microphone', 'Voice'],
   ['Voice', 'Voice'],
   ['Rate', 'Voice'],
+  [/^How long it waits when you pause/, 'Voice'],
   [/How the Orchestrator speaks/, 'Voice'],
   ['Secret variables commands may see', 'Project page'],
   ['Measure command', 'Project page'],

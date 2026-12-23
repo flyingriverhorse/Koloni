@@ -5,7 +5,7 @@ import { voiceSaid } from '../shell/sections/said'
 import { microphones } from './mic'
 import { MicTry } from './MicTry'
 import { VoiceModels, WHERE } from './Models'
-import { read, ready, useVoice, VOICES } from './voice'
+import { PAUSES, read, ready, useVoice, VOICES } from './voice'
 import { ReadFailed } from './VoiceControls'
 
 const SAMPLE = 'This is how the answers will sound. Yanıtlar böyle okunacak.'
@@ -49,6 +49,7 @@ export function VoiceSettings() {
       voice: s.voice,
       rate: s.rate,
       interrupt: s.interrupt,
+      pause: s.pause,
       style: s.style,
       set: s.set,
     })),
@@ -159,6 +160,22 @@ export function VoiceSettings() {
               Off, only the words to stop (“Dur”, “Stop”) cut in: for loud speakers whose sound the microphone hears.
             </span>
           </span>
+        </label>
+        <label className="voice-style" htmlFor="voice-pause">
+          How long it waits when you pause
+          <select
+            id="voice-pause"
+            className="input"
+            value={settings.pause}
+            onChange={e => set({ pause: Number(e.target.value) })}
+          >
+            {PAUSES.map(([seconds, label]) => (
+              <option key={seconds} value={seconds}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <span className="choice-note">In a talk: after it, what you said is sent.</span>
         </label>
         <label className="voice-style" htmlFor="voice-style">
           How the Orchestrator speaks

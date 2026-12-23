@@ -165,6 +165,8 @@ class Heard:
         self.engine, self.read, self.jobs = Fake(), Read(), queue.Queue()
         self.held = False
         self.interrupt = True
+        self.pause = 0.0
+        self.now = False  # Send is pressed, with the next piece
         self.ear = Ear(self.engine.listen(), self._ask, self.read)
 
     def _ask(self, job) -> None:
@@ -190,7 +192,8 @@ class Heard:
         piece = RATE // 2  # a quarter of a second
         came = []
         for at in range(0, len(whole), piece):
-            self.ear.feed(whole[at : at + piece], reading, self.interrupt)
+            now, self.now = self.now, False
+            self.ear.feed(whole[at : at + piece], reading, self.interrupt, self.pause, now)
             came.append(self.ear.take())
         return came
 
@@ -213,6 +216,106 @@ def test_a_short_rest_does_not_end_it():
     came = heard.hears(FILES, 1.0) + heard.hears(0, 0.4) + heard.hears(MORE, 1.0)
     assert said(came) == []
     assert said(heard.hears(0, 1.0)) == [f"{WORDS[FILES][0]} {WORDS[MORE][0]}"]
+
+
+def test_a_pause_within_the_users_own_is_one_message_its_halves_in_order_each_written_once():
+    heard = Heard()
+    heard.pause = 1.5
+    came = heard.hears(FILES, 1.0) + heard.hears(0, 1.2)
+    assert said(came) == []
+    assert (came[-1]["state"], came[-1]["partial"]) == ("waiting", WORDS[FILES][0])
+    writes = len(heard.engine.heard)  # (the first half is not written down again)
+    came = heard.hears(MORE, 0.5)
+    assert came[-1]["partial"].startswith(WORDS[FILES][0])
+    came += heard.hears(0, 1.25)
+    assert said(came) == [] and len(heard.engine.heard) == writes + 1
+    both = f"{WORDS[FILES][0]} {WORDS[MORE][0]}"
+    assert came[-1]["partial"] == both
+    came = heard.hears(0, 0.5)
+    assert said(came) == [both]
+    assert (came[-1]["state"], came[-1]["partial"]) == ("quiet", "")
+
+
+@pytest.mark.parametrize(
+    ("pause", "before", "after"), [(0.8, 0.5, 1), (1.5, 1.25, 1.75), (2.5, 2.25, 2.75)]
+)
+def test_what_is_said_goes_after_the_pause_the_user_chose(pause, before, after):
+    heard = Heard()
+    heard.pause = pause
+    heard.hears(HELLO, 1.0)
+    assert said(heard.hears(0, before)) == []
+    assert said(heard.hears(0, after - before)) == [WORDS[HELLO][0]]
+
+
+def test_words_written_late_wait_no_longer_and_a_cough_does_not_hold_them():
+    heard = Heard()
+    heard.pause, heard.held = 1.5, True
+    heard.hears(HELLO, 1.0) + heard.hears(0, 2.0)
+    heard.writes()
+    assert said(heard.hears(0, 0.25)) == [WORDS[HELLO][0]]
+    heard.held = False
+    heard.hears(HELLO, 1.0) + heard.hears(0, 1.25) + heard.hears(NOISE, 0.1)
+    assert said(heard.hears(0, 0.75)) == [WORDS[HELLO][0]]
+
+
+@pytest.mark.parametrize("quiet", [0, 0.25, 1.0])  # (still talking, just quiet, in the wait)
+def test_send_pressed_sends_what_was_said_at_once_and_once(quiet):
+    heard = Heard()
+    heard.pause = 2.5
+    heard.hears(HELLO, 1.0) + heard.hears(0, quiet)
+    heard.now = True
+    assert said(heard.hears(0, 0.25)) == [WORDS[HELLO][0]]
+    heard.now = True
+    assert said(heard.hears(0, 3.0)) == []
+    # Its words late: as soon as they are here.
+    heard.held = True
+    heard.hears(FILES, 1.0)
+    heard.now = True
+    assert said(heard.hears(0, 0.5)) == []
+    heard.writes()
+    assert said(heard.hears(0, 0.25)) == [WORDS[FILES][0]]
+
+
+@pytest.mark.parametrize("pause", [0.0, 2.5])
+def test_a_word_to_stop_and_a_voice_that_cuts_in_are_as_quick_however_long_the_pause(pause):
+    heard = Heard()
+    heard.pause = pause
+    heard.read.add(ALOUD)
+    heard.hears(0, 1.0, reading=True)
+    came = heard.hears(STOP, 0.4, reading=True) + heard.hears(0, 0.75, reading=True)
+    assert [one["order"] for part in came for one in part["said"]] == ["stop"]
+    assert any(one["cut"] for one in came)
+    # ...and with nothing read, what was said just before it is let go first.
+    came = heard.hears(0, 2.0) + heard.hears(FILES, 1.0) + heard.hears(0, 1.0)
+    came += heard.hears(STOP, 0.4) + heard.hears(0, 0.75)
+    assert [(one["text"], one["order"]) for part in came for one in part["said"]] == [
+        (WORDS[FILES][0], ""),
+        ("Dur.", "stop"),
+    ]
+    # Other words, in the middle of the reading: it is cut within a second and a half of them.
+    heard = Heard()
+    heard.pause = pause
+    heard.read.add(ALOUD)
+    heard.hears(0, 1.0, reading=True)
+    assert any(one["cut"] for one in heard.hears(FILES, 1.5, reading=True))
+    # ...and few of them once they are over.
+    heard = Heard()
+    heard.pause = pause
+    heard.read.add(ALOUD)
+    heard.hears(0, 1.0, reading=True)
+    came = heard.hears(FILES, 1.0, reading=True) + heard.hears(0, 0.75, reading=True)
+    assert any(one["cut"] for one in came)
+
+
+def test_the_users_words_and_what_may_be_the_readings_after_them_are_two(monkeypatch):
+    monkeypatch.setitem(WORDS, READ, ("dosyalar burada", "tr"))
+    heard = Heard()
+    heard.pause = 2.5
+    came = heard.hears(HELLO, 1.0) + heard.hears(0, 1.0)
+    heard.read.add("Dosyalar burada duruyor, hepsini tek tek okudum.")
+    came += heard.hears(READ, 1.0, reading=True) + heard.hears(0, 3.0)
+    out = [one for part in came for one in part["said"]]
+    assert (out[0]["text"], out[0]["over"], out[0]["unsure"]) == (WORDS[HELLO][0], False, False)
 
 
 def test_a_click_silence_and_made_up_words_say_nothing():

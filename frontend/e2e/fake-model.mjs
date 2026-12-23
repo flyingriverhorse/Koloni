@@ -988,7 +988,7 @@ function nextStep(all, tools = [], model = '') {
     if (/^(hi|hello)\b/i.test(last.content)) return say('Hello! Ask me to read or change a file.')
     // An answer with code in it; told the user listens (slice 32a), it ends with a line to say.
     if (/how is the total worked out/i.test(last.content)) {
-      const listens = String(messages[0].content).includes('starts with `Say:`')
+      const listens = String(last.content).includes('starts with `Say:`')
       return say(
         'The total adds the tax once. It is twenty percent.\n\n```python\ntotal = subtotal * 1.2\n```' +
           (listens ? '\n\nSay: It adds the tax once, twenty percent.' : ''),

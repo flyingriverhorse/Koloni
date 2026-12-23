@@ -26,7 +26,9 @@ from app.voice.words import (
 RATE = 16_000
 PART = 512  # the samples the voice detector takes at a time
 WIDE = 2  # bytes a sample
-# This long a silence ends what is said; it is written down before that, after HURRY.
+# This long a silence ends a part of what is said; it is written down before that, after HURRY.
+# A word to stop alone acts then. Any other words wait for the rest of the user's `pause`
+# (`Ear.feed`): what they say within it is one message, its parts in order.
 PAUSE, HURRY = int(RATE * 0.65), int(RATE * 0.22)
 SHORTEST = int(RATE * 0.16)  # less voice than this is a click or a cough
 BEFORE = int(RATE * 0.45)  # kept from before the voice: the first syllable is not cut
@@ -73,6 +75,7 @@ class Speech:
     number: int
     over: bool  # KOLONİ read aloud as it began, or just before: it may be its voice
     since: int  # the first of the texts it can be the echo of
+    began: int  # the samples heard before it
     sound: bytearray
     version: int = 0
     voiced: int = 0
@@ -161,9 +164,11 @@ class Ear:
         self._before = bytearray()
         self._speech: Speech | None = None
         self._closing: list[Speech] = []  # over, their words not here yet
-        self._held: list[dict] = []  # what is written so far of what is still being said
+        self._held: list[dict] = []  # what is written so far of what may still go on
+        self._held_at = 0  # where the last of it ended
+        self._pause = PAUSE  # so long a silence after it, and it is said
+        self._at_once = False  # ...or at once: the user pressed Send
         self._at = 0  # the samples heard so far
-        self._voice_at = 0  # the last of them with a voice in it
         self._reading = False
         self._read_at = -ECHO
         self._interrupt = True
@@ -173,10 +178,19 @@ class Ear:
         self._said: list[dict] = []
         self._cut = False
 
-    def feed(self, sound: bytes, reading: bool, interrupt: bool = True) -> None:
+    def feed(
+        self,
+        sound: bytes,
+        reading: bool,
+        interrupt: bool = True,
+        pause: float = 0.0,
+        now: bool = False,
+    ) -> None:
         """The next piece of 16 kHz, 16-bit sound; `reading`: KOLONİ reads aloud in the page.
-        `interrupt`: any words may cut that; else only those to stop."""
+        `interrupt`: any words may cut that; else only those to stop. `pause`: the seconds of
+        silence that end what the user says (PAUSE at least); `now`: it is over with this piece."""
         self._reading, self._interrupt = reading, interrupt
+        self._pause = max(PAUSE, int(RATE * pause))
         # (what began over the reading is known by it, however late its words come)
         waits = any(one.over for one in (self._speech, *self._closing) if one)
         if not reading and not self._just_read() and not waits:
@@ -187,7 +201,13 @@ class Ear:
             self._listen(self._rest[at : at + PART * WIDE])
             self._decide()
         self._rest = self._rest[whole:]
+        if now:
+            self._at_once = True
+            if self._speech is not None:
+                self._close(self._speech)
         self._collect()
+        if now:
+            self._let_go()
 
     def end(self, seconds: float) -> bool:
         """No more sound comes: what is being said is over, and its words are waited for. Whether
@@ -200,14 +220,19 @@ class Ear:
                 self._written(self._done.get(timeout=left))
             except queue.Empty:
                 break
-        self._let_go()
+        self._let_go(now=True)
         return not self._closing
 
     def take(self) -> dict:
-        """What came since the last call: the state, what is being heard, the words said."""
+        """What came since the last call: the state ("waiting": it is said soon, unless the user
+        goes on), what is being heard, the words said."""
         said, cut, self._said, self._cut = self._said, self._cut, [], False
         state = "hearing" if self._speech else "writing" if self._closing else "quiet"
-        return {"state": state, "partial": self._partial, "said": said, "cut": cut}
+        if state == "quiet" and self._held:
+            state = "waiting"
+        parts = [one["text"] for one in self._held if not one["unsure"]]
+        partial = " ".join(filter(None, (*parts, self._partial)))
+        return {"state": state, "partial": partial, "said": said, "cut": cut}
 
     def _just_read(self) -> bool:
         return self._reading or self._at - self._read_at < ECHO
@@ -220,18 +245,17 @@ class Ear:
             self._read_at = self._at
             if self._speech is not None and not self._speech.over:
                 self._read_into(self._speech)
-        if voiced:
-            self._voice_at = self._at
-            if self._speech is None:
-                self._count += 1
-                self._speech = Speech(
-                    self._count,
-                    self._just_read(),
-                    self._read.count - NEAR,
-                    self._before,
-                    asked_at=self._at,
-                )
-                self._before = bytearray()
+        if voiced and self._speech is None:
+            self._count += 1
+            self._speech = Speech(
+                self._count,
+                self._just_read(),
+                self._read.count - NEAR,
+                self._at,
+                self._before,
+                asked_at=self._at,
+            )
+            self._before = bytearray()
         speech = self._speech
         if speech is not None and self._reading:
             speech.aloud = True
@@ -294,8 +318,7 @@ class Ear:
         """Whether to write it down now, and whether it is over."""
         speech = self._speech
         if speech is None:
-            if self._at - self._voice_at >= PAUSE:
-                self._let_go()
+            self._let_go()
             return
         length = len(speech.sound) // WIDE
         if length >= LONGEST or (length >= LONG and speech.quiet_since is not None):
@@ -411,7 +434,7 @@ class Ear:
             speech.voiced = max(0, speech.voiced - old // WIDE)
         speech.text = (words.version, heard)
         if echo:
-            self._let_go()  # (what the user said before it does not wait for the reading's end)
+            self._let_go(now=True)  # (what the user said before does not wait for its end)
 
     def _finish(self, speech: Speech, new: bool = True) -> None:
         """A speech with its words: said, unless it is noise or KOLONİ's own voice. Whether it is an
@@ -426,6 +449,7 @@ class Ear:
                 text = speech.order
         over = speech.aloud  # (at any moment of it: KOLONİ's own voice may be in it)
         order = "" if speech.goes_on else order_of(text)  # (half of it: "Dur" of "Durum ne?")
+        unsure = False
         if order:
             if not speech.over or speech.cut or self._orders(speech, text):
                 self._cut = self._cut or (over and not speech.cut)
@@ -433,9 +457,18 @@ class Ear:
                 self._said.append({"text": text, "over": over, "order": order, "unsure": False})
         elif not made_up(text) and (kept := self._kept(speech, text, near, new)):
             unsure = kept == "unsure"
-            self._held.append({"text": text, "over": over or unsure, "unsure": unsure})
-        if not speech.goes_on:
-            self._let_go()
+            if unsure and self._held and not self._held[-1]["goes_on"]:
+                self._say_held()  # (whole, and the user's own)
+            self._held.append(
+                {
+                    "text": text,
+                    "over": over or unsure,
+                    "unsure": unsure,
+                    "goes_on": speech.goes_on,
+                }
+            )
+            self._held_at = self._at if speech.quiet_since is None else speech.quiet_since
+        self._let_go(now=not speech.goes_on and (unsure or near == "own"))
 
     def _kept(self, speech: Speech, text: str, near: str, new: bool) -> str:
         """What becomes of a speech's words: "said"; "unsure", told so, where they may be KOLONİ's
@@ -453,10 +486,15 @@ class Ear:
         self._cut = self._cut or self._reading
         return "said"
 
-    def _let_go(self) -> None:
-        """What was held of a long speech is said, with its last part."""
-        if not self._closing:
+    def _let_go(self, now: bool = False) -> None:
+        """What is held is said, all its parts as one: `now`, or once the user was quiet for
+        `_pause` after it - till now, or till what they are saying now began."""
+        if self._closing:
+            return
+        until = self._speech.began if self._speech is not None else self._at
+        if now or self._at_once or until - self._held_at >= self._pause:
             self._say_held()
+        self._at_once = False
 
     def _say_held(self) -> None:
         if self._held:
