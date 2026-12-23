@@ -277,6 +277,25 @@ def test_a_missing_package_is_said_plainly(run, monkeypatch):
     run(steps)
 
 
+def test_the_first_text_is_read_with_nothing_more_asked(run, both_here):
+    # The real process with the real numpy, whose loading is what waited (on Windows); only the
+    # model is a stand-in, so that none is opened.
+    pytest.importorskip("numpy")
+    script = """
+from app.voice import worker
+class One(worker.Sherpa):
+    def say(self, *_):
+        return self._floats(bytes(2)).tobytes(), 8000
+worker.main(One)"""
+
+    async def steps(voice):
+        voice.command = [sys.executable, "-c", script]
+        async with asyncio.timeout(scaled(15)):
+            assert await voice.say("Done.", 0, 1.0)
+
+    run(steps)
+
+
 def engine_has(name: str) -> bool:
     from importlib.util import find_spec
 

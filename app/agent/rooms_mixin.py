@@ -127,22 +127,33 @@ class RoomsMixin:
             }
             session.commit()
 
+    @staticmethod
+    def _says_by_habit(session: Session, run: Run, lines: list[str]) -> bool:
+        """Whether a last `Say:` line nobody asked for is the one the chat's model was asked for
+        in an earlier turn - not one of a code block left open."""
+        fences = sum(line.lstrip().startswith(("```", "~~~")) for line in lines)
+        earlier = select(Message.id).where(
+            Message.conversation_id == run.conversation_id, Message.spoken.is_not(None)
+        )
+        return fences % 2 == 0 and session.scalar(earlier.limit(1)) is not None
+
     def _take_say(self: "AgentRunner", run_id: str, ctx: Ctx) -> None:
         """In a turn whose message asked for it, the `Say:` line that ends the Orchestrator's last
         answer is taken off the written answer into the message's `spoken`, cut to 400 characters.
+        Not asked for, too, in a chat where one was taken before: a model goes on writing it.
         Only a last line: nothing is cut out of the middle, and an Orchestrator that wrote none
         leaves it empty. Not taken, it is not lost: the turn is over all the same, the line in the
         answer."""
         with contextlib.suppress(Exception), self._factory() as session:
             run = session.get(Run, run_id)
-            if run is None or not run.spoken:
+            if run is None:
                 return
             message = self.last_answer(session, run_id, ctx.agent_id)
             if message is None:
                 return
             lines = message.content.rstrip().split("\n")
             said = SAY_LINE.match(lines[-1].strip())
-            if said is None:
+            if said is None or not (run.spoken or self._says_by_habit(session, run, lines)):
                 return
             line = said[1].strip()
             # (An Orchestrator that wrote that line alone: it is its answer, too.)

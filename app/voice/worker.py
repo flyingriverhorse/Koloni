@@ -8,6 +8,7 @@ by one with the same `id`; what went wrong is its `error`. Asked:
   say   text, voice, rate     answered with the text read aloud, as WAV
 It ends with its stdin, so with KOLONİ. A model is opened the first time it is needed."""
 
+import contextlib
 import importlib
 import io
 import json
@@ -73,6 +74,12 @@ class Sherpa:
         # shortcut: half of the logical processors stands for the physical ones (more is slower);
         # count them if a machine without two threads a core is found slow.
         self._threads = min(8, max(2, (os.cpu_count() or 4) // 2))
+        # Before stdin is read: on Windows numpy, first loaded in the voice's thread while the main
+        # one waits on stdin, does not come back until something more is written there. What is
+        # missing is told when it is asked for.
+        for name in ("numpy", "sherpa_onnx"):
+            with contextlib.suppress(Exception):
+                importlib.import_module(name)
 
     @staticmethod
     def _package(name: str):
