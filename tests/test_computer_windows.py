@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import threading
+import time
 import zlib
 
 import pytest
@@ -107,6 +108,16 @@ def unseen(does):
     return got["is"]
 
 
+def soon(is_so) -> bool:
+    """Whether `is_so()` comes to be: Windows shows what a new window drew a moment later."""
+    end = time.monotonic() + scaled(5)
+    while not is_so():
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.05)
+    return True
+
+
 def test_a_window_nobody_sees_is_listed_and_drawn_by_itself(monkeypatch):
     """A classic window of this process, on a desktop of its own: found, told apart, looked at."""
     monkeypatch.setattr(windows.user32, "SetProcessDpiAwarenessContext", lambda _how: True)
@@ -121,6 +132,12 @@ def test_a_window_nobody_sees_is_listed_and_drawn_by_itself(monkeypatch):
         machine = windows.Windows(lambda _event: None)
         try:
             listed = machine.windows()
+
+            def drawn() -> bool:
+                shown = machine.look(window, None, lambda _one: False)
+                return len(set(decoded(shown.png)[2])) > 1
+
+            assert soon(drawn)
             shown = machine.look(window, None, lambda _one: False)
             part = machine.look(window, [0, 0, 50, 40], lambda _one: False)
             with pytest.raises(base.ComputerError):
@@ -133,10 +150,50 @@ def test_a_window_nobody_sees_is_listed_and_drawn_by_itself(monkeypatch):
     assert window in [one.window for one, _where in listed]
     assert target.title.startswith("KOLONİ's test window") and not target.shell
     assert target.program.casefold().startswith("python") and target.line[0][0] == os.getpid()
-    width, height, pixels = decoded(shown.png)
+    width, height, _pixels = decoded(shown.png)
     assert (width, height) == (shown.width, shown.height) and 250 < width <= 300
-    assert len(set(pixels)) > 1  # (drawn: its words, or its frame)
     assert (part.width, part.height) == (50, 40)
+
+
+def test_the_bar_and_the_light_are_drawn_out_of_pictures_and_stop_is_told(monkeypatch):
+    """On that desktop too: shown to nobody, no key watched for."""
+    hide = glow_windows._hidden_from_pictures
+    monkeypatch.setattr(glow_windows, "_hidden_from_pictures", lambda _window: None)
+    told: list[str] = []
+
+    def draw():
+        glow = glow_windows.Glow(lambda: told.append("stop"))
+        module = glow._begun()
+        glow.words = "KOLONİ is using notes.exe"
+        strips = glow._strips(module, [(0, 0, 400, 300)])
+        for strip in strips:
+            strip.strength(0.5)
+        styles = [windows._style(strip.window) for strip in strips]
+        glow._say(module, glow.words)
+        rect = windows._bounds(glow._bar)
+        frame = windows.Frame(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top)
+
+        def stop_seen() -> bool:
+            shown, _ = windows._taken(frame, lambda dc: windows._paint_window(dc, glow._bar, frame))
+            return bytes(glow_windows.COLOUR) in decoded(shown.png)[2]
+
+        drawn = soon(stop_seen)
+        hide(glow._bar)
+        gone = soon(lambda: not stop_seen())
+        for x in (5, glow._stop_from + 5):  # (its words, then its Stop)
+            glow_windows.user32.SendMessageW(glow._bar, 0x202, 0, x)
+        for strip in strips:
+            strip.end()
+        glow_windows.user32.DestroyWindow(glow._bar)
+        for kind in ("KoloniLight", "KoloniBar"):  # (they call this `glow`: the next has its own)
+            assert glow_windows.user32.UnregisterClassW(kind, ctypes.c_void_p(module))
+        return styles, drawn, gone
+
+    styles, drawn, gone = unseen(draw)
+    through = glow_windows.LAYERED | glow_windows.THROUGH
+    assert len(styles) == 4 and all(style & through == through for style in styles)
+    assert told == ["stop"]
+    assert drawn and gone
 
 
 WINDOW = """

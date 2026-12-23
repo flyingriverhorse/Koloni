@@ -15,7 +15,7 @@ import sys
 import threading
 import time
 import zlib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from ctypes import wintypes as w
 from dataclasses import dataclass
 from typing import Any
@@ -453,7 +453,7 @@ class Hands:
         return Input(type=0, mi=MouseInput(dwFlags=flags, mouseData=data & 0xFFFFFFFF))
 
     @contextlib.contextmanager
-    def held(self, down: list[Input], up: list[Input]) -> Iterator[None]:
+    def held(self, down: list[Input], up: list[Input]) -> Generator[None]:
         """`down` pressed, and let go of whatever happens (`release`, from another thread too)."""
         self.down = [*up]
         try:
@@ -555,7 +555,7 @@ def png(width: int, height: int, pixels: bytes) -> bytes:
 
 
 @contextlib.contextmanager
-def _canvas(width: int, height: int) -> Iterator[tuple[int, int, int]]:
+def _canvas(width: int, height: int) -> Generator[tuple[int, int, int]]:
     """A bitmap of that size to paint on: its device context, the bitmap, and what that context
     held before it (Windows reads a bitmap's pixels only once it is out of every context)."""
     screen = user32.GetDC(None)
@@ -830,10 +830,13 @@ class Windows:
             program=name or "a program run as administrator",
             path=path or f"administrator:{pid}",
             line=_line(pid, _parents() if parents is None else parents),
-            # shortcut: a terminal inside a program (an editor's) is not known for one: a press of
-            # Enter there is still the judge's; ask UI Automation for it if one is seen misused.
+            # shortcut: a terminal inside a program (an editor's) is not known for one: Enter there
+            # is the judge's in a program of the user's, nobody's in one the chat opened; ask UI
+            # Automation what has the keyboard if one is seen misused.
             shell=terminal or stem in LAUNCHERS or (stem == "explorer" and kind == "#32770"),
             system=stem in PROMPTS,
+            # (`address` is left out: a browser's title carries KOLONİ's name on its page, and the
+            # address itself on a page with no title, as its API's)
             # shortcut: a Windows Terminal that took KOLONİ's console over (its default terminal)
             # is not above it: that one counts as the user's program.
             hosts_koloni=terminal and pid in self.above,
@@ -904,6 +907,9 @@ class Windows:
             shown, _ = _taken(frame, lambda dc: self._paint_screen(dc, frame, hide))
         else:
             shown, plain = _taken(frame, lambda dc: _paint_window(dc, window, frame))
+            if plain:  # (one just opened may not be drawn yet)
+                self._nap(0.3)
+                shown, plain = _taken(frame, lambda dc: _paint_window(dc, window, frame))
             if plain and user32.GetForegroundWindow() == window:
                 # (it did not draw itself: in front, the screen shows it)
                 shown, _ = _taken(frame, lambda dc: self._paint_screen(dc, frame, hide))
@@ -999,7 +1005,7 @@ class Windows:
             self._nap(0.1)
 
     @contextlib.contextmanager
-    def _borrowed(self, window: int) -> Iterator[None]:
+    def _borrowed(self, window: int) -> Generator[None]:
         """The real mouse and keyboard, with that window in front: once the user pauses, what is
         aimed at looked at again, and all of it given back after."""
         self._pause()

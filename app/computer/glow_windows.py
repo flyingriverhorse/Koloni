@@ -246,7 +246,8 @@ class Glow:
 
     # --- the thread --------------------------------------------------------------------------
 
-    def _live(self) -> None:
+    def _begun(self) -> int:
+        """The two kinds of window made known to Windows; this program's module."""
         module = kernel32.GetModuleHandleW(None)
         self.scale = user32.GetDpiForSystem() / 96
         hand = user32.LoadCursorW(None, ctypes.c_void_p(32649))  # IDC_HAND
@@ -261,6 +262,10 @@ class Glow:
                     )
                 )
             )
+        return module
+
+    def _live(self) -> None:
+        module = self._begun()
         # (the hot key keeps the keys from the program in front; they are watched for too, where
         # another program has it already)
         user32.RegisterHotKey(None, 1, 0x2 | 0x4 | 0x4000, 0x78)
