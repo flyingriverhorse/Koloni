@@ -158,4 +158,11 @@ test('a picture of a window is shown under its step, from its own call’s folde
   const said = (path: string) => `notes.exe, 2×3: it is shown to you (the user sees it under the step: ${path})`
   expect(shotOf({ ...looked, result: said(copy) })).toBe(copy)
   expect(shotOf({ ...looked, result: said('.koloni/images/other-2/screen.png') })).toBeNull()
+  // (a step that brings the picture of what it led to)
+  const pressed = {
+    ...looked,
+    name: 'computer_press',
+    result: `notes.exe: pressed the point\nWindow 7 now:\n${said(copy)}`,
+  }
+  expect(shotOf(pressed)).toBe(copy)
 })

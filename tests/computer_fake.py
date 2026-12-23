@@ -25,7 +25,7 @@ ELEMENTS = {
 }
 
 
-class FakeBackend:
+class FakeBackend(base.Backend):
     def __init__(self, folder: Path, tell):
         self.folder, self.tell = folder, tell
         self.stop = threading.Event()
@@ -59,6 +59,10 @@ class FakeBackend:
     def read(self, window):
         self.did("read", window=window)
         return self.scene().get("lines", ['[1] button "Send"'])
+
+    def beside(self, process):
+        windows = self.scene()["windows"]
+        return [one["window"] for one in windows if one.get("line", [[0]])[0][0] == process]
 
     def _act(self, what, **more):
         scene = self.scene()

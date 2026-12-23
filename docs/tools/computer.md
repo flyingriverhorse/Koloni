@@ -25,6 +25,10 @@ as you would any other.
 | **Move windows** | To the front, minimize, maximize, restore, move, close |
 | **Open a program** | A program by its name in the Start menu ("Outlook" and "Outlook (classic)" are two), a file in its own program, or an address. The step's result names the window that came, or says that none did yet. Only a role with **Run commands** has it |
 
+**Each step shows what it led to.** The step's own result has the window as it is once it stops changing: read again
+where the agent pressed by number, as a picture where it pressed a point, or neither where the agent says so. A dialog
+that opened is named and read with it. So the agent goes on from one step to the next without a look between them.
+
 Every agent uses the same tools by the same rules, on an API model or a CLI, run as **One session** or **Native**.
 
 ## You go on working
@@ -84,7 +88,7 @@ agent should not see, or switch the tools off.
 ## Where the pictures go
 
 A picture, and what is read in a window, goes to the provider of the model the agent uses, with everything visible in
-that window. KOLONİ says so once, in the chat where it first happens. A copy of each picture is kept in the project's
+that window. That holds for what a step brings back too. KOLONİ says so once, in the chat where it first happens. A copy of each picture is kept in the project's
 `.koloni/images/` for a week, shown under the step.
 
 ## Switching it off

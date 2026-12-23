@@ -731,6 +731,8 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   faster ones. You wait for your keyboard that long, 11 seconds at most for plain text (400 characters).
 - A rename box or a menu in a window behind yours closes after the step that opened it, as your window has the keyboard
   back: the agent has to bring that window to the front first.
+- What a step led to is shown once the window has not changed for a tenth of a second, and after two seconds at the
+  latest (three for a program just opened). What comes later is seen at the next step.
 - After Enter, Tab or a repeated key the window is looked at again after a short moment. A program slower than that is seen
   at the next key.
 - A program that runs as administrator is not used, nor is a locked screen.

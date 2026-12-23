@@ -750,6 +750,9 @@ class Windows:
             )
         return listed
 
+    def beside(self, process: int) -> list[int]:
+        return [one for one in _listed() if _pid(one)[0] == process]
+
     def _target(self, window: int, parents: dict[int, int] | None = None) -> Target:
         """A window, with nothing of what is in it."""
         pid = _pid(window)[0]

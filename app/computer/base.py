@@ -17,6 +17,8 @@ from urllib.parse import urlsplit
 
 # The systems with a module here; elsewhere the tools are offered to nobody.
 SYSTEMS = ("win32",)
+# A reading of no more lines says next to nothing: the window still loads, or draws its controls.
+FEW = 3
 FAKE = "KOLONI_COMPUTER_FAKE"  # (tests: a script run as the helper process)
 
 
@@ -372,6 +374,11 @@ class Backend(Protocol):
         """What is in a window, a line an element: "[3] button "Save"", numbered from 1. A password
         field's text is never read."""
         ...
+
+    def beside(self, process: int) -> list[int]:
+        """The windows of a process (`Target.line`'s first), the front one first: asked before and
+        after each step. None where the system's module does not say."""
+        return []
 
     def press(
         self,

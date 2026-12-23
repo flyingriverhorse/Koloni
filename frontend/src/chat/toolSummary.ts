@@ -39,7 +39,8 @@ export function shotOf(
   if (call.status !== 'succeeded') return null
   const name = `${call.agent_id.slice(0, 8)}-${call.id.slice(0, 8)}`
   if (call.name === 'browser_screenshot') return `.koloni/browser/shots/${name}.png`
-  if (call.name !== 'view_image' && call.name !== 'computer_look' && call.origin !== 'cli') return null // (B-347: or a CLI's own look at one)
+  // (B-347: or a CLI's own look at one; a computer_* step brings the picture of what it led to)
+  if (call.name !== 'view_image' && !call.name.startsWith('computer_') && call.origin !== 'cli') return null
   const copy = /\(the user sees it under the step: (\.koloni\/images\/[^/]+(?:\/[^/]+)?\.(?:png|jpg|gif|webp))\)$/.exec(
     call.result ?? '',
   )?.[1]

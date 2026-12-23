@@ -33,6 +33,7 @@ from app.shell.command_runner import refused_by_rule
 from app.shell.commands import hide_keys
 from app.teams.roles import COMPUTER_LIGHT
 from app.toolbox import web
+from app.toolbox.computer_tools import THEN
 from app.toolbox.tools import ToolError
 from app.workspace import Workspace, WorkspaceError, attachments, is_secret, opened
 
@@ -71,6 +72,16 @@ FIRST_USE = (
 PROGRAM = "it would use a program no agent of this chat opened, the user's own - its name: {names}"
 WHOLE_SCREEN = "it would look at the whole screen, with everything the user has open on it"
 WORK = "it would go on working in {names} for the rest of this answer, not asked at each step"
+# What a step brings back of the window it was done in (`_led_to`), and how long it waits for that
+# to stop changing: after a step, and of a program just opened. (s)
+SETTLES, STARTS = 2.0, 3.0
+NOW = "Window {window} now:\n{shown}"
+SAME = "as the last reading of it says, whose numbers still hold"
+GONE = "Window {window} is gone."
+CAME = "Its program shows these windows now that were not there:\n{listed}"
+LEFT = "Its program still shows these windows:\n{listed}"
+NOT_NOW = "The step is done; what it led to in window {window} is not shown here: {why}"
+OWN_STEP = "read it in a step of its own (computer_read)"
 NO_WINDOW = "No new window yet: it may still be starting, or it was open already (computer_windows)"
 OPENED = "an agent of this chat opened that program"
 FILES = "it is the system's file manager: what is deleted or overwritten in it are the user's files"
@@ -143,6 +154,8 @@ class Desk:
     allowed: dict[str, set[str]] = field(default_factory=dict)
     # run id -> whether its agents work there unasked, as the judge said, by `base.place`.
     free: dict[str, dict[str, bool]] = field(default_factory=dict)
+    # window -> how its agent saw it last, "read" or "look".
+    way: dict[int, str] = field(default_factory=dict)
     # window -> its terminal's line, not yet run - whoever wrote it.
     typed: dict[int, Line] = field(default_factory=dict)
     # conversation id -> the processes computer_open started for it (id, when it started).
@@ -258,6 +271,13 @@ def _step(op: str, args: dict) -> dict:
     if op == "look":
         return _look_step(args)
     return {"window": _whole(args, "window"), **STEPS[op](args)}
+
+
+def _then(args: dict) -> str:
+    """How the window is to come back with a step, "" where that was left out."""
+    if (then := args.get("then")) not in (None, *THEN):
+        raise ToolError("then is read, look or nothing")
+    return then or ""
 
 
 def _target(said: dict) -> base.Target:
@@ -388,9 +408,14 @@ class ComputerMixin:
                 return await self._windows_open(ctx)
             if op == "open":
                 return await self._program_opened(ctx, ws, call_id, args)
-            step = _step(op, args)
+            step, then, led = _step(op, args), _then(args), ""
             async with self._at_computer(ctx):
                 seen, said = await self._step_done(ctx, ws, call_id, op, step)
+                if op in ("look", "read"):
+                    self._desk.way[seen.window] = op
+                else:
+                    how = then or self._way(step)
+                    led = await self._led_to(ctx, ws, call_id, seen.window, how)
         except base.ComputerError as exc:
             why = raw.hidden(str(exc))
             named = f"\n{self._from_window(exc.seen)}" if exc.seen else ""
@@ -399,7 +424,7 @@ class ComputerMixin:
             return self._looked(ctx, call_id, seen, said)
         if op == "read":
             return self._from_window("\n".join(said["lines"]))
-        return raw.hidden(f"{seen.program}: {said['said']}")
+        return raw.hidden(f"{seen.program}: {said['said']}") + led
 
     async def _step_done(
         self: "AgentRunner", ctx: Ctx, ws: Workspace, call_id: str, op: str, step: dict
@@ -415,7 +440,8 @@ class ComputerMixin:
         if expect is not None:
             step["expect"] = self._held_to(ctx, op, step, seen, expect)
         try:
-            await self._shown_at_work(ctx, seen.program)
+            if "settle" not in step:
+                await self._shown_at_work(ctx, seen.program)
             said = await self._asked_helper(op, **step)
         except BaseException:  # (how much of it reached the line is not known, nor whether it ran)
             if line is not None:
@@ -425,6 +451,81 @@ class ComputerMixin:
         if line is not None:
             self._desk.typed[seen.window] = _once_run(line)
         return seen, said
+
+    def _way(self: "AgentRunner", step: dict) -> str:
+        """How the window comes back with a step that does not say: as it was reached, by a number
+        or by a point; else as its agent saw it last."""
+        if _leaves(step) or step.get("action") == "minimize":
+            return "nothing"
+        if step.get("element") is not None:
+            return "read"
+        return "look" if step.get("x") is not None else self._desk.way.get(step["window"], "read")
+
+    async def _led_to(
+        self: "AgentRunner", ctx: Ctx, ws: Workspace, call_id: str, window: int, how: str
+    ) -> str:
+        """What a step led to, to go behind its own words: the window once it stopped changing, by
+        its reading or its picture (`how`), and the windows of its program that came. Looked at by
+        the way of a step of its own, but a step done never comes back as failed: what cannot be
+        shown is said, and nobody is asked for it."""
+        if how == "nothing":
+            return ""
+        parts, shot = await self._window_now(ctx, ws, call_id, window, how, SETTLES)
+        try:
+            came = await self._asked_helper("came", window=window)
+        except base.ComputerError:
+            return self._joined(ctx, call_id, parts, shot)
+        if came["gone"]:
+            parts, shot = [GONE.format(window=window)], None
+        if came["windows"]:
+            listed = self._from_window("\n".join(_listed(one, "") for one in came["windows"]))
+            parts.append((LEFT if came["gone"] else CAME).format(listed=listed))
+            first = next((one["window"] for one in came["windows"] if not one["never"]), None)
+            if first is not None:
+                more, its = await self._window_now(ctx, ws, call_id, first, how, SETTLES)
+                parts, shot = [*parts, *more], its or shot  # (a step's result holds one picture)
+        return self._joined(ctx, call_id, parts, shot)
+
+    async def _window_now(
+        self: "AgentRunner",
+        ctx: Ctx,
+        ws: Workspace,
+        call_id: str,
+        window: int,
+        how: str,
+        settle: float,
+    ) -> tuple[list[str], tuple[base.Target, dict] | None]:
+        """A window once it stopped changing: its reading, and its picture where that is asked for
+        or the reading shows next to nothing - to an agent whose model takes one."""
+        with self._factory() as session:
+            sees = "image" in self._takes(session, ctx, self._in_results(ctx))[0]
+        parts, shot, few = [], None, False
+        step = {"window": window, "settle": settle}
+        try:
+            if how == "read" or not sees:
+                _seen, said = await self._step_done(ctx, ws, call_id, "read", {**step})
+                shown = SAME if said["same"] else self._from_window("\n".join(said["lines"]))
+                parts.append(NOW.format(window=window, shown=shown))
+                few = len(said["lines"]) <= base.FEW
+            if sees and (how == "look" or few):
+                shot = await self._step_done(ctx, ws, call_id, "look", {**step, "part": None})
+        except (base.ComputerError, ToolError) as exc:
+            parts.append(NOT_NOW.format(window=window, why=raw.hidden(str(exc))))
+        self._desk.way[window] = "look" if shot else "read"
+        return parts, shot
+
+    def _joined(
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        parts: list[str],
+        shot: tuple[base.Target, dict] | None,
+    ) -> str:
+        """The parts of a step's answer after its own words, the picture's last (`_picture`)."""
+        if shot is not None:
+            shown = self._looked(ctx, call_id, *shot)
+            parts = [*parts, NOW.format(window=shot[0].window, shown=shown)]
+        return "".join(f"\n{one}" for one in parts)
 
     @staticmethod
     def _from_window(text: str) -> str:
@@ -527,6 +628,7 @@ class ComputerMixin:
             if desk.last != ctx.agent_id:
                 await self._asked_helper("forget")
                 desk.last = ctx.agent_id
+                desk.way.clear()
             yield
         finally:
             desk.steps -= 1
@@ -672,6 +774,8 @@ class ComputerMixin:
         orders = _orders(one)  # (then this step is asked about, whatever was said of the program)
         if known and weighed is None and not orders:
             return line
+        if "settle" in step and not self._not_judged(ctx):  # (what a step led to asks nobody)
+            raise ToolError(OWN_STEP)
         facts: list[Shown] = []
         place = "" if orders else base.place(op, step, one)
         if place and await self._program_free(ctx, call_id, does, one, place, facts):
@@ -884,20 +988,28 @@ class ComputerMixin:
         elif not self._not_judged(ctx):
             facts.append(context_fact("opens", OPENS, names=[name]))
         let = await self._as_command(ctx, ws, call_id, "computer_open", line, facts)
+        then = _then(args)
         async with self._at_computer(ctx):
             await self._shown_at_work(ctx, name)
             said = await self._asked_helper(
                 "open", program=program, arguments=arguments, folder=str(ws.root)
             )
-        if said["process"]:
-            pid, started = said["process"]
-            self._desk.opened.setdefault(ctx.cid, set()).add((pid, started))
-        for one in said["windows"]:
-            self._settled(ctx, _target(one), let.get("work"))
+            if said["process"]:
+                pid, started = said["process"]
+                self._desk.opened.setdefault(ctx.cid, set()).add((pid, started))
+            for one in said["windows"]:
+                self._settled(ctx, _target(one), let.get("work"))
+            first = next((one["window"] for one in said["windows"] if not one["never"]), None)
+            led = ""
+            if first is not None and then != "nothing":
+                parts, shot = await self._window_now(
+                    ctx, ws, call_id, first, then or "read", STARTS
+                )
+                led = self._joined(ctx, call_id, parts, shot)
         if not said["windows"]:
             return raw.hidden(f"{said['said']}. {NO_WINDOW}")
         new = "\n".join(_listed(one, "") for one in said["windows"])
-        return raw.hidden(f"{said['said']}. New windows since:\n") + (self._from_window(new))
+        return raw.hidden(f"{said['said']}. New windows since:\n") + self._from_window(new) + led
 
     def _settled(self: "AgentRunner", ctx: Ctx, one: base.Target, work: str | None) -> None:
         """What the judge said of the work in a program as it let it be opened (`work`), kept as its
@@ -927,7 +1039,7 @@ class ComputerMixin:
     ) -> str:
         """A picture KOLONİ made, handed on: `IMAGE_HERE` in a CLI's own result, `IMAGE_SHOWN` at
         an API model's next step, or why it is not shown."""
-        in_result = any(getattr(ctx.model, how, False) for how in ("session", "native"))
+        in_result = self._in_results(ctx)
         with self._factory() as session:
             takes, _without, most = self._takes(session, ctx, in_result)
         copy = self._image_copy(ctx, call_id, name, data, "image/png")
@@ -941,6 +1053,11 @@ class ComputerMixin:
         if in_result:
             self._in_result[call_id] = ("image/png", data)
         return f"{about}: {IMAGE_HERE if in_result else IMAGE_SHOWN}{copy}"
+
+    @staticmethod
+    def _in_results(ctx: Ctx) -> bool:
+        """Whether a picture is handed to the agent in its call's own result (a CLI's)."""
+        return any(getattr(ctx.model, how, False) for how in ("session", "native"))
 
     def _first_look(self: "AgentRunner", ctx: Ctx) -> None:
         """Once on this KOLONİ, in the chat it first happens in: where the pictures go."""

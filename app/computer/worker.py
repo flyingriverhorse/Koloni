@@ -14,8 +14,10 @@ import os
 import queue
 import sys
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import asdict
+from typing import Any
 
 from app.computer import base
 
@@ -24,6 +26,10 @@ FRONT = (
     "What has the keyboard in a window behind the user's is known only once it is in front: bring "
     "it there first (computer_window), or write into a field by its number (computer_read)"
 )
+
+# What a step led to is shown once two looks this far apart are alike; where nothing has changed yet
+# it is given this long to. (s)
+LOOKS, QUIET = 0.1, 0.6
 
 
 class Worker:
@@ -36,6 +42,8 @@ class Worker:
         self.op = ""
         self.args: dict = {}
         self.at: dict = {}
+        self.seen: dict[tuple[int | None, str], object] = {}  # what its agent last saw of a window
+        self.of, self.before = 0, set[int]()  # the last step's process and the windows it had
         backend.again, backend.onward = self.checked, self.onward
 
     def checked(self) -> base.Target | None:
@@ -133,6 +141,9 @@ class Worker:
             backend.show(args["words"], args["light"])
         elif op == "forget":
             backend.forget()
+            self.seen.clear()
+        elif op == "came":
+            return self._came(args["window"])
         elif op == "windows":
             return {"missing": backend.missing(), "windows": self._windows()}
         elif op == "open":
@@ -147,7 +158,7 @@ class Worker:
             if op == "target":
                 assert one is not None
                 return {**asdict(one), "expect": _same(one)}
-            return self._acts(op, args)
+            return self._acts(op, args, one)
         return {}
 
     def _windows(self) -> list[dict]:
@@ -156,18 +167,58 @@ class Worker:
             for one, where in self.backend.windows()
         ]
 
-    def _acts(self, op: str, args: dict) -> dict:
+    def _came(self, window: int) -> dict:
+        """The windows of the last step's program that were not there before it - where the one it
+        was done in is gone (`gone`), else all that program has."""
+        now = self.backend.beside(self.of) if self.of else []
+        gone = window in self.before and window not in now
+        new = [one for one in now if one not in self.before] or (now if gone else [])
+        listed = [
+            {**asdict(one), "never": base.never(one, self.port)}
+            for one in (self.backend.target(each) for each in new)
+        ]
+        return {"gone": gone, "windows": listed}
+
+    def _settled(self, op: str, window: int | None, take: Callable[[], Any], most: float) -> Any:
+        """What a window shows (`take`) after a step, once it stopped changing: two looks alike, and
+        other than what its agent last saw. `most` s at the longest: a clock in it never stops."""
+        since, before, now = time.monotonic(), None, take()
+        last = self.seen.get((window, op))
+        while (took := time.monotonic() - since) < most:
+            loading = last is None and op == "read" and len(now) <= base.FEW
+            if now == before and not loading and (now != last or took >= QUIET):
+                break
+            if self.backend.stop.wait(LOOKS):
+                raise base.Stopped("stopped")
+            self.checked()
+            before, now = now, take()
+        return now
+
+    def _acts(self, op: str, args: dict, one: base.Target | None) -> dict:
+        window, most = args["window"], args.pop("settle", 0)
         if op == "look":
-            shown = self.backend.look(
-                args["window"], args.get("part"), lambda one: bool(base.never(one, self.port))
+            part = args.get("part")
+            shown = self._settled(
+                op,
+                window,
+                lambda: self.backend.look(
+                    window, part, lambda one: bool(base.never(one, self.port))
+                ),
+                most,
             )
+            if part is None:
+                self.seen[window, op] = shown
             png = base64.b64encode(shown.png).decode()
             about = {"width": shown.width, "height": shown.height, "note": shown.note}
             return {"png": png, **about}
         if op == "read":
-            return {"lines": self.backend.read(args["window"])}
+            lines = self._settled(op, window, lambda: self.backend.read(window), most)
+            same, self.seen[window, op] = self.seen.get((window, op)) == lines, lines
+            return {"lines": lines, "same": same}
         if op not in ("press", "type", "keys", "scroll", "window"):
             raise base.ComputerError(f"no such step: {op}")
+        self.of = one.line[0][0] if one is not None and one.line else 0
+        self.before = {*self.backend.beside(self.of)} if self.of else set()
         return {"said": getattr(self.backend, op)(**args)}
 
     def answer(self, asked: dict) -> dict:
