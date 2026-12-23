@@ -13,7 +13,7 @@ export interface VoiceSettings {
   autoRead: boolean
   /** Read all of it as it is written, or the short line the Lead adds to be said. */
   mode: 'whole' | 'summary'
-  /** One of the ten voices, 0 to 9. */
+  /** One of `VOICES`, counted from 0. */
   voice: number
   rate: number
   /** The microphone's id in this browser; '': the browser's own choice. */
@@ -27,7 +27,25 @@ export interface VoiceSettings {
 }
 
 export const VOICE_KEY = 'koloni-voice'
-export const VOICES = 10
+/** Each half and half of two of the model's own ten (worker.py's `MIXES`), here counted from 1. */
+const MIXES = [
+  '1 and 2',
+  '1 and 4',
+  '2 and 5',
+  '3 and 4',
+  '3 and 5',
+  '6 and 7',
+  '6 and 9',
+  '7 and 10',
+  '8 and 9',
+  '8 and 10',
+  '2 and 8',
+  '5 and 7',
+]
+export const VOICES = [
+  ...Array.from({ length: 10 }, (_, at) => `Voice ${at + 1}`),
+  ...MIXES.map((two, at) => `Voice ${at + 11} (${two})`),
+]
 export const PAUSES = [
   [0.8, 'Short (0.8 s)'],
   [1.5, 'Normal (1.5 s)'],
@@ -56,7 +74,7 @@ function stored(): VoiceSettings {
     return {
       autoRead: autoRead === true,
       mode: mode === 'whole' ? 'whole' : 'summary',
-      voice: Math.floor(within(voice, 0, VOICES - 1, 0)),
+      voice: Math.floor(within(voice, 0, VOICES.length - 1, 0)),
       rate: within(rate, 0.5, 2, 1),
       mic: typeof mic === 'string' ? mic : '',
       interrupt: interrupt !== false,

@@ -10949,7 +10949,8 @@ export interface components {
         };
         /**
          * VoiceSayIn
-         * @description A text to be read aloud, in one of the ten voices.
+         * @description A text to be read aloud, in one of the model's ten voices or of the twelve
+         *     mixed from them (`worker.MIXES`).
          */
         VoiceSayIn: {
             /** Text */

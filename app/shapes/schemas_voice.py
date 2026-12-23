@@ -85,8 +85,9 @@ class HeardOut(BaseModel):
 
 
 class VoiceSayIn(BaseModel):
-    """A text to be read aloud, in one of the ten voices."""
+    """A text to be read aloud, in one of the model's ten voices or of the twelve
+    mixed from them (`worker.MIXES`)."""
 
     model_config = ConfigDict(extra="forbid")
     text: str = Field(min_length=1, max_length=4000)
-    voice: int = Field(0, ge=0, le=9)
+    voice: int = Field(0, ge=0, le=21)

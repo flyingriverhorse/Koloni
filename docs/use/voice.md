@@ -91,7 +91,8 @@ Settings › **Voice**: the models and what writes down, for every browser, and 
 - **Microphone**, with **Try the microphone** under it: speak, and see a bar move with how loud it comes, and the words
   as they are written down. Press again to end it; 15 seconds without a word end it too. Nothing of it is sent to a chat
   or kept. It ends a talk that is on.
-- **Voice** (one of ten) and its **Rate**: choose another and a sample is read in it at once. **Listen** reads it again.
+- **Voice** and its **Rate**: choose another and a sample is read in it at once. **Listen** reads it again. There are
+  twenty-two: the model's own ten, and twelve that are each half and half of two of them, as their names say (**Voice 11 (1 and 2)**).
 - **Let me interrupt while it reads**: on, any words of yours cut in. Off, only the words to stop do, and what else you
   say over the reading is not heard: for loud speakers whose sound the microphone hears.
 - **How long it waits when you pause**, in a talk: **Short** (0.8 seconds), **Normal** (1.5) or **Long** (2.5). Then what

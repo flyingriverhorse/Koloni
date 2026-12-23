@@ -16,10 +16,12 @@ import io
 import json
 import os
 import queue
+import struct
 import sys
 import threading
 import time
 import wave
+from array import array
 from collections.abc import Callable
 from pathlib import Path
 from typing import BinaryIO, Protocol
@@ -36,6 +38,23 @@ OPENS = 50.0
 # The longest the model takes for one speech: past it, it hangs (30 s of sound take a second or
 # two on an ordinary machine).
 HUNG = 30.0
+# The reading model's own voices, and those after them, each half and half of two of its own
+# (`VOICES` in the page's voice.ts names them so).
+OWN_VOICES = 10
+MIXES = (
+    (0, 1),
+    (0, 3),
+    (1, 4),
+    (2, 3),
+    (2, 4),
+    (5, 6),
+    (5, 8),
+    (6, 9),
+    (7, 8),
+    (7, 9),
+    (1, 7),
+    (4, 6),
+)
 NO_WORDS = "the speech model does not answer; it is started again when you next talk"
 NO_PACKAGE = "the speech package (sherpa-onnx) is not installed: update KOLONİ"
 
@@ -81,12 +100,28 @@ def brightened(numpy, sound, last: float):
     return 3 * (sound - 0.9 * numpy.concatenate(([last], sound[:-1])).astype(sound.dtype))
 
 
+def with_mixes(voices: bytes) -> bytes:
+    """The reading model's file of voices with `MIXES` after its own: a head of six numbers (how
+    many voices and the two sizes of one, for each of its two parts), then the parts."""
+    count, a, b, again, c, d = struct.unpack_from("<6q", voices)
+    floats, made = array("f", voices[48:]), array("f")
+    for size, start in ((a * b, 0), (c * d, count * a * b)):
+        own = [floats[start + size * at :][:size] for at in range(count)]
+        for one in own:
+            made += one
+        for one, other in MIXES:
+            made.extend((x + y) / 2 for x, y in zip(own[one], own[other], strict=True))
+    head = struct.pack("<6q", count + len(MIXES), a, b, again + len(MIXES), c, d)
+    return head + made.tobytes()
+
+
 class Sherpa:
     """The real ones, from `folder` (`app.voice.models`)."""
 
     def __init__(self, folder: Path, card: bool = False) -> None:
         self._folder = folder
         self._ears = self._mouth = None
+        self._mixed = False  # the reading model was opened with `MIXES`
         self.wants_card = card
         self._card: Card | None = None
         self.card = self.no_card = ""
@@ -193,6 +228,18 @@ class Sherpa:
         self._ears.decode_stream(stream)
         return stream.result.text.strip(), stream.result.lang.strip("<|>")
 
+    def _voices(self, at: Path) -> str:
+        """The file of voices to open: its own and `MIXES`, made here; else its own alone."""
+        made = at / "voices-mixed.bin"
+        try:
+            new = made.with_suffix(".new")
+            new.write_bytes(with_mixes((at / "voice.bin").read_bytes()))
+            new.replace(made)
+        except OSError:
+            return str(at / "voice.bin")
+        self._mixed = True
+        return str(made)
+
     def _open_mouth(self):
         if self._mouth is not None:
             return self._mouth
@@ -209,9 +256,9 @@ class Sherpa:
                     "vocoder.int8.onnx",
                     "tts.json",
                     "unicode_indexer.bin",
-                    "voice.bin",
                 )
-            )
+            ),
+            self._voices(at),
         )
         config.model.num_threads = min(4, self._threads)
         if not config.validate():
@@ -223,6 +270,8 @@ class Sherpa:
         mouth = self._open_mouth()
         numpy = self._package("numpy")
         how = self._package("sherpa_onnx").GenerationConfig()
+        if voice >= OWN_VOICES and not self._mixed:
+            voice = MIXES[voice - OWN_VOICES][0]
         # Its natural pace, always: made faster it swallows words (at 1.4 times 37 % of the Turkish
         # ones were wrong, 24 Dec 2026). The page plays it at the user's rate.
         how.sid, how.speed, how.num_steps = voice, 1.1, 5

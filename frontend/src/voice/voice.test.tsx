@@ -335,7 +335,7 @@ test('Settings › Voice: the models, the microphone, the voice, its rate and wh
   expect(panel).toHaveTextContent('KOLONİ keeps no sound.')
   expect(panel).not.toHaveTextContent(/online|Gemini|Pitch/)
   const voice = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Voice' })
-  expect(voice.options).toHaveLength(10)
+  expect(voice.options).toHaveLength(22)
   await userEvent.selectOptions(voice, 'Voice 4')
   await screen.findByRole('option', { name: 'Desk microphone' })
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Microphone' }), 'Desk microphone')
@@ -370,6 +370,23 @@ test('another voice is heard at once, and another rate once the slider is let go
   await settle()
   expect(rates()).toEqual([1, 1.4])
   expect(playing()).toBe(1)
+})
+
+test('after the ten voices come those mixed of two, each told of which; the last one is kept and read with', async () => {
+  localStorage.setItem(VOICE_KEY, JSON.stringify({ voice: 21 }))
+  vi.resetModules()
+  const { useVoice: again } = await import('./voice')
+  expect(again.getState().voice).toBe(21)
+  render(<VoiceSettings />)
+  const voice = screen.getByRole('combobox', { name: 'Voice' })
+  const names = within(voice)
+    .getAllByRole('option')
+    .map(one => one.textContent)
+  expect(names).toHaveLength(22)
+  expect(names.slice(9, 12)).toEqual(['Voice 10', 'Voice 11 (1 and 2)', 'Voice 12 (1 and 4)'])
+  expect(names[21]).toBe('Voice 22 (5 and 7)')
+  fireEvent.change(voice, { target: { value: '21' } })
+  await waitFor(() => expect(says()).toEqual([expect.objectContaining({ voice: 21 })]))
 })
 
 test('Settings closed right after a choice read nothing any more; Listen pressed right after one reads it once', async () => {

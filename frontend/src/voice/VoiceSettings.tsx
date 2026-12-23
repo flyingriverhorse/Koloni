@@ -64,7 +64,7 @@ export function VoiceSettings() {
     clearTimeout(soon.current)
     read('preview', SAMPLE)
   }
-  /** The choice as it sounds: once it rests, so that arrow keys through ten voices do not have each of them made. */
+  /** The choice as it sounds: once it rests, so that arrow keys through the voices do not have each of them made. */
   function choose(change: { voice: number } | { rate: number }) {
     set(change)
     clearTimeout(soon.current)
@@ -127,9 +127,9 @@ export function VoiceSettings() {
             value={settings.voice}
             onChange={e => choose({ voice: Number(e.target.value) })}
           >
-            {Array.from({ length: VOICES }, (_, at) => (
-              <option key={at} value={at}>
-                Voice {at + 1}
+            {VOICES.map((name, at) => (
+              <option key={name} value={at}>
+                {name}
               </option>
             ))}
           </select>

@@ -444,9 +444,9 @@ def test_the_page_listens_and_has_a_text_read(page):
     ]
     assert came.json()["note"] is None
 
-    said = page.post("/api/voice/say", json={"text": "Done.", "voice": 9})
+    said = page.post("/api/voice/say", json={"text": "Done.", "voice": 21})
     assert said.headers["content-type"] == "audio/wav" and said.content[:4] == b"RIFF"
-    assert page.post("/api/voice/say", json={"text": "Done.", "voice": 10}).status_code == 422
+    assert page.post("/api/voice/say", json={"text": "Done.", "voice": 22}).status_code == 422
     assert page.post("/api/voice/say", json={"text": "a" * 4001}).status_code == 422
 
     assert page.post("/api/voice/listen").status_code == 200
