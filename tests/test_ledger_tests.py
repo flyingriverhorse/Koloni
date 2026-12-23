@@ -7,6 +7,8 @@ lint script is none; pytest's exit 4 / 5, a run that never started tests and one
 folder, or as a whole run of the same tool there, however it is spelled (`pytest`, `python -m
 pytest`) - never a narrower one (a path, `-k`, `::`)."""
 
+from datetime import UTC, datetime
+
 import pytest
 
 from app.checked import ledger
@@ -22,6 +24,7 @@ from app.db.models import (
 )
 from app.db.session import make_engine, make_session_factory
 from app.llm.told_changes import BESIDE
+from app.teams import handoff
 from tests.conftest import migrated_copy
 
 
@@ -568,6 +571,37 @@ def test_a_file_with_a_change_of_its_own_and_one_not_known_whose_is_counted_once
             f'{ledger.HEAD}\n- files changed: "a.py" (+1 -0)\n'
             '- changed in the project meanwhile, by whom is not known: "b.py"'
         )
+
+
+def test_a_change_two_clis_saw_is_nobodys_last_on_its_file_and_hides_no_older_one(factory):
+    """The rule of the record (`told_changes.apart`), a turn at a time: the pair names nobody; the
+    same text in another turn is that turn's own."""
+
+    def change(run, agent, origin, after, minute):
+        return FileChange(
+            run_id=run,
+            agent_id=agent,
+            path="n.md",
+            kind="update",
+            after_content=after,
+            after_sha=after,
+            status="applied",
+            origin=origin,
+            created_at=datetime(2026, 12, 23, 9, minute, tzinfo=UTC),
+        )
+
+    with factory() as s:
+        s.add(Run(id="r2", conversation_id="c", status="completed"))
+        s.flush()
+        s.add(Agent(id="u", run_id="r2", role_name="Coder", tools=[]))
+        s.flush()
+        s.add_all(
+            [change("r2", "u", "cli", "s1", 0)]  # (another turn's: its own)
+            + [change("r", "t", o, f"s{n}", n) for n in (1, 2, 3, 4) for o in ("cli", BESIDE)]
+        )
+        s.commit()
+        assert [one["agent_id"] for one in handoff.on_file(s, "p", "n.md")] == ["u"]
+        assert handoff.last_on(s, "p", ["n.md"])["n.md"]["agent"] == "Coder"
 
 
 def test_a_masked_run_is_said_to_give_no_verdict(factory):
