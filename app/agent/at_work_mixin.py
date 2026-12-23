@@ -1006,7 +1006,8 @@ class AtWorkMixin:
                 if one.status != "blocked"
                 or (
                     self.claims.cycle(ctx.agent_id, key) is None
-                    and any(lets_go(wait.holder) for wait in self.claims.waiting(key))
+                    # ("": for no file, but the computer or the user's hands - that ends)
+                    and any(map(lets_go, [w.holder for w in self.claims.waiting(key)] or [""]))
                 )
             }
             # And one a CLI opener did not wait for, ended on record but its call not

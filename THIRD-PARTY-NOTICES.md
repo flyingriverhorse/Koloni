@@ -2,14 +2,14 @@
 
 This file lists the third-party software and assets that KOLONİ ships or runs for the user, with each one's licence, its copyright lines and the licence texts. KOLONİ's own licence, AGPL-3.0-or-later, is in [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
 
-Generated on 28 November 2026 by `scripts/notices.py` from the installed versions: `frontend/node_modules` and the backend `.venv` (Windows, Python 3.12). Licence texts and copyright lines are copied from the licence files in the installed packages; the declared licence is the `license` of the package's own `package.json`, or the `License-Expression` / `License` / classifier of its `METADATA`. To make it again, after a dependency changes and before a release: `.venv\Scripts\python.exe scripts\notices.py` (or `.venv/bin/python scripts/notices.py`).
+Generated on 23 December 2026 by `scripts/notices.py` from the installed versions: `frontend/node_modules` and the backend `.venv` (Windows, Python 3.12). Licence texts and copyright lines are copied from the licence files in the installed packages; the declared licence is the `license` of the package's own `package.json`, or the `License-Expression` / `License` / classifier of its `METADATA`. To make it again, after a dependency changes and before a release: `.venv\Scripts\python.exe scripts\notices.py` (or `.venv/bin/python scripts/notices.py`).
 
 - **Frontend (bundled)**: the `dependencies` of `frontend/package.json` and everything they bring in at run time, from `frontend/package-lock.json`. This is a superset of the bundle: a few Node-only parts are listed although the browser build does not use them (for example `@antfu/install-pkg`, `package-manager-detector`, `tinyexec`, `import-meta-resolve`, and d3-dsv's command-line `commander`, `iconv-lite`, `safer-buffer`, `rw`). Type-only packages (`@types/*`, `csstype`) and the dev tools are not listed, except `vite` and `rolldown`: the build puts their small runtime helpers (the module-preload helper, `rolldown-runtime-*.js`) into the bundle. `elkjs` is not shipped (see Check).
 - **Backend (Python)**: the `[project] dependencies` of `pyproject.toml` (with `uvicorn[standard]`) and what they require on this machine, from each package's `Requires-Dist`. The dev extra (`pytest`, `ruff`, `ty`, ...) is not listed.
 - A package that appears twice is installed in two versions; each is listed.
 - Each licence text is printed once, under **Licence texts**, without its copyright lines; each package names the text it uses and shows its own copyright lines.
 
-Counts: Frontend (bundled) 189, Fonts 2, Backend (Python) 30, Assets in the repository 4.
+Counts: Frontend (bundled) 189, Fonts 2, Backend (Python) 31, Assets in the repository 4.
 
 ## Frontend (bundled)
 
@@ -749,7 +749,7 @@ Licence file `license`: text [L5](#l5).
 Copyright (c) 2023 Titus Wormer <tituswormer@gmail.com>
 ```
 
-### dompurify 3.4.17
+### dompurify 3.5.1
 
 - Licence: `(MPL-2.0 OR Apache-2.0)` (package.json)
 - Apache-2.0: no NOTICE file in the package.
@@ -2011,6 +2011,17 @@ Licence file `licenses/LICENSE.txt`: text [L29](#l29).
 Copyright 2014 Pallets
 ```
 
+### comtypes 1.5.0
+
+- Licence: `MIT` (METADATA License-Expression)
+
+Licence file `licenses/LICENSE.txt`: text [L30](#l30).
+
+```text
+Copyright (c) 2006-2013, Thomas Heller.
+Copyright (c) 2014, Comtypes Developers.
+```
+
 ### fastapi 0.141.1
 
 - Licence: `MIT` (METADATA License-Expression)
@@ -2025,13 +2036,13 @@ Copyright (c) 2018 Sebastián Ramírez
 
 - Licence: `MIT AND PSF-2.0` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE`: text [L30](#l30).
+Licence file `licenses/LICENSE`: text [L31](#l31).
 
 ```text
 Copyright (c) Armin Rigo, Christian Tismer and contributors
 ```
 
-Licence file `licenses/LICENSE.PSF`: text [L31](#l31).
+Licence file `licenses/LICENSE.PSF`: text [L32](#l32).
 
 _No copyright line in the licence file._
 
@@ -2049,7 +2060,7 @@ Copyright (c) 2016 Nathaniel J. Smith <njs@pobox.com> and other contributors
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE.md`: text [L32](#l32).
+Licence file `licenses/LICENSE.md`: text [L33](#l33).
 
 ```text
 Copyright © 2020, [Encode OSS Ltd](https://www.encode.io/).
@@ -2059,7 +2070,7 @@ Copyright © 2020, [Encode OSS Ltd](https://www.encode.io/).
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE.md`: text [L32](#l32).
+Licence file `licenses/LICENSE.md`: text [L33](#l33).
 
 ```text
 Copyright © 2026 to present Pydantic Services Inc. and individual contributors.
@@ -2070,7 +2081,7 @@ Copyright © 2020, [Encode OSS Ltd](https://www.encode.io/).
 
 - Licence: `MIT` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE`: text [L33](#l33).
+Licence file `licenses/LICENSE`: text [L34](#l34).
 
 ```text
 Copyright (c) 2015 MagicStack Inc.  http://magic.io
@@ -2092,7 +2103,7 @@ Copyright © 2018 Fedor Indutny
 
 - Licence: `BSD-3-Clause` (METADATA License)
 
-Licence file `licenses/LICENSE.md`: text [L32](#l32).
+Licence file `licenses/LICENSE.md`: text [L33](#l33).
 
 ```text
 Copyright © 2019, [Encode OSS Ltd](https://www.encode.io/).
@@ -2102,7 +2113,7 @@ Copyright © 2019, [Encode OSS Ltd](https://www.encode.io/).
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE.md`: text [L32](#l32).
+Licence file `licenses/LICENSE.md`: text [L33](#l33).
 
 ```text
 Copyright © 2026 to present Pydantic Services Inc. and individual contributors.
@@ -2113,7 +2124,7 @@ Copyright © 2019, [Encode OSS Ltd](https://www.encode.io/).
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE.md`: text [L34](#l34).
+Licence file `licenses/LICENSE.md`: text [L35](#l35).
 
 ```text
 Copyright (c) 2013-2026, Kim Davies and contributors.
@@ -2267,7 +2278,7 @@ zmij 1.0.6  MIT
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE`: text [L35](#l35).
+Licence file `licenses/LICENSE`: text [L36](#l36).
 
 ```text
 Copyright (c) 2006-2008, Mathieu Fenniak
@@ -2279,7 +2290,7 @@ Some contributions copyright (c) 2014, Steve Witham <switham_github@mac-guyver.c
 
 - Licence: `BSD-3-Clause` (METADATA License)
 
-Licence file `licenses/LICENSE`: text [L36](#l36).
+Licence file `licenses/LICENSE`: text [L37](#l37).
 
 ```text
 Copyright (c) 2014, Saurabh Kumar (python-dotenv), 2013, Ted Tieken (django-dotenv-rw), 2013, Jacob Kaplan-Moss (django-dotenv)
@@ -2310,7 +2321,7 @@ Copyright 2005-2026 SQLAlchemy authors and contributors <see AUTHORS file>.
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE.md`: text [L32](#l32).
+Licence file `licenses/LICENSE.md`: text [L33](#l33).
 
 ```text
 Copyright © 2018, [Encode OSS Ltd](https://www.encode.io/).
@@ -2340,7 +2351,7 @@ Copyright (c) Pydantic Services Inc. 2025 to present
 
 - Licence: `PSF-2.0` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE`: text [L37](#l37).
+Licence file `licenses/LICENSE`: text [L38](#l38).
 
 ```text
 Copyright (c) 1991 - 1995, Stichting Mathematisch Centrum Amsterdam,
@@ -2350,7 +2361,7 @@ Copyright (c) 1991 - 1995, Stichting Mathematisch Centrum Amsterdam,
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE.md`: text [L32](#l32).
+Licence file `licenses/LICENSE.md`: text [L33](#l33).
 
 ```text
 Copyright © 2017-present, [Encode OSS Ltd](https://www.encode.io/).
@@ -2403,7 +2414,7 @@ windows_x86_64_msvc 0.52.6  MIT OR Apache-2.0
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
-Licence file `licenses/LICENSE`: text [L38](#l38).
+Licence file `licenses/LICENSE`: text [L39](#l39).
 
 ```text
 Copyright (c) Aymeric Augustin and contributors
@@ -2473,7 +2484,7 @@ SOFTWARE.
 
 ### L2
 
-Used by 8 (declared: (MPL-2.0 OR Apache-2.0), Apache-2.0): @chevrotain/cst-dts-gen 13.2.0, @chevrotain/gast 13.2.0, @chevrotain/regexp-to-ast 13.2.0, @chevrotain/types 13.2.0, @chevrotain/utils 13.2.0, chevrotain 13.2.0, dompurify 3.4.17, draw.io viewer (viewer-static.min.js) 32.6.9.
+Used by 8 (declared: (MPL-2.0 OR Apache-2.0), Apache-2.0): @chevrotain/cst-dts-gen 13.2.0, @chevrotain/gast 13.2.0, @chevrotain/regexp-to-ast 13.2.0, @chevrotain/types 13.2.0, @chevrotain/utils 13.2.0, chevrotain 13.2.0, dompurify 3.5.1, draw.io viewer (viewer-static.min.js) 32.6.9.
 
 ```text
 Apache License
@@ -2976,7 +2987,7 @@ THE SOFTWARE.
 
 ### L14
 
-Used by 1 (declared: (MPL-2.0 OR Apache-2.0)): dompurify 3.4.17.
+Used by 1 (declared: (MPL-2.0 OR Apache-2.0)): dompurify 3.5.1.
 
 ```text
 Mozilla Public License Version 2.0
@@ -3968,6 +3979,35 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### L30
 
+Used by 1 (declared: MIT): comtypes 1.5.0.
+
+```text
+This software is OSI Certified Open Source Software.
+OSI Certified is a certification mark of the Open Source Initiative.
+
+All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+### L31
+
 Used by 1 (declared: MIT AND PSF-2.0): greenlet 3.5.6.
 
 ```text
@@ -4001,7 +4041,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### L31
+### L32
 
 Used by 1 (declared: MIT AND PSF-2.0): greenlet 3.5.6.
 
@@ -4055,7 +4095,7 @@ agrees to be bound by the terms and conditions of this License
 Agreement.
 ```
 
-### L32
+### L33
 
 Used by 6 (declared: BSD-3-Clause): httpcore 1.0.9, httpcore2 2.13.0, httpx 0.28.1, httpx2 2.13.0, starlette 1.6.0, uvicorn 0.53.0.
 
@@ -4088,7 +4128,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### L33
+### L34
 
 Used by 1 (declared: MIT): httptools 0.8.0.
 
@@ -4114,7 +4154,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### L34
+### L35
 
 Used by 1 (declared: BSD-3-Clause): idna 3.20.
 
@@ -4151,7 +4191,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### L35
+### L36
 
 Used by 1 (declared: BSD-3-Clause): pypdf 6.21.4.
 
@@ -4183,7 +4223,7 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### L36
+### L37
 
 Used by 1 (declared: BSD-3-Clause): python-dotenv 1.2.4.
 
@@ -4215,7 +4255,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### L37
+### L38
 
 Used by 1 (declared: PSF-2.0): typing_extensions 4.16.0.
 
@@ -4495,7 +4535,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### L38
+### L39
 
 Used by 1 (declared: BSD-3-Clause): websockets 17.1.
 

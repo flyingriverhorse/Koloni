@@ -240,4 +240,7 @@ class ClaimsMixin:
             self._close_browser(agent_id)
         for agent_id in mine:
             self._release(agent_id)
+        for agent_id, known in self._ctxs.items():
+            if known.run_id == run_id and agent_id not in mine:
+                self._computer_over(agent_id, lives_on=True)
         self._desk.allowed.pop(run_id, None)

@@ -316,6 +316,19 @@ def show_link(port: int, key: str, opening: Callable[[], str] | None = None) -> 
     return lambda: logger.removeFilter(instead)
 
 
+def name_window(port: int) -> Callable[[], None]:
+    """The console KOLONİ runs in says so in its title, and what gives it its old one back: no agent
+    uses the window with that title (`app.computer.base.never`). A classic console is known by its
+    line of processes too; one that Windows Terminal shows, by this alone."""
+    if sys.platform != "win32":
+        return lambda: None
+    kernel32 = ctypes.windll.kernel32
+    was = ctypes.create_unicode_buffer(1024)
+    kernel32.GetConsoleTitleW(was, 1024)
+    kernel32.SetConsoleTitleW(f"KOLONİ - its server, port {port}")
+    return lambda: kernel32.SetConsoleTitleW(was.value)
+
+
 def known_secrets(factory, settings: Settings) -> list[str | None]:
     """Every secret KOLONİ knows, to be kept out of what an agent's CLI wrote (`app.llm.raw`).
     They are the providers' keys, the values of the MCP servers' variables and the keys in their
@@ -847,13 +860,17 @@ def run() -> None:
     # The page's /events stream ends on the exit signal (`closing_server`); the time limit stays
     # for a connection that does not: without it the first Ctrl+C would wait on one, and the
     # second skips the lifespan's shutdown.
-    serve(
-        app,
-        host=settings.host,
-        port=settings.port,
-        log_config=None,  # (set up above)
-        timeout_graceful_shutdown=5,
-    )
+    old_name = name_window(settings.port)
+    try:
+        serve(
+            app,
+            host=settings.host,
+            port=settings.port,
+            log_config=None,  # (set up above)
+            timeout_graceful_shutdown=5,
+        )
+    finally:
+        old_name()
 
 
 if __name__ == "__main__":

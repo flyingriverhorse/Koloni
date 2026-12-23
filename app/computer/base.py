@@ -7,6 +7,7 @@ Carried from Kovan (`desktop/mod.rs`, `policy.rs`; AGPL-3.0, the same owner). Kn
 """
 
 import os
+import re
 import sys
 import threading
 from collections.abc import Callable
@@ -24,7 +25,12 @@ def supported() -> bool:
 
 
 class ComputerError(Exception):
-    """What could not be done, in the words its agent is told."""
+    """What could not be done, in the words its agent is told. `seen`: what of it a window said (the
+    name of a button), handed on as data, never among KOLONİ's own words."""
+
+    def __init__(self, why: str, seen: str = ""):
+        super().__init__(why)
+        self.seen = seen
 
 
 class Stopped(ComputerError):
@@ -38,7 +44,9 @@ class Target:
     window: int = 0
     title: str = ""
     program: str = ""  # its name, as the user knows it
-    path: str = ""  # what tells it from another program of that name
+    # What tells it from another program of that name; "" where the system does not let KOLONİ see
+    # which program it is.
+    path: str = ""
     # The process that shows the window and those above it, nearest first: (id, when it started).
     line: list[tuple[int, int]] = field(default_factory=list)
     shell: bool = False  # what is typed into it runs as a command (a terminal, a Run box)
@@ -78,14 +86,16 @@ KINDS = (
 # --- what no agent uses, at any level --------------------------------------------------------
 
 # Programs that keep passwords, by their file's name without its ending, spaces and marks off.
-# shortcut: one not named here, and a browser's own page of saved passwords, are not known for
-# one; add it when seen (a password field's own text is never read anywhere).
+# shortcut: one not named here is not known for one; add it when seen (a password field's own text
+# is never read anywhere).
 KEEPERS = (
     "1password",
+    "authy",
     "bitwarden",
     "dashlane",
     "enpass",
     "keepass",
+    "keeweb",
     "keeperpassword",
     "lastpass",
     "nordpass",
@@ -97,10 +107,25 @@ KEEPERS = (
     "keychainaccess",
     "passwords",
 )
+# The browsers' own pages of saved passwords and cards, by address; by the title where the address
+# could not be read (English only: `Target.address` is the way they are known).
+PASSWORD_PAGES = re.compile(
+    r"^(?:about:logins|(?:chrome|edge|brave|vivaldi|opera)://"
+    r"(?:password-manager|wallet|settings/(?:passwords|payments|autofill)))",
+    re.IGNORECASE,
+)
+PASSWORD_TITLES = re.compile(
+    r"^(?:(?:google |microsoft )?password manager|settings - passwords|about:logins) ?(?:-|–|—|$)",
+    re.IGNORECASE,
+)
+# KOLONİ's page's title in a browser's: alone, with how many wait before it, with the browser's
+# name or its other tabs after it ("KOLONİ ve 3 sayfa daha - Edge") - not a file's that begins so.
+OWN_TITLE = re.compile(r"^(?:\(\d+\+?\) *)?KOLONİ(?:$| *[-–—|]| \D{1,20}\d+ )")
 KOLONIS = "it shows KOLONİ's own page: only the user presses its cards and settings"
 KEEPER = "it is a password manager: no agent looks at one or uses it"
 SYSTEMS_OWN = "it is the system's own question for a password or an administrator's yes"
 HOSTS = "KOLONİ itself runs in that terminal"
+UNSEEN = "the system does not say which program it is: it runs as administrator, say"
 
 
 def never(one: Target, port: int) -> str | None:
@@ -110,14 +135,17 @@ def never(one: Target, port: int) -> str | None:
     plain = "".join(c for c in one.program.casefold() if c.isalnum())
     if any(plain.startswith(keeper) for keeper in KEEPERS):
         return KEEPER
-    # (Its page's title is KOLONİ's own, always; an address with its port is a page of it too,
-    # one that shows no title - its API's.)
-    places = [f"{host}:{port}" for host in ("127.0.0.1", "localhost", "[::1]")]
-    if one.title.startswith("KOLONİ") or any(
-        place in text.casefold() for place in places for text in (one.title, one.address)
-    ):
+    if PASSWORD_PAGES.match(one.address) or (not one.address and PASSWORD_TITLES.match(one.title)):
+        return KEEPER
+    # (the terminal it runs in is given its page's title: `app.main.name_window`)
+    if one.hosts_koloni or (one.shell and OWN_TITLE.match(one.title)):
+        return HOSTS
+    # (An address with its port, by any name of this machine's, is a page of it too - one that
+    # shows no title, its API's.)
+    at_port = re.compile(rf":{port}(?!\d)")
+    if OWN_TITLE.match(one.title) or at_port.search(one.title) or at_port.search(one.address):
         return KOLONIS
-    return HOSTS if one.hosts_koloni else None
+    return None if one.path else UNSEEN
 
 
 # --- keys ------------------------------------------------------------------------------------
@@ -178,14 +206,35 @@ def combo(keys: str) -> tuple[tuple[str, ...], str]:
 
 # --- what is put to the judge ----------------------------------------------------------------
 
-# What a single left press only goes into or opens to view.
-VIEWS = ("text field", "tab")
+# What a single left press only goes into, chooses or opens to view.
+VIEWS = ("text field", "tab", "list item", "tree item", "combo box", "menu bar")
+# What a terminal is made of: a press there only brings it the keyboard.
+TERMINALS_OWN = ("", "text", "document", "pane", "group", "item")
+
+
+def is_line(op: str, args: dict, one: Target) -> bool:
+    """Whether a step in a terminal only goes to its line, which is judged as the command it is."""
+    if op == "type":
+        return True
+    if op == "press":
+        return one.kind in TERMINALS_OWN and not args.get("to")
+    return op == "keys" and set(combo(args["keys"])[0]) <= {"shift"}
+
+
+def presses(op: str, args: dict) -> bool:
+    """Whether a button that has the keyboard would be pressed by it: enter, space, or a text that
+    holds one."""
+    if op == "keys":
+        return combo(args["keys"])[1] in ("enter", "space")
+    return op == "type" and any(one in args["text"] for one in " \n\r")
 
 
 def weighs(op: str, args: dict, one: Target) -> str | None:
     """What a step does, in words for Full auto's judge, where it may be one that cannot be taken
     back: any press but of a field or a tab, a key but one that moves about, a line end or a
     password typed, text typed with no field to go into, a window closed. None: nothing to weigh."""
+    if one.shell and is_line(op, args, one):
+        return None
     what = f'the {one.kind or "point"} "{one.name}"' if one.name else "a point with no name on it"
     if op == "press":
         if args.get("to"):
@@ -220,6 +269,7 @@ class Picture:
     png: bytes
     width: int
     height: int
+    note: str = ""  # what the agent is told of it (a window that did not draw itself)
 
 
 class Backend(Protocol):
@@ -233,6 +283,10 @@ class Backend(Protocol):
     # Called by the module once it took the real mouse or keyboard, just before it uses them: the
     # window is looked at again there, since the user's pause was waited for. It raises.
     again: Callable[[], object]
+    # Called with the window that has the keyboard (or is under the mouse) as a step goes on: after
+    # each Enter and Tab of a text with more to come, before each repetition of keys, and wherever
+    # another window of the same program is reached. It raises where that is one no agent uses.
+    onward: Callable[[int], object]
 
     def missing(self) -> list[str]:
         """What it cannot do here now and why, a sentence each (a permission not given)."""
@@ -256,9 +310,10 @@ class Backend(Protocol):
     def look(
         self, window: int | None, part: list[float] | None, hide: Callable[[Target], bool]
     ) -> Picture:
-        """A picture of a window, covered or not; of the whole screen (None) with every window
-        `hide` says yes to blacked out. `part`: left, top, width, height in the last picture, shown
-        larger; the points stay those of the picture it is of."""
+        """A picture of a window, covered or not (`Picture.note` where it did not draw itself); of
+        the whole screen (None) with every window `hide` says yes to blacked out.
+        `part`: left, top, width, height in the last picture, shown larger; the points stay those
+        of the picture it is of."""
         ...
 
     def read(self, window: int) -> list[str]:
@@ -294,8 +349,11 @@ class Backend(Protocol):
 
     def show(self, words: str, light: bool) -> None:
         """The bar with `words` and Stop, and the light at the edges of the screens (`light`);
-        neither is in a picture, and both go as the helper ends. Its Stop, and the stop keys, call
-        `tell({"event": "stop"})`."""
+        neither is in a picture, and both go as the helper ends, or with `words` "". Its Stop, and
+        the stop keys, call `tell({"event": "stop"})`; where neither can be shown,
+        `tell({"event": "unshown", "why": ...})`. While a step waits for the user to pause, the bar
+        says so, and `tell({"event": "waiting"})` comes at once and at least every 10 s, then
+        `tell({"event": "resumed"})`."""
         ...
 
     def forget(self) -> None:

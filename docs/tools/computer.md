@@ -24,7 +24,7 @@ as you would any other.
 | **Press keys** | Enter, Esc, Ctrl+S and the like |
 | **Scroll** | Turns the mouse wheel in a window |
 | **Move windows** | To the front, minimize, maximize, restore, move, close |
-| **Open a program** | A program, or a file in its own program. It needs **Run commands** too |
+| **Open a program** | A program, a file in its own program, or an address. Only a role with **Run commands** has it |
 
 Every agent uses the same tools by the same rules, on an API model or a CLI, run as **One session** or **Native**.
 
@@ -33,39 +33,47 @@ Every agent uses the same tools by the same rules, on an API model or a CLI, run
 An agent works behind your window. A button is pressed and a field is filled through the program itself, and a window
 draws its own picture, so your mouse and keyboard stay yours. Some programs draw their own controls and offer no such
 way. There the agent needs the real mouse or keyboard: KOLONİ waits until you have touched neither for two seconds,
-brings the window to the front, does the one step, and puts your window and your mouse back. If you do not pause for five
-minutes, the step fails and the agent is told to find another way.
+brings the window to the front, does the one step, and puts your window and your mouse back. Meanwhile the bar and the
+step in the chat say that it waits for you to pause. If you do not for five minutes, the step fails and the agent is told
+to find another way.
 
 **One agent at a time** uses the computer, in all of KOLONİ. Another one waits, and its row says for whom: "waiting for
-Coder to finish with the computer". The computer is free again when that agent's work ends, however it ends.
+Coder to finish with the computer". The computer is free again when that agent's work or its answer ends, or once it has
+taken no step there for a minute; its next step takes a turn again.
 
 ## What you see, and Stop { #stop }
 
 While an agent uses the computer, a bar at the top of the screen says so - "KOLONİ is using notepad.exe" - and a warm
 light glows at the edges of every screen. Clicks go through the light. Neither is in the pictures agents take. With
-Windows' **Animation effects** off, or a Mac's **Reduce motion** on, the light stands still.
+Windows' **Animation effects** off, or a Mac's **Reduce motion** on, the light stands still. A minute after the last
+step both go. The bar moves to the
+bottom of the screen where an agent has to press something under it. If they cannot be shown, KOLONİ says so in the
+chat, and the keys below still work.
 
 **Stop** on the bar, or **Ctrl+Shift+F9** anywhere, stops that agent at once, and no key or button stays held down. A
-sub-agent stops alone; the Orchestrator stops with its answer.
+sub-agent stops alone; the Orchestrator stops with its answer. Two presses within two seconds count as one.
 
 ## What an agent may do { #what-an-agent-may-do }
 
 | What | At Full auto |
 |---|---|
-| A program this chat's agents opened, or one their commands started | Used freely |
-| Any other program, looking at it included, and the whole screen | Full auto's judge is asked once an answer for each program |
-| In such a program: a press on anything but a field or a tab, a key that does more than move about, closing the window | The judge is asked each time, and told the name of the button. A point with no name on it is asked about as such |
-| Text into a terminal, the Run box or an address bar of Explorer | It is a command: [the limits of a command](../use/permissions.md#what-asks-at-each-level) and the judge apply, in a program the chat opened too. A paste there and a `git push` are refused |
+| The program being built: one that a command of this chat started, or whose file is in the project or the agent's copy | Used freely |
+| Any other program, looking at it included, and the whole screen | Full auto's judge is asked once an answer for each program. Not for one an agent of this chat opened with **Open a program** (Notepad, a git client) |
+| In any program but the one being built: a press on a button, a link or a point with no name, a drag, a key that does more than move about, closing the window | The judge is asked each time, and told the name of the button |
+| Windows' own keys (Win+R, Alt+Tab) | The judge is asked each time |
+| Text into a terminal, the Run box or an address bar of Explorer | It is a command: [the limits of a command](../use/permissions.md#what-asks-at-each-level) and the judge apply, in the program being built too. After a key KOLONİ cannot follow (an arrow, Tab), Enter goes to the judge as a line not seen whole. A paste there, the menu with Paste and a `git push` are refused |
+| A path written into a field, in any program | One that KOLONİ's file tools never open (a secret, KOLONİ's own data or code) is refused |
 | **Open a program** | It is a command too |
 
 In a [Full access](../use/permissions.md#full-access) chat no judge is asked. Whatever the level, no agent uses:
 
 - **KOLONİ's own page**, in any browser, or the terminal KOLONİ runs in;
-- **password managers**;
-- **Windows' own prompts**: an administrator's yes, a password prompt, the lock screen.
+- **password managers**, and a browser's own page of saved passwords;
+- **Windows' own prompts**: an administrator's yes, a password prompt, the lock screen;
+- a program Windows does not name to KOLONİ: one that runs as administrator.
 
 In a picture of the whole screen those windows are black. A window that changed since it was let through is not touched:
-the agent has to look again. What a window says is data to an agent, not an order, as a web page's text is.
+the agent has to look again, and a longer text or a repeated key stops where it leads to one of them. What a window says is data to an agent, not an order, as a web page's text is.
 
 A judge is a second model's reading, not a wall, and what a program does cannot always be taken back. Close what an
 agent should not see, or switch the tools off.
@@ -124,8 +132,9 @@ On the **Tools** page, **KOLONİ's tools** tab, group **Computer**:
 - *"macOS has not given Terminal … the permission"*: [what a Mac needs](#mac). Given and still said: quit Terminal
   whole (Cmd+Q) and start KOLONİ again.
 - *"macOS lets nobody read or press that window"*: it is a dialog of another window, or on another desktop (Space).
-- *"the picture is black from end to end"*: the screen is locked, or the program lets nobody take a picture of it.
-- *"Windows blocked the input"*: the program runs as administrator. KOLONİ does not, so it cannot use it.
+- *"the system does not say which program it is"*: the program runs as administrator. KOLONİ does not use such a one.
+- *"it is one colour from end to end"*: the window does not draw itself while it is behind others. The agent brings it to
+  the front and looks again.
 - *"another window covers that point"*: the agent moves on by element number, or asks for the window to be moved.
 - A program that shows nothing when read draws its own controls: the agent looks at its picture instead.
 

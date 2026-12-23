@@ -3,7 +3,9 @@ mouse, presses real keys or shows the light runs on GitHub's Windows machine alo
 KOLONI_REAL_DESKTOP=1 says nobody sits at this one; the rest runs anywhere on Windows, a window on a
 desktop of its own that nobody sees."""
 
+import ast
 import asyncio
+import contextlib
 import ctypes
 import os
 import struct
@@ -76,6 +78,117 @@ def test_the_light_is_brightest_at_the_edge_and_gone_inside():
     alpha = [top[(y * 100 + 50) * 4 + 3] for y in range(10)]
     assert alpha == sorted(alpha, reverse=True) and alpha[0] > 100 and alpha[-1] < 5
     assert len(glow_windows.shades(100, 80, 10, "left")) == 10 * 60 * 4
+
+
+def test_a_key_takes_what_the_keyboard_needs_for_it(monkeypatch):
+    """ "@" is AltGr+Q on a Turkish keyboard: ctrl, alt and Q to Windows."""
+    monkeypatch.setattr(windows.user32, "VkKeyScanW", lambda _key: 6 << 8 | ord("Q"))
+    assert windows.codes("@") == [0x11, 0x12, ord("Q")]
+    assert windows.codes("ctrl+@") == [0x11, 0x12, ord("Q")]
+
+
+def test_a_stop_at_any_moment_leaves_no_key_down(monkeypatch):
+    """Stop's thread lets go while the key goes down: its up comes after, and no key more."""
+    stop = threading.Event()
+    hands = windows.Hands(stop)
+    sent: list[bool] = []  # (True: up)
+
+    def pressed_stop() -> None:
+        stop.set()
+        hands.release()
+
+    stopper = threading.Thread(target=pressed_stop)
+
+    def send(*inputs) -> None:
+        if not sent:
+            stopper.start()
+            stop.wait(scaled(5))
+            time.sleep(0.05)  # (it is at `release` by now, as the key is not down yet)
+        sent.extend(bool(one.ki.dwFlags & windows.KEY_UP) for one in inputs)
+
+    monkeypatch.setattr(hands, "send", send)
+    hands.combination([windows.VK["ctrl"]])
+    stopper.join(scaled(5))
+    assert sent == [False, True] and hands.down == []
+    with pytest.raises(base.Stopped):
+        hands.combination([windows.VK["ctrl"]])
+    assert sent == [False, True]
+
+
+def test_what_is_typed_and_pressed_again_stops_where_the_window_is_refused(monkeypatch):
+    """Nothing is pressed: the hands are written down, the window in front is a number."""
+    monkeypatch.setattr(windows.user32, "SetProcessDpiAwarenessContext", lambda _how: True)
+    monkeypatch.setattr(windows.user32, "GetForegroundWindow", lambda: 7)
+    monkeypatch.setattr(windows, "_pid", lambda _window: (1, 1))
+    machine = windows.Windows(lambda _event: None)
+    did: list[str] = []
+    monkeypatch.setattr(machine, "_borrowed", lambda _window: contextlib.nullcontext())
+    monkeypatch.setattr(machine.hands, "combination", lambda keys: did.append(f"keys {keys}"))
+    monkeypatch.setattr(machine.hands, "letter", did.append)
+
+    def refused(_window) -> None:
+        raise base.ComputerError("KOLONİ's page")
+
+    assert machine.type(7, None, "ab\n") and did == ["a", "b", "keys [13]"]
+    machine.onward = refused
+    for does in (lambda: machine.type(7, None, "a\tb"), lambda: machine.keys(7, "tab", 3)):
+        did.clear()
+        with pytest.raises(base.ComputerError, match="page"):
+            does()
+        assert did[-1] == "keys [9]" and did.count("keys [9]") == 1
+    monkeypatch.setattr(windows.user32, "GetForegroundWindow", lambda: 8)  # (its other window)
+    did.clear()
+    with pytest.raises(base.ComputerError, match="page"):
+        machine.type(7, None, "a")
+    assert did == []
+
+
+def test_a_light_that_fails_is_told_and_the_stop_keys_still_work(monkeypatch):
+    told: list[str] = []
+    ended = threading.Event()
+
+    class Over(BaseException):
+        pass
+
+    glow = glow_windows.Glow(lambda: told.append("stop"), told.append)
+    glow.words = "KOLONİ is using notes.exe"
+
+    def fails() -> None:
+        raise OSError("no window")
+
+    def keys(_was_held: bool, _pressed: bool = False) -> bool:
+        ended.set()
+        raise Over
+
+    monkeypatch.setattr(glow, "_shown", fails)
+    monkeypatch.setattr(glow, "_keys", keys)
+    with pytest.raises(Over):
+        glow._live()
+    assert told == ["OSError: no window"] and ended.is_set()
+
+
+def test_the_console_koloni_runs_in_is_named_and_gets_its_name_back():
+    """In a console of its own that nobody sees."""
+    code = (
+        "import ctypes\n"
+        "from app.main import name_window\n"
+        "def now():\n"
+        "    text = ctypes.create_unicode_buffer(200)\n"
+        "    ctypes.windll.kernel32.GetConsoleTitleW(text, 200)\n"
+        "    return text.value\n"
+        "was = now(); back = name_window(8790); mine = now(); back()\n"
+        "print(ascii([mine, now() == was]))\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=scaled(60),
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    assert done.returncode == 0, done.stderr
+    title, back = ast.literal_eval(done.stdout.strip())
+    assert back and base.never(base.Target(title=title, path="x", shell=True), 1) == base.HOSTS
 
 
 def unseen(does):
@@ -167,7 +280,7 @@ def test_the_bar_and_the_light_are_drawn_out_of_pictures_and_stop_is_told(monkey
     told: list[str] = []
 
     def draw():
-        glow = glow_windows.Glow(lambda: told.append("stop"))
+        glow = glow_windows.Glow(lambda: told.append("stop"), told.append)
         module = glow._begun()
         glow.words = "KOLONİ is using notes.exe"
         strips = glow._strips(module, [(0, 0, 400, 300)])
@@ -175,6 +288,12 @@ def test_the_bar_and_the_light_are_drawn_out_of_pictures_and_stop_is_told(monkey
             strip.strength(0.5)
         styles = [windows._style(strip.window) for strip in strips]
         glow._say(module, glow.words)
+        high = windows._bounds(glow._bar)
+        glow.aside(high.left + 5, high.top + 5)  # (a point under it is about to be pressed)
+        low = windows._bounds(glow._bar)
+        assert low.top > high.bottom
+        glow.aside(high.left + 5, high.top + 5)
+        assert windows._bounds(glow._bar).top == low.top  # (not under it any more)
         rect = windows._bounds(glow._bar)
         frame = windows.Frame(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top)
 
@@ -222,7 +341,7 @@ def test_a_real_window_is_seen_written_into_and_closed(tmp_path):
     shown = subprocess.Popen([sys.executable, str(script)])
 
     async def uses() -> None:
-        helper = Computer(lambda: None, 8790)
+        helper = Computer(lambda _said: None, 8790)
         try:
             window = None
             for _ in range(int(scaled(20))):

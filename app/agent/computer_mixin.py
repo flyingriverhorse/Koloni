@@ -4,40 +4,51 @@ may use and what a press may do unwatched, and that one agent uses it at a time 
 
 import asyncio
 import contextlib
+import os
 import re
 import sys
-from collections.abc import Callable
+import time
+from collections.abc import AsyncGenerator, Callable, Sequence
 from dataclasses import dataclass, field, fields
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from app.agent.cards import _who
 from app.agent.ctx import Ctx, _NobodyToAsk
 from app.agent.outside_mixin import TOOL_ORDERS, _by, _shown_cut
-from app.agent.words import IMAGE_HERE, IMAGE_SHOWN
+from app.agent.words import IMAGE_HERE, IMAGE_SHOWN, STOP_FINISHED
 from app.computer import base
 from app.computer.client import Computer, picture
-from app.db.models import Flag, Message
+from app.db.models import Agent, Flag, Message
 from app.executors.host import STARTED
 from app.judge import injection, push_judge
 from app.llm import raw
 from app.shapes.serialize import message_out
+from app.shell import own_data
 from app.shell.command_facts import context_fact
 from app.shell.command_runner import refused_by_rule
 from app.shell.commands import hide_keys
 from app.teams.roles import COMPUTER_LIGHT
 from app.toolbox import web
 from app.toolbox.tools import ToolError
-from app.workspace import Workspace, WorkspaceError, attachments
+from app.workspace import Workspace, WorkspaceError, attachments, is_secret, opened
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-# How long a call waits for another agent to be done with the computer.
-WAIT_MOST = 600.0
+# How long a call waits for another agent to be done with the computer; how long the computer stays
+# an agent's after its last step there; a second Stop so soon after the first is the same one.
+WAIT_MOST, FREE_AFTER, SAME_STOP = 600.0, 60.0, 2.0
 THE_COMPUTER = "the computer"  # (what a waiting agent's row says it waits for)
 STILL_USED = (
-    "not done: {name} has used the computer for the last {minutes} minutes, and one agent at a "
-    "time does. Go on with something else, and try again later"
+    "not done: one agent at a time uses the computer, and {name} was still at it after "
+    "{minutes} minutes. Go on with something else, and try again later"
+)
+# What an agent that waits for the user to pause waits for: a wait as one for a file, held by "you".
+YOU = {"agent_id": "", "agent_name": "you", "path": "the mouse and keyboard"}
+UNSHOWN = (
+    "The bar and the light at the edges of the screen could not be shown while an agent uses your "
+    "computer ({why}). Ctrl+Shift+F9 and this chat's Stop still stop it."
 )
 # What a window says is data: named so in its frame (`web.framed`).
 IN_A_WINDOW = "content of a window on the user's computer"
@@ -56,24 +67,37 @@ PROGRAM = "it would use a program no agent of this chat opened, the user's own -
 WHOLE_SCREEN = "it would look at the whole screen, with everything the user has open on it"
 ACT = "in the program {names} it would {said}"
 UNSEEN_LINE = (
-    "in the terminal of {names} it would press Enter on a line KOLONİ did not see written: it may "
+    "in the terminal of {names} it would press Enter on a line KOLONİ did not see whole: it may "
     "run any command"
 )
+PIECES = "of that line KOLONİ saw only what was written, not where in it: {said}"
+SYSTEM = "the system itself"
+TO_SYSTEM = "it would {said}: they go to the system, not to a program"
+ADDRESSED = "it would open an address in whatever program the user has for it: {names}"
 
 NEEDS_COMMANDS = (
-    "not done: it runs commands, and {why}. Say what is to be run in your answer instead"
+    "not done: it runs commands, and your role runs none. Say what is to be run in your answer "
+    "instead"
 )
 NO_PASTE = (
-    "not done: KOLONİ cannot see what a paste would run in a terminal. Write the command itself, "
-    "with run_command or computer_type"
+    "not done: KOLONİ cannot see what a paste would run in a terminal, nor what is chosen in its "
+    "menu. Write the command itself, with run_command or computer_type"
 )
 NO_PUSH = "not done: push with run_command, where KOLONİ can look at what goes out"
-NO_ADDRESS = "not opened: a web address is opened with browser_open"
 MAC = sys.platform == "darwin"
 MAC_LEAVES = ("space", "tab", "q", "esc")
+NOT_THERE = "not written: {why}"
 ADDRESS = re.compile(r"^(?:[a-z][a-z0-9+.-]+:|www\.)", re.IGNORECASE)  # (never a drive: 1 letter)
 
 Shown = tuple[str, str]
+
+
+@dataclass
+class Line:
+    """What stands on a terminal's line, as far as KOLONİ saw it written."""
+
+    text: str = ""
+    known: bool = True  # False: a key KOLONİ cannot follow changed it (an arrow, tab, a history)
 
 
 @dataclass
@@ -84,12 +108,17 @@ class Desk:
     # The agents that use it, the one at it last: a sub-agent takes over from one above it, and
     # hands it back as its work ends.
     line: list[str] = field(default_factory=list)
+    users: set[str] = field(default_factory=set)  # (whose helper it is: it ends with the last)
+    steps: int = 0  # under way now
+    idle: asyncio.TimerHandle | None = None  # (`FREE_AFTER`)
+    stopped: float = -SAME_STOP  # when the user last pressed Stop
+    paused: bool = False  # it waits for the user to pause
     last: str = ""  # who used it last (the numbers of its last look are its own)
     freed: asyncio.Condition = field(default_factory=asyncio.Condition)
     # run id -> the programs let through for it (`_let`), by path.
     allowed: dict[str, set[str]] = field(default_factory=dict)
-    # (agent id, window) -> what it has written on a terminal's line, not yet run.
-    typed: dict[tuple[str, int], str] = field(default_factory=dict)
+    # window -> its terminal's line, not yet run - whoever wrote it.
+    typed: dict[int, Line] = field(default_factory=dict)
     # conversation id -> the processes computer_open started for it (id, when it started).
     opened: dict[str, set[tuple[int, int]]] = field(default_factory=dict)
     # conversation id -> the commands and CLIs started for it (`host.STARTED`).
@@ -160,7 +189,10 @@ def _press_step(args: dict) -> dict:
 
 def _type_step(args: dict) -> dict:
     element = None if args.get("element") is None else _whole(args, "element")
-    return {"element": element, "text": _words_given(args, "text")}
+    text = _words_given(args, "text")
+    if any(one < " " and one not in "\n\r\t" or one == "\x7f" for one in text):
+        raise ToolError("text holds a control character: press keys with computer_keys")
+    return {"element": element, "text": text}
 
 
 def _keys_step(args: dict) -> dict:
@@ -222,16 +254,63 @@ def _leaves(step: dict) -> bool:
 
 
 def _pastes(op: str, step: dict) -> bool:
-    """Whether a step puts the clipboard into a terminal."""
+    """Whether a step puts the clipboard into a terminal, or opens a menu of it that can."""
     if op == "press":
         return step["button"] == "right"
     if op != "keys":
         return False
     mods, key = base.combo(step["keys"])
+    menu = key == "menu" or (key == "f10" and "shift" in mods)
+    menu = menu or ("alt" in mods and key in ("", "space"))
     # (cmd+v is a Mac's; Windows' own is the system's, and never comes here)
-    return (key == "v" and bool({"ctrl", "meta"} & set(mods))) or (
-        key == "insert" and "shift" in mods
-    )
+    pasted = key == "v" and bool({"ctrl", "meta"} & set(mods))
+    return menu or pasted or (key == "insert" and "shift" in mods)
+
+
+def _line_with(op: str, step: dict, line: Line) -> tuple[Line, bool]:
+    """A terminal's line with a step on it, and whether the step runs it. After a key KOLONİ cannot
+    follow the line is not known till it is run."""
+    if op == "type":
+        text = step["text"]
+        return Line(line.text + text, line.known and "\t" not in text), bool({*"\n\r"} & {*text})
+    mods, key = base.combo(step["keys"])
+    if key == "enter" or ("ctrl" in mods and key in ("j", "m", "o")):  # (Enter by other names)
+        return line, True
+    if key == "backspace" and not mods and line.known:
+        return Line(line.text[: max(0, len(line.text) - step["times"])]), False
+    written = " " if key == "space" else "+" if key == "plus" else key
+    if mods == ("shift",) and written.isalpha():
+        written = written.upper()
+    elif mods:
+        written = ""
+    if len(written) != 1:
+        return Line(line.text, known=False), False
+    return Line(line.text + written * step["times"], line.known), False
+
+
+def _once_run(line: Line, key: bool) -> Line:
+    """What stands on a terminal's line once Enter (`key`, or in what was written) ran it: what was
+    written after it; all of it where the shell waits for the line's rest."""
+    text = line.text.replace("\r\n", "\n").replace("\r", "\n") + "\n" * key
+    ran, _, rest = text.rpartition("\n")
+    return Line(text, line.known) if ran.endswith(("\\", "`", "^")) else Line(rest)
+
+
+def _never_opened(text: str, runtime: Path) -> str:
+    """Why a path written whole into a window (a file dialog's field) is none a file tool of
+    KOLONİ's opens: its own data and code, a secret place. "" for any other text.
+    shortcut: a name with no folder, a path written in pieces and one chosen with the mouse are not
+    seen; docs/reference/known-limits.md says so."""
+    path = text.strip().strip('"')
+    if len(path) > 1000 or "\n" in path or not os.path.isabs(path):
+        return ""
+    try:
+        real = str(opened(path, judged=True))
+    except WorkspaceError as exc:
+        return str(exc)
+    if own_data.held(real, runtime) or is_secret(path) or is_secret(real):
+        return f"{path!r} is never opened: it is a secret, or KOLONİ's own data"
+    return ""
 
 
 class ComputerMixin:
@@ -252,25 +331,41 @@ class ComputerMixin:
             if op == "open":
                 return await self._program_opened(ctx, ws, call_id, args)
             step = _step(op, args)
-            await self._at_computer(ctx)
-            if step["window"] is None:
-                seen, expect = base.Target(title=SCREEN, program=SCREEN, path=SCREEN), None
-            else:
-                aimed = {key: step.get(key) for key in ("element", "x", "y")}
-                got = await self._asked_helper("target", window=step["window"], **aimed)
-                seen, expect = _target(got), got["expect"]
-            await self._let(ctx, ws, call_id, (op, step), seen)
-            await self._shown_at_work(ctx, seen.program)
-            if expect is not None:
-                step["expect"] = expect
-            said = await self._asked_helper(op, **step)
+            async with self._at_computer(ctx):
+                seen, said = await self._step_done(ctx, ws, call_id, op, step)
         except base.ComputerError as exc:
-            raise ToolError(raw.hidden(str(exc))) from None
+            why = raw.hidden(str(exc))
+            named = f"\n{self._from_window(exc.seen)}" if exc.seen else ""
+            raise ToolError(why + named) from None
         if op == "look":
             return self._looked(ctx, call_id, seen, said)
         if op == "read":
             return self._from_window("\n".join(said["lines"]))
         return raw.hidden(f"{seen.program}: {said['said']}")
+
+    async def _step_done(
+        self: "AgentRunner", ctx: Ctx, ws: Workspace, call_id: str, op: str, step: dict
+    ) -> tuple[base.Target, dict]:
+        """A step let through and done: what it reached, and what the helper gave back."""
+        if step["window"] is None:
+            seen, expect = base.Target(title=SCREEN, program=SCREEN, path=SCREEN), None
+        else:
+            aimed = {key: step.get(key) for key in ("element", "x", "y")}
+            got = await self._asked_helper("target", window=step["window"], **aimed)
+            seen, expect = _target(got), got["expect"]
+        line = await self._let(ctx, ws, call_id, (op, step), seen)
+        if expect is not None:
+            step["expect"] = expect
+        try:
+            await self._shown_at_work(ctx, seen.program)
+            return seen, await self._asked_helper(op, **step)
+        except BaseException:  # (how much of it reached the line is not known)
+            if line is not None:
+                line.known = False
+            raise
+        finally:
+            if line is not None:
+                self._desk.typed[seen.window] = line
 
     @staticmethod
     def _from_window(text: str) -> str:
@@ -279,26 +374,57 @@ class ComputerMixin:
     async def _asked_helper(self: "AgentRunner", op: str, **args) -> dict:
         desk = self._desk
         if desk.helper is None:
-            desk.helper = Computer(self._computer_stopped, self.settings.port)
-        return await desk.helper.call(op, **args)
+            desk.helper = Computer(self._computer_heard, self.settings.port)
+        try:
+            return await desk.helper.call(op, **args)
+        finally:
+            if desk.paused:  # (it ended without a word that the wait is over)
+                self._pause_awaited(False)
+
+    def _computer_heard(self: "AgentRunner", said: dict) -> None:
+        """What the helper says while it works (`base.Backend.show`)."""
+        if said["event"] == "stop":
+            self._computer_stopped()
+        elif said["event"] in ("waiting", "resumed"):
+            self._pause_awaited(said["event"] == "waiting")
+        elif said["event"] == "unshown" and (ctx := self._ctxs.get(self._desk.last)):
+            self._koloni_says(ctx, UNSHOWN.format(why=raw.hidden(str(said["why"]))[:200]))
+
+    def _pause_awaited(self: "AgentRunner", on: bool) -> None:
+        """The agent at the computer waits for the user's hands to rest, or goes on: its row says
+        so. One that waits for something else, or ended, is left as it is."""
+        self._desk.paused = on
+        if (ctx := self._ctxs.get(self._desk.last)) is None:
+            return
+        with self._factory() as session:
+            agent = session.get(Agent, ctx.agent_id)
+            now = (agent.status, agent.waiting_for) if agent else None
+        if now is not None and (now[0] == "running" if on else now == ("blocked", YOU)):
+            status, waits = ("blocked", YOU) if on else ("running", None)
+            self._set_agent(ctx.cid, ctx.agent_id, status=status, waiting_for=waits)
 
     async def _windows_open(self: "AgentRunner", ctx: Ctx) -> str:
         """computer_windows: a list, in nobody's way - so it waits for no turn at the computer."""
+        self._desk.users.add(ctx.agent_id)
         said = await self._asked_helper("windows")
         lines = [f"KOLONİ cannot do this here now: {one}" for one in said["missing"]]
         listed = []
         for one in said["windows"]:
-            mine = ", opened in this chat" if self._opened_here(ctx, _target(one)) else ""
+            of = _target(one)
+            ours = self._built_here(ctx, of) or self._opened_here(ctx, of)
+            mine = ", opened in this chat" if ours else ""
             what = f"not for agents: {one['never']}" if one["never"] else f'"{one["title"]}"'
             listed.append(f"{one['window']}  {one['program']}  {what}  {one['where']}{mine}")
         return "\n".join([*lines, self._from_window("\n".join(listed) or "no window is open")])
 
     # --- whose turn it is ---------------------------------------------------------------------
 
-    async def _at_computer(self: "AgentRunner", ctx: Ctx) -> None:
-        """The computer is this agent's till its work ends (`_computer_over`): one uses it at a time
-        in all of KOLONİ. A sub-agent takes it from one above it, and hands it back so. Any other
-        waits, its row saying for whom; ToolError after `WAIT_MOST`."""
+    @contextlib.asynccontextmanager
+    async def _at_computer(self: "AgentRunner", ctx: Ctx) -> AsyncGenerator[None]:
+        """A step at the computer. It is this agent's till its work ends (`_computer_over`) or no
+        step came for `FREE_AFTER`: one uses it at a time in all of KOLONİ. A sub-agent takes it
+        from one above it, and hands it back so. Any other waits, its row saying for whom; ToolError
+        after `WAIT_MOST`."""
         desk, above = self._desk, (ctx.agent_id, *self._line(ctx))
 
         def free() -> bool:
@@ -326,14 +452,28 @@ class ComputerMixin:
                 raise
             finally:
                 self._waited(ctx)
-            # (taken before the agent's place is: nobody comes between)
+            waited = True
+        else:
+            waited = False
+        # (taken before the agent's place is: nobody comes between)
+        if not desk.line or desk.line[-1] != ctx.agent_id:
             desk.line.append(ctx.agent_id)
-            await self._back_from_wait(ctx)
-        elif not desk.line or desk.line[-1] != ctx.agent_id:
-            desk.line.append(ctx.agent_id)
-        if desk.last != ctx.agent_id:
-            await self._asked_helper("forget")
-            desk.last = ctx.agent_id
+        desk.users.add(ctx.agent_id)
+        desk.steps += 1
+        if desk.idle is not None:
+            desk.idle.cancel()
+        try:
+            if waited:
+                await self._back_from_wait(ctx)
+            if desk.last != ctx.agent_id:
+                await self._asked_helper("forget")
+                desk.last = ctx.agent_id
+            yield
+        finally:
+            desk.steps -= 1
+            if not desk.steps:
+                loop = asyncio.get_running_loop()
+                desk.idle = loop.call_later(FREE_AFTER, self._computer_idle)
 
     async def _shown_at_work(self: "AgentRunner", ctx: Ctx, program: str) -> None:
         """The bar at the top of the screen says what is used, with its Stop; the light at the
@@ -344,21 +484,38 @@ class ComputerMixin:
             light=COMPUTER_LIGHT not in self._off(),
         )
 
-    def _computer_over(self: "AgentRunner", agent_id: str) -> None:
+    def _computer_idle(self: "AgentRunner") -> None:
+        """No step came for `FREE_AFTER`: the computer is free, the light and the bar go. The helper
+        stays, with the numbers and pictures of the last look, for the agent that goes on."""
+        self._desk.line = []
+        self._computer_free(None)
+
+    def _computer_over(self: "AgentRunner", agent_id: str, lives_on: bool = False) -> None:
         """An agent's work is over, however it ended: the computer is free, or again the agent's it
-        took it from. With nobody at it the helper ends - its light and bar with it."""
+        took it from. The helper ends with the last agent that used it - its light and bar with it.
+        `lives_on`: its answer alone is over, and it takes its turn again as any other."""
         desk = self._desk
-        if agent_id not in desk.line and (desk.line or desk.helper is None):
-            return  # (a helper only asked for the windows ends too)
+        if agent_id not in desk.users:
+            return
         desk.line = [one for one in desk.line if one != agent_id]
-        desk.typed = {key: line for key, line in desk.typed.items() if key[0] != agent_id}
+        if not lives_on:
+            desk.users.discard(agent_id)
         helper = None
-        if not desk.line:
+        if not desk.users:
             helper, desk.helper, desk.last = desk.helper, None, ""
+        self._computer_free(helper)
+
+    def _computer_free(self: "AgentRunner", over: Computer | None) -> None:
+        """Whoever waits for the computer hears it may be free; `over`, the helper nobody uses any
+        more, ends first, and one that stays shows nothing while nobody is at it."""
+        desk = self._desk
 
         async def told() -> None:
-            if helper is not None:
-                await helper.close()
+            if over is not None:
+                await over.close()
+            elif desk.helper is not None and not desk.line:
+                with contextlib.suppress(base.ComputerError):
+                    await desk.helper.call("show", words="", light=False)
             async with desk.freed:
                 desk.freed.notify_all()
 
@@ -368,44 +525,58 @@ class ComputerMixin:
 
     def _computer_stopped(self: "AgentRunner") -> None:
         """The user's Stop on the bar, or Ctrl+Shift+F9: the agent at the computer stops, as by the
-        Stop of its box; the Orchestrator, or one with no Stop of its own, with its answer."""
-        ctx = self._ctxs.get(self._desk.line[-1]) if self._desk.line else None
-        if ctx is None:
+        Stop of its box; the Orchestrator, or one with no Stop of its own, with its answer. Pressed
+        twice, it is one Stop: it does not reach the agent the computer goes back to."""
+        desk = self._desk
+        ctx = self._ctxs.get(desk.line[-1]) if desk.line else None
+        again = time.monotonic() - desk.stopped < SAME_STOP
+        if ctx is None or again:
             return
+        desk.stopped = time.monotonic()
 
         async def stop() -> None:
-            if not ctx.depth or await self.stop_agent(ctx.agent_id):
+            why = await self.stop_agent(ctx.agent_id) if ctx.depth else STOP_FINISHED
+            if why and why != STOP_FINISHED.format(name=ctx.name):
                 self.cancel(ctx.run_id)
 
         task = asyncio.ensure_future(stop())
-        self._desk.ending.add(task)
-        task.add_done_callback(self._desk.ending.discard)
+        desk.ending.add(task)
+        task.add_done_callback(desk.ending.discard)
 
     async def _computer_closed(self: "AgentRunner") -> None:
         """KOLONİ closes."""
         desk = self._desk
+        if desk.idle is not None:
+            desk.idle.cancel()
         if desk.helper is not None:
             await desk.helper.close()
         await asyncio.gather(*desk.ending, return_exceptions=True)
 
     def _starts_kept(self: "AgentRunner", cid: str) -> None:
-        """From here on, what this answer's work starts is known for the chat's (`_opened_here`)."""
+        """From here on, what this answer's work starts is known for the chat's (`_built_here`)."""
         kept = [one for one in self._desk.started.get(cid, ()) if one.returncode is None]
         self._desk.started[cid] = kept
         STARTED.set(kept)
 
     # --- what is let through ------------------------------------------------------------------
 
+    def _built_here(self: "AgentRunner", ctx: Ctx, one: base.Target) -> bool:
+        """Whether the program is one the chat works on: a command or CLI of its started it, or its
+        file is in the project or in the agent's copy.
+        shortcut: a command's is known by the line of processes above it: one whose starter ended
+        first, or that handed its window to a copy the user had open, counts as the user's; ask
+        Windows' jobs where that is seen to matter."""
+        live = {ran.pid for ran in self._desk.started.get(ctx.cid, ()) if ran.returncode is None}
+        if any(pid in live for pid, _started in one.line):
+            return True
+        copy = self._copy_of(ctx)
+        places = [ctx.root, str(copy.root) if copy is not None else None]
+        return any(Path(one.path).is_relative_to(os.path.realpath(at)) for at in places if at)
+
     def _opened_here(self: "AgentRunner", ctx: Ctx, one: base.Target) -> bool:
-        """Whether an agent of this chat opened the program: it comes from a computer_open of
-        this chat, or one of its commands or CLIs at work.
-        shortcut: known by the line of processes above it: a program whose starter ended first, or
-        that handed its window to a copy the user had open, counts as the user's; ask Windows' jobs
-        where that is seen to matter."""
-        desk = self._desk
-        live = {ran.pid for ran in desk.started.get(ctx.cid, ()) if ran.returncode is None}
-        opened = desk.opened.get(ctx.cid, set())
-        return any(pid in live or (pid, started) in opened for pid, started in one.line)
+        """Whether a computer_open of this chat started the program."""
+        mine = self._desk.opened.get(ctx.cid, set())
+        return any((pid, started) in mine for pid, started in one.line)
 
     async def _let(
         self: "AgentRunner",
@@ -414,23 +585,33 @@ class ComputerMixin:
         call_id: str,
         does: tuple[str, dict],
         one: base.Target,
-    ) -> None:
-        """Whether the step goes on; raises where it does not. A line written into a terminal is a
-        command, whoever opened it (`_as_command`). Beyond that a program this chat opened is the
-        agent's to use; any other is put to Full auto's judge once an answer, and so is each step
-        there that may not be one to take back (`base.weighs`), told what it presses by name."""
+    ) -> Line | None:
+        """Whether the step goes on; raises where it does not. Gives what a terminal's line is after
+        it (`_typed_into`). A line written into a terminal is a command, whoever opened it; keys of
+        the system's own go to the judge, as no program's. Beyond that the program the chat works on
+        is the agent's to use (`_built_here`). In any other each step that may not be one to take
+        back (`base.weighs`) is put to Full auto's judge, told what it presses by name - and so is
+        its first use in an answer, unless this chat opened it."""
         op, step = does
-        elsewhere = _leaves(step)  # (the system's own keys: no program's of this chat)
-        if one.shell and op in ("type", "keys", "press") and not elsewhere:
-            await self._typed_into(ctx, ws, call_id, does, one)
-        if self._opened_here(ctx, one) and not elsewhere:
-            return
-        weighed = None if one.shell and not elsewhere else base.weighs(op, step, one)
+        if _leaves(step):
+            fact = context_fact("button", TO_SYSTEM, f"press the keys {step['keys']}")
+            system = base.Target(program=SYSTEM, path=SYSTEM)
+            await self._screen_judged(ctx, call_id, does, system, [fact])
+            return None
+        line = await self._typed_into(ctx, ws, call_id, does, one) if one.shell else None
+        if op == "type" and (
+            why := await asyncio.to_thread(_never_opened, step["text"], self.settings.runtime_root)
+        ):
+            raise ToolError(NOT_THERE.format(why=why))
+        if self._built_here(ctx, one):
+            return line
+        weighed = base.weighs(op, step, one)
         allowed = self._desk.allowed.setdefault(ctx.run_id, set())
-        if one.path in allowed and weighed is None:
-            return
+        known = one.path in allowed or self._opened_here(ctx, one)
+        if known and weighed is None:
+            return line
         facts: list[Shown] = []
-        if one.path not in allowed:
+        if not known:
             facts.append(
                 ("program", WHOLE_SCREEN)
                 if one.path == SCREEN
@@ -440,6 +621,7 @@ class ComputerMixin:
             facts.append(context_fact("button", ACT, weighed, [one.program]))
         await self._screen_judged(ctx, call_id, does, one, facts)
         allowed.add(one.path)
+        return line
 
     async def _screen_judged(
         self: "AgentRunner",
@@ -479,51 +661,59 @@ class ComputerMixin:
         call_id: str,
         does: tuple[str, dict],
         one: base.Target,
-    ) -> None:
+    ) -> Line | None:
         """What goes into a terminal, or the system's Run box: the line as it stands with it is held
         to what run_command is (`_as_command`). A paste is refused: nobody sees what it runs. Enter
-        on a line KOLONİ did not see written whole goes to the judge, told so."""
+        on a line KOLONİ did not see written whole goes to the judge, told so. Gives the line after
+        the step; None for a step that writes nothing there."""
         op, step = does
+        if op not in ("type", "keys", "press"):
+            return None
         if _pastes(op, step):
             raise ToolError(NO_PASTE)
         if op == "press":
-            return
-        at = (ctx.agent_id, one.window)
-        line = self._desk.typed.get(at, "")
-        if op == "type":
-            line += step["text"]
-        else:
-            mods, key = base.combo(step["keys"])
-            if key == "enter":
-                self._desk.typed.pop(at, None)
-                if not line:
-                    fact = context_fact("button", UNSEEN_LINE, names=[one.program])
-                    await self._screen_judged(ctx, call_id, does, one, [fact])
-                return
-            written = " " if key == "space" else "+" if key == "plus" else key
-            if len(written) != 1 or set(mods) - {"shift"}:
-                # (an arrow, tab, ctrl+c: what the line holds now is not known)
-                self._desk.typed.pop(at, None)
-                return
-            line += written * step["times"]
-        await self._as_command(ctx, ws, call_id, f"computer_{op}", line)
-        self._desk.typed[at] = "" if line.endswith(("\n", "\r")) else line
+            return None
+        # (text into a field by its number takes the place of what it held)
+        anew = step.get("element") is not None and one.kind in ("text field", "combo box")
+        was = Line() if anew else self._desk.typed.get(one.window, Line())
+        line, runs = _line_with(op, step, was)
+        wrote = len(line.text) > len(was.text)
+        if wrote or runs:
+            await self._as_command(
+                ctx, ws, call_id, f"computer_{op}", line.text, judge=wrote and line.known
+            )
+        if runs and not (line.known and line.text.strip()):
+            facts = [context_fact("button", UNSEEN_LINE, names=[one.program])]
+            if line.text.strip():
+                facts.append(context_fact("button", PIECES, line.text))
+            await self._screen_judged(ctx, call_id, does, one, facts)
+        return _once_run(line, op == "keys") if runs else line
 
     async def _as_command(
-        self: "AgentRunner", ctx: Ctx, ws: Workspace, call_id: str, name: str, line: str
+        self: "AgentRunner",
+        ctx: Ctx,
+        ws: Workspace,
+        call_id: str,
+        name: str,
+        line: str,
+        facts: Sequence[Shown] = (),
+        judge: bool = True,
     ) -> None:
         """A line a computer tool would run, by the way of a command: the role's leave to run
-        one, code's limits, then Full auto's judge. Raises where it does not go."""
+        one, code's limits, then Full auto's judge (`judge`; `facts`: what it is told besides).
+        Raises where it does not go."""
         if "run_command" not in ctx.tools:
-            raise ToolError(NEEDS_COMMANDS.format(why="your role runs none"))
+            raise ToolError(NEEDS_COMMANDS)
         line = line.strip()
         if not line:
             return
         if push_judge.pushes(line):
             raise ToolError(NO_PUSH)
-        record = await self._limited(ctx, line, None, root=ws.root) or await self._risk_judged(
-            ctx, line, None, ws.root, exempt=False, known=False
-        )
+        record = await self._limited(ctx, line, None, root=ws.root)
+        if record is None and judge:
+            record = await self._risk_judged(
+                ctx, line, None, ws.root, facts, exempt=False, known=False
+            )
         if record is None:
             return
         refused = record["verdict"] == "refuse"
@@ -542,19 +732,18 @@ class ComputerMixin:
         arguments = args.get("arguments") or ""
         if not isinstance(arguments, str) or "\n" in program + arguments:
             raise ToolError("program and arguments are one line of text each")
-        if ADDRESS.match(program):
-            raise ToolError(NO_ADDRESS)
+        address = ADDRESS.match(program)
         with contextlib.suppress(WorkspaceError, OSError, ValueError):
             if (found := ws.resolve(program)).exists():
                 program = str(found)
-        await self._as_command(
-            ctx, ws, call_id, "computer_open", f'"{program}" {arguments}'.strip()
-        )
-        await self._at_computer(ctx)
-        await self._shown_at_work(ctx, program.replace("\\", "/").rsplit("/", 1)[-1])
-        said = await self._asked_helper(
-            "open", program=program, arguments=arguments, folder=str(ws.root)
-        )
+        line = f'"{program}" {arguments}'.strip()
+        facts = [context_fact("program", ADDRESSED, names=[program])] if address else []
+        await self._as_command(ctx, ws, call_id, "computer_open", line, facts)
+        async with self._at_computer(ctx):
+            await self._shown_at_work(ctx, program.replace("\\", "/").rsplit("/", 1)[-1])
+            said = await self._asked_helper(
+                "open", program=program, arguments=arguments, folder=str(ws.root)
+            )
         if said["process"]:
             pid, started = said["process"]
             self._desk.opened.setdefault(ctx.cid, set()).add((pid, started))
@@ -568,6 +757,7 @@ class ComputerMixin:
         self._first_look(ctx)
         data = picture(said)
         about = f"{one.program}, {said['width']}×{said['height']}"
+        about += f" ({said['note']})" if said["note"] else ""
         return self._picture_said(ctx, call_id, "screen.png", about, data)
 
     def _picture_said(
@@ -596,9 +786,13 @@ class ComputerMixin:
             if session.get(Flag, TOLD_FLAG) is not None:
                 return
             session.add(Flag(name=TOLD_FLAG, value="1"))
-            note = Message(
-                conversation_id=ctx.cid, run_id=ctx.run_id, role="koloni", content=FIRST_USE
-            )
+            session.commit()
+        self._koloni_says(ctx, FIRST_USE)
+
+    def _koloni_says(self: "AgentRunner", ctx: Ctx, words: str) -> None:
+        """A line of KOLONİ's own in the agent's chat."""
+        with self._factory() as session:
+            note = Message(conversation_id=ctx.cid, run_id=ctx.run_id, role="koloni", content=words)
             session.add(note)
             session.commit()
             payload = message_out(note)

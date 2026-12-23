@@ -22,6 +22,7 @@ COLOUR = (240, 178, 62)
 MOST = 0.62  # how strong the light is at the very edge
 THICK = 26  # pixels, on a screen that is not scaled
 STOP = "Stop  (Ctrl+Shift+F9)"
+WAITS = "waiting for you to pause"
 
 LRESULT = ctypes.c_ssize_t
 WINDOW_PROC = ctypes.WINFUNCTYPE(LRESULT, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
@@ -228,21 +229,39 @@ def _moves() -> bool:
 
 
 class Glow:
-    """The bar and the light, on their own thread from the first `show` on."""
+    """The bar and the light, on their own thread from the first `show` on. `on_fault`: they cannot
+    be shown, with why; the stop keys are watched for all the same."""
 
-    def __init__(self, on_stop: Callable[[], None]):
-        self.on_stop = on_stop
+    def __init__(self, on_stop: Callable[[], None], on_fault: Callable[[str], None]):
+        self.on_stop, self.on_fault = on_stop, on_fault
         self.words, self.light = "", False
+        self._waiting = False
+        self._said = ""  # what the bar says now
         self._bar = 0
+        self._low = False  # at the bottom of the screen, out of the way of a press
         self._stop_from = 0  # where the bar's Stop begins, in its pixels
         self._started = False
         self._hears = WINDOW_PROC(self._hear)  # (kept: Windows calls it as long as the bar is)
 
     def show(self, words: str, light: bool) -> None:
+        """`words` "": nothing is shown, till the next."""
         self.words, self.light = words, light
         if not self._started:
             self._started = True
             threading.Thread(target=self._live, daemon=True).start()
+
+    def waits(self, on: bool) -> None:
+        """The bar says that the user's pause is waited for, or not any more."""
+        self._waiting = on
+
+    def aside(self, x: int, y: int) -> None:
+        """The bar at the other end of the screen, where it covers a point about to be pressed."""
+        rect = w.RECT()
+        if not self._bar or not user32.GetWindowRect(self._bar, ctypes.byref(rect)):
+            return
+        if rect.left <= x < rect.right and rect.top <= y < rect.bottom:
+            self._low = not self._low
+            user32.MoveWindow(self._bar, *self._place(), True)
 
     # --- the thread --------------------------------------------------------------------------
 
@@ -265,18 +284,28 @@ class Glow:
         return module
 
     def _live(self) -> None:
+        try:
+            self._shown()
+        except Exception as exc:  # (a call of Windows' that failed: no light, but never no Stop)
+            self.on_fault(f"{type(exc).__name__}: {exc}")
+            was_held = False
+            while True:
+                was_held = self._keys(was_held)
+                time.sleep(0.05)
+
+    def _shown(self) -> None:
         module = self._begun()
         # (the hot key keeps the keys from the program in front; they are watched for too, where
         # another program has it already)
         user32.RegisterHotKey(None, 1, 0x2 | 0x4 | 0x4000, 0x78)
         strips: list[Strip] = []
         known: list[tuple[int, int, int, int]] = []
-        said, was_held, beat = "", False, 0
+        was_held, beat = False, 0
         moves = _moves()
         while True:
-            if self.words != said:
-                said = self.words
-                self._say(module, said)
+            words = f"{self.words} - {WAITS}" if self.words and self._waiting else self.words
+            if words != self._said:
+                self._say(module, words)
             screens = _monitors() if self.light else []
             if screens != known:
                 for strip in strips:
@@ -311,27 +340,41 @@ class Glow:
         while user32.PeekMessageW(ctypes.byref(message), None, 0, 0, 1):
             pressed |= message.message == 0x312  # WM_HOTKEY
             user32.DispatchMessageW(ctypes.byref(message))
+        return self._keys(was_held, pressed)
+
+    def _keys(self, was_held: bool, pressed: bool = False) -> bool:
         held = all(user32.GetAsyncKeyState(one) < 0 for one in (0x11, 0x10, 0x78))
-        if pressed or (held and not was_held):
+        if self.words and (pressed or (held and not was_held)):
             self.on_stop()
         return held
 
     def _say(self, module: int, words: str) -> None:
-        """The bar, at the middle of the first screen's top."""
-        height = int(34 * self.scale)
+        """The bar, at the middle of the first screen's top; gone with no words."""
+        self._said = words
+        if not words:
+            user32.ShowWindow(self._bar, 0)
+            return
         self._stop_from = int((28 + 7.5 * len(words)) * self.scale)
-        width = self._stop_from + int(170 * self.scale)
-        left, top = (user32.GetSystemMetrics(0) - width) // 2, int(8 * self.scale)
+        left, top, width, height = self._place()
         if not self._bar:
             self._bar = user32.CreateWindowExW(
                 *(TOPMOST | TOOL | NOT_ACTIVE, "KoloniBar", words, POPUP),
                 *(left, top, width, height, None, None, module, None),
             )
+            if not self._bar:
+                raise OSError("Windows made no window for the bar")
             _hidden_from_pictures(self._bar)
         user32.SetWindowTextW(self._bar, f"{words} - {STOP}")
         user32.MoveWindow(self._bar, left, top, width, height, True)
         user32.ShowWindow(self._bar, 4)
         user32.InvalidateRect(self._bar, None, True)
+
+    def _place(self) -> tuple[int, int, int, int]:
+        width, height = self._stop_from + int(170 * self.scale), int(34 * self.scale)
+        # (at the bottom: above the taskbar)
+        low = user32.GetSystemMetrics(1) - height - int(60 * self.scale)
+        top = low if self._low else int(8 * self.scale)
+        return (user32.GetSystemMetrics(0) - width) // 2, top, width, height
 
     def _hear(self, window: int, message: int, wide: int, long: int) -> int:
         if window == self._bar and window:
@@ -358,7 +401,7 @@ class Glow:
         gdi32.SetBkMode(dc, 1)  # TRANSPARENT
         words = w.RECT(int(14 * self.scale), 0, self._stop_from, area.bottom)
         gdi32.SetTextColor(dc, 0xF2F2F2)
-        user32.DrawTextW(dc, self.words, -1, ctypes.byref(words), 0x8824)  # one line, …, no "&"
+        user32.DrawTextW(dc, self._said, -1, ctypes.byref(words), 0x8824)  # one line, …, no "&"
         stop = w.RECT(self._stop_from, 0, area.right, area.bottom)
         user32.FillRect(dc, ctypes.byref(stop), bright)
         gdi32.SetTextColor(dc, 0x221C1A)

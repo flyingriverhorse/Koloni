@@ -7,12 +7,13 @@ import base64
 import pytest
 from sqlalchemy import select
 
+from app.agent.computer_mixin import ComputerMixin, Desk, Line, _line_with, _once_run, _pastes
 from app.computer import base
 from app.db.judge_models import JudgedRead
 from app.db.models import Agent
 from app.judge import risk_judge
 from app.teams.roles import BUILTIN_ROLES, COMPUTER, tools_off
-from tests.computer_fake import NOTES, PNG, computer  # noqa: F401  (a fixture)
+from tests.computer_fake import NOTES, PNG, TERMINAL, computer  # noqa: F401  (a fixture)
 from tests.conftest import scaled
 from tests.keyed import OWN
 from tests.test_attachment_agents import seeing
@@ -67,7 +68,7 @@ def ours(monkeypatch):
     from app.agent import AgentRunner
 
     monkeypatch.setattr(
-        AgentRunner, "_opened_here", lambda _self, _ctx, one: one.program == "notes.exe"
+        AgentRunner, "_built_here", lambda _self, _ctx, one: one.program == "notes.exe"
     )
 
 
@@ -253,7 +254,7 @@ def test_what_is_written_into_a_terminal_is_held_to_what_a_command_is(
     """Even in a terminal the chat opened itself; piece by piece it is judged as the line it is."""
     from app.agent import AgentRunner
 
-    monkeypatch.setattr(AgentRunner, "_opened_here", lambda *_: True)
+    monkeypatch.setattr(AgentRunner, "_built_here", lambda *_: True)
     _c, snap, held = run(
         judging,
         project_dir,
@@ -275,7 +276,7 @@ def test_what_is_written_into_a_terminal_is_held_to_what_a_command_is(
         *("succeeded", "denied", "failed"),
     ], calls(snap)
     _first, whole, unseen = prompts(held)
-    assert "rm -rf ../other" in whole and "did not see written" in unseen
+    assert "rm -rf ../other" in whole and "did not see whole" in unseen
     assert [one["text"] for one in computer.did("type")] == ["rm -rf "]
     # (the first Enter runs the line that was judged; the next, one KOLONİ saw nothing of)
     assert len(computer.did("keys")) == 1 and computer.did("press") == []
@@ -327,14 +328,44 @@ def test_opening_a_program_is_a_command_and_what_it_opened_is_the_chats(
         [
             call("computer_open", {"program": "app.exe", "arguments": "--demo"}, "a"),
             call("computer_press", {"window": 1, "element": 1}, "b"),
-            call("computer_open", {"program": "https://example.com"}, "c"),
+            call("computer_read", {"window": 1}, "c"),
+            call("computer_open", {"program": "https://example.com"}, "d"),
         ],
-        [said("fine")],
+        [said("fine"), said("fine"), said("risky")],
+    )
+    assert [one[1] for one in calls(snap)] == ["succeeded"] * 3 + ["denied"]
+    opened, pressed, address = prompts(held)
+    assert "app.exe" in opened and "--demo" in opened
+    # (it is not asked whether that program may be used, but what its button does)
+    assert 'press the button \\"Send\\"' in pressed and "no agent of this chat" not in pressed
+    assert "https://example.com" in address and "open an address" in address
+    (did,) = computer.did("open")
+    assert did["program"] == str(project_dir / "app.exe")
+
+
+def test_the_program_being_built_is_used_unasked_but_never_led_to_a_secret(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+):
+    """Its file is in the project: a file dialog's field in it is held as a file tool is."""
+    app = {**NOTES, "path": str(project_dir.resolve() / "dist" / "app.exe")}
+    computer.set(windows=[app])
+    fine, secret = project_dir.parent / "notes.txt", project_dir.parent / ".env"
+    _c, snap, held = run(
+        judging,
+        project_dir,
+        wait_run,
+        [
+            call("computer_press", {"window": 1, "element": 1}, "a"),
+            call("computer_type", {"window": 1, "element": 2, "text": str(fine)}, "b"),
+            call("computer_type", {"window": 1, "element": 2, "text": f'"{secret}"'}, "c"),
+        ],
     )
     assert [one[1] for one in calls(snap)] == ["succeeded", "succeeded", "failed"]
-    (prompt,) = prompts(held)
-    assert "app.exe" in prompt and "--demo" in prompt
-    assert computer.did("open")[0]["program"] == str(project_dir / "app.exe")
+    assert "never opened" in calls(snap)[2][2] and prompts(held) == []
+    assert [one["text"] for one in computer.did("type")] == [str(fine)]
 
 
 # --- (e) never ---------------------------------------------------------------------------------
@@ -346,7 +377,13 @@ def test_opening_a_program_is_a_command_and_what_it_opened_is_the_chats(
         ({"title": "KOLONİ - Google Chrome", "program": "chrome.exe"}, base.KOLONIS),
         ({"title": "KOLONİ ve 3 sayfa daha - Edge", "program": "msedge.exe"}, base.KOLONIS),
         ({"title": "127.0.0.1:8790/api/runs", "program": "firefox.exe"}, base.KOLONIS),
+        ({"title": "(1) KOLONİ - Google Chrome", "program": "chrome.exe"}, base.KOLONIS),
+        ({"title": "x", "program": "x.exe", "address": "192.168.1.5:8790/api"}, base.KOLONIS),
         ({"title": "Vault", "program": "1Password.exe"}, base.KEEPER),
+        ({"title": "Vault", "address": "chrome://password-manager/passwords"}, base.KEEPER),
+        ({"title": "Google Password Manager - Google Chrome"}, base.KEEPER),
+        ({"title": "KOLONİ - its server, port 8790", "shell": True}, base.HOSTS),
+        ({"title": "Setup", "path": ""}, base.UNSEEN),
         ({"title": "User Account Control", "system": True}, base.SYSTEMS_OWN),
         ({"title": "server", "shell": True, "hosts_koloni": True}, base.HOSTS),
     ],
@@ -397,6 +434,21 @@ def test_a_window_that_changed_after_it_was_judged_is_not_touched(
         [said("fine")],
     )
     assert "not what it was" in calls(snap)[0][2] and computer.did("press") == []
+
+
+def test_opening_a_program_is_offered_to_roles_that_run_commands_alone(
+    make_client,
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+):
+    client, model = make_client(
+        {"Lead": [spawn("Researcher"), text("ok")], "Researcher": [text("x")]}
+    )
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    offered = [{t["function"]["name"] for t in tools} & {*COMPUTER} for tools in model.tool_args]
+    assert {*COMPUTER} in offered and {*COMPUTER} - {"computer_open"} in offered
 
 
 # --- one at a time, Stop, a helper that ends ---------------------------------------------------
@@ -652,8 +704,303 @@ def test_a_key_there_is_none_of_is_said(keys):
 
 
 def test_a_program_with_a_password_managers_name_in_the_middle_is_no_password_manager():
-    assert base.never(base.Target(program="notes-for-keepass-fans.exe"), 8790) is None
-    assert base.never(base.Target(program="KeePass.exe"), 8790) == base.KEEPER
-    assert (
-        base.never(base.Target(title="Koloni notlar", address="http://localhost:5173"), 1) is None
+    def why(**one):
+        return base.never(base.Target(path="x", **one), 8790)
+
+    assert why(program="notes-for-keepass-fans.exe") is None
+    assert why(program="KeePass.exe") == why(program="KeeWeb.exe") == base.KEEPER
+    assert why(title="Koloni notlar", address="http://localhost:5173") is None
+    # (a file named so is no page of KOLONİ's, nor a page that writes about passwords)
+    assert why(title="KOLONİ notes.txt - Notepad") is None
+    assert why(title="Password manager reviews - Chrome", address="https://example.com") is None
+
+
+def test_a_terminals_line_is_known_till_a_key_that_cannot_be_followed():
+    def after(*steps):
+        line = Line()
+        for op, given in steps:
+            step = {"text": given} if op == "type" else {"keys": given, "times": 1}
+            line, runs = _line_with(op, step, line)
+            line = _once_run(line, op == "keys") if runs else line
+        return line.text, line.known
+
+    typed, up = ("type", "git pusX"), ("keys", "up")
+    assert after(typed, ("keys", "backspace"), ("keys", "h")) == ("git push", True)
+    assert after(typed, ("keys", "left"), ("type", "h")) == ("git pusXh", False)
+    assert after(up, ("keys", "space")) == (" ", False)
+    assert after(up, ("keys", "enter"), ("type", "ls")) == ("ls", True)
+    assert after(("type", "a\tb")) == ("a\tb", False)
+    assert after(up, ("type", "a\nb")) == ("b", True)
+    # (the shell waits for the rest of a line that ends so)
+    assert after(("type", "git \\\n"), ("type", "push")) == ("git \\\npush", True)
+    assert after(typed, ("keys", "ctrl+m")) == ("", True)
+    for keys in ("ctrl+v", "shift+insert", "alt+space", "alt", "menu", "shift+f10"):
+        assert _pastes("keys", {"keys": keys}), keys
+
+
+# --- what the helper itself holds a step to -------------------------------------------------------
+
+
+class Machine:
+    """A system's module of one window, for the helper's own checks alone."""
+
+    def __init__(self, **one):
+        self.one = {"window": 1, "path": "p", **one}
+
+    def target(self, window, element=None, x=None, y=None):
+        return base.Target(**{**self.one, "window": window})
+
+
+def held(op, args, before, after, window=1):
+    """What the helper says of a step let through at `before`, once the window is `after`."""
+    from app.computer.worker import Worker, _same
+
+    worker = Worker(Machine(**after), lambda _said: None)  # type: ignore[arg-type]
+    worker.port, worker.op, worker.args = 8790, op, args
+    worker.at = {"window": 1, "element": None, "x": None, "y": None}
+    worker.expected = _same(Machine(**before).target(1))
+    said = []
+    for look in (worker.checked, lambda: worker.onward(window)):
+        try:
+            look()
+            said.append("")
+        except base.ComputerError as exc:
+            said.append(f"{exc}|{exc.seen}")
+    return said
+
+
+def test_keys_to_a_button_nobody_named_are_refused_only_where_they_would_press_it():
+    button = {"kind": "button", "name": "Delete all"}
+    for keys in ("tab", "esc", "ctrl+s", "down"):
+        assert held("keys", {"keys": keys}, {}, button) == ["", ""], keys
+    for op, given in (("keys", {"keys": "enter"}), ("keys", {"keys": "space"})):
+        first, later = held(op, given, {}, button)
+        assert "on a button" in first and first.endswith('|the button "Delete all"') and later
+    assert held("type", {"text": "word"}, {}, button) == ["", ""]
+    assert all(held("type", {"text": "two words"}, {}, button))
+    # (asked about by name, it is pressed as often as was asked)
+    assert held("keys", {"keys": "enter"}, button, button) == ["", ""]
+
+
+def test_a_step_goes_on_in_a_dialog_of_its_program_but_never_in_kolonis_page():
+    text = {"text": "a\tb"}
+    field = {"kind": "text field", "name": "Name"}
+    assert held("type", text, field, {"kind": "text field", "name": "Town"}, 2)[1] == ""
+    for became, why in (
+        ({"title": "KOLONİ - Google Chrome"}, base.KOLONIS),
+        ({"system": True}, base.SYSTEMS_OWN),
+        ({"path": "other"}, "not what it was any more"),
+        ({"shell": True}, "not what it was any more"),
+    ):
+        assert why in held("type", text, field, {**field, **became})[1]
+
+
+# --- a terminal of the user's, and lines in pieces ------------------------------------------------
+
+
+def test_a_line_in_pieces_is_judged_whole_or_told_as_not_seen_whole(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    ours,
+):
+    """In a terminal the chat's own command opened, where nothing else is asked."""
+    computer.set(windows=[{**TERMINAL, "program": "notes.exe"}], crash="scroll")
+    port = "curl http://127.0.0.1:8790/api/x"
+
+    def keys(name, n):
+        return call("computer_keys", {"window": 3, "keys": name}, n)
+
+    def types(text, n):
+        return call("computer_type", {"window": 3, "text": text}, n)
+
+    _c, snap, held_ = run(
+        judging,
+        project_dir,
+        wait_run,
+        [
+            types("git pusX", "a"),
+            keys("backspace", "b"),
+            types("h origin main", "c"),  # refused: a push
+            keys("ctrl+c", "d"),
+            keys("up", "e"),
+            types(port, "f"),  # refused: KOLONİ's own port
+            types(" --yes", "g"),
+            keys("enter", "h"),  # judged: not seen whole
+            types("echo hello", "i"),
+            keys("enter", "j"),
+            keys("alt+space", "k"),  # refused: a menu with Paste
+        ],
+        [said("fine")] * 4,
     )
+    ended = [one[1] for one in calls(snap)]
+    assert ended == [
+        *("succeeded", "succeeded", "failed", "succeeded", "succeeded", "denied"),
+        *("succeeded", "succeeded", "succeeded", "succeeded", "failed"),
+    ], calls(snap)
+    piece, unseen, whole = prompts(held_)
+    assert "git pusX" in piece and "echo hello" in whole
+    assert "did not see whole" in unseen and "git pus --yes" in unseen
+
+
+def test_text_a_failing_step_left_on_the_line_is_not_taken_for_known(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    ours,
+):
+    computer.set(windows=[{**TERMINAL, "program": "notes.exe"}], crash="type")
+    _c, snap, held_ = run(
+        judging,
+        project_dir,
+        wait_run,
+        [
+            call("computer_type", {"window": 3, "text": "echo hello"}, "a"),
+            call("computer_keys", {"window": 3, "keys": "enter"}, "b"),
+        ],
+        [said("fine"), said("risky")],
+    )
+    assert [one[1] for one in calls(snap)] == ["failed", "denied"]
+    assert "did not see whole" in prompts(held_)[1]
+
+
+def test_what_ends_a_terminals_work_is_judged_too_and_the_systems_keys_are_no_programs(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+):
+    keys = [
+        call("computer_keys", {"window": 3, "keys": one}, f"k{n}")
+        for n, one in enumerate(("ctrl+c", "alt+f4", "win+r"))
+    ]
+    drag = {"window": 3, "x": 1, "y": 1, "to_x": 5, "to_y": 5}
+    _c, snap, held_ = run(
+        judging,
+        project_dir,
+        wait_run,
+        [
+            call("computer_read", {"window": 3}, "a"),
+            call("computer_press", {"window": 3, "x": 1, "y": 1}, "b"),  # (only the keyboard)
+            *keys,
+            call("computer_press", drag, "c"),
+            call("computer_window", {"window": 3, "action": "close"}, "d"),
+        ],
+        [said("fine")] * 6,
+    )
+    assert [one[1] for one in calls(snap)] == ["succeeded"] * 7
+    _read, stop, close, run_box, dragged, closed = prompts(held_)
+    assert "press the keys ctrl+c" in stop and "press the keys alt+f4" in close
+    assert "press the keys win+r" in run_box and "go to the system" in run_box
+    assert "cmd.exe" not in run_box and "drag from" in dragged and "close the window" in closed
+
+
+def test_keys_pressed_again_and_again_stop_where_the_window_became_kolonis_page(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    ours,
+):
+    page = {**NOTES, "title": "KOLONİ - Google Chrome"}
+    computer.set(leads_to={"windows": [page]})
+    _c, snap, _h = run(
+        judging,
+        project_dir,
+        wait_run,
+        [call("computer_keys", {"window": 1, "keys": "ctrl+tab", "times": 5})],
+    )
+    ((_op, status, told),) = calls(snap)
+    assert status == "failed" and base.KOLONIS in told and len(computer.did("keys")) == 1
+
+
+# --- how long the computer is an agent's ----------------------------------------------------------
+
+
+def test_the_computer_is_let_go_when_no_step_came_for_a_while(
+    make_client,
+    project_dir,
+    wait_run,
+    gate,
+    monkeypatch,
+    computer,  # noqa: F811
+    ours,
+):
+    """The first chat's answer is still under way: its light goes, and the second does not wait."""
+    from app.agent import computer_mixin
+
+    monkeypatch.setattr(computer_mixin, "FREE_AFTER", 0.2)
+    press = step(call("computer_press", {"window": 1, "element": 1}))
+    client, _model = make_client([press, gate.step(text("done")), press, text("done too")])
+    _first, one = begin(client, project_dir)
+    gate.wait_partial()
+    until(lambda: computer.did("show")[-1]["words"] == "", scaled(20))
+    second = client.post(
+        f"/api/projects/{client.get('/api/projects').json()[0]['id']}/conversations"
+    ).json()["id"]
+    client.patch(f"/api/conversations/{second}", json={"permission_mode": "full_auto"}, headers=OWN)
+    snap = wait_run(client, second, say(client, second, "press Send in notes"))
+    assert calls(snap)[0][1] == "succeeded" and computer.did("release") == []
+    gate.release()
+    wait_run(client, _first, one)
+    until(lambda: computer.did("release"), scaled(10))  # (the helper: with the last that used it)
+
+
+def test_an_agent_that_outlives_its_answer_keeps_the_helper_but_not_the_computer():
+    class Runner(ComputerMixin):
+        def __init__(self):
+            self._desk = Desk(line=["lead", "sub"], users={"lead", "sub"})
+            self._desk.helper = "its helper"  # type: ignore[assignment]
+            self.over: list = []
+
+        def _computer_free(self, over):
+            self.over.append(over)
+
+    runner = Runner()
+    runner._computer_over("sub", lives_on=True)  # type: ignore[misc]
+    runner._computer_over("lead")  # type: ignore[misc]
+    assert runner._desk.line == [] and runner._desk.helper and runner.over == [None, None]
+    runner._computer_over("somebody")  # type: ignore[misc]
+    runner._computer_over("sub")  # type: ignore[misc]
+    assert runner._desk.helper is None and runner.over[2:] == ["its helper"]
+
+
+def test_an_agent_that_waits_for_the_user_to_pause_says_so(
+    make_client,
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    ours,
+):
+    computer.set(pauses="keys")
+    client, _model = make_client(
+        [step(call("computer_keys", {"window": 1, "keys": "ctrl+s"})), text("saved")]
+    )
+    cid, run_id = begin(client, project_dir)
+
+    def lead():
+        return client.get(f"/api/conversations/{cid}").json()["agents"][0]
+
+    waits = until(lambda: (a := lead())["status"] == "blocked" and a["waiting_for"], scaled(20))
+    assert (waits["agent_name"], waits["path"]) == ("you", "the mouse and keyboard")
+    computer.set(pauses="")
+    wait_run(client, cid, run_id)
+    assert lead()["waiting_for"] is None and calls(client.get(f"/api/conversations/{cid}").json())
+
+
+def test_a_bar_that_cannot_be_shown_and_a_picture_of_nothing_are_told(
+    make_client,
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    ours,
+):
+    computer.set(unshown=True, note="it is one colour")
+    client, _model = make_client([step(call("computer_look", {"window": 1})), text("ok")])
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert "it is one colour" in calls(snap)[0][2]
+    told = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+    assert any("could not be shown" in one and "Ctrl+Shift+F9" in one for one in told)
