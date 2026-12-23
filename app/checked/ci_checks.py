@@ -58,7 +58,8 @@ TAIL_CHARS = 4000  # of a failed job's log
 READ_BYTES = 200_000  # of a log's end: all that is kept of it as it is read
 WORKFLOWS_MOST = 50  # workflow files looked at
 WORKFLOW_BYTES = 65_536  # of each, read as plain text
-RUNS_MOST = 20  # Actions runs of a commit asked for
+RUNS_MOST = 20  # Actions runs of a commit asked for; where it has more, RUNS_ALL
+RUNS_ALL = 1000
 RUN_FIELDS = "databaseId,status,conclusion,workflowName,headSha,event,url,startedAt"
 FIELDS = "name,state,bucket,workflow,link,startedAt,completedAt"
 clock = time.monotonic  # (a test drives it)
@@ -478,8 +479,12 @@ async def _rows(project: Path, target: Target) -> list[dict]:
     """The target's checks now: the pull request's, or the branch's runs."""
     of = f"--repo={target.repo}"
     if target.number is None:
-        asked = (f"--commit={target.commit}", f"--limit={RUNS_MOST}", f"--json={RUN_FIELDS}")
-        return runs(*await _gh(project, "run", "list", of, *asked))
+        for most in (RUNS_MOST, RUNS_ALL):
+            asked = (f"--commit={target.commit}", f"--limit={most}", f"--json={RUN_FIELDS}")
+            code, out, said = await _gh(project, "run", "list", of, *asked)
+            if not isinstance(found := _json(code, out), list) or len(found) < most:
+                return runs(code, out, said)
+        raise git.Refused(f"the commit has {RUNS_ALL} Actions runs or more: too many to read")
     return checks(*await _gh(project, "pr", "checks", str(target.number), of, f"--json={FIELDS}"))
 
 
@@ -500,20 +505,24 @@ async def _logs(project: Path, repo: str, rows: list[dict]) -> list[tuple[int, s
 
 @dataclass
 class _Look:
-    """What a watch knows as of its last read: `matched`, whether the pull request's head is (or
-    once was: a later push is a later call's) the target's commit."""
+    """What a watch knows as of its last read: `matched`, when (`clock`) the pull request's head
+    first was the target's commit (a later push is a later call's) - or a branch's runs were first
+    read; None: not yet."""
 
-    matched: bool
+    matched: float | None = None
     head: str = ""
     rows: list[dict] | None = None
 
 
 async def _look(project: Path, target: Target, look: _Look) -> None:
     """One read of the target into `look`. Refused where gh failed."""
-    if not look.matched and target.number is not None:
+    right = True
+    if look.matched is None and target.number is not None:
         look.head, _local_now, _branch = await _heads(project, target.repo, target.number)
-        look.matched = look.head == target.commit
+        right = look.head == target.commit
     look.rows = await _rows(project, target)
+    if look.matched is None and right:
+        look.matched = clock()
 
 
 def marked(target: Target, head: str, rows: list[dict]) -> str:
@@ -531,17 +540,17 @@ def marked(target: Target, head: str, rows: list[dict]) -> str:
 
 async def mark_now(project: Path, target: Target) -> str:
     """`marked` of what GitHub says of the target now. Refused where gh failed."""
-    look = _Look(matched=False)
+    look = _Look()
     await _look(project, target, look)
     return marked(target, look.head, look.rows or [])
 
 
-def _early(target: Target, look: _Look, spent: float, actions: bool) -> str | None:
-    """Why what `look` read is not settled: another commit's checks, or `early`'s."""
-    if not look.matched:
+def _early(target: Target, look: _Look, at: float, actions: bool) -> str | None:
+    """Why what `look` read, at `at`, is not settled: another commit's checks, or `early`'s."""
+    if look.matched is None:
         return HEAD_DIFFERS.format(head=look.head[:12], local=target.commit[:12])
     rows = look.rows or []
-    return early(verdict(rows), rows, spent, actions)
+    return early(verdict(rows), rows, at - look.matched, actions)
 
 
 class Found(NamedTuple):
@@ -558,15 +567,14 @@ class Found(NamedTuple):
 async def watched(
     project: Path, target: Target, spent: float, seen: Callable[[int, int], None]
 ) -> Found:
-    """A watch to its end. The target is
-    read until its head is the target's commit, no check of it is pending and the answer is not
-    too early (`early`), or till MOST_SECONDS: then what is known, as still running. `spent`: how
-    long it was watched already (KOLONİ closed meanwhile). `seen`: told how many checks ended and
-    how many there are, at each read. A read gh failed is tried again; UNREAD_SECONDS
-    without a good one end it, with why."""
+    """A watch to its end. The target is read until its head is the target's commit, no check of it
+    is pending and the answer is not too early (`early`: counted here, never the time KOLONİ was
+    closed), or till MOST_SECONDS: then what is known, as still running. `spent`: how long ago it
+    was asked for. `seen`: told how many checks ended and how many there are, at each read. A read
+    gh failed is tried again; UNREAD_SECONDS without a good one end it, with why."""
     actions = target.number is not None and await asyncio.to_thread(runs_on_prs, project)
     good = clock()  # (the last good read, or the start)
-    began, look = good - spent, _Look(matched=target.number is None)
+    start, over, look = good, good - spent + MOST_SECONDS, _Look()
     while True:
         try:
             await _look(project, target, look)
@@ -576,21 +584,22 @@ async def watched(
             await asyncio.sleep(POLL_SECONDS)
             continue
         good = clock()
-        rows, spent = look.rows or [], good - began
+        rows = look.rows or []
         seen(sum(_shown(one) != "running" for one in rows), len(rows))
-        why = _early(target, look, spent, actions)
-        most = MOST_SECONDS if look.matched else HEAD_SECONDS
-        if why == NO_ACTIONS:
-            most = ACTIONS_SECONDS
-        if spent >= most or (verdict(rows) != RUNNING and not why):
+        why, till = _early(target, look, good, actions), over
+        if look.matched is None:
+            till = start + HEAD_SECONDS
+        elif why in (TOO_SOON, NO_ACTIONS):
+            till = look.matched + (NONE_SECONDS if why == TOO_SOON else ACTIONS_SECONDS)
+        if good >= till or (verdict(rows) != RUNNING and not why):
             break
-        await asyncio.sleep(min(POLL_SECONDS, most - spent))
+        await asyncio.sleep(min(POLL_SECONDS, till - good))
     # (a green too early, or another commit's checks: not settled)
-    note = why if not look.matched or verdict(rows) == GREEN else None
+    note = why if look.matched is None or verdict(rows) == GREEN else None
     said, rows = RUNNING if note else verdict(rows), ordered(rows)
     logs = await _logs(project, target.repo, rows) if said == RED else []
     raw = "\n".join([*rows_text(rows), *(log for _row, log, _why in logs if log)])
-    mark = marked(target, look.head if not look.matched else target.commit, rows)
+    mark = marked(target, look.head if look.matched is None else target.commit, rows)
     return Found(said, answer(said, target, rows, logs, note), raw, mark)
 
 

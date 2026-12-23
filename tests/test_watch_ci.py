@@ -15,6 +15,7 @@ import subprocess
 import sys
 import threading
 from datetime import timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -420,6 +421,71 @@ def test_a_branchs_runs_are_read_as_checks_the_newest_of_each_workflow():
     ]
     with pytest.raises(git.Refused, match="gh run list failed: .*HTTP 502"):
         ci_checks.runs(1, b"", b"HTTP 502")
+
+
+def watched(monkeypatch, target, spent, answers):
+    """`ci_checks.watched` with gh's part played by `answers(args, second)` - what it writes, at
+    that second of KOLONİ's clock, which only the watch's own waits move: (its end, the second)."""
+    at = [0.0]
+
+    async def gh(_project, *args, tail=None):
+        return 0, json.dumps(answers(args, at[0])).encode(), b""
+
+    async def slept(seconds):
+        at[0] += seconds
+
+    monkeypatch.setattr(ci_checks, "_gh", gh)
+    monkeypatch.setattr(ci_checks, "clock", lambda: at[0])
+    monkeypatch.setattr(ci_checks.asyncio, "sleep", slept)
+    seen = lambda _done, _total: None  # noqa: E731
+    return asyncio.run(ci_checks.watched(Path("."), target, spent, seen)), at[0]
+
+
+CLOSED = 10 * 3600.0  # (KOLONİ was closed longer than a watch lasts)
+
+
+@pytest.mark.parametrize("spent", [0.0, CLOSED])
+@pytest.mark.parametrize("lag", [0, 90])
+def test_a_green_stands_a_minute_from_the_first_read_of_the_right_head(monkeypatch, spent, lag):
+    def answers(args, second):
+        if args[:2] == ("pr", "view"):
+            head = ("d" if second < lag else "c") * 40
+            return {"headRefOid": head, "headRefName": "", "isCrossRepository": False}
+        return [SONAR_PASSED] if second < lag + 60 else GREEN  # (the quick one alone at first)
+
+    found, second = watched(monkeypatch, PR, spent, answers)
+    assert found.said == ci_checks.GREEN and "pytest (3.12)" in found.text
+    assert second == lag + 60
+
+
+@pytest.mark.parametrize("spent", [0.0, CLOSED])
+def test_a_branchs_green_stands_a_minute_too(monkeypatch, spent):
+    target = ci_checks.Target("o/r", None, "main", "c" * 40)
+
+    def answers(_args, second):
+        return [run_of("Lint")] if second < 60 else [run_of("Lint"), run_of("Heavy", number=5)]
+
+    found, second = watched(monkeypatch, target, spent, answers)
+    assert (found.said, second) == (ci_checks.GREEN, 60) and "- Heavy" in found.text
+
+
+def test_a_full_list_of_runs_is_read_on_before_it_is_green(monkeypatch):
+    target = ci_checks.Target("o/r", None, "main", "c" * 40)
+    every = [run_of(f"w{n}", number=n + 1) for n in range(ci_checks.RUNS_MOST)]
+    every.append(run_of("Heavy", conclusion="failure"))
+
+    def answers(args, _second):
+        if args[:2] != ("run", "list"):
+            return "the log"
+        limit = next(int(one.split("=")[1]) for one in args if one.startswith("--limit="))
+        return every[:limit]
+
+    found, _second = watched(monkeypatch, target, 0.0, answers)
+    assert found.said == ci_checks.RED and "- Heavy" in found.text
+    # (more than is ever read: never green)
+    every[-1:] = [run_of(f"w{n}", number=n + 1) for n in range(5000)]
+    found, _second = watched(monkeypatch, target, 0.0, answers)
+    assert found.said == ci_checks.FAILED and "Actions runs" in found.text
 
 
 # --- a watch with gh ---------------------------------------------------------------------------
