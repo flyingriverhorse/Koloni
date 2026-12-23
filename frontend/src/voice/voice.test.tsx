@@ -297,8 +297,9 @@ const says = () => server.requests.filter(r => String(r.body?.text).startsWith('
 test('another voice is heard at once, and another rate once the slider is let go: one sample at a time, the last one', async () => {
   render(<VoiceSettings />)
   const voice = screen.getByRole('combobox', { name: 'Voice' })
-  await userEvent.selectOptions(voice, 'Voice 2')
-  await userEvent.selectOptions(voice, 'Voice 5')
+  // (In one go: on a slow machine two of userEvent's are further apart than the rest that has a sample made.)
+  fireEvent.change(voice, { target: { value: '1' } })
+  fireEvent.change(voice, { target: { value: '4' } })
   await waitFor(() => expect(playing()).toBe(1))
   expect(says()).toEqual([expect.objectContaining({ voice: 4, rate: 1 })])
   const rate = screen.getByRole<HTMLInputElement>('slider', { name: 'Rate' })
