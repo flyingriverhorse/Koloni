@@ -223,8 +223,10 @@ messages.
   Claude Code (a second user line; 2.1.332), Codex (`turn/steer`; 0.172) and GitHub Copilot CLI run
   **Native** (`session.send` with mode "immediate"; 1.0.114) - each measured on 27 Nov 2026. agy
   takes it only after its run (1.5.18): an agy agent's box sends your word to the Orchestrator, and
-  an agy Orchestrator reads it in one more run of the same answer. A CLI run as a session reads it at
-  its next run too. Where a CLI Orchestrator waits for its agents (an agent that works in
+  an agy Orchestrator reads it in one more run of the same answer. A CLI run as a session is
+  given its message once, its input then closed: it reads your word at the end of the next KOLONİ tool's
+  result, behind a mark made for that run which it was told of beforehand (so that no file or command can
+  pass for you), or, with no such call, at its next run. Where a CLI Orchestrator waits for its agents (an agent that works in
   the project itself) it reads their reports once all are back; in a chat whose agents
   outlive its answer each report wakes a new run of its CLI - not of an agy that only reads: it has no hook, so
   that Orchestrator waits for its agents. A woken agy, as a session or Native, was not measured on the real CLI.

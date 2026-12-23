@@ -45,4 +45,10 @@ def test_a_long_answer_of_its_own_tool_is_told_as_cut_to_the_next_turn(
     wait_run(client, cid, second["run"]["id"])
     seen = native_app.record()["stdin"]
     conversation = json.loads(seen[seen.index("\n\n{") + 2 :])["conversation"]
-    assert [m["content"] for m in conversation if m["role"] == "tool"] == results
+    # (G145: read again by the agent that read it - "the agent" was another's to haiku)
+    yours = (
+        "\n[KOLONİ kept only the first 4,000 characters of this in its record. You were given all "
+        "of it when you read it: your answer then was made from the whole.]"
+    )
+    told = [results[0].partition("\n[KOLONİ kept")[0] + yours, results[1]]
+    assert [m["content"] for m in conversation if m["role"] == "tool"] == told

@@ -20,7 +20,14 @@ MESSAGE_NOW = (
     "Send a message to another agent of this turn. One that has finished takes a turn on it "
     "in its own context and replies while you wait; one at work is handed it at its next "
     "step and acts on it there with all its tools - it replies by messaging you, if it "
-    "does. It remembers its own work, not yours, so say what it needs to know."
+    "does. Its report comes to you by itself when it is done: asking it how far it is stops it "
+    "and leaves its work half done. It remembers its own work, not yours, so say what it needs "
+    "to know."
+)
+# ask_user's last sentence, now and before 0.2.1.
+ASKED = (
+    "Not for what you can find out yourself, and never for a secret: ask_secret.",
+    "Do not ask what you can find out yourself with the other tools.",
 )
 ANSWERED_WAS = "it answers from what it knows and can read files; it changes nothing"
 

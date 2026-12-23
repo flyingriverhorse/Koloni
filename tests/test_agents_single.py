@@ -119,7 +119,9 @@ def test_a_tool_the_role_lacks_is_neither_offered_nor_run(make_client, wait_run,
     ]
     assert snap["agents"][0]["tools"] == ["list_dir", "read_file", "search"]
     assert snap["tool_calls"][0]["status"] == "failed"
-    assert "run_command is not available to the Lead role" in snap["tool_calls"][0]["result"]
+    assert (
+        "run_command is not available to the Orchestrator role" in snap["tool_calls"][0]["result"]
+    )
     assert snap["commands"] == []
 
 

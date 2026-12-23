@@ -23,7 +23,7 @@ from app import levels
 from app.agent.cards import _answer
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.full_access import users_own
-from app.agent.judge_mixin import unshown_of
+from app.agent.judge_mixin import unshown_of, with_secrets
 from app.agent.judge_room_mixin import JudgeRoomMixin
 from app.checked import ledger, proof
 from app.db.judge_models import PICK, JudgedRead
@@ -41,7 +41,7 @@ from app.db.models import (
 from app.db.settings_models import app_settings
 from app.judge import as_json, masking, no_room, push_ask, push_judge, risk_judge
 from app.judge.push_judge import MOVED_PUSH, PUSH_HELD, PUSH_NO  # noqa: F401  (named here too)
-from app.judge.risk_judge import RUN_AGAIN, as_seen, not_run
+from app.judge.risk_judge import NOT_RUN, RUN_AGAIN, as_seen, not_run
 from app.llm import raw
 from app.llm.providers import ask_once
 from app.shell import command_facts, commands, link_reads, planted, secret_set
@@ -624,7 +624,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if not why and (ctx.own_check or self._full_access(ctx)):
             held = await asyncio.to_thread(command_facts.takes_root, command, cwd, root, runtime)
             why = command_facts.KOLONI_DATA if held else ""
-        return not_run(why) if why else None
+        return not_run(why, NOT_RUN + command_facts.way_out(why, command)) if why else None
 
     async def _risk_judged(
         self: "AgentRunner",
@@ -637,6 +637,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         exempt: bool,
         known: bool = True,
         tool: bool = False,
+        program: tuple[str, str, int] | None = None,
+        read: str | None = None,
     ) -> dict | None:
         """Full auto's judge of `command` (run in `cwd` of `root`, the project or the copy it works
         in; 0.2.1: no command card): the record its command runs or is refused by - None, not
@@ -658,7 +660,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
         (`_push_held`). `tool`: the git tool's line - its push looks again as it
         runs (`_git_pinned`). `known`:
         False where `cwd` is no fact (a CLI's folder not known, or its model's word): no program is
-        read, nothing is kept for its line."""
+        read, nothing is kept for its line. `program`: the one it runs, as the judge is shown it,
+        where the caller knows it (a skill's script, in KOLONİ's store). `read`: the line as
+        KOLONİ's look at its words reads it, where that is not `command` (that script's own place
+        in the store is no path outside the project: `_limits_read`)."""
+        read = read or command
         pushes = push_judge.pushes(command) and self._push_judged_on(ctx)
         if pushes and (held := self._push_held(ctx)):
             return self._push_refused(held)[1]
@@ -677,7 +683,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         facts = list(context)
         try:
             unread: list[tuple[str, str]] = [*command_facts.too_long(command)]
-            line = with_cwd(command_facts.read_cut(command), cwd)
+            line = with_cwd(command_facts.read_cut(read), cwd)
             runtime = self.settings.runtime_root
             found = await asyncio.to_thread(
                 _looked,
@@ -697,14 +703,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
                     unread,
                     [],
                     command_facts.holds_data,
-                    command,
+                    read,
                     cwd,
                     root,
                     runtime,
                 )
             facts = list(dict.fromkeys([*found, *unread, *context]))
             # (a line KOLONİ found a fact of is asked - C1 of the s3a fix round)
-            judged = await self._risk_judging(ctx, command, cwd, root, known, facts, bool(facts))
+            judged = await self._risk_judging(
+                ctx, command, cwd, root, known, facts, bool(facts), program
+            )
             return self._risk_refuses(ctx, judged)
         except asyncio.CancelledError:
             raise
@@ -911,7 +919,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         asked = await self._push_leave(ctx, pushed)
         if asked.no:
             log.info("run %s: a push is refused: %s", ctx.run_id, asked.no)
-            no, seen = not asked.held, {**pushed, "secrets": asked.secrets}
+            no, seen = not asked.held, await with_secrets(pushed, asked.secrets)
             return self._push_refused(asked.no, asked.model, no, push=seen, said=asked.said)
         again = await self._push_takes(
             ctx, command, cwd, root, found, known, remote=True, tool=tool
@@ -932,7 +940,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         ):
             asked = await self._push_leave(ctx, {**again, **more})
             if asked.no:
-                no, seen = not asked.held, {**again, "secrets": asked.secrets}
+                no, seen = not asked.held, await with_secrets(again, asked.secrets)
                 return self._push_refused(asked.no, asked.model, no, push=seen, said=asked.said)
         push = {**again, **(asked.facts or {})}  # (what it was shown, kept: its row says it)
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "push": push}
@@ -981,7 +989,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return self._push_refused(held, pr=True)
         asked = await self._push_leave(ctx, push)
         if asked.no:
-            no, seen = not asked.held, {**push, "secrets": asked.secrets}
+            no, seen = not asked.held, await with_secrets(push, asked.secrets)
             return self._push_refused(asked.no, asked.model, no, True, seen, asked.said)
         pr = {"branch": push["branch"], "into": push["pr"]}
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "pr": pr}
@@ -1053,6 +1061,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         known: bool,
         facts: list[tuple[str, str]],
         asked: bool = False,
+        given: tuple[str, str, int] | None = None,
     ) -> dict | None:
         """`_risk_judged`'s work, which may raise (a bug of KOLONİ's: what an input breaks of its
         look is an `unread` fact, `_looked`). A line is judged whatever its words where it harms
@@ -1095,7 +1104,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             self._risk_line,
             *(ctx, read, cwd or ".", root, known, below, bool(links or led), unread),
         )
-        must = must or bool(unread)
+        must, program = must or bool(unread), program or given
         own = own and not must
         plain = plain and not must
         exact = exact and not _sees_python_path(command, in_copy)

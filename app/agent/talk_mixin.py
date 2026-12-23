@@ -41,7 +41,7 @@ from app.shell.command_runner import longest_seconds
 from app.shell.command_wait import COMMAND_OUTPUT_SCHEMA
 from app.teams import board
 from app.teams.discussion import MEMORY_HEAD
-from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, tools_off
+from app.teams.roles import LEAD, ORCHESTRATOR, closed, list_roles, title_of, tools_off
 from app.teams.team import guide, quoted
 from app.todo import backlog, stories, topics
 from app.toolbox import web
@@ -80,7 +80,10 @@ WHERE = {
 
 # A message of the agent it works for, into a CLI's turn (a user line): not the user's.
 AGENT_STEERED = "{message}\n\n(An agent's words, passed on by KOLONİ - not the user's.)"
-NO_REPLY = "It does not reply unless it messages you; go on with your own work."
+NO_REPLY = (
+    "It does not reply unless it messages you; go on with your own work. Its report comes to you "
+    "by itself when it is done: asking it how far it is stops it and leaves its work half done."
+)
 SENT_WHILE_IT_WORKS = (
     "sent while it works: written to {name} as it works - not yet known that it took it; "
     "you are told once it is. " + NO_REPLY
@@ -162,7 +165,7 @@ class TalkMixin:
         user's. It goes by the role's tools: a CLI with tools of its own runs its commands with
         them, not with KOLONİ's."""
         if "run_command" not in ctx.tools:
-            return f"not to the {ctx.role} role"
+            return f"not to the {title_of(ctx.role)} role"
         if ctx.answering:
             return "not while answering a message"
         return None

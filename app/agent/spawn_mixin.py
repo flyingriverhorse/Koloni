@@ -70,6 +70,7 @@ from app.teams.roles import (
     effective_tools,
     find_role,
     list_roles,
+    named_role,
     names_said,
     shown_name,
     title_of,
@@ -253,7 +254,7 @@ def _untiered(role: Role | None, tier: Any) -> str | None:
         try:
             if tier is not None and role.provider_id:
                 raise ValueError(
-                    f"the {role.name} role runs on its own model, which "
+                    f"the {title_of(role.name)} role runs on its own model, which "
                     "the user set: leave tier out"
                 )
             tier_for(role, tier)
@@ -290,7 +291,7 @@ def _agents_pick(
             not_to_be_had = str(exc)
             if role is not None and role.pick_from is not None:
                 # A provider the tool lists is not there for this role: said why.
-                not_to_be_had = f"for the {shown_name(role.name)} role: {exc}"
+                not_to_be_had = f"for the {title_of(role.name)} role: {exc}"
         else:
             if (entry.provider_id, entry_model) != (provider.id, model_name):
                 provider = session.get_one(Provider, entry.provider_id)
@@ -385,7 +386,7 @@ class SpawnMixin:
         """The roles an agent of this turn may be opened in, by the names agents are shown: those
         that are on, and those the user's message names (`_named`)."""
         named = self._named(session, ctx.run_id)
-        return [shown_name(r.name) for r in list_roles(session) if not closed(r, named)]
+        return [title_of(r.name) for r in list_roles(session) if not closed(r, named)]
 
     # --- sub-agents ----------------------------------------------------------
 
@@ -526,7 +527,7 @@ class SpawnMixin:
         folder, part, on_branch = await self._spawn_where(ctx, args)
         chosen, not_to_be_had, shut = False, None, None
         with self._factory() as session:
-            role = find_role(session, " ".join(wanted.split()))
+            role = named_role(session, wanted)
             conversation = session.get_one(Conversation, ctx.cid)
             named = self._named(session, ctx.run_id)
             untiered = _untiered(role, tier)
@@ -1020,7 +1021,7 @@ class SpawnMixin:
             raise ToolError(over)
         if not set(tools) - NOT_WORK:
             raise ToolError(
-                f"the {role.name} role would have no tools here: none of its tools are "
+                f"the {title_of(role.name)} role would have no tools here: none of its tools are "
                 "had in this turn (a chat with no folder, a plan's turn)"
             )
         if not_to_be_had:

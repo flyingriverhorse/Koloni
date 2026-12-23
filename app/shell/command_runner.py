@@ -7,7 +7,7 @@ import functools
 import os
 import re
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 from urllib.parse import urlsplit
@@ -107,8 +107,9 @@ def refused_by_rule(judgement: dict, command: str = "") -> str:
     """What an agent is told of a command refused: a code limit's or a look's own (`told`: R2, R3,
     a refused push's - `_push_refused`), else the judge's general reason, never its sentence
     (`risk_judge.REFUSED`, R1) - for a patch or a file written by a command (`command`), told to
-    make the change with the file tools instead - and, where it reached the turn's limits
-    (`capped`), once, to stop trying (`STOP_TRYING`)."""
+    make the change with the file tools instead -, for a skill's script where the user can let it
+    run (`skill_box`, its skill's name) - and, where it reached the turn's limits (`capped`), once,
+    to stop trying (`STOP_TRYING`)."""
     if told := judgement.get("told"):
         return told
     said = risk_judge.REFUSED
@@ -116,6 +117,8 @@ def refused_by_rule(judgement: dict, command: str = "") -> str:
         said = said.replace(SAME_EFFECT, AS_PATCH)
     elif _writes_file(command) and not danger(command):  # (a delete's refusal is the delete's)
         said = said.replace(SAME_EFFECT, AS_WRITE)
+    if name := judgement.get("skill_box"):
+        said += risk_judge.SKILL_WAY.format(name=name)
     return said + (f" {risk_judge.STOP_TRYING}" if judgement.get("capped") else "")
 
 
@@ -641,6 +644,7 @@ class CommandRunner:
         web_off: bool = False,
         judgement: dict | None = None,
         seen: Path | None = None,
+        argv: Sequence[str] | None = None,
     ) -> tuple[str, str]:
         """Returns the tool call's final status and the result text for the model. `ask` is False
         where the command has its leave already (a skill's script the user lets run): it runs,
@@ -651,7 +655,8 @@ class CommandRunner:
         `_limited`) - one refused goes on record ended, "refused", and is not run; a judge's "fine"
         on a harm runs only where what it names is as it was (`_gate_open`, K3), else it is not run
         and its agent is told to run it again. `seen`: with `where`, the tree the judge looked
-        at - the agent's copy, made already (None: not made yet)."""
+        at - the agent's copy, made already (None: not made yet). `argv`: what `args`' command is
+        as a program and its arguments, run so with no shell (KOLONİ's own: a skill's script)."""
         cap = self.longest(cid)
         planned = plan_command(ws, args, cap)
         # Never a program an agent wrote by a trigger's leave, where nobody can be asked: refused.
@@ -749,6 +754,7 @@ class CommandRunner:
                     planned.cwd_path,
                     copy=ws.root if in_copy else None,
                     secrets=given,
+                    argv=argv,
                 )
             )
         except StartError as exc:

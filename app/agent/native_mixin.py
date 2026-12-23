@@ -33,7 +33,7 @@ from app.agent.words import (
 )
 from app.db.models import Agent, Provider, Run, ToolCall, Topic
 from app.db.settings_models import app_settings
-from app.llm import codex_own
+from app.llm import codex_own, copilot_own
 from app.llm.copilot_own_agents import copilot_tools, with_own_calls
 from app.llm.delivery import UNKNOWN, Delivery
 from app.llm.kept_sessions import forget_session, session_folder
@@ -188,7 +188,7 @@ class NativeMixin:
         if _needs_its_tools(ctx.model, ctx.tools) and not all(
             tool in ctx.tools for tool in NATIVE_NEEDS_TOOLS
         ):
-            return NATIVE_NEEDS_THE_TOOLS.format(role=ctx.role, provider=who)
+            return NATIVE_NEEDS_THE_TOOLS.format(role=title_of(ctx.role), provider=who)
         return None
 
     async def _native_place(self: "AgentRunner", ctx: Ctx) -> tuple[str, str | None]:
@@ -316,6 +316,19 @@ class NativeMixin:
                 return f"{codex_own.NO_COMMIT_IN_PROJECT}\n\n{said}"
         return said
 
+    def _copilot_commits(
+        self: "AgentRunner", ctx: Ctx, copy: "copies.Copy | None", offered: list[dict]
+    ) -> bool:
+        """Whether a Copilot on its own check works in the project itself with KOLONİ's git tool:
+        told to commit with it (`copilot_own.COMMIT_IN_PROJECT`)."""
+        return (
+            ctx.own_check
+            and getattr(ctx.model, "command", "") == "copilot"
+            and copy is None
+            and any(one["function"]["name"] == "git" for one in offered)
+            and not self._full_access(ctx)  # (no check of its own there)
+        )
+
     async def _native_work(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo, hold: "_Hold"
     ) -> tuple[str, str | None]:
@@ -413,6 +426,9 @@ class NativeMixin:
             )
         if getattr(ctx.model, "command", "") == "codex" and not ro:
             said = self._codex_limits(ctx, copy, offered, off)
+            told = replace(told, instructions=f"{told.instructions}\n\n{said}")
+        if self._copilot_commits(ctx, copy, offered):
+            said = copilot_own.COMMIT_IN_PROJECT
             told = replace(told, instructions=f"{told.instructions}\n\n{said}")
         transcript = _Transcript(self, ctx, held=False)
         self._native_work_notes(ctx, transcript, who, collaborates)

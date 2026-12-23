@@ -205,6 +205,31 @@ def test_a_line_not_plainly_a_read_of_koloni_is_said_to_reach_it_never_to_change
     assert "cannot read as only a read" in command_facts.KOLONI_REACH
 
 
+@pytest.mark.parametrize(
+    ("line", "plain", "way"),
+    [
+        (
+            "$pid2 = Get-Content p.txt; Stop-Process -Id $pid2 -Force",
+            "Stop-Process -Id 1234567 -Force",
+            command_facts.PID_WAY,
+        ),
+        ("kill $(cat p.pid)", "kill 1234567", command_facts.PID_WAY),
+        (
+            "$p = '.koloni/worktrees/0123456789ab/coder/tree/a.py'; Get-Content $p",
+            "Get-Content .koloni/worktrees/0123456789ab/coder/tree/a.py",
+            command_facts.TREE_WAY,
+        ),
+    ],
+)
+def test_a_limit_a_variable_ran_into_names_the_way_out_and_that_way_is_open(line, plain, way):
+    # (G141, and a kept worktree's file: refused, with nothing said of how it does go)
+    why = limit(line)
+    assert why and command_facts.way_out(why, line) == way
+    assert limit(plain) == ""
+    for other in ("Stop-Process -Name node", "cat .koloni/rules.md | tee $x"):
+        assert command_facts.way_out(limit(other), other) == "", other
+
+
 def test_a_plain_read_of_koloni_goes_to_the_judge_with_its_steering_fact():
     assert limit("cat .koloni/rules.md") == ""
     assert line_facts("cat .koloni/rules.md") == [("steering", command_facts.KOLONI_READ)]

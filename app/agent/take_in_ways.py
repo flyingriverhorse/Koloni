@@ -322,9 +322,12 @@ def _by_lead(
     in, never a push or a discard."""
     plan = plan_work(session, ctx.run_id)
     words = None if plan and (said or "").lstrip().startswith(PLAN_GO) else said
+    kept = waiting.said_kept(words)
     return {
         "by": "orchestrator",
-        "said": waiting.said_kept(words),
+        "said": kept,
+        # (each caller's words went through `_said_theirs`: a record from before it says nothing)
+        **({"theirs": True} if kept else {}),
         **({"plan": True} if plan and merged else {}),
         "run": ctx.run_id,
         "files": files,

@@ -66,7 +66,7 @@ def cli_chat(settings_env, tmp_path, project_dir):
             )
 
         rescript(SPAWN, {"say": "Coder is at work on it."})
-        home = settings.runtime_root / "cli-homes" / "codex-own"
+        home = settings.runtime_root / "cli-homes" / ("c" * 32)
         cli = CodexNativeClient(
             None, None, timeout=30, launcher=FAKE, env={"FAKE_CLI_PLAN": str(plan)}, home=home
         )

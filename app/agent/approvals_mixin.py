@@ -48,6 +48,7 @@ from app.shell.commands import (
     switches_branch,
 )
 from app.shell.web_reach import web_off_reason
+from app.teams.roles import title_of
 from app.teams.team import reads_only
 from app.toolbox.tools import WRITE_TOOLS, ToolError
 from app.workspace import (
@@ -534,13 +535,13 @@ class ApprovalsMixin:
                 "run_command",
                 noted,
                 "denied",
-                f"the {ctx.role} role may not run commands",
+                f"the {title_of(ctx.role)} role may not run commands",
                 parent=under,
             )
             # One started read-only reads with KOLONİ's tools - Codex looks at files
             # only by running commands, and is not to stop at this no.
             return deny(
-                f"the {ctx.role} role may not run commands; "
+                f"the {title_of(ctx.role)} role may not run commands; "
                 + (READ_ONLY_READS if reads_only(ctx.model, ctx.tools) else NO_COMMANDS),
                 fixed=True,
             )
@@ -771,13 +772,13 @@ class ApprovalsMixin:
                 "edit_file",
                 {"path": named},
                 "denied",
-                f"the {ctx.role} role may not change files",
+                f"the {title_of(ctx.role)} role may not change files",
                 parent=under,
             )
-            return deny(NO_CHANGES.format(role=ctx.role), fixed=True)
+            return deny(NO_CHANGES.format(role=title_of(ctx.role)), fixed=True)
         if reads_only(ctx.model, ctx.tools):
             # Started read-only, it writes with KOLONİ's write tools, not its own.
-            why = READ_ONLY_WRITE.format(who=who, role=ctx.role, tool=tool)
+            why = READ_ONLY_WRITE.format(who=who, role=title_of(ctx.role), tool=tool)
             self._note(ctx, transcript, "edit_file", {"path": named}, "denied", why, parent=under)
             return deny(why, fixed=True)
         return None
@@ -824,10 +825,12 @@ class ApprovalsMixin:
                 )[:64],
                 given,
                 "denied",
-                f"the {ctx.role} role has no {' nor '.join(lacks)}",
+                f"the {title_of(ctx.role)} role has no {' nor '.join(lacks)}",
                 parent=under,
             )
-            return deny(ONLY_READS.format(role=ctx.role, tool=tool, lacks=" nor ".join(lacks)))
+            return deny(
+                ONLY_READS.format(role=title_of(ctx.role), tool=tool, lacks=" nor ".join(lacks))
+            )
         named: list[str] = []
         globbed = None
         if tool in CLAUDE_READS:

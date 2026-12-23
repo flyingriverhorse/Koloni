@@ -95,8 +95,12 @@ def drop_folder(folder: Path, homes: Path) -> None:
     folder layout, not measured (`forget_session`)."""
     drop(folder, homes)
     if folder.parent.name == CLAUDE_SESSIONS:
-        for filed in homes.glob(f"*/projects/*{folder.name}"):
-            drop(filed, homes)
+        # (only the sign-in folders KOLONİ made, by a provider's id: where `cli-homes` is a link to
+        # the user's home folder, `*` was their ~/.claude too)
+        for home in homes.glob("*"):
+            if FOLDER.fullmatch(home.name):
+                for filed in home.glob(f"projects/*{folder.name}"):
+                    drop(filed, homes)
 
 
 def sweep_session_folders(runtime_root: Path, kept: list) -> None:
@@ -151,7 +155,8 @@ def forget_session(session: dict, runtime_root: Path) -> None:
         drop_folder(own, homes)
     home = Path(str(session.get("home"))).resolve()
     number = str(session.get("id"))
-    if home.parent != homes.resolve() or not SESSION_ID.fullmatch(number):
+    ours = home.parent == homes.resolve() and FOLDER.fullmatch(home.name)  # (a provider's id)
+    if not ours or not SESSION_ID.fullmatch(number):
         return
     home = homes / home.name
     if session.get("cli") == "codex":

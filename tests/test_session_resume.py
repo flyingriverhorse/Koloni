@@ -42,6 +42,9 @@ from tests.test_copilot_agent import PAGE, start
 from tests.test_outlive_scenarios import until_true
 from tests.test_send_now import now
 
+# (a provider's id, as its sign-in folder is named: `kept_sessions.FOLDER`)
+P1 = "1" * 32
+
 HERE = Path(__file__).parent
 FAKES = {
     "claude": "fake_session_cli.py",
@@ -71,7 +74,7 @@ class Stand:
     """One CLI's stand-in, its plan and record, and where KOLONİ keeps its sessions."""
 
     def __init__(self, kind: str, tmp_path: Path, homes: Path):
-        self.kind, self.homes, self.home = kind, homes, homes / "p1"
+        self.kind, self.homes, self.home = kind, homes, homes / P1
         self._plan, self._record = tmp_path / "plan.json", tmp_path / "record.json"
 
     def plan(self, script=({"say": "Done."},), **more) -> None:
@@ -91,7 +94,7 @@ class Stand:
             }[self.kind]
         launcher = [sys.executable, str(HERE / fake)]
         if self.kind == "copilot":
-            more = {"sessions": self.homes / COPILOT_SESSIONS, "provider": "p1", **more}
+            more = {"sessions": self.homes / COPILOT_SESSIONS, "provider": P1, **more}
         elif signed_in:
             more = {"home": self.home, **more}
         else:  # (the user's own, never the real one: a `home` of the test's)
