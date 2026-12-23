@@ -216,6 +216,8 @@ class RoomsMixin:
                 return
             texts, says = list(session.scalars(_answers(run_id, ctx.agent_id))), {}
             taken = _waiting(session, run_id, texts)
+            # (dots stand for no answer: the one before them is the turn's last)
+            answers = [one for one in texts if not (one in taken and one.content == WAITS)]
             for message in texts:
                 lines = message.content.rstrip().split("\n")
                 said = SAY_LINE.match(lines[-1].strip())
@@ -230,7 +232,7 @@ class RoomsMixin:
                     message.content = "\n".join([*lines[:-1], line])
                 taken.append(message)
             if says:  # (what is said is cut, the last text's the last; the answers are not)
-                own = _as_said(says.pop(texts[0].id, ""))
+                own = _as_said(says.pop(answers[0].id, ""))
                 before = " ".join(says[one] for one in _unheard(session, texts) if one in says)
                 before = _as_said(before, max(0, SAY_MOST - len(own) - 1))
                 texts[0].spoken = " ".join(filter(None, (before, own))) or None

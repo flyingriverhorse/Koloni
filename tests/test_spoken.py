@@ -192,8 +192,9 @@ def test_typed_dots_stay_as_they_were_written(make_client, wait_run, project_dir
     assert say(client, wait_run, cid, "and", None)["messages"][-1]["content"] == "So.\n\n…"
 
 
+@pytest.mark.parametrize("goes_on", [True, False])  # (False: the turn began with typed words)
 def test_an_answer_not_read_yet_is_said_though_the_words_after_it_waited_for_their_rest(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, goes_on
 ):
     gate = Gate()
     client, _model, cid = start(
@@ -205,7 +206,7 @@ def test_an_answer_not_read_yet_is_said_though_the_words_after_it_waited_for_the
     body = {"by_voice": True, "now": True, "spoken": {}}
     run_id = client.post(path, json={**body, "content": "how many?"}).json()["run"]["id"]
     gate.wait_partial()
-    client.post(path, json={**body, "content": "and", "goes_on": True})
+    client.post(path, json={**body, "content": "and", "goes_on": goes_on})
     gate.release()
     snap = wait_run(client, cid, run_id)
     said = [(m["content"], m["spoken"]) for m in snap["messages"] if m["role"] == "assistant"]
