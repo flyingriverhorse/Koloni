@@ -553,7 +553,7 @@ def test_a_head_that_stays_another_is_said_plainly(make_client, wait_run, gh, re
     _model, note, _snap = ended(make_client, wait_run, repo, {"pull_request": 7})
     first, second, *_rest = note.splitlines()
     assert first.startswith(ci_checks.RUNNING)
-    assert "head is aaaaaaaaaaaa, this branch here is at " in second
+    assert "head is aaaaaaaaaaaa, the commit watched is " in second
     assert "not of it" in second and ci_checks.FIX not in note and not calls(gh.log, "run")
 
 
@@ -636,7 +636,8 @@ def test_a_result_left_just_before_its_answer_ended_wakes_one(make_client, wait_
     assert woken_one(client, cid, 30).woken_by == run_id
 
 
-def test_a_later_call_for_the_same_takes_its_place(make_client, wait_run, gh, repo):  # noqa: F811
+def test_a_later_call_for_the_same_takes_its_place(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(ci_checks, "POLL_SECONDS", 600.0)
     gh.answer((8, PENDING))
     client, model, cid, _run_id = asked(
         make_client, wait_run, repo, {"pull_request": 7}, {"branch": "main"}, {"pull_request": 8}
@@ -647,7 +648,37 @@ def test_a_later_call_for_the_same_takes_its_place(make_client, wait_run, gh, re
     until_true(lambda: len(client.app.state.runner._ci_watches) == 2, 20)
 
 
-def test_at_most_five_a_chat(make_client, wait_run, gh, repo):  # noqa: F811
+def test_a_woken_answer_watches_again_until_green(make_client, wait_run, gh, repo):  # noqa: F811
+    # (each watch ends only once its answer is over: the woken one is held till it may ask again)
+    hold = Gate()
+    gh.answer((8, PENDING))
+    again = hold.step(step(call("watch_ci", {}, "w2")))
+    client, model, cid, run_id = asked(
+        make_client, wait_run, repo, {}, lead=[again, text("Fixed."), text("Green.")]
+    )
+    gh.answer((1, RED))
+    until_true(lambda: rows(client)[0].status == "red", 60)
+    hold.wait_partial()
+    gh.answer((8, PENDING))
+    hold.release()
+    assert woken_one(client, cid, 30).status == "completed"
+    gh.answer((0, GREEN))
+
+    def over():
+        return [one.status for one in woken_runs(client, cid)] == ["completed"] * 2
+
+    until_true(over, 60)
+    first, second = sorted(woken_runs(client, cid), key=lambda one: one.created_at)
+    assert (first.woken_by, second.woken_by) == (run_id, first.id)
+    assert [(one.run_id, one.status) for one in rows(client)] == [
+        (run_id, "red"),
+        (first.id, "green"),
+    ]
+    assert all(offered(model)) and len(notes(client, cid)) == 2
+
+
+def test_at_most_five_a_chat(make_client, wait_run, gh, repo, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(ci_checks, "POLL_SECONDS", 600.0)
     gh.answer((8, PENDING))
     numbers = [{"pull_request": n} for n in range(1, MOST_WATCHES + 2)]
     client, model, _cid, _run_id = asked(make_client, wait_run, repo, *numbers)
@@ -708,8 +739,9 @@ def test_the_answers_own_stop_leaves_the_watch(make_client, wait_run, gh, repo):
     assert [one.status for one in rows(client)] == ["watching"]
 
 
-def test_a_restart_goes_on_watching(settings_env, gh, repo, wait_run):  # noqa: F811
+def test_a_restart_goes_on_watching(settings_env, gh, repo, wait_run, monkeypatch):  # noqa: F811
     gh.answer((8, PENDING))
+    monkeypatch.setenv("FAKE_HEAD", run_git(repo, "rev-parse", "main"))
 
     def opened(steps):
         app = create_app(load_settings(settings_env), model=ScriptedModel({"Lead": steps}))
@@ -720,6 +752,10 @@ def test_a_restart_goes_on_watching(settings_env, gh, repo, wait_run):  # noqa: 
         client, _none, cid, run_id = setup(make, repo, {})
         wait_run(client, cid, run_id)
         until_true(lambda: rows(client)[0].total, 20)
+    # (a commit made since is not what is watched: the head on GitHub is still the one asked for)
+    run_git(
+        repo, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-qm", "on", "--allow-empty"
+    )
     with opened([text("It is green."), text("x")]) as client:
         (row,) = rows(client)
         assert row.status == "watching"  # (closing left it so)

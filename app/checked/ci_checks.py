@@ -97,9 +97,9 @@ NO_ACTIONS = (
     "jobs is listed for it yet."
 )
 HEAD_DIFFERS = (
-    "The pull request's head is {head}, this branch here is at {local}: these checks are not of "
+    "The pull request's head is {head}, the commit watched is {local}: these checks are not of "
     "it. GitHub has not taken the push yet, the branch was not pushed (the git tool's push), or "
-    "it is behind GitHub's."
+    "its head on GitHub is a later one."
 )
 
 # An Actions job's or run's address, whole: only its digits go on to gh.
@@ -114,7 +114,8 @@ _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 @dataclass(frozen=True)
 class Target:
     """What a watch reads: the checks of the pull request `number` of `repo`, or (None) the Actions
-    runs of `commit`, `branch`'s. A pull request's `branch` and `commit` are its own."""
+    runs of `commit`, `branch`'s. A pull request's `commit`: its branch's here as the watch was
+    asked for (what is committed after it is not of this watch), else its head then."""
 
     repo: str
     number: int | None
@@ -490,26 +491,25 @@ async def _logs(project: Path, repo: str, rows: list[dict]) -> list[tuple[int, s
 @dataclass
 class _Look:
     """What a watch knows as of its last read: `matched`, whether the pull request's head is (or
-    once was: a later push is a later call's) the branch's commit here."""
+    once was: a later push is a later call's) the target's commit."""
 
     matched: bool
     head: str = ""
-    local: str | None = None
     rows: list[dict] | None = None
 
 
 async def _look(project: Path, target: Target, look: _Look) -> None:
     """One read of the target into `look`. Refused where gh failed."""
     if not look.matched and target.number is not None:
-        look.head, look.local, _branch = await _heads(project, target.repo, target.number)
-        look.matched = look.local is None or look.head == look.local
+        look.head, _local_now, _branch = await _heads(project, target.repo, target.number)
+        look.matched = look.head == target.commit
     look.rows = await _rows(project, target)
 
 
-def _early(look: _Look, spent: float, actions: bool) -> str | None:
+def _early(target: Target, look: _Look, spent: float, actions: bool) -> str | None:
     """Why what `look` read is not settled: another commit's checks, or `early`'s."""
-    if not look.matched and look.local is not None:
-        return HEAD_DIFFERS.format(head=look.head[:12], local=look.local[:12])
+    if not look.matched:
+        return HEAD_DIFFERS.format(head=look.head[:12], local=target.commit[:12])
     rows = look.rows or []
     return early(verdict(rows), rows, spent, actions)
 
@@ -519,7 +519,7 @@ async def watched(
 ) -> tuple[str, str, str]:
     """A watch to its end: its verdict (`GREEN`, `RED`, `RUNNING`, `NONE`, `FAILED`), what the
     Orchestrator is told, and what of that is GitHub's words (for the user's warning). The target is
-    read until its head is the branch's commit here, no check of it is pending and the answer is not
+    read until its head is the target's commit, no check of it is pending and the answer is not
     too early (`early`), or till MOST_SECONDS: then what is known, as still running. `spent`: how
     long it was watched already (KOLONİ closed meanwhile). `seen`: told how many checks ended and
     how many there are, at each read. A read gh failed is tried again; MOST_ERRORS in a row end it,
@@ -537,7 +537,7 @@ async def watched(
             continue
         errors, rows, spent = 0, look.rows or [], clock() - began
         seen(sum(_shown(one) != "running" for one in rows), len(rows))
-        why = _early(look, spent, actions)
+        why = _early(target, look, spent, actions)
         most = MOST_SECONDS if look.matched else HEAD_SECONDS
         if why == NO_ACTIONS:
             most = ACTIONS_SECONDS
