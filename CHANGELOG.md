@@ -22,7 +22,6 @@ How to write an entry (every release looks the same):
 ## [Unreleased]
 
 ### Changed
-
 - **Install**: KOLONİ's bee is now 3D: in the app's side rail, the guide's header and the website, and on a white tile as the app's icon. The browser tab's small icon stays flat.
 
 ### Fixed
