@@ -313,6 +313,19 @@ test('another voice is heard at once, and another rate once the slider is let go
   expect(playing()).toBe(1)
 })
 
+test('Settings closed right after a choice read nothing any more; Listen pressed right after one reads it once', async () => {
+  const { unmount } = render(<VoiceSettings />)
+  fireEvent.change(screen.getByRole('combobox', { name: 'Voice' }), { target: { value: '3' } })
+  unmount()
+  await act(() => new Promise(resolve => setTimeout(resolve, 250)))
+  expect(says()).toEqual([])
+  render(<VoiceSettings />)
+  fireEvent.change(screen.getByRole('combobox', { name: 'Voice' }), { target: { value: '4' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Listen' }))
+  await act(() => new Promise(resolve => setTimeout(resolve, 250)))
+  expect(says()).toEqual([expect.objectContaining({ voice: 4 })])
+})
+
 test('a sample that cannot be read says why; without the voice on this computer nothing plays and it says what to download', async () => {
   server.refuse['/voice/say'] = { status: 503, detail: 'The voice failed: no room.' }
   render(<VoiceSettings />)

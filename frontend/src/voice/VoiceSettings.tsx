@@ -56,7 +56,12 @@ export function VoiceSettings() {
   const { set } = settings
   const canRead = useVoice(s => ready(s, 'reading'))
   const soon = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const listen = () => read('preview', SAMPLE)
+  // (Settings closed: nothing is read any more.)
+  useEffect(() => () => clearTimeout(soon.current), [])
+  function listen() {
+    clearTimeout(soon.current)
+    read('preview', SAMPLE)
+  }
   /** The choice as it sounds: once it rests, so that arrow keys through ten voices do not have each of them made. */
   function choose(change: { voice: number } | { rate: number }) {
     set(change)
