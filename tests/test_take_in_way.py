@@ -762,6 +762,41 @@ def test_a_discard_whose_folder_could_not_be_deleted_says_what_the_next_start_le
     assert not folder.exists() and git(project_dir, "rev-parse", "koloni/two") == tip
 
 
+@pytest.mark.parametrize(
+    ("since", "left"),
+    [("nothing", False), ("the project went on", False), ("kept", True), ("a commit more", True)],
+)
+def test_a_merged_branch_whose_folder_could_not_be_deleted_goes_with_it_at_the_next_start(
+    make_client, wait_run, project_dir, monkeypatch, since, left
+):
+    """Only at the commit its merge took in, and not where the user kept it."""
+    from app.agent.merge import recover_copies
+    from app.workspace import copies
+
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    folder = Path(card(snap)["kept_in"])
+
+    def held_open(*_args, **_more):
+        raise OSError("held open")
+
+    monkeypatch.setattr(copies, "remove", held_open)
+    body = {"keep_branch": since == "kept"}
+    at = f"/api/merges/{card(snap)['id']}/approve"
+    assert client.post(at, json=body).status_code == 200
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert card(snap)["status"] == "applied" and folder.exists()
+    assert "koloni/two" in branches(project_dir)
+    if since == "the project went on":
+        (project_dir / "lines.txt").write_text("another text\n", encoding="utf-8")
+    if since == "a commit more":
+        git(folder, "commit", "-q", "--allow-empty", "-m", "since")
+    monkeypatch.undo()
+    runner = client.app.state.runner
+    recover_copies(runner._factory, runner.settings.runtime_root)
+    assert not folder.exists()
+    assert ("koloni/two" in branches(project_dir)) is left
+
+
 def test_a_second_call_is_told_what_was_done_not_that_it_is_in(make_client, wait_run, project_dir):
     """5: after a discard, a second discard and a merge are told it was discarded - never that the
     work is in the project."""

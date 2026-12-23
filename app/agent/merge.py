@@ -649,9 +649,9 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
     not there is closed - but a waiting branch's whose branch git still has (C18: merged from
     its ref). A candidate's copy no pick took in (`left` on its agent's record) stays, no card.
     A waiting branch's of a watched turn is not looked at (`_waits_watched`): it stays. A branch
-    whose worktree goes here, still at the commit it began from, goes too, as where an agent ends
-    with nothing written. (What a close or a crash cut off is put on its branch once the app has
-    started: `AgentRunner.settle_cut_off`.)"""
+    whose worktree goes here goes too, still at the commit it began from, as where an agent ends
+    with nothing written, or at the one its merge took in (`_drop_empty`). (What a close or a
+    crash cut off is put on its branch once the app has started: `AgentRunner.settle_cut_off`.)"""
     empty: list[tuple[Path, Path, dict | None]] = []
     with session_factory() as session:
         # (C18's cards, looked at before the sweep below deletes anything: their lines stay too)
@@ -698,6 +698,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             folder = copy.root if copy else tree or (held / copies.TREE if noted else held)
             found = kept_on_record(session, folder, line, "interrupted by a restart", always=noted)
             if found is None:
+                empty.append((Path(project.root_path), held / copies.TREE, record))
                 return False
             shown_on(agent, copy)  # (a branch's: the commit its card shows, for its Discard)
             if (
@@ -717,7 +718,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             return True
 
         copies.clear(runtime_root, keep)
-        _drop_empty(empty, runtime_root)
+        _drop_empty(session, empty, runtime_root)
         # git's records of KOLONİ's own worktrees whose folder is gone go, in each project an
         # agent worked on a branch of: git keeps them, locked (`git.LOCK_REASON`).
         # shortcut: a crash between `git worktree add` and its agent's record leaves that one
@@ -754,16 +755,36 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
         session.commit()
 
 
-def _drop_empty(empty: list[tuple[Path, Path, dict | None]], runtime_root: Path) -> None:
-    """The branches of copies that held nothing (`recover_copies`: project, tree, `_kept_branch`),
-    each once its worktree is gone and only at the commit it began from: no work is on it."""
+def _drop_empty(session, empty: list[tuple[Path, Path, dict | None]], runtime_root: Path) -> None:
+    """The branches of copies that went (`recover_copies`: project, tree, `_kept_branch`), each
+    once its worktree is gone and only at a commit with no work of its own: the one it began from,
+    or one its merge took in (`_merged_tips`) - a merge whose worktree could not be deleted then
+    leaves both to this start."""
     for project, tree, record in empty:
-        if record is not None and not os.path.lexists(tree):
-            began = record["snapshot"] or record["start"][1]
+        if record is None or os.path.lexists(tree):
+            continue
+        began = record["snapshot"] or record["start"][1]
+        for at in (began, *_merged_tips(session, record["branch"])):
             with contextlib.suppress(git.Refused, OSError):
-                git.drop_branch(
-                    project, tree, record["branch"], runtime_root / "no-hooks", at=began
-                )
+                git.drop_branch(project, tree, record["branch"], runtime_root / "no-hooks", at=at)
+
+
+def _merged_tips(session, branch: str) -> list[str]:
+    """The commits at which a branch was merged, by its cards - but for a merge that kept it (the
+    user's "Keep this branch after merging": its card says so) or sent it as a pull request."""
+    from app.agent import BRANCH_KEPT_HERE, BRANCH_KEPT_TOLD  # (here: it imports this)
+
+    kept = {said.format(branch=branch) for said in (BRANCH_KEPT_HERE, BRANCH_KEPT_TOLD)}
+    cards = session.scalars(
+        select(Merge).where(Merge.status == "applied", Merge.branch["name"].as_string() == branch)
+    )
+    return [
+        tip
+        for one in cards
+        if (step := one.commit or {}).get("state") == "committed"
+        and not kept.intersection(step.get("notes") or [])
+        and isinstance(tip := one.branch.get("tip"), str)
+    ]
 
 
 def _closed_there(merge: Merge, project: Path | None) -> None:

@@ -697,6 +697,35 @@ def test_a_branch_copy_starts_from_what_it_was_made_of_and_both_changed_is_a_con
     assert copy.started_from("nine.txt") is None
 
 
+@pytest.mark.parametrize("folder", ["goes", "held open"])
+def test_a_copy_that_failed_while_it_was_made_leaves_no_branch(repo, tmp_path, monkeypatch, folder):
+    def fails(*_args, **_more):
+        raise OSError("held open")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(copies.Copy, "save", fails)
+        if folder == "held open":
+            patched.setattr(copies, "_delete", fails)
+        with pytest.raises(OSError):
+            copies.make_branch(repo, tmp_path / "runtime", "one", "x")
+    assert run(repo, "branch", "--list", "koloni/*") == ""
+    copies.clear(tmp_path / "runtime")  # (the next start)
+    assert [one for held in copies.folders(tmp_path / "runtime") for one in held.glob("*")] == []
+
+
+def test_a_worktree_git_took_too_long_over_leaves_no_branch(repo, tmp_path, monkeypatch):
+    real = git._worktree_add
+
+    def late(*args):
+        real(*args)
+        raise git.Refused("git took too long")
+
+    monkeypatch.setattr(git, "_worktree_add", late)
+    with pytest.raises(git.Refused):
+        copies.make_branch(repo, tmp_path / "runtime", "one", "x")
+    assert run(repo, "branch", "--list", "koloni/*") == ""
+
+
 # --- a kept branch copy after a restart (W-1 Task 5) ---------------------------------------------
 
 

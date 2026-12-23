@@ -1190,13 +1190,18 @@ def make_branch(
         copy.save()
     except Exception:
         # Whatever went wrong: neither the folder nor the branch is left behind - but a branch
-        # opened again keeps its earlier work (git's record of the worktree goes).
+        # opened again keeps its earlier work (git's record of the worktree goes). A folder that
+        # cannot be deleted now goes at the next start, no worktree any more (`unread_worktree`).
         with contextlib.suppress(OSError, ValueError):
             remove(runtime_root, name)
+        with contextlib.suppress(OSError):
+            if not again:
+                (root / ".git").unlink(missing_ok=True)
         if branch is not None:
+            at = None if again else snapshot or sha
             with contextlib.suppress(git.Refused):
                 git.drop_branch(
-                    project, root, branch, Path(runtime_root) / "no-hooks", force=True, keep=again
+                    project, root, branch, Path(runtime_root) / "no-hooks", keep=again, at=at
                 )
         raise
     return copy

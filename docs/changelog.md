@@ -20,6 +20,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **CLIs**: a file search by name (**Glob**) of a sub-agent on Claude Code run **Native** can no longer list the names of the project's own files from its copy with a pattern that begins with a wildcard, such as `{<project>,<other>}/**` or `*/../../…`. Ordinary patterns (`**/*.py`, `*.{ts,tsx}`, `src/[a-z]*.py`) go as before.
 - **CLIs**: your answer to a question of GitHub Copilot run **Native** also reaches its own check when another message is on its way to it at the same moment, and the question's result waits for it: before, the check could refuse what you had just allowed.
 - **Source Control**: a branch that follows no remote branch though the remote has one of its name (pushed once without `-u`, say) is no longer said to be on no remote: the bar says **tracks no branch (origin/main is there)**, and **Publish branch** asks whether to push to it and track it.
+- **Git**: the `koloni/…` branch of merged work whose working copy could only be deleted at the next start goes with it, and an agent whose working copy failed while it was being made leaves no empty branch. A branch with work of its own, or one you chose to keep, stays.
 
 ## [0.2.1] - 2026-12-23
 
