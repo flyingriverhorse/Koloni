@@ -64,6 +64,10 @@ class Refused(Exception):
     """git could not, or may not, do what was asked: the message says why, for the user."""
 
 
+class Unfinished(Refused):
+    """...a merge git began and left open: conflicts to settle, then a commit (`pull`)."""
+
+
 class NotCommitted(Refused):
     """...for changes a worktree holds that are not committed (`merge_in`)."""
 
@@ -665,6 +669,7 @@ from app.git.copies import (  # noqa: E402, F401
     _cut,
     _gone_under,
     _left_staged,
+    _merge_brings,
     _merge_without,
     _names_said,
     _on_a_branch,
@@ -895,7 +900,9 @@ from app.git.sync import (  # noqa: E402, F401
     _IN_AN_ADDRESS,
     _QUIET,
     ABORTED,
+    MERGE_OPEN,
     NO_BRANCH,
+    NO_MERGE,
     NO_REMOTE,
     NO_UPSTREAM,
     NOT_TRACKED,
@@ -906,11 +913,13 @@ from app.git.sync import (  # noqa: E402, F401
     _followed,
     _head_branch,
     _home,
+    _home_of,
     _open_there,
     _ran,
     _setting,
     _there,
     fetch,
+    give_up_merge,
     pull,
     push,
     target,
