@@ -180,25 +180,42 @@ def _kept_from_a_copy(named: str, target: Path, copy: copies.Copy) -> str | None
     return None
 
 
-# The most patterns a glob's braces are written out to; one with more is held as a look at the whole
-# disk (`_searched`).
-MOST_SPELLED = 200
+# The most patterns a glob's braces are written out to, and the most places they may lead to, each
+# with the most characters of them all: with more, it is held as a look at the whole disk
+# (`_searched`) - each is read, and each place looked up on the disk, before the tool runs.
+MOST_SPELLED, MOST_SPELT = 200, 20_000
+MOST_PLACES, MOST_PLACED = 40, 2000
 
 
 def _spelled(pattern: str) -> list[str]:
-    """A glob with its braces written out: `{a,b}/*` is `a/*` and `b/*`. [] past MOST_SPELLED."""
-    todo, done, made = [pattern], [], 0
+    """A glob with its braces written out: `{a,b}/*` is `a/*` and `b/*`. [] past MOST_SPELLED or
+    MOST_SPELT, counted before they are written."""
+    todo, done, made, spelt = [pattern], [], 0, 0
     while todo:
         one = todo.pop()
         inner = re.search(r"\{([^{}]*)\}", one)
         if inner is None:
             done.append(one)
             continue
-        made += inner[1].count(",") + 1
-        if made > MOST_SPELLED:
+        more = inner[1].count(",") + 1
+        made += more
+        spelt += more * (len(one) - len(inner[0])) + len(inner[1])
+        if made > MOST_SPELLED or spelt > MOST_SPELT:
             return []
         todo += [one[: inner.start()] + each + one[inner.end() :] for each in inner[1].split(",")]
     return done
+
+
+# The longest name written with classes that is read for whether it is `..` (`fnmatch` takes the
+# square of a name of open brackets alone): a longer one is taken as one.
+MOST_CLASSES = 64
+
+
+def _is_up(name: str) -> bool:
+    """Whether a glob's folder name is `..`, also written as classes (`[.][.]`)."""
+    if "[" not in name or re.search(r"[*?]", name):
+        return name == ".."
+    return len(name) > MOST_CLASSES or fnmatch.fnmatchcase("..", name)
 
 
 def _led_up(pattern: str) -> str:
@@ -207,10 +224,7 @@ def _led_up(pattern: str) -> str:
     (`[.][.]`) is one.
     shortcut: read so by the words alone - that a CLI's own Glob follows such a pattern, or an
     extglob (`@(..)`), is not measured; a link a wildcard meets is not looked for."""
-    parts = [
-        ".." if re.fullmatch(r"[^*?]+", one) and fnmatch.fnmatchcase("..", one) else one
-        for one in re.split(r"[\\/]", pattern)
-    ]
+    parts = [".." if _is_up(one) else one for one in re.split(r"[\\/]", pattern)]
     wild = next((i for i, one in enumerate(parts) if re.search(r"[*?\[{]", one)), len(parts))
     return "/".join([*parts[:wild], *[".."] * parts[wild:].count(".."), *parts[wild:]])
 
@@ -224,8 +238,9 @@ def _searched(tool: str, given: dict, whole: bool = False) -> list[str]:
     start = given.get("path") if isinstance(given.get("path"), str) and given["path"] else None
     if tool != "Glob" or not isinstance(given.get("pattern"), str):
         return [start or "."]
-    spelled = _spelled(given["pattern"])
-    places = [] if spelled else ["/"]
+    if not (spelled := _spelled(given["pattern"])):
+        return ["/"]
+    places = []
     for pattern in (given["pattern"], *spelled, *map(_led_up, spelled)):
         base = re.split(r"[*?\[{]", pattern)[0]
         if whole and base != pattern:
@@ -236,7 +251,9 @@ def _searched(tool: str, given: dict, whole: bool = False) -> list[str]:
             if start is None or Path(base).is_absolute() or base.startswith("~")
             else str(Path(start) / base)
         )
-    return list(dict.fromkeys(places))
+    found = list(dict.fromkeys(places))
+    far = len(found) > MOST_PLACES or sum(map(len, found)) > MOST_PLACED
+    return ["/"] if far else found
 
 
 def _koloni_in(folder: Path, runtime: Path) -> str | None:

@@ -397,12 +397,23 @@ def test_a_globs_places_are_all_those_its_pattern_can_reach(pattern, reached, se
 
 
 def test_a_glob_of_too_many_braces_is_a_look_at_the_whole_disk_told_at_once():
+    # (GitHub's Linux, 23 Dec 2026: 35 s, nearly all of it on the open brackets - and what is let
+    # through is looked up on the disk a place at a time, 1-5 ms each: few of them, none endless)
+    whole = ["{a,b}" * 3000, "{a}" * 5000, "{" + "a," * 8000 + "}", "**/../" * 2600]
+    whole += ["{a,b}" * 6 + "/x" * 7900, "a/" * 8000 + "*", "a/*/../" * 2300]
+    whole += ["{" + ",".join(f"d{n}" for n in range(41)) + "}/*"]
     began = time.perf_counter()
-    for pattern in ("{a,b}" * 3000, "{a}" * 5000, "{" * 16_000, "{" + "a," * 8000 + "}"):
-        assert "/" in _searched("Glob", {"pattern": pattern}) or pattern[1] == "{"
-    for pattern in ("*/" * 8000, "**/../" * 2600, "[" * 16_000, "a/*/../" * 2300):
-        assert "/" not in _searched("Glob", {"pattern": pattern})
-    assert time.perf_counter() - began < scaled(5)
+    for pattern in whole:
+        assert _searched("Glob", {"pattern": pattern}) == ["/"], pattern[:20]
+    for pattern in (
+        "*/" * 8000,
+        "{" * 16_000,
+        "[" * 16_000,
+        "[a" * 8000,
+        "**/{" + ",".join(f"src/a_module_of_some_name/f{n}.py" for n in range(150)) + "}",
+    ):
+        assert "/" not in _searched("Glob", {"pattern": pattern}), pattern[:20]
+    assert time.perf_counter() - began < scaled(1)
 
 
 def test_a_native_sub_agents_glob_that_begins_with_a_wildcard_reads_no_name_of_the_project(
