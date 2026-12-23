@@ -504,6 +504,11 @@ class NativeMixin:
                 **({"report_schema": REPORT_SCHEMA} if _hands_back(ctx) and findings else {}),  # pyrefly: ignore[bad-argument-type]  # (its own keyword)
                 **({"effort": effort} if effort else {}),  # pyrefly: ignore[bad-argument-type]  # (its own keyword)
                 **({"inside": inside} if inside else {}),  # pyrefly: ignore[bad-argument-type]  # (its own keyword)
+                **(  # pyrefly: ignore[bad-argument-type]  # (its own keyword)
+                    {"unbridged": partial(self._skills_unbridged, ctx, history)}
+                    if getattr(model, "command", "") == "agy"
+                    else {}
+                ),
                 session=kept if kept and self._whole(kept) else None,
                 keep=keeps,
                 level=level,
