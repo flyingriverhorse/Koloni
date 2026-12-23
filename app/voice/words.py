@@ -148,7 +148,10 @@ _NO_SPEECH = re.compile(r"\*[^*]*\*|\[[^\]]*\]|\([^)]*\)|♪[^♪]*♪")
 
 def made_up(text: str) -> bool:
     """Whether Whisper made it up of silence or noise, or only names a sound."""
-    words = " ".join(plain(_NO_SPEECH.sub(" ", text)))
+    heard = plain(_NO_SPEECH.sub(" ", text))
+    words = " ".join(heard)
+    if len(heard) >= 3 and len(set(heard)) == 1:  # ("Bu, bu, bu, bu" - but "no, no, no" is said)
+        return not order_of(words) and heard[0] not in SHORT
     return (
         not words or words in MADE_UP or (words.startswith("altyazı") and len(words.encode()) < 24)
     )

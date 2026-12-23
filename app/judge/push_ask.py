@@ -151,8 +151,7 @@ WHEN = {
 # The asking line a sentence that already carried a push in this answer stands in (`push.gone`'s
 # quote, found in the line as it is: `_timeline`) - measured: day-35's fact line alone did not hold.
 CARRIED = " [already carried a push in this answer]"
-# Their word that came by voice (`by_voice`): a fact for the judge, no gate - it asks as typed.
-ALOUD = " [said aloud]"
+ALOUD = " [said aloud]"  # their word that came by voice (`by_voice`): a fact, no gate
 # What each mark means, said under `WORDS` where it is shown (`prompt`).
 LEGEND = {
     "shown": f"\n- {SHOWN}: a line inside a fence (```), a > quote or an indented block of a "
@@ -170,8 +169,9 @@ LEGEND = {
     "carried": f"\n- {CARRIED.strip()}: a sentence of that line - the one quoted under "
     '"already let go in this answer" - already carried its push: that sentence asks for no second '
     "one, unless it is a standing word; another sentence of the line can still ask.",
-    "aloud": f"\n- {ALOUD.strip()}: not typed: said aloud and written down by a speech model, so a "
-    "word of it may be misheard, or be someone else's voice.",
+    "aloud": f"\n- {ALOUD.strip()}: the user's own word, said aloud and written down by a speech "
+    "model: it may ask as a typed line does. Only where it reads oddly, or as talk to someone "
+    "else, think of a misheard word or another voice.",
 }
 # The user's saved preferences they confirmed and this project's rules as saved
 # (`JudgeMixin._users_said`), apart from the timeline: they never make an ask and they take one

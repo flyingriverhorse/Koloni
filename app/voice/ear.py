@@ -66,6 +66,7 @@ class Speech:
     text: tuple[int, str] | None = None
     sure: bool = False
     cut: bool = False  # it cut the reading
+    order: str = ""  # the words to stop that cut it
     shorn: bool = False  # KOLONİ's own voice was taken off its start: some may be left
     goes_on: bool = False  # too long for one job: the next one is the rest of it
 
@@ -148,7 +149,9 @@ class Ear:
     def feed(self, sound: bytes, reading: bool) -> None:
         """The next piece of 16 kHz, 16-bit sound; `reading`: KOLONİ reads aloud in the page."""
         self._reading = reading
-        if not reading and not self._just_read():
+        # (what began over the reading is known by it, however late its words come)
+        waits = any(one.over for one in (self._speech, *self._closing) if one)
+        if not reading and not self._just_read() and not waits:
             self._read.quiet()
         self._rest += sound
         whole = len(self._rest) // (PART * WIDE) * PART * WIDE
@@ -314,6 +317,7 @@ class Ear:
         cuts = not noise and not unknown and (orders or self._may_cut(words.text, False))
         if waits and self._reading and cuts:
             self._cut = speech.cut = True
+            speech.order = words.text if orders else ""
         if (
             not echo
             and not made_up(words.text)
@@ -332,19 +336,24 @@ class Ear:
         """A speech with its words: said, unless it is noise or KOLONİ's own voice."""
         self._partial = ""
         text = speech.text[1].strip() if speech.text else ""
-        if not made_up(text) and self._is_the_users(speech, text):
+        if speech.order and (self._echo(text) or not cuts_in(text, False, False)):
+            # The rest is KOLONİ's own voice - but "Dur, onu yapma" begins with it, and is a word.
+            self._held.append((speech.order, True))
+        elif not made_up(text) and self._is_the_users(speech, text):
             self._held.append((text, speech.over))
         if not speech.goes_on:
             self._let_go()
 
     def _is_the_users(self, speech: Speech, text: str) -> bool:
-        if not speech.over or speech.cut:
+        if not speech.over:
             return True
-        if self._orders(speech, text):
+        if not speech.cut and self._orders(speech, text):
             self._cut = True
             return True
-        if self._echo(text) or not speech.sure:
+        if self._echo(text):
             return False
+        if speech.cut or not speech.sure:
+            return speech.cut
         if self._reading:
             if not self._may_cut(text, True):
                 return False

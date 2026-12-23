@@ -48,6 +48,9 @@ def test_plain_lowers_turkish_as_turkish_does():
         ("*BANG*", True),
         ("[Müzik] (coughs) ♪ la la ♪", True),
         ("*BANG* Run the tests", False),
+        ("Bu, bu, bu, bu, bu", True),
+        ("Hayır, hayır, hayır!", False),
+        ("Dur, dur, dur!", False),
         ("Altyazı dosyasını projeye ekler misin", False),
         ("thank you, now run the tests", False),
     ],
@@ -144,6 +147,11 @@ class Heard:
         except Exception as exc:
             job.done.put(exc)
 
+    def writes(self) -> None:
+        """What was held is written down now."""
+        while not self.jobs.empty():
+            self._do(self.jobs.get())
+
     def hears(self, value: int, seconds: float, reading: bool = False) -> list[dict]:
         """`seconds` of `value` in the pieces a page sends; what each piece was answered."""
         whole = sound(value, seconds)
@@ -195,8 +203,7 @@ def test_words_that_come_late_are_waited_for():
     heard.held = True
     came = heard.hears(HELLO, 1.0) + heard.hears(0, 2.0)
     assert said(came) == [] and came[-1]["state"] == "writing"
-    while not heard.jobs.empty():
-        heard._do(heard.jobs.get())
+    heard.writes()
     assert said(heard.hears(0, 0.25)) == [WORDS[HELLO][0]]
 
 
@@ -233,6 +240,53 @@ def test_its_own_voice_misheard_cuts_nothing(monkeypatch, text, before):
     came = heard.hears(0, before, reading=True) + heard.hears(READ, 2.8, reading=True)
     came += heard.hears(0, 1.0, reading=True)
     assert said(came) == [] and not any(part["cut"] for part in came)
+
+
+def test_its_own_voice_written_down_long_after_the_reading_is_known():
+    heard = Heard()
+    heard.held = True
+    heard.read.add(WORDS[READ][0]).made = 0.0  # (its sound was made long ago)
+    came = heard.hears(READ, 2.0, reading=True) + heard.hears(0, 4.0)
+    heard.writes()  # (what it said as it went, and then the whole of it)
+    came += heard.hears(0, 0.5)
+    assert said(came) == [] and came[-1]["state"] == "quiet"
+    heard.hears(0, 0.25)
+    assert heard.read.said() == ""
+
+
+@pytest.mark.parametrize(
+    ("whole", "message", "order"),
+    [
+        (ALOUD, "Dur. Dur.", "stop"),
+        ("Testler, geç bir şeyler, dur.", "Dur. Dur.", "stop"),  # (its own voice, garbled)
+        ("Dur, onu yapma, günlüğe bak.", "Dur, onu yapma, günlüğe bak.", ""),
+    ],
+)
+def test_a_speech_that_cut_with_a_word_to_stop_says_only_that(monkeypatch, whole, message, order):
+    heard = Heard()
+    heard.held = True
+    heard.read.add(ALOUD).made = 0.0
+    came = heard.hears(READ, 3.0, reading=True)
+    monkeypatch.setitem(WORDS, READ, ("Dur. Dur.", "tr"))
+    heard.writes()
+    came = heard.hears(READ, 0.25, reading=True)
+    assert any(part["cut"] for part in came) and said(came) == []
+    came = heard.hears(READ, 0.5) + heard.hears(0, 3.0)
+    monkeypatch.setitem(WORDS, READ, (whole, "tr"))
+    heard.writes()
+    came += heard.hears(0, 0.5)
+    assert [one for part in came for one in part["said"]] == [
+        {"text": message, "over": True, "order": order}
+    ]
+
+
+def test_a_speech_that_cut_and_was_its_own_voice_after_all_says_nothing(monkeypatch):
+    heard = Heard()
+    heard.read.add(ALOUD).made = 0.0
+    heard.hears(0, 5.0, reading=True)
+    assert any(part["cut"] for part in heard.hears(HELLO, 1.0, reading=True))
+    monkeypatch.setitem(WORDS, HELLO, (ALOUD, "tr"))
+    assert said(heard.hears(HELLO, 1.0) + heard.hears(0, 3.0)) == []
 
 
 def test_a_sentence_with_words_of_the_reading_cuts_once_it_is_over(monkeypatch):
