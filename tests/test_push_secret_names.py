@@ -114,7 +114,9 @@ def test_the_files_named_like_secrets_a_push_brings_in_are_shown_to_the_judge(
     client, executor, cid, run_id = push_it(measured, pushed, [], asks="no")
     assert refused_why(client, cid, run_id, wait_run) == PUSH_NO_SENTENCE
     (asked,) = [one[0]["content"] for one in push_it.judged.calls]
-    assert push_ask.SECRET_FILES + '[".env"]' in asked and push_ask.SECRETS.strip() in asked, asked
+    assert push_ask.SECRET_FILES + '[".env"]' in asked and push_ask._NEEDS["secrets"] in asked, (
+        asked
+    )
     assert executor.started == [] and not origin_holds_env(pushed)
 
 

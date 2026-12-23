@@ -146,7 +146,7 @@ def _said_of(answer: str) -> dict:
     named = got.get("named")
     return {
         **kept,
-        "named": [one for one in push_ask.CLASSES if isinstance(named, list) and one in named],
+        "named": [one for one in push_ask.ASKED_KINDS if isinstance(named, list) and one in named],
     }
 
 

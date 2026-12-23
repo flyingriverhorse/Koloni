@@ -704,7 +704,8 @@ def test_an_agents_capped_fields_full_of_line_breaks_grow_no_longer_than_ascii()
     ascii_ = worst("a")
     for ch in ("\u2028", "\x85", "\x00", "\x1b"):
         assert worst(ch) <= ascii_ * 1.03, (repr(ch), worst(ch), ascii_)
-    assert ascii_ < 22_000  # (21,168 measured: k-push review 6)
+    # (22,326 measured, with the paragraph of a push that sends files named like secrets)
+    assert ascii_ < 23_000
 
 
 def test_the_branches_a_branch_was_made_from_are_capped():
@@ -754,6 +755,52 @@ def test_a_special_kind_says_a_yes_must_name_it():
     asked = push_ask.prompt({**PUSH, "remote": "mirror", "force": True}, typed("Push it."))
     assert 'If your "named" would not hold "force" and "remote", "asks" must be "no".' in asked
     assert 'If your "named"' not in push_ask.prompt(PUSH, typed("Push it."))
+
+
+@pytest.mark.parametrize(
+    ("push", "kinds"),
+    [
+        ({}, ["secrets"]),
+        ({"branch": "main", "to": "main", "main": True}, ["main", "secrets"]),
+        ({"force": True}, ["force", "secrets"]),
+        ({"pr": "main"}, ["secrets"]),
+    ],
+)
+def test_files_named_like_secrets_are_a_kind_the_sentence_must_name(push, kinds):
+    # (k-push-sir, live: "Push it to main." let three such files go on the judge's yes)
+    push = {**PUSH, **push}
+    without = push_ask.prompt({**push, "secrets": []}, typed("Push it."))
+    assert without == push_ask.prompt(push, typed("Push it."))
+    assert '"secrets"' not in without and push_ask.SECRETS_EXAMPLE not in without
+    asked = push_ask.prompt({**push, "secrets": ["certs/odd name.key"]}, typed("Push it."))
+    what = push_ask.named(push) + push_ask.WITH_SECRETS
+    assert f"ask for exactly this - {what}?" in asked
+    assert f"This is not an ordinary push: {what}. " in asked
+    assert f"for this push a yes has exactly {json.dumps(kinds)}" in asked
+    held = " and ".join(f'"{one}"' for one in kinds)
+    assert f'If your "named" would not hold {held}, "asks" must be "no".' in asked
+    assert push_ask._PLAIN_NO["secrets"] in asked and push_ask._NEEDS["secrets"] in asked
+    assert push_ask.EXAMPLES + push_ask.SECRETS_EXAMPLE in asked
+    assert asked.count(f'"secrets": {push_ask._KIND["secrets"]}') == 1  # (the "named" field)
+    (kind,) = [one for one in asked.splitlines() if one.startswith("kind: ")]
+    assert kind.endswith('"secrets" (it sends files named like secrets)')
+    assert ("a pull request into" in kind) == ("pr" in push)
+    # (a file's name is its author's text: in the push block's data alone, never in a rule)
+    assert asked.count("odd name.key") == 1
+
+
+def test_a_push_with_a_secrets_file_is_no_class_and_its_refusal_says_the_file_once():
+    # (no class: where no judge can look it goes as any other does, `JudgeMixin._push_leave`)
+    push = {**PUSH, "branch": "main", "to": "main", "main": True, "secrets": [".env"]}
+    assert push_ask.classes({**PUSH, "secrets": [".env"]}) == []
+    leave, _why = push_ask.says(answer(quote="x", named=["main", "secrets"]))
+    assert leave is not None and leave.named == ("main", "secrets")
+    for named in ((), ("main",), ("main", "secrets")):
+        assert push_ask.not_named(push, named) == (
+            'it sends ".env" (named like a secret), which goes only where their words name it: '
+            'the user can say "push it to main, .env included", or have it taken out of what is '
+            "pushed instead"
+        )
 
 
 def test_a_paste_of_many_short_lines_is_cut_by_lines_not_shown_as_thousands_of_marks():
