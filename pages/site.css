@@ -1,0 +1,174 @@
+@font-face{font-family:"Instrument Serif";src:url(assets/fonts/instrument-serif-latin.woff2) format("woff2");font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:"Instrument Serif";src:url(assets/fonts/instrument-serif-latin-ext.woff2) format("woff2");font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+1E00-1E9F,U+20A0-20AB}
+@font-face{font-family:"Instrument Sans";src:url(assets/fonts/instrument-sans-latin.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
+@font-face{font-family:"Instrument Sans";src:url(assets/fonts/instrument-sans-latin-ext.woff2) format("woff2");font-weight:400 700;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+1E00-1E9F,U+20A0-20AB}
+@font-face{font-family:"JetBrains Mono";src:url(assets/fonts/jetbrains-mono-latin.woff2) format("woff2");font-weight:400 600;font-display:swap}
+/* Night, and one lit thing in it. Words are cool white, the tags on the object paper */
+:root{color-scheme:dark;--night:#070c1b;--white:#f2f5fd;--pale:#b9c4df;--paper:#f3f5fb;--ink:#0b1533;--honey:#ffb52e;--side:max(22px,5.2vw,calc((100vw - 1760px)/2))}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;background:var(--night);-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--white);font:400 clamp(17px,1.28vw,21px)/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,figure,fieldset,pre{margin:0;padding:0}
+ul{list-style:none}
+h1,h2{font-family:"Instrument Serif",Georgia,serif;font-weight:400;text-wrap:balance}
+h1{font-size:clamp(50px,5.95vw,124px);line-height:.94;letter-spacing:-.022em}
+h1 span{display:block}
+h2{font-size:clamp(42px,5vw,98px);line-height:.98;letter-spacing:-.018em}
+p{text-wrap:pretty}
+a{color:inherit;text-underline-offset:.24em;text-decoration-thickness:1px;text-decoration-color:var(--honey)}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--honey);outline-offset:4px;border-radius:4px}
+.skip{position:fixed;left:16px;top:-80px;z-index:20;background:var(--paper);color:var(--ink);padding:12px 18px;border-radius:8px}
+.skip:focus{top:12px}
+.object{position:fixed;inset:0;width:100%;height:100vh;height:100lvh;z-index:-1;opacity:0}
+.live .object{opacity:1;transition:opacity .7s}
+
+.bar{position:fixed;inset:0 0 auto;z-index:10;display:flex;align-items:center;justify-content:space-between;height:76px;padding-inline:var(--side);font-size:17px}
+.bar::before{content:"";position:absolute;inset:0 0 -34px;z-index:-1;pointer-events:none;background:linear-gradient(var(--night) 64%,transparent)}
+.bar a{text-decoration:none;padding:10px 0}
+.bar a:hover{text-decoration:underline}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:19px}
+.bar nav{display:flex;align-items:center;gap:28px}
+/* page.js takes it away as long as the first screen's own button is in sight */
+.bar .button{min-height:40px;padding:0 18px;border-radius:20px;background:var(--honey);color:#1a1100;font-size:16px;font-weight:600;display:inline-flex;align-items:center;transition:opacity .3s,visibility .3s}
+.bar .button:hover{background:#ffc862;text-decoration:none}
+.bar .button.later{opacity:0;visibility:hidden}
+
+/* A section is taller than the screen: its words stand still while the object takes its shape */
+.part{position:relative;height:175vh}
+.part.first{height:135vh}
+.part.out{height:150vh;display:flow-root}
+.part.out .words{width:auto;margin:25vh var(--side) 0;justify-content:flex-end;align-items:center;padding-bottom:max(40px,7vh);text-align:center}
+.part.out p{font:400 clamp(27px,2.5vw,46px)/1.15 "Instrument Serif",Georgia,serif;color:var(--white);max-width:none}
+.part.first .words{width:min(47vw,900px)}
+.words{position:sticky;top:0;height:100vh;height:100svh;width:min(41vw,760px);margin-left:var(--side);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:clamp(20px,2.4vh,30px);padding-top:40px}
+.part[data-side=left] .words{margin-left:auto;margin-right:var(--side);width:min(38vw,700px)}
+.words p{color:var(--pale);max-width:33em}
+.words p a{color:var(--white)}
+.words small{color:var(--pale);font-size:16px}
+.go{display:flex;align-items:center;flex-wrap:wrap;gap:14px 28px}
+.words .button{display:inline-flex;align-items:center;min-height:54px;padding:0 28px;border-radius:27px;background:var(--honey);color:#1a1100;font-weight:600;text-decoration:none}
+.words .button:hover{background:#ffc862}
+
+.tags{display:none}
+.live .tags{display:block;position:fixed;inset:0;pointer-events:none;overflow:clip}
+.tags li{position:absolute;left:0;top:0;white-space:nowrap;padding:6px 13px 7px;border-radius:7px;background:var(--paper);color:var(--ink);font-size:clamp(14px,1.05vw,17px);line-height:1.3;font-weight:550;opacity:0;transition:opacity .35s;will-change:transform}
+.tags .on{opacity:1}
+.tags small{font-size:.86em;color:#46526f;font-weight:450}
+.tags b{font-weight:680}
+/* A name, and quieter what it runs on or did */
+.tags li:has(b){color:#46526f;font-weight:450}
+.tags li b{color:var(--ink);margin-right:.4em}
+.tags li>small{display:block}
+.tags .ask{white-space:normal;width:max-content;max-width:min(330px,76vw);padding:12px 17px 13px;border-radius:16px 16px 16px 4px;font-weight:500}
+.tags .card{white-space:normal;width:min(23em,76vw);padding:13px 16px 14px;border-radius:11px}
+.tags .card b{display:block}
+.tags .card span{display:flex;gap:8px;margin-top:10px}
+.tags .card i{font-style:normal;padding:5px 14px;border-radius:7px;box-shadow:inset 0 0 0 1px #aab4cc}
+.tags .card i:first-child{background:var(--honey);box-shadow:none}
+.tags code{display:block;font:500 .88em/1.4 "JetBrains Mono",monospace;color:#344061}
+
+/* Two short ones, the comb between them */
+.words.pair{display:grid;grid-template-columns:1fr 1fr;column-gap:min(42vw,82vh);align-items:center;width:auto;margin-inline:var(--side)}
+.pair>div{display:grid;gap:clamp(14px,1.8vh,22px)}
+.pair h2{font-size:clamp(32px,3.1vw,62px);line-height:1.02}
+.pair p{font-size:clamp(17px,1.2vw,21px)}
+.part.end{height:100vh;height:100svh}
+.end .words.pair{display:flex;justify-content:flex-end;align-items:center;gap:26px;padding-bottom:max(40px,7vh)}
+.end h2{font-size:clamp(42px,5vw,98px)}
+
+/* Here the comb has gone out of sight */
+.block{padding:14vh var(--side)}
+/* The film with its row of chapters is never higher than the screen under the bar */
+.look{width:min(100%,1360px + 2*var(--side),(100vh - 160px)*1.6 + 2*var(--side));margin-inline:auto}
+.block h2{max-width:15em}
+.block>h2+*{margin-top:clamp(28px,5vh,56px)}
+.look>h2+*{margin-top:22px}
+.lead,.start p,.diff p,.cards p,.faq p,td{color:var(--pale);max-width:40em}
+.block a{color:var(--white)}
+h3{font-size:clamp(19px,1.45vw,24px);font-weight:600;line-height:1.3}
+.film{margin-top:clamp(28px,5vh,52px)}
+.film video{display:block;width:100%;height:auto;aspect-ratio:1.6;border-radius:12px;background:#f7f2e8}
+.film figcaption{color:var(--pale);font-size:17px;margin-top:14px}
+.film .play{flex:none;min-width:98px;align-self:center}
+.film button,.code button{font:inherit;font-size:16px;color:var(--white);cursor:pointer;border:0;border-radius:22px;min-height:44px;padding:0 18px;background:#1b2748}
+.film button:hover,.code button:hover{background:#293a68}
+.chapters{display:flex;gap:10px 14px;margin:14px 0 0;padding:0;list-style:none}
+.chapters button:not(.play){flex:1;border-radius:0;background:none;box-shadow:inset 0 2px #33425f;text-align:left;padding-inline:0;color:var(--pale)}
+.chapters button:not(.play):hover{background:none;color:var(--white)}
+.chapters button[aria-current]{color:var(--white);box-shadow:inset 0 2px var(--honey)}
+.diff{display:grid;grid-template-columns:1.35fr 1fr;gap:clamp(24px,4vw,72px);align-items:center;margin-top:11vh}
+.diff img{width:100%;height:auto;border-radius:10px}
+.diff p{margin-top:12px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(20px,2.4vw,44px)}
+.cards img{display:block;width:100%;height:auto;border-radius:12px;margin-bottom:22px}
+.cards p{margin-top:8px}
+.on-systems{display:inline-block;margin-left:.4em;padding:1px 9px 2px;border-radius:6px;background:var(--paper);color:var(--ink);font-size:14px;font-weight:550;vertical-align:.12em}
+.under{display:flex;flex-wrap:wrap;gap:10px 32px;justify-content:space-between;align-items:baseline;margin-top:34px}
+.start{display:grid;grid-template-columns:1fr 1.25fr;gap:clamp(32px,5vw,96px);align-items:center}
+.start p{margin-top:22px}
+.code{background:#0c1430;border-radius:14px;padding:16px 0 8px}
+.code fieldset{border:0;display:flex;align-items:center;gap:6px;padding:0 18px}
+.code legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.code label{position:relative;cursor:pointer}
+.code input{position:absolute;opacity:0;inset:0}
+.code label span{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:9px;color:var(--pale);font-size:16px;white-space:nowrap}
+.code input:checked+span{background:#1b2748;color:var(--white)}
+.code input:focus-visible+span{outline:3px solid var(--honey)}
+.code button{margin-left:auto}
+.code pre{padding:20px 24px 24px;overflow-x:auto;font:500 clamp(13px,.95vw,16px)/1.9 "JetBrains Mono",monospace;color:#dde5f8}
+.code:has(#on-windows:checked) .unix,.code:has(#on-unix:checked) .windows{display:none}
+table{border-collapse:collapse;width:100%;max-width:1180px}
+th,td{text-align:left;vertical-align:top;padding:22px 0;border-top:1px solid #26334f}
+th{width:24%;padding-right:24px;font-weight:600}
+td{max-width:none}
+td code,.start p code{font:500 .9em "JetBrains Mono",monospace}
+.faq{max-width:1180px}
+details{border-top:1px solid #26334f}
+summary{cursor:pointer;padding:20px 0;font-weight:600;font-size:clamp(18px,1.4vw,22px)}
+summary::marker{color:var(--honey)}
+details p{padding:0 0 26px}
+
+/* Without the live scene (reduced motion, no WebGL, no script) each part has its picture, taken from that scene */
+.may .still{display:none}
+html:not(.may) .object{display:none}
+html:not(.may) .part{height:auto;aspect-ratio:16/9;display:block}
+html:not(.may) .part .words{position:relative;height:100%;margin-block:0}
+html:not(.may) .tags{display:block;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.still img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+
+.pair p a,.start p a+a{display:inline-block}
+.pair p a,.start p a:not(:last-child){margin-right:1.2em}
+@media(max-width:1199px){.tags li{font-size:12.5px;padding:3px 8px 4px}}
+/* Upright: the object above, the words under it */
+@media(max-width:819px),(max-aspect-ratio:1/1){
+  html{scroll-padding-top:40px}
+  .part:not(.first,.end){height:150vh}
+  /* the words before have gone by then: the next ones come sooner */
+  .may .part+.part{margin-top:-25vh}
+  .words,.part.first .words,.part[data-side=left] .words{width:auto;margin-inline:var(--side);justify-content:flex-end;gap:16px;padding:0 0 max(34px,5vh)}
+  h1{font-size:clamp(40px,11.6vw,84px)}
+  h2{font-size:clamp(36px,10vw,72px)}
+  .words.pair{display:flex}
+  .pair h2{font-size:clamp(25px,7vw,48px)}
+  .pair p{font-size:16px;line-height:1.45}
+  .block{padding-block:9vh}
+  .cards,.start,.diff{grid-template-columns:1fr}
+  .cards li{display:grid;grid-template-columns:minmax(0,1fr)}
+  th,td{display:block;width:auto}
+  td{border:0;padding-top:6px}
+  th{padding-bottom:0}
+  .chapters{display:grid;grid-template-columns:1fr 1fr}
+  .chapters .play{grid-column:1/3;justify-self:start}
+  .bar nav{gap:18px}
+  .bar .button.later{display:none}
+  #agents .tags b{display:block}
+  .bar nav:has(.button:not(.later)) .source{display:none}
+  html:not(.may) .part:not(.first,.end),html:not(.may) .part{height:auto;aspect-ratio:auto;padding-bottom:9vh}
+  html:not(.may) .part .words{height:auto;padding:0}
+  html:not(.may) .first{padding-top:56px}
+  .still img{position:static;height:auto;max-height:64vh}
+}
+
+footer{padding:40px var(--side);color:var(--pale);font-size:16px}

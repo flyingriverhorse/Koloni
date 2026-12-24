@@ -2,24 +2,23 @@
 
 What is out, what comes next, and what is planned after it. Plans change; nothing here is promised.
 
-## Out now: 0.2.1
-
-Nearly every approval card is gone, and with them recipes, teams, and KOLONİ's own test runs. What leaves the ordinary goes to Full auto's judge, a second model. New are **Full access**, a level with no judge,
-and **Native**, a CLI run with its own tools on its own check. See the
-[Changelog](changelog.md) and the [Upgrade notes](reference/upgrade-notes.md#021).
-
-## Next: 0.2.2
-
-In this version already, and described in this guide:
+## Out now: 0.2.2
 
 - **[Talk](use/voice.md)** to the Orchestrator and hear its answer, with speech models on your computer; a graphics card
   can write down what you say.
+- **[Your computer](tools/computer.md)**: on Windows, agents can see and use the programs open on it. On a Mac this is
+  Experimental.
 - **[GitHub's checks watched](tools/built-in.md#waiting-for-githubs-checks)** after a push, while you go on. The answer
   comes back by itself when they end.
 - **[Spec and plan](use/plan-first.md#spec-and-plan)**: agree on a design first, kept in files of the project.
-- **[Your computer](tools/computer.md)**: on Windows, agents can see and use the programs open on it. On a Mac this is
-  Experimental.
-- **A 3D bee** as KOLONİ's icon.
+
+See the [Changelog](changelog.md) and the [Upgrade notes](reference/upgrade-notes.md#022).
+
+## Next: 0.2.3
+
+- **A Work page that begins with what stops you**: a question, a plan or a secret, answered right there. Below it, what
+  was done and decided since you last looked, who is at work now, and what is finished.
+- **Which way a job goes, and who does it**: more of that choice left to the Orchestrator's own judgement.
 
 ## Planned
 

@@ -2,7 +2,7 @@
 
 KOLONİ is one Python process. It serves a React page and an HTTP API on `127.0.0.1`, keeps its data in SQLite, and runs
 agents as asyncio tasks. Helpers run beside it, each a process of its own: the CLIs, your MCP servers, the agents' browser,
-the speech models, and on Windows the program that uses your computer.
+the speech models, and on Windows and a Mac the program that uses your computer.
 
 [![System map: the browser page, KOLONİ's process with its API, agent runner and database, the helper processes for speech and for your computer, the CLIs, and what they reach](../diagrams/system-map.svg)](../diagrams/system-map.svg)
 
@@ -68,7 +68,7 @@ At the root of `app/`:
 | `nights/` | Decided for you, Change and redo | `decisions.py`, `redo.py` |
 | `extensions/` | Your MCP servers and skills | `mcp_client.py`, `skills.py` |
 | `voice/` | Talk: the models' files, and the process they run in | `engine.py` (KOLONİ's side), `worker.py` (the process) |
-| `computer/` | Your computer's programs (Windows) | `client.py` (KOLONİ's side), `worker.py` (the process) |
+| `computer/` | Your computer's programs (Windows, macOS) | `client.py` (KOLONİ's side), `worker.py` (the process) |
 
 ## Frontend (`frontend/`)
 

@@ -953,7 +953,7 @@ test('a talk at work: the line over the message box', async ({ page }) => {
 })
 
 test('Tools › KOLONİ’s tools: the group Computer', async ({ page }) => {
-  test.skip(process.platform !== 'win32', 'the tools of your computer are Windows’ alone')
+  test.skip(process.platform !== 'win32', 'the guide shows this group as it is on Windows')
   await openChat(page)
   await rail(page, 'Tools').click()
   await page.getByRole('tab', { name: /^KOLONİ’s tools/ }).click()

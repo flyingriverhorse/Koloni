@@ -38,7 +38,7 @@ GitHub Copilot CLI, an API key, or a model server of your own. Beside the chat, 
 
 -   **Give agents more tools**
 
-    [KOLONİ's own](tools/built-in.md), [the programs on your Windows computer](tools/computer.md),
+    [KOLONİ's own](tools/built-in.md), [the programs on your computer](tools/computer.md),
     [MCP servers](tools/mcp.md) and [skills](tools/skills.md).
 
 -   **Shape how it works**

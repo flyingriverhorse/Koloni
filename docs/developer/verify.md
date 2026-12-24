@@ -111,14 +111,15 @@ npx playwright test e2e/guide-shots.spec.ts --workers=1
 
 Run the whole file for the pictures you commit: Chats and Usage show what the pictures before them left. While you work on
 one, `-g "the main screen"` takes it alone. Look at each one before you commit it. A picture whose text names a folder of
-your home fails its test. Take them on Windows: the group Computer is on no other system. `claude` and `codex`
+your home fails its test. Take them on Windows: the group Computer is not on Linux, and the guide shows Windows' own. `claude` and `codex`
 are stand-ins in this run; your own are not started.
 
 ??? note "Pictures taken elsewhere, and how a page shows a video"
 
     - `banner.png` is drawn by `scripts/brand/banner.py`.
-    - The landing page's pictures (`pages/assets/ways/`) are copies of the guide's: `ask` is `main-screen`, `memory` is
-      `memory-search`, `ready` is `ready-decided`, `todo` is `todo-tree`. `e2e/ways-shots.spec.ts` takes `discussion`.
+    - The landing page's still pictures, its cards and its share card are taken from its own live scene by
+      `node scripts/brand/stills.mjs`; `pages/README.md` says which file is what. The part of three.js the scene is drawn
+      with is bundled by `scripts/brand/three.mjs`, whose first lines say how.
     - A video is a `<video>` tag. Its `src` is written from the page's own file (`../videos/ready.webm`), its `poster` from
       the built page, one folder deeper (`../../videos/ready.jpg`): Zensical rewrites the first and not the second.
 
