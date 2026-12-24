@@ -126,6 +126,21 @@ const lamps = {
   lampAt: { value: Array.from({ length: LAMPS }, () => new T.Vector4(0, 0, -50, 1)) },
   lampLight: { value: Array.from({ length: LAMPS }, () => new T.Color(0)) },
 }
+/** Light from deep under the hive that comes up between its cells, in a few places: how much, how much of it gathers
+ *  round the chat's cell, and the time it drifts with. */
+const seams = { seam: { value: new T.Vector3() } }
+const SOFT = `
+  float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float soft(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+      mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`
+const DEEP = `uniform vec3 seam;
+  vec3 deep(vec2 at) {
+    // (none at the hive's edge, where one would see under it)
+    float some = smoothstep(0.56, 0.86, soft(vec3(at * 0.62 + 4.0, seam.z * 0.05))) * smoothstep(0.72, 0.5, length(at / vec2(12.0, 9.6)));
+    float hearth = seam.y * smoothstep(1.9, 0.5, length(at - vec2(0.55, -0.35)));
+    return vec3(1.0, 0.4, 0.05) * seam.x * max(some, hearth) * (0.25 + 0.75 * soft(vec3(at * 1.7, seam.z * 0.14)));
+  }`
 /** The night behind everything, with a soft light that goes where the comb goes. What is far off fades into it. */
 const night = { halo: { value: new T.Vector2() }, aspect: { value: 1 }, open: { value: 0 }, screen: { value: new T.Vector2(1, 1) } }
 const NIGHT = `uniform vec2 halo, screen; uniform float aspect, open;
@@ -157,7 +172,7 @@ const KINDS = {
 function comb(material, kind) {
   const { bare, rough, light, amber, shine } = KINDS[kind]
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, lamps, night)
+    Object.assign(shader.uniforms, lamps, night, seams)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec2 baked; attribute vec3 hue; attribute vec4 state;
@@ -170,10 +185,7 @@ function comb(material, kind) {
         uniform vec4 lampAt[${LAMPS}]; uniform vec3 lampLight[${LAMPS}];
         varying vec2 vBaked; varying vec3 vHue; varying vec4 vState; varying vec3 vAt, vIn, vUp;
         ${NIGHT}
-        float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-        float soft(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-            mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`)
+        ${SOFT} ${kind === 'wall' ? DEEP : ''}`)
       .replace('#include <color_fragment>', `
         float cloud = soft((vAt + vState.z) * 2.2) * 0.6 + soft((vAt + vState.z) * 6.0) * 0.4;
         float front = mix(-1.1, 1.1, vState.w) + (cloud - 0.5) * 0.5;
@@ -185,6 +197,10 @@ function comb(material, kind) {
       .replace('#include <emissivemap_fragment>', `float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));
         vec3 glow = mix(${light}, vec3(0.0, 0.36, 1.0), vHue.y) * vState.x;
         totalEmissiveRadiance += ${shine};
+${kind === 'wall' ? `
+        // only on a wall's outside, and the deeper the more
+        float down = smoothstep(0.46, -0.45, vIn.z);
+        totalEmissiveRadiance += deep(vIn.xy) * down * down * smoothstep(0.42, 0.38, vBaked.y) * step(vAt.z, 0.4);` : ''}
         for (int i = 0; i < ${LAMPS}; i++) {
           vec3 way = lampAt[i].xyz - vIn; float far = length(way);
           float lit = max(0.0, dot(normalize(vUp), way / far) * 0.75 + 0.25) / (0.35 + far * far * lampAt[i].w);
@@ -705,6 +721,9 @@ function cover(fragmentShader, uniforms, renderOrder) {
   return mesh
 }
 
+// shortcut: a trial, the first screen with the bee as it was (?bee=1) or without it; to go once one is chosen
+const BEE = new URLSearchParams(location.search).has('bee')
+
 function start(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   renderer.toneMapping = T.NeutralToneMapping
@@ -747,6 +766,14 @@ function start(canvas) {
 
   const object = new T.Group()
   scene.add(object)
+  // what lies under the hive, seen only where the cells leave a gap
+  const under = new T.Mesh(new T.PlaneGeometry(18, 16), new T.ShaderMaterial({
+    uniforms: seams,
+    vertexShader: 'varying vec2 at; void main() { at = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec2 at; ${SOFT} ${DEEP} void main() { gl_FragColor = vec4(vec3(0.002, 0.004, 0.011) + deep(at), 1.0); }`,
+  }))
+  under.position.z = -0.95
+  object.add(under)
   const n = CELLS.length
   const state = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4)
   const hue = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3)
@@ -1018,6 +1045,8 @@ function start(canvas) {
     cold.intensity = mix(2.0, 1.7, free) * morning
     scene.environmentIntensity = mix(1.15, 0.5, free) * morning
     bloom.strength = mix(0.3, 0.16, free)
+    seams.seam.value.set(1.7 * (1 - rise(t, OUT - 0.95, OUT - 0.6)), 1 - rise(t, 0.3, 0.9), time)
+    under.visible = seams.seam.value.x > 0
     const reach = clamp(away * 0.62, 5, 14)
     if (abs(reach - sun.shadow.camera.right) > 0.01) {
       Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach })
@@ -1043,7 +1072,7 @@ function start(canvas) {
     const off = last ? 0 : rise(t, 0.02, 0.66)
     const big = last ? 1.42 : 0.7
     const lean = last ? 0.2 : 0.36
-    bee.visible = off < 1
+    bee.visible = last || (BEE && off < 1)
     bee.scale.setScalar(big)
     bee.rotation.set(lean + 0.3 * off, home.ry, -0.25 * off)
     bee.position.set(home.x + 2.5 * off * off, home.y - 0.02 + 6.5 * off * off, over(0.86 * big, big * (0.94 * sin(lean) + 0.2)) + 0.03 + 0.03 * sin(time * 0.9) + 3 * off)
@@ -1052,7 +1081,10 @@ function start(canvas) {
     chat.visible = size > 0.002
     chat.scale.setScalar(max(1e-3, size))
     chat.rotation.set(mix(0.42, 0.24, rise(t, OUT - 0.55, OUT)), home.ry + 0.05 * sin(time * 0.7), 0)
-    chat.position.set(home.x, home.y + 0.06, over(0.7 * size, size * (0.75 * sin(chat.rotation.x) + 0.17)) + 0.03 + 0.03 * sin(time * 0.9))
+    const low = size * (0.75 * sin(chat.rotation.x) + 0.17)
+    const above = over(0.7 * size, low) + 0.03 + 0.03 * sin(time * 0.9)
+    // without the bee it rises from under its cell's floor
+    chat.position.set(home.x, home.y + 0.06, b.stop === 1 && !BEE ? mix(home.z + (FLOOR + 0.06) * home.fit - low - 0.06, above, rise(size, 0.24, 0.62)) : above)
     dots.forEach((dot, k) => dot.scale.setScalar(1 + 0.22 * max(0, sin(time * 2.6 - k * 0.8))))
     const beat = 0.05 * sin(time * 1.7) + 0.1 * max(0, sin(time * 0.55)) ** 12 * sin(time * 34)
     for (const { piece, side, rest } of wings) piece.rotation.y = rest + side * (0.03 + beat)
