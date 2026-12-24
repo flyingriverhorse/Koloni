@@ -251,8 +251,6 @@ your hooks.
 - **At Full access** there is no judge and no push question. What a push sends is still read for a secret KOLONİ knows
   ([Full access](permissions.md#full-access)).
 
-**After a push**, ask how GitHub's checks end. KOLONİ watches them while you go on, and a new answer brings the result. "Fix it until
-GitHub is green and push each fix" lets it push each fix ([Waiting for GitHub's checks](../tools/built-in.md#waiting-for-githubs-checks)).
 
 **What this tool never does**: force a push, delete or rename a branch, stage a hard link, push to a branch of another name on the
 remote, or push to a remote with more than one address.
@@ -294,6 +292,20 @@ remote, or push to a remote with more than one address.
     Should that fail, it says the revert is still under way, for you to end with `git revert --abort`.
 
     A `stash` waits while another agent works in the project or a finished copy waits for your **Take in**. A `drop` does not wait.
+
+### After a push: GitHub's checks { #after-a-push }
+
+You need GitHub's CLI, `gh`, signed in. Then say what you want to happen after the push:
+
+- "Push it and tell me how the checks end": KOLONİ watches the checks, and you can go on meanwhile. A line in the chat says
+  "Watching GitHub's checks of #12 · 8 of 49 done", with its own **Stop**. When they end, a new answer brings the result.
+- "Fix it until GitHub is green and push each fix": the Orchestrator also mends a red check and pushes again. Without such words
+  it tells you what is red, and the next push is yours to ask for.
+
+A watch lasts at most 3 hours, and a chat has at most 5. It goes on after a restart of KOLONİ, but then a further push waits for
+your word again. A pull request with no checks because it conflicts with its base is said as soon as GitHub knows it. Merging the
+pull request stays yours to ask for.
+More: [Waiting for GitHub's checks](../tools/built-in.md#waiting-for-githubs-checks).
 
 ### Your own unfinished work in a file { #your-own-unfinished-work }
 
