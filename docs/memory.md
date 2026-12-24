@@ -24,8 +24,8 @@ The page has two tabs: **What the project knows** (this page) and **Sources to l
 
 A fact has a subject, such as `test command`, and usually a source: a file and its lines.
 
-**How much fits:** a fact or a note 500 characters, a subject 80, all facts together 4 000, the project's rules 1 500,
-the Project notes 4 000.
+**How much fits:** a fact or a note 500 characters, a subject 80, all facts together 4,000, your preferences and the project's rules 1,500 each,
+the Project notes 4,000.
 
 ## Putting it right
 
