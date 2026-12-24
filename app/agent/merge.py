@@ -722,6 +722,8 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
         # agent worked on a branch of: git keeps them, locked (`git.LOCK_REASON`).
         # shortcut: a crash between `git worktree add` and its agent's record leaves that one
         # record; look in every project in git if one is ever seen to stay.
+        # (Worked out once: it looks at the disk for every project known.)
+        under = copies.folders(runtime_root)
         for root in set(
             session.scalars(
                 select(Project.root_path)
@@ -732,9 +734,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             )
         ):
             with contextlib.suppress(git.Refused, OSError):
-                git.forget_worktrees(
-                    Path(root), copies.folders(runtime_root), runtime_root / "no-hooks"
-                )
+                git.forget_worktrees(Path(root), under, runtime_root / "no-hooks")
         for change in session.scalars(
             select(FileChange).where(
                 FileChange.status == "in_copy", FileChange.agent_id.not_in(kept)
