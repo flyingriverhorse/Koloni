@@ -1,24 +1,66 @@
-# KOLONİ
+![KOLONİ. Your coding agents, working together in one chat on your own machine.](images/banner.png)
 
-KOLONİ is an agent workspace that runs on your own machine.
-You chat with an agent, the Orchestrator, in a folder of yours. It reads, searches, edits and runs commands there.
-It hands parts of the job to other agents (Coder, Reviewer, Tester and more) when that helps.
-The agents run on models you add: an API key, a model server of your own, or a CLI you are signed in to (Claude Code, Codex, GitHub Copilot CLI, agy).
-A canvas beside the chat draws each answer from what really happened. What leaves the ordinary - a delete, a send, a step outside the project - a second model, Full auto's judge, looks at first and runs or refuses
-(in a chat you set to **Full access**, nothing does). A CLI run **Native**, as a new Claude Code, Codex or Copilot
-starts, works with its own tools, and [its own check](models/setup-cli.md#how-it-runs) looks at those instead.
+# The KOLONİ guide
 
-KOLONİ listens only on `127.0.0.1`, on your own machine. It sends no telemetry.
+You write to one agent, the **Orchestrator**, about a folder of yours. It does small jobs itself and opens other
+agents (Coder, Reviewer, Tester and more) for the bigger ones. They run on the models you add: Claude Code, Codex,
+GitHub Copilot CLI, an API key, or a model server of your own. Beside the chat, a canvas shows what each agent did.
 
-[![Concept map: project, chat, Plan first, answer, card, Orchestrator, Decided for you, Full auto's judge, sub-agent, branch card, role, discussion, memory, knowledge and To-do (story, task or bug)](diagrams/concept-map.svg)](diagrams/concept-map.svg)
+**New here?** The [Quick start](getting-started/quick-start.md) takes you from nothing to a first finished piece of work.
 
-*KOLONİ's words and how they hang together. Each is explained in the [Glossary](reference/glossary.md).*
+## What do you want to do?
 
-## Start here
+<div class="grid cards" markdown>
 
-- [Quick start](getting-started/quick-start.md): from install to your first approved change.
-- [Install](getting-started/install.md): Windows, macOS, Linux and Docker.
-- [Permission levels](use/permissions.md): what agents may do without asking you.
-- [Memory](memory.md): what a project remembers, and how agents use it.
-- [Settings](settings.md): every setting, the same in every project; a project's own are on its [Project page](use/project-page.md).
-- [Glossary](reference/glossary.md): KOLONİ's own words.
+-   **Set it up**
+
+    [Install](getting-started/install.md) it, connect [a CLI](models/setup-cli.md), [an API key](models/setup-api.md) or
+    [a local model](models/setup-local.md), and learn its [words](getting-started/concepts.md).
+
+-   **Get work done**
+
+    [Chat](use/chat-and-canvas.md), [keep talking](use/talk-while-agents-work.md) while agents work, or
+    [agree on a plan first](use/plan-first.md).
+
+-   **Say it aloud**
+
+    [Talk](use/voice.md) and hear the answer, in Turkish or English, with speech models on your computer.
+
+-   **Decide what agents may do**
+
+    [Permission levels](use/permissions.md), [the cards that wait for you](use/ready.md) and the
+    [security model](security/model.md).
+
+-   **Bring the work in**
+
+    [Merge an agent's branch](use/workspace.md), [commit and push](use/source-control.md), and have
+    [GitHub's checks watched](tools/built-in.md#waiting-for-githubs-checks).
+
+-   **Give agents more tools**
+
+    [KOLONİ's own](tools/built-in.md), [the programs on your Windows computer](tools/computer.md),
+    [MCP servers](tools/mcp.md) and [skills](tools/skills.md).
+
+-   **Know what it costs**
+
+    See [usage and set a budget](money/usage.md), and [keep costs down](money/cost.md).
+
+-   **Fix or update it**
+
+    [Troubleshooting](troubleshooting.md), [backup and update](backup-and-update.md) and the
+    [known limits](reference/known-limits.md).
+
+</div>
+
+![The main screen: the chat at the left; on the canvas your message, the Orchestrator and the Reviewer it opened](images/main-screen.png)
+
+*The chat, and beside it the canvas with the agents of one answer.*
+
+## Before you start
+
+- **It runs on your computer.** KOLONİ listens only on `127.0.0.1` and sends no telemetry. The models you add get what
+  your agents send them: [Data and privacy](security/privacy.md).
+- **It is not a sandbox.** Agents run commands on this computer, as you. At **Full auto** a second model looks first at
+  what leaves the ordinary; at **Full access** nothing does; a CLI run **Native** goes by
+  [its own check](models/setup-cli.md#how-it-runs).
+- **It is an alpha.** Expect rough edges.
