@@ -330,8 +330,20 @@ def test_a_program_with_one_window_is_asked_to_quit_where_no_window_can_be_close
     mac.listed.append(Window(8, 4321, "a script's", 0, True, (0.0, 0.0, 300.0, 300.0)))
     assert "asked to quit" in on(mac).window(8, "close", {})  # (no app)
     mac.listed.append(Window(9, NOTES, "other", 0, True, (0.0, 0.0, 300.0, 300.0)))
-    with pytest.raises(base.ComputerError, match="more than one window"):
+    with pytest.raises(base.ComputerError, match="another window"):
         on(mac).window(1, "close", {})
+
+
+@pytest.mark.parametrize(("layer", "shown"), [(0, False), (3, True), (3, False)])
+def test_a_program_with_a_window_out_of_sight_is_not_ended_to_close_one(layer, shown):
+    """Minimized, on another desktop, or kept above the others: work in it would be lost."""
+    mac = FakeMac((False, True))
+    mac.listed.append(Window(8, NOTES, "", 0, False, (0.0, 0.0, 1.0, 1.0)))  # (nobody's work)
+    assert "asked to quit" in on(mac).window(1, "close", {}) and len(mac.did("quit")) == 1
+    mac.listed.append(Window(9, NOTES, "draft", layer, shown, (0.0, 0.0, 300.0, 300.0)))
+    with pytest.raises(base.ComputerError, match="another window.*Accessibility"):
+        on(mac).window(1, "close", {})
+    assert len(mac.did("quit")) == 1
 
 
 def test_the_tools_page_says_what_is_not_given_and_opens_only_those_two_settings(

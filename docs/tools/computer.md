@@ -122,7 +122,7 @@ macOS lets a program see and use others only with two permissions, and only you 
 |---|---|
 | **Accessibility** | No reading, pressing, writing, keys, scrolling or moving of windows. Agents still look at windows |
 | **Screen & System Audio Recording** (**Screen Recording** on older systems) | No pictures. Agents still read windows by their buttons and fields, press and write |
-| Neither | Agents still see which windows are open and where, open a program, and end one that has a single window |
+| Neither | Agents still see which windows are open and where, open a program, and end one that has a single window, with none minimized or on another desktop |
 
 You give them to the program KOLONİ was started from: **Terminal**, iTerm or your editor. The **Computer** group on the
 **Tools** page names it, says what is missing, and opens the right page of System Settings. If the program is not in the

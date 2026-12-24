@@ -219,6 +219,11 @@ class Program:
         return bool(self.names & PROMPTS)
 
 
+def _tiny(one: Window) -> bool:
+    """Whether a window is too small for a user to work in."""
+    return one.place[2] < 40 or one.place[3] < 20
+
+
 def _stem(path: str) -> str:
     return path.rstrip("/").rsplit("/", 1)[-1].removesuffix(".app")
 
@@ -290,7 +295,7 @@ class MacOS(base.Backend):
 
     def _usable(self, one: Window, program: Program) -> bool:
         """Whether a window is a program's own to list: no panel, menu or part of the desktop."""
-        if one.place[2] < 40 or one.place[3] < 20:
+        if _tiny(one):
             return False
         special = program.prompt or (program.spotlight and one.place[3] > SPOTLIGHT_HIGH)
         return one.layer == 0 or special
@@ -1208,15 +1213,17 @@ class MacOS(base.Backend):
 
     def _quit(self, one: Window) -> str:
         """A window closed with no Accessibility: its program asked to quit, where it has no other
-        window, and is none that may show KOLONİ's own page unseen."""
-        theirs = [w for w in self.mac.windows(shown=False) if w.pid == one.pid and w.layer == 0]
+        window, and is none that may show KOLONİ's own page unseen. (A minimized one, one on another
+        desktop and one that was closed are all the same to macOS' list: each counts.)"""
+        theirs = [w for w in self.mac.windows(shown=False) if w.pid == one.pid and not _tiny(w)]
         path = self.mac.app_path(one.pid)
         if path.endswith(".app") and self._browser(path):
             raise ComputerError(f"{lacks((False, True), self.who)[ACCESSIBILITY]}. {NO_WAY_AROUND}")
-        if sum(w.shown for w in theirs) != 1:
+        if not one.shown or any(w.id != one.id for w in theirs):
             raise ComputerError(
-                "that program has more than one window, and without the permission Accessibility "
-                "KOLONİ can only end all of it"
+                "not closed: that program has, or may have, another window (minimized, or on "
+                "another desktop), and without the permission Accessibility KOLONİ can only end "
+                "all of it. Ask the user to close it"
             )
         if not self.mac.quit(one.pid):
             raise ComputerError("that program did not take being asked to quit")
