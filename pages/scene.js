@@ -654,9 +654,10 @@ function makeRing(cell, degrees, look, start) {
   const mid = corner(cell, degrees).lerp(corner(cell, degrees - 60), 0.5)
   const ring = makeRay([mid, ...[0, 1, 2, 3, 4, 5].map((k) => corner(cell, degrees + 60 * k)), mid], { ...look, ring: true })
   if (!start) return { ...ring, meshes: [ring.mesh] }
-  // from the middle of one ring's round corner to that of the other
+  // from one ring's round corner to that of the other, a little lower: its ends are under the rings
   const end = corner(cell, degrees)
-  const line = makeRay([start.clone().lerp(end, -0.0375), end.clone().lerp(start, -0.0375)], look)
+  const line = makeRay([start.clone().lerp(end, -0.02), end.clone().lerp(start, -0.02)], look)
+  line.mesh.position.z = -0.024
   const { hue, bright, thin, pulse, time } = line.uniforms
   Object.assign(ring.uniforms, { hue, bright, thin, pulse, time, before: { value: line.size } })
   const all = line.size + ring.size
