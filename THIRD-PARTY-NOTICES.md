@@ -763,7 +763,7 @@ Licence file `LICENSE-MPL`: text [L14](#l14).
 
 _No copyright line in the licence file._
 
-### es-toolkit 1.52.0
+### es-toolkit 1.53.1
 
 - Licence: `MIT` (package.json)
 
@@ -2388,7 +2388,7 @@ zerovec-derive 0.10.3  Unicode-3.0
 zmij 1.0.6  MIT
 ```
 
-### pypdf 6.21.4
+### pypdf 7.2.0
 
 - Licence: `BSD-3-Clause` (METADATA License-Expression)
 
@@ -2597,7 +2597,7 @@ Copyright (c) 2023-2026 The ggml authors
 
 ### L1
 
-Used by 36 (declared: MIT): @antfu/install-pkg 2.1.0, @braintree/sanitize-url 7.1.2, @iconify/types 2.0.0, @iconify/utils 3.1.7, @phosphor-icons/react 2.1.10, @upsetjs/venn.js 2.0.0, @xyflow/react 12.12.0, @xyflow/system 0.0.83, cose-base 1.0.3, cose-base 2.2.0, dayjs 1.11.23, es-toolkit 1.52.0, escape-string-regexp 5.0.0, hachure-fill 0.5.2, httptools 0.8.0, is-plain-obj 4.1.0, layout-base 1.0.2, layout-base 2.0.1, models.dev data trimmed copy, package-manager-detector 1.9.0, path-data-parser 0.1.0, points-on-curve 0.2.0, points-on-path 0.2.1, react 19.3.0, react-dom 19.3.0, roughjs 4.6.6, safer-buffer 2.1.2, scheduler 0.28.0, stylis 4.4.0, tinyexec 1.3.1, ts-dedent 2.3.0, typing-inspection 0.4.4, use-sync-external-store 1.7.0, whisper.cpp 1.9.6, zustand 4.5.7, zustand 5.0.15.
+Used by 36 (declared: MIT): @antfu/install-pkg 2.1.0, @braintree/sanitize-url 7.1.2, @iconify/types 2.0.0, @iconify/utils 3.1.7, @phosphor-icons/react 2.1.10, @upsetjs/venn.js 2.0.0, @xyflow/react 12.12.0, @xyflow/system 0.0.83, cose-base 1.0.3, cose-base 2.2.0, dayjs 1.11.23, es-toolkit 1.53.1, escape-string-regexp 5.0.0, hachure-fill 0.5.2, httptools 0.8.0, is-plain-obj 4.1.0, layout-base 1.0.2, layout-base 2.0.1, models.dev data trimmed copy, package-manager-detector 1.9.0, path-data-parser 0.1.0, points-on-curve 0.2.0, points-on-path 0.2.1, react 19.3.0, react-dom 19.3.0, roughjs 4.6.6, safer-buffer 2.1.2, scheduler 0.28.0, stylis 4.4.0, tinyexec 1.3.1, ts-dedent 2.3.0, typing-inspection 0.4.4, use-sync-external-store 1.7.0, whisper.cpp 1.9.6, zustand 4.5.7, zustand 5.0.15.
 
 ```text
 MIT License
@@ -3506,7 +3506,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 
 ### L15
 
-Used by 1 (declared: MIT): es-toolkit 1.52.0.
+Used by 1 (declared: MIT): es-toolkit 1.53.1.
 
 ```text
 es-toolkit
@@ -6160,7 +6160,7 @@ See <http://creativecommons.org/publicdomain/zero/1.0/>.
 
 ### L52
 
-Used by 1 (declared: BSD-3-Clause): pypdf 6.21.4.
+Used by 1 (declared: BSD-3-Clause): pypdf 7.2.0.
 
 ```text
 All rights reserved.
