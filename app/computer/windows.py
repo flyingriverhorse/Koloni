@@ -1210,7 +1210,7 @@ class Windows(base.Backend):
             nShow=4,  # SW_SHOWNOACTIVATE
         )
         if not shell32.ShellExecuteExW(ctypes.byref(asked)):
-            code = ctypes.get_last_error()
+            code = ctypes.get_last_error()  # pyrefly: ignore[missing-attribute]  # (Windows only)
             why = start_menu.NOT_OPENED.get(code, f"Windows could not open it (code {code})")
             raise ComputerError(
                 f"{program}: {why}" + ("; the Start menu has other names" if others else ""), also

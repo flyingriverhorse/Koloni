@@ -25,8 +25,8 @@ STOP = "Stop  (Ctrl+Shift+F9)"
 WAITS = "waiting for you to pause"
 
 LRESULT = ctypes.c_ssize_t
-WINDOW_PROC = ctypes.WINFUNCTYPE(LRESULT, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
-EACH_MONITOR = ctypes.WINFUNCTYPE(w.BOOL, w.HANDLE, w.HDC, ctypes.POINTER(w.RECT), w.LPARAM)
+WINDOW_PROC = ctypes.WINFUNCTYPE(LRESULT, w.HWND, w.UINT, w.WPARAM, w.LPARAM)  # pyrefly: ignore[missing-attribute]  # (Windows only)
+EACH_MONITOR = ctypes.WINFUNCTYPE(w.BOOL, w.HANDLE, w.HDC, ctypes.POINTER(w.RECT), w.LPARAM)  # pyrefly: ignore[missing-attribute]  # (Windows only)
 
 
 class WindowClass(ctypes.Structure):
