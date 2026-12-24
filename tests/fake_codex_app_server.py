@@ -23,7 +23,7 @@ LIMITS = {
     "limitId": "codex",
     "primary": WINDOW,
     "secondary": None,
-    "credits": {"hasCredits": True, "unlimited": False, "balance": "49675.89"},
+    "credits": {"hasCredits": True, "unlimited": False, "balance": "1234.56"},
     "planType": "pro",
     "rateLimitReachedType": None,
 }

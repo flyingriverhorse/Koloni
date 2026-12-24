@@ -85,7 +85,7 @@ async def test_codex_is_asked_over_its_app_server_and_its_account_is_dropped(mon
     assert told["argv"] == ["app-server"] and told["sawKoloni"] == []
     shown = of_codex(told, datetime.now(UTC))
     assert shown["plan"] == "pro" and shown["windows"][0]["minutes"] == 10080
-    assert shown["credits"] == {"balance": "49675.89", "has_credits": True, "unlimited": False}
+    assert shown["credits"] == {"balance": "1234.56", "has_credits": True, "unlimited": False}
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="a .cmd shim is a Windows thing")
