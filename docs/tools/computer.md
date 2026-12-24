@@ -78,7 +78,7 @@ In a Full auto chat:
     let the agent go on unasked in a bank's page, in a chat and in a shop where it should have asked. Other models are not
     measured.
 
-[![When a step on your computer is asked about: KOLONİ's own page, password managers and Windows' prompts are refused; Full access and the program being built ask nobody; any other program goes to Full auto's judge once an answer, or at each step that may not be taken back](../diagrams/computer.svg)](../diagrams/computer.svg)
+[![When a step on your computer is asked about: KOLONİ's own page, password managers and the system's prompts are refused; Full access and the program being built ask nobody; any other program goes to Full auto's judge once an answer, or at each step that may not be taken back](../diagrams/computer.svg)](../diagrams/computer.svg)
 
 *Who decides about a step.*
 
