@@ -73,7 +73,7 @@ test('each model says whether agents may use it, and a switch is saved at once',
   const tick = screen.getByRole('switch', { name: 'Agents may use haiku' })
   expect(tick).not.toBeChecked()
   // (there is no tick for the whole provider: it follows its models)
-  expect(screen.queryByLabelText('Agents may choose this')).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Agents may use this provider')).not.toBeInTheDocument()
   await userEvent.click(tick)
   expect(h.onSave).toHaveBeenLastCalledWith('p2', { models: [{ name: 'haiku', note: null, tier: null, agents: true }] })
   expect(await screen.findByText('Agents may use haiku now.')).toBeInTheDocument()
