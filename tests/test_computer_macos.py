@@ -1024,6 +1024,27 @@ def test_windows_are_moved_through_accessibility():
     assert mac.ax(NOTES).said["AXMinimized"]
 
 
+def test_a_window_maximized_twice_is_restored_to_where_it_was(monkeypatch):
+    mac = FakeMac()
+    one, moves = on(mac), mac.move
+    # (macOS keeps a window under the menu bar: it is not where it was asked to go)
+    monkeypatch.setattr(
+        mac, "move", lambda it, to: moves(it, (to[0], max(to[1], 25.0), to[2], min(to[3], 775.0)))
+    )
+    was = mac.listed[0].place
+    for _ in range(2):
+        one.window(1, "maximize", {})
+        assert mac.listed[0].place == (0.0, 25.0, 1000.0, 775.0)
+    one.window(1, "restore", {})
+    assert mac.listed[0].place == was
+    # (moved in between, by the user say: that is where it was)
+    one.window(1, "maximize", {})
+    moves(mac.ax(NOTES), (50.0, 60.0, 300.0, 200.0))
+    one.window(1, "maximize", {})
+    one.window(1, "restore", {})
+    assert mac.listed[0].place == (50.0, 60.0, 300.0, 200.0)
+
+
 def test_a_window_is_moved_in_the_numbers_the_list_gives_on_every_screen():
     """The list's, whatever a screen's sharpness: a picture's pixels are its own."""
     mac = FakeMac()  # (two pixels a point)

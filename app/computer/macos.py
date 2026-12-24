@@ -191,6 +191,10 @@ def around(places: list[Rect]) -> Rect:
     return left, top, right - left, bottom - top
 
 
+def _same(one: Rect, other: Rect) -> bool:
+    return all(abs(a - b) < 2 for a, b in zip(one, other, strict=True))
+
+
 def _holds(place: Rect, x: float, y: float) -> bool:
     return place[0] <= x < place[0] + place[2] and place[1] <= y < place[1] + place[3]
 
@@ -254,6 +258,7 @@ class MacOS(base.Backend):
         self.elements: dict[int, list[tuple[Any, Element]]] = {}
         self.frames: dict[int | None, Frame] = {}
         self.before: dict[int, Rect] = {}  # where a window was before it was maximized
+        self.filled: dict[int, Rect | None] = {}  # ...and where macOS let it go then
         self.over: dict[int, bool] = {}  # (`_keyboard`)
         # What the Applications folder has under a name, as the judge was told it (`named`).
         self.menu: dict[str, tuple[list[str], list[str]]] = {}
@@ -341,8 +346,7 @@ class MacOS(base.Backend):
         found = [
             item
             for item in self.mac.get(self.mac.app(one.pid), "AXWindows") or ()
-            if (at := self.mac.place(item)) is not None
-            and all(abs(a - b) < 2 for a, b in zip(at, one.place, strict=True))
+            if (at := self.mac.place(item)) is not None and _same(at, one.place)
         ]
         if len(found) > 1 and one.title:
             return [item for item in found if self.mac.get(item, "AXTitle") == one.title] or found
@@ -1186,6 +1190,8 @@ class MacOS(base.Backend):
         if not done:
             raise ComputerError(f"that window does not let itself be asked to {action}")
         self._nap(0.4)
+        if action == "maximize":
+            self.filled[one.id] = self.mac.place(item)
         self._pressed_in(front, one.pid)
         if action != "close":
             return "done"
@@ -1205,7 +1211,9 @@ class MacOS(base.Backend):
             return self.mac.move(item, (place.get("left", left), place.get("top", top), *size))
         if action == "restore":
             return (was := self.before.pop(one.id, None)) is None or self.mac.move(item, was)
-        self.before[one.id] = one.place
+        filled = self.filled.get(one.id)
+        if filled is None or not _same(filled, one.place):  # (else it is maximized already)
+            self.before[one.id] = one.place
         # (macOS keeps it under the menu bar by itself; its own full screen is another desktop)
         screens = self.mac.screens()
         x, y = left + width / 2, top + height / 2
