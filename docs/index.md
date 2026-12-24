@@ -68,4 +68,5 @@ GitHub Copilot CLI, an API key, or a model server of your own. Beside the chat, 
 - **It is not a sandbox.** Agents run commands on this computer, as you. At **Full auto** a second model looks first at
   what leaves the ordinary; at **Full access** nothing does; a CLI run **Native** goes by
   [its own check](models/setup-cli.md#how-it-runs).
-- **It is an alpha.** Expect rough edges.
+- **It moves fast.** New releases come often and can change how things work: read the
+  [upgrade notes](reference/upgrade-notes.md) before you update.

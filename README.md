@@ -107,7 +107,8 @@ A CLI's use counts against your own plan with its vendor. [Set up a CLI](docs/mo
 
 ## Limits and safety
 
-- KOLONİ is an alpha. It is used daily on Windows, less tested on Linux, and not yet tried on a real Mac.
+- KOLONİ is in daily use on Windows. Linux and macOS pass the automatic tests of every release; hands-on use on a Mac is still to come.
+- New releases come often and can change how things work: [Upgrade notes](docs/reference/upgrade-notes.md).
 - It listens only on `127.0.0.1` and sends no telemetry. Your code does go to the model providers you use.
 - At Full auto, the default, agents run commands without asking. A second model, or the CLI's own check, looks at risky ones; it is no wall.
 - API keys are stored as plain text in `runtime/`. Keep that folder private.
