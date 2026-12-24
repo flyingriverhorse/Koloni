@@ -895,7 +895,7 @@ def test_a_speech_that_cut_and_sounds_as_its_own_voice_after_all_is_told_so(monk
     heard = Heard()
     heard.read.add(ALOUD).made = 0.0
     heard.hears(0, 5.0, reading=True)
-    assert any(part["cut"] for part in heard.hears(HELLO, 1.0, reading=True))
+    assert any(part["cut"] for part in heard.hears(HELLO, 1.5, reading=True))
     monkeypatch.setitem(WORDS, HELLO, (ALOUD, "tr"))
     came = heard.hears(HELLO, 1.0) + heard.hears(0, 3.0)
     (one,) = [one for part in came for one in part["said"]]
@@ -926,6 +926,28 @@ def test_stop_cuts_the_reading_at_once_and_any_words_once_heard_twice():
     assert [one for part in came for one in part["said"]] == [
         {"text": WORDS[FILES][0], "over": True, "order": "", "unsure": False}
     ]
+
+
+def test_words_misheard_alike_of_nearly_the_same_sound_cut_nothing(monkeypatch):
+    # (An engine that answers at once, as the graphics card does. All of it is fed in no time: what
+    # counts is the sound between two writings, not the clock on the wall.)
+    monkeypatch.setitem(WORDS, HELLO, ("TÜBER KEYSE", "tr"))
+    heard = Heard()
+    heard.read.add(ALOUD)
+    came = heard.hears(0, 1.0, reading=True) + heard.hears(HELLO, 1.0, reading=True)
+    assert len({one for one, _ in heard.engine.heard}) == 2 and not any(
+        part["cut"] for part in came
+    )
+    assert any(part["cut"] for part in heard.hears(HELLO, 0.5, reading=True))
+    # A bit of it that is over sooner: not cut either, and told so.
+    heard = Heard()
+    heard.read.add(ALOUD)
+    came = heard.hears(0, 1.0, reading=True) + heard.hears(HELLO, 0.6, reading=True)
+    came += heard.hears(0, 1.0, reading=True)
+    assert len({one for one, _ in heard.engine.heard}) == 2 and not any(
+        part["cut"] for part in came
+    )
+    assert [one["unsure"] for part in came for one in part["said"]] == [True]
 
 
 def test_where_the_user_does_not_interrupt_only_a_word_to_stop_cuts():
