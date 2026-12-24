@@ -66,6 +66,9 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Models**: **Sign-in docs** and the guide's link under **What each way does** have the page's link colour, as every link now has, and a provider with one model says "1 model".
 - **Chat**: a line that sums up an agent's steps says "Read the To-do list 1 time, changed 1 task" in place of "Read_backlog ×1, change_task ×1".
 
+### Security
+- **Files**: two packages KOLONİ is built with are at the version that closes a known hole: `pypdf` 7.2.0 (a crafted PDF could take a great deal of memory; KOLONİ reads a PDF in a process of its own that is ended after 20 seconds) and `es-toolkit` 1.53.1 (used by the diagrams).
+
 ### Removed
 - **Settings**: **Breaking:** Gemini's reading is gone, and the Gemini API key saved for it is deleted from KOLONİ. If you use that key for nothing else, revoke it at Google. Gemini as a model provider stays ([docs](reference/upgrade-notes.md#022)).
 
