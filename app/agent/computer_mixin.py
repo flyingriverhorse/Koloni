@@ -770,6 +770,8 @@ class ComputerMixin:
             self._computer_stopped()
         elif said["event"] in ("waiting", "resumed"):
             self._pause_awaited(said["event"] == "waiting")
+        elif said["event"] == "note":
+            log.warning("the computer's helper: %s", said["why"])
         elif said["event"] == "touched":
             self._desk.front, self._desk.touched = False, True
         elif said["event"] == "unshown" and (ctx := self._ctxs.get(self._desk.last)):

@@ -259,17 +259,55 @@ def test_a_program_is_known_by_its_name_in_the_start_menu(monkeypatch, program, 
     assert start_menu.found(program) == (app, others)
 
 
-@pytest.mark.parametrize("read", [True, False], ids=["read", "not read"])
-def test_a_window_says_whether_its_program_is_in_the_start_menu_which_is_asked_once(
-    monkeypatch, read
-):
-    asked, path = [], r"C:\Apps\Notes\notes.exe"
-    monkeypatch.setattr(start_menu, "files", lambda: asked.append(1) or ["", path] * read)
+@pytest.fixture
+def noted(monkeypatch):
+    """Windows 1 (Notes) and 2, and what is told of them."""
+    path, events = r"C:\Apps\Notes\notes.exe", []
     monkeypatch.setattr(windows, "_draws", lambda window: window)
     monkeypatch.setattr(windows, "_process", lambda pid: (path if pid == 1 else r"D:\a.exe", 0))
-    machine = windows.Windows(lambda _event: None)
-    assert [machine._target(one, {}).installed for one in (1, 2)] == [read, False]
-    assert len(asked) == 1
+    machine = windows.Windows(events.append)
+    return path, events, lambda: [machine._target(one, {}).installed for one in (1, 2)]
+
+
+def test_a_window_says_whether_its_program_is_in_the_start_menu_which_is_asked_once(
+    monkeypatch, noted
+):
+    path, events, seen = noted
+    asked = []
+    monkeypatch.setattr(start_menu, "files", lambda: asked.append(1) or ["", path])
+    assert seen() == seen() == [True, False]
+    assert len(asked) == 1 and events == []
+
+
+@pytest.mark.parametrize("fails", [True, False], ids=["fails", "empty"])
+def test_a_start_menu_that_could_not_be_read_is_asked_again_later_and_told_once(
+    monkeypatch, noted, fails
+):
+    path, events, seen = noted
+    asked, now = [], types.SimpleNamespace(monotonic=lambda: 100.0)
+    says: list[str] = []
+
+    def files():
+        asked.append(1)
+        if fails and not says:
+            raise OSError("busy")
+        return says
+
+    monkeypatch.setattr(start_menu, "files", files)
+    monkeypatch.setattr(windows, "time", now)
+    assert seen() == [False, False] and len(asked) == 1  # (not at each window of one look)
+    now.monotonic = lambda: 100.0 + windows.MENU_AGAIN
+    assert seen() == [False, False] and len(asked) == 2
+    assert [one["event"] for one in events] == ["note"]
+    assert ("busy" if fails else "empty") in events[0]["why"]
+    says.append(path)
+    now.monotonic = lambda: 100.0 + 2 * windows.MENU_AGAIN
+    assert seen() == [True, False]
+
+
+def test_a_process_is_named_by_the_full_names_of_its_path(monkeypatch):
+    monkeypatch.setattr(start_menu, "spelt", lambda path: f"full {path}")
+    assert windows._process(os.getpid())[0].startswith("full ")
 
 
 def test_an_entry_of_the_start_menu_that_fails_is_left_out_alone(monkeypatch):
@@ -659,6 +697,7 @@ def test_a_window_nobody_sees_is_listed_and_drawn_by_itself(monkeypatch):
     """A classic window of this process, on a desktop of its own: found, told apart, looked at."""
     monkeypatch.setattr(windows.user32, "SetProcessDpiAwarenessContext", lambda _how: True)
     monkeypatch.setattr(windows.kernel32, "GetCurrentProcessId", lambda: 0)  # (not left out)
+    monkeypatch.setattr(start_menu, "files", lambda: ["x"])  # (not this computer's own)
 
     def look():
         window = windows.user32.CreateWindowExW(

@@ -101,6 +101,7 @@ STARTERS = frozenset(
 COMES_WITHIN = 5.0  # s a program opened is given to show a window
 # ...where it has one already. shortcut: not measured; longer if a second window is missed.
 COMES_AGAIN = 1.5
+MENU_AGAIN = 10.0  # s till a Start menu that could not be read is asked again
 
 
 # --- the windows -----------------------------------------------------------------------------
@@ -204,7 +205,7 @@ def _process(pid: int) -> tuple[str, int]:
     try:
         path, length = ctypes.create_unicode_buffer(1024), w.DWORD(1024)
         kernel32.QueryFullProcessImageNameW(handle, 0, path, ctypes.byref(length))
-        return path.value, _started(handle)
+        return start_menu.spelt(path.value), _started(handle)
     finally:
         kernel32.CloseHandle(handle)
 
@@ -533,7 +534,8 @@ class Windows(base.Backend):
         self.late: tuple[int | None, int, float] | None = None
         # What the Start menu has under a name, as the judge was told it (`named`).
         self.menu: dict[str, tuple[list[str], list[str]]] = {}
-        self.started: list[str] | None = None  # the files its entries start, asked for once
+        self.started: list[str] = []  # the files its entries start, asked for once it says them
+        self.ask_after = 0.0  # when it is asked again, where it did not
         self.above = {pid for pid, _ in _line(kernel32.GetCurrentProcessId(), _parents())}
 
     def missing(self) -> list[str]:
@@ -587,9 +589,17 @@ class Windows(base.Backend):
         )
 
     def _installed(self, path: str) -> bool:
-        if self.started is None:
-            self.started = start_menu.files()
-        return start_menu.holds(path, self.started)
+        if not self.started and time.monotonic() >= self.ask_after:
+            why = "it is empty"
+            try:
+                self.started = start_menu.files()
+            except Exception as exc:  # (COM's own, of any kind)
+                why = f"{type(exc).__name__}: {exc}"
+            if not self.started:
+                if not self.ask_after:
+                    self.tell({"event": "note", "why": f"the Start menu could not be read: {why}"})
+                self.ask_after = time.monotonic() + MENU_AGAIN
+        return start_menu.holds(path, self.started, start_menu.spelt)
 
     def target(
         self,

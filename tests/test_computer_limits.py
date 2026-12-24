@@ -115,6 +115,28 @@ def test_a_program_of_the_users_is_known_by_the_start_menu(path, installed):
     assert start_menu.holds(path, MENU) is installed
 
 
+def test_a_program_started_by_a_short_name_is_known_by_its_full_one():
+    def real(path):
+        if "~" not in path:
+            return path
+        return path.replace("PROGRA~1", "Program Files").replace("OUTLOO~1", "OUTLOOK")
+
+    def fails(_path):
+        raise OSError
+
+    short = r"C:\PROGRA~1\Google\Chrome\Application\chrome.exe"
+    assert not start_menu.holds(short, MENU)
+    assert start_menu.holds(start_menu.spelt(short, real), MENU)
+    # (an entry's folder by its short name; one that cannot be resolved stays as it is)
+    path = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+    assert start_menu.holds(path, [short], lambda one: start_menu.spelt(one, real))
+    assert start_menu.spelt(short, fails) == short and start_menu.spelt("") == ""
+    # (one at the top of a disk, and one of no folder)
+    assert start_menu.holds(r"C:\a.exe", [r"C:\A.exe"]) and not start_menu.holds(
+        path, ["chrome.exe"]
+    )
+
+
 @pytest.mark.parametrize(
     ("path", "installed"),
     [
