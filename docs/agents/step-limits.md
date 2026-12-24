@@ -1,210 +1,98 @@
 # What stops an agent
 
-An agent works in steps, and no count of them stops it: since 0.2.0 KOLONİ sets no step limit, as
-Claude Code sets none. A count of steps never protected your money - an answer that came to a role's
-step limit having done nothing had still sent 399 thousand tokens. What holds an agent now is what is
-measured: the tokens and money you set, the clocks of work that nobody watches, and **Stop**. An agent
-that repeats itself or moves nothing is not stopped for it: KOLONİ counts it and tells the agent and
-whoever opened it, who decides. This page says what each does.
+KOLONİ sets no limit on how many steps an agent takes. What holds an agent is what can be measured: the tokens and the
+money you set, a clock for work that goes on after the answer, and **Stop**. An agent that repeats itself is not stopped
+for it. KOLONİ counts the repeats and tells the agent, whoever opened it, and you.
 
-## What a step is
-
-A step is one request to the agent's model. The model answers, and may call tools: read a file, run
-a command, open a sub-agent. The tools run, and the next step reads what they gave back.
-
-- A CLI run **One session per agent** takes one step for each message it writes.
-- A CLI working with its own tools (**Native**) takes steps of its model KOLONİ does not count: it sees the
-  tools it uses (Codex's at Full auto after they ran), and what it spent when it ends. See [Set up a CLI](../models/setup-cli.md#how-it-runs).
-- The Orchestrator's `ask_advisor`, where the advisor is paid per token, has a limit for each answer: 3 asks
-  unless you change **Advisor asks in one answer, where it is paid per token** (empty: no limit); past them a call is
-  refused and it goes on. An advisor on a subscription is not counted. See
-  [What the Orchestrator has while its agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
-- A speaker in a discussion counts no steps either: its speech ends when its model ends it, and the
-  discussion's rounds and token budget hold the talk ([Discussions](discussions.md#when-it-ends)).
+A step is one request to the agent's model, with the tools it calls. A CLI run **Native** takes steps KOLONİ does not
+see: what it spent counts only when it ends.
 
 ## What holds an agent
 
-| Where | What it holds |
+| Where you set it | What it does |
 |---|---|
-| Settings › Limits and money › **Stop the work on a message over this many tokens** | The whole work on a message - its answer, its agents and the answers their reports wake: past it every agent of that work stops, its work kept. |
-| Settings › Limits and money › **Monthly budget** | KOLONİ's month: past it a new message asks first. See [Usage](../money/usage.md#the-monthly-budget). |
-| The role's form (Agents page) → **Safety stops for one agent** → **At most this many tokens** | One agent of the role: checked before each model step; past it the agent stops, failed with why, and its opener goes on. Near it (90%), the agent is told to finish and write its report. |
-| Settings › Limits and money › **Stuck after this many minutes with no progress** and **A background agent runs at most (hours)** | Each agent that works on after the Orchestrator's answer (below). See [Leaving work running](../automation/overnight.md#what-stops-it). |
-| What KOLONİ counts, and the clocks | Below. |
+| Settings › Limits and money › **Stop the work on a message over this many tokens** | Stops every agent of the work on one message: the answer, its agents, and the answers their reports wake. The work is kept |
+| Settings › Limits and money › **Monthly budget** | Past it a new message asks you first ([Usage](../money/usage.md#the-monthly-budget)) |
+| Settings › Limits and money › **Stuck after this many minutes with no progress** | An agent that works on after the answer: told once, then stopped (30 minutes at first) |
+| Settings › Limits and money › **A background agent runs at most (hours)** | The same agents: 8 hours at first ([Leaving work running](../automation/overnight.md#what-stops-it)) |
+| Agents › a role › **Safety stops for one agent** › **At most this many tokens** | One agent of that role. It is told to finish at 90 %, and stopped past the limit |
 
-Settings › Limits and money (and the role's form) had a step limit before 0.2.0 - **Steps an agent
-may take**, **At most this many steps**, and the Project page's **Continue gives this many more
-steps**. They are gone; a value you had set stays in the database and is read by nothing.
+!!! warning "Without a token limit, only you stop a long answer"
+    An answer of the Orchestrator's has no clock, and no card asks whether it should go on. The monthly budget is looked at
+    before a new message and before an answer that a report wakes, not in the middle of one.
+
+An advisor paid per token is asked at most three times an answer, unless you change **Advisor asks in one answer, where it
+is paid per token**.
 
 ### The Orchestrator: no step count
 
-The Orchestrator leads each answer: it opens the agents, passes messages on and says what came of it.
-Like every agent, it counts no steps. What stops it:
-
-- its work is done;
-- not its going round in circles: it is told what it repeats (below), and goes on;
-- no clock: neither **Stuck after this many minutes with no progress** nor **A background agent runs
-  at most (hours)** holds an answer of the Orchestrator's - one a report wakes neither, nor an agent
-  such an answer waits for. They hold only an agent that works on after the answer
-  ([below](#when-an-agent-moves-nothing));
-- tokens, where you set them: the token limit for a message, the Orchestrator role's **At most this many
-  tokens** (KOLONİ's monthly budget is checked before a new message and before a woken answer, not
-  in the middle of one);
-- **Stop**.
-
-An answer has no clock that ends it, and no card asks you whether it should go on: **Stop** ends it.
-Each agent it opens has a clock of its own, and one that works on after the answer has Settings'
-minutes and hours too (see [When an agent moves nothing](#when-an-agent-moves-nothing)).
+An answer of the Orchestrator's ends when its work is done, when a token limit you set is reached (for the message, or
+for the role), or when you press **Stop**. The two clocks above do not hold it, nor an agent it waits for.
 
 ### When an agent goes round in circles
 
 <!-- (where older Changelog entries point: the stops, card and last step they name went in 0.2.1) -->
 <a id="what-its-orchestrator-is-told"></a><a id="its-last-step"></a><a id="a-role-stopped-twice-in-a-turn"></a><a id="when-the-orchestrator-goes-round-in-circles"></a>
 
-KOLONİ watches every agent's tool calls and messages - the Orchestrator's and each sub-agent's - and
-counts:
+KOLONİ counts:
 
-- the same call failing the same way, with no change of its own and no command succeeding in between;
-- calls in a row that each repeat a call it had made, with the same result, since something last
-  moved;
-- the same message written again with nothing new between - no call that brought something new,
-  nothing moving. The words count however they are spaced; an empty message does not count, and
-  another message starts a count of its own. A CLI session's messages and the words a step writes
-  before its calls are counted - not a speech in a discussion, nor an answer to a message. "Running
-  the tests." before a test run after each edit is no loop: each edit moves.
+- the same call failing in the same way;
+- calls in a row that each repeat an earlier call with the same result;
+- the same message written again.
 
-Something moves when a file changes - for a sub-agent, a file it changed itself (another agent's
-change starts none of its counts again); for the Orchestrator, any file of its answer -, it opens an
-agent, or it sends a message to one it had not written to among its last three.
-A command that succeeds is judged by what it said, like any call. A call with other arguments, or one
-that gets a new result (an agent's report), is new; the same call made several times in one step
-counts once.
+A count starts again when something moves: a file changes, an agent is opened, or a new message goes to another agent.
 
-Since 0.2.1 **nothing is stopped for it**, and no card asks you: a long or repeating agent is held by
-the token and money limits you set and by **Stop**, as in a Claude Code session. What KOLONİ counted
-is said as a fact:
+| Who is told | When | What |
+|---|---|---|
+| You | From the third repeat | A chip on the agent's box: "3× same result", "3× same error" or "3× same message". Click it to see what was counted |
+| The agent | From the third repeat of a call, and once more later | "KOLONİ counted of your work: read_file failed 5 times … Try another way, or write what you did and end." |
+| Who opened it | At the fifth same failure or message, or the tenth call in a row with nothing new | The same count. It decides: let it go on, write to it, or stop it |
 
-- **To the agent**, with each result from the third repeat of a call on: "[Counted by KOLONİ:
-  read_file failed 3 times with the same arguments and the same error, …]". At the fifth same
-  failure or message, or the tenth call in a row that brought nothing new, it is told once more, in
-  its next step (a CLI session, and a CLI working with its own tools, with its next KOLONİ tool's
-  result): "KOLONİ counted of your work: read_file failed 5 times … Try another way, or write what
-  you did and end." Once in an answer; its counts go on.
-- **To the agent that opened it** (for a sub-agent), at the same moment, once in an answer, as a
-  note of KOLONİ's it reads at its next step: "KOLONİ counted of Coder's work: read_file failed 5
-  times …". Whether to let it go on, message it, or stop it (the Orchestrator's `stop_agent`) is the
-  opener's to decide - when it reads the note: an opener that waits for that agent in its
-  `spawn_agent` call reads it only with its report, and meanwhile the token limit and
-  **Stop** hold the agent. Where the opener is the Orchestrator, the note
-  is in the chat under its answer, from KOLONİ, as its other notes are; an Orchestrator waiting for
-  agents in the background reads it as the next of them comes back.
-- **To you**: from the third repeat the agent's box on the canvas shows a chip of what was counted -
-  "3× same result", "3× same error" or "3× same message" -, with its sentence under the pointer ("it
-  wrote the same message 3 times with nothing new between"). Click it for its panel: what it was
-  counted from, and "Nothing was stopped for it." The chip cannot be hidden: it is a fact on the
-  agent's record. **Stop** on the agent's box, or the answer's Stop, is yours.
+**Nothing is stopped for it.** To end it, press **Stop** on the agent's box, or on the answer.
 
-The Orchestrator has no opener: it is told like any agent, and you see its chip.
-
-A CLI working with its own tools (**Native**) is counted where its calls are on record (KOLONİ's
-tools, and the commands it runs itself, counted apart), and told only with the result of a call of
-KOLONİ's tools: between those KOLONİ cannot reach it, and one that calls none again hears it only
-when it is run again.
-
-A sub-agent that asks the same question again, with the same words and choices, after it was asked twice is
-told the answer stands, the same words each time. Those answers are counted as any repeated result: the
-chip comes at the third time it is told so, the word to it and its opener at the fifth. It goes on
-([The same question again](../automation/answering-for-you.md#the-same-question-again)).
+??? note "What is not seen"
+    - A model that goes round with small differences, such as another file each time, brings something new at every call.
+      Nothing is counted.
+    - A CLI run **Native** is counted only by its calls that KOLONİ has on record. It is told only with the answer of a KOLONİ
+      tool.
+    - An opener that waits for the agent's report reads the note only with that report.
 
 #### What the Orchestrator sees at any time { #what-the-orchestrator-sees-before-that }
 
-The Orchestrator's `agents_at_work` adds to an agent's line, only where it holds:
-
-- what KOLONİ counts it repeating, "; repeating: read_file failed 3 times with the same
-  arguments and the same error, …". It stands from the third repeat until the agent's work changes
-  something - a file of its own, a command that passes, a write, an agent it opens, a message it
-  sends; more reads alone, new ones too, do not clear it;
-- how long nothing of its work moved by its own clock (below), "; nothing moved for 6 min" - also
-  while its model writes or it calls again, not while a command of it runs, a card of it waits or an
-  agent it opened is at work. This says whether it is stuck now.
-
-So it may step in with `message_agent` or `stop_agent`. A line with neither reads as before.
+With `agents_at_work` the Orchestrator sees which agent repeats what, and for how long nothing of an agent's work has
+moved: "; nothing moved for 6 min". It can then write to the agent, or stop it.
 
 ### When an agent moves nothing
 
-Each sub-agent has a clock of its own. Where nothing of its work moves for **10 minutes** while the
-answer that opened it runs, it is told once:
+Each sub-agent has a clock.
 
-> KOLONİ: nothing of your work has moved for 10 minutes. Try another way, or write your report and
-> end.
+- **While the answer that opened it runs**: after 10 minutes with nothing moved, the agent and its opener are told once.
+  Nothing is stopped.
+- **After that answer is over**: the minutes in Settings hold. It is told once. If nothing moves for as long again, KOLONİ
+  stops it: "stopped: nothing of its work moved for 30 minutes".
 
-and the agent that opened it is told once too: "KOLONİ: nothing of Coder's work moved for 10
-minutes." Nothing is stopped: its clock starts again, and it is told again only
-after its work moved and went quiet once more. No card asks you.
+A changed file, a command that now passes, a new agent or a call that brings something new counts as a move. The clock
+does not run out while a command runs, its model writes, a card waits for you, or an agent it opened works.
 
-Once that answer is over - an agent that works on after it, which nobody may be watching - its
-clock is Settings › Limits and money › **Stuck after this many minutes with no progress**: it is told
-once, and if nothing moves for the minutes once more, KOLONİ stops it, failed with "stopped: nothing
-of its work moved for 30 minutes", as its hours' ceiling stops it
-([Leaving work running](../automation/overnight.md#what-stops-it)).
+!!! warning "A CLI run Native has no such clock"
+    KOLONİ does not see a long think of its own. Its tokens, the hours in Settings and **Stop** hold it.
 
-What moves its work: a file it changes itself, a failing command of its that passes, an agent it
-opens, and a call that brings something new - other arguments, or a result it had not had. A call
-that repeats one it made, with the result it had, moves nothing. Opening an agent moves the opener,
-not the one opened; and the clock itself, starting again, moves nothing of the answer's.
-
-The clock does not run out while something of it is under way or waits for someone else: a call of
-it is open (a command, a card waiting for you, a reply it waits for), a command of it runs, its model
-is writing a message, a card of it waits for you, an agent it opened is at work, or it waits for its
-place or for a file another agent holds. A file of its own that changed within the minutes counts as
-a move too.
-
-A CLI run as one session per agent shows nothing of its model's time but what it writes and calls:
-it is under way while it is heard from - a word it wrote or a call it made within the minutes (not
-the call that set its clock going). Its thinking, and a retry of its own, are not seen: one that
-gives no word and no call for the minutes is told, as above.
-
-The Orchestrator has no such clock (above). An agent answering a message and
-a speaker in a discussion have none.
-
-What neither the counts nor this clock sees:
-
-- **A CLI working with its own tools (Native)** has no such clock: KOLONİ does not see
-  a long think without a word, so it could not tell honest work from none. What it spent counts
-  when it ends.
-- **A model that goes round with small differences**: a call is the same only with the same
-  arguments and the same result. One that searches another file each time, or edits a line back and
-  forth, brings something new at every call: nothing is counted. The token and money limits you set,
-  its Orchestrator, which sees how long it has worked, and **Stop** hold it.
+A CLI run as **One session per agent** shows no thinking either: with no word and no call for the minutes, it counts as
+one that moves nothing.
 
 ### When the Orchestrator's model is slow to answer
 
-In an answer, when the Orchestrator's model has said nothing for 5 minutes while it was
-asked - no words, no call - KOLONİ says so once, on a line of its own in the chat:
-
-> No answer from Codex · gpt-6-astra for 5 minutes - Stop ends the answer.
-
-Time on a tool (a sub-agent, a command) or on a card that waits for you does not count. Nothing is
-stopped and nothing waits for you: the answer goes on as soon as the model speaks again. To end it, press
-**Stop**; to go on with another model, pick it in the chat's model picker (or give the Orchestrator
-role a model of its own, see [A role's model](../models/tiers.md#a-roles-model)) and send your message
-again.
-
-A sub-agent has no such line (one whose provider fails is moved to the next model of its tier).
+After 5 minutes without a word or a call, the chat says once: "No answer from Codex · gpt-6-astra for 5 minutes - Stop
+ends the answer." Nothing is stopped, and the answer goes on when the model speaks again. To change the model, press
+**Stop**, pick another in the chat's model picker, and send your message again. A sub-agent has no such line: when its provider fails, it is
+moved to the next model of its tier.
 
 ## A sub-agent that stops unfinished
 
-A sub-agent that stops before its work is done - you or the Orchestrator stopped it, its model
-failed, its role's tokens ran out - and changed something on its branch keeps that work committed on its card
-in the chat ("*Coder* did not finish its work: this is what it had changed"); nobody waits for it, and
-the card's buttons decide the kept work, as on any card of changes. Its opener is told why it
-stopped and what it said last, and goes on: it may hand what is left to another agent, tell it to go
-on with `message_agent`, or say in its answer what is left undone. After the answer, ask the
-Orchestrator in your next message to go on with it.
+If it changed something on its branch, that work is kept on a card in the chat: "*Coder* did not finish its work: this is
+what it had changed". Its opener is told why it stopped and goes on. After the answer, ask the Orchestrator to go on with
+it.
 
-## A chat from before 0.2.0
-
-A chat from before may show its step-limit cards and stops in another way, or not at all, and
-none of them can be answered: send a message to go on. So may a chat from before 0.2.1 with the loop
-guard's card ("Go on" / "Stop here") or an agent "stopped going round in circles": KOLONİ asks and
-stops neither any more.
+??? note "Chats from an older version"
+    A chat from before 0.2.0 may show step-limit cards, and one from before 0.2.1 a loop card ("Go on" / "Stop here").
+    They cannot be answered: send a message to go on.
