@@ -60,7 +60,11 @@ class Broken(Exception):
 
 
 class _Ended(Exception):
-    """The process ended before it answered."""
+    """The process ended before it answered, or with words in it that were not said yet.
+    `closed`: KOLONİ ended it (`Voice._end`)."""
+
+    def __init__(self, closed: bool) -> None:
+        self.closed = closed
 
 
 class _Process:
@@ -70,7 +74,7 @@ class _Process:
         self._process, self._command = process, ProcessCommand(process, _job_for(process))
         self._ids = itertools.count(1)
         self._waiting: dict[int, asyncio.Future[tuple[dict, bytes]]] = {}
-        self.ended = False
+        self.ended = self.closed = False  # (`closed`: as `_Ended`'s)
         self.card, self.listens = card, False  # it writes down with the card, once it `listens`
         self.heard_by: str | None = None  # the listener it was told to begin for
         self._reader = asyncio.create_task(self._read(), name="voice-process")
@@ -96,13 +100,13 @@ class _Process:
             self.ended = True
             for waits in self._waiting.values():
                 if not waits.done():
-                    waits.set_exception(_Ended())
+                    waits.set_exception(_Ended(self.closed))
             self._waiting.clear()
 
     async def ask(self, head: dict, body: bytes = b"") -> tuple[dict, bytes]:
         """Its answer. Raises `_Ended`, and `Broken` with what it says went wrong."""
         if self.ended:
-            raise _Ended
+            raise _Ended(self.closed)
         pipe = self._process.stdin
         assert pipe is not None
         one = next(self._ids)
@@ -115,7 +119,7 @@ class _Process:
             await self.end()
             raise Broken(f"the speech process did not answer in {SECONDS:.0f} s") from None
         except (OSError, RuntimeError):  # (RuntimeError: its pipe is closed)
-            raise _Ended from None
+            raise _Ended(self.closed) from None
         finally:
             self._waiting.pop(one, None)
             if waits.done() and not waits.cancelled():
@@ -143,6 +147,10 @@ class Voice:
         self._process: _Process | None = None
         self._lock = asyncio.Lock()  # (one is started or ended at a time)
         self._listener: str | None = None
+        # The process that holds what the listener is saying, not said as a whole yet; and whether
+        # the beginning of it was lost with a process (`Ear.missed`).
+        self._unsaid: _Process | None = None
+        self._missed = False
         self._ends = 0
         self._idle: asyncio.TimerHandle | None = None
         self._stopping: asyncio.Task | None = None
@@ -161,8 +169,8 @@ class Voice:
 
     async def choose(self, writer: Writer) -> None:
         """What writes down from now on. The process ends: the next thing to hear starts it so."""
-        # shortcut: who talks at that moment may read STARTED_AGAIN; wait for their words' end
-        # if that bothers anyone
+        # shortcut: what is being said at that moment is lost, and `hear` says so (STARTED_AGAIN);
+        # wait for its end if that bothers anyone
         async with self._lock:
             self.models.folder.mkdir(parents=True, exist_ok=True)
             self._kept.write_text(writer, "ascii")
@@ -275,6 +283,7 @@ class Voice:
             self._idle.cancel()
             self._idle = None
         if process is not None:
+            process.closed = True
             await process.end()
 
     async def remove(self, part: str) -> None:
@@ -292,6 +301,7 @@ class Voice:
 
     async def close(self) -> None:
         """KOLONİ ends: so do the process and the downloads."""
+        self._listener = None  # (`hear` starts no other)
         await self.models.close()
         await self.stop()
 
@@ -302,6 +312,7 @@ class Voice:
             raise NotHere("listening")
         listener = secrets.token_hex(8)
         self._listener, self._ends = listener, 0
+        self._unsaid, self._missed = None, False
         # (the card's part was downloaded since it started, say)
         if self._process is not None and self._process.card != self._wants_card():
             await self.stop()
@@ -318,12 +329,15 @@ class Voice:
             raise Taken
 
     async def _begun(self, listener: str) -> _Process:
-        """The process, told to begin for this listener."""
+        """The process, told to begin for this listener. Raises `_Ended` where the one before it
+        ended with words of theirs, whoever ended it."""
         process = await self._running()
         self._still(listener)  # (over, maybe, as it waited for the process)
         if process.heard_by != listener:
+            if self._unsaid is not None:
+                raise _Ended(self._unsaid.closed)
             process.listens = True
-            await self._ask(process, {"do": "begin"})
+            await self._ask(process, {"do": "begin", "missed": self._missed})
             process.heard_by = listener
         return process
 
@@ -340,9 +354,16 @@ class Voice:
             card, why = answer.pop("card"), answer.pop("why")
             if process.card and process is self._process:
                 self._card, self._why = card, why
-        except _Ended:
+            missed = answer.pop("missed")
+            if listener == self._listener:
+                self._missed = missed
+                self._unsaid = process if answer["state"] != "quiet" else None
+        except _Ended as exc:
             self._still(listener)
-            self._ends += 1
+            if exc.closed and self._unsaid is None:  # (nobody spoke: this piece again, to the next)
+                return await self.hear(listener, sound, reading, end, **how)
+            self._missed, self._unsaid = self._missed or self._unsaid is not None, None
+            self._ends += not exc.closed
             if self._ends >= ENDS:
                 raise Broken("the speech process keeps ending") from None
             answer = {"state": "quiet", "partial": "", "said": [], "cut": False}

@@ -3,9 +3,10 @@
 KOLONİ (`app.voice.engine`) writes to its stdin and reads its stdout, both in frames: one line of
 JSON, then as many bytes as its `bytes` says (sound: 16-bit, one channel). Each frame is answered
 by one with the same `id`; what went wrong is its `error`. Asked:
-  begin                       a new listening
+  begin missed                a new listening; `missed`: as `Ear`'s
   hear  reading, end + sound  the next piece of it; answered with what came of it (`Ear.take`),
-                              the `card` that writes and, where it no longer does, `why`;
+                              the `card` that writes and, where it no longer does, `why`,
+                              and whether the ear still has `missed` the beginning;
                               `interrupt`, `pause`, `now`: as `Ear.feed`'s
   say   text, voice           answered with the text read aloud, as WAV
 It ends with its stdin, so with KOLONİ. A model is opened the first time it is needed."""
@@ -404,7 +405,8 @@ class Worker:
         if asked["end"] and not self._ear.end(END_SECONDS):
             raise Hung(NO_WORDS)
         writes = {"card": self._engine.card, "why": self._engine.no_card}
-        return {**self._ear.take(), "open": self._opened.is_set(), **writes}
+        opened = self._opened.is_set()
+        return {**self._ear.take(), "open": opened, **writes, "missed": self._ear.missed}
 
     def run(self, source: BinaryIO) -> None:
         """Answers till `source` ends."""
@@ -415,7 +417,9 @@ class Worker:
             try:
                 match head["do"]:
                     case "begin":
-                        self._ear = Ear(self._engine.listen(), self._jobs.put, self._read)
+                        self._ear = Ear(
+                            self._engine.listen(), self._jobs.put, self._read, head["missed"]
+                        )
                         if ears is None:
                             ears = threading.Thread(target=self._write_down, daemon=True)
                             self._opens_since = time.monotonic()

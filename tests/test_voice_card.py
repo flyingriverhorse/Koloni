@@ -206,6 +206,7 @@ def test_after_a_crash_with_the_card_the_processor_writes_till_it_is_chosen_agai
         until = time.monotonic() + scaled(20)
         while "note" not in (await hear(voice, listener, CARD_CRASH, 0.25))[0]:
             assert time.monotonic() < until
+        await hear(voice, listener, 0, 1.0)  # (the rest of what was lost is not heard)
         # (the same words: the card would end the process again)
         assert await said_by(voice, listener, CARD_CRASH) == WORDS[CARD_CRASH][0]
         said = voice.writes()
@@ -268,6 +269,10 @@ def test_a_card_that_ends_the_process_as_it_opens_is_tried_once(run):
     async def steps(voice):
         voice.command = [sys.executable, "-c", script]
         listener = await voice.listen()
+        until = time.monotonic() + scaled(20)
+        while voice.writes()["why"] != engine.CRASHED:
+            assert time.monotonic() < until
+            await hear(voice, listener, 0, 0.25)
         assert await said_by(voice, listener, HELLO) == WORDS[HELLO][0]
         assert voice.writes()["why"] == engine.CRASHED
 
