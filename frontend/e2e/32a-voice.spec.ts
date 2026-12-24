@@ -128,6 +128,24 @@ test('Auto-read of a short summary: the message asks for a line to say, it is ke
   await expect(chat.getByRole('button', { name: 'Read aloud' })).toBeVisible()
 })
 
+test('Written down by: the panel says which writes, and why; the choice is KOLONİ’s, and what the card needs is asked for', async ({
+  page,
+}) => {
+  const voice = await standIns(page, { here: false })
+  await openFreshConversation(page)
+  const by = (await voiceSettings(page)).getByRole('group', { name: 'Written down by' })
+  const choice = by.getByRole('combobox', { name: 'Written down by' })
+  await expect(choice).toHaveValue('auto')
+  await expect(by.getByRole('status')).toHaveText(
+    'The processor writes: what the graphics card needs is not downloaded.',
+  )
+  await by.getByRole('button', { name: 'Download: Writes down on the graphics card' }).click()
+  await expect.poll(() => voice.asked).toContain('POST models/card')
+  await choice.selectOption('Processor')
+  await expect(by.getByRole('status')).toHaveText('The processor writes.')
+  expect(voice.asked).toContain('PUT writer')
+})
+
 for (const theme of ['light', 'dark'] as const) {
   test(`in the ${theme} theme the voice controls, the Voice panel and what was said aloud stand out from what they are on (contrast 4.5 or more)`, async ({
     page,

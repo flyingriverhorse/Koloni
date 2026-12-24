@@ -668,8 +668,19 @@ export async function voiceModels(page: Page, { here = true, sound = 100 } = {})
   })
   const models = {
     package: true,
-    parts: [part('reading', 128_774_318, 145_295_768), part('listening', 564_434_061, 1_037_257_645)],
+    parts: [
+      part('reading', 128_774_318, 145_295_768),
+      part('listening', 564_434_061, 1_037_257_645),
+      part('card', 618_000_000, 618_000_000),
+    ],
+    writer: { choice: 'auto', by: 'processor', card: '', why: '', failed: false },
   }
+  const writes = (choice: string) => {
+    const card = here && choice !== 'processor'
+    const why = here || choice === 'processor' ? '' : 'what the graphics card needs is not downloaded'
+    models.writer = { choice, by: card ? 'card' : 'processor', card: card ? 'A card' : '', why, failed: false }
+  }
+  writes('auto')
   await page.route('**/api/voice/**', async route => {
     const url = new URL(route.request().url())
     const what = url.pathname.replace('/api/voice/', '')
@@ -685,6 +696,7 @@ export async function voiceModels(page: Page, { here = true, sound = 100 } = {})
       return route.fulfill({ json: { ...quiet, ...voice.hears.shift() } })
     }
     voice.asked.push(`${route.request().method()} ${what}`)
+    if (what === 'writer') writes(route.request().postDataJSON().choice)
     return route.fulfill({ json: models })
   })
   return voice

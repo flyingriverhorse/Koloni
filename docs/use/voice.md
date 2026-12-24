@@ -39,6 +39,7 @@ Press **Talk** and speak. A line over the message box says what it does now and 
 - **While an answer is being made**, what you say goes into that work, as **Send now** does. If the Orchestrator asked you
   something, it is your answer. The question itself is not read aloud.
 - **Talk over the reading to stop it.** It stops a second or two into your words. A word to stop does it at once.
+  Other words over in less than a second ("Evet") do not stop it, and are put into the box.
 
 ### Words that are orders { #words-that-are-orders }
 

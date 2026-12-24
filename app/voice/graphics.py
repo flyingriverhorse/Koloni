@@ -32,12 +32,12 @@ def nvidia() -> bool:
 
     with (
         contextlib.suppress(OSError),  # (the end of the list)
-        winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _DISPLAYS) as displays,
+        winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _DISPLAYS) as displays,  # pyrefly: ignore[missing-attribute]  # (Windows only)
     ):
         for at in itertools.count():
-            name = winreg.EnumKey(displays, at)
-            with contextlib.suppress(OSError), winreg.OpenKey(displays, name) as one:
-                if "ven_10de" in str(winreg.QueryValueEx(one, "MatchingDeviceId")[0]).lower():
+            name = winreg.EnumKey(displays, at)  # pyrefly: ignore[missing-attribute]  # (Windows only)
+            with contextlib.suppress(OSError), winreg.OpenKey(displays, name) as one:  # pyrefly: ignore[missing-attribute]  # (Windows only)
+                if "ven_10de" in str(winreg.QueryValueEx(one, "MatchingDeviceId")[0]).lower():  # pyrefly: ignore[missing-attribute]  # (Windows only)
                     return True
     return False
 
