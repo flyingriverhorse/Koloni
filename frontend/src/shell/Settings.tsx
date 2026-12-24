@@ -17,7 +17,7 @@ import { KeptCopies } from './KeptCopies'
 import { isPagePlace, PAGE_PLACES, type PagePlace } from './ProjectPage'
 import { Said } from './sections/part'
 import { dataSaid } from './sections/said'
-import { VoiceSettings } from '../voice/VoiceControls'
+import { VoiceSettings } from '../voice/VoiceSettings'
 
 export { APP_SECTIONS }
 

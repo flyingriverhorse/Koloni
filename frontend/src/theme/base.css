@@ -2001,9 +2001,10 @@ button.turn-name:hover {
   pointer-events: none;
 }
 
-/* (Shown, on a ground of their own over the line's end, pressed; hidden, the words under them are not covered.) */
-.chat .msg-list > .turn.turn-words-end:is(:hover, :focus-within) > .turn-foot,
-.chat .msg-list > .turn.turn-words-end > .turn-foot:has([aria-label='Stop reading']) {
+/* (Shown, on a ground of their own over the line's end, pressed; hidden, the words under them are not covered.
+   `:not(.turn-latest)` here too: without it the rule above weighs more, and a click goes through them.) */
+.chat .msg-list > .turn:not(.turn-latest).turn-words-end:is(:hover, :focus-within) > .turn-foot,
+.chat .msg-list > .turn:not(.turn-latest).turn-words-end > .turn-foot:has([aria-label='Stop reading']) {
   background: var(--panel);
   pointer-events: auto;
 }
@@ -2016,6 +2017,7 @@ button.turn-name:hover {
   /* (Always seen on a touch screen: in their own row, over no words.) */
   .chat .msg-list > .turn:not(.turn-latest).turn-words-end > .turn-foot:not(:has(.turn-summary)) {
     position: static;
+    pointer-events: auto;
   }
 }
 
@@ -2034,7 +2036,7 @@ button.turn-name:hover {
   white-space: normal;
 }
 
-/* Whole answer / Short summary: a group with its name, drawn as the panel's other parts. */
+/* Whole answer / Summary: a group with its name, drawn as the panel's other parts. */
 .voice-modes {
   display: flex;
   flex-direction: column;
@@ -2061,6 +2063,25 @@ button.turn-name:hover {
 
 .voice-fields input[type='range'] {
   accent-color: var(--accent);
+}
+
+/* Try the microphone, under its choice. */
+.mic-try {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.mic-try meter {
+  width: 120px;
+}
+
+.mic-try > :is(p, .alert) {
+  flex-basis: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .voice-style {
@@ -3151,8 +3172,8 @@ button.turn-name:hover {
   border-top: 1px solid var(--border);
 }
 
-/* Auto-read lit while it is on. */
-.composer-auto-read[aria-pressed='true'] {
+/* Auto-read, Talk and Dictate lit while they are on. */
+:is(.composer-auto-read, .composer-talk, .composer-mic)[aria-pressed='true'] {
   color: var(--accent);
 }
 
@@ -3211,7 +3232,7 @@ button.turn-name:hover {
 }
 
 /* Narrower, while a turn runs: After this answer is its icon, so that the level's name is read whole beside it (G140). */
-@container composer (max-width: 450px) {
+@container composer (max-width: 480px) {
   .composer-later .composer-words {
     position: absolute;
     width: 1px;
@@ -3567,36 +3588,83 @@ button.turn-name:hover {
   overflow-wrap: anywhere;
 }
 
-/* The Voice panel's tabs (slice 32e): flush with its fields. */
-.voice-tabs {
-  padding: 0;
-  width: 100%;
-}
-
-.voice-tab {
+/* The speech models: a part, what it is, and its button or how far it is; what went wrong under it. */
+.voice-models {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  width: 100%;
-}
-
-/* Gemini's key: saved, or a field to give it in, with its button. */
-.voice-key {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
+  gap: 10px;
   width: 100%;
   font-size: var(--text-body);
 }
 
-/* Why Gemini could not read, with the browser's voice offered instead. */
+.voice-model {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.voice-model-act,
+.voice-window-act,
 .voice-failed {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
+}
+
+.voice-model > div:first-child {
+  flex: 1 1 240px;
+}
+
+.voice-model progress {
+  width: 120px;
+  accent-color: var(--accent);
+}
+
+.voice-model .alert {
+  flex-basis: 100%;
+}
+
+.voice-window {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(560px, 100%);
+  padding: 18px 20px;
+}
+
+.voice-window :is(h2, p) {
+  margin: 0;
+}
+
+.voice-window-act {
+  justify-content: flex-end;
+}
+
+/* Talk, over the box: what it does and heard, then Mute and End at the right. */
+.talk-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  font-size: var(--text-note);
+  overflow-wrap: anywhere;
+}
+
+.talk-line .input {
+  width: auto;
+  max-width: 100%;
+}
+
+.talk-act {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
 }
 
 /* 0.1.8: a To-do task's message in the chat, its cards and the chat's queue over the box */

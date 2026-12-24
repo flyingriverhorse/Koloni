@@ -11,7 +11,7 @@ import pytest
 from app import judge
 from app.agent import push_words
 from app.db.models import Message
-from app.judge import push_ask
+from app.judge import push_ask, shown_lines
 from tests.keyed import OWN
 from tests.test_chat_flow import text
 from tests.test_message_origin import chat_at, over
@@ -24,8 +24,8 @@ FIXTURE = json.loads((Path(__file__).parent / "data" / "pasted_marks.json").read
 def prose(text):
     """The sentences of the user's own prose in `text`, as `judge._plain` has them: no fenced,
     quoted, `<pre>`, indented or backticked one."""
-    kept = push_ask._PRE.sub(lambda found: "\n" * found[0].count("\n"), text)
-    return [plain for _s, plain, _c in judge._units(push_ask._INDENTED.sub("", kept))]
+    kept = shown_lines.PRE.sub(lambda found: "\n" * found[0].count("\n"), text)
+    return [plain for _s, plain, _c in judge._units(shown_lines.INDENTED.sub("", kept))]
 
 
 @pytest.mark.parametrize("case", FIXTURE, ids=[one["note"] for one in FIXTURE])

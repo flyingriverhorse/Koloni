@@ -2863,7 +2863,7 @@ class ClaudeNativeClient(CodexNativeClient):
 
         async def steer(text: str) -> Delivery:
             """Send `text` as a user line while its turn runs (measured: read in that turn) -
-            taken where it echoes it before its result. Never an error that ends the run."""
+            taken where it echoes it by the run's end. Never an error that ends the run."""
             sent = Delivery(text, NOT_SENT)
             try:
                 async with asyncio.timeout(STEER_SECONDS):
@@ -3053,7 +3053,7 @@ class ClaudeNativeClient(CodexNativeClient):
                                     for key in told
                                 }
                                 live = False  # (a steer now could start a turn nobody reads)
-                                unread = deliveries.over()  # (not echoed by now: unknown)
+                                unread = deliveries.closing()
                                 if event.get("more"):
                                     # Its sub-agent works on in the background, and it will
                                     # take another turn on its report.

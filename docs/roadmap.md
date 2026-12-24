@@ -29,7 +29,7 @@ starts: with its own tools, on its own check, in one session for a whole topic. 
 - **Add a GitHub issue to the To-do** (a chat can already start from one).
 - **Pull requests outside GitHub**, such as GitLab.
 - **Who wrote this line**: the agent and the answer behind each change.
-- **Voice**: your own speech server, hands-free spoken conversation, and a voice for each role.
+- **Voice**: your own speech server, a word that starts the talk, and a voice for each role.
 - **Models that make images, audio and video**, on the canvas and for roles.
 - **Remote MCP servers** (reached over HTTP, with sign-in).
 - **Plugins** that install a package's parts into KOLONİ.

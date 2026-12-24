@@ -94,7 +94,8 @@ unread and how many things wait for you.
 - Under the message, one row: **Attach**, the permission level as comb cells and its name (a click
   opens its menu: **Full auto** and **Full access**, each with a line on what it does, Full auto's judge and
   **Before the work starts**: Off, Plan first or Spec and plan - see [Permission levels](permissions.md) and
-  [Plan first](plan-first.md); the level then reads "Full auto · plan" or "Full auto · spec"), **Auto-read**, **Dictate** and **Send**.
+  [Plan first](plan-first.md); the level then reads "Full auto · plan" or "Full auto · spec"), **Auto-read**, **Talk** (you say it, it is sent, and the
+  answer is read to you: [Voice](voice.md)), **Dictate** and **Send**.
 - Under the box, quiet words: **Workspace** with its number, **New topic**, **More** (**Candidates** and **Evolve**, which put `/candidates` or `/evolve` in the box) and, at the right,
   how many things wait elsewhere in this project ("2 more wait elsewhere"; every project's in a plain chat or with
   **All projects** picked on Chats), which opens Ready for you.

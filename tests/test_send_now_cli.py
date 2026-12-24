@@ -78,6 +78,28 @@ def test_send_now_claude_code_never_echoes_is_unknown_said_and_never_sent_again(
     assert client.app.state.runner._unheard.get(run_id) is None
 
 
+def test_a_word_claude_code_takes_after_its_result_is_answered_and_not_said_unread(
+    claude_app, wait_run, project_dir
+):  # noqa: F811
+    # Live (23 Dec 2026): "may not have read your word" stood in the chat 3 s before its answer.
+    client, provider, _model = claude_app(
+        [{"say": "working"}, {"await_steer": 10}, {"say": "done"}],
+        version=ECHOES,
+        echo="after",
+        second_turn_on_steer=True,
+    )
+    cid, run_id = started(client, project_dir, provider)
+    at_work(client, cid, name="Lead")
+    assert now(client, cid, WORD).json()["run"]["id"] == run_id
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert not [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+    assert not [c for c in snap["tool_calls"] if c["name"] == "steer"]
+    said = [m["content"] for m in snap["messages"] if m["role"] == "assistant"]
+    assert said[-1].endswith("heard it late"), said  # (its turn more is this run's)
+    assert client.app.state.runner._unheard.get(run_id) is None
+
+
 @pytest.mark.parametrize("ends", ["stop", "crash"])
 def test_send_now_written_before_a_stop_or_a_crash_is_unknown_and_never_queued_again(
     claude_app, wait_run, project_dir, ends

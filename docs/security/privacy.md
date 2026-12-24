@@ -62,9 +62,9 @@ Only these, and each only when you set it up or an agent is allowed to:
    fetches the page itself.
 4. **The agents' browser**: previews on this machine, and public sites - one you marked **Ask first** goes to Full auto's
    judge first.
-5. **Voice**: Gemini's voices send the text they read to Google, only with your key. Speech recognition
-   is your browser's: in Chrome and Edge what you say is sent to Google's or Microsoft's service. A
-   system voice marked online sends what it reads to its maker. KOLONİ keeps no sound and sends none.
+5. **The voice models' download**: from GitHub, when you press **Download**. After that speech is written down and
+   read aloud on this computer: no sound and no word of it goes to a speech service, and KOLONİ keeps no
+   sound ([Voice](../use/voice.md)).
 6. **The model catalogue** (models.dev): when you press **Update catalogue**, and at a start once your
    copy is a week old, unless **Keep the catalogue fresh** is off or `KOLONI_CATALOGUE_REFRESH=0`.
 7. **Skills from GitHub**, when you read or add one.

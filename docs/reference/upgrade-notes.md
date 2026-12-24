@@ -20,6 +20,21 @@ Only what needs your attention after an update; everything else is in the [Chang
 
 ### 0.2.2
 
+**Gemini's reading is gone, and its key is removed from KOLONİ.** Answers are read by a voice on this computer now, and
+what you say is written down on it too; the browser's own speech is not used any more. Migration 0247 deletes the
+**Gemini API key** you had saved for reading, with its model, voice and style. The copies of the database made before
+the upgrade, in `runtime/data/backups/`, still hold it, as does any copy or export you keep elsewhere: **revoke the key at
+Google** if you use it for nothing else - then no copy of it is worth anything. A Gemini model you added as a provider, and
+agy, stay as they are.
+
+**Voice needs its models once.** Until you download them (129 MB to read aloud, 0.6 GB more to listen), **Read aloud**,
+**Auto-read** and **Dictate** open the window that does. This browser's Auto-read, **What is read**, **Rate** and **How the
+Orchestrator speaks** are kept; the voice starts at the first of the ten, and the dictation language and pitch are
+gone. Where nothing was chosen before, a summary is read. See [Voice](../use/voice.md).
+
+**Reload a page left open from before the upgrade**: with Auto-read of a summary on, its messages are refused
+until you do.
+
 **Agents may write in `.koloni/`.** Before, no agent changed anything there. Now it is as any folder of the project -
 `rules.md`, `knowledge/`, the new `specs/` and `plans/` - but for KOLONİ's own three: `worktrees/`, `copies/` and
 `browser/`, which stay shut ([which](../use/permissions.md#the-folders-koloni)). What to know:
@@ -47,6 +62,7 @@ To-do. The notes already there stay to read.
 | 0244 | A new table, `ci_watches`: GitHub's checks KOLONİ watches for a chat, and how each watch ended. Nothing you have changes. Going back drops it: nothing is watched any more, and what was is not kept. |
 | 0245 | **Plan first** becomes one of three choices, each kept as it was: on is **Plan first**, off is **Off**. Going back, **Spec and plan** is lost: such a chat is at off. |
 | 0246 | A question of the Orchestrator's gets `pasted`: which characters of your answer you pasted into the message box. Empty for the answers you gave before. Going back drops it: an answer you pasted since then reads as typed. |
+| 0247 | The Gemini API key saved for reading aloud, its model, voice and style are deleted; copies in `runtime/data/backups/` made before it still hold the key. A question keeps whether its answer was said aloud. Going back does not bring the key back. |
 
 ### 0.2.1
 

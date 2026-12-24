@@ -132,13 +132,6 @@ KEPT_ENGLISH = (
     + ", `Say:`, and the keys of JSON and StructuredOutput; for nothing "
     "found write exactly `Findings: none`"
 )
-# Told to the Orchestrator only, in a turn whose message asked for it: the user listens.
-SAY_PROMPT = (
-    "The user listens to your answer. End your final answer with one line of its own that "
-    "starts with `Say:` and gives what to say aloud: in the language {language}, as people "
-    "speak, at most two sentences, with no code, lists or addresses."
-)
-SAY_STYLE = "Say it as the user asked: {style}."
 
 ASK_PROMPT = (
     "When the request is ambiguous, or a decision is the user's to make, ask with ask_user "
@@ -558,6 +551,8 @@ class _Said:
     # Each agent's turn: a report of an earlier answer's agent is handed framed, as data.
     run_of: dict[str, str] = field(default_factory=dict)
     prompted: bool = False
+    to_say: str = ""  # goes after the user's words of this turn (`_to_say`)
+    opens: dict[str, str] = field(default_factory=dict)  # each turn's first row
     # For a chain: where each link's part of the history begins, in step with `links`.
     begins: list[int] = field(default_factory=list)
     # each result's message, its call, hinted
@@ -1216,6 +1211,8 @@ class ContextMixin:
                 )
             }
             records = self._history_records(session, ctx, rows, links)
+            # (Not in a discussion, nor answering a sub-agent: only its answer is said.)
+            to_say = "" if ctx.depth or ctx.in_turn else self._to_say(session, turn)
         h = _Said(
             ctx,
             has,
@@ -1230,6 +1227,8 @@ class ContextMixin:
             far,
             notes_of,
             run_of=run_of,
+            to_say=to_say,
+            opens={row.run_id: row.id for row in reversed(rows)},
         )
         nudged = self._history_nudged(ctx, answered, rows)
         turn_before = self._history_walk(
@@ -1285,8 +1284,8 @@ class ContextMixin:
         self: "AgentRunner", session: Session, ctx: Ctx, has: set[str], turn: Run | None
     ) -> tuple[str, str]:
         """`_history`'s instructions up to what only an Orchestrator (`_history_lead`) or only a
-        sub-agent (`_history_sub`) is told - the Orchestrator's language and Say lines
-        included - and its "Answer in" line."""
+        sub-agent (`_history_sub`) is told - the Orchestrator's language line included - and its
+        "Answer in" line."""
         cid, root = ctx.cid, ctx.root
         project = session.scalar(
             select(Project)
@@ -1308,17 +1307,8 @@ class ContextMixin:
         system = self._history_folders(session, ctx, project, system)
         # "Answer in", the same for every agent (added after its briefing).
         write_in = kept.write_in(session, KEPT_ENGLISH)
-        if ctx.depth == 0:
-            if not write_in:
-                system += "\n\n" + LANGUAGE_PROMPT
-            # (Not in a discussion, nor answering a sub-agent: only its answer is said.)
-            if turn is not None and turn.spoken and not ctx.in_turn:
-                # (in "Answer in" where set - one language for all it writes.)
-                system += "\n\n" + SAY_PROMPT.format(
-                    language=kept.answer_in(session) or turn.spoken["language"]
-                )
-                if turn.spoken.get("style"):
-                    system += " " + SAY_STYLE.format(style=quoted(turn.spoken["style"]))
+        if ctx.depth == 0 and not write_in:
+            system += "\n\n" + LANGUAGE_PROMPT
         if "ask_user" in ctx.tools:
             system += "\n\n" + ASK_PROMPT
             away = USER_AWAY.format(record=self._record_where(ctx, "note_decision" in has))
@@ -1767,8 +1757,8 @@ class ContextMixin:
 
     def _history_user_row(self: "AgentRunner", h: _Said, row: Message) -> None:
         """The user's message, or an agent's that made no call."""
-        ctx, messages = h.ctx, h.messages
-        before = len(messages)
+        ctx, messages, before = h.ctx, h.messages, len(h.messages)
+        content = row.content + self._said_how(row, h.opens.get(row.run_id) != row.id)
         if row.role == "user" and row.id in h.told_files:
             told, parts = h.told_files[row.id]
             now = row.run_id == ctx.run_id
@@ -1788,20 +1778,22 @@ class ContextMixin:
             messages.append(
                 {
                     "role": "user",
-                    "content": (f"{row.content}\n\n{said}" if row.content else said),
+                    "content": (f"{content}\n\n{said}" if content else said),
                     **({"files": parts} if parts else {}),
                 }
             )
-        elif row.content:
+        elif content:
             messages.append(
                 {
                     "role": row.role,
-                    "content": row.content,
-                    **({"blocks": row.blocks} if h.replays and row.blocks else {}),
+                    "content": content,
+                    **({"blocks": row.blocks} if h.replays and row.agent_id and row.blocks else {}),
                 }
             )
         if row.role == "user" and len(messages) > before:
             messages[-1] = words = _ById(messages[-1])
+            if row.run_id == ctx.run_id:
+                words["content"] += h.to_say
             words.message_id = row.id
         if row.role == "user" and row.run_id in h.told_of_rooms:
             messages.append({"role": "user", "content": h.told_of_rooms[row.run_id]})

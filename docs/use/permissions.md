@@ -1140,7 +1140,7 @@ What the question shows as your words, and how they are marked:
   can only take back.
 - **What you pasted is marked so.** The message box knows which characters you pasted, dropped or had
   the page put in for you (a quote from **Ask about this**, an **Ask Orchestrator** request, your own
-  command's text, a fence around pasted code, words dictated while KOLONİ reads aloud, a value set
+  command's text, a fence around pasted code, words said or dictated while KOLONİ reads aloud, a value set
   with no keystroke) and sends that with the message. A line of your message - up to any line break
   (LF, CRLF, CR, a form feed, U+2028 …) - that holds any pasted character, a pasted line break marking
   both lines it parts, is shown as `[can only take back]` - "Push it" typed before a pasted "once Ali
@@ -1152,6 +1152,9 @@ What the question shows as your words, and how they are marked:
   inside a fence (```), quoted with `>`, in `<pre>`, or indented three spaces or more is shown as
   `[shown - never an ask]`, line by line. A backticked word inside a typed line is not marked: the
   judge reads it.
+- **What you said aloud is marked so**: a message sent with [Talk](voice.md), or a question of the Orchestrator's answered
+  with it, may ask as a typed one does, and carries `[said aloud]`: a word of it may be misheard, or be someone else's
+  voice. The judge weighs that.
 - **Your other words can only take it back**: your answer to a question card ("No, don't push.") and
   your word to an agent at work are shown too - marked as words that can only take an ask back. All
   your words are shown in the order you said them, a message's lines in the order they stand: a

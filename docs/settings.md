@@ -35,7 +35,7 @@ its sections, always in this order (**When the work is done** is gone since 0.2.
 | **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, a discussion's tokens, how many Candidates a chat may open and a new Evolve's rounds, and the unattended limits. |
 | **Memory and web** | Where a web search asks; under **More**, how much knowledge reads at most. (**Note what the work found, by itself** is gone since 0.2.0: [Memory](memory.md#who-writes-what).) |
 | **Notifications** | Desktop notifications. |
-| **Voice** | This browser's: how answers are read aloud and dictation. |
+| **Voice** | The speech models on this computer, and this browser's: what is read aloud, the microphone, the voice. |
 | **Your data** | Export, Restore, what KOLONİ's data takes, kept copies, the places KOLONİ's file tools never open. |
 
 The page says it at its top: "The same in every project and chat. A chat keeps only its own permission
@@ -282,10 +282,11 @@ too, titled "KOLONİ" (with the project's name where the chat has a folder).
 
 ## Voice
 
-Its sentence says whether Auto-read is on, what it reads, and whose voice reads aloud. This browser's, for every chat: **Auto-read reads** (the whole answer or a short summary), the
-**Dictation language**, **Read aloud with** the browser's own voice (its **Rate** and **Pitch**) or
-**Read aloud with Gemini** (a **Gemini API key**; once one is saved, the Gemini tab's **Model**, **Voice** and **Rate**, off until then; and **How Gemini says it**), and **How the Orchestrator
-speaks**. **Dictate** and **Read aloud** stay beside the message box. See [Voice](use/voice.md).
+Its sentence says whether Auto-read is on, what is read, and in which voice. **The models** are on this computer, for
+every browser: **Reads aloud** and **Writes down what you say**, each with **Download**, **Cancel** or **Remove**. The
+rest is this browser's, for every chat: **What is read** (a summary or the whole answer), the **Microphone**,
+with **Try the microphone**, the **Voice** (one of ten) and its **Rate**, a sample read as you choose (**Listen** reads it
+again), **Let me interrupt while it reads**, **How long it waits when you pause** in a talk (0.8, 1.5 or 2.5 seconds; four in the middle of a sentence), and **How the Orchestrator speaks**. **Talk**, **Dictate** and **Auto-read** stay beside the message box. See [Voice](use/voice.md).
 
 ## Your data
 

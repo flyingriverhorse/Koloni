@@ -916,7 +916,7 @@ class LoopMixin:
         self._steered_ids.setdefault(ctx.cid, set()).update(ids)  # (its session has them now)
         self._drop_heard(ctx.run_id, ids)
         return [
-            f"{STEERED}\n\n{USER_TOLD.format(words=quoted(said[one]))}"
+            f"{STEERED}\n\n{USER_TOLD.format(words=quoted(said[one]))}{self._how_said(one)}"
             for one in ids
             if one in said
         ]

@@ -14,15 +14,12 @@ ANSWER_MOST = 4000
 
 class SpokenIn(BaseModel):
     """What a message asks of the Orchestrator's answer when the user listens to it: the
-    `language` to speak it in (a browser voice's language tag) and optionally the `style`.
-    Unknown fields are refused."""
+    line to say aloud, in the user's own `style` where they gave one. Unknown fields are
+    refused."""
 
     model_config = ConfigDict(extra="forbid")
-    # A language tag as the browser's voices give it: "en-US", "tr-TR", "en-GB-x-rp".
-    # (The page holds the same pattern: voice.ts LANGUAGE_TAG.)
-    language: str = Field(pattern=r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,4}$")
     # How the user wants it said, in their own words.
-    style: str | None = Field(None, max_length=300)
+    style: str = Field("", max_length=300)
 
 
 class CandidatesWish(BaseModel):
@@ -70,6 +67,12 @@ class MessageIn(BaseModel):
     pasted: Annotated[
         Any, WithJsonSchema({"type": "array", "items": {"type": "array", "items": INT}})
     ] = None
+    # The user said it aloud and a speech model wrote it down (Talk): marked on the message, and
+    # said to the Orchestrator.
+    by_voice: bool = False
+    # ...before anything of an answer to what they said last was read to them: this answer is
+    # to cover both.
+    goes_on: bool = False
 
 
 class PostMessageOut(BaseModel):

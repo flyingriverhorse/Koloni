@@ -2,11 +2,15 @@ import { useEffect, useRef } from 'react'
 import type { Message, Run } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
-import { firstTwo, sentences, speakable } from './speakable'
-import { loadGemini, read, useVoice } from './voice'
+import { firstTwo, sentences, speakable, WORDS } from './speakable'
+import { loadModels, read, useVoice } from './voice'
 
 /** Read to its end, or stopped: nothing more of it is read by itself. */
 const DONE = -1
+
+/** The label of a last line to say: a Lead once asked for one (a short summary) may go on writing it. The server takes it off at the turn's end, after this has read it. */
+const LABEL = /(^|\n)\*{0,2}Say:\*{0,2}[ \t]*(?=[^\n]*$)/
+export const withoutLabel = (answer: string) => answer.trimEnd().replace(LABEL, '$1')
 
 /** By the conversation (`cid`): what it held when opened, how many sentences of each answer were queued, and the stops counted so far. */
 type Known = { cid: string; past: Set<string>; queued: Map<string, number>; stops: number }
@@ -20,7 +24,7 @@ export function leadAnswers(conv: ConvState): Message[] {
 }
 
 /**
- * Auto-read (slice 32a): while it is on, the Lead's answer is read as it comes - the whole of
+ * Auto-read (slice 32a): while it is on, or the user talks (Talk), the Lead's answer is read as it comes - the whole of
  * it, a sentence as soon as the sentence is written, or the short line to be said once the
  * turn is over. What was there when the conversation was opened is not read, and a stop
  * (typing, the mic, sending, Stop) ends the reading of what was being written.
@@ -28,13 +32,13 @@ export function leadAnswers(conv: ConvState): Message[] {
 export function AutoReader() {
   // A leaf of its own: a stop at every key draws it again, not the chat.
   const conv = useApp(s => s.conv)
-  const autoRead = useVoice(s => s.autoRead)
+  const autoRead = useVoice(s => s.autoRead || s.talking)
   const mode = useVoice(s => s.mode)
   const stops = useVoice(s => s.stops)
   // By the conversation: what it held when opened, and how many sentences of each answer were queued.
   const known = useRef<Known | null>(null)
-  // Whether Gemini's voices read: known once the page is open.
-  useEffect(loadGemini, [])
+  // Which speech models are here: known once the page is open.
+  useEffect(() => void loadModels(), [])
 
   useEffect(() => {
     if (!conv) return
@@ -51,7 +55,11 @@ export function AutoReader() {
     }
     const stopped = k.stops !== stops
     k.stops = stops
-    for (const message of answers) readWhole(k, message, !autoRead || mode !== 'whole' || stopped)
+    const saidBefore = answers.some(m => m.spoken)
+    for (const message of answers) {
+      const content = saidBefore ? withoutLabel(message.content) : message.content
+      readWhole(k, { ...message, content }, !autoRead || mode !== 'whole' || stopped)
+    }
     for (const run of conv.runs) readSummary(k, run, answers, !autoRead || mode !== 'summary')
   }, [conv, autoRead, mode, stops])
   return null
@@ -66,7 +74,7 @@ function readWhole(k: Known, message: Message, off: boolean) {
   }
   const writing = message.status === 'streaming'
   const { done, rest } = sentences(speakable(message.content, writing))
-  const parts = writing ? done : [...done, rest].filter(Boolean)
+  const parts = (writing ? done : [...done, rest]).filter(part => WORDS.test(part))
   for (const part of parts.slice(k.queued.get(message.id) ?? 0)) read(message.id, part, true)
   k.queued.set(message.id, writing ? parts.length : DONE)
 }
@@ -78,9 +86,10 @@ function readSummary(k: Known, run: Run, answers: Message[], off: boolean) {
   if (off) return
   const last = answers.findLast(m => m.run_id === run.id && m.content)
   if (!last) return
-  // shortcut: the Lead's "Say:" line shows in the answer while it streams and is taken off at the
-  // turn's end; upgrade to hiding a trailing "Say:" line in the chat if it distracts.
+  // shortcut: the line to say shows in the answer while the turn runs, without its label, and is taken off at the
+  // turn's end; upgrade to hiding the line itself if it distracts.
   const said = last.spoken ?? firstTwo(last.content)
+  if (!said) return // (dots alone: it waits for the rest of what the user says)
   if (!last.spoken) useVoice.setState(s => ({ fromStart: { ...s.fromStart, [last.id]: said } }))
   read(last.id, said)
 }

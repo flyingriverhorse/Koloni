@@ -11,6 +11,76 @@ from app.toolbox.tools import READ_TOOLS
 
 ANSWER_PREFIX = "The user answered: "
 
+# Told to the Orchestrator after words of the user's that a speech model wrote down
+# (`Message.by_voice`, `ByVoice`) - where it reads them, never in what is on record.
+HEARD = "KOLONİ: the user said this aloud and a speech model wrote it down, so a word may be wrong."
+BY_VOICE = (
+    f"({HEARD} Where it asks for something that cannot be undone, like a push or a delete, say "
+    "what you heard and ask before you do it.)"
+)
+# ...and that it may be half of what they mean to say: a short pause sends it. Measured on haiku
+# (23 Dec 2026): it waited for the rest of 14 of 16 cut ones and answered 16 of 16 whole ones.
+MAY_GO_ON = (
+    "(KOLONİ: the user spoke this; it was sent because they paused, which may have been in "
+    "mid-sentence, and a full stop here means nothing. Before anything else: does it break off "
+    "where more words must come - after `and`, `but`, `ve sonra`, `ama`, a `-ip` or `-ken` form, "
+    "a thing named with nothing said about it (`the changes that we made`)? Then your whole "
+    "answer is `...`: no question, no guess, no tool, no `Say:` line; they are still speaking and "
+    "the rest reaches you next (`I want to delete that function, but`: delete nothing, the rest "
+    "may be `look first who uses it`). A yes, a choice, an order or a question that stands by "
+    "itself is whole: answer it.)"
+)
+# After an answer to its question that alone: told to ask, haiku asked the same again (2 of 4).
+ANSWERED_BY_VOICE = f"({HEARD})"
+
+# ...and where nothing of an answer to their last spoken words was read to them (`goes_on`).
+# shortcut: its words are not measured; do so where an answer leaves the first half out.
+GOES_ON = (
+    "(KOLONİ: no answer to what the user said just before this has been read to them yet. Let "
+    "this answer cover both.)"
+)
+# ...the same into a turn at work, whose earlier lines to say are read too (`_unheard`): told only
+# to cover both, haiku took the first for answered and said none of it (4 of 6).
+GOES_ON_HERE = (
+    "(KOLONİ: no answer to what the user said just before this has been read to them yet. Let "
+    "this answer cover both. If you have written the answer to that already, what you gave there "
+    "to say aloud is read before this one's: say only the rest here.)"
+)
+
+# Told to the Orchestrator only, after the user's words of a turn that asked for it
+# (`_to_say`): the user listens. With the words, not in its instructions: there a CLI's session
+# took no notice of the manner (0 of 3); so, 12 of 12.
+# As long as the answer calls for: "at most two sentences" told one of an answer of 4,000
+# characters. "No measure for it": after a few short ones in a chat haiku copied their length. A
+# long answer after four short spoken ones, 6 runs each, 24 Dec 2026: said 308 characters on
+# average (202 at least) before, 420 (358 at least) now.
+SAY_PROMPT = (
+    "The user listens to your answer. End your final answer with one line of its own that starts "
+    "with `Say:` and gives what to say aloud, as people speak, with no code, lists or addresses. "
+    "They may only listen, so it tells them what the answer above tells who reads it, and is as "
+    "long as that needs: a sentence or two for a short answer; for one with several points, a "
+    "sentence or two on each point, with what matters about it - up to about eight sentences. The "
+    "`Say:` lines before this one are no measure for it. To name the points is not to tell them."
+)
+# Measured on haiku, 4 styles x 2 questions: heard in 8 of 8 ("Say it as the user asked": 2-3).
+SAY_STYLE = (
+    "The user set how that line is to sound, in their own words: {style}. Write the `Say:` line "
+    "that way - its tone, its words, how it addresses them, its length if they name one - even "
+    "where the answer above it is plain. A manner alone makes it no shorter."
+)
+# Last of it. ("In the language of the user's message": Turkish to an English one after a Turkish
+# one, 5 of 8.)
+SAY_AS_ASKED = (
+    "Write the `Say:` line in the language of this very message, as the answer above it, "
+    "whatever was spoken before: English to an English message, Turkish to a Turkish one."
+)
+SAY_IN = "Write the `Say:` line in {language}."
+
+
+class ByVoice(str):
+    """An answer to a question that the user said aloud, on its way to who asked."""
+
+
 # Told after it to a sub-agent whose role's kind of work is "check": its findings
 # are read from the report, each to be handed to the role it names (`_findings`).
 FINDING_KINDS = ("code", "ui", "security", "docs", "test", "data")

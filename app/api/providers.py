@@ -413,8 +413,8 @@ async def check_limits(provider_id: str, request: Request, session: Session = De
 
 SESSION_BYTES = 4096
 STATUS_LINE = REPO_ROOT / "scripts" / "koloni_statusline.py"
-# The key the status line command carries (`Flag`, as Gemini's voice key is: it is shown
-# again each time the setup is), and the header it comes back in.
+# The key the status line command carries (`Flag`: it is shown again each
+# time the setup is), and the header it comes back in.
 SESSION_KEY = "claude_session_key"
 KEY_HEADER = "x-koloni-key"
 

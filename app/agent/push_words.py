@@ -59,6 +59,7 @@ def _rows(session, cid: str, most: int | None = judge.MOST_MESSAGES) -> list:
             # request the plan answers, never the plan's text, `runs.start_work`)
             or_(Run.by_user, Run.users_click),
             Run.users_click,
+            Message.blocks["by_voice"].as_boolean(),
         )
         .join(Run, Run.id == Message.run_id)
         .where(
@@ -96,17 +97,20 @@ def read(
             (
                 at,
                 id_,
-                _parts_of(
-                    typed,
-                    pasted,
-                    content,
-                    bool(by_user) and status != "queued",
-                    _when(status, turn == run_id),
+                _aloud(
+                    _parts_of(
+                        typed,
+                        pasted,
+                        content,
+                        bool(by_user) and status != "queued",
+                        _when(status, turn == run_id),
+                    ),
+                    voice,
                 ),
                 row,
             )
             for row in _rows(session, cid)
-            for id_, turn, typed, pasted, content, status, at, by_user, _click in [row]
+            for id_, turn, typed, pasted, content, status, at, by_user, _click, voice in [row]
         ],
         {run_id, *chain},
     )
@@ -163,9 +167,16 @@ def _once(items: list, turns: set[str]) -> tuple[list, list[str]]:
         ]
         if asked:
             when, j = max(asked)
-            out[i], gone = (when, id_, parts, row), gone | {j}
+            # (their word came as the request did: said aloud, where that was)
+            out[i], gone = (when, id_, _aloud(parts, items[j][3][9]), row), gone | {j}
             planned += [items[j][3][1]] if row[1] in turns else []
     return [one for j, one in enumerate(out) if j not in gone], planned
+
+
+def _aloud(parts: list[push_ask.Said], voice: bool | None) -> list[push_ask.Said]:
+    """`parts` of a word of theirs, marked where a speech model wrote it down (`push_ask.ALOUD`):
+    never the question, nor what counts as pasted (heard over a reading: maybe KOLONİ's voice)."""
+    return [one._replace(aloud=not (one.asked or one.pasted)) for one in parts] if voice else parts
 
 
 def timeline(session, cid: str) -> list[push_ask.Said]:
@@ -202,6 +213,7 @@ def _others(
             _users_own(),
             Question.run_id,
             Run.status,
+            Question.by_voice,
         )
         .join(Run, Run.id == Question.run_id)
         .join(Agent, Agent.id == Question.agent_id)
@@ -229,16 +241,19 @@ def _others(
             (
                 at,
                 id_,
-                push_ask.answered(
-                    asked,
-                    text or "",
-                    _when(status, turn == run_id or turn in chain),
-                    pasted or [],
+                _aloud(
+                    push_ask.answered(
+                        asked,
+                        text or "",
+                        _when(status, turn == run_id or turn in chain),
+                        pasted or [],
+                    ),
+                    voice,
                 ),
             )
             if own
             else (at, id_, [push_ask.Said(False, push_ask.cut_words(text or ""))])
-            for at, id_, text, asked, pasted, own, turn, status in answers
+            for at, id_, text, asked, pasted, own, turn, status, voice in answers
         ),
         *(
             (at, id_, [push_ask.Said(False, push_ask.cut_words(text or ""))])

@@ -196,6 +196,23 @@ def test_a_pull_request_is_named_as_one_and_a_plain_push_it_asks_for_none():
 # --- the facts the question shows in place of code's rules (the owner, 20 Dec 2026) -------------
 
 
+def test_a_word_said_aloud_is_marked_so_and_the_question_is_else_the_same():
+    said_ = [
+        *typed("Push it.", when="now"),
+        Said(False, "not yet", aloud=True),
+        *push_ask.answered("Push now?", "Yes, push it.", "now"),
+    ]
+    plain = push_ask.prompt(PUSH, [one._replace(aloud=False) for one in said_])
+    asked = push_ask.prompt(PUSH, [one._replace(aloud=not one.asked) for one in said_])
+    assert "aloud" not in plain
+    assert "1. [may ask] [being answered] [said aloud] Push it.\n" in asked
+    assert "2. [can only take back] [said aloud] not yet\n" in asked
+    assert "[their answer to the question above] [said aloud] Yes, push it." in asked
+    assert asked.count(push_ask.LEGEND["aloud"]) == 1
+    # (but for the mark and what it means, not a byte of it is another)
+    assert asked.replace(push_ask.LEGEND["aloud"], "").replace(push_ask.ALOUD, "") == plain
+
+
 def test_each_message_says_whether_it_is_being_answered_answered_earlier_or_stopped():
     said_ = [
         Said(True, "Push the login fix.", when="earlier"),

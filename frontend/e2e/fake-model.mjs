@@ -988,7 +988,7 @@ function nextStep(all, tools = [], model = '') {
     if (/^(hi|hello)\b/i.test(last.content)) return say('Hello! Ask me to read or change a file.')
     // An answer with code in it; told the user listens (slice 32a), it ends with a line to say.
     if (/how is the total worked out/i.test(last.content)) {
-      const listens = String(messages[0].content).includes('starts with `Say:`')
+      const listens = String(last.content).includes('starts with `Say:`')
       return say(
         'The total adds the tax once. It is twenty percent.\n\n```python\ntotal = subtotal * 1.2\n```' +
           (listens ? '\n\nSay: It adds the tax once, twenty percent.' : ''),
@@ -1306,12 +1306,6 @@ http
     if (req.url === '/v1/models') {
       res.setHeader('Content-Type', 'application/json')
       return res.end(JSON.stringify({ data: [{ id: 'fake-qwen' }] }))
-    }
-    // Also a stand-in for Google's list of models, where a Gemini key is checked (slice 32e):
-    // every key is taken, and nothing leaves the machine.
-    if (req.url.startsWith('/v1beta/models')) {
-      res.setHeader('Content-Type', 'application/json')
-      return res.end(JSON.stringify({ models: [] }))
     }
     // Also a stand-in for the user's own SearXNG (a project's search address may be on this
     // machine): a web search in a spec is answered here, and nothing leaves the machine.

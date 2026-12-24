@@ -11,7 +11,9 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
+from sqlalchemy.orm import Session
 
+from app import memory as kept
 from app.agent import lead_questions
 from app.agent.ctx import Ctx
 from app.agent.push_words import USER_TELL
@@ -19,15 +21,26 @@ from app.agent.words import (
     AGENT_TERMINAL,
     ANSWER_PREFIX,
     ANSWER_STEERED,
+    ANSWERED_BY_VOICE,
+    BY_VOICE,
+    GOES_ON,
+    GOES_ON_HERE,
     LEAD_TOLD_ABOUT,
+    MAY_GO_ON,
     READY_FOR_YOU,
+    SAY_AS_ASKED,
+    SAY_IN,
+    SAY_PROMPT,
+    SAY_STYLE,
     TOLD_UNREAD,
     WORD_MAYBE_UNREAD,
     WORD_NOT_SENT,
+    ByVoice,
 )
 from app.db.models import (
     Agent,
     FileChange,
+    Message,
     Question,
     Run,
     now,
@@ -189,6 +202,7 @@ class QuestionsMixin:
             with self._factory() as session:
                 question = session.get_one(Question, question_id)
                 question.status, question.answer, question.answered_at = ("answered", answer, now())
+                question.by_voice = isinstance(answer, ByVoice)
                 session.commit()
                 payload = question_out(question)
             self.bus.emit(ctx.cid, ctx.run_id, "question.updated", payload)
@@ -205,7 +219,8 @@ class QuestionsMixin:
             said = f"{went[0]} minute" + ("" if went[0] == 1 else "s")
             return "succeeded", AWAY_LEFT.format(minutes=said, record=self._record_where(ctx))
         await self._answer_steered(ctx, answer)
-        return "succeeded", ANSWER_PREFIX + answer
+        note = f"\n\n{ANSWERED_BY_VOICE}" if isinstance(answer, ByVoice) else ""
+        return "succeeded", ANSWER_PREFIX + answer + note
 
     async def _answer_steered(self: "AgentRunner", ctx: Ctx, answer: str) -> None:
         """The user's answer to this agent's question written into its CLI's turn as their word,
@@ -349,6 +364,36 @@ class QuestionsMixin:
             ).all()
         waits = (one for one in pending if (wait := self._answers.get(one)) and not wait.done())
         return next(waits, None)
+
+    def _how_said(self: "AgentRunner", message_id: str) -> str:
+        """What goes after a word of the user's into a CLI's turn: `_said_how`, `_to_say`."""
+        with self._factory() as session:
+            word = session.get_one(Message, message_id)
+            return self._said_how(word, True) + self._to_say(session, session.get(Run, word.run_id))
+
+    @staticmethod
+    def _said_how(word: Message, into: bool) -> str:
+        """What goes after words of the user's that a speech model wrote down; "" for others.
+        `into`: they came into a turn at work, they did not start it."""
+        goes_on = GOES_ON_HERE if into else GOES_ON
+        notes = [BY_VOICE, MAY_GO_ON] if word.by_voice else []
+        notes += [goes_on] if word.goes_on else []
+        return "".join(f"\n\n{note}" for note in notes)
+
+    @staticmethod
+    def _to_say(session: Session, turn: Run | None) -> str:
+        """What goes after the user's words in a turn that asked for a spoken answer: the line to
+        say, in the manner they chose; "" in any other. A later turn does not read it."""
+        if turn is None or not turn.spoken:
+            return ""
+        style, language = turn.spoken.get("style"), kept.answer_in(session)
+        parts = [
+            SAY_PROMPT,
+            SAY_STYLE.format(style=quoted(style)) if style else "",
+            # (in "Answer in" where set - one language for all it writes)
+            SAY_IN.format(language=language) if language else SAY_AS_ASKED,
+        ]
+        return f"\n\n(KOLONİ, for this answer only: {' '.join(filter(None, parts))})"
 
     async def tell_at_work(
         self: "AgentRunner", agent_id: str, words: str, to_lead: bool = False

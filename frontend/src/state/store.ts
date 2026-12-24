@@ -67,6 +67,7 @@ import type {
   Role,
   RoleModel,
   Run,
+  SendWith,
   Snapshot,
   Topic,
   Category,
@@ -397,20 +398,11 @@ export interface AppStore extends CategoryActions, MemoryActions {
   /** Send a message (queued while a run is active; throws ApiError). `where` names its topic, or asks for a new one (with neither, the user's last); `typed`: where the page wrote it around the user's words (Fix it), those words alone ('' for none). */
   send(
     content: string,
-    where?: {
-      topic_id?: string
-      new_topic?: boolean
-      spoken?: { language: string; style?: string }
-      over_budget?: boolean
-      attachments?: string[]
-      save_to_project?: boolean
-      now?: boolean
-      candidates?: { kind: 'candidates' | 'evolve'; most: number | null }
-      typed?: string
-      pasted?: Range[] // (what of `typed`, else `content`, was pasted: code points, `pastedMarks.sentRanges`)
-    },
+    where?: SendWith,
     /** The chat it goes to by its id (one just made for it), wherever the page is by then. */
     to?: string,
+    /** Told the turn it went into. */
+    went?: (run: string) => void,
   ): Promise<string | null>
   /** A file added to the next message (slice 85b), shown at once: its event may come a moment later. */
   attached(attachment: Attachment): void
@@ -1618,12 +1610,13 @@ export const useApp = create<AppStore>()((set, get) => {
       return conversation.id
     },
 
-    async send(content, where = {}, to) {
+    async send(content, where = {}, to, went) {
       // (what the box showed is what the chat gets: the level it showed goes with the message)
       const post = (id: string, shown_level: PermissionMode) =>
         api.post<PostMessageOut>(`/conversations/${id}/messages`, { content, ...where, shown_level })
       const sent = await sendInto(post, to)
       void refreshConversations()
+      went?.(sent.run.id)
       return sent.queued_why ?? null
     },
 

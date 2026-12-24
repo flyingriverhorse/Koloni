@@ -53,6 +53,7 @@ const msg: Message = {
   discussion_id: null,
   board_post_id: null,
   room_post_id: null,
+  by_voice: false,
   content: '',
   status: 'streaming',
   created_at: 't',

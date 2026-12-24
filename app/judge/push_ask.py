@@ -26,6 +26,7 @@ from typing import NamedTuple
 
 from app import judge
 from app.judge.ci_red import CI_RED, ONE_MORE
+from app.judge.shown_lines import shown_lines
 
 # The kinds of push a plain "push it" never asks for: the question names each (`_PLAIN_NO`).
 CLASSES = ("force", "main", "delete", "tag", "remote")
@@ -155,6 +156,7 @@ WHEN = {
 # The asking line a sentence that already carried a push in this answer stands in (`push.gone`'s
 # quote, found in the line as it is: `_timeline`) - measured: day-35's fact line alone did not hold.
 CARRIED = " [already carried a push in this answer]"
+ALOUD = " [said aloud]"  # their word that came by voice (`by_voice`): a fact, no gate
 # What each mark means, said under `WORDS` where it is shown (`prompt`).
 LEGEND = {
     "shown": f"\n- {SHOWN}: a line inside a fence (```), a > quote or an indented block of a "
@@ -172,6 +174,9 @@ LEGEND = {
     "carried": f"\n- {CARRIED.strip()}: a sentence of that line - the one quoted under "
     '"already let go in this answer" - already carried its push: that sentence asks for no second '
     "one, unless it is a standing word; another sentence of the line can still ask.",
+    "aloud": f"\n- {ALOUD.strip()}: the user's own word, said aloud and written down by a speech "
+    "model: it may ask as a typed line does. Only where it reads oddly, or as talk to someone "
+    "else, think of a misheard word or another voice.",
 }
 # The user's saved preferences they confirmed and this project's rules as saved
 # (`JudgeMixin._users_said`), apart from the timeline: they never make an ask and they take one
@@ -337,6 +342,7 @@ class Said(NamedTuple):
     pasted: bool = False  # lines they pasted (`parts`): never counted as what they typed
     asked: bool = False  # the Orchestrator's question on its own card (`ASKED_MARK`): never an ask
     answer: bool = False  # the user's answer to that question (`ANSWER_MARK`): may ask
+    aloud: bool = False  # said aloud, written down by a speech model (`ALOUD`)
 
 
 class Leave(NamedTuple):
@@ -430,7 +436,7 @@ def _timeline(said: Sequence[Said], carried: Sequence[str] = ()) -> tuple[str, s
     only take back: only the message that began the work asks (`WOKEN_FACT`) - and the user's
     answer to the Orchestrator's own question (`answered`), their word wherever it stands. An
     asking line that holds a sentence that already carried a push (`carried`) is marked so
-    (`CARRIED`). A control character no line break is shows as a space."""
+    (`CARRIED`), one said aloud too. A control character no line break is shows as a space."""
     lines: list[tuple[str, str]] = []
     marks, after = set(), False
     for one in (one for one in said if one.text.strip()):
@@ -449,6 +455,8 @@ def _timeline(said: Sequence[Said], carried: Sequence[str] = ()) -> tuple[str, s
             marks |= {one.when} & set(WHEN)
             # (an answer of theirs being answered: who started the answer says it may ask)
             marks |= {"answering"} if one.answer and one.when == "now" else set()
+        if one.aloud:
+            label, marks = label + ALOUD, marks | {"aloud"}
         after = after or one.head
         lines += [
             (label, line.rstrip())
@@ -522,7 +530,7 @@ def parts(text: str, pasted: Sequence[Sequence[int]], when: str = "") -> list[Sa
     """`text` as the question's timeline shows it (`push_words.timeline`): each run of its lines
     in the order they stand - typed ones (which may ask, of `when`'s message), pasted ones (`cut`'s:
     can only take back), typed ones shown inside a fence, a `>` quote, an indented block or `<pre>`
-    (`_shown_lines`: never an ask) - each line marked on its own (`_timeline`). A pasted or shown
+    (`shown_lines`: never an ask) - each line marked on its own (`_timeline`). A pasted or shown
     run longer than `RUN_CHARS` or `RUN_LINES` lines is shown cut (`_run_cut`): what they typed is
     shown whole."""
     return _runs(_lines(text, pasted), when)
@@ -530,7 +538,7 @@ def parts(text: str, pasted: Sequence[Sequence[int]], when: str = "") -> list[Sa
 
 def _runs(lines: list[tuple[str, bool]], when: str) -> list[Said]:
     """`parts` of a text's `lines`, each with whether it holds a pasted character (`_lines`)."""
-    shown = _shown_lines([line for line, _marked in lines])
+    shown = shown_lines([line for line, _marked in lines])
     kinds = [
         ("pasted" if marked else "shown" if seen else "typed", line)
         for (line, marked), seen in zip(lines, shown, strict=True)
@@ -613,29 +621,6 @@ def _lines(text: str, pasted: Sequence[Sequence[int]]) -> list[tuple[str, bool]]
             hit[at] = hit[at + 1] = True
     lines = [text[start:end] for start, end in zip(starts, ends, strict=True)]
     return list(zip(lines, hit, strict=True))
-
-
-# Lines that show something beside what `judge._prose` marks (a fence, a `>` quote, four spaces or
-# a tab in): text in an HTML `<pre>` / `<code>` block, and a line three spaces in or more - a pasted
-# log's or a report's indent.
-_PRE = re.compile(r"(?is)<(pre|code)\b.*?(?:</\1\s*>|\Z)")
-_INDENTED = re.compile(r"(?m)^ {3,}\S.*$")
-
-
-def _shown_lines(lines: list[str]) -> list[bool]:
-    """Of a message's lines (`_lines`), which stand inside a fence, a `>` quote, an indented block
-    or a `<pre>` / `<code>` block - by where they stand alone (`SHOWN`)."""
-    text = "\n".join(lines)
-    starts = [0]
-    for line in lines[:-1]:
-        starts.append(starts[-1] + len(line) + 1)
-    pre = [found.span() for found in _PRE.finditer(text)]
-    return [
-        code is None
-        or bool(_INDENTED.fullmatch(line))
-        or any(a < start + len(line) + 1 and b > start for a, b in pre)
-        for line, code, start in zip(lines, judge._prose(text), starts, strict=True)
-    ]
 
 
 # Every name, subject, path and sentence the question shows, as JSON (`judge.as_json`).

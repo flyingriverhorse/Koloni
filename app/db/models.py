@@ -225,7 +225,7 @@ class Run(Base):
     # was put on record without one.
     topic_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)
     # What the user's message asked of the lead's answer to be said aloud:
-    # {"language": ..., "style"?: ...}. None: nothing is said aloud.
+    # {"style": ...}. None: nothing is said aloud.
     spoken: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The user's own message, from the app's own page: a role it names opens though off. Never a
     # trigger's, a plan's, a task's, nor one an agent posted with a command.
@@ -1058,13 +1058,13 @@ class Question(Base):
     # the work it asked about changed since: asked again)
     status: Mapped[str] = mapped_column(String(12), default="pending")
     answer: Mapped[str | None] = mapped_column(Text, default=None)
-    # What of `answer` the user pasted into the message box (`push_ask.ranges`): it asks for no push
-    # and names no role. None: nothing of it - a card's answer too, which is not marked.
+    # What of `answer` the user pasted (`push_ask.ranges`; None: nothing, or a card's answer): it
+    # asks for no push, names no role. `by_voice`: a speech model wrote it down (`words.ByVoice`).
     pasted: Mapped[list | None] = mapped_column(JSON, default=None)
+    by_voice: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(default=now)
     answered_at: Mapped[datetime | None] = mapped_column(default=None)
-    # The Lead answered it for the user, who was away, and said why; None: it
-    # did not. `seen_at`: when the user looked at that and said OK.
+    # Why the Lead answered it for the user, who was away. `seen_at`: when they said OK to that.
     lead_why: Mapped[str | None] = mapped_column(Text, default=None)
     seen_at: Mapped[datetime | None] = mapped_column(default=None)
 
