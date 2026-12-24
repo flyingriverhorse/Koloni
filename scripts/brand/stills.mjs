@@ -149,7 +149,7 @@ try {
     const page = await open(1440, 810, 1, '')
     const found = await page.evaluate(async () => {
       const { T, shown } = await import('/scene.js')
-      const { object, bee, chat, things, commits, now, cells, end, at } = shown
+      const { object, bee, chat, things, lines, now, cells, end, at } = shown
       /** Points on a group's surfaces, no two neighbours further apart than `step`, in the group's own space. */
       const points = (group, step) => {
         const out = []
@@ -168,9 +168,9 @@ try {
         const seen = new Set()
         return out.filter((v) => { const key = v.toArray().map((x) => Math.round((x / step) * 1.5)).join(); return !seen.has(key) && seen.add(key) })
       }
-      for (const one of [bee, chat, ...Object.values(things), ...commits]) one.scale.setScalar(1)
+      for (const one of [bee, chat, ...Object.values(things)]) one.scale.setScalar(1)
       const middle = [['bee', bee], ['chat', chat]].map(([name, group]) => ({ name, group, own: points(group, 0.05) }))
-      const others = [...Object.entries(things), ...commits.map((one, k) => [`commit ${k}`, one])].map(([name, group]) => ({ name, group, own: points(group, 0.09) }))
+      const others = Object.entries(things).map(([name, group]) => ({ name, group, own: points(group, 0.09) }))
       const hex = (x, y) => Math.max(Math.abs(x), Math.abs(x / 2 + (y * Math.sqrt(3)) / 2), Math.abs(x / 2 - (y * Math.sqrt(3)) / 2))
       const worst = {}
       const note = (key, gap, y, way) => { if (!worst[key] || gap < worst[key].gap) worst[key] = { gap: +gap.toFixed(3), y: +(y / innerHeight).toFixed(2), way } }
@@ -207,8 +207,23 @@ try {
             note(`${name} - ${other}`, Math.sqrt(least), y, way)
           }
         }
-        // the branch's steps over the cells
-        for (const one of commits) if (one.visible) cells.forEach((c, k) => { const s = now[k]; if (Math.hypot(s.x - one.position.x, s.y - one.position.y) < 1.1) note('branch - cells', one.position.z - 0.05 - s.z - 0.5 * s.fit, y, way) })
+        // the lines and the steps on them: nowhere through a cell, the honey under a symbol included
+        lines.forEach((line, l) => {
+          if (!line.mesh.visible) return
+          const { from, to } = line.uniforms
+          const its = Array.from({ length: 81 }, (_, k) => [line.spot(from.value + ((to.value - from.value) * k) / 80, new T.Vector3()), line.width, 'line'])
+            .concat(line.beads.map((one) => [one.position, one.scale.x * 0.08, 'step']))
+          for (const [at, thick, what] of its) cells.forEach((c, k) => {
+            const s = now[k]
+            if (s.gone > 0.99 || Math.hypot(s.x - at.x, s.y - at.y) > 1.6) return
+            turn.setFromEuler(new T.Euler(s.rx, s.ry, s.rz)).invert()
+            p.set(at.x - s.x, at.y - s.y, at.z - s.z).applyQuaternion(turn).divideScalar(s.fit)
+            const h = hex(p.x, p.y)
+            const solid = (side, up) => (side > 0 && up > 0 ? Math.hypot(side, up) : Math.max(side, up))
+            const level = Math.max(s.lid > 0.001 ? 0.42 : -9, -0.36 + 0.7 * s.full)
+            note(`${l ? 'thread' : 'branch'} ${what} - cells`, s.fit * Math.min(solid(Math.max(h - 0.846, 0.672 - h), p.z - 0.5), solid(h - 0.672, p.z - level)) - thick, y, way)
+          })
+        })
       }
       return worst
     })
