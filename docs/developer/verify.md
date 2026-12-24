@@ -99,20 +99,24 @@ It builds the guide, writes `docs/changelog.md` from `CHANGELOG.md`, and fails o
 ### Refreshing the guide's pictures
 
 `frontend/e2e/guide-shots.spec.ts` takes the pictures in `docs/images/` and the videos in `docs/videos/` from the real app,
-with the scripted model, in the light theme. From `frontend/`:
+with the scripted model, in the light theme, in a small shop whose files and answers are in `frontend/e2e/guide-shop.mjs`.
+From `frontend/`:
 
 ```powershell
 npm run build
 $env:KOLONI_SHOTS = '1'; $env:KOLONI_E2E_PORT = '9500'; $env:FAKE_MODEL_PORT = '9510'
+$env:FAKE_MODEL_NAME = 'qwen3-coder'   # the model's name in the pictures
 npx playwright test e2e/guide-shots.spec.ts --workers=1
 ```
 
-Look at each one before you commit it. A picture whose text names a folder of your home fails its test.
+Run the whole file for the pictures you commit: Chats and Usage show what the pictures before them left. While you work on
+one, `-g "the main screen"` takes it alone. Look at each one before you commit it. A picture whose text names a folder of
+your home fails its test. Take them on Windows: the group Computer is on no other system. `claude` and `codex`
+are stand-ins in this run; your own are not started.
 
 ??? note "Pictures taken elsewhere, and how a page shows a video"
 
-    - `source-control.png` is the `look-page.png` that `e2e/k-source-control.spec.ts` leaves in the system's temp folder
-      (`koloni-docs/scm-shots`).
+    - `banner.png` is drawn by `scripts/brand/banner.py`.
     - The landing page's pictures (`pages/assets/ways/`) are copies of the guide's: `ask` is `main-screen`, `memory` is
       `memory-search`, `ready` is `ready-decided`, `todo` is `todo-tree`. `e2e/ways-shots.spec.ts` takes `discussion`.
     - A video is a `<video>` tag. Its `src` is written from the page's own file (`../videos/ready.webm`), its `poster` from

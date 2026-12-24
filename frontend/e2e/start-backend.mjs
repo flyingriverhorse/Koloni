@@ -7,6 +7,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import {
   APP_PORT,
+  CLAUDE_PLAN,
   E2E_ROOT,
   FAKE_AGY,
   FAKE_CLAUDE,
@@ -107,9 +108,8 @@ writeFileSync(MCP_PLAN, JSON.stringify({ record: MCP_RECORD }))
 // and reports. The events are the ones measured from the real CLI (slice 13). Its sub-agent is
 // one named as KOLONİ names a role it offers the CLI (89g): an ordinary one where none is offered.
 const SUB = { parent: 'toolu_sub' }
-const plan = path.join(E2E_ROOT, 'claude-plan.json')
 writeFileSync(
-  plan,
+  CLAUDE_PLAN,
   JSON.stringify({
     record: path.join(E2E_ROOT, 'claude-record.json'),
     // (the version measured to name a role's tool use to the hook: 89g's roles are offered to it)
@@ -194,6 +194,23 @@ writeFileSync(path.join(E2E_ROOT, 'local-server.json'), JSON.stringify({ executa
 // (its first commit by KOLONİ): an empty global config of the run's own, and no system one.
 writeFileSync(path.join(E2E_ROOT, 'gitconfig'), '')
 
+// The guide's pictures (KOLONI_SHOTS): `claude` and `codex` on PATH are stand-ins too, so that a provider on a CLI's own
+// command names no folder of this machine, and no real CLI is ever asked. (Codex's has no plan: its models and its limits.)
+const clis = path.join(E2E_ROOT, 'clis')
+if (process.env.KOLONI_SHOTS) {
+  mkdirSync(clis)
+  const codex = path.join(REPO_ROOT, 'tests', 'fake_codex_app_server.py')
+  if (process.platform === 'win32') {
+    writeFileSync(path.join(clis, 'claude.cmd'), `@"${python}" "${fake}" %*\r\n`)
+    writeFileSync(path.join(clis, 'codex.cmd'), `@set "FAKE_CLI_PLAN="\r\n@"${python}" "${codex}" %*\r\n`)
+  } else {
+    writeFileSync(path.join(clis, 'claude'), `#!/bin/sh\nexec "${python}" "${fake}" "$@"\n`, { mode: 0o755 })
+    writeFileSync(path.join(clis, 'codex'), `#!/bin/sh\nunset FAKE_CLI_PLAN\nexec "${python}" "${codex}" "$@"\n`, {
+      mode: 0o755,
+    })
+  }
+}
+
 const PATH_KEY = Object.keys(process.env).find(name => name.toUpperCase() === 'PATH') ?? 'PATH'
 const server = spawn(python, ['-m', 'app.main'], {
   cwd: REPO_ROOT,
@@ -203,7 +220,9 @@ const server = spawn(python, ['-m', 'app.main'], {
     ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'PYTHONPATH')),
     // The venv's Python first on PATH: a spec's own `python check.py` runs it, not whatever the shell found first
     // (Windows' Store stand-in exits 9009).
-    [PATH_KEY]: path.dirname(python) + path.delimiter + (process.env[PATH_KEY] ?? ''),
+    [PATH_KEY]: [path.dirname(python), ...(process.env.KOLONI_SHOTS ? [clis] : []), process.env[PATH_KEY] ?? ''].join(
+      path.delimiter,
+    ),
     GIT_CONFIG_GLOBAL: path.join(E2E_ROOT, 'gitconfig'),
     GIT_CONFIG_NOSYSTEM: '1',
     KOLONI_PORT: String(APP_PORT),
@@ -220,7 +239,7 @@ const server = spawn(python, ['-m', 'app.main'], {
     KOLONI_BROWSER_FAKE: path.join(REPO_ROOT, 'tests', 'fake_browser.py'),
     // K-tarayici-disari: a site's name of a test's own (site.test) is not asked of DNS; the stand-in takes it to loopback.
     KOLONI_E2E_NAMES: '1',
-    FAKE_CLI_PLAN: plan,
+    FAKE_CLI_PLAN: CLAUDE_PLAN,
     FAKE_AGY_PLAN: agyPlan,
     // A home folder of the run's own, when one is given (107-cli-home: its ~/.codex, never this machine's).
     // shortcut: given only for that spec's run; make it every run's once the other specs are seen to pass with it.

@@ -1,36 +1,74 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { type APIRequestContext, type Browser, expect, type Locator, type Page, test } from './fixtures'
+import { DISCOUNTED, SHOP } from './guide-shop.mjs'
 import {
   LINK,
   OWN,
+  answerAsk,
   appSettings,
   closeProjectPage,
-  e2eProject,
+  gitOf,
   level,
   openFreshConversation,
   projectPage,
+  putAppBack,
   rail,
   say,
   setProject,
   settled,
   story,
   todo,
-  putAppBack,
-  repoProject,
-  answerAsk,
+  voiceModels,
 } from './helpers'
-import { APP_URL, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
+import { APP_URL, CLAUDE_PLAN, E2E_ROOT, MODEL_NAME, PYTHON, REPO_ROOT } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
 test.afterAll(async ({ request }) => putAppBack(request))
 
-// The guide's pictures (docs/images) and short videos (docs/videos), taken from the real app with the fake model, light,
-// at 1280×800 and 1280×720. Taken on request (KOLONI_SHOTS=1), after `npm run build`: an ordinary run leaves them alone.
+// The guide's pictures (docs/images) and short videos (docs/videos), taken from the real app with the scripted model,
+// light, in a small shop (guide-shop.mjs). Taken on request, after `npm run build` (docs/developer/verify.md), all of the
+// file in one run: Chats and Usage show what the tests before them left. An ordinary run leaves the pictures alone.
 test.skip(!process.env.KOLONI_SHOTS, 'the guide’s pictures are taken with KOLONI_SHOTS=1')
-test.use({ viewport: { width: 1280, height: 800 } })
-test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('koloni-theme', 'light')))
+test.use({
+  viewport: { width: 1280, height: 800 },
+  // (Talk's picture: Chromium's own stand-in for a microphone)
+  permissions: ['microphone'],
+  launchOptions: {
+    args: ['--disable-audio-output', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+  },
+})
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => {
+    localStorage.setItem('koloni-theme', 'light')
+    // (On a chat with no message they show the project's folder, which is under this machine's user.)
+    localStorage.setItem('koloni-first-steps', 'hidden')
+  }),
+)
+
+/** A shop of its own: a git repository named "shop" with one commit, `change` its files (null: not there). */
+async function newShop(request: APIRequestContext, change: Record<string, string | null> = {}) {
+  const root = path.join(mkdtempSync(path.join(os.tmpdir(), 'koloni-guide-')), 'shop') // (the Workspace shows its name)
+  mkdirSync(root)
+  for (const [name, text] of Object.entries({ ...SHOP, ...change }))
+    if (text !== null) writeFileSync(path.join(root, name), text)
+  const git = gitOf(root, 'shop', 'Open the shop')
+  const made = await request.post('/api/projects', { headers: OWN, data: { root_path: root, name: 'shop' } })
+  expect(made.status()).toBe(201)
+  const id = (await made.json()).id as string
+  // (KOLONİ's record of it goes; the folder is the system's temp folder's to clear)
+  const drop = () => request.delete(`/api/projects/${id}`, { headers: OWN })
+  return { root, git, id, drop }
+}
+
+/** The shop most pictures are taken in. */
+let shared: Awaited<ReturnType<typeof newShop>> | undefined
+const shop = async (page: Page) => (shared ??= await newShop(page.request))
+const openChat = async (page: Page) => openFreshConversation(page, { root: (await shop(page)).root })
+const nameChat = async (page: Page, id: string, title: string) =>
+  expect((await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { title } })).ok()).toBe(true)
 
 const IMAGES = path.join(REPO_ROOT, 'docs', 'images')
 const HOMES = [os.homedir(), os.homedir().replaceAll('\\', '/')].map(one => one.toLowerCase())
@@ -54,6 +92,24 @@ async function picture(target: Page | Locator, name: string) {
   await showsNoHome(target, name)
   mkdirSync(IMAGES, { recursive: true })
   await target.screenshot({ path: path.join(IMAGES, `${name}.png`), animations: 'disabled', caret: 'hide' })
+}
+
+/** A picture of the part of the page that holds all of `parts`, with a little around it. */
+async function cropped(page: Page, name: string, parts: Locator[], around = 12) {
+  for (const part of parts) await showsNoHome(part, name)
+  const boxes = await Promise.all(parts.map(async part => (await part.boundingBox())!))
+  const { width, height } = page.viewportSize()!
+  const x = Math.max(0, Math.min(...boxes.map(b => b.x)) - around)
+  const y = Math.max(0, Math.min(...boxes.map(b => b.y)) - around)
+  const right = Math.min(width, Math.max(...boxes.map(b => b.x + b.width)) + around)
+  const bottom = Math.min(height, Math.max(...boxes.map(b => b.y + b.height)) + around)
+  mkdirSync(IMAGES, { recursive: true })
+  await page.screenshot({
+    path: path.join(IMAGES, `${name}.png`),
+    clip: { x, y, width: right - x, height: bottom - y },
+    animations: 'disabled',
+    caret: 'hide',
+  })
 }
 
 const VIDEOS = path.join(REPO_ROOT, 'docs', 'videos')
@@ -93,52 +149,113 @@ async function video(browser: Browser, name: string, flow: (page: Page, poster: 
   await context.close()
 }
 
+// (First of all: no folder is open yet and nothing is written.)
+test('First steps: Local does not answer, Claude Code is offered', async ({ page, request }) => {
+  type Provider = { id: string; name: string; base_url: string }
+  const local = ((await (await request.get('/api/providers')).json()) as Provider[]).find(one => one.name === 'Local')!
+  const serve = async (base_url: string) =>
+    expect((await request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { base_url } })).ok()).toBe(true)
+  const claude = await request.post('/api/providers', {
+    headers: OWN,
+    data: { name: 'Claude Code', kind: 'claude_cli' },
+  })
+  expect(claude.ok()).toBe(true)
+  await serve('http://127.0.0.1:9/v1') // (nothing listens there)
+  try {
+    await page.addInitScript(() => localStorage.removeItem('koloni-first-steps'))
+    await page.goto(LINK)
+    const steps = page.getByRole('region', { name: 'First steps' })
+    await expect(steps.getByRole('button', { name: 'Use Claude Code for new chats' })).toBeVisible({ timeout: 20_000 })
+    await cropped(page, 'first-steps', [steps], 8)
+  } finally {
+    await serve(local.base_url)
+    await request.delete(`/api/providers/${(await claude.json()).id}`, { headers: OWN })
+  }
+})
+
 test('the main screen and the agent window', async ({ page }) => {
-  await openFreshConversation(page)
-  await say(page, 'review the greeting', 'The reviewer found no problems.')
+  await openChat(page)
+  await say(page, 'Review the cart: is the total right?', 'Shall I have a Coder fix that?')
+  await page.setViewportSize({ width: 1280, height: 680 })
   await expect(page.locator('.react-flow__node-agent')).toHaveCount(2)
   await settled(page)
   await picture(page, 'main-screen')
+  await page.setViewportSize({ width: 1280, height: 800 }) // (the agent's window whole)
   await page
     .getByRole('region', { name: 'Chat' })
-    .getByRole('button', { name: /Reviewer.*Review hello\.py/ })
+    .getByRole('button', { name: /Reviewer.*Read cart\.py/ })
     .click()
   await page.getByRole('complementary', { name: 'Inspector' }).getByRole('button', { name: 'Open window' }).click()
   await expect(page.getByRole('region', { name: 'Agent window' }).getByText('Did', { exact: true })).toBeVisible()
   await picture(page, 'agent-window')
 })
 
-/** The fake model given the Fast tier while `then` runs: the Judge model's "Fast tier's first" names it, as on a machine
- *  set up. (Lost with 4b73b595e, still called: put back.) */
-async function withFastJudge(page: Page, then: () => Promise<void>) {
-  type Local = { id: string; models: { name: string }[] }
-  const local: Local = (await (await page.request.get('/api/providers')).json()).find(
-    (one: { name: string }) => one.name === 'Local',
-  )
-  const tiered = [...local.models.filter(one => one.name !== 'fake-qwen'), { name: 'fake-qwen', tier: 'fast' }]
-  const models = async (data: unknown[]) =>
-    expect(
-      (await page.request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { models: data } })).ok(),
-    ).toBe(true)
-  await models(tiered)
+/** What a set-up machine has beside Local, while `then` runs: Claude Code and Codex on their stand-ins, with what each
+ *  says of its plan, and an API key; a tier for each model. */
+async function withProviders(page: Page, then: () => Promise<void>) {
+  const { request } = page
+  const models = (strongest: string, balanced: string, fast: string) =>
+    Object.entries({ strongest, balanced, fast }).map(([tier, name]) => ({ name, tier }))
+  type Provider = { id: string; name: string; models: unknown[] }
+  const local = ((await (await request.get('/api/providers')).json()) as Provider[]).find(one => one.name === 'Local')!
+  const list = (saved: unknown[]) =>
+    request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { models: saved } }).then(async said => {
+      expect(said.ok(), await said.text()).toBe(true)
+    })
+  await list([{ name: MODEL_NAME, tier: 'balanced' }])
+  const ids: string[] = []
+  for (const data of [
+    { name: 'Claude Code', kind: 'claude_cli', models: models('opus', 'sonnet', 'haiku') },
+    { name: 'Codex', kind: 'codex_cli', models: models('gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-luna') },
+    {
+      name: 'OpenAI API',
+      kind: 'openai_compat',
+      base_url: 'https://api.example.invalid/v1', // (no such address: nothing leaves the machine)
+      api_key: 'not-a-key',
+      models: [{ name: 'gpt-6-luna', tier: 'fast' }],
+    },
+  ]) {
+    const made = await request.post('/api/providers', { headers: OWN, data: { for_agents: true, ...data } })
+    expect(made.ok(), await made.text()).toBe(true)
+    ids.push((await made.json()).id)
+  }
   try {
+    // Claude Code's plan as the user's own session's status line sends it: from a program, no Origin, with the setup's key.
+    const setup = await (await request.post('/api/limits/claude-session/setup', { headers: OWN })).json()
+    const soon = Math.floor(Date.now() / 1000) + 2 * 3600
+    const sent = await fetch(`${APP_URL}/api/limits/claude-session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Koloni-Key': (setup.command as string).split('--key ')[1] },
+      body: JSON.stringify({
+        five_hour: { used_percentage: 31, resets_at: soon },
+        seven_day: { used_percentage: 58, resets_at: soon + 3 * 86400 },
+      }),
+    })
+    expect(sent.status).toBe(204)
+    // Codex's as Check now reads it, from its stand-in.
+    expect((await request.post(`/api/providers/${ids[1]}/limits/check`, { headers: OWN })).ok()).toBe(true)
     await then()
   } finally {
-    await models(local.models)
+    for (const id of ids) await request.delete(`/api/providers/${id}`, { headers: OWN })
+    await list(local.models)
   }
 }
 
 test('the Models, Settings › When you’re asked and Knowledge pages', async ({ page }) => {
-  await openFreshConversation(page)
-  await rail(page, 'Models').click()
-  await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible()
-  await picture(page, 'models')
+  test.setTimeout(90_000)
+  await openChat(page)
   // (As a new project has it, 0.1.5: the harness's own is "everything waits", 10 minutes - and, 0.1.9, Full auto's
   // judge on.)
-  await setProject(page, { when_away: 'lead', away_minutes: 5, full_auto_judge: true })
-  await page.reload()
-  await page.getByLabel('Message', { exact: true }).waitFor()
-  await withFastJudge(page, async () => {
+  await setProject(page, { when_away: 'lead', away_minutes: 5, full_auto_judge: true }, (await shop(page)).root)
+  await withProviders(page, async () => {
+    await page.reload()
+    await rail(page, 'Models').click()
+    await expect(page.getByRole('button', { name: /^Claude Code/ })).toContainText('42% left this week')
+    await expect(page.getByRole('button', { name: /^Codex/ })).toContainText('93% left this week')
+    await expect(page.getByRole('region', { name: 'Fast' }).getByRole('listitem')).toHaveCount(3)
+    await expect(page.getByRole('button', { name: '⑂ main' })).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 700 })
+    await picture(page, 'models')
     // (At When you’re asked - every project's since 0.1.11: its sentence, Full auto's judge (0.1.9), the Judge model
     // beside it, when you're away; More's rows - 0.2.1: no row of what it does with a risky command, which is refused,
     // nor of disposable deletes, which went.)
@@ -152,30 +269,89 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
     const folded = settings.getByRole('button', { name: /^More ·/ })
     if ((await folded.getAttribute('aria-expanded')) === 'false') await folded.click()
     await expect(settings.getByLabel('Longest command (minutes)')).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 830 }) // (the page's foot whole)
     await picture(page, 'settings-project')
     await page.getByRole('button', { name: 'Close settings' }).click()
   })
+  await page.reload() // (the plans' line over the page goes with their providers)
   await page.getByRole('button', { name: 'Memory', exact: true }).click()
   await page.getByRole('tab', { name: /^Sources to look things up in/ }).click()
   await expect(page.getByRole('article', { name: 'MLflow' })).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 760 })
   await picture(page, 'knowledge')
 })
 
+test('a CLI’s window: how it runs, its Setup while the sign-in is missing, its limits', async ({ page }) => {
+  test.setTimeout(90_000)
+  // (Narrow, so that its lines are read in the page; tall, so that none is cut by the window's own scroll box.)
+  await page.setViewportSize({ width: 860, height: 1600 })
+  await openChat(page)
+  await withProviders(page, async () => {
+    await page.reload()
+    await rail(page, 'Models').click()
+    const open = async (name: string, tab: string) => {
+      await page.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+      const dialog = page.getByRole('dialog', { name })
+      await dialog.getByRole('tab', { name: tab }).click()
+      return dialog
+    }
+    const codex = await open('Codex', 'Limits')
+    await codex.getByLabel('Step down a tier at … % of the plan').fill('80')
+    await codex.getByRole('button', { name: 'Save limits' }).click()
+    await expect(codex.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible()
+    await cropped(page, 'cli-limits', [codex], -12) // (inside its round corners)
+    await page.keyboard.press('Escape')
+
+    const claude = await open('Claude Code', 'Connection')
+    await expect(claude.getByRole('group', { name: 'What each way does' })).toBeVisible()
+    await cropped(
+      page,
+      'cli-how-it-runs',
+      [
+        claude.locator('label[for="provider-mode"]'),
+        claude.locator('#provider-mode'),
+        claude.locator('#provider-ways'),
+      ],
+      6,
+    )
+    await page.keyboard.press('Escape')
+
+    const plan = readFileSync(CLAUDE_PLAN, 'utf8')
+    writeFileSync(CLAUDE_PLAN, JSON.stringify({ ...JSON.parse(plan), signed_out: true }))
+    try {
+      const setup = (await open('Claude Code', 'Connection')).getByRole('region', { name: 'Setup' })
+      await setup
+        .getByRole('button', { name: 'Check again' })
+        .or(setup.getByRole('button', { name: /Ready/ }))
+        .first()
+        .click()
+      const again = setup.getByRole('button', { name: 'Check again' })
+      if (!(await setup.getByText('1 of 2 done').isVisible())) await again.click()
+      await expect(setup).toContainText('1 of 2 done')
+      await expect(setup).toContainText('claude auth login')
+      await expect(again).toBeVisible()
+      await cropped(page, 'cli-setup', [setup])
+    } finally {
+      writeFileSync(CLAUDE_PLAN, plan)
+    }
+  })
+})
+
 test('To-do’s rough note, split into tasks by the Hive keeper', async ({ page }) => {
-  await openFreshConversation(page)
+  await openChat(page)
   const half = await todo(page)
   const box = half.getByRole('form', { name: 'Your rough note' })
   await box.getByLabel('Your rough note').fill('the login page breaks on mobile, and we need a password reset')
   await box.getByRole('button', { name: 'Split into tasks', exact: true }).click()
   const drafts = page.getByRole('region', { name: 'Drafted tasks' })
   await expect(drafts.getByRole('group', { name: 'Draft 2' }).getByLabel('Title')).toHaveValue('Add a password reset')
-  await box.scrollIntoViewIfNeeded()
+  await page.setViewportSize({ width: 1280, height: 1038 }) // (the first draft whole)
   await picture(page, 'todo-draft')
 })
 
 test('the To-do tree', async ({ page }) => {
-  await openFreshConversation(page)
-  const pid = await e2eProject(page)
+  await openChat(page)
+  const pid = (await shop(page)).id
   const tree = {
     stories: [
       {
@@ -211,7 +387,9 @@ test('the To-do tree', async ({ page }) => {
     await expect(half.getByRole('button', { name: 'Password reset: 0 of 2 done' })).toContainText('doing')
     await expect(half.getByRole('button', { name: 'Login works on mobile: 2 of 2 done' })).toBeVisible()
     // (0.1.10: Work's To-do tab - the stories' cards, the rough note and what the cells mean.)
+    await page.setViewportSize({ width: 1280, height: 1040 })
     await picture(page, 'ready-todo')
+    await page.setViewportSize({ width: 1280, height: 752 }) // (under the last card)
     // (A story opened: its panel over To-do - its facts, its notebook, its tasks.)
     await story(page, 'Password reset')
     await picture(page, 'todo-tree')
@@ -224,13 +402,9 @@ test('the To-do tree', async ({ page }) => {
 })
 
 test('a story’s strip over a chat, and its notebook', async ({ page }) => {
-  const id = await openFreshConversation(page)
-  const named = await page.request.patch(`/api/conversations/${id}`, {
-    headers: OWN,
-    data: { title: 'Two-step sign-in' },
-  })
-  expect(named.ok()).toBe(true)
-  const pid = await e2eProject(page)
+  const id = await openChat(page)
+  await nameChat(page, id, 'Two-step sign-in')
+  const pid = (await shop(page)).id
   const tree = {
     stories: [
       {
@@ -250,7 +424,7 @@ test('a story’s strip over a chat, and its notebook', async ({ page }) => {
   ).json()
   try {
     // (The Orchestrator marks the first task doing here - change_task: the strip is drawn over the chat.)
-    await say(page, 'Start the two-step sign-in, k-story-doing', 'On it: Send a code by mail.')
+    await say(page, 'Start the two-step sign-in.', 'On it: the code by mail comes first.')
     const strip = page.getByRole('region', { name: 'Story' })
     await expect(strip).toContainText('Two-step sign-in · 1 / 3', { timeout: 20_000 })
     await strip.getByRole('button', { name: /notes$/ }).click()
@@ -265,15 +439,16 @@ test('a story’s strip over a chat, and its notebook', async ({ page }) => {
 })
 
 test('Stop on a running command’s row', async ({ page }) => {
-  await openFreshConversation(page)
+  await openChat(page)
+  await page.setViewportSize({ width: 1280, height: 620 })
   await level(page, 'full_auto') // (the command runs with no card)
   const chat = page.getByRole('region', { name: 'Chat' })
-  await page.getByLabel('Message', { exact: true }).fill('run slow.py')
+  await page.getByLabel('Message', { exact: true }).fill('Run the checkout test.')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   try {
-    const stop = chat.getByRole('button', { name: 'Stop python -u slow.py', exact: true })
+    const stop = chat.getByRole('button', { name: 'Stop python -u checkout_test.py', exact: true })
     await expect(stop).toBeVisible({ timeout: 15_000 })
-    await expect(chat.locator('.tool-row-detail')).toContainText('tick 2')
+    await expect(chat.locator('.tool-row-detail')).toContainText('order 6: 72.00 paid')
     await settled(page)
     await picture(chat, 'command-stop')
     // (That command alone ends: its agent is told and goes on.)
@@ -291,17 +466,14 @@ test('Stop on a running command’s row', async ({ page }) => {
 })
 
 test('the Project page, opened by ⚙ beside the folder button', async ({ page }) => {
-  await openFreshConversation(page)
-  // (No message yet: the First steps panel would show the project's folder - under this machine's user.)
-  await page.addInitScript(() => localStorage.setItem('koloni-first-steps', 'hidden'))
-  await page.reload()
-  await page.getByLabel('Message', { exact: true }).waitFor()
+  await page.setViewportSize({ width: 1280, height: 780 }) // (its last parts, from a heading on)
+  await openChat(page)
   const form = await projectPage(page)
   const shown = page.getByRole('dialog', { name: /^Project · / })
   await expect(form.getByRole('heading', { name: 'Commands', exact: true })).toBeVisible()
   // (Its head shows the project's folder: the e2e project's is under this machine's user's folder - a plain one in
   // the picture.)
-  await shown.locator('.settings-head .settings-order').evaluate(el => (el.textContent = '~/code/project'))
+  await shown.locator('.settings-head .settings-order').evaluate(el => (el.textContent = '~/code/shop'))
   // (Scrolled to New chats here start with, its head still in sight: Commands lists the variables held back from this
   // machine's environment and names its shell, Tests and git whether gh answers - none the same elsewhere.)
   await form
@@ -322,10 +494,10 @@ async function clearMemory(request: APIRequestContext, pid: string) {
 }
 
 test('the Memory page as cells', async ({ page, request }) => {
-  await openFreshConversation(page)
-  const pid = await e2eProject(page)
-  const shown = path.join(PROJECT_DIR, 'settings.txt')
-  const moved = path.join(PROJECT_DIR, 'deploy-notes.txt')
+  await openChat(page)
+  const pid = (await shop(page)).id
+  const shown = path.join((await shop(page)).root, 'settings.txt')
+  const moved = path.join((await shop(page)).root, 'deploy-notes.txt')
   await clearMemory(request, pid)
   writeFileSync(shown, '# settings\nThe service listens on port 8123.\n')
   writeFileSync(moved, '# deploy\nStaging runs on host stage-1.\n')
@@ -353,7 +525,7 @@ test('the Memory page as cells', async ({ page, request }) => {
       headers: OWN,
       data: { text: '- The export module is being rewritten: leave export.py alone.' },
     })
-    await say(page, 'note the port', 'Noted where the port is set. It waits for you.')
+    await say(page, 'Note the port in memory.', 'Noted where the port is set. It waits for you.')
     // (Loaded again: the turn's "Done" is not on the bell in the picture.)
     await page.reload()
     await rail(page, 'Memory').click()
@@ -362,7 +534,7 @@ test('the Memory page as cells', async ({ page, request }) => {
     ).toBeVisible()
     await expect(page.getByRole('region', { name: 'Facts', exact: true }).getByRole('article')).toHaveCount(4)
     // (Taller than the others: the box that waits, the facts with their cells and your words, in one picture.)
-    await page.setViewportSize({ width: 1280, height: 1300 })
+    await page.setViewportSize({ width: 1280, height: 1506 })
     await picture(page, 'memory')
   } finally {
     await clearMemory(request, pid)
@@ -372,8 +544,8 @@ test('the Memory page as cells', async ({ page, request }) => {
 
 // k-hafiza-kapsam (0.1.13): a wish for every project, typed alone, added by itself - marked, with Keep as mine.
 test('Your preferences: a line added by itself, with Keep as mine', async ({ page, request }) => {
-  await openFreshConversation(page)
-  const pid = await e2eProject(page)
+  await openChat(page)
+  const pid = (await shop(page)).id
   await clearMemory(request, pid)
   await request.put('/api/preferences', { headers: OWN, data: { text: 'Answer in short sentences.' } })
   const preferences = page.getByRole('region', { name: 'Your preferences' })
@@ -395,55 +567,61 @@ test('Your preferences: a line added by itself, with Keep as mine', async ({ pag
 })
 
 test('Memory search and Usage', async ({ page, request }) => {
-  const id = await openFreshConversation(page)
-  await say(page, 'Answer only: The ZEPPELIN hangar is in Kayseri.', 'The ZEPPELIN hangar is in Kayseri.')
-  expect(
-    (await request.patch(`/api/conversations/${id}`, { headers: OWN, data: { title: 'Morning checks' } })).ok(),
-  ).toBe(true)
+  const id = await openChat(page)
+  await say(page, 'The courier collects our parcels at 16:00.', 'Noted: the courier comes at 16:00.')
+  await nameChat(page, id, 'Shipping')
   // (Loaded again: the turn's "Done" is not on the bell in the pictures.)
   await page.reload()
   await rail(page, 'Memory').click()
   const search = page.getByRole('region', { name: 'Search', exact: true })
-  await search.getByLabel('Search everything this project remembers').fill('zeppelin')
+  await search.getByLabel('Search everything this project remembers').fill('courier')
   await search.getByRole('button', { name: 'Search deeper' }).click()
   await expect(search.getByRole('list', { name: 'In earlier messages' }).getByRole('listitem').first()).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 512 }) // (what was found, and no half of the page's facts)
   await picture(page, 'memory-search')
 
   // Usage's picture: a price for the model and a monthly budget three times what the month spent at it (the earlier
   // pictures' turns too), so that the summary says what was spent and a third of the budget's cells fill. Both are
   // taken away after it, whatever happens: the backend is shared.
   // (KOLONİ's budget, all of its chats: 0.1.11 - shown with All projects)
-  const price = { model_id: 'fake-qwen', input: 1000, output: 2000, currency: 'USD' }
+  const price = { model_id: MODEL_NAME, input: 1000, output: 2000, currency: 'USD' }
   const budget = (monthly_budget: number | null) =>
     request.patch('/api/settings', { headers: OWN, data: { monthly_budget } })
   try {
     expect((await request.put('/api/prices', { headers: OWN, data: price })).ok()).toBe(true)
     const { spent } = await (await request.get('/api/budget')).json()
-    expect((await budget(Math.max(spent * 3, 0.5))).ok()).toBe(true)
-    await page.reload()
-    await rail(page, 'Usage').click()
-    await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: 'This month' }).click()
-    await page.getByRole('group', { name: 'Projects' }).getByRole('button', { name: 'All projects' }).click()
-    await expect(page.getByRole('table', { name: 'Usage by provider and model' })).toBeVisible()
-    await expect(page.getByRole('meter', { name: 'Monthly budget used' })).toBeVisible()
-    await picture(page, 'usage')
+    expect((await budget(Math.max(Math.ceil(spent * 3), 1))).ok()).toBe(true)
+    await withProviders(page, async () => {
+      await page.reload()
+      await rail(page, 'Usage').click()
+      await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: 'This month' }).click()
+      await page.getByRole('group', { name: 'Projects' }).getByRole('button', { name: 'All projects' }).click()
+      await expect(page.getByRole('table', { name: 'Usage by provider and model' })).toBeVisible()
+      await expect(page.getByRole('meter', { name: 'Monthly budget used' })).toBeVisible()
+      const plans = page.getByRole('region', { name: 'Plan limits' })
+      await expect(plans.getByRole('row', { name: /^Claude Code/ })).toContainText('58%')
+      await expect(plans.getByRole('row', { name: /^Codex/ })).toContainText('7%')
+      // (Taller than the others: the plans stand under the tables.)
+      await page.setViewportSize({ width: 1280, height: 1216 })
+      await picture(page, 'usage')
+    })
   } finally {
-    await request.delete('/api/prices?model_id=fake-qwen', { headers: OWN })
+    await request.delete(`/api/prices?model_id=${MODEL_NAME}`, { headers: OWN })
     await budget(null)
   }
 })
 
 test('the Chats page: each chat’s cell and line, and Now', async ({ page, request }) => {
   test.setTimeout(90_000)
-  const name = (id: string, title: string) =>
-    request
-      .patch(`/api/conversations/${id}`, { headers: OWN, data: { title } })
-      .then(said => expect(said.ok()).toBe(true))
-  await name(await openFreshConversation(page), 'Ideas for the logo')
-  const done = await openFreshConversation(page)
-  await say(page, 'review the greeting', 'The reviewer found no problems.')
-  await name(done, 'Review the greeting')
-  const asks = await openFreshConversation(page)
+  // (a shop of its own: only its chats are in the list)
+  const own = await newShop(request)
+  const fresh = () => openFreshConversation(page, { root: own.root })
+  const name = (id: string, title: string) => nameChat(page, id, title)
+  await name(await fresh(), 'Ideas for the logo')
+  const done = await fresh()
+  await say(page, 'Review the cart: is the total right?', 'Shall I have a Coder fix that?')
+  await name(done, 'Check the cart’s total')
+  const asks = await fresh()
   expect(
     (await request.patch(`/api/conversations/${asks}`, { headers: OWN, data: { permission_mode: 'full_auto' } })).ok(),
   ).toBe(true)
@@ -456,10 +634,10 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
     },
   )
   await name(asks, 'Change the agents file')
-  const hello = await openFreshConversation(page)
-  await name(hello, 'Say hello')
+  const hello = await fresh()
+  await name(hello, 'Say hello to new customers')
   // (Loaded again: the turn's "Done" is not on the bell in the picture.)
-  // (Each word of the page's "looking at Say hello" answered before the next: sent at once, a late "on screen" was
+  // (Each word of the page's "looking at" that chat answered before the next: sent at once, a late "on screen" was
   // kept after "not" and the chat counted seen.)
   const looking = (on: boolean) =>
     page.waitForResponse(
@@ -475,11 +653,13 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await expect(list.getByRole('button', { name: /^Change the agents file/ })).toContainText(
     'Waits for your word · Question',
   )
-  await expect(list.getByRole('button', { name: /^Review the greeting/ })).toContainText('Done')
+  await expect(list.getByRole('button', { name: /^Check the cart’s total/ })).toContainText('Done')
   // (0.1.11: a turn that ends while you are here, on Chats - not looked at: "not seen", and Now says so.)
   const sent = await request.post(`/api/conversations/${hello}/messages`, { headers: OWN, data: { content: 'hello' } })
   expect(sent.ok()).toBe(true)
-  await expect(list.getByRole('button', { name: /^Say hello/ })).toContainText('Done · not seen', { timeout: 20_000 })
+  await expect(list.getByRole('button', { name: /^Say hello to new customers/ })).toContainText('Done · not seen', {
+    timeout: 20_000,
+  })
   const now = list.getByRole('complementary', { name: 'Now this project' })
   await expect(now).toContainText('1 thing waits for your word')
   // (\d: a chat of a spec before, its turn ended after its page closed, is not seen either.)
@@ -488,28 +668,29 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await expect(page.locator('.topbar').getByRole('button', { name: /^Notifications, \d+ new$/ })).toBeVisible({
     timeout: 20_000,
   })
+  await page.setViewportSize({ width: 1280, height: 700 })
   await picture(page, 'chats')
   // (Answered: what runs after finds nothing waiting.)
   await list.getByRole('button', { name: /^Change the agents file/ }).click()
   await answerAsk(page.getByRole('region', { name: 'Chat' }))
   await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
+  await own.drop()
 })
 
 test('Work › Ready for you › Decided for you: a decision the Orchestrator noted, with OK and Change', async ({
   page,
 }) => {
-  const id = await openFreshConversation(page)
+  const id = await openChat(page)
   // (Named: the picture shows the chat's name, not the stand-in model's word in its message.)
-  const named = await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { title: 'The shop' } })
-  expect(named.ok()).toBe(true)
-  await say(page, 'keep the cart somewhere, k-karar-notu', 'noted under Decided for you')
+  await nameChat(page, id, 'Keep the cart between visits')
+  await say(page, 'Keep the cart between visits.', 'The choice is under Decided for you.')
   await rail(page, 'Work').click()
   const decided = page.getByRole('region', { name: /^Decided for you/ })
   const row = decided.getByRole('listitem').filter({ hasText: 'Use SQLite for the cart' })
   await expect(row).toContainText('Decided: Use SQLite for the cart', { timeout: 20_000 })
   await expect(row.locator('.decision-who')).toHaveText('Orchestrator')
   await expect(row.getByRole('button', { name: 'Change' })).toBeVisible()
-  await row.scrollIntoViewIfNeeded()
+  await page.setViewportSize({ width: 1280, height: 540 })
   await picture(page, 'ready-decided')
   // (Seen: the top bar's "decided" is not in the pictures after this one.)
   await row.getByRole('button', { name: 'OK' }).click()
@@ -521,8 +702,8 @@ test('the Tools page: its cells, a server watched, one trusted and one whose tru
   request,
 }) => {
   test.setTimeout(120_000)
-  // The stand-in MCP server, started as `python -m` with its folder in a variable: no folder of this machine is on a
-  // card. Each server its own plan: its own tools, in place of the stand-in's.
+  // The stand-in MCP server, started as a module of each server's own name, its folder in a variable: no folder of this
+  // machine is on a card. Each has its own plan: its own tools, in place of the stand-in's.
   const plans = path.join(os.tmpdir(), `koloni-guide-mcp-${process.env.KOLONI_E2E_PORT ?? 'e2e'}`)
   mkdirSync(plans, { recursive: true })
   const tool = (name: string, description: string) => ({
@@ -536,13 +717,16 @@ test('the Tools page: its cells, a server watched, one trusted and one whose tru
     writeFileSync(file, JSON.stringify({ record: path.join(plans, 'record.jsonl'), without: OWN_TOOLS, more: tools }))
     return file
   }
+  const standIn = "import runpy\n\nrunpy.run_module('tests.fake_mcp_server', run_name='__main__')\n"
   const serve = async (name: string, tools: ReturnType<typeof tool>[]) => {
+    const module = `${name.replace('-', '_')}_mcp`
+    writeFileSync(path.join(plans, `${module}.py`), standIn)
     const added = await request.post('/api/mcp-servers', {
       headers: OWN,
       data: {
         name,
-        command: ['python', '-m', 'tests.fake_mcp_server'],
-        env: { PYTHONPATH: REPO_ROOT, FAKE_MCP_PLAN: plan(name, tools) },
+        command: ['python', '-m', module],
+        env: { PYTHONPATH: [plans, REPO_ROOT].join(path.delimiter), FAKE_MCP_PLAN: plan(name, tools) },
       },
     })
     expect(added.status()).toBe(201)
@@ -602,7 +786,7 @@ test('the Tools page: its cells, a server watched, one trusted and one whose tru
     request.patch(`/api/roles/${coder.id}`, { headers: OWN, data: { mcp, skills } })
   expect((await give([...coder.mcp, 'postgres'], [...coder.skills, 'release-notes'])).ok()).toBe(true)
   try {
-    await openFreshConversation(page)
+    await openChat(page)
     // (A server's trust taken back is known from a reading on the page: the plan grows a tool, then it is read there.)
     writeFileSync(
       path.join(plans, 'browser-tools.json'),
@@ -622,6 +806,7 @@ test('the Tools page: its cells, a server watched, one trusted and one whose tru
     await page.getByRole('button', { name: 'See the difference' }).click()
     await expect(page.getByText(/^New: evaluate\./)).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Servers 2 watching' })).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 650 })
     await picture(page, 'tools-servers')
     // the trusted one open: its tools, each with its three marks
     await head('postgres').click()
@@ -634,10 +819,12 @@ test('the Tools page: its cells, a server watched, one trusted and one whose tru
 
     await page.getByRole('tab', { name: /^KOLONİ’s tools/ }).click()
     await expect(page.getByRole('region', { name: 'KOLONİ’s tools' })).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 1576 })
     await picture(page, 'tools-koloni')
 
     await page.getByRole('tab', { name: /^Skills/ }).click()
     await expect(page.getByRole('button', { name: /^systematic-debugging/ })).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 512 })
     await picture(page, 'tools-skills')
   } finally {
     for (const id of ids) await request.delete(`/api/mcp-servers/${id}`, { headers: OWN })
@@ -653,8 +840,8 @@ test.describe('the guide’s videos', () => {
   test('Ready for you: what waits in two chats, answered from the panel and the page', async ({ page, browser }) => {
     test.setTimeout(90_000)
     // (0.2.1: a command waits on no card - a question still does)
-    for (const words of ['which greeting, the shop', 'which greeting, the blog']) {
-      const id = await openFreshConversation(page)
+    for (const words of ['Which greeting for the front page?', 'Which greeting for the newsletter?']) {
+      const id = await openChat(page)
       expect(
         (
           await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'full_auto' } })
@@ -676,7 +863,7 @@ test.describe('the guide’s videos', () => {
       })
       await beat(shown)
       await panel.getByRole('button', { name: 'Open all as a page →' }).click()
-      const row = shown.locator('.ready-page').getByRole('group', { name: /the shop/ })
+      const row = shown.locator('.ready-page').getByRole('group', { name: /the front page/ })
       await expect(row).toBeVisible()
       await beat(shown)
       await row.getByRole('button', { name: 'Open chat' }).click()
@@ -694,40 +881,232 @@ test.describe('the guide’s videos', () => {
 // --- 0.1.12, Candidates and Evolve from the chat (docs/use/candidates.md) -------------------------------------------------
 test.describe('Candidates from the chat (0.1.12)', () => {
   test('the / menu offers candidates and evolve', async ({ page }) => {
-    // (No message yet: the First steps panel would show the project's folder - under this machine's user.)
-    await page.addInitScript(() => localStorage.setItem('koloni-first-steps', 'hidden'))
-    await openFreshConversation(page, { leadWrites: false })
+    await page.setViewportSize({ width: 1280, height: 766 }) // (the menu is half as high: it ends under a whole row)
+    await openFreshConversation(page, { leadWrites: false, root: (await shop(page)).root })
     const chat = page.getByRole('region', { name: 'Chat' })
     await page.getByLabel('Message', { exact: true }).fill('/')
     await expect(chat.getByRole('option', { name: /^\/candidates/ })).toBeVisible()
     await expect(chat.getByRole('option', { name: /^\/evolve/ })).toBeVisible()
-    await picture(page, 'candidates-chat')
+    await cropped(page, 'candidates-chat', [chat.getByRole('listbox'), chat.locator('.composer')])
   })
 })
 
 test('talking while agents work: the answer ends, the Coder works on, the line over the chat', async ({ page }) => {
-  // (0.2.0, as 92: the Coder goes on after the answer on a git branch of its own - in a project that is a repository)
-  const root = repoProject('shots-92')
-  const id = await openFreshConversation(page, { root })
+  // (0.2.0, as 92: the Coder goes on after the answer, on a git branch of its own)
+  const id = await openChat(page)
   await page.request.patch(`/api/conversations/${id}`, { data: { permission_mode: 'full_auto' }, headers: OWN })
   // (exact: At work in this chat is a region too)
   const chat = page.getByRole('region', { name: 'Chat', exact: true })
   const box = page.getByRole('textbox', { name: 'Message', exact: true })
-  // (the stand-in model's 92: a Coder in the background, held till it is stopped)
-  await box.fill('talk while agents work')
+  // (a Coder in the background, held till it is stopped: `guideHolds`)
+  await box.fill('Have a Coder tidy the checkout.')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(chat.getByText('Coder is at work on it.')).toBeVisible({ timeout: 20_000 })
+  await expect(chat.getByText('The Coder is at work on it, on a branch of its own.')).toBeVisible({ timeout: 20_000 })
   // (its answer is over: your word is answered at once, in an answer of its own)
-  await box.fill('how is it going?')
+  await box.fill('How far is it?')
   await chat.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(chat.getByText('Coder is still at work.')).toBeVisible({ timeout: 20_000 })
+  await expect(chat.getByText('It is still at work on checkout.py.')).toBeVisible({ timeout: 20_000 })
   const line = chat.getByRole('button', { name: /^1 agent at work/ })
   await line.click()
   await expect(chat.getByRole('region', { name: 'At work in this chat' })).toBeVisible()
-  await box.fill('and keep the old greeting')
+  await box.fill('Keep the words on the button as they are.')
   await settled(page)
   await picture(chat, 'talk-while-agents-work')
   await box.fill('')
   await chat.getByRole('region', { name: 'At work in this chat' }).getByRole('button', { name: 'Stop Coder' }).click()
   await expect(line).toBeHidden({ timeout: 15_000 })
+})
+
+// --- 0.2.2: what the guide had no picture of ------------------------------------------------------------------------------
+const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat', exact: true })
+/** The card of a branch that waits to be merged. */
+const mergeCards = (page: Page) =>
+  chatOf(page)
+    .locator('.cmd-approval')
+    .filter({ hasText: /Merge koloni\// })
+
+test('the permission level’s menu', async ({ page }) => {
+  await openChat(page)
+  await setProject(page, { full_auto_judge: true }, (await shop(page)).root)
+  await page.reload()
+  const chat = chatOf(page)
+  const button = chat.getByRole('button', { name: /^Permission level:/ })
+  await button.click()
+  const menu = chat.getByRole('dialog', { name: 'Permission level' })
+  await expect(menu.getByRole('switch', { name: 'Full auto’s judge' })).toBeChecked()
+  await page.setViewportSize({ width: 1280, height: 1000 }) // (nothing of the page's head behind it)
+  await page.mouse.move(2, 2)
+  await settled(page)
+  await cropped(page, 'permission-menu', [menu, chat.locator('.composer')], 8)
+})
+
+test('a talk at work: the line over the message box', async ({ page }) => {
+  const voice = await voiceModels(page)
+  await openChat(page)
+  const chat = chatOf(page)
+  voice.hears = Array(400).fill({ state: 'hearing', partial: 'Is delivery free when the cart holds' })
+  await chat.getByRole('button', { name: 'Talk', exact: true }).click()
+  const line = chat.getByRole('group', { name: 'Talk' })
+  await expect(line).toContainText('Is delivery free when the cart holds')
+  await cropped(page, 'voice-talk', [line, chat.locator('.composer')], 6)
+  await line.getByRole('button', { name: 'End' }).click()
+})
+
+test('Tools › KOLONİ’s tools: the group Computer', async ({ page }) => {
+  test.skip(process.platform !== 'win32', 'the tools of your computer are Windows’ alone')
+  await openChat(page)
+  await rail(page, 'Tools').click()
+  await page.getByRole('tab', { name: /^KOLONİ’s tools/ }).click()
+  await page.setViewportSize({ width: 1280, height: 1520 })
+  const group = page.locator('.tools-group').filter({ hasText: 'Where it works' })
+  await expect(group.getByRole('radio', { checked: true })).toHaveCount(1)
+  await picture(group, 'tools-computer')
+})
+
+test('a first piece of work: the README’s card, its diff open', async ({ page }) => {
+  test.setTimeout(60_000)
+  const own = await newShop(page.request, { 'README.md': null })
+  try {
+    await page.setViewportSize({ width: 1280, height: 860 })
+    await openFreshConversation(page, { root: own.root })
+    await say(
+      page,
+      'Have a Coder add a README that explains how to run this project. I’ll look first.',
+      'It waits on its card for you to look at.',
+    )
+    const card = mergeCards(page)
+    await card.locator('summary', { hasText: 'README.md' }).click()
+    await expect(card.getByText('python shop.py')).toBeVisible()
+    await page.getByRole('region', { name: 'Workspace' }).getByRole('button', { name: 'Close workspace' }).click()
+    await card.evaluate(el => el.scrollIntoView({ block: 'end' }))
+    await settled(page)
+    await picture(page, 'first-merge')
+  } finally {
+    await own.drop()
+  }
+})
+
+test('a branch’s card', async ({ page }) => {
+  test.setTimeout(60_000)
+  const own = await newShop(page.request)
+  try {
+    await openFreshConversation(page, { root: own.root })
+    await page.setViewportSize({ width: 1280, height: 1300 })
+    await say(page, 'Add discount codes to the cart, with a test. I want to look first.', 'The work waits on its card.')
+    const card = mergeCards(page)
+    await card.locator('summary', { hasText: 'test_cart.py' }).click()
+    await expect(card.getByText('test_a_discount_code')).toBeVisible()
+    await picture(card, 'branch-card')
+  } finally {
+    await own.drop()
+  }
+})
+
+test('the candidates of one round, with KOLONİ’s order', async ({ page }) => {
+  test.setTimeout(120_000)
+  const own = await newShop(page.request)
+  try {
+    const measured = { measure_command: 'python measure.py' }
+    expect((await page.request.patch(`/api/projects/${own.id}`, { headers: OWN, data: measured })).ok()).toBe(true)
+    const id = await openFreshConversation(page, { root: own.root })
+    await setProject(page, { spawn_max_parallel: 3 }, own.root)
+    await page.setViewportSize({ width: 1280, height: 1700 })
+    const box = page.getByLabel('Message', { exact: true })
+    await box.fill('/candidates 3 make the search faster')
+    await box.press('Enter')
+    await expect(chatOf(page).getByText('I took in Coder 2’s')).toBeVisible({ timeout: 90_000 })
+    await nameChat(page, id, 'Make the search faster')
+    await expect(mergeCards(page)).toHaveCount(2)
+    await settled(page)
+    const order = chatOf(page).getByText(/^KOLONİ.s order of the 3 candidates/)
+    await cropped(page, 'candidates-order', [mergeCards(page).first(), mergeCards(page).last(), order], 5)
+  } finally {
+    await own.drop()
+  }
+})
+
+test('the line of GitHub’s checks KOLONİ watches', async ({ page }) => {
+  const own = await newShop(page.request)
+  try {
+    const id = await openFreshConversation(page, { root: own.root })
+    await say(page, 'The courier collects our parcels at 16:00.', 'Noted: the courier comes at 16:00.')
+    // (No GitHub and no gh here: the watch is written into the test server's own database, as watch_ci keeps one; the
+    // server never read it at its start, so nothing asks GitHub for it.)
+    const conv = await (await page.request.get(`/api/conversations/${id}`)).json()
+    const watch = [id, conv.runs[0].id, conv.agents[0].id, own.id]
+    const insert = [
+      'import sqlite3, sys, uuid',
+      'db = sqlite3.connect(sys.argv[1], timeout=20)',
+      "names = 'id, conversation_id, run_id, agent_id, project_id, repo, pull_request, branch, [commit], status, done, total, created_at'",
+      "more = ('shop/shop', 12, 'discount-codes', '0' * 40, 'watching', 8, 49, '2026-01-01 00:00:00.000000')",
+      'db.execute(f\'insert into ci_watches ({names}) values ({", ".join("?" * 13)})\', (uuid.uuid4().hex, *sys.argv[2:], *more))',
+      'db.commit()',
+    ].join('\n')
+    execFileSync(PYTHON, ['-c', insert, path.join(E2E_ROOT, 'data', 'koloni.db'), ...watch])
+    await page.reload()
+    const line = chatOf(page).locator('.ci-line')
+    await expect(line).toContainText('Watching GitHub’s checks of #12 · 8 of 49 done')
+    await picture(line, 'ci-line')
+    await line.getByRole('button', { name: /^Stop watching/ }).click()
+    await expect(line).toHaveCount(0)
+  } finally {
+    await own.drop()
+  }
+})
+
+test('Source Control: a staged file’s diff beside the bar, the Graph in lanes', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1580, height: 780 })
+  const own = await newShop(page.request, { 'README.md': '# Tea shop\n' })
+  const put = (name: string, text: string) => writeFileSync(path.join(own.root, name), text)
+  const git = own.git
+  try {
+    git('tag', 'opening-day')
+    git('switch', '-q', '-c', 'feat/search')
+    put('search.py', SHOP['search.py'].replace('def find(products, word):', 'def find(products, word=""):'))
+    git('commit', '-q', '-am', 'Search with no word')
+    git('switch', '-q', 'main')
+    put('README.md', '# Tea shop\n\nA small web shop for tea.\n')
+    git('commit', '-q', '-am', 'Say what the shop sells')
+    git('merge', '-q', '--no-ff', 'feat/search', '-m', 'Merge feat/search')
+    const origin = `${own.root}-origin.git`
+    git('init', '-q', '--bare', '-b', 'main', origin)
+    git('remote', 'add', 'origin', origin)
+    git('push', '-q', '-u', 'origin', 'main')
+    put('checkout.py', SHOP['checkout.py'].replace('the cart is empty', 'the cart is empty: nothing to pay'))
+    git('commit', '-q', '-am', 'Say why an empty cart cannot be paid')
+    put('ideas.md', 'Gift cards\n')
+    git('stash', 'push', '-q', '--include-untracked', '-m', 'gift cards')
+    put('cart.py', DISCOUNTED['cart.py'])
+    put('test_cart.py', DISCOUNTED['test_cart.py'])
+    git('add', 'cart.py', 'test_cart.py')
+    put('README.md', '# Tea shop\n\nA small web shop for tea, with discount codes.\n')
+    put('ideas.md', 'A code for each season\n')
+    put('.env', 'TOKEN=made-up-for-the-test\n')
+    await openFreshConversation(page, { root: own.root })
+    await say(page, 'Review the cart: is the total right?', 'Shall I have a Coder fix that?')
+    const READ = { timeout: 15_000 }
+    const opener = page.getByRole('navigation', { name: 'Side bars' }).getByRole('button', { name: /^Source Control/ })
+    await expect(opener).toBeVisible(READ)
+    if ((await opener.getAttribute('aria-pressed')) !== 'true') await opener.click()
+    const bar = page.getByRole('complementary', { name: 'Source control' })
+    const staged = bar.getByRole('region', { name: 'Staged changes' })
+    await expect(staged.getByRole('listitem')).toHaveCount(2, READ)
+    await expect(bar.getByRole('list', { name: 'The last commits' }).getByRole('listitem')).toHaveCount(5, READ)
+    // (the canvas out from behind the Workspace's window, which leaves a strip of it at each side)
+    await page.mouse.move(492, 650)
+    await page.mouse.down()
+    await page.mouse.move(492, 60, { steps: 5 })
+    await page.mouse.up()
+    await staged.getByRole('button', { name: 'cart.py', exact: true }).click()
+    const workspace = page.getByRole('region', { name: 'Workspace' })
+    await expect(workspace.locator('.changes-body')).toContainText('TEN', READ)
+    await bar.getByRole('textbox', { name: 'Commit message' }).fill('Add discount codes to the cart')
+    await page.mouse.move(2, 2)
+    await settled(page)
+    await picture(page, 'source-control')
+    await opener.click()
+  } finally {
+    await own.drop()
+  }
 })

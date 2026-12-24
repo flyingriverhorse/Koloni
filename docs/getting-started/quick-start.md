@@ -59,6 +59,10 @@ A **provider** is where a model runs. KOLONİ starts with one called **Local**: 
 **Then make it the one new chats run on.** First steps says that Local isn't answering and offers another provider: press
 **Use … for new chats**. Or open yours on the **Models** page and press **Make default**. **Test** beside it checks it.
 
+![First steps on the canvas: Local isn't answering, and new chats run on it; Claude Code is set up too, with the button Use Claude Code for new chats](../images/first-steps.png)
+
+*First steps, where Local does not answer.*
+
 Sign in to a CLI in your own terminal; KOLONİ never signs in for you. What it uses counts against your plan.
 
 ## 3. Choose a folder { #3-choose-a-folder }
@@ -98,6 +102,10 @@ Orchestrator's answer may end while the Coder works. You can go on writing; the 
 ## 5. Look at the work and merge it { #5-answer-the-cards }
 
 When the Coder is done, a card comes in the chat: **Merge koloni/coder-… into main?** Click a file on it to see its diff.
+
+![The chat after the first piece of work: the card Merge koloni/coder-… into main? with README.md's diff open, and Merge and Discard](../images/first-merge.png)
+
+*The Coder's work on its card, the README's diff open.*
 
 - **Merge** brings the work into your folder as one commit. Nothing is pushed.
 - **Discard** deletes the branch.

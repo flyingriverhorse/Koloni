@@ -37,7 +37,7 @@ running](overnight.md).
 The line under the buttons says which model is asked first and whether it costs money. If that one does not answer, the
 next is asked in the same press.
 
-![Work's To-do tab: a rough note in its box, and under it the stories and tasks the model wrote from it, each story with Add and each task with a cross to drop it](../images/todo-draft.png)
+![Work's To-do tab: a rough note in its box, and under it the first of the drafts the model wrote from it: its story, title, priority, detail and Done when, a cross to drop it, and Add](../images/todo-draft.png)
 
 *A rough note split into two stories and three tasks.*
 

@@ -15,7 +15,7 @@ Nothing is written into your project.
 3. Read the row: when, who, which chat, what was decided, and the reason in quotes. A row without your OK says **new**.
 4. Press **OK** if it is fine, or **Change** if it is not.
 
-![Work, Ready for you: Decided for you 1, 1 not seen, with Today, Week and Not seen; one row - Orchestrator, the chat The shop, Decided: "Use SQLite for the cart", the reason "One user and no server to run: a file is enough.", The chat, OK and Change, marked new](../images/ready-decided.png)
+![Work, Ready for you: Decided for you 1, 1 not seen, with Today, Week and Not seen; one row - Orchestrator, the chat Keep the cart between visits, Decided: "Use SQLite for the cart", the reason "One user and no server to run: a file is enough.", The chat, OK and Change, marked new](../images/ready-decided.png)
 
 **The question**, **The command**, **The agent** and **The chat** open the chat it happened in. **The task** opens the task on
 [To-do](../automation/todo.md).

@@ -155,7 +155,7 @@ The box on top searches "everything this project remembers".
 - **Search deeper**, or Enter, also looks in earlier messages and in linked projects' memory, as an agent's **Recall**
   does. Tool output is not searched.
 
-![The Memory page after Search deeper for zeppelin: two earlier messages found, one by the Orchestrator and one by you](images/memory-search.png)
+![The Memory page after Search deeper for courier: two earlier messages found, one by the Orchestrator and one by you](images/memory-search.png)
 
 ***Search deeper** finds the word in earlier messages, with who said it and when.*
 

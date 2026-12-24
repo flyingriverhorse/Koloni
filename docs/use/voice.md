@@ -29,6 +29,10 @@ download, **Try again** starts it from the beginning, and **Remove** in Settings
 Press **Talk** and speak. A line over the message box says what it does now and what it heard, with **Mute** and
 **End**.
 
+![A talk at work: over the message box a line says "Hearing you" and what it heard so far, "Is delivery free when the cart holds", with Mute and End](../images/voice-talk.png)
+
+*A talk at work, in the middle of a sentence.*
+
 - **Your words are sent when you pause** for a second and a half. They stand in the chat as a message marked **Spoken**.
   In the middle of a sentence it waits 4 seconds. **Send**, or Enter with nothing in the box, sends them at once.
 - **The answer is read to you** when it is ready, also with Auto-read off.

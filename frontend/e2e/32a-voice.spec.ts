@@ -3,7 +3,7 @@
 // they would answer (/api/voice/*) the test answers itself. The microphone is Chromium's own stand-in, which beeps:
 // its sound goes through the page's real path. Nothing is recorded.
 import { expect, test, type Page } from './fixtures'
-import { contrasts, openFreshConversation, settled, shot, voiceSettings } from './helpers'
+import { contrasts, openFreshConversation, settled, shot, voiceModels as standIns, voiceSettings } from './helpers'
 
 test.use({
   permissions: ['microphone'],
@@ -11,79 +11,6 @@ test.use({
     args: ['--disable-audio-output', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
   },
 })
-
-/** A real WAV of silence, `ms` long (16 kHz, one channel, 16 bit). */
-function silence(ms: number) {
-  const data = 32 * ms
-  const wav = Buffer.alloc(44 + data)
-  wav.write('RIFF', 0)
-  wav.writeUInt32LE(36 + data, 4)
-  wav.write('WAVEfmt ', 8)
-  wav.writeUInt32LE(16, 16)
-  wav.writeUInt16LE(1, 20) // PCM
-  wav.writeUInt16LE(1, 22) // one channel
-  wav.writeUInt32LE(16000, 24)
-  wav.writeUInt32LE(32000, 28)
-  wav.writeUInt16LE(2, 32)
-  wav.writeUInt16LE(16, 34)
-  wav.write('data', 36)
-  wav.writeUInt32LE(data, 40)
-  return wav
-}
-
-type Heard = {
-  state?: string
-  partial?: string
-  said?: { text: string; over: boolean; order: string; unsure: boolean }[]
-  cut?: boolean
-}
-
-/** The speech models as the page sees them: here or not, what they hear next, what they were given to read. */
-async function standIns(page: Page, { here = true, sound = 100 } = {}) {
-  const voice = { said: [] as string[], hears: [] as Heard[], bytes: 0, reading: false, asked: [] as string[] }
-  const part = (name: string, size: number, disk: number) => ({
-    name,
-    state: here ? 'here' : 'none',
-    got: 0,
-    size,
-    disk,
-    error: null,
-  })
-  const models = {
-    package: true,
-    parts: [
-      part('reading', 128_774_318, 145_295_768),
-      part('listening', 564_434_061, 1_037_257_645),
-      part('card', 618_000_000, 618_000_000),
-    ],
-    writer: { choice: 'auto', by: 'processor', card: '', why: '', failed: false },
-  }
-  const writes = (choice: string) => {
-    const card = here && choice !== 'processor'
-    const why = here || choice === 'processor' ? '' : 'what the graphics card needs is not downloaded'
-    models.writer = { choice, by: card ? 'card' : 'processor', card: card ? 'A card' : '', why, failed: false }
-  }
-  writes('auto')
-  await page.route('**/api/voice/**', async route => {
-    const url = new URL(route.request().url())
-    const what = url.pathname.replace('/api/voice/', '')
-    if (what === 'say') {
-      voice.said.push(route.request().postDataJSON().text)
-      return route.fulfill({ status: 200, contentType: 'audio/wav', body: silence(sound) })
-    }
-    if (what === 'listen') return route.fulfill({ json: { listener: 'l1' } })
-    if (what === 'hear') {
-      voice.bytes += route.request().postDataBuffer()?.length ?? 0
-      voice.reading = url.searchParams.get('reading') === 'true'
-      const quiet = { state: 'quiet', open: true, partial: '', said: [], cut: false, holds: false, note: null }
-      return route.fulfill({ json: { ...quiet, ...voice.hears.shift() } })
-    }
-    voice.asked.push(`${route.request().method()} ${what}`)
-    if (what === 'writer') writes(route.request().postDataJSON().choice)
-    return route.fulfill({ json: models })
-  })
-  return voice
-}
 
 const chatOf = (page: Page) => page.getByRole('region', { name: 'Chat' })
 const box = (page: Page) => page.getByLabel('Message', { exact: true })

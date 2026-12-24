@@ -4,7 +4,7 @@ You need not wait for agents to finish. The Orchestrator opens agents, says what
 agents work on, and each one's report wakes the Orchestrator's next answer. While an answer runs, you can write into it:
 ask how things stand, add a wish, or have an agent stopped.
 
-![The chat while its Coder works in the background: the line "1 agent at work" over the chat, opened to At work in this chat with the Coder, since when, and its Stop and Message; the Orchestrator's answer to "how is it going?" while the Coder works on after its answer ended; and the message box with your next words](../images/talk-while-agents-work.png)
+![The chat while its Coder works in the background: the line "1 agent at work" over the chat, opened to At work in this chat with the Coder, since when, and its Stop and Message; the Orchestrator's answer to "How far is it?" while the Coder works on after its answer ended; and the message box with your next words](../images/talk-while-agents-work.png)
 
 *A word sent while the Coder works on, answered at once: the line over the chat, opened.*
 

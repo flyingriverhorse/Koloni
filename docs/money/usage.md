@@ -15,7 +15,7 @@ shows only what the models and CLIs reported, and "–" where they said nothing.
 Open **Usage** on the left rail. Choose a period (**Today**, **7 days**, **This month**, **30 days** or **All**) and
 **This project** or **All projects**. No model is asked: it is counted from the record.
 
-![The Usage page for all projects this month: the summary sentence and its boxes, This month's budget (all of KOLONİ) as ten cells with Change in Settings, the last 30 days in one strip, the table by provider and model and the chats that spent most](../images/usage.png)
+![The Usage page for all projects this month: the summary sentence and its boxes, This month's budget (all of KOLONİ) as ten cells with Change in Settings, Plan limits with a bar for each of Claude Code's and Codex's limits, the last 30 days in one strip, the table by provider and model, the chats that spent most and who started the work](../images/usage.png)
 
 From the top:
 

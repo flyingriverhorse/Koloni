@@ -3,7 +3,8 @@
 // turn: read the file, propose an edit, then report on the outcome.
 import http from 'node:http'
 import path from 'node:path'
-import { OUTSIDE_DIR, SKILL_DIR } from './paths.mjs'
+import { guide, guideHolds } from './guide-shop.mjs'
+import { MODEL_NAME, OUTSIDE_DIR, SKILL_DIR } from './paths.mjs'
 
 // A command that names a secret file: it waited on its card until 0.2.1; now that is a fact told to Full auto's judge,
 // and the line runs where the judge finds it fine or is off. check.py reads no argument: it prints "2 passed" as before.
@@ -408,6 +409,12 @@ function nextStep(all, tools = [], model = '') {
       }),
     )
   }
+  // The guide's pictures: a small shop's sentences (guide-shop.mjs).
+  const pictured = guide(messages)
+  if (pictured)
+    return typeof pictured === 'string'
+      ? say(pictured)
+      : toolCalls(pictured.map(([name, args], at) => [`cg${messages.length}-${at}`, name, args]))
   // (k-soru: the Coder's question waits on it)
   const relayed = relayKb(messages)
   if (relayed) return relayed
@@ -1305,7 +1312,7 @@ http
     }
     if (req.url === '/v1/models') {
       res.setHeader('Content-Type', 'application/json')
-      return res.end(JSON.stringify({ data: [{ id: 'fake-qwen' }] }))
+      return res.end(JSON.stringify({ data: [{ id: MODEL_NAME }] }))
     }
     // Also a stand-in for the user's own SearXNG (a project's search address may be on this
     // machine): a web search in a spec is answered here, and nothing leaves the machine.
@@ -1361,7 +1368,7 @@ http
       // (92, S3: the Coder ends after the answer that opened it; a woken answer "held" waits for its Stop)
       const after92 = messages.some(m => String(m.content) === TASK_92B)
       const wait =
-        held92(messages) || wokeHeld92(messages)
+        held92(messages) || wokeHeld92(messages) || guideHolds(messages)
           ? 120000
           : great
             ? 25000
