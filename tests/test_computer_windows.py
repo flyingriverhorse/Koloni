@@ -259,6 +259,29 @@ def test_a_program_is_known_by_its_name_in_the_start_menu(monkeypatch, program, 
     assert start_menu.found(program) == (app, others)
 
 
+@pytest.mark.parametrize("read", [True, False], ids=["read", "not read"])
+def test_a_window_says_whether_its_program_is_in_the_start_menu_which_is_asked_once(
+    monkeypatch, read
+):
+    asked, path = [], r"C:\Apps\Notes\notes.exe"
+    monkeypatch.setattr(start_menu, "files", lambda: asked.append(1) or ["", path] * read)
+    monkeypatch.setattr(windows, "_draws", lambda window: window)
+    monkeypatch.setattr(windows, "_process", lambda pid: (path if pid == 1 else r"D:\a.exe", 0))
+    machine = windows.Windows(lambda _event: None)
+    assert [machine._target(one, {}).installed for one in (1, 2)] == [read, False]
+    assert len(asked) == 1
+
+
+def test_an_entry_of_the_start_menu_that_fails_is_left_out_alone(monkeypatch):
+    fine = types.SimpleNamespace(ExtendedProperty=lambda _key: r"C:\a.exe")
+    shell = types.SimpleNamespace(
+        NameSpace=lambda _apps: types.SimpleNamespace(Items=lambda: [fine, object(), fine])
+    )
+    client = types.SimpleNamespace(CreateObject=lambda *_args, **_more: shell)
+    monkeypatch.setattr(start_menu.importlib, "import_module", lambda _name: client)
+    assert start_menu.files() == [r"C:\a.exe"] * 2
+
+
 @pytest.fixture
 def opening(monkeypatch):
     """`open` on stand-ins: nothing is started, no window touched. What Windows was asked for, and

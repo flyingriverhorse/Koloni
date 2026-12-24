@@ -78,6 +78,9 @@ class Target:
     # before too; never by a guess.
     opened: bool = False
     before: bool = False  # ...and one that was there before: no new one came
+    # One of the programs the user has, by the system's own place for them (Windows' Start menu, a
+    # Mac's Applications folders), but no language's own, which runs the project's code.
+    installed: bool = False
 
 
 # The kinds of element, in every system's list.

@@ -2,6 +2,7 @@
 
 import contextlib
 import importlib
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -14,15 +15,48 @@ NOT_OPENED = {
     1155: "no program is set to open it",
     1223: "the user said no to Windows' own question",
 }
+# Languages' own programs, in the Start menu too: what they show is the project's (`python app.py`).
+# shortcut: one not named here counts as the user's once it is there; add it when seen.
+RUNTIMES = re.compile(r"(?:pythonw?|node|electron|javaw?|dotnet|rubyw?)[\d.]*\.exe")
 
 
-def names() -> list[tuple[str, str]]:
-    """The names of the Start menu, each with the id it is opened by (188 in under 1 s)."""
+def _entries(says: Callable[[Any], Any]) -> list[Any]:
+    """What each entry of the Start menu says (188 in under 1 s); one that fails is left out."""
+    found = []
     with contextlib.suppress(Exception):  # (no comtypes, or COM's own refusals: opened without it)
         client: Any = importlib.import_module("comtypes.client")
         shell = client.CreateObject("Shell.Application", dynamic=True)
-        return [(one.Name.strip(), one.Path) for one in shell.NameSpace(APPS).Items()]
-    return []
+        for one in shell.NameSpace(APPS).Items():
+            with contextlib.suppress(Exception):
+                found.append(says(one))
+    return found
+
+
+def names() -> list[tuple[str, str]]:
+    """The names of the Start menu, each with the id it is opened by."""
+    return _entries(lambda one: (one.Name.strip(), one.Path))
+
+
+def files() -> list[str]:
+    """The files its entries start; "" for a Store app's."""
+    return _entries(lambda one: one.ExtendedProperty("System.Link.TargetParsingPath") or "")
+
+
+def holds(path: str, started: list[str]) -> bool:
+    """Whether a program's file is one the Start menu has, by the files its entries start
+    (`files`): that file, one of its name in a folder below it (a version's), any there where the
+    entry's is an Update.exe - or a Store app's.
+    shortcut: a program its entry starts through a file of another name is missed; add how that one
+    is found when it is seen."""
+    path = path.casefold()
+    name = path.rpartition("\\")[2]
+    if RUNTIMES.fullmatch(name):
+        return False
+    for one in started:
+        folder, _, its = one.casefold().rpartition("\\")
+        if its in (name, "update.exe") and name and path.startswith(f"{folder}\\"):
+            return True
+    return "\\windowsapps\\" in path
 
 
 def found(

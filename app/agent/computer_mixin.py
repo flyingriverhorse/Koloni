@@ -73,6 +73,10 @@ FIRST_USE = (
 
 # What Full auto's judge is told (`risk_judge.GUIDANCE`: "program", "work", "button").
 PROGRAM = "it would use a program no agent of this chat opened, the user's own - its name: {names}"
+PROGRAM_STARTED = (
+    "it would use a program the user has installed, which may be signed in as them; a command of "
+    "this chat started it - its name: {names}"
+)
 WHOLE_SCREEN = "it would look at the whole screen, with everything the user has open on it"
 WORK = "it would go on working in {names} for the rest of this answer, not asked at each step"
 # What a step brings back of the window it was done in (`_led_to`), and how long it waits for that
@@ -796,8 +800,8 @@ class ComputerMixin:
         listed = []
         for one in said["windows"]:
             of = _target(one)
-            ours = self._built_here(ctx, of) or self._opened_here(ctx, of)
-            mine = ", opened in this chat" if ours else ""
+            by = (self._built_here, self._started_here, self._opened_here)
+            mine = ", opened in this chat" if any(one(ctx, of) for one in by) else ""
             listed.append(_listed(one, one["where"] + mine))
         return "\n".join([*lines, self._from_window("\n".join(listed) or "no window is open")])
 
@@ -987,17 +991,28 @@ class ComputerMixin:
     # --- what is let through ------------------------------------------------------------------
 
     def _built_here(self: "AgentRunner", ctx: Ctx, one: base.Target) -> bool:
-        """Whether the program is one the chat works on: a command or CLI of its started it, or its
-        file is in the project or in the agent's copy.
-        shortcut: a command's is known by the line of processes above it: one whose starter ended
-        first, or that handed its window to a copy the user had open, counts as the user's; ask
-        Windows' jobs where that is seen to matter."""
-        live = {ran.pid for ran in self._desk.started.get(ctx.cid, ()) if ran.returncode is None}
-        if any(pid in live for pid, _started in one.line):
+        """Whether the program is one the chat works on: its file is in the project or in the
+        agent's copy, or a command or CLI of its started it and it is none the user has installed
+        (`Target.installed`: a closed browser or mail program opens in their accounts). A terminal
+        stays the chat's: what is written there is a command, whoever opened it."""
+        if self._started_here(ctx, one) and (one.shell or not one.installed):
             return True
         copy = self._copy_of(ctx)
         places = [ctx.root, str(copy.root) if copy is not None else None]
         return any(Path(one.path).is_relative_to(os.path.realpath(at)) for at in places if at)
+
+    def _started_here(self: "AgentRunner", ctx: Ctx, one: base.Target) -> bool:
+        """Whether a command or CLI of this chat, still at work, started the program.
+        shortcut: known by the line of processes above it: one whose starter ended first, or that
+        handed its window to a copy the user had open, counts as the user's; ask Windows' jobs
+        where that is seen to matter."""
+        live = {ran.pid for ran in self._desk.started.get(ctx.cid, ()) if ran.returncode is None}
+        return any(pid in live for pid, _started in one.line)
+
+    def _whose(self: "AgentRunner", ctx: Ctx, one: base.Target) -> Shown:
+        """What the judge is told of a program of the user's."""
+        words = PROGRAM_STARTED if self._started_here(ctx, one) else PROGRAM
+        return context_fact("program", words, names=[one.program])
 
     def _opened_here(self: "AgentRunner", ctx: Ctx, one: base.Target) -> bool:
         """Whether a computer_open of this chat started the program."""
@@ -1046,11 +1061,7 @@ class ComputerMixin:
             allowed.add(one.path)
             return line
         if not known:
-            facts.append(
-                ("program", WHOLE_SCREEN)
-                if one.path == SCREEN
-                else context_fact("program", PROGRAM, names=[one.program])
-            )
+            facts.append(("program", WHOLE_SCREEN) if one.path == SCREEN else self._whose(ctx, one))
         if weighed is not None:
             facts.append(context_fact("button", ACT, weighed, [one.program]))
         if op == "keys" and not one.front:
@@ -1100,11 +1111,8 @@ class ComputerMixin:
             return False
         where = f"{one.program} {base.site(one)}".strip()
         facts = [context_fact("work", WORK, names=[where])]
-        facts.append(
-            ("work", OPENED)
-            if self._opened_here(ctx, one)
-            else context_fact("program", PROGRAM, names=[one.program])
-        )
+        opened_here = self._opened_here(ctx, one)
+        facts.append(("work", OPENED) if opened_here else self._whose(ctx, one))
         if one.program.casefold() in base.FILES:
             facts.append(("work", FILES))
         shown = self._screen_shown(ctx, does, one, facts)

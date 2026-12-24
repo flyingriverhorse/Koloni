@@ -1,10 +1,22 @@
 """0.2.2: what no agent opens or uses on the user's computer, and which programs are the chat's own:
 the decisions in code, by the shapes of each system on every system."""
 
+from types import SimpleNamespace
+
 import pytest
 
+from app.agent import AgentRunner
 from app.agent.computer_mixin import _never_opened
-from app.computer import base
+from app.computer import base, macos, start_menu
+from tests.computer_fake import MAIL, NOTES, TERMINAL, computer  # noqa: F401  (a fixture)
+from tests.test_computer import calls, prompts, run
+from tests.test_computer_macos import BROWSER, FakeMac, on
+from tests.test_computer_macos import NOTES as NOTES_APP
+from tests.test_full_auto_judge import said
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
+from tests.test_spawn import call
+
+pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 
 
 @pytest.mark.parametrize("spelt", [str, lambda path: path.as_posix()], ids=["own", "posix"])
@@ -58,3 +70,140 @@ def test_a_web_page_that_keeps_passwords_is_used_by_nobody_and_its_makers_site_i
 ):
     one = base.Target(path="x", title="a page", address=scheme + address)
     assert base.never(one, 8790) == (base.KEEPER if refused else None)
+
+
+# --- whose a program is that a command of the chat started ------------------------------------------
+
+LOCAL = r"C:\Users\me\AppData\Local"
+MENU = [
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files\Microsoft Office\root\Office16\OUTLOOK.EXE",
+    rf"{LOCAL}\Discord\Update.exe",
+    rf"{LOCAL}\slack\slack.exe",
+    rf"{LOCAL}\Programs\Python\Python312\python.exe",
+    rf"{LOCAL}\Programs\Python\Python312\pythonw.exe",
+    r"C:\Program Files\nodejs\node.exe",
+    r"C:\Program Files\nodejs\readme.html",
+]
+
+
+@pytest.mark.parametrize(
+    ("path", "installed"),
+    [
+        (r"C:\Program Files\Google\Chrome\Application\chrome.exe", True),
+        (r"c:\program files\microsoft office\root\office16\outlook.exe", True),
+        # (what the entry starts is a file beside or below it, by version)
+        (rf"{LOCAL}\Discord\app-1.0.9\Discord.exe", True),
+        (rf"{LOCAL}\slack\app-4.41.0\slack.exe", True),
+        # (a Store app has no file there)
+        (r"C:\Program Files\WindowsApps\Microsoft.OutlookForWindows_1_x64__8we\olk.exe", True),
+        # What runs the project's own code, or is brought by a tool of it:
+        (rf"{LOCAL}\Programs\Python\Python312\python.exe", False),
+        (rf"{LOCAL}\Programs\Python\Python312\pythonw.exe", False),
+        (r"C:\Program Files\WindowsApps\PythonSoft.Python.3.12_8we\pythonw3.12.exe", False),
+        (r"C:\Program Files\nodejs\node.exe", False),
+        (r"C:\Program Files\dotnet\dotnet.exe", False),
+        (r"D:\work\app\node_modules\electron\dist\electron.exe", False),
+        (rf"{LOCAL}\electron\Cache\33\electron.exe", False),
+        (rf"{LOCAL}\ms-playwright\chromium-1140\chrome-win\chrome.exe", False),
+        (r"C:\Users\me\.cache\puppeteer\chrome\win64-131\chrome-win64\chrome.exe", False),
+        (r"D:\target\debug\app.exe", False),
+        ("", False),
+    ],
+)
+def test_a_program_of_the_users_is_known_by_the_start_menu(path, installed):
+    assert start_menu.holds(path, MENU) is installed
+
+
+@pytest.mark.parametrize(
+    ("path", "installed"),
+    [
+        ("/Applications/Google Chrome.app", True),
+        ("/Applications/Adobe Photoshop 2025/Adobe Photoshop 2025.app", True),
+        ("/System/Applications/Mail.app", True),
+        ("~/Applications/Chrome Apps.localized/Gmail.app", True),
+        ("/Applications/Slack.app/Contents/MacOS/Slack", True),
+        ("/System/Cryptexes/App/System/Applications/Safari.app", True),
+        ("/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app", False),
+        ("/opt/homebrew/Cellar/python@3.12/3.12.1/Frameworks/Resources/Python.app", False),
+        (
+            "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework"
+            "/Versions/3.9/Resources/Python.app",
+            False,
+        ),
+        ("/Users/me/app/node_modules/electron/dist/Electron.app", False),
+        ("/Users/me/Library/Caches/ms-playwright/chromium-1140/chrome-mac/Chromium.app", False),
+        ("/Users/me/app/target/debug/app", False),
+        ("/usr/local/share/dotnet/dotnet", False),
+        ("", False),
+    ],
+)
+def test_a_program_of_the_users_is_known_by_the_applications_folder(monkeypatch, path, installed):
+    home = "/Users/me"
+    monkeypatch.setattr(macos.os.path, "expanduser", lambda one: one.replace("~", home))
+    path = path.replace("~", home)
+    assert macos.installed(path) is installed
+
+
+def test_a_mac_says_of_a_window_whether_its_program_is_one_the_user_has():
+    mac = FakeMac()
+    mac.app_path = {BROWSER: "/Applications/Google Chrome.app", NOTES_APP: "/x/Electron.app"}.get
+    assert [on(mac).target(one).installed for one in (3, 1)] == [True, False]
+
+
+@pytest.mark.parametrize(
+    ("more", "free"),
+    [
+        ({"path": "C:/x/outlook.exe", "installed": True}, False),
+        ({"path": "/Applications/Google Chrome.app", "installed": True, "browser": True}, False),
+        # (Electron, a test browser, python, a terminal: what is written there is a command anyway)
+        ({"path": "C:/cache/electron.exe", "browser": True}, True),
+        ({"path": "/Library/Python.app"}, True),
+        ({"path": "C:/Windows/cmd.exe", "installed": True, "shell": True}, True),
+        # (the project's own, by its folder: an app that is installed from there too)
+        ({"path": "{root}/dist/app.exe", "installed": True}, True),
+    ],
+)
+def test_a_program_a_command_started_is_the_chats_but_for_one_the_user_has(tmp_path, more, free):
+    ran = [SimpleNamespace(pid=70, returncode=None), SimpleNamespace(pid=80, returncode=0)]
+    runner = SimpleNamespace(_desk=SimpleNamespace(started={"c": ran}), _copy_of=lambda _ctx: None)
+    runner._started_here = lambda ctx, one: AgentRunner._started_here(runner, ctx, one)
+    ctx, root = SimpleNamespace(cid="c", root=str(tmp_path)), tmp_path.resolve().as_posix()
+    more = {**more, "path": more["path"].format(root=root)}
+    one = base.Target(**{"browser": False, **more}, line=[(71, 6), (70, 5)])
+    assert AgentRunner._built_here(runner, ctx, one) is free
+    one.line = [(81, 6), (80, 5)]  # (its command ended)
+    assert AgentRunner._built_here(runner, ctx, one) is (root in one.path)
+
+
+def test_mail_a_command_opened_is_sent_only_past_the_judge(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+    monkeypatch,
+):
+    ran = SimpleNamespace(pid=70, returncode=None)
+    monkeypatch.setattr(
+        AgentRunner, "_starts_kept", lambda self, cid: self._desk.started.update({cid: [ran]})
+    )
+    line = [[71, 6], [70, 5]]
+    mail = {**MAIL, "line": line, "installed": True}
+    computer.set(windows=[{**NOTES, "line": line}, mail, TERMINAL])
+    _client, snap, held = run(
+        judging,
+        project_dir,
+        wait_run,
+        [
+            call("computer_windows", {}, "a"),
+            call("computer_press", {"window": 1, "element": 1, "then": "nothing"}, "b"),
+            call("computer_press", {"window": 2, "element": 1, "then": "nothing"}, "c"),
+        ],
+        [said("risky"), said("risky")],
+    )
+    assert [one[1] for one in calls(snap)] == ["succeeded", "succeeded", "denied"]
+    assert calls(snap)[0][2].count("opened in this chat") == 2
+    program, step = prompts(held)
+    for one in (program, step):
+        assert "this chat started it" in one and "no agent of this chat" not in one
+    assert [one["window"] for one in computer.did("press")] == [1]

@@ -533,6 +533,7 @@ class Windows(base.Backend):
         self.late: tuple[int | None, int, float] | None = None
         # What the Start menu has under a name, as the judge was told it (`named`).
         self.menu: dict[str, tuple[list[str], list[str]]] = {}
+        self.started: list[str] | None = None  # the files its entries start, asked for once
         self.above = {pid for pid, _ in _line(kernel32.GetCurrentProcessId(), _parents())}
 
     def missing(self) -> list[str]:
@@ -582,7 +583,13 @@ class Windows(base.Backend):
             # (an editor whose terminal it was started in is; Explorer, which starts what is
             # started from the desktop, is not)
             hosts_koloni=pid in self.above and stem != "explorer",
+            installed=self._installed(path),
         )
+
+    def _installed(self, path: str) -> bool:
+        if self.started is None:
+            self.started = start_menu.files()
+        return start_menu.holds(path, self.started)
 
     def target(
         self,

@@ -1378,8 +1378,9 @@ where you want none at all.
 ### A step in a program on your computer { #a-step-on-your-computer }
 
 On Windows and on a Mac an agent may use the programs open on your computer (0.2.2, [Your computer](../tools/computer.md)). The one
-being built - a command of this chat started it, or its file is in the project - is used freely. Of any other Full auto's
-judge is asked once an answer, and again after you write into it, whether the agent may work there unasked - and, where no agent of this chat opened it,
+being built - its file is in the project, or a command of this chat started it and it is not one you have installed (your
+browser, your mail program) - is used freely. Of any other Full auto's
+judge is asked once an answer, and again after you write into it, whether the agent may work there unasked - and, where no agent of this chat opened it with **Open a program**,
 whether your words call for it. What you asked for is free, a mail or a post to be sent too; the step's row says so
 ("let the agent work in mspaint.exe for this answer"). Three cases are not: money is paid or moved there, or files of
 yours are deleted or overwritten; the program can send or order and you asked only to read or compare; it holds a

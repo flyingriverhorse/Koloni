@@ -712,7 +712,13 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
 - Windows, and a Mac as Experimental. On Linux no agent is offered these tools.
 - Whether a command of the chat started a program is read from the processes above it, and otherwise from where its file
   is. A program whose starter ended first, a Store app that ran already, or one that hands its window to a copy you had
-  open counts as yours: the judge is asked. A program an agent copies into the project counts as the chat's: a browser copied there and
+  open counts as yours: the judge is asked. So does one you have installed, though a command started it: one the Start
+  menu has, or that lies in a Mac's Applications folder. That holds for your Chrome started with a profile of its own to
+  look at the app too: the judge is asked once for the site. A program the Start menu does not have (a portable
+  browser) or KOLONİ cannot find there (comtypes is missing), or one outside a Mac's Applications folder, counts as the
+  chat's when a command starts it. So do Python, Node.js, Java, .NET, Ruby and Electron, and a terminal, where what is
+  written is a command. An installed program that its Start menu entry starts through a file of another name may be missed.
+  A program an agent copies into the project counts as the chat's: a browser copied there and
   started with your profile is used unasked, but for its pages of passwords.
 - A terminal inside another program (an editor's) is not known for one, so what is written there is not held to the
   limits of a command: its Enter goes to the judge. Where the judge let the agent work in that program,

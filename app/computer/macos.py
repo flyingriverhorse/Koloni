@@ -223,6 +223,15 @@ class Program:
         return bool(self.names & PROMPTS)
 
 
+def installed(path: str) -> bool:
+    """Whether a program is one of the Applications folders' - not one within such a one (Xcode's
+    Python, a language's own `bin`)."""
+    folders = tuple(f"{os.path.expanduser(one)}/" for one in macos_calls.APPS_IN)
+    inside = f"{path}/".partition(".app/")
+    own = not inside[2] or inside[2].startswith("Contents/MacOS/")
+    return path.startswith(folders) and bool(inside[1]) and own
+
+
 def _tiny(one: Window) -> bool:
     """Whether a window is too small for a user to work in."""
     return one.place[2] < 40 or one.place[3] < 20
@@ -401,6 +410,7 @@ class MacOS(base.Backend):
             hosts_koloni=one.pid in self.above or (program.terminal and KOLONIS in title),
             browser=browser,
             address=address,
+            installed=installed(program.path),
         )
 
     def _browser(self, path: str) -> bool:
