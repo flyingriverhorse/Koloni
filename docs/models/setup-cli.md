@@ -12,7 +12,8 @@ you. Read [Subscription rules](subscription-rules.md) first.
 3. Leave **How it runs** at the choice marked "(recommended)", and press **Add provider**.
 4. The window goes on at the **Setup** box. It says what is still missing and gives the command to install it or
    sign in. Run that command in your own terminal.
-5. Press **Check again** until the box says **✓ Ready**.
+5. Press **Check again** until the box says **✓ Ready**. For agy it never does, as KOLONİ cannot tell its sign-in: go on
+   once **Installed** has its **✓**.
 6. Press **Test**, then **Try a real run**. **Test** looks for the command and does not run it. **Try a real run** asks
    the CLI one short question, on your plan.
 
@@ -60,16 +61,17 @@ is no sign-in row, as none is used.
 | Tools | KOLONİ's. The CLI's own are off. | The CLI's own, as in your terminal. KOLONİ's team tools, browser, MCP servers and skills are added. |
 | At Full auto | KOLONİ's judge looks at risky steps, while it is on. | The CLI's own check looks at its own tools. KOLONİ's judge does not. |
 | At Full access | No judge. KOLONİ's own limits still hold. | No check. KOLONİ refuses only its own limits. |
+| A `git push` | Goes only where your own words ask for it, at Full auto. | The CLI's own: its check decides. KOLONİ asks no question and does not scan what is pushed. |
 | Keys in a command's output | KOLONİ masks those it knows before the model reads them. | The model reads what the CLI gives it. KOLONİ masks only what it records and shows. |
 
 **Which should I take?** Native, for Claude Code, Codex and Copilot: a new provider starts there, and the CLI works as
 you know it. Take **One session per agent** when:
 
 - the project's files are not yours to trust,
-- you want KOLONİ's judge to look at every risky step, or
+- you want KOLONİ's judge to look at risky steps, and KOLONİ to hold a push to your words, or
 - the CLI runs on a model server of your own. A new one starts so, because the CLI's own check may not be there.
 
-Change it later on the **Connection** tab, then press **Save**. A provider you already have keeps the way it runs.
+Either way a role that only reads stays so. Change **How it runs** later on the **Connection** tab, then press **Save**. A provider you already have keeps the way it runs.
 
 ### What each CLI's own check does
 
@@ -135,16 +137,21 @@ KOLONİ never sees the token. **To sign in again, or with another account**, in 
 ### Several accounts
 
 Add one provider for each account, each on **Its own for KOLONİ**. They run side by side, and you never switch accounts.
-For a second GitHub account, add a second Copilot provider with a token of that account.
+For a second GitHub account, add a second Copilot provider with a token of that account. A token has not been tried on a
+real account yet, and KOLONİ takes the plan reading of two Copilot providers for one: when one is at its limit, the other
+is held back too.
 
 **Accounts are not used to get past a limit.** When one account reaches its plan's limit, KOLONİ never moves its work to
-another account of the same CLI. It may move to another kind of provider, or to your own model server.
+another account of the same CLI. It may move to another kind of provider.
 
 ### Your own Claude Code setup
 
 A **Native** Claude Code provider has **Use my own Claude Code setup**. Off, it starts with only the project's own
 `.claude` settings, and none of your personal skills, plugins, hooks and MCP servers. On, it starts with your setup,
 which KOLONİ neither shows nor approves.
+
+Codex run **Native** has your own Codex skills and MCP servers switched off, and Copilot starts without your plugins and
+MCP servers. Give them through KOLONİ's [Tools](../tools/built-in.md) page instead.
 
 ### A model server instead of a plan
 
@@ -171,7 +178,7 @@ set it up. With **Its own for KOLONİ**, or on a model server of your own:
 
 | System | What to do |
 |---|---|
-| Windows 11, up to date (24H2 from build 26100.9278, 25H2 from build 26200.9278, or later) | Nothing. KOLONİ asks Codex for Windows' own sandbox. No administrator is needed. |
+| Windows 11, up to date (24H2 from build 26100.9278, 25H2 from build 26200.9278, or later) | Nothing. KOLONİ asks Codex for Windows' own sandbox. No administrator is needed. Two accounts at work at once, and an older Codex, were not tried. |
 | An older Windows | Codex stops before it acts and says so. Update Windows, or set up Codex's older sandbox (below). |
 | macOS | Nothing, it is built in. |
 | Linux | Install `bubblewrap` with your package manager. |
@@ -254,6 +261,8 @@ only what is new. This holds run **Native** or as **One session per agent**, on 
   from its own summary, and details can be lost. **Summarise a long context at (%)** does not apply to it.
 - **Put a rule that must last** in the project's `AGENTS.md`.
 - **Press New topic for other work.** It starts fresh, and costs less.
+- **An answer that an agent's report wakes is a full run of the CLI on your plan**
+  ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)).
 
 agy, Claude Code run **One run per model step**, and Claude Code or Codex on a model server of your own start each answer
 anew and are sent the whole chat. KOLONİ summarises that chat past **Summarise a long context at (%)** of the window set

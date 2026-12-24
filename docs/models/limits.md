@@ -20,7 +20,7 @@ On the Usage page, **Plan limits** marks this share with a line on the plan's ba
 ## An API key
 
 - **At most $ … a day** and **At most $ … a month** are spent at your prices, in every project. Empty means no limit.
-- **This key is a plan: count no money** is for a key you pay a fixed price for. Its runs show no cost on Usage and do not
+- **This key is a plan: count no money** is for a key paid in credits or by a plan. Its runs show no cost on Usage and do not
   count in the monthly budget.
 
 Past a dollar limit:

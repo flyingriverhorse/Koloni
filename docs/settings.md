@@ -55,8 +55,8 @@ can look at other sections and come back.
 |---|---|---|
 | **Answer in** | The language agents write in. Pick one or type another. **Auto** is the language you write in. KOLONİ's own screens stay in English. | Auto |
 
-Whether the Orchestrator changes files itself is not set here: its role's Tools tiles say it
-([Roles](agents/roles.md#a-roles-panel)).
+Whether the Orchestrator changes files itself is not set here: its role's Tools tiles say it. With **Run commands** still
+ticked, a command of its own can change files ([Roles](agents/roles.md#a-roles-panel)).
 
 ### A new chat starts with
 
@@ -129,7 +129,8 @@ project**.
 
 - **Off, commands run with no judge.** One that harms, or that KOLONİ found a fact about, says "not judged: Full auto's
   judge is off" on its row.
-- **Where the judge cannot look**, the command runs on its agent's own reading. Its row says so, and the chat and Decided
+- **Where the judge cannot look, or there is no model to ask**, the command runs on its agent's own reading, and an
+  ordinary push goes on the Orchestrator's own reading of your words. A force push, or one to main, is then refused. Its row says so, and the chat and Decided
   for you count such commands.
 - **A few things never run**, judge on or off ([which](use/permissions.md#what-never-runs)).
 - **Each look is one request** of the Judge model, on your plan where it is a CLI.

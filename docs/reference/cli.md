@@ -35,7 +35,7 @@ was not measured with KOLONİ. If not, it runs with KOLONİ's tools and the CLI'
 **Copilot** is asked its version and protocol as KOLONİ starts it:
 
 - From 1.0.114 on, any version that has the permission mode asked for runs **Native**, with that note if it was not
-  measured.
+  measured. Its modes were measured with 1.0.129, on Windows.
 - An older one, or one without that mode, is stopped before it acts.
 - One that does not say its version, or speaks a protocol KOLONİ does not know, runs with KOLONİ's tools. Its card on the
   Models page says why.
@@ -49,7 +49,6 @@ was not measured with KOLONİ. If not, it runs with KOLONİ's tools and the CLI'
     - Claude Code 2.1.332: **Send now**. Claude Code 2.1.353: its auto mode beside KOLONİ's hook.
     - agy 1.5.18: a word sent waits for its current run to end; no auto mode. agy 1.6.2: its auto mode beside KOLONİ's
       hook, and one short session, on Windows.
-    - Copilot 1.0.129: its permission modes, on Windows.
 
 ## What every CLI has in common
 

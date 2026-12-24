@@ -33,7 +33,7 @@ but it takes no routing. Pick `fusion` instead.
 
 ## Routing
 
-`fusion` has a routing: how much work Copilot puts into choosing. Set it on the row of the **Models** tab, or under
+`fusion` has a routing: how Copilot picks the model for a request. Set it on the row of the **Models** tab, or under
 **Thinking** in the chat's model panel. It is saved on the row, so every chat and agent on that provider and model uses
 it. For two chats to differ, add a second Copilot provider.
 
@@ -92,6 +92,7 @@ server of your own is never asked; its models are the server's.
       **Fast**. The day before it listed about 14. `auto` still ran, with chat requests left.
     - 10 Dec 2026, Copilot 1.0.124: `fusion` at Standard and `auto` at `balance` were one thing. Both ran on
       `mai-code-2-flash` and cost 1 premium request.
+    - 10 Dec 2026, Copilot 1.0.122: `fusion` at Standard was not refused, and cost the same.
     - 22 Dec 2026: the counter of AI credits.
 
 Not measured yet:
