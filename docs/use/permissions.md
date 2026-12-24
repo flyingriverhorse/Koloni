@@ -56,7 +56,7 @@ At Full auto **no command waits for you on a card**. A command goes one of four 
 | pushes or opens a pull request | [Your own words in the chat must ask for this very push](#two-keys-for-a-push) |
 | is one of the few things KOLONİ refuses in code | [Never runs](#what-never-runs) |
 
-[![A command at Full auto: KOLONİ reads its line with no model; a read or ordinary work with no fact runs, a code limit is Not run, a push goes on one key, anything else goes to Full auto's judge - fine runs it, risky refuses it and its row says why, could not look runs it on the agent's own reading; what is still a card](../diagrams/permissions.svg)](../diagrams/permissions.svg)
+[![A command at Full auto: KOLONİ reads its line with no model; a read or ordinary work with no fact runs, a code limit is Not run, a push needs your own words in the chat, anything else goes to Full auto's judge - fine runs it, risky refuses it and its row says why, could not look runs it on the agent's own reading; what is still a card](../diagrams/permissions.svg)](../diagrams/permissions.svg)
 
 *A command at Full auto, and what still waits on a card.*
 
