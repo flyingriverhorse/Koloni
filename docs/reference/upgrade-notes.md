@@ -55,6 +55,13 @@ taken. If you made a slash command of your own named `/spec`, the built-in one n
 no longer moves the task. A task of an old night's job whose answer the update cuts off stays **doing**: change it on
 To-do. The notes already there stay to read.
 
+#### Agents can use your computer (Windows) { #022-computer }
+
+Every role with the browser tools is given the [computer tools](../tools/computer.md) by the upgrade: its agents can see
+and use the programs open on your computer, a program of yours only as Full auto's judge lets them. To have none of it,
+switch **Use this computer** off on the Tools page, or take the tiles of the group **Computer** off a role. It needs one
+more Python package on Windows, `comtypes`, which the update script installs.
+
 #### Migrations { #022-migrations }
 
 | Migration | What it does to your data |
@@ -63,6 +70,7 @@ To-do. The notes already there stay to read.
 | 0245 | **Plan first** becomes one of three choices, each kept as it was: on is **Plan first**, off is **Off**. Going back, **Spec and plan** is lost: such a chat is at off. |
 | 0246 | A question of the Orchestrator's gets `pasted`: which characters of your answer you pasted into the message box. Empty for the answers you gave before. Going back drops it: an answer you pasted since then reads as typed. |
 | 0247 | The Gemini API key saved for reading aloud, its model, voice and style are deleted; copies in `runtime/data/backups/` made before it still hold the key. A question keeps whether its answer was said aloud. Going back does not bring the key back. |
+| 0248 | Every role that has the browser tools gets the computer tools too, your own roles included. Going back takes them off every role. |
 
 ### 0.2.1
 

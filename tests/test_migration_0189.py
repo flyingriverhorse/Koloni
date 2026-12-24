@@ -9,7 +9,7 @@ from pathlib import Path
 
 from alembic import command
 
-from app.teams.roles import BUILTIN_ROLES
+from app.teams.roles import BUILTIN_ROLES, COMPUTER
 from tests.test_migration_0002 import _config
 from tests.test_migration_0177 import AT, tables
 
@@ -23,8 +23,8 @@ _spec.loader.exec_module(M)
 def before_0189(name: str) -> list[str]:
     """A built-in role's tools as app.roles had them before 0189 took propose_trigger off (and
     0193 open_room, the Lead's after message_agent, 0237 ask_folder; read_page came with 0225,
-    learn and lookup with 0234): what the older migrations' tests compare with."""
-    later = ("read_page", "learn", "lookup")
+    learn and lookup with 0234, the computer's with 0248): what the older migrations' tests compare with."""
+    later = ("read_page", "learn", "lookup", *COMPUTER)
     tools = [one for one in BUILTIN_ROLES[name].tools if one not in later]
     if name in ("Lead", "Planner"):  # (ask_folder went with 0237, after ask_user)
         tools.insert(tools.index("ask_user") + 1, "ask_folder")

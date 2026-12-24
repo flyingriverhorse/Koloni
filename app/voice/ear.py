@@ -194,12 +194,19 @@ def write_down(engine, job: Job) -> Written:
 class Ear:
     """One listening: `feed` takes the sound as it comes, `take` says what came of it since.
     `voiced` tells whether a part of PART samples has a voice in it; `ask` has a job written down
-    (`write_down`), its words put into the job's `done`."""
+    (`write_down`), its words put into the job's `done`. `missed`: the beginning of what is being
+    said was lost with the process before this one."""
 
     def __init__(
-        self, voiced: Callable[[bytes], bool], ask: Callable[[Job], None], read: Read
+        self,
+        voiced: Callable[[bytes], bool],
+        ask: Callable[[Job], None],
+        read: Read,
+        missed: bool = False,
     ) -> None:
         self._voiced, self._ask, self._read = voiced, ask, read
+        self.missed = missed  # nothing is taken till the user pauses: it is half a sentence
+        self._paused = 0  # how long they have, while it is so
         self._done: queue.Queue[Written | Exception] = queue.Queue()
         self._rest = b""
         self._before = bytearray()
@@ -295,6 +302,11 @@ class Ear:
         """One part of the sound, added to what is being said - or kept from before it."""
         voiced = self._voiced(part)
         self._at += PART
+        if self.missed:
+            self._paused = 0 if voiced else self._paused + PART
+            # (over a reading all is heard: "Dur" is not to wait for its end)
+            self.missed = not self._reading and self._paused < self._pause
+            voiced = voiced and not self.missed
         if self._reading:
             self._read_at = self._at
             if self._speech is not None and not self._speech.over:

@@ -464,12 +464,12 @@ def _valid_json(arguments: str) -> str:
 
 def _picture(call: ToolCall) -> str | None:
     """The project path of the picture a call showed its model: a browser screenshot, or the
-    copy of an image view_image looked at - by the name KOLONİ gave it at the end of the result
-    it wrote, never another path the result holds."""
+    copy of one view_image or a computer_* step looked at - by the name KOLONİ gave it at the end of
+    the result it wrote, never another path the result holds."""
     if call.name == "browser_screenshot":
         found = browser.SHOT.search(call.result or "")
         return found[0] if found else None
-    if call.name != "view_image":
+    if call.name != "view_image" and not call.name.startswith("computer_"):
         return None
     found = re.search(
         rf": (?:{IMAGE_SHOWN}|{IMAGE_HERE}) \(the user sees it under the step: "

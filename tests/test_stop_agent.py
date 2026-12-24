@@ -5,8 +5,10 @@ nothing of it in the project, its cards closed, the rest of the turn going on.""
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import delete
 
 from app.agent.words import (
     STOP_ASKED,
@@ -537,3 +539,23 @@ def test_one_with_no_work_under_way_yet_says_so_without_a_card(make_client, wait
     said = client.portal.call(runner.stop_agent, coder["id"], by)
     assert said == STOP_ASKED.format(name="Coder")
     assert "card" not in said and "answering a message" in said
+
+
+def test_a_blocked_agent_holds_the_answer_open_only_where_it_waits_for_something(
+    make_client, wait_run, project_dir
+):
+    """For the computer, say, which is let go of; one that waits for nothing would hold it for
+    good."""
+    client, _model, cid, run_id = setup(make_client, project_dir, {"Lead": [text("done")]})
+    lead = wait_run(client, cid, run_id)["agents"][0]["id"]
+    runner = client.app.state.runner
+    ctx = SimpleNamespace(run_id=run_id, agent_id=lead)
+    computer = {"agent_id": "a", "agent_name": "Coder", "path": "the computer"}
+    for waits, holds in ((None, None), (computer, "Tester blocked")):
+        with client.app.state.session_factory() as session:
+            session.execute(delete(Agent).where(Agent.name == "Tester"))
+            tester = Agent(run_id=run_id, role_name="Tester", name="Tester", tools=[], depth=1)
+            tester.status, tester.waiting_for = "blocked", waits
+            session.add(tester)
+            session.commit()
+        assert runner._still_at_work(ctx) == holds

@@ -1,0 +1,115 @@
+# The library that runs Whisper on the graphics card (app/voice/card): Windows x64 through Vulkan,
+# macOS on Apple silicon through Metal. Its size and sha256 are in the run's summary. It publishes
+# nothing: the maintainer puts the artifacts' files on a release and their sums in
+# app/voice/models.py. Two builds of the same sources differ: the file must be of the run whose sums
+# are written there.
+name: Voice card library
+
+on:
+  push:
+    branches: ['k-*']
+    paths:
+      - 'app/voice/card/**'
+      - '.github/workflows/voice-card.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voice-card-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  library:
+    name: Library (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, library: koloni-card.dll}
+          - {os: macos-latest, library: libkoloni-card.dylib}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      LIBRARY: ${{ matrix.library }}
+      VULKAN: 1.4.357.0
+      VULKAN_SHA256: 81f474711e9042f4cd22b31b2f7a8870db2e428b21586fb43dd80150be97310d
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v6
+        id: kept
+        with:
+          path: ${{ matrix.library }}
+          key: voice-card-${{ matrix.os }}-${{ hashFiles('app/voice/card/*', '.github/workflows/voice-card.yml') }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build (Windows)
+        if: runner.os == 'Windows' && steps.kept.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $sdk = "$env:RUNNER_TEMP\sdk.exe"
+          curl.exe -fsSL --retry 5 -o $sdk "https://sdk.lunarg.com/sdk/download/$env:VULKAN/windows/vulkansdk-windows-X64-$env:VULKAN.exe"
+          if ((Get-FileHash $sdk).Hash -ne $env:VULKAN_SHA256) { throw 'this is not the expected Vulkan SDK' }
+          & $sdk --accept-licenses --default-answer --confirm-command install | Out-Default
+          $env:VULKAN_SDK = "C:\VulkanSDK\$env:VULKAN"
+          cmake -S app/voice/card -B built -A x64
+          cmake --build built --config Release --target koloni-card -j 4
+          Copy-Item (Get-ChildItem built -Recurse -Filter $env:LIBRARY | Select-Object -First 1) $env:LIBRARY
+      - name: Build (macOS)
+        if: runner.os == 'macOS' && steps.kept.outputs.cache-hit != 'true'
+        # (the licence kept beside the sources is whisper.cpp's own, to the letter)
+        run: |
+          cmake -S app/voice/card -B built -DCMAKE_BUILD_TYPE=Release
+          diff built/_deps/whisper-src/LICENSE app/voice/card/whisper.cpp.LICENSE
+          cmake --build built --target koloni-card -j 4
+          cp "built/$LIBRARY" .
+      - name: What it needs (macOS)
+        if: runner.os == 'macOS'
+        # Libraries of the system only, two functions of its own, and signed: arm64 loads nothing else.
+        run: |
+          otool -L "$LIBRARY"
+          if otool -L "$LIBRARY" | tail -n +3 | grep -vE '^[[:space:]]+(/usr/lib/|/System/Library/)'; then
+            echo "::error::it needs a library the system does not have"; exit 1
+          fi
+          seen=$(nm -gU "$LIBRARY" | awk '{print $NF}' | sort | xargs)
+          if [ "$seen" != "_koloni_hear _koloni_open" ]; then
+            echo "::error::seen from outside: $seen"; exit 1
+          fi
+          lipo -archs "$LIBRARY"
+          codesign -v "$LIBRARY"
+      - name: It loads; its size and sha256
+        shell: python
+        run: |
+          import ctypes, hashlib, os, pathlib, sys
+          at = pathlib.Path(os.environ["LIBRARY"]).resolve()
+          how = {}
+          system = pathlib.Path(os.environ.get("SystemRoot", ""), "System32")
+          if sys.platform == "win32" and not (system / "vulkan-1.dll").exists():
+              print("no Vulkan on this machine: loaded without the libraries it needs")
+              how = {"winmode": 1}  # (DONT_RESOLVE_DLL_REFERENCES)
+          library = ctypes.CDLL(str(at), **how)
+          library.koloni_hear
+          opens = library.koloni_open
+          if not how:
+              opens.restype = ctypes.c_void_p
+              name = ctypes.create_string_buffer(256)
+              missing = "not-here" if sys.platform == "win32" else b"not-here"
+              assert opens(missing, name, 256) is None
+              print("asked to open a model that is not here, it says:", name.value.decode())
+          data = at.read_bytes()
+          said = f"{at.name}: {len(data)} bytes, sha256 {hashlib.sha256(data).hexdigest()}"
+          print(said)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+              out.write(f"`{said}`\n")
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.library }}
+          path: ${{ matrix.library }}
+          if-no-files-found: error
+          retention-days: 14

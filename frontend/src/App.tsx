@@ -1,4 +1,5 @@
 import { titleOf } from './agents/agentStatus'
+import { groupsHere, switchedOff } from './agents/roleTools'
 import { type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { api, download, keyRefused } from './api/client'
 import { useLooking } from './api/looking'
@@ -671,7 +672,8 @@ export function App() {
         setView('canvas')
       }}
       onOpenTools={name => go('tools', mcpServers.find(server => server.name === name)?.id ?? 'servers')}
-      off={builtinTools.filter(tool => !tool.on).map(tool => tool.name)}
+      off={switchedOff(builtinTools)}
+      groups={groupsHere(builtinTools)}
       serversOff={mcpServers.filter(server => !server.enabled).map(server => server.name)}
       onModels={useApp.getState().providerModels}
       onFacts={useApp.getState().modelFacts}

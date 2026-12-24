@@ -1,6 +1,7 @@
 import {
   BookOpen,
   Browser,
+  Desktop,
   Globe,
   type Icon,
   MagnifyingGlass,
@@ -70,6 +71,7 @@ const KINDS: Record<string, [string, string, string]> = {
   ],
   // Slice 51: every call on the agent's own browser, as one kind.
   browser: ['tried the page in', 'step', 'steps'],
+  computer: ['used the computer in', 'step', 'steps'],
 }
 const ORDER = Object.keys(KINDS)
 const rank = (kind: string) => (ORDER.includes(kind) ? ORDER.indexOf(kind) : ORDER.length)
@@ -86,9 +88,11 @@ export function kindOf(call: ToolCall, commands: Command[], fileChanges: FileCha
       ? 'run_command'
       : call.name.startsWith('browser_')
         ? 'browser'
-        : Object.hasOwn(KINDS, call.name)
-          ? call.name
-          : toolName(call)
+        : call.name.startsWith('computer_')
+          ? 'computer'
+          : Object.hasOwn(KINDS, call.name)
+            ? call.name
+            : toolName(call)
 }
 
 /**
@@ -163,6 +167,7 @@ const ICONS: Record<string, Icon> = {
   edit_file: PencilSimple,
   beside: PencilSimple,
   browser: Browser,
+  computer: Desktop,
   web_search: Globe,
   http_request: Globe,
   read_page: Globe,

@@ -226,6 +226,8 @@ class TalkMixin:
         with self._factory() as session:
             # What the user switched off on the Tools page, read at every step.
             off = tools_off(session)
+            if "run_command" not in ctx.tools:
+                off |= {"computer_open"}  # (it is a command: `ComputerMixin._program_opened`)
             tools = [tool for tool in tools if tool not in off]
             roles = []
             if "spawn_agent" in tools:

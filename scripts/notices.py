@@ -370,6 +370,24 @@ def render(today: datetime.date, out: Path) -> None:
             "for the agents' `diagram_image`.",
         },
         {
+            "name": "whisper.cpp",
+            "version": "1.9.6",
+            "licence": "MIT",
+            "source": "app/voice/card/whisper.cpp.LICENSE",
+            "sbom": [],
+            "files": [
+                (
+                    "app/voice/card/whisper.cpp.LICENSE",
+                    (ROOT / "app" / "voice" / "card" / "whisper.cpp.LICENSE").read_text(
+                        "utf-8-sig"
+                    ),
+                )
+            ],
+            "note": "`koloni-card.dll` and `libkoloni-card.dylib`, which KOLONİ downloads when the "
+            "user asks for writing down on the graphics card, are built from `app/voice/card/` and "
+            "whisper.cpp with its ggml (github.com/ggml-org/whisper.cpp).",
+        },
+        {
             "name": "herdr",
             "version": "0.9.5",
             "licence": "Apache-2.0",

@@ -7,7 +7,7 @@ the code it was drawn from and the day it was checked against it.
 | File | Shown in |
 |---|---|
 | `system-map.drawio` | [Architecture](../developer/architecture.md) |
-| `concept-map.drawio` | [Home](../index.md), [KOLONİ in 5 minutes](../getting-started/concepts.md) |
+| `concept-map.drawio` | [KOLONİ in 5 minutes](../getting-started/concepts.md) |
 | `turn.drawio` | [Chat and canvas](../use/chat-and-canvas.md) |
 | `permissions.drawio` | [Permission levels](../use/permissions.md#what-asks-at-each-level) |
 | `memory.drawio` | [Memory](../memory.md) |

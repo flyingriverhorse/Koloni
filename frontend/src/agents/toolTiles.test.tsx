@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { KnowledgeItem, Role, Skill } from '../api/types'
 import { AgentsPage } from './AgentsPage'
-import { ROLE_TOOLS } from './roleTools'
+import { groupsHere, ROLE_TOOLS, switchedOff } from './roleTools'
 
 // Slice 81d: a role's Tools tab is a tile for each tool, grouped; a click turns one on or off and saves at once.
 const coder: Role = {
@@ -50,7 +50,7 @@ const tile = (name: string) => screen.getByRole('button', { name })
 test('the tiles show what the role may use, and the summary and each group count it', async () => {
   await open(coder)
   // (assess_task is the role's, but no tile's: it is not counted)
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 36 tools · 1 MCP server · 1 skill')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 45 tools · 1 MCP server · 1 skill')
   expect(screen.getByRole('heading', { name: /^To-do/ })).toHaveTextContent('To-do0 of 3')
   expect(screen.getByRole('heading', { name: /^Files/ })).toHaveTextContent('Files3 of 8')
   expect(screen.getByRole('heading', { name: /^Commands/ })).toHaveTextContent('Commands1 of 1')
@@ -94,7 +94,7 @@ test('a save that fails puts the tile back as saved and says why', async () => {
   await userEvent.click(tile('Write files'))
   expect(await screen.findByRole('alert')).toHaveTextContent('unknown tool: write_file')
   expect(tile('Write files')).toHaveAttribute('aria-pressed', 'false')
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 36')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 45')
 })
 
 test('a tile is toggled from the keyboard', async () => {
@@ -241,4 +241,22 @@ test('a tool switched off on the Tools page is said to be, and the role keeps it
   expect(tile('Search the web')).not.toHaveTextContent('asks you')
   expect(tile('Web requests')).toHaveTextContent('off on the Tools page')
   expect(tile('Read files')).not.toHaveTextContent('off on the Tools page')
+})
+
+test('the Computer tools have tiles only where KOLONİ can use the computer, and one switch turns them all off (0.2.2)', async () => {
+  const none = groupsHere([{ name: 'web_search', on: true }])
+  expect(none).not.toContain('Computer')
+  expect(groupsHere([{ name: 'computer', on: false }])).toContain('Computer')
+  const off = switchedOff([
+    { name: 'computer', on: false },
+    { name: 'web_search', on: false },
+    { name: 'computer_light', on: true },
+  ])
+  expect(off).toContain('web_search')
+  expect(off.filter(name => name.startsWith('computer_'))).toHaveLength(9)
+
+  render(<AgentsPage roles={[coder]} picked="r1" groups={none} {...handlers()} />)
+  await userEvent.click(screen.getByRole('tab', { name: 'Tools' }))
+  expect(screen.queryByRole('button', { name: 'Look at a window' })).toBeNull()
+  expect(tile('Read files')).toBeInTheDocument()
 })

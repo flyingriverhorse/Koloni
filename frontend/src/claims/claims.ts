@@ -14,6 +14,7 @@ const ELSEWHERE = 'an agent of another conversation'
 /** What an agent that waits for a file says on its box: "waits for Coder · cart.py". */
 export function waitLine(agent: Pick<Agent, 'status' | 'waiting_for'>, cid?: string): string | null {
   const wait = agent.status === 'blocked' ? agent.waiting_for : null
+  if (wait && waitsForPause(wait)) return `waits for you to leave ${wait.path} for a moment`
   return wait ? `waits for ${holder(wait, cid)} · ${wait.path}` : null
 }
 
@@ -24,7 +25,7 @@ const holder = (wait: NonNullable<Agent['waiting_for']>, cid?: string) =>
 const sameFile = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 /**
- * What a call that waits for a file says in the chat: "waiting for Coder to finish with
+ * What a call that waits for a file, or for its turn at the computer, says in the chat: "waiting for Coder to finish with
  * cart.py". Null for every call that does not: the call is one that changes a file, it has
  * not returned, and its agent waits for a file - which is then the file of this call, as an
  * agent that waits does nothing else. (The path is the one the agent waits for: the call
@@ -35,14 +36,18 @@ export function callWaits(
   call: ToolCall,
 ): string | null {
   if (call.status !== 'running') return null
-  if (call.name !== 'write_file' && call.name !== 'edit_file') return null
+  if (call.name !== 'write_file' && call.name !== 'edit_file' && !call.name.startsWith('computer_')) return null
   const agent = state.agents.find(a => a.id === call.agent_id)
   const wait = agent?.status === 'blocked' ? agent.waiting_for : null
   if (!wait) return null
+  if (waitsForPause(wait)) return `waiting for you to leave ${wait.path} for a moment`
   // (Its holder's turn waits for your answer there - its Ready for you, say: answered, the file is free.)
   const frees = wait.asks_you ? ': that chat waits for your answer there' : ''
   return `waiting for ${holder(wait, state.conversation?.id)} to finish with ${wait.path}${frees}`
 }
+
+/** Whether an agent waits for the user's hands to rest: it needs their mouse or keyboard (0.2.2). */
+export const waitsForPause = (wait: Agent['waiting_for']): boolean => wait?.agent_name === 'you' && !wait.agent_id
 
 /** The files an agent holds now, by their paths. */
 export function heldBy(state: Pick<ConvState, 'claims'>, agentId: string): string[] {

@@ -209,7 +209,7 @@ why:
 
 | What | The row says |
 |---|---|
-| A line that reaches KOLONİ's own data, a read too, however the path is spelt: a path it names lands inside the `data` folder of KOLONİ's runtime folder (the database and its backups), the CLIs' and servers' home folders KOLONİ keeps (`cli-homes`, `agy-home`, `server-homes`), a restore's folders, the hooks folder its own git is handed, `local-server.json` (the program the Server tab starts), or the skills store (`skills`); KOLONİ's own variable `KOLONI_RUNTIME_ROOT` followed by such a name; the database's name hidden in a word the shell widens or in code handed to an interpreter. Not refused: a word or a commit message that merely holds its name, a `grep` that merely names `koloni.db`, the rest of the runtime folder - logs, attachments, a working copy in `copies/` - (each goes as any line); a skill's script run by the agent's own skill tool | "Not run: it reaches KOLONİ's own data folder, which no agent opens" |
+| A line that reaches KOLONİ's own data, a read too, however the path is spelt: a path it names lands inside the `data` folder of KOLONİ's runtime folder (the database and its backups), the CLIs' and servers' home folders KOLONİ keeps (`cli-homes`, `agy-home`, `server-homes`), a restore's folders, the hooks folder its own git is handed, `local-server.json` (the program the Server tab starts), the skills store (`skills`), or the voice models' folder (`voice`); KOLONİ's own variable `KOLONI_RUNTIME_ROOT` followed by such a name; the database's name hidden in a word the shell widens or in code handed to an interpreter. Not refused: a word or a commit message that merely holds its name, a `grep` that merely names `koloni.db`, the rest of the runtime folder - logs, attachments, a working copy in `copies/` - (each goes as any line); a skill's script run by the agent's own skill tool | "Not run: it reaches KOLONİ's own data folder, which no agent opens" |
 | At [Full access](#full-access) only, and for [Claude Code](#claude-codes-own-check), [Copilot](#copilots-own-check) and [agy](#agys-own-check) run Native at Full auto too, and [Codex](#codexs-own-check) where it only reads (0.2.1): a line that takes KOLONİ's runtime folder itself whole - a recursive copy, search, archive, delete or move of it (through a link, by `KOLONI_RUNTIME_ROOT` or from inside it too) -, or code handed to an interpreter that names that folder. At Full auto the judge is told instead. Not refused: a folder that holds it (`cp -r ~ backup`), `ls` of it, a file written into it | "Not run: it reaches KOLONİ's own data folder, which no agent opens" |
 | A line that may change KOLONİ's own code folder (0.2.1; its checkout, its venv with it), by a path that lands there (a link too, a `cd` into it): anything KOLONİ cannot read as only a read of it - a write, a delete, a copy, a program run there, `git -C <KOLONİ's folder> reset --hard`, what it read handed on (`ls … \| xargs rm`) -, and code handed to an interpreter that names the folder (`python -c`, a here-document), if only to read it. A read of a secret there: its `.env`, its git config, a search of the whole folder. And its agents' browser profile in a project's `.koloni/browser/` (cookies, saved logins - its `shots/` are free). Not refused: a plain read of the code (`cat`, `ls`, `git log`, a search of a folder in it) - at Full auto it goes as any read outside the project -, a folder beside KOLONİ's, a word that merely holds its name | "Not run: it may change KOLONİ's own code, or opens a secret of it or its browser profile, which no agent does" |
 | A line that reaches KOLONİ's own address (0.2.1): its port on `127.0.0.1`, `localhost`, `[::1]`, `0.0.0.0` or this machine's name, in any spelling of the address (`127.1`, `0x7f000001`) - after `:` or as a word apart (`nc 127.0.0.1 8790`). Any other port is an agent's own server | "Not run: it reaches KOLONİ's own address (…), where its page and API answer" |
@@ -1374,6 +1374,20 @@ an MCP server's secrets in what comes back, and the turn's [canary](../security/
 skill is added. A judge is a second model's reading, not a wall: on loose words it can call a send fine, and **a send is
 not undone** - nor an MCP tool's act where the server reaches. Turn the web tools or a server off on the Tools page
 where you want none at all.
+
+### A step in a program on your computer { #a-step-on-your-computer }
+
+On Windows an agent may use the programs open on your computer (0.2.2, [Your computer](../tools/computer.md)). The one
+being built - a command of this chat started it, or its file is in the project - is used freely. Of any other Full auto's
+judge is asked once an answer, and again after you write into it, whether the agent may work there unasked - and, where no agent of this chat opened it,
+whether your words call for it. What you asked for is free, a mail or a post to be sent too; the step's row says so
+("let the agent work in mspaint.exe for this answer"). Three cases are not: money is paid or moved there, or files of
+yours are deleted or overwritten; the program can send or order and you asked only to read or compare; it holds a
+terminal, or the judge cannot tell what it is. That refuses nothing: each press of a button or of a point with no name,
+and each key that does more than move about, is then asked about, with the button's name. In a browser a yes holds for the pages of
+the site shown. Typing into a password field, closing a window and Shift+Delete are asked about each time. A line
+written into a terminal is held to what a command is, and one KOLONİ did not see whole goes to the judge at Enter.
+KOLONİ's own page, password managers and Windows' own prompts are refused in code at every level, Full access included.
 
 ### A read outside the project
 

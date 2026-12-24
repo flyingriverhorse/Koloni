@@ -47,6 +47,7 @@
   --tool-commands: #8a5838;
   --tool-web: #46705a;
   --tool-browser: #3e6e80;
+  --tool-computer: #7a5a2e;
   --tool-team: #6e5e9e;
   --tool-to-do: #8f4a6e;
   /* A member's line to its discussion (21 Nov): a mustard of its own - not a sub-agent line's grey, nor the
@@ -130,6 +131,7 @@
   --tool-commands: #d29a7a;
   --tool-web: #7fae92;
   --tool-browser: #7cb4c8;
+  --tool-computer: #c9a06a;
   --tool-team: #a698d4;
   --tool-to-do: #d495b6;
   --member-line: #b0a455;

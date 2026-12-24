@@ -12,6 +12,8 @@ from app.llm.providers import CLI_COMMANDS, TIERS
 from app.teams.roles import title_of
 from app.teams.team import CONVERSATION, describe, quoted, tier_range
 from app.todo.backlog import LISTED, STATUSES
+from app.toolbox.computer_tools import COMPUTER_SCHEMAS
+from app.toolbox.computer_tools import fn as _fn
 from app.workspace import (
     HARD_LINK,
     MAX_READ_BYTES,
@@ -28,17 +30,6 @@ MAX_LINE_CHARS = 2000
 
 class ToolError(Exception):
     """A tool call failed; the message goes back to the model as the tool result."""
-
-
-def _fn(name: str, description: str, properties: dict, required: list[str]) -> dict:
-    return {
-        "type": "function",
-        "function": {
-            "name": name,
-            "description": description,
-            "parameters": {"type": "object", "properties": properties, "required": required},
-        },
-    }
 
 
 _PATH = {"type": "string", "description": "Path relative to the project folder."}
@@ -250,6 +241,7 @@ BROWSER_SCHEMAS = [
 ]
 BROWSER_TOOLS = tuple(schema["function"]["name"] for schema in BROWSER_SCHEMAS)
 TOOL_SCHEMAS += BROWSER_SCHEMAS
+TOOL_SCHEMAS += COMPUTER_SCHEMAS  # (`app.agent.computer_mixin`)
 # A draw.io diagram of the project as a picture beside it (`app.toolbox.diagram`).
 TOOL_SCHEMAS.append(
     _fn(
