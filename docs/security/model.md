@@ -13,9 +13,9 @@ its way, and where that ends. **KOLONİ has no sandbox of its own**: use it for 
 |---|---|---|
 | **An agent runs a harmful command**: it deletes your work, or changes something outside the project | [Full auto's judge](../use/permissions.md#full-autos-judge), a second model, looks at every command that is not plain reading or ordinary work. A few things [never run](../use/permissions.md#what-never-runs) | The judge can be wrong, and then the command runs. Where it cannot look, the command runs too. Nothing undoes a delete |
 | **It reads your secrets** | KOLONİ's file tools go to the judge for a secret file, and never open your key folders at Full auto. Variables with secret names are not passed on. Values KOLONİ knows are hidden in output | A command the judge calls fine can read what your account can. What an agent reads goes to its model's provider |
-| **It sends something out**: a request, a push, a payment | A request that sends data goes to the judge. A push KOLONİ can read needs [your own words](../use/permissions.md#two-keys-for-a-push) in the chat. The judge is told that a payment is fine only on your words for that very payment | A push inside a script is not seen as a push. A plain page read (a GET) runs unasked. A send cannot be taken back |
+| **It sends something out**: a request, a push, a payment | A request that sends data goes to the judge. A push KOLONİ can read needs [your own words](../use/permissions.md#two-keys-for-a-push) in the chat. The judge is told that a payment is fine only on your words for that very payment | At Full access, and for the own push of a CLI run Native, no such question is asked. A push inside a script is not seen as a push. A plain page read (a GET) runs unasked. A send cannot be taken back |
 | **A web page, an issue or a file gives it orders** | Text from outside is [framed as data](#outside-content), and text that reads like orders is marked | A model can still follow it |
-| **It uses your programs** (Windows) | The judge is asked about programs that are not the one being built. KOLONİ's own page, password managers and Windows' prompts are closed at every level | A program let through runs with your rights and your sign-ins |
+| **It uses your programs** (Windows) | Full auto's judge is asked about programs that are not the one being built. KOLONİ's own page, the password managers it knows and Windows' prompts are closed at every level | Where the judge cannot look or is off, and at Full access, the step runs. A program works with your rights and your sign-ins |
 | **Another program or site drives KOLONİ** | [The page key](#the-page-key), and changes only from KOLONİ's own page | A program running as you that goes after the key can find it |
 
 What you always have: **Stop**, the record of every step with what KOLONİ saw and what the judge refused, and git.
@@ -49,8 +49,9 @@ of a line. What a line builds as it runs can pass them; [Known limits](../refere
 **A push is not the judge's to call fine.** A question of its own asks the judge's model whether your own words in this
 chat ask for this very push. No refuses it. Where that model cannot look, an ordinary push of the branch, or a pull
 request, goes on the Orchestrator's own reading of your words; a force push, `main`, a tag, a delete or another remote
-does not. A file on its way that holds a secret KOLONİ knows stops the push. See [one key for a
-push](../use/permissions.md#two-keys-for-a-push).
+does not. A file on its way that holds a secret KOLONİ knows stops the push. **At [Full access](#full-access) a push goes
+with no question, and the own push of a [CLI run Native](#a-native-cli) goes by that CLI's check alone.** See [one key for
+a push](../use/permissions.md#two-keys-for-a-push).
 
 ### Work you leave running
 
@@ -73,6 +74,8 @@ What still holds there:
   `.koloni/` stay closed to its file tools. A command may read KOLONİ's code, its logs and attachments.
 - A command that takes KOLONİ's runtime folder whole is refused. One that takes a folder **around** it (`cp -r ~ backup`)
   is not, and takes KOLONİ's database and your API keys with it.
+- An agent there can read your browser's files, and with them the page's key. What keeps it from using the key is only that
+  a command which names KOLONİ's address does not run.
 - A secret KOLONİ knows does not leave on a push through KOLONİ's git tool. A native CLI's own `git push` is not looked at.
 - Your switches hold: web off, tools off, a role's tiles, your limits and budget.
 - Values you gave are hidden in a command's output. A secret file in the project is shown to the agent as it is.
@@ -131,8 +134,9 @@ command that only names one of those places.
 
 - **Your home folder, a drive's root and KOLONİ's own folder** cannot be opened as a project.
 - **KOLONİ's own folder** stays closed to every agent's file tools, even inside a project that holds it (your Desktop,
-  say). A command may read its code, never change it, and never reaches its data. Codex run Native is only told so at
-  Full auto.
+  say). A command may read its code. One that names KOLONİ's data, or would change its code, does not run; an unusual
+  spelling or a script [gets past that](../reference/known-limits.md#commands). Codex run Native is only told so at Full
+  auto.
 - **Always blocked**, in Settings › Your data, lists what KOLONİ's own file tools never open at Full auto: your key and
   credential folders, the CLIs' sign-ins, browser profiles, your system's key stores. At Full access only KOLONİ's own
   places, network shares, devices and the running system's own folders (`/proc`, `/dev`, `/run`) stay closed.
@@ -192,15 +196,17 @@ An agent that runs commands with KOLONİ's own tool can ask you for a key by its
 **Give a secret to its commands?** A CLI working with its own tools cannot.
 
 - **Where the value goes.** You type it in a hidden field. It is kept in memory only, for the work on that message, and
-  goes only into the environment of that work's commands. It is never sent to the model or written to the chat. When the
-  work ends it is gone.
+  goes only into the environment of that work's commands. KOLONİ does not send it to the model or write it to the chat, and
+  shows it as `***` where a command prints it. **A command that has it can still send it, or print it in another form**,
+  which the model then reads. When the work ends, KOLONİ's own copy is gone.
 - **It does not come into your project.** **Take in** refuses a file that holds it, or that has it in its name. The card
   names the file and shows none of it. Make that file yourself, or ask the agent to read the key from its variable.
-- **It never leaves on a branch.** A branch with a file that holds it is not merged and no pull request opens, even on your
-  click. Take it off the branch, or **Discard** the branch. If the agent stops before that, the branch is deleted whole
+- **KOLONİ lets no branch out with it.** A branch with a file that holds it is not merged and no pull request opens, even on
+  your click. Take it off the branch, or **Discard** the branch. If the agent stops before that, the branch is deleted whole
   and the Orchestrator is told.
 
-What can slip through: the value written another way (base64, UTF-16 big-endian, UTF-32) is not found. The commits of a
+What can slip through: the value written another way (base64, UTF-16 big-endian, UTF-32) is not found, nor a push inside a
+script. The commits of a
 deleted branch stay in git's reflog until git prunes them.
 
 ??? note "Values of several lines"
@@ -234,12 +240,21 @@ log), what a native CLI reads with its own tools, and files you attach yourself.
 
 ## The page key
 
-Every request to KOLONİ must carry the page key, and must come to `127.0.0.1` or `localhost`. So a command an agent runs
-cannot answer cards or change your settings. Agents never get the key: KOLONİ takes it out of its own environment, hides
+Every request to KOLONİ but the few below must carry the page key, and every one must come to `127.0.0.1` or `localhost`.
+So a command an agent runs cannot answer cards or change your settings. KOLONİ does not give agents the key: it takes it
+out of its own environment, hides
 it in output, and opens your browser with a one-time code. See [Install](../getting-started/install.md).
 
 It is no wall against a program running as you that deliberately goes after it, for example in your browser's files. Such
 a program can also say that it comes from KOLONİ's page.
+
+**What opens without the key:**
+
+- **Files of your project, for previews**: its pages, texts, JSON, pictures, fonts and PDFs, and the files of a preview an
+  agent showed. Any program on this computer that knows the project's id, or the chat's and the preview's, can read them so.
+  The ids are long and random. Files named like a secret, and Word, Excel and PowerPoint files, are not given.
+- **Whether KOLONİ runs** (`/api/health`), Claude Code's status line, which has a key of its own, and the swap of the
+  one-time code for the key.
 
 A message carries the level you saw as you pressed Send. If the chat has a higher one by then, the message is refused. A
 word to an agent at work, and a plan you approve on **Ready for you**, carry none.

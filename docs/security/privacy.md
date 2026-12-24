@@ -1,11 +1,13 @@
 # Data and privacy
 
-What KOLONİ keeps on your computer, what leaves it and to whom, and how to delete it. KOLONİ runs on your computer,
-listens on `127.0.0.1` only, and sends no telemetry.
+What KOLONİ keeps on your computer, what leaves it and to whom, and how to delete it. KOLONİ runs on your computer and
+sends no telemetry. It listens on `127.0.0.1` only. In Docker that holds only while you publish its port as
+[`-p 127.0.0.1:8790:8790`](../getting-started/install.md#docker): without `127.0.0.1:` your network reaches it.
 
 ## What leaves your machine
 
-Each of these happens only when you set it up, ask for it, or an agent does it as part of its work.
+Each of these happens when you set it up, ask for it, or an agent does it as part of its work. Some of the downloads
+further down also start by themselves: the model catalogue, and what is left of an agy or Copilot plan.
 
 | What leaves | To whom | When |
 |---|---|---|
@@ -38,13 +40,24 @@ provider.
 
 ## Where your data is
 
-Everything KOLONİ keeps is in its `runtime/` folder, or where `KOLONI_RUNTIME_ROOT` says: the database
+Most of what KOLONİ keeps is in its `runtime/` folder, or where `KOLONI_RUNTIME_ROOT` says: the database
 (`data/koloni.db`), its backups, the log, your attachments, and the sessions of CLIs with a sign-in of KOLONİ's own.
+
+**Each project's own `.koloni/` folder holds more:**
+
+- `browser/`: the agents' browser. The cookies and logins of the sites an agent used go when its browser closes. If KOLONİ
+  was ended by force, they stay until an agent next opens a browser in that project. Screenshots are kept a week.
+- `images/`: copies of the pictures agents looked at, those of your windows too, kept a week. Old screenshots and pictures
+  are deleted only as a browser opens or a new picture comes: in a project you no longer use they stay.
+- the agents' worktrees and copies, and the project's rules, plans and Knowledge.
+
 [Folder layout](../reference/folders.md) lists each folder, those outside `runtime/` too.
 
 !!! warning "Keep `runtime/` private"
-    API keys are kept in **plain text** in the database and its backups. KOLONİ never sends them back to the browser,
-    and hides them in logs and in command output.
+    API keys are kept in **plain text** in the database, its backups and `before-restore/`, and in `local-server.json` if
+    you gave the **Server** tab one. KOLONİ never sends them back to the browser, and hides them in logs and in command
+    output. An export leaves them out unless you tick them in, but **a key that was ever written in a chat, an attached
+    file, an agent's output or a command is in the export either way**.
 
 ### Your own CLI history
 
@@ -61,7 +74,7 @@ uses your own `~/.copilot`: its sessions are always there too.
 | What | What goes, and what stays |
 |---|---|
 | **A chat** (archive it first, then delete it from the archive) | Its messages, its agents' work, its usage and its CLI sessions in `runtime/` go. Sessions on your own sign-in stay. "This cannot be undone in KOLONİ." |
-| **A project** (on its [Project page](../use/project-page.md#delete-project), by typing its name) | Its chats, memory, knowledge, To-do and usage go, with the files KOLONİ kept of its chats. Its folder, its git and its `.koloni/` stay. |
+| **A project** (on its [Project page](../use/project-page.md#delete-project), by typing its name) | Its chats, memory, knowledge, To-do and usage go, with the files KOLONİ kept of its chats. Its folder, its git and its `.koloni/` stay, with pictures and what else is in it: delete `.koloni/browser/` and `.koloni/images/` yourself. |
 | **A provider** | Its sign-in folder in `runtime/cli-homes/` goes with it: the login and the sessions. |
 | **Roles, skills, MCP servers, knowledge, To-do tasks** | Each on its own page. |
 | **A fact in memory** | It is hidden from agents and kept in **History**: memory is never deleted from the page. |
@@ -70,5 +83,6 @@ uses your own `~/.copilot`: its sessions are always there too.
 In the database's backups, deleted data stays until newer backups replace them. A copy in `before-restore/` stays until
 you delete it.
 
-To remove everything, stop KOLONİ and delete `runtime/`, then KOLONİ's folders [outside
-it](../reference/folders.md#outside-runtime) if they were used.
+To remove everything, stop KOLONİ and delete `runtime/`, the `.koloni/` folder of **each project** you opened, and
+KOLONİ's other folders [outside `runtime/`](../reference/folders.md#outside-runtime). Before you delete a `.koloni/`, look
+for work you want in `worktrees/` and `copies/`, and for rules, plans and Knowledge of yours.

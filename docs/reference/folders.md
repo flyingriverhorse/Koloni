@@ -20,7 +20,7 @@ your API keys in plain text.
 | `agy-home/` | agy's home for one run, removed after it and at each start. |
 | `voice/` | What you downloaded for [Voice](../use/voice.md): the speech models, the graphics card's part, and your choice at **Written down by**. No sound, and no word you said. |
 | `models_dev.json` | The model catalogue, once updated. |
-| `local-server.json` | The **Server** tab's settings. |
+| `local-server.json` | The **Server** tab's settings, with the server's key if you gave it one. |
 | `before-restore/` | Your data as it was before a restore. KOLONİ never removes it. |
 
 ### The CLIs' sessions
@@ -46,6 +46,9 @@ there ([Data and privacy](../security/privacy.md#your-own-cli-history)).
 
 - **An agent's worktree** is in the project's own `.koloni/worktrees/`. In a project with no git its copy is in
   `.koloni/copies/` ([where](../use/workspace.md#where-copies-and-worktrees-are)).
+- **The agents' browser and the pictures they looked at**, those of your windows too, are in the project's
+  `.koloni/browser/` and `.koloni/images/`. Deleting the project in KOLONİ leaves both: delete them yourself
+  ([how long they stay](../security/privacy.md#where-your-data-is)).
 - **Other working copies**, where `runtime/` is inside a git repository (as in KOLONİ's own folder):
   `%LOCALAPPDATA%\KOLONI\copies` on Windows, `~/.local/share/KOLONI/copies` elsewhere.
 - **MCP servers** start in `%LOCALAPPDATA%\KOLONI\mcp` on Windows, `~/Library/Caches/KOLONI/mcp` on macOS,
@@ -62,6 +65,7 @@ project's own `.gitignore`. Files you save from a message go to `docs/attachment
 
 ## What an export holds
 
-**Export everything** holds the database, `skills/`, `attachments/`, `models_dev.json` and `local-server.json`; your keys
-only if you tick them in. It does not hold your projects and their `.koloni/`, working copies, logs, CLI sign-ins,
+**Export everything** holds the database, `skills/`, `attachments/`, `models_dev.json` and `local-server.json`; the keys
+KOLONİ stores in its settings only if you tick them in. A key ever written in a chat, an attached file, an agent's output
+or a command is in it either way. It does not hold your projects and their `.koloni/`, working copies, logs, CLI sign-ins,
 `voice/` or the database's backups. See [Backup and update](../backup-and-update.md).

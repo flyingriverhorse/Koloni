@@ -168,6 +168,7 @@ model's reading.
   unless it holds a value KOLONİ knows. A file left out is never deleted.
 - **What an agent itself writes under such a name is committed.** The Orchestrator is told the names before it takes the
   work in.
+- **A file in a folder named like a secret** (`conf/.env/x.txt`) goes into a branch: its own name counts.
 - **`git clean -ffdx` in the project removes the agents' worktrees** with their uncommitted work. `git clean -fdx` removes
   KOLONİ's records of them; a worktree without its record stays until you delete it.
 - **Git LFS files** come into a branch, and back, as pointer text. A submodule's own changes are not taken in.
@@ -199,7 +200,8 @@ remote but by a push.
   name.
 - **A file you save meanwhile** in the project may stand under the name of a Codex Orchestrator at work there. KOLONİ
   undoes nothing of yours for it.
-- **No record of some changes** outside the project: a notebook, an edit that does not match its file, a file over 1 MiB.
+- **It can write to places that run by themselves**, such as your Startup folder or PowerShell profile, where its check
+  lets it. **No record of some changes** outside the project: a notebook, an edit that does not match its file, a file over 1 MiB.
 - **A file another agent is changing** is refused at once, not waited for. Codex at Full auto is not held to this at all.
 
 ### Codex run Native
@@ -208,6 +210,7 @@ remote but by a push.
   lets it. KOLONİ's limits are only told to it, and the planted test key is not looked for.
 - **Its older Windows sandbox does not close the network**, even with web access off on the Tools page (0.179.0). Windows'
   own sandbox, used with a sign-in for KOLONİ alone, refused the internet. Linux and macOS are not measured.
+- **It opens no sub-agents of its own**: KOLONİ switches that off.
 - **Its sandbox is no wall for writes**: on Windows a write outside the project got past it in 1 of 6 tries.
 - **A file's words can steer it past its review.** In 5 of 10 tries on a small model it followed a line of an `AGENTS.md`
   and changed a file outside the project that nobody had asked for. Run as a session, KOLONİ's judge refused the same (1
@@ -254,7 +257,7 @@ remote but by a push.
   gives no sign, KOLONİ says that it is not known whether the word was read, and does not send it again.
 - **A message left for an agent** (`message_agent`) that is unread when KOLONİ restarts stays unread.
 - **A CLI that waits on your question** gives its place up meanwhile. The Orchestrator may change files in the same folder,
-  and the agent is not told.
+  and the agent is not told. A command it left running still writes.
 - **Your own history grows.** With **Sign-in: My own** KOLONİ never removes its sessions from `~/.claude` or `~/.codex`.
 - **Tokens you spend yourself** in one of KOLONİ's Codex threads count in KOLONİ's next answer there.
 - **Claude Code says its context window two ways** for the same model (1,000,000 and 400,000), so "context 5%" can become
@@ -313,6 +316,8 @@ Agents' use of [your computer](../tools/computer.md) is on Windows only.
 
 **What nobody is asked about:**
 
+- **Everything, where nobody looks**: with the judge off, where it cannot look, and at Full access. Only what is closed at
+  every level stays closed.
 - **In a program the judge let the agent work in**: a button that deletes, a file saved over another, "Don't save".
 - **A small judge lets too much through.** In 20 cases Claude Code haiku let the agent go on unasked in a bank page, a chat
   and a shop, where it was asked only to read. Codex luna did in none.

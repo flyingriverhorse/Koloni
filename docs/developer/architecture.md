@@ -90,7 +90,7 @@ in `frontend/`.
 
 ## How the page talks to the API
 
-Every `/api` request carries the page key in the `X-KOLONI-Key` header. The page takes the key from the link KOLONİ
+Every `/api` request but [a few](../reference/openapi.md#the-page-key) must carry the page key in the `X-KOLONI-Key` header. The page takes the key from the link KOLONİ
 prints, or swaps a one-time code for it. Live updates reach the page as server-sent events, per chat. See [HTTP
 API](../reference/openapi.md).
 

@@ -13,12 +13,15 @@ What needs your hands after an update, and what an update changes in your data. 
    upgrades it.
 4. **Reload every KOLONİ page left open.** An old page sends what the new version no longer takes, and is refused.
 
-**If you may want to go back**, keep a copy of your own. `runtime/data/backups/` holds the last five copies, the update
-script's among them, so an old one is deleted in time. (The copies made at the first start of a day, `daily-…`, are
-counted apart: the last three.)
+**If you may want to go back**, keep a copy of your own<a id="a-copy-of-your-own"></a>: after the upgrade, copy the newest file
+that is not a `daily-…` one from `runtime/data/backups/` to another place. KOLONİ keeps the last five there, the update
+script's among them, and the last three `daily-…` ones, so an old one is deleted in time.
+
+To copy `runtime/data/koloni.db` itself, **stop KOLONİ first**. If `koloni.db-wal` and `koloni.db-shm` lie beside it, copy
+them with it: `koloni.db-wal` holds what is not yet in the database file. Put the three back together.
 
 **To go back**: stop KOLONİ, return to the older version, and put the copy made before the upgrade in place of
-`runtime/data/koloni.db`. If `koloni.db-wal` or `koloni.db-shm` still lies beside it, move them away too. What you did
+`runtime/data/koloni.db`. If a `koloni.db-wal` or `koloni.db-shm` of the newer version still lies there, move them away first. What you did
 since that copy is not in it. A copy is the only full way back: undoing the migrations by hand does not bring back what
 they deleted.
 
@@ -73,8 +76,9 @@ and `false` are still taken.
 #### Agents can use your computer (Windows) { #022-computer }
 
 The upgrade gives the [computer tools](../tools/computer.md) to every role that has the browser tools, your own roles
-too. Such an agent can see and use the programs open on your computer; a program of yours only as Full auto's judge lets
-it. To have none of it, switch **Use this computer** off on the Tools page, or take the tiles of the group **Computer**
+too. Such an agent can see and use the programs open on your computer. Full auto's judge is asked about a program of
+yours; where it cannot look or is off, and in a chat at Full access, the agent goes on with nobody asked. KOLONİ's own
+page, the password managers it knows and Windows' own prompts stay closed. To have none of it, switch **Use this computer** off on the Tools page, or take the tiles of the group **Computer**
 off a role. It needs one more Python package on Windows, `comtypes`, which the update script installs.
 
 #### Migrations { #022-migrations }
@@ -98,7 +102,8 @@ in an order, say so in your message, or keep it as a preference or in the projec
 ([An order of work that sticks](../agents/which-way.md#an-order-of-work-that-sticks)).
 
 **Write down which projects run their commands in Docker.** Afterwards no page of KOLONİ says which they were; only the
-copy of the database made before the upgrade (`runtime/data/backups/koloni-0226-….db`) still holds it. In 0.2.0 such a
+copy of the database made before the upgrade still holds it. It is in `runtime/data/backups/`, named by the state your
+older version left: `koloni-0226-….db` from 0.2.0, a lower number from before. In 0.2.0 such a
 project has a `docker` tag beside the folder button. [What changes for them](#no-docker).
 
 **Keep a copy of the database.** Going back without it does not bring back your recipes, teams and leads, which projects
@@ -226,7 +231,7 @@ Claude Code, Codex or Copilot starts at **Native** (on a model server of your ow
 
 <a id="0114"></a>
 
-Back up `runtime/data/koloni.db` before you come from 0.1.13: going back needs that copy.
+Coming from 0.1.13, keep [a copy of the database](#a-copy-of-your-own) from before the upgrade: going back needs it.
 
 - **Each agent works on a git branch of its own**, `koloni/…`, in a worktree under your project's `.koloni/worktrees/`.
   Its work waits on a card until you or the Orchestrator take it in, also when you stop it. Agents work on while you talk
@@ -326,8 +331,9 @@ right name.
 
 ### 0.1.10
 
-**Copy `runtime/data/koloni.db` yourself before you update**, with KOLONİ stopped. The upgrade deletes what only such a
-copy brings back:
+**Keep a copy of the database yourself before you update**, with KOLONİ stopped: `runtime/data/koloni.db`, and
+`koloni.db-wal` and `koloni.db-shm` where they lie beside it ([how](#a-copy-of-your-own)). The upgrade deletes what only
+such a copy brings back:
 
 - your **triggers** and their records;
 - the **Observer** role and its observations on agents;
