@@ -192,11 +192,14 @@ function comb(material, kind) {
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= vBaked.x;
         reflectedLight.indirectSpecular *= mix(vBaked.x, 1.0, 0.25 * amber);
         reflectedLight.directDiffuse *= mix(vBaked.x, 1.0, 0.5);
-        // a lamp seen in the honey shines, and does not wipe it out
         reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.25));
         reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(0.2));
         clearcoatSpecularIndirect = min(clearcoatSpecularIndirect, vec3(0.3));
-        clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(0.5));`)
+        clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(0.5));${kind === 'honey' ? `
+        // a lamp seen in the honey has the honey's colour, and does not wipe it out
+        vec3 gold = mix(vec3(1.0), vec3(1.0, 0.6, 0.2), amber);
+        reflectedLight.directSpecular *= gold; reflectedLight.indirectSpecular *= gold;
+        clearcoatSpecularIndirect *= gold; clearcoatSpecularDirect *= gold;` : ''}`)
       .replace('#include <fog_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, night(), max(vHue.z, smoothstep(fogNear, fogFar, vFogDepth)));')
   }
   material.customProgramCacheKey = () => kind // else the three would share the first one's program
@@ -376,8 +379,9 @@ const AGENTS = [ // who works inside the hive, and the way there from the bee's 
 const works = (c) => AGENTS.some((a) => a.name === c.name)
 
 // A cell's shape: place, turn, size (`fit`), how lit, how full (0 to 1), honey or a bare floor, blue light or amber,
-// how far the amber has soaked it, how much wax lid, how far it is `gone` into the night; `thing` is what stands over it, `work` that thing turned round
-const NONE = { rx: 0, ry: 0, rz: 0, lid: 0, thing: 0, work: 0, fit: 1, honey: 1, blue: 0, soak: 1, gone: 0 }
+// how far the amber has soaked it, how much wax lid, how far it is `gone` into the night,
+// how much of the voice's `wave` it takes; `thing` is what stands over it, `work` that thing turned round
+const NONE = { rx: 0, ry: 0, rz: 0, lid: 0, thing: 0, work: 0, fit: 1, honey: 1, blue: 0, soak: 1, gone: 0, wave: 0 }
 const bare = (c) => ({
   x: c.x, y: c.y, z: c.i ? 0.32 * (c.chance(1) - 0.75) - 0.008 * c.far : 0,
   fit: 0.92, lit: 0, full: c.i && c.chance(2) > 0.6 ? 0.55 : 0, honey: 0, blue: 0, soak: 0,
@@ -391,7 +395,7 @@ const SHAPES = {
   merge: (c) => (works(c) ? { ...bare(c), z: c.name === 'coder' ? 0.66 : 0.3, lit: 1, full: 0.72, honey: 1, soak: c.name === 'coder' ? 1 : 0.55 } : awake(c)),
   whole: (c) =>
     c.rest
-      ? { x: c.x * 1.12, y: c.y * 1.12, z: -25 - 8 * c.chance(3), rx: 0.9 * (c.chance(4) - 0.5), ry: 0.9 * (c.chance(5) - 0.5), fit: 0.92, lit: 0, full: 0.5, soak: 0.5, gone: 1 }
+      ? { x: c.x, y: c.y, z: -14, fit: 0.92, lit: 0, full: 0.5, soak: 0.5, gone: 1 }
       : {
           x: c.x, y: c.y, z: c.i ? 0.16 * (c.chance(1) - 0.5) - 0.02 * c.far : 0.05,
           lit: c.i ? (c.inner ? 0.75 : 0.12 + 0.5 * (c.chance(9) > 0.7)) : 0.6, full: c.i ? mix(0.25, 0.8, c.chance(2)) : 0.9, lid: c.i % 5 === 4 || !c.i ? 1 : 0,
@@ -408,6 +412,19 @@ const SHAPES = {
       ? { x: c.x * out - 0.5, y: c.y * out + 0.25, z: -2.4 - 1.4 * c.chance(3), rx: 0.9 * (c.chance(4) - 0.5), ry: 0.9 * (c.chance(5) - 0.5), rz: 0.8 * (c.chance(6) - 0.5), lit: 0.05, full: 0.25 }
       : { x: -0.35, y: -0.2, z: 0.3, lit: 1, full: 0.9, lid: 1 }
   },
+  // at the left what it remembers, closed with wax; at the right what was not let in: dark and empty
+  keeps: (c) => ({
+    ...SHAPES.whole(c),
+    ...(c.name === 'agy' && { x: c.x * 1.12, z: 0.95, ry: -0.14, lit: 1, full: 0.85, lid: 1 }),
+    ...(c.name === 'copilot' && { x: c.x * 1.12, z: 0.95, ry: 0.14, lit: 0, full: 0, honey: 0, soak: 0 }),
+  }),
+  // at the left a voice goes through the comb; at the right the checks it waited for
+  speaks: (c) => ({
+    ...SHAPES.whole(c), lid: c.i ? 0 : 1, wave: 1,
+    ...(c.name === 'agy' && { z: 0.35, lit: 1, full: 0.8 }),
+    ...(c.name === 'copilot' && { x: c.x * 1.35, z: 0.7, ry: 0.16, lit: 1, full: 0.8, thing: 1, work: 1, wave: 0 }),
+  }),
+  end: (c) => ({ ...SHAPES.whole(c), ...(!c.rest && { lit: 0.95, lid: c.i ? 0 : 1 }) }),
 }
 const ORDER = Object.keys(SHAPES)
 const OUT = ORDER.indexOf('whole')
@@ -417,10 +434,11 @@ const POSES = CELLS.map((c) => ORDER.map((name) => ({ ...NONE, ...SHAPES[name](c
  *  sink away, the furthest first, and the piece that is left closes up. */
 function leave(c, u, s) {
   const [from, to] = [POSES[c.i][OUT - 1], POSES[c.i][OUT]]
-  const honey = rise(u, 0.02 + 0.022 * c.far, 0.26 + 0.022 * c.far)
-  const soak = rise(u, 0.12 + 0.03 * c.far, 0.52 + 0.03 * c.far)
-  const start = 0.62 - 0.026 * c.far + 0.07 * c.chance(11)
-  const go = c.rest ? rise(u, start, start + 0.36) : rise(u, 0.5, 0.95)
+  const honey = rise(u, 0.02 + 0.015 * c.far, 0.24 + 0.015 * c.far)
+  const soak = rise(u, 0.12 + 0.02 * c.far, 0.5 + 0.02 * c.far)
+  // the hive goes down as one, from its edge inwards: each cell stays in its place in the comb and is dark before it is deep
+  const start = 0.78 - 0.032 * c.far
+  const go = c.rest ? rise(u, start, start + 0.34) : rise(u, 0.5, 0.95)
   for (const k in to) s[k] = mix(from[k], to[k], go)
   // full of light while the honey comes; then a cell that sinks goes out, the others keep their own
   const lit = mix(from.lit, c.i ? 0.55 + 0.45 * c.chance(12) : 0.7, honey)
@@ -429,7 +447,7 @@ function leave(c, u, s) {
   s.honey = max(from.honey, honey)
   s.soak = max(from.soak, soak * (c.rest ? 0.55 : 1))
   s.lid = to.lid * rise(u, 0.72, 0.98)
-  s.gone = to.gone * rise(go, 0.02, 0.6)
+  s.gone = to.gone * rise(u, start - 0.06, start + 0.13)
 }
 
 // How each stop is seen: the point looked at, from how far, the tilt, and how far beside the middle.
@@ -439,12 +457,15 @@ const afloat = (away, pitch, yaw, roll, beside = 0.46) => ({ x: 0, y: 0, z: 0, a
 const VIEWS = [
   inside([0.1, 0.25, 0.4], 7, -20, 37),
   inside([0, 0.1, 0.3], 8.6, -8, 47),
-  inside([0.2, 0.75, 0], 16.4, 4, 53),
+  { ...inside([0.1, 0.7, 0], 18.6, 4, 55), beside: 0.42 },
   { ...inside([at.coder.x - 0.1, at.coder.y + 0.15, 0.9], 6, 22, 37), beside: 0.42 },
   inside([1.1, 0, 0.2], 12, 12, 47),
   afloat(26, -0.54, -0.3, 0.06, 0),
   afloat(26, -0.4, 0.34, -0.04),
-  afloat(31, -0.36, -0.34, 0.03),
+  afloat(33, -0.36, -0.34, 0.03, 0.42),
+  { ...afloat(34, -0.4, 0.1, -0.03, 0), y: 0.7 },
+  { ...afloat(34, -0.4, -0.1, 0.03, 0), y: 0.7 },
+  { ...afloat(33, -0.5, 0.12, 0.02, 0), y: -1.7 },
 ]
 // On the way out it first goes up and back until the hive's edge is in sight, then comes nearer again
 const RISE = { x: 0, y: 0.3, z: 0, away: 70, pitch: -0.62, yaw: -0.02, roll: -0.12, beside: 0 }
@@ -567,7 +588,6 @@ function makeWork(object) {
     const cell = at[name]
     const halves = [1, -1].map((way) => [corner(at.bee, turn), ...round(cell, turn + 180, way)])
     const mark = sign(which, ink, 0.042)
-    mark.scale.setScalar(1.6)
     object.add(mark)
     return { name, cell, mark, out: halves.map((one) => add(one)), back: halves.map((one) => add(one, { width: 0.052, hex: '#ff9a10', bright: 1.5 })) }
   })
@@ -598,12 +618,12 @@ function makeWork(object) {
     agents.forEach(({ name, cell, mark, out, back }, k) => {
       const s = now[cell.i]
       const coder = name === 'coder'
-      const opened = rise(t, 1.35 + 0.08 * k, 1.9 + 0.08 * k)
+      const opened = rise(t, 1.35 + 0.06 * k, 1.75 + 0.06 * k)
       const done = coder ? rise(t, 2.2, 3) : rise(t, 2.3 + 0.1 * k, 2.95 + 0.02 * k)
       // the others are taken in while the coder's work still waits for a yes
       const merged = coder ? rise(t, 4.04, 4.24) : rise(t, 3.35 + 0.08 * k, 3.85 + 0.05 * k)
       for (const { show, uniforms } of out) {
-        show(0, rise(t, 1 + 0.08 * k, 1.62 + 0.08 * k) * (merged < 0.995))
+        show(0, rise(t, 1 + 0.06 * k, 1.55 + 0.06 * k) * (merged < 0.995))
         uniforms.pulse.value = rise(t, 1.6, 2) * (1 - done)
         uniforms.time.value = time
       }
@@ -617,11 +637,11 @@ function makeWork(object) {
         s.full = mix(0.2 + 0.02 * opened * sin(time * 2.1 + k * 1.7), 0.72, done)
       }
       lamp(k + 1, s, 0.5, done < 0.5 ? blue : honey, s.lit * mix(1.7, 0.5, done), 1.1)
-      const shown = rise(t, 1.6 + 0.08 * k, 1.98 + 0.08 * k)
+      const shown = rise(t, 1.5 + 0.06 * k, 1.8 + 0.06 * k)
       const sunk = rise(t, 4.04, 4.32) // it goes down in the honey
       mark.visible = shown > 0.002 && sunk < 1
-      mark.position.set(s.x, s.y, s.z + mix(FLOOR + 0.06, TOP - 0.16, s.full) + 0.08 - 0.45 * sunk)
-      mark.scale.setScalar(max(1e-3, 1.6 * shown))
+      mark.position.set(s.x, s.y, s.z + mix(FLOOR + 0.06, TOP - 0.16, s.full) + mix(0.6, 0.08, done) - 0.45 * sunk)
+      mark.scale.setScalar(max(1e-3, mix(2.15, 1.7, done) * shown))
       mark.rotation.z = 0.5 * (1 - shown)
     })
     const lift = now[at.coder.i].z - 0.32
@@ -727,10 +747,10 @@ function start(canvas) {
 
   // ---- Where the page is ----
   const parts = [...document.querySelectorAll('[data-shape]')].map((el) => ({
-    el, stop: ORDER.indexOf(el.dataset.shape), side: { left: -1, middle: 0 }[el.dataset.side] ?? 1, reach: +el.dataset.reach || 0, tags: [...el.querySelectorAll('[data-at]')],
+    el, stop: ORDER.indexOf(el.dataset.shape), block: !el.dataset.shape, side: { left: -1, middle: 0 }[el.dataset.side] ?? 1, reach: +el.dataset.reach || 0, tags: [...el.querySelectorAll('[data-at]')],
   }))
   let [width, height, upright, ratio, top] = [0, 0, false, 0, scrollY]
-  let [quality, held] = [1, 1]
+  let [quality, held, rests] = [1, 1, false]
   function measure() {
     width = canvas.clientWidth
     height = canvas.clientHeight
@@ -739,8 +759,9 @@ function start(canvas) {
       const box = part.el.getBoundingClientRect()
       part.from = box.top + scrollY
       part.to = part.from + max(0, box.height - height)
-      // the words' own place on the screen while they stand still
-      const words = part.el.querySelector('.words')
+      // the words' own place on the screen while they stand still, where the comb can come behind them
+      const words = part.el.querySelector('.words:not(.pair)')
+      if (!words) continue
       const [home, all] = [words.getBoundingClientRect(), [...words.children].map((one) => one.getBoundingClientRect())]
       part.wait = parseFloat(getComputedStyle(words).marginTop)
       part.words = { left: min(...all.map((b) => b.left)), right: max(...all.map((b) => b.right)), top: min(...all.map((b) => b.top)) - home.top, bottom: max(...all.map((b) => b.bottom)) - home.top }
@@ -748,6 +769,7 @@ function start(canvas) {
     resize()
   }
   function resize() {
+    rests = false
     ratio = min(devicePixelRatio, 2) * quality
     composer.setPixelRatio(ratio)
     renderer.setPixelRatio(ratio)
@@ -767,7 +789,8 @@ function start(canvas) {
   const view = { ...RISE }
   const [m4, v, q, e, one, w] = [new T.Matrix4(), new T.Vector3(), new T.Quaternion(), new T.Euler(), new T.Vector3(), new T.Vector3()]
 
-  /** The section before and after the page's place, how far the glide between them is, and the change. */
+  /** The section before and after the page's place, how far the glide between them is, and the change; `lift` is how
+   *  far the comb has gone up or down out of sight, in half screens, where a section has none. */
   function place(y) {
     let i = 0
     while (i < parts.length - 1 && y > parts[i].to) i++
@@ -775,6 +798,8 @@ function start(canvas) {
     if (!i) return { a: b, b, glide: 1, change: 1 }
     const way = b.from - a.to
     const stay = b.to - b.from
+    if (b.block) return { a, b: a, glide: 1, change: 1, lift: 2 * clamp((y - a.to) / way) }
+    if (a.block) return { a: b, b, glide: 1, change: 1, lift: 2 * clamp((y - a.to) / way) - 2 }
     if (b.reach) {
       const f = clamp((y - a.to) / (way + b.reach * stay))
       return { a, b, glide: f, change: f }
@@ -801,6 +826,12 @@ function start(canvas) {
       }
       const breath = sin(time * 0.9 + c.chance(8) * 6.3)
       s.z += 0.03 * breath
+      if (s.wave) {
+        const way = hypot(c.x - at.agy.x, c.y - at.agy.y)
+        const swing = s.wave * exp(-0.16 * way) * sin(way * 1.5 - time * 2.6)
+        s.z += 0.24 * swing
+        s.lit += 0.3 * max(0, swing)
+      }
       s.lit *= 1 + 0.12 * breath
     }
   }
@@ -856,7 +887,7 @@ function start(canvas) {
   }
 
   /** Where it is seen from, and the light that goes with that: night inside, warm once it floats. */
-  function look(t, time, { a, b, glide }) {
+  function look(t, time, { a, b, glide, lift = 0 }) {
     const [p, r] = [VIEWS[a.stop], VIEWS[b.stop]]
     const out = a.stop === OUT - 1 && b.stop === OUT
     const g = out ? ease(glide) * 0.7 + clamp(glide) * 0.3 : glide
@@ -881,6 +912,7 @@ function start(canvas) {
     camera.position.z = away
     object.position.set(-view.x, -view.y, -view.z).applyEuler(object.rotation)
     night.halo.value.set(upright ? 0 : view.beside, upright ? 0.42 : 0.1 * (1 - abs(view.beside) / 0.46) * free)
+    night.halo.value.y += lift
     // the lens is shifted, not the comb: the lights and its perspective stay as they are
     camera.setViewOffset(width, height, (-night.halo.value.x * width) / 2, (night.halo.value.y * height) / 2, width, height)
 
@@ -931,11 +963,12 @@ function start(canvas) {
     }
   }
   function veil({ a, b }) {
-    ;[a, b].forEach(({ el, side, words, from, to, wait }, k) => {
-      // words in the middle would go up over the comb: they go out where they stand
-      const left = side ? 1 : 1 - rise((scrollY - to) / height, 0, 0.22)
+    ;[a, b].forEach(({ el, reach, words, from, to, wait }, k) => {
+      // the words on the way out would go up over the comb: they go out where they stand
+      const left = !words ? 0 : reach ? 1 - rise((scrollY - to) / height, 0, 0.22) : 1
       much.value.setComponent(k, left)
-      if (!side) el.style.opacity = left
+      if (!words) return
+      if (reach) el.style.opacity = left
       const y = from + clamp(scrollY - from, wait, to - from) - scrollY // where its .words is now
       const [cx, cy] = [(words.left + words.right) / 2, y + (words.top + words.bottom) / 2]
       boxes.value[k].set((cx / width) * 2 - 1, 1 - (cy / height) * 2, (words.right - words.left) / width, (words.bottom - words.top) / height)
@@ -985,6 +1018,10 @@ function start(canvas) {
     pointer.sx += (pointer.x - pointer.sx) * (1 - exp(-dt * 3))
     pointer.sy += (pointer.y - pointer.sy) * (1 - exp(-dt * 3))
     const spot = place(top)
+    // out of sight it is drawn once more, and then rests
+    const away = abs(spot.lift) === 2
+    if (away && rests) return
+    rests = away
     render(ms / 1000, spot)
     object.updateMatrixWorld()
     tags(spot)

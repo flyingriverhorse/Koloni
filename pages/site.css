@@ -8,7 +8,7 @@
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;background:var(--night);-webkit-text-size-adjust:100%}
 body{margin:0;color:var(--white);font:400 clamp(17px,1.28vw,21px)/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
-h1,h2,p,ul{margin:0;padding:0}
+h1,h2,h3,p,ul,figure,fieldset,pre{margin:0;padding:0}
 ul{list-style:none}
 h1,h2{font-family:"Instrument Serif",Georgia,serif;font-weight:400;text-wrap:balance}
 h1{font-size:clamp(50px,5.95vw,124px);line-height:.94;letter-spacing:-.022em}
@@ -33,8 +33,8 @@ a:hover{text-decoration-thickness:2px}
 /* A section is taller than the screen: its words stand still while the object takes its shape */
 .part{position:relative;height:175vh}
 .part.first{height:135vh}
-.part.out{height:275vh;display:flow-root}
-.part.out .words{width:auto;margin:100vh var(--side) 0;justify-content:flex-end;align-items:center;padding-bottom:max(40px,7vh);text-align:center}
+.part.out{height:215vh;display:flow-root}
+.part.out .words{width:auto;margin:75vh var(--side) 0;justify-content:flex-end;align-items:center;padding-bottom:max(40px,7vh);text-align:center}
 .part.out p{font:400 clamp(27px,2.5vw,46px)/1.15 "Instrument Serif",Georgia,serif;color:var(--white);max-width:none}
 .part.first .words{width:min(47vw,900px)}
 .words{position:sticky;top:0;height:100vh;height:100svh;width:min(41vw,760px);margin-left:var(--side);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:clamp(20px,2.4vh,30px);padding-top:40px}
@@ -52,7 +52,11 @@ a:hover{text-decoration-thickness:2px}
 .tags .on{opacity:1}
 .tags small{font-size:.86em;color:#46526f;font-weight:450}
 .tags b{font-weight:680}
-.tags .ask{white-space:normal;width:min(330px,76vw);padding:12px 17px 13px;border-radius:16px 16px 16px 4px;font-weight:500}
+/* A name, and quieter what it runs on or did */
+.tags li:has(b){color:#46526f;font-weight:450}
+.tags li b{color:var(--ink);margin-right:.4em}
+.tags li>small{display:block}
+.tags .ask{white-space:normal;width:max-content;max-width:min(330px,76vw);padding:12px 17px 13px;border-radius:16px 16px 16px 4px;font-weight:500}
 .tags .card{white-space:normal;width:min(23em,76vw);padding:13px 16px 14px;border-radius:11px}
 .tags .card b{display:block}
 .tags .card span{display:flex;gap:8px;margin-top:10px}
@@ -60,12 +64,82 @@ a:hover{text-decoration-thickness:2px}
 .tags .card i:first-child{background:var(--honey);box-shadow:none}
 .tags code{display:block;font:500 .88em/1.4 "JetBrains Mono",monospace;color:#344061}
 
+/* Two short ones, the comb between them */
+.words.pair{display:grid;grid-template-columns:1fr 1fr;column-gap:min(42vw,82vh);align-items:center;width:auto;margin-inline:var(--side)}
+.pair>div{display:grid;gap:clamp(14px,1.8vh,22px)}
+.pair h2{font-size:clamp(32px,3.1vw,62px);line-height:1.02}
+.pair p{font-size:clamp(16px,1.12vw,19px)}
+.part.end{height:100vh;height:100svh}
+.end .words.pair{display:flex;justify-content:flex-end;align-items:center;gap:26px;padding-bottom:max(40px,7vh)}
+.end h2{font-size:clamp(42px,5vw,98px)}
+
+/* Here the comb has gone out of sight */
+.block{padding:14vh var(--side)}
+.look{width:min(100%,132vh + 2*var(--side));margin-inline:auto}
+.block h2{max-width:15em}
+.block>h2+*{margin-top:clamp(28px,5vh,56px)}
+.look>h2+*{margin-top:22px}
+.lead,.start p,.diff p,.cards p,.faq p,td{color:var(--pale);max-width:40em}
+.block a{color:var(--white)}
+h3{font-size:clamp(19px,1.45vw,24px);font-weight:600;line-height:1.3}
+.film{margin-top:clamp(28px,5vh,52px)}
+.film video{display:block;width:100%;height:auto;aspect-ratio:1.6;border-radius:12px;background:#f7f2e8}
+.film figcaption{color:var(--pale);font-size:16px;margin-top:14px}
+.film .play{flex:none;min-width:98px;align-self:center}
+.film button,.code button{font:inherit;font-size:16px;color:var(--white);cursor:pointer;border:0;border-radius:22px;min-height:44px;padding:0 18px;background:#1b2748}
+.film button:hover,.code button:hover{background:#293a68}
+.chapters{display:flex;gap:10px 14px;margin:14px 0 0;padding:0;list-style:none}
+.chapters button:not(.play){flex:1;border-radius:0;background:none;box-shadow:inset 0 2px #33425f;text-align:left;padding-inline:0;color:var(--pale)}
+.chapters button:not(.play):hover{background:none;color:var(--white)}
+.chapters button[aria-current]{color:var(--white);box-shadow:inset 0 2px var(--honey)}
+.diff{display:grid;grid-template-columns:1.35fr 1fr;gap:clamp(24px,4vw,72px);align-items:center;margin-top:11vh}
+.diff img{width:100%;height:auto;border-radius:10px}
+.diff p{margin-top:12px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(20px,2.4vw,44px)}
+.cards img{display:block;width:100%;height:auto;border-radius:12px;margin-bottom:22px}
+.cards p{margin-top:8px}
+.on-systems{display:inline-block;margin-left:.4em;padding:1px 9px 2px;border-radius:6px;background:var(--paper);color:var(--ink);font-size:14px;font-weight:550;vertical-align:.12em}
+.under{display:flex;flex-wrap:wrap;gap:10px 32px;justify-content:space-between;align-items:baseline;margin-top:34px}
+.under small{color:var(--pale);font-size:15px}
+.start{display:grid;grid-template-columns:1fr 1.25fr;gap:clamp(32px,5vw,96px);align-items:center}
+.start p{margin-top:22px}
+.code{background:#0c1430;border-radius:14px;padding:16px 0 8px}
+.code fieldset{border:0;display:flex;align-items:center;gap:6px;padding:0 18px}
+.code legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.code label{position:relative;cursor:pointer}
+.code input{position:absolute;opacity:0;inset:0}
+.code label span{display:flex;align-items:center;min-height:44px;padding:0 14px;border-radius:9px;color:var(--pale);font-size:16px}
+.code input:checked+span{background:#1b2748;color:var(--white)}
+.code input:focus-visible+span{outline:3px solid var(--honey)}
+.code button{margin-left:auto}
+.code pre{padding:20px 24px 24px;overflow-x:auto;font:500 clamp(13px,.95vw,16px)/1.9 "JetBrains Mono",monospace;color:#dde5f8}
+.code:has(#on-windows:checked) .unix,.code:has(#on-unix:checked) .windows{display:none}
+table{border-collapse:collapse;width:100%;max-width:1180px}
+th,td{text-align:left;vertical-align:top;padding:22px 0;border-top:1px solid #26334f}
+th{width:24%;padding-right:24px;font-weight:600}
+td{max-width:none}
+.faq{max-width:1180px}
+details{border-top:1px solid #26334f}
+summary{cursor:pointer;padding:20px 0;font-weight:600;font-size:clamp(18px,1.4vw,22px)}
+summary::marker{color:var(--honey)}
+details p{padding:0 0 26px}
+
 /* Upright: the object above, the words under it */
 @media(max-width:819px),(max-aspect-ratio:1/1){
   .words,.part.first .words,.part[data-side=left] .words{width:auto;margin-inline:var(--side);justify-content:flex-end;gap:16px;padding:0 0 max(34px,5vh)}
   h1{font-size:clamp(40px,11.6vw,84px)}
   h2{font-size:clamp(36px,10vw,72px)}
   .tags li{font-size:12.5px;padding:3px 8px 4px}
+  .words.pair{display:flex}
+  .pair h2{font-size:clamp(25px,7vw,48px)}
+  .pair p{font-size:15px}
+  .block{padding-block:9vh}
+  .cards,.start,.diff{grid-template-columns:1fr}
+  .cards li{display:grid;grid-template-columns:minmax(0,1fr)}
+  th{display:block;padding-bottom:0;border:0}
+  td{display:block}
+  .chapters{display:grid;grid-template-columns:1fr 1fr}
+  .chapters .play{grid-column:1/3;justify-self:start}
 }
 
 footer{padding:40px var(--side);color:var(--pale);font-size:16px}
