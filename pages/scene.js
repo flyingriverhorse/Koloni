@@ -129,6 +129,9 @@ const lamps = {
 /** The first screen's light from deep under the hive, that comes up between its cells in a few places and most round
  *  the chat's: how much, and the time it drifts with. */
 const seams = { seam: { value: new T.Vector2() } }
+/** How strong everything lit after the first screen is: rings, lines and what they throw on the cells. Much over 0.8
+ *  the tone mapping takes the colour out of it and leaves it white, as neon is. */
+const CALM = 0.85
 const SOFT = `
   float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float soft(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -161,7 +164,7 @@ const KINDS = {
     amber: 'smoothstep(front + 0.16, front - 0.16, vAt.z)',
     shine: 'glow * (vBaked.y * (0.05 + 0.8 * exp(-max(vAt.z - vState.y, 0.0) * 3.0)) + 0.1 * edge * edge) * mix(mix(0.1, 1.0, amber), 1.0, smoothstep(0.5, 1.0, vBaked.y))',
   },
-  honey: { bare: vec('#10172e'), rough: '4.4', light: vec('#ff8400'), amber: 'vHue.x', shine: 'glow * (0.12 + 0.5 * vBaked.y * cloud) * (1.0 + 1.6 * vHue.y)' },
+  honey: { bare: vec('#10172e'), rough: '4.4', light: vec('#ff8400'), amber: 'vHue.x', shine: 'glow * (0.12 + 0.5 * vBaked.y * cloud) * (1.0 + 0.7 * vHue.y)' },
   lid: { bare: vec('#10172e'), rough: '1.0', light: vec('#ff7a10'), amber: '1.0', shine: 'glow * 0.05' },
 }
 
@@ -252,18 +255,21 @@ const PIECES = [
 
 /** No lamp mirrored so bright in it that it wipes out the colours and signs. */
 const dimmed = (fragment) => fragment.replace('#include <aomap_fragment>', 'reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.1)); clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(0.18));')
-/** What the bee and the chat are glazed with. */
-function glazed() {
+/** What the bee and the chat are glazed with; where `glass` is 1 it is dark glass instead. */
+function glazed(glass = { value: 0 }) {
   const coat = physical('#fff', 0.26, { vertexColors: true, clearcoat: 0.4, clearcoatRoughness: 0.12, envMapIntensity: 0.8 })
   // a little light of its own, so that it keeps its colours in the dark
   coat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, seams)
-    shader.fragmentShader = `uniform vec2 seam;
-      ${dimmed(shader.fragmentShader)}`.replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += vColor.rgb * 0.14;
-        // the light between the cells, on what faces down
-        float warm = 0.45 * seam.x * pow(max(0.0, -normal.y), 2.0);
+    Object.assign(shader.uniforms, seams, { glass })
+    shader.fragmentShader = `uniform vec2 seam; uniform float glass;
+      ${dimmed(shader.fragmentShader)}`.replace('clearcoatSpecularDirect =', `// under a strong light it stays blue
+        reflectedLight.directDiffuse = min(reflectedLight.directDiffuse, diffuseColor.rgb * 0.62);
+        reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(0.06 + glass)); clearcoatSpecularIndirect = min(clearcoatSpecularIndirect, vec3(0.1 + glass)); clearcoatSpecularDirect =`).replace('#include <emissivemap_fragment>', `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.003, 0.006, 0.0212), glass);
+        totalEmissiveRadiance += vColor.rgb * 0.14 * (1.0 - glass);
+        // the light between the cells, on what faces down: of the glass only its lower edge
+        float below = seam.x * pow(max(0.0, -normal.y), 2.0), warm = 0.45 * below * (1.0 - glass);
         diffuseColor.rgb *= 1.0 - warm;
-        totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.75, 0.3, 0.02), warm);`)
+        totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.75, 0.3, 0.02), warm) + vec3(0.15, 0.06, 0.004) * below * below * glass;`)
   }
   return coat
 }
@@ -297,7 +303,7 @@ const ink = physical('#0b1430', 0.22, { clearcoat: 1, clearcoatRoughness: 0.08 }
 ink.onBeforeCompile = (shader) => { shader.fragmentShader = dimmed(shader.fragmentShader) }
 const light = new T.MeshBasicMaterial({ color: color('#c4efff') })
 const honeyLight = new T.MeshBasicMaterial({ color: color('#ffbe45') })
-const brass = new T.MeshStandardMaterial({ color: '#ffbe45', metalness: 1, roughness: 0.24 })
+const brass = new T.MeshStandardMaterial({ color: '#ffbe45', metalness: 1, roughness: 0.4, envMapIntensity: 0.6 })
 
 function stroke(a, b, width, material) {
   const m = new T.Mesh(new T.CapsuleGeometry(width, hypot(b[0] - a[0], b[1] - a[1]), 5, 10), material)
@@ -306,21 +312,99 @@ function stroke(a, b, width, material) {
   return m
 }
 
-/** The chat: a speech bubble in glazed blue on a brass back, three lights in it. */
+const MESSAGE = 'Add a dark mode, and test it.' // the label in "Say it as you would to a colleague." begins with it
+/** The message on the bar, from its left end on; `write` puts so many of its letters there, and the cursor where `lit`. */
+function makeWords() {
+  const paper = document.createElement('canvas')
+  ;[paper.width, paper.height] = [1600, 160]
+  const pen = paper.getContext('2d')
+  const map = new T.CanvasTexture(paper)
+  map.colorSpace = 'srgb'
+  map.anisotropy = 16
+  const mesh = new T.Mesh(new T.PlaneGeometry(1.925, 0.1925).translate(0.9625, 0, 0), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }))
+  mesh.renderOrder = 10 // over the dark behind the headline too
+  const font = '500 96px "Instrument Sans"'
+  let was
+  document.fonts.load(font, MESSAGE).then(() => (was = ''))
+  const write = (count, lit) => {
+    if (was === (was = `${count} ${lit}`)) return
+    const said = MESSAGE.slice(0, count)
+    pen.clearRect(0, 0, 1600, 160)
+    pen.font = font
+    pen.fillStyle = '#d6def0'
+    pen.fillText(said, 12, 114)
+    pen.fillStyle = '#ffb52e'
+    if (lit) pen.fillRect(20 + pen.measureText(said).width, 22, 8, 116)
+    map.needsUpdate = true
+  }
+  return { mesh, write }
+}
+
+/** The chat: a speech bubble in glazed blue on a brass back, three lights in it. On the first screen it is a bar of dark
+ *  glass yet, the message on it and Send at its end; `become` takes it from the one (0) to the other (1). */
 function makeChat() {
   const chat = new T.Group()
   const glaze = glazed()
+  const glass = { value: 0 }
+  const body = glazed(glass)
+  body.transparent = true
+  const words = makeWords()
+  const send = new T.Group()
+  send.add(new T.Mesh(slab(hexagon(0.115, 0.02), 0.021, 0.014, 0.02, 8), physical('#ffa516', 0.35, { clearcoat: 0.5, emissive: '#ff8a00', emissiveIntensity: 0.22 })))
+  send.children[0].rotation.z = PI / 6
+  for (const [a, b] of [[[0, -0.056], [0, 0.056]], [[-0.048, 0.011], [0, 0.059]], [[0.048, 0.011], [0, 0.059]]]) {
+    const line = stroke(a, b, 0.0106, new T.MeshBasicMaterial({ color: color('#1a1206') }))
+    line.position.z = 0.0245
+    send.add(line)
+  }
   const tail = [[-0.36, -0.36], [-0.4, -0.66], [-0.04, -0.36]]
-  for (const [more, half, z, material] of [[0.05, 0.05, -0.09, brass], [0, 0.12, 0.02, glaze]])
-    for (const [core, round] of [[box(0.48, 0.26), 0.15], [tail, 0.02]]) {
-      const piece = new T.Mesh(shaded(slab(core, half, 0.045, round + more, 8), core === tail ? '#0a3fc8' : '#0b46d2', core === tail ? '#0b46d2' : '#2f8dff'), material)
-      piece.position.z = z
-      chat.add(piece)
+  const long = 1.05 // half the bar, without its round ends
+  const [back, front, ...tails] = [
+    [box(0.48, 0.26), 0.05, 0.2, -0.09, brass, [0.02, 0.01, 0.15]], // (as a bar the brass is inside the glass)
+    [box(0.48, 0.26), 0.12, 0.15, 0.02, body, [0.0525, 0.042, 0.161]],
+    [tail, 0.05, 0.07, -0.09, brass],
+    [tail, 0.12, 0.02, 0.02, glaze],
+  ].map(([core, half, round, z, material, bar]) => {
+    const solid = shaded(slab(core, half, 0.045, round, 8), bar ? '#0b46d2' : '#0a3fc8', bar ? '#2f8dff' : '#0b46d2')
+    if (bar) {
+      const { position, normal } = slab(box(long, 0.0005), ...bar, 8).attributes
+      solid.morphAttributes = { position: [position], normal: [normal] }
     }
+    const piece = new T.Mesh(solid, material)
+    piece.position.z = z
+    chat.add(piece)
+    return piece
+  })
   const dots = [-1, 0, 1].map((k) => new T.Mesh(new T.SphereGeometry(0.075, 28, 18), honeyLight))
-  dots.forEach((dot, k) => dot.position.set((k - 1) * 0.27, 0.01, 0.14))
-  chat.add(...dots)
-  return { chat, dots }
+  chat.add(...dots, words.mesh, send)
+
+  /** `beat` is how far each dot is swollen, `pressed` how far Send is down. */
+  function become(k, beat, pressed) {
+    glass.value = chat.userData.bar = 1 - k
+    front.morphTargetInfluences[0] = back.morphTargetInfluences[0] = 1 - k
+    Object.assign(body, { roughness: mix(0.12, 0.26, k), clearcoat: mix(1, 0.4, k), clearcoatRoughness: mix(0.04, 0.12, k), envMapIntensity: mix(0.7, 0.8, k), opacity: mix(0.93, 1, k) })
+    back.visible = k > 0
+    back.position.z = mix(0.02, -0.09, k)
+    // the tail grows out of the body
+    const grown = rise(k, 0.5, 1)
+    for (const one of tails) {
+      one.visible = grown > 0
+      one.scale.setScalar(max(1e-3, grown))
+      one.position.set(-0.22 * (1 - grown), -0.1 * (1 - grown), one.position.z)
+    }
+    words.mesh.material.opacity = 1 - rise(k, 0, 0.3)
+    words.mesh.visible = k < 0.3
+    words.mesh.position.set(-long - 0.014, 0, 0.08)
+    // Send becomes the last of the three lights and draws the others after it
+    send.position.set(mix(long - 0.03, 0.27, k), mix(-0.01, 0.01, k), mix(0.078, 0.14, k) - 0.02 * pressed)
+    send.scale.setScalar(max(1e-3, (1 - rise(k, 0.35, 0.85)) * (1 - 0.07 * pressed)))
+    send.visible = k < 0.85
+    dots.forEach((dot, i) => {
+      dot.position.copy(send.position).setX(send.position.x + (i - 2) * 0.27)
+      dot.scale.setScalar(max(1e-3, rise(k, 0.45, i < 2 ? 1 : 0.8) * (1 + beat(i))))
+    })
+  }
+  return { chat, words, become }
 }
 
 /** What an agent is at: in its cell inside the hive, and on the far side of its thing once that turns round. */
@@ -575,13 +659,15 @@ function makeLine(width, size) {
     fragmentShader: `uniform float time; varying float u;
       void main() {
         float run = pow(0.5 + 0.5 * cos((u - time * 0.22) * 6.2832), 24.0);
-        gl_FragColor = vec4(mix(vec3(0.05, 0.5, 1.0), vec3(0.5, 0.95, 1.0), run) * (1.0 + 0.6 * run), 1.0);
+        gl_FragColor = vec4(mix(vec3(0.003, 0.3, 1.0), vec3(0.06, 0.55, 1.0), run) * ${CALM.toFixed(2)}, 1.0);
       }`,
   })
   const mesh = new T.Mesh(g, material)
   mesh.frustumCulled = false
   const shape = slab(hexagon(size, size / 4), size / 2, size / 4, size / 4)
-  const beads = [0, 1, 2].map(() => new T.Mesh(shape, physical('#ffa516', 0.3, { clearcoat: 0.6, emissive: '#ff7a00', emissiveIntensity: 0.25 })))
+  const amber = physical('#ffa516', 0.3, { clearcoat: 0.6, emissive: '#ff7a00', emissiveIntensity: 0.25 })
+  amber.onBeforeCompile = (shader) => { shader.fragmentShader = dimmed(shader.fragmentShader) }
+  const beads = [0, 1, 2].map(() => new T.Mesh(shape, amber))
   const joints = [0, 1].map(() => new T.Mesh(new T.SphereGeometry(width * 1.9, 20, 14), brass))
   const spot = (u, out) => {
     const v = 1 - u
@@ -607,7 +693,7 @@ function makeLine(width, size) {
 
 /** A line of light in the seams, through these points, its corners round; `show` says which part of it (0 to 1).
  *  A `ring` ends where it begins, and its parts count from its first corner, both ways at once. */
-function makeRay(points, { width = 0.045, bend = 0.15, hex = '#00a2ff', bright = 1.5, ring = false } = {}) {
+function makeRay(points, { width = 0.045, bend = 0.15, hex = '#0a8cff', ring = false } = {}) {
   const path = new T.CurvePath()
   let last = points[0]
   points.slice(1).forEach((here, k) => {
@@ -621,24 +707,28 @@ function makeRay(points, { width = 0.045, bend = 0.15, hex = '#00a2ff', bright =
   })
   const long = path.getLength()
   const size = ring ? long / 2 : long
-  const uniforms = { hue: { value: color(hex) }, bright: { value: bright }, thin: { value: 0 }, from: { value: 0 }, to: { value: 0 }, pulse: { value: 0 }, size: { value: size }, before: { value: 0 }, time: { value: 0 } }
-  const mesh = new T.Mesh(
-    new T.TubeGeometry(path, Math.ceil(long * 24), width, 10, ring),
+  const uniforms = { hue: { value: color(hex) }, bright: { value: CALM }, thin: { value: 0 }, from: { value: 0 }, to: { value: 0 }, pulse: { value: 0 }, size: { value: size }, before: { value: 0 }, time: { value: 0 } }
+  const tube = new T.TubeGeometry(path, Math.ceil(long * 24), width, 10, ring)
+  // the line, and close round it a soft light of the same colour
+  const [mesh, halo] = [false, true].map((soft) => new T.Mesh(
+    tube,
     new T.ShaderMaterial({
       uniforms,
-      vertexShader: 'uniform float thin; varying float u, face; void main() { u = uv.x; face = abs(normalize(normalMatrix * normal).z); gl_Position = projectionMatrix * modelViewMatrix * vec4(position - normal * thin, 1.0); }',
+      ...(soft && { transparent: true, depthWrite: false, blending: T.AdditiveBlending }),
+      vertexShader: `uniform float thin; varying float u, face; void main() { u = uv.x; face = abs(normalize(normalMatrix * normal).z); gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * (${soft ? '0.065 - 2.0 * thin' : '-thin'}), 1.0); }`,
       fragmentShader: `uniform vec3 hue; uniform float bright, from, to, pulse, size, before, time; varying float u, face;
         void main() {
           float far = ${ring ? 'abs(fract(u - 1.0 / 12.0 + 0.5) - 0.5) * 2.0' : 'u'};
           if (far < from || far > to + 0.0005 || to - from < 0.0005) discard;
           float head = exp(-(to - far) * size * 2.2) * step(to, 0.999), run = fract((far * size + before) / 3.2 - time * 0.42);
           float wave = pulse * exp(-pow((run - 0.5) * 7.0, 2.0));
-          // white-hot along its middle, its own colour at the sides
-          gl_FragColor = vec4(mix(hue, mix(hue, vec3(1.0), 0.72) + 0.12, clamp(0.55 * pow(face, 4.0) + 0.4 * head + 0.25 * wave, 0.0, 1.0)) * bright * (0.7 + 0.5 * face + 0.7 * head + 0.6 * wave), 1.0);
+          // its own colour all through, a little darker at the sides
+          gl_FragColor = vec4(hue * bright * min(1.0, 0.5 + 0.4 * face + 0.25 * head + 0.2 * wave), ${soft ? '0.45 * pow(clamp(face, 0.0, 1.0), 3.0)' : '1.0'});
         }`,
     }),
-  )
-  mesh.frustumCulled = false
+  ))
+  mesh.add(halo)
+  mesh.frustumCulled = halo.frustumCulled = false
   const show = (from, to) => {
     uniforms.from.value = from
     uniforms.to.value = to
@@ -671,17 +761,17 @@ function makeRing(cell, degrees, look, start) {
 /** The light and the work inside the hive: the message coming in, its way to the agents and back. */
 function makeWork(object) {
   const step = Math.sqrt(3) / 2
-  const message = makeRay(Array.from({ length: 15 }, (_, k) => new T.Vector3(-step * (15 - k), k % 2 ? -1 : -0.5, SEAM)), { hex: '#8fe0ff' })
-  const halo = makeRing(at.chat, 210, { hex: '#8fe0ff', bright: 1.7 })
+  const message = makeRay(Array.from({ length: 15 }, (_, k) => new T.Vector3(-step * (15 - k), k % 2 ? -1 : -0.5, SEAM)), { hex: '#2aa2ff' })
+  const halo = makeRing(at.chat, 210, { hex: '#2aa2ff' })
   object.add(message.mesh, ...halo.meshes)
   const agents = AGENTS.map(({ name, turn, sign: which }) => {
     const cell = at[name]
-    const [out, back] = [{}, { width: 0.052, hex: '#ff9a10', bright: 1.5 }].map((look) => makeRing(cell, turn + 180, look, corner(at.chat, turn)))
+    const [out, back] = [{}, { width: 0.052, hex: '#ff8f0c' }].map((look) => makeRing(cell, turn + 180, look, corner(at.chat, turn)))
     const mark = sign(which, ink, 0.042)
     object.add(mark, ...out.meshes, ...back.meshes)
     return { name, cell, mark, out, back }
   })
-  const [blue, honey, pale, some] = ['#1590ff', '#ff8a10', '#8fe0ff', '#fff'].map(color)
+  const [blue, honey, pale, some] = ['#1590ff', '#ff8a10', '#2aa2ff', '#fff'].map(color)
 
   function update(t, time, now) {
     const gone = 1 - rise(t, OUT - 0.72, OUT - 0.4)
@@ -691,9 +781,9 @@ function makeWork(object) {
     halo.uniforms.hue.value.copy(pale).lerp(honey, rise(t, 3.6, 3.92))
     const lamp = (k, s, up, light, much, reach) => {
       lamps.lampAt.value[k].set(s.x, s.y, s.z + up, 1 / reach)
-      lamps.lampLight.value[k].copy(light).multiplyScalar(much * gone)
+      lamps.lampLight.value[k].copy(light).multiplyScalar(much * CALM * gone)
     }
-    lamp(0, now[0], -0.1, some.copy(pale).lerp(honey, rise(t, 3.6, 3.92)), woken * 1.5, 1.4)
+    lamp(0, now[0], -0.1, some.copy(pale).lerp(honey, rise(t, 3.6, 3.92)), woken * 0.6, 1.4)
     agents.forEach(({ name, cell, mark, out, back }, k) => {
       const s = now[cell.i]
       const coder = name === 'coder'
@@ -704,7 +794,7 @@ function makeWork(object) {
       out.show(0, rise(t, 1 + 0.06 * k, 1.55 + 0.06 * k) * (merged < 0.995))
       out.uniforms.pulse.value = rise(t, 1.6, 2) * (1 - done)
       // the branch is what shines while it is told of
-      out.uniforms.bright.value = mix(1.5, 0.6, rise(t, 2.1, 2.6))
+      out.uniforms.bright.value = CALM * mix(1, 0.6, rise(t, 2.1, 2.6))
       out.uniforms.thin.value = 0.028 * rise(t, 2.1, 2.6)
       out.uniforms.time.value = time
       back.show(1 - merged, gone)
@@ -716,7 +806,7 @@ function makeWork(object) {
         s.lit = opened * dip * (1 - 0.18 * (1 - done) * (0.5 + 0.5 * sin(time * 2.1 + k * 1.7)))
         s.full = mix(0.2 + 0.02 * opened * sin(time * 2.1 + k * 1.7), 0.72, done)
       }
-      lamp(k + 1, s, 0.5, done < 0.5 ? blue : honey, s.lit * mix(1.7, 0.5, done), 1.1)
+      lamp(k + 1, s, 0.5, done < 0.5 ? blue : honey, s.lit * mix(0.7, 0.4, done), 1.1)
       const shown = rise(t, 1.5 + 0.06 * k, 1.8 + 0.06 * k)
       const sunk = rise(t, 4.04, 4.32) // it goes down in the honey
       mark.visible = shown > 0.002 && sunk < 1
@@ -806,7 +896,7 @@ function start(canvas) {
 
   const { bee, wings } = makeBee()
   const things = { claude: terminal('lens'), codex: terminal('code'), copilot: terminal('check'), agy: terminal(), api: key(), local: chip('lines') }
-  const { chat, dots } = makeChat()
+  const { chat, words, become } = makeChat()
   object.add(bee, chat, ...Object.values(things))
   const branch = makeLine(0.02, 0.075)
   const threads = CREW.map(() => makeLine(0.03, 0.08))
@@ -1058,8 +1148,10 @@ function start(canvas) {
     cold.color.copy(ice).lerp(sky, free)
     cold.intensity = mix(2.0, 1.7, free) * morning
     scene.environmentIntensity = mix(1.15, 0.5, free) * morning
-    bloom.strength = mix(0.3, 0.16, free)
-    seams.seam.value.set(b.stop > 1 ? 0 : b.stop ? 1.7 * (1 - rise(glide, 0.1, 0.95)) : 1.7, time)
+    const first = b.stop > 1 ? 0 : b.stop ? 1 - rise(glide, 0.1, 0.95) : 1
+    seams.seam.value.set(1.7 * first, time)
+    bloom.strength = mix(0.08, 0.3, first)
+    bloom.radius = mix(0.2, 0.7, first)
     under.visible = seams.seam.value.x > 0
     const reach = clamp(away * 0.62, 5, 14)
     if (abs(reach - sun.shadow.camera.right) > 0.01) {
@@ -1079,7 +1171,18 @@ function start(canvas) {
     }
     return z + low + 0.13
   }
-  function live(t, time, { a, b, change }) {
+  let [begun, then] = [0, 0] // when the message began to be written, and the frame before
+  /** The first screen's message: written once, then Send goes down; to one who scrolls it is written at once. */
+  function writing(time, k) {
+    // (time in which nothing was drawn does not count: the page still loading, the tab out of sight)
+    begun = k || top > 8 ? -Infinity : begun + max(0, time - then - 0.05)
+    then = time
+    const s = time - begun - 1
+    const after = s - 0.08 * MESSAGE.length
+    words.write(clamp(Math.floor(s / 0.08), 0, MESSAGE.length), after < 0 || (after < 1.4 && after % 0.7 < 0.4))
+    return sin(PI * clamp((after - 1.5) / 0.5))
+  }
+  function live(t, time, { a, b, change, glide }) {
     const home = now[0]
     const big = 1.42
     const lean = 0.2
@@ -1087,13 +1190,21 @@ function start(canvas) {
     bee.scale.setScalar(big)
     bee.rotation.set(lean, home.ry, 0)
     bee.position.set(home.x, home.y - 0.02, over(0.86 * big, big * (0.94 * sin(lean) + 0.2)) + 0.03 + 0.03 * sin(time * 0.9))
-    const size = mix(CHAT[a.stop], CHAT[b.stop], rise(change, 0.5, 0.95))
+    const k = b.stop > 1 ? 1 : b.stop ? rise(glide, 0.06, 0.74) : 0 // from the bar to the bubble
+    const size = mix(CHAT[a.stop], CHAT[b.stop], rise(change, 0.5, 0.95)) * mix(upright ? 0.82 : 1, 1, k)
     chat.visible = size > 0.002
     chat.scale.setScalar(max(1e-3, size))
     const called = rise(t, 0, 0.9) // until the message it is turned to the reader, its dots at rest
     chat.rotation.set(mix(0.42, 0.24, rise(t, OUT - 0.55, OUT)) + 0.2 * (1 - called), home.ry + 0.05 * sin(time * 0.7), 0)
     chat.position.set(home.x, home.y + 0.06, over(0.7 * size, size * (0.75 * sin(chat.rotation.x) + 0.17)) + 0.03 + 0.03 * sin(time * 0.9))
-    dots.forEach((dot, k) => dot.scale.setScalar(1 + 0.22 * called * max(0, sin(time * 2.6 - k * 0.8))))
+    if (k < 1) {
+      chat.rotation.x = mix(0.5, chat.rotation.x, k)
+      chat.rotation.y = home.ry + mix(0.02, 0.05, k) * sin(time * 0.7)
+      chat.rotation.z = (upright ? -0.19 : -0.215) * (1 - k)
+      chat.position.lerp(v.set(home.x + (upright ? 0 : 0.3), home.y - 0.1, over(0.6, 0.3) + 0.025 * sin(time * 0.9)), 1 - k)
+    } else chat.rotation.z = 0
+    words.mesh.scale.setScalar(upright ? 1.08 : 1)
+    become(k, (i) => 0.22 * called * max(0, sin(time * 2.6 - i * 0.8)), writing(time, k))
     const beat = 0.05 * sin(time * 1.7) + 0.1 * max(0, sin(time * 0.55)) ** 12 * sin(time * 34)
     for (const { piece, side, rest } of wings) piece.rotation.y = rest + side * (0.03 + beat)
   }

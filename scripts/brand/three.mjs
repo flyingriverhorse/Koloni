@@ -8,7 +8,7 @@ import { gzipSync } from 'node:zlib'
 
 const { rolldown } = await import('file:///' + createRequire(resolve('frontend/package.json')).resolve('rolldown'))
 const three = resolve(process.argv[2])
-const USED = `BufferAttribute BufferGeometry CapsuleGeometry CatmullRomCurve3 Color CurvePath DirectionalLight DoubleSide
+const USED = `AdditiveBlending BufferAttribute BufferGeometry CanvasTexture CapsuleGeometry CatmullRomCurve3 Color CurvePath DirectionalLight DoubleSide
   Euler Float32BufferAttribute Fog Group HalfFloatType HemisphereLight InstancedBufferAttribute InstancedMesh LineCurve3
   Matrix4 Mesh MeshBasicMaterial MeshPhysicalMaterial MeshStandardMaterial NeutralToneMapping PCFShadowMap PMREMGenerator
   PerspectiveCamera PlaneGeometry QuadraticBezierCurve3 Quaternion Scene ShaderMaterial SphereGeometry TorusGeometry

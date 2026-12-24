@@ -48,7 +48,7 @@ async function go(page, stop) {
     const { top, height } = document.querySelector(`[data-shape=${name}]`).getBoundingClientRect()
     scrollTo(0, scrollY + top + (height - innerHeight) * 0.9)
   }, stop)
-  await page.waitForTimeout(2600)
+  await page.waitForTimeout(stop === 'rest' ? 6000 : 2600) // (on the first screen the message is written first)
 }
 const webp = async (page, clip) => {
   const png = (await page.screenshot({ clip })).toString('base64')
@@ -154,13 +154,20 @@ try {
       const points = (group, step) => {
         const out = []
         const [a, b, c] = [new T.Vector3(), new T.Vector3(), new T.Vector3()]
+        const target = new T.Vector3()
         group.updateWorldMatrix(true, true)
         const back = group.matrixWorld.clone().invert()
         group.traverse((one) => {
-          if (!one.isMesh) return
-          const [p, index, m] = [one.geometry.attributes.position, one.geometry.index, back.clone().multiply(one.matrixWorld)]
+          if (!one.isMesh || !one.visible) return
+          // the chat between the bar and the bubble
+          const [other] = one.geometry.morphAttributes.position ?? []
+          const place = (v, i) => {
+            v.fromBufferAttribute(one.geometry.attributes.position, i)
+            return other ? v.lerp(target.fromBufferAttribute(other, i), one.morphTargetInfluences[0]) : v
+          }
+          const [index, m] = [one.geometry.index, back.clone().multiply(one.matrixWorld)]
           for (let i = 0; i < index.count; i += 3) {
-            ;[a, b, c].forEach((v, k) => v.fromBufferAttribute(p, index.getX(i + k)).applyMatrix4(m))
+            ;[a, b, c].forEach((v, k) => place(v, index.getX(i + k)).applyMatrix4(m))
             const n = Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / step))
             for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) out.push(new T.Vector3().addScaledVector(a, u / n).addScaledVector(b, v / n).addScaledVector(c, 1 - (u + v) / n))
           }
@@ -169,7 +176,7 @@ try {
         return out.filter((v) => { const key = v.toArray().map((x) => Math.round((x / step) * 1.5)).join(); return !seen.has(key) && seen.add(key) })
       }
       for (const one of [bee, chat, ...Object.values(things)]) one.scale.setScalar(1)
-      const middle = [['bee', bee], ['chat', chat]].map(([name, group]) => ({ name, group, own: points(group, 0.05) }))
+      const middle = [['bee', bee], ['chat', chat]].map(([name, group]) => ({ name, group }))
       const others = Object.entries(things).map(([name, group]) => ({ name, group, own: points(group, 0.09) }))
       const hex = (x, y) => Math.max(Math.abs(x), Math.abs(x / 2 + (y * Math.sqrt(3)) / 2), Math.abs(x / 2 - (y * Math.sqrt(3)) / 2))
       const worst = {}
@@ -181,8 +188,12 @@ try {
         const [way, f] = i > STEPS ? ['up', 2 - i / STEPS] : ['down', i / STEPS]
         const y = f * end()
         at(y, i * 0.137)
-        for (const { name, group, own } of middle) {
+        for (const one of middle) {
+          const { name, group } = one
           if (!group.visible || group.scale.x < 0.02) continue
+          const bar = group.userData.bar ?? 0
+          if (bar !== one.bar) [one.own, one.bar] = [points(group, 0.05), bar]
+          const { own } = one
           group.updateMatrix()
           const here = own.map((v) => v.clone().applyMatrix4(group.matrix))
           const size = 1.25 * group.scale.x
@@ -195,7 +206,7 @@ try {
               p.set(v.x - s.x, v.y - s.y, v.z - s.z).applyQuaternion(turn).divideScalar(s.fit)
               const h = hex(p.x, p.y)
               const solid = (side, up) => (side > 0 && up > 0 ? Math.hypot(side, up) : Math.max(side, up))
-              note(`${name} - ${k ? 'cells beside it' : 'its own cell'}`, s.fit * Math.min(solid(Math.max(h - 0.846, 0.672 - h), p.z - 0.5), solid(h - 0.672, p.z - top)), y, way)
+              note(`${name}${bar ? ' (bar)' : ''} - ${k ? 'cells beside it' : 'its own cell'}`, s.fit * Math.min(solid(Math.max(h - 0.846, 0.672 - h), p.z - 0.5), solid(h - 0.672, p.z - top)), y, way)
             }
           })
           for (const { name: other, group: thing, own: its } of others) {
@@ -252,7 +263,7 @@ try {
   if (want('og')) {
     const page = await open(1200, 630, 1, '.bar nav,.go{display:none!important}.brand{font-size:26px}.brand img{width:42px;height:42px}.words small{font-size:23px!important}.words p{font-size:23px}')
     await page.evaluate(() => (document.querySelector('.first small').textContent = 'koloni.skyulf.com'))
-    await page.waitForTimeout(2600)
+    await page.waitForTimeout(6000) // until the message is written and sent
     keep('og.jpg', await page.screenshot({ type: 'jpeg', quality: 88 }))
   }
 } finally {
