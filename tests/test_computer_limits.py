@@ -7,7 +7,7 @@ import pytest
 
 from app.agent import AgentRunner
 from app.agent.computer_mixin import _never_opened
-from app.computer import base, macos, start_menu
+from app.computer import base, macos, macos_calls, start_menu
 from tests.computer_fake import MAIL, NOTES, TERMINAL, computer  # noqa: F401  (a fixture)
 from tests.test_computer import calls, prompts, run
 from tests.test_computer_macos import BROWSER, FakeMac, on
@@ -165,6 +165,20 @@ def test_a_program_of_the_users_is_known_by_the_applications_folder(monkeypatch,
     monkeypatch.setattr(macos.os.path, "expanduser", lambda one: one.replace("~", home))
     path = path.replace("~", home)
     assert macos.installed(path) is installed
+
+
+def test_a_macs_process_is_read_with_its_name_as_it_is_written():
+    known = macos_calls.parsed(
+        "  7     1 Wed Dec  2 09:00:02 2026     /a  b/x y\n"
+        "  8     7 Wed Dec 12 09:00:02 2026     \n"  # (it names no program)
+        "  9     1 Wed Dec 12 09:00\n x 1 Wed Dec 12 09:00:02 2026 /x\n"
+    )
+    assert {pid: (one.parent, one.path) for pid, one in known.items()} == {
+        7: (1, "/a  b/x y"),
+        8: (7, ""),
+    }
+    known[7].path = "/Applications/A b.app/Contents/C.app/Contents/MacOS/x"
+    assert macos_calls.above(known, 8) == "A b"
 
 
 def test_a_mac_says_of_a_window_whether_its_program_is_one_the_user_has():
