@@ -95,7 +95,7 @@ panel, and behind **notes** on the [strip over a chat](../use/chat-and-canvas.md
 **It is for you to read. Agents are not given it.** What they must know belongs in a task's detail, its "done when", or your
 message.
 
-![A chat working on a story: the Orchestrator read To-do and marked its first task doing (read_backlog, change_task); the strip over the chat reads "Story · Two-step sign-in · 1 / 3 · notes", and its notebook is open - the Hive keeper's decision](../images/story-notebook.png)
+![A chat working on a story: the Orchestrator read To-do and marked its first task doing ("Read the To-do list 1 time, changed 1 task"); the strip over the chat reads "Story · Two-step sign-in · 1 / 3 · notes", and its notebook is open - the Hive keeper's decision](../images/story-notebook.png)
 
 *The strip over a chat, and the notebook opened from it.*
 
