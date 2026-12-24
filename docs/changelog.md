@@ -58,7 +58,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Install**: KOLONİ starts faster where agents worked on branches in many projects: with 98 of them, about a minute less.
 - **Usage**, **Agents** and **Models**: every text that names the switch that lets agents use a model now calls it by its name on the Models page, **Agents may use**; some still said "Agents may choose this".
 - **Agents**: an expert is said to carry its guide up to 12,000 characters, as it does, not its "whole guide". An expert you made before keeps its description.
-- **Memory**: the hint on **Notes** no longer speaks of a fast model that adds notes: since 0.2.0 only agents write them.
+- **Memory**: the hint on **Notes** no longer speaks of a fast model that adds notes: none has since 0.2.0.
 - **Chat**: KOLONİ's note of what waits for you at an answer's end names the Orchestrator, no longer "Lead".
 - **Tools**: on **Skills** a card's arrow stays inside the card when the skill's name or source is long.
 - **To-do**: the ✕ of a drafted task is a small button, no longer a bar over the whole width.
