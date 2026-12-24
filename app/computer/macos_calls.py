@@ -31,6 +31,9 @@ APPS_IN = (
     *("/Applications", "~/Applications", "/System/Applications"),
     "/System/Cryptexes/App/System/Applications",
 )
+# The kinds of events (CGEventType) a mouse, a trackpad, a pen or a keyboard makes: the buttons down
+# and up, moved and dragged, a key down and up, a modifier key, the wheel, a pen.
+INPUTS = (*range(1, 8), 10, 11, 12, *range(22, 28))
 PICTURES = "koloni-look-"  # (the folder a picture is made in, in the system's temp folder)
 
 
@@ -374,8 +377,10 @@ class Mac:
 
     def since_input(self) -> float:
         """How long ago the mouse or the keyboard was last used, in s."""
-        # (kCGEventSourceStateHIDSystemState, kCGAnyInputEventType)
-        return float(self.quartz.CGEventSourceSecondsSinceLastEventType(1, 0xFFFFFFFF))
+        # (kCGEventSourceStateHIDSystemState. Not kCGAnyInputEventType: that counts empty events
+        # (kCGEventNull) too, which macOS sends by itself: measured on GitHub's Mac, 24 Dec 2026)
+        asked = self.quartz.CGEventSourceSecondsSinceLastEventType
+        return min(float(asked(1, kind)) for kind in INPUTS)
 
     def since_click(self) -> float:
         """How long ago a button of the mouse last went down, in s."""

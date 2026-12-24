@@ -6,9 +6,10 @@ import time
 
 import pytest
 
-from app.computer import base, macos, macos_hands, worker
+from app.computer import base, macos, macos_calls, macos_hands, worker
 from app.computer.macos_calls import Window
 from app.computer.worker import Worker
+from tests.conftest import scaled
 from tests.test_computer_macos import (
     BROWSER,
     NOTES,
@@ -16,6 +17,7 @@ from tests.test_computer_macos import (
     FakeMac,
     Item,
     looked,
+    needs_a_mac,
     on,
 )
 
@@ -329,6 +331,23 @@ def test_kolonis_own_input_and_click_are_not_the_users(mac):
     assert hands.idle() < 5 and hands.clicked(began)
 
 
+def test_a_busy_mac_does_not_make_kolonis_own_input_the_users(mac, monkeypatch):
+    hands, busy = on(mac).hands, [0.03]
+    for of in ("since_input", "since_click", "since_modifier"):
+        read = getattr(mac, of)
+        # (held up on its way there, so that each input seems to be from that much earlier)
+        monkeypatch.setattr(mac, of, lambda read=read: time.sleep(busy[0]) or read())
+    began = time.monotonic()
+    with hands.button("left", (1.0, 1.0)):
+        pass
+    hands.combination(["meta"], None)
+    busy[0] = 0
+    assert hands.idle() > 50 and not hands.clicked(began) and not hands.switched(began)
+    time.sleep(macos_hands.SLACK + 0.02)
+    mac.since = mac.click = 0.0
+    assert hands.idle() < 5 and hands.clicked(began)
+
+
 def test_a_mac_that_does_not_count_kolonis_input_is_waited_for_three_times_alone(monkeypatch):
     mac = FakeMac()
     mac.counts = False
@@ -339,6 +358,26 @@ def test_a_mac_that_does_not_count_kolonis_input_is_waited_for_three_times_alone
     assert hands._misses == macos_hands.MISSES and hands.idle() > 50
     mac.since = 0.0
     assert hands.idle() < 5
+
+
+@needs_a_mac
+def test_an_empty_event_of_macos_own_is_not_the_users_input():
+    mac = macos_calls.Mac()
+    quartz = mac.quartz
+    empty = quartz.CGEventCreate(None)
+    quartz.CGEventSetType(empty, 0)  # (kCGEventNull)
+    until, told_apart = time.monotonic() + scaled(10), False
+    # (more than once: another test may press a key of its own meanwhile)
+    while not told_apart and time.monotonic() < until:
+        time.sleep(0.1)
+        began = time.monotonic()
+        quartz.CGEventPost(0, empty)
+        time.sleep(0.05)
+        users = mac.since_input()  # (read first: held up after it, the empty event is no older)
+        since = time.monotonic() - began
+        any_input = quartz.CGEventSourceSecondsSinceLastEventType(1, 0xFFFFFFFF)
+        told_apart = any_input < since < users
+    assert told_apart
 
 
 # --- the rows of a list ----------------------------------------------------------------------

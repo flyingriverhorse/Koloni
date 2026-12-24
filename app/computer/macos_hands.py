@@ -46,10 +46,10 @@ class Hands:
         # again from a list of its own: one let go of twice is up.
         self._up: Sequence[Callable[[], None]] = []
         self._drags = False  # (`drag`)
-        self._seen = 0.0  # macOS' time of the last input, as it was last read
+        self._seen = 0.0  # the time of the last input that is accounted for
         self._theirs = 0.0  # the last one KOLONİ did not cause
         self._misses = 0
-        # macOS' times of the last button and modifier key, right after KOLONİ's own last ones
+        # when KOLONİ's own last button and modifier key had gone
         self._click = self._modifier = 0.0
 
     def codes(self, keys: str) -> tuple[list[str], int | None]:
@@ -75,7 +75,7 @@ class Hands:
         with self._held(up, [partial(self.mac.key, number, True, flag) for number, flag in keys]):
             time.sleep(0.025)
         if mods:
-            self._modifier = self._when(self.mac.since_modifier)
+            self._modifier = time.monotonic()  # (as in `_sent`)
 
     @contextlib.contextmanager
     def _held(
@@ -134,12 +134,14 @@ class Hands:
         one()
         if self._misses >= MISSES or since < self._seen + SLACK:  # (the user is at it right now)
             return
-        while (last := self._when(self.mac.since_input)) < self._seen + SLACK:
+        while self._when(self.mac.since_input) < self._seen + SLACK:
             if time.monotonic() - since > STAMP_WITHIN:
                 self._misses += 1
                 return
             time.sleep(0.001)
-        self._seen, self._misses = last, 0
+        # (now, not the time read: a reading that is held up comes out too early - by 2.9 ms on
+        # GitHub's Mac - and the same input read right a moment later would be the user's)
+        self._seen, self._misses = time.monotonic(), 0
 
     def letter(self, one: str) -> None:
         for down in (True, False):
@@ -153,7 +155,7 @@ class Hands:
             [lambda: self.mac.mouse(up, *self.mac.cursor(), number, clicks)],
             [partial(self.mac.mouse, down, *at, number, clicks)],
         ):
-            self._click = self._when(self.mac.since_click)
+            self._click = time.monotonic()  # (as in `_sent`)
             yield
 
     @contextlib.contextmanager
