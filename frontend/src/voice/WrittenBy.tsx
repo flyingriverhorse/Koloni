@@ -17,7 +17,8 @@ export function WrittenBy() {
   const [error, setError] = useState<string | null>(null)
   // (Which card it is, and whether it failed, shows only once something was heard.)
   useEffect(() => void loadModels(), [])
-  if (!models) return null
+  // (An older KOLONİ, not started again since its update, does not say what writes.)
+  if (!models?.writer) return null
   const { writer } = models
   const card = models.parts.find(part => part.name === 'card')
   const act = async (what: Promise<string | null>) => setError(await what)

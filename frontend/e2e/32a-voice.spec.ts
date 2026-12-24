@@ -51,8 +51,19 @@ async function standIns(page: Page, { here = true, sound = 100 } = {}) {
   })
   const models = {
     package: true,
-    parts: [part('reading', 128_774_318, 145_295_768), part('listening', 564_434_061, 1_037_257_645)],
+    parts: [
+      part('reading', 128_774_318, 145_295_768),
+      part('listening', 564_434_061, 1_037_257_645),
+      part('card', 618_000_000, 618_000_000),
+    ],
+    writer: { choice: 'auto', by: 'processor', card: '', why: '', failed: false },
   }
+  const writes = (choice: string) => {
+    const card = here && choice !== 'processor'
+    const why = here || choice === 'processor' ? '' : 'what the graphics card needs is not downloaded'
+    models.writer = { choice, by: card ? 'card' : 'processor', card: card ? 'A card' : '', why, failed: false }
+  }
+  writes('auto')
   await page.route('**/api/voice/**', async route => {
     const url = new URL(route.request().url())
     const what = url.pathname.replace('/api/voice/', '')
@@ -68,6 +79,7 @@ async function standIns(page: Page, { here = true, sound = 100 } = {}) {
       return route.fulfill({ json: { ...quiet, ...voice.hears.shift() } })
     }
     voice.asked.push(`${route.request().method()} ${what}`)
+    if (what === 'writer') writes(route.request().postDataJSON().choice)
     return route.fulfill({ json: models })
   })
   return voice
@@ -187,6 +199,24 @@ test('Auto-read of a short summary: the message asks for a line to say, it is ke
   await expect.poll(() => voice.said.slice(1)).toEqual(['The total adds the tax once.', 'It is twenty percent.'])
   await chat.getByRole('button', { name: 'Stop reading' }).click()
   await expect(chat.getByRole('button', { name: 'Read aloud' })).toBeVisible()
+})
+
+test('Written down by: the panel says which writes, and why; the choice is KOLONİ’s, and what the card needs is asked for', async ({
+  page,
+}) => {
+  const voice = await standIns(page, { here: false })
+  await openFreshConversation(page)
+  const by = (await voiceSettings(page)).getByRole('group', { name: 'Written down by' })
+  const choice = by.getByRole('combobox', { name: 'Written down by' })
+  await expect(choice).toHaveValue('auto')
+  await expect(by.getByRole('status')).toHaveText(
+    'The processor writes: what the graphics card needs is not downloaded.',
+  )
+  await by.getByRole('button', { name: 'Download: Writes down on the graphics card' }).click()
+  await expect.poll(() => voice.asked).toContain('POST models/card')
+  await choice.selectOption('Processor')
+  await expect(by.getByRole('status')).toHaveText('The processor writes.')
+  expect(voice.asked).toContain('PUT writer')
 })
 
 for (const theme of ['light', 'dark'] as const) {
