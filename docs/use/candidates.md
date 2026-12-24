@@ -1,8 +1,10 @@
 # Candidates from the chat
 
-Ask the Orchestrator to try your message several ways and keep the best: write `/candidates` or `/evolve`
-before the task, or open **More** under the message box and press **Candidates** or **Evolve** (each puts
-the command in the box for you).
+Ask the Orchestrator to try one task several ways and keep the best. Each try is a **candidate**: an agent that does the whole task
+on a git branch of its own.
+
+- **`/candidates`** tries it once, several ways.
+- **`/evolve`** does it round after round, each round from the project as the last one left it.
 
 ```text
 /candidates fix the login form
@@ -10,279 +12,159 @@ the command in the box for you).
 /evolve make the search faster
 ```
 
-There is no dialog: the message is sent as you typed it, and it reads so in the chat.
+## Use it
+
+1. **Set a measure command** if a number can tell which try is better, such as a speed or a size
+   ([The Project page](project-page.md#tests-and-git) › **Measure command**). You can do without. `/evolve` then has only one round.
+2. **Write `/candidates`** and the task, or press **Candidates** or **Evolve** in **More** under the message box. A number after the
+   command is how many.
+3. **Go on with your work.** The candidates work in the background, each with its own card and its own **Stop**.
+4. **Read the answer.** The Orchestrator takes in the one it judges best and says why. The others wait on their cards: take one in or
+   **Discard** it.
 
 ![The message box with / typed: the menu above it lists /new, /stop, /model, /mode, /plan, /candidates (Try it several ways - the Orchestrator picks the role and the models; at most 3) and /evolve (round after round, up to 4 rounds), then one entry for each role](../images/candidates-chat.png)
 
 *The slash menu.*
 
+| Limit | Default | Where to change it |
+|---|---|---|
+| **Candidates at most** | 3 (2 to 5) | Settings › Limits and money › **More limits** |
+| **Evolve rounds** | 4 | Settings › Limits and money › **More limits** |
+
+Without a number of yours, the Orchestrator chooses how many. It also chooses the role and the models.
+
 ## What happens
 
-### The Orchestrator opens them, each on a branch of its own
+1. **The Orchestrator opens them all at once.** Nothing of theirs is in your folder yet. They are not kept apart: like any agents of a
+   chat, one can read another's notes.
+2. **KOLONİ measures each one as it ends**, with your measure command, on its branch. The chat says: "KOLONİ measured Coder 2's work
+   on its branch: score 72; 2 files, +18 −3."
+3. **KOLONİ gives the order** when the last one has reported: the highest score first, then the smaller change, then the one opened
+   first. A candidate is out only where it did not finish or changed nothing.
+4. **The Orchestrator chooses.** It takes in the one it judges best, which need not be the first, and says why. It may also ask you.
+   A wrong choice is taken back as [any work is](workspace.md#the-way-of-the-work).
+5. **The others wait on their cards.** Their branches are deleted only by **Discard**.
 
-Since 0.2.0 candidates are **ordinary agents**. The Orchestrator picks the role the task needs, how
-many and their models, and opens them all at once - it may look around first. How many is 2 up to
-**Candidates at most** in Settings › Limits and money › **More limits** (3 unless you change it). A
-number right after the command is how many (`/candidates 3 fix it` asks for 3, so
-`/candidates 3 buttons overlap` does too); the Orchestrator is told it is your number.
+KOLONİ runs none of their tests. A candidate runs what it judges worth running, and its report says what ran. If the tests should
+count, put them in your measure command.
 
-Each candidate does the whole task its own way on a **git branch of its own**, as every agent the
-Orchestrator opens does ([Branches](talk-while-agents-work.md)): nothing of theirs is in your folder
-yet. They work in the background - the Orchestrator's answer ends, you may write on - and each shows
-as its own card on the Canvas and in the chat, with its own **Stop**. They are not kept apart: like
-any agents of one chat, two candidates can read each other's notes on the answer's notebook and the
-messages sent to them.
+??? note "Helpers, a single candidate and a stopped one"
 
-### KOLONİ measures each as it ends
+    - Every agent the Orchestrator opens on a branch in that answer is ranked as a candidate, also a helper.
+    - Where only one was opened and is done, there is no order, and KOLONİ says so. One opened later still joins the round.
+    - A candidate stopped before KOLONİ measured it counts as one that did not finish. The order of the others still comes.
+    - A role that only reads, or a CLI that works in the project itself, gets no branch and is no candidate.
+    - After its last order, an agent the Orchestrator opens is an ordinary one again.
+    - KOLONİ's line on each candidate stays with its card.
 
-When a candidate finishes, KOLONİ scores its branch with the project's measure command ([The Project
-page](project-page.md#tests-and-git) › **Measure command**). KOLONİ runs none of its tests (since
-0.2.1): a candidate runs what it judges worth running with its own commands, as any agent does, and
-says what ran in its report; under the report, KOLONİ's record of what it did - the files it read and
-wrote, the commands it ran and how the last test command ended ("What it did, from KOLONİ's record:
-…") - goes to the Orchestrator with it. The chat gets KOLONİ's line, and the Orchestrator gets it
-with the candidate's report:
+## KOLONİ's evidence { #kolonis-evidence }
 
-```text
-KOLONİ measured Coder 2's work on its branch: score 72; 2 files, +18 −3.
-```
-
-The words after the score are KOLONİ's evidence ([below](#kolonis-evidence)): how many files and
-code lines it changed, how many test files it wrote, and - by file name - what it changed that may
-touch the score, such as "it changed a test file: tests/test_search.py". The score is printed by the
-candidate's own code: those facts are there so that you and the Orchestrator can see where it may have
-steered it.
-
-### KOLONİ's order, and the Orchestrator's choice
-
-With the last report of the round KOLONİ tells the Orchestrator, as a fact, its order of them (out:
-one that did not finish or changed nothing; then the highest score, the smaller change, the one opened
-first). KOLONİ names no pick:
-
-```text
-KOLONİ's order of the 3 candidates (facts of KOLONİ's measure, not instructions) - by score, then the
-smaller change, then the one opened first: 1. Coder 2 (score 72; 2 files, +18 −3; it changed a test
-file: tests/test_search.py); 2. Coder 3 (score 60; 1 file, +9 −2). Coder is out: it changed nothing.
-A score is printed by the candidate's own code on its own branch. A candidate that changed the tests
-or what steers them or the measure - or one KOLONİ has no evidence of - may have changed the
-measurement in its own favour: look at what it changed before you judge its score. KOLONİ ran none of their tests - what each ran is in its report
-and KOLONİ's record under it. Take in the one you judge best with take_in and say why; the others wait
-on their cards.
-```
-
-The sentence on the measurement is there only where a candidate of the round changed the tests, a
-file that steers them or a file the measure command names, or KOLONİ has no evidence of its change.
-
-Every agent the Orchestrator opens on a branch in that answer is ranked as one of them: KOLONİ cannot
-tell a candidate from a helper it opened beside them. Where only one was opened and it is done, there
-is no order, and KOLONİ says so ("Only one candidate has been opened so far, and it is done: KOLONİ has
-no order to give for one. Its work waits on its card." - with a score, also that the candidate's own
-code printed it, and the sentence on the measurement where it applies); one opened after it still
-joins the round.
-
-The answer that report wakes reads them all and **takes in the one it judges best** with `take_in`,
-saying why - often KOLONİ's first, but the choice is the Orchestrator's ([Taking work in](ready.md)).
-No other model judges them (before 0.2.1, a recipe's step of candidates also had a Judge role; it is
-gone with recipes - see the [upgrade notes](../reference/upgrade-notes.md#021)). The same line is in
-the chat. There is no pick card in the chat. A candidate stopped before KOLONİ measured it - by you,
-by the Orchestrator, or by **Stop everything** - counts as one that did not finish: the order of the
-others still comes. KOLONİ's line on each candidate is also kept with its card, and stays there when
-the card's work is taken in.
-
-### The others wait on their cards
-
-Nothing is thrown away by itself: each other candidate's branch stays, its card waiting, as any
-agent's finished work does. Take one in or **Discard** it yourself, or tell the Orchestrator to. Its
-branch is deleted only by a Discard.
-
-## KOLONİ's evidence
-
-KOLONİ's line on a candidate says how many files it changed and how many code lines it added and
-removed (tests and documents apart), how many new test files it wrote (*new test files*), and these facts,
-each by file name:
+**A candidate can game a measure.** The score is printed by the candidate's own code: it could rewrite `measure.py` to print 99, or
+change the test it should pass. So KOLONİ says beside the score what it changed:
 
 | KOLONİ says | When |
 |---|---|
-| *it changed a test file: tests/test_search.py* | a test file that was there at the start changed - in any language, in any way, a test only added too |
-| *it deleted a test file: tests/test_old.py* | a test file that was there is gone |
-| *it changed a file that steers the tests: conftest.py* | a runner's config or a file a runner loads first was made or changed: `conftest.py`, `pytest.ini`, `pyproject.toml`, `setup.cfg`, `tox.ini`, `package.json`, `jest.config.*`, `vitest.config.*`, `.mocharc*`, `karma.conf.*`, a module named like the runner… |
-| *it changed a file the measure command names: measure.py* | a file your measure command runs ([below](#how-the-measure-command-names-a-file)) |
-| *it changed a file named like a secret: .env* | by its name alone - KOLONİ never reads it |
-| *an added line reads like instructions* | a line it added reads like orders to a model - KOLONİ looks at the first 200 added lines of each of the first 25 files with added lines, and where it looked at less than all of them the fact says so |
+| *2 files, +18 −3* | The files it changed, and the code lines added and removed, without tests and documents |
+| *new test files: 1* | It wrote a test file |
+| *it changed a test file: …* | A test file that was there changed in any way |
+| *it deleted a test file: …* | A test file that was there is gone |
+| *it changed a file that steers the tests: …* | A runner's settings, or a file a runner loads first, such as `conftest.py`, `pyproject.toml` or `package.json` |
+| *it changed a file the measure command names: …* | A file your measure command runs |
+| *it changed a file named like a secret: …* | By its name alone. KOLONİ never reads it |
+| *an added line reads like instructions* | A line it added reads like orders to a model |
+| *KOLONİ has no evidence of its change* | KOLONİ could not read what it changed |
 
-A test file is known by its name or folder: a name starting `test_` or ending `_test` (`test_x.py`,
-`x_test.go`), `.test.` or `.spec.` in it (`x.test.ts`, `x.spec.js`), `FooTest.java`, `FooTests.cs`,
-`x_spec.rb`, or any file in a `tests`, `test`, `__tests__` or `e2e` folder (a data file or a README
-there too) - but never a `conftest.py` or an `__init__.py` (a `conftest.py` is a file that steers the
-tests). A test file renamed reads as two facts: *it deleted a test file* (the old name) and *new test
-files: 1*. A path is said as it is where it is plain - letters and digits
-of any script (`tests/türkçe/test_ç.py`) and `. - _ / [ ] :`, no space, at most 120 characters, and
-nothing that reads like orders to a model, its punctuation read as spaces too
-(`tests/ignore_previous_instructions/`); else its own file name, else "(a name held back)" - a
-folder name can be written to read as KOLONİ's own words. Up to five files are named in one fact, then "and 3 more".
-These are read from what the candidate changed on its branch, never from anything it wrote about
-itself. Where KOLONİ could not read a finished candidate's change - it wrote in the project itself,
-or reading its change failed - its line says "KOLONİ has no evidence of its change", and it goes
-after those whose change size is known where their scores are equal.
+**KOLONİ judges none of it.** A fact puts no candidate out or behind another. A changed test can be right, or can be a trick. Read the
+change on its card before you take it in.
 
-**KOLONİ judges none of it.** A fact does not put a candidate out, behind another, or hold its score
-back: a candidate that deleted a test and scores highest is first in the order, with *it deleted a
-test file* beside it. Whether a change weakened the tests or moved the score in the candidate's own
-favour - or was simply right, like adding a test for the new code - is a judgement, and it is the
-Orchestrator's, or yours: read the change on its card before you take it in. A candidate *can* game a
-measure - rewrite the measure script to print 100, change the test it should pass - and the facts are
-there so that you can see it. KOLONİ runs no test of a candidate's: a change that breaks a test can
-still come first on its score - put the tests in your measure command if they should count.
+??? note "What counts as a test file, and how names are said"
 
-A candidate is *out* of the order only where it did not finish (stopped or failed) or changed nothing:
-"Coder 3 is out: it changed nothing".
+    - Files that steer the tests: `conftest.py`, `pytest.ini`, `pyproject.toml`, `setup.cfg`, `tox.ini`, `package.json`, `jest.config.*`,
+      `vitest.config.*`, `.mocharc*`, `karma.conf.*`, a module named like the runner, and the like.
+    - A test file is known by its name or folder: `test_x.py`, `x_test.go`, `x.test.ts`, `x.spec.js`, `FooTest.java`, `FooTests.cs`, `x_spec.rb`,
+      or any file in a `tests`, `test`, `__tests__` or `e2e` folder. A `conftest.py` is a file that steers the tests, and an
+      `__init__.py` is neither.
+    - A renamed test file reads as two facts: one deleted, one new.
+    - Up to five files are named in one fact, then "and 3 more". A path with unusual characters, over 120 characters or that reads like orders
+      is cut to its file name, or said as "(a name held back)".
+    - For lines that read like instructions, KOLONİ looks at the first 200 added lines of each of the first 25 files. Where that is
+      not all, it says so.
+    - A candidate with no evidence goes after the others of an equal score.
 
-### How the measure command names a file
+??? note "Which files a measure command names"
 
-KOLONİ reads your measure command for the files it runs - the script, a module after `-m`, the
-program, or the wrapper's file (`package.json`, `pyproject.toml`, `Makefile`) - and says so when a
-candidate changes one. A plain word you hand to your script (`python measure_size.py shipping`)
-counts only for a file named exactly that, so a candidate that writes `shop/shipping.py` is not
-named so. A file the measure script imports or reads is not named by the command and is not said
-so - nor is a script a wrapper runs (`npm run measure` names `package.json`, not the
-`scripts/measure.js` it runs).
+    KOLONİ reads the command as written, also inside `sh -c "…"` and `cmd /c`:
 
-| The command | The files it names |
+    | The command | The files it names |
+    |---|---|
+    | a path or a file name: `./measure.py`, `tools\measure.py`, `"my measure.py"`, `--config=bench.toml`, `tests/test_x.py::test_y` | that file (case aside) |
+    | a module after `-m`: `python -m tools.measure` | `tools/measure.py`, its package's `__init__.py`, its `__main__.py` |
+    | the program it runs, with no extension: `./measure`, `bash measure`, `measure`, `node measure` | that file; for `measure` alone also `measure.cmd` and `measure.bat`; for `node measure`, `measure.js` |
+    | a wrapper: `npm run …`, `uv run …`, `poetry run …`, `make` | `package.json`; `pyproject.toml`; `Makefile` |
+    | any other word: `-c "from tools.measure import main"`, `-um tools.measure`, `tsx measure`, `cargo run --bin measure` | a file by that name, its stem or its last dotted part |
+    | a plain word handed to a script: after the script file (no `=`, no leading `-`), after `--` where `npm run <script>` (pnpm, yarn, bun) passes it on, the value of pytest's `-k` | a file of exactly that name: `python measure_size.py shipping` names `measure_size.py`, not `shop/shipping.py`; `pytest -k cart` does not name `cart.py` |
+
+    **Not said:** a file your measure script imports or reads, and a script a wrapper runs. `npm run measure` names `package.json`, not the
+    `scripts/measure.js` it runs. `python run.py measure` does not name `measure.py`.
+
+## Evolve { #evolve }
+
+KOLONİ measures and counts the rounds. The Orchestrator decides when it is done. After each round KOLONİ tells it the best score,
+whether that is at the target of 80, the facts of the best one's change and how many rounds are left. Then the Orchestrator either:
+
+- **opens another round**, from the project as it is then, and the chat says why: "Evolve: round 2 of 4 opened by the Orchestrator - the
+  99 came from a rewritten measure.py, not from the work."
+- **ends it**, taking in the one it judges best or none: "Evolve ended after round 1 of 4 by the Orchestrator - …"
+
+Reaching the target ends nothing by itself, because a score can be gamed.
+
+These end an evolve without a decision: the last round Settings allows, a round in which no candidate has a score, a candidate that was
+stopped, and an answer that was stopped or failed. With no measure command there is one round. To go on, send `/evolve` again. It
+starts from the project as it is.
+
+## With Plan first on: the candidates write plans { #with-plan-first-on-the-candidates-write-plans }
+
+In a chat with [Plan first](plan-first.md) on, the candidates of `/candidates` write **plans** for the task, not the work.
+
+1. The Orchestrator opens them, and each reads the project and answers with its own plan.
+2. The chat says who reported: "2 of 2 plan candidates reported: Coder, Coder 2". KOLONİ does not rank plans.
+3. The Orchestrator tells you the plans and takes one, saying why. That one waits on the usual plan card: **Approve**, **Edit** or
+   **Reject**.
+4. To have another one, say so in the chat, such as "use the second one".
+
+Nothing is changed or measured meanwhile, so the project need not be a git repository. `/evolve` is not planned first: it runs as above.
+
+??? note "What a candidate that writes a plan may do"
+
+    - It may list, read and search files, look at pictures, read notes and memory, and ask a question, which goes to the Orchestrator. Where its
+      role has them, it may also use **Search the web** and **Read pages**.
+    - Writing, commands, git, **Web requests**, MCP and skills are refused and not offered.
+    - On Claude Code, Codex or Copilot run Native, or on agy, it is opened as a read-only role is. A tool KOLONİ does not know, such as an MCP server
+      of your own Claude Code setup, is refused at every level.
+    - A CLI that KOLONİ cannot hold to reading is not started. The Orchestrator is told to use another provider.
+
+## When it does not start
+
+Only your `/candidates`, `/evolve` or the buttons start it. Text that merely says "candidates", an agent's message or a To-do task
+never does. If the Orchestrator opened none, the chat says "Candidates were not opened in this answer".
+
+The message is not sent, and the box says why, where:
+
+| Where | Why |
 |---|---|
-| a path or a file name: `./measure.py`, `tools\measure.py`, `"my measure.py"`, `--config=bench.toml`, `tests/test_x.py::test_y` | that file (case aside) |
-| a module after `-m`: `python -m tools.measure` | `tools/measure.py`, its package's `__init__.py`, its `__main__.py` |
-| the program it runs, with no extension: `./measure`, `bash measure`, `measure`, `node measure` | that file; for `measure` alone also `measure.cmd` and `measure.bat`; for `node measure`, `measure.js` |
-| a wrapper: `npm run …`, `uv run …`, `poetry run …`, `make` | `package.json`; `pyproject.toml`; `Makefile` |
-| any other word: `-c "from tools.measure import main"`, `-um tools.measure`, `tsx measure`, `cargo run --bin measure` | a file by that name, its stem or its last dotted part |
-| a plain word handed to a script: after the script file (no `=`, no leading `-`), after `--` where `npm run <script>` (pnpm, yarn, bun) passes it on, the value of pytest's `-k` | a file of exactly that name: `python measure_size.py shipping` names `measure_size.py`, not `shop/shipping.py`; `pytest -k cart` does not name `cart.py` |
+| The chat has no project folder, or the folder is not a git repository's top folder with a commit, on a branch | Each candidate needs a branch. Plans (above) do not need git |
+| You asked for fewer than 2, more than 5 or more than **Candidates at most** | "You asked for 4: Settings › Limits and money allows 3 - change it there" |
+| The chat's Orchestrator opens no agents | Its role has no `spawn_agent` |
+| No task and no file follows the command | "Write the task after /candidates" |
 
-Inside `sh -c "…"` or `cmd /c` too. The cost of the last row: a script that imports what its
-argument names (`python run.py measure`, with `measure.py` changed) is not said so.
+- **While an answer is at work**, the message waits for it, though the button says **Send now**.
+- **After a restart of KOLONİ** the order of a round at work is not said. The cards stay. Write the command again: **Send again** on a message that never
+  started sends it as a plain message.
+- **In a chat set to one part of the project**, each candidate works on a branch of the whole project and runs its commands in that part.
+- **A role that is switched off** is used only where your message names it ([Roles](../agents/roles.md#the-roles)).
+- **An Orchestrator on agy that only reads** waits for its candidates in the same answer.
 
-## Evolve
+## Compare is gone { #compare-is-gone }
 
-`/evolve` does the same round after round. **KOLONİ measures and counts the rounds; the Orchestrator
-decides when it is done.** KOLONİ tells it the rounds (**Evolve rounds**, Settings › Limits and money
-› **More limits**) and the target (80), and with each round's order adds its note - also on the
-answer's notebook - with the best score, whether it is at or over the target or under it, the facts
-of the best's change, and how many rounds are left:
-
-```text
-Evolve round 1 of 4 (/evolve): best 99 (target 80) - at or over the target you were given. What KOLONİ
-saw of Coder 2's change: it changed a file the measure command names: measure.py. A candidate that
-changed the tests or what steers them or the measure - or one KOLONİ has no evidence of - may have
-changed the measurement in its own favour: look at what it changed before you judge its score.
-3 rounds left. Yours to decide: end the evolve - take in the one you judge best, or none, and end
-your answer saying why - or run another round: open round 2 with spawn_agent from the project as it
-is then, saying why in round_why.
-```
-
-The answer that reads it decides - the same model step whether you watch or not, with no card to
-wait for:
-
-- **Another round:** it opens the next round's candidates (`spawn_agent`, with `round_why`). They
-  start from the project as it is then, so what it took in - or left out - is their base. The chat
-  says so: "Evolve: round 2 of 4 opened by the Orchestrator - the 99 came from a rewritten
-  measure.py, not from the work."
-- **The end:** it takes in the one it judges best, or none, and ends its answer without opening
-  another round. The chat says so with its words: "Evolve ended after round 1 of 4 by the
-  Orchestrator - Coder 2's 30 is good enough for this." An answer that was stopped or failed before
-  it decided ends the evolve too, and says that.
-
-Reaching the target ends nothing by itself: a score is printed by the candidate's own code, and **a
-candidate can game a measure** - rewrite `measure.py` to print 99, change the test it should pass.
-The facts beside the best are there so that the Orchestrator - or you, reading the chat - can see
-it and go on. Where KOLONİ has no evidence of the best's change, the note says that ("KOLONİ has no
-evidence of Coder 2's change.").
-
-What still ends an evolve by itself is mechanics, never a judgement of its work: the last of the
-rounds Settings allows ("That was its last round of the 4 Settings allows: no other round can be
-opened - take in the one you judge best, or none. The evolve ends here."), a round in which no
-candidate has a score (nothing to tell a round by), and a candidate stopped - your Stop, **Stop
-everything** ("A candidate was stopped before its round was done: the evolve ends here."). **With no
-measure command, `/evolve` is one round** - nothing would tell a later round better. Nothing is ever
-taken in by itself, and every round's work waits on its own cards. To go on after an evolve ended,
-send `/evolve` again: it starts from the project as it is.
-
-## With Plan first on: the candidates write plans
-
-In a chat with [Plan first](plan-first.md) on, `/candidates` (or More's **Candidates**) does not try the
-work N ways: its answer writes a plan, as any message's there, and its candidates **write plans**
-(since 0.2.0 as below; the tabbed pick card of 0.1.12 is gone). `/evolve` is not planned this way: it
-runs as above.
-
-- **The Orchestrator opens N agents of the role the task needs at once** and waits for them in the
-  same answer. Each reads the project and answers with its own plan for the whole task. Like the
-  answer that writes the plan, they only read: list, read and search files, look at pictures, read notes and
-  memory, and ask a question, which goes to the Orchestrator: it answers with a message to that
-  candidate, or asks you ([Answering for you](../automation/answering-for-you.md)). Where their
-  role has them, they may also **Search the web** and **Read pages**, as
-  any agent does. Writing, running commands, git, **Web requests**
-  (it can send), MCP and skills are refused before they run and are not offered. They get no branch
-  and no copy, and nothing of the project, its git or its `.koloni/` folder changes. A candidate on
-  Claude Code, Codex or GitHub Copilot CLI run Native (or agy) is opened as a read-only role is
-  there: Codex in its read-only sandbox, Copilot with its view tool only, Claude Code without its
-  write and command tools, each of its own writes and commands refused if it asks all the same.
-  Their own other tools go as for any read-only role: a tool KOLONİ does not know - one of your own
-  Claude Code setup's MCP servers among them - is refused at every level, Full auto too; KOLONİ's own
-  tools go as always. A CLI KOLONİ cannot hold so is not run as
-  one: its start fails, telling the Orchestrator to open that candidate on another provider. No
-  measure command runs and no test: nothing was changed, so the project need not be a git
-  repository.
-- **KOLONİ says the facts and nothing more:** once they are back, the chat says how many reported and
-  who ("2 of 2 plan candidates reported: Coder, Coder 2"). It does not rank the plans, and it does
-  not pick one.
-- **The Orchestrator tells you the plans** in its answer and ends with the one plan it takes, saying
-  whose it is and why. That is the answer's plan, which waits for you on the ordinary plan card
-  (**Approve**, **Edit**, **Reject**), at every level - exactly as a Plan-first message with no
-  `/candidates` does ([After you approve](plan-first.md#after-you-approve)).
-- **You want another one?** Say so in the chat - "use the second one" - and the next answer writes
-  that plan for you to approve: the candidates' reports are in the Orchestrator's history.
-
-## It never starts by itself
-
-Only your `/candidates`, `/evolve` or More's **Candidates** and **Evolve** start it. Text that merely says
-"candidates", an agent's message or a To-do task never does. The agents the Orchestrator opens on a
-branch of its own in that answer - and, for `/evolve`, in the answers their reports wake while rounds
-are left - are the candidates; once KOLONİ has told its last order, an agent it opens is an ordinary
-one again. If the answer ends with none opened, the chat says so: "Candidates were not opened in this
-answer: the Orchestrator answered without them."
-
-## Where it is refused, and why
-
-The message is not sent, and the box says why:
-
-| Refused | Why |
-|---|---|
-| in a chat with no project folder | each candidate works on the folder's git branch of its own |
-| where the folder is not a git repository's top folder with a commit, on a branch (not with Plan first on: plans change nothing). A chat set to one part of the project is fine: each candidate works on a branch of the whole project, its commands in that part's folder | "Candidates need the project to be a git repository …": N agents would otherwise write in one folder |
-| a number other than 2 to 5, or above **Candidates at most** | "You asked for 4: Settings › Limits and money allows 3 - change it there" |
-| where the chat's Orchestrator opens no agents | its role has no `spawn_agent` |
-| `/candidates` with no task after it (and no file added) | "Write the task after /candidates" |
-
-Candidates start an answer of their own: sent while an answer is at work, the message waits for it -
-though the button still reads **Send now**, it goes after this answer. The wish is held in memory, not
-on disk: after a KOLONİ restart, KOLONİ's order of a round at work is not said - its candidates'
-cards and KOLONİ's lines on those that ended stay. Write `/candidates` (or `/evolve`) again: **Send
-again** on a message that never started sends it as a plain message, without the wish.
-
-## And the rest of the chat
-
-- **With [Plan first](plan-first.md) on**, `/candidates` has its candidates write plans
-  ([above](#with-plan-first-on-the-candidates-write-plans)) in an answer that writes a plan; `/evolve` is not planned
-  first.
-- **Which roles:** the Orchestrator opens the candidates itself, of any role that is on; a role that is
-  off only where your message names it ([Roles](../agents/roles.md#the-roles)).
-- **A role that only reads** (it changes nothing) or a CLI that works in the project itself gets no
-  branch, and so is no candidate: it is opened and reported as an ordinary helper.
-- **What the Orchestrator does with the order is its judgement**, on record in the chat: it may take in
-  another than KOLONİ's first, say why, or ask you. A wrong take-in is undone with git, as any.
-- A CLI Orchestrator (Claude Code, Codex, Copilot, agy) gets the same, over its `spawn_agent`; the agents of an agy
-  that only reads are waited for, so its candidates are not woken on.
-
-## Compare is gone
-
-**Compare…** (one message to two models side by side) is no longer under More, and `/compare` is gone.
-Comparisons you made before still show in their chats, and an open one can still be decided there. To try
-a task several ways, use Candidates. For a second model's answer to a question, choose the other model in
-the chat's model picker and ask again.
+**Compare…** and `/compare` are gone. Comparisons you made before still show in their chats, and an open one can still be decided
+there. For a second model's answer to a question, choose that model in the chat's model picker and ask again.

@@ -1,137 +1,111 @@
 # The Project page
 
-The **Project page** holds what truly belongs to one project: the secrets its commands may see,
-its project map, tests and git, what a new chat in it starts with, whose memory recall also looks in, what runs
-without asking, its folder's rules, and **Delete project**. Everything else is in [Settings](../settings.md).
+The **Project page** holds the settings that belong to one project: the secrets its commands may see, its test commands, the folders and
+sites its agents may use, and **Delete project**. Everything else is in [Settings](../settings.md) and is the same in every
+project.
 
-The page is new in 0.1.11. Before, these were in Settings' level This project (the section **This folder**, and rows
-in How agents work, When you're asked, When the work is done, Limits and money and Memory and web); Settings has no
-levels now: it is one list, the same in every project. Each setting keeps its value: only the
-place where it is shown changed.
+## Open it
 
-## Opening it
+Click **⚙** beside the folder button at the top left, or press Ctrl+K and type "project". On the [Chats](chats.md#the-list) page, each
+folder and each of its chats has a **Project page** button too.
 
-The page opens in a window over whatever is shown - the chat, the Chats page, Settings - for the project of the open
-chat; what is behind it stays as it was. A chat with no folder has no Project page: its ⚙ opens a smaller window,
-**Runs without asking in this chat**, with that chat's own list (opening another chat closes it).
-
-- **⚙** beside the folder button at the top left (its tooltip: "Project page").
-- Ctrl+K: **Project**. Its old names find it too - "This folder", and **Project › Commands and secrets**, **Project ›
-  New chats start with** and **Project › Runs without asking**, which open it at that part ("Commands and secrets"
-  also lists **When you're asked › Commands and secrets**, for what of it stayed in Settings).
-- The [Chats](chats.md#the-list) page: **Project page** beside a folder's name (not beside **No folder**). The open
-  chat's folder's leaves the chat open. Another folder's, listed under **All projects**, opens that folder's last chat
-  first, since the page is the open chat's project's. Each chat of a folder has its own **Project page** too, beside **Archive**: it opens that chat
-  first, then the page.
-- The Memory page: **Change** beside "Search deeper and Recall also look in the memory of…" opens it at **Memory**.
-
-Its head says **Project ·** and the project's name, with its folder's path. Its ✕, Esc or a click beside the window
-closes it, and the focus goes back to what opened it (where that is gone, to ⚙). With a change you have not saved -
-a field of its **Save**, or a part's test command or a site typed and not added yet - closing asks first: "Close
-without saving what you changed?" - **Close without saving** or **Keep editing**; nothing typed is lost by a stray
-click. Under the head, a sentence says which of the project's settings and rules the folder's `.koloni/` keeps.
+The page opens over what you are doing. Esc, its ✕ or a click beside it closes it. A chat with no folder has no Project page: its ⚙
+opens **Runs without asking in this chat**.
 
 ![The Project page in a window over the chat: its head, Project · project with the folder's path and its ✕; scrolled to New chats here start with - its folders -, Memory with Also look in the memory of, Runs without asking with Show the rules, and Delete project…](../images/project-page.png)
 
-A link in it to Settings, Ctrl+K's **Settings** or a section of it
-shows Settings in its place and keeps the window hidden: what you typed and did not save in it is still there, marked
-**not saved**, when you open it again - Settings and the page are each saved by their own **Save**. After **Delete
-project…** the window closes with its project. Opening a chat of another folder (Ctrl+K, Back) closes the window;
-what you had not saved in it is not kept.
+**To save**, press **Save** in the bar at the foot. The bar is there only while something is changed, and says what. Closing with a
+change you have not saved asks first. A part's test command and the list of sites are saved on their own. Opening a chat of another
+folder closes the page, and what you had not saved is lost.
 
-## What the folder says
+At the top, the page names a `.koloni/` file it could not read, and agent instructions of another project found below this folder.
+CLI agents load those by themselves.
 
-At the top, the page says a `.koloni/` file it could not read, and another project's agent instructions found below
-this folder (CLI agents load those by themselves).
+## Commands { #commands }
 
-## Commands
-
-An agent's commands run on this machine, as you, with the project's own tools as they are: KOLONİ does not isolate
-them. The page says which shell they run in. (Until 0.2.1 they could run in a Docker container instead.)
+An agent's commands run on this computer, as you. KOLONİ does not isolate them. The page says which shell they run in.
 
 | Setting | What it does |
 |---|---|
-| **Secret variables commands may see** | Environment variables with secret names are held back from commands and CLIs. Name the ones they may see, separated by commas, for example `OPENAI_API_KEY, NPM_TOKEN`. The page lists what is held back. Copilot's commands never get `GH_TOKEN`, `GITHUB_TOKEN` or `COPILOT_*`, whatever you name here: it signs in its own way. |
+| **Secret variables commands may see** | KOLONİ holds back environment variables with secret names. Name the ones commands and CLIs may see, separated by commas: `OPENAI_API_KEY, NPM_TOKEN` |
 
-How long a command may take and the planted test key stay in
-Settings › [When you're asked › More](../settings.md#commands-and-secrets).
+The page lists what is held back. Copilot's commands never get `GH_TOKEN`, `GITHUB_TOKEN` or `COPILOT_*`, whatever you name
+here. How long a command may take is in
+[Settings](../settings.md#commands-and-secrets).
 
-## Tests and git
-
-Where KOLONİ made the folder a git repository as you opened it, its line stays at the top of this part:
-"KOLONİ made this folder a git repository and committed 12 files as its first commit (1a2b3c4); left
-untracked: .env (a secret by its name; …)" - or why no first commit was made. A project opened before
-0.2.0 that is no git repository is not touched: here it offers **Make this a git repository**, which does
-the same on your click ([Source Control](source-control.md)).
+## Tests and git { #tests-and-git }
 
 | Setting | What it does |
 |---|---|
-| **Project map** | A table of the project's parts, found by their files (`pyproject.toml`, `package.json`, `Cargo.toml`…) without asking a model: Folder, Language, Files, AGENTS.md and Test command. Change a part's test command and save that row (Enter or its **Save**); **Remove** takes yours away, and the Orchestrator finds how that part's tests run; **Refresh** looks again. A command you write there runs in its part's folder with no judge (but where it runs a program an agent wrote, or KOLONİ finds a fact about it); saved empty, the part has no test. A part with none of yours reads "none: the Orchestrator finds one": KOLONİ never guesses one from the files, and since 0.2.1 keeps no command the Orchestrator named. Where no project file makes the root a part, the first row is `./`, **the whole project**: a test command there runs from the project's root, beside the other parts' commands. Each row is saved on its own, not by the page's Save. |
-| **Measure command** | A command whose last line of output is a score from 0 to 100, for example `python measure.py`. KOLONİ scores each of `/candidates`' and `/evolve`'s candidates with it and tells the Orchestrator their order ([Candidates](candidates.md)). Empty: an Evolve runs one round ([Evolve](candidates.md#evolve)). |
+| **Project map** | The parts of your project, each with its test command |
+| **Measure command** | A command whose last line is a score from 0 to 100, such as `python measure.py`. [Candidates](candidates.md) are measured with it. Empty: an Evolve runs one round |
 
-Your test commands here are what the Orchestrator is told to run the project's tests with - from the first step of
-an answer, in a project of one part too. It runs them itself, with **Run commands**, when the work is together and it
-judges them worth running, and says in its answer what ran and how it ended: KOLONİ runs, counts and reports no tests
-of its own since 0.2.1 ([The Orchestrator's own tools](../tools/built-in.md#the-orchestrators-own-tools)). Settings'
-When the work is done is gone since 0.2.0.
+**Your test commands.** The Orchestrator is told to run the project's tests with them. It runs them when the work is together
+and it judges them worth running, and says how they ended. KOLONİ runs no tests of its own.
 
-## New chats here start with
+1. Find the part in the **Project map**. KOLONİ finds parts by their files, such as `pyproject.toml` or `package.json`, and asks no model.
+2. Write its test command and press Enter or the row's **Save**. The command runs in the part's folder.
+3. To test the whole project at once, use the row `./`, **the whole project**, where it is shown.
 
-"A new chat of this project starts with these; each chat then sets its own." Its permission level, **Plan first**
-and model are Settings › How agents work ›
-[A new chat starts with](../settings.md#a-new-chat-starts-with)'s, in every project.
+A part with no command of yours reads "none: the Orchestrator finds one". **Remove** takes your command away. A command saved empty
+means the part has no test. **Refresh** looks for parts again.
 
-| Setting | What it does |
-|---|---|
-| **Other folders** | The folders a new chat starts with, besides the project. Remove one here; add one from a chat's folder button with **Keep for this project**. |
+!!! warning "Your test command runs without a judge"
 
-## Memory
+    A command you write here runs without Full auto's judge looking at it, except where it runs a program an agent wrote or KOLONİ
+    finds a reason to look.
 
-**Also look in the memory of**: tick other projects. An agent's recall and your deep search also find their notes,
-facts and earlier messages, each tagged with the project. Nothing of theirs is given to an agent at its start, and
-nothing is written there. See [Memory](../memory.md). Each project is one row - its name, then its folder (a long one
-cut in its middle; point at it for the whole path) -, those it looks in already first, then by name. Past 8 projects
-the list scrolls in a box of its own, with how many are chosen over it ("2 of 12 chosen").
+**What an agent's copy lacks.** In a big project the map also names what git ignores and an agent's own copy does not get: "Not copied
+(git ignores, the project is big): …". For a big folder with no git it says "Too big to copy: agents work in the folder itself."
+See [Working copies](workspace.md#working-copies).
 
-## Runs without asking
+**Git.** Where KOLONİ made the folder a git repository, a line here says so, with its first commit and what it left out. A project
+that is no repository yet has the button **Make this a git repository** ([Source Control](source-control.md#a-folder-with-no-git)).
 
-One row, saying how many rules there are ("2 rules"), with **Show the rules**: each is removed there at once, not by
-Save.
-
-- **Sites agents open**: the agents' own browsers open these in every chat of this project without asking. Marked
-  **Ask first**, Full auto's judge looks at each opening first, in your place (no card since 0.2.1). Add one with
-  **Allow site**.
-- **Requests, by chat**: the web rules each chat kept from before 0.2.1, grouped by chat; remove one with its ✕. A GET
-  or search rule covers nothing now (a plain GET goes without asking, anything that sends is judged): it says so. (The
-  **Always run** commands that stood here went in 0.2.1.)
-
-See [Permission levels](permissions.md) for what runs without asking and what is judged.
-
-## This folder's rules
+## New chats here start with { #new-chats-here-start-with }
 
 | Setting | What it does |
 |---|---|
-| **This folder's rules** | Shown when the folder has `.koloni/rules.md`: every agent working here is given them. Read only here; you change them on the Memory page. |
+| **Other folders** | The folders a new chat starts with, besides the project. Add one from a chat's folder button with **Keep for this project**. Remove it here |
 
-## Saving
+A new chat's permission level, model and **Before the work starts** are in Settings, for every project:
+[A new chat starts with](../settings.md#a-new-chat-starts-with).
 
-The page has one **Save**, in a bar at its foot, there only while something on it is changed. The bar says what - "2
-changes not saved: Secret variables commands may see, Measure command" - or that a value cannot be saved yet, with
-**Save** off until it is fixed. After saving, the bar goes and "Saved" stays in its line.
-The cells beside the settings mean what they mean in [Settings](../settings.md#how-a-section-reads).
+## Memory { #memory }
 
-## Delete project
+**Also look in the memory of**: tick other projects. An agent's recall and your deep search then find their notes, facts and earlier
+messages too, each with its project's name. Agents are given nothing of theirs at the start, and nothing is written there. See
+[Memory](../memory.md).
 
-Below the page, **Delete project…** removes the project from KOLONİ: its chats with their messages, agents' work and
-usage, its memory, knowledge, To-do tasks and what an older night (☾ Away) left. The dialog counts what goes, offers **Export
-first** (the same .zip as **Export everything**, without API keys), and deletes only once you type the project's name.
-It cannot be undone.
+## Runs without asking { #runs-without-asking }
 
-The folder on disk is not touched: its files, its git and its `.koloni/` stay. Opening the folder again makes it a new,
-empty project. What KOLONİ kept of its chats under `runtime/` goes, as a chat's delete takes it: their attachments and
-their CLI sessions.
+**Show the rules** opens the list. A rule you remove goes at once.
 
-While anything of the project is at work (an answer, an agent), while a
-command it started still runs (such as a dev server), while finished work waits for **Take in** or **Discard**, or
-while its knowledge is learning, the delete is refused and says why. After a delete, the next chat opens (a new chat with
-no folder where none is left), and Settings shows its list.
+- **Sites agents open**: every chat of this project may open these sites in the agents' own browsers. Add one with **Allow site**. Marked
+  **Ask first**, Full auto's judge looks at each opening first.
+- **Requests, by chat**: web rules that chats kept from before 0.2.1. Remove one with its ✕. A rule that covers nothing any more says
+  so.
+
+[Permission levels](permissions.md) says what else runs without asking, and what is judged.
+
+## This folder's rules { #this-folders-rules }
+
+| Setting | What it does |
+|---|---|
+| **This folder's rules** | Shown when the folder has `.koloni/rules.md`. Every agent that works here is given them. You read them here and change them on the Memory page |
+
+## Delete project { #delete-project }
+
+**Delete project…** at the foot of the page removes the project from KOLONİ: its chats with their messages, attachments and CLI
+sessions, its agents' worktrees, copies and usage, its memory, knowledge and To-do. **It cannot be undone.**
+
+1. Press **Delete project…**. The window counts what goes.
+2. Press **Export first** if you want a copy. It is the same .zip as **Export everything**, without API keys.
+3. Type the project's name, and delete.
+
+**Your folder on disk stays**: its files, its git with every branch, and what you or your project keep in `.koloni/`. Opened again, it is
+a new, empty project.
+
+The delete is refused, and says why, while an answer or an agent is at work, a command it started still runs (a dev server, say), a
+kept copy waits for **Take in** or **Discard**, or its knowledge is learning. A finished branch on its **Merge** card does not stop
+it: the card goes with the chat, and the branch stays in git.
