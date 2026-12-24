@@ -150,7 +150,8 @@ const KINDS = {
 }
 
 /** The comb's own materials. Each cell has its own `state` (how lit, how high its honey stands, a number of its
- *  own, how far the amber has soaked up its wall) and `hue` (honey or a bare floor, blue light or amber);
+ *  own, how far the amber has soaked up its wall) and `hue` (honey or a bare floor, blue light or amber, how far
+ *  it is gone into the night);
  *  `baked` is what the shape knows: how open to the sky a place is, and how near to the light within. */
 function comb(material, kind) {
   const { bare, rough, light, amber, shine } = KINDS[kind]
@@ -158,15 +159,15 @@ function comb(material, kind) {
     Object.assign(shader.uniforms, lamps, night)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec2 baked, hue; attribute vec4 state;
-        varying vec2 vBaked, vHue; varying vec4 vState; varying vec3 vAt, vIn, vUp;`)
+        attribute vec2 baked; attribute vec3 hue; attribute vec4 state;
+        varying vec2 vBaked; varying vec3 vHue; varying vec4 vState; varying vec3 vAt, vIn, vUp;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vBaked = baked; vHue = hue; vState = state; vAt = position;
         vIn = (instanceMatrix * vec4(position, 1.0)).xyz; vUp = mat3(instanceMatrix) * objectNormal;`)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform vec4 lampAt[${LAMPS}]; uniform vec3 lampLight[${LAMPS}];
-        varying vec2 vBaked, vHue; varying vec4 vState; varying vec3 vAt, vIn, vUp;
+        varying vec2 vBaked; varying vec3 vHue; varying vec4 vState; varying vec3 vAt, vIn, vUp;
         ${NIGHT}
         float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         float soft(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -196,7 +197,7 @@ function comb(material, kind) {
         reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(0.2));
         clearcoatSpecularIndirect = min(clearcoatSpecularIndirect, vec3(0.3));
         clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(0.5));`)
-      .replace('#include <fog_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, night(), smoothstep(fogNear, fogFar, vFogDepth));')
+      .replace('#include <fog_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, night(), max(vHue.z, smoothstep(fogNear, fogFar, vFogDepth)));')
   }
   material.customProgramCacheKey = () => kind // else the three would share the first one's program
   return material
@@ -375,8 +376,8 @@ const AGENTS = [ // who works inside the hive, and the way there from the bee's 
 const works = (c) => AGENTS.some((a) => a.name === c.name)
 
 // A cell's shape: place, turn, size (`fit`), how lit, how full (0 to 1), honey or a bare floor, blue light or amber,
-// how far the amber has soaked it, how much wax lid; `thing` is what stands over it, `work` that thing turned round
-const NONE = { rx: 0, ry: 0, rz: 0, lid: 0, thing: 0, work: 0, fit: 1, honey: 1, blue: 0, soak: 1 }
+// how far the amber has soaked it, how much wax lid, how far it is `gone` into the night; `thing` is what stands over it, `work` that thing turned round
+const NONE = { rx: 0, ry: 0, rz: 0, lid: 0, thing: 0, work: 0, fit: 1, honey: 1, blue: 0, soak: 1, gone: 0 }
 const bare = (c) => ({
   x: c.x, y: c.y, z: c.i ? 0.32 * (c.chance(1) - 0.75) - 0.008 * c.far : 0,
   fit: 0.92, lit: 0, full: c.i && c.chance(2) > 0.6 ? 0.55 : 0, honey: 0, blue: 0, soak: 0,
@@ -390,7 +391,7 @@ const SHAPES = {
   merge: (c) => (works(c) ? { ...bare(c), z: c.name === 'coder' ? 0.66 : 0.3, lit: 1, full: 0.72, honey: 1, soak: c.name === 'coder' ? 1 : 0.55 } : awake(c)),
   whole: (c) =>
     c.rest
-      ? { x: c.x * 1.12, y: c.y * 1.12, z: -25 - 8 * c.chance(3), rx: 1.6 * (c.chance(4) - 0.5), ry: 1.6 * (c.chance(5) - 0.5), fit: 0.92, lit: 0, full: 0.5, soak: 0.5 }
+      ? { x: c.x * 1.12, y: c.y * 1.12, z: -25 - 8 * c.chance(3), rx: 0.9 * (c.chance(4) - 0.5), ry: 0.9 * (c.chance(5) - 0.5), fit: 0.92, lit: 0, full: 0.5, soak: 0.5, gone: 1 }
       : {
           x: c.x, y: c.y, z: c.i ? 0.16 * (c.chance(1) - 0.5) - 0.02 * c.far : 0.05,
           lit: c.i ? (c.inner ? 0.75 : 0.12 + 0.5 * (c.chance(9) > 0.7)) : 0.6, full: c.i ? mix(0.25, 0.8, c.chance(2)) : 0.9, lid: c.i % 5 === 4 || !c.i ? 1 : 0,
@@ -428,6 +429,7 @@ function leave(c, u, s) {
   s.honey = max(from.honey, honey)
   s.soak = max(from.soak, soak * (c.rest ? 0.55 : 1))
   s.lid = to.lid * rise(u, 0.72, 0.98)
+  s.gone = to.gone * rise(go, 0.02, 0.6)
 }
 
 // How each stop is seen: the point looked at, from how far, the tilt, and how far beside the middle.
@@ -615,9 +617,10 @@ function makeWork(object) {
         s.full = mix(0.2 + 0.02 * opened * sin(time * 2.1 + k * 1.7), 0.72, done)
       }
       lamp(k + 1, s, 0.5, done < 0.5 ? blue : honey, s.lit * mix(1.7, 0.5, done), 1.1)
-      const shown = rise(t, 1.6 + 0.08 * k, 1.98 + 0.08 * k) * (1 - rise(t, 4.12, 4.36))
-      mark.visible = shown > 0.002
-      mark.position.set(s.x, s.y, s.z + mix(FLOOR + 0.06, TOP - 0.16, s.full) + 0.08)
+      const shown = rise(t, 1.6 + 0.08 * k, 1.98 + 0.08 * k)
+      const sunk = rise(t, 4.04, 4.32) // it goes down in the honey
+      mark.visible = shown > 0.002 && sunk < 1
+      mark.position.set(s.x, s.y, s.z + mix(FLOOR + 0.06, TOP - 0.16, s.full) + 0.08 - 0.45 * sunk)
       mark.scale.setScalar(max(1e-3, 1.6 * shown))
       mark.rotation.z = 0.5 * (1 - shown)
     })
@@ -690,7 +693,7 @@ function start(canvas) {
   scene.add(object)
   const n = CELLS.length
   const state = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4)
-  const hue = new T.InstancedBufferAttribute(new Float32Array(n * 2), 2)
+  const hue = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3)
   const many = (geometry, material) => {
     geometry.setAttribute('state', state)
     geometry.setAttribute('hue', hue)
@@ -727,7 +730,7 @@ function start(canvas) {
     el, stop: ORDER.indexOf(el.dataset.shape), side: { left: -1, middle: 0 }[el.dataset.side] ?? 1, reach: +el.dataset.reach || 0, tags: [...el.querySelectorAll('[data-at]')],
   }))
   let [width, height, upright, ratio, top] = [0, 0, false, 0, scrollY]
-  let quality = 1
+  let [quality, held] = [1, 1]
   function measure() {
     width = canvas.clientWidth
     height = canvas.clientHeight
@@ -807,7 +810,7 @@ function start(canvas) {
       const s = now[i]
       const level = mix(FLOOR + 0.06, TOP - 0.16, s.full)
       state.setXYZW(i, s.lit, level, i * 3.7, s.soak)
-      hue.setXY(i, s.honey, s.blue)
+      hue.setXYZ(i, s.honey, s.blue, s.gone)
       m4.compose(v.set(s.x, s.y, s.z), q.setFromEuler(e.set(s.rx, s.ry, s.rz)), one.setScalar(s.fit))
       walls.setMatrixAt(i, m4)
       w.set(0, 0, level * s.fit).applyQuaternion(q).add(v)
@@ -949,17 +952,30 @@ function start(canvas) {
   }
 
   // ---- The loop. On a slow machine the picture gets coarser, never the movement ----
-  let [last, slow, seen] = [0, 0, 0]
+  // `slow` is how long a frame takes by now, `was` the same before the last step down
+  let [last, slow, seen, before, was, settled] = [0, 16, 0, 0, 0, false]
   function frame(ms) {
     requestAnimationFrame(frame)
     const dt = min(0.05, (ms - last) / 1000)
-    if (last) {
-      // (one long gap, as after coming back to the tab, does not count for more than 100 ms)
-      slow = mix(slow, min(100, ms - last), 0.05)
-      // shortcut: 21 ms fits screens of 60 Hz and more; a 50 Hz one would lose sharpness for nothing
-      if (++seen > 20 + 1000 / slow && slow > 21 && quality > 0.4) {
-        quality = max(0.4, quality * clamp(21 / slow, 0.6, 0.82))
+    if (last && !settled) {
+      // one long gap alone, as after coming back to the tab, says nothing of the card: the shorter of two counts
+      const gap = ms - last
+      slow = mix(slow, min(gap, before, 500), 0.05)
+      before = gap
+      // shortcut: 21 ms fits screens of 60 Hz and more; a 50 Hz one stays sharp by the test that follows
+      if (++seen > 20 + 1000 / slow && slow > 21) {
+        if (was && slow > was * 0.9) {
+          // fewer pixels did not help (a browser that saves power, say): back to what it was, and leave it
+          quality = held
+          settled = true
+        } else {
+          was = slow
+          held = quality
+          quality = max(0.4, quality * clamp(21 / slow, 0.6, 0.82))
+          settled = quality === held
+        }
         seen = 0
+        slow = 16
         resize()
       }
     }
