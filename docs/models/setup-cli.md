@@ -61,7 +61,7 @@ is no sign-in row, as none is used.
 | Tools | KOLONİ's. The CLI's own are off. | The CLI's own, as in your terminal. KOLONİ's team tools, browser, MCP servers and skills are added. |
 | At Full auto | KOLONİ's judge looks at risky steps, while it is on. | The CLI's own check looks at its own tools. KOLONİ's judge does not. |
 | At Full access | No judge. KOLONİ's own limits still hold. | No check. KOLONİ refuses only its own limits. |
-| A `git push` | Goes only where your own words ask for it, at Full auto. | The CLI's own: its check decides. KOLONİ asks no question and does not scan what is pushed. |
+| A `git push` | One KOLONİ can read goes only where your own words ask for it, at Full auto. One inside a script is [not seen as a push](../use/permissions.md#two-keys-for-a-push). | The CLI's own: its check decides. KOLONİ asks no question and does not scan what is pushed. |
 | Keys in a command's output | KOLONİ masks those it knows before the model reads them. | The model reads what the CLI gives it. KOLONİ masks only what it records and shows. |
 
 **Which should I take?** Native, for Claude Code, Codex and Copilot: a new provider starts there, and the CLI works as
