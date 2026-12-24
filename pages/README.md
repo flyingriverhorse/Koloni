@@ -6,7 +6,8 @@ The root of https://koloni.skyulf.com, published by `.github/workflows/docs.yml`
 
 | File | What |
 |---|---|
-| `index.html` | The landing page: one HTML file with its CSS and script inline, links into `manual/` |
+| `index.html`, `site.css`, `scene.js` | The landing page, plain files with no build; links into `manual/` |
+| `assets/hive/` | The scene at its top: numbered pictures and `anchors.json`, all made by `scripts/brand/hive.py` (the command is in it) |
 | `assets/` | Its pictures, the video of a real run, the logo and the fonts (OFL, licence in `assets/fonts/OFL.txt`) |
 | `CNAME` | The custom domain; without it each publish would drop the domain from Settings → Pages |
 | `robots.txt` | Lets every crawler in; names both sitemaps |
