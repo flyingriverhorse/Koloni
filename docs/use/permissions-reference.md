@@ -10,8 +10,10 @@ check](#clis-run-native).
 
 - **Reads** (`cat`, `ls`, `rg`), and `git status`, `git diff` and `git log` at the project's root.
 - **Ordinary work**: `pytest`, `npm test`, `cargo test`, `go test`, `tsc`, `ruff`, `eslint`, `mypy`; `git add`,
-  `commit`, `switch` and `branch` at the project's root; `npm run <script>`; your own test command. The Orchestrator's
-  own `stage` is ordinary too, but for a file named like a secret (`.env`, `credentials.json`) or one a git filter runs on.
+  `commit`, `switch` and `branch` at the project's root; `npm run <script>`; your own test command; `stage`,
+  `unstage` and `commit` of KOLONİ's git tool. A `stage`, an `unstage` or a `git add -- …` of a file named like a secret
+  (`.env`, `credentials.json`; not `.env.example` or `credentials.py`) is judged, and so is a `stage` a git filter runs on.
+  `git add` without the `--` is judged for `.env` or a key file, but not for `credentials.json`.
 
 Such a line is judged all the same where:
 

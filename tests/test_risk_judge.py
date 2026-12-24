@@ -2,6 +2,7 @@
 ordinary lines it is never asked of, and what is risky before it is asked."""
 
 import json
+import shlex
 
 import pytest
 
@@ -25,9 +26,11 @@ from app.judge.risk_judge import (
     prompt,
     refusals,
     risky_unasked,
+    tool_stage,
     verdict,
 )
 from app.llm import raw
+from app.shell.command_facts import line_facts
 
 SAID = {"preferences": [], "rules": [], "message": ["add a CSV export"]}
 CMD = {"command": "node gen.js", "where": ".", "by": "Orchestrator"}
@@ -235,6 +238,10 @@ def test_ordinary_with_its_options(line):
         "git add -- .",
         "git add -A -- src",
         "git add --patch -- lib.js",
+        # (an example, and code: no secret in the project either)
+        "git add -- .env.example .env.sample conf/.env.template",
+        "git add -- credentials.py src/api_keys.py",
+        "git add -- çalışma.md 文書/メモ.md",
     ],
 )
 def test_a_stage_with_two_dashes_is_ordinary_as_without_them(line):
@@ -266,6 +273,18 @@ def test_a_stage_with_two_dashes_is_ordinary_as_without_them(line):
         "git add -- credentials.json",
         "git add -- conf/api_keys.txt",
         "git add -- token.json",
+        "git add -- cli-homes/x",
+        "git add -- cli-homes/credentials.py",
+        "git add -- .env/x.example",
+        # (letters that stand for others, or that an old code page turns into a mark)
+        "git add -- ｅnv.md",
+        "git add -- aǀb.md",
+        "git add -- aʼb.md",
+        "git add -- a’b.md",
+        "git add -- a–b.md",
+        "git add -- a\u00a0b.md",
+        "git add -- 'app/(group)/page.tsx'",
+        "git restore --staged -- a.py",
         "git add -- 'my secrets/.env.local'",
         "git add -- Secrets.JSON",
         # (`add` alone: elsewhere `--` is as it was)
@@ -276,6 +295,36 @@ def test_a_stage_with_two_dashes_is_ordinary_as_without_them(line):
 )
 def test_a_stage_with_two_dashes_is_still_judged(line):
     assert not ordinary(line)
+
+
+@pytest.mark.parametrize("begins", ["git add", "git add --patch", "git restore --staged"])
+def test_the_git_tools_own_stage_is_ordinary_whatever_its_files_are_called(begins):
+    def line(*paths):
+        return shlex.join([*begins.split(), "--", *paths])
+
+    odd = ["pages/[id].tsx", "app/(group)/page.tsx", "src/@types/a.d.ts", "a&b.txt", "100%.md"]
+    odd += ["çalışma.md", "o'neil’s – $x;.md", "-A", ":x", "a\nb.md", ".env.example"]
+    assert tool_stage(line(*odd))
+    for secret in (".env", "credentials.json", "a&b/token.json", "api_keys.txt", "cli-homes/x"):
+        assert not tool_stage(line("a.py", secret)), secret
+    assert not tool_stage(line("a b.py")[:-1])  # (cut)
+    # (what KOLONİ's look at the words reads: no name taken for a path outside, one that is one is)
+    assert line_facts(tool_stage(line(*odd))) == []
+    for path, kind in (("../x", "outside"), (".github/workflows/[a].yml", "steering")):
+        assert [one for one, _said in line_facts(tool_stage(line(path)))] == [kind]
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["git add a.py", "git add -f -- a.py", "git commit -m x -- a.py", "git restore -- a.py", ""],
+)
+def test_no_other_line_is_the_git_tools_stage(line):
+    assert not tool_stage(line)
+
+
+def test_a_sign_off_is_ordinary_in_both_its_spellings():
+    assert ordinary("git commit -s -m x") and ordinary("git commit --signoff -m x")
+    assert not ordinary("git commit --signoff --no-verify -m x")
 
 
 def test_npm_run_is_ordinary_only_where_asked():

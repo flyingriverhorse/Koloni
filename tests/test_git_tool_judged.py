@@ -244,6 +244,25 @@ def test_a_stage_whose_attributes_run_a_filter_is_judged_with_that_fact(
     assert ("new.dat" in run(repo, "diff", "--cached", "--name-only")) == (verdict == "fine")
 
 
+def test_the_tools_stage_and_unstage_ask_nobody_whatever_the_files_are_called(
+    make_client, wait_run, repo, judge_first
+):  # noqa: F811
+    names = ["app/(group)/[id].tsx", "çalışma.md", "a&b 100%.txt", ".env.example"]
+    (repo / "app" / "(group)").mkdir(parents=True)
+    for name in names:
+        (repo / name).write_text("new\n", encoding="utf-8")
+    judge = judge_first(LineJudge(default="risky"))
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts({"action": "stage", "paths": names}, {"action": "unstage", "paths": names[:2]}),
+    )
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert judge.asked == [], judge.asked
+    assert [status for _line, status, _code, _by in commands(client)] == ["exited", "exited"]
+    assert {one["path"] for one in git.state(repo)["staged"]} == set(names[2:])
+
+
 @pytest.mark.parametrize("name", [".env", "credentials.json", "config/token.json"])
 def test_a_stage_of_a_file_named_like_a_secret_is_judged(
     make_client, wait_run, repo, judge_first, name
@@ -498,7 +517,7 @@ def test_under_an_agent_s_work_a_stash_is_refused_before_the_judge_and_a_drop_is
 # --- push: the push question -------------------------------------------------------------------
 
 
-def test_a_signed_off_commit_is_judged_and_a_push_goes_on_the_push_question(
+def test_a_stage_and_a_signed_off_commit_are_not_judged_and_a_push_goes_on_the_push_question(
     make_client, wait_run, repo, origin, judge_first
 ):  # noqa: F811
     run(repo, "switch", "-q", "-c", "feat/halve")
@@ -516,8 +535,7 @@ def test_a_signed_off_commit_is_judged_and_a_push_goes_on_the_push_question(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"
     # (the push is no line of the judge's: the push question's, its yes on the record)
-    # (nor is a plain stage)
-    assert judge.asked == ["git commit --signoff -m 'Add new'"]
+    assert judge.asked == []
     assert [(one["command"], one["status"]) for one in snap["commands"]] == [
         ("git add -- new.txt", "exited"),
         ("git commit --signoff -m 'Add new'", "exited"),
