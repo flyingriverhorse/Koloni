@@ -143,6 +143,7 @@ html:not(.may) .tags{display:block;position:absolute;width:1px;height:1px;overfl
 @media(max-width:1199px){.tags li{font-size:12.5px;padding:3px 8px 4px}}
 /* Upright: the object above, the words under it */
 @media(max-width:819px),(max-aspect-ratio:1/1){
+  html{scroll-padding-top:40px}
   .part:not(.first,.end){height:150vh}
   /* the words before have gone by then: the next ones come sooner */
   .may .part+.part{margin-top:-25vh}
