@@ -6,7 +6,7 @@ The root of https://koloni.skyulf.com, published by `.github/workflows/docs.yml`
 
 | File | What |
 |---|---|
-| `index.html`, `site.css`, `scene.js` | The landing page, plain files with no build; links into `manual/`. `scene.js` draws the comb, and over it the bee (last screen) or the chat, live behind the whole page; a section's `data-shape` names the shape it takes there, and where it is empty the comb goes out of sight. Without a graphics card, a script or a wish for motion the page loads none of it and shows the pictures of `assets/stills/` in its place |
+| `index.html`, `site.css`, `scene.js` | The landing page, plain files with no build; links into `manual/`. `scene.js` draws the comb, and over it the bee (first and last screen) or the chat, live behind the whole page; a section's `data-shape` names the shape it takes there, and where it is empty the comb goes out of sight. Without a graphics card, a script or a wish for motion the page loads none of it and shows the pictures of `assets/stills/` in its place |
 | `page.js` | Starts `scene.js` where it may run; the film's button and chapters, the bar's **Get started**, and the commands' **Copy** |
 | `assets/run.webm`, `run.jpg` | The film, a real run without sound, and its first picture. The chapters' seconds are in `page.js`. `python -m http.server` cannot jump in a film (it knows no ranges); GitHub Pages can |
 | `assets/source-control.webp` | A cut of `docs/images/source-control.png` |
