@@ -1,108 +1,74 @@
 # Data and privacy
 
-KOLONİ runs on your machine and listens on `127.0.0.1` only. It sends no telemetry.
-
-## Where your data is
-
-Everything KOLONİ keeps is under `runtime/` in its folder, or under `KOLONI_RUNTIME_ROOT` if you set it:
-
-| Where | What |
-|---|---|
-| `data/koloni.db` | The database: chats, agents, providers, memory, usage, settings. |
-| `data/backups/` | Copies of the database made before upgrades (the last five) and at the first start of a day (the last three). |
-| `logs/koloni.log` | KOLONİ's log. It rotates at 10 MB and keeps five old files. |
-| `attachments/`, `skills/` | Files you attached, and KOLONİ's copies of skills. |
-| `copies/` | Sub-agents' working copies. |
-| `cli-homes/<provider id>/` | The sign-in folder of a Claude Code or Codex provider set to **Sign-in: Its own for KOLONİ**: its login and its settings. Claude Code, run **Native** or as **One session per agent**, keeps its sessions there (each one's `projects/…/<session>.jsonl` and `file-history/<session>`), for a topic's next answer to go on in ([Topics](../memory.md#topics)). A session no answer will go on in is removed; the last one of each topic stays until its chat is deleted (one run as One session per agent goes as Copilot's, next row). Codex, run either way, keeps its threads there too (each one's `sessions/…/rollout-…-<thread>.jsonl`, Codex's own record of it): one no answer will go on in is removed - when an answer starts a new thread instead, when its answer failed or was stopped, when an answer to your message starts in another topic, with its chat or project, and at KOLONİ's start for one no agent goes on in. Codex's own index of its threads in that folder is not read or cleared. |
-| `cli-homes/copilot-sessions/<id>/` | The home (`COPILOT_HOME`) of a GitHub Copilot session, run **Native** or as **One session per agent**, one folder per session: Copilot's own record of it (`session-state/`), kept for the topic's next answer to go on in ([Topics](../memory.md#topics)). Removed when an answer starts a new session instead, when an answer to your message starts in another topic (**New topic**, or back in an older one), with its chat or project, and at KOLONİ's start for one no agent goes on in (left by an answer KOLONİ was closed in). An agent's command that reaches it never runs, as one that reaches any of KOLONİ's own data ([What never runs](../use/permissions.md#what-never-runs)). |
-| `cli-homes/claude-sessions/<id>/` | The empty folder a Claude Code session run as **One session per agent** is started in, one per session: Claude Code finds a session only from the folder it began in. Its transcript is in the provider's sign-in folder (above), and both are removed when Copilot's is (the row above). On your own sign-in the transcript is in your `~/.claude`: it stays, and only this folder is removed. KOLONİ writes nothing in it: each run's settings, pictures and the key to its tools are in the system's temp folder, removed when the run ends. |
-| `server-homes/` | Empty homes for Claude Code or Codex run on your own model server, so that none of your own sign-in or settings is used. They are not removed. |
-| `agy-home/` | agy's home for one run, removed after it and at each start. |
-| `voice/` | What you downloaded for [Talk](../use/voice.md): the speech models and the graphics card's library, and `writer`, your choice at **Written down by**. No sound and no word you said. Not in a backup. |
-
-Working copies of a project with no git, and every branch's worktree, are in the project's own
-`.koloni/` ([where](../use/workspace.md#where-copies-and-worktrees-are)). If `runtime/` is inside a git
-repository, the other working copies go to `%LOCALAPPDATA%\KOLONI\copies` on
-Windows, or `~/.local/share/KOLONI/copies` elsewhere. MCP servers start in KOLONİ's own folder in your
-cache (`%LOCALAPPDATA%\KOLONI\mcp` on Windows).
-
-**With Sign-in: My own, KOLONİ's chats are in your own Claude Code or Codex history.** That is the default. What you
-write to an agent there, and what it reads and answers, is kept by Claude Code in your `~/.claude` and by Codex in your
-`~/.codex`, outside `runtime/`, and `claude --resume` or `codex resume` can show it. KOLONİ never deletes, moves or
-clears anything in those two folders, so deleting a chat in KOLONİ leaves its sessions there: delete them in Claude Code
-or Codex. The key to KOLONİ's tools is not among it: it is in the system's temp folder, removed when the run ends. With
-**Sign-in: Its own for KOLONİ** these sessions are under `cli-homes/` instead, and go with the chat.
-
-GitHub Copilot never uses your own `~/.copilot`. A new session starts in an empty home
-of its own under `cli-homes/copilot-sessions/` (above), kept while its topic goes on. In a discussion, and for a
-question KOLONİ asks it once, its home is an empty `home` in a
-`koloni-cli-…` folder in the system's temp folder (`koloni-limits-…`
-for KOLONİ's own short questions: its version, what is left of your plan), removed when its run ends. On
-GitHub's plan it signs in with the token you gave the provider, or else your own `gh` login.
-
-KOLONİ's own files in a project are under `.koloni/`: rules, Knowledge, the agents' worktrees and copies, and its
-browser's files ([which](../reference/formats.md#the-folders-koloni)).
-
-**API keys are kept in plain text** in the database and its backups. They are never sent back to the
-browser, and they are hidden in logs and in command output. Keep `runtime/` private.
+What KOLONİ keeps on your computer, what leaves it and to whom, and how to delete it. KOLONİ runs on your computer,
+listens on `127.0.0.1` only, and sends no telemetry.
 
 ## What leaves your machine
 
-Only these, and each only when you set it up or an agent is allowed to:
+Each of these happens only when you set it up, ask for it, or an agent does it as part of its work.
 
-1. **Model providers**: your messages and the agents' work go to the providers you add. CLIs talk to
-   their own vendors. The Orchestrator's `ask_advisor` sends its summary, its question and its
-   last steps in the answer, masked, to the **Advisor model** - by default a provider other than the Orchestrator's.
-2. **Web searches**: to your own SearXNG if you set one, then a CLI's search and DuckDuckGo, in the
-   order you set (a CLI first unless you chose otherwise), and last the Anthropic API with a provider's
-   key.
-3. **Web requests** agents make, to public addresses: a plain GET runs unasked at Full auto, one that sends data goes to
-   Full auto's judge first, with no card ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). A page an agent reads for a
-   question (**Read pages**) is such a request: its address and the question also go to the CLI that reads
-   it (Claude Code's or Codex's vendor), unless the address holds what looks like a secret - then KOLONİ
-   fetches the page itself.
-4. **The agents' browser**: previews on this machine, and public sites - one you marked **Ask first** goes to Full auto's
-   judge first.
-5. **The voice models' download**: from GitHub, and for the graphics card from Hugging Face too, when you press
-   **Download**. After that speech is written down and
-   read aloud on this computer: no sound and no word of it goes to a speech service, and KOLONİ keeps no
-   sound ([Voice](../use/voice.md)).
-6. **The model catalogue** (models.dev): when you press **Update catalogue**, and at a start once your
-   copy is a week old, unless **Keep the catalogue fresh** is off or `KOLONI_CATALOGUE_REFRESH=0`.
-7. **Skills from GitHub**, when you read or add one.
-8. **Checking an MCP package**: its name to npm or PyPI, and to osv.dev for known malware, when you
-   ask.
-9. **Knowledge**: the pages a topic learns from, its research searches, and a repository cloned
-   from GitHub when you press **Learn**.
-10. **Pushes and pull requests**: on your own click, or where your words in the chat ask for it
-    ([one key](../use/permissions.md#two-keys-for-a-push)); and
-    reading one's reviews and checks with your own `gh` when the Orchestrator calls its `git` tool's
-    `pr_comments`.
-11. **Plan and balance checks**: when you press **Check now** or **Read now**.
-12. **What agents' commands and MCP servers reach.** Both run with your own rights: Full
-    auto's judge looks at a call, not at what the program then does.
-13. **Your computer's windows** (Windows, 0.2.2): the pictures an agent takes of them and what it reads in them go to the
-    provider of the model it uses. KOLONİ says so once, the first time ([Your computer](../tools/computer.md)).
+| What leaves | To whom | When |
+|---|---|---|
+| Your messages, and what the agents read, write and run for them | The model providers you added; a CLI talks to its own vendor | At each step of an agent |
+| A command or step to check, with some of what led to it | The provider of Full auto's judge. If that one has no room, up to two other providers with a **Fast** model | When a step [goes to the judge](../use/permissions.md#full-autos-judge) |
+| The Orchestrator's summary, question and last steps, with the secrets KOLONİ knows hidden | The provider of the **Advisor model** | When the Orchestrator asks for advice |
+| Pictures of a window, and the words read in it (Windows) | The provider of the model of the agent that looks | When an agent uses [your computer](../tools/computer.md). KOLONİ says so once, the first time |
+| Search words | Your SearXNG if you set one; else a CLI's search or DuckDuckGo, in the order you set; last the Anthropic API | When an agent searches the web |
+| Web requests | The site. A page read for a question (**Read pages**) also goes, with the question, to the vendor of the CLI that reads it | When an agent opens a page or calls an address |
+| The agents' browser | The site | When an agent opens a public page |
+| Pushes and pull requests | Your git host | On your click, or where [your words ask for it](../use/permissions.md#two-keys-for-a-push) |
+| Issues, reviews, and the state of checks, read with your own `gh` | GitHub | When you or an agent asks for one; while KOLONİ watches a pull request's or a commit's [checks](../tools/built-in.md#waiting-for-githubs-checks), every 30 seconds |
+| What agents' commands and MCP servers send | Anyone they reach | They run with your own rights: Full auto's judge looks at the call, not at what the program then does |
+
+**The downloads KOLONİ makes itself:**
+
+| What | From | When |
+|---|---|---|
+| The speech models (0.7 GB) | GitHub | You press **Download** for [Voice](../use/voice.md) |
+| The graphics card's part for Voice (0.6 GB): its library, and its model | The library from KOLONİ's own release `card-1` on GitHub, the model from Hugging Face | You press its **Download** |
+| The model catalogue | models.dev | You press **Update catalogue**; and at a start once your copy is a week old, unless **Keep the catalogue fresh** is off or `KOLONI_CATALOGUE_REFRESH=0` |
+| Skills | GitHub | You read or add one |
+| The check of an MCP package: its name | npm or PyPI, and osv.dev for known malware | You ask for it |
+| Knowledge: pages, research searches, a repository | The sites, GitHub | You press **Learn** |
+| What is left of a plan or a balance | The provider | You press **Check now** or **Read now**. agy and Copilot are also asked while a page shows their plan, at most every ten minutes |
+
+**Your voice stays here.** What you say is written down on this computer, and answers are read aloud on it. No sound goes
+to a speech service, and KOLONİ keeps none. The written words are a message like any other: they go to the model
+provider.
+
+## Where your data is
+
+Everything KOLONİ keeps is in its `runtime/` folder, or where `KOLONI_RUNTIME_ROOT` says: the database
+(`data/koloni.db`), its backups, the log, your attachments, and the sessions of CLIs with a sign-in of KOLONİ's own.
+[Folder layout](../reference/folders.md) lists each folder, those outside `runtime/` too.
+
+!!! warning "Keep `runtime/` private"
+    API keys are kept in **plain text** in the database and its backups. KOLONİ never sends them back to the browser,
+    and hides them in logs and in command output.
+
+### Your own CLI history
+
+**Sign-in: My own** is the default for Claude Code and Codex. KOLONİ's chats are then in your own history: what you write
+to an agent, what it reads and what it answers is kept in your `~/.claude` or `~/.codex`, and `claude --resume` or
+`codex resume` can show it. KOLONİ never deletes anything there, so deleting a chat in KOLONİ leaves its sessions:
+delete them in Claude Code or Codex.
+
+With **Sign-in: Its own for KOLONİ** the sessions are in `runtime/cli-homes/` and go with the chat. GitHub Copilot never
+uses your own `~/.copilot`: its sessions are always there too.
 
 ## Deleting
 
-- **Chats**: archive them first, then delete them from the archive. "This cannot be undone in KOLONİ."
-  Their messages, their agents' work and their usage go too, and the Claude Code sessions their agents
-  kept under `cli-homes/` (each one's transcript and file history; anything else Claude Code keeps of a
-  session stays), their Codex threads' records there, and their Copilot sessions' homes under
-  `cli-homes/copilot-sessions/`, whole, as are Claude Code's folders under `cli-homes/claude-sessions/`.
-  Sessions on your own sign-in stay in your `~/.claude` or `~/.codex` (above).
-- **Providers, roles, skills, MCP servers, knowledge** and **To-do tasks** can
-  each be deleted on their page. A provider's sign-in folder under `cli-homes/` goes with it, its login
-  and kept sessions with it.
-- **Memory** is never deleted from the page: removing a fact hides it from agents and keeps it in
-  History.
-- **A project** is deleted on its [Project page](../use/project-page.md#delete-project), once you type its name: its chats, memory,
-  knowledge, To-do tasks and usage go, with the files KOLONİ kept of its chats under `runtime/`
-  (attachments, CLI sessions), as a chat's delete takes them. Its folder, its git and its `.koloni/` stay.
-- **Old live updates** go by themselves: at each start, KOLONİ deletes the events older than 30 days that
-  it sent to the page, each tool call with its arguments and result among them. Chats, messages and the
-  agents' work are kept apart and stay. **Text tried to give orders** warnings are kept.
+| What | What goes, and what stays |
+|---|---|
+| **A chat** (archive it first, then delete it from the archive) | Its messages, its agents' work, its usage and its CLI sessions in `runtime/` go. Sessions on your own sign-in stay. "This cannot be undone in KOLONİ." |
+| **A project** (on its [Project page](../use/project-page.md#delete-project), by typing its name) | Its chats, memory, knowledge, To-do and usage go, with the files KOLONİ kept of its chats. Its folder, its git and its `.koloni/` stay. |
+| **A provider** | Its sign-in folder in `runtime/cli-homes/` goes with it: the login and the sessions. |
+| **Roles, skills, MCP servers, knowledge, To-do tasks** | Each on its own page. |
+| **A fact in memory** | It is hidden from agents and kept in **History**: memory is never deleted from the page. |
+| **Old live updates** | At each start KOLONİ deletes the events older than 30 days that it sent to the page, tool calls with their results among them. The chats stay, and so do warnings of text that tried to give orders. |
 
-To remove everything, stop KOLONİ and delete its `runtime/` folder, and KOLONİ's folders named above
-(`KOLONI` under `%LOCALAPPDATA%` or your cache), if they were used.
+In the database's backups, deleted data stays until newer backups replace them. A copy in `before-restore/` stays until
+you delete it.
+
+To remove everything, stop KOLONİ and delete `runtime/`, then KOLONİ's folders [outside
+it](../reference/folders.md#outside-runtime) if they were used.
