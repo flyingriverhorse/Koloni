@@ -6,8 +6,8 @@ The root of https://koloni.skyulf.com, published by `.github/workflows/docs.yml`
 
 | File | What |
 |---|---|
-| `index.html`, `site.css`, `scene.js` | The landing page, plain files with no build; links into `manual/`. `scene.js` draws the comb, and over it the bee (first and last screen) or the chat, live behind the whole page; a section's `data-shape` names the shape it takes there, and where it is empty the comb goes out of sight. Without a graphics card, a script or a wish for motion the page shows the pictures of `assets/stills/` in its place |
-| `page.js` | The film's button and chapters, the bar's **Get started**, and the commands' **Copy** |
+| `index.html`, `site.css`, `scene.js` | The landing page, plain files with no build; links into `manual/`. `scene.js` draws the comb, and over it the bee (first and last screen) or the chat, live behind the whole page; a section's `data-shape` names the shape it takes there, and where it is empty the comb goes out of sight. Without a graphics card, a script or a wish for motion the page loads none of it and shows the pictures of `assets/stills/` in its place |
+| `page.js` | Starts `scene.js` where it may run; the film's button and chapters, the bar's **Get started**, and the commands' **Copy** |
 | `assets/run.webm`, `run.jpg` | The film, a real run without sound, and its first picture. The chapters' seconds are in `page.js`. `python -m http.server` cannot jump in a film (it knows no ranges); GitHub Pages can |
 | `assets/source-control.webp` | A cut of `docs/images/source-control.png` |
 | `assets/stills/`, `assets/og.jpg` | The still pictures, the cards' and the share card, all taken from the live scene by `node scripts/brand/stills.mjs`: run it after a change to the scene, a tag or the first screen's words. `node scripts/brand/stills.mjs gaps` measures that no cell touches what floats in the middle |

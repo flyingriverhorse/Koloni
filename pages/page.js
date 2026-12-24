@@ -1,3 +1,7 @@
+// The live scene, where index.html's first script says it may run. Else, and where it cannot be read, the still pictures
+const root = document.documentElement
+if (root.classList.contains('may')) import('./scene.js').catch(() => root.classList.remove('may'))
+
 // The film, the bar's button and the commands. Without this file the film has the browser's own controls and both systems can be chosen.
 const film = document.querySelector('.film')
 const video = film.querySelector('video')
@@ -24,7 +28,8 @@ const marks = CHAPTERS.map(([name, from]) => {
   row.append(one)
   return one
 })
-let wanted = !calm // plays when in sight, until it is stopped by hand
+// plays when in sight, until it is stopped by hand; on a small screen, or where data is to be saved, only when asked
+let wanted = !calm && innerWidth >= 820 && !navigator.connection?.saveData
 const play = () => video.play().catch(() => {}) // (a browser may refuse to start it by itself: the button is there)
 const show = () => { press.textContent = video.paused ? 'Play' : 'Pause' }
 press.onclick = () => {
@@ -40,6 +45,11 @@ video.controls = false
 video.loop = true
 show()
 video.after(row)
+new IntersectionObserver(([{ isIntersecting }], own) => {
+  if (!isIntersecting) return
+  video.poster = 'assets/run.jpg'
+  own.disconnect()
+}, { rootMargin: '100%' }).observe(video)
 new IntersectionObserver(([{ isIntersecting }]) => (isIntersecting ? wanted && play() : video.pause()), { threshold: 0.4 }).observe(video)
 
 // The bar's button comes when the first screen's own has gone

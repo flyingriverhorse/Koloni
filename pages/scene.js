@@ -730,7 +730,7 @@ function start(canvas) {
       float f = 1.0 - smoothstep(0.0, 0.95, length(d));
       return f * f * step(0.001, box.z);
     }
-    void main() { gl_FragColor = vec4(night(), 0.92 * max(over(boxes[0]) * much.x, over(boxes[1]) * much.y)); }`, { boxes, much }, 9))
+    void main() { gl_FragColor = vec4(night(), 0.95 * max(over(boxes[0]) * much.x, over(boxes[1]) * much.y)); }`, { boxes, much }, 9))
 
   const sun = new T.DirectionalLight('#fff', 1)
   sun.position.set(-3.5, 14, 9)
@@ -1002,7 +1002,8 @@ function start(canvas) {
     )
     camera.position.z = away
     object.position.set(-view.x, -view.y, -view.z).applyEuler(object.rotation)
-    night.halo.value.set(upright ? 0 : view.beside, upright ? 0.42 : 0.1 * (1 - abs(view.beside) / 0.46) * free)
+    // (upright the bee stands a little lower: its feelers would be under the bar)
+    night.halo.value.set(upright ? 0 : view.beside, upright ? mix(0.34, 0.42, rise(t, 0, 1)) : 0.1 * (1 - abs(view.beside) / 0.46) * free)
     night.halo.value.y += lift
     // the lens is shifted, not the comb: the lights and its perspective stay as they are
     camera.setViewOffset(width, height, (-night.halo.value.x * width) / 2, (night.halo.value.y * height) / 2, width, height)

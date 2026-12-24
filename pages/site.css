@@ -37,8 +37,8 @@ a:hover{text-decoration-thickness:2px}
 /* A section is taller than the screen: its words stand still while the object takes its shape */
 .part{position:relative;height:175vh}
 .part.first{height:135vh}
-.part.out{height:215vh;display:flow-root}
-.part.out .words{width:auto;margin:75vh var(--side) 0;justify-content:flex-end;align-items:center;padding-bottom:max(40px,7vh);text-align:center}
+.part.out{height:150vh;display:flow-root}
+.part.out .words{width:auto;margin:25vh var(--side) 0;justify-content:flex-end;align-items:center;padding-bottom:max(40px,7vh);text-align:center}
 .part.out p{font:400 clamp(27px,2.5vw,46px)/1.15 "Instrument Serif",Georgia,serif;color:var(--white);max-width:none}
 .part.first .words{width:min(47vw,900px)}
 .words{position:sticky;top:0;height:100vh;height:100svh;width:min(41vw,760px);margin-left:var(--side);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:clamp(20px,2.4vh,30px);padding-top:40px}
@@ -122,6 +122,7 @@ table{border-collapse:collapse;width:100%;max-width:1180px}
 th,td{text-align:left;vertical-align:top;padding:22px 0;border-top:1px solid #26334f}
 th{width:24%;padding-right:24px;font-weight:600}
 td{max-width:none}
+td code,.start p code{font:500 .9em "JetBrains Mono",monospace}
 .faq{max-width:1180px}
 details{border-top:1px solid #26334f}
 summary{cursor:pointer;padding:20px 0;font-weight:600;font-size:clamp(18px,1.4vw,22px)}
@@ -137,10 +138,14 @@ html:not(.may) .tags{display:block;position:absolute;width:1px;height:1px;overfl
 .still img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent)}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 
-.pair p a{display:inline-block;margin-right:1.2em}
+.pair p a,.start p a+a{display:inline-block}
+.pair p a,.start p a:not(:last-child){margin-right:1.2em}
 @media(max-width:1199px){.tags li{font-size:12.5px;padding:3px 8px 4px}}
 /* Upright: the object above, the words under it */
 @media(max-width:819px),(max-aspect-ratio:1/1){
+  .part:not(.first,.end){height:150vh}
+  /* the words before have gone by then: the next ones come sooner */
+  .may .part+.part{margin-top:-25vh}
   .words,.part.first .words,.part[data-side=left] .words{width:auto;margin-inline:var(--side);justify-content:flex-end;gap:16px;padding:0 0 max(34px,5vh)}
   h1{font-size:clamp(40px,11.6vw,84px)}
   h2{font-size:clamp(36px,10vw,72px)}
@@ -159,8 +164,9 @@ html:not(.may) .tags{display:block;position:absolute;width:1px;height:1px;overfl
   .bar .button.later{display:none}
   #agents .tags b{display:block}
   .bar nav:has(.button:not(.later)) .source{display:none}
-  html:not(.may) .part{aspect-ratio:auto;padding-bottom:9vh}
+  html:not(.may) .part:not(.first,.end),html:not(.may) .part{height:auto;aspect-ratio:auto;padding-bottom:9vh}
   html:not(.may) .part .words{height:auto;padding:0}
+  html:not(.may) .first{padding-top:56px}
   .still img{position:static;height:auto;max-height:64vh}
 }
 
