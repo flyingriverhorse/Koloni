@@ -17,10 +17,9 @@ computer do both, in Turkish and English. No sound and no word goes to a speech 
 4. In Settings › **Voice** press **Try the microphone** and say a sentence. A bar shows how loud you are, and the words
    appear as they are written down.
 
-| Part | Needed for | To download | On disk |
-|---|---|---|---|
-| **Reads aloud** (Supertonic 3, licence OpenRAIL-M) | Talk, reading answers | 129 MB | 145 MB |
-| **Writes down what you say** (Whisper turbo, licence MIT, with the Silero voice detector) | Talk, Dictate | 0.6 GB | 1.0 GB |
+- **Reads aloud** (Supertonic 3, licence OpenRAIL-M), for Talk and reading answers: 129 MB to download, 145 MB on disk.
+- **Writes down what you say** (Whisper turbo, licence MIT, with the Silero voice detector), for Talk and Dictate:
+  0.6 GB to download, 1.0 GB on disk.
 
 The files come from GitHub (`k2-fsa/sherpa-onnx`), are checked, and are kept in KOLONİ's own data folder. **Cancel** stops a
 download, **Try again** starts it from the beginning, and **Remove** in Settings › **Voice** takes a part off the disk.
