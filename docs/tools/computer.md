@@ -101,7 +101,8 @@ In a [Full access](../use/permissions.md#full-access) chat no judge is asked. Wh
 
 - **KOLONİ's own page**, in any browser, or the terminal KOLONİ runs in (started in an editor's: the whole editor; on a
   Mac every window of the program it was started from);
-- **password managers**, and a browser's own page of saved passwords;
+- **password managers**, a browser's own page of saved passwords, and the web pages of
+  [well-known managers](../reference/known-limits.md#your-computer) where the passwords are;
 - **the system's own prompts**: an administrator's yes, a password prompt, the lock screen;
 - a program the system does not name to KOLONİ: on Windows, one that runs as administrator.
 

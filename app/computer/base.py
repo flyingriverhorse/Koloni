@@ -129,11 +129,18 @@ KEEPERS = (
     "keychainaccess",
     "passwords",
 )
-# The browsers' own pages of saved passwords and cards, by address; by the title where the address
-# could not be read (English only: `Target.address` is the way they are known).
+# The browsers' own pages of saved passwords and cards, and the web's best known ones, by address
+# (an address bar may leave its https:// out); by the title where the address could not be read
+# (English only: `Target.address` is the way they are known).
+# shortcut: one not named here is not known for one; add it when seen. Of 1Password's, where each
+# team has an address of its own, the public ones are named instead: add one that is missed.
 PASSWORD_PAGES = re.compile(
     r"^(?:about:logins|(?:chrome|edge|brave|vivaldi|opera)://"
-    r"(?:password-manager|wallet|settings/(?:passwords|payments|autofill)))",
+    r"(?:password-manager|wallet|settings/(?:passwords|payments|autofill))"
+    r"|(?:https?://)?(?:passwords\.google\.com|vault\.bitwarden\.(?:com|eu)"
+    r"|(?!(?:www|support|blog|developer|start|status|releases|downloads|community)\.1p)"
+    r"(?:[\w-]+\.)+1password\.(?:com|eu|ca)|app\.dashlane\.com|pass\.proton\.me"
+    r"|(?:www\.)?(?:lastpass\.(?:com|eu)|keepersecurity\.(?:com|eu))/vault)(?=[:/?#]|$))",
     re.IGNORECASE,
 )
 PASSWORD_TITLES = re.compile(

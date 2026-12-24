@@ -731,7 +731,9 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
 - In a file dialog a path is held to the file tools' limits only where it is written whole. A name with no folder, or a
   file chosen with the mouse, is not.
 - Password managers are known by their program's name, a fixed list, and a browser's page of saved passwords by its
-  address. One not on the list is not refused.
+  address. So are the web pages of Google Password Manager, Bitwarden, 1Password, LastPass, Dashlane, Proton Pass and
+  Keeper where the passwords are; their makers' public pages can be used, of 1Password's the best known ones. One not on these lists is not refused, nor is
+  one that runs at an address of your own.
   Their browser extensions are known by the page's title.
 - KOLONİ's own terminal is known by the title KOLONİ gives it (Windows Terminal, only while KOLONİ's tab is in front) or
   by its process. Where KOLONİ was started in an editor's terminal, no agent uses that editor, its other windows too.
