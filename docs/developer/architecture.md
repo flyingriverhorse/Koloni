@@ -1,102 +1,115 @@
 # Architecture
 
-KOLONİ is one Python process that serves a React page and an HTTP API on `127.0.0.1`, keeps its data in
-SQLite, and runs agents as asyncio tasks.
+KOLONİ is one Python process. It serves a React page and an HTTP API on `127.0.0.1`, keeps its data in SQLite, and runs
+agents as asyncio tasks. Helpers run beside it, each a process of its own: the CLIs, your MCP servers, the agents' browser,
+the speech models, and on Windows the program that uses your computer.
 
-[![System map: the browser page, KOLONİ's API, agent runner, model clients, MCP, files and commands, and what they reach](../diagrams/system-map.svg)](../diagrams/system-map.svg)
+[![System map: the browser page, KOLONİ's process with its API, agent runner and database, the helper processes for speech and for your computer, the CLIs, and what they reach](../diagrams/system-map.svg)](../diagrams/system-map.svg)
 
-*What runs where. The diagrams' sources are in `docs/diagrams/`, with a README on editing them.*
+*What runs where. ([full size](../diagrams/system-map.svg); [how the diagrams are
+edited](../diagrams/README.md))*
 
-## Backend (`app/`)
+## Where to start reading
 
-- **`main.py`** builds the app. At the start it applies a staged restore, backs up and migrates the
-  database, tidies it, marks work that was cut off as interrupted, seeds the built-in roles and the first
-  providers, and sets the page key. It serves the built page from `frontend/dist` on the same origin.
-  FastAPI's own docs pages are switched off.
-- **`config.py`** holds the settings, **`events.py`** the event bus behind the page's live updates, and
-  **`backup.py`** the whole of KOLONİ in one `.zip` and back. These four stay at the root of `app/`.
-- **`api/`**: the HTTP routes, all under `/api`.
-- **`agent/`**: the agent runner. `AgentRunner` runs one answer (a `Run`) per asyncio task. It is split into mixins
-  (spawning sub-agents, cards and approvals, memory, limits, discussions, agents that live on after an answer and more); the
-  package docstring lists them.
-- **`db/`** and **`alembic/`**: SQLAlchemy models and migrations. The database is backed up before a
-  migration.
-- **`git/`**: running git - a file merged line by line, your commits, and an agent's branch and
-  worktree, made from a snapshot of your folder.
-- **`executors/`**: running a command on this machine.
+| You want to change | Start at |
+|---|---|
+| What an agent may do, or a new tool | `app/toolbox/tools.py` (what the model is offered), `app/agent/loop_mixin.py` (where a call is run) |
+| How a command is held | `app/shell/command_facts.py`, `app/agent/risk_judge_mixin.py` |
+| A CLI | `app/llm/model_native.py`, `app/llm/model_session.py`, `app/llm/cli_surface.py` |
+| Something on the page | `frontend/src/App.tsx`, then the folder of that page ([below](#frontend-frontend)) |
+| What the page and the server say to each other | `app/shapes/`, then `npm run generate:api` |
+| What is saved | `app/db/models.py`, and a new migration in `alembic/versions/` |
 
-The rest of `app/` is in twelve packages, by what the code is for. A module keeps its own name in its
-package: `app/shell/commands.py` is imported as `from app.shell import commands`. In `judge/`, `memory/` and
-`workspace/` the module the package is named after is the package's own `__init__.py`, so
-`from app import judge` reads the judge as before.
-
-| Package | What it is for | Main modules |
-|---|---|---|
-| `llm/` | Talking to models and CLIs. The API clients, the CLI drivers, which provider runs a role, the catalogue of models and what a plan has left. | `model_client.py` (OpenAI-compatible), `model_anthropic.py` (the Anthropic Messages API), `model_cli.py` (a CLI as one step per model step), `model_session.py` (a CLI session whose only tools are KOLONİ's, over MCP), `model_native.py` (a CLI with its own tools), `model_agy.py` (agy), `providers.py` (which one runs a role), `cli_surface.py` (the version and protocol of each CLI KOLONİ runs, and whether it was measured), `mcp_bridge.py` (the small program a CLI starts as its MCP server, which relays to KOLONİ's own tools), `limits.py` |
-| `shell/` | Shell commands: how a line is read, what KOLONİ tells Full auto's judge of it and the few limits kept in code (`command_facts.py`), running one, and the checks on secrets and KOLONİ's own data. | `commands.py`, `command_facts.py`, `command_runner.py`, `cards.py`, `own_data.py` (what reaches KOLONİ's own data) |
-| `judge/` | Full auto's judges and what goes on record of your words. The package itself holds what of your words a judge reads (`said`, `sections`) and which judge models are measured for which question. | `__init__.py`, `risk_judge.py` (Full auto's judge of a command), `push_judge.py`, `injection.py`, `masking.py` |
-| `checked/` | What KOLONİ reads of an answer's record with no model (since 0.2.1 it runs no checks of its own): the changed files' kinds, the commands and test runs an agent made and the line under its report (`ledger.did`), a failing run's tests (`inspect_failure`), and what `gh` says of GitHub's checks (`watch_ci`; the watch itself is `app/agent/ci_watch_mixin.py`). | `ledger.py`, `proof.py`, `did_grades.py`, `failures.py`, `ci_checks.py` |
-| `nights/` | Decided for you (`decisions.py`), Change and redo (`redo.py`) - the parts of ☾ Away's package that were never the night (Not done went in 0.2.1). Its runner, rules, parked cards and clock went in 0.2.0; an older night's rows (`away_runs`, `parked`) stay as a record nothing reads. | `decisions.py`, `redo.py` |
-| `todo/` | To-do: the tasks the user and the Orchestrator edit (nothing runs from it); stories and their notebook. | `backlog.py`, `stories.py`, `topics.py` |
-| `memory/` | Memory and knowledge: the project's notes, an expert's knowledge, the map of the project's code and what was said in earlier messages. | `__init__.py`, `knowledge.py`, `code_map.py`, `earlier.py` |
-| `teams/` | Roles (one flat list) and the work between agents: hand-offs, the answer's notebook, discussions, the candidates' evidence and Evolve's rounds, each role's record, and the providers' team guide (`team.py`). | `roles.py`, `team.py`, `handoff.py`, `board.py`, `candidates.py`, `evolve.py` |
-| `extensions/` | What you add to the agents: your MCP servers, with KOLONİ as their client, and skills. | `mcp_client.py`, `skills.py`, `package_look.py` |
-| `workspace/` | The project's files. The package itself confines file access to the project folder and the folders you open; each sub-agent works on a git branch of its own, and a branch goes in by a git merge. | `__init__.py`, `copies.py`, `changes.py`, `attachments.py`, `views.py` |
-| `toolbox/` | The code behind the agents' tools: their schemas, the browser, the web, diagrams, and what an agent waits on. | `tools.py`, `browser.py`, `web.py`, `diagram.py` |
-| `shapes/` | The API's request and answer shapes (pydantic), and `serialize`, which turns a row into JSON. | `schemas.py`, `serialize.py` |
-
-## Frontend (`frontend/`)
-
-React, Vite, React Flow (the canvas) and Zustand (the store, `src/state/store.ts`).
-`src/api/generated.ts` holds the API's types, generated from the backend's schema by
-`scripts/export_openapi.py`; after changing an API shape, run `npm run generate:api` in `frontend/`.
-
-## How the page talks to the API
-
-Every `/api` request carries the page key in the `X-KOLONI-Key` header (or `?key=` for event streams and
-downloads). The page takes the key from the link KOLONİ prints, or swaps a one-time code for it, and keeps
-it in the browser's local storage. A few doors need no key: the health check, Claude Code's status line, and
-the one-time code exchange.
-
-Events reach the page over server-sent events, per conversation.
+The tests are in `tests/` (Python), beside each file in `frontend/src/` (`*.test.tsx`), and in `frontend/e2e/`
+(Playwright).
 
 ## How an answer flows { #how-a-turn-flows }
 
-1. The page posts a message to the conversation.
-2. The server records it and starts a run - the Orchestrator's answer - as an asyncio task.
-3. The Orchestrator (the Lead role) works with its tools and may open sub-agents, each on a git branch of
-   its own (where git can hold none, in the project itself). In a chat written to from the page it goes on
-   at once, and its answer can end while they work.
-4. Anything that needs the user becomes a card (a command never: Full auto's judge looks at it); the agent that asked waits for the answer.
-5. A finished sub-agent's work waits on its card until the Orchestrator's `take_in` or the user's **Merge**
-   takes it in; its report wakes a new answer (a new run) once the answer that opened it has ended.
-   So does the end of GitHub's checks the Orchestrator asked KOLONİ to watch.
-6. Every step is recorded, and the canvas draws the answer from that record.
+1. The page posts a message to the chat.
+2. The server records it and starts a run, the Orchestrator's answer, as an asyncio task.
+3. The Orchestrator (the role `Lead` in the code) works with its tools and may open sub-agents, each on a git branch of
+   its own. Its answer can end while they work.
+4. A step out of the ordinary goes to Full auto's judge. What needs you becomes a card, and the agent that asked waits.
+5. A sub-agent's finished work waits until the Orchestrator's `take_in` or your **Merge** takes it in. Its report wakes a
+   new answer if the one that opened it has ended. So does the end of GitHub's checks that KOLONİ was asked to watch.
+6. Every step is recorded, and the page draws the chat and the canvas from that record.
 
-The same answer, step by step: where it waits for you, and how the page hears of each step.
-
-[![A message's journey: Send, a REST POST, the server records the message, the agent runner, a model step, a tool call, the permission check, a card in Ready for you where the run waits, the result, and events over the live stream (SSE) to the chat and the canvas](../diagrams/message-flow.svg)](../diagrams/message-flow.svg)
+[![A message's journey: Send, a POST, the server records the message, the agent runner, a model step, a tool call, KOLONİ's limits and Full auto's judge, a card where the agent waits, the result, and events over the live stream to the chat and the canvas](../diagrams/message-flow.svg)](../diagrams/message-flow.svg)
 
 *A message's journey, from Send to the chat and the canvas. ([full size](../diagrams/message-flow.svg))*
 
+## Backend (`app/`)
+
+At the root of `app/`:
+
+- `main.py` builds the app: it applies a waiting restore, backs up and migrates the database, marks work that was cut
+  off, seeds the built-in roles and sets the page key.
+- `config.py` holds the settings, `events.py` the bus behind the page's live updates, `backup.py` the export and restore.
+- `levels.py` holds the two permission levels. `listening.py` and `stops.py` are small helpers of the server's loop and of
+  cancelling.
+
+| Package | What it is for | Start with |
+|---|---|---|
+| `api/` | The HTTP routes, all under `/api` | one file a subject |
+| `shapes/` | The API's request and answer shapes | `schemas.py`, `serialize.py` |
+| `db/` | The tables | `models.py`, `session.py` |
+| `agent/` | The agent runner ([below](#inside-the-agent-runner)) | `__init__.py`, whose docstring lists the parts |
+| `llm/` | Models and CLIs: the clients, the CLI drivers, which provider runs a role, what a plan has left | `providers.py`, `model_client.py`, `model_native.py`, `model_session.py`, `mcp_bridge.py` |
+| `toolbox/` | The code behind the agents' tools: their schemas, the browser, the web, diagrams | `tools.py`, `browser.py`, `web.py` |
+| `shell/` | How a command's line is read, the few limits kept in code, running it | `command_facts.py`, `own_data.py`, `command_runner.py` |
+| `executors/` | Starting a command on this computer | `host.py` |
+| `judge/` | Full auto's judge, the push question, the scan for text that gives orders, hiding of keys | `risk_judge.py`, `push_ask.py`, `injection.py`, `masking.py` |
+| `checked/` | What agents ran and wrote, and what `gh` says of GitHub's checks | `ledger.py`, `ci_checks.py` |
+| `git/` | Running git: branches, worktrees, merges, your own commits and pushes | `copies.py`, `merge.py`, `remote.py` |
+| `workspace/` | The project's files; access is confined to the folders you open | `__init__.py`, `copies.py` |
+| `memory/` | Project memory, Knowledge, the map of the code | `__init__.py`, `knowledge.py` |
+| `teams/` | Roles, and the work between agents: hand-offs, discussions, candidates | `roles.py`, `handoff.py` |
+| `todo/` | To-do: stories and tasks | `backlog.py`, `stories.py` |
+| `nights/` | Decided for you, Change and redo | `decisions.py`, `redo.py` |
+| `extensions/` | Your MCP servers and skills | `mcp_client.py`, `skills.py` |
+| `voice/` | Talk: the models' files, and the process they run in | `engine.py` (KOLONİ's side), `worker.py` (the process) |
+| `computer/` | Your computer's programs (Windows) | `client.py` (KOLONİ's side), `worker.py` (the process) |
+
+## Frontend (`frontend/`)
+
+React, Vite, React Flow for the canvas, and Zustand for the store. In `frontend/src/`:
+
+| Folder | What it holds |
+|---|---|
+| `App.tsx`, `shell/` | The frame: the top bar, the rail, the chat list, Settings, Backup |
+| `state/` | The store (`store.ts`), and how a live event changes it (`applyEvent.ts`) |
+| `api/` | The client (`client.ts`), live events (`sse.ts`), the generated types |
+| `chat/`, `canvas/`, `inspector/`, `topics/`, `discussion/` | A chat: its messages, its picture, an agent's details |
+| `agents/`, `models/`, `tools/`, `memory/`, `knowledge/`, `backlog/`, `ready/`, `usage/` | One page each (`backlog/` is To-do, `ready/` is Ready for you) |
+| `changes/`, `git/`, `views/`, `commands/`, `claims/`, `notes/`, `board/` | Diffs and merge cards, Source Control, file views, command rows, who holds which file, notes, what waits |
+| `voice/` | Talk, dictation, reading aloud |
+| `theme/` | The styles, light and dark |
+
+`src/api/generated.ts` is generated from the backend's schema: after a change of an API shape run `npm run generate:api`
+in `frontend/`.
+
+## How the page talks to the API
+
+Every `/api` request carries the page key in the `X-KOLONI-Key` header. The page takes the key from the link KOLONİ
+prints, or swaps a one-time code for it. Live updates reach the page as server-sent events, per chat. See [HTTP
+API](../reference/openapi.md).
+
 ## The data model
 
-The database is SQLite, its tables in `app/db/models.py`. A project has chats; a chat has answers (runs);
-an answer has agents, and an agent has messages, tool calls, file changes, commands and take-ins (merges).
-Memory, knowledge and to-do tasks belong to a project; providers and roles are
-the same for every project. Working copies are folders, not rows.
+The tables are in `app/db/models.py` and the files beside it. A project has chats, a chat has answers (`runs`), an answer
+has agents, and an agent has messages, tool calls, file changes, commands and take-ins (`merges`). Memory, knowledge and
+To-do tasks belong to a project. Providers and roles are the same for every project. Working copies are folders, not rows.
 
-[![The data model: project, chat, answer (run), agent, message, tool call, file change, command and merge; discussions; memory, knowledge, to-do tasks and an older night's record; providers and roles](../diagrams/data-model.svg)](../diagrams/data-model.svg)
+[![The data model: project, chat, answer (run), agent, and what an agent leaves; watched GitHub checks; discussions; memory, knowledge and to-do; providers and roles](../diagrams/data-model.svg)](../diagrams/data-model.svg)
 
-*The main tables, their keys and how they link. ([full size](../diagrams/data-model.svg))*
+*The main tables and how they link. ([full size](../diagrams/data-model.svg))*
 
 ## Inside the agent runner
 
-`app/agent/` holds `AgentRunner`, built from mixins, one per part. An answer starts, tiers pick each agent's model, then
-it loops: in step mode KOLONİ builds the history (compacting it when it is too long), asks the model, and
-runs each tool call it asks for. A CLI in session or native mode keeps the loop itself. Limits, slots,
-observing, recording and the rest work around every step.
+`AgentRunner` in `app/agent/` is built from mixins, one a subject; the package's docstring lists them. An answer starts and
+a model is picked for the agent. Then it loops. With an API model KOLONİ builds the history (shortened when it is too
+long), asks the model, and runs each tool call. A CLI in session or native mode keeps the loop itself.
 
-[![Inside the agent runner: an answer starts, tiers pick the model, the loop runs context, compaction, the model step and the tool calls; tool calls go to files, commands, outside, spawn, discussions, questions and talk; limits, slots, observe, record, claims, memory and merge work around every step](../diagrams/runner.svg)](../diagrams/runner.svg)
+[![Inside the agent runner: an answer starts, a model is picked, the loop of history, model step and tool calls; what a tool call passes through; and where the calls go](../diagrams/runner.svg)](../diagrams/runner.svg)
 
-*The agent runner's parts and how a step flows through them. ([full size](../diagrams/runner.svg))*
+*The agent runner's parts and how a step goes through them. ([full size](../diagrams/runner.svg))*
