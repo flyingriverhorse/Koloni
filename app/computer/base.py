@@ -143,7 +143,8 @@ PASSWORD_PAGES = re.compile(
     r"|(?:https?://)?(?:passwords\.google\.com|vault\.bitwarden\.(?:com|eu)"
     r"|(?!(?:www|support|blog|developer|start|status|releases|downloads|community)\.1p)"
     r"(?:[\w-]+\.)+1password\.(?:com|eu|ca)|app\.dashlane\.com|pass\.proton\.me"
-    r"|(?:www\.)?(?:lastpass\.(?:com|eu)|keepersecurity\.(?:com|eu))/vault)(?=[:/?#]|$))",
+    r"|(?:www\.)?lastpass\.(?:com|eu)/vault|govcloud\.keepersecurity\.us/vault"
+    r"|(?:www\.)?keepersecurity\.(?:com|eu|com\.au|ca|jp)/vault)(?=[:/?#]|$))",
     re.IGNORECASE,
 )
 PASSWORD_TITLES = re.compile(

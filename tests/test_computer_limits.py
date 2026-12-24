@@ -48,7 +48,9 @@ def test_every_quoted_path_of_a_file_dialog_is_read(tmp_path, spelt):
                 *("acme.1password.com", "acme.ent.1password.com/home"),
                 *("lastpass.com/vault/", "www.lastpass.com/vault?ac=1", "lastpass.eu/vault"),
                 *("app.dashlane.com/logins", "pass.proton.me/u/0", "keepersecurity.com/vault/#"),
-                "keepersecurity.eu/vault",
+                *("keepersecurity.eu/vault", "keepersecurity.com.au/vault/#"),
+                *("keepersecurity.ca/vault", "keepersecurity.jp/vault"),
+                "govcloud.keepersecurity.us/vault",
             )
         ],
         *[
