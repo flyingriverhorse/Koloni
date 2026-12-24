@@ -4,7 +4,8 @@
 //
 // pages/assets/stills/ stands where the live scene does not run (reduced motion, no WebGL, no script): one picture for
 // each stop, wide and `-tall` for a phone, with the tags in it. `new-*` are the cards of "New in". `og` is the share
-// card, pages/assets/og.jpg. Take them anew after changing the scene or a stop's words.
+// card, pages/assets/og.jpg. `gaps`, only when named, takes no picture: it goes through the whole page both ways and
+// measures how near a cell or a thing comes to what floats in the middle. Take the pictures anew after changing the scene or a stop's words.
 import { createServer } from 'node:http'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
@@ -82,7 +83,7 @@ try {
     await page.close()
   }
 
-  /* The cards: each has its thing over the lit cell, where the bee is else */
+  /* The cards: each has its thing over the lit cell, where the chat is else */
   for (const name of ['new-plan', 'new-computer', 'new-voice'].filter(want)) {
     const page = await open(1200, 750, 1, 'header,main>*>*,footer{display:none!important}')
     await page.evaluate(async (name) => {
@@ -133,11 +134,86 @@ try {
       thing.rotation.set(0.5, 0.06, 0.12)
       thing.scale.setScalar(0.95)
       shown.object.add(thing)
-      shown.bee.visible = false
+      shown.bee.removeFromParent()
+      shown.chat.removeFromParent()
       Object.assign(VIEWS[1], { x: 0, y: 0.1, z: 0.9, away: 8.2, beside: 0 })
     }, name)
     await go(page, 'message')
     keep(`stills/${name}.webp`, await webp(page))
+    await page.close()
+  }
+
+  /* The gaps: points all over the middle's object against each cell as a solid (wall, and what it holds), and against
+     the points of every other thing; at 1200 places down the page and up again, each at another moment of the sway */
+  if (wanted.includes('gaps')) {
+    const page = await open(1440, 810, 1, '')
+    const found = await page.evaluate(async () => {
+      const { T, shown } = await import('/scene.js')
+      const { object, bee, chat, things, commits, now, cells, end, at } = shown
+      /** Points on a group's surfaces, no two neighbours further apart than `step`, in the group's own space. */
+      const points = (group, step) => {
+        const out = []
+        const [a, b, c] = [new T.Vector3(), new T.Vector3(), new T.Vector3()]
+        group.updateWorldMatrix(true, true)
+        const back = group.matrixWorld.clone().invert()
+        group.traverse((one) => {
+          if (!one.isMesh) return
+          const [p, index, m] = [one.geometry.attributes.position, one.geometry.index, back.clone().multiply(one.matrixWorld)]
+          for (let i = 0; i < index.count; i += 3) {
+            ;[a, b, c].forEach((v, k) => v.fromBufferAttribute(p, index.getX(i + k)).applyMatrix4(m))
+            const n = Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / step))
+            for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) out.push(new T.Vector3().addScaledVector(a, u / n).addScaledVector(b, v / n).addScaledVector(c, 1 - (u + v) / n))
+          }
+        })
+        const seen = new Set()
+        return out.filter((v) => { const key = v.toArray().map((x) => Math.round((x / step) * 1.5)).join(); return !seen.has(key) && seen.add(key) })
+      }
+      for (const one of [bee, chat, ...Object.values(things), ...commits]) one.scale.setScalar(1)
+      const middle = [['bee', bee], ['chat', chat]].map(([name, group]) => ({ name, group, own: points(group, 0.05) }))
+      const others = [...Object.entries(things), ...commits.map((one, k) => [`commit ${k}`, one])].map(([name, group]) => ({ name, group, own: points(group, 0.09) }))
+      const hex = (x, y) => Math.max(Math.abs(x), Math.abs(x / 2 + (y * Math.sqrt(3)) / 2), Math.abs(x / 2 - (y * Math.sqrt(3)) / 2))
+      const worst = {}
+      const note = (key, gap, y, way) => { if (!worst[key] || gap < worst[key].gap) worst[key] = { gap: +gap.toFixed(3), y: +(y / innerHeight).toFixed(2), way } }
+      const turn = new T.Quaternion()
+      const p = new T.Vector3()
+      const STEPS = 1200
+      for (let i = 0; i <= 2 * STEPS; i++) {
+        const [way, f] = i > STEPS ? ['up', 2 - i / STEPS] : ['down', i / STEPS]
+        const y = f * end()
+        at(y, i * 0.137)
+        for (const { name, group, own } of middle) {
+          if (!group.visible || group.scale.x < 0.02) continue
+          group.updateMatrix()
+          const here = own.map((v) => v.clone().applyMatrix4(group.matrix))
+          const size = 1.25 * group.scale.x
+          cells.forEach((c, k) => {
+            const s = now[k]
+            if (Math.hypot(s.x - group.position.x, s.y - group.position.y) > size + 1.2 || s.gone > 0.99) return
+            turn.setFromEuler(new T.Euler(s.rx, s.ry, s.rz)).invert()
+            const top = Math.max(s.lid > 0.001 ? 0.42 : -9, -0.36 + 0.7 * s.full) + 0.08 // what the cell holds, drawn up at the wall
+            for (const v of here) {
+              p.set(v.x - s.x, v.y - s.y, v.z - s.z).applyQuaternion(turn).divideScalar(s.fit)
+              const h = hex(p.x, p.y)
+              const solid = (side, up) => (side > 0 && up > 0 ? Math.hypot(side, up) : Math.max(side, up))
+              note(`${name} - ${k ? 'cells beside it' : 'its own cell'}`, s.fit * Math.min(solid(Math.max(h - 0.846, 0.672 - h), p.z - 0.5), solid(h - 0.672, p.z - top)), y, way)
+            }
+          })
+          for (const { name: other, group: thing, own: its } of others) {
+            if (!thing.visible || thing.scale.x < 0.02) continue
+            if (thing.position.distanceTo(group.position) > size + thing.scale.x + 1) continue
+            thing.updateMatrix()
+            let least = 99
+            for (const v of its) { p.copy(v).applyMatrix4(thing.matrix); for (const u of here) least = Math.min(least, p.distanceToSquared(u)) }
+            note(`${name} - ${other}`, Math.sqrt(least), y, way)
+          }
+        }
+        // the branch's steps over the cells
+        for (const one of commits) if (one.visible) cells.forEach((c, k) => { const s = now[k]; if (Math.hypot(s.x - one.position.x, s.y - one.position.y) < 1.1) note('branch - cells', one.position.z - 0.05 - s.z - 0.5 * s.fit, y, way) })
+      }
+      return worst
+    })
+    console.table(found)
+    if (Object.values(found).some(({ gap }) => gap <= 0)) process.exitCode = 1
     await page.close()
   }
 

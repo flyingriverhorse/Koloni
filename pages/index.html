@@ -74,18 +74,18 @@ if (gl && !/swiftshader|llvmpipe|basic render/i.test(gl.getExtension('WEBGL_debu
 </section>
 
 <section class="part" id="message" data-shape="message" data-side="left">
-  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/message-tall.webp"><img src="assets/stills/message.webp" width="2400" height="1350" loading="lazy" alt="The bee’s cell has lit up in amber, with light in the seams around it. A message: Add a dark mode to the settings page. Test it and have it reviewed."></picture>
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/message-tall.webp"><img src="assets/stills/message.webp" width="2400" height="1350" loading="lazy" alt="A speech bubble, the chat, over a cell that has lit up in amber. A message: Add a dark mode to the settings page. Test it and have it reviewed."></picture>
   <div class="words">
     <h2>You write one message.</h2>
     <p>Say what you want, as you would to a colleague. The Orchestrator reads it and decides who is needed.</p>
   </div>
   <ul class="tags" aria-label="An example">
-    <li class="ask" data-at="bee 0 -1.35">Add a dark mode to the settings page. Test it and have it reviewed.</li>
+    <li class="ask" data-at="chat 0 -1.35">Add a dark mode to the settings page. Test it and have it reviewed.</li>
   </ul>
 </section>
 
 <section class="part" id="agents" data-shape="agents" data-side="right">
-  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/agents-tall.webp"><img src="assets/stills/agents.webp" width="2400" height="1350" loading="lazy" alt="Light runs from the bee’s cell to four others: Reviewer on Claude Code, Tester on GitHub Copilot CLI, Researcher on llama.cpp, Coder on Codex."></picture>
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/agents-tall.webp"><img src="assets/stills/agents.webp" width="2400" height="1350" loading="lazy" alt="Light runs from the chat’s cell to four others: Reviewer on Claude Code, Tester on GitHub Copilot CLI, Researcher on llama.cpp, Coder on Codex."></picture>
   <div class="words">
     <h2>It calls in agents.</h2>
     <p>A Coder, a Tester, a Reviewer: each can run on a model of its own, from a subscription you have or on your machine.</p>
@@ -99,37 +99,37 @@ if (gl && !/swiftshader|llvmpipe|basic render/i.test(gl.getExtension('WEBGL_debu
 </section>
 
 <section class="part" id="branch" data-shape="branch" data-side="left">
-  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/branch-tall.webp"><img src="assets/stills/branch.webp" width="2400" height="1350" loading="lazy" alt="The coder’s cell, full of honey, and over it a branch, koloni/coder-3f2a91, with three commits."></picture>
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/branch-tall.webp"><img src="assets/stills/branch.webp" width="2400" height="1350" loading="lazy" alt="A thin line of light goes from the chat to the coder’s cell: its own branch, koloni/dark-mode, with three steps on it."></picture>
   <div class="words">
     <h2>Each works on its own branch.</h2>
     <p>An agent changes files on a git branch of its own, so two never write over each other. You can go on talking while they work; each report wakes the Orchestrator.</p>
     <p><a href="manual/use/talk-while-agents-work/">Talking while agents work</a></p>
   </div>
   <ul class="tags" aria-label="An example">
-    <li data-at="commit0 -.05 .36"><code>koloni/coder-3f2a91</code></li>
-    <li data-at="commit1 0 -.33">wrote settings.css</li>
-    <li data-at="commit2 -.12 .36">ran npm test</li>
+    <li class="beside" data-at="commit0">its own branch: <code>koloni/dark-mode</code></li>
+    <li class="beside" data-at="commit1">wrote settings.css</li>
+    <li class="beside" data-at="commit2">ran npm test</li>
   </ul>
 </section>
 
 <section class="part" id="merge" data-shape="merge" data-side="right">
-  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/merge-tall.webp"><img src="assets/stills/merge.webp" width="2400" height="1350" loading="lazy" alt="The coder’s cell has turned to amber. A card asks: Merge koloni/coder-3f2a91 into main?"></picture>
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/merge-tall.webp"><img src="assets/stills/merge.webp" width="2400" height="1350" loading="lazy" alt="The coder’s cell has turned to amber. A card asks: Merge koloni/dark-mode into main?"></picture>
   <div class="words">
     <h2>It comes back as one piece.</h2>
     <p>You have the last word: say “I’ll look first”, and finished work waits on a card for your Merge. Otherwise the Orchestrator takes in what it judges ready, and tells you what was done and which tests ran.</p>
   </div>
   <ul class="tags" aria-label="An example">
-    <li class="card" data-at="coder .1 -1.3"><b>Merge koloni/coder-3f2a91 into main?</b> settings.css, theme.ts, theme.test.ts <span><i>Merge</i><i>Discard</i></span></li>
+    <li class="card" data-at="coder .1 -1.2"><b>Merge koloni/dark-mode into main?</b> settings.css, theme.ts, theme.test.ts <span><i>Merge</i><i>Discard</i></span></li>
   </ul>
 </section>
 
 <section class="part out" data-shape="whole" data-side="middle" data-reach=".94">
-  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/whole-tall.webp"><img src="assets/stills/whole.webp" width="2400" height="1350" loading="lazy" alt="A piece of amber honeycomb with the bee on it, floating in the night."></picture>
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/whole-tall.webp"><img src="assets/stills/whole.webp" width="2400" height="1350" loading="lazy" alt="A piece of amber honeycomb floating in the night, the chat, a speech bubble, over its middle."></picture>
   <div class="words"><p>KOLONİ is Turkish for colony. This one is yours.</p></div>
 </section>
 
 <section class="part" id="team" data-shape="team" data-side="left">
-  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/team-tall.webp"><img src="assets/stills/team.webp" width="2400" height="1350" loading="lazy" alt="Around the bee: Claude Code, Codex, GitHub Copilot CLI, agy, an API key and llama.cpp."></picture>
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/team-tall.webp"><img src="assets/stills/team.webp" width="2400" height="1350" loading="lazy" alt="Around the chat: Claude Code, Codex, GitHub Copilot CLI, agy, an API key and llama.cpp."></picture>
   <div class="words">
     <h2>Your subscriptions, one team.</h2>
     <p>The CLIs you are signed in to, an API key and a model on your own machine work side by side, around one Orchestrator. Each agent shows the model it ran on.</p>
@@ -146,16 +146,16 @@ if (gl && !/swiftshader|llvmpipe|basic render/i.test(gl.getExtension('WEBGL_debu
 </section>
 
 <section class="part" id="record" data-shape="apart" data-side="right">
-  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/apart-tall.webp"><img src="assets/stills/apart.webp" width="2400" height="1350" loading="lazy" alt="The comb has come apart. Threads run from the bee to four agents and what each did."></picture>
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/apart-tall.webp"><img src="assets/stills/apart.webp" width="2400" height="1350" loading="lazy" alt="The comb has come apart. Threads run from the chat to four agents and what each did."></picture>
   <div class="words">
     <h2>Open what an agent did.</h2>
-    <p>Its branch, the files it changed, its commands and how its tests ended, one after another. KOLONİ writes this down itself; it does not take the agent’s word for it.</p>
+    <p>Its branch, the files it changed, the commands it ran and what came back, one after another. This comes from the record of the work, not from what the agent says about it.</p>
     <p><a href="manual/use/chat-and-canvas/">Chat and canvas</a></p>
   </div>
   <ul class="tags" aria-label="An example">
-    <li data-at="claude 0 -.95"><b>Reviewer</b> read 4 files</li>
-    <li data-at="codex .1 -.95"><b>Coder</b> wrote settings.css <code>koloni/coder-3f2a91</code></li>
-    <li data-at="copilot -.1 -.95"><b>Tester</b> npm test, exit code 0</li>
+    <li data-at="claude -.2 1.05"><b>Reviewer</b> read 4 files</li>
+    <li data-at="codex 1.5 -.7"><b>Coder</b> wrote settings.css <code>koloni/dark-mode</code></li>
+    <li data-at="copilot -.1 -.95"><b>Tester</b> npm test: 14 passed</li>
     <li data-at="local 0 -.95"><b>Researcher</b> read the docs</li>
   </ul>
 </section>
@@ -233,10 +233,10 @@ if (gl && !/swiftshader|llvmpipe|basic render/i.test(gl.getExtension('WEBGL_debu
     <li>
       <img src="assets/stills/new-voice.webp" width="1200" height="750" loading="lazy" alt="">
       <h3><a href="manual/use/voice/#on-the-graphics-card">Talk to it</a></h3>
-      <p>Speak and hear the answer, in English or Turkish. Your voice stays on your computer, and an NVIDIA card writes a sentence down in about 0.1 seconds.*</p>
+      <p>Speak and hear the answer, in English or Turkish. Your voice stays on your computer, and with an NVIDIA card your words are written down almost at once.</p>
     </li>
   </ul>
-  <p class="under"><a href="manual/changelog/">Release notes</a> <small>* Measured on ten recordings, on an RTX 5070 Ti.</small></p>
+  <p class="under"><a href="manual/changelog/">Release notes</a></p>
 </section>
 
 <section class="block start" id="start">

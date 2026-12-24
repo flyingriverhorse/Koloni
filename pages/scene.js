@@ -1,6 +1,7 @@
 // The page's one scene, drawn live (three.js) behind every section. It begins inside a dark hive, where the
 // camera goes along while light runs in the seams; honey fills the comb, the camera comes out, the cells
-// further off sink away, and what stays afloat is a piece of comb with the bee on it. That goes down the page:
+// further off sink away, and what stays afloat is a piece of comb with the chat, a speech bubble, over its middle.
+// The bee is there at the very start and the very end only. That piece goes down the page:
 // between two sections it glides to the other side and turns, and its cells move into the section's shape.
 // The scroll position says where in all this the page is. No words here: the tags are HTML, and this file only
 // moves them to where the things are.
@@ -233,14 +234,20 @@ const PIECES = [
   [[[-0.06, -0.771], [-0.001, -0.854], [0.059, -0.771]], 0.15, 0.034, 0.012, 0.08, 0, '#ff9000', '#ffa608', false],
 ]
 
-function makeBee() {
-  const bee = new T.Group()
+/** What the bee and the chat are glazed with. */
+function glazed() {
   const coat = physical('#fff', 0.26, { vertexColors: true, clearcoat: 0.4, clearcoatRoughness: 0.12, envMapIntensity: 0.8 })
-  // a little light of its own, so that the logo keeps its colours in the dark
+  // a little light of its own, so that it keeps its colours in the dark, and no lamp in it that wipes them out
   coat.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * 0.14;')
-      .replace('#include <aomap_fragment>', 'reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.1)); clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(0.35));')
+      .replace('#include <aomap_fragment>', 'reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.1)); clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(0.18));')
   }
+  return coat
+}
+
+function makeBee() {
+  const bee = new T.Group()
+  const coat = glazed()
   const wings = []
   for (const [core, half, bevel, r, z, tilt, low, high, both] of PIECES)
     for (const side of both ? [1, -1] : [1]) {
@@ -273,6 +280,23 @@ function stroke(a, b, width, material) {
   m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0)
   m.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]) - PI / 2
   return m
+}
+
+/** The chat: a speech bubble in glazed blue on a brass back, three lights in it. */
+function makeChat() {
+  const chat = new T.Group()
+  const glaze = glazed()
+  const tail = [[-0.36, -0.36], [-0.4, -0.66], [-0.04, -0.36]]
+  for (const [more, half, z, material] of [[0.05, 0.05, -0.09, brass], [0, 0.12, 0.02, glaze]])
+    for (const [core, round] of [[box(0.48, 0.26), 0.15], [tail, 0.02]]) {
+      const piece = new T.Mesh(shaded(slab(core, half, 0.045, round + more, 8), core === tail ? '#0a3fc8' : '#0b46d2', core === tail ? '#0b46d2' : '#2f8dff'), material)
+      piece.position.z = z
+      chat.add(piece)
+    }
+  const dots = [-1, 0, 1].map((k) => new T.Mesh(new T.SphereGeometry(0.075, 28, 18), honeyLight))
+  dots.forEach((dot, k) => dot.position.set((k - 1) * 0.27, 0.01, 0.14))
+  chat.add(...dots)
+  return { chat, dots }
 }
 
 /** What an agent is at: in its cell inside the hive, and on the far side of its thing once that turns round. */
@@ -341,14 +365,14 @@ function chip(work) {
 
 const where = ([q, r]) => [Math.sqrt(3) * (q + r / 2), 1.5 * r]
 const PIECE = [
-  { at: [0, 0], name: 'bee' },
+  { at: [0, 0], name: 'chat' },
   { at: [-1, 1], name: 'claude' },
   { at: [0, 1], name: 'codex' },
   { at: [1, 0], name: 'copilot' },
   { at: [-1, 0], name: 'agy' },
   { at: [0, -1], name: 'api' },
   { at: [1, -1], name: 'local' },
-  // inside the hive the agents sit here, one cell further from the bee
+  // inside the hive the agents sit here, one cell further from the chat
   { at: [2, -1], name: 'coder' },
   { at: [1, 1], name: 'tester' },
   { at: [-1, 2], name: 'reviewer' },
@@ -370,7 +394,7 @@ const CELLS = [...PIECE, ...REST].map((cell, i) => {
 })
 const at = Object.fromEntries(CELLS.filter((c) => c.name).map((c) => [c.name, c]))
 const CREW = ['claude', 'codex', 'copilot', 'local'] // who gets a branch once the comb is out
-const AGENTS = [ // who works inside the hive, and the way there from the bee's cell, in degrees
+const AGENTS = [ // who works inside the hive, and the way there from the chat's cell, in degrees
   { name: 'coder', turn: -30, sign: 'prompt' },
   { name: 'tester', turn: 30, sign: 'check' },
   { name: 'reviewer', turn: 90, sign: 'lens' },
@@ -392,7 +416,7 @@ const SHAPES = {
   message: awake,
   agents: (c) => (works(c) ? { ...bare(c), z: 0.32, lit: 1, full: 0.2, blue: 1 } : awake(c)),
   branch: (c) => (works(c) ? { ...bare(c), z: 0.32, lit: 0.9, full: 0.55, honey: 1 } : awake(c)),
-  merge: (c) => (works(c) ? { ...bare(c), z: c.name === 'coder' ? 0.66 : 0.3, lit: 1, full: 0.72, honey: 1, soak: c.name === 'coder' ? 1 : 0.55 } : awake(c)),
+  merge: (c) => (works(c) ? { ...bare(c), z: c.name === 'coder' ? 0.42 : 0.3, lit: 1, full: 0.72, honey: 1, soak: c.name === 'coder' ? 1 : 0.55 } : awake(c)),
   whole: (c) =>
     c.rest
       ? { x: c.x, y: c.y, z: -14, fit: 0.92, lit: 0, full: 0.5, soak: 0.5, gone: 1 }
@@ -428,6 +452,8 @@ const SHAPES = {
 }
 const ORDER = Object.keys(SHAPES)
 const OUT = ORDER.indexOf('whole')
+// how large the chat is over the middle at each stop; at the first and the last the bee is there
+const CHAT = [0, 0.8, 0.8, 0.8, 0.8, 1.4, 1.45, 1.45, 0.95, 0.95, 0]
 const POSES = CELLS.map((c) => ORDER.map((name) => ({ ...NONE, ...SHAPES[name](c) })))
 
 /** Out of the hive (`u` 0 to 1): honey comes from the middle outwards and soaks what it fills, the cells further off
@@ -456,11 +482,11 @@ function leave(c, u, s) {
 const inside = ([x, y, z], away, turn, up) => ({ x, y, z, away, pitch: ((up - 90) * PI) / 180, yaw: 0, roll: (-turn * PI) / 180, beside: 0.36 })
 const afloat = (away, pitch, yaw, roll, beside = 0.46) => ({ x: 0, y: 0, z: 0, away, pitch, yaw, roll, beside })
 const VIEWS = [
-  { ...inside([0.1, 0.25, 0.4], 7, -20, 37), tall: 8.7 },
-  { ...inside([0, 0.1, 0.3], 8.6, -8, 47), tall: 13 },
+  { ...inside([0.1, 0.25, 0.4], 7, -20, 37), tall: 10 },
+  { ...inside([0, 0.1, 0.3], 8.6, -8, 47), tall: 14 },
   { ...inside([0.1, 0.7, 0], 18.6, 4, 55), beside: 0.42, tall: 42 },
-  { ...inside([at.coder.x - 0.1, at.coder.y + 0.15, 0.9], 6, 22, 37), beside: 0.42, tall: 15 },
-  { ...inside([1.1, 0, 0.2], 12, 12, 47), tall: 31 },
+  { ...inside([1.55, -0.75, 0.8], 9.4, 14, 43), beside: 0.42, tall: 19 },
+  { ...inside([1.1, -0.3, 0.2], 12, 12, 47), tall: 31 },
   afloat(26, -0.54, -0.3, 0.06, 0),
   afloat(26, -0.4, 0.34, -0.04),
   afloat(33, -0.36, -0.34, 0.03, 0.42),
@@ -517,7 +543,7 @@ function makeThread() {
         vec3 p = mix(mix(a, m, u), mix(m, b, u), u);
         vec3 t = normalize(mix(m - a, b - m, u) + vec3(1e-4));
         vec3 n = normalize(cross(t, vec3(0.0, 0.0, 1.0)));
-        p += 0.05 * min(1.0, grown * 8.0) * (n * cos(position.y) + cross(t, n) * sin(position.y));
+        p += 0.032 * min(1.0, grown * 8.0) * (n * cos(position.y) + cross(t, n) * sin(position.y));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: `uniform float time; varying float u;
@@ -531,11 +557,11 @@ function makeThread() {
   return { mesh, uniforms }
 }
 
-/** A line of light in the seams, through these points, its corners round; `show` says which part of it (0 to 1). */
-function makeRay(points, { width = 0.045, bend = 0.15, hex = '#00a2ff', bright = 1.5 } = {}) {
-  const path = new T.CurvePath()
+/** A line of light in the seams, through these points, its corners round, or all one curve (`smooth`); `show` says which part of it (0 to 1). */
+function makeRay(points, { width = 0.045, bend = 0.15, hex = '#00a2ff', bright = 1.5, smooth = false } = {}) {
+  const path = smooth ? new T.CatmullRomCurve3(points) : new T.CurvePath()
   let last = points[0]
-  points.slice(1).forEach((here, k) => {
+  if (!smooth) points.slice(1).forEach((here, k) => {
     const next = points[k + 2]
     if (!next) return path.add(new T.LineCurve3(last, here))
     const before = here.clone().lerp(last, min(0.5, bend / here.distanceTo(last)))
@@ -545,12 +571,12 @@ function makeRay(points, { width = 0.045, bend = 0.15, hex = '#00a2ff', bright =
     last = after
   })
   const size = path.getLength()
-  const uniforms = { hue: { value: color(hex) }, bright: { value: bright }, from: { value: 0 }, to: { value: 0 }, pulse: { value: 0 }, size: { value: size }, time: { value: 0 } }
+  const uniforms = { hue: { value: color(hex) }, bright: { value: bright }, thin: { value: 0 }, from: { value: 0 }, to: { value: 0 }, pulse: { value: 0 }, size: { value: size }, time: { value: 0 } }
   const mesh = new T.Mesh(
     new T.TubeGeometry(path, Math.ceil(size * 9), width, 8),
     new T.ShaderMaterial({
       uniforms,
-      vertexShader: 'varying float u, face; void main() { u = uv.x; face = abs(normalize(normalMatrix * normal).z); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      vertexShader: 'uniform float thin; varying float u, face; void main() { u = uv.x; face = abs(normalize(normalMatrix * normal).z); gl_Position = projectionMatrix * modelViewMatrix * vec4(position - normal * thin, 1.0); }',
       fragmentShader: `uniform vec3 hue; uniform float bright, from, to, pulse, size, time; varying float u, face;
         void main() {
           if (u < from || u > to || to - from < 0.0005) discard;
@@ -567,7 +593,7 @@ function makeRay(points, { width = 0.045, bend = 0.15, hex = '#00a2ff', bright =
     uniforms.to.value = to
     mesh.visible = to - from > 0.02
   }
-  return { mesh, uniforms, show }
+  return { mesh, uniforms, show, path }
 }
 
 const SEAM = 0.3 // how high in the seam the light runs
@@ -584,21 +610,19 @@ function makeWork(object) {
   }
   const step = Math.sqrt(3) / 2
   const message = add(Array.from({ length: 15 }, (_, k) => new T.Vector3(-step * (15 - k), k % 2 ? -1 : -0.5, SEAM)), { hex: '#8fe0ff' })
-  const halo = [1, -1].map((way) => add(round(at.bee, 210, way), { hex: '#8fe0ff', bright: 1.7 }))
+  const halo = [1, -1].map((way) => add(round(at.chat, 210, way), { hex: '#8fe0ff', bright: 1.7 }))
   const agents = AGENTS.map(({ name, turn, sign: which }) => {
     const cell = at[name]
-    const halves = [1, -1].map((way) => [corner(at.bee, turn), ...round(cell, turn + 180, way)])
+    const halves = [1, -1].map((way) => [corner(at.chat, turn), ...round(cell, turn + 180, way)])
     const mark = sign(which, ink, 0.042)
     object.add(mark)
     return { name, cell, mark, out: halves.map((one) => add(one)), back: halves.map((one) => add(one, { width: 0.052, hex: '#ff9a10', bright: 1.5 })) }
   })
-  // the branch leaves the seam, runs over the coder's cell and carries three commits
+  // the branch goes from the chat to the coder, over all cells, and carries three commits, the last at its end
   const { x, y } = at.coder
-  const [first, last] = [new T.Vector3(x - 0.62, y + 0.32, 1.12), new T.Vector3(x + 0.72, y + 0.32, 1.3)]
-  const root = new T.Vector3(x - 0.87, y + 0.5, SEAM)
-  const branch = add([root, root.clone().setZ(1.05), first, last], { width: 0.026, bend: 0.28 })
-  const spots = [0.12, 0.5, 0.88].map((f) => first.clone().lerp(last, f))
-  const shape = slab(hexagon(0.15, 0.04), 0.06, 0.03, 0.03)
+  const branch = add([[0, 0, 1.1], [0.8, -0.2, 1.16], [1.6, -0.75, 1.14], [x - 0.12, y + 0.3, 1.1]].map((one) => new T.Vector3(...one)), { width: 0.017, smooth: true, bright: 1.7 })
+  const spots = [0.46, 0.73, 1].map((f) => branch.path.getPointAt(f))
+  const shape = slab(hexagon(0.075, 0.02), 0.04, 0.02, 0.02)
   const beads = spots.map(() => new T.Mesh(shape, physical('#ffa516', 0.3, { clearcoat: 0.6, emissive: '#ff7a00', emissiveIntensity: 0.25 })))
   object.add(...beads)
   const [blue, honey, pale, some] = ['#1590ff', '#ff8a10', '#8fe0ff', '#fff'].map(color)
@@ -626,6 +650,9 @@ function makeWork(object) {
       for (const { show, uniforms } of out) {
         show(0, rise(t, 1 + 0.06 * k, 1.55 + 0.06 * k) * (merged < 0.995))
         uniforms.pulse.value = rise(t, 1.6, 2) * (1 - done)
+        // the branch is what shines while it is told of
+        uniforms.bright.value = mix(1.5, 0.6, rise(t, 2.1, 2.6))
+        uniforms.thin.value = 0.028 * rise(t, 2.1, 2.6)
         uniforms.time.value = time
       }
       for (const { show } of back) show(1 - merged, gone)
@@ -645,16 +672,13 @@ function makeWork(object) {
       mark.scale.setScalar(max(1e-3, mix(2.15, 1.7, done) * shown))
       mark.rotation.z = 0.5 * (1 - shown)
     })
-    const lift = now[at.coder.i].z - 0.32
     branch.show(0, rise(t, 2.1, 2.75) * (1 - rise(t, 4.02, 4.2)))
-    branch.mesh.position.z = lift * rise(t, 3, 3.2)
     beads.forEach((bead, k) => {
       const grown = rise(t, 2.38 + 0.12 * k, 2.68 + 0.12 * k) * (1 - rise(t, 4 + 0.03 * k, 4.14 + 0.03 * k))
       bead.visible = grown > 0.002
       bead.scale.setScalar(max(1e-3, grown))
       bead.position.copy(spots[k])
-      bead.position.z += branch.mesh.position.z + 0.015 * sin(time * 1.7 + k)
-      bead.rotation.set(0.6, 0, 1.4 * (1 - grown))
+      bead.rotation.set(0.5, 0, 1.4 * (1 - grown))
     })
   }
   return { update, beads }
@@ -730,9 +754,10 @@ function start(canvas) {
 
   const { bee, wings } = makeBee()
   const things = { claude: terminal('lens'), codex: terminal('code'), copilot: terminal('check'), agy: terminal(), api: key(), local: chip('lines') }
-  object.add(bee, ...Object.values(things))
+  const { chat, dots } = makeChat()
+  object.add(bee, chat, ...Object.values(things))
   const threads = CREW.map(() => makeThread())
-  const bead = slab(hexagon(0.13, 0.03), 0.055, 0.028, 0.03)
+  const bead = slab(hexagon(0.08, 0.02), 0.04, 0.02, 0.02)
   const beads = CREW.map(() => [0, 1, 2].map(() => new T.Mesh(bead, physical('#ffa516', 0.3, { clearcoat: 0.6, emissive: '#ff7a00', emissiveIntensity: 0.25 }))))
   object.add(...beads.flat())
   const work = makeWork(object)
@@ -821,7 +846,7 @@ function start(canvas) {
       if (a.stop === OUT - 1 && b.stop === OUT) leave(c, change, s)
       else {
         const [from, to] = [POSES[i][a.stop], POSES[i][b.stop]]
-        // the bee's cell waits for the message; further on the outer cells move a little after the inner ones
+        // the chat's cell waits for the message; further on the outer cells move a little after the inner ones
         const first = b.stop === 1 && a !== b
         const late = first ? 0.45 : 0.3 * min(1, c.far / 5.2) * (0.6 + 0.4 * c.chance(7))
         const f = ease((change - late) / (first ? 0.55 : 0.7))
@@ -866,20 +891,21 @@ function start(canvas) {
   }
 
   function branches(time) {
-    const home = now[0]
+    const home = chat.position
     CREW.forEach((name, k) => {
       const s = now[at[name].i]
       const { mesh, uniforms: u } = threads[k]
       const grown = ease(s.work)
       mesh.visible = grown > 0.002
-      u.a.value.set(home.x, home.y, home.z + 0.1)
-      u.b.value.set(s.x, s.y, s.z + 0.1)
-      // it leaves the bee's cell sideways and comes in to the agent's, as a branch in git's graph does
-      u.m.value.set(mix(home.x, s.x, 0.62), mix(home.y, s.y, 0.2), max(home.z, s.z) + 1)
+      u.a.value.copy(home).z -= 0.1 // from behind the bubble, not over its face
+      u.b.value.set(s.x, s.y, s.z + 1)
+      // it leaves the chat sideways and comes in to the agent's, as a branch in git's graph does
+      u.m.value.set(mix(home.x, s.x, 0.62), mix(home.y, s.y, 0.2), home.z - 0.1)
       u.grown.value = grown
       u.time.value = time + k * 1.3
+      const size = u.a.value.distanceTo(u.b.value)
       beads[k].forEach((one, j) => {
-        const f = [0.42, 0.55, 0.68][j]
+        const f = mix((0.7 * chat.scale.x) / size, 1 - 0.7 / size, (j + 1) / 4) // even between the bubble and the thing
         const { a: A, m: M, b: B } = u
         for (const x of 'xyz') one.position[x] = mix(mix(A.value[x], M.value[x], f), mix(M.value[x], B.value[x], f), f)
         one.scale.setScalar(max(1e-3, ease((s.work - 0.55 - j * 0.12) / 0.2)))
@@ -937,13 +963,35 @@ function start(canvas) {
     }
   }
 
-  function live(t, time) {
+  /** How high the middle's object is to float so that no cell can touch it: over whatever of the comb comes near.
+   *  `reach` is half its width, `low` how far its lowest point is under its middle. */
+  function over(reach, low) {
+    let z = -9
+    for (let i = 0; i < PIECE.length; i++) {
+      const s = now[i]
+      const near = hypot(s.x - now[0].x, s.y - now[0].y) - reach - 0.95
+      z = max(z, s.z + TOP * s.fit + 0.9 * (abs(sin(s.rx)) + abs(sin(s.ry))) - 1.5 * max(0, near))
+    }
+    return z + low + 0.07
+  }
+  function live(t, time, { a, b, change }) {
     const home = now[0]
-    // in the hive it sits in its cell; as the comb comes free it rises over it and is seen whole
-    const big = rise(t, OUT - 0.55, OUT - 0.05)
-    bee.position.set(home.x, home.y - 0.02, home.z + TOP + mix(0.17, 0.42, big) + 0.04 * sin(time * 0.9))
-    bee.rotation.set(mix(0.42, 0.26, big), home.ry, 0)
-    bee.scale.setScalar(mix(0.7, 1.42, big))
+    const last = b.stop === ORDER.length - 1
+    // the bee flies off over the hive when the message comes, and is back at the page's end
+    const off = last ? 0 : rise(t, 0.02, 0.66)
+    const big = last ? 1.42 : 0.7
+    const lean = last ? 0.2 : 0.36
+    bee.visible = off < 1
+    bee.scale.setScalar(big)
+    bee.rotation.set(lean + 0.3 * off, home.ry, -0.25 * off)
+    bee.position.set(home.x + 2.5 * off * off, home.y - 0.02 + 6.5 * off * off, over(0.86 * big, big * (0.94 * sin(lean) + 0.2)) + 0.03 + 0.03 * sin(time * 0.9) + 3 * off)
+    // from then on the chat is in the middle
+    const size = mix(CHAT[a.stop], CHAT[b.stop], b.stop === 1 ? rise(change, 0.16, 0.8) : rise(change, 0.5, 0.95))
+    chat.visible = size > 0.002
+    chat.scale.setScalar(max(1e-3, size))
+    chat.rotation.set(mix(0.42, 0.24, rise(t, OUT - 0.55, OUT)), home.ry + 0.05 * sin(time * 0.7), 0)
+    chat.position.set(home.x, home.y + 0.06, over(0.7 * size, size * (0.75 * sin(chat.rotation.x) + 0.17)) + 0.03 + 0.03 * sin(time * 0.9))
+    dots.forEach((dot, k) => dot.scale.setScalar(1 + 0.22 * max(0, sin(time * 2.6 - k * 0.8))))
     const beat = 0.05 * sin(time * 1.7) + 0.1 * max(0, sin(time * 0.55)) ** 12 * sin(time * 34)
     for (const { piece, side, rest } of wings) piece.rotation.y = rest + side * (0.03 + beat)
   }
@@ -962,7 +1010,8 @@ function start(canvas) {
         const [name, dx = 0, dy = 0] = tag.dataset.at.split(' ')
         spotOf(name)
         w.set(w.x + +dx, w.y + +dy, w.z).applyMatrix4(object.matrixWorld).project(camera)
-        tag.style.transform = `translate(${clamp(((w.x + 1) * width) / 2, tag.half, width - tag.half).toFixed(1)}px,${(((1 - w.y) * height) / 2).toFixed(1)}px) translate(-50%,-50%)`
+        const beside = tag.classList.contains('beside') ? tag.half + 8 : 0 // at the right of its thing, else over it
+        tag.style.transform = `translate(${clamp(((w.x + 1) * width) / 2 + beside, tag.half, width - tag.half).toFixed(1)}px,${(((1 - w.y) * height) / 2).toFixed(1)}px) translate(-50%,-50%)`
       }
     }
   }
@@ -984,7 +1033,7 @@ function start(canvas) {
     look(t, time, spot)
     work.update(t, time, now)
     draw(time)
-    live(t, time)
+    live(t, time, spot)
     branches(time)
   }
 
@@ -1047,7 +1096,7 @@ function start(canvas) {
     frame(ms)
     root.classList.add('live')
   })
-  return { object, bee }
+  return { object, bee, chat, things, commits: work.beads, now, cells: CELLS, end: () => parts.at(-1).to, at: (y, time) => render(time, place(y)) }
 }
 
 // index.html's first script says whether it may run (`may`); where it does not, the page shows its still pictures
@@ -1069,5 +1118,5 @@ if (root.classList.contains('may')) {
     still()
   }
 }
-// for scripts/brand/stills.mjs, which puts the cards' things into this scene
+// for scripts/brand/stills.mjs, which puts the cards' things into this scene and measures its gaps
 export { T, VIEWS, box, hexagon, honeyLight, ink, light, physical, shown, sign, slab, stroke }
