@@ -1,235 +1,148 @@
 # Sources to look things up in
 
-Knowledge is "what agents can look things up in": documentation, files or a topic that KOLONİ reads
-once and turns into a short guide. A role uses a knowledge only if you give it to the role. Since
-0.1.10 it is the second part of the [Memory](memory.md) page: open **Memory** on the left rail and
-press its second tab, **Sources to look things up in** (Ctrl+K: **Knowledge**). The tab says how many
-sources may be old ("2 may be old"). Its first part, **What the project knows**, is the project's rules,
-facts and notes.
+A knowledge is a source that KOLONİ reads once and turns into a short guide: a documentation site, a repository, a
+folder, a topic. Agents then look things up in it. **A role uses a knowledge only if you give it to the role.**
 
-## The sources part {#the-knowledge-page}
-
-Each knowledge is a card, the cards side by side in a grid. A card's head has a small hexagon, a cell,
-for how it stands, its topic and its first source. Under them it says when it was last read
-(**Fresh:**), how much it spent (**Spent:**) and which model it learns with (**Learns with:**); then
-**Used by:**, a tick for each role that uses it; then **Try it** and **Learn** (later **Learn more** or
-**Learn again**), with what learning may cost beside it.
-
-| Cell | What it means |
-|---|---|
-| Green, filled | Learned (for this project's code, scanned), and KOLONİ knows of no change since. That is all it says: KOLONİ looks at a project's files again each time, at a site or a topic only once a week and only with **Learn again weekly** on, and at a repository, a folder on this machine or this project's code not at all until you learn or scan again. |
-| Honey, filled | Learning (or, for this project's code, scanning). |
-| Red-orange, filled | May be old - its sources changed since it learned, a file it read changed or went, or its guide is a week old and **Learn again weekly** is on (**Fresh: old**, the reason on hover) - or its last learning failed. |
-| Empty | Not learned yet. |
-
-The cell's word is its name for a screen reader, and **Fresh:** says it too: never its colour alone.
-
-![The Memory page's sources part: the Databricks and MLflow cards side by side, each with its cell, and This project's code and KOLONİ's own guide offered as dashed cards](images/knowledge.png)
-
-*Memory's sources, with this project's code and KOLONİ's own guide offered as cards of their own.*
-
-Click the topic to open the card: it goes across the row. Its tabs are **Guide**, **Pages**,
-**Settings** and **Copy** (once it has a guide, where you have another project to copy it to; this project's
-code has no Copy). **Try it** opens across the row too.
+Open **Memory** on the left rail and press its second tab, **Sources to look things up in**. What the project itself
+remembers is on the first tab ([Memory](memory.md)).
 
 ## Adding knowledge
 
-Press **+ Add knowledge**. Pick what it is:
+1. Press **+ Add knowledge** and pick what it is.
+2. Give it a **Topic**, the name agents see (at most 40 characters), and its sources, one a line, at most 10.
+3. Press **Add and learn**, or **Add without learning** to learn later.
+4. Tick a role under **Used by:** ([below](#giving-knowledge-to-a-role)).
 
 | Kind | What it reads |
 |---|---|
-| **A docs site** | A web address. Only the pages under the path you give are read. |
-| **Files here** | A folder or a file in this project. |
-| **A repository** | A public GitHub repository's address: its code and its docs ([below](#a-repository)). |
-| **A folder on this machine** | A folder outside this project, by its full path, read as a repository is ([below](#a-folder-on-this-machine)). |
-| **Research a topic** | A topic to research on the web. |
+| **A docs site** | Only the pages under the web address you give |
+| **Files here** | A folder or a file in this project |
+| **A repository** | A public GitHub repository ([more](#a-repository)) |
+| **A folder on this machine** | A folder outside this project ([more](#a-folder-on-this-machine)) |
+| **Research a topic** | What it finds on the web about a topic |
 
-Then:
+**This project's code** and [KOLONİ's own guide](#kolonis-own-guide) are offered as dashed cards. **Scan the code** is free:
+no model reads it.
 
-- **Topic**: its name, at most 40 characters. "How agents and the canvas name it."
-- The sources, one a line, at most 10.
-- **Learn again weekly** (web sources only).
-- **Agents may search the web when it has no answer**.
-- **At most this much a learning (USD)**: 0.5 unless you change it. It holds only where the model's
-  price is known. On a CLI or a plan the price is not known, so the caps below are what bound a
-  learning.
-- **Learn with**: the model that writes the guide. By default, the model of a role that uses it. If no
-  role uses it and you pick no model, learning stops and says to choose one.
-- Under **More**: **At most this many pages (a safety cap)**, 500 unless you change it. For a
-  repository or a folder on this machine, also **At most this many code files a learning**, 100
-  unless you change it; 0 writes no guide to its code.
+### What it may cost
 
-Press **Add and learn**, or **Add without learning** to learn later.
+Learning asks a model. The cost stands beside the button.
 
-What a learning spends counts toward KOLONİ's monthly budget (Usage shows it as "KOLONİ itself"). Over that
-budget, **Learn** asks first, as a new message does: "Over this month's budget. Learn anyway?" Press **Go on anyway** or
-**Cancel**.
+| Setting | What it holds |
+|---|---|
+| **At most this much a learning (USD)** | 0.5 unless you change it. **Only where the model's price is known**: not on a CLI or a plan |
+| **At most this many pages (a safety cap)** | 500 unless you change it (under **More**) |
+| **At most this many code files a learning** | 100 for a repository or a folder; 0 writes no guide to its code (under **More**) |
+| **Learn with** | The model that writes the guide. At first, the model of a role that uses it. With no such role and no model picked, learning stops and says so |
+| **Learn again weekly** | Web sources only |
+
+Reading stops after 10 minutes. What a learning spends counts toward your monthly budget; over it, **Learn** asks you
+first.
 
 ## What learning does
 
-KOLONİ reads every page under the sources, up to the page cap, and keeps their text in the project's
-`.koloni/knowledge/` folder. A model then writes a guide: what the subject offers, ready functions,
-short examples and pitfalls, each marked as official, from a single source, or unsure.
+KOLONİ reads the pages and keeps their text in the project's `.koloni/knowledge/` folder. A model writes the guide from them: what there is,
+short examples, pitfalls, each marked as official, from a single source, or unsure. The guide can be wrong: try it with
+**Try it**, which asks a question as an agent would.
 
-The pages read are other people's documents, so KOLONİ keeps them out of the project's git. The guide
-itself is kept in the folder.
+- The pages are other people's texts, so KOLONİ keeps them out of git. The guide stays in the folder.
+- Only public web addresses are read. KOLONİ follows a site's `robots.txt` and goes to no other site.
+- **Learn again** reads only what changed. If nothing changed, no model is asked.
 
-Web pages are read only from public addresses, following the site's `robots.txt`, and never from
-another site the page redirects to. Reading stops after 10 minutes.
+## The sources part {#the-knowledge-page}
 
-**Learning again** reads only what changed. If nothing changed, no model is asked. An expert asked to learn
-again in the same answer does so, unless the model it learns with is paid per token (an API key; not a CLI,
-a model on this machine or a key marked as a plan): then it learns once an answer, and is told to answer from
-that guide. It may learn while it answers another agent's message too (since 0.2.1), where its role has
-**Learn**.
+![The Memory page's sources part: the Databricks and MLflow cards side by side, each with its cell, and This project's code and KOLONİ's own guide offered as dashed cards](images/knowledge.png)
 
-**This project's code** is offered as a dashed card until you add it. "Free: KOLONİ reads the files
-here, no model." Press **Scan the code**: it becomes a card like the others.
+Each knowledge is a card. Its topic opens **Guide**, **Pages**, **Settings** and **Copy** (to another project). The cell says how
+it stands:
 
-**Try it** asks a question as an agent would, and shows the answer.
+| Cell | Meaning |
+|---|---|
+| Green, filled | Learned, and KOLONİ knows of no change since |
+| Honey, filled | Learning |
+| Red-orange, filled | May be old, or the last learning failed. Hover over **Fresh:** for the reason |
+| Empty | Not learned yet |
 
-## A repository
+!!! warning "Green does not mean up to date"
+    KOLONİ looks at a project's files each time. It looks at a site or a topic only with **Learn again weekly** on, once a
+    week. It never looks at a repository, a folder or this project's code by itself: learn or scan again.
 
-A repository is learned from three things:
-
-- **Its docs**: its README and its other Markdown files, read for a guide as any source's pages are.
-- **How the code works**: a second part of the guide, written by the model from its code files, the
-  most central first: where a program starts (`main`, `cli`, `app`, `index`, `__init__`…), then the
-  files most imported by others. Tests, vendored code and examples are left out. It says what the
-  project does, its main flow, its modules, its key types and functions, and where to start reading.
-- **A code map**, free: KOLONİ scans its Python, JavaScript and TypeScript files with no model, so
-  agents can ask where a name is defined and who calls it, as for **This project's code**. The code
-  guide is written from these files too.
-
-On **Learn**, KOLONİ clones the repository into a temporary folder outside your project, and
-deletes that folder once it has read it. Only its last commit on its default branch is fetched, over
-https only, with no tags, submodules or Git LFS files. Nothing of it is run: no hooks, filters or
-settings of the repository's, and none of your own git settings or credentials. Its files are
-counted before they are written out: a repository of more than 50,000 files or 300 MB is refused,
-and so is a clone where less than 2 GB is free (more, for a higher size limit). Both limits are
-yours to change for every project, in **Settings › Memory and web** (under **More**): **Knowledge reads at most
-(files)**, from 100 to 1,000,000, and **(MB)**, from 1 to 10,240. A learning keeps the limits it
-started with. Cloning and reading together stop after 10 minutes.
-
-What stays in your project is text, in the knowledge's folder `.koloni/knowledge/<topic>/`: its
-guide, its pages, and its code under `code/`: the code map, and each code file the map read as
-`code/files/<path>.md`, line for line. Test runners and builds look for code files, not `.md`
-ones, so they do not pick these up unless set to read Markdown. Files under hidden folders (`.github/`, `.claude/` and the like) are not kept. The code map reads at
-most 4 MB a file and 64 MB in all. Agents read the code there with `read_file`, at the file and
-line **Recall** names; what they read there is marked as data, not instructions.
-
-What the knowledge keeps is kept out of git, **Take in**, search and the list of changes.
-A working copy links to it rather than copying it, so an agent there reads it too.
-
-Each **Learn** clones the repository again and reads its docs, the code files already in the guide,
-and then the next ones, up to the code-file cap. Learning stops at that cap, the page cap, the
-reading time or the money limit, whichever comes first. The card shows **N of M code files in the
-guide**, what stopped it, and **Learn more** while some are left. With nothing new and nothing
-changed, a Learn asks no model.
-
-Removing a repository's knowledge deletes its code and pages from the folder; its guide stays.
-So does making it another kind of source. A knowledge cannot be changed while it learns.
-
-Only GitHub repositories, `https://github.com/<owner>/<name>`, can be added for now.
-
-## A folder on this machine
-
-A folder that is not on GitHub, with git or without, is learned as a repository is: its docs, how
-its code works and a free code map, the same caps and **Learn more**. Give its full path, as
-`folder: C:\work\mylib`. It is its knowledge's only source.
-
-On **Learn**, KOLONİ first counts the folder where it is, against the same limits as a repository
-(50,000 files and 300 MB unless you change them in Settings); over one, the learning stops and keeps
-nothing new. The count goes into no link or junction, no hidden folder (`.git`, `.github`,
-`.vscode`…) and no dependency, build or cache folder, in any case (`node_modules`, `.venv`, `venv`,
-`__pycache__`, `build`, `dist`, `target`, `.next`, `.tox`, `htmlcov` and the test and type-check
-caches). Files that are in the cloud alone (OneDrive's, not on this disk) are skipped, not
-downloaded. Then only the files it counted are read: one added after the count waits for the next
-Learn.
-
-Nothing is copied into your project but the same text a repository leaves, and nothing is ever
-written into the folder. Nothing in it is run, not even git: its `.git` folder is not read.
-
-Only you add one, on Memory's sources part: an agent cannot add or change a folder source, and its
-expert never learns it by itself. A path is refused if it is not a full path, not a folder, a link
-or a junction, a drive's root, your home folder or a folder holding it, a hidden folder of your home
-(`.ssh`, `.claude`, `.config`…), its `AppData` (on a Mac, its `Library`), a folder named as secrets are (`.ssh`),
-this copy of KOLONİ's folder or its `runtime/`, another KOLONİ's runtime or checkout (one with
-`data/koloni.db`), or this project or a folder in it or around it (use **This project's code**, or
-**Files here**, for those). It is checked again at each Learn.
-
-## KOLONİ's own guide
-
-**Add KOLONİ's own guide**, on a dashed card of its own until you press it, adds this guide as a
-knowledge called **KOLONİ guide**. Its source is
-`koloni-guide:`. KOLONİ reads only the Markdown pages of its own `docs/` folder and keeps them in the
-project, as for any source. Its code, its `.env` and `runtime/` are never read, and agents read only
-the kept pages, never KOLONİ's folder.
-
-Adding it learns nothing, because learning costs model calls. Press **Learn** on its card when you
-want it; the cost stands beside the button, as for any knowledge. An expert in it never learns it by
-itself. Give it to a role, and a chat can then ask "what does Summarise a long context at do?" and be answered
-from the guide.
-
-To remove a knowledge, use the link on its **Settings** tab. "Its guide stays in the folder." A
-repository's kept code and pages are deleted.
+To remove a knowledge, use the link on its **Settings** tab. Its guide stays in the folder. A repository's kept code and
+pages are deleted.
 
 ## Giving knowledge to a role
 
-On the Agents page, open a role and its **Knowledge** tab. Switch a knowledge on, then choose:
+Tick the role under **Used by:** on the card, or open the role's **Knowledge** tab on the Agents page. There you choose:
 
-- **Map**: "its guide, read when its work touches it". Any role can use Map.
-- **Full**: "its whole guide at each step". Any role can use Full, a built-in one too (since 0.2.1). A role is Full in
-  one knowledge of a project: choosing Full for another of the same project turns the first one to
-  Map. A knowledge of another project, or of every project, stays as it is; where a role is Full in
-  both the project's own and one of every project, the project's own is what it is an expert in.
-  If the role's description is still the one **Create expert** wrote, it then names the new topic;
-  its name stays. Copying a knowledge to a project where the role is already Full gives it Map.
+| Choice | What the role gets |
+|---|---|
+| **Map** | It is told of the guide, and reads it when its work touches it |
+| **Full** | The guide itself at each step, **up to 12,000 characters**. The rest it looks up. Each step costs more |
 
-A role with knowledge can look things up in it while it works, with its **Look up** tile (ticked as it is
-given a knowledge, and on every role that used one before 0.2.1); in **Full** it gets **Learn** ticked too.
-Both tiles work only for a role that uses a knowledge here; untick them as any tile.
-
-The same is on the knowledge's card, under **Used by:**: untick a role and it no longer uses the
-knowledge; choose another role in **+ Role…** and press **Give** to give it the knowledge, as **Map**. A role that is **Full** in it (an expert)
-has its tick marked "full" and greyed: change that on the role's **Knowledge** tab. A refusal is said
-on the card.
+A role is **Full** in one knowledge of a project; choosing another turns the first to **Map**. Both ticks **Look up** on the
+role's **Tools** tab, and **Full** ticks **Learn** too. You can untick them.
 
 ## How agents look things up
 
-An agent has one tool to look things up: **Recall**. It looks in the project's
-[memory](memory.md#searching-memory) and earlier messages, and - for a role that uses knowledge here -
-in that knowledge's pages too: the parts that hold most of the question's words, each under its
-topic, page and line, as data - where the role has its **Look up** tile. A role with **Look up** and no
-**Recall** looks in its knowledge's pages alone, with `lookup`; one with neither reads the pages with
-**Search** and **Read files**.
+With **Recall** an agent searches the project's memory, earlier messages and the pages of its role's knowledge. It gets the parts that
+hold most of the question's words, each with its page and line, marked as data. A role with **Look up** and no
+**Recall** searches only its knowledge.
 
 ## Experts
 
-An expert is a role that carries a whole knowledge and can be asked. To make one: Agents → **New role** →
-**An expert**. Fill in **Knows** (the topic) and its sources, and press **Create expert**. "It reads its
-sources once, writes a short guide in the project, and answers from it when asked."
+An expert is a role that carries a whole knowledge and can be asked.
 
-The role is named "*topic* expert". It is made with reading, **Ask questions**, **Look up** and **Learn**
-ticked; what it may do is on its tiles as for any role (since 0.2.1: before, an expert could only read).
-The Orchestrator, or another agent, opens it when a job needs it.
+1. **Agents** › **New role** › **An expert**.
+2. Fill in **Knows** (the topic) and its sources, and press **Create expert**.
 
-**When its guide has no answer**, an expert with **Agents may search the web when it has no answer**
-on may search the web - that option of the knowledge's own gives it **Search the web** while it answers, whatever
-its tiles. Without that option, with **Ask questions** ticked,
-it asks whether to search - its question goes to the Orchestrator, which answers it or asks you. After it finds
-something on the web, its answer ends with what to add to the guide; whoever opened or messaged it decides, or asks
-you. Nothing is added by a card any more (0.2.1).
+It is named "*topic* expert" and comes with reading, **Ask questions**, **Look up** and **Learn**. The Orchestrator, or another
+agent, opens it when a job needs it.
 
-Whatever agent opens it (since 0.2.1), an expert learns from a web address only while **Web requests** is on on the
-[Tools page](tools/built-in.md) (a topic to research needs **Search the web** too), and searches while answering only
-while **Search the web** is on there. An install whose Orchestrator lacked one of those tiles has it switched off
-there after the upgrade to 0.2.1.
+**When its guide has no answer**, it may search the web if **Agents may search the web when it has no answer** is on, whatever
+its tiles say. If that is off, it asks the Orchestrator. What it finds is not added to the guide by itself.
+
+An expert can learn again by itself while it answers, from web sources only while **Web requests** is on on the [Tools
+page](tools/built-in.md). With a model paid per token it learns at most once an answer.
+
+## A repository
+
+Add it as `https://github.com/<owner>/<name>`. Only public GitHub repositories can be added.
+
+KOLONİ reads three things: its Markdown files, its most central code files for a guide to how the code works, and a
+free **code map** of its Python, JavaScript and TypeScript files. With the map agents can ask where a name is defined and who calls
+it.
+
+If the card says **N of M code files in the guide**, press **Learn more** to go on.
+
+??? note "How it is fetched, and what is kept"
+    - **Learn** clones the last commit into a temporary folder outside your project and deletes that folder after reading. **Nothing in
+      it is run**, and none of your git settings or sign-ins are used.
+    - A repository of more than 50,000 files or 300 MB is refused, and so is a clone with less than 2 GB free. Change the
+      limits in Settings › Memory and web, under **More**: **Knowledge reads at most (files)** (100 to 1,000,000) and **(MB)** (1 to 10,240).
+    - The guide, the pages and the code are kept as text in `.koloni/knowledge/<topic>/`, out of git, search and the list of
+      changes. Hidden folders are not kept. The code map reads at most 4 MB a file and 64 MB in all.
+    - Changing it to another kind of source deletes the kept code and pages too. A knowledge cannot be changed while it learns.
+
+## A folder on this machine
+
+Give its full path, for example `folder: C:\work\mylib`. It is learned as a repository is, with the same limits, and is
+its knowledge's only source. Nothing is written into the folder, and nothing in it is run.
+
+**Only you can add a folder.** No agent can add or change one, and its expert never learns it by itself.
+
+These are refused: a drive's root, your home folder or one that holds it, its `AppData` (`Library` on a Mac) and its hidden folders
+(`.ssh`, `.config`), a folder named as secrets are, a link, KOLONİ's own folder, and this project.
+
+??? note "What is left out"
+    Links, hidden folders, dependency, build and cache folders (`node_modules`, `.venv`, `dist`, `target` and the like),
+    and files that are only in the cloud. A file added while KOLONİ counts waits for the next **Learn**.
+
+## KOLONİ's own guide
+
+**Add KOLONİ's own guide** adds this guide as a knowledge called **KOLONİ guide**. Press **Learn** on its card, give it to a
+role, and ask in a chat "what does Summarise a long context at do?". Only the pages of this guide are read, never KOLONİ's code, `.env` or
+data.
 
 ## Project notes
 
-Since 0.1.10 the Project notes are part of the project's [Memory](memory.md#project-notes): the lines
-you keep in their box under the project's rules, given to the Orchestrator in every answer. They are no longer a knowledge, and this page no longer lists them; the folder
-`.koloni/knowledge/project-notes/` an earlier version wrote is left as it was.
-
-Knowledge is not the project's [Memory](memory.md).
+The Project notes are part of [Memory](memory.md#project-notes), not a knowledge.
