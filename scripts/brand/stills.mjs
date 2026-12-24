@@ -56,7 +56,7 @@ const webp = async (page, clip) => {
     const picture = await createImageBitmap(await (await fetch(source)).blob())
     const canvas = new OffscreenCanvas(picture.width, picture.height)
     canvas.getContext('2d').drawImage(picture, 0, 0)
-    const blob = await canvas.convertToBlob({ type: 'image/webp', quality: 0.84 })
+    const blob = await canvas.convertToBlob({ type: 'image/webp', quality: 0.82 })
     return new Promise((done) => {
       const read = new FileReader()
       read.onload = () => done(read.result.split(',')[1])
