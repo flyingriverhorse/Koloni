@@ -716,8 +716,10 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   menu has, or that lies in a Mac's Applications folder. That holds for your Chrome started with a profile of its own to
   look at the app too: the judge is asked once for the site. A program the Start menu does not have (a portable
   browser) or KOLONİ cannot find there (comtypes is missing), or one outside a Mac's Applications folder, counts as the
-  chat's when a command starts it. So do Python, Node.js, Java, .NET, Ruby and Electron, and a terminal, where what is
-  written is a command. An installed program that its Start menu entry starts through a file of another name may be missed.
+  chat's when a command starts it. Of installed programs only Python, Node.js, Electron, Java, .NET and Ruby are free by
+  their name then (Windows' Start menu lists some; a Mac goes by the folder alone), and a terminal, where what is
+  written is a command. Any other is asked about once an answer, also one that runs your project (a game engine). An
+  installed program that its Start menu entry starts through a file of another name may be missed.
   A program an agent copies into the project counts as the chat's: a browser copied there and
   started with your profile is used unasked, but for its pages of passwords.
 - A terminal inside another program (an editor's) is not known for one, so what is written there is not held to the
@@ -731,7 +733,8 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
 - What has the keyboard in a window behind yours may be read only roughly (Explorer names its list, not the chosen
   file). The judge is told so where it is asked about keys there. Keys that would act on something nobody was asked
   about are refused, and the agent is told to bring the window to the front.
-- In a browser an extension's pop-up counts as the page under it.
+- In a browser an extension's pop-up counts as the page under it. A page whose address KOLONİ cannot read (some browsers
+  give none for a start page) and `about:blank` are asked about at each step: a site may have written its own page there.
 - An agent's Ctrl+C puts its own text in your clipboard, in place of what you had copied.
 - What a terminal's line holds is known from what agents wrote there. What you typed on the same line is not in it.
 - In a file dialog a path is held to the file tools' limits only where it is written whole. A name with no folder, or a
