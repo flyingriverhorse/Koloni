@@ -84,7 +84,7 @@ nav = [
   { "Reference" = [
     { "Every setting" = "reference/all-settings.md" },
     { "CLIs" = "reference/cli.md" },
-    { "Role and skill formats" = "reference/formats.md" },
+    { "Skill format and .koloni/" = "reference/formats.md" },
     { "Environment variables" = "reference/environment.md" },
     { "Folder layout" = "reference/folders.md" },
     { "HTTP API" = "reference/openapi.md" },
@@ -101,7 +101,7 @@ nav = [
     { "Architecture" = "developer/architecture.md" },
     { "Run from source" = "developer/from-source.md" },
     { "Tests and verify" = "developer/verify.md" },
-    { "Contributing (DCO)" = "developer/contributing.md" },
+    { "Contributing" = "developer/contributing.md" },
     { "Licenses" = "developer/licenses.md" },
   ] },
   { "Changelog" = "changelog.md" },
