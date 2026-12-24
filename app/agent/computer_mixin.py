@@ -520,6 +520,7 @@ class ComputerMixin:
         if op == "look":
             return self._looked(ctx, call_id, seen, said)
         if op == "read":
+            self._first_look(ctx)
             return self._from_window("\n".join(said["lines"]))
         return raw.hidden(f"{seen.program}: {said['said']}") + led
 
@@ -705,6 +706,7 @@ class ComputerMixin:
         try:
             if how == "read" or not sees:
                 _seen, said = await self._step_done(ctx, ws, call_id, "read", {**step})
+                self._first_look(ctx)
                 shown = SAME if said["same"] else self._from_window("\n".join(said["lines"]))
                 parts.append(NOW.format(window=window, shown=shown))
                 few = len(said["lines"]) <= base.FEW
@@ -1337,7 +1339,7 @@ class ComputerMixin:
         return any(getattr(ctx.model, how, False) for how in ("session", "native"))
 
     def _first_look(self: "AgentRunner", ctx: Ctx) -> None:
-        """Once on this KOLONİ, in the chat it first happens in: where the pictures go."""
+        """Once on this KOLONİ, in the chat it first happens in: where what is in a window goes."""
         with self._factory() as session:
             if session.get(Flag, TOLD_FLAG) is not None:
                 return

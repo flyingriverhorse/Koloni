@@ -323,7 +323,7 @@ def name_window(port: int) -> Callable[[], None]:
     line of processes too; one that Windows Terminal shows, by this alone."""
     if sys.platform != "win32":
         return lambda: None
-    kernel32 = ctypes.windll.kernel32
+    kernel32 = ctypes.windll.kernel32  # pyrefly: ignore[missing-attribute]  # (Windows only)
     was = ctypes.create_unicode_buffer(1024)
     kernel32.GetConsoleTitleW(was, 1024)
     kernel32.SetConsoleTitleW(f"KOLONİ - its server, port {port}")
