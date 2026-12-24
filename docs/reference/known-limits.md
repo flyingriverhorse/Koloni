@@ -3,7 +3,7 @@
 What KOLONİ does not do, or does only in part, sorted by what you are doing. The limit that can hurt most comes first in
 each part.
 
-This page lists what KOLONİ 0.2.x does not do, or not yet well. "Not measured" means that nobody has tried it yet. A measurement is one
+"Not measured" means that nobody has tried it yet. A measurement is one
 computer's, on Windows unless it says otherwise.
 
 ## Letting agents run commands { #commands }
