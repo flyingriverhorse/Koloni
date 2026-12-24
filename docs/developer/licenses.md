@@ -20,5 +20,8 @@ Other included works:
 - **The speech models** are not shipped: KOLONİ downloads them from GitHub (`k2-fsa/sherpa-onnx`) when the user asks.
   Whisper turbo and the Silero voice detector are under the MIT licence, Supertonic 3 under OpenRAIL-M, which
   limits what its voice may be used for. What runs them, sherpa-onnx (Apache License 2.0), is a Python package.
+- **Whisper on the graphics card**: the model comes from Hugging Face (`ggerganov/whisper.cpp`, MIT licence). What runs it is a
+  library of KOLONİ's own (`app/voice/card/`), built by GitHub with whisper.cpp in it (MIT licence,
+  `app/voice/card/whisper.cpp.LICENSE`) and downloaded from KOLONİ's releases.
 - **The draw.io viewer** (`frontend/public/drawio/`), unchanged, under the Apache License 2.0. KOLONİ's
   own script beside it keeps the viewer from loading anything from outside.

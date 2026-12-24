@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ChatPanel } from '../chat/ChatPanel'
@@ -19,6 +19,7 @@ import {
   settle,
   speak,
   standIn,
+  withCard,
 } from './voiceStandIn'
 
 beforeEach(() => {
@@ -334,7 +335,7 @@ test('Settings › Voice: the models, the microphone, the voice, its rate and wh
   expect(panel).toHaveTextContent('KOLONİ keeps no sound.')
   expect(panel).not.toHaveTextContent(/online|Gemini|Pitch/)
   const voice = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Voice' })
-  expect(voice.options).toHaveLength(10)
+  expect(voice.options).toHaveLength(22)
   await userEvent.selectOptions(voice, 'Voice 4')
   await screen.findByRole('option', { name: 'Desk microphone' })
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Microphone' }), 'Desk microphone')
@@ -369,6 +370,23 @@ test('another voice is heard at once, and another rate once the slider is let go
   await settle()
   expect(rates()).toEqual([1, 1.4])
   expect(playing()).toBe(1)
+})
+
+test('after the ten voices come those mixed of two, each told of which; the last one is kept and read with', async () => {
+  localStorage.setItem(VOICE_KEY, JSON.stringify({ voice: 21 }))
+  vi.resetModules()
+  const { useVoice: again } = await import('./voice')
+  expect(again.getState().voice).toBe(21)
+  render(<VoiceSettings />)
+  const voice = screen.getByRole('combobox', { name: 'Voice' })
+  const names = within(voice)
+    .getAllByRole('option')
+    .map(one => one.textContent)
+  expect(names).toHaveLength(22)
+  expect(names.slice(9, 12)).toEqual(['Voice 10', 'Voice 11 (1 and 2)', 'Voice 12 (1 and 4)'])
+  expect(names[21]).toBe('Voice 22 (5 and 7)')
+  fireEvent.change(voice, { target: { value: '21' } })
+  await waitFor(() => expect(says()).toEqual([expect.objectContaining({ voice: 21 })]))
 })
 
 test('Settings closed right after a choice read nothing any more; Listen pressed right after one reads it once', async () => {
@@ -415,7 +433,7 @@ test('trying the microphone shows how loud it comes and the words as they are wr
   await userEvent.click(screen.getByRole('button', { name: 'Stop trying' }))
   expect(mic.closed).toBe(1)
   expect(screen.queryByRole('meter')).toBeNull()
-  expect(server.requests.filter(r => !/^\/voice\/(listen|hear)/.test(r.path))).toEqual([])
+  expect(server.requests.filter(r => !/^\/voice\/(listen|hear|models$)/.test(r.path))).toEqual([])
 })
 
 test('a try ends after 15 seconds without a word, not while the model opens; another microphone takes over in it', async () => {
@@ -485,6 +503,53 @@ test('how long a talk waits is chosen and kept; a try of the microphone waits fo
   await tryIt()
   await speak()
   expect(server.requests.at(-1)!.path).toContain('pause=0&now=false')
+})
+
+test('Written down by: what is chosen goes to KOLONİ, what the card needs is downloaded there alone, and what writes is said', async () => {
+  server.models = withCard({ state: 'none' }, { why: 'what the graphics card needs is not downloaded' })
+  render(<VoiceSettings />)
+  const group = () => screen.getByRole('group', { name: 'Written down by' })
+  const status = () => within(group()).getByRole('status')
+  await waitFor(() =>
+    expect(status()).toHaveTextContent('The processor writes: what the graphics card needs is not downloaded.'),
+  )
+  const choice = screen.getByRole('combobox', { name: /^Written down by/ })
+  expect(choice).toHaveDisplayValue('Automatic')
+  const sent = () => server.requests.filter(r => r.method !== 'GET').map(r => [r.method, r.path, r.body])
+  expect(sent()).toEqual([]) // (never by itself)
+
+  server.models = withCard({}, { by: 'card' })
+  await userEvent.click(screen.getByRole('button', { name: 'Download: Writes down on the graphics card' }))
+  await waitFor(() => expect(status()).toHaveTextContent('The graphics card writes, from the next time you talk.'))
+  server.models = withCard({}, { choice: 'card', why: 'no room on it', failed: true })
+  await userEvent.selectOptions(choice, 'Graphics card')
+  await waitFor(() => expect(status()).toHaveTextContent('The processor writes: no room on it.'))
+  server.models = withCard({}, { choice: 'card', by: 'card', card: 'NVIDIA GeForce RTX 5070 Ti' })
+  await userEvent.click(screen.getByRole('button', { name: 'Try the graphics card again' }))
+  await waitFor(() => expect(status()).toHaveTextContent('The graphics card writes: NVIDIA GeForce RTX 5070 Ti.'))
+  expect(screen.queryByRole('button', { name: 'Try the graphics card again' })).toBeNull()
+  expect(sent()).toEqual([
+    ['POST', '/voice/models/card', {}],
+    ['PUT', '/voice/writer', { choice: 'card' }],
+    ['PUT', '/voice/writer', { choice: 'card' }],
+  ])
+})
+
+test('the window that Talk opens asks for the two parts it needs, never the graphics card’s', async () => {
+  server.models = withCard({ state: 'none' }, {})
+  useVoice.setState({ models: server.models, asks: true })
+  page()
+  const window = screen.getByRole('dialog', { name: 'Talk with KOLONİ' })
+  expect(window).toHaveTextContent('Both are here')
+  expect(window).not.toHaveTextContent('graphics card')
+})
+
+test('where KOLONİ has no library for this computer the processor writes, and it says why', async () => {
+  render(<VoiceSettings />)
+  expect(await screen.findByText('The processor writes: no library for this computer.')).toBeInTheDocument()
+  const choice = screen.getByRole('combobox', { name: /^Written down by/ })
+  expect(choice).toBeDisabled()
+  expect(choice).toHaveDisplayValue('Processor')
 })
 
 test('where what runs the models is not installed, Settings say so', () => {

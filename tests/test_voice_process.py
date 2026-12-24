@@ -14,12 +14,20 @@ from types import SimpleNamespace
 import pytest
 
 from app.main import NoRawStreamReads
-from app.voice import engine, models, worker
+from app.voice import engine, graphics, models, worker
 from app.voice.ear import PART, Ear, Read
 from app.voice.engine import Broken, NotHere, Taken, Voice
 from app.voice.models import File, Part
 from tests.conftest import scaled
-from tests.fake_voice_worker import CRASH, FAILS, FILES, HANGS, HELLO, WORDS, sound
+from tests.fake_voice_worker import (
+    CRASH,
+    FAILS,
+    FILES,
+    HANGS,
+    HELLO,
+    WORDS,
+    sound,
+)
 from tests.kept_helpers import OWN
 
 FAKE = [sys.executable, "-m", "tests.fake_voice_worker"]
@@ -32,14 +40,24 @@ HURRIED = (
 
 @pytest.fixture
 def both_here(monkeypatch, settings):
-    """Both parts of the models "downloaded": a file of one byte each."""
-    monkeypatch.setattr(
-        models, "PARTS", {name: Part((), "", (File("m", 1, ""),)) for name in models.PARTS}
-    )
-    for name in models.PARTS:
-        folder = settings.runtime_root / "voice" / name
-        folder.mkdir(parents=True)
-        (folder / "m").write_bytes(b"m")
+    """Both parts of the models "downloaded": a file of one byte each. (No graphics card.)"""
+    monkeypatch.setattr(models, "PARTS", {})
+    for name in ("reading", "listening"):
+        put_here(name, settings, monkeypatch)
+
+
+def put_here(name, settings, monkeypatch) -> None:
+    monkeypatch.setitem(models.PARTS, name, Part((), "", (File("m", 1, ""),)))
+    folder = settings.runtime_root / "voice" / name
+    folder.mkdir(parents=True)
+    (folder / "m").write_bytes(b"m")
+
+
+@pytest.fixture
+def card_here(both_here, monkeypatch, settings):
+    """The graphics card's part too, on a computer whose card goes without asking."""
+    put_here("card", settings, monkeypatch)
+    monkeypatch.setattr(graphics, "automatic", lambda: True)
 
 
 @pytest.fixture
@@ -133,6 +151,7 @@ def test_a_crash_is_told_and_the_next_word_is_heard(run):
         while "note" not in (came := (await hear(voice, listener, CRASH, 0.25))[0]):
             assert time.monotonic() < until
         assert came["note"] == engine.STARTED_AGAIN
+        await hear(voice, listener, 0, 1.0)  # (they pause, and say it once more)
         assert await said_by(voice, listener, HELLO) == WORDS[HELLO][0]
 
         with pytest.raises(Broken, match="ended as it read"):
@@ -149,8 +168,95 @@ def test_a_process_that_keeps_ending_is_not_started_for_ever(run):
         with pytest.raises(Broken, match="keeps ending"):
             for _ in range(int(scaled(400))):
                 await hear(voice, listener, CRASH, 1.5)
+                await hear(voice, listener, 0, 1.0)
 
     run(steps)
+
+
+async def killed(voice) -> None:
+    """The process ends by itself, between two pieces of sound."""
+    voice._process._process.kill()
+    until = time.monotonic() + scaled(20)
+    while voice.running:
+        assert time.monotonic() < until
+        await asyncio.sleep(0.02)
+
+
+CLOSES = {
+    "chosen": lambda voice: voice.choose("processor"),
+    "card removed": lambda voice: voice.remove("card"),
+    "reading removed": lambda voice: voice.remove("reading"),
+    "idle": lambda voice: voice.stop(),
+    "killed": killed,
+}
+
+
+@pytest.mark.usefixtures("card_here")
+@pytest.mark.parametrize("closes", CLOSES)
+@pytest.mark.parametrize("quiet", [0, 0.5])  # (in mid-sentence, and before it goes)
+def test_what_is_said_as_the_process_ends_is_told_lost_and_no_half_of_it_is_said(
+    run, closes, quiet
+):
+    async def steps(voice):
+        listener = await voice.listen()
+        assert (await hear(voice, listener, FILES, 0.75))[-1]["state"] == "hearing"
+        await hear(voice, listener, 0, quiet)
+        for _ in range(2):  # (again as the rest of it comes: still no half)
+            await CLOSES[closes](voice)
+            came = await hear(voice, listener, FILES, 0.75)
+            assert not any(one["said"] for one in came)
+            told.append([one.get("note") for one in came])
+        came = await hear(voice, listener, 0, 2.0)
+        assert not any(one["said"] or one.get("note") for one in came)
+        assert await said_by(voice, listener, HELLO) == WORDS[HELLO][0]
+
+    told = []
+    run(steps)
+    assert told[0] == [engine.STARTED_AGAIN, None, None]
+
+
+@pytest.mark.usefixtures("card_here")
+def test_a_choice_made_while_nobody_speaks_tells_nothing_and_loses_nothing(run):
+    # (The card's process does not come back from HELLO: the choice is made in mid-answer.)
+    script = (
+        "import time; from array import array; from app.voice import worker; "
+        "from tests.fake_voice_worker import HELLO, Fake; voiced = Fake.listen; "
+        "Fake.listen = lambda self: lambda part: (self.wants_card and HELLO in array('h', part) "
+        "and time.sleep(600)) or voiced(self)(part); worker.main(Fake)"
+    )
+
+    async def steps(voice):
+        voice.command = [sys.executable, "-c", script]
+        listener = await voice.listen()
+        came = await hear(voice, listener, 0, 0.5)
+        for _ in range(engine.ENDS):  # (no accident, however often)
+            await voice.choose("card")
+            came += await hear(voice, listener, 0, 0.5)
+        asked = asyncio.create_task(voice.hear(listener, sound(HELLO, 0.25), False, False))
+        while not voice._process.busy:
+            await asyncio.sleep(0.01)
+        await voice.choose("processor")
+        came.append(await asked)
+        assert came[-1]["state"] == "hearing"  # (that piece was heard by the next process)
+        assert not any(one.get("note") for one in came)
+        assert await said_by(voice, listener, HELLO) == WORDS[HELLO][0]
+
+    run(steps)
+
+
+@pytest.mark.parametrize("reading", [False, True])
+def test_the_rest_of_a_sentence_is_let_go_till_the_user_pauses_but_not_over_a_reading(reading):
+    asked = []
+    ear = Ear(lambda part: any(array("h", part)), asked.append, Read(), missed=True)
+    ear.feed(sound(FILES, 1.0), reading, pause=1.5)
+    assert ear.take()["state"] == ("hearing" if reading else "quiet")
+    if reading:
+        return
+    for said, still in ((sound(0, 1.0), True), (sound(FILES, 0.5), True), (sound(0, 1.6), False)):
+        ear.feed(said, False, pause=1.5)
+        assert ear.missed is still and ear.take()["state"] == "quiet"
+    ear.feed(sound(FILES, 0.5), False, pause=1.5)
+    assert ear.take()["state"] == "hearing"
 
 
 @pytest.mark.usefixtures("both_here")
@@ -426,9 +532,9 @@ def test_the_page_listens_and_has_a_text_read(page):
     ]
     assert came.json()["note"] is None
 
-    said = page.post("/api/voice/say", json={"text": "Done.", "voice": 9})
+    said = page.post("/api/voice/say", json={"text": "Done.", "voice": 21})
     assert said.headers["content-type"] == "audio/wav" and said.content[:4] == b"RIFF"
-    assert page.post("/api/voice/say", json={"text": "Done.", "voice": 10}).status_code == 422
+    assert page.post("/api/voice/say", json={"text": "Done.", "voice": 22}).status_code == 422
     assert page.post("/api/voice/say", json={"text": "a" * 4001}).status_code == 422
 
     assert page.post("/api/voice/listen").status_code == 200

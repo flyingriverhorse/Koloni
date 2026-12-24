@@ -148,6 +148,7 @@ def test_from_a_project_under_the_runtime_root_its_data_is_still_refused(places,
         # (S2: what KOLONİ itself runs from)
         "echo x > {rt}/local-server.json",
         "cp hook {rt}/server-homes/claude/settings.json",
+        "cp x.dll {rt}/voice/card/koloni-card.dll",
     ],
 )
 def test_what_lands_in_its_data_by_the_root_or_its_variable_is_held(places, line, monkeypatch):
@@ -194,7 +195,15 @@ def test_its_short_name_is_refused(places):
 
 def test_ordinary_lines_and_an_agents_copy_are_not_its(places):
     root, runtime = places
-    for line in ("ls ..", "git status", "pytest -q", "cat ../other/README.md", "rm -rf build"):
+    for line in (
+        "ls ..",
+        "git status",
+        "pytest -q",
+        "cat ../other/README.md",
+        "rm -rf build",
+        "cp a.wav voice/a.wav",
+        "rm -r voice",
+    ):  # (a project's own `voice`)
         assert limit(line, root, runtime) == "", line
     copy = runtime / "copies" / "c1"
     for line in (f"ls {copy}/src", "cat src/a.py", "ls ..", f"cd {copy} && pytest -q"):

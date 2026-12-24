@@ -17,6 +17,8 @@ They come from GitHub (`k2-fsa/sherpa-onnx`), each file is checked, and they are
 **Cancel** stops a download; **Try again** starts it from the beginning. To read answers aloud only the first part
 is needed, to dictate only the second. **Remove** takes a part off the disk: Settings › **Voice**.
 
+A graphics card can do the writing down: [On the graphics card](#on-the-graphics-card).
+
 The browser asks once whether the page may use the microphone. It gives it only to a page on this computer or
 over https.
 
@@ -38,7 +40,8 @@ over https.
 - You may go on after your words were sent. An answer that is ready meanwhile does not begin to be read over you: the
   Orchestrator is told that you have not heard it, and its next answer covers both. The first stays in the chat to read.
 - **Cut in** by talking: the reading stops once your words were heard twice alike, a second or two into them, and
-  KOLONİ listens on. A word to stop said alone does it at once. The reading stands still as soon as a voice is heard
+  KOLONİ listens on. A word to stop said alone does it at once. Other words over in less than a second
+  ("Evet") do not stop it, and are put into the box. The reading stands still as soon as a voice is heard
   over it, and goes on from there if it was a cough; not so where KOLONİ has heard its own voice from the speakers in this talk.
 - What sounds like the reading itself is taken for KOLONİ's own voice from the speakers and left out. What may be
   either is not sent: it is put into the box, with a line that says so. Send it if you said it.
@@ -81,18 +84,47 @@ Typing, sending a message and **Stop** end the reading.
 
 ## Settings
 
-Settings › **Voice**: the models, for every browser, and this browser's own choices, for every chat:
+Settings › **Voice**: the models and what writes down, for every browser, and this browser's own choices, for every chat:
 
+- **Written down by**: Automatic, the graphics card or the processor, for every browser
+  ([On the graphics card](#on-the-graphics-card)).
 - **What is read**, as above.
 - **Microphone**, with **Try the microphone** under it: speak, and see a bar move with how loud it comes, and the words
   as they are written down. Press again to end it; 15 seconds without a word end it too. Nothing of it is sent to a chat
   or kept. It ends a talk that is on.
-- **Voice** (one of ten) and its **Rate**: choose another and a sample is read in it at once. **Listen** reads it again.
+- **Voice** and its **Rate**: choose another and a sample is read in it at once. **Listen** reads it again. There are
+  twenty-two: the model's own ten, and twelve that are each half and half of two of them, as their names say (**Voice 11 (1 and 2)**).
 - **Let me interrupt while it reads**: on, any words of yours cut in. Off, only the words to stop do, and what else you
   say over the reading is not heard: for loud speakers whose sound the microphone hears.
 - **How long it waits when you pause**, in a talk: **Short** (0.8 seconds), **Normal** (1.5) or **Long** (2.5). Then what
   you said is sent; in the middle of a sentence it waits for four seconds. A word to stop acts sooner, whichever you choose, and **Dictate** sends nothing, so it does not wait.
 - **How the Orchestrator speaks**: up to 300 characters, sent with your message when a summary is to be read.
+
+## On the graphics card
+
+What you say can be written down by the graphics card in place of the processor. On ten recordings of one voice, an
+NVIDIA RTX 5070 Ti took 0.1 seconds a sentence where the processor took 1.3, and got 9 % of the words wrong, not 15 %.
+The words in the line come sooner, and a full processor does not slow them down.
+
+It works on Windows (x64) and on Macs with Apple silicon and macOS 13.3 or newer. It was tried on Windows; the macOS part
+is built and checked by GitHub, and not yet tried on a Mac. On Linux and on Intel Macs the processor writes, and so it does where KOLONİ's Python
+was made for Intel (under Rosetta): Settings say so.
+
+1. In Settings › **Voice**, press **Download** at **Writes down on the graphics card**: about 0.6 GB, Whisper from Hugging Face
+   (`ggerganov/whisper.cpp`) and KOLONİ's own small library from its page on GitHub. It never downloads by itself. The part
+   **Writes down what you say** is needed too: its detector finds where you speak, and it goes on where the card cannot.
+2. **Written down by** says who does it, for every browser of this KOLONİ:
+    - **Automatic**: the graphics card, once its part is here: an NVIDIA card on Windows, the Mac's own on Apple silicon.
+      Else the processor.
+    - **Graphics card**: any card the library can use, an AMD or Intel one too.
+    - **Processor**: never the card.
+
+The line under it names the card at work, or says why the processor writes. The card holds the model, some 850 MB of its
+memory, from the start of a talk until five minutes after the last word heard or read.
+
+Where the card fails at a sentence, the processor writes that same sentence down and goes on; the card is tried again after those five
+minutes. Where the speech process ended while the card was at work, the processor writes until you press **Try the graphics
+card again**, choose again, or restart KOLONİ. Reading aloud always runs on the processor.
 
 ## When something is wrong
 
@@ -112,5 +144,5 @@ Settings › **Voice**: the models, for every browser, and this browser's own ch
 ## Privacy
 
 KOLONİ keeps no sound, and writes no word you said into its log. Your spoken message is a message like any other:
-it goes to the model provider you chose for the Orchestrator. Downloading the models is the one time Voice reaches
+it goes to the model provider you chose for the Orchestrator. Downloading the models is the only time Voice reaches
 the internet ([Data and privacy](../security/privacy.md#what-leaves-your-machine)).

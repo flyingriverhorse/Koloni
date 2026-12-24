@@ -59,8 +59,9 @@ from app.workspace.browser_profile import PROFILE_FILES, browser_own
 # The folders of a runtime root that hold the database and the keys (`docs/reference/folders.md`),
 # and what KOLONİ itself runs from: `no-hooks`, the hooks folder its own git is handed (a hook
 # planted there runs unjudged), `skills` (what every agent given one reads as instructions, and
-# the scripts it runs), `server-homes` (a CLI's settings, its hooks among them) and
-# `local-server.json` (the program the Server tab starts - S2 of the security re-check).
+# the scripts it runs), `server-homes` (a CLI's settings, its hooks among them), `voice` (the
+# graphics card's library, which KOLONİ's speech process loads) and `local-server.json` (the
+# program the Server tab starts - S2 of the security re-check).
 HELD = (
     "data",
     "cli-homes",
@@ -71,10 +72,11 @@ HELD = (
     "server-homes",
     "local-server.json",
     "skills",
+    "voice",
 )
 _HELD = re.compile(
     r"(?i)^(?:data|cli-homes|agy-home|before-restore|no-hooks|server-homes|local-server\.json"
-    r"|skills|restore(?:[.-][\w.-]*)?)$"
+    r"|skills|voice|restore(?:[.-][\w.-]*)?)$"
 )
 # The database's file name: a word naming it runs only as a plain path landing outside (`_PLAIN`).
 _DB = re.compile(r"(?i)koloni\.db")
@@ -89,7 +91,7 @@ _NAMED = re.compile(r"(?i)koloni_runtime_root")
 # ...a held folder's or file's name after it: what it names in KOLONİ's data (`_variable_held`).
 _HELD_WORD = re.compile(
     r"(?i)(?<![\w.-])(?:data|cli-homes|agy-home|before-restore|no-hooks|server-homes"
-    r"|local-server\.json|skills|restore(?:[.-][\w.-]*)?)(?![\w-])"
+    r"|local-server\.json|skills|voice|restore(?:[.-][\w.-]*)?)(?![\w-])"
 )
 # ...beside a held folder's name: code that builds a path into one from it.
 # (a folder before the program: never past a chain's mark - `\S*` from each `|` of `a|a|a…` was
