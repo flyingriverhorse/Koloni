@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KOLONİ: write one message, a colony gets to work</title>
 <meta name="description" content="KOLONİ is an open-source workspace on your own machine where AI coding agents work together: Claude Code, Codex, GitHub Copilot CLI, agy and your local model in one chat, each on its own git branch.">
-<meta name="keywords" content="KOLONİ, KOLONİ, Skyulf, AI agents, multi-agent, coding agents, Claude Code, Codex, GitHub Copilot CLI, llama.cpp, local AI, self-hosted, open source, agent orchestration, code review">
+<meta name="keywords" content="KOLONİ, Koloni, Skyulf, AI agents, multi-agent, coding agents, Claude Code, Codex, GitHub Copilot CLI, llama.cpp, local AI, self-hosted, open source, agent orchestration">
 <meta name="author" content="Skyulf">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <meta name="theme-color" content="#080d1c">
@@ -28,19 +28,22 @@
 <meta property="og:image" content="https://koloni.skyulf.com/assets/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="KOLONİ: agents on the canvas and their change open in the Workspace">
+<meta property="og:image:alt" content="Write one message. A colony gets to work. Beside it KOLONİ’s 3D bee in a lit honeycomb cell">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="KOLONİ: write one message, a colony gets to work">
 <meta name="twitter:description" content="KOLONİ is an open-source workspace on your own machine where AI coding agents work together: Claude Code, Codex, GitHub Copilot CLI, agy and your local model in one chat, each on its own git branch.">
 <meta name="twitter:image" content="https://koloni.skyulf.com/assets/og.jpg">
-<meta name="twitter:image:alt" content="KOLONİ: agents on the canvas and their change open in the Workspace">
+<meta name="twitter:image:alt" content="Write one message. A colony gets to work. Beside it KOLONİ’s 3D bee in a lit honeycomb cell">
 
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.skyulf.com/#org","name":"Skyulf","url":"https://www.skyulf.com/","logo":"https://koloni.skyulf.com/assets/skyulf.png","founder":{"@type":"Person","name":"Murat H. Unsal","sameAs":["https://www.linkedin.com/in/murat-u/"]},"sameAs":["https://kayra.skyulf.com/","https://koloni.skyulf.com/","https://github.com/flyingriverhorse/Koloni"]},{"@type":"WebSite","@id":"https://koloni.skyulf.com/#website","url":"https://koloni.skyulf.com/","name":"KOLONİ","description":"KOLONİ by Skyulf: an open-source, local workspace where AI agents work on your project together.","publisher":{"@id":"https://www.skyulf.com/#org"},"inLanguage":"en"},{"@type":"SoftwareApplication","name":"KOLONİ","operatingSystem":"Windows, Linux","applicationCategory":"DeveloperApplication","softwareVersion":"0.2.1","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"license":"https://www.gnu.org/licenses/agpl-3.0.html","description":"A local workspace where AI agents work on your project together: the CLIs you are signed in to and a local llama.cpp in one team, a canvas drawn from the record, and you decide what reaches your project.","author":{"@id":"https://www.skyulf.com/#org"},"featureList":"Orchestrator and sub-agents, Candidates and Evolve, Discussions, Claude Code, Codex, GitHub Copilot CLI, agy, llama.cpp, Anthropic API, Canvas from the record, A git branch for each agent, Merge and Take in cards, Agents that work on in the background, Pull requests, Start from a GitHub issue, To-do, Memory, Knowledge","softwareRequirements":"Python 3.12 to 3.14, Node.js 24, Git","screenshot":"https://koloni.skyulf.com/assets/workspace.jpg","url":"https://koloni.skyulf.com/","image":"https://koloni.skyulf.com/assets/koloni-192.png"}]}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is KOLONİ?","acceptedAnswer":{"@type":"Answer","text":"A workspace on your own computer where AI agents work on your project together. You talk to one Orchestrator; it hands parts of the job to agents such as a Coder, a Tester and a Reviewer, and a canvas beside the chat shows what each of them did."}},{"@type":"Question","name":"Is it free?","acceptedAnswer":{"@type":"Answer","text":"KOLONİ is open source under the AGPL-3.0-or-later and costs nothing to run. The models you use are billed by their vendors, through your subscription or your API key; a local llama.cpp costs nothing. A commercial license is available if the AGPL does not fit your use."}},{"@type":"Question","name":"Does my code leave my machine?","acceptedAnswer":{"@type":"Answer","text":"KOLONİ listens on 127.0.0.1 only and sends no telemetry. Your code goes only to the models you choose: with a local llama.cpp no model call leaves your computer; with a CLI or an API, what an agent reads goes to that vendor. A web search goes to a CLI first (Codex or Claude Code), so its words reach that vendor; searches and page reads go without a card. At start KOLONİ downloads the public models.dev model list once it is a week old: no code is sent, and you can turn it off."}},{"@type":"Question","name":"Can an agent break my project?","acceptedAnswer":{"@type":"Answer","text":"Sub-agents work on git branches of their own; their work reaches your project only when the Orchestrator takes it in with take_in or you press Merge (where git can hold no branch, an agent writes in the project itself, as a Claude Code session does). A secret KOLONİ knows, a clash with your change or a file that steers agents (.claude/, .vscode/, …) waits for your click, and a merge is one commit git can revert. A judge model looks at commands first and refuses risky ones (a CLI run Native, as a new Claude Code, Codex or Copilot starts, goes by its own check) - either can be wrong, and nothing undoes a delete - and Stop keeps half-done work instead of throwing it away."}},{"@type":"Question","name":"Which systems does it run on?","acceptedAnswer":{"@type":"Answer","text":"KOLONİ is in alpha, for one user. It is used every day on Windows and tested on Linux in CI; macOS is not tested yet."}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.skyulf.com/#org","name":"Skyulf","url":"https://www.skyulf.com/","logo":"https://koloni.skyulf.com/assets/skyulf.png","founder":{"@type":"Person","name":"Murat H. Unsal","sameAs":["https://www.linkedin.com/in/murat-u/"]},"sameAs":["https://kayra.skyulf.com/","https://koloni.skyulf.com/","https://github.com/flyingriverhorse/Koloni"]},{"@type":"WebSite","@id":"https://koloni.skyulf.com/#website","url":"https://koloni.skyulf.com/","name":"KOLONİ","description":"KOLONİ by Skyulf: an open-source, local workspace where AI agents work on your project together.","publisher":{"@id":"https://www.skyulf.com/#org"},"inLanguage":"en"},{"@type":"SoftwareApplication","name":"KOLONİ","operatingSystem":"Windows, Linux","applicationCategory":"DeveloperApplication","softwareVersion":"0.2.2","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"license":"https://www.gnu.org/licenses/agpl-3.0.html","description":"KOLONİ is an open-source workspace on your own machine where AI coding agents work together: Claude Code, Codex, GitHub Copilot CLI, agy and your local model in one chat, each on its own git branch.","author":{"@id":"https://www.skyulf.com/#org"},"featureList":"One chat with an Orchestrator and its agents, Claude Code, Codex, GitHub Copilot CLI, agy, Anthropic API and OpenAI-compatible APIs, llama.cpp, A git branch for each agent, Canvas from the record, Source Control, Memory with sources, Permission levels with a judge model, Spec and plan, Voice on your own computer, Watching GitHub checks, Use of Windows programs, To-do, Candidates, MCP servers and skills","softwareRequirements":"Python 3.12 to 3.14, Node.js 24, Git","screenshot":"https://koloni.skyulf.com/assets/ways/main-screen.png","url":"https://koloni.skyulf.com/","image":"https://koloni.skyulf.com/assets/koloni-192.png"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"KOLONİ is free, under the AGPL-3.0-or-later. The models use the subscription or key you have, and their limits apply. A llama.cpp server costs nothing. A commercial license is available if the AGPL does not fit your use."}},{"@type":"Question","name":"Do I need all of these CLIs?","acceptedAnswer":{"@type":"Answer","text":"No. One model is enough: a CLI you are signed in to, an API key or a llama.cpp server. KOLONİ never signs in for you."}},{"@type":"Question","name":"Why not simply use one CLI?","acceptedAnswer":{"@type":"Answer","text":"If one session at a time is enough for you, do. KOLONİ is for several agents on one project: each on a git branch of its own, on the model that suits it, with one chat to talk to and one place that shows what they did."}},{"@type":"Question","name":"Does my code leave my machine?","acceptedAnswer":{"@type":"Answer","text":"KOLONİ listens on 127.0.0.1 only and sends no telemetry. What an agent reads goes to the model you chose for it: to that provider with a CLI or an API, nowhere with a llama.cpp server on your machine. A web search goes out as any search does. Now and then KOLONİ downloads the public list of models from models.dev; no code is sent, and you can turn it off."}},{"@type":"Question","name":"Can an agent break my project?","acceptedAnswer":{"@type":"Answer","text":"Agents work on git branches of their own, and a merge is one commit that git can take back. Where git can hold no branch, such as a folder that is no repository, an agent writes in the project itself. The Orchestrator can also make a change itself, in your folder. Commands run on your machine: a check looks at them first, but it can be wrong. Keep a backup of what git does not hold."}},{"@type":"Question","name":"Does it push by itself?","acceptedAnswer":{"@type":"Answer","text":"At Full auto a push goes only where your own words asked for it, as a second model reads them. A CLI with its own tools goes by its own check. At Full access nothing asks."}},{"@type":"Question","name":"Which systems does it run on?","acceptedAnswer":{"@type":"Answer","text":"Windows, where it is used every day, and Linux, where the automatic tests run. macOS has not been tried on a real Mac yet. There is a Docker image; it is the least tested way."}}]}</script>
 
-<link rel="preload" as="image" href="assets/hive/000.webp">
+<link rel="preload" as="image" href="assets/hive/work/000.webp" media="(min-width: 761px) and (min-aspect-ratio: 1001/1000)">
+<link rel="preload" as="image" href="assets/hive/work-phone/000.webp" media="(max-width: 760px), (max-aspect-ratio: 1/1)">
 <link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
+<script>/* The films run only where movement is welcome and the line is not slow; else the still pictures stay */
+{const line = navigator.connection; if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !(line && (line.saveData || /2g|3g/.test(line.effectiveType)))) document.documentElement.classList.add('live');}</script>
 </head>
 <body>
 <a class="skip" href="#look">Skip the scene</a>
@@ -49,9 +52,10 @@
   <nav class="family" aria-label="Skyulf products">
     <a href="https://www.skyulf.com/"><img src="assets/skyulf.png" alt="" width="18" height="18">Skyulf</a>
     <a href="https://kayra.skyulf.com/">Kayra</a>
+    <a href="./" aria-current="page">KOLONİ</a>
   </nav>
   <nav class="main" aria-label="KOLONİ">
-    <a href="#look">Look inside</a>
+    <a href="#inside">What is inside</a>
     <a href="#questions">Questions</a>
     <a href="manual/">Guide</a>
     <a href="https://github.com/flyingriverhorse/Koloni">GitHub</a>
@@ -59,10 +63,9 @@
 </header>
 
 <main>
-<section class="scene dark" aria-label="How KOLONİ works">
+<section class="scene dark" data-film="work" aria-label="How KOLONİ works">
   <div class="pin">
     <canvas class="stage" aria-hidden="true"></canvas>
-    <div class="veil"></div>
     <div class="hero"><div>
       <h1><span>Write one message.</span> <span>A colony gets to work.</span></h1>
       <p>KOLONİ puts the coding agents you already use to work together, in one chat on your own machine.</p>
@@ -70,21 +73,21 @@
       <small>Free and open source, in alpha. KOLONİ is Turkish for colony.</small>
     </div></div>
     <ol class="says">
-      <li><div><h2>You write one message.</h2><p>Say what you want, as you would to a colleague. The Orchestrator reads it and decides who is needed.</p></div><img src="assets/hive/010.webp" width="960" height="540" loading="lazy" alt="A honeycomb at night. The bee’s cell has lit up in amber."></li>
-      <li><div><h2>It calls in agents.</h2><p>A Coder, a Tester, a Reviewer: each can run on a model of its own, from a subscription you have or on your machine.</p></div><img src="assets/hive/020.webp" width="960" height="540" loading="lazy" alt="Blue light runs from the bee’s cell to four others, which have risen and opened."></li>
-      <li><div><h2>Each works on its own branch.</h2><p>Its commands, the files it changed and the tests it ran are on record. Open any of them, also while it works.</p></div><img src="assets/hive/030.webp" width="960" height="540" loading="lazy" alt="Close by one cell: a blue branch with three commits runs over it, and it fills with honey."></li>
-      <li><div><h2>You have the last word.</h2><p>Finished work waits on a card. Say “I’ll look first” and it stays there until you press Merge; otherwise the Orchestrator takes in what it judges ready.</p></div><img src="assets/hive/040.webp" width="960" height="540" loading="lazy" alt="The full cell stands higher than the others and waits."></li>
-      <li><div><h2>It comes back as one piece.</h2><p>The branches are merged into your project, and the Orchestrator tells you what was done and which tests ran.</p></div><img src="assets/hive/050.webp" width="960" height="540" loading="lazy" alt="Amber light has run back to the bee, and the whole comb is lit."></li>
+      <li><div><h2>You write one message.</h2><p>Say what you want, as you would to a colleague. The Orchestrator reads it and decides who is needed.</p></div><img src="assets/hive/work/stop1.webp" width="960" height="540" loading="lazy" alt="A honeycomb at night. The bee’s cell has lit up in amber."></li>
+      <li><div><h2>It calls in agents.</h2><p>A Coder, a Tester, a Reviewer: each can run on a model of its own, from a subscription you have or on your machine.</p></div><img src="assets/hive/work/stop2.webp" width="960" height="540" loading="lazy" alt="Blue light runs from the bee’s cell to four others, which have risen and opened."></li>
+      <li><div><h2>Each works on its own branch.</h2><p>Its commands, the files it changed and the tests it ran are on record. Open any of them, also while it works.</p></div><img src="assets/hive/work/stop3.webp" width="960" height="540" loading="lazy" alt="Close by one cell: a blue branch with three commits runs over it, and it fills with honey."></li>
+      <li><div><h2>You have the last word.</h2><p>Finished work waits on a card. Say “I’ll look first” and it stays there until you press Merge; otherwise the Orchestrator takes in what it judges ready.</p></div><img src="assets/hive/work/stop4.webp" width="960" height="540" loading="lazy" alt="The full cell stands higher than the others and waits."></li>
+      <li><div><h2>It comes back as one piece.</h2><p>The branches are merged into your project, and the Orchestrator tells you what was done and which tests ran.</p></div><img src="assets/hive/work/stop5.webp" width="960" height="540" loading="lazy" alt="Amber light has run back to the bee, and the whole comb is lit."></li>
     </ol>
     <div class="pins" role="group" aria-label="An example">
       <div class="ask" data-at="bee" data-from=".3" data-to="1.3"><span>Add a dark mode to the settings page. Test it and have it reviewed.</span></div>
       <div class="who" data-at="reviewer" data-from="1.7" data-to="2.3"><span>Reviewer<small>Claude Code</small></span></div>
       <div class="who" data-at="tester" data-from="1.7" data-to="2.3"><span>Tester<small>GitHub Copilot CLI</small></span></div>
-      <div class="who" data-at="researcher" data-from="1.7" data-to="2.3"><span>Researcher<small>llama.cpp, on your machine</small></span></div>
+      <div class="who" data-at="researcher" data-from="1.7" data-to="2.3"><span>Researcher<small>llama.cpp</small></span></div>
       <div class="who" data-at="coder" data-from="1.7" data-to="2.3"><span>Coder<small>Codex</small></span></div>
-      <div class="did high" data-at="commit0" data-from="2.6" data-to="3.3"><span>koloni/coder-3f2a91</span></div>
+      <div class="did branch" data-at="commit0" data-from="2.6" data-to="3.3"><span>koloni/coder-3f2a91</span></div>
       <div class="did" data-at="commit1" data-from="2.72" data-to="3.3"><span>wrote settings.css</span></div>
-      <div class="did high" data-at="commit2" data-from="2.84" data-to="3.3"><span>ran npm test</span></div>
+      <div class="did" data-at="commit2" data-from="2.84" data-to="3.3"><span>ran npm test</span></div>
       <div class="card" data-at="coder" data-from="3.7" data-to="4.15"><span><b>Merge koloni/coder-3f2a91 into main?</b><em>settings.css, theme.ts, theme.test.ts</em><i>Merge</i><i>Discard</i></span></div>
     </div>
   </div>
@@ -92,19 +95,29 @@
 
 <section class="block" id="look">
   <h2>Look at what happened, not at what was claimed.</h2>
-  <p class="lead">The canvas is drawn from KOLONİ’s own record. What it does not know shows as unknown.</p>
+  <p class="lead">These are screens of the app. What KOLONİ shows comes from its own record, and what it does not know it calls unknown.</p>
   <div class="shots">
-    <figure><img src="assets/ways/ask.png" width="1280" height="800" loading="lazy" alt="KOLONİ’s main screen: the chat at the left, and on the canvas You, the Orchestrator and the Reviewer it opened"><figcaption><h3>Who does what</h3><p>Every agent is a box with its model, its state and what it did. The chat beside it goes on while they work.</p></figcaption></figure>
-    <figure><img src="assets/ways/agent-window.png" width="1280" height="800" loading="lazy" alt="The Reviewer’s window: who asked it what, its report, and what it did step by step"><figcaption><h3>Inside one agent</h3><p>Who asked it what, its report, and its steps with their commands and files.</p></figcaption></figure>
-    <figure><img src="assets/ways/ready.png" width="1280" height="800" loading="lazy" alt="Ready for you: nothing waits, and one decision the Orchestrator took, with its reason, OK and Change"><figcaption><h3>What was decided without you</h3><p>Each decision with its reason, and Change beside it.</p></figcaption></figure>
+    <figure class="all"><img src="assets/ways/main-screen.png" width="1280" height="800" loading="lazy" alt="KOLONİ’s main screen: the chat at the left, and on the canvas You, the Orchestrator and the Reviewer it opened"><figcaption><h3>The canvas beside the chat</h3><p>Every agent is a box with its model, its state and what it did.</p></figcaption></figure>
+    <figure class="tall"><img src="assets/ways/talk-while-agents-work.png" width="420" height="713" loading="lazy" alt="The chat while a Coder works: one agent at work since 14:47, and the Orchestrator answering how it is going"><figcaption><h3>Go on talking</h3><p>The Orchestrator’s answer ends while its agents work. Each report wakes the next one.</p></figcaption></figure>
+    <figure class="wide"><img src="assets/ways/source-control.png" width="1440" height="900" loading="lazy" alt="Source Control: a file’s staged change with the removed and the added line, the commit button and the graph of the branches"><figcaption><h3>Every change as a diff</h3><p>Stage, commit, sync and read the branch’s graph. The .env file is marked as a secret and its text is not shown.</p></figcaption></figure>
   </div>
-  <p>Screenshots of the app with a scripted test model, so its name reads “fake-qwen”.</p>
+  <p class="note">Taken with a scripted test model, so its name reads “fake-qwen”.</p>
 </section>
 
-<section class="block start dark" id="start">
-  <h2>Start it from source.</h2>
-  <p class="lead">You need Python 3.12 to 3.14 with uv, Node.js 24, Git, and one model: a CLI you are signed in to, an API key or a llama.cpp server. In PowerShell, on Windows:</p>
-  <pre tabindex="0" aria-label="Commands for Windows">git clone https://github.com/flyingriverhorse/Koloni.git
+<section class="block start" id="start">
+  <div>
+    <h2>Start it from source.</h2>
+    <p class="lead">You need Python 3.12 to 3.14 with uv, Node.js 24, Git, and one model: a CLI you are signed in to, an API key or a llama.cpp server.</p>
+    <p class="lead">The last command opens KOLONİ in your browser, at an address on your own machine.</p>
+    <a class="more" href="manual/getting-started/quick-start/">Your first project, step by step</a>
+  </div>
+  <div class="code dark">
+    <fieldset><legend class="unseen">Your system</legend>
+      <label><input type="radio" name="system" id="on-windows" checked><span>Windows</span></label>
+      <label><input type="radio" name="system" id="on-unix"><span>Linux, macOS</span></label>
+      <button type="button" hidden aria-live="polite">Copy</button>
+    </fieldset>
+    <pre class="windows" tabindex="0" aria-label="Commands for PowerShell on Windows">git clone https://github.com/flyingriverhorse/Koloni.git
 cd Koloni
 uv venv .venv --python 3.12
 uv pip install --python .venv/Scripts/python.exe -r requirements-dev.lock
@@ -112,23 +125,93 @@ uv pip install --python .venv/Scripts/python.exe --no-deps -e .
 npm --prefix frontend ci
 npm --prefix frontend run build
 .venv/Scripts/python.exe -m app.main</pre>
-  <div class="go"><a class="button" href="manual/getting-started/quick-start/">Open the quick start</a><a class="button plain" href="manual/getting-started/install/">Linux, macOS, Docker</a></div>
+    <pre class="unix" tabindex="0" aria-label="Commands for Linux and macOS">git clone https://github.com/flyingriverhorse/Koloni.git
+cd Koloni
+uv venv .venv --python 3.12
+uv pip install --python .venv/bin/python -r requirements-dev.lock
+uv pip install --python .venv/bin/python --no-deps -e .
+npm --prefix frontend ci
+npm --prefix frontend run build
+.venv/bin/python -m app.main</pre>
+  </div>
+</section>
+
+<section class="scene tour dark" id="inside" data-film="tour" aria-label="What is inside">
+  <div class="pin">
+    <canvas class="stage" aria-hidden="true"></canvas>
+    <ol class="says">
+      <li><div><h2>Your subscriptions, one team.</h2><p>The CLIs you are signed in to, an API key and a model on your own machine work side by side. Each agent shows the model it ran on.</p><a class="more" href="manual/models/providers/">Which models, and how</a></div><img src="assets/hive/tour/stop0.webp" width="960" height="540" loading="lazy" alt="Six small bees in cells of three colours around the large one."></li>
+      <li><div><h2>Open what an agent did.</h2><p>Its commands, the files it changed and how its tests ended, one after another. KOLONİ writes this down itself; it does not take the agent’s word for it.</p><a class="more" href="manual/use/chat-and-canvas/">Chat and canvas</a></div><img src="assets/hive/tour/stop1.webp" width="960" height="540" loading="lazy" alt="Three layers lifted out of a blue cell: a command, a file and a check mark."></li>
+      <li><div><h2>It remembers, with the source.</h2><p>A fact about your project rests on lines of a file. When those lines change, the fact is not used until you have looked.</p><a class="more" href="manual/memory/">Memory</a></div><img src="assets/hive/tour/stop2.webp" width="960" height="540" loading="lazy" alt="Cells full of honey, capped with wax, around one that is still open."></li>
+      <li><div><h2>You choose how far it goes alone.</h2><p>At Full auto a second, small model looks at each command that is not ordinary work; what it finds risky does not run. At Full access nothing looks. A CLI with its own tools uses its own check. A model can be wrong: none of this is a wall.</p><a class="more" href="manual/use/permissions/">Permission levels</a></div><img src="assets/hive/tour/stop3.webp" width="960" height="540" loading="lazy" alt="A small bee at a gate. One red piece is held in front of it, others have passed."></li>
+      <li><div><h2>Say it aloud.</h2><p>Press Talk and speak, in English or Turkish; the answer is read to you. Your voice is written down on your own computer, by its graphics card if you like, and goes to no speech service.</p><a class="more" href="manual/use/voice/">Voice</a></div><img src="assets/hive/tour/stop4.webp" width="960" height="540" loading="lazy" alt="Waves run through the comb from an amber cell with sound bars."></li>
+      <li><div><h2>It follows up while you are away.</h2><p>After a push you asked for, it watches GitHub’s checks and comes back with the result. Say “do these two, I’m going”, leave KOLONİ running, and what needs you waits in one list.</p><a class="more" href="manual/automation/overnight/">Leaving work running</a></div><img src="assets/hive/tour/stop5.webp" width="960" height="540" loading="lazy" alt="Six cells have turned green around one with a check mark."></li>
+    </ol>
+    <div class="pins" role="group" aria-label="Examples">
+      <div class="who" data-at="claude" data-from="-.15" data-to=".15"><span>Claude Code</span></div>
+      <div class="who" data-at="codex" data-from="-.15" data-to=".15"><span>Codex</span></div>
+      <div class="who" data-at="copilot" data-from="-.15" data-to=".15"><span>GitHub Copilot CLI</span></div>
+      <div class="who" data-at="agy" data-from="-.15" data-to=".15"><span>agy<small>experimental</small></span></div>
+      <div class="who under" data-at="api" data-from="-.15" data-to=".15"><span>API key</span></div>
+      <div class="who under" data-at="local" data-from="-.15" data-to=".15"><span>llama.cpp</span></div>
+      <div class="did beside" data-at="layer0" data-from=".75" data-to="1.15"><span>npm test</span></div>
+      <div class="did beside" data-at="layer1" data-from=".75" data-to="1.15"><span>settings.css</span></div>
+      <div class="did beside" data-at="layer2" data-from=".75" data-to="1.15"><span>exit code 0</span></div>
+      <div class="did" data-at="kept" data-from="1.75" data-to="2.15"><span>Tests run with npm test<small>package.json, line 8</small></span></div>
+      <div class="did held" data-at="held" data-from="2.85" data-to="3.15"><span>rm -rf ../photos<small>risky: not run</small></span></div>
+      <div class="ask" data-at="voice" data-from="3.65" data-to="4.15"><span>How far is the tester?</span></div>
+      <div class="did" data-at="checks" data-from="4.9" data-to="5"><span>GitHub’s checks: all green</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block two" id="new">
+  <div>
+    <h2>Also new in 0.2.2</h2>
+    <dl>
+      <div><dt><a href="manual/use/plan-first/#spec-and-plan">Spec and plan</a></dt><dd>For work you want to agree on first. It asks what it must know, writes a design, waits for your yes, and at the end goes through what the design promised.</dd></div>
+      <div><dt><a href="manual/tools/computer/">Your Windows programs</a></dt><dd>Agents can look at a window, press, write and scroll, to try the app they built or to use one you name. Ctrl+Shift+F9 stops it. On Windows only.</dd></div>
+      <div><dt><a href="manual/use/voice/#on-the-graphics-card">Voice on the graphics card</a></dt><dd>0.1 seconds a sentence in place of 1.3, on ten recordings on an RTX 5070 Ti.</dd></div>
+    </dl>
+    <a class="more" href="manual/changelog/">Everything that changed</a>
+  </div>
+  <div>
+    <h2>What to know before</h2>
+    <dl>
+      <div><dt>It is an alpha</dt><dd>It runs from source, for one user. Expect rough edges, and read the <a href="manual/reference/known-limits/">known limits</a>.</dd></div>
+      <div><dt>It is not a sandbox</dt><dd>Commands run on your machine, as you. At Full auto a check looks at them first, at Full access none does, and nothing undoes a delete.</dd></div>
+      <div><dt>Your code goes to the model you choose</dt><dd>With a CLI or an API, what an agent reads goes to that provider. With llama.cpp no model call leaves your machine. KOLONİ itself sends no telemetry.</dd></div>
+      <div><dt>No Mac has been tried yet</dt><dd>It is used every day on Windows and tested automatically on Linux.</dd></div>
+    </dl>
+  </div>
 </section>
 
 <section class="block faq" id="questions">
   <h2>Questions</h2>
-  <details><summary>What is KOLONİ?</summary><p>A workspace on your own computer where AI agents work on your project together. You talk to one Orchestrator; it hands parts of the job to agents such as a Coder, a Tester and a Reviewer, and a canvas beside the chat shows what each of them did.</p></details>
-  <details><summary>Is it free?</summary><p>KOLONİ is open source under the AGPL-3.0-or-later and costs nothing to run. The models you use are billed by their vendors, through your subscription or your API key; a local llama.cpp costs nothing. A commercial license is available if the AGPL does not fit your use.</p></details>
-  <details><summary>Does my code leave my machine?</summary><p>KOLONİ listens on 127.0.0.1 only and sends no telemetry. Your code goes only to the models you choose: with a local llama.cpp no model call leaves your computer; with a CLI or an API, what an agent reads goes to that vendor. A web search goes to a CLI first (Codex or Claude Code), so its words reach that vendor; searches and page reads go without a card. At start KOLONİ downloads the public models.dev model list once it is a week old: no code is sent, and you can turn it off.</p></details>
-  <details><summary>Can an agent break my project?</summary><p>Sub-agents work on git branches of their own; their work reaches your project only when the Orchestrator takes it in with take_in or you press Merge (where git can hold no branch, an agent writes in the project itself, as a Claude Code session does). A secret KOLONİ knows, a clash with your change or a file that steers agents (.claude/, .vscode/, …) waits for your click, and a merge is one commit git can revert. A judge model looks at commands first and refuses risky ones (a CLI run Native, as a new Claude Code, Codex or Copilot starts, goes by its own check) - either can be wrong, and nothing undoes a delete - and Stop keeps half-done work instead of throwing it away.</p></details>
-  <details><summary>Which systems does it run on?</summary><p>KOLONİ is in alpha, for one user. It is used every day on Windows and tested on Linux in CI; macOS is not tested yet.</p></details>
+  <div>
+    <details><summary>What does it cost?</summary><p>KOLONİ is free, under the AGPL-3.0-or-later. The models use the subscription or key you have, and their limits apply. A llama.cpp server costs nothing. A commercial license is available if the AGPL does not fit your use.</p></details>
+    <details><summary>Do I need all of these CLIs?</summary><p>No. One model is enough: a CLI you are signed in to, an API key or a llama.cpp server. KOLONİ never signs in for you.</p></details>
+    <details><summary>Why not simply use one CLI?</summary><p>If one session at a time is enough for you, do. KOLONİ is for several agents on one project: each on a git branch of its own, on the model that suits it, with one chat to talk to and one place that shows what they did.</p></details>
+    <details><summary>Does my code leave my machine?</summary><p>KOLONİ listens on 127.0.0.1 only and sends no telemetry. What an agent reads goes to the model you chose for it: to that provider with a CLI or an API, nowhere with a llama.cpp server on your machine. A web search goes out as any search does. Now and then KOLONİ downloads the public list of models from models.dev; no code is sent, and you can turn it off.</p></details>
+    <details><summary>Can an agent break my project?</summary><p>Agents work on git branches of their own, and a merge is one commit that git can take back. Where git can hold no branch, such as a folder that is no repository, an agent writes in the project itself. The Orchestrator can also make a change itself, in your folder. Commands run on your machine: a check looks at them first, but it can be wrong. Keep a backup of what git does not hold.</p></details>
+    <details><summary>Does it push by itself?</summary><p>At Full auto a push goes only where your own words asked for it, as a second model reads them. A CLI with its own tools goes by its own check. At Full access nothing asks.</p></details>
+    <details><summary>Which systems does it run on?</summary><p>Windows, where it is used every day, and Linux, where the automatic tests run. macOS has not been tried on a real Mac yet. There is a Docker image; it is the least tested way.</p></details>
+  </div>
+</section>
+
+<section class="close dark">
+  <div>
+    <h2>Give it the first message.</h2>
+    <div class="go"><a class="button" href="#start">Get started</a><a class="button plain" href="https://github.com/flyingriverhorse/Koloni">See the source</a></div>
+  </div>
 </section>
 </main>
 <footer>
   <p>Made by Murat H. Unsal, part of <a href="https://www.skyulf.com/">Skyulf</a>. AGPL-3.0-or-later.</p>
   <a href="manual/">Guide</a>
   <a href="manual/roadmap/">Roadmap</a>
-  <a href="https://github.com/flyingriverhorse/Koloni">GitHub</a>
+  <a href="https://github.com/flyingriverhorse/Koloni/discussions">Discussions</a>
+  <a href="https://github.com/flyingriverhorse/Koloni/blob/main/CONTRIBUTING.md">Contributing</a>
   <a href="https://github.com/flyingriverhorse/Koloni/blob/main/SECURITY.md">Security</a>
   <a href="https://github.com/flyingriverhorse/Koloni/blob/main/LICENSE">License</a>
 </footer>
