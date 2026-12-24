@@ -1,7 +1,7 @@
 // The page's one scene, drawn live (three.js) behind every section. It begins inside a dark hive, where the
 // camera goes along while light runs in the seams; honey fills the comb, the camera comes out, the cells
 // further off sink away, and what stays afloat is a piece of comb with the chat, a speech bubble, over its middle.
-// The bee is there at the very start and the very end only. That piece goes down the page:
+// The bee is there at the very end only. That piece goes down the page:
 // between two sections it glides to the other side and turns, and its cells move into the section's shape.
 // The scroll position says where in all this the page is. No words here: the tags are HTML, and this file only
 // moves them to where the things are.
@@ -126,20 +126,20 @@ const lamps = {
   lampAt: { value: Array.from({ length: LAMPS }, () => new T.Vector4(0, 0, -50, 1)) },
   lampLight: { value: Array.from({ length: LAMPS }, () => new T.Color(0)) },
 }
-/** Light from deep under the hive that comes up between its cells, in a few places: how much, how much of it gathers
- *  round the chat's cell, and the time it drifts with. */
-const seams = { seam: { value: new T.Vector3() } }
+/** The first screen's light from deep under the hive, that comes up between its cells in a few places and most round
+ *  the chat's: how much, and the time it drifts with. */
+const seams = { seam: { value: new T.Vector2() } }
 const SOFT = `
   float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float soft(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
       mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`
-const DEEP = `uniform vec3 seam;
+const DEEP = `uniform vec2 seam;
   vec3 deep(vec2 at) {
     // (none at the hive's edge, where one would see under it)
-    float some = smoothstep(0.56, 0.86, soft(vec3(at * 0.62 + 4.0, seam.z * 0.05))) * smoothstep(0.72, 0.5, length(at / vec2(12.0, 9.6)));
-    float hearth = seam.y * smoothstep(1.9, 0.5, length(at - vec2(0.55, -0.35)));
-    return vec3(1.0, 0.4, 0.05) * seam.x * max(some, hearth) * (0.25 + 0.75 * soft(vec3(at * 1.7, seam.z * 0.14)));
+    float some = smoothstep(0.56, 0.86, soft(vec3(at * 0.62 + 4.0, seam.y * 0.05))) * smoothstep(0.72, 0.5, length(at / vec2(12.0, 9.6)));
+    float hearth = smoothstep(1.9, 0.5, length(at - vec2(0.55, -0.35)));
+    return vec3(1.0, 0.4, 0.05) * seam.x * max(some, hearth) * (0.25 + 0.75 * soft(vec3(at * 1.7, seam.y * 0.14)));
   }`
 /** The night behind everything, with a soft light that goes where the comb goes. What is far off fades into it. */
 const night = { halo: { value: new T.Vector2() }, aspect: { value: 1 }, open: { value: 0 }, screen: { value: new T.Vector2(1, 1) } }
@@ -257,7 +257,13 @@ function glazed() {
   const coat = physical('#fff', 0.26, { vertexColors: true, clearcoat: 0.4, clearcoatRoughness: 0.12, envMapIntensity: 0.8 })
   // a little light of its own, so that it keeps its colours in the dark
   coat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = dimmed(shader.fragmentShader).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * 0.14;')
+    Object.assign(shader.uniforms, seams)
+    shader.fragmentShader = `uniform vec2 seam;
+      ${dimmed(shader.fragmentShader)}`.replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += vColor.rgb * 0.14;
+        // the light between the cells, on what faces down
+        float warm = 0.45 * seam.x * pow(max(0.0, -normal.y), 2.0);
+        diffuseColor.rgb *= 1.0 - warm;
+        totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(0.75, 0.3, 0.02), warm);`)
   }
   return coat
 }
@@ -470,8 +476,8 @@ const SHAPES = {
 }
 const ORDER = Object.keys(SHAPES)
 const OUT = ORDER.indexOf('whole')
-// how large the chat is over the middle at each stop; at the first and the last the bee is there
-const CHAT = [0, 0.8, 0.8, 0.8, 0.8, 1.4, 1.45, 1.45, 0.95, 0.95, 0]
+// how large the chat is over the middle at each stop; at the last the bee is there
+const CHAT = [0.8, 0.8, 0.8, 0.8, 0.8, 1.4, 1.45, 1.45, 0.95, 0.95, 0]
 const POSES = CELLS.map((c) => ORDER.map((name) => ({ ...NONE, ...SHAPES[name](c) })))
 
 /** Out of the hive (`u` 0 to 1): honey comes from the middle outwards and soaks what it fills, the cells further off
@@ -720,9 +726,6 @@ function cover(fragmentShader, uniforms, renderOrder) {
   mesh.renderOrder = renderOrder
   return mesh
 }
-
-// shortcut: a trial, the first screen with the bee as it was (?bee=1) or without it; to go once one is chosen
-const BEE = new URLSearchParams(location.search).has('bee')
 
 function start(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
@@ -1029,7 +1032,7 @@ function start(canvas) {
     )
     camera.position.z = away
     object.position.set(-view.x, -view.y, -view.z).applyEuler(object.rotation)
-    // (upright the bee stands a little lower: its feelers would be under the bar)
+    // (upright the first screen stands a little lower: the chat would be under the bar)
     night.halo.value.set(upright ? 0 : view.beside, upright ? mix(0.34, 0.42, rise(t, 0, 1)) : 0.1 * (1 - abs(view.beside) / 0.46) * free)
     night.halo.value.y += lift
     // the lens is shifted, not the comb: the lights and its perspective stay as they are
@@ -1045,7 +1048,7 @@ function start(canvas) {
     cold.intensity = mix(2.0, 1.7, free) * morning
     scene.environmentIntensity = mix(1.15, 0.5, free) * morning
     bloom.strength = mix(0.3, 0.16, free)
-    seams.seam.value.set(1.7 * (1 - rise(t, OUT - 0.95, OUT - 0.6)), 1 - rise(t, 0.3, 0.9), time)
+    seams.seam.value.set(b.stop > 1 ? 0 : b.stop ? 1.7 * (1 - rise(glide, 0.1, 0.95)) : 1.7, time)
     under.visible = seams.seam.value.x > 0
     const reach = clamp(away * 0.62, 5, 14)
     if (abs(reach - sun.shadow.camera.right) > 0.01) {
@@ -1067,25 +1070,19 @@ function start(canvas) {
   }
   function live(t, time, { a, b, change }) {
     const home = now[0]
-    const last = b.stop === ORDER.length - 1
-    // the bee flies off over the hive when the message comes, and is back at the page's end
-    const off = last ? 0 : rise(t, 0.02, 0.66)
-    const big = last ? 1.42 : 0.7
-    const lean = last ? 0.2 : 0.36
-    bee.visible = last || (BEE && off < 1)
+    const big = 1.42
+    const lean = 0.2
+    bee.visible = b.stop === ORDER.length - 1
     bee.scale.setScalar(big)
-    bee.rotation.set(lean + 0.3 * off, home.ry, -0.25 * off)
-    bee.position.set(home.x + 2.5 * off * off, home.y - 0.02 + 6.5 * off * off, over(0.86 * big, big * (0.94 * sin(lean) + 0.2)) + 0.03 + 0.03 * sin(time * 0.9) + 3 * off)
-    // from then on the chat is in the middle
-    const size = mix(CHAT[a.stop], CHAT[b.stop], b.stop === 1 ? rise(change, 0.16, 0.8) : rise(change, 0.5, 0.95))
+    bee.rotation.set(lean, home.ry, 0)
+    bee.position.set(home.x, home.y - 0.02, over(0.86 * big, big * (0.94 * sin(lean) + 0.2)) + 0.03 + 0.03 * sin(time * 0.9))
+    const size = mix(CHAT[a.stop], CHAT[b.stop], rise(change, 0.5, 0.95))
     chat.visible = size > 0.002
     chat.scale.setScalar(max(1e-3, size))
-    chat.rotation.set(mix(0.42, 0.24, rise(t, OUT - 0.55, OUT)), home.ry + 0.05 * sin(time * 0.7), 0)
-    const low = size * (0.75 * sin(chat.rotation.x) + 0.17)
-    const above = over(0.7 * size, low) + 0.03 + 0.03 * sin(time * 0.9)
-    // without the bee it rises from under its cell's floor
-    chat.position.set(home.x, home.y + 0.06, b.stop === 1 && !BEE ? mix(home.z + (FLOOR + 0.06) * home.fit - low - 0.06, above, rise(size, 0.24, 0.62)) : above)
-    dots.forEach((dot, k) => dot.scale.setScalar(1 + 0.22 * max(0, sin(time * 2.6 - k * 0.8))))
+    const called = rise(t, 0, 0.9) // until the message it is turned to the reader, its dots at rest
+    chat.rotation.set(mix(0.42, 0.24, rise(t, OUT - 0.55, OUT)) + 0.2 * (1 - called), home.ry + 0.05 * sin(time * 0.7), 0)
+    chat.position.set(home.x, home.y + 0.06, over(0.7 * size, size * (0.75 * sin(chat.rotation.x) + 0.17)) + 0.03 + 0.03 * sin(time * 0.9))
+    dots.forEach((dot, k) => dot.scale.setScalar(1 + 0.22 * called * max(0, sin(time * 2.6 - k * 0.8))))
     const beat = 0.05 * sin(time * 1.7) + 0.1 * max(0, sin(time * 0.55)) ** 12 * sin(time * 34)
     for (const { piece, side, rest } of wings) piece.rotation.y = rest + side * (0.03 + beat)
   }

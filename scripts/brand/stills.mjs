@@ -187,7 +187,6 @@ try {
           const here = own.map((v) => v.clone().applyMatrix4(group.matrix))
           const size = 1.25 * group.scale.x
           cells.forEach((c, k) => {
-            if (!k && name === 'chat' && group.scale.x < 0.62 && y < 3 * innerHeight) return // it rises from under this cell's floor
             const s = now[k]
             if (Math.hypot(s.x - group.position.x, s.y - group.position.y) > size + 1.2 || s.gone > 0.99) return
             turn.setFromEuler(new T.Euler(s.rx, s.ry, s.rz)).invert()
