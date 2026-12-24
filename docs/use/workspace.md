@@ -29,7 +29,7 @@ This page has four parts: [the way of the work](#the-way-of-the-work), [working 
 
 | You want to | Do this |
 |---|---|
-| Look before anything goes in | Say so in your message: "I want to look first." Then open the card and read each file's diff. |
+| Look before anything goes in | Name an agent and say so: "Have a Coder do it. I want to look first." Then open the card and read each file's diff. A small job the Orchestrator does itself has no card: it lies in your folder, not committed. |
 | Take the work in | **Merge** on the card, or tell the Orchestrator. |
 | Send it as a pull request | **Open pull request** on the card, or ask the Orchestrator. |
 | Decide later | Nothing. The card waits, also after a restart. |
