@@ -61,8 +61,8 @@ KOLONİ's own words, as they appear on screen.
   for GitHub's checks](../tools/built-in.md#waiting-for-githubs-checks).
 
 **Computer**
-: The group of tools with which agents see and use the programs open on your computer (Windows). See
-  [Your computer](../tools/computer.md).
+: The group of tools with which agents see and use the programs open on your computer (Windows; a Mac as
+  Experimental). See [Your computer](../tools/computer.md).
 
 **Core**
 : The facts in a project's memory: what you approved or wrote yourself. See [Memory](../memory.md).

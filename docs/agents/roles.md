@@ -95,7 +95,7 @@ Click a card to open the role's panel.
 ### What a role may do
 
 On **Tools**, click a tile to switch it on or off. It is saved at once. The groups are Files, Commands, Web, Browser,
-Computer (on Windows), Team, To-do and Memory ([every tool](../tools/built-in.md#every-tool-by-group)). A role needs at least one.
+Computer (on Windows and a Mac), Team, To-do and Memory ([every tool](../tools/built-in.md#every-tool-by-group)). A role needs at least one.
 **Reset to default** gives a built-in role its own tiles back.
 
 - **A role can do what its tiles say.** But **Run commands** is a wide one: a command can change files even where **Write

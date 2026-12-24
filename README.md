@@ -35,6 +35,7 @@ of its own. It merges what it judges ready; say "I'll look first" and
 | 🐝 **One chat, many agents** | Coder, Reviewer, Tester: [each on the model you pick](docs/agents/roles.md) |
 | 💬 **No waiting** | [Keep talking](docs/use/talk-while-agents-work.md) while agents work, or stop one |
 | 🎙️ **Say it aloud** | [Talk](docs/use/voice.md) in Turkish or English, with speech models on this computer |
+| 🖥️ **Uses your programs** | On Windows, agents can [see and use the programs open on your computer](docs/tools/computer.md); on a Mac this is experimental |
 | 🔍 **See what happened** | [The canvas](docs/use/chat-and-canvas.md) shows every agent, command and changed file |
 | 📐 **Agree on it first** | [A plan, or a spec and a plan](docs/use/plan-first.md), before the work starts |
 | 🏁 **Several tries, one kept** | [`/candidates`](docs/use/candidates.md) has agents solve one task separately |
@@ -111,6 +112,7 @@ A CLI's use counts against your own plan with its vendor. [Set up a CLI](docs/mo
 - New releases come often and can change how things work: [Upgrade notes](docs/reference/upgrade-notes.md).
 - It listens only on `127.0.0.1` and sends no telemetry. Your code does go to the model providers you use.
 - At Full auto, the default, agents run commands without asking. A second model, or the CLI's own check, looks at risky ones; it is no wall.
+- On Windows and on a Mac, agents can also use the programs open on your computer, with your sign-ins. [Switch it off](docs/tools/computer.md#switching-it-off) on the Tools page.
 - API keys are stored as plain text in `runtime/`. Keep that folder private.
 
 More: [Security model](docs/security/model.md) · [Known limits](docs/reference/known-limits.md) ·

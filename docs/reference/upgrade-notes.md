@@ -32,7 +32,7 @@ left out.
 
 | Version | What needs you |
 |---|---|
-| [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows): switch it off if you do not want it. |
+| [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
 | [0.2.1](#021) | **Before you update**, write down your recipes, teams and Docker projects. Afterwards no command asks you first. |
 | [0.2.0](#020) | Each agent works on a git branch of its own; ☾ Away is gone. |
 | [0.1.13](#0113) | Look at Your preferences once: some lines are marked as not yours. |
@@ -52,7 +52,8 @@ stays as it is.
 
 **Download the voice models once**, if you want voice: 129 MB to read aloud, 0.6 GB more to listen. Until then **Read
 aloud**, **Auto-read** and **Dictate** open the window that downloads them. The browser's own speech is not used any
-more; the dictation language and pitch are gone, your other voice settings are kept ([Voice](../use/voice.md)).
+more; the dictation language, pitch and the browser voice you had chosen are gone (reading starts with Voice 1), your
+other voice settings are kept ([Voice](../use/voice.md)).
 
 **Agents may write in `.koloni/`** as in any folder of the project, but for KOLONİ's own three: `worktrees/`, `copies/`
 and `browser/` ([which](../use/permissions.md#the-folders-koloni)).

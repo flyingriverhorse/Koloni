@@ -18,6 +18,7 @@ choose, in one chat on your own computer, and shows what they did.
 
 ## What it is not
 
-- **Not finished.** KOLONİ is an alpha: expect rough edges. See [Known limits](../reference/known-limits.md).
+- **Not finished.** Expect rough edges: new releases come often and can change how things work. See
+  [Known limits](../reference/known-limits.md).
 - **Not a sandbox.** Agents' commands run on this computer, as you. KOLONİ and its judge read a command before it runs;
   they are no wall. See [Security model](../security/model.md).
