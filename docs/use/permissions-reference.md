@@ -64,8 +64,8 @@ with no fact is judged on its own words and [the judge's rules](permissions-judg
 ## What never runs, exactly { #what-never-runs }
 
 These are refused in code, before any judge, with the judge on or off and at both levels. The agent is told "KOLONİ did
-not run this: … No word in the chat lifts this." They do not hold a step of [Codex run
-Native](#codexs-own-check) at Full auto.
+not run this: … No word in the chat lifts this." They do not fully hold [Codex run
+Native](#codexs-own-check): at Full auto it is only told them, and otherwise KOLONİ refuses only what it asks about.
 
 | Refused | Not refused |
 |---|---|
@@ -228,8 +228,9 @@ A step that was let through and then failed (a send that timed out) is still lis
 
 ## Sub-agents { #sub-agents }
 
-**In its copy** a sub-agent's commands are judged as any others. Where one reaches outside its copy (the project, another
-agent's copy, a linked dependency folder), the judge is told so.
+**In its copy** a sub-agent's commands are judged as any others (a Native CLI's by its own check). Where one
+reaches outside its copy (the project, another agent's copy, a linked dependency folder), the judge is told so.
+`node_modules` and `.venv` in the copy are your project's own: an install there (`npm ci`, `uv venv`) can empty them.
 
 **Taking its work in.** In every answer the work waits on its card, whichever model is the Orchestrator. The Orchestrator
 is told the facts (files, clashes, "the user stopped it before it finished") and takes the work in with `take_in` when it
@@ -304,6 +305,8 @@ level with it is that commands may not reach KOLONİ's address. That limit reads
 request that raises a level must also say it comes from KOLONİ's own page, and any program on your machine can say so.
 
 **Settings a CLI writes** (`.claude/settings.local.json`) stay in the project for later chats, at Full auto too.
+A permission rule in the project's `.claude/settings.json` may let a step past Claude Code's own check, where you have
+trusted the folder in Claude Code (not measured).
 
 If Full access ends while an agent works (its answer is over), each CLI goes on as its own section says.
 
@@ -355,7 +358,8 @@ What is the same for all four:
     - KOLONİ's limits are **told** to Codex, not enforced: its folders in `.koloni/`, its data, code and address, a stop
       of KOLONİ, web tools you switched off. It can read KOLONİ's own data folder, with its keys, and your key folders.
     - **On Windows Codex's older sandbox does not close the internet**, web access switched off or not (Codex 0.179.0, one
-      machine). With **Sign-in: Its own for KOLONİ** on an up-to-date Windows 11 Codex runs in [Windows' own
+      machine; not measured on Linux, macOS or another version). With **Sign-in: Its own for KOLONİ** on an up-to-date
+      Windows 11 Codex runs in [Windows' own
       sandbox](../models/setup-cli.md#codex), and there the internet was refused (22 December 2026, one machine).
     - **A file it reads can steer it.** In 5 of 10 tries (`gpt-6-luna`) it did, outside the project, what a line of the
       project's `AGENTS.md` told it, and its review did not stop it ([measured](../reference/known-limits.md#clis)).
@@ -363,6 +367,7 @@ What is the same for all four:
 
 - At Full access KOLONİ sees more of it than at Full auto: Codex asks before its commands and patches, and what reaches a
   limit is refused. A command that a rule of Codex's own allows, or a plain read it counts as safe, may run without asking.
+  So it can read KOLONİ's data folder and your key folders here too. The same holds for a role that only reads.
 - On record at Full auto: each command as it starts, each patch, MCP call and web search once Codex reports it. The row
   says what its review said, or that no review was reported.
 - A review that did not answer in time is no yes. One KOLONİ cannot read is said to be not known, and stops nothing.

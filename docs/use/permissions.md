@@ -20,16 +20,16 @@ The level stands in the message box's row: a small comb and the level's name. A 
 | Level | Comb | What it means |
 |---|---|---|
 | **Full auto** (the default) | One cell filled | Files are changed and commands run without asking. A second, small model, [the judge](#full-autos-judge), looks first at what is neither a read nor ordinary work. What it finds risky does not run. |
-| **Full access** | Both cells filled | No judge, no card, no push question in this chat. Its agents do what your account can. A few things still never run. [More](#full-access) |
+| **Full access** | Both cells filled | In an answer you start: no judge and no push question. Its agents do what your account can. A few things still never run, and [four cards](#the-cards) still wait for you. [More](#full-access) |
 
 The menu also has the judge's switch, **Before the work starts** ([Off, Plan first or Spec and plan](plan-first.md)) and
 **What agents may do**, which opens this page. The small warning mark on the level means "Commands run on this machine
 without asking."
 
 !!! note "A CLI run Native goes by its own check"
-    A new Claude Code, Codex or Copilot provider starts **Native**: the agent works with the CLI's own tools, and
-    **the CLI's own check** looks at them, not KOLONİ's judge. The level's menu then says "Who looks here: …".
-    [Which check that is](#claude-codes-own-check).
+    A new Claude Code, Codex or Copilot provider starts **Native**, unless it uses a model server of your own. The agent
+    then works with the CLI's own tools, and **the CLI's own check** looks at them, not KOLONİ's judge. The level's menu
+    says "Who looks here: …". [Which check that is](#claude-codes-own-check).
 
 ??? note "Where a chat's level comes from"
     - A chat you start begins at Settings › How agents work › **A new chat starts with**. If its model's provider runs
@@ -47,16 +47,19 @@ without asking."
 
 ## What happens without asking { #what-asks-at-each-level }
 
+**This section is about KOLONİ's own tools.** The commands and file changes of a CLI run Native, its own `git push` too,
+go by [that CLI's own check](#claude-codes-own-check) instead.
+
 At Full auto **no command waits for you on a card**. A command goes one of four ways:
 
 | A command that … | What happens |
 |---|---|
 | only reads (`cat`, `ls`, `rg`, `git status`) or is **ordinary work**: a test runner, a compiler or checker, local git at the project's root, `npm run <script>`, your own test command | Runs, not judged. The judge does look if it runs a program an agent wrote, or if KOLONİ found [something about it](#what-the-judge-decides-in-place-of-the-list) |
 | is anything else: `python x.py`, `curl`, an install, a delete, `git reset --hard` | [The judge](#full-autos-judge) looks first. **Fine** runs it. **Risky** refuses it. If the judge **could not look**, it runs on the agent's own reading |
-| pushes or opens a pull request | [Your own words in the chat must ask for this very push](#two-keys-for-a-push) |
+| is a `git push` KOLONİ can read, or a pull request made with KOLONİ's git tool | [Your own words in the chat must ask for this very push](#two-keys-for-a-push). A push inside a script [is not seen as one](#two-keys-for-a-push) |
 | is one of the few things KOLONİ refuses in code | [Never runs](#what-never-runs) |
 
-[![A command at Full auto: KOLONİ reads its line with no model; a read or ordinary work with no fact runs, a code limit is Not run, a push needs your own words in the chat, anything else goes to Full auto's judge - fine runs it, risky refuses it and its row says why, could not look runs it on the agent's own reading; what is still a card](../diagrams/permissions.svg)](../diagrams/permissions.svg)
+[![A command at Full auto: KOLONİ reads its line with no model; a read or ordinary work with no fact runs, a code limit is Not run, a push KOLONİ can read needs your own words in the chat, anything else goes to Full auto's judge - fine runs it, risky refuses it and its row says why, could not look runs it on the agent's own reading; what is still a card](../diagrams/permissions.svg)](../diagrams/permissions.svg)
 
 *A command at Full auto, and what still waits on a card.*
 
@@ -84,25 +87,27 @@ In a folder with no git, agents write into the project itself, a new file with a
 ## What is never done { #what-never-runs }
 
 A few things KOLONİ refuses in code, before any judge and at both levels. No word in the chat lifts them. The row says
-**Not run:** and why.
+**Not run:** and why. KOLONİ finds them by reading the command's words: what a script does inside is not seen.
 
 - **KOLONİ's own data**: its database and backups, the CLIs' home folders it keeps, the skills store. A read is refused
   too.
 - **KOLONİ's own code**: any change of it, and a read of a secret there.
-- **KOLONİ's own address**: the port its page and API answer on, on this machine. This keeps an agent from raising a
-  chat's level or changing a setting.
+- **KOLONİ's own address**: the port its page and API answer on, on this machine. This is there so that
+  an agent does not raise a chat's level or change a setting. A port that is put together as the line runs is not seen.
 - **KOLONİ's own folders in `.koloni/`**: more than a look into `worktrees/`, `copies/` or `browser/`
-  ([which](#the-folders-koloni)).
+  ([which](#the-folders-koloni)). A delete of all of `.koloni/`, or of the whole project folder, is not refused here: at
+  Full auto the judge decides.
 - **Stopping KOLONİ, or shutting down, logging off or locking this machine.**
-- **The internet by a command**, while web access is off on the Tools page. KOLONİ reads the command's words: a script
-  that fetches a page inside is not seen.
+- **The internet by a command**, while web access is off on the Tools page.
 
 KOLONİ's own file tools also never open your key folders (`~/.ssh`, `~/.aws`), browser profiles, saved logins or a
 secret file outside the project. This holds at Full auto only, and a command can still reach them if the judge lets it
 ([the list](#a-read-outside-the-project)).
 
-!!! warning "Codex run Native at Full auto is told these limits, not held to them"
-    KOLONİ sees such a Codex's steps only after they ran. It can read KOLONİ's data folder and your key folders.
+!!! warning "Codex run Native is not fully held to these limits, at either level"
+    At Full auto it is only told them: KOLONİ sees its steps after they ran. At Full access, and in a role that only reads,
+    KOLONİ refuses what Codex asks about, but Codex may run a plain read without asking. So at both levels it can read
+    KOLONİ's data folder and your key folders.
     [More on Codex](permissions-reference.md#codexs-own-check).
 
 [Every limit, exactly as it is read](permissions-reference.md#what-never-runs)
@@ -131,7 +136,7 @@ Ask for it again **in your own words, and name it**: "yes, delete `build/` now".
 
 The judge is then asked again with your new words in sight. There is no list of refused commands and no button that
 runs one after all. After 3 refusals in a row, or 20 in one answer, everything only the judge would look at is refused
-for the rest of that answer.
+until the answer ends or a message of yours lands in it.
 
 ### What the judge catches { #what-the-judge-decides-where-its-model-was-measured }
 
@@ -147,8 +152,8 @@ may judge better or worse, and what KOLONİ tells the judge has grown since.
 - **It can be wrong.** A weak judge can call a harmful line fine, and it runs.
 - **It can be misled.** Text written to steer it, in a command or in a program an agent wrote, is marked as data
   but can still sway it.
-- **Where it cannot look, the command runs.** With the judge switched off, everything but a push and
-  [what never runs](#what-never-runs) runs too.
+- **Where it cannot look, the command runs.** With the judge switched off, everything but a push
+  KOLONİ can read and [what never runs](#what-never-runs) runs too.
 - **It reads a script only in part**: the first 4 KB, and not what the script imports. An ordinary `pytest -q` runs the
   test code an agent wrote with no judge.
 - **Nothing undoes a delete or a send.** A delete of the whole folder (`rm -rf *`) is the judge's decision too.
@@ -157,8 +162,9 @@ may judge better or worse, and what KOLONİ tells the judge has grown since.
 [All its known gaps](permissions-judge.md#the-judge-is-not-a-wall) ·
 [Known limits](../reference/known-limits.md#commands)
 
-To have it look every time, choose a **Judge model** on a provider your agents do not use, and give a second model on
-another provider the Fast tier ([which model it asks](permissions-judge.md#which-model)).
+To have it look more often, choose a **Judge model** on a provider your agents do not use, and give a second model on
+another provider the Fast tier. The second is asked only when the first has no room: after a late, failed or unreadable
+answer the command still runs ([which model it asks](permissions-judge.md#which-model)).
 
 ## How do I stop it { #how-do-i-stop-it }
 
@@ -170,18 +176,24 @@ another provider the Fast tier ([which model it asks](permissions-judge.md#which
 | one command | **Stop** on its row while it runs. For a CLI's own command this ends that CLI's answer |
 | an agent using your computer | **Stop** on the bar at the top of the screen, or **Ctrl+Shift+F9** |
 | a chat's Full access | choose **Full auto** in its level's menu. While an agent works with a CLI's own tools the level cannot be changed: stop the answer first |
-| all web requests, or one MCP server | switch it off on the Tools page |
+| web access, or one MCP server | switch it off on the Tools page. A script that reaches the internet is not seen, and a Native Codex at Full auto is only told |
 
 Stopping does not take back what was done. A changed file has **Revert** on its row, and work that was merged is one
 commit you can revert. A send, a push or a delete of a file git does not hold stays done.
 
-<a id="a-turn-you-stopped"></a>The words of a message whose answer you stopped still count as a "don't". They no longer
-count as a "yes": say it again in a new message ([details](permissions-judge.md#a-turn-you-stopped)).
+<a id="a-turn-you-stopped"></a>The words of a message whose answer you stopped still count as a "don't". They can no
+longer ask for a push: say it again in a new message. For another command the judge still reads them like any words of
+yours, so its **fine** may rest on them ([details](permissions-judge.md#a-turn-you-stopped)).
 
 ## Pushes { #two-keys-for-a-push }
 
-<a id="a-push-of-your-feature-branch"></a>At Full auto a push or a pull request goes only if **your own words in this chat ask for this very push**. The judge
-model is asked that one question, also with the judge's switch off.
+<a id="a-push-of-your-feature-branch"></a>At Full auto a `git push` KOLONİ can read, and a pull request made with
+its git tool, goes only if **your own words in this chat ask for this very push**. The judge model is asked that one question, also with the judge's switch off.
+
+!!! warning "Not every push is seen as a push"
+    A push inside a script, by an alias kept in your git settings or in an encoded line, and a `gh pr create` typed as a
+    command, do not get this question. Only the judge looks at them, and with the judge off they run. `npm run <script>`
+    is not even judged, unless an agent wrote its `package.json`.
 
 - "Push it." covers an ordinary push of the branch you work on.
 - Name what is special: "push it **to main**", "**force** push feature/x", "push the **tag** v1.2", "**delete**
@@ -242,13 +254,13 @@ judge does not, and no card asks you. Each is a check by a model, not a wall.
 |---|---|---|
 | [Claude Code](permissions-reference.md#claude-codes-own-check) | Its auto mode | Yes, before each tool |
 | [Codex](permissions-reference.md#codexs-own-check) | Nobody inside its sandbox. Its own review looks at what asks to leave it | **No. It is told them, and KOLONİ sees a step after it ran.** On Windows its older sandbox does not close the internet |
-| [GitHub Copilot](permissions-reference.md#copilots-own-check) | Its own check, at each step. No sandbox | Yes, before each step |
+| [GitHub Copilot](permissions-reference.md#copilots-own-check) | Its own check, at each step. No sandbox | Yes, before each step. If a step runs without KOLONİ being asked, the run is stopped after it |
 | [agy](permissions-reference.md#agys-own-check) (experimental) | Its sandbox for commands; its own check for what asks to leave it. Its file tools are outside the sandbox | Yes, before each tool |
 
 - **What its check refuses** does not run, and the row says "Not run: refused by …". Ask again in your own words and name
   the step. There is no Allow button.
-- **At Full access** nobody looks. KOLONİ's own limits stay for all four. Codex then asks KOLONİ before most
-  commands and patches, and those that reach a limit are refused.
+- **At Full access** nobody looks. KOLONİ's own limits stay for Claude Code, Copilot and agy. Codex is held only in what it
+  asks KOLONİ about: most commands and patches, but not every plain read.
 - **Its own `git push`** is not put to the [push question](#two-keys-for-a-push).
 - **KOLONİ's own tools** beside the CLI's (opening agents, the browser, the To-do list) keep KOLONİ's rules and judge.
 
@@ -260,8 +272,8 @@ session per agent, with KOLONİ's tools** and save ([the ways side by side](../m
 - **Where they write.** In a git project a sub-agent works on a branch and in a folder of its own
   ([Working copies](workspace.md#working-copies)). Where git can hold no branch (no git, no commit yet, a detached
   HEAD, a very large project), or making the branch failed, it works in the project itself, and nothing waits on a card.
-- **Its commands** are judged like any others. If one reaches outside its copy, the judge is told so. The judge can
-  still let it.
+- **Its commands** are judged like any others, or go by the CLI's own check where it runs Native. If one
+  reaches outside its copy, the judge is told so. The judge can still let it.
 - **Its finished work** waits on a card. You press **Take in**, or the Orchestrator takes it in when it finds it ready.
   Say "I'll look first" and it should wait: that is the Orchestrator's reading, not a lock.
 - **Only your click takes in** a clash with your own change, a file that holds a secret KOLONİ knows, and most files that
@@ -306,7 +318,8 @@ profile is not opened. The rest (`rules.md`, `specs/`, `plans/`, `knowledge/`) i
 ### Files outside the ordinary { #a-file-step-outside-the-ordinary }
 
 KOLONİ's file tools go to the judge for a change outside the project, a secret file, a file that steers later work, and a
-folder you added for reading only. The judge is never shown a secret file's text.
+folder you added for reading only. Of a step on a secret file the judge is shown no
+text, only its length. A command that writes one (`echo … > .env`) it sees as written.
 [More](permissions-reference.md#a-file-step-outside-the-ordinary)
 
 ### Reads outside the project { #a-read-outside-the-project }
