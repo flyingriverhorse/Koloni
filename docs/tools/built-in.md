@@ -1,388 +1,321 @@
 # KOLONİ's tools
 
-Tools are what agents can do: read files, run commands, search the web and more. Open **Tools** on the
-left rail: "What agents can do. Which role has which is on that role's Tools tab; here, the tool
-itself." The page has three tabs: **KOLONİ's tools**, **Servers** and **Skills**. The **Add** button
-next to the heading adds a server or a skill.
+A tool is one thing an agent can do: read a file, run a command, search the web. This page lists KOLONİ's own tools, so
+you can look one up. On the left rail, **Tools** has three tabs: **KOLONİ's tools**, **Servers**
+([MCP servers](mcp.md)) and **Skills** ([Skills](skills.md)).
 
-## The cells
+- **To choose which role has which tool**: **Agents** › the role › **Tools** ([Roles](../agents/roles.md#editing-a-role)).
+  A role needs at least one, and its tiles are all it can do.
+- **To switch a tool off for every agent**: the **KOLONİ's tools** tab, [below](#the-kolonis-tools-tab).
 
-Each tool and each server has a honeycomb cell that says how it is let run. Its key is under the
-heading, once for the three tabs:
+No tool of KOLONİ's own waits for your yes on a card. In a Full auto chat, a step that leaves the ordinary goes to [Full
+auto's judge](../use/permissions.md#full-autos-judge). That is a second model's reading, not a wall. In a [Full
+access](../use/permissions.md#full-access) chat no judge looks. "Judged" below means that judge.
 
-| Cell | Meaning |
+## Every tool, by group
+
+These are the groups and names of a role's **Tools** tab.
+
+### Files
+
+| Tool | What it does |
 |---|---|
-| Green, filled | **runs without asking** |
-| Honey rim, lightly filled | **judged first** - Full auto's judge looks at each call first: a tool of a server you have not trusted, or one you marked **Ask** (since 0.2.1 nothing here waits on a card: [how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)) |
-| Empty | **off: given to no agent** |
-| Red-orange, filled | **changed: trust taken back** - a server whose new reading found new or changed tools ([Trust](mcp.md#trust)) |
+| **List folders**, **Read files**, **Search** | Look round the project. A read outside it is judged |
+| **Look at images** | Shows the agent a picture of the project, where its model takes images |
+| **Write files**, **Edit files** | Create, replace or change files. Judged: a file that steers agents, a secret file, a file outside the project ([which](../use/permissions.md#a-file-step-outside-the-ordinary)) |
+| **Show you a file** | Puts a file before you, beside the chat. Every agent may, at its own work, whatever its tiles |
+| **Diagram pictures** | Draws a `.drawio` file as a PNG or SVG beside it |
 
-The colour is never all there is: a cell's meaning is its name for a screen reader and its tooltip, and
-the words beside it say it too. The **Servers** tab says how many servers are watched ("2 watching").
+**Read attached files** (code, PDF, Word) has no tile: only its [switch](#the-kolonis-tools-tab).
+
+Big files: **Write files** and **Edit files** leave a file over 1 MiB alone and make none larger. The agent is then told
+to use a command, which **Revert** cannot take back, or another file. **Search** skips files over 256 KB and names up to
+five of them. Big binary files are left out without a word.
+
+### Commands
+
+| Tool | What it does |
+|---|---|
+| **Run commands** | Runs a line in your shell. [Some never run](../use/permissions.md#what-never-runs); risky ones are judged |
+
+With it come two tools for a command that keeps running, such as a dev server ([Preview](../use/chat-and-canvas.md#preview)).
+One reads what it printed since. It can wait for a text such as "listening on", 30 seconds unless the agent says more, 2
+minutes at most. The other stops the command, only one the agent started itself. Both are given in an answer to your own message.
+
+**Read earlier output again** has no tile: only its [switch](#the-kolonis-tools-tab).
+
+### Web
+
+| Tool | What it does |
+|---|---|
+| **Search the web** | A few results with their addresses |
+| **Web requests** | Calls an address and reads its answer. Judged: one that sends data |
+| **Read pages** | Reads one page for a question ([how](#reading-a-page)) |
+
+### Browser { #browser }
+
+A browser of the agents' own, not yours.
+
+| Tool | What it does |
+|---|---|
+| **Open a page** | Judged: a site you marked **Ask first** ([Project page](../use/project-page.md)) |
+| **Screenshots** | Pictures of the page. Saved in the project too where the agent names a `.png` path |
+| **Click**, **Type**, **Press keys**, **Scroll** | Use the page. Judged: a form, a sign-in, a payment |
+| **Read the page**, **Console** | Its text, and what it logged |
+
+### Computer
+
+**Windows only.** The programs open on your computer. What an agent may do there, and how to stop it, is on
+[Your computer](computer.md).
+
+| Tool | What it does |
+|---|---|
+| **Open windows**, **Look at a window**, **Read a window** | See what is open and what is in it |
+| **Press**, **Write**, **Press keys**, **Scroll**, **Move windows** | Use a window |
+| **Open a program** | Only for a role with **Run commands** |
+
+### Team
+
+| Tool | What it does |
+|---|---|
+| **Notify you** | Sends a message to where you set notifications to go |
+| **Open sub-agents** | Gives a task to another agent |
+| **New roles** | Makes a role, at once |
+| **New skills** | Adds a skill. Judged, and so are its scripts at each run until you let them run |
+| **Ask questions** | The Orchestrator's come to you; an agent's go to the Orchestrator |
+| **Message agents**, **Discussions** | Talk with other agents ([Discussions](../agents/discussions.md)) |
+| **Leave notes**, **Read notes** | One notebook that the agents of an answer share |
+
+### To-do
+
+| Tool | What it does |
+|---|---|
+| **Read the To-do list** | All of it, or the open tasks, one status, one story |
+| **Add tasks**, **Change tasks** | Act at once. Each is a row of [Decided for you](../use/decisions.md) |
+
+**Change tasks** sets a task's title, detail, what makes it done, priority, kind and status. Done needs its evidence. It
+can open again a task you marked done. None of these starts work. More: [Follow-up tasks](../automation/todo.md#follow-up-tasks).
+
+### Memory
+
+| Tool | What it does |
+|---|---|
+| **Remember** | Keeps a note about the project |
+| **Recall** | Looks in the project's memory, earlier messages, and the knowledge the role uses |
+| **Learn**, **Look up** | Only for a role that uses knowledge ([how](../knowledge.md#how-agents-look-things-up)) |
+
+## What leaves your computer
+
+Whatever an agent reads goes to the provider of its model, unless that model runs on your own machine. Beyond that:
+
+| Tool | What is sent, and where |
+|---|---|
+| **Search the web** | The search words, to the search or to the CLI that searches |
+| **Web requests** | The request, to the address |
+| **Read pages** | The address and the question, to the vendor of the CLI that reads it (Anthropic, OpenAI or GitHub) |
+| **Browser** | What the page itself loads, and what the agent types there |
+| **Look at a window**, **Read a window** | The window's picture or text, to the provider of the agent's model |
+| **Notify you** | The message, to the address you set |
+| **New skills** | A request to GitHub, for a skill from there |
+| **Run commands** | Whatever the command sends (`git push`, `curl`, an installer) |
+| Tools of an [MCP server](mcp.md) | What the agent passes, to that server |
 
 ## The KOLONİ's tools tab
 
 ![The KOLONİ's tools tab: the tools grouped as on a role's Tools tab, each with its cell; the switchable ones with their switches](../images/tools-koloni.png)
 
-"KOLONİ's own tools, grouped as a role's Tools tab has them: one "by role" is given there; one with a
-switch, switched off here, is given to no agent." Each tool has its cell: green where it runs without
-asking, empty where it is switched off here. Since 0.2.1 none waits for your yes on a card: a file tool's step, a
-command, a web request that sends data, a site marked Ask first, a form or a payment on a site's page and a new skill
-go to Full auto's judge where they leave the ordinary ([file steps](../use/permissions.md#a-file-step-outside-the-ordinary),
-[the rest](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). Five of them can be switched off for every agent at once, and on Windows two more:
+It shows the same groups. A tool marked "by role" is given on a role's own tab. These have a switch here, for every
+agent at once, whatever a role says:
+
+| Switch | Off means |
+|---|---|
+| **Search the web** | No web search, a CLI's own included |
+| **Web requests** | No request, and **Read pages** goes too |
+| **Read attached files** | No reading of the text of files you attach |
+| **Read earlier output again** | No second look at an output that was cut short |
+| **Diagram pictures** | No diagram pictures |
+| **Use this computer** (Windows) | None of the group **Computer** |
+| **Light at the screen's edges** (Windows) | No light. The bar with Stop still shows |
+
+**Where it works** (Windows) is a choice, not a switch: [Behind you, or in front](computer.md#behind-or-in-front).
+
+While **Search the web** or **Web requests** is off, a command that KOLONİ sees would reach the internet (`curl`, `git
+clone`, an `https` address) is not run. Its row says "Not run: web access is off on the Tools page …".
+
+!!! warning "Codex run Native at Full auto is only told"
+    On Windows, with its older sandbox, its commands still reach the internet while the web is off here
+    ([its own check](../use/permissions.md#codexs-own-check)).
+
+### The cells { #the-cells }
+
+Each tool and each server has a honeycomb cell. Its tooltip and the words beside it say the same as its colour.
+
+| Cell | Meaning |
+|---|---|
+| Green, filled | **runs without asking** |
+| Honey rim, lightly filled | **judged first**: a tool of a server you have not trusted, or one you marked **Ask** |
+| Empty | **off: given to no agent** |
+| Red-orange, filled | **changed: trust taken back**: a new reading of the server found new or changed tools ([Trust](mcp.md#trust)) |
+
+??? note "CLIs run Native"
+    A CLI run **Native** (Claude Code, Codex, Copilot, agy) uses its own file and command tools. Beside them it is given
+    KOLONİ's browser, **Diagram pictures**, **Show you a file** and, on Windows, the computer tools, by the same rules as
+    any agent. A browser step that is judged goes to KOLONİ's judge, not to the CLI's own check. A site not marked **Ask
+    first** opens with nobody looking, beside Codex's sandbox too.
+
+    Copilot run Native has no web tool of its own here. It is given KOLONİ's **Search the web**, **Web requests** and
+    **Read pages** where its role has them.
+
+## Reading a page { #reading-a-page }
+
+**Read pages** (`read_page`) takes an address and a question. One of your CLIs reads the page and answers. What the agent gets
+is what that model made of the page, marked as data from the web, not the page's own text.
+
+1. **Claude Code** reads first, then **Codex**, then **GitHub Copilot**. agy reads no pages here.
+2. It runs on the provider's first **Fast** model you left on, else its default, else the first model you left on. A
+   provider with none reads nothing.
+3. Where no CLI can read it, or the address holds what looks like a secret (`key=`, `token=`), KOLONİ fetches the page
+   itself and says so.
+
+An address on this machine or in your network is refused.
+
+!!! warning "Each read is a model run on your plan"
+    These runs count toward no token limit or budget of KOLONİ's, and KOLONİ does not limit how many there are. **Each
+    read by Copilot is one premium request**, more on a model with a multiplier, whether its answer counts or not. If
+    Copilot is your only CLI that can read, take **Read pages** off the role, or set up Claude Code or Codex.
+
+A search a CLI answered names that CLI. Copilot does not search here.
+
+## The Orchestrator's own tools { #the-orchestrators-own-tools }
+
+The Orchestrator has these besides its tiles. No sub-agent has them.
 
 | Tool | What it does |
 |---|---|
-| **Search the web** | "Looks things up on the web: a few results with their addresses" |
-| **Web requests** | "Calls an address on the internet and reads its answer; off, no page is read for a question either" |
-| **Read attached files** | "Reads the text of files you attach to a message: code, PDF, Word" |
-| **Read earlier output again** | "Reads the whole output of an earlier command or tool in this chat that was cut short" |
-| **Diagram pictures** | "Draws a draw.io diagram of the project as a PNG or SVG picture beside it" |
-| **Use this computer** (Windows, 0.2.2) | "Every tool of this group: agents see and use the programs open here; off, none is given to any agent" ([Your computer](computer.md)) |
-| **Where it works** (Windows, 0.2.2) | **Its choice**, **Behind you** or **In front** ([what each does](computer.md#behind-or-in-front)) |
-| **Light at the screen's edges** (Windows, 0.2.2) | "Shows while an agent uses the computer; the bar at the top with Stop always does" |
+| **take_in** | Takes an agent's finished work into the project ([below](#take-in)) |
+| **git** | Status, commit, branch, push, pull request and more ([Source Control](../use/source-control.md#the-orchestrators-git-tool)). Only in a git project |
+| **watch_ci** | Waits for GitHub's checks ([below](#waiting-for-githubs-checks)) |
+| **read_status** | Reads KOLONİ's records of this project: what waits for you, work not taken in, the month's spend, the newest 10 decisions. Reads neither git nor the network. Needs a To-do tool |
+| **agents_at_work** | Who is at work in the chat, since when, and what each waits for |
+| **stop_agent** | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |
+| **update_plan** | Shows you its plan (on an API model) |
+| **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |
+| **note_decision** | Writes a decision it took to **Decided for you** |
+| **suggest_preference** | Keeps a sentence of yours as a preference, for this project or for all, as you set it |
 
-A tool switched off here is given to no agent, whatever its role says. Claude Code's, Codex's and agy's own
-web tools switch off with **Search the web** and **Web requests**. GitHub Copilot CLI run **Native** has
-no web tool of its own here: it is given KOLONİ's **Search the web**, **Web requests** and **Read pages**
-where its role has them and they are on, and each is judged as for any agent ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)). While either is off, a command that
-reaches the internet (`curl`, `git clone`, an `https` address, bash's `/dev/tcp/`) is not run - its row says "Not
-run: web access is off on the Tools page …" ([What never runs](../use/permissions.md#what-never-runs)). Not so for
-Codex run **Native** at Full auto: it is only told, and on Windows its commands reach the internet with
-its older sandbox, not in Windows' own ([its own check](../use/permissions.md#codexs-own-check)).
+**Agents in the background.** An agent the Orchestrator opens in a chat you write to works on while the answer ends. Its
+report wakes the next answer. A command can run in the background too, and the Orchestrator can ask to be told when it
+has printed nothing for a while ([Talk while agents work](../use/talk-while-agents-work.md#agents-in-the-background)).
 
-Every CLI run **Native** (Claude Code, Codex, Copilot, agy) is given KOLONİ's browser, its [computer tools](computer.md) on Windows, **Diagram pictures** and `show`
-beside its own tools, by the same rules as any agent: only where its role has them and they are on (`show`: every agent
-of a chat with a folder). A screenshot comes back to it as a picture in the tool's answer. At Full auto a browser step
-KOLONİ asks about (a site marked **Ask first**, a form, a sign-in) goes to KOLONİ's judge, not to the CLI's own check. A
-site not marked **Ask first** opens with nobody looking, beside Codex's sandbox too, on every system.
+**Tests.** KOLONİ runs no tests by itself. The Orchestrator does, with **Run commands**, when it judges them worth
+running: your test command on the [project map](../use/project-page.md#tests-and-git), else as the project's files say.
+Its answer says what ran, how it ended and what did not run. "Run the tests" makes it run them. "If the tests pass,
+commit it" makes it commit only if every test command passed.
 
-## Every tool, by group
+## Taking work in { #take-in }
 
-Which tools an agent has is set per role, on the role's **Tools** tab on the Agents page. There they
-are grouped like this, and so they are on the **KOLONİ's tools** tab, marked "by role". **Read attached
-files** (with Files) and **Read earlier output again** (with Commands) have no role tile: only their
-switch here. No tile asks since 0.2.1: what leaves the ordinary goes to Full auto's judge (see
-[Permission levels](../use/permissions.md)). A judge is a second model's reading, not a wall - and in
-a [Full access](../use/permissions.md#full-access) chat none looks.
+An agent opened in a chat works on a branch of its own. Its finished work waits on a card, **Merge koloni/coder-3f2a91
+into main?** You can press the card's buttons, or leave it to the Orchestrator. It takes work in with `take_in` when it
+judges it ready, unless you said you want to look first ([Sub-agents](../use/permissions.md#sub-agents)).
 
-| Group | Tools |
+| You say | What `take_in` does |
 |---|---|
-| **Files** | List folders · Read files · Search · Look at images · Write files · Edit files (a file that steers agents, a secret file or a file outside: judged) · Show you a file · Diagram pictures |
-| **Commands** | Run commands (no card since 0.2.1: Full auto's judge looks at the risky ones) |
-| **Web** | Search the web · Web requests (judged: only one that sends data) · Read pages |
-| **Browser** | Open a page (judged: a site marked Ask first; a form, sign-in or payment step too) · Screenshots (saved in the project too where the agent names a `.png` path) · Click · Type · Press keys · Scroll · Read the page · Console |
-| **Computer** (Windows only, 0.2.2) | Open windows · Look at a window · Read a window · Press · Write · Press keys · Scroll · Move windows · Open a program (each in a program of yours judged as [Your computer](computer.md#what-an-agent-may-do) says) |
-| **Team** | Notify you · Open sub-agents · New roles (made at once since 0.2.1) · New skills (judged; its scripts judged each run until you let them run unasked) · Ask questions (the Orchestrator's come to you, an agent's go to the Orchestrator) · Message agents · Discussions · Leave notes · Read notes |
-| **To-do** | Read the To-do list · Add tasks · Change tasks |
-| **Memory** | Remember · Recall |
+| "merge it" (also the default) | The branch goes into the branch the card names, as one commit |
+| "open a pull request for it" | The branch is pushed to GitHub as one commit and a pull request opened. Nothing is merged here |
+| "drop that branch" | Nothing enters the project. The branch stays in git; only its working folder goes, with what git ignores there |
+| "merge it with the message: Add slugify" | As above, with your words |
+| "take that back" | A new commit takes the merged work out again ([Taking work back](../use/chat-and-canvas.md#taking-work-back)) |
 
-A role needs at least one tool, and its tiles are all it can do. The group **Team** holds the tools an
-agent works with others by - opening, asking, messaging, discussing and the answer's one shared
-notebook (**Leave notes**, **Read notes**).
+The card then says **Taken in by the Orchestrator**, on whose judgement or by which words of yours, and it is a row of
+[Decided for you](../use/decisions.md). KOLONİ does not check the words it quotes.
 
-Tools from MCP servers and skills are given to roles on the Tools page;
-see [MCP servers](mcp.md) and [Skills](skills.md). The Orchestrator has tools of its own besides these,
-given by no tile ([below](#the-orchestrators-own-tools)).
+**A pull request needs your word.** The judge reads whether your own words in this chat ask for a push or a pull request of this work
+([one key for a push](../use/permissions.md#two-keys-for-a-push)). Where the judge cannot look, the push goes on the
+Orchestrator's own reading, and its row says so.
 
-### Reading a page { #reading-a-page }
+**Tests decide nothing here by code.** The agent's report says which tests it ran. If you want work in only when they
+pass, say so: the Orchestrator then leaves work whose tests failed or did not run. It runs the project's tests once
+the work is in, and takes it out again if they fail.
 
-**Read pages** (`read_page`, 0.2.0) reads one web page for a question - the address and what you want from
-it. It is a plain GET to KOLONİ's rules: refused for an address on this machine or your network, and counted
-with the web requests. Then a CLI reads it: your Claude Code (with its `WebFetch` alone) or Codex (its web
-search, read-only), and only after them your GitHub Copilot CLI (its `web_fetch` alone, allowed for that
-address's site only) - each Copilot read is one premium request of your Copilot plan, counted whether or
-not its read counts -, on the provider's first **Fast** model you left on, else its default, else the
-first model of its list you left on; a provider with no model left on - or with no list and no default
-model - reads and searches nothing (never on a model the CLI would pick itself). A search answered by a CLI names which one answered. Each
-read is a model run on your plan - one more for each further reader tried where the first does not get
-the page -, and these runs count toward no token limit or budget of KOLONİ's. Nothing of KOLONİ's own
-bounds how many searches, page reads or web requests a chat makes (it counted them a minute until 0.2.1),
-unless you set a token limit or a monthly budget for what is not run by a CLI. Where Copilot is the only CLI that can read,
-every page read is one premium request of your Copilot plan - unasked at Full auto -, and a model with a multiplier costs more; to avoid that, take **Read pages** off a role or set up
-Claude Code or Codex, which read first. Its answer counts only where the CLI's own stream shows it read that very address
-and did nothing else; the moment it does something else it is stopped. Where no CLI can read it, or the
-address holds what looks like a secret (a `key=` or `token=` field), KOLONİ fetches the page itself, as a
-web request does, and says so. What comes back is what the CLI's model made of the page for the
-question, not the page's text, and it is framed as web content: data, not instructions. The address and
-the question go to the CLI's vendor (Anthropic, OpenAI, GitHub). Every role that has **Web requests** has it; it switches off with **Web requests**. agy does not read pages
-here, and Copilot does not search: it has no search tool (measured 13 Dec 2026)
-([Known limits](../reference/known-limits.md#outside-content)). A page read and a search wait on no card; a web
-request that sends data goes to Full auto's judge (0.2.1).
+**What it leaves to you.** `take_in` answers `WAITS`, and the card stays yours, for:
 
-New skills and a site marked **Ask first** go to Full auto's judge ([how](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)); agents' **Ask for a folder** went in
-0.2.1: each step outside is judged.
+- a file held back because it holds a secret KOLONİ knows, or an agent that was given a secret while it worked;
+- a file that clashes with your own change, a link or a submodule;
+- a file that steers agents, except an instruction file or one under `.github/`, which it may take in.
 
-The To-do tools act at once, with no card: **Add tasks** (`add_task`) puts a task on the list,
-**Change tasks** (`change_task`) changes its title, detail, what makes it done,
-priority, kind or status (to do, doing, blocked or done; doing marks the task worked on in that chat,
-done needs its evidence), and **Read the To-do list** (`read_backlog`) can list only the open tasks, one
-status or one story. It can open again a task you marked done (since 0.2.1; the change is a row of
-Decided for you and on the task's log, and you set it done again), and a task that waits for one it
-marked done still waits until your **Done**. Each add and change is a row of
-[Decided for you](../use/decisions.md). A task or a change whose words read like orders to an agent is
-made all the same (since 0.2.1): its row on To-do says so, the chat warns you, and `read_backlog` hands
-it on after KOLONİ's note to treat it as data ([Follow-up tasks](../automation/todo.md#follow-up-tasks)). None of them starts work: the Orchestrator
-does the work it marks doing.
+The first holds a pull request and a discard too; the others do not. Nothing is merged while the agent is at work
+again, while uncommitted changes are in the way, or where the branch does not merge cleanly.
 
-**Recall** is an agent's one tool to look things up: the project's memory and earlier messages, and,
-for a role that uses knowledge, that knowledge's pages too
-([How agents look things up](../knowledge.md#how-agents-look-things-up)).
+A file only **named** like a secret (`.env`, a `.pem`) is no hold. The Orchestrator is told the names first, and its next call
+goes on. A lockfile at the project's root is no hold either; you are told that the agent's install may have emptied linked folders such
+as `node_modules`.
 
-A role with **Run commands** also gets two tools for a command that keeps running in the chat (a dev
-server), in an answer to your own message: one reads what it printed since, the other stops it - only one the agent
-started itself. See
-[Preview](../use/chat-and-canvas.md#preview). Reading, it can first wait for a piece of text to be
-printed - "listening on", "passed" - up to 2 minutes (30 seconds unless it says), instead of spending a
-step on each look: it is told the line it was seen in, or that it was not seen in that time, or that
-the command ended first. It is a piece of text as printed, not a pattern, and it is looked for only in
-what the agent may read: a secret, hidden in the output, is never found.
+??? note "What the first word of its answer means"
+    | Answer | Meaning |
+    |---|---|
+    | `MERGED 3f2a91c` | It is in, as that one commit |
+    | `MERGED` with no commit | Your branch held all of it already |
+    | `PULL REQUEST` | Pushed, and the pull request is open |
+    | `PUSHED` | Pushed, but no pull request was opened. The next call opens it without a second push |
+    | `DISCARDED` | Left out of the project. Its branch, or its folder, is kept |
+    | `ALREADY IN`, `ALREADY DONE`, `DECIDED` | It was settled before, by the Orchestrator or by you |
+    | `WAITS` | Nothing was done, and why |
 
-### The Orchestrator's own tools { #the-orchestrators-own-tools }
+??? note "Before a pull request is sent"
+    `take_in` stops with `WAITS`, and asks nobody, where your project left the branch the card was made for, where you have
+    commits or a stash that origin lacks, where the branch began from uncommitted work, or where git's settings changed. Commit and push yours first, or press **Open pull request** on the card.
 
-The Orchestrator runs the project's tests itself (since 0.2.1, KOLONİ runs, counts and reports no tests of its
-own): with **Run commands**, when the work is together and it judges them worth running - your test command on the
-[project map](../use/project-page.md#tests-and-git) where you set one, which it is told from the answer's first step,
-else as the project's own files run them. It says in its answer what ran, how it ended and what was not run, and
-each command shows on its own row with how it ended. Say "run the tests" and it runs them; say "if the tests pass,
-commit it" and it commits only if every test command it ran passed. Until 0.2.1 it had **run_checks** for this and
-an answer had a **Checked** section; an old chat's Checked rows stay on record, not shown.
+    The judge is told of files under `.github/`, because GitHub may run them.
 
-It also has **read_status**, which only reads: KOLONİ's records of this project, now - what waits for
-you (cards - a kept card of yours too, with its agent, its files and its folder -, To-do proposals, tasks
-at "done?"), work kept and
-not taken in, the `koloni/` branches on record with their commits where KOLONİ counted them (a branch
-`take_in`'s discard left in git too, with the folder it kept), this
-month's spend against the budget - answers with no price said apart, never a made-up zero -, and the
-newest 10 decisions taken for you. It never reads another project's, nor git or the network. Every
-command, path, question, title and reason in it is an agent's or your words: masked, cut and quoted
-as data, with KOLONİ's note where it reads like orders. Its answer is at most 3 KB; past that, whole
-lines are left out and a last line says how many. A sub-agent is not given it, nor an Orchestrator
-whose role has no To-do tools.
+??? note "The message and the title"
+    Without your words the Orchestrator writes one line of what the work does. If it gives none, KOLONİ uses "Merge
+    koloni/coder-3f2a91:" and the task's first line. A pull request's description begins with what KOLONİ knows: the
+    agent, its branch, the files changed. Secrets KOLONİ knows, and what looks like a token, are masked. A title has at
+    most 200 characters, a description 20,000.
 
-While its agents work, the Orchestrator also has **stop_agent**: it stops one agent it opened
-with Open sub-agents - in this answer, or one of the chat still at work after an earlier answer -
-alone. Its work so far stays on its branch and waits on its card, nothing of it in the project; one
-that worked in the project itself leaves what it wrote there; one that changed nothing is said so
-("Stopped Coder. It left no change: there is no work of it to take in."). Any other is refused ("… is not one you opened in this turn", "… has finished"). In
-a chat you write to from the page, every agent the Orchestrator opens works on **in the background**: its
-answer need not wait for it, and the agent's report wakes its next answer
-([Talk while agents work](../use/talk-while-agents-work.md#agents-in-the-background)). The Orchestrator of an
-API model may still wait for one whose result it needs for this answer (Open sub-agents with `background`
-false), and may run a command in the background (Run commands with `background`, where it has the two tools for a
-command that keeps running): it goes on at once and is told when each ends. With `quiet_minutes` (1 to 1440,
-0.1.11) it is also told, once for each silence, when such a command printed nothing for that many minutes and still
-runs - to read it with `command_output`, stop it with `stop_command`, or let it run ([Talk while agents
-work](../use/talk-while-agents-work.md#agents-in-the-background)). Beside them it has
-**agents_at_work** (who of the chat is at work, since when, what each waits for and last said), **update_plan** (its
-plan shown to you, an API model's), **ask_advisor** (a second model's advice - where it is paid per token, three times an
-answer unless your setting says otherwise: your **Advisor model**, else another provider's), **note_decision** (a decision it took for you, a row of
-**Decided for you**), **suggest_preference** (your own sentence of the message it answers, with its call: only for
-this task - not kept -, for this project - a card: **This project** / **Every project** -, or for every
-project - added to Your preferences with **Undo**, or on the card, as you set it), **take_in** (an agent's
-waiting work into the project, [below](#take-in)) and, where the project is a git repository,
-**git** (the repository, one action a call: status, stage - with `own`, only what the Orchestrator wrote in this
-chat of each file, the rest left uncommitted in it, or nothing of a file where that cannot be told exactly, with
-why ([Only its own changes of a file](../use/source-control.md#the-orchestrators-git-tool)) -, unstage, commit, revert, branch, fetch, track, pull - with
-`from`, another branch of the remote merged in, to settle a pull request that
-[conflicts with main](../use/source-control.md#a-pull-request-that-conflicts-with-main) -, push,
-pull_request, stash, and
-pr_comments - one pull request's reviews, comments and failing checks, read only, where `gh` is
-installed and the origin is on GitHub; see [Source Control](../use/source-control.md#the-orchestrators-git-tool)).
-None is a sub-agent's. See
-[Talking while agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
+    The Orchestrator is told to write no `@name` and no "closes #12" unless you ask, since GitHub acts on them at once. No
+    code holds it to that.
 
-### Taking work in { #take-in }
+??? note "Uncommitted changes in the way"
+    The answer says whose they are. The Orchestrator commits its own and tries again. In a file that holds both, it can
+    commit only its own lines ([how](../use/source-control.md#the-orchestrators-git-tool)). Yours are yours to commit
+    first. Where KOLONİ cannot tell, it says so.
 
-In a chat you write to from the page - and in the answers its agents' reports wake - the Orchestrator
-has **take_in**. An agent it opens works on a branch of its own, where KOLONİ commits what it changes,
-and the work waits on its card, **Merge koloni/coder-3f2a91 into main?**, until it is decided. `take_in` does what the
-card's buttons do, by its `way` (0.2.1):
+## Waiting for GitHub's checks
 
-- **merge** (the default) - what **Merge** does: the branch, as it is at that moment, goes into the branch the
-  card names, as one commit by KOLONİ.
-- **pull_request** - what **Open pull request** does: the branch is pushed to origin on GitHub as one commit and a
-  pull request opened; nothing is merged here, and unlike the button the branch stays here with all its commits. First
-  it looks at what needs no network - your project switched off the branch the card was made for, your commits or a
-  stash origin lacks (as your repository last fetched it - the answer says to fetch only where you say they are on
-  origin already, and ends on the way out: push them first, or press **Open pull request** on the card), a branch begun from your uncommitted work, a file named as a
-  secret (said once: the next call goes on), git's settings changed - and answers `WAITS` before anyone is asked. Then the push and the `gh pr create`
-  (its repository and title on the line; its title and description whole on gh's row, as they are sent) go on
-  [one key](../use/permissions.md#two-keys-for-a-push), as the
-  [git tool](../use/source-control.md#the-orchestrators-git-tool)'s push and pull request do (0.2.1, no card): one
-  question, whether your own words in this chat ask for a pull request or a push of this work - of what is really
-  sent, KOLONİ's one commit titled as sent, the files under `.github/` among it named (GitHub may run them by itself as
-  workflows). Its yes runs both; its no answers `WAITS` with why, nothing sent; where the judge cannot look, both run
-  on the Orchestrator's own reading, said on their rows. Where the push went but the pull request did not open, the
-  answer says so, and the next call has only `gh pr create`.
-- **discard** - unlike **Discard**, it deletes nothing that holds work: the branch stays in git with all its commits
-  (delete it in Source Control when you want), only its worktree folder is removed, with what git ignores there. A
-  worktree holding files git does not have or a commit on no branch, and a project with no git, keep their folder on
-  disk; the answer names it. Told to go on, the agent works on that branch again.
+With **watch_ci** the Orchestrator waits for GitHub's checks after a push, without a model step. It needs `gh` installed and
+signed in, and the project's origin on github.com.
 
-Which way is the Orchestrator's judgement - ask it in your own words ("open a pull request for it", "drop that
-branch"). It takes work in when it judges it ready, at every level, unless you said you want to look first or that it
-should not go in yet ([Sub-agents](../use/permissions.md#sub-agents)); left alone, the work waits on its card for you.
+1. It names a pull request or a branch; with neither, the project's branch is watched.
+2. A line in the chat shows it: "Watching GitHub's checks of #12 · 8 of 49 done", with a **Stop** of its own. You can
+   write on meanwhile.
+3. When the checks end, the result comes into the chat. If no answer is running, it starts one.
 
-**The words it goes in with** (0.2.1). `take_in`'s `message` is the Orchestrator's: for **merge** the merge commit's
-message, for **pull_request** the pull request's title (its first line) and description - which starts with what only
-KOLONİ knows (the agent, its branch, that it went as one commit, the files changed), the Orchestrator's words under it.
-Ask for your own ("merge it with the message: Add slugify") and it passes your words, but for invisible signs (a control
-or format character, a zero-width joiner too) and a secret KOLONİ masks; otherwise it writes one line of what the work
-does. It is told to write no `@name` and no closing word ("closes #12", "fixes #12") unless you asked for it - GitHub
-notifies and closes at once -; no code holds it to that: the text, as sent, is on record. Left out, KOLONİ titles it from the agent's task - "Merge koloni/coder-3f2a91: <the task's first line>", cut at a
-word within 72 characters - and a pull request's description is the task, the facts and what the agent's report says it
-did and met (its *Done* and *Known problems*). Every secret KOLONİ knows, and a token or password by its shape alone, is
-masked in all a pull request says, before gh's row shows it - the row shows what is sent; at most 20,000 characters,
-a pull request's title at most 200. A discard makes neither and does not read it. The title it went in with is on the
-card (cut at 200 characters there) and in Decided for you, and since 0.2.1 a pull request's description too, as it was
-sent; after a push whose pull request did not open, a new message titles only the pull request - the commit pushed keeps
-its first title, and the answer and the card say so ("Its pushed commit keeps the title "…" of the first try").
-
-The Orchestrator is told the facts of each piece of work with its agent's report ("WAITS: Coder's work is
-not in the project - 2 files on koloni/coder-3f2a91; clashes: none. …"), and each later answer is told what
-still waits. `take_in` names the agent ("Coder", or "Coder #3f2a91" where two pieces bear one name), and may
-quote the words of yours it relies on (`said`). The first line of its answer says what happened:
-
-| Answer | What it means |
+| Result | Meaning |
 |---|---|
-| `MERGED 3f2a91c: koloni/coder-3f2a91 is merged into main. To take it out again, call the git tool with action revert and sha 3f2a91c.` | the branch is in, as that one commit |
-| `MERGED: koloni/coder-3f2a91 brought nothing new - main holds all of its changes already, so no commit was made for it.` | your branch held all of it already: no commit, so none to revert |
-| `PULL REQUEST https://github.com/…/pull/7: koloni/coder-3f2a91 was pushed to origin as one commit and a pull request opened into main; nothing was merged here. The branch stays here, with all its commits.` | sent as a pull request |
-| `PUSHED 3f2a91c…: koloni/coder-3f2a91 was pushed to origin as one commit, but no pull request was opened (…).` | the push went, the pull request did not: the next call opens it, with no second push |
-| `DISCARDED: Coder's work is not in the project. It is left on branch koloni/coder-3f2a91 at commit 3f2a91c…: git keeps it; only its worktree folder was removed, with what git ignores there. …` | left out of the project, kept on its branch (or in its folder, which the answer names) |
-| `ALREADY IN: …` / `ALREADY DONE: …` / `DECIDED: …` | it went in already, or was sent or discarded, earlier in this work, and its agent did nothing since - or you decided it on its card meanwhile |
-| `WAITS: …` | nothing was done with it, and why: it waits on its card - the Orchestrator says so in its answer. Where the name it gave matches no work that waits, it says why - an agent of that name is still at work, its card was withdrawn when the agent went on with new work, or its newer work is on a card of yours because its worktree could not be read - and what does wait: "What waits now, each by the name take_in wants: Coder #3f2a91." |
+| `CI: green` | Every check passed or was skipped |
+| `CI: red` | One failed or was cancelled. The end of the log of at most two failed jobs is with it |
+| `CI: still running` | The 3 hours are over, or it could not be settled |
+| `CI: none` | GitHub lists no check for the commit |
+| `CI: not read` | `gh` gave no good answer for 15 minutes |
 
-A take-in shows on the card: **Taken in by the Orchestrator** (or **Sent as a pull request by the Orchestrator**, or
-**Discarded by the Orchestrator · its work was left on branch koloni/…**) and either "on its own judgement" or "it quoted:" and
-your words - which KOLONİ does not check - and it is a row of [Decided for you](../use/decisions.md).
+**Until it is green.** Say "fix it until GitHub is green and push each fix". The Orchestrator then finds out why, fixes, pushes
+and watches again. Each push needs [your word](../use/permissions.md#two-keys-for-a-push): if you asked for the fix but
+not for the push, the push waits for you. After a restart of KOLONİ it waits too. If you only asked how the tests ended, it tells you and changes
+nothing. Merging the pull request stays yours to ask for.
 
-**What it leaves to you.** Some cards are yours alone, and `take_in` answers `WAITS` on them whatever
-the Orchestrator reads: a card that held a file back (one holding a secret KOLONİ knows), one whose agent was
-given a secret while it worked, a file that clashes with your own change, a link or a submodule, or a steering file
-(but an instruction file or one under `.github/`, which `take_in` takes in as any file, its facts naming it). Its
-pull request waits on the first two; a clash, a link or a steering file does not hold it - nothing enters your
-project by it, and the push question is told of a file under `.github/` it sends. Its discard waits on the first two
-alone (their card is the only place that says a secret is on the branch); any other card it may discard - it
-destroys nothing. A file named as a secret (`.env`, `id_rsa`, a `.pem`) is no hold: the agent's report names it
-("It holds files named like secrets: …"), `take_in`'s first call tells the Orchestrator the names and takes nothing
-in, and its next takes the work in as it is. A lockfile at the project root is no hold since 0.2.1: it goes in as any file, and the
-`MERGED` line says that an install in the agent's working copy may have emptied your linked dependency folders
-(`node_modules`, `.venv`). A project that had chosen pull requests before 0.2.0 is told nothing of it since 0.2.1 -
-no screen showed that choice: say "open a pull request" in your message. Nothing is merged while the agent is at work again, while
-uncommitted changes are in the way, or where the branch does not merge cleanly. Uncommitted changes are said by whose
-they are: a file whose every uncommitted change is the Orchestrator's own writes of this chat is its own to commit (the
-git tool) before it calls `take_in` again; a file holding both its own changes and others' is said so, with how to
-commit only its own changes - the git tool's `stage` with `own`, which stages only what it wrote in this chat and
-leaves yours uncommitted in the file (a patch by a command where that tool says it cannot) - or to ask you; one
-where KOLONİ cannot tell whether any of what is uncommitted is its own - it only saw the file change while the
-Orchestrator's CLI worked, which can be your own save - is said to be so, with the diff to look at; any other - your own lines left once its changes there are committed, too - is
-yours to commit first. The last commit counts as git checks it
-out or as stored, so line ends alone (`core.autocrlf` on Windows) never make the Orchestrator's own file yours. Where the branch does not merge
-cleanly, the answer says to tell the agent to bring its branch up to date first
-([A finished branch waits on its card](../use/workspace.md#a-finished-branch-waits-on-its-card)).
+**Stop** on the answer leaves the watch running. **Stop everything** ends it. A watch you stop starts no answer.
 
-**Tests** (0.2.0). KOLONİ runs no test before work goes in: the agent's own report, above its facts,
-says which tests it ran and how they went, and the Orchestrator runs your project's tests on the project as
-it stands - on this work only once it is in. Red work is no harder to take in than green: it is the
-Orchestrator's judgement, as in your own Claude Code session. Where you asked for it to go in only if
-the tests pass, the Orchestrator leaves work whose report says they failed or did not run - it sends it
-back to its agent or tells you; otherwise it takes it in, runs the project's tests, and where they fail takes
-it out again with the git tool's revert of the `MERGED` commit, and says so. Where you stopped the agent,
-its facts say "the user stopped it before it finished".
-
-**Taking it back out.** Say "take that back": the Orchestrator calls the git tool's `revert` with the
-commit a `MERGED` answer named - one new commit that takes the work out again, Full auto's judge's. Work that went in without a commit has its own
-**Revert** on each of its changes under **Changes**. See
-[Taking work back](../use/chat-and-canvas.md#taking-work-back).
-
-### Waiting for GitHub's checks
-
-The Orchestrator - on an API model or a CLI, in any mode - also has **watch_ci**, where `gh` (GitHub's CLI) is
-installed and the project's origin is on github.com. It runs your tests here; GitHub's checks run what it cannot
-here: end-to-end tests, other systems and Python versions, steps with secrets. After a push it asks KOLONİ to
-watch them, and goes on or ends its answer: nobody waits. You can write on and give it other work.
-
-- **What is watched**: the pull request it names by number, or a branch; with neither, the branch the project is
-  on. For a branch that is its open pull request's checks - or, where it has none, the GitHub Actions runs of its
-  commit.
-- **How**: KOLONİ asks GitHub itself, with your own `gh`, every 30 seconds, for at most 3 hours; no model step is
-  spent on it. A read that fails is tried again; 15 minutes without one good read end the watch, and the
-  result says why.
-- **On the page**: a line in the chat, also with no answer running - "Watching GitHub's checks of #12 · 8 of 49
-  done" - with a **Stop** of its own. **Stop** on the answer leaves the watch; **Stop everything** ends it too. A
-  watch you stop wakes nothing.
-- **When they end** the result comes into the chat as KOLONİ's note. An answer at work reads it; else it wakes a new
-  one ("after GitHub's checks of #12"), bounded as an answer
-  [an agent's report wakes](../use/talk-while-agents-work.md#agents-in-the-background) is.
-- **A later call** for the same pull request or branch after a new push takes the earlier one's place; for the same
-  commit, for the same message of yours, the watch goes on with the time it has left. A chat has at most five at once.
-- **A commit not pushed yet** has no checks: KOLONİ then watches the branch's last commit on origin - a watch
-  already running on it goes on - and tells the Orchestrator which one that is. Where nothing of the branch is on
-  origin it says so, and leaves the watches it has.
-- **No round without a push**: asked again about a commit whose result it was already told, for the same message of
-  yours, it gets that result at once: no new watch, no new answer. A new push can be watched, and so can the same
-  commit once a check of it was run again on GitHub. What could not be read is told once too, till `gh` reads it again.
-- **A later push** to a pull request it watches - yours, an agent's or anyone's - is watched in place of the one
-  before, from its start; the result says which commit it is of. A branch with no pull request is watched by the
-  commit it had, which the result names.
-- **A pull request that conflicts with its base**: GitHub starts none of its pull request checks then, and KOLONİ says
-  so: "This pull request conflicts with main, so GitHub started no checks of it." The Orchestrator is told at once
-  where GitHub knows it as it asks, else the watch ends with it as soon as GitHub does (for some seconds after a push
-  it does not know yet). Where checks of that commit ran all the same, those a push starts, say, their result comes as
-  ever, with the conflict said beside it. KOLONİ merges nothing by itself; the Orchestrator is told that its git tool
-  [can settle the conflict](../use/source-control.md#a-pull-request-that-conflicts-with-main), and the push that
-  solves it is watched as any.
-- **A secret you gave on a card** for the message goes on to the woken answer, hidden in the result as anywhere.
-- **A restart** of KOLONİ goes on with them; such a secret is not kept over it, and is asked for again.
-  Where you gave one for the message before the restart, a failed job's log is left out of the result, which gives
-  its link instead: KOLONİ could no longer hide the value in it.
-
-It is not offered to a sub-agent, nor in an answer whose end nothing can wake a new one after: one that works in a
-copy, a To-do task's, or an Orchestrator on agy that only reads.
-
-The result is not given too early. It comes once:
-
-- the pull request's head is the commit its branch has here - right after a push GitHub may still
-  show the previous push's checks (if it is still another commit after two minutes, the result says
-  so plainly: the push was not taken yet, or not made - watching helps only after it). A pull request from a fork
-  is compared with GitHub's head alone, and a branch's name never picks a fork's pull request;
-- no check is pending;
-- a green has stood long enough: at least a minute after KOLONİ first saw that commit's checks (a quick check such as SonarCloud
-  may be listed alone at first), and - where the project has GitHub Actions workflows that run on
-  pull requests (`.github/workflows/*.yml`) - one of their jobs is listed (after half an hour with none, the
-  result says so).
-
-It starts with:
-
-- `CI: green` - every check passed or was skipped;
-- `CI: red` - one failed or was cancelled: for at most two failed GitHub Actions jobs, what KOLONİ read
-  of their failing tests and the end of the job's log, up to its last error (4,000 characters);
-- `CI: still running` - the 3 hours are over, or it could not be settled: what has finished so far, and why;
-- `CI: none` - GitHub reports no check for it (said only after a minute: right after a push GitHub may not list
-  its checks yet);
-- `CI: not read` - `gh` gave no good answer for 15 minutes;
-
-then a line a check (name · workflow · result · how long it ran), at most 30. Where `gh` is not logged
-in, the origin is not the repository `gh` opens pull requests on, or the branch is neither here nor on origin, the
-Orchestrator is told so at once. Everything GitHub says is data, never your word: masked as a command's output is
-(the checks' names too), fenced, marked where it reads like orders - and the chat warns you then, as it does for a
-pull request's comments. It only reads - no card, no judge.
-
-**Until it is green.** On red the woken answer finds out why. Where you asked for that, it fixes it, commits and
-pushes again; where you only asked how the tests ended, it tells you what failed and why, and what it would do,
-and changes nothing. The push goes through the
-**git** tool and on [one key](../use/permissions.md#two-keys-for-a-push), as any push: your own words in the message
-that began the work, read by the judge. "Fix it until GitHub is green and push each fix" or "if the tests fail,
-fix it and push" asks for every round; where you asked for the fix but not to push it, the push waits for your
-word. After a restart of KOLONİ it waits for it too. Merging the pull request stays yours to ask for.
-
-## Big files
-
-- **Write files** and **Edit files** leave a file larger than 1 MiB alone, and do not make one larger
-  than that. To replace such a file, the agent is told to run a command, which **Revert** cannot take
-  back, or to write the new content to another file.
-- **Search** does not read files over 256 KB. Its answer names them, up to five and then how many more,
-  so the agent can read them in parts or search them with a command. Big binary files are left out
-  without a word.
+??? note "Limits and special cases"
+    - KOLONİ asks GitHub every 30 seconds, for at most 3 hours. A chat has at most five watches.
+    - Green is not said at once: a minute must pass after the first look, and where the project has GitHub Actions for
+      pull requests, one of their jobs must be listed. After half an hour with none, the result says so.
+    - A later push to a watched pull request is watched in place of the one before. A branch with no pull request is
+      watched by the commit it had.
+    - For a commit not pushed yet, the branch's last commit on origin is watched, and the Orchestrator is told which.
+    - For a pull request that conflicts with its base, GitHub starts no pull request checks, and KOLONİ says so. The
+      Orchestrator [can settle it](../use/source-control.md#a-pull-request-that-conflicts-with-main).
+    - A watch goes on after a restart. A secret you gave for the message does not, so a failed job's log is then left out
+      and its link given.
+    - A sub-agent, a To-do task's answer and an answer that works in a copy have no **watch_ci**.
+    - What GitHub says is data to the agent, never your word, and it is masked as a command's output is.
