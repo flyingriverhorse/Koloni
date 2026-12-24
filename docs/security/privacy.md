@@ -81,7 +81,7 @@ Only these, and each only when you set it up or an agent is allowed to:
 11. **Plan and balance checks**: when you press **Check now** or **Read now**.
 12. **What agents' commands and MCP servers reach.** Both run with your own rights: Full
     auto's judge looks at a call, not at what the program then does.
-13. **Your computer's windows** (Windows, 0.2.2): the pictures an agent takes of them and what it reads in them go to the
+13. **Your computer's windows** (Windows, Mac, 0.2.2): the pictures an agent takes of them and what it reads in them go to the
     provider of the model it uses. KOLONİ says so once, the first time ([Your computer](../tools/computer.md)).
 
 ## Deleting

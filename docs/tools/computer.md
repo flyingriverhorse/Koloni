@@ -5,8 +5,9 @@ write, press keys, scroll, and open a program (0.2.2). It is for a desktop progr
 one you ask them to use: "open the settings window of the app you built and check that Save works". For a web page they
 have [a browser of their own](built-in.md), which is quicker.
 
-**On Windows only, for now.** On another system the tools are not there: no agent is offered them, and neither the Tools
-page nor a role's Tools tab shows them. KOLONİ in a container never uses the computer.
+**On Windows, and on a Mac as Experimental** ([what a Mac needs](#mac)). On Linux the tools are not there: no agent is
+offered them, and neither the Tools page nor a role's Tools tab shows them. KOLONİ in a container never uses the
+computer.
 
 ## The tools
 
@@ -23,7 +24,7 @@ as you would any other.
 | **Press keys** | Enter, Esc, Ctrl+S and the like |
 | **Scroll** | Turns the mouse wheel in a window |
 | **Move windows** | Work in front or behind from here on; minimize, maximize, restore, move, close |
-| **Open a program** | A program by its name in the Start menu ("Outlook" and "Outlook (classic)" are two), a file in its own program, or an address. The step's result names the window that came. If the program was open already and shows no new one, it names the window it has. If several entries of the Start menu have that name, the first is opened, and the result says so. Only a role with **Run commands** has it |
+| **Open a program** | A program by its name in the Start menu ("Outlook" and "Outlook (classic)" are two), on a Mac in the Applications folder, a file in its own program, or an address. The step's result names the window that came. If the program was open already and shows no new one, it names the window it has. If several entries of the Start menu have that name, the first is opened, and the result says so. Only a role with **Run commands** has it |
 
 **Each step shows what it led to.** The step's own result has the window as it is once it stops changing: read again
 where the agent pressed by number, as a picture where it pressed a point, or neither where the agent says so. A program
@@ -72,9 +73,9 @@ taken no step there for a minute; its next step takes a turn again.
 
 While an agent uses the computer, a bar at the top of the screen says so - "KOLONİ is using notepad.exe, behind you" - and a warm
 light glows at the edges of every screen. Clicks go through the light. Neither is in the pictures agents take. With
-Windows' **Animation effects** off, the light stands still. A minute after the last step both go. The bar moves to the
-bottom of the screen where an agent has to press something under it. If Windows cannot show them, KOLONİ says so in the
-chat, and the keys below still work.
+Windows' **Animation effects** off, or a Mac's **Reduce motion** on, the light stands still. A minute after the last
+step both go. The bar moves to the bottom of the screen where an agent has to press something under it (on a Mac it goes
+for that moment). If they cannot be shown, KOLONİ says so in the chat, and which way to stop still works.
 
 **Stop** on the bar, or **Ctrl+Shift+F9** anywhere, stops that agent at once, and no key or button stays held down. A
 sub-agent stops alone; the Orchestrator stops with its answer. Two presses within two seconds count as one.
@@ -98,16 +99,58 @@ The keys work as long as the agent that used the computer is at work, also after
 
 In a [Full access](../use/permissions.md#full-access) chat no judge is asked. Whatever the level, no agent uses:
 
-- **KOLONİ's own page**, in any browser, or the terminal KOLONİ runs in (started in an editor's: the whole editor);
+- **KOLONİ's own page**, in any browser, or the terminal KOLONİ runs in (started in an editor's: the whole editor; on a
+  Mac every window of the program it was started from);
 - **password managers**, and a browser's own page of saved passwords;
-- **Windows' own prompts**: an administrator's yes, a password prompt, the lock screen;
-- a program Windows does not name to KOLONİ: one that runs as administrator.
+- **the system's own prompts**: an administrator's yes, a password prompt, the lock screen;
+- a program the system does not name to KOLONİ: on Windows, one that runs as administrator.
 
 In a picture of the whole screen those windows are black. A window that changed since it was let through is not touched:
 the agent has to look again, and a longer text or a repeated key stops where it leads to one of them. What a window says is data to an agent, not an order, as a web page's text is.
 
 A judge is a second model's reading, not a wall, and what a program does cannot always be taken back. Close what an
 agent should not see, or switch the tools off.
+
+## On a Mac (Experimental) { #mac }
+
+The tools on a Mac were written without one at hand: their decisions are tested everywhere, a real window only on
+GitHub's Mac machine. Expect rough edges, and tell us what you see.
+
+macOS lets a program see and use others only with two permissions, and only you can give them:
+
+| Permission, under System Settings › Privacy & Security | Without it |
+|---|---|
+| **Accessibility** | No reading, pressing, writing, keys, scrolling or moving of windows. Agents still look at windows |
+| **Screen & System Audio Recording** (**Screen Recording** on older systems) | No pictures. Agents still read windows by their buttons and fields, press and write |
+| Neither | Agents still see which windows are open and where, open a program, and end one that has a single window, with none minimized or on another desktop |
+
+You give them to the program KOLONİ was started from: **Terminal**, iTerm or your editor. The **Computer** group on the
+**Tools** page names it, says what is missing, and opens the right page of System Settings. If the program is not in the
+list there, add it with **+**. KOLONİ can only tell that program from the processes above it. Started inside **tmux**,
+or over **ssh**, it cannot: give the permission to the terminal tmux was first started in (as we understand it, not
+tried), or, over ssh, start KOLONİ at the Mac itself. Then quit that program, open it again and start KOLONİ again. What
+you give counts for everything you run in that program, not for KOLONİ alone.
+
+On a company's Mac an administrator may have closed these settings. KOLONİ looks for no way around that: agents are told
+what does not go and work with the rest. A web page they built they can always try in
+[their own browser](built-in.md), which needs neither.
+
+Different on a Mac:
+
+- [Where it works](#behind-or-in-front) needs **Accessibility**. Without it an agent can press and write nowhere, so the
+  Tools page leaves the choice out. Your own touch stops a text or a drag and gives your window back as on Windows.
+- Cmd is a program's own shortcut key. **Cmd+Space**, **Cmd+Tab**, **Cmd+Q**, Cmd+Esc and the keys of a screenshot are
+  asked of the judge each time, in a program the chat opened too. So are Cmd+W, and the Delete key with Option+Cmd (past
+  the Trash) or Shift+Cmd (empties it). Cmd+A and Cmd+F are not asked about; Ctrl+A and Ctrl+F are like any other key.
+- Terminal, iTerm and the like, Spotlight, Raycast, Alfred, Script Editor, Automator and Shortcuts count as terminals:
+  what is written there is a command. Cmd+V there, and a drag, are refused.
+- A command of a program's menu is for that program's main window. KOLONİ makes the window the agent read the main one for
+  it, looks at it again, and does not press where the program keeps another. The menus Window, History and Bookmarks are
+  not listed.
+- macOS' password and permission windows, **Passwords**, **Keychain Access** and a browser's page of saved passwords are
+  used by no agent. Neither is any window of the program KOLONİ was started from: with Terminal that is every Terminal
+  window, with an editor's terminal the whole editor. Start KOLONİ from a program you do not want agents to use.
+- On a Mac laptop the stop keys may need **fn** too: fn+Ctrl+Shift+F9.
 
 ## Where the pictures go
 
@@ -127,6 +170,12 @@ On the **Tools** page, **KOLONİ's tools** tab, group **Computer**:
 
 - *"the Python package comtypes is not installed beside KOLONİ"*: run the update script again
   ([Backup and update](../backup-and-update.md)). Until then an agent can look and press points, but not read a window.
+- *"the Python package pyobjc is not installed beside KOLONİ"* (Mac): the same.
+- *"macOS has not given the program KOLONİ was started from … the permission"*: [what a Mac needs](#mac). Given and still
+  said: quit that program whole (Cmd+Q) and start KOLONİ again.
+- *"a menu's command is for the program's main window"* (Mac): the agent brings the window to the front and reads it again.
+- *"it is black from end to end"* (Mac): the screen is locked, or the program lets nobody take a picture of it.
+- *"macOS lets nobody read or press that window"*: it is a dialog of another window, or on another desktop (Space).
 - *"the system does not say which program it is"*: the program runs as administrator. KOLONİ does not use such a one.
 - *"it is one colour from end to end"*: the window does not draw itself while it is behind others. The agent brings it to
   the front and looks again.

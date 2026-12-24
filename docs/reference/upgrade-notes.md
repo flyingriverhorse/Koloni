@@ -55,12 +55,16 @@ taken. If you made a slash command of your own named `/spec`, the built-in one n
 no longer moves the task. A task of an old night's job whose answer the update cuts off stays **doing**: change it on
 To-do. The notes already there stay to read.
 
-#### Agents can use your computer (Windows) { #022-computer }
+#### Agents can use your computer (Windows, Mac) { #022-computer }
 
 Every role with the browser tools is given the [computer tools](../tools/computer.md) by the upgrade: its agents can see
 and use the programs open on your computer, a program of yours only as Full auto's judge lets them. To have none of it,
 switch **Use this computer** off on the Tools page, or take the tiles of the group **Computer** off a role. It needs one
 more Python package on Windows, `comtypes`, which the update script installs.
+
+On a Mac the tools are Experimental and do little until you give the program you start KOLONİ from (Terminal, say) two
+permissions of macOS, **Accessibility** and **Screen Recording**: [what a Mac needs](../tools/computer.md#mac). KOLONİ
+does not ask macOS for them by itself. The update script installs `pyobjc` there.
 
 #### Migrations { #022-migrations }
 

@@ -709,7 +709,7 @@ Nothing stricter holds these either, you there or not - read from the code, not 
 
 Agents' use of [your computer](../tools/computer.md) (0.2.2):
 
-- Windows only. On a Mac and on Linux no agent is offered these tools.
+- Windows, and a Mac as Experimental. On Linux no agent is offered these tools.
 - Whether a command of the chat started a program is read from the processes above it, and otherwise from where its file
   is. A program whose starter ended first, a Store app that ran already, or one that hands its window to a copy you had
   open counts as yours: the judge is asked. A program an agent copies into the project counts as the chat's: a browser copied there and
@@ -778,6 +778,51 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   9 seconds in one job measured on 23 Dec 2026.
 - What the judge says of a program as it lets it be opened has the same cases as its question about a program, but this
   joined question was not measured on a small model yet.
+
+On a Mac, beside these:
+
+- Never used on a Mac at a desk: a real window is tried on GitHub's Mac machine alone, by a test.
+- Nothing goes that macOS does not allow: see [the two permissions](../tools/computer.md#mac). They are given to the
+  program KOLONİ was started from, so to everything else run in it too.
+- Windows on another desktop (Space), and a program in full screen, are not listed. A program opened while you are in
+  full screen opens on another desktop.
+- A program opened with `open` in a command is started by macOS, not by the command: it counts as yours, and the judge is
+  asked. One opened with **Open a program** counts as the chat's, unless it was open already.
+- How your touch takes the front back was tried on stand-ins for macOS' calls alone. macOS says when the mouse or
+  keyboard was last used, not by whom: KOLONİ waits till its own input shows there, and takes every other for yours. One
+  of yours in the few thousandths of a second around its own is not told from it, but the next one is. Whether macOS
+  counts KOLONİ's own input, and how soon, was not measured: if later than a quarter of a second, a text or a drag would
+  stop though you touched nothing.
+- For the three seconds in which a program may come to the front after a press, a Cmd, Shift, Option or Ctrl key of yours
+  in the second before it comes counts as your switching to it: also a Shift for a capital letter. Your window is not
+  put back then.
+- A row of a list is chosen through the program where the list lets itself be told so. A page's table, and a file's name
+  in a row that can be edited there, are clicked with the real mouse. A row that lets itself be told so but does not take
+  it is not pressed the first time, and clicked the next.
+- A dialog that hangs on its window (a sheet) is a window of its own in a picture, but macOS reads it with the window it
+  hangs on: a step that opened one names both, and says of the dialog alone that it cannot be read.
+- Which program a file or an address was opened in is macOS' own word. Where it gives none, or chose one
+  you had open, no window counts as the opened program's, and the judge is asked about it as about one of yours. A program that was open already and shows no
+  new window within a second and a half is named by the one it has.
+- Letters are typed one by one there too, slower than on Windows: how long was not measured.
+- Two windows of one program that lie exactly over each other cannot always be told apart: neither is used then.
+- Of a program's menus the first level is listed, without the Apple menu, and without Window, History and Bookmarks - these
+  known by their names in English and Turkish alone. A terminal's are not listed at all.
+- The page of saved passwords in Safari's and System Settings' windows is known by its title in English and Turkish alone.
+  In Chrome, Edge and the like it is known by its address, or its title in English: not proved for Chromium.
+- Browsers, and programs made as one (VS Code), are known by their name, by what macOS lists for web links and by the
+  parts they are built from. A program that shows web pages through macOS' own WebKit is not: the judge's yes then holds
+  for the whole program, not for a site.
+- A service of macOS that runs chosen text ("Run as AppleScript", in the Services menu) is not known for a terminal. The
+  menu it is in is not listed, but keys the user gave it would start it: they go to the judge as any other keys.
+- Started inside tmux or over ssh, KOLONİ does not know the program it was started from. Its terminal is then known by the
+  title KOLONİ gives it, where tmux hands that on; the permission is said to be missing for the wrong program.
+- Where macOS does not say which window of a program has the keyboard, keys are refused while any window of that program is
+  one no agent uses.
+- If what shows the bar and the light ends by itself, Ctrl+Shift+F9 does nothing till the next step starts it again. The
+  chat's Stop works.
+- In a picture of the whole screen, what lies over a window no agent looks at is black too.
+- Without Accessibility, closing a window asks its whole program to quit; one with more windows, and any browser, is left.
 
 ## Systems
 

@@ -524,11 +524,14 @@ What is not framed:
   request of the project's own repository; what reviewers and checks wrote is framed as data, masked
   and cut, and there is no way to reply with it.
 
-- **Your computer's programs** (Windows, 0.2.2): KOLONİ's own page and terminal, password managers and Windows' own
+- **Your computer's programs** (Windows, Mac, 0.2.2): KOLONİ's own page and terminal, password managers and the system's own
   prompts are looked at just before each step and refused at every level; they are black in a picture of the screen. A
   password field's text is never read. A window's words come to an agent framed as data. Of any program but the one
   being built Full auto's judge says once an answer whether the agent works there unasked; where not, each step that may
   not be one to take back is asked about ([how](../tools/computer.md#what-an-agent-may-do)). A program let through runs with your rights and your sign-ins.
+  On a Mac nothing goes beyond the [two permissions](../tools/computer.md#mac) you give; KOLONİ looks for no way around
+  one that is missing. They belong to the program KOLONİ was started from: a command an agent runs has them too. No
+  agent uses a window of that program.
 
 ## Where protection ends
 

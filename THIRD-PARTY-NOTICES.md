@@ -6545,6 +6545,7 @@ Facts gathered for the choice of KOLONİ's own licence (AGPL-3.0-or-later, chose
 - Backend (Python), Rust crate in pydantic_core's SBOM: **r-efi 5.2.0**: `MIT OR Apache-2.0 OR LGPL-2.1-or-later`. Permissive options exist.
 - Not shipped: **elkjs**, `EPL-2.0`, is in mermaid's dependency tree. `frontend/vite.config.ts` replaces it, and mermaid's ELK layout module that alone imports it, with the stub `frontend/src/chat/no-elk.ts`; diagrams are laid out with dagre. It is not listed above.
 - Not installed on Windows, so not listed when made there: on Linux and macOS `uvicorn[standard]` also installs **uvloop** (`sys_platform != 'win32'`). Run this script on those platforms before a release there.
+- Not installed on Windows either: on macOS KOLONİ also installs **PyObjC**, `MIT` (`pyobjc-core` and its frameworks `Cocoa`, `Quartz`, `CoreText` and `ApplicationServices`; `sys_platform == 'darwin'`), for the computer tools.
 
 ### Declared licence differs from the licence file
 

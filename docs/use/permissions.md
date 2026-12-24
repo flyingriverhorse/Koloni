@@ -1377,7 +1377,7 @@ where you want none at all.
 
 ### A step in a program on your computer { #a-step-on-your-computer }
 
-On Windows an agent may use the programs open on your computer (0.2.2, [Your computer](../tools/computer.md)). The one
+On Windows and on a Mac an agent may use the programs open on your computer (0.2.2, [Your computer](../tools/computer.md)). The one
 being built - a command of this chat started it, or its file is in the project - is used freely. Of any other Full auto's
 judge is asked once an answer, and again after you write into it, whether the agent may work there unasked - and, where no agent of this chat opened it,
 whether your words call for it. What you asked for is free, a mail or a post to be sent too; the step's row says so
@@ -1385,9 +1385,10 @@ whether your words call for it. What you asked for is free, a mail or a post to 
 yours are deleted or overwritten; the program can send or order and you asked only to read or compare; it holds a
 terminal, or the judge cannot tell what it is. That refuses nothing: each press of a button or of a point with no name,
 and each key that does more than move about, is then asked about, with the button's name. In a browser a yes holds for the pages of
-the site shown. Typing into a password field, closing a window and Shift+Delete are asked about each time. A line
+the site shown. Typing into a password field, closing a window and deleting past the bin (Shift+Delete)
+are asked about each time. A line
 written into a terminal is held to what a command is, and one KOLONİ did not see whole goes to the judge at Enter.
-KOLONİ's own page, password managers and Windows' own prompts are refused in code at every level, Full access included.
+KOLONİ's own page, password managers and the system's own prompts are refused in code at every level, Full access included.
 
 ### A read outside the project
 
