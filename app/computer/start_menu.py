@@ -58,13 +58,17 @@ def spelt(path: str, real: Callable[[str], str] = os.path.realpath) -> str:
 def holds(path: str, started: list[str], real: Callable[[str], str] = str) -> bool:
     """Whether a program's file is one the Start menu has, by the files its entries start
     (`files`): that file, one of its name in a folder below it (a version's), any there where the
-    entry's is an Update.exe - or a Store app's. `real`: resolves an entry's folder, as `path` is.
+    entry's is an Update.exe - or a Store app's. Any, but a language's own, where the menu could not
+    be read (`started` is empty): the judge is asked then. `real`: resolves an entry's folder, as
+    `path` is.
     shortcut: a program its entry starts through a file of another name is missed; add how that one
     is found when it is seen."""
     path = path.casefold()
     name = path.rpartition("\\")[2]
     if RUNTIMES.fullmatch(name):
         return False
+    if not started:
+        return bool(name)
     for one in started:
         folder, _, its = one.rpartition("\\")
         if not folder or not name or its.casefold() not in (name, "update.exe"):

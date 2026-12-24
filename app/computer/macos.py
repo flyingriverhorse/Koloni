@@ -224,9 +224,10 @@ class Program:
 
 
 def installed(path: str) -> bool:
-    """Whether a program is one of the Applications folders' - not one within such a one (Xcode's
-    Python, a language's own `bin`)."""
-    folders = tuple(f"{os.path.expanduser(one)}/" for one in macos_calls.APPS_IN)
+    """Whether a program is one of the Applications folders' or of macOS' own (Finder, Screen
+    Sharing) - not one within such a one (Xcode's Python and Simulator, a language's own `bin`)."""
+    places = (*macos_calls.APPS_IN, "/System/Library/CoreServices")
+    folders = tuple(f"{os.path.expanduser(one)}/" for one in places)
     inside = f"{path}/".partition(".app/")
     own = not inside[2] or inside[2].startswith("Contents/MacOS/")
     return path.startswith(folders) and bool(inside[1]) and own

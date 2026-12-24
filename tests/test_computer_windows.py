@@ -295,9 +295,9 @@ def test_a_start_menu_that_could_not_be_read_is_asked_again_later_and_told_once(
 
     monkeypatch.setattr(start_menu, "files", files)
     monkeypatch.setattr(windows, "time", now)
-    assert seen() == [False, False] and len(asked) == 1  # (not at each window of one look)
+    assert seen() == [True, True] and len(asked) == 1  # (not at each window of one look)
     now.monotonic = lambda: 100.0 + windows.MENU_AGAIN
-    assert seen() == [False, False] and len(asked) == 2
+    assert seen() == [True, True] and len(asked) == 2
     assert [one["event"] for one in events] == ["note"]
     assert ("busy" if fails else "empty") in events[0]["why"]
     says.append(path)

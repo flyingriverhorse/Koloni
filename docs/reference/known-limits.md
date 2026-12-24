@@ -715,11 +715,14 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
   open counts as yours: the judge is asked. So does one you have installed, though a command started it: one the Start
   menu has, or that lies in a Mac's Applications folder. That holds for your Chrome started with a profile of its own to
   look at the app too: the judge is asked once for the site. A program the Start menu does not have (a portable
-  browser) or KOLONİ cannot find there (comtypes is missing), or one outside a Mac's Applications folder, counts as the
-  chat's when a command starts it. Of installed programs only Python, Node.js, Electron, Java, .NET and Ruby are free by
-  their name then (Windows' Start menu lists some; a Mac goes by the folder alone), and a terminal, where what is
-  written is a command. Any other is asked about once an answer, also one that runs your project (a game engine). An
-  installed program that its Start menu entry starts through a file of another name may be missed.
+  browser), or one outside a Mac's Applications folder that is not macOS' own, counts as the chat's when a command starts
+  it. While the Start menu cannot be read, any program a command started is asked about, but for the project's own and
+  the languages named next. On Windows a program installed while agents are at the computer, or a single entry of the
+  Start menu that cannot be read, is known only after the helper has ended. Of installed programs only Python, Node.js,
+  Electron, Java, .NET and Ruby are free by their name (Windows' Start menu lists some; a Mac goes by the folder
+  alone), and a terminal, where what is written is a command. Any other is asked about once an answer, also one that
+  runs your project (a game engine). An installed program that its Start menu entry starts through a file of another
+  name may be missed.
   A program an agent copies into the project counts as the chat's: a browser copied there and
   started with your profile is used unasked, but for its pages of passwords.
 - A terminal inside another program (an editor's) is not known for one, so what is written there is not held to the

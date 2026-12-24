@@ -117,6 +117,31 @@ def test_a_program_of_the_users_is_known_by_the_start_menu(path, installed):
     assert start_menu.holds(path, MENU) is installed
 
 
+@pytest.mark.parametrize(
+    ("path", "free"),
+    [
+        (r"C:\Program Files\Google\Chrome\Application\chrome.exe", False),
+        (r"D:\tools\thing.exe", False),
+        (rf"{LOCAL}\Programs\Python\Python312\python.exe", True),
+        (rf"{LOCAL}\electron\Cache\33\electron.exe", True),
+        ("{root}/dist/app.exe", True),
+        ("{copy}/dist/app.exe", True),
+    ],
+)
+def test_with_the_start_menu_unread_what_a_command_started_is_asked_about_but_for_the_projects(
+    tmp_path, path, free
+):
+    root, copy = tmp_path.resolve() / "root", tmp_path.resolve() / "copy"
+    path = path.replace("{root}", root.as_posix()).replace("{copy}", copy.as_posix())
+    runner = SimpleNamespace(
+        _started_here=lambda _ctx, _one: True, _copy_of=lambda _ctx: SimpleNamespace(root=copy)
+    )
+    installed = start_menu.holds(path.replace("/", "\\"), [])
+    one = base.Target(path=path, installed=installed)
+    ctx = SimpleNamespace(cid="c", root=str(root))
+    assert AgentRunner._built_here(runner, ctx, one) is free
+
+
 def test_a_program_started_by_a_short_name_is_known_by_its_full_one():
     def real(path):
         if "~" not in path:
@@ -148,6 +173,9 @@ def test_a_program_started_by_a_short_name_is_known_by_its_full_one():
         ("~/Applications/Chrome Apps.localized/Gmail.app", True),
         ("/Applications/Slack.app/Contents/MacOS/Slack", True),
         ("/System/Cryptexes/App/System/Applications/Safari.app", True),
+        ("/System/Library/CoreServices/Finder.app", True),
+        ("/System/Library/CoreServices/Applications/Screen Sharing.app", True),
+        ("/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app", False),
         ("/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app", False),
         ("/opt/homebrew/Cellar/python@3.12/3.12.1/Frameworks/Resources/Python.app", False),
         (

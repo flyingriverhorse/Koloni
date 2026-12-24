@@ -74,8 +74,8 @@ FIRST_USE = (
 # What Full auto's judge is told (`risk_judge.GUIDANCE`: "program", "work", "button").
 PROGRAM = "it would use a program no agent of this chat opened, the user's own - its name: {names}"
 PROGRAM_STARTED = (
-    "it would use a program the user has installed, which may be signed in as them; a command of "
-    "this chat started it - its name: {names}"
+    "it would use a program that is the user's own as far as KOLONİ can tell, and may be signed in "
+    "as them; a command of this chat started it - its name: {names}"
 )
 WHOLE_SCREEN = "it would look at the whole screen, with everything the user has open on it"
 WORK = "it would go on working in {names} for the rest of this answer, not asked at each step"
