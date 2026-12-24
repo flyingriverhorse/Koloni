@@ -322,7 +322,6 @@ function makeWords() {
   map.colorSpace = 'srgb'
   map.anisotropy = 16
   const mesh = new T.Mesh(new T.PlaneGeometry(1.925, 0.1925).translate(0.9625, 0, 0), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }))
-  mesh.renderOrder = 10 // over the dark behind the headline too
   const font = '500 96px "Instrument Sans"'
   let was
   document.fonts.load(font, MESSAGE).then(() => (was = ''))
@@ -358,11 +357,13 @@ function makeChat() {
     send.add(line)
   }
   const tail = [[-0.36, -0.36], [-0.4, -0.66], [-0.04, -0.36]]
+  const metal = brass.clone()
+  const lit = honeyLight.clone()
   const long = 1.05 // half the bar, without its round ends
   const [back, front, ...tails] = [
-    [box(0.48, 0.26), 0.05, 0.2, -0.09, brass, [0.02, 0.01, 0.15]], // (as a bar the brass is inside the glass)
+    [box(0.48, 0.26), 0.05, 0.2, -0.09, metal, [0.02, 0.01, 0.15]], // (as a bar the brass is inside the glass)
     [box(0.48, 0.26), 0.12, 0.15, 0.02, body, [0.0525, 0.042, 0.161]],
-    [tail, 0.05, 0.07, -0.09, brass],
+    [tail, 0.05, 0.07, -0.09, metal],
     [tail, 0.12, 0.02, 0.02, glaze],
   ].map(([core, half, round, z, material, bar]) => {
     const solid = shaded(slab(core, half, 0.045, round, 8), bar ? '#0b46d2' : '#0a3fc8', bar ? '#2f8dff' : '#0b46d2')
@@ -375,15 +376,21 @@ function makeChat() {
     chat.add(piece)
     return piece
   })
-  const dots = [-1, 0, 1].map((k) => new T.Mesh(new T.SphereGeometry(0.075, 28, 18), honeyLight))
+  const dots = [-1, 0, 1].map((k) => new T.Mesh(new T.SphereGeometry(0.075, 28, 18), lit))
   chat.add(...dots, words.mesh, send)
+  // drawn after the dark behind the headline, which would lie over a part of it
+  chat.traverse((one) => {
+    if (!one.isMesh) return
+    one.renderOrder = one === words.mesh ? 11 : 10
+    one.material.transparent = true
+  })
 
   /** `beat` is how far each dot is swollen, `pressed` how far Send is down. */
   function become(k, beat, pressed) {
     glass.value = chat.userData.bar = 1 - k
     front.morphTargetInfluences[0] = back.morphTargetInfluences[0] = 1 - k
-    Object.assign(body, { roughness: mix(0.12, 0.26, k), clearcoat: mix(1, 0.4, k), clearcoatRoughness: mix(0.04, 0.12, k), envMapIntensity: mix(0.7, 0.8, k), opacity: mix(0.93, 1, k) })
-    back.visible = k > 0
+    Object.assign(body, { roughness: mix(0.12, 0.26, k), clearcoat: mix(1, 0.4, k), clearcoatRoughness: mix(0.04, 0.12, k), envMapIntensity: mix(0.7, 0.8, k), opacity: mix(0.93, 1, clamp(k / 0.3)) })
+    back.visible = k >= 0.3 // not while one still sees through the glass: it would be red
     back.position.z = mix(0.02, -0.09, k)
     // the tail grows out of the body
     const grown = rise(k, 0.5, 1)
@@ -1142,7 +1149,7 @@ function start(canvas) {
     night.open.value = rise(t, OUT - 0.45, OUT)
     scene.fog.near = away + mix(-1, 1, free)
     scene.fog.far = away + mix(4 + 0.75 * away, 13, free)
-    const morning = mix(0.62, 1, rise(t, 0.4, 1))
+    const morning = mix(0.8, 1, rise(t, 0.4, 1))
     sun.color.copy(moon).lerp(day, full)
     sun.intensity = mix(mix(3.6, 1.9, full), 2.5, free) * morning
     cold.color.copy(ice).lerp(sky, free)
