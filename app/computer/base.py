@@ -78,6 +78,9 @@ class Target:
     # before too; never by a guess.
     opened: bool = False
     before: bool = False  # ...and one that was there before: no new one came
+    # One of the programs the user has, by the system's own place for them (Windows' Start menu, a
+    # Mac's Applications folders), but no language's own, which runs the project's code.
+    installed: bool = False
 
 
 # The kinds of element, in every system's list.
@@ -129,11 +132,19 @@ KEEPERS = (
     "keychainaccess",
     "passwords",
 )
-# The browsers' own pages of saved passwords and cards, by address; by the title where the address
-# could not be read (English only: `Target.address` is the way they are known).
+# The browsers' own pages of saved passwords and cards, and the web's best known ones, by address
+# (an address bar may leave its https:// out); by the title where the address could not be read
+# (English only: `Target.address` is the way they are known).
+# shortcut: one not named here is not known for one; add it when seen. Of 1Password's, where each
+# team has an address of its own, the public ones are named instead: add one that is missed.
 PASSWORD_PAGES = re.compile(
     r"^(?:about:logins|(?:chrome|edge|brave|vivaldi|opera)://"
-    r"(?:password-manager|wallet|settings/(?:passwords|payments|autofill)))",
+    r"(?:password-manager|wallet|settings/(?:passwords|payments|autofill))"
+    r"|(?:https?://)?(?:passwords\.google\.com|vault\.bitwarden\.(?:com|eu)"
+    r"|(?!(?:www|support|blog|developer|start|status|releases|downloads|community)\.1p)"
+    r"(?:[\w-]+\.)+1password\.(?:com|eu|ca)|app\.dashlane\.com|pass\.proton\.me"
+    r"|(?:www\.)?lastpass\.(?:com|eu)/vault|govcloud\.keepersecurity\.us/vault"
+    r"|(?:www\.)?keepersecurity\.(?:com|eu|com\.au|ca|jp)/vault)(?=[:/?#]|$))",
     re.IGNORECASE,
 )
 PASSWORD_TITLES = re.compile(
@@ -271,10 +282,20 @@ def _for_good(op: str, args: dict) -> bool:
     return op == "window" and args.get("action") == "close"
 
 
+# A browser's empty page whose address says all that is in it. (Not about:blank: a site may open one
+# and write its own page into it, with the same address and no title.)
+EMPTY = "data:,"
+# This computer's own address, as an address bar shows it without its http://.
+LOCAL = re.compile(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:[/?#]|$)", re.IGNORECASE)
+
+
 def site(one: Target) -> str:
-    """The site a browser's window shows ("https://example.com"), "" where it is not known."""
+    """The site a browser's window shows ("https://example.com"), `EMPTY` for that page: what is let
+    through there is for no site; "" where it is not known."""
+    if (address := one.address) == EMPTY:
+        return address
     try:
-        parts = urlsplit(one.address)
+        parts = urlsplit(f"http://{address}" if LOCAL.match(address) else address)
     except ValueError:
         return ""
     host = parts.netloc.rpartition("@")[2].casefold()

@@ -325,7 +325,13 @@ offered these tools.
 - **A program copied into the project** counts as the chat's own. A browser copied there and started with your profile is
   used unasked, but for its pages of passwords.
 - **A password manager not on KOLONİ's list** of names is not refused. Their browser extensions are known by the page's
-  title only.
+  title only. Of their web pages, those of Google Password Manager, Bitwarden, 1Password, LastPass, Dashlane, Proton Pass
+  and Keeper are known where the passwords are; of 1Password's public pages the best known ones can be used. One that
+  runs at an address of your own is not refused.
+- **A program that is not in the Start menu** (a portable browser), or on a Mac outside the Applications folders and not
+  macOS' own, counts as the chat's when a command starts it. So may one whose Start menu entry starts it through a file
+  of another name. One installed while agents are at the computer, or a single entry that cannot be read, is known on
+  Windows only after KOLONİ's helper has ended.
 - **A terminal inside another program** (an editor's) is not known for one. What is written there is not held to the
   limits of a command, and is not judged where the judge let the agent work in that program.
 - **A path in a file dialog** is held to the file tools' limits only where it is written whole. A name with no folder, a
@@ -340,6 +346,10 @@ offered these tools.
 - **You wait for your keyboard** while text is typed letter by letter: up to 19 seconds for 400 characters.
 - **Your clipboard** is replaced by an agent's Ctrl+C.
 - **A press of yours** that falls between two looks (a fifth of a second) can reach the agent's window.
+- **More questions than you may expect**: your Chrome started with a profile of its own to look at the app is asked about
+  once for the site. On `about:blank`, and on a page whose address cannot be read, each step is: a site may have written
+  its own page there. While the Start menu cannot be read, any program a command started is asked about, but for the
+  project's own and [the six free by name](../tools/computer.md#what-an-agent-may-do).
 - **Each judged step** is one more model request: about 9 seconds where the judge runs as a CLI.
 - **Before Windows 10 version 2004** the light and the bar are in the agent's pictures.
 

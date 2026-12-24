@@ -54,6 +54,7 @@ KOLONİ's code refuses these at every level, Full access too. It looks just befo
 | The terminal KOLONİ runs in | By its process or its title. Started in an editor's terminal: the whole editor. On a Mac: every window of the program it was started from |
 | Password managers | By a fixed list of program names. **One that is not on the list is not refused** |
 | A browser's page of saved passwords | By its address. Where KOLONİ cannot read the address, only by an English title |
+| The web pages of [well-known password managers](../reference/known-limits.md#your-computer) where the passwords are | By their addresses. Their public pages can be used |
 | The system's own prompts: an administrator's yes, a password prompt, the lock screen | By the program that shows them |
 | A program that runs as administrator (Windows) | Windows does not name it to KOLONİ |
 
@@ -65,8 +66,8 @@ out. A picture shows what you would see.
 
 In a Full auto chat:
 
-1. **The program being built** is used freely: one that a command of this chat started, or whose file is in the project
-   or in the agent's copy.
+1. **The program being built** is used freely: its file is in the project or in the agent's copy, or a command of this
+   chat started it (`python app.py`, Electron, a test browser) and it is [not one you have installed](#what-an-agent-may-do).
 2. **Any other program**: the judge is asked once an answer whether your words call for it, and whether the agent may
    work there without being asked again. If you write again, that yes ends: after "don't send it" the judge is asked anew.
 3. **The judge is told to let through what you asked for**: a drawing or a calculation, and also a mail to be sent, a cart
@@ -99,26 +100,38 @@ select. Choosing a row of a list through its program asks nobody.
 
 The system's own keys (Win+R, Alt+Tab; [on a Mac](#mac) Cmd+Space, Cmd+Tab) are asked about every time, in the program being built too.
 
+??? note "Programs you have installed"
+
+    Your browser or mail program stays yours, though a command of this chat started it: the judge is asked once an
+    answer. KOLONİ takes a program for installed that is in the Start menu, or on a Mac in an Applications folder or one of
+    macOS' own.
+
+    On Windows six are free by their name when a command starts them: Python, Node.js, Electron, Java, .NET and Ruby. So
+    is a terminal, where what is written is a command. Any other is asked about, also one that runs your project (a game
+    engine).
+
 Where the judge cannot look (no model, an error), or is switched off in Settings, the step runs, and its row says so. In
 a [Full access](../use/permissions.md#full-access) chat no judge is asked at all. [What it never
 touches](#never-touched) stays shut in both cases.
 
 ??? note "Browsers"
     The judge's yes holds for the site shown and for the address bar, not for the whole browser. Each step is asked
-    about on a page whose address KOLONİ cannot read, and in the browser's own buttons and prompts (downloads,
+    about on a page whose address KOLONİ cannot read, on `about:blank`, and in the browser's own buttons and prompts (downloads,
     permissions, extensions). So it is in a program made as a browser that shows no address, such as VS Code.
 
 ??? note "Terminals, the Run box and Explorer's address bar"
     A line written there is a command. The role needs **Run commands**, and [the limits of a
     command](../use/permissions.md#what-never-runs) and the judge apply, in the program being built too. A line written
     with its Enter in one step, where nothing stood before, is judged as that command. Any other Enter goes to the judge
-    as one on a line KOLONİ did not see whole. A paste there, a press in its menu and a `git push` are refused.
+    as one on a line KOLONİ did not see whole. Enter alone, right after a line an agent ran or in a terminal it just
+    opened with **Open a program**, asks nobody: the line is empty, though a program that runs there may take it for an
+    answer. A paste there, a press in its menu and a `git push` are refused.
 
     A terminal inside another program, such as an editor's, is not known for one.
 
 ??? note "Files and paths"
     A full path written whole into a field, such as a file dialog's, is refused where it leads to a secret or to
-    KOLONİ's own data or code. A name with no folder, a path written in pieces and a file chosen with the mouse are not
+    KOLONİ's own data or code, also as one of several in quotes. A name with no folder, a path written in pieces and a file chosen with the mouse are not
     seen. A new file name or a search in Explorer is plain text, no command.
 
 ??? note "Opening a program"

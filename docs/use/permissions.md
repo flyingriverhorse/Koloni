@@ -341,8 +341,8 @@ cannot be undone. If you want none at all, switch the tool or the server off on 
 
 ### A step on your computer { #a-step-on-your-computer }
 
-On Windows and on a Mac an agent may use the programs open on your computer. It uses the program being built freely; about any other
-the judge is asked. KOLONİ's own page, password managers and the system's own prompts are refused in code at both levels.
+On Windows and on a Mac an agent may use the programs open on your computer. It uses the program being built freely; about any other,
+your browser or mail program though a command started it, the judge is asked. KOLONİ's own page, password managers and the system's own prompts are refused in code at both levels.
 [Your computer](../tools/computer.md#what-an-agent-may-do)
 
 ### How a command is read { #how-a-command-is-read }
