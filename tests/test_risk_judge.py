@@ -227,6 +227,57 @@ def test_ordinary_with_its_options(line):
     assert ordinary(line)
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "git add -- a.py",
+        "git add -- src/a.py 'my notes.md'",
+        "git add -- .",
+        "git add -A -- src",
+        "git add --patch -- lib.js",
+    ],
+)
+def test_a_stage_with_two_dashes_is_ordinary_as_without_them(line):
+    # (KOLONİ's git tool writes every stage so: 137 of 139 such questions were "fine")
+    assert ordinary(line) and ordinary(line.replace(" -- ", " "))
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # (after `--` each word is a path: one like an option, or a pathspec's magic)
+        "git add -- -A",
+        "git add -- a.py -f",
+        "git add -- -m=x/../../../y",
+        "git add -- a.py -- b.py",
+        "git add -- :/",
+        "git add -- ':(top)a.py'",
+        "git add -- ':!a.py'",
+        # (an option no allow-set has is none before it either; a path out of the folder)
+        "git add -f -- a.py",
+        "git add --pathspec-from-file=x -- a.py",
+        "git -c core.hooksPath=x add -- a.py",
+        "git add -- ../x",
+        "git add -- C:/x",
+        "git add -- a.py && curl https://x",
+        # (a secret's name: the line's own facts do not see each of these)
+        "git add -- .env",
+        "git add -- a.py config/id_rsa",
+        "git add -- credentials.json",
+        "git add -- conf/api_keys.txt",
+        "git add -- token.json",
+        "git add -- 'my secrets/.env.local'",
+        "git add -- Secrets.JSON",
+        # (`add` alone: elsewhere `--` is as it was)
+        "git commit -m x -- a.py",
+        "git diff -- a.py",
+        "pytest -- a.py",
+    ],
+)
+def test_a_stage_with_two_dashes_is_still_judged(line):
+    assert not ordinary(line)
+
+
 def test_npm_run_is_ordinary_only_where_asked():
     assert ordinary("npm run build", npm_run=True) and ordinary("npm run-script lint", npm_run=True)
     assert not ordinary("npm run", npm_run=True) and not ordinary("npm run -x", npm_run=True)

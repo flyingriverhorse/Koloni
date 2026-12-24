@@ -34,7 +34,7 @@ from app.shell.commands import (
     with_cwd,
 )
 from app.shell.read_edges import looks_bare
-from app.workspace import far_or_device
+from app.workspace import far_or_device, secret_in_push
 
 # A command longer than this is shown cut, and the judge told so (`look_facts`: Q1, the owner).
 MOST_COMMAND_CHARS = 4000
@@ -652,12 +652,24 @@ def ordinary(
     verbs, options = _ORDINARY[program]
     if verbs is not None and (not rest or rest[0] not in verbs):
         return False
+    if program == "git" and rest[0] == "add" and "--" in rest:
+        at = rest.index("--")
+        if any(_told_apart(word) for word in rest[at + 1 :]):
+            return False
+        rest = rest[:at] + rest[at + 1 :]
     return all(
         word.split("=", 1)[0] in options or program == "git" and word[1:].isdigit()
         if word.startswith("-")
         else not _OUT.search(word)
         for word in rest[verbs is not None :]
     ) and (not by_path or own_python(words[0], here))
+
+
+def _told_apart(word: str) -> bool:
+    """Whether a path after `git add --` (as KOLONİ's git tool writes a stage) is the judge's all
+    the same: one written as an option or as a pathspec's magic (`:/`), or named like a secret by
+    the widest rule - the line's own facts do not see every one (`credentials.json`)."""
+    return word.startswith(("-", ":")) or secret_in_push(word)
 
 
 def own_python(word: str, here: tuple[Path, Path] | None) -> bool:

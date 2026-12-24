@@ -234,7 +234,7 @@ def test_a_stage_whose_attributes_run_a_filter_is_judged_with_that_fact(
     )
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     filter_told(judge, "git add -- new.dat")
-    assert not any("filter" in one for one in judge.facts["git add -- plain.md"]), judge.facts
+    assert judge.asked == ["git add -- new.dat"]  # (a plain stage is ordinary local git)
     ran = "exited" if verdict == "fine" else "refused"
     assert [(line, status) for line, status, _code, _by in commands(client)] == [
         ("git add -- plain.md", "exited"),
@@ -242,6 +242,22 @@ def test_a_stage_whose_attributes_run_a_filter_is_judged_with_that_fact(
     ]
     assert (repo / "filter-ran.txt").exists() == (verdict == "fine")
     assert ("new.dat" in run(repo, "diff", "--cached", "--name-only")) == (verdict == "fine")
+
+
+@pytest.mark.parametrize("name", [".env", "credentials.json", "config/token.json"])
+def test_a_stage_of_a_file_named_like_a_secret_is_judged(
+    make_client, wait_run, repo, judge_first, name
+):  # noqa: F811
+    (repo / name).parent.mkdir(exist_ok=True)
+    (repo / name).write_text("made-up\n")
+    judge = judge_first(LineJudge(default="risky"))
+    client, model, cid, run_id = setup(
+        make_client, repo, acts({"action": "stage", "paths": [name]})
+    )
+    wait_run(client, cid, run_id)
+    assert judge.asked == [f"git add -- {name}"]
+    assert [status for _line, status, _code, _by in commands(client)] == ["refused"]
+    assert not run(repo, "diff", "--cached", "--name-only")
 
 
 @pytest.mark.parametrize("key", ["process", "clean"])
@@ -482,7 +498,7 @@ def test_under_an_agent_s_work_a_stash_is_refused_before_the_judge_and_a_drop_is
 # --- push: the push question -------------------------------------------------------------------
 
 
-def test_staging_and_a_commit_are_judged_and_a_push_goes_on_the_push_question(
+def test_a_signed_off_commit_is_judged_and_a_push_goes_on_the_push_question(
     make_client, wait_run, repo, origin, judge_first
 ):  # noqa: F811
     run(repo, "switch", "-q", "-c", "feat/halve")
@@ -500,7 +516,8 @@ def test_staging_and_a_commit_are_judged_and_a_push_goes_on_the_push_question(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"
     # (the push is no line of the judge's: the push question's, its yes on the record)
-    assert judge.asked == ["git add -- new.txt", "git commit --signoff -m 'Add new'"]
+    # (nor is a plain stage)
+    assert judge.asked == ["git commit --signoff -m 'Add new'"]
     assert [(one["command"], one["status"]) for one in snap["commands"]] == [
         ("git add -- new.txt", "exited"),
         ("git commit --signoff -m 'Add new'", "exited"),
