@@ -248,8 +248,7 @@ your hooks.
 - **A push or a pull request** goes only where your own words in this chat ask for it. One sentence can ask for both. A push to `main`,
   the remote's default branch or another remote needs its name in that sentence ([one key](permissions.md#two-keys-for-a-push)). There is
   no card: a push that is refused tells the Orchestrator why.
-- **At Full access** there is no judge and no push question. What a push sends is still read for a secret KOLONİ knows
-  ([Full access](permissions.md#full-access)).
+- **At Full access** there is no judge and no push question. A push whose commits hold a secret KOLONİ knows is refused, as at Full auto ([Full access](permissions.md#full-access)).
 
 
 **What this tool never does**: force a push, delete or rename a branch, stage a hard link, push to a branch of another name on the
