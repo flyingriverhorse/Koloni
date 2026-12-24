@@ -17,7 +17,8 @@ In this version already, and described in this guide:
 - **[GitHub's checks watched](tools/built-in.md#waiting-for-githubs-checks)** after a push, while you go on. The answer
   comes back by itself when they end.
 - **[Spec and plan](use/plan-first.md#spec-and-plan)**: agree on a design first, kept in files of the project.
-- **[Your computer](tools/computer.md)**: on Windows, agents can see and use the programs open on it.
+- **[Your computer](tools/computer.md)**: on Windows, agents can see and use the programs open on it. On a Mac this is
+  Experimental.
 - **A 3D bee** as KOLONİ's icon.
 
 ## Planned
