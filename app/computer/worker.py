@@ -2,7 +2,8 @@
 
 A line of JSON in ({"id", "op", "args", "port"}), a line out ({"id", "ok"} or {"id", "error"});
 between them events (`base.Backend.show`): {"event": "stop"} (the user pressed Stop on the bar, or
-the keys), "waiting" and "resumed" (for the user to pause), "unshown" (no bar or light).
+the keys), "waiting" and "resumed" (for the user to pause), "unshown" (no bar or light), "note"
+(for KOLONİ's log: this process has none).
 {"op": "stop"} stops the call under way. KOLONİ gone (stdin at its end) ends it,
 with no key or button left down. A process of its own, since a window that hangs, or a fault in a
 system call, ends this and never KOLONİ - and so the elements of a window stay on one thread. Every

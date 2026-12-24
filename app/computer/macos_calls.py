@@ -5,11 +5,11 @@ documented ones, through PyObjC (MIT) or, where that has none, ctypes. The tests
 page (asked of a process of its own: macOS may keep the answer for as long as a process runs).
 """
 
+import contextlib
 import ctypes
 import importlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -24,7 +24,6 @@ Rect = tuple[float, float, float, float]  # left, top, width, height: points fro
 
 FRAMEWORKS = "/System/Library/Frameworks"
 PS = ("/bin/ps", "-axww", "-o", "pid=,ppid=,lstart=,comm=")
-PS_LINE = re.compile(r"\s*(\d+)\s+(\d+)\s+(\w{3} \w{3}\s+\d+ [\d:]+ \d{4})\s+(.*)")
 OPEN_MOST = 30.0  # s a program may take to open
 # (Safari is in the last one: macOS updates it apart from the rest)
 APPS_IN = (
@@ -66,9 +65,10 @@ def processes() -> dict[int, Process]:
 def parsed(listed: str) -> dict[int, Process]:
     found = {}
     for line in listed.splitlines():
-        if one := PS_LINE.fullmatch(line):
-            pid, parent, started, path = one.groups()
-            when = time.mktime(time.strptime(" ".join(started.split()), "%a %b %d %H:%M:%S %Y"))
+        with contextlib.suppress(ValueError):  # (no line of a process)
+            # (the date is five words; one that names no program has none after it)
+            pid, parent, *date, path = [*line.split(None, 7), ""][:8]
+            when = time.mktime(time.strptime(" ".join(date), "%a %b %d %H:%M:%S %Y"))
             found[int(pid)] = Process(int(parent), int(when), path)
     return found
 
@@ -427,7 +427,7 @@ def above(known: dict[int, Process], pid: int) -> str:
     """The program whose permissions a process has: the app that started it (Terminal, say), as the
     lists in System Settings name it; the Python it runs on where no app did."""
     paths = [known[one].path for one, _ in line(pid, known)]
-    apps = [found[1] for path in paths if (found := re.search(r"([^/]+)\.app/", path))]
+    apps = [path.partition(".app/")[0].rpartition("/")[2] for path in paths if ".app/" in path]
     return apps[-1] if apps else sys.executable
 
 

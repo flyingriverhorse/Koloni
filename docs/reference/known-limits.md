@@ -712,7 +712,18 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
 - Windows, and a Mac as Experimental. On Linux no agent is offered these tools.
 - Whether a command of the chat started a program is read from the processes above it, and otherwise from where its file
   is. A program whose starter ended first, a Store app that ran already, or one that hands its window to a copy you had
-  open counts as yours: the judge is asked. A program an agent copies into the project counts as the chat's: a browser copied there and
+  open counts as yours: the judge is asked. So does one you have installed, though a command started it: one the Start
+  menu has, or that lies in a Mac's Applications folder. That holds for your Chrome started with a profile of its own to
+  look at the app too: the judge is asked once for the site. A program the Start menu does not have (a portable
+  browser), or one outside a Mac's Applications folder that is not macOS' own, counts as the chat's when a command starts
+  it. While the Start menu cannot be read, any program a command started is asked about, but for the project's own and
+  the languages named next. On Windows a program installed while agents are at the computer, or a single entry of the
+  Start menu that cannot be read, is known only after the helper has ended. Of installed programs only Python, Node.js,
+  Electron, Java, .NET and Ruby are free by their name (Windows' Start menu lists some; a Mac goes by the folder
+  alone), and a terminal, where what is written is a command. Any other is asked about once an answer, also one that
+  runs your project (a game engine). An installed program that its Start menu entry starts through a file of another
+  name may be missed.
+  A program an agent copies into the project counts as the chat's: a browser copied there and
   started with your profile is used unasked, but for its pages of passwords.
 - A terminal inside another program (an editor's) is not known for one, so what is written there is not held to the
   limits of a command: its Enter goes to the judge. Where the judge let the agent work in that program,
@@ -725,13 +736,16 @@ Agents' use of [your computer](../tools/computer.md) (0.2.2):
 - What has the keyboard in a window behind yours may be read only roughly (Explorer names its list, not the chosen
   file). The judge is told so where it is asked about keys there. Keys that would act on something nobody was asked
   about are refused, and the agent is told to bring the window to the front.
-- In a browser an extension's pop-up counts as the page under it.
+- In a browser an extension's pop-up counts as the page under it. A page whose address KOLONİ cannot read (some browsers
+  give none for a start page) and `about:blank` are asked about at each step: a site may have written its own page there.
 - An agent's Ctrl+C puts its own text in your clipboard, in place of what you had copied.
 - What a terminal's line holds is known from what agents wrote there. What you typed on the same line is not in it.
 - In a file dialog a path is held to the file tools' limits only where it is written whole. A name with no folder, or a
   file chosen with the mouse, is not.
 - Password managers are known by their program's name, a fixed list, and a browser's page of saved passwords by its
-  address. One not on the list is not refused.
+  address. So are the web pages of Google Password Manager, Bitwarden, 1Password, LastPass, Dashlane, Proton Pass and
+  Keeper where the passwords are; their makers' public pages can be used, of 1Password's the best known ones. One not on these lists is not refused, nor is
+  one that runs at an address of your own.
   Their browser extensions are known by the page's title.
 - KOLONİ's own terminal is known by the title KOLONİ gives it (Windows Terminal, only while KOLONİ's tab is in front) or
   by its process. Where KOLONİ was started in an editor's terminal, no agent uses that editor, its other windows too.
