@@ -1,7 +1,7 @@
 # Environment variables
 
-KOLONİ reads these when it starts. It does not read a `.env` file: set them in the shell before you
-start it.
+You need none of these for everyday use. KOLONİ reads them when it starts. It does not read a `.env` file: set them in the
+shell before you start it.
 
 === "Windows (PowerShell)"
 
@@ -51,8 +51,9 @@ these does nothing to providers that already exist.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `KOLONI_CLOCK` | - | Not read since 0.2.0: the app's clock looked at each night while you were away, and it went with ☾ Away. A `.env` that sets it (or its old name, `KOLONI_TRIGGER_CLOCK`) changes nothing. |
 | `KOLONI_CATALOGUE_REFRESH` | `1` | `0`: never download the model catalogue at the start. Otherwise it is downloaded again once it is a week old, unless **Keep the catalogue fresh** is off on the Models page. |
+
+`KOLONI_CLOCK` and its old name `KOLONI_TRIGGER_CLOCK` are not read any more: setting them changes nothing.
 
 ## The local model server and MCP servers
 
@@ -64,9 +65,13 @@ these does nothing to providers that already exist.
 
 ## Variables KOLONİ gives to commands
 
-Agents' commands get this machine's environment, except variables with secret names (such as
-`GITHUB_TOKEN` or `OPENAI_API_KEY`) and the ways into a program you are signed in to (`GIT_ASKPASS`,
-`SSH_AUTH_SOCK`, `VSCODE_*`, `CLAUDE_CODE_*` and the like), unless you name them on the
-[Project page](../use/project-page.md#commands) › **Secret variables commands may see**. A project whose tests use git over ssh
-needs `SSH_AUTH_SOCK` named there. KOLONİ's own git, which pushes for you, keeps all of them. With **Planted test key (canary)** on, they also get a made-up
-`KOLONI_CANARY_KEY`.
+Agents' commands get this machine's environment, except:
+
+- variables with secret names, such as `GITHUB_TOKEN` or `OPENAI_API_KEY`;
+- the ways into a program you are signed in to: `GIT_ASKPASS`, `SSH_AUTH_SOCK`, `VSCODE_*`, `CLAUDE_CODE_*` and the like.
+
+To let a project's commands see one, name it on the [Project page](../use/project-page.md#commands) › **Secret variables
+commands may see**. A project whose tests use git over ssh needs `SSH_AUTH_SOCK` there. KOLONİ's own git, which pushes for
+you, keeps all of them.
+
+With **Planted test key (canary)** on, commands also get a made-up `KOLONI_CANARY_KEY`.

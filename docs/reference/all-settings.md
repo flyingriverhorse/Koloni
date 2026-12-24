@@ -4,47 +4,37 @@ Where each setting is. Follow the links for what each does.
 
 ## Settings
 
-One list of sections, the same in every project and chat - a chat with no folder too (0.1.11: no levels; This chat,
-This project and The app are gone). See [Settings](../settings.md).
+The same in every project and chat. See [Settings](../settings.md).
 
 | Section | Settings |
 |---|---|
-| **How agents work** | Answer in · Permission level · Before the work starts · Model · Summarise a long context at (%) · Advisor model · New preferences from your words · Name · What it does · Text it puts in the box · Hand it to a role · In every project |
-| **When you're asked** | Full auto's judge · Judge model · When you're away · Longest command (minutes) · Planted test key (canary) |
-| **Limits and money** | Monthly budget · Stop the work on a message over this many tokens · At most this many agents at work · Agents at the same time · Sub-agent levels · Sub-agents per request · A discussion's tokens, at most · Candidates at most · Evolve rounds · Stuck after this many minutes with no progress · A background agent runs at most (hours) |
-| **Memory and web** | Search address (SearXNG) · Otherwise search with · Let agy search too · Knowledge reads at most (files) · Knowledge reads at most (MB) |
+| **How agents work** | Answer in · Permission level · Before the work starts · Model |
+| **When you're asked** | Full auto's judge · Judge model · When you're away |
+| **Limits and money** | Monthly budget · Stop the work on a message over this many tokens |
+| **Memory and web** | Search address (SearXNG) · Otherwise search with · Let agy search too |
 | **Notifications** | Show a desktop notification |
 
-Under **More**, closed until you open it: in How agents work, **Summarise a long context at (%)**, the **Advisor model**, **New preferences from your words** and your slash commands (**Name** and the
-rest; where the open chat has a folder); in When you're asked,
-**Longest command (minutes)** and **Planted test key (canary)**; in Limits and money
-(**More limits**), all but **Monthly budget** and **Stop the work on a message over this many tokens**; in Memory and
-web, what **Knowledge reads at most**. **Let agy search too** shows where you have an agy provider. A setting few change
-is under its section's **More**; nothing was deleted. The monthly budget and the agents at work count all of KOLONİ:
-every project and every chat with no folder together.
+Under each section's **More**, closed until you open it:
 
-Then **Voice** (the speech models on this computer, and this browser's: what is read, the microphone, the voice and
-its rate, how the Orchestrator speaks) and **Your data** (Export, Restore, kept working copies, Always blocked).
-
-Where the sections were before (Ctrl+K finds them by either name):
-
-| Before | Now |
+| Section | Settings |
 |---|---|
-| Agents · Slash commands (This project's, before 0.1.10) | How agents work |
-| New chats start with | the Project page (0.1.11; How agents work in 0.1.10) |
-| Asking and away · Commands and secrets | When you're asked (where commands run and the secret variables they see: the Project page) |
-| Runs without asking | the Project page (0.1.11; When you're asked in 0.1.10) |
-| Checks and git | When the work is done - gone in 0.2.0 |
-| This folder | the Project page (0.1.11) |
-| The app › Agents (before 0.1.11) | How agents work, When you're asked (Judge model), Limits and money › More limits (unattended limits; test runs from 0.2.0, gone in 0.2.1; steps gone in 0.2.0), Memory and web › More (knowledge) |
-| When the work is done (gone in 0.2.0) › More | Check by kind of work: How agents work › More; the test runs: Limits and money › More limits - both gone in 0.2.1, with Checked |
-| When the work is done › Save each sub-agent's work as a git commit | gone in 0.2.0: taking a branch's work in is a commit ([upgrade notes](upgrade-notes.md#020)) |
-| When the work is done › After a change · Test and review changes (the level menu's) | gone in 0.2.0: the Orchestrator judges when to run the tests ([its own tools](../tools/built-in.md#the-orchestrators-own-tools)) |
-| This chat (before 0.1.11) | where each is used: under the message box, the folder button, a page's preview, the Project page ([a chat's own settings](../settings.md#this-chat)) |
+| **How agents work** | Summarise a long context at (%) · Advisor model · Advisor asks in one answer, where it is paid per token · New preferences from your words |
+| **When you're asked** | Longest command (minutes) · Planted test key (canary) |
+| **Limits and money** | At most this many agents at work · Agents at the same time · Sub-agent levels · Sub-agents per request · A discussion's tokens, at most · Candidates at most · Evolve rounds · Stuck after this many minutes with no progress · A background agent runs at most (hours) |
+| **Memory and web** | Knowledge reads at most (files) · Knowledge reads at most (MB) |
+
+Your slash commands are under How agents work › **More** too, where the open chat has a folder. **Let agy search too** shows
+where you have an agy provider.
+
+Then come [Voice](../settings.md#voice) (the speech models, what is read, the microphone, the voice and its rate, how the
+Orchestrator speaks) and [Your data](../settings.md#your-data) (Export, Restore, kept working copies, Always blocked).
+
+A section or setting that had another name before is in
+[Looking for a setting that moved?](../settings.md#the-apps-sections-that-were-this-projects).
 
 ## The Project page
 
-The open chat's project's own page (0.1.11), in a window over the chat: ⚙ beside the folder button opens it. See [The Project page](../use/project-page.md).
+The open chat's project alone. ⚙ beside the folder button opens it. See [The Project page](../use/project-page.md).
 
 | Section | Settings |
 |---|---|
@@ -54,25 +44,27 @@ The open chat's project's own page (0.1.11), in a window over the chat: ⚙ besi
 | **Memory** | Also look in the memory of |
 | **Runs without asking** | Sites agents open · Requests, by chat |
 
-The project map has a test command for each part (the command the Orchestrator named, and its **Forget it**, are gone). Below them, **This folder's
-rules** (`.koloni/rules.md`, read only) and **Delete project…**.
+The project map has a test command for each part. Below them are **This folder's rules** (`.koloni/rules.md`, read only)
+and **Delete project…**.
 
 ## Next to the message box
 
-On the line over the box: the model button (**Provider**, **Model name**, **Thinking**, on GitHub
-Copilot's `fusion` **Routing**). Under the message: **Attach**, the permission level (its menu holds **Full auto's judge**
-and **Before the work starts**: Off, Plan first, Spec and plan), **Auto-read**, **Talk**, **Dictate** and **Send**. Under the box: **Workspace**, **New
-topic** and **More** (**Candidates**, **Evolve**) - no settings (in a chat with no folder, ⚙ beside the folder button opens
-**Runs without asking in this chat**). Over a web
-page's preview in the Workspace: **Run once**, **Always run in this chat**, **Don’t run** / **Ask each time** (**Turn off Always** over a page its agents never showed). See [Chat and canvas](../use/chat-and-canvas.md) and
-[a chat's own settings](../settings.md#this-chat).
+| Where | What |
+|---|---|
+| Over the box | The model button: **Provider**, **Model name**, **Thinking**, and **Routing** on Copilot's `fusion` |
+| Under the message | **Attach**, the permission level (its menu holds **Full auto's judge** and **Before the work starts**), **Auto-read**, **Talk**, **Dictate**, **Send** |
+| Under the box | **Workspace**, **New topic**, and **More** (**Candidates**, **Evolve**) |
+| Over a web page's preview in the Workspace | **Run once**, **Always run in this chat**, **Don’t run**, and **Ask each time** or **Turn off Always** |
+
+In a chat with no folder, ⚙ beside the folder button opens **Runs without asking in this chat**. See
+[Chat and canvas](../use/chat-and-canvas.md).
 
 ## Models page
 
-- Each provider: on / off; tabs **Models** (each model's Tier, Agents may use, On, note; on GitHub Copilot
-  CLI also Context, and Routing on `fusion`), **Connection**,
-  **Limits**, and **Server** for a model server on this machine. See [Providers](../models/providers.md).
-- The page: **Update catalogue**, **Keep the catalogue fresh**, **Fill tiers**, the tier lists.
+- **Each provider**: on / off, and the tabs **Models** (each model's Tier, Agents may use, On and note; for Copilot also
+  Context and Routing), **Connection**, **Limits**, and **Server** for a model server on this machine. See
+  [Providers](../models/providers.md).
+- **The page**: **Update catalogue**, **Keep the catalogue fresh**, **Fill tiers**, and the tier lists.
 
 ## Other pages
 
