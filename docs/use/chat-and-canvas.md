@@ -123,7 +123,7 @@ KOLONİ has no Undo button for an answer. Taking work back is git's:
 
 - **Work an agent did** is one commit once it is merged. Say "take that back": the Orchestrator reverts that commit with
   its [git tool](source-control.md#the-orchestrators-git-tool). With the judge on, the judge looks at the revert first.
-- **What the Orchestrator wrote itself, or work in a folder with no git**, is not committed. Each change has **Revert** on
+- **What the Orchestrator wrote itself, work taken in but not committed, or work in a folder with no git**, is in no commit. Each change has **Revert** on
   its row in **Changes**. It puts the file back unless it was edited since.
 - **Your own last commit**, not pushed yet: **Undo the last commit** in [Source Control](source-control.md) keeps its
   changes staged.
