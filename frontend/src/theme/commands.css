@@ -2250,6 +2250,8 @@ fieldset.choice > label .choice-note {
 
 .tools-skill {
   display: grid;
+  /* (Never wider than the card: a long name or source is cut or wraps, its arrow stays in.) */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -2464,6 +2466,7 @@ fieldset.choice > label .choice-note {
   align-items: center;
   gap: 8px;
   font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
 }
 
 .tools-row-sub,

@@ -1,5 +1,6 @@
 import { TIERS, type Availability, type Limits, type Provider, type Usage } from '../api/types'
 import { dayAndTime } from '../agents/failure'
+import { count } from '../board/columns'
 import { Hint } from '../shell/Hint'
 import { day, totalCost } from '../usage/cost'
 import { amount, balance, NONE_ON_PLAN, onCredits, readAgo, windowName, windowWords } from '../usage/limitsText'
@@ -223,7 +224,7 @@ export function TierCounts({ provider }: { provider: Provider }) {
           )
         )
       })}
-      <span className="muted">of {provider.models.length} models</span>
+      <span className="muted">of {count(provider.models.length, 'model')}</span>
     </span>
   )
 }

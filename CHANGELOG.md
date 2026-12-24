@@ -75,6 +75,10 @@ How to write an entry (every release looks the same):
 - **Agents**: an expert is said to carry its guide up to 12,000 characters, as it does, not its "whole guide". An expert you made before keeps its description.
 - **Memory**: the hint on **Notes** no longer speaks of a fast model that adds notes: since 0.2.0 only agents write them.
 - **Chat**: KOLONİ's note of what waits for you at an answer's end names the Orchestrator, no longer "Lead".
+- **Tools**: on **Skills** a card's arrow stays inside the card when the skill's name or source is long.
+- **To-do**: the ✕ of a drafted task is a small button, no longer a bar over the whole width.
+- **Models**: **Sign-in docs** and the guide's link under **What each way does** have the page's link colour, as every link now has, and a provider with one model says "1 model".
+- **Chat**: a line that sums up an agent's steps says "Read the To-do list 1 time, changed 1 task" in place of "Read_backlog ×1, change_task ×1".
 
 ### Removed
 - **Settings**: **Breaking:** Gemini's reading is gone, and the Gemini API key saved for it is deleted from KOLONİ. If you use that key for nothing else, revoke it at Google. Gemini as a model provider stays ([docs](docs/reference/upgrade-notes.md#022)).

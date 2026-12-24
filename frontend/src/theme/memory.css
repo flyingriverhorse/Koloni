@@ -697,6 +697,11 @@ a.btn {
   outline: none;
 }
 
+/* A draft's ✕: a button, not a bar over the whole width. */
+.todo-draft-task > .btn {
+  align-self: flex-start;
+}
+
 /* 0.1.8, To-do as a tree: its bar (filters, + Task, the Hive keeper, Away), then goals - a honey line on their left -,
    their stories and the tasks and bugs under them, a step in each. */
 .todo-bar {
