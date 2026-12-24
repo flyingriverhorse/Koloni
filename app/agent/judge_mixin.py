@@ -22,6 +22,7 @@ from app.agent.ctx import Ctx
 from app.agent.push_words import NO_LEAVE
 from app.agent.waiting import paths_said
 from app.db.models import Command, Conversation, Message, Project, Run, project_of
+from app.db.turn_models import CiWatch
 from app.judge import push_ask, push_judge, risk_judge
 from app.judge.masking import masked
 from app.judge.push_here import held_at, still_holds
@@ -228,6 +229,14 @@ async def with_secrets(push: dict, secrets: Sequence[str]) -> dict:
             now = {raw.hidden(one)[: push_ask.PATH_CHARS] for one in held}
             older = [one for one in secrets if one not in now]
     return {**push, "secrets": secrets, "older": older}
+
+
+def gone_before(push: dict, gone: Sequence[dict]) -> list[dict]:
+    """What already went out in the answer (`gone`, `JudgeMixin._went`'s) as the question of `push`
+    lists it: all of it - but for a pull request not the plain push of its own branch, which it
+    needs: listed, one sentence that asks for both read as spent by the push (G180)."""
+    own = push_ask.named({"branch": push["branch"]}) if push.get("pr") else None
+    return [one for one in gone if one["what"] != own]
 
 
 class JudgeMixin:
@@ -465,7 +474,7 @@ class JudgeMixin:
         commit it began on or one after it; in a woken answer only the branch its chain's head
         began on) and, of such a branch, what it sends of other branches' work as the answer began
         (`brought`, `push_judge.from_others`), that branch (`began`), what already went out in
-        this answer (`gone`, `RiskJudgeMixin._push_goes`), the subjects of the commits it sends
+        this answer (`gone`, `gone_before`), the subjects of the commits it sends
         (an agent's words, masked as its stored messages are) and the files under .github among them
         (`push_judge.sent_github`) - each read here only where `push` does not give it (a pull
         request's own). git.Refused where git does not say what it sends."""
@@ -500,11 +509,31 @@ class JudgeMixin:
             "commits": commits,
             "in_hand": in_hand,
             "began": start.get("branch") or "",
-            "gone": list(start.get("gone") or ()),
+            "gone": gone_before(push, start.get("gone") or ()),
+            "ci_red": self._ci_red(ctx, push),
             "woken": woken,
             "github": [raw.hidden(one) for one in github],
             "secrets": secrets,
         }
+
+    def _ci_red(self: "AgentRunner", ctx: Ctx, push: dict) -> str:
+        """The commit at which GitHub's checks of the very branch an ordinary push goes to ended red
+        (`push_ask.CI_RED`), as the newest watch_ci told in this answer or its chain found; "" for
+        none. (A fork's pull request has no branch here: `ci_checks._head`.)"""
+        to = push.get("to") or push.get("branch")
+        if not to or (push.get("remote") or "origin") != "origin":
+            return ""
+        if push.get("tag") or push.get("delete") or push.get("pr"):
+            return ""
+        with self._factory() as session:
+            newest = session.scalar(
+                select(CiWatch)
+                .join(Message, Message.blocks["ci_id"].as_string() == CiWatch.id)
+                .where(Message.run_id.in_(chain_of(session, ctx.run_id)), CiWatch.branch == to)
+                .order_by(CiWatch.ended_at.desc())
+                .limit(1)
+            )
+            return newest.commit if newest is not None and newest.status == "red" else ""
 
     async def _in_hand_facts(
         self: "AgentRunner", ctx: Ctx, push: dict, turn: str | None, start: dict

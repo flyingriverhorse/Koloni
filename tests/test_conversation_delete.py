@@ -5,8 +5,9 @@ with changes still the user's to decide is not deleted, and the answer says why.
 from sqlalchemy import select
 from sqlalchemy import text as sql
 
-from app.db.models import Base, Memory, Run
+from app.db.models import BacklogTask, Base, Memory, Run
 from tests.test_agent_writes import write
+from tests.test_backlog import night_task, setup
 from tests.test_chat_flow import text
 from tests.test_usage_scenarios import ORIGIN, began, turn
 
@@ -198,3 +199,17 @@ def test_only_from_the_apps_own_page(make_client, project_dir):
         client.post("/api/conversations/delete", json={"ids": ["nope"]}).json()["refused"][0]["why"]
         == "not found"
     )
+
+
+def test_an_old_nights_task_left_doing_is_todo_again_when_its_chat_is_deleted(client, project_dir):
+    pid, (task,) = setup(client, project_dir, "a")
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    night_task(client, pid, task)
+    with client.app.state.session_factory() as session:
+        row = session.get_one(BacklogTask, task)
+        row.status, row.conversation_id = "doing", cid
+        session.commit()
+    client.patch(f"/api/conversations/{cid}", json={"archived": True})
+    assert delete(client, cid)["deleted"] == [cid]
+    (left,) = client.get(f"/api/projects/{pid}/backlog").json()
+    assert (left["status"], left["conversation_id"]) == ("todo", None)

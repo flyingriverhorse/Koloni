@@ -64,6 +64,10 @@ class Refused(Exception):
     """git could not, or may not, do what was asked: the message says why, for the user."""
 
 
+class Unfinished(Refused):
+    """...a merge git began and left open: conflicts to settle, then a commit (`pull`)."""
+
+
 class NotCommitted(Refused):
     """...for changes a worktree holds that are not committed (`merge_in`)."""
 
@@ -339,9 +343,26 @@ def _nul(paths: Iterable[str]) -> bytes:
     return b"".join(path.encode("utf-8", "surrogateescape") + b"\0" for path in paths)
 
 
+# git's lock of its index in the way: a git at work now, or one killed as it wrote. KOLONİ never
+# deletes it: whether a git still works there is the user's to say. git names it by its whole path,
+# in the quotes of its language: read from where a path begins on the line to the file's name.
+_PATH_BEGINS = re.compile(r"(?:\b[A-Za-z]:)?[/\\]")
+LOCKED = (
+    "git's lock file is in the way: {file} - if no git is running in this repository now, delete "
+    "that file (KOLONİ does not) and try again."
+)
+
+
 def _text(*said: bytes) -> str:
-    """What git said as one text: each non-empty part decoded and stripped, joined by newlines."""
-    return "\n".join(part.decode("utf-8", "replace").strip() for part in said if part.strip())
+    """What git said as one text: each non-empty part decoded and stripped, joined by newlines -
+    after `LOCKED` where its index's lock file, which it names, is there."""
+    text = "\n".join(part.decode("utf-8", "replace").strip() for part in said if part.strip())
+    for line in text.splitlines():
+        before, name, _after = line.partition("index.lock")
+        begins = _PATH_BEGINS.search(before) if name else None
+        if begins and os.path.exists(lock := before[begins.start() :] + name):
+            return f"{LOCKED.format(file=Path(lock))}\n{text}"
+    return text
 
 
 def repository(project: Path, seconds: float = SHORT_SECONDS) -> tuple[str, Path]:
@@ -648,6 +669,7 @@ from app.git.copies import (  # noqa: E402, F401
     _cut,
     _gone_under,
     _left_staged,
+    _merge_brings,
     _merge_without,
     _names_said,
     _on_a_branch,
@@ -878,7 +900,9 @@ from app.git.sync import (  # noqa: E402, F401
     _IN_AN_ADDRESS,
     _QUIET,
     ABORTED,
+    MERGE_OPEN,
     NO_BRANCH,
+    NO_MERGE,
     NO_REMOTE,
     NO_UPSTREAM,
     NOT_TRACKED,
@@ -889,11 +913,13 @@ from app.git.sync import (  # noqa: E402, F401
     _followed,
     _head_branch,
     _home,
+    _home_of,
     _open_there,
     _ran,
     _setting,
     _there,
     fetch,
+    give_up_merge,
     pull,
     push,
     target,

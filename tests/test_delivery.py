@@ -36,18 +36,20 @@ def test_words_taken_together_are_found_in_the_one_echo_of_them_and_nothing_else
 
 
 @pytest.mark.parametrize("listens", ["before the sign", "after the sign"])
-def test_a_sign_after_the_turn_is_told_whenever_its_listener_comes(listens):
+def test_a_sign_after_a_turns_result_is_taken_and_unknown_only_at_the_runs_end(listens):
     # (a full pipe: the turn's result and the late echo are read while the word is being written)
     deliveries, told = Deliveries(), []
-    one = deliveries.sent("use blue")
+    one, never = deliveries.sent("use blue"), deliveries.sent("use red")
     if listens == "before the sign":
-        one.then_late(told.append)
-    deliveries.over()
+        one.then(told.append)
+    assert deliveries.closing() is True and one.outcome is None  # (not said unread yet)
+    assert deliveries.sent("too late").outcome == NOT_SENT
     deliveries.took(text="use blue")
     if listens == "after the sign":
-        one.then_late(told.append)
-    deliveries.took(text="use blue")
-    assert (one.outcome, told) == (UNKNOWN, [TAKEN])
+        one.then(told.append)
+    assert (one.outcome, told, never.outcome) == (TAKEN, [TAKEN], None)
+    deliveries.over()
+    assert never.outcome == UNKNOWN
 
 
 def test_one_sent_once_its_turn_is_over_is_not_sent_and_a_failing_listener_is_only_logged(

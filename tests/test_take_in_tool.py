@@ -361,8 +361,6 @@ NEVER_OPENED = [
     "AGENTS.md/.vscode/tasks.json",
     "AGENTS.md/.env",
     "AGENTS.md/id_rsa",
-    # (not `AGENTS.md/.koloni/rules.md`: a write into any .koloni never runs since 0.2.1's
-    # k-yol-kartsiz - nothing reaches a branch to take in)
 ]
 
 
@@ -497,7 +495,7 @@ def test_which_files_the_users_words_may_open_is_read_from_the_path_never_the_no
         card(".claude/settings.json", ".claude"),
         card(".claude/AGENTS.md", ".claude"),
         card(".git/hooks/pre-commit", ".git"),
-        card(".koloni/rules.md", ".koloni"),
+        card(".koloni/copies/a.md", ".koloni"),
         card("x/../AGENTS.md", "agents.md"),
         {"path": "GEMINI.md", "state": "conflict", "note": None},
     ]

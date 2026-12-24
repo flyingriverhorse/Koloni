@@ -72,7 +72,7 @@ A fact has a subject (a few words, such as `test command`) and usually a source:
 range of lines. The core holds at most 4 000 characters of facts; **Facts** shows how much is used.
 
 The rules you save here are also written to the folder's `.koloni/rules.md`. When that file says
-something else (a `git pull` or a script changed it), **Your words** say so - "The folder's
+something else (a `git pull`, a script or an agent changed it), **Your words** say so - "The folder's
 rules.md differs from what you saved here; Full auto's check goes by what you saved." - and shows the
 folder's text, with **Use the folder's rules here** to take it into the box.
 [Full auto's judge](use/permissions.md#full-autos-judge) reads the rules saved here.

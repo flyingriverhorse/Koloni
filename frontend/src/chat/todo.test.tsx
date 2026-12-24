@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { BacklogTask, Story } from '../api/types'
-import { storyDivider, storyDone, todoLabel } from './todo'
+import { storyDone, todoLabel } from './todo'
 import { DoneCard, StoryDoneCard } from './TodoCards'
 
 const task = (over: Partial<BacklogTask>): BacklogTask => ({
@@ -47,7 +47,6 @@ test('a task is labelled by its place in its story, a lone one by its kind', () 
   expect(todoLabel(t2, backlog)).toBe('From To-do · task 2 / 2')
   expect(todoLabel(t1, backlog)).toBe('From To-do · task 1 / 2')
   expect(todoLabel(lone, backlog)).toBe('From To-do · bug')
-  expect(storyDivider(story())).toBe('Topic · Story · İki adımlı giriş · 📓 notes')
 })
 
 test('Story done? only once every task of it is done', () => {

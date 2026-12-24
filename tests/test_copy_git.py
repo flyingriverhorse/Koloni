@@ -248,6 +248,58 @@ def test_the_agent_is_told_and_reads_what_was_left_out_but_changes_nothing_there
 
 
 @needs_git
+def test_a_sub_agent_reads_the_plan_in_the_project_as_it_is_now(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """Spec and plan (0.2.2): a plan the Orchestrator wrote is not in the agent's branch, or an
+    older one is - read in the project by its full path, never changed there; KOLONİ's own folders
+    beside it are not."""
+    from tests.test_chat_flow import text
+    from tests.test_claim_scenarios import calls, write
+    from tests.test_spawn import call, step
+
+    lay_out(project_dir)
+    (project_dir / ".koloni" / "plans").mkdir(parents=True)
+    (project_dir / ".koloni" / "plans" / "old.md").write_text("Old step.", encoding="utf-8")
+    committed(project_dir, monkeypatch)
+    (project_dir / ".koloni" / "plans" / "old.md").write_text("New step.", encoding="utf-8")
+    (project_dir / ".koloni" / "plans" / "new.md").write_text("Step one.", encoding="utf-8")
+    (project_dir / ".koloni" / "browser" / "profile-a").mkdir(parents=True)
+    (project_dir / ".koloni" / "browser" / "profile-a" / "x").write_text("cookie")
+    at = f"{project_dir}/.koloni"
+
+    def read(path, id):
+        return step(call("read_file", {"path": f"{at}/{path}"}, id))
+
+    snap = turn(
+        make_client,
+        wait_run,
+        project_dir,
+        [
+            step(write("a.txt", "A")),
+            read("plans/new.md", "r1"),
+            read("plans/old.md", "r2"),
+            read("browser/profile-a/x", "r3"),
+            read("plans/../../hello.py", "r4"),
+            step(call("list_dir", {"path": f"{at}/plans"}, "l1")),
+            step(write(f"{at}/plans/new.md", "changed", "w2")),
+            text("A done"),
+        ],
+    )
+    reads = calls(snap, "Coder", "read_file")
+    assert [status for status, _said in reads] == ["succeeded", "succeeded", "failed", "failed"]
+    assert "Step one." in reads[0][1] and "New step." in reads[1][1]
+    assert "cookie" not in reads[2][1]
+    ((listed, names),) = calls(snap, "Coder", "list_dir")
+    assert listed == "succeeded" and "new.md" in names
+    assert [status for status, _said in calls(snap, "Coder", "write_file")] == [
+        "succeeded",
+        "failed",
+    ]
+    assert (project_dir / ".koloni" / "plans" / "new.md").read_text("utf-8") == "Step one."
+
+
+@needs_git
 def test_a_folder_the_branch_holds_only_part_of_is_listed_and_searched_in_the_project(
     make_client, wait_run, project_dir, small, monkeypatch
 ):

@@ -138,7 +138,7 @@ test('each place a link or Ctrl+K asks for lands on its section - a place folded
 const WHERE: [string | RegExp, string][] = [
   ['Answer in', 'How agents work'], // # The app › Agents
   // (A new chat's Permission level: no row while there is one level, 0.2.1.)
-  [/^Plan first/, 'How agents work'],
+  ['Before the work starts', 'How agents work'],
   ['Model', 'How agents work'],
   ['Summarise a long context at (%)', 'How agents work'], // under More; # The app › Agents
   ['Advisor model', 'How agents work'], // under More; # The app › Agents
@@ -168,11 +168,11 @@ const WHERE: [string | RegExp, string][] = [
   ['Knowledge reads at most (MB)', 'Memory and web'], // under More; # The app › Agents
   [/^Show a desktop notification/, 'Notifications'],
   [/^Whole answer/, 'Voice'],
-  [/^Short summary/, 'Voice'],
-  ['Dictation language', 'Voice'],
+  [/^Summary/, 'Voice'],
+  ['Microphone', 'Voice'],
   ['Voice', 'Voice'],
   ['Rate', 'Voice'],
-  ['Pitch', 'Voice'],
+  [/^How long it waits when you pause/, 'Voice'],
   [/How the Orchestrator speaks/, 'Voice'],
   ['Secret variables commands may see', 'Project page'],
   ['Measure command', 'Project page'],

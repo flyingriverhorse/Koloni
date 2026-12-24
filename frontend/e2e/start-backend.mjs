@@ -212,8 +212,6 @@ const server = spawn(python, ['-m', 'app.main'], {
     KOLONI_LOCAL_SERVER: FAKE_LLAMA,
     KOLONI_NVIDIA_SMI: path.join(E2E_ROOT, 'no-nvidia-smi'),
     KOLONI_MODEL_BASE_URL: `${MODEL_URL}/v1`,
-    // Google is never reached from a spec: its key check goes to the fake server.
-    KOLONI_GEMINI_URL: MODEL_URL,
     KOLONI_DETECT_CLI: '0',
     // Nor models.dev: the catalogue is not downloaded at the start.
     KOLONI_CATALOGUE_REFRESH: '0',

@@ -15,6 +15,7 @@ In KOLONİ's folder, or wherever `KOLONI_RUNTIME_ROOT` says.
 | `cli-homes/` | Claude Code's and Codex's sign-in folders, one per provider, when you chose **Its own for KOLONİ**. Kept across restarts. And `copilot-sessions/`, one home per GitHub Copilot session, and `claude-sessions/`, one empty folder per Claude Code session run as **One session per agent**, each kept while its topic goes on. |
 | `server-homes/` | Empty settings folders for Claude Code and Codex when they run on a model server of your own, with none of your sign-in. |
 | `agy-home/` | A new folder for each agy run, cleared when KOLONİ starts. |
+| `voice/` | What [talking with KOLONİ](../use/voice.md) downloaded: the speech models and the graphics card's library; and `writer`, your choice at **Written down by**. |
 | `models_dev.json` | The model catalogue, once updated. |
 | `local-server.json` | The Server tab's settings. |
 | `before-restore/` | Your data as it was before a restore. Never removed by KOLONİ. |
@@ -41,5 +42,5 @@ changes your project's own `.gitignore`. Files you save from a message go to `do
 ## What an export holds
 
 **Export everything** holds the database, `skills/`, `attachments/`, `models_dev.json` and
-`local-server.json`. It does not hold your projects, their `.koloni/`, working copies, logs, CLI sign-ins
-or the database backups. See [Backup and update](../backup-and-update.md).
+`local-server.json`. It does not hold your projects, their `.koloni/`, working copies, logs, CLI sign-ins,
+`voice/` or the database backups. See [Backup and update](../backup-and-update.md).

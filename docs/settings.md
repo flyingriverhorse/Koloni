@@ -35,7 +35,7 @@ its sections, always in this order (**When the work is done** is gone since 0.2.
 | **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, a discussion's tokens, how many Candidates a chat may open and a new Evolve's rounds, and the unattended limits. |
 | **Memory and web** | Where a web search asks; under **More**, how much knowledge reads at most. (**Note what the work found, by itself** is gone since 0.2.0: [Memory](memory.md#who-writes-what).) |
 | **Notifications** | Desktop notifications. |
-| **Voice** | This browser's: how answers are read aloud and dictation. |
+| **Voice** | The speech models on this computer, and this browser's: what is read aloud, the microphone, the voice. |
 | **Your data** | Export, Restore, what KOLONİ's data takes, kept copies, the places KOLONİ's file tools never open. |
 
 The page says it at its top: "The same in every project and chat. A chat keeps only its own permission
@@ -157,7 +157,7 @@ pick, at once ([Permissions](use/permissions.md)).
 | Setting | What it does |
 |---|---|
 | **Permission level** | **Full auto** (the default) or **Full access** (0.2.1: no judge, no card, no push question - the first time with a one-time confirm; not offered while KOLONİ runs as administrator, root) - see [Permissions](use/permissions.md#full-access). A Native provider's own level (Models page › **New chats start at**) goes first for a chat on its model, Full auto too; every other provider follows this row. A chat KOLONİ opens itself (**Plan it in a chat**) and one asked for by a request that does not come from KOLONİ's own page start at Full auto whatever this says. |
-| **Plan first** | Off by default. On: each new message of a new chat gets a [plan](use/plan-first.md) to approve before anything changes. A chat with no folder keeps the switch, and plans once it is moved into a folder. |
+| **Before the work starts** | **Off** by default. **Plan first**: each new message of a new chat gets a [plan](use/plan-first.md) to approve before anything changes. **Spec and plan**: the Orchestrator first [agrees with you on a design](use/plan-first.md#spec-and-plan) in a file of the project. A chat with no folder keeps the choice, and goes by it once it is moved into a folder. |
 | **Model** | **Models page's first (now: …)** (the default): the first provider on the Models page, and the model it runs on. Or one of each switched-on provider's models. A choice that cannot be used now - its provider deleted or switched off, that model switched off on the Models page, or a model its provider does not run with (with **Never run a model that is not on this list**, one not on its list; an Anthropic provider with no model named) - stays chosen and says so, and a new chat starts on the Models page's first. |
 
 ### More { #how-agents-work-more }
@@ -282,10 +282,14 @@ too, titled "KOLONİ" (with the project's name where the chat has a folder).
 
 ## Voice
 
-Its sentence says whether Auto-read is on, what it reads, and whose voice reads aloud. This browser's, for every chat: **Auto-read reads** (the whole answer or a short summary), the
-**Dictation language**, **Read aloud with** the browser's own voice (its **Rate** and **Pitch**) or
-**Read aloud with Gemini** (a **Gemini API key**; once one is saved, the Gemini tab's **Model**, **Voice** and **Rate**, off until then; and **How Gemini says it**), and **How the Orchestrator
-speaks**. **Dictate** and **Read aloud** stay beside the message box. See [Voice](use/voice.md).
+Its sentence says whether Auto-read is on, what is read, and in which voice. **The models** are on this computer, for
+every browser: **Reads aloud** and **Writes down what you say**, each with **Download**, **Cancel** or **Remove**.
+**Written down by**, for every browser too, is **Automatic** (an NVIDIA card, or the one of a Mac with Apple silicon, once **Writes down
+on the graphics card** is downloaded; else the processor), **Graphics card** or **Processor**; the line under it says which
+writes, and why ([On the graphics card](use/voice.md#on-the-graphics-card)). The
+rest is this browser's, for every chat: **What is read** (a summary or the whole answer), the **Microphone**,
+with **Try the microphone**, the **Voice** (one of twenty-two) and its **Rate**, a sample read as you choose (**Listen** reads it
+again), **Let me interrupt while it reads**, **How long it waits when you pause** in a talk (0.8, 1.5 or 2.5 seconds; four in the middle of a sentence), and **How the Orchestrator speaks**. **Talk**, **Dictate** and **Auto-read** stay beside the message box. See [Voice](use/voice.md).
 
 ## Your data
 

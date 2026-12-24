@@ -381,3 +381,85 @@ def test_a_remote_s_name_that_reads_like_an_option_is_a_name(repo, tmp_path):
     run(repo, "config", "branch.main.merge", "refs/heads/main")
     assert refused(git.push, repo).startswith("git push failed:")
     assert not marker.exists()
+
+
+# --- another branch of the remote merged in (G181) ----------------------------------------------
+
+
+@pytest.fixture
+def behind(repo, origin, other):
+    """A branch pushed to origin that changed a.txt, while main there changed it too and has a file
+    more: a pull request of it conflicts."""
+    run(repo, "switch", "-q", "-c", "feature")
+    (repo / "a.txt").write_bytes(b"mine\n")
+    run(repo, "commit", "-q", "-am", "mine")
+    run(repo, "push", "-q", "-u", "origin", "feature")
+    clone = origin.parent / "other"
+    (clone / "a.txt").write_bytes(b"theirs\n")
+    run(clone, "commit", "-q", "-am", "theirs")
+    return other("more.txt")  # (pushes both)
+
+
+def test_another_branch_is_merged_in_with_nothing_sent(repo, origin, other):
+    run(repo, "switch", "-q", "-c", "feature")
+    mine = own(repo, "mine.txt")
+    theirs = other("theirs.txt")
+    (repo / "a.txt").write_bytes(b"not committed\n")  # (not in the way: it stays as it is)
+    run(repo, "config", "merge.ff", "only")  # (the user's: it would refuse every merge)
+    git.pull(repo, of="main")
+    assert run(repo, "log", "-1", "--format=%P").split() == [mine, theirs]
+    assert (repo / "a.txt").read_bytes() == b"not committed\n"
+    assert run(origin, "branch", "--list") == "* main"
+
+
+def test_a_clash_stays_in_the_files_and_the_commit_ends_the_merge(repo, origin, behind):
+    mine = run(repo, "rev-parse", "HEAD")
+    with pytest.raises(git.Unfinished) as told:
+        git.pull(repo, of="main")
+    assert "In conflict: a.txt." in str(told.value) and "CONFLICT (content)" in str(told.value)
+    marked = (repo / "a.txt").read_text()
+    assert "<<<<<<<" in marked and "mine" in marked and "theirs" in marked
+    assert "a merge is under way" in refused(git.pull, repo, of="main")
+    (repo / "a.txt").write_bytes(b"mine and theirs\n")
+    git.stage(repo, ["a.txt"])
+    git.commit_own(repo, "Merge main")
+    assert run(repo, "log", "-1", "--format=%P").split() == [mine, behind]
+    assert (repo / "more.txt").is_file() and git.state(repo)["under_way"] is None
+    assert run(origin, "rev-parse", "feature") == mine  # (nothing was pushed)
+
+
+def test_a_merge_given_up_leaves_the_branch_as_it_was(repo, behind):
+    mine = run(repo, "rev-parse", "HEAD")
+    assert refused(git.give_up_merge, repo) == git.NO_MERGE
+    (repo / "note.txt").write_bytes(b"yours\n")
+    assert "In conflict: a.txt." in refused(git.pull, repo, of="main")
+    # (a file it brought, changed since by whoever: git loses no such change)
+    (repo / "more.txt").write_bytes(b"changed since\n")
+    assert "more.txt" in refused(git.give_up_merge, repo)
+    run(repo, "add", "more.txt")
+    git.give_up_merge(repo)
+    assert run(repo, "rev-parse", "HEAD") == mine and git.state(repo)["under_way"] is None
+    assert (repo / "a.txt").read_bytes() == b"mine\n"
+    assert (repo / "note.txt").read_bytes() == b"yours\n" and not (repo / "more.txt").exists()
+
+
+@pytest.mark.parametrize("staged", [False, True])
+def test_uncommitted_work_in_the_way_stops_a_merge_before_it_begins(repo, behind, staged):
+    mine = run(repo, "rev-parse", "HEAD")
+    (repo / "a.txt").write_bytes(b"unfinished\n")
+    if staged:
+        run(repo, "add", "a.txt")
+    run(repo, "config", "merge.autoStash", "true")
+    said = refused(git.pull, repo, of="main")
+    assert said.startswith("git pull failed:") and "a.txt" in said
+    assert (repo / "a.txt").read_bytes() == b"unfinished\n" and not (repo / "more.txt").exists()
+    assert run(repo, "rev-parse", "HEAD") == mine and git.state(repo)["under_way"] is None
+    assert run(repo, "stash", "list") == ""
+
+
+def test_a_merge_needs_a_branch_there_one_open_here_and_a_name_to_commit_as(repo, origin):
+    assert "nope" in refused(git.pull, repo, of="nope")
+    run(repo, "config", "user.email", "")
+    assert refused(git.pull, repo, of="main") == git.NO_IDENTITY
+    run(repo, "switch", "-q", "--detach")
+    assert refused(git.pull, repo, of="main") == git.NO_BRANCH

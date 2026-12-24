@@ -140,9 +140,10 @@ class Conversation(Base):
     # "Orchestrator model: automatic" (a fast model asked how hard each message was): no longer
     # read or written since 0.2.0 - a chat with it on runs as any other (no migration).
     lead_auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Each new message of the user's starts a plan turn first: the Lead only reads,
-    # and what it answers is a plan the user approves, edits or turns down.
-    plan_first: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # "plan": each new message of the user's starts a plan turn first: the Lead only reads, and
+    # what it answers is a plan the user approves, edits or turns down. "spec" (Spec and plan):
+    # ordinary turns, the Lead told how to agree on the work first (`words.SPEC_AND_PLAN`). "off".
+    plan_first: Mapped[str] = mapped_column(String(4), default="off", server_default="off")
     # Test and review changes, for this chat (None, "off", "on"): gone in 0.2.0 - whether to run
     # the checks is the Orchestrator's. Kept for old databases, never read; no migration.
     after_change: Mapped[str | None] = mapped_column(String(3), default=None)
@@ -224,7 +225,7 @@ class Run(Base):
     # was put on record without one.
     topic_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)
     # What the user's message asked of the lead's answer to be said aloud:
-    # {"language": ..., "style"?: ...}. None: nothing is said aloud.
+    # {"style": ...}. None: nothing is said aloud.
     spoken: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The user's own message, from the app's own page: a role it names opens though off. Never a
     # trigger's, a plan's, a task's, nor one an agent posted with a command.
@@ -238,7 +239,7 @@ class Run(Base):
     woken: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     woken_by: Mapped[str | None] = mapped_column(String(32), default=None)
     outlived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # A plan turn: set from the conversation's plan_first as the message came in.
+    # A plan turn: set from the conversation's plan_first ("plan") as the message came in.
     plan_turn: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Its plan, None yet: {text, status: proposed|approved|rejected, model_id, strongest, why}.
     plan: Mapped[dict | None] = mapped_column(JSON, default=None)
@@ -415,9 +416,8 @@ class FileChange(Base):
     # Who did it: "koloni" ran it for an agent; "cli" - a native CLI, seen in the folder after;
     # "cli_told" - and just what it said it wrote; "beside" - not known who (all: `told_changes`).
     origin: Mapped[str] = mapped_column(String(8), default="koloni", server_default="koloni")
-    # A file the user attached, saved into the project as it is: where KOLONİ
-    # keeps its bytes. Its shas are of those bytes; `after_content` is its text, or a line
-    # that says what it is.
+    # A file the user attached, saved into the project as it is: where KOLONİ keeps its bytes. Its
+    # shas are of those bytes; `after_content` is its text, or a line that says what it is.
     after_from: Mapped[str | None] = mapped_column(Text, default=None)
 
 
@@ -557,9 +557,10 @@ class Agent(Base):
     error: Mapped[str | None] = mapped_column(Text, default=None)
     # Read by nothing since 0.2.0 (the step limit is gone; no migration): steps given on top.
     steps_given: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # Why its model failed, from what the provider itself said (`app.llm.limits.FAILURES`),
-    # and when the limit it ran into resets, where that was said. None for an agent that
-    # did not fail there - stopped by KOLONİ's own rules, say - and from before this.
+    # Why its model failed, from what the provider itself said, or as its CLI is not installed
+    # (`app.llm.limits.FAILURES`), and when the limit it ran into resets, where that was said.
+    # None for an agent that did not fail there - stopped by KOLONİ's own rules, say - and from
+    # before this.
     failure: Mapped[str | None] = mapped_column(String(20), default=None)
     failure_resets_at: Mapped[datetime | None] = mapped_column(default=None)
     # What its last step sent (the size of its context), and all it wrote.
@@ -1057,10 +1058,13 @@ class Question(Base):
     # the work it asked about changed since: asked again)
     status: Mapped[str] = mapped_column(String(12), default="pending")
     answer: Mapped[str | None] = mapped_column(Text, default=None)
+    # What of `answer` the user pasted (`push_ask.ranges`; None: nothing, or a card's answer): it
+    # asks for no push, names no role. `by_voice`: a speech model wrote it down (`words.ByVoice`).
+    pasted: Mapped[list | None] = mapped_column(JSON, default=None)
+    by_voice: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(default=now)
     answered_at: Mapped[datetime | None] = mapped_column(default=None)
-    # The Lead answered it for the user, who was away, and said why; None: it
-    # did not. `seen_at`: when the user looked at that and said OK.
+    # Why the Lead answered it for the user, who was away. `seen_at`: when they said OK to that.
     lead_why: Mapped[str | None] = mapped_column(Text, default=None)
     seen_at: Mapped[datetime | None] = mapped_column(default=None)
 
@@ -1437,7 +1441,7 @@ class BacklogTask(Base):
     # `conversation_id` is not; and whether it is a task or a bug.
     story_id: Mapped[str | None] = mapped_column(String(32), default=None, index=True)
     kind: Mapped[str] = mapped_column(String(4), default="task", server_default="task")
-    # Its notebook, as a story's, where it is of no story (`stories.notebook_of`).
+    # Its notebook from before 0.2.0, where it is of no story: read on the page, written no more.
     notes: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
 
     @property

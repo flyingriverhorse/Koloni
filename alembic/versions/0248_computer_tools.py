@@ -5,8 +5,8 @@ of the user's own too: it was given KOLONİ's way to look at what it built. They
 where KOLONİ can use the computer (`app.computer.base.supported`), and switched off on the Tools
 page. Going back takes them off every role.
 
-Revision ID: 0246
-Revises: 0244
+Revision ID: 0248
+Revises: 0247
 """
 
 import json
@@ -14,9 +14,8 @@ import json
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0246"
-# (Written on the k-bilgisayar branch; 0245 is k-spec-plan's: re-chain at its merge.)
-down_revision = "0244"
+revision = "0248"
+down_revision = "0247"
 branch_labels = None
 depends_on = None
 

@@ -94,6 +94,7 @@ FAILURES = (
     "rate_limited",
     "credits_exhausted",
     "signed_out",
+    "not_installed",
     "cli_crashed",
     "empty_output",
     "other",

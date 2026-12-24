@@ -398,13 +398,11 @@ def test_only_a_path_from_a_drive_or_root_of_plain_characters_is_handed_on(path,
     [
         ".koloni/worktrees/0123456789ab/coder/tree/deck.pptx",  # an agent's working copy, before Take in
         ".koloni/copies/0123456789ab/coder/tree/deck.pptx",
-        ".koloni/x.pdf",
-        ".koloni/tmp/x.pdf",
-        ".koloni/shared/x.pdf",
+        ".koloni/browser/x.pdf",
         ".git/hooks/h.png",
         ".git/x.pdf",
         "sub/.git/x.pdf",
-        ".KOLONI/x.pdf",  # (in any case: as Windows and macOS open it)
+        ".KOLONI/COPIES/x.pdf",  # (in any case: as Windows and macOS open it)
         ".koloni",
     ],
 )

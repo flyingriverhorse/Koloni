@@ -405,8 +405,8 @@ AGENT_WHERE = {"spawn_agent": "a sub-agent's report"}  # (a reply: `_message`)
 
 
 def _koloni_s(ws: Workspace, path: str) -> bool:
-    """Whether a file tool's write lands in a `.koloni` folder, by where it really leads: KOLONİ's
-    own rules and record, which no agent changes (K2, as no command does: `command_facts.limit`) -
+    """Whether a file tool's write lands in KOLONİ's own of a `.koloni` (`workspace.CLOSED`), by
+    where it really leads, which no agent changes (as no command does: `command_facts.limit`) -
     another project's too. Blocking."""
     try:
         real = ws.resolve(path)
@@ -3722,7 +3722,7 @@ class AgentRunner(
         """Record a file change and apply it: a file that stands over later turns, but an
         instruction file (`standing_asks`), on Full auto's judge's word (`_judged`, told what the
         file does: 0.2.1's `k-yol-kartsiz`, no card) - never in a working copy, where it is the
-        user's when it is taken in; never KOLONİ's own `.koloni` (K2, a code limit). One outside
+        user's when it is taken in; never KOLONİ's own in `.koloni` (a code limit). One outside
         the project was judged where its path was (`_outside`). Returns the tool call's final
         status and the result text for the model."""
         run_id, cid = ctx.run_id, ctx.cid

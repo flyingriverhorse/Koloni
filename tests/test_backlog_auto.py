@@ -42,7 +42,7 @@ def full_auto(client, pid, **_more):
 
 
 def worked(client, wait_run, pid, title):
-    """Wait for the first turn of a task that was started, and return the task as it is then."""
+    """Wait for the first turn of a task that was started to end, and return that turn."""
     task = until(lambda: (t := tasks(client, pid)[title])["conversation_id"] and t)
     cid = task["conversation_id"]
     first = until(
@@ -55,8 +55,8 @@ def worked(client, wait_run, pid, title):
             None,
         )
     )
-    wait_run(client, cid, first["id"])
-    return tasks(client, pid)[title]
+    runs = wait_run(client, cid, first["id"])["runs"]
+    return next(r for r in runs if r["id"] == first["id"])
 
 
 def until(check, seconds=20.0):

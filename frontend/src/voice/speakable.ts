@@ -87,8 +87,14 @@ export function sentences(text: string): { done: string[]; rest: string } {
 
 /** The first two sentences of an answer's prose: what is said of it where the Lead wrote nothing to say. */
 export function firstTwo(markdown: string): string {
-  const prose = sentences(`${speakable(markdown)} `).done.filter(sentence => !CODE.test(sentence))
+  const prose = sentences(`${speakable(markdown)} `).done.filter(one => !CODE.test(one) && WORDS.test(one))
   return prose.slice(0, 2).join(' ')
 }
+
+/** Something to say in it: dots alone have none. */
+export const WORDS = /[\p{L}\p{N}]/u
+
+/** Dots alone, as the Orchestrator answers words said aloud that break off: it waits for the rest (`_DOTS`, app/agent/rooms_mixin.py). */
+export const onlyWaits = (answer: string) => /^["'`*]{0,3}(\.\.|…)[.…\s]*["'`*]{0,3}$/.test(answer.trim())
 
 const CODE = /^Code block, \d+ lines?\.$/

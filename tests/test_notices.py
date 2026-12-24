@@ -1,10 +1,16 @@
 import subprocess
 import sys
+from importlib.util import find_spec
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
+@pytest.mark.skipif(
+    find_spec("sherpa_onnx") is None, reason="made from the installed packages: not all are here"
+)
 def test_notices_list_the_packages_each_with_a_licence(tmp_path):
     out = tmp_path / "NOTICES.md"
     done = subprocess.run(

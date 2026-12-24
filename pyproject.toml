@@ -29,6 +29,10 @@ dependencies = [
   "pyobjc-framework-ApplicationServices==13.1 ; sys_platform == 'darwin'",
   "pyobjc-framework-Cocoa==13.1 ; sys_platform == 'darwin'",
   "pyobjc-framework-Quartz==13.1 ; sys_platform == 'darwin'",
+  # The speech models' engine (app/voice, imported only in its own process): Apache-2.0, pinned;
+  # it takes sound as numpy arrays, and does not say that it needs numpy.
+  "sherpa-onnx==2.0.4",
+  "numpy>=2.3,<3",
 ]
 
 [project.optional-dependencies]

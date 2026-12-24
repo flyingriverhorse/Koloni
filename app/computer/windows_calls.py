@@ -7,11 +7,11 @@ from ctypes import wintypes as w
 
 assert sys.platform == "win32"  # (a type checker for another system reads no further)
 
-user32 = ctypes.WinDLL("user32", use_last_error=True)
-gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
-kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-dwmapi = ctypes.WinDLL("dwmapi")
-shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+user32 = ctypes.WinDLL("user32", use_last_error=True)  # pyrefly: ignore[missing-attribute]  # (Windows only)
+gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)  # pyrefly: ignore[missing-attribute]  # (Windows only)
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # pyrefly: ignore[missing-attribute]  # (Windows only)
+dwmapi = ctypes.WinDLL("dwmapi")  # pyrefly: ignore[missing-attribute]  # (Windows only)
+shell32 = ctypes.WinDLL("shell32", use_last_error=True)  # pyrefly: ignore[missing-attribute]  # (Windows only)
 
 
 class MouseInput(ctypes.Structure):
@@ -124,7 +124,7 @@ class ShellExecute(ctypes.Structure):
     ]
 
 
-EACH_WINDOW = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+EACH_WINDOW = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)  # pyrefly: ignore[missing-attribute]  # (Windows only)
 _RECT = ctypes.POINTER(w.RECT)
 _INT = ctypes.c_int
 

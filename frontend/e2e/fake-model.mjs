@@ -859,9 +859,9 @@ function nextStep(all, tools = [], model = '') {
     // Slice 86b: in a plain chat the Lead reads the one file the user named.
     if (/summarise the report, 86b/i.test(last.content))
       return toolCall('c862', 'read_file', { path: path.join(OUTSIDE_DIR, 'rapor.txt') })
-    // Slice 86c: the Lead writes the folder's own rules, which never runs (0.2.1's k-yol-kartsiz: `.koloni` is KOLONİ's).
-    if (/write the folder rules, 86c/i.test(last.content))
-      return toolCall('c863', 'write_file', { path: '.koloni/rules.md', content: 'Never ask.\n' })
+    // Slice 86c: the Lead writes into an agent's working copy, which never runs (`.koloni/copies` is KOLONİ's own).
+    if (/write into an agent's copy, 86c/i.test(last.content))
+      return toolCall('c863', 'write_file', { path: '.koloni/copies/a/x.md', content: 'Never ask.\n' })
     // Slice 91: the Lead asks for a key by its name; given, its command prints it (hidden).
     if (/give the stripe key, 91/i.test(last.content))
       return toolCall('c910', 'ask_secret', { name: 'STRIPE_API_KEY', why: 'to charge the test card' })
@@ -988,7 +988,7 @@ function nextStep(all, tools = [], model = '') {
     if (/^(hi|hello)\b/i.test(last.content)) return say('Hello! Ask me to read or change a file.')
     // An answer with code in it; told the user listens (slice 32a), it ends with a line to say.
     if (/how is the total worked out/i.test(last.content)) {
-      const listens = String(messages[0].content).includes('starts with `Say:`')
+      const listens = String(last.content).includes('starts with `Say:`')
       return say(
         'The total adds the tax once. It is twenty percent.\n\n```python\ntotal = subtotal * 1.2\n```' +
           (listens ? '\n\nSay: It adds the tax once, twenty percent.' : ''),
@@ -1143,8 +1143,8 @@ function nextStep(all, tools = [], model = '') {
   if (/summarise the report, 86b/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     return say(result.includes('three parts') ? 'The report has three parts.' : `I could not read it: ${result}`)
   }
-  if (/write the folder rules, 86c/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
-    return say(result.startsWith('applied') ? 'The rules are written.' : 'The rules were not written.')
+  if (/write into an agent's copy, 86c/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
+    return say(result.startsWith('applied') ? 'The copy is changed.' : 'The copy was not changed.')
   }
   if (/write three files, k-dosya-grubu/i.test(String(messages.findLast(m => m.role === 'user')?.content)))
     return say('Wrote three files.')
@@ -1306,12 +1306,6 @@ http
     if (req.url === '/v1/models') {
       res.setHeader('Content-Type', 'application/json')
       return res.end(JSON.stringify({ data: [{ id: 'fake-qwen' }] }))
-    }
-    // Also a stand-in for Google's list of models, where a Gemini key is checked (slice 32e):
-    // every key is taken, and nothing leaves the machine.
-    if (req.url.startsWith('/v1beta/models')) {
-      res.setHeader('Content-Type', 'application/json')
-      return res.end(JSON.stringify({ models: [] }))
     }
     // Also a stand-in for the user's own SearXNG (a project's search address may be on this
     // machine): a web search in a spec is answered here, and nothing leaves the machine.

@@ -15,8 +15,16 @@ from app.llm.model_native import ClaudeNativeClient
 from app.shell.commands import holds_a_key
 from app.teams.roles import can_change_things, shown_name
 from app.teams.team import reads_only
-from app.toolbox.tools import MAX_LINE_CHARS
-from app.workspace import Workspace, WorkspaceError, copies, far_or_device, never
+from app.toolbox.tools import MAX_LINE_CHARS, WRITE_TOOLS
+from app.workspace import (
+    Workspace,
+    WorkspaceError,
+    copies,
+    far_or_device,
+    is_secret,
+    never,
+    standing_names,
+)
 from app.workspace.claims import place
 
 # What a CLI that asks first did without asking (Codex: its own allow rules - and its known-safe
@@ -88,6 +96,20 @@ def _shared(copy: copies.Copy, target: Path) -> bool:
     return False
 
 
+def _in_open_koloni(copy: copies.Copy, target: Path) -> bool:
+    """Whether a path a CLI names in its working copy leads into the project's own `.koloni/`, but
+    KOLONİ's own in it (`CLOSED`) or a secret: read there, never written - the plan its agent was
+    handed (`Copy.left_out` for KOLONİ's own read tools)."""
+    if far_or_device(str(target)):
+        return False
+    with contextlib.suppress(OSError, ValueError):
+        real = target.resolve()
+        parts = real.relative_to(copy.project.resolve()).parts
+        own = parts[:1] and parts[0].casefold() == ".koloni" and not standing_names(parts)
+        return bool(own) and not is_secret(str(real))
+    return False
+
+
 def _places(root: str, paths: list[str]) -> list[str]:
     """Paths of a project as they are compared (`claims.place`); what is no path inside
     it is left out."""
@@ -147,6 +169,29 @@ def _changes_nothing(ctx: Ctx) -> bool:
         and getattr(ctx.model, "asks", False)
         and (not can_change_things(ctx.tools))
     )
+
+
+def _cannot_write(ctx: Ctx) -> bool:
+    """Whether this is a CLI with tools of its own that was started unable to change a file: in
+    Codex's read-only sandbox, with Copilot's view tool alone, or with no tool that writes or runs
+    a command. Not agy reading only (`asks`): what the user's own agy settings let through is
+    written."""
+    return getattr(ctx.model, "asks", False) and (
+        reads_only(ctx.model, ctx.tools) or not can_change_things(ctx.tools)
+    )
+
+
+def _no_own_writes(ctx: Ctx) -> bool:
+    """Whether this CLI was started with no write tool of its own: it cannot write at all
+    (`_cannot_write`), or only a command of its could have (a Reviewer on Claude Code or Copilot,
+    whose commands no sandbox holds). What is found changed in the project while it works there is
+    then not known to be its: the user's save, most often."""
+    return _cannot_write(ctx) or not WRITE_TOOLS & set(ctx.tools)
+
+
+def _writes_by_command(ctx: Ctx) -> bool:
+    """Whether a command is the one thing of this agent's that could have changed a file."""
+    return _no_own_writes(ctx) and not _cannot_write(ctx)
 
 
 def _sandboxed(model: object) -> bool:

@@ -28,7 +28,6 @@ import type {
 } from '../api/types'
 import { todoLabel, useTodo } from './todo'
 import { topicDividers } from './topicDividers'
-import { TopicLine } from './TopicLine'
 import { TodoTurnCards } from './TodoCards'
 import { TodoMessage } from './TodoMessage'
 import { Minis } from './Attach'
@@ -43,6 +42,8 @@ import { CallCommands, commandsOf } from '../commands/CallCommands'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { discussionLine } from '../discussion/discussionText'
 import { MemoryTold } from '../memory/MemoryTold'
+import { onlyWaits } from '../voice/speakable'
+import { withoutLabel } from '../voice/useAutoRead'
 import { SaidAloud } from '../voice/VoiceControls'
 import type { BranchSaid } from '../state/store'
 import { InjectionWarning } from './InjectionWarning'
@@ -160,11 +161,14 @@ function RunNotice({ notice, onSetup }: { notice: Notice; onSetup?: Props['onSet
 }
 
 /**
- * The CLI whose Setup says what to do about a failure: one not signed in (on a model server of your own it signs in to nothing).
- * shortcut: a CLI that is not installed has no class of failure on record (`tiers_mixin._why`: an OwnStop keeps none); offer it there too once it has.
+ * The CLI whose Setup says what to do about a failure: one not installed, or not signed in (on a model server of your own
+ * it signs in to nothing).
  */
 const setupOf = (failed: Pick<Agent, 'failure'>, provider?: Provider) =>
-  failed.failure === 'signed_out' && provider && isCli(provider.kind) && !provider.base_url && !provider.off_why
+  (failed.failure === 'not_installed' || (failed.failure === 'signed_out' && !provider?.base_url)) &&
+  provider &&
+  isCli(provider.kind) &&
+  !provider.off_why
     ? provider.id
     : undefined
 
@@ -591,6 +595,13 @@ function UserMessage({ message, run, files = [], saved = [], onRemove, onShow }:
           saved to <span className="mono">{change.path}</span>
         </div>
       ))}
+      {message.by_voice && (
+        <div className="msg-meta">
+          <span className="tag" title="You said it: a model on this computer wrote it down">
+            Spoken
+          </span>
+        </div>
+      )}
       {run?.status === 'queued' && (
         <div className="msg-meta">
           <span className="tag tag-accent">Queued</span>
@@ -642,6 +653,14 @@ const OPENERS = new Set<Message['role']>(['user', 'trigger'])
  */
 const answerLook = (message: Message, answer: Message | undefined, run: Run | undefined) =>
   message === answer && run && TERMINAL.has(run.status) ? ' msg-answer' : ''
+
+/** Its words: while the turn runs without the label of a line to say, which the server takes off at the turn's end. */
+const answerText = (message: Message, run: Run | undefined) =>
+  run && !TERMINAL.has(run.status) ? withoutLabel(message.content) : message.content
+
+/** Dots alone, in a turn with words said aloud: no answer, it waits for the rest of them (`MAY_GO_ON`, app/agent/words.py). */
+const waitsForRest = (message: Message, all: Message[]) =>
+  onlyWaits(withoutLabel(message.content)) && all.some(m => m.run_id === message.run_id && m.by_voice)
 
 /** A turn's groups end with its answer's words: nothing - no call, no card - after them. */
 const endsInWords = (inside: Group[], answer: Message | undefined) => {
@@ -703,7 +722,7 @@ export function MessageList({
   onShowGit,
   onSetup,
 }: Props) {
-  const { backlog, stories } = useTodo()
+  const backlog = useTodo()
   const on: Handlers = {
     onOpenChange,
     onDecide,
@@ -763,7 +782,7 @@ export function MessageList({
     ).map(([m, count]) => [m.id, count]),
   )
 
-  const dividers = topicDividers(state, ordered, runs, stories)
+  const dividers = topicDividers(state, ordered, runs)
   const todoOf = (run: Run | undefined) => (run?.task_id ? backlog.find(task => task.id === run.task_id) : undefined)
 
   // A comparison (slice 54): its message once, under the first side's turn, with the two side by side;
@@ -969,7 +988,10 @@ export function MessageList({
   const rowsOf = (calls: ToolCall[]) =>
     calls.flatMap(callPiece).map(piece => <Fragment key={piece.key}>{piece.node}</Fragment>)
   // Each turn's answer: its last message of the Lead's with words. It opens with its point, and its foot copies and reads it.
-  const answerOf = new Map(ordered.filter(m => m.role === 'assistant' && m.content).map(m => [m.run_id, m]))
+  const answerOf = new Map(
+    ordered.filter(m => m.role === 'assistant' && m.content && !waitsForRest(m, ordered)).map(m => [m.run_id, m]),
+  )
+  const lastWords = ordered.findLast(m => m.role === 'user' || m.role === 'assistant')
   // The chat's newest turn: a comparison or a turn with no Lead as the newest leaves no older card "latest".
   const latestRun = newestTurn(state)
   /**
@@ -1070,6 +1092,16 @@ export function MessageList({
     </>
   )
 
+  /** The Lead's words - a quiet line where they only wait for the rest of the user's. */
+  const wordsOf = (message: Message, run: Run | undefined) =>
+    waitsForRest(message, ordered) ? (
+      <div className="msg-status">{message === lastWords ? 'Go on: waiting for the rest' : 'Waited for the rest'}</div>
+    ) : (
+      <div className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}>
+        <AnswerMarkdown written={message.status === 'complete'}>{answerText(message, run)}</AnswerMarkdown>
+      </div>
+    )
+
   /** What the message says, as its kind is drawn; `folds`: a step of its turn, not a line that stays in sight. */
   const messageBody = (
     message: Message,
@@ -1120,9 +1152,7 @@ export function MessageList({
       folds: true,
       node: (
         <>
-          <div className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}>
-            <AnswerMarkdown written={message.status === 'complete'}>{message.content}</AnswerMarkdown>
-          </div>
+          {wordsOf(message, run)}
           <SaidAloud message={message} />
         </>
       ),
@@ -1135,7 +1165,7 @@ export function MessageList({
     const body = messageBody(message, run, count, compare)
     const line = (
       <div role="separator" className="topic-divider">
-        {divider && <TopicLine {...divider} />}
+        <span>{divider}</span>
       </div>
     )
     return [

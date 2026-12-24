@@ -83,9 +83,11 @@ You need not use the card: while the Orchestrator's question waits, **what you t
 send with Send now (Enter) answers it** - the question closes at once and the work goes on. The Orchestrator reads
 your words as your answer, also when they say something else ("forget it, do X instead"); the chat shows them under
 its question, not as a message too. Where it asked several, your words answer the one it asked first. A message an
-answer cannot carry stays a message, and the question stays open: one with files or pasted text (KOLONİ does not take
-a paste for your own word), a role picked for it, `/candidates` or `/evolve`, one in a **New topic** or another topic,
-one you sent on over the budget, one over 4,000 characters. **After this answer** queues your message as ever, and
+answer cannot carry stays a message, and the question stays open: one with files, a role picked for it, `/candidates`
+or `/evolve`, one in a **New topic** or another topic, one you sent on over the budget, one over 4,000 characters.
+Text you paste answers too (since 0.2.2), but is marked as pasted. A line that holds any of it never counts as your
+word for a push: type that on a line of its own. A role you switched off is not opened by its name in a paste; its
+name typed by you counts, on the same line as a paste too. **After this answer** queues your message as ever, and
 answers nothing.
 
 ### When an answer at work reads a report { #when-an-answer-at-work-reads-a-report }
@@ -114,14 +116,14 @@ another agent's message to it - comes to one of three ends, by what the CLI itse
 
 | End | What the CLI shows | What you see |
 |---|---|---|
-| **taken** | Claude Code echoes it before its result; Codex's reply to it names the answer it went into; Copilot names it as taken into its work before it goes idle | nothing more: it reads it as it works |
+| **taken** | Claude Code echoes it, before its result or after it; Codex's reply to it names the answer it went into; Copilot names it as taken into its work before it goes idle | nothing more: it reads it as it works |
 | **not sent** | it had finished (Codex: "no active turn to steer"), or it could not be written | Send now: the Orchestrator reads it at its next step, or in one more run of the answer; Tell: the box says *Coder is finishing; try again once it has finished*. Where Codex's no came only after 5 seconds, Tell's word waits for the agent's next step and a line in the chat says so: *Coder had finished before your word reached it: "use blue" - it is handed to Coder at its next step, if it takes one; say it once more if it still matters* |
 | **unknown** | it was written, but by the time it finished the CLI showed no sign it took it - or the CLI said no in a way not measured | a line in the chat: *Orchestrator may not have read your word before it finished: "use blue" - it is not sent again; say it once more if it still matters* |
 
 A word of Send now, Tell or an agent's message that is unknown is never sent again: the CLI may have
-read it. A Claude Code that echoes your word only after its result answers it once more;
-KOLONİ reads that answer to its end in the same run, and your word is still said unknown - it was not
-taken in the answer it was sent into. The agent's own record says the same: *Orchestrator may not have read
+read it. A Claude Code that echoes your word only after its result took it all the same: it answers it
+in the same run, and KOLONİ reads that answer to its end. Only where the run ends with no echo is your
+word said unknown. The agent's own record says the same: *Orchestrator may not have read
 this before it finished; it is not sent again*. A **Change** of a decision or of an answer is
 different: it stands whatever came of it, and the agent is given it again from its next step or
 run on - as is KOLONİ's own word to an Orchestrator that changed files with a command.

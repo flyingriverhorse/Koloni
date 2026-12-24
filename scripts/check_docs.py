@@ -47,7 +47,7 @@ APP_SETTINGS = (
         for p in (ROOT / "frontend/src/shell/sections").glob("*.tsx")
     ),
     "frontend/src/chat/ChatRuns.tsx",
-    "frontend/src/voice/VoiceControls.tsx",
+    "frontend/src/voice/VoiceSettings.tsx",
     "frontend/src/shell/Backup.tsx",
     "frontend/src/shell/DeleteProject.tsx",
     "frontend/src/shell/Folders.tsx",

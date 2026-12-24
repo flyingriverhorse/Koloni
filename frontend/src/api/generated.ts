@@ -1156,8 +1156,8 @@ export interface paths {
          *     above the level the box showed (`shown_level`), or where KOLONİ is over its monthly budget
          *     or the Lead's provider over its limit, unless `over_budget` is set (which needs the app's
          *     own page). With `now` (the app's own page only) it goes into the turn at work where one
-         *     takes it - or, while the Orchestrator's own question waits in that topic, words typed (`pasted`
-         *     []) answer it (`_as_answer`: no message of its own, `message` is null).
+         *     takes it - or, while the Orchestrator's own question waits in that topic, answers it, what was
+         *     pasted marked so (`_as_answer`: no message of its own, `message` is null).
          */
         post: operations["post_message_api_conversations__conversation_id__messages_post"];
         delete?: never;
@@ -4692,7 +4692,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/voice/gemini": {
+    "/api/voice/hear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hear
+         * @description The next piece of what the microphone hears (16 kHz, 16-bit, one channel), and what came of
+         *     it since the last. `reading`: the page reads aloud as it listens; `end`: nothing more comes -
+         *     the last words are waited for; `interrupt` false: only words to stop cut the reading.
+         *     `pause`: the seconds of silence that end what is said, 0 for the shortest; `now`: it is over.
+         *     The sound is held in memory till it is written down.
+         */
+        post: operations["hear_api_voice_hear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/listen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Listen
+         * @description Begin to listen: one page at a time, the newest.
+         */
+        post: operations["listen_api_voice_listen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/models": {
         parameters: {
             query?: never;
             header?: never;
@@ -4700,18 +4744,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Gemini
-         * @description The Gemini voice settings: whether a key is saved (never the key), the speech model, the
-         *     voice and the style.
+         * Models
+         * @description The speech models on this computer: which parts are here, and how far a download is.
          */
-        get: operations["gemini_api_voice_gemini_get"];
-        /**
-         * Set Gemini
-         * @description Change the Gemini voice settings, from the app's own page. All of it is checked before
-         *     anything is kept, and before Google is asked; a key Google does not accept is 422, one that
-         *     could not be checked now is kept with a note.
-         */
-        put: operations["set_gemini_api_voice_gemini_put"];
+        get: operations["models_api_voice_models_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4719,7 +4756,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/voice/gemini/say": {
+    "/api/voice/models/{part}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download Model
+         * @description Start to download a part of the speech models: from the app's own page alone, and from no
+         *     address but those KOLONİ knows.
+         */
+        post: operations["download_model_api_voice_models__part__post"];
+        /**
+         * Remove Model
+         * @description Stop a part's download, or take the part off the disk. 409 where a file of it is held.
+         */
+        delete: operations["remove_model_api_voice_models__part__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/say": {
         parameters: {
             query?: never;
             header?: never;
@@ -4730,10 +4792,30 @@ export interface paths {
         put?: never;
         /**
          * Say
-         * @description Read a text aloud with Gemini, as WAV. 409 where no key is saved; 502 where Gemini fails,
-         *     its message with the key left out.
+         * @description Read a text aloud, in Turkish or English as it is written, as WAV.
          */
-        post: operations["say_api_voice_gemini_say_post"];
+        post: operations["say_api_voice_say_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/writer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Writer
+         * @description Choose what writes down what the user says, for every page of this KOLONİ. A graphics card
+         *     that failed is tried again. 409 where the choice cannot be kept.
+         */
+        put: operations["choose_writer_api_voice_writer_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4807,7 +4889,7 @@ export interface components {
             /** Facts Given */
             facts_given: string[] | null;
             /** Failure */
-            failure: ("rate_limited" | "credits_exhausted" | "signed_out" | "cli_crashed" | "empty_output" | "other") | null;
+            failure: ("rate_limited" | "credits_exhausted" | "signed_out" | "not_installed" | "cli_crashed" | "empty_output" | "other") | null;
             /** Failure Resets At */
             failure_resets_at: string | null;
             /** Findings */
@@ -4997,8 +5079,11 @@ export interface components {
             new_chat_mode: "full_auto" | "full_access";
             /** New Chat Model Id */
             new_chat_model_id: string | null;
-            /** New Chat Plan First */
-            new_chat_plan_first: boolean;
+            /**
+             * New Chat Plan First
+             * @enum {string}
+             */
+            new_chat_plan_first: "off" | "plan" | "spec";
             /** New Chat Provider Id */
             new_chat_provider_id: string | null;
             /** Notify Desktop */
@@ -5057,7 +5142,7 @@ export interface components {
             /** New Chat Model Id */
             new_chat_model_id?: string | null;
             /** New Chat Plan First */
-            new_chat_plan_first?: boolean | null;
+            new_chat_plan_first?: ("off" | "plan" | "spec") | null;
             /** New Chat Provider Id */
             new_chat_provider_id?: string | null;
             /** Notify Desktop */
@@ -5948,7 +6033,7 @@ export interface components {
             /** Permission Mode */
             permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
-            plan_first?: boolean | null;
+            plan_first?: ("off" | "plan" | "spec") | null;
             /** Project Id */
             project_id?: string | null;
             /** Provider Id */
@@ -5988,8 +6073,11 @@ export interface components {
              * @enum {string}
              */
             permission_mode: "full_auto" | "full_access";
-            /** Plan First */
-            plan_first: boolean;
+            /**
+             * Plan First
+             * @enum {string}
+             */
+            plan_first: "off" | "plan" | "spec";
             /** Project Id */
             project_id: string | null;
             /** Provider Id */
@@ -6039,8 +6127,11 @@ export interface components {
              * @enum {string}
              */
             permission_mode: "full_auto" | "full_access";
-            /** Plan First */
-            plan_first: boolean;
+            /**
+             * Plan First
+             * @enum {string}
+             */
+            plan_first: "off" | "plan" | "spec";
             /** Project Id */
             project_id: string | null;
             /** Provider Id */
@@ -6077,7 +6168,7 @@ export interface components {
             /** Permission Mode */
             permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
-            plan_first?: boolean | null;
+            plan_first?: ("off" | "plan" | "spec") | null;
             /** Project Id */
             project_id?: string | null;
             /** Provider Id */
@@ -6745,48 +6836,6 @@ export interface components {
             mode: "add" | "ask";
         };
         /**
-         * GeminiSayIn
-         * @description A text to be read aloud with Gemini.
-         */
-        GeminiSayIn: {
-            /** Style */
-            style?: string | null;
-            /** Text */
-            text: string;
-            /** Voice */
-            voice?: string | null;
-        };
-        /**
-         * GeminiVoiceIn
-         * @description Changes to the Gemini voice settings; None keeps a value, "" removes a saved key or style.
-         */
-        GeminiVoiceIn: {
-            /** Api Key */
-            api_key?: string | null;
-            /** Model */
-            model?: string | null;
-            /** Style */
-            style?: string | null;
-            /** Voice */
-            voice?: string | null;
-        };
-        /**
-         * GeminiVoiceOut
-         * @description Reading aloud with Gemini: whether a key is saved - never the key.
-         */
-        GeminiVoiceOut: {
-            /** Has Key */
-            has_key: boolean;
-            /** Model */
-            model: string;
-            /** Note */
-            note?: string | null;
-            /** Style */
-            style: string;
-            /** Voice */
-            voice: string;
-        };
-        /**
          * GitBranchOut
          * @description A branch against the project's: its own commits (`ahead`) and the project's it lacks
          *     (`behind`) - None with no commit to count from, or past the ones counted -, whether it is
@@ -7325,6 +7374,29 @@ export interface components {
             shell_note: string | null;
             /** Tools Supported */
             tools_supported: boolean | null;
+        };
+        /**
+         * HeardOut
+         * @description What came of the sound since the last piece of it.
+         */
+        HeardOut: {
+            /** Cut */
+            cut: boolean;
+            /** Holds */
+            holds: boolean;
+            /** Note */
+            note?: string | null;
+            /** Open */
+            open: boolean;
+            /** Partial */
+            partial: string;
+            /** Said */
+            said: components["schemas"]["SpeechOut"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "quiet" | "hearing" | "writing" | "waiting";
         };
         /**
          * HistoryCount
@@ -7923,6 +7995,14 @@ export interface components {
             waiting: boolean;
         };
         /**
+         * ListeningOut
+         * @description A listening just begun: its name, which each piece of sound carries.
+         */
+        ListeningOut: {
+            /** Listener */
+            listener: string;
+        };
+        /**
          * LocalServerGpu
          * @description The graphics card, as nvidia-smi says it: MiB and %, None where it does not say.
          */
@@ -8503,9 +8583,19 @@ export interface components {
              * @default []
              */
             attachments: string[];
+            /**
+             * By Voice
+             * @default false
+             */
+            by_voice: boolean;
             candidates?: components["schemas"]["CandidatesWish"] | null;
             /** Content */
             content: string;
+            /**
+             * Goes On
+             * @default false
+             */
+            goes_on: boolean;
             /**
              * New Topic
              * @default false
@@ -8547,6 +8637,11 @@ export interface components {
             board_post_id: string | null;
             /** By Koloni */
             by_koloni?: boolean | null;
+            /**
+             * By Voice
+             * @default false
+             */
+            by_voice: boolean;
             /** Ci Watch */
             ci_watch?: string | null;
             /** Content */
@@ -8750,7 +8845,7 @@ export interface components {
             /** Permission Mode */
             permission_mode?: ("full_auto" | "full_access") | null;
             /** Plan First */
-            plan_first?: boolean | null;
+            plan_first?: ("off" | "plan" | "spec") | null;
             /** Provider Id */
             provider_id?: string | null;
         };
@@ -10410,16 +10505,34 @@ export interface components {
             web_requests: components["schemas"]["WebRequestOut"][];
         };
         /**
+         * SpeechOut
+         * @description Something the user said, once it was over.
+         */
+        SpeechOut: {
+            /**
+             * Order
+             * @enum {string}
+             */
+            order: "" | "stop" | "hush" | "end";
+            /** Over */
+            over: boolean;
+            /** Text */
+            text: string;
+            /** Unsure */
+            unsure: boolean;
+        };
+        /**
          * SpokenIn
          * @description What a message asks of the Orchestrator's answer when the user listens to it: the
-         *     `language` to speak it in (a browser voice's language tag) and optionally the `style`.
-         *     Unknown fields are refused.
+         *     line to say aloud, in the user's own `style` where they gave one. Unknown fields are
+         *     refused.
          */
         SpokenIn: {
-            /** Language */
-            language: string;
-            /** Style */
-            style?: string | null;
+            /**
+             * Style
+             * @default
+             */
+            style: string;
         };
         /**
          * StagedOut
@@ -10755,8 +10868,6 @@ export interface components {
             created_at: string;
             /** Id */
             id: string;
-            /** Story Id */
-            story_id?: string | null;
             /** Title */
             title: string;
             /** Trigger Id */
@@ -10898,6 +11009,89 @@ export interface components {
             too_large: boolean;
             /** Url */
             url: string;
+        };
+        /**
+         * VoiceModelsOut
+         * @description The speech models. `package`: whether what runs them is installed with KOLONİ.
+         */
+        VoiceModelsOut: {
+            /** Package */
+            package: boolean;
+            /** Parts */
+            parts: components["schemas"]["VoicePartOut"][];
+            writer: components["schemas"]["VoiceWriterOut"];
+        };
+        /**
+         * VoicePartOut
+         * @description A part of the speech models: "reading" (reads aloud), "listening" (writes down) or "card"
+         *     (writes down on the graphics card; only where KOLONİ has a library for this computer).
+         */
+        VoicePartOut: {
+            /** Disk */
+            disk: number;
+            /** Error */
+            error: string | null;
+            /** Got */
+            got: number;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "reading" | "listening" | "card";
+            /** Size */
+            size: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "downloading" | "unpacking" | "failed" | "here";
+        };
+        /**
+         * VoiceSayIn
+         * @description A text to be read aloud, in one of the model's ten voices or of the twelve
+         *     mixed from them (`worker.MIXES`).
+         */
+        VoiceSayIn: {
+            /** Text */
+            text: string;
+            /**
+             * Voice
+             * @default 0
+             */
+            voice: number;
+        };
+        /**
+         * VoiceWriterIn
+         * @description What is to write down what the user says; "auto": the graphics card where it can.
+         */
+        VoiceWriterIn: {
+            /**
+             * Choice
+             * @enum {string}
+             */
+            choice: "auto" | "card" | "processor";
+        };
+        /**
+         * VoiceWriterOut
+         * @description What writes down what the user says: as it was chosen, and as it is.
+         */
+        VoiceWriterOut: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "card" | "processor";
+            /** Card */
+            card: string;
+            /**
+             * Choice
+             * @enum {string}
+             */
+            choice: "auto" | "card" | "processor";
+            /** Failed */
+            failed: boolean;
+            /** Why */
+            why: string;
         };
         /**
          * WaitingForOut
@@ -18889,7 +19083,43 @@ export interface operations {
             };
         };
     };
-    gemini_api_voice_gemini_get: {
+    hear_api_voice_hear_post: {
+        parameters: {
+            query: {
+                listener: string;
+                reading?: boolean;
+                end?: boolean;
+                interrupt?: boolean;
+                pause?: number;
+                now?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listen_api_voice_listen_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -18904,23 +19134,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeminiVoiceOut"];
+                    "application/json": components["schemas"]["ListeningOut"];
                 };
             };
         };
     };
-    set_gemini_api_voice_gemini_put: {
+    models_api_voice_models_get: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GeminiVoiceIn"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -18928,7 +19154,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GeminiVoiceOut"];
+                    "application/json": components["schemas"]["VoiceModelsOut"];
+                };
+            };
+        };
+    };
+    download_model_api_voice_models__part__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                part: "reading" | "listening" | "card";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceModelsOut"];
                 };
             };
             /** @description Validation Error */
@@ -18942,7 +19190,38 @@ export interface operations {
             };
         };
     };
-    say_api_voice_gemini_say_post: {
+    remove_model_api_voice_models__part__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                part: "reading" | "listening" | "card";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceModelsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    say_api_voice_say_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -18951,7 +19230,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["GeminiSayIn"];
+                "application/json": components["schemas"]["VoiceSayIn"];
             };
         };
         responses: {
@@ -18962,6 +19241,39 @@ export interface operations {
                 };
                 content: {
                     "audio/wav": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_writer_api_voice_writer_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceWriterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceModelsOut"];
                 };
             };
             /** @description Validation Error */

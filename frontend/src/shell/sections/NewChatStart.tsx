@@ -7,6 +7,7 @@ import {
   fullAccessConfirmed,
   LEVELS,
   PLAN_FIRST,
+  type PlanFirst,
   RUNS_UNASKED,
 } from '../../chat/levels'
 import { nowOf, runsOn } from '../../models/ModelPicker'
@@ -15,7 +16,7 @@ import { useApp } from '../../state/store'
 import { useConfirm } from '../Confirm'
 import { GUIDE } from '../guide'
 import { modelName } from '../modelName'
-import { fromOf, Marked, Row, useField } from './part'
+import { fromOf, Row, useField } from './part'
 import { USUAL } from './usual'
 
 /** A choice's value in the Model list: its provider and its model ('': the provider's default). */
@@ -75,16 +76,17 @@ function modelSaid(providers: Provider[], value: string): string | null {
 
 interface Start {
   mode: PermissionMode
-  planFirst: boolean
+  planFirst: PlanFirst
   /** A Model list value. */
   model: string
 }
 
 /** The section sentence's part: "A new chat starts at Full auto, planning first, on Second · big." */
-export function newChatSaid(start: { mode: PermissionMode; planFirst: boolean; model: string | null }) {
+export function newChatSaid(start: { mode: PermissionMode; planFirst: PlanFirst; model: string | null }) {
   const parts = [
     `A new chat starts at ${LEVELS[start.mode].name}`,
-    start.planFirst && 'planning first',
+    start.planFirst === 'plan' && 'planning first',
+    start.planFirst === 'spec' && 'with a spec and a plan first',
     start.model && `on ${start.model}`,
   ]
   return `${parts.filter(Boolean).join(', ')}.`
@@ -208,14 +210,25 @@ export function useNewChatStart(settings: AppSettings): { patch: AppSettingsPatc
       </p>
       <div role="group" aria-labelledby={id} className="set-sub">
         <ModeRow mode={mode} saved={settings.new_chat_mode} onChange={setMode} />
-        <Marked from={fromOf(planFirst, settings.new_chat_plan_first, USUAL.new_chat_plan_first)}>
-          <label className="choice">
-            <input type="checkbox" checked={planFirst} onChange={e => setPlanFirst(e.target.checked)} />
-            <span>
-              Plan first<span className="choice-note">{PLAN_FIRST}</span>
-            </span>
-          </label>
-        </Marked>
+        <Row
+          label="Before the work starts"
+          htmlFor="new-chat-plan"
+          from={fromOf(planFirst, settings.new_chat_plan_first, USUAL.new_chat_plan_first)}
+        >
+          <select
+            id="new-chat-plan"
+            className="input"
+            value={planFirst}
+            onChange={e => setPlanFirst(e.target.value as PlanFirst)}
+          >
+            {(Object.keys(PLAN_FIRST) as PlanFirst[]).map(key => (
+              <option key={key} value={key}>
+                {PLAN_FIRST[key].name}
+              </option>
+            ))}
+          </select>
+          <span className="choice-note">{PLAN_FIRST[planFirst].says}</span>
+        </Row>
         <ModelRow value={model} saved={chosenOf(settings)} onChange={setModel} />
       </div>
     </>

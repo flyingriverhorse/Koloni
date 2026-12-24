@@ -57,11 +57,11 @@ from app.llm.model_client import (
 )
 from app.llm.model_session import CliSessionClient, SessionStop
 from app.llm.providers import mode_of
+from app.llm.told_changes import on_record
 from app.memory import earlier, knowledge, knows
 from app.shapes.serialize import agent_out, message_out, run_out
 from app.teams.roles import LEARN, LOOKUP, find_role, shown_name
 from app.teams.team import ClosedToAgents, quoted, tier_of
-from app.todo import backlog
 from app.toolbox import web
 from app.toolbox.tools import ToolError
 from app.workspace import in_trees, project_map
@@ -586,7 +586,9 @@ class LoopMixin:
                 path
                 for path in session.scalars(
                     select(FileChange.path).where(
-                        FileChange.run_id == ctx.run_id, FileChange.status == "applied"
+                        FileChange.run_id == ctx.run_id,
+                        FileChange.status == "applied",
+                        on_record(),
                     )
                 )
                 if not in_trees(path)
@@ -611,7 +613,6 @@ class LoopMixin:
                     return None
                 if run.status not in TERMINAL:
                     run.status, run.error, run.ended_at = status, error, now()
-                    backlog.turn_ended(session, run, status)
                     session.commit()
                 cid, payload = run.conversation_id, run_out(run)
             self.bus.emit(cid, run_id, "run.finished", payload)
@@ -915,7 +916,7 @@ class LoopMixin:
         self._steered_ids.setdefault(ctx.cid, set()).update(ids)  # (its session has them now)
         self._drop_heard(ctx.run_id, ids)
         return [
-            f"{STEERED}\n\n{USER_TOLD.format(words=quoted(said[one]))}"
+            f"{STEERED}\n\n{USER_TOLD.format(words=quoted(said[one]))}{self._how_said(one)}"
             for one in ids
             if one in said
         ]

@@ -55,6 +55,8 @@ mako==1.4.1
     # via alembic
 markupsafe==3.0.3
     # via mako
+numpy==2.5.5
+    # via koloni-agent (pyproject.toml)
 packaging==26.3
     # via pytest
 pluggy==1.6.0
@@ -105,6 +107,10 @@ pyyaml==6.0.3
     #   uvicorn
 ruff==0.16.7
     # via koloni-agent (pyproject.toml)
+sherpa-onnx==2.0.4
+    # via koloni-agent (pyproject.toml)
+sherpa-onnx-core==2.0.4
+    # via sherpa-onnx
 sqlalchemy==2.0.52
     # via
     #   koloni-agent (pyproject.toml)

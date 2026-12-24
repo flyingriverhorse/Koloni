@@ -37,8 +37,8 @@ export function Rail({ view, onView, theme, onToggleTheme, waiting, settingsOpen
   return (
     <nav className="rail" aria-label="Main">
       <div className="rail-mark" title="KOLONİ">
-        {/* The bee, the favicon itself: one file to keep. */}
-        <img src="/favicon.svg" width={28} height={28} alt="" aria-hidden="true" />
+        {/* The 3D bee (scripts/brand/bee.py); the tab's favicon stays flat. */}
+        <img src="/brand/koloni-3d-96.png" width={28} height={28} alt="" aria-hidden="true" />
       </div>
       <button
         className="icon-btn"

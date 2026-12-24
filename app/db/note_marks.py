@@ -1,10 +1,10 @@
-"""What the page draws of a note of KOLONİ's, read from its `Message.blocks` (`NoteMarks`)."""
+"""What a message's `blocks` say of it beside a model's own (`NoteMarks`)."""
 
 from sqlalchemy.orm import Mapped
 
 
 class NoteMarks:
-    """`Message`'s part: what a note of KOLONİ's is of."""
+    """`Message`'s part: what a note of KOLONİ's is of, and how the user's words came."""
 
     role: Mapped[str]
     blocks: Mapped[dict | None]
@@ -21,3 +21,14 @@ class NoteMarks:
         """On KOLONİ's note of how GitHub's checks it watched ended (`CiWatchMixin`): what was
         watched ("#12"). None for every other."""
         return (self.blocks or {}).get("ci_watch") if self.role == "agent" else None
+
+    @property
+    def by_voice(self) -> bool:
+        """Whether the user said it aloud: a speech model wrote it down (`MessageIn.by_voice`)."""
+        return self.role == "user" and bool((self.blocks or {}).get("by_voice"))
+
+    @property
+    def goes_on(self) -> bool:
+        """Whether the user said it before an answer to what they said last was read to them
+        (`MessageIn.goes_on`)."""
+        return self.role == "user" and bool((self.blocks or {}).get("goes_on"))

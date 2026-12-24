@@ -338,7 +338,7 @@ def render(today: datetime.date, out: Path) -> None:
             "sbom": [],
             "note": f"`frontend/public/brand/` ({', '.join(brand)}) is KOLONİ's bee, the user's "
             "own work; `frontend/public/favicon.svg`, `apple-touch-icon.png` and `icon-512.png` "
-            "are made from it.",
+            "are made from it (the 3D ones by `scripts/brand/bee.py`).",
         },
         {
             "name": "models.dev data trimmed copy",
@@ -371,6 +371,24 @@ def render(today: datetime.date, out: Path) -> None:
             "(github.com/jgraph/drawio, v32.6.9), unchanged; KOLONİ's own `koloni.js` beside it "
             "keeps it from every address of its own. It draws `.drawio` files in the Workspace and "
             "for the agents' `diagram_image`.",
+        },
+        {
+            "name": "whisper.cpp",
+            "version": "1.9.6",
+            "licence": "MIT",
+            "source": "app/voice/card/whisper.cpp.LICENSE",
+            "sbom": [],
+            "files": [
+                (
+                    "app/voice/card/whisper.cpp.LICENSE",
+                    (ROOT / "app" / "voice" / "card" / "whisper.cpp.LICENSE").read_text(
+                        "utf-8-sig"
+                    ),
+                )
+            ],
+            "note": "`koloni-card.dll` and `libkoloni-card.dylib`, which KOLONİ downloads when the "
+            "user asks for writing down on the graphics card, are built from `app/voice/card/` and "
+            "whisper.cpp with its ggml (github.com/ggml-org/whisper.cpp).",
         },
         {
             "name": "herdr",

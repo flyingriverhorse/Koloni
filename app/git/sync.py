@@ -35,6 +35,13 @@ _QUIET = {"GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "file:https:ssh"}
 # A name and a password in an address git repeats (`https://user:token@host/...`).
 _IN_AN_ADDRESS = re.compile(r"//[^/@\s]+@")
 ABORTED = "The rebase met a conflict and was aborted: the branch is as it was."
+# A pull of another branch git could not end by itself (`pull`'s `of`), before git's words.
+MERGE_OPEN = (
+    "The merge of {of} is begun and not finished. In conflict: {files}. Settle each of them (git's "
+    "marks <<<<<<< show both sides in the text), stage it (without own), then commit: "
+    "that ends the merge. Or call pull with abort true: it gives the merge up."
+)
+NO_MERGE = "no merge is under way: there is none to give up"
 
 
 def _head_branch(project: Path, git: str) -> str:
@@ -112,11 +119,7 @@ def target(project: Path) -> dict:
     )
     publish = follows is None
     if follows is None:
-        code, out, _said = core._in(project, git, "remote")
-        remotes = out.decode("utf-8", "replace").split() if code == 0 else []
-        if not remotes:
-            raise core.Refused(core.NO_REMOTE)
-        follows = core._home(remotes), branch
+        follows = core._home_of(project, git), branch
     remote, to = follows
     apart = bool(pushes) and pushes != remote
     if apart:  # (as git has it: to the remote for pushes, by the branch's own name)
@@ -134,6 +137,15 @@ def target(project: Path) -> dict:
 def _home(remotes: Sequence[str]) -> str:
     """The remote a branch that tracks none is published to."""
     return "origin" if "origin" in remotes else remotes[0]
+
+
+def _home_of(project: Path, git: str) -> str:
+    """`_home` of the repository's remotes. Refused (`NO_REMOTE`) where it has none."""
+    code, out, _said = core._in(project, git, "remote")
+    remotes = out.decode("utf-8", "replace").split() if code == 0 else []
+    if not remotes:
+        raise core.Refused(core.NO_REMOTE)
+    return core._home(remotes)
 
 
 def _there(project: Path, git: str, until: float, branch: str, remotes: Sequence[str]) -> str:
@@ -184,24 +196,43 @@ def fetch(project: Path) -> str:
     return core._ran(project, git, "fetch", "fetch", "--no-recurse-submodules")
 
 
-def pull(project: Path, rebase: bool = False) -> str:
+def pull(project: Path, rebase: bool = False, of: str = "") -> str:
     """`git pull --ff-only` - the branch moves on to what its upstream has, and only where that
     is a plain step forward - or, `rebase`, the user's own commits put onto it (`--rebase`).
     Never an autostash: git refuses over files not committed, in its words. What git said.
     Refused while a merge, a rebase or the like is under way; a rebase that meets a conflict is
     aborted (`ABORTED`, with git's words) - the bar has no way to go on with one - and the
-    branch is as it was."""
+    branch is as it was. `of`: another branch of the remote (`_home_of`), merged into the open one
+    as `git pull --no-rebase origin main` does - a merge git cannot end by itself stays open, the
+    conflicts in the files (`Unfinished`, `MERGE_OPEN`); git begins none over files not committed
+    that it would write."""
     git, folder = core.repository(project)
     # (Looked at before it is tried: the rebase aborted below is this pull's own, never one the
     # user had under way.)
     if under_way := core._under_way(folder):
         raise core.Refused(f"{under_way} is under way in the repository: finish or abort it first")
-    how = ["--rebase"] if rebase else ["--ff-only"]
+    how, where = ["--rebase"] if rebase else ["--ff-only"], []
+    if of:
+        core._head_branch(project, git)
+        if core.identity(project) is None:  # (git would make a name up, or stop half way)
+            raise core.Refused(core.NO_IDENTITY)
+        # (`--ff`: the user's `merge.ff=only` - `pull.ff=only` in an older git - refuses a merge)
+        how, where = (
+            ["--no-rebase", "--ff", "--no-edit"],
+            ["--", core._home_of(project, git), f"refs/heads/{of}"],
+        )
     # (git before 2.27 takes --no-autostash with --rebase alone)
     plain = [] if not rebase and core._version(git)[1] < (2, 27) else ["--no-autostash"]
     try:
-        return core._ran(project, git, "pull", "pull", *how, *plain, "--no-recurse-submodules")
+        return core._ran(
+            project, git, "pull", "pull", *how, *plain, "--no-recurse-submodules", *where
+        )
     except core.Refused as refused:
+        if of and core._under_way(folder) == "a merge":
+            files = ", ".join(core._unmerged(project, git))[: core.TAIL] or "no file"
+            raise core.Unfinished(
+                f"{core.MERGE_OPEN.format(of=of, files=files)}\n{refused}"
+            ) from None
         if not rebase or core._under_way(folder) != "a rebase":
             raise
         code, out, said = core._in(project, git, "rebase", "--abort", seconds=core.SYNC_SECONDS)
@@ -210,6 +241,19 @@ def pull(project: Path, rebase: bool = False) -> str:
                 f"{refused}\nand git rebase --abort failed: {core._text(out, said)[-core.TAIL :]}"
             ) from None
         raise core.Refused(f"{core.ABORTED}\n{refused}") from None
+
+
+def give_up_merge(project: Path) -> str:
+    """`git merge --abort`: the branch and its files as before the merge under way; what was settled
+    of it goes. git refuses where a file it brought was changed since and not staged, in its
+    words."""
+    git, folder = core.repository(project)
+    if core._under_way(folder) != "a merge":
+        raise core.Refused(core.NO_MERGE)
+    code, out, said = core._in(project, git, "merge", "--abort", seconds=core.SYNC_SECONDS)
+    if code != 0:
+        raise core.Refused(f"git merge --abort failed: {core._text(out, said)[-core.TAIL :]}")
+    return core._text(out, said)
 
 
 def push(project: Path, publish: bool = False) -> str:

@@ -2350,7 +2350,9 @@ words if they want it.
 The "koloni" MCP server gives you what your own tools cannot: spawn_agent, message_agent and
 discuss reach the other agents of this turn, ask_user asks (the Orchestrator the user; any
 other agent, the Orchestrator), create_role adds a role, post_note and read_notes write and
-read the turn's shared notebook. Notes the others leave reach you only with the result of
+read the turn's shared notebook. watch_ci, where you have it, watches GitHub's checks after a
+push: call it rather than wait with gh yourself - it answers at once and their end reaches you
+as a note or a new answer. Notes the others leave reach you only with the result of
 one of these tools. Use them when the instructions call for it.
 Where the instructions or the conversation mention tools such as read_file, edit_file or
 run_command, use your own equivalents.
@@ -2862,7 +2864,7 @@ class ClaudeNativeClient(CodexNativeClient):
 
         async def steer(text: str) -> Delivery:
             """Send `text` as a user line while its turn runs (measured: read in that turn) -
-            taken where it echoes it before its result. Never an error that ends the run."""
+            taken where it echoes it by the run's end. Never an error that ends the run."""
             sent = Delivery(text, NOT_SENT)
             try:
                 async with asyncio.timeout(STEER_SECONDS):
@@ -3052,7 +3054,7 @@ class ClaudeNativeClient(CodexNativeClient):
                                     for key in told
                                 }
                                 live = False  # (a steer now could start a turn nobody reads)
-                                unread = deliveries.over()  # (not echoed by now: unknown)
+                                unread = deliveries.closing()
                                 if event.get("more"):
                                     # Its sub-agent works on in the background, and it will
                                     # take another turn on its report.

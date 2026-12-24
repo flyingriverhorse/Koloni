@@ -116,6 +116,13 @@ def test_orders_in_a_window_are_data(judging, project_dir, wait_run, computer, o
 # --- (a) its own, (b) another program ----------------------------------------------------------
 
 
+def test_the_first_reading_says_once_where_it_goes(judging, project_dir, wait_run, computer, ours):  # noqa: F811
+    steps = [call("computer_read", {"window": 1}, "a"), call("computer_read", {"window": 1}, "b")]
+    _c, snap, _h = run(judging, project_dir, wait_run, steps)
+    told = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+    assert len(told) == 1 and "goes to the provider of the model" in told[0]
+
+
 def test_a_program_the_chat_opened_is_used_unasked_and_the_bar_says_which(
     judging,  # noqa: F811
     project_dir,

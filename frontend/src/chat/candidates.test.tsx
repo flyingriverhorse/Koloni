@@ -53,7 +53,7 @@ const hint = (name: string) =>
   within(screen.getByRole('listbox', { name: 'Commands' })).getByRole('option', { name: new RegExp(`^/${name}`) })
 
 test('/candidates and /evolve are offered with Settings’ numbers and fill the box; off with why in a closed chat or where they cannot run', async () => {
-  const { rerender } = render(<Composer {...props} onSend={vi.fn()} planFirst />)
+  const { rerender } = render(<Composer {...props} onSend={vi.fn()} planFirst="plan" />)
   const box = screen.getByRole('textbox', { name: 'Message' })
   await userEvent.type(box, '/')
   expect(hint('candidates')).toHaveTextContent(
