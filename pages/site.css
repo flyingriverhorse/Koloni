@@ -51,7 +51,7 @@ img{display:block;max-width:100%;height:auto}
 .says h2{font-size:clamp(30px,2.9vw,46px)}
 .says p{color:var(--pale);font-size:18px;margin-top:14px;max-width:32em}
 .stage,.pins{display:none}
-html:not(.live) .hero{padding:clamp(36px,7vw,90px) var(--side);background:linear-gradient(90deg,rgba(8,13,28,.9) calc(var(--side) + min(560px,42vw)),rgba(8,13,28,0) calc(var(--side) + min(560px,42vw) + 20vw)),url(assets/hive/work/stop0.webp) right center/cover;min-height:min(80vh,56vw);display:grid;align-content:center}
+html:not(.live) .hero{padding:clamp(36px,7vw,90px) var(--side);background:linear-gradient(90deg,rgba(8,13,28,.9) calc(var(--side) + min(560px,42vw)),rgba(8,13,28,0) calc(var(--side) + min(560px,42vw) + 20vw)),url(assets/hive/work/000.webp) right center/cover;min-height:min(80vh,56vw);display:grid;align-content:center}
 html:not(.live) .hero>div{max-width:min(600px,48vw)}
 html:not(.live) .says{padding:clamp(40px,6vw,90px) var(--side);display:grid;gap:64px}
 html:not(.live) .says li{display:grid;grid-template-columns:1fr 1.5fr;gap:clamp(24px,4vw,64px);align-items:center}
@@ -59,7 +59,7 @@ html:not(.live) .tour .says li:nth-child(even){grid-template-columns:1.5fr 1fr}
 html:not(.live) .tour .says li:nth-child(even) img{order:-1}
 html:not(.live) .says img{border-radius:14px;width:100%}
 @media(max-width:760px){
-  html:not(.live) .hero{background:url(assets/hive/work/stop0.webp) 72% 0/auto 60vw no-repeat;padding-top:66vw}
+  html:not(.live) .hero{background:url(assets/hive/work/000.webp) 72% 0/auto 60vw no-repeat;padding-top:66vw}
   html:not(.live) .hero>div{max-width:none}
   html:not(.live) .says li.says li,html:not(.live) .says li,html:not(.live) .tour .says li:nth-child(even){grid-template-columns:1fr;gap:18px}
   html:not(.live) .says img{order:-1}
