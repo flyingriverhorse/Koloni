@@ -2,6 +2,7 @@ import { type KeyboardEvent, type RefObject, useState } from 'react'
 import type { OwnCommand, Role } from '../api/types'
 import { fold } from '../shell/fold'
 import { useApp } from '../state/store'
+import { PLAN_FIRST, type PlanFirst } from './levels'
 
 /**
  * A command of the `/` menu (slice 46): the keyboard's way to a button that is there already.
@@ -23,7 +24,7 @@ export interface SlashCommand {
 }
 
 /** The commands' names: a role of one of these names is left out, not shown as a second one. */
-const COMMANDS = ['new', 'stop', 'model', 'mode', 'plan', 'candidates', 'evolve']
+const COMMANDS = ['new', 'stop', 'model', 'mode', 'plan', 'spec', 'candidates', 'evolve']
 
 /** What the box's commands act on: the Composer's state and its parts that are there or not. */
 export interface SlashOn {
@@ -40,8 +41,8 @@ export interface SlashOn {
   model: boolean
   /** A message's Candidates: why they cannot be asked for here (null: they can), Settings' bounds to say. */
   candidates: { off: string | null; most: number | null; rounds: number | null }
-  planFirst: boolean
-  onPlanFirst?: (on: boolean) => void
+  planFirst: PlanFirst
+  onPlanFirst?: (to: PlanFirst) => void
   /** Where the buttons it presses are. */
   row: RefObject<HTMLElement | null>
 }
@@ -64,20 +65,27 @@ function builtIn(on: SlashOn, closed: string | null): SlashCommand[] {
     },
     // Only the chooser: a higher level is still the user's own pick, sent from this page.
     { name: 'mode', what: 'Choose the permission level', off: closed, press: ['.composer-level'] },
-    {
-      name: 'plan',
-      what: `Switch Plan first ${on.planFirst ? 'off' : 'on'}`,
-      off: on.onPlanFirst ? null : 'there is no conversation to set it on',
-      run: () => on.onPlanFirst?.(!on.planFirst),
-    },
+    planCommand(on, 'plan'),
+    planCommand(on, 'spec'),
     ...wishes(on, closed),
   ]
+}
+
+/** `/plan` and `/spec`: Plan first, or Spec and plan, on - off where it is on. */
+function planCommand(on: SlashOn, name: 'plan' | 'spec'): SlashCommand {
+  const now = on.planFirst === name
+  return {
+    name,
+    what: `Switch ${PLAN_FIRST[name].name} ${now ? 'off' : 'on'}`,
+    off: on.onPlanFirst ? null : 'there is no conversation to set it on',
+    run: () => on.onPlanFirst?.(now ? 'off' : name),
+  }
 }
 
 /** `/candidates` and `/evolve`: each puts its name in the box, the task written after it (and a number, the user's own). */
 function wishes(on: SlashOn, closed: string | null): SlashCommand[] {
   const { off, most, rounds } = on.candidates
-  const plan = on.planFirst ? '; not planned first, even with Plan first on' : ''
+  const plan = on.planFirst === 'plan' ? '; not planned first, even with Plan first on' : ''
   // (Settings not read yet: no number said rather than a wrong one)
   const runs = most
     ? `(each is an agent run; at most ${most} - Settings › Limits and money)`

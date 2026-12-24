@@ -103,6 +103,9 @@ export const isBeside = (change: Pick<FileChange, 'origin'>): boolean => change.
 /** Whether a call is only where such a change stands on record: no tool of the agent's. */
 export const isBesideCall = (changes: FileChange[], callId: string): boolean =>
   changes.some(f => f.tool_call_id === callId && isBeside(f))
+/** Who made a change, for its row: `name`, its agent's, unless it is not known whose. */
+export const madeBy = (change: Pick<FileChange, 'origin'>, name: string): string =>
+  isBeside(change) ? 'by whom is not known' : name
 /** The words for it, as under the answer (app/agent/merge.py BESIDE_LANDED). */
 export const BESIDE = 'Changed in the project meanwhile, by whom is not known'
 

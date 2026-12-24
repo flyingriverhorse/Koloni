@@ -54,7 +54,7 @@ press them.
 A file's row has its name, its folder after it where it is not at the top, and at the far right one letter:
 **M** modified, **A** added, **D** deleted, **R** renamed (with the name it had), **U** new and not in git yet,
 **!** in conflict. A file that is staged and then changed again is in both lists. KOLONİ's own files under
-`.koloni/` are not listed; an agent's temporary files elsewhere in the project are, as any new file (0.2.1: agents
+`.koloni/` are not listed (its `rules.md`, `specs/` and `plans/` are); an agent's temporary files elsewhere in the project are, as any new file (0.2.1: agents
 have no scratch folder of KOLONİ's) - add a `.gitignore` line if you want them out.
 
 Beside a file, the chip "Coder · 22:16" names the last agent whose change of it KOLONİ has on record as taken
@@ -310,7 +310,9 @@ In a project that is a git repository the Orchestrator has one tool, **git**, fo
 one action a call: `status`, `log` (the branch's last commits), `stage`, `unstage`, `commit`, `revert`
 (one new commit that takes a commit of the branch's history out again), `branch`
 (switch to a branch, or make one
-where the project stands - what is not committed comes along), `fetch`, `pull`, `push`, `pull_request`
+where the project stands - what is not committed comes along), `fetch`, `track` (the branch follows the remote's
+branch of its name from then on, where it followed none; nothing is sent), `pull` (the branch's own upstream, or with `from`
+[another branch of the remote](#a-pull-request-that-conflicts-with-main)), `push`, `pull_request`
 (open one of the branch, once it is pushed, with your own `gh`), `stash` (save, list, apply, pop, drop) and `pr_comments` (one pull request's
 reviews and checks, read only, with your own `gh`). Sub-agents do not have it.
 
@@ -502,6 +504,25 @@ nothing does): **Write the commit message** (something is staged - also **✎** 
 conflict** (a merge or rebase is stuck). Each writes a sentence into the message box of the open chat,
 after what you typed there. Nothing is sent until you send it - change the words first if you like -
 and what the Orchestrator then does with its git tool goes by your level, as above.
+
+### A pull request that conflicts with main { #a-pull-request-that-conflicts-with-main }
+
+`pull` with `from` merges another branch of the remote into the branch the project is on, as
+`git pull --no-rebase origin main` does: the way to settle a pull request that conflicts with its base. The remote is
+`origin`, or the first one where none is called so. Nothing is sent: the push after it is asked about as any push.
+It works for every CLI and API model - for a native Codex too, whose sandbox keeps `.git` closed to its own commands.
+
+- **No conflict**: the merge is committed as you, with your hooks, as any `pull` runs them.
+- **A conflict**: it stays in the files with git's marks. The Orchestrator is told which files, settles them, stages
+  them and commits; that commit ends the merge. `status` says that a merge is under way until then.
+- **Uncommitted changes in a file the merge would write**, or anything staged where a merge commit is needed: git
+  begins no merge and says which files. Nothing of yours is touched or set aside.
+- **Giving it up**: `pull` with `abort` is `git merge --abort`. The branch and its files are as before the merge; what
+  was settled so far is gone - of a merge you began yourself in a terminal too. With Full auto's judge on, the judge
+  looks at it first, as at every `pull`. Git refuses it where a file the merge brought was changed since and is not staged.
+
+It is refused, saying why, while another merge, a rebase or the like is under way, where the project is on no branch,
+where git does not know who commits, and for a name that is no branch's.
 
 ## Where it stops
 

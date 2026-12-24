@@ -321,14 +321,14 @@ test('Enter in a field of what saves itself - your slash commands, under More - 
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave)
   await choose(/^How agents work/)
-  await userEvent.click(screen.getByRole('checkbox', { name: /^Plan first/ }))
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Before the work starts' }), 'Plan first')
   expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   await userEvent.type(screen.getByLabelText('Name'), 'tests{Enter}')
   await userEvent.type(screen.getByLabelText('What it does'), 'Write tests{Enter}')
   expect(onSave).not.toHaveBeenCalled()
   // (its own Save still saves it)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ new_chat_plan_first: true })
+  expect(onSave).toHaveBeenCalledWith({ new_chat_plan_first: 'plan' })
 })
 
 test('what More folds that lets more run or shows more is named - on More’s button and in the sentence', async () => {

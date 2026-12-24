@@ -18,7 +18,7 @@ import unicodedata
 from pathlib import Path, PurePath
 from subprocess import DEVNULL, Popen
 
-from app.workspace import _name, has_other_names
+from app.workspace import has_other_names, standing_names
 from app.workspace.project_files import _where
 from app.workspace.views import Refused
 
@@ -43,8 +43,8 @@ ONLY_DOCUMENTS = (
     "KOLONİ opens only PDF, Word, Excel and PowerPoint files and pictures: a file an agent wrote "
     "could be a program - Show in folder, and open it yourself"
 )
-# KOLONİ's own folders in the project - its worktrees, the agents' copies, its own folders, settings
-# - and git's: neither shown in their folder nor opened, by any part of the path.
+# KOLONİ's own in the project's `.koloni/` - its worktrees, the agents' copies, their browser's
+# profile (`standing_names`) - and git's: neither shown in their folder nor opened.
 OWN_FOLDERS = frozenset({".koloni", ".git"})
 
 # What starts a program: stood in by every test (`tests/conftest.py`).
@@ -88,8 +88,8 @@ def located(root_path: str, rel: str) -> Path:
     if real == root or not real.is_relative_to(root):
         raise Refused(404, "not in the project")
     # (as written and as it really is: a short name of `.koloni` is its long one there)
-    named = (*rel.split("/"), *real.relative_to(root).parts)
-    if any(_name(part) in OWN_FOLDERS for part in named):
+    named = standing_names(rel.split("/")) + standing_names(real.relative_to(root).parts)
+    if OWN_FOLDERS & set(named):
         raise Refused(404, "not shown")
     if why := refusal(real):
         raise Refused(400, why)

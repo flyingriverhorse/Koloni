@@ -10,13 +10,15 @@ never signs in for you. Read [Subscription rules](subscription-rules.md) first.
 2. **Sign in** in your own terminal (see the table).
 3. Models → **Add a provider**, and pick its **Kind**. Set **Path to the command** only if KOLONİ does
    not find it by its name.
-4. Choose **How it runs** (see below), and press **Add provider**.
+4. Choose **How it runs** (see below), and press **Add provider**. **Agents may use this provider** is on for a new
+   CLI account (since 0.2.2): turn it off there if only you should pick it ([Agents may use](tiers.md#agents-may-use)).
 5. The window goes on at the provider's **Setup** box, which says what is still missing and gives the command
    for it. Did you not do step 1 or 2 yet? Start at 3; the box shows you both.
 6. **Test** only checks that the command is found; it does not run it. **Try a real run** runs it once
    on a one-word question, on your plan.
 
-At the first start, KOLONİ adds Claude Code and Codex by itself if they are installed. It never adds
+At the first start, KOLONİ adds Claude Code and Codex by itself if they are installed, open to agents too (since
+0.2.2; what an older KOLONİ added keeps what it has). It never adds
 Copilot or agy by itself (agy is [experimental](#experimental-clis), and Google's terms forbid using
 Antigravity through another app: see [Subscription rules](subscription-rules.md)). An agy card on the
 Models page, switched on or off, says "Google's terms forbid using Antigravity through another app; your
@@ -46,10 +48,9 @@ When all is done the box is one line, **✓ Ready**; click it to see the steps. 
 step then has **To sign in again, or with another account**, with the same command. Your browser may still be on
 another account - with several, look which one it is on before you run the command.
 
-When a chat's answer fails because its CLI is not signed in, **Open Setup** under the error opens this box. KOLONİ
-knows it by the CLI's own words: Claude Code's and Codex's are tried; GitHub Copilot's and agy's are not, so the
-button may be missing there. (An error that says the command was not found has no such button yet either: open the
-provider on the Models page.)
+When a chat's answer fails because its CLI is not installed or not signed in, **Open Setup** under the error opens
+this box. That a CLI is not signed in KOLONİ knows by its own words: Claude Code's and Codex's are tried; GitHub
+Copilot's and agy's are not, so the button may be missing there.
 
 ## The CLIs
 
@@ -116,6 +117,8 @@ with** says, or, for a Native provider, what you pick under it (**New chats star
   To-do list, notes and memory, and **Notify you** (only where **Show a desktop notification** is on,
   Settings › Notifications, and in a chat with a folder; at most 6 a minute for one chat, as for any agent).
   So do KOLONİ's **browser**, **Diagram pictures** and `show` (a file put beside the chat): the first two where the role has them and the Tools page has them on ([more](../tools/built-in.md)).
+  So do the tools of the [MCP servers](../tools/mcp.md#giving-a-server-to-roles) its role has, and its role's
+  [skills](../tools/skills.md#giving-a-skill-to-roles) (Claude Code takes those as skills of its own).
 - **Reads with its own tools** (an agy provider saved so before 0.2.1): it reads, and is started without leave to write or run.
 
 ## Experimental CLIs

@@ -64,6 +64,18 @@ test('each state of a change lands in the group of what you have to do about it,
   ).toEqual(['new', 'deleted'])
 })
 
+test('a change not known whose names no agent (G163: your save while a Reviewer read)', () => {
+  const [mine, yours] = rows({
+    changes: [
+      fileChange('f1', 'r', { path: 'a.py', agent_id: 'c', origin: 'cli' }),
+      fileChange('f2', 'r', { path: 'README.md', agent_id: 'c', origin: 'beside' }),
+    ],
+  })
+  expect(mine.who).toContain(' · Coder')
+  expect(yours.who).toContain(' · by whom is not known')
+  expect(yours.who).not.toContain('Coder')
+})
+
 test('a copy is one row, by how it stands; git’s files no agent made, the gone and the outside each go where they belong', () => {
   const got = rows({
     agents: [

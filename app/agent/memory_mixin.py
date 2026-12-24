@@ -23,7 +23,6 @@ from app.memory import earlier, knows
 from app.shapes.serialize import message_out
 from app.teams import handoff
 from app.teams.roles import LEARN, LOOKUP, find_role
-from app.todo.stories import YOU
 from app.toolbox.tools import ToolError, parse_arguments
 from app.workspace import Workspace, WorkspaceError, koloni, project_map
 
@@ -372,9 +371,7 @@ class MemoryMixin:
             return "this work is over: its notebook is closed"
         if status == "queued":
             return "this work has not started yet"
-        note = self._write_note(run_id, cid, None, content)
-        self._into_notebook(run_id, YOU, content, agent=False)  # (a job's turn: its notebook too)
-        return note
+        return self._write_note(run_id, cid, None, content)
 
     async def _reply_turn(
         self: "AgentRunner",

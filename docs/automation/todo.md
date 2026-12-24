@@ -176,19 +176,10 @@ you add that story. A story or a task made any other way gets no notes, and with
 
 *The strip over a chat a story is worked on in, and its notebook opened from it.*
 
-**Chats To-do worked in before 0.2.0.** Until then To-do ran its tasks in chats itself, and a job's notebook -
-its story's, or that of a task of no story (since 0.1.10) - went with each answer. The notes from then stay: on the
-story, or as **📓 N notes** beside the task. In such a chat, a message that goes on with the job's
-[topic](../memory.md#topics) still works that way, until the task is done or the story closed, or you press
-**New topic**:
-
-- Its answers are given the notebook, quoted as data, not instructions, each line saying whose it is; any agent of
-  the answer reads it with `read_notes`.
-- A **note** for the whole answer on the chat's shared notebook - the [Notes](../use/chat-and-canvas.md) tab - goes
-  in too: yours, and an agent's `post_note`, at most three of the agents' an answer.
-
-KOLONİ's own notes on how each task ended and the files it changed, and the Orchestrator's `Story note:` and
-`Task note:` lines, came from the answers To-do ran: nothing runs those any more.
+**Chats To-do worked in before 0.2.0.** Until then To-do ran its tasks in chats itself, and wrote in a job's
+notebook how each task ended, the files it changed and what was decided. Those notes stay to read: on the story, or as
+**📓 N notes** beside a task of no story. Such a chat opens and goes on as any other: since 0.2.2 its answers are
+no longer given the notebook, and nothing said there goes into it.
 
 KOLONİ holds every note to a few rules. It is one line of at most 200 characters, and the newest 20 are kept. The
 secrets KOLONİ knows, and the variables the project passes to its commands, are masked, and a word next to a
@@ -197,8 +188,7 @@ secret split by one is not kept in parts (an emoji family, an emoji with a hidde
 ⚠️, or a Persian word joined by one shows as `***` too, and so does a word another mask already cut
 into). A note that reads like orders - also one with a zero-width character between two plain
 letters, which reads like orders hidden from the eye - is kept and marked ("Its words
-look like they try to give the agent orders"), and handed to a model only after KOLONİ's note to treat it as
-data (until 0.2.1 it was left out); your own notes are never marked. Masking knows a secret by its own characters: one
+look like they try to give the agent orders"; until 0.2.1 it was left out). Masking knows a secret by its own characters: one
 split by a space or a line's end, or written with look-alike letters, is not found.
 
 ## Your tasks

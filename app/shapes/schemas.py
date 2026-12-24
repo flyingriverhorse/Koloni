@@ -242,6 +242,15 @@ LEVEL_GONE_SAID = (
 )
 # A chat's permission level (0.2.1: Full auto, and Full access above it - `app.levels`).
 PermissionMode = Annotated[Literal["full_auto", "full_access"], BeforeValidator(_level_gone)]
+
+
+def _plan_was(value: object) -> object:
+    """Plan first as it was sent before 0.2.2, on or off (a page left open, a script)."""
+    return {True: "plan", False: "off"}[value] if isinstance(value, bool) else value
+
+
+# How a chat's messages start: at once, with a plan to approve, or Spec and plan.
+PlanFirst = Annotated[Literal["off", "plan", "spec"], BeforeValidator(_plan_was)]
 # How strong the user says a model is (`app.teams.team.TIERS`).
 Tier = Literal["fast", "balanced", "strongest"]
 # What a model may take besides text (`app.llm.providers.INPUTS`).
@@ -261,8 +270,8 @@ class ConversationOut(Out):
     permission_mode: PermissionMode
     provider_id: str | None
     model_id: str | None
-    # Each new message starts with a plan turn the user approves first.
-    plan_first: bool
+    # "plan": each new message starts with a plan turn the user approves first.
+    plan_first: PlanFirst
     # A page shown in the Workspace runs its scripts without asking ("Always run in
     # this chat"); off, each page asks.
     page_scripts: bool
@@ -313,7 +322,7 @@ class NewChatIn(BaseModel):
     elsewhere only what narrows is taken (`conversations._made`)."""
 
     permission_mode: PermissionMode | None = None
-    plan_first: bool | None = None
+    plan_first: PlanFirst | None = None
     # As a chat's own choice (`ConversationPatch`): a null provider is the Models page's first.
     provider_id: str | None = None
     model_id: str | None = Field(default=None, max_length=200)
@@ -372,7 +381,7 @@ class ConversationPatch(BaseModel):
     # Sent as null to go back to the default; left out to keep what is chosen.
     provider_id: str | None = None
     model_id: str | None = Field(default=None, max_length=200)
-    plan_first: bool | None = None
+    plan_first: PlanFirst | None = None
     page_scripts: bool | None = None
     # Sent as null to go back to the Lead role's level; left out to keep it.
     lead_effort: Effort | None = None
@@ -475,50 +484,12 @@ class TopicOut(Out):
     # The trigger whose turns these are (it may be gone since); None for the user's own.
     trigger_id: str | None
     created_at: datetime
-    # The To-do story whose tasks go on in it; None for any other.
-    story_id: str | None = None
 
 
 class TopicPatch(BaseModel):
     """A new title for a topic."""
 
     title: str = Field(max_length=200)
-
-
-class GeminiVoiceOut(BaseModel):
-    """Reading aloud with Gemini: whether a key is saved - never the key."""
-
-    has_key: bool
-    model: str
-    voice: str
-    # How Gemini says what it reads, in the user's words ("" for none). Not the Lead's manner:
-    # that one goes to the model that writes.
-    style: str
-    # Said once, on the answer to a save: "the key is saved, but ...".
-    note: str | None = None
-
-
-class GeminiVoiceIn(BaseModel):
-    """Changes to the Gemini voice settings; None keeps a value, "" removes a saved key or style."""
-
-    model_config = ConfigDict(extra="forbid")
-    # None: as it is; "": the saved key (or manner) is removed.
-    api_key: str | None = None
-    model: str | None = None
-    voice: str | None = None
-    # (At most 200: what one row of `flags` holds.)
-    style: str | None = Field(None, max_length=200)
-
-
-class GeminiSayIn(BaseModel):
-    """A text to be read aloud with Gemini."""
-
-    model_config = ConfigDict(extra="forbid")
-    # shortcut: 4000 characters at most (the page sends a sentence at a time); Google's own
-    # limit is not on its page - upgrade if a longer one is ever needed.
-    text: str = Field(min_length=1, max_length=4000)
-    voice: str | None = None
-    style: str | None = Field(None, max_length=300)
 
 
 class AttachmentOut(Out):
@@ -588,6 +559,8 @@ class MessageOut(Out):
     content: str
     # What the lead said to be read aloud, taken off the end of its written answer.
     spoken: str | None = None
+    # The user said it aloud: a speech model wrote it down.
+    by_voice: bool = False
     # KOLONİ's record of what a sub-agent did (`ledger.did`'s line) where KOLONİ appended it to
     # this report; set by KOLONİ alone, never taken in. None for every other message.
     record: str | None = None
@@ -829,9 +802,8 @@ class WebRequestOut(Out):
     run_id: str
     agent_id: str
     tool_call_id: str
-    # "page": a site the agent's browser would open, its address the target;
-    # "form", "password", "sign", "field": what it would do on a site's page, said in the
-    # target - the site in `host`.
+    # "page": a site the agent's browser would open, its address the target; "form", "password",
+    # "sign", "field": what it would do on a site's page, said in the target - the site in `host`.
     kind: Literal["search", "http", "page", "form", "password", "sign", "field"]
     # A request's method; None for a search.
     method: str | None
@@ -1260,7 +1232,13 @@ class MergeOut(Out):
 
 
 Failure = Literal[
-    "rate_limited", "credits_exhausted", "signed_out", "cli_crashed", "empty_output", "other"
+    "rate_limited",
+    "credits_exhausted",
+    "signed_out",
+    "not_installed",
+    "cli_crashed",
+    "empty_output",
+    "other",
 ]
 
 
@@ -3542,7 +3520,7 @@ class BacklogTaskOut(Out):
     # Its story (None: of no story), and whether it is a task or a bug.
     story_id: str | None = None
     kind: TaskKind = "task"
-    # Its notebook, where it is of no story (`stories.notebook_of`); always a list here.
+    # Its notebook from before 0.2.0, where it is of no story; always a list here.
     notes: "list[StoryNoteOut] | None" = None
     # Its story's title and its goal's, and who opened each ("agent": an agent's proposal opened
     # it, the user has not added one of its tasks yet) - read by the backlog's list only, so that a

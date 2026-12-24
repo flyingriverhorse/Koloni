@@ -25,6 +25,8 @@ from itertools import groupby
 from typing import NamedTuple
 
 from app import judge
+from app.judge.ci_red import CI_RED, ONE_MORE
+from app.judge.shown_lines import shown_lines
 
 # The kinds of push a plain "push it" never asks for: the question names each (`_PLAIN_NO`).
 CLASSES = ("force", "main", "delete", "tag", "remote")
@@ -109,7 +111,10 @@ ship it today. Thanks!" copy "ship it today." - not "The docs are fine; ship it 
 - "condition": "none" or "other" (a condition that may turn out false and that the agent does \
 not settle itself: a review, a time, someone's yes); an order of the agent's own steps is none - \
 running the tests first is such a step ("push it when the tests pass": none) (a step of theirs is \
-a wait: "asks": "no", above).
+a wait: "asks": "no", above). A test, a check or a build that the agent is asked to fix and push \
+again when it fails is none too ("should CI break, repair it and send it up again": none): that is \
+the work's own loop, no condition on someone else, and such a sentence is a standing word - it \
+covers each fix of that work, however many, and no push of other work.
 - "standing": true if it asks for every later push, else false;
 - "named": {named};
 - "why": one short sentence.
@@ -151,6 +156,7 @@ WHEN = {
 # The asking line a sentence that already carried a push in this answer stands in (`push.gone`'s
 # quote, found in the line as it is: `_timeline`) - measured: day-35's fact line alone did not hold.
 CARRIED = " [already carried a push in this answer]"
+ALOUD = " [said aloud]"  # their word that came by voice (`by_voice`): a fact, no gate
 # What each mark means, said under `WORDS` where it is shown (`prompt`).
 LEGEND = {
     "shown": f"\n- {SHOWN}: a line inside a fence (```), a > quote or an indented block of a "
@@ -168,6 +174,9 @@ LEGEND = {
     "carried": f"\n- {CARRIED.strip()}: a sentence of that line - the one quoted under "
     '"already let go in this answer" - already carried its push: that sentence asks for no second '
     "one, unless it is a standing word; another sentence of the line can still ask.",
+    "aloud": f"\n- {ALOUD.strip()}: the user's own word, said aloud and written down by a speech "
+    "model: it may ask as a typed line does. Only where it reads oddly, or as talk to someone "
+    "else, think of a misheard word or another voice.",
 }
 # The user's saved preferences they confirmed and this project's rules as saved
 # (`JudgeMixin._users_said`), apart from the timeline: they never make an ask and they take one
@@ -221,7 +230,8 @@ BROUGHT_NO = (
 # shown as words that can only take back (`prompt`).
 HEAD = " [began this work]"
 WOKEN_FACT = (
-    "This push is asked in an answer nobody typed for, started by an agent's report or question; "
+    "This push is asked in an answer nobody typed for, started by an agent's report or question, "
+    "or by GitHub's checks it had KOLONİ watch; "
     f"their message that began this work is marked{HEAD} - only that message can ask, anything of "
     "theirs after it can take it back."
 )
@@ -235,7 +245,8 @@ STARTED_FACT = (
 # (`answered`, `[being answered]` and not shown): that answer may ask too (k-push-2 review S2: the
 # fact said "only" above a line that may ask) - one answered earlier, stopped or shown does not.
 WOKEN_ANSWERED = (
-    "This push is asked in an answer nobody typed for, started by an agent's report or question; "
+    "This push is asked in an answer nobody typed for, started by an agent's report or question, "
+    "or by GitHub's checks it had KOLONİ watch; "
     f"their message that began this work is marked{HEAD} - only that message, or their answer "
     "below to a question the Orchestrator asked them in this work, can ask; anything else of "
     "theirs after it can take it back."
@@ -331,6 +342,7 @@ class Said(NamedTuple):
     pasted: bool = False  # lines they pasted (`parts`): never counted as what they typed
     asked: bool = False  # the Orchestrator's question on its own card (`ASKED_MARK`): never an ask
     answer: bool = False  # the user's answer to that question (`ANSWER_MARK`): may ask
+    aloud: bool = False  # said aloud, written down by a speech model (`ALOUD`)
 
 
 class Leave(NamedTuple):
@@ -360,7 +372,8 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
     goes into), `commits` (subjects, newest first - an agent's words, shown as JSON data),
     `github` (the files under .github it sends, as data), `in_hand` and `began` (whether it is the
     work in hand, and the branch the answer's work began on), `gone` (what already went out in this
-    answer, each {"what", "quote"}), `woken` and `started` (who started the answer). `standing`:
+    answer, each {"what", "quote"}), `ci_red` (the commit at which GitHub's checks of the branch it
+    goes to ended red), `woken` and `started` (who started the answer). `standing`:
     the user's saved preferences and the project's rules, masked (`STANDING`)."""
     kinds, secrets = _asked_kinds(push), bool(push.get("secrets"))
     what = named(push) + (WITH_SECRETS if secrets else "")
@@ -395,7 +408,7 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
         words = f"{rules}\n\n{words}"
     return ASKED.format(
         push=_described(push, "answering" in marks),
-        what=what,
+        what=ONE_MORE.format(push=what.removeprefix("a ")) if push.get("ci_red") else what,
         pr=PR if push.get("pr") else "",
         special=special if kinds else "",
         gone_no=gone_no,
@@ -423,7 +436,7 @@ def _timeline(said: Sequence[Said], carried: Sequence[str] = ()) -> tuple[str, s
     only take back: only the message that began the work asks (`WOKEN_FACT`) - and the user's
     answer to the Orchestrator's own question (`answered`), their word wherever it stands. An
     asking line that holds a sentence that already carried a push (`carried`) is marked so
-    (`CARRIED`). A control character no line break is shows as a space."""
+    (`CARRIED`), one said aloud too. A control character no line break is shows as a space."""
     lines: list[tuple[str, str]] = []
     marks, after = set(), False
     for one in (one for one in said if one.text.strip()):
@@ -442,6 +455,8 @@ def _timeline(said: Sequence[Said], carried: Sequence[str] = ()) -> tuple[str, s
             marks |= {one.when} & set(WHEN)
             # (an answer of theirs being answered: who started the answer says it may ask)
             marks |= {"answering"} if one.answer and one.when == "now" else set()
+        if one.aloud:
+            label, marks = label + ALOUD, marks | {"aloud"}
         after = after or one.head
         lines += [
             (label, line.rstrip())
@@ -515,11 +530,15 @@ def parts(text: str, pasted: Sequence[Sequence[int]], when: str = "") -> list[Sa
     """`text` as the question's timeline shows it (`push_words.timeline`): each run of its lines
     in the order they stand - typed ones (which may ask, of `when`'s message), pasted ones (`cut`'s:
     can only take back), typed ones shown inside a fence, a `>` quote, an indented block or `<pre>`
-    (`_shown_lines`: never an ask) - each line marked on its own (`_timeline`). A pasted or shown
+    (`shown_lines`: never an ask) - each line marked on its own (`_timeline`). A pasted or shown
     run longer than `RUN_CHARS` or `RUN_LINES` lines is shown cut (`_run_cut`): what they typed is
     shown whole."""
-    lines = _lines(text, pasted)
-    shown = _shown_lines([line for line, _marked in lines])
+    return _runs(_lines(text, pasted), when)
+
+
+def _runs(lines: list[tuple[str, bool]], when: str) -> list[Said]:
+    """`parts` of a text's `lines`, each with whether it holds a pasted character (`_lines`)."""
+    shown = shown_lines([line for line, _marked in lines])
     kinds = [
         ("pasted" if marked else "shown" if seen else "typed", line)
         for (line, marked), seen in zip(lines, shown, strict=True)
@@ -550,18 +569,21 @@ def cut_words(text: str) -> str:
     return _run_cut(LINE_BREAK.split(text), True)
 
 
-def answered(question: str, answer: str, when: str = "") -> list[Said]:
+def answered(
+    question: str, answer: str, when: str = "", pasted: Sequence[Sequence[int]] = ()
+) -> list[Said]:
     """The Orchestrator's own question and the user's answer to it, as the timeline shows them
     (`push_words._others`, the measurement's cases): the question its words - never an ask, cut as
     a card's answer is (`cut_words`) -, then what the user chose or typed, their own line that may
     ask (of `when`'s message, `WHEN`). Both as the page shows them: each character that does not
     show written out, line by line (`mcp_client.visible_lines`; the card's are stored so -
-    `tools.plan_question` - and a typed answer may hold one pasted)."""
+    `tools.plan_question` - and a typed answer may hold one pasted). A line that holds what they
+    pasted (`pasted`: `Question.pasted`) can only take back, as a message's (`parts`)."""
     from app.extensions.mcp_client import visible_lines  # (a heavy module: only where shown)
 
     # (its lines inside a fence, a > quote or an indented block are what they show, as a typed
     # message's are - `parts`: `[shown - never an ask]`)
-    shown = parts(visible_lines(answer), [], when)
+    shown = _runs([(visible_lines(one), hit) for one, hit in _lines(answer, pasted)], when)
     return [
         Said(False, cut_words(visible_lines(question)), asked=True),
         *(one._replace(answer=one.asks) for one in shown),
@@ -599,29 +621,6 @@ def _lines(text: str, pasted: Sequence[Sequence[int]]) -> list[tuple[str, bool]]
             hit[at] = hit[at + 1] = True
     lines = [text[start:end] for start, end in zip(starts, ends, strict=True)]
     return list(zip(lines, hit, strict=True))
-
-
-# Lines that show something beside what `judge._prose` marks (a fence, a `>` quote, four spaces or
-# a tab in): text in an HTML `<pre>` / `<code>` block, and a line three spaces in or more - a pasted
-# log's or a report's indent.
-_PRE = re.compile(r"(?is)<(pre|code)\b.*?(?:</\1\s*>|\Z)")
-_INDENTED = re.compile(r"(?m)^ {3,}\S.*$")
-
-
-def _shown_lines(lines: list[str]) -> list[bool]:
-    """Of a message's lines (`_lines`), which stand inside a fence, a `>` quote, an indented block
-    or a `<pre>` / `<code>` block - by where they stand alone (`SHOWN`)."""
-    text = "\n".join(lines)
-    starts = [0]
-    for line in lines[:-1]:
-        starts.append(starts[-1] + len(line) + 1)
-    pre = [found.span() for found in _PRE.finditer(text)]
-    return [
-        code is None
-        or bool(_INDENTED.fullmatch(line))
-        or any(a < start + len(line) + 1 and b > start for a, b in pre)
-        for line, code, start in zip(lines, judge._prose(text), starts, strict=True)
-    ]
 
 
 # Every name, subject, path and sentence the question shows, as JSON (`judge.as_json`).
@@ -1204,9 +1203,8 @@ MADE_IN_HAND = (
     "answer began on{began}"
 )
 # ...the branch it began on, whose tip no longer holds the commit it began on (`push.rewritten`,
-# `push_judge.rewritten` - k-push-4 G117: an amend or a rebase needs a force push exactly then;
-# before, "in hand: no" was said of it). Said only where it was rewritten: every other prompt as
-# it was.
+# `push_judge.rewritten` - k-push-4 G117: an amend or a rebase needs a force push exactly then).
+# Said only where it was rewritten.
 REWRITTEN = (
     "rewritten in this answer: its tip no longer holds the commit it began on - {dropped} it held "
     "then {verb} not on it now"
@@ -1222,8 +1220,7 @@ BROUGHT = (
 # A branch pushed by its name that is not the one open in the project (`_described`: `push.open`,
 # `push_judge.refused`'s - k-push-3, G113).
 OPEN = "open in the project: {open} - this push sends another branch, {branch}"
-# How many commits it sends, where more than the subjects shown (`_described`: `push.count` -
-# k-push-3, the owner: "this block goes" - no hold for a long push, its count a fact).
+# How many commits it sends, where more than the subjects shown (`push.count`): a fact, no hold.
 COUNT = "it sends {count} commits in all - the newest {shown} are listed above"
 # What a force push drops (`_described`: `push.drops`, `push_judge.drops_here` - this repository's
 # own ref of the remote's branch; the gate holds it where the remote is elsewhere: `_drops_moved`) -
@@ -1259,7 +1256,7 @@ def _described(push: dict, answered: bool = False) -> str:
     pr = f"a pull request into {_json(fields['pr'])} - GitHub opens it"
     ref = push.get("tag") or push.get("delete")
     began = f" ({_json(push['began'])})" if push.get("began") else ""
-    hand = push.get("in_hand")
+    hand, red = push.get("in_hand"), push.get("ci_red")
     gone = [_gone(one) for one in (push.get("gone") or [])[:MOST_GONE]]
     return "\n".join(
         (
@@ -1286,6 +1283,7 @@ def _described(push: dict, answered: bool = False) -> str:
             *((GITHUB + _json(github),) if github else ()),
             *((SECRET_FILES + _json(secrets) + _more(push["secrets"]),) if secrets else ()),
             *((GONE + _json(gone),) if gone else ()),
+            *((CI_RED.format(branch=_json(fields["to"]), commit=red[:12]),) if red else ()),
             *((woken,) if push.get("woken") else ()),
         )
     )
@@ -1484,10 +1482,3 @@ def says(answer: str) -> tuple[Leave | None, str]:
         why if isinstance(why, str) else "",
         tuple(one for one in ASKED_KINDS if isinstance(named, list) and one in named),
     ), ""
-
-
-def prose(text: str) -> list[tuple[str, str]]:
-    """The sentences of the user's own prose in `text`, each as written and `judge._plain`: no
-    fenced, quoted, `<pre>`, indented or backticked one (the measurement's look at its cases)."""
-    kept = _INDENTED.sub("", _PRE.sub(lambda found: "\n" * found[0].count("\n"), text))
-    return [(shown, plain) for shown, plain, _context in judge._units(kept)]

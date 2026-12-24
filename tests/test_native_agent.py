@@ -398,7 +398,8 @@ def test_the_next_turn_hands_codex_what_it_did_before(native_app, wait_run, proj
         "user",
         "user",
     ]
-    assert conversation[-3]["content"].endswith('- files changed: "hello.py" (+1 -1)')
+    seen = '- files changed: "hello.py" (+1 -1; only seen to change, maybe the user\'s own save)'
+    assert conversation[-3]["content"].endswith(seen)
     assert conversation[-2]["content"].startswith(PUSHED)
     assert conversation[1]["tool_calls"][0]["function"]["name"] == "edit_file"
     assert "hello.py" in conversation[2]["content"]
@@ -559,8 +560,7 @@ def test_what_was_changed_just_before_a_stop_is_still_on_record(native_app, wait
 
 
 def test_a_native_commands_first_event_is_a_whole_command(native_app, wait_run, project_dir):
-    # A client builds its command row from this event; one without an output field
-    # broke the page.
+    # A client builds its command row from this event; one without an output field broke the page.
     client, provider, _ = native_app([{"run": "pytest", "output": "ok\n", "exit": 0}])
     cid, run_id = start(client, project_dir, provider)
     wait_run(client, cid, run_id)

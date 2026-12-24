@@ -796,7 +796,8 @@ class AtWorkMixin:
         unheard."""
         while lead.agent_id in self._changing:  # (an agent's note going in: right after it)
             await asyncio.sleep(0.05)
-        sent = await self._steer_sent(lead, USER_TOLD.format(words=quoted(words)), kept=True)
+        told = USER_TOLD.format(words=quoted(words)) + self._how_said(message_id)
+        sent = await self._steer_sent(lead, told, kept=True)
         if isinstance(sent, Delivery):
             sent.then(lambda outcome: self._word_went(lead, message_id, words, outcome))
 
@@ -1011,8 +1012,7 @@ class AtWorkMixin:
                     and any(map(lets_go, [w.holder for w in self.claims.waiting(key)] or [""]))
                 )
             }
-            # And one a CLI opener did not wait for, ended on record but its call not
-            # over yet.
+            # And one a CLI opener did not wait for, ended on record but its call not over yet.
             closing = [
                 self._ctxs[one[1]].name
                 for one in self._later_work.get(ctx.run_id, ())

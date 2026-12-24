@@ -1218,7 +1218,7 @@ class TakeInMixin(TakeInWaysMixin):
             ours = sorted(_applied(merge) - before)
             branch, commit = merge.branch or {}, merge.commit or {}
             sent = merge.status == "applied" and commit.get("state") == "pull_request"
-            notes = waiting.stays_said(commit)
+            notes = waiting.stays_said(commit) + waiting.tell_shut(merge.files)
             if ours or sent:
                 merge.taken = _by_lead(session, ctx, merge, said, ours, merged=bool(ours))
                 session.commit()

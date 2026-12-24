@@ -10,8 +10,7 @@ from app.db.models import Base, new_id, now
 
 
 class Flag(Base):
-    """A switch of the whole app that outlives a restart, or one of its settings (Gemini's
-    voice: its key, which no answer carries, model and voice; app.api.voice)."""
+    """A switch of the whole app that outlives a restart, or one of its settings."""
 
     __tablename__ = "flags"
     name: Mapped[str] = mapped_column(String(40), primary_key=True)

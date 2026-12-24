@@ -127,11 +127,11 @@ test('Memory and web, Notifications and the Project page', () => {
 })
 
 test('Voice and Your data: each clause once its value is read - none guessed while it is not', () => {
-  expect(voiceSaid({ autoRead: false, mode: 'whole', language: 'en-US', voice: null }, false)).toBe(
-    'Auto-read is off; it reads the whole answer as it is written. Dictation listens for en-US; reading aloud is the browser’s own voice. Kept in this browser.',
+  expect(voiceSaid({ autoRead: false, mode: 'whole', voice: 0 })).toBe(
+    'Auto-read is off; what is read is the whole answer as it is written, in voice 1. Kept in this browser.',
   )
-  expect(voiceSaid({ autoRead: true, mode: 'summary', language: 'tr-TR', voice: 'v' }, true)).toContain(
-    'Auto-read is on; it reads a short summary when the work ends. Dictation listens for tr-TR; reading aloud is Gemini’s voice.',
+  expect(voiceSaid({ autoRead: true, mode: 'summary', voice: 9 })).toBe(
+    'Auto-read is on; what is read is a summary when the work ends, in voice 10. Kept in this browser.',
   )
   expect(dataSaid(null, null)).toBe('')
   expect(dataSaid({ db_mb: 1, backups_mb: 2, copies_mb: 3, logs_mb: 4, kept: [] }, 2)).toBe(

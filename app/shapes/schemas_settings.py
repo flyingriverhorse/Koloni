@@ -11,6 +11,7 @@ from app.shapes.schemas import (
     MAX_AWAY_MINUTES,
     Out,
     PermissionMode,
+    PlanFirst,
     WhenAway,
 )
 
@@ -72,7 +73,7 @@ class AppSettingsOut(Out):
     # A new chat starts with: its level, Plan first and its model (null: the Models page's
     # first; a provider gone since stays, as the Judge model's).
     new_chat_mode: PermissionMode
-    new_chat_plan_first: bool
+    new_chat_plan_first: PlanFirst
     new_chat_provider_id: str | None
     new_chat_model_id: str | None
 
@@ -139,7 +140,7 @@ class AppSettingsPatch(BaseModel):
     # On only where this machine shows desktop notifications (`web.has_desktop`).
     notify_desktop: bool | None = None
     new_chat_mode: PermissionMode | None = None
-    new_chat_plan_first: bool | None = None
+    new_chat_plan_first: PlanFirst | None = None
     # A provider that is there (or the one saved); null: the Models page's first (its model too).
     new_chat_provider_id: str | None = Field(default=None, max_length=32)
     # A model name as a chat's (`providers._model`), only with a provider; null: its default.

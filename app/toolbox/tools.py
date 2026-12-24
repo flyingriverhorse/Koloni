@@ -85,9 +85,9 @@ TOOL_SCHEMAS = [
     ),
     _fn(
         "write_file",
-        "Create a file or replace its whole content. A file it replaces keeps its line "
-        "endings (CRLF or LF) and its BOM: write plain \\n. There is no need to read a "
-        "file's bytes first. .koloni is KOLONİ's own: never write there.",
+        "Create a file or replace its whole content. A file it replaces keeps its line endings "
+        "(CRLF or LF) and its BOM: write plain \\n. There is no need to read a file's bytes "
+        "first. In .koloni, worktrees/, copies/ and browser/ are KOLONİ's own: never write there.",
         {"path": _PATH, "content": {"type": "string"}},
         ["path", "content"],
     ),
@@ -105,8 +105,8 @@ TOOL_SCHEMAS = [
     _fn(
         "run_command",
         "Run a shell command in the project (tests, builds, git, package managers) and get "
-        "its output and exit code. It cannot be given input while it runs. .koloni is "
-        "KOLONİ's own: never write there. To read another branch use git "
+        "its output and exit code. It cannot be given input while it runs. In .koloni, worktrees/, "
+        "copies/ and browser/ are KOLONİ's own: never write there. To read another branch use git "
         "show / git diff / git log; do not switch the project's branch.",
         {
             "command": {"type": "string", "description": "The command line to run."},
@@ -705,8 +705,7 @@ POST_NOTE_SCHEMA = _fn(
     "when it next takes a step, and the user sees it; nobody waits for it and nobody replies. Use"
     " it for what the others should know while they work: what you found, a file you are "
     "changing, something not to touch. To ask something, use message_agent. A note has at most "
-    "1500 characters. In a job's turn (To-do, a night's job) a note for the whole turn goes into "
-    "the job's notebook too.",
+    "1500 characters.",
     {
         "text": {"type": "string", "description": "The note, at most 1500 characters."},
     },

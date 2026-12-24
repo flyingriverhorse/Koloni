@@ -16,7 +16,8 @@ interface Props extends Pick<PageProps, 'onFacts' | 'onSave'> {
   setRows: (rows: GuideRow[]) => void
   savedRows: () => GuideRow[]
   listed: ListedModel[]
-  usual: boolean
+  /** What a model added says of agents. */
+  joins: Pick<GuideRow, 'agents' | 'follows'>
   avail?: Availability | null
   used?: Usage['by_model'] | null
   onCheck?: () => Promise<void>
@@ -46,7 +47,7 @@ export function ProviderModels({
   setRows,
   savedRows,
   listed,
-  usual,
+  joins,
   avail,
   used,
   onFacts,
@@ -173,7 +174,10 @@ export function ProviderModels({
                   onFacts={onFacts}
                   onTier={tier => void persist(setRow(index, { tier }), `${row.name}: ${tier ?? 'no tier'}.`)}
                   onAgents={on =>
-                    void persist(setRow(index, { agents: on }), `Agents ${on ? 'may' : 'may not'} use ${row.name} now.`)
+                    void persist(
+                      setRow(index, { agents: on, follows: false }),
+                      `Agents ${on ? 'may' : 'may not'} use ${row.name} now.`,
+                    )
                   }
                   onEnabled={on =>
                     // (Your switch: KOLONİ's why for its own off goes with it.)
@@ -269,13 +273,13 @@ export function ProviderModels({
                 const none = !provider && offer.models.length === listed.length && offer.left_out === 0
                 setNoCatalogue(none ? draft : null)
                 // A model already listed keeps whether agents may use it; one more joins the provider's way.
-                const had = new Map(rows.map(row => [row.name, row.agents]))
+                const had = new Map(rows.map(row => [row.name, { agents: row.agents, follows: row.follows }]))
                 setRows(
                   offer.models.map(m => ({
                     name: m.name,
                     note: m.note ?? '',
                     tier: m.tier ?? null,
-                    agents: had.get(m.name) ?? usual,
+                    ...(had.get(m.name) ?? joins),
                     ...(m.context && { context: m.context }),
                     ...(m.routing && { routing: m.routing }),
                   })),

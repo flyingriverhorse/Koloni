@@ -1,119 +1,119 @@
-"""Reading aloud with Gemini's voices. The key is given once, from the app's own
-page, and stays here: no answer, error or log carries it."""
+"""Talking with KOLONİ: the speech models on this computer (`app.voice`) - their download, what
+the page's microphone hears, and reading aloud. No sound is kept, and no word that was heard is
+logged."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from sqlalchemy import select
+from collections.abc import Generator
+from contextlib import contextmanager
+from importlib.util import find_spec
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from app.api.deps import require_own_origin
-from app.api.providers import _key
-from app.db.models import Flag
-from app.shapes.schemas import GeminiSayIn, GeminiVoiceIn, GeminiVoiceOut
-from app.toolbox import speech
+from app.shapes.schemas_voice import HeardOut, ListeningOut, VoiceModelsOut, VoiceSayIn
+from app.voice.ear import RATE, WIDE
+from app.voice.engine import Broken, NotHere, Taken, Voice
 
 router = APIRouter(prefix="/api/voice", tags=["voice"])
 
-# Rows of `flags`: one setting each.
-NAMES = KEY, MODEL, VOICE, STYLE = "gemini_key", "gemini_model", "gemini_voice", "gemini_style"
+PartName = Literal["reading", "listening"]
+# The longest piece of sound taken at once: ten seconds.
+MOST_SOUND = 10 * RATE * WIDE
 
 
-# (Sessions of their own, closed before Google is asked: a slow answer holds no database.)
-def _read(request: Request) -> dict[str, str]:
-    """The saved Gemini settings, read in a session of their own."""
-    with request.app.state.session_factory() as session:
-        rows = session.scalars(select(Flag).where(Flag.name.in_(NAMES)))
-        return {row.name: row.value for row in rows}
+def _models(voice: Voice) -> dict:
+    """The speech models as the page shows them."""
+    installed = all(find_spec(name) is not None for name in ("sherpa_onnx", "numpy"))
+    return {"package": installed, "parts": voice.models.status()}
 
 
-def _write(request: Request, changes: dict[str, str | None]) -> None:
-    """Keep (or, with None, delete) the given Gemini settings, in a session of their own."""
-    with request.app.state.session_factory() as session:
-        for name, value in changes.items():
-            row = session.get(Flag, name)
-            if value is None:
-                if row:
-                    session.delete(row)
-            elif row:
-                row.value = value
-            else:
-                session.add(Flag(name=name, value=value))
-        session.commit()
+@contextmanager
+def _said_why() -> Generator[None]:
+    """What the speech models cannot do, as an answer: 409 where a part is not downloaded or
+    another page listens, 503 where their process fails."""
+    try:
+        yield
+    except NotHere:
+        raise HTTPException(409, "The voice models are not downloaded.") from None
+    except Taken:
+        raise HTTPException(409, "Another page of KOLONİ listens now.") from None
+    except Broken as exc:
+        raise HTTPException(503, f"The voice failed: {exc}.") from None
 
 
-def _shown(saved: dict[str, str], note: str | None = None) -> GeminiVoiceOut:
-    """The Gemini settings as the page is told of them: whether a key is saved, never the key."""
-    return GeminiVoiceOut(
-        has_key=KEY in saved,
-        model=saved.get(MODEL, speech.MODELS[0]),
-        voice=saved.get(VOICE, "Kore"),
-        style=saved.get(STYLE, ""),
-        note=note,
-    )
-
-
-def _voice(name: str) -> str:
-    """The voice name, or 422 if it is not one of Gemini's."""
-    if name not in speech.VOICES:
-        raise HTTPException(422, "not one of Gemini's voices")
-    return name
-
-
-@router.get("/gemini", response_model=GeminiVoiceOut)
-def gemini(request: Request):
-    """The Gemini voice settings: whether a key is saved (never the key), the speech model, the
-    voice and the style."""
-    return _shown(_read(request))
-
-
-@router.put("/gemini", response_model=GeminiVoiceOut, dependencies=[Depends(require_own_origin)])
-async def set_gemini(body: GeminiVoiceIn, request: Request):
-    # All of it is checked before anything is kept, and before Google is asked.
-    """Change the Gemini voice settings, from the app's own page. All of it is checked before
-    anything is kept, and before Google is asked; a key Google does not accept is 422, one that
-    could not be checked now is kept with a note."""
-    changes: dict[str, str | None] = {}
-    if body.model is not None:
-        if body.model not in speech.MODELS:
-            raise HTTPException(422, "not one of Gemini's speech models")
-        changes[MODEL] = body.model
-    if body.voice is not None:
-        changes[VOICE] = _voice(body.voice)
-    if body.style is not None:
-        changes[STYLE] = body.style.strip() or None
-    note = None
-    if body.api_key is not None:
-        key = _key(body.api_key)
-        if key and len(key) > 200:
-            raise HTTPException(422, "the key is too long; paste it again")
-        if key:
-            try:
-                if not await speech.check_key(key):
-                    raise HTTPException(422, "the key was not accepted by Google")
-            except speech.SpeechFailed:
-                note = "The key is saved, but it could not be checked now: Google was not reached."
-        changes[KEY] = key
-    _write(request, changes)
-    return _shown(_read(request), note)
+@router.get("/models", response_model=VoiceModelsOut)
+async def models(request: Request):
+    """The speech models on this computer: which parts are here, and how far a download is."""
+    return _models(request.app.state.voice)
 
 
 @router.post(
-    "/gemini/say",
+    "/models/{part}", response_model=VoiceModelsOut, dependencies=[Depends(require_own_origin)]
+)
+async def download_model(part: PartName, request: Request):
+    """Start to download a part of the speech models from GitHub: from the app's own page alone,
+    and from no address but the one KOLONİ knows."""
+    voice = request.app.state.voice
+    voice.models.download(part)
+    return _models(voice)
+
+
+@router.delete(
+    "/models/{part}", response_model=VoiceModelsOut, dependencies=[Depends(require_own_origin)]
+)
+async def remove_model(part: PartName, request: Request):
+    """Stop a part's download, or take the part off the disk. 409 where a file of it is held."""
+    voice = request.app.state.voice
+    try:
+        await voice.remove(part)
+    except OSError as exc:
+        raise HTTPException(409, f"It could not be removed: {exc.strerror or exc}") from None
+    return _models(voice)
+
+
+@router.post("/listen", response_model=ListeningOut, dependencies=[Depends(require_own_origin)])
+async def listen(request: Request):
+    """Begin to listen: one page at a time, the newest."""
+    with _said_why():
+        return {"listener": await request.app.state.voice.listen()}
+
+
+@router.post("/hear", response_model=HeardOut, dependencies=[Depends(require_own_origin)])
+async def hear(
+    request: Request,
+    listener: str = Query(max_length=32),
+    reading: bool = False,
+    end: bool = False,
+    interrupt: bool = True,
+    pause: float = Query(0.0, ge=0, le=5),
+    now: bool = False,
+):
+    """The next piece of what the microphone hears (16 kHz, 16-bit, one channel), and what came of
+    it since the last. `reading`: the page reads aloud as it listens; `end`: nothing more comes -
+    the last words are waited for; `interrupt` false: only words to stop cut the reading.
+    `pause`: the seconds of silence that end what is said, 0 for the shortest; `now`: it is over.
+    The sound is held in memory till it is written down."""
+    sound = bytearray()
+    async for chunk in request.stream():
+        sound += chunk
+        if len(sound) > MOST_SOUND:
+            raise HTTPException(413, "a piece of sound is ten seconds at most")
+    if len(sound) % WIDE:
+        raise HTTPException(422, "the sound is not 16-bit")
+    with _said_why():
+        return await request.app.state.voice.hear(
+            listener, bytes(sound), reading, end, interrupt=interrupt, pause=pause, now=now
+        )
+
+
+@router.post(
+    "/say",
     response_class=Response,
     responses={200: {"content": {"audio/wav": {}}}},
     dependencies=[Depends(require_own_origin)],
 )
-async def say(body: GeminiSayIn, request: Request):
-    """Read a text aloud with Gemini, as WAV. 409 where no key is saved; 502 where Gemini fails,
-    its message with the key left out."""
-    saved = _read(request)
-    key = saved.get(KEY)
-    if key is None:
-        raise HTTPException(409, "Gemini could not read it: no key is saved")
-    shown = _shown(saved)
-    voice = _voice(body.voice) if body.voice else shown.voice
-    style = body.style if body.style is not None else shown.style
-    try:
-        wav = await speech.synthesize(key, shown.model, body.text, voice, style or None)
-    except Exception as exc:  # whatever went wrong out there, said without the key
-        said = str(exc).replace(key, "…")
-        raise HTTPException(502, f"Gemini could not read it: {said}") from None
+async def say(body: VoiceSayIn, request: Request):
+    """Read a text aloud, in Turkish or English as it is written, as WAV."""
+    with _said_why():
+        wav = await request.app.state.voice.say(body.text, body.voice)
     return Response(wav, media_type="audio/wav")

@@ -9,7 +9,8 @@ import os
 import posixpath
 import re
 import shlex
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Iterator, Sequence
+from pathlib import Path
 from typing import NamedTuple
 
 from sqlalchemy import literal_column, or_, select, true
@@ -137,9 +138,21 @@ def not_known_whose(session: Session, run_id: str) -> set[str]:
     return {one.id for one in apart(changes)[1]}
 
 
+# On a file KOLONİ only saw change (`_only_seen`), beside its counts.
+ONLY_SEEN = "; only seen to change, maybe the user's own save"
+
+
+def _only_seen(change: FileChange) -> bool:
+    """Whether KOLONİ only saw this change in the project while a CLI worked, which can be the
+    user's save. (One outside it is on record, by its full path, before the CLI makes it.)"""
+    seen = change.origin == "cli" and change.status == "applied"
+    return seen and not Path(change.path).is_absolute()
+
+
 def _files_changed(session: Session, run_id: str, whose) -> list[str]:
     """`of_turn`'s lines of the files changed (`whose`: a condition on the change's agent), those
-    not known whose apart (`told_changes.BESIDE`)."""
+    not known whose apart (`told_changes.BESIDE`), those only seen to change marked
+    (`ONLY_SEEN`)."""
     own, beside = apart(
         session.scalars(
             select(FileChange)
@@ -148,6 +161,7 @@ def _files_changed(session: Session, run_id: str, whose) -> list[str]:
         )
     )
     changed: dict[str, list[int]] = {}
+    marked = {change.path for change in own if _only_seen(change)}
     for change in own:
         if in_trees(change.path):
             continue
@@ -156,7 +170,10 @@ def _files_changed(session: Session, run_id: str, whose) -> list[str]:
         )
         counted = changed.setdefault(change.path, [0, 0])
         counted[0], counted[1] = counted[0] + added, counted[1] + removed
-    said = [f"{_quoted(path)} (+{plus} -{minus})" for path, (plus, minus) in changed.items()]
+    said = [
+        f"{_quoted(path)} (+{plus} -{minus}{ONLY_SEEN if path in marked else ''})"
+        for path, (plus, minus) in changed.items()
+    ]
     # (a file with a change of its own is counted there, once: as `merge.landed` says it)
     unknown = list(dict.fromkeys(_quoted(one.path) for one in beside if one.path not in changed))
     lines = ["- files changed: " + _listed(said)] if said else []
@@ -257,6 +274,8 @@ def of_turn(session: Session, run_id: str, agents: Collection[str] | None = None
 # What a sub-agent did, counted from the record and said under its report to its opener.
 DID = "What it did{under}, from KOLONİ's record: "
 NAMED = 3  # files named in that line; the rest counted
+# ...and those that may be the user's (`did_beside`): one only counted could not be left alone.
+NAMED_BESIDE = 20
 # (Asked and not run: not.)
 RAN = ("exited", "running", "timed_out", "killed", "failed_to_start", "blocked", "unknown")
 FAILED = re.compile(r"\b[1-9]\d* failed\b", re.IGNORECASE)  # (its sum: "1 failed, 3 passed")
@@ -1008,10 +1027,10 @@ def failed_line(one: Command) -> str:
     return f"last test run failed ({how}): {command[:60]}"
 
 
-def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
+def did(session: Session, agent_id: str, seen: bool = True, by_command: bool = False) -> str | None:
     """One line of what an agent and those it opened did, from KOLONİ's record (`did_parts`, no
     model): its opener tells what its report claims from what was done. None: nothing to say."""
-    parts = did_parts(session, agent_id, seen)
+    parts = did_parts(session, agent_id, seen, by_command)
     under = parts.pop("under", "")
     return DID.format(under=under) + ", ".join(parts.values()) + "." if parts else None
 
@@ -1019,36 +1038,74 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
 # The project's files that changed while an agent worked, not known whose (`not_known_whose`): on a
 # line of their own - `DID`'s is of its work, and the page reads that one by its parts.
 DID_BESIDE = (
-    "Changed in the project itself while it worked, by it or by someone else - by whom is not "
-    "known: {files}."
+    "Changed in the project itself while it worked, not known to be its doing: {files}. It can be "
+    "the user's own save: do not undo it as this agent's."
+)
+# ...or, of a role with no write tool whose commands could have written them (`by_command`).
+DID_BY_COMMAND = (
+    "Changed in the project itself while it worked: {files}. By a command of its, or by someone "
+    "else, the user too: look at the lines before you undo any."
+)
+# ...and those on record as its own that KOLONİ only saw change there while its CLI, which can write
+# there, worked (`FileChange.origin` "cli"): the user's save is seen no other way. Of a CLI whose
+# writes no event tells, these are all it wrote: its task and its own report say which are its work.
+DID_SEEN = (
+    "KOLONİ only saw these change in the project itself while it worked: {files}. What it was "
+    "asked for, or its report says it wrote, is its work. Anything else there may be the user's "
+    "own save: do not undo it as this agent's, tell the user of it."
 )
 
 
-def did_beside(session: Session, agent_id: str) -> str | None:
-    """`DID_BESIDE` of an agent and those it opened; None where there is none."""
-    run_id, ids = _family(session, agent_id)
-    paths = session.scalars(
-        select(FileChange.path)
+def _commands_of(session: Session, run_id: str, ids: Collection[str]) -> Sequence[Command]:
+    """The commands these agents ran on the work, oldest first."""
+    return session.scalars(
+        select(Command)
         .where(
-            FileChange.run_id == run_id,
-            FileChange.agent_id.in_(ids),
-            FileChange.id.in_(not_known_whose(session, run_id)),
+            Command.run_id == run_id,
+            Command.agent_id.in_(ids),
+            Command.status.in_(RAN),
+            on_the_work(),
         )
+        .order_by(Command.created_at, literal_column("commands.rowid"))
+    ).all()
+
+
+def did_beside(session: Session, agent_id: str, by_command: bool = False) -> str | None:
+    """`DID_BESIDE` and `DID_SEEN` of an agent and those it opened; None where there is neither.
+    `by_command`: it has no write tool, but a command of its could have written there
+    (`cards._writes_by_command`) - where it ran one, `DID_BY_COMMAND` in place of the first."""
+    run_id, ids = _family(session, agent_id)
+    unknown = not_known_whose(session, run_id)
+    ran = by_command and _commands_of(session, run_id, ids)
+    changes = session.scalars(
+        select(FileChange)
+        .where(FileChange.run_id == run_id, FileChange.agent_id.in_(ids))
+        .options(load_only(FileChange.path, FileChange.status, FileChange.origin))
         .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
-    )
-    named = list(dict.fromkeys(_quoted(path) for path in paths))
-    more = f", +{len(named) - NAMED} more" if len(named) > NAMED else ""
-    return DID_BESIDE.format(files=", ".join(named[:NAMED]) + more) if named else None
+    ).all()
+    said = []
+    for words, which in (
+        (DID_BY_COMMAND if ran else DID_BESIDE, [one for one in changes if one.id in unknown]),
+        (DID_SEEN, [one for one in changes if one.id not in unknown and _only_seen(one)]),
+    ):
+        named = list(dict.fromkeys(_quoted(one.path) for one in which if not in_trees(one.path)))
+        more = f", +{len(named) - NAMED_BESIDE} more" if len(named) > NAMED_BESIDE else ""
+        said += [words.format(files=", ".join(named[:NAMED_BESIDE]) + more)] if named else []
+    return "\n".join(said) or None
 
 
-def did_parts(session: Session, agent_id: str, seen: bool = True) -> dict[str, str]:
+def did_parts(
+    session: Session, agent_id: str, seen: bool = True, by_command: bool = False
+) -> dict[str, str]:
     """`did`'s parts by what each says - "read", "wrote", "ran", "test" (its last test run and how
     it ended), "web" -, in its order, and "under" (the agents it opened, for `DID`); {}: nothing
     to say. "wrote": each file
     it wrote, and where not all stand, how many are kept (a candidate not picked: none) - never
-    "wrote 0" of work let go after, nor what is not known to be its (`did_beside`). `seen`: its
+    "wrote 0" of work let go after, nor what is not known to be its, or only seen to change
+    (`did_beside`). `seen`: its
     reads and web calls are on record (`handoff.counted_on`); where not, only what it is
-    known to have done is said (no zero).
+    known to have done is said (no zero). `by_command`: as `did_beside`'s - no "wrote 0" where a
+    command of its may have written what changed there.
     shortcut: `seen` is the agent's own model's; an agent under it on a CLI whose reads KOLONİ does
     not see adds none. Judge each by its own model if that is seen to mislead."""
     run_id, ids = _family(session, agent_id)
@@ -1062,34 +1119,29 @@ def did_parts(session: Session, agent_id: str, seen: bool = True) -> dict[str, s
     ).all()
     read = {argument(arguments, READS[name]) for name, arguments in calls if name in READS} - {None}
     web = sum(name in WEB for name, _arguments in calls)
+    unknown = not_known_whose(session, run_id)
     # Written: what stands (kept: in the project, a copy, a branch), and what was written and let go
     # after - undone, a candidate not picked, a copy turned down (its write succeeded); a change
     # turned down on its card never was.
-    written = session.execute(
-        select(FileChange.path, FileChange.status.in_((*KEPT, "merged")))
+    # What was only seen to change is said apart (`DID_SEEN`), and may be the user's.
+    found = session.scalars(
+        select(FileChange)
+        .options(load_only(FileChange.path, FileChange.status, FileChange.origin))
         .outerjoin(ToolCall, ToolCall.id == FileChange.tool_call_id)
         .where(
             FileChange.run_id == run_id,
             FileChange.agent_id.in_(ids),
-            FileChange.id.not_in(not_known_whose(session, run_id)),
+            FileChange.id.not_in(unknown),
             FileChange.status.not_in(NOT_WRITTEN)
             | FileChange.status.in_(LET_GO) & (ToolCall.status == "succeeded"),
         )
         .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
     ).all()
-    changed = list(dict.fromkeys(path for path, _ in written if not in_trees(path)))
-    stands = {path for path, kept in written if kept}
+    written = [one for one in found if not _only_seen(one)]
+    changed = list(dict.fromkeys(one.path for one in written if not in_trees(one.path)))
+    stands = {one.path for one in written if one.status in (*KEPT, "merged")}
     kept = sum(path in stands for path in changed)
-    commands = session.scalars(
-        select(Command)
-        .where(
-            Command.run_id == run_id,
-            Command.agent_id.in_(ids),
-            Command.status.in_(RAN),
-            on_the_work(),
-        )
-        .order_by(Command.created_at, literal_column("commands.rowid"))
-    ).all()
+    commands = _commands_of(session, run_id, ids)
     # (No exit code reported - Claude Code's pass - fails only where its output counts a failure.)
     failed = sum(
         not one.keep_running
@@ -1115,7 +1167,12 @@ def did_parts(session: Session, agent_id: str, seen: bool = True) -> dict[str, s
     parts: dict[str, str] = {}
     if seen or read:
         parts["read"] = "read " + _many(len(read), "file")
-    if seen or changed:
+    # (what changed beside it may be a command's of its: then not "wrote 0")
+    beside = select(FileChange.id).where(
+        FileChange.run_id == run_id, FileChange.agent_id.in_(ids), FileChange.id.in_(unknown)
+    )
+    maybe = by_command and commands and session.scalar(beside.limit(1))
+    if changed or seen and not maybe and len(written) == len(found):
         more = f", +{len(changed) - NAMED} more" if len(changed) > NAMED else ""
         parts["wrote"] = (
             f"wrote {len(changed)}"

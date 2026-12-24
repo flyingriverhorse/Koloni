@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from app.agent import own_stage
+from app.agent.take_in_texts import STAGED_NOT_YOURS
 from app.db.models import FileChange
 from app.llm.told_changes import TOLD, after, is_told
 from app.workspace import sha256_text
@@ -249,7 +250,9 @@ def test_a_file_its_command_changed_is_staged_the_way_the_answer_says(repo, answ
     (refused, staged, committed), origins = answer("codex", [by_command], OWN, WHOLE, COMMIT)
     assert WATCHED in refused and "stage the file without own" in refused, refused
     assert "git apply" not in refused and "keeps `.git` closed" in refused, refused
-    assert staged == "Staged 1: words.py" and committed.startswith("Committed "), staged
+    # (staged, and said once more that it can hold the user's own save)
+    assert staged == "Staged 1: words.py" + STAGED_NOT_YOURS.format(files="words.py")
+    assert committed.startswith("Committed "), committed
     assert origins == ["cli"] and run(repo, "status", "--porcelain").strip() == ""
 
 

@@ -111,6 +111,7 @@ from app.memory import earlier
 from app.shell import secret_set
 from app.teams.roles import seed_builtin_roles
 from app.toolbox import web
+from app.voice.engine import Voice
 from app.workspace import copies
 from app.workspace.views import VIEWER_HEADERS
 
@@ -138,25 +139,25 @@ class NoPageKeys(logging.Filter):
 
 
 class NoRawStreamReads(logging.Filter):
-    """A log filter that leaves the raw stream views' asking out of the access log.
-    An open raw stream view asks for its agent's new lines every second. Those requests, when
-    they were answered (200), are left out of the access log: one line a second for every open
-    view would bury the rest. One that failed is logged like any other."""
+    """A log filter that leaves the raw stream views' asking, and a page that listens, out of the
+    access log.
+    An open raw stream view asks for its agent's new lines every second, and a page that listens
+    sends its sound four times a second. Those requests, when they were answered (200), are left
+    out of the access log: they would bury the rest. One that failed is logged like any other."""
 
-    _address = re.compile(r"/api/agents/[^/?#]+/raw(\?|$)")
+    _address = re.compile(r"GET /api/agents/[^/?#]+/raw(\?|$)|POST /api/voice/hear\?")
 
     def filter(self, record: logging.LogRecord) -> bool:
-        """False for a `GET /api/agents/<id>/raw` request that was answered 200; True for all
-        else."""
+        """False for a `GET /api/agents/<id>/raw` or `POST /api/voice/hear` request that was
+        answered 200; True for all else."""
         # (client, method, address, HTTP version, status): what the server logs of a request.
         told = record.args
         return not (
             isinstance(told, tuple)
             and len(told) == 5
-            and told[1] == "GET"
             and told[4] == 200
             and isinstance(told[2], str)
-            and self._address.match(told[2])
+            and self._address.match(f"{told[1]} {told[2]}")
         )
 
 
@@ -332,8 +333,8 @@ def name_window(port: int) -> Callable[[], None]:
 def known_secrets(factory, settings: Settings) -> list[str | None]:
     """Every secret KOLONİ knows, to be kept out of what an agent's CLI wrote (`app.llm.raw`).
     They are the providers' keys, the values of the MCP servers' variables and the keys in their
-    arguments, the key of the model server it was started with, Gemini's voice key and Claude
-    Code's status line key. A key that is not set is None."""
+    arguments, the key of the model server it was started with, and Claude Code's status line
+    key. A key that is not set is None."""
     with factory() as session:
         servers = session.scalars(select(McpServer)).all()
         return [
@@ -341,9 +342,7 @@ def known_secrets(factory, settings: Settings) -> list[str | None]:
             *session.scalars(select(Provider.api_key)),
             *(value for server in servers for value in server.env.values()),
             *(key for server in servers for key in mcp_client.keys_in(server.command)),
-            *session.scalars(
-                select(Flag.value).where(Flag.name.in_((voice.KEY, providers.SESSION_KEY)))
-            ),
+            *session.scalars(select(Flag.value).where(Flag.name == providers.SESSION_KEY)),
         ]
 
 
@@ -421,6 +420,7 @@ def create_app(
             await app.state.runner.shutdown()
             # The model server the user started here ends with KOLONİ: none is left on the card.
             await app.state.local_server.stop()
+            await app.state.voice.close()
 
     hide_page_keys()
     # A restore the user staged replaces the data before anything opens it.
@@ -511,6 +511,7 @@ def create_app(
     app.state.local_server = LocalServer(
         settings.runtime_root, settings.local_server, settings.nvidia_smi
     )
+    app.state.voice = Voice(settings.runtime_root)
     for module in (
         health,
         projects,

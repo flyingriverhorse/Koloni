@@ -11,12 +11,13 @@ import {
   useRef,
   useState,
 } from 'react'
-import { errorText, overWhat } from '../api/client'
+import { ApiError, errorText, overWhat } from '../api/client'
 import type { PermissionMode } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { type ChatTab, useApp } from '../state/store'
 import { AutoRead, Dictate, ReadFailed } from '../voice/VoiceControls'
-import { engine } from '../voice/engine'
+import { stopDictating } from '../voice/listen'
+import { useTalk } from '../voice/Talk'
 import { keep, stored } from '../views/TwoPane'
 import { stopReading, useVoice } from '../voice/voice'
 import { AttachMenu, Chips } from './Attach'
@@ -26,7 +27,7 @@ import { candidatesArgs, candidatesWrong } from './candidates'
 import { ComposerStatus } from './ComposerStatus'
 import { asCode } from './pastedCode'
 import { type Range, sentRanges, typedInput } from './pastedMarks'
-import { RUNS_UNASKED } from './levels'
+import { type PlanFirst, RUNS_UNASKED } from './levels'
 import { LevelMenu } from './LevelMenu'
 import { type SlashCommand, useSlash } from './slashCommands'
 import { useAttach } from './useAttach'
@@ -45,7 +46,8 @@ interface Props {
   /**
    * `fresh`: the message starts a new topic. Otherwise it goes on with the one `topic` names. `overBudget`: the user's word to
    * start it over the month's budget. `files`: the files added to it (slice 85b), and whether they go into the project too.
-   * `pasted`: what of `content` was pasted (`pastedMarks`; none: nothing).
+   * `pasted`: what of `content` was pasted (`pastedMarks`; none: nothing). `onSaid`: the user said it (Talk), and hears
+   * which turn it went into.
    */
   onSend: (
     content: string,
@@ -54,6 +56,8 @@ interface Props {
     files?: { attachments: string[]; save_to_project: boolean },
     now?: boolean,
     pasted?: Range[],
+    onSaid?: (run: string) => void,
+    goesOn?: boolean,
   ) => Promise<string | null | void>
   /**
    * The topic the next message goes on with; 'new' when there are turns but no topic of
@@ -71,9 +75,9 @@ interface Props {
   /** Its failure is said over the box. */
   onPermissionMode: (mode: PermissionMode) => Promise<void> | void
   /** Each new message starts with a plan to approve first (slice 49). */
-  planFirst?: boolean
-  /** Turn Plan first on or off; without it there is nothing to set it on. Its failure is said over the box. */
-  onPlanFirst?: (on: boolean) => Promise<void> | void
+  planFirst?: PlanFirst
+  /** Choose Off, Plan first or Spec and plan; without it there is nothing to set it on. Its failure is said over the box. */
+  onPlanFirst?: (to: PlanFirst) => Promise<void> | void
   /** Full auto's judge (0.1.9), the app's; without its setter (a plain chat) the level menu has no switch. */
   judge?: boolean
   /** Who looks at Full auto, where the chat's model is on its own CLI's check (`levels.whoLooks`). */
@@ -137,7 +141,7 @@ export function Composer({
   onSend,
   onStop,
   onPermissionMode,
-  planFirst = false,
+  planFirst = 'off',
   onPlanFirst,
   judge = true,
   onJudge,
@@ -164,7 +168,7 @@ export function Composer({
   const { fresh, setFreshIn } = useFresh(topic, scope)
   const conv = useApp(s => (scope && s.conv?.conversation.id === scope ? s.conv : null))
   const tab = useApp(s => s.chatTab)
-  // Plan first, from its switch or `/plan`: what failed is said over the box, as for the level.
+  // Plan first, from the menu, `/plan` or `/spec`: what failed is said over the box, as for the level.
   const planFirstSet = failureSaid(onPlanFirst, setError)
   // Where the `/` menu's commands press their buttons; the level's chooser.
   const row = useRef<HTMLDivElement>(null)
@@ -195,8 +199,6 @@ export function Composer({
   // A paste's text comes as the next change of the box - from the fence below as typing is (`pastedMarks`).
   const pasting = useRef(false)
   // Read aloud while the user dictated (`Dictate`): from then on, what is dictated counts as pasted.
-  // shortcut: looked at as dictation starts and as each piece is heard - a reading that plays and ends wholly between two
-  // pieces is not seen; follow `useVoice`'s `speaking` through the dictation if that bites.
   // shortcut: else dictation counts as typed whatever sound the microphone heard (another voice in the room too).
   const heard = useRef(false)
 
@@ -221,7 +223,7 @@ export function Composer({
     // Put in as typing is (onChange takes it), so Ctrl+Z takes it out again; where the browser cannot, set.
     if (!document.execCommand?.('insertText', false, fence)) {
       stopReading()
-      engine.stop()
+      stopDictating()
       caret.current = before.length + fence.length
       setDraft(head + before + fence + after)
     }
@@ -237,12 +239,14 @@ export function Composer({
 
   /** `now` (D2, 0.1.11): while a turn runs, into it - Send now, Enter's - else After this turn, into the queue. */
   async function send(overBudget = false, now = running) {
-    if (!canSend) return
+    // (Nothing written: what is being said in a talk goes at once.)
+    if (!canSend) return talk.waits ? talk.now() : undefined
     const { content, pasted } = sentOf(draft, head, role, useApp.getState().pastes[key] ?? [])
     const { wrong, into } = wishIn(role ? '' : content, candidates.most, now, files.length)
     if (wrong) return setError(wrong)
     const from = key // the user may be in another conversation by the time it has gone
     stopReading()
+    stopDictating() // (what it hears after this would put the sent words back)
     setSending(was => [...was, from])
     setError(null)
     setOver(null)
@@ -264,9 +268,42 @@ export function Composer({
     }
   }
 
+  // Talk: what the user says goes as a message of its own, past the box - its draft stays; what did not go is put after it.
+  const talk = useTalk({
+    scope,
+    running,
+    asks: conv !== null && leadQuestion(conv) !== undefined,
+    onStop,
+    onError: setError,
+    async onSay(words, over, goesOn) {
+      stopReading()
+      const pasted: Range[] = over ? [[0, [...words].length]] : []
+      let turn = ''
+      const went = (run: string) => void (turn = run)
+      // (Always into the turn at work, where one is: this page may not know of it yet.)
+      const why = await onSend(words, fresh, undefined, undefined, true, pasted, went, goesOn)
+      setQueued(typeof why === 'string' ? { key, said: `Queued: ${why}` } : null)
+      setFreshIn(null)
+      return turn
+    },
+    onStopTurn(turn) {
+      // (409: it is over already, as where the word went into the turn that was stopped.)
+      const failed = (err: unknown) => (err instanceof ApiError && err.status === 409 ? null : setError(errorText(err)))
+      useApp.getState().cancelRun(turn).catch(failed)
+    },
+    onKeep(words, over, err) {
+      const was = useApp.getState().drafts[key] ?? ''
+      setDraft(`${was}${was && !/\s$/.test(was) ? ' ' : ''}${words}`, !over)
+      const said = overWhat(err)
+      if (said) setOver({ key, said })
+      else if (err) setError(errorText(err))
+    },
+  })
+
   const list = useId()
   const voice = (
     <Dictate
+      key={key} // (another chat ends it)
       // Written where the cursor is: what is said takes the place of what was selected.
       onStart={() => {
         heard.current = useVoice.getState().speaking !== null
@@ -277,8 +314,8 @@ export function Composer({
         }
       }}
       // (what the microphone took while KOLONİ read aloud may be its own voice: pasted, not typed)
-      onText={said => {
-        heard.current ||= useVoice.getState().speaking !== null
+      onText={(said, over) => {
+        heard.current ||= over || useVoice.getState().speaking !== null
         setDraft(head + said, !heard.current)
       }}
       onError={setError}
@@ -325,6 +362,7 @@ export function Composer({
         compact={compact}
         goes={goesOf(compact, topic, fresh)}
       />
+      {talk.line}
       {/* One framed box (0.1.5, "Kovan konsolu"): what the chat does now, the message, one row; under it, quiet words. */}
       <div className="composer-row" ref={row}>
         <div className="composer-box">
@@ -351,7 +389,7 @@ export function Composer({
             onText={(value, inputType) => {
               // Writing, the user is no longer listening - nor dictating: what is typed would be written over.
               stopReading()
-              engine.stop()
+              stopDictating()
               setDraft(head + value, !pasting.current && typedInput(inputType))
               pasting.current = false
               setPasted(null)
@@ -390,9 +428,15 @@ export function Composer({
             onJudge={onJudge}
             ownCheck={ownCheck}
             warn={unasked}
-            dictate={voice}
+            dictate={
+              <>
+                {talk.button}
+                {voice}
+              </>
+            }
             running={running}
             canSend={canSend}
+            says={talk.waits}
             onSend={() => void send()}
             onLater={() => void send(false, false)}
           />
@@ -461,7 +505,8 @@ function wishIn(content: string, most: number | null, now: boolean, files: numbe
 
 /**
  * What the box sends: its words trimmed - with a role, KOLONİ's words asking for it before them, `head` (the chip) not sent -
- * and what of that was pasted (`pastedMarks`: KOLONİ's own words count too).
+ * and what of that was pasted (`pastedMarks`: KOLONİ's own words count too). By those words the server knows a role's
+ * job from an answer to an open question (`conversations.FOR_A_ROLE`): change both.
  */
 function sentOf(draft: string, head: string, role: { name: string } | null | undefined, marks: Range[]) {
   const task = draft.slice(head.length).trim()
@@ -645,7 +690,7 @@ function Notes(p: {
 
 /** A switch of the box whose failure is said over it (`say`). */
 const failureSaid = (set: Props['onPlanFirst'], say: (why: string) => void) =>
-  set && ((on: boolean) => void Promise.resolve(set(on)).catch(err => say(errorText(err))))
+  set && ((to: PlanFirst) => void Promise.resolve(set(to)).catch(err => say(errorText(err))))
 
 /** Where the words of a message that did not go are now: the box they were written in, else - written before the first
  *  chat - the box of the chat made for them, open now (`firstChat` carries them there). */
@@ -744,7 +789,7 @@ function SlashMenu({
 }
 
 /**
- * The box's one row (0.1.5): 📎, the level's comb (Plan first is in its menu), then Auto-read, Dictate and Send - while a
+ * The box's one row (0.1.5): 📎, the level's comb (Plan first and Spec and plan are in its menu), then Auto-read, Dictate and Send - while a
  * turn runs (D2, 0.1.11) Send now, Enter's, into the turn, and After this turn, into the queue.
  */
 function ComposerBar(p: {
@@ -752,8 +797,8 @@ function ComposerBar(p: {
   attach: ReactNode
   mode: PermissionMode | null
   onMode: (mode: PermissionMode) => void
-  planFirst: boolean
-  onPlanFirst?: (on: boolean) => void
+  planFirst: PlanFirst
+  onPlanFirst?: (to: PlanFirst) => void
   judge: boolean
   ownCheck?: string
   onJudge?: (on: boolean) => void
@@ -761,6 +806,8 @@ function ComposerBar(p: {
   dictate: ReactNode
   running: boolean
   canSend: boolean
+  /** Words said in a talk wait to go. */
+  says: boolean
   onSend: () => void
   onLater: () => void
 }) {
@@ -797,7 +844,7 @@ function ComposerBar(p: {
           type="button"
           className="btn btn-primary composer-send"
           title={p.running ? 'Send now: the Orchestrator reads it while it answers' : say}
-          disabled={!p.canSend}
+          disabled={!p.canSend && !p.says}
           onClick={p.onSend}
         >
           <PaperPlaneRight size={14} />

@@ -42,7 +42,7 @@ def codex(line: str) -> str:
     return SHELL + '"' + line.replace('"', '""') + '"' if "'" in line else SHELL + "'" + line + "'"
 
 
-# What still asks: a pipe that writes or runs code, a secret, .koloni; a search of the folder.
+# What still asks: a pipe that writes or runs code, a secret, KOLONİ's own in .koloni; a search of the folder.
 STILL_ASKS = [
     "Get-Content AGENTS.md | Out-File x",
     "Get-Content x | Tee-Object AGENTS.md",
@@ -52,7 +52,7 @@ STILL_ASKS = [
     "Get-Content AGENTS.md | Select-Object -First (Remove-Item x)",
     "Get-Content AGENTS.md | sort /o AGENTS.md",
     "Get-Content .env | Select-Object -First 1",
-    "Get-Content .koloni/x | Select-Object -First 1",
+    "Get-Content .koloni/browser/x | Select-Object -First 1",
 ]
 STILL_SEARCHES = [
     "cd x; gci -r | sls KEY",

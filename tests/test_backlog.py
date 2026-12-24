@@ -80,7 +80,7 @@ def task_turn(client, cid, task_id) -> str:
 
 def night_task(client, pid, task_id) -> None:
     """The task as a job of an earlier night, over now: ☾ Away's Try again works such a task in
-    its chat, and only such a task's turn moves it as it ends (`backlog.turn_ended`)."""
+    its chat."""
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     with client.app.state.session_factory() as session:
         night = models.AwayRun(project_id=pid, conversation_id=cid, run_id="r", status="done")
@@ -302,27 +302,6 @@ def test_a_task_like_one_not_done_is_still_added_and_said_like_it_and_criteria_k
     assert "looks like" not in agent(client, pid, "add_task", title="calc.median for lists")
 
 
-def test_a_turn_that_did_not_complete_puts_its_task_back(client, project_dir):
-    pid, (failed, done, other) = setup(client, project_dir, "failed", "done", "other")
-    factory = client.app.state.session_factory
-    with factory() as session:
-        for task_id, status in ((failed, "doing"), (done, "done"), (other, "doing")):
-            task = session.get_one(BacklogTask, task_id)
-            task.status, task.conversation_id = status, "c1" if task_id != other else "c2"
-            task.away_run_id = "n1"  # (a night's job: only its turn moves its task)
-        # A side of a comparison is not c1's own turn: it moves nothing.
-        side = Run(conversation_id="c1", compare_id="x", task_id=failed)
-        assert not backlog.turn_ended(session, side, "failed")
-        assert backlog.turn_ended(session, Run(conversation_id="c1", task_id=failed), "interrupted")
-        session.commit()
-        # (a turn of no task - the user's own in its chat - moves none)
-        assert not backlog.turn_ended(session, Run(conversation_id="c1"), "completed")
-    seen = {t["title"]: t for t in client.get(f"/api/projects/{pid}/backlog").json()}
-    assert (seen["failed"]["status"], seen["failed"]["conversation_id"]) == ("todo", "c1")
-    assert seen["done"]["status"] == "done" and seen["other"]["status"] == "doing"
-    assert client.get(f"/api/projects/{pid}/board").json()["backlog_waiting"] == 0
-
-
 def test_done_tasks_are_listed_last(client, project_dir):
     pid, (done, *_rest) = setup(client, project_dir, *(f"t{n}" for n in range(backlog.LISTED + 1)))
     client.patch(f"/api/backlog/{done}", json={"status": "done"})
@@ -370,7 +349,7 @@ def test_a_tasks_chat_is_listed_as_the_tasks(make_client, wait_run, project_dir)
     cid = run_todo(client, pid)["conversation_id"]
     wait_run(client, cid, client.get(f"/api/conversations/{cid}").json()["runs"][0]["id"])
     listed = {c["id"]: c for c in client.get(f"/api/projects/{pid}/conversations").json()}
-    assert listed[cid]["backlog_task"] == {"id": tid, "status": "review", "waiting": False}
+    assert listed[cid]["backlog_task"] == {"id": tid, "status": "doing", "waiting": False}
     assert listed[own]["backlog_task"] is None
     every = {c["id"]: c["backlog_task"] for c in client.get("/api/conversations").json()}
     assert every[cid]["id"] == tid and every[own] is None

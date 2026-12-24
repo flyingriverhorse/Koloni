@@ -63,7 +63,7 @@ def test_a_chat_takes_each_group_of_fields(client, plain, tmp_path):
     sent = {
         "title": "  a   new \n name ",
         "permission_mode": "full_auto",
-        "plan_first": True,
+        "plan_first": "plan",
         "page_scripts": True,
         "lead_effort": "low",
         "also_in": [str(tmp_path / "other")],

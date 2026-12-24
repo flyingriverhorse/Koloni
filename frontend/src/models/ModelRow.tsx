@@ -46,6 +46,9 @@ export interface GuideRow {
   note: string
   tier: Tier | null
   agents: boolean
+  /** On a provider not added yet, until the user says it of this model: `agents` is what the provider's kind and address
+   *  give (`agentsFromStart`). */
+  follows?: boolean
   /** False: switched off. Left out (a new row, a catalogue's), what it has on the server is kept. */
   enabled?: boolean
   /** B-396: why KOLONİ switched it off (a CLI refused it); never sent back. */

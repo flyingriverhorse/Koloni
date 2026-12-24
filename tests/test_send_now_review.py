@@ -164,7 +164,7 @@ def test_a_word_put_in_its_own_turn_keeps_what_it_asked_of_a_spoken_answer(
         make_client, project_dir, {"Lead": [gate.step(text("never")), text("its own turn")]}
     )
     gate.wait_partial()
-    spoken = {"language": "en-US", "style": "calm"}
+    spoken = {"style": "calm"}
     word = client.post(
         f"/api/conversations/{cid}/messages",
         json={"content": "and say it", "now": True, "spoken": spoken},

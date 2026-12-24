@@ -50,7 +50,6 @@ from app.db.models import (
     now,
 )
 from app.llm.told_changes import BESIDE, apart, edited
-from app.todo import backlog
 from app.toolbox import web
 from app.workspace import (
     MAX_WRITE_BYTES,
@@ -959,7 +958,6 @@ def recover_interrupted(session_factory) -> int:
         run_ids = [run.id for run in runs]
         for run in runs:
             run.status, run.ended_at = "interrupted", now()
-            backlog.turn_ended(session, run, "interrupted")
         # (a night an older KOLONİ left "running" stays as it is: a record nobody reads - 0.2.0)
         cut_short = []
         # Every open call, whatever its run says (20 Nov: a CLI's discuss call, given up

@@ -31,7 +31,7 @@ from app.llm.limits import (
     plan_holds,
 )
 from app.llm.model_cli import ClaudeCliClient
-from app.llm.model_client import ModelUnavailable, OwnStop, _describe
+from app.llm.model_client import ModelUnavailable, NotInstalled, OwnStop, _describe
 from app.llm.model_native import ClaudeNativeClient
 from app.llm.model_session import ClaudeSessionClient, CopilotSessionClient
 from app.llm.providers import Providers
@@ -1064,6 +1064,50 @@ def test_only_what_the_providers_side_did_is_a_failure_of_its_own_with_advice(
         failure is not None
     )
     assert ("room" in spawned["result"]) == (failure is not None)
+
+
+@pytest.mark.parametrize(
+    "kind, mode",
+    [
+        ("codex_cli", "native"),
+        ("codex_cli", "session"),
+        ("claude_cli", "step"),
+        ("claude_cli", "native"),
+        ("claude_cli", "session"),
+        ("copilot_cli", "native"),
+        ("agy_cli", "session"),
+    ],
+)
+def test_a_cli_that_is_not_installed_has_a_class_of_its_own_however_it_runs(
+    settings_env, wait_run, project_dir, kind, mode
+):
+    """The page opens its Setup by it; no command is there, so nothing is started."""
+    settings = load_settings(settings_env)
+    gone = {"name": "Gone", "kind": kind, "mode": mode, "executable": "no-such-koloni-cli"}
+    built = Providers(settings)._build(Provider(id="gone", **gone), None)
+    made = create_app(settings, model=ScriptedModel([]), clients={"Gone": built})
+    with TestClient(made, base_url="http://127.0.0.1:8790") as client:
+        client.headers["Origin"] = ORIGIN
+        saved = client.post("/api/providers", json=gone)
+        assert saved.status_code == 201, saved.text
+        cid, run_id = start(client, project_dir, saved.json(), "full_auto")
+        (lead,) = wait_run(client, cid, run_id)["agents"]
+    assert (lead["status"], lead["failure"]) == ("failed", "not_installed"), lead["error"]
+    assert "command was not found" in lead["error"]
+
+
+def test_a_sub_agent_whose_cli_is_not_installed_fails_with_that_class_and_advice(
+    make_client, wait_run, project_dir
+):
+    client, cid = failing_coder(
+        make_client, project_dir, NotInstalled("the codex command was not found")
+    )
+    snap = turn(client, wait_run, cid)
+    snap = turn(client, wait_run, cid)
+    coder = next(a for a in snap["agents"] if a["name"] == "Coder")
+    assert (coder["status"], coder["failure"]) == ("failed", "not_installed")
+    (spawned,) = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
+    assert "Why it failed: not_installed. These providers have room now" in spawned["result"]
 
 
 def test_a_lead_whose_model_fails_has_its_class_and_one_that_ends_well_has_none(

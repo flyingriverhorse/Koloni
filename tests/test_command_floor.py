@@ -347,6 +347,41 @@ def test_in_a_copy_a_command_naming_the_projects_folder_from_the_root_is_asked_t
         assert copy_reason(command, False, "/work/proj", "/work/proj/rt") == ""
 
 
+@pytest.mark.parametrize("root", ["/work/proj", r"C:\Work\Proj"])
+def test_the_projects_specs_and_plans_are_read_from_a_copy_and_nothing_more(root):
+    if root[0] == "C" and sys.platform != "win32":
+        pytest.skip("drives: Windows'")
+    project = root.replace("\\", "/")
+    plans = f"{project}/.koloni/plans"
+    for free in (
+        f"cat {plans}/p.md",
+        f"cat '{plans}/p.md' 2>/dev/null | head -50",
+        f"sed -n '1,200p' {plans}/p.md",
+        f"Get-Content {plans}/p.md | Select-Object -First 50",
+        f"ls {plans} {project}/.koloni/specs && npm test",
+        f"grep -rn Done {project}/.koloni/specs",
+    ):
+        assert copy_reason(free, False, root, f"{root}-rt") == "", free
+    for held in (
+        f"echo x >> {plans}/p.md",
+        f"rm {plans}/p.md",
+        f"sed -i 1,5p {plans}/p.md",
+        f"sed -n 1,5p -i {plans}/p.md",
+        f"sed -n '1,5p' {plans}/p.md -i",
+        f"sed -n 1,5p --in-place {plans}/p.md",
+        f"sed -n 1,5p -e 'w x' {plans}/p.md",
+        f"ls {plans}/* | xargs rm",
+        f"find {plans} -delete",
+        f"cd {plans}; rm -rf ../../src",
+        f"cat {plans}/../../a.py",
+        f"cat {plans}/p.md {project}/a.py",
+        f"cat {plans}/p.md > {project}/a.py",
+        f"cat {plans}-old/a",
+        f"cat {project}/.koloni/copies/c/a",
+    ):
+        assert "the project folder" in copy_reason(held, False, root, f"{root}-rt"), held
+
+
 @pytest.mark.parametrize(
     "command",
     [

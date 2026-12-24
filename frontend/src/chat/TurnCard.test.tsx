@@ -11,23 +11,8 @@ import { AnswerActions, TurnCard } from './TurnCard'
 const AT = '2026-10-26T10:42:00'
 const answer = assistantMessage('m', 'r', 'It is **done**: see `a.py`.')
 
-// The browser's speech as far as Read aloud asks: this computer has a voice for the language.
-beforeEach(() => {
-  useVoice.setState({ ...DEFAULTS, speaking: null, stops: 0, fromStart: {} })
-  const voices = [{ voiceURI: 'ava', name: 'Ava', lang: 'en-US', localService: true }]
-  vi.stubGlobal('speechSynthesis', {
-    getVoices: () => voices,
-    speak() {},
-    cancel() {},
-    addEventListener() {},
-    removeEventListener() {},
-  })
-  vi.stubGlobal('SpeechSynthesisUtterance', class {})
-})
-afterEach(() => {
-  vi.unstubAllGlobals()
-  useVoice.setState({ speaking: null })
-})
+beforeEach(() => useVoice.setState({ ...DEFAULTS, speaking: null, stops: 0, fromStart: {} }))
+afterEach(() => useVoice.setState({ speaking: null }))
 
 const handlers = { onRemoveQueued: vi.fn(), onOpenChange: vi.fn(), onDecide: vi.fn() }
 

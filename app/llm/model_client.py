@@ -222,6 +222,13 @@ class OwnStop(ModelUnavailable):
     advice about other providers is made of it (`app.llm.limits.classify` is for the rest)."""
 
 
+class NotInstalled(OwnStop):
+    """A CLI whose command is not found on this machine: the one such stop with a class of its own,
+    so that the page can open that CLI's Setup, and a sub-agent goes on as after any failure."""
+
+    failure = ("not_installed", None)
+
+
 Delta = Callable[[str], Awaitable[None]]
 
 

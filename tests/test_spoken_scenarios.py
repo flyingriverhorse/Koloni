@@ -2,9 +2,9 @@
 the code.
 
 A message can ask for a spoken answer. The turn's lead - and nobody else - is then told to end
-its answer with one line of what to say, in the language and the manner the user chose. That
-line is taken off the written answer and kept beside it; where it was not asked for, nothing
-is taken off anything.
+its answer with one line of what to say, in the language the user writes in and the manner they chose. That
+line is taken off the written answer and kept beside it; in a chat where it was never asked for,
+nothing is taken off anything.
 """
 
 import json
@@ -39,8 +39,8 @@ def start(make_client, project_dir, scripts):
     return client, model, cid
 
 
-def say(client, wait_run, cid, content, **spoken):
-    body = {"content": content, **({"spoken": spoken} if spoken else {})}
+def say(client, wait_run, cid, content, spoken=None):
+    body = {"content": content, **({} if spoken is None else {"spoken": spoken})}
     posted = client.post(f"/api/conversations/{cid}/messages", json=body)
     assert posted.status_code in (200, 201, 202), posted.text
     snap = wait_run(client, cid, posted.json()["run"]["id"])
@@ -62,14 +62,14 @@ def test_the_lead_is_asked_for_a_line_to_say_and_it_is_kept_beside_the_written_a
             "Coder": [text("The tax is added once.")],
         },
     )
-    snap = say(client, wait_run, cid, "how is the total worked out?", language="en-US", style=STYLE)
+    snap = say(client, wait_run, cid, "how is the total worked out?", {"style": STYLE})
     answer = snap["messages"][-1]
     assert answer["content"] == WRITTEN  # the line is off the written answer
     assert answer["spoken"] == "It adds the tax once, twenty percent."
     assert snap["messages"][0]["spoken"] is None  # the user's own message has none
-    # the lead was told what to end with, in which language and in the user's manner
+    # the lead was told what to end with, in the user's own language and manner
     told = json.dumps(model.calls_of["Lead"][0])
-    assert "Say:" in told and "en-US" in told and STYLE in told
+    assert "Say:" in told and "the language of this very message" in told and STYLE in told
     # and nobody else was
     assert "Say:" not in json.dumps(model.calls_of["Coder"])
 
@@ -92,7 +92,7 @@ def test_a_lead_that_wrote_no_line_to_say_leaves_the_place_empty(
         project_dir,
         {"Lead": [text("Say: this is not the last line.\n\nIt adds the tax once.")]},
     )
-    snap = say(client, wait_run, cid, "how is the total worked out?", language="tr-TR")
+    snap = say(client, wait_run, cid, "how is the total worked out?", {})
     answer = snap["messages"][-1]
     # only a last line is the line to say: nothing is made up, nothing is cut out of the middle
     assert answer["spoken"] is None
@@ -103,10 +103,7 @@ def test_what_may_be_asked_for(make_client, project_dir):
     client, _model, cid = start(make_client, project_dir, {"Lead": [text("x")]})
     send = f"/api/conversations/{cid}/messages"
     for bad in (
-        {"language": "English please"},
-        {"language": ""},
-        {},
-        {"language": "en-US", "style": "x" * 301},
-        {"language": "en-US", "voice": "anything else"},
+        {"style": "x" * 301},
+        {"voice": "anything else"},
     ):
         assert client.post(send, json={"content": "hi", "spoken": bad}).status_code == 422, bad
