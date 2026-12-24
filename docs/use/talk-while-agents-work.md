@@ -22,8 +22,8 @@ What you write is your own word, as in any message. The Orchestrator decides wha
 change to an agent, or do it itself. If it waits for an agent whose result it needs now, it reads your message once that
 agent is back.
 
-If the answer ends before the Orchestrator read your message, the message goes on in an answer of its own. It is never
-lost. One already written into a CLI is [a case of its own](#what-came-of-a-word-sent-into-a-clis-turn).
+If you press **Stop**, or the answer fails, before the Orchestrator read your message, the message goes on in an answer
+of its own. It is not lost. One already written into a CLI is [a case of its own](#what-came-of-a-word-sent-into-a-clis-turn).
 
 ??? note "When Send now queues your message instead"
     The box then says **Queued:** and why.
