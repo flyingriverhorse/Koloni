@@ -37,7 +37,7 @@ A card with a honey edge asks you something. A card with a grey edge only tells 
 | **Approve this plan?** | **Approve**, **Edit**, **Reject** | **Plan first** or **Spec and plan** is on ([Plan first](plan-first.md)) |
 | **Give a secret to its commands?** | a hidden field, **Give**, **Reject** | An agent asks for a key by name ([below](#a-secret)) |
 | **Suggested by the Orchestrator** | **This project**, **Every project**, **Not now** | The Orchestrator heard a wish for later work ([below](#a-suggestion)) |
-| A file's name and its changed lines | **View diff**, **Approve**, **Reject** | A file you attached with **Save these to the project too** has a name that steers agents, such as `AGENTS.md` |
+| A file's name and its changed lines | **View diff**, **Approve**, **Reject**; then **Revert** | A file you attached with **Save these to the project too** has a name that steers agents, such as `AGENTS.md` |
 | **Decided for you** | **OK**, and **Change** on some | Nothing waits: something was decided for you ([Decisions](decisions.md)) |
 
 To-do and Memory add their own:
@@ -92,7 +92,8 @@ never holds up the answer.
 
 Work, the panel and the counts show **the open project**: its chats' cards, its To-do and its memory. In a chat with no folder, or
 with no chat open, they show every project's chats. To see all of them from a project, pick **All projects** on the
-[Chats](chats.md) page. That choice holds until you reload KOLONİ.
+[Chats](chats.md) page. That choice holds until you reload KOLONİ. A chat with no folder is in no project: its cards show only under
+**All projects**, or in such a chat.
 
 | Where | What it shows |
 |---|---|

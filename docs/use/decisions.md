@@ -49,7 +49,9 @@ See [one key for a push](permissions.md#two-keys-for-a-push).
 
 At Full auto the judge lets some steps through without asking you: a file read or written outside the project, a secret file, a
 web request that sent data, an MCP tool, a site marked **Ask first**, a new skill. Each one that was done is a row, with the path
-or site and the judge's reason ([Permission levels](permissions.md#a-file-step-outside-the-ordinary)).
+or site and the judge's reason ([Permission levels](permissions.md#a-file-step-outside-the-ordinary)). Such a row has no **OK** and
+cannot be undone here ("can't be undone: it was read"). Only a file written outside the project can be taken back, with **Revert** on its
+change, unless the file changed since.
 
 - **A plain command it found fine** is only counted: "The judge let 12 commands run."
 - **A command it refused** is not here. It shows in the chat, and you can ask for it again in your own words
@@ -73,11 +75,11 @@ or site and the judge's reason ([Permission levels](permissions.md#a-file-step-o
 
 **When you Change a noted decision**, your words go into the answer it was noted in, if that is still at work. If it is over, a new
 answer starts in its chat and tells the Orchestrator what you changed. Work that follows waits on its card as ever: KOLONİ takes
-nothing in by itself. A new answer is not started over the month's budget.
+nothing in by itself. A new answer is not started over the month's budget. Only a click on KOLONİ's own page can change a decision.
 
 **When nothing can be changed**, the row says why: "can't be undone: it ran", "its work was taken in", "its work was discarded",
-"its work waits for your Take in in its chat". A file an agent wrote outside the project can be taken back with **Revert** on its change,
-unless the file changed since.
+"its agent went on with its work later" (the work is on a later card, and may be in the project already), "its work waits for your Take
+in in its chat", "the next step ran".
 
 ??? note "Change and redo, on an earlier version's answer"
 
@@ -96,7 +98,8 @@ If a task moved on after you opened the list, your change is refused ("it change
 - It shows five rows, newest first, then **Show all**. It holds the newest 500 decisions of the period.
 - **Copy as Markdown** copies the period's whole list, for example into a pull request. An agent's words go in as code, so a link
   or `@mention` in them stays plain text.
-- **Secrets** KOLONİ knows, and keys known by their shape, show as `***`, on the screen and in the copy. Characters nobody sees are taken out.
+- **Secrets** KOLONİ knows, and keys known by their shape, show as `***`, on the screen and in the copy. Characters nobody sees are
+  taken out. The **Decided for you** box of a chat with no folder masks only the secrets KOLONİ knows.
 - **An agent's or a model's words** are shown as quotes, cut at 300 characters. A reason that reads like orders to an agent is
   marked.
 - **A row leaves the list** when its record changes: an answer you changed is yours, and a task you turned down is gone.

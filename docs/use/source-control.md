@@ -243,8 +243,8 @@ your hooks.
 
 **What decides whether it runs:**
 
-- **At Full auto** everyday local git, such as a commit or a new branch, runs. Other actions, such as a `revert`, a `pull`, a
-  merge given up or a dropped stash, go to Full auto's judge, which runs or refuses them.
+- **At Full auto** everyday local git, such as a commit or a new branch, runs. Other actions, such as staging, a `revert`, a
+  `pull`, a merge given up or a dropped stash, go to Full auto's judge, which runs or refuses them.
 - **A push or a pull request** goes only where your own words in this chat ask for it. One sentence can ask for both. A push to `main`,
   the remote's default branch or another remote needs its name in that sentence ([one key](permissions.md#two-keys-for-a-push)). There is
   no card: a push that is refused tells the Orchestrator why.

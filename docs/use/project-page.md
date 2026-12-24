@@ -97,13 +97,15 @@ messages too, each with its project's name. Agents are given nothing of theirs a
 ## Delete project { #delete-project }
 
 **Delete project…** at the foot of the page removes the project from KOLONİ: its chats with their messages, attachments and CLI
-sessions, its agents' work and usage, its memory, knowledge and To-do. **It cannot be undone.**
+sessions, its agents' worktrees, copies and usage, its memory, knowledge and To-do. **It cannot be undone.**
 
 1. Press **Delete project…**. The window counts what goes.
 2. Press **Export first** if you want a copy. It is the same .zip as **Export everything**, without API keys.
 3. Type the project's name, and delete.
 
-**Your folder on disk is not touched**: its files, its git and its `.koloni/` stay. Opened again, it is a new, empty project.
+**Your folder on disk stays**: its files, its git with every branch, and what you or your project keep in `.koloni/`. Opened again, it is
+a new, empty project.
 
-The delete is refused, and says why, while an answer or an agent is at work, a command it started still runs, finished work waits for
-**Merge**, **Take in** or **Discard**, or its knowledge is learning.
+The delete is refused, and says why, while an answer or an agent is at work, a command it started still runs (a dev server, say), a
+kept copy waits for **Take in** or **Discard**, or its knowledge is learning. A finished branch on its **Merge** card does not stop
+it: the card goes with the chat, and the branch stays in git.

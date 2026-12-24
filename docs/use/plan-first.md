@@ -3,11 +3,11 @@
 You can agree on a job before it is done. The permission level's menu under the message box has **Before the work starts**, with three
 choices:
 
-| Choice | What a new message gets | Use it when | The level's button says |
-|---|---|---|---|
-| **Off** | The work starts at once | You know what you want | "Full auto" |
-| **Plan first** (`/plan`) | A plan on a card. Nothing changes before you approve it | You want to see the steps first | "Full auto · plan" |
-| **Spec and plan** (`/spec`) | A talk about what is wanted, then a design and a plan as files | The job is large, or not clear yet | "Full auto · spec" |
+| Choice | What a new message gets | The level's button says |
+|---|---|---|
+| **Off** | The work starts at once | "Full auto" |
+| **Plan first** (`/plan`) | A plan on a card. Nothing changes before you approve it | "Full auto · plan" |
+| **Spec and plan** (`/spec`) | Questions about what is wanted, then a design and a plan as files | "Full auto · spec" |
 
 `/plan` and `/spec` turn their choice on, and off again. Each chat keeps its own choice. A new chat can start with one: Settings › How
 agents work › [A new chat starts with](../settings.md#a-new-chat-starts-with) › **Before the work starts**. A chat with no folder
@@ -25,7 +25,10 @@ Orchestrator is told to follow.
    **Reject plan**, takes a reason if you want to give one.
 
 If a later message started meanwhile, the card says "This plan was not decided": reject it, or ask again. Over the monthly
-budget, approving asks "Start the work anyway?".
+budget, approving asks "Start the work anyway?", with **Go on anyway** and **Cancel**.
+
+Which changes the Orchestrator makes itself, and which go to a sub-agent, is set by its own
+[Tools tiles](../agents/roles.md#a-roles-panel).
 
 ### After you approve { #after-you-approve }
 
@@ -38,7 +41,8 @@ The work runs as it does for any message:
 
 **A push needs your own words.** "Add a CSV export and push it to origin" lets the push go. The plan's text does not count, even
 once you approve it, and neither does what you add with **Edit**. The same goes for a pull request, a role the plan names and a line
-to keep as a preference. Say it in the chat instead ([one key for a push](permissions.md#two-keys-for-a-push)).
+to keep as a preference. A push nobody typed for is refused, also in an answer that an agent's report started. Say it in the chat
+instead ([one key for a push](permissions.md#two-keys-for-a-push)).
 
 ### On the canvas { #on-the-canvas }
 

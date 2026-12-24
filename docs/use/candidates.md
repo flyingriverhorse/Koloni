@@ -31,8 +31,7 @@ on a git branch of its own.
 | **Candidates at most** | 3 (2 to 5) | Settings › Limits and money › **More limits** |
 | **Evolve rounds** | 4 | Settings › Limits and money › **More limits** |
 
-Each candidate spends as an agent of its own. Without a number of yours, the Orchestrator chooses how many. It also chooses the role
-and the models.
+Without a number of yours, the Orchestrator chooses how many. It also chooses the role and the models.
 
 ## What happens
 
@@ -80,6 +79,8 @@ change on its card before you take it in.
 
 ??? note "What counts as a test file, and how names are said"
 
+    - Files that steer the tests: `conftest.py`, `pytest.ini`, `pyproject.toml`, `setup.cfg`, `tox.ini`, `package.json`, `jest.config.*`,
+      `vitest.config.*`, `.mocharc*`, `karma.conf.*`, a module named like the runner, and the like.
     - A test file is known by its name or folder: `test_x.py`, `x_test.go`, `x.test.ts`, `x.spec.js`, `FooTest.java`, `FooTests.cs`, `x_spec.rb`,
       or any file in a `tests`, `test`, `__tests__` or `e2e` folder. A `conftest.py` is a file that steers the tests, and an
       `__init__.py` is neither.
