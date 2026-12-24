@@ -1,15 +1,8 @@
 # Subscription rules
 
-When you use a CLI through KOLONİ, you use your own subscription with that vendor. Each vendor has its
-own terms for that. This page says what each vendor's official page says, as read on 5 November 2026.
-It is not legal advice: read the terms yourself, and decide.
-
-## What KOLONİ does
-
-KOLONİ starts the CLI that you installed and signed in to yourself, unchanged, and sends it prompts. It
-does not read the CLI's sign-in token, and it does not talk to the vendor's service for the CLI. For
-Claude Code, you can have KOLONİ keep a separate sign-in folder; you still sign in through Anthropic's
-own sign-in.
+When you use a CLI through KOLONİ, you use your own subscription, and your vendor's terms apply. This page says what each
+vendor's official page said when it was **read on 5 November 2026**. It is not legal advice: read the terms yourself, and
+decide.
 
 ## What each vendor's page says
 
@@ -20,14 +13,22 @@ own sign-in.
 | GitHub (Copilot CLI) | [Use Copilot CLI](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/use-copilot-cli) | It documents running the CLI from scripts and with `-p`. It says nothing against another tool running it. Requests count as premium requests ([Copilot requests](https://docs.github.com/en/copilot/concepts/billing/copilot-requests)). Copilot's own terms were not read. |
 | Google (Antigravity, `agy`) | [Terms](https://antigravity.google/terms), section 6 | "Using third party software, tools, or services to access the Service (e.g. using OpenClaw with Antigravity OAuth) is a breach of this Agreement." It warns that Antigravity and Gemini CLI accounts can be suspended. |
 
-## Open questions
+!!! warning "agy: your choice, and your risk"
 
-!!! warning "agy: switched off"
-    Whether KOLONİ starting `agy` counts as "third party software … to access the Service" is not
-    settled, but it is close to the example Google gives. So KOLONİ never adds agy by itself, offers it only
-    under [Experimental](setup-cli.md#experimental-clis), and the Models page says why when you pick it and on its card.
-    Switching it on is your choice, and your risk with your Google account.
+    Whether KOLONİ starting `agy` counts as "third party software … to access the Service" is not settled, but it is
+    close to the example Google gives. So KOLONİ never adds agy by itself and offers it only under
+    [Experimental](setup-cli.md#experimental-clis). The Models page says why when you pick it, and on its card. Using it
+    is your choice, and your risk with your Google account.
 
-- Codex: no rule either way was found.
+For Codex, no rule either way was found.
 
-What a CLI's use costs you is set by your plan; see [Usage and budgets](../money/usage.md).
+## What KOLONİ does
+
+- It starts the CLI that you installed and signed in to yourself, unchanged, and sends it prompts.
+- It does not read the CLI's sign-in token.
+- It does not talk to the vendor's service for the CLI.
+- For Claude Code and Codex, you can have it keep a separate
+  [sign-in folder](setup-cli.md#sign-in-for-claude-code-and-codex). You still sign in through the vendor's own sign-in.
+- When one account reaches its plan's limit, it never moves the work to another account of the same CLI.
+
+What a CLI's use costs you is set by your plan. See [Usage and budgets](../money/usage.md).
