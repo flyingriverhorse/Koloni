@@ -97,8 +97,9 @@ The files in a project's `.koloni/recipes/` stay on disk, but are read no more. 
 in an order, say so in your message, or keep it as a preference or in the project's `AGENTS.md`
 ([An order of work that sticks](../agents/which-way.md#an-order-of-work-that-sticks)).
 
-**Write down which projects run their commands in Docker.** Afterwards nothing in KOLONİ says which they were. In 0.2.0
-such a project has a `docker` tag beside the folder button. [What changes for them](#no-docker).
+**Write down which projects run their commands in Docker.** Afterwards no page of KOLONİ says which they were; only the
+copy of the database made before the upgrade (`runtime/data/backups/koloni-0226-….db`) still holds it. In 0.2.0 such a
+project has a `docker` tag beside the folder button. [What changes for them](#no-docker).
 
 **Keep a copy of the database.** Going back without it does not bring back your recipes, teams and leads, which projects
 used Docker, or which chats were at Auto-edit files.
@@ -116,13 +117,19 @@ short version of the security model](../security/model.md#the-short-version) bef
   decides, told I marked it". Where you want none of it, switch the server or the web tools off on the Tools page.
 - **Your Always run rules are deleted.** `npm test`, `pytest` and reads still run unasked; `make build` or `uv run
   pytest` goes to the judge each time.
+- **A line of yours such as "Never delete ./data" stops no command by itself.** The judge reads it with your words and
+  decides.
+- **A file you attach with a secret's name, such as `.env`, is sent to the model** as any text file. Only the secrets
+  KOLONİ knows are masked ([Attachments](../use/attachments.md)).
 - **A push goes on one key: your own words in the chat.** The judge model reads whether you asked for this very push. If
   not, it is refused, with no card. Where the judge cannot look, a plain push of the open branch, or a pull request, goes
   on the Orchestrator's own reading of your words. "Push it when the tests pass" is a yes: the Orchestrator runs the
   tests, KOLONİ does not check that they passed ([One key for a push](../use/permissions.md#two-keys-for-a-push)).
 - **No card before a sub-agent opens**, also on a provider paid per token. If you relied on that card, set a **Monthly
-  budget** and **Stop the work on a message over this many tokens** (Settings › Limits and money). An agent that
-  goes round in circles is told so, not stopped.
+  budget** and **Stop the work on a message over this many tokens** (Settings › Limits and money). The budget is
+  looked at only before a new message or a woken answer, and counts only models with a price; the token limit stops work
+  in its middle, but a CLI run **Native** only before its next answer. An agent that goes round in circles is told so, not
+  stopped.
 - **A plan that is used up spends its credits**, if it has any, on KOLONİ's own requests too.
 - **When you're away**: with minutes set to **0**, the Orchestrator's question to you goes on at once with no answer from
   you. Set more, or choose **Its question waits for you** ([When you are not at the
@@ -176,7 +183,8 @@ Claude Code, Codex or Copilot starts at **Native** (on a model server of your ow
 - **Tests.** KOLONİ runs none of its own any more: the agents run them. Set your test command on the Project page; one
   the Orchestrator had named is no longer read. If your machine cannot take two test suites at once, say so in the
   project's `AGENTS.md`.
-- **`.koloni/tmp/`** is used no more: delete it. Its `browser/profile-*` folders held sites' cookies and logins.
+- **`.koloni/tmp/`** is used no more: delete it. Its `browser/profile-*` folders hold sites' cookies and logins. Until
+  then KOLONİ's file tools do not open those.
   A folder's `.koloni/settings.json` is read no more either; you may delete it.
 - **Agents' temporary files** may now lie in the project, and `git add -A` takes them. Add a `.gitignore` line if you
   want them out.
@@ -234,7 +242,8 @@ Back up `runtime/data/koloni.db` before you come from 0.1.13: going back needs t
   on the list. Work on a story's branch stays in git: merge it yourself, or ask.
 - **Old cards.** A kept card has **Take in** and **Discard**. A file you changed since is listed under **Copy by hand**:
   copy it from the card's folder **before** you press Discard. A commit an old card offered and never made is gone: commit
-  those files with git. No kept copy, worktree or branch is deleted by the upgrade.
+  those files with git. No kept copy, worktree or branch is deleted by the upgrade. An
+  agent's version of a file KOLONİ had put back, kept in `runtime/taken-back/`, is deleted once it is 14 days old.
 - **No step limits.** What holds an agent is tokens, money and time. With no token limit and no budget set, only your
   provider's limit stops a chain of answers ([What stops an agent](../agents/step-limits.md)).
 - **A web search asks a CLI first**, on your plan. To have KOLONİ's own search first, choose **The built-in search first,
