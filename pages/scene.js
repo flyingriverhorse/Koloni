@@ -234,13 +234,14 @@ const PIECES = [
   [[[-0.06, -0.771], [-0.001, -0.854], [0.059, -0.771]], 0.15, 0.034, 0.012, 0.08, 0, '#ff9000', '#ffa608', false],
 ]
 
+/** No lamp mirrored so bright in it that it wipes out the colours and signs. */
+const dimmed = (fragment) => fragment.replace('#include <aomap_fragment>', 'reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.1)); clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(0.18));')
 /** What the bee and the chat are glazed with. */
 function glazed() {
   const coat = physical('#fff', 0.26, { vertexColors: true, clearcoat: 0.4, clearcoatRoughness: 0.12, envMapIntensity: 0.8 })
-  // a little light of its own, so that it keeps its colours in the dark, and no lamp in it that wipes them out
+  // a little light of its own, so that it keeps its colours in the dark
   coat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * 0.14;')
-      .replace('#include <aomap_fragment>', 'reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.1)); clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(0.18));')
+    shader.fragmentShader = dimmed(shader.fragmentShader).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * 0.14;')
   }
   return coat
 }
@@ -271,6 +272,7 @@ function makeBee() {
 // ---- What the agents run on: a terminal for a CLI, a key for an API, a chip for a model on this machine ----
 
 const ink = physical('#0b1430', 0.22, { clearcoat: 1, clearcoatRoughness: 0.08 })
+ink.onBeforeCompile = (shader) => { shader.fragmentShader = dimmed(shader.fragmentShader) }
 const light = new T.MeshBasicMaterial({ color: color('#c4efff') })
 const honeyLight = new T.MeshBasicMaterial({ color: color('#ffbe45') })
 const brass = new T.MeshStandardMaterial({ color: '#ffbe45', metalness: 1, roughness: 0.24 })
@@ -307,8 +309,6 @@ const SIGNS = {
   lens: [[[0.08, -0.07], [0.2, -0.19]]],
   lines: [[[-0.2, 0.15], [0.2, 0.15]], [[-0.2, 0], [0.2, 0]], [[-0.2, -0.15], [0.06, -0.15]]],
 }
-/** Where an agent's line ends at its symbol: the stroke's end that is nearest to the chat. */
-const JOIN = { prompt: [-0.24, 0.16], code: [-0.24, -0.16], check: [-0.18, 0], lens: [0.2, -0.19], lines: [-0.2, 0.15] }
 function sign(name, material, width) {
   const g = new T.Group()
   for (const [a, b] of SIGNS[name]) g.add(stroke(a, b, width, material))
@@ -448,7 +448,7 @@ const SHAPES = {
   speaks: (c) => ({
     ...SHAPES.whole(c), lid: c.i ? 0 : 1, wave: 1,
     ...(c.name === 'agy' && { z: 0.35, lit: 1, full: 0.8 }),
-    ...(c.name === 'copilot' && { x: c.x * 1.35, z: 0.7, ry: 0.16, lit: 1, full: 0.8, thing: 1, work: 1, wave: 0 }),
+    ...(c.name === 'copilot' && { x: c.x * 1.72, y: c.y - 0.5, z: 1.3, ry: 0.16, lit: 1, full: 0.8, thing: 1, work: 1, wave: 0 }),
   }),
   end: (c) => ({ ...SHAPES.whole(c), ...(!c.rest && { lit: 0.95, lid: c.i ? 0 : 1 }) }),
 }
@@ -522,7 +522,7 @@ function surroundings(renderer) {
   return texture
 }
 
-/** A line of light from an agent's symbol to the chat, with three steps of the work on it; it is bent in the shader. */
+/** A line of light from an agent to the chat, with three steps of the work on it; it is bent in the shader. */
 function makeLine(width, size) {
   const [along, round] = [64, 10]
   const p = []
@@ -560,7 +560,7 @@ function makeLine(width, size) {
   mesh.frustumCulled = false
   const shape = slab(hexagon(size, size / 4), size / 2, size / 4, size / 4)
   const beads = [0, 1, 2].map(() => new T.Mesh(shape, physical('#ffa516', 0.3, { clearcoat: 0.6, emissive: '#ff7a00', emissiveIntensity: 0.25 })))
-  const joint = new T.Mesh(new T.SphereGeometry(width * 1.9, 20, 14), brass)
+  const joints = [0, 1].map(() => new T.Mesh(new T.SphereGeometry(width * 1.9, 20, 14), brass))
   const spot = (u, out) => {
     const v = 1 - u
     return out.set(0, 0, 0).addScaledVector(a, v * v * v).addScaledVector(m, 3 * v * v * u).addScaledVector(n, 3 * v * u * u).addScaledVector(b, u * u * u)
@@ -580,7 +580,7 @@ function makeLine(width, size) {
     while (i < 32 && far[i] < way) i++
     return spot((i - 1 + clamp((way - far[i - 1]) / (far[i] - far[i - 1]))) / 32, out)
   }
-  return { mesh, uniforms, beads, joint, spot, measure, at, width, all: [mesh, joint, ...beads] }
+  return { mesh, uniforms, beads, joints, spot, measure, at, width, all: [mesh, ...joints, ...beads] }
 }
 
 /** A line of light in the seams, through these points, its corners round; `show` says which part of it (0 to 1). */
@@ -900,51 +900,78 @@ function start(canvas) {
     for (const m of cells) m.instanceMatrix.needsUpdate = true
   }
 
-  /** An agent's line: it ends at `tip` on its symbol, which it leaves the way `up` goes, and at the bubble's brass edge.
-   *  It is drawn from the symbol to the chat (`grown`), and in the end goes into the chat (`taken`). Its steps come
-   *  the same way and stand at even distances, between `near` the symbol and the chat; the first has gone furthest. */
-  function tie(line, tip, up, time, grown, taken, near) {
-    const { uniforms: u, beads, joint } = line
-    const [a, m, n, b] = [u.a.value.copy(tip), u.m.value, u.n.value, u.b.value]
-    for (const one of line.all) one.visible = grown > 0.002 && taken < 0.998
-    if (!line.mesh.visible) return
-    // the bubble's edge on the way there, in the bubble's own plane
-    way.copy(a).sub(chat.position).applyQuaternion(q.copy(chat.quaternion).invert()).setZ(0).normalize()
+  /** Where the edge of a thing with round corners faces `to`, in the thing's own plane: the place, and in `way` the
+   *  direction out of it. A `form` is the corners' box, their radius and how high in the thing the edge is. */
+  function edge({ position, quaternion, scale }, [w, h, r, z], to, out) {
+    way.copy(to).sub(position).applyQuaternion(q.copy(quaternion).invert()).setZ(0).normalize()
     let [inner, outer] = [0, 1.2]
     for (let k = 0; k < 14; k++) {
       const half = (inner + outer) / 2
-      if (hypot(max(0, abs(way.x) * half - 0.48), max(0, abs(way.y) * half - 0.26)) < 0.24) inner = half
+      if (hypot(max(0, abs(way.x) * half - w), max(0, abs(way.y) * half - h)) < r) inner = half
       else outer = half
     }
-    b.copy(way).multiplyScalar(inner).setZ(-0.09).multiplyScalar(chat.scale.x).applyQuaternion(chat.quaternion).add(chat.position)
-    const far = a.distanceTo(b)
-    n.copy(b).addScaledVector(way.applyQuaternion(chat.quaternion), 0.35 * far)
-    m.copy(a).add(up).lerp(b, 0.1)
+    out.copy(way).multiplyScalar(inner).setZ(z).multiplyScalar(scale.x).applyQuaternion(quaternion).add(position)
+    way.applyQuaternion(quaternion)
+  }
+  const BUBBLE = [0.48, 0.26, 0.24, -0.09]
+  const PLATE = [0.36, 0.25, 0.1, 0]
+  const CHIP = [0.3, 0.3, 0.06, 0]
+  /** An agent's line, once its first end and the way out of it are set: to the bubble's brass edge. It is drawn from
+   *  the agent to the chat (`grown`), and in the end goes into the chat (`taken`). Its steps come the same way and
+   *  stand where `stands` says for the line's length, the first the furthest. */
+  function tie(line, time, grown, taken, stands) {
+    const { uniforms: u, beads, joints } = line
+    const [a, m, n, b] = [u.a.value, u.m.value, u.n.value, u.b.value]
     u.from.value = taken
     u.to.value = grown
     u.time.value = time
-    joint.position.copy(b)
-    joint.scale.setScalar(max(1e-3, rise(grown, 0.85, 1) * (1 - taken)))
+    joints[0].position.copy(b)
+    joints[0].scale.setScalar(max(1e-3, rise(grown, 0.85, 1) * (1 - taken)))
+    joints[1].position.copy(a)
+    joints[1].scale.setScalar(max(1e-3, rise(grown, 0, 0.15) * (1 - taken)))
     const size = line.measure()
+    const places = stands(size)
     beads.forEach((bead, j) => {
-      const f = mix(size - 0.25, near, j / 2)
+      bead.visible &&= j < places.length
       bead.scale.setScalar(max(1e-3, rise(grown, 0.05, 0.3) * (1 - rise(taken, 0.5, 0.95))))
-      line.at(mix(min(f, grown * size), size, taken), bead.position)
+      line.at(mix(min(places[j] ?? 0, grown * size), size, taken), bead.position)
       bead.rotation.set(0.4, 0.3 * sin(time + j), 0)
     })
   }
+  const inSight = (line, grown, taken) => {
+    for (const one of line.all) one.visible = grown > 0.002 && taken < 0.998
+    return line.mesh.visible
+  }
   function branches(t, time) {
-    const { coder } = work
-    v.set(...JOIN.prompt, 0).multiplyScalar(coder.scale.x).add(coder.position)
-    tie(branch, v, w.set(0, 0, 0.9), time, ease((t - 2.1) / 0.75), rise(t, 4, 4.22), 0.62)
+    const [drawn, taken] = [ease((t - 2.1) / 0.75), rise(t, 4, 4.22)]
+    if (inSight(branch, drawn, taken)) {
+      // from the end of the terminal's stroke, up over the rim
+      const { a, m, n, b } = branch.uniforms
+      const { coder } = work
+      a.value.set(-0.24, 0.16, 0).multiplyScalar(coder.scale.x).add(coder.position)
+      edge(chat, BUBBLE, a.value, b.value)
+      n.value.copy(b.value).addScaledVector(way, 0.35 * a.value.distanceTo(b.value))
+      m.value.copy(a.value).lerp(b.value, 0.1)
+      m.value.z += 0.81
+      tie(branch, time, drawn, taken, (size) => [size - 0.25, size / 2 + 0.185, 0.62])
+      branch.joints[1].visible = false
+    }
     CREW.forEach((name, k) => {
       const thing = things[name]
-      const { work: turned } = now[at[name].i]
-      // its symbol is on the side that has turned to the front
-      const [x, y] = JOIN[{ claude: 'lens', codex: 'code', copilot: 'check', local: 'lines' }[name]]
-      v.set(-x, y, -0.078).multiplyScalar(thing.scale.x).applyQuaternion(thing.quaternion).add(thing.position)
-      w.set(0, 0, -0.45).applyQuaternion(thing.quaternion)
-      tie(threads[k], v, w, time + k * 1.3, ease((turned - 0.5) / 0.5), 0, 0.74)
+      // drawn once the thing has turned its symbol to the front, and gone before it turns away
+      const grown = rise(now[at[name].i].work, 0.8, 1)
+      if (!inSight(threads[k], grown, 0)) return
+      const { a, m, n, b } = threads[k].uniforms
+      edge(thing, name === 'local' ? CHIP : PLATE, chat.position, a.value)
+      m.value.copy(way)
+      edge(chat, BUBBLE, thing.position, b.value)
+      const far = a.value.distanceTo(b.value)
+      m.value.multiplyScalar(0.35 * far).add(a.value)
+      n.value.copy(b.value).addScaledVector(way, 0.35 * far)
+      m.value.z += 0.12 * far
+      n.value.z += 0.12 * far
+      // the way to the checks is short: one step
+      tie(threads[k], time + k * 1.3, grown, 0, (size) => (t > OUT + 3 ? [0.5 * size] : [0.75 * size, 0.5 * size, 0.25 * size]))
     })
   }
 
@@ -1131,7 +1158,7 @@ function start(canvas) {
     frame(ms)
     root.classList.add('live')
   })
-  return { object, bee, chat, things, lines: [branch, ...threads], now, cells: CELLS, end: () => parts.at(-1).to, at: (y, time) => render(time, place(y)) }
+  return { object, camera, bee, chat, things, lines: [branch, ...threads], now, cells: CELLS, end: () => parts.at(-1).to, at: (y, time) => render(time, place(y)) }
 }
 
 // index.html's first script says whether it may run (`may`); where it does not, the page shows its still pictures

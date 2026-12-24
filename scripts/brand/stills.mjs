@@ -5,7 +5,7 @@
 // pages/assets/stills/ stands where the live scene does not run (reduced motion, no WebGL, no script): one picture for
 // each stop, wide and `-tall` for a phone, with the tags in it. `new-*` are the cards of "New in". `og` is the share
 // card, pages/assets/og.jpg. `gaps`, only when named, takes no picture: it goes through the whole page both ways and
-// measures how near a cell or a thing comes to what floats in the middle. Take the pictures anew after changing the scene or a stop's words.
+// measures how near a cell or a thing comes to what floats in the middle, and that no thread lies over a plate. Take the pictures anew after changing the scene or a stop's words.
 import { createServer } from 'node:http'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
@@ -149,7 +149,7 @@ try {
     const page = await open(1440, 810, 1, '')
     const found = await page.evaluate(async () => {
       const { T, shown } = await import('/scene.js')
-      const { object, bee, chat, things, lines, now, cells, end, at } = shown
+      const { object, camera, bee, chat, things, lines, now, cells, end, at } = shown
       /** Points on a group's surfaces, no two neighbours further apart than `step`, in the group's own space. */
       const points = (group, step) => {
         const out = []
@@ -213,6 +213,22 @@ try {
           const { from, to } = line.uniforms
           const its = Array.from({ length: 81 }, (_, k) => [line.spot(from.value + ((to.value - from.value) * k) / 80, new T.Vector3()), line.width, 'line'])
             .concat(line.beads.map((one) => [one.position, one.scale.x * 0.08, 'step']))
+          // and nothing of a thread lies over its plate's face, as the camera sees it (the ends sit on the edge)
+          if (l) {
+            object.updateWorldMatrix(true, true)
+            const plate = things[['claude', 'codex', 'copilot', 'local'][l - 1]]
+            const [w, h, r] = l === 4 ? [0.3, 0.3, 0.06] : [0.36, 0.25, 0.1]
+            const eye = plate.worldToLocal(camera.getWorldPosition(new T.Vector3()))
+            for (const [place, thick] of its.slice(4)) {
+              const v = plate.worldToLocal(object.localToWorld(place.clone()))
+              if (eye.z < 0 && v.z > -0.078) continue // behind its face
+              const f = (-0.078 - eye.z) / (v.z - eye.z)
+              const [px, py] = [eye.x + (v.x - eye.x) * f, eye.y + (v.y - eye.y) * f]
+              const [dx, dy] = [Math.abs(px) - w, Math.abs(py) - h]
+              note('thread - its plate as seen', (Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - r) * plate.scale.x - thick, y, way)
+            }
+            note('thread there: plate faces the reader (cos)', eye.clone().normalize().z * -1, y, way)
+          }
           for (const [at, thick, what] of its) cells.forEach((c, k) => {
             const s = now[k]
             if (s.gone > 0.99 || Math.hypot(s.x - at.x, s.y - at.y) > 1.6) return

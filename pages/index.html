@@ -6,6 +6,8 @@
 // The live scene runs where there is WebGL on a graphics card and motion is welcome; else the page shows still pictures
 const gl = !matchMedia('(prefers-reduced-motion: reduce)').matches && document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })
 if (gl && !/swiftshader|llvmpipe|basic render/i.test(gl.getExtension('WEBGL_debug_renderer_info') ? gl.getParameter(37446) : '')) document.documentElement.classList.add('may')
+// a browser that cannot read the scene's script gets the pictures too
+addEventListener('error', () => document.documentElement.classList.contains('live') || document.documentElement.classList.remove('may'))
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KOLONİ: write one message, a colony gets to work</title>
@@ -212,7 +214,7 @@ if (gl && !/swiftshader|llvmpipe|basic render/i.test(gl.getExtension('WEBGL_debu
   </div>
   <ul class="tags" aria-label="Examples">
     <li class="ask" data-at="agy -.9 2">How far is the tester?</li>
-    <li data-at="copilot .8 -1.5">GitHub’s checks: all green</li>
+    <li data-at="copilot 0 1.3">GitHub’s checks: all green</li>
   </ul>
 </section>
 
