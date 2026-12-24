@@ -41,14 +41,19 @@ GitHub Copilot CLI, an API key, or a model server of your own. Beside the chat, 
     [KOLONİ's own](tools/built-in.md), [the programs on your Windows computer](tools/computer.md),
     [MCP servers](tools/mcp.md) and [skills](tools/skills.md).
 
+-   **Shape how it works**
+
+    Its [roles](agents/roles.md), what a project [remembers](memory.md), the [To-do](automation/todo.md) list,
+    [work left running](automation/overnight.md) and [settings](settings.md).
+
 -   **Know what it costs**
 
     See [usage and set a budget](money/usage.md), and [keep costs down](money/cost.md).
 
--   **Fix or update it**
+-   **Fix it, update it, look it up**
 
-    [Troubleshooting](troubleshooting.md), [backup and update](backup-and-update.md) and the
-    [known limits](reference/known-limits.md).
+    [Troubleshooting](troubleshooting.md), [backup and update](backup-and-update.md), the
+    [known limits](reference/known-limits.md) and the [glossary](reference/glossary.md).
 
 </div>
 

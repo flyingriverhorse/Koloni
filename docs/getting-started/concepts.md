@@ -42,7 +42,8 @@ KOLONİ's words, each in two or three sentences, with a link to the page that go
 
 **Background agent**
 : A sub-agent that works on after the answer that opened it ended. Its report wakes a new answer. **Stop** on it, or
-  **Stop everything**, ends it; **Stop** on the answer does not. See
+  **Stop everything**, ends it; **Stop** on the answer does not. **A background agent runs at most (hours)** (Settings ›
+  Limits and money) bounds it. See
   [Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background).
 
 **Role**
@@ -52,7 +53,7 @@ KOLONİ's words, each in two or three sentences, with a link to the page that go
 
 **Tier**
 : How strong you say a model is: **fast**, **balanced** or **strongest**. A role or a job can ask for a tier instead of
-  one model. See [Tiers and Agents may use](../models/tiers.md).
+  one model; a model with no tier is only picked by name. See [Tiers and Agents may use](../models/tiers.md).
 
 **Discussion**
 : Several agents talk one question through in rounds, and nobody changes anything. You can join in or end it. See

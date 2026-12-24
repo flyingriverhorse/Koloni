@@ -178,7 +178,7 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
       the agent was told to run it again if it still needs it.
     - **"it names more than 256 paths, or is longer than 16,000 characters: …"**: the agent was told to split it.
 
-    A CLI run **Native** goes by [its own check](models/setup-cli.md#how-it-runs), and its row says what that said.
+    A CLI run **Native** goes by [its own check](models/setup-cli.md#how-it-runs), and its row says "Not run: refused by …" with that check's name.
 
 ## Taking work in
 

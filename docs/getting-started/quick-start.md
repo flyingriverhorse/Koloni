@@ -46,20 +46,20 @@ The canvas now shows **First steps**: a provider, a folder, a message. The step 
 
 ## 2. Add a model { #2-add-a-model }
 
-A **provider** is where a model runs. Take the way that fits you:
+A **provider** is where a model runs. KOLONİ starts with one called **Local**: a model server on this computer, at
+`http://127.0.0.1:8080/v1`. If yours answers there, this step is done already. If not, take the way that fits you:
 
-- **You use Claude Code or Codex.** If it was installed when KOLONİ first started, it is on the list already. First steps
-  says that "Local" isn't answering (a model server KOLONİ looks for on your computer) and offers your CLI: press
-  **Use … for new chats**.
-- **You use another CLI, or installed it later.** Press **Add a provider**, choose its **Kind** and press **Add
-  provider**. Its **Setup** box shows the command for what is missing.
-- **You have an API key or a model server.** Press **Add a provider** and choose **Anthropic API** (your key and a
-  **Default model**) or **OpenAI-compatible server** (its **Address**, and a key if it needs one). Press **Add provider**.
+- **Claude Code or Codex, installed before KOLONİ's first start:** it is on the list already. Go on below.
+- **Another CLI, or one installed later:** press **Add a provider**, give it a **Name**, choose its **Kind** and press
+  **Add provider**. Its **Setup** box shows the command for what is missing.
+- **An API key or another model server:** press **Add a provider**, give it a **Name** and choose **Anthropic API** (your
+  key and a **Default model**) or **OpenAI-compatible server** (its **Address**, and a key if it needs one). Press **Add
+  provider**.
+
+**Then make it the one new chats run on.** First steps says that Local isn't answering and offers another provider: press
+**Use … for new chats**. Or open yours on the **Models** page and press **Make default**. **Test** beside it checks it.
 
 Sign in to a CLI in your own terminal; KOLONİ never signs in for you. What it uses counts against your plan.
-
-New chats run on the first provider of the **Models** page. To choose another, open it there and press **Make default**;
-**Test** beside it checks a provider.
 
 ## 3. Choose a folder { #3-choose-a-folder }
 

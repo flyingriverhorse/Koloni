@@ -4,8 +4,7 @@ What is out, what comes next, and what is planned after it. Plans change; nothin
 
 ## Out now: 0.2.1
 
-KOLONİ works more like a Claude Code session: agents work on branches of their own, and nearly every approval card is
-gone. What leaves the ordinary goes to Full auto's judge, a second model. New are **Full access**, a level with no judge,
+Nearly every approval card is gone, and with them recipes, teams, and KOLONİ's own test runs. What leaves the ordinary goes to Full auto's judge, a second model. New are **Full access**, a level with no judge,
 and **Native**, a CLI run with its own tools on its own check. See the
 [Changelog](changelog.md) and the [Upgrade notes](reference/upgrade-notes.md#021).
 
