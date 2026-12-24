@@ -56,6 +56,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Docs**: the guide and the Tools page said that no MCP server's tool is offered to a CLI run **Native**. It is: Claude Code, Codex, GitHub Copilot and agy are given the tools of the servers their role has, and KOLONİ runs each call by its marks. Only an agy older than 1.4.9 gets none ([docs](tools/mcp.md#giving-a-server-to-roles)).
 - **Chat**: **Copy** and **Read aloud** under an answer that is not the last can be clicked. Before, they showed as you pointed at the answer, but the click went to the text under them.
 - **Install**: KOLONİ starts faster where agents worked on branches in many projects: with 98 of them, about a minute less.
+- **Usage**, **Agents** and **Models**: every text that names the switch that lets agents use a model now calls it by its name on the Models page, **Agents may use**; some still said "Agents may choose this".
+- **Agents**: an expert is said to carry its guide up to 12,000 characters, as it does, not its "whole guide". An expert you made before keeps its description.
+- **Memory**: the hint on **Notes** no longer speaks of a fast model that adds notes: since 0.2.0 only agents write them.
+- **Chat**: KOLONİ's note of what waits for you at an answer's end names the Orchestrator, no longer "Lead".
 
 ### Removed
 - **Settings**: **Breaking:** Gemini's reading is gone, and the Gemini API key saved for it is deleted from KOLONİ. If you use that key for nothing else, revoke it at Google. Gemini as a model provider stays ([docs](reference/upgrade-notes.md#022)).

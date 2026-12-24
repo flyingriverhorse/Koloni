@@ -42,7 +42,9 @@ NOTHING_UNDER = (
     "{topic} has nothing on this: looked in all the knowledge you use here instead ({topics})."
 )
 # The Agents page's words for an expert it makes (`createExpert` in AgentsPage.tsx): kept in step.
-EXPERT_DESCRIPTION = "Knows {}: carries its whole guide and answers from its sources."
+EXPERT_DESCRIPTION = "Knows {}: carries its guide and answers from its sources."
+# ...and as it wrote them before 0.2.2: an expert made then keeps them till its topic changes.
+EXPERT_DESCRIPTION_WAS = "Knows {}: carries its whole guide and answers from its sources."
 # What of a map's pages its task is about, in its brief by itself.
 ABOUT = (
     "From the project's knowledge, about this task (parts of its pages that share the "
@@ -244,7 +246,8 @@ def one_expertise(session: Session, role: Role, row: ProjectKnowledge) -> None:
     role.knows = [
         {**one, "mode": MAP_MODE} if one["knowledge_id"] in ids else one for one in role.knows
     ]
-    if any(role.description == EXPERT_DESCRIPTION.format(old.topic) for old in over):
+    words = (EXPERT_DESCRIPTION, EXPERT_DESCRIPTION_WAS)
+    if role.description in [one.format(old.topic) for old in over for one in words]:
         role.description = EXPERT_DESCRIPTION.format(row.topic)
 
 

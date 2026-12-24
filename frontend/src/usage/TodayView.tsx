@@ -142,8 +142,7 @@ export function TodayView({ currentId, onLoad, onWords, onOpenTurn }: Props) {
             </span>{' '}
             <Hint id="day-words-more">
               A fast model writes this summary: the first one the Orchestrator may pick. To have one, give a model the
-              fast tier on the Models page and tick “Agents may choose this” for its provider. The answer shows which
-              model wrote it.
+              fast tier on the Models page and turn on “Agents may use” for it. The answer shows which model wrote it.
             </Hint>
           </span>
         </p>

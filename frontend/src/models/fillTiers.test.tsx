@@ -72,7 +72,7 @@ test('the box opens a preview; Save sends what is shown, as it was changed; Canc
   await userEvent.click(screen.getByRole('button', { name: 'Fill the tiers' }))
   const preview = await screen.findByRole('region', { name: 'Tiers from the catalogue' })
   expect(screen.getByRole('heading', { name: 'Tiers from the catalogue' })).toHaveFocus()
-  expect(within(preview).getByLabelText('Agents may choose this: Claude Code')).toBeChecked()
+  expect(within(preview).getByLabelText('Agents may use this provider: Claude Code')).toBeChecked()
   expect(within(preview).getByLabelText('Tier of opus on Claude Code')).toHaveValue('strongest')
   // Cancel: nothing is sent, and the box is back, with the keyboard on its button.
   await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -82,10 +82,10 @@ test('the box opens a preview; Save sends what is shown, as it was changed; Canc
   // A tier given to the server the catalogue does not know ticks it; the catalogue's note follows a
   // changed tier, the user's own does not.
   await userEvent.selectOptions(await screen.findByLabelText('Tier of qwen on Local'), 'balanced')
-  expect(screen.getByLabelText('Agents may choose this: Local')).toBeChecked()
+  expect(screen.getByLabelText('Agents may use this provider: Local')).toBeChecked()
   await userEvent.selectOptions(screen.getByLabelText('Tier of haiku on Claude Code'), 'strongest')
   await userEvent.selectOptions(screen.getByLabelText('Tier of sonnet on Claude Code'), 'fast')
-  await userEvent.click(screen.getByLabelText('Agents may choose this: Claude Code'))
+  await userEvent.click(screen.getByLabelText('Agents may use this provider: Claude Code'))
   await userEvent.click(screen.getByRole('button', { name: 'Save these tiers' }))
   expect(onSaveFillAll).toHaveBeenCalledWith([
     { ...proposal[0], for_agents: true, models: [{ name: 'qwen', note: null, tier: 'balanced', agents: true }] },

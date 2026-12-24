@@ -106,7 +106,7 @@ export function KnowledgeTab({
     <>
       {full && (
         <p className="muted">
-          <span className="chip-knows">knows: {full.knowledge.topic}</span> carries its whole guide
+          <span className="chip-knows">knows: {full.knowledge.topic}</span> carries its guide
         </p>
       )}
       {said?.error && (
@@ -146,7 +146,7 @@ export function KnowledgeTab({
                         {' '}
                         ·{' '}
                         {mode === 'full'
-                          ? 'Full: its whole guide at each step'
+                          ? 'Full: its guide at each step, up to 12,000 characters'
                           : 'Map: its guide, read when its work touches it'}
                       </>
                     )}
@@ -158,7 +158,7 @@ export function KnowledgeTab({
                         className="view-run"
                         aria-pressed={mode === 'full'}
                         disabled={busy}
-                        title="An expert in it: its whole guide at each step"
+                        title="An expert in it: its guide at each step, up to 12,000 characters"
                         onClick={() => mode !== 'full' && use(item, 'full')}
                       >
                         Full

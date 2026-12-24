@@ -406,7 +406,7 @@ export function MemoryPage({
       </h3>
       <AreaHead
         line="Found only when an agent looks."
-        more="What agents noted, and, if the project’s settings say so, what a fast model noted of finished work, signed as its own. No agent is given these: an agent finds them only when it looks."
+        more="What agents noted. No agent is given these: an agent finds them only when it looks."
       >
         <TopicFilter records={memory.journal} value={notesOf} onChange={setNoteTopic} />
         <select
