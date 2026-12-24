@@ -8,11 +8,11 @@ import { gzipSync } from 'node:zlib'
 
 const { rolldown } = await import('file:///' + createRequire(resolve('frontend/package.json')).resolve('rolldown'))
 const three = resolve(process.argv[2])
-const USED = `BufferAttribute BufferGeometry CapsuleGeometry CatmullRomCurve3 Color DirectionalLight DoubleSide Euler
-  Float32BufferAttribute Fog Group HalfFloatType HemisphereLight InstancedBufferAttribute InstancedMesh Matrix4 Mesh
-  MeshBasicMaterial MeshPhysicalMaterial MeshStandardMaterial NeutralToneMapping PCFShadowMap PMREMGenerator
-  PerspectiveCamera PlaneGeometry Quaternion Scene ShaderMaterial SphereGeometry TorusGeometry TubeGeometry Vector2
-  Vector3 WebGLRenderTarget WebGLRenderer`
+const USED = `BufferAttribute BufferGeometry CapsuleGeometry CatmullRomCurve3 Color CurvePath DirectionalLight DoubleSide
+  Euler Float32BufferAttribute Fog Group HalfFloatType HemisphereLight InstancedBufferAttribute InstancedMesh LineCurve3
+  Matrix4 Mesh MeshBasicMaterial MeshPhysicalMaterial MeshStandardMaterial NeutralToneMapping PCFShadowMap PMREMGenerator
+  PerspectiveCamera PlaneGeometry QuadraticBezierCurve3 Quaternion Scene ShaderMaterial SphereGeometry TorusGeometry
+  TubeGeometry Vector2 Vector3 Vector4 WebGLRenderTarget WebGLRenderer`
 const jsm = (name) => `export { ${name} } from 'three/addons/postprocessing/${name}.js'`
 const entry = [
   `export { ${USED.split(/\s+/).join(', ')} } from 'three'`,

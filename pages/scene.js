@@ -1,7 +1,9 @@
-// The one object of the page: a piece of comb with the bee on it, drawn live (three.js) behind every
-// section. The scroll position says which section's shape it has; between two sections it glides to the
-// other side and turns, and as it arrives its cells move into the new shape. Nothing here holds words:
-// the tags are HTML, and this file only moves them to where the things are.
+// The page's one scene, drawn live (three.js) behind every section. It begins inside a dark hive, where the
+// camera goes along while light runs in the seams; honey fills the comb, the camera comes out, the cells
+// further off sink away, and what stays afloat is a piece of comb with the bee on it. That goes down the page:
+// between two sections it glides to the other side and turns, and its cells move into the section's shape.
+// The scroll position says where in all this the page is. No words here: the tags are HTML, and this file only
+// moves them to where the things are.
 import * as T from './assets/three/three.js'
 
 const { sin, cos, PI, min, max, hypot, abs, exp } = Math
@@ -9,7 +11,8 @@ const clamp = (x, a = 0, b = 1) => min(b, max(a, x))
 const mix = (a, b, f) => a + (b - a) * f
 const ease = (x) => ((x = clamp(x)), x * x * x * (x * (x * 6 - 15) + 10))
 const color = (hex) => new T.Color(hex)
-const NIGHT = '#070c1b'
+/** 0 before a, 1 after b, softly between. */
+const rise = (t, a, b) => ease((t - a) / (b - a))
 
 // ---- Shapes: outlines swept along a profile, so every edge is a true round one with smooth normals ----
 
@@ -116,34 +119,86 @@ function pool(dome) {
 
 // ---- Materials ----
 
-/** Lets a material be lit from within: `glow` is what it shines with, by the instance's own (lit, level)
- *  and by what `baked` holds. Wax lets light through at its thin edges, honey is bright where it is shallow. */
-function fromWithin(material, glow, kind) {
+const LAMPS = 5
+/** What lit cells throw on what is near them: where, how far it reaches (1 / its square), and its colour. */
+const lamps = {
+  lampAt: { value: Array.from({ length: LAMPS }, () => new T.Vector4(0, 0, -50, 1)) },
+  lampLight: { value: Array.from({ length: LAMPS }, () => new T.Color(0)) },
+}
+/** The night behind everything, with a soft light that goes where the comb goes. What is far off fades into it. */
+const night = { halo: { value: new T.Vector2() }, aspect: { value: 1 }, open: { value: 0 }, screen: { value: new T.Vector2(1, 1) } }
+const NIGHT = `uniform vec2 halo, screen; uniform float aspect, open;
+  // the tone mapping takes most of the grey out of what is this dark; this gives it back
+  vec3 dark(vec3 c) { float least = min(c.r, min(c.g, c.b)); return c + 0.4 * sqrt(least) - least; }
+  vec3 night() {
+    vec2 p = gl_FragCoord.xy / screen * 2.0 - 1.0, d = (p - halo) * vec2(aspect, 1.0);
+    return dark(vec3(0.0021, 0.0037, 0.0110) + vec3(0.0055, 0.0175, 0.062) * open * exp(-dot(d, d) * 1.5));
+  }`
+const vec = (hex) => `vec3(${color(hex).toArray().map((c) => c.toFixed(4))})`
+
+/** What differs between the comb's three materials: its bare colour and roughness (as a part of the material's
+ *  own), where the amber is, the colour of its light and how that comes through. */
+const KINDS = {
+  wall: {
+    bare: vec('#2a3352'), rough: '0.86', light: vec('#ff7600'),
+    // the amber climbs the wall from below, its front as uneven as the wax
+    amber: 'smoothstep(front + 0.16, front - 0.16, vAt.z)',
+    shine: 'glow * (vBaked.y * (0.05 + 0.8 * exp(-max(vAt.z - vState.y, 0.0) * 3.0)) + 0.1 * edge * edge) * mix(mix(0.1, 1.0, amber), 1.0, smoothstep(0.5, 1.0, vBaked.y))',
+  },
+  honey: { bare: vec('#10172e'), rough: '4.4', light: vec('#ff8400'), amber: 'vHue.x', shine: 'glow * (0.12 + 0.5 * vBaked.y * cloud) * (1.0 + 1.6 * vHue.y)' },
+  lid: { bare: vec('#10172e'), rough: '1.0', light: vec('#ff7a10'), amber: '1.0', shine: 'glow * 0.05' },
+}
+
+/** The comb's own materials. Each cell has its own `state` (how lit, how high its honey stands, a number of its
+ *  own, how far the amber has soaked up its wall) and `hue` (honey or a bare floor, blue light or amber);
+ *  `baked` is what the shape knows: how open to the sky a place is, and how near to the light within. */
+function comb(material, kind) {
+  const { bare, rough, light, amber, shine } = KINDS[kind]
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.glow = { value: color(glow) }
+    Object.assign(shader.uniforms, lamps, night)
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 baked;\nattribute vec2 state;\nvarying vec4 vIn;\nvarying vec3 vAt;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position + float(gl_InstanceID) * 3.7;\nvIn = vec4(baked, state.x, position.z - state.y);')
+      .replace('#include <common>', `#include <common>
+        attribute vec2 baked, hue; attribute vec4 state;
+        varying vec2 vBaked, vHue; varying vec4 vState; varying vec3 vAt, vIn, vUp;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vBaked = baked; vHue = hue; vState = state; vAt = position;
+        vIn = (instanceMatrix * vec4(position, 1.0)).xyz; vUp = mat3(instanceMatrix) * objectNormal;`)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform vec3 glow; varying vec4 vIn; varying vec3 vAt;
+        uniform vec4 lampAt[${LAMPS}]; uniform vec3 lampLight[${LAMPS}];
+        varying vec2 vBaked, vHue; varying vec4 vState; varying vec3 vAt, vIn, vUp;
+        ${NIGHT}
         float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         float soft(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
             mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        float cloud = soft(vAt * 2.2) * 0.6 + soft(vAt * 6.0) * 0.4;
-        diffuseColor.rgb *= mix(vec3(0.72, 0.6, 0.45), vec3(1.12, 1.1, 1.05), cloud);`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor *= 0.75 + 0.5 * cloud;`)
+      .replace('#include <color_fragment>', `
+        float cloud = soft((vAt + vState.z) * 2.2) * 0.6 + soft((vAt + vState.z) * 6.0) * 0.4;
+        float front = mix(-1.1, 1.1, vState.w) + (cloud - 0.5) * 0.5;
+        float amber = ${amber};
+        diffuseColor.rgb = mix(${bare}, diffuseColor.rgb * mix(vec3(0.72, 0.6, 0.45), vec3(1.12, 1.1, 1.05), cloud), amber);`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * mix(${rough}, 0.75 + 0.5 * cloud, amber);`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        material.clearcoat *= amber * amber;`)
       .replace('#include <emissivemap_fragment>', `float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));
-        ${kind === 'lid' ? 'totalEmissiveRadiance += glow * vIn.z * 0.05;' : kind === 'wall'
-          ? 'totalEmissiveRadiance += glow * vIn.z * (vIn.y * (0.05 + 0.8 * exp(-max(vIn.w, 0.0) * 3.0)) + 0.1 * edge * edge);'
-          : 'totalEmissiveRadiance += glow * vIn.z * (0.12 + 0.5 * vIn.y * cloud);'}`)
-      .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= vIn.x;
-        reflectedLight.indirectSpecular *= mix(vIn.x, 1.0, 0.25);
-        reflectedLight.directDiffuse *= mix(vIn.x, 1.0, 0.5);`)
+        vec3 glow = mix(${light}, vec3(0.0, 0.36, 1.0), vHue.y) * vState.x;
+        totalEmissiveRadiance += ${shine};
+        for (int i = 0; i < ${LAMPS}; i++) {
+          vec3 way = lampAt[i].xyz - vIn; float far = length(way);
+          float lit = max(0.0, dot(normalize(vUp), way / far) * 0.75 + 0.25) / (0.35 + far * far * lampAt[i].w);
+          totalEmissiveRadiance += lampLight[i] * lit * (diffuseColor.rgb + 0.03) * mix(0.35, 1.0, vBaked.x);
+        }`)
+      .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= vBaked.x;
+        reflectedLight.indirectSpecular *= mix(vBaked.x, 1.0, 0.25 * amber);
+        reflectedLight.directDiffuse *= mix(vBaked.x, 1.0, 0.5);
+        // a lamp seen in the honey shines, and does not wipe it out
+        reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.25));
+        reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(0.2));
+        clearcoatSpecularIndirect = min(clearcoatSpecularIndirect, vec3(0.3));
+        clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(0.5));`)
+      .replace('#include <fog_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, night(), smoothstep(fogNear, fogFar, vFogDepth));')
   }
+  material.customProgramCacheKey = () => kind // else the three would share the first one's program
   return material
 }
 
@@ -177,6 +232,11 @@ const PIECES = [
 function makeBee() {
   const bee = new T.Group()
   const coat = physical('#fff', 0.26, { vertexColors: true, clearcoat: 0.4, clearcoatRoughness: 0.12, envMapIntensity: 0.8 })
+  // a little light of its own, so that the logo keeps its colours in the dark
+  coat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * 0.14;')
+      .replace('#include <aomap_fragment>', 'reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.1)); clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(0.35));')
+  }
   const wings = []
   for (const [core, half, bevel, r, z, tilt, low, high, both] of PIECES)
     for (const side of both ? [1, -1] : [1]) {
@@ -211,23 +271,29 @@ function stroke(a, b, width, material) {
   return m
 }
 
-/** The sign on the far side of a thing, seen when it turns round and goes to work. */
+/** What an agent is at: in its cell inside the hive, and on the far side of its thing once that turns round. */
 const SIGNS = {
+  prompt: [[[-0.24, 0.16], [-0.07, 0]], [[-0.07, 0], [-0.24, -0.16]], [[0.05, -0.16], [0.26, -0.16]]],
   code: [[[-0.24, 0.16], [0.02, 0.16]], [[0.12, 0.16], [0.26, 0.16]], [[-0.14, 0], [0.2, 0]], [[-0.24, -0.16], [-0.02, -0.16]]],
   check: [[[-0.18, 0], [-0.05, -0.14]], [[-0.05, -0.14], [0.2, 0.15]]],
   lens: [[[0.08, -0.07], [0.2, -0.19]]],
   lines: [[[-0.2, 0.15], [0.2, 0.15]], [[-0.2, 0], [0.2, 0]], [[-0.2, -0.15], [0.06, -0.15]]],
 }
-function sign(name, half) {
+function sign(name, material, width) {
   const g = new T.Group()
-  for (const [a, b] of SIGNS[name]) g.add(stroke(a, b, 0.03, honeyLight))
+  for (const [a, b] of SIGNS[name]) g.add(stroke(a, b, width, material))
   if (name === 'lens') {
-    const ring = new T.Mesh(new T.TorusGeometry(0.14, 0.03, 12, 40), honeyLight)
+    const ring = new T.Mesh(new T.TorusGeometry(0.14, width, 12, 40), material)
     ring.position.set(-0.03, 0.05, 0)
     g.add(ring)
   }
+  return g
+}
+/** The same on a thing's far side. */
+function behind(name) {
+  const g = sign(name, honeyLight, 0.03)
   g.rotation.y = PI
-  g.position.z = -half
+  g.position.z = -0.078
   return g
 }
 
@@ -239,7 +305,7 @@ function terminal(work) {
     s.position.z = 0.078
     g.add(s)
   }
-  if (work) g.add(sign(work, 0.078))
+  if (work) g.add(behind(work))
   return g
 }
 
@@ -263,14 +329,14 @@ function chip(work) {
   for (let i = -1.5; i < 2; i++)
     for (const s of [-1, 1])
       g.add(stroke([s * 0.3, i * 0.15], [s * 0.44, i * 0.15], 0.026, brass), stroke([i * 0.15, s * 0.3], [i * 0.15, s * 0.44], 0.026, brass))
-  if (work) g.add(sign(work, 0.078))
+  if (work) g.add(behind(work))
   return g
 }
 
-// ---- The comb's cells, and the shape each section gives them ----
+// ---- The comb's cells, and the shape each of the page's stops gives them ----
 
 const where = ([q, r]) => [Math.sqrt(3) * (q + r / 2), 1.5 * r]
-const CELLS = [
+const PIECE = [
   { at: [0, 0], name: 'bee' },
   { at: [-1, 1], name: 'claude' },
   { at: [0, 1], name: 'codex' },
@@ -278,41 +344,108 @@ const CELLS = [
   { at: [-1, 0], name: 'agy' },
   { at: [0, -1], name: 'api' },
   { at: [1, -1], name: 'local' },
-  ...[[1, 1], [2, -1], [2, -2], [1, -2], [-2, 0], [-2, 1], [-2, 2], [-1, 2], [2, 0], [-3, 2]].map((at) => ({ at })),
-].map((cell, i) => {
+  // inside the hive the agents sit here, one cell further from the bee
+  { at: [2, -1], name: 'coder' },
+  { at: [1, 1], name: 'tester' },
+  { at: [-1, 2], name: 'reviewer' },
+  { at: [-2, 1], name: 'researcher' },
+  ...[[2, -2], [1, -2], [-2, 0], [-2, 2], [2, 0], [-3, 2]].map((at) => ({ at })),
+]
+// The rest of the hive: only seen from within, and left behind
+const REST = []
+for (let r = -7; r < 8; r++)
+  for (let q = -12; q < 13; q++) {
+    const [x, y] = where([q, r])
+    const ragged = 1 - 0.14 * abs(sin(q * 5.1 + r * 3.7))
+    if (hypot(x / 12, y / 9.6) < ragged && !PIECE.some(({ at }) => at[0] === q && at[1] === r)) REST.push({ at: [q, r] })
+  }
+const CELLS = [...PIECE, ...REST].map((cell, i) => {
   const [x, y] = where(cell.at)
   const chance = (k) => abs(sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453) % 1
-  return { ...cell, i, x, y, far: hypot(x, y), chance, inner: i > 0 && i < 7 }
+  return { ...cell, i, x, y, far: hypot(x, y), chance, inner: i > 0 && i < 7, rest: i >= PIECE.length }
 })
 const at = Object.fromEntries(CELLS.filter((c) => c.name).map((c) => [c.name, c]))
-const CREW = ['claude', 'codex', 'copilot', 'local'] // who gets a branch
+const CREW = ['claude', 'codex', 'copilot', 'local'] // who gets a branch once the comb is out
+const AGENTS = [ // who works inside the hive, and the way there from the bee's cell, in degrees
+  { name: 'coder', turn: -30, sign: 'prompt' },
+  { name: 'tester', turn: 30, sign: 'check' },
+  { name: 'reviewer', turn: 90, sign: 'lens' },
+  { name: 'researcher', turn: 150, sign: 'lines' },
+]
+const works = (c) => AGENTS.some((a) => a.name === c.name)
 
-// A cell in a section's shape: place, turn, how lit, how full (0 to 1) and how much wax lid; `thing` is what stands over it
+// A cell's shape: place, turn, size (`fit`), how lit, how full (0 to 1), honey or a bare floor, blue light or amber,
+// how far the amber has soaked it, how much wax lid; `thing` is what stands over it, `work` that thing turned round
+const NONE = { rx: 0, ry: 0, rz: 0, lid: 0, thing: 0, work: 0, fit: 1, honey: 1, blue: 0, soak: 1 }
+const bare = (c) => ({
+  x: c.x, y: c.y, z: c.i ? 0.32 * (c.chance(1) - 0.75) - 0.008 * c.far : 0,
+  fit: 0.92, lit: 0, full: c.i && c.chance(2) > 0.6 ? 0.55 : 0, honey: 0, blue: 0, soak: 0,
+})
+const awake = (c) => (c.i ? bare(c) : { ...bare(c), z: 0.28, lit: 0.55, full: 0.1, soak: 1 })
 const SHAPES = {
-  whole: (c) => ({
-    x: c.x, y: c.y, z: c.i ? 0.16 * (c.chance(1) - 0.5) - 0.02 * c.far : 0.05,
-    lit: c.i ? (c.inner ? 0.75 : 0.12 + 0.5 * (c.chance(9) > 0.7)) : 0.6, full: c.i ? mix(0.25, 0.8, c.chance(2)) : 0.9, lid: c.i % 5 === 4 ? 1 : 0,
-  }),
+  rest: bare,
+  message: awake,
+  agents: (c) => (works(c) ? { ...bare(c), z: 0.32, lit: 1, full: 0.2, blue: 1 } : awake(c)),
+  branch: (c) => (works(c) ? { ...bare(c), z: 0.32, lit: 0.9, full: 0.55, honey: 1 } : awake(c)),
+  merge: (c) => (works(c) ? { ...bare(c), z: c.name === 'coder' ? 0.66 : 0.3, lit: 1, full: 0.72, honey: 1, soak: c.name === 'coder' ? 1 : 0.55 } : awake(c)),
+  whole: (c) =>
+    c.rest
+      ? { x: c.x * 1.12, y: c.y * 1.12, z: -25 - 8 * c.chance(3), rx: 1.6 * (c.chance(4) - 0.5), ry: 1.6 * (c.chance(5) - 0.5), fit: 0.92, lit: 0, full: 0.5, soak: 0.5 }
+      : {
+          x: c.x, y: c.y, z: c.i ? 0.16 * (c.chance(1) - 0.5) - 0.02 * c.far : 0.05,
+          lit: c.i ? (c.inner ? 0.75 : 0.12 + 0.5 * (c.chance(9) > 0.7)) : 0.6, full: c.i ? mix(0.25, 0.8, c.chance(2)) : 0.9, lid: c.i % 5 === 4 || !c.i ? 1 : 0,
+        },
   team: (c) =>
     c.inner
       ? { x: c.x * 1.42, y: c.y * 1.42, z: 0.5, rx: -c.y * 0.13, ry: c.x * 0.13, lit: 1, full: 0.7, thing: 1 }
-      : { x: c.x * (c.i ? 1.06 : 1), y: c.y * (c.i ? 1.06 : 1), z: c.i ? -1.7 : 0.35, rx: -c.y * 0.05, ry: c.x * 0.05, lit: c.i ? 0.05 : 0.8, full: c.i ? 0.2 : 0.9 },
+      : { x: c.x * (c.i ? 1.06 : 1), y: c.y * (c.i ? 1.06 : 1), z: c.i ? -1.7 : 0.35, rx: -c.y * 0.05, ry: c.x * 0.05, lit: c.i ? 0.05 : 0.8, full: c.i ? 0.2 : 0.9, lid: c.i ? 0 : 1 },
   apart: (c) => {
     const spot = { claude: [-2.9, 2.25, 0.5], codex: [2.35, 2.7, 0.9], copilot: [3.25, -0.75, 0.3], local: [0.9, -3.1, 0.8] }[c.name]
     if (spot) return { x: spot[0], y: spot[1], z: spot[2], rx: -spot[1] * 0.1, ry: spot[0] * 0.09, lit: 1, full: 0.8, thing: 1, work: 1 }
     const out = c.inner ? 1.95 : 1.52
     return c.i
       ? { x: c.x * out - 0.5, y: c.y * out + 0.25, z: -2.4 - 1.4 * c.chance(3), rx: 0.9 * (c.chance(4) - 0.5), ry: 0.9 * (c.chance(5) - 0.5), rz: 0.8 * (c.chance(6) - 0.5), lit: 0.05, full: 0.25 }
-      : { x: -0.35, y: -0.2, z: 0.3, lit: 1, full: 0.9 }
+      : { x: -0.35, y: -0.2, z: 0.3, lit: 1, full: 0.9, lid: 1 }
   },
 }
-const NONE = { rx: 0, ry: 0, rz: 0, lid: 0, thing: 0, work: 0 }
-// The whole object in a section: how large, and turned how
-const STANDS = {
-  whole: { size: 1.02, pitch: -0.54, yaw: -0.42, roll: 0.08 },
-  team: { size: 0.95, pitch: -0.4, yaw: 0.34, roll: -0.04 },
-  apart: { size: 0.8, pitch: -0.36, yaw: -0.34, roll: 0.03 },
+const ORDER = Object.keys(SHAPES)
+const OUT = ORDER.indexOf('whole')
+const POSES = CELLS.map((c) => ORDER.map((name) => ({ ...NONE, ...SHAPES[name](c) })))
+
+/** Out of the hive (`u` 0 to 1): honey comes from the middle outwards and soaks what it fills, the cells further off
+ *  sink away, the furthest first, and the piece that is left closes up. */
+function leave(c, u, s) {
+  const [from, to] = [POSES[c.i][OUT - 1], POSES[c.i][OUT]]
+  const honey = rise(u, 0.02 + 0.022 * c.far, 0.26 + 0.022 * c.far)
+  const soak = rise(u, 0.12 + 0.03 * c.far, 0.52 + 0.03 * c.far)
+  const start = 0.62 - 0.026 * c.far + 0.07 * c.chance(11)
+  const go = c.rest ? rise(u, start, start + 0.36) : rise(u, 0.5, 0.95)
+  for (const k in to) s[k] = mix(from[k], to[k], go)
+  // full of light while the honey comes; then a cell that sinks goes out, the others keep their own
+  const lit = mix(from.lit, c.i ? 0.55 + 0.45 * c.chance(12) : 0.7, honey)
+  s.lit = mix(lit, to.lit, go)
+  s.full = mix(mix(from.full, 0.35 + 0.4 * c.chance(2), honey), to.full, go)
+  s.honey = max(from.honey, honey)
+  s.soak = max(from.soak, soak * (c.rest ? 0.55 : 1))
+  s.lid = to.lid * rise(u, 0.72, 0.98)
 }
+
+// How each stop is seen: the point looked at, from how far, the tilt, and how far beside the middle.
+// Within the hive that is a camera standing `up` degrees over it, `turn` degrees round
+const inside = ([x, y, z], away, turn, up) => ({ x, y, z, away, pitch: ((up - 90) * PI) / 180, yaw: 0, roll: (-turn * PI) / 180, beside: 0.36 })
+const afloat = (away, pitch, yaw, roll, beside = 0.46) => ({ x: 0, y: 0, z: 0, away, pitch, yaw, roll, beside })
+const VIEWS = [
+  inside([0.1, 0.25, 0.4], 7, -20, 37),
+  inside([0, 0.1, 0.3], 8.6, -8, 47),
+  inside([0.2, 0.75, 0], 16.4, 4, 53),
+  { ...inside([at.coder.x - 0.1, at.coder.y + 0.15, 0.9], 6, 22, 37), beside: 0.42 },
+  inside([1.1, 0, 0.2], 12, 12, 47),
+  afloat(26, -0.54, -0.3, 0.06, 0),
+  afloat(26, -0.4, 0.34, -0.04),
+  afloat(31, -0.36, -0.34, 0.03),
+]
+// On the way out it first goes up and back until the hive's edge is in sight, then comes nearer again
+const RISE = { x: 0, y: 0.3, z: 0, away: 70, pitch: -0.62, yaw: -0.02, roll: -0.12, beside: 0 }
 
 // ---- The scene ----
 
@@ -330,7 +463,7 @@ function surroundings(renderer) {
   lamp('#dfeaff', 4, [8, 2.4], [0, 9, -4.5])
   lamp('#6ea4ff', 2.6, [3, 8], [8, 2, -3])
   lamp('#5a8dff', 2.4, [9, 2], [0, 6, -7])
-  lamp('#ffb04a', 2.6, [8, 1.4], [2, -7, 3])
+  lamp('#ffb04a', 1.1, [8, 1.4], [2, -7, 3])
   const maker = new T.PMREMGenerator(renderer)
   const { texture } = maker.fromScene(room, 0.02)
   maker.dispose()
@@ -374,6 +507,145 @@ function makeThread() {
   return { mesh, uniforms }
 }
 
+/** A line of light in the seams, through these points, its corners round; `show` says which part of it (0 to 1). */
+function makeRay(points, { width = 0.045, bend = 0.15, hex = '#00a2ff', bright = 1.5 } = {}) {
+  const path = new T.CurvePath()
+  let last = points[0]
+  points.slice(1).forEach((here, k) => {
+    const next = points[k + 2]
+    if (!next) return path.add(new T.LineCurve3(last, here))
+    const before = here.clone().lerp(last, min(0.5, bend / here.distanceTo(last)))
+    const after = here.clone().lerp(next, min(0.5, bend / here.distanceTo(next)))
+    path.add(new T.LineCurve3(last, before))
+    path.add(new T.QuadraticBezierCurve3(before, here, after))
+    last = after
+  })
+  const size = path.getLength()
+  const uniforms = { hue: { value: color(hex) }, bright: { value: bright }, from: { value: 0 }, to: { value: 0 }, pulse: { value: 0 }, size: { value: size }, time: { value: 0 } }
+  const mesh = new T.Mesh(
+    new T.TubeGeometry(path, Math.ceil(size * 9), width, 8),
+    new T.ShaderMaterial({
+      uniforms,
+      vertexShader: 'varying float u, face; void main() { u = uv.x; face = abs(normalize(normalMatrix * normal).z); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform vec3 hue; uniform float bright, from, to, pulse, size, time; varying float u, face;
+        void main() {
+          if (u < from || u > to || to - from < 0.0005) discard;
+          float head = exp(-(to - u) * size * 2.2) * step(to, 0.999), run = fract(u * size / 3.2 - time * 0.42);
+          float wave = pulse * exp(-pow((run - 0.5) * 7.0, 2.0));
+          // white-hot along its middle, its own colour at the sides
+          gl_FragColor = vec4(mix(hue, mix(hue, vec3(1.0), 0.72) + 0.12, clamp(0.55 * pow(face, 4.0) + 0.4 * head + 0.25 * wave, 0.0, 1.0)) * bright * (0.7 + 0.5 * face + 0.7 * head + 0.6 * wave), 1.0);
+        }`,
+    }),
+  )
+  mesh.frustumCulled = false
+  const show = (from, to) => {
+    uniforms.from.value = from
+    uniforms.to.value = to
+    mesh.visible = to - from > 0.02
+  }
+  return { mesh, uniforms, show }
+}
+
+const SEAM = 0.3 // how high in the seam the light runs
+const corner = ({ x, y }, degrees) => new T.Vector3(x + cos((degrees * PI) / 180), y + sin((degrees * PI) / 180), SEAM)
+/** Half way round a cell from its corner at `degrees`, one way or the other, and a little past the far corner. */
+const round = (cell, degrees, way) => [0, 1, 2, 3].map((k) => corner(cell, degrees + 60 * k * way)).concat(corner(cell, degrees + 180 * way).lerp(corner(cell, degrees + 240 * way), 0.2))
+
+/** The light and the work inside the hive: the message coming in, its way to the agents and back, the coder's branch. */
+function makeWork(object) {
+  const add = (...one) => {
+    const ray = makeRay(...one)
+    object.add(ray.mesh)
+    return ray
+  }
+  const step = Math.sqrt(3) / 2
+  const message = add(Array.from({ length: 15 }, (_, k) => new T.Vector3(-step * (15 - k), k % 2 ? -1 : -0.5, SEAM)), { hex: '#8fe0ff' })
+  const halo = [1, -1].map((way) => add(round(at.bee, 210, way), { hex: '#8fe0ff', bright: 1.7 }))
+  const agents = AGENTS.map(({ name, turn, sign: which }) => {
+    const cell = at[name]
+    const halves = [1, -1].map((way) => [corner(at.bee, turn), ...round(cell, turn + 180, way)])
+    const mark = sign(which, ink, 0.042)
+    mark.scale.setScalar(1.6)
+    object.add(mark)
+    return { name, cell, mark, out: halves.map((one) => add(one)), back: halves.map((one) => add(one, { width: 0.052, hex: '#ff9a10', bright: 1.5 })) }
+  })
+  // the branch leaves the seam, runs over the coder's cell and carries three commits
+  const { x, y } = at.coder
+  const [first, last] = [new T.Vector3(x - 0.62, y + 0.32, 1.12), new T.Vector3(x + 0.72, y + 0.32, 1.3)]
+  const root = new T.Vector3(x - 0.87, y + 0.5, SEAM)
+  const branch = add([root, root.clone().setZ(1.05), first, last], { width: 0.026, bend: 0.28 })
+  const spots = [0.12, 0.5, 0.88].map((f) => first.clone().lerp(last, f))
+  const shape = slab(hexagon(0.15, 0.04), 0.06, 0.03, 0.03)
+  const beads = spots.map(() => new T.Mesh(shape, physical('#ffa516', 0.3, { clearcoat: 0.6, emissive: '#ff7a00', emissiveIntensity: 0.25 })))
+  object.add(...beads)
+  const [blue, honey, pale, some] = ['#1590ff', '#ff8a10', '#8fe0ff', '#fff'].map(color)
+
+  function update(t, time, now) {
+    const gone = 1 - rise(t, OUT - 0.72, OUT - 0.4)
+    const woken = rise(t, 0.45, 0.98)
+    message.show(rise(t, 0.5, 1.02) * 0.999, rise(t, 0.02, 0.62))
+    for (const { show, uniforms } of halo) {
+      show(0, woken * gone)
+      uniforms.hue.value.copy(pale).lerp(honey, rise(t, 3.6, 3.92))
+    }
+    const lamp = (k, s, up, light, much, reach) => {
+      lamps.lampAt.value[k].set(s.x, s.y, s.z + up, 1 / reach)
+      lamps.lampLight.value[k].copy(light).multiplyScalar(much * gone)
+    }
+    lamp(0, now[0], -0.1, some.copy(pale).lerp(honey, rise(t, 3.6, 3.92)), woken * 1.5, 1.4)
+    agents.forEach(({ name, cell, mark, out, back }, k) => {
+      const s = now[cell.i]
+      const coder = name === 'coder'
+      const opened = rise(t, 1.35 + 0.08 * k, 1.9 + 0.08 * k)
+      const done = coder ? rise(t, 2.2, 3) : rise(t, 2.3 + 0.1 * k, 2.95 + 0.02 * k)
+      // the others are taken in while the coder's work still waits for a yes
+      const merged = coder ? rise(t, 4.04, 4.24) : rise(t, 3.35 + 0.08 * k, 3.85 + 0.05 * k)
+      for (const { show, uniforms } of out) {
+        show(0, rise(t, 1 + 0.08 * k, 1.62 + 0.08 * k) * (merged < 0.995))
+        uniforms.pulse.value = rise(t, 1.6, 2) * (1 - done)
+        uniforms.time.value = time
+      }
+      for (const { show } of back) show(1 - merged, gone)
+      // blue goes down before the honey comes up: never the grey between them
+      const dip = 1 - 0.85 * sin(PI * done)
+      if (t < OUT - 1) {
+        s.blue = done < 0.5 ? s.blue && 1 : 0
+        s.honey = done < 0.5 ? 0 : 1
+        s.lit = opened * dip * (1 - 0.18 * (1 - done) * (0.5 + 0.5 * sin(time * 2.1 + k * 1.7)))
+        s.full = mix(0.2 + 0.02 * opened * sin(time * 2.1 + k * 1.7), 0.72, done)
+      }
+      lamp(k + 1, s, 0.5, done < 0.5 ? blue : honey, s.lit * mix(1.7, 0.5, done), 1.1)
+      const shown = rise(t, 1.6 + 0.08 * k, 1.98 + 0.08 * k) * (1 - rise(t, 4.12, 4.36))
+      mark.visible = shown > 0.002
+      mark.position.set(s.x, s.y, s.z + mix(FLOOR + 0.06, TOP - 0.16, s.full) + 0.08)
+      mark.scale.setScalar(max(1e-3, 1.6 * shown))
+      mark.rotation.z = 0.5 * (1 - shown)
+    })
+    const lift = now[at.coder.i].z - 0.32
+    branch.show(0, rise(t, 2.1, 2.75) * (1 - rise(t, 4.02, 4.2)))
+    branch.mesh.position.z = lift * rise(t, 3, 3.2)
+    beads.forEach((bead, k) => {
+      const grown = rise(t, 2.38 + 0.12 * k, 2.68 + 0.12 * k) * (1 - rise(t, 4 + 0.03 * k, 4.14 + 0.03 * k))
+      bead.visible = grown > 0.002
+      bead.scale.setScalar(max(1e-3, grown))
+      bead.position.copy(spots[k])
+      bead.position.z += branch.mesh.position.z + 0.015 * sin(time * 1.7 + k)
+      bead.rotation.set(0.6, 0, 1.4 * (1 - grown))
+    })
+  }
+  return { update, beads }
+}
+
+/** A shader over the whole screen: the night behind the comb, or the dark in front of it where words stand. */
+function cover(fragmentShader, uniforms, renderOrder) {
+  const vertexShader = 'varying vec2 p; void main() { p = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }'
+  const material = new T.ShaderMaterial({ vertexShader, fragmentShader: `varying vec2 p; ${NIGHT} ${fragmentShader}`, uniforms: { ...night, ...uniforms }, depthTest: false, depthWrite: false, transparent: renderOrder > 0 })
+  const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), material)
+  mesh.frustumCulled = false
+  mesh.renderOrder = renderOrder
+  return mesh
+}
+
 function start(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   renderer.toneMapping = T.NeutralToneMapping
@@ -382,73 +654,66 @@ function start(canvas) {
   const scene = new T.Scene()
   scene.environment = surroundings(renderer)
   scene.environmentIntensity = 0.5
-  scene.fog = new T.Fog(NIGHT, 25, 36)
-  const camera = new T.PerspectiveCamera(24, 1, 1, 80)
-  const AWAY = 25
-  camera.position.z = AWAY
+  scene.fog = new T.Fog('#000', 25, 36) // (its colour is the night's own)
+  const camera = new T.PerspectiveCamera(24, 1, 0.5, 110)
 
-  // The night behind it: a soft light that goes where the object goes, with a little noise against bands
-  const halo = { value: new T.Vector2() }
-  const aspect = { value: 1 }
-  const night = new T.Mesh(
-    new T.PlaneGeometry(2, 2),
-    new T.ShaderMaterial({
-      uniforms: { halo, aspect }, depthTest: false, depthWrite: false,
-      vertexShader: 'varying vec2 p; void main() { p = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }',
-      fragmentShader: `varying vec2 p; uniform vec2 halo; uniform float aspect;
-        float noise(vec2 q) { return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
-        void main() {
-          vec2 d = (p - halo) * vec2(aspect, 1.0);
-          float r = dot(d, d);
-          vec3 c = vec3(0.0021, 0.0037, 0.0110) + vec3(0.0055, 0.0175, 0.062) * exp(-r * 1.5);
-          // the tone mapping takes most of the grey out of what is this dark; this gives it back
-          float least = min(c.r, min(c.g, c.b));
-          c += 0.4 * sqrt(least) - least;
-          gl_FragColor = vec4(c + (noise(gl_FragCoord.xy) - 0.5) * 0.0016, 1.0);
-        }`,
-    }),
-  )
-  night.frustumCulled = false
-  night.renderOrder = -1
-  scene.add(night)
+  // the night, with a little noise against bands
+  scene.add(cover(`void main() {
+      float noise = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+      gl_FragColor = vec4(night() + (noise - 0.5) * 0.0016, 1.0);
+    }`, {}, -1))
+  // Where words stand the picture is dark: two boxes, for the words that go and those that come
+  const boxes = { value: [new T.Vector4(), new T.Vector4()] }
+  const much = { value: new T.Vector2(1, 1) }
+  scene.add(cover(`uniform vec4 boxes[2]; uniform vec2 much;
+    float over(vec4 box) {
+      vec2 d = max(abs(p - box.xy) - box.zw, 0.0) * vec2(aspect, 1.0);
+      float f = 1.0 - smoothstep(0.0, 0.95, length(d));
+      return f * f * step(0.001, box.z);
+    }
+    void main() { gl_FragColor = vec4(night(), 0.92 * max(over(boxes[0]) * much.x, over(boxes[1]) * much.y)); }`, { boxes, much }, 9))
 
-  const sun = new T.DirectionalLight('#fff0dc', 2.5)
+  const sun = new T.DirectionalLight('#fff', 1)
   sun.position.set(-3.5, 14, 9)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.radius = 2
   sun.shadow.normalBias = 0.03
   sun.shadow.bias = -0.0004
-  Object.assign(sun.shadow.camera, { left: -6.5, right: 6.5, top: 6.5, bottom: -6.5, near: 4, far: 34 })
-  const cold = new T.DirectionalLight('#8fb8ff', 1.7)
+  Object.assign(sun.shadow.camera, { near: 1, far: 42 })
+  const cold = new T.DirectionalLight('#fff', 1)
   cold.position.set(10, 3, -5)
   scene.add(sun, cold, new T.HemisphereLight('#8fb4ff', '#3a1c00', 0.25))
+  const [moon, day, ice, sky] = ['#e2eaff', '#fff0dc', '#7ba4ff', '#8fb8ff'].map(color)
 
   const object = new T.Group()
   scene.add(object)
   const n = CELLS.length
-  const state = new T.InstancedBufferAttribute(new Float32Array(n * 2), 2)
+  const state = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4)
+  const hue = new T.InstancedBufferAttribute(new Float32Array(n * 2), 2)
   const many = (geometry, material) => {
     geometry.setAttribute('state', state)
+    geometry.setAttribute('hue', hue)
     const m = new T.InstancedMesh(geometry, material, n)
-    m.castShadow = m.receiveShadow = true
     m.frustumCulled = false
     object.add(m)
     return m
   }
-  const walls = many(wall(), fromWithin(physical('#e6a23a', 0.42, { clearcoat: 0.3, clearcoatRoughness: 0.3 }), '#ff6a00', 'wall'))
-  const honey = many(pool(false), fromWithin(physical('#d86a00', 0.14, { clearcoat: 1, clearcoatRoughness: 0.03 }), '#ff7400', 'honey'))
-  const lids = many(pool(true), fromWithin(physical('#f1cd8e', 0.5, { clearcoat: 0.25, clearcoatRoughness: 0.35 }), '#ff7a10', 'lid'))
+  const walls = many(wall(), comb(physical('#e6a23a', 0.42, { clearcoat: 0.3, clearcoatRoughness: 0.3 }), 'wall'))
+  const honey = many(pool(false), comb(physical('#e07a04', 0.14, { clearcoat: 1, clearcoatRoughness: 0.03 }), 'honey'))
+  const lids = many(pool(true), comb(physical('#f1cd8e', 0.5, { clearcoat: 0.25, clearcoatRoughness: 0.35 }), 'lid'))
+  const cells = [walls, honey, lids]
 
   const { bee, wings } = makeBee()
   const things = { claude: terminal('lens'), codex: terminal('code'), copilot: terminal('check'), agy: terminal(), api: key(), local: chip('lines') }
   object.add(bee, ...Object.values(things))
   const threads = CREW.map(() => makeThread())
   const bead = slab(hexagon(0.13, 0.03), 0.055, 0.028, 0.03)
-  const beads = CREW.map(() => [0.36, 0.55, 0.74].map(() => new T.Mesh(bead, physical('#ffa516', 0.3, { clearcoat: 0.6, emissive: '#ff7a00', emissiveIntensity: 0.25 }))))
+  const beads = CREW.map(() => [0, 1, 2].map(() => new T.Mesh(bead, physical('#ffa516', 0.3, { clearcoat: 0.6, emissive: '#ff7a00', emissiveIntensity: 0.25 }))))
   object.add(...beads.flat())
-  object.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true })
-  for (const { mesh } of threads) { mesh.castShadow = false; object.add(mesh) }
+  const work = makeWork(object)
+  for (const { mesh } of threads) object.add(mesh)
+  object.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = !o.material.isShaderMaterial })
 
   const target = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 })
   const composer = new T.EffectComposer(renderer, target)
@@ -459,7 +724,7 @@ function start(canvas) {
 
   // ---- Where the page is ----
   const parts = [...document.querySelectorAll('[data-shape]')].map((el) => ({
-    el, shape: el.dataset.shape, side: el.dataset.side === 'left' ? -1 : 1, tags: [...el.querySelectorAll('[data-at]')],
+    el, stop: ORDER.indexOf(el.dataset.shape), side: { left: -1, middle: 0 }[el.dataset.side] ?? 1, reach: +el.dataset.reach || 0, tags: [...el.querySelectorAll('[data-at]')],
   }))
   let [width, height, upright, ratio, top] = [0, 0, false, 0, scrollY]
   let quality = 1
@@ -471,16 +736,22 @@ function start(canvas) {
       const box = part.el.getBoundingClientRect()
       part.from = box.top + scrollY
       part.to = part.from + max(0, box.height - height)
+      // the words' own place on the screen while they stand still
+      const words = part.el.querySelector('.words')
+      const [home, all] = [words.getBoundingClientRect(), [...words.children].map((one) => one.getBoundingClientRect())]
+      part.wait = parseFloat(getComputedStyle(words).marginTop)
+      part.words = { left: min(...all.map((b) => b.left)), right: max(...all.map((b) => b.right)), top: min(...all.map((b) => b.top)) - home.top, bottom: max(...all.map((b) => b.bottom)) - home.top }
     }
     resize()
   }
   function resize() {
     ratio = min(devicePixelRatio, 2) * quality
+    composer.setPixelRatio(ratio)
     renderer.setPixelRatio(ratio)
     renderer.setSize(width, height, false)
-    composer.setPixelRatio(ratio)
     composer.setSize(width, height)
-    aspect.value = width / height
+    night.aspect.value = width / height
+    night.screen.value.set(canvas.width, canvas.height)
     camera.aspect = width / height
   }
 
@@ -489,61 +760,76 @@ function start(canvas) {
     if (e.pointerType === 'mouse') Object.assign(pointer, { x: e.clientX / width - 0.5, y: e.clientY / height - 0.5 })
   })
 
-  const shapeOf = (name, c) => ({ ...NONE, ...SHAPES[name](c) })
-  const poses = CELLS.map((c) => Object.fromEntries(Object.keys(SHAPES).map((s) => [s, shapeOf(s, c)])))
   const now = CELLS.map(() => ({ ...NONE }))
+  const view = { ...RISE }
   const [m4, v, q, e, one, w] = [new T.Matrix4(), new T.Vector3(), new T.Quaternion(), new T.Euler(), new T.Vector3(), new T.Vector3()]
 
   /** The section before and after the page's place, how far the glide between them is, and the change. */
   function place(y) {
     let i = 0
     while (i < parts.length - 1 && y > parts[i].to) i++
-    // now y is within part i, or on the way from i-1 to i
     const [a, b] = [parts[max(0, i - 1)], parts[i]]
-    const way = max(1, b.from - a.to)
-    const f = i ? (y - a.to) / way : 1
-    // the change starts when the object is half way over, and ends a little after the text stands still
-    return { a, b, glide: ease(f), change: i ? clamp((y - a.to - way * 0.42) / (way * 0.58 + (b.to - b.from) * 0.42)) : 1 }
+    if (!i) return { a: b, b, glide: 1, change: 1 }
+    const way = b.from - a.to
+    const stay = b.to - b.from
+    if (b.reach) {
+      const f = clamp((y - a.to) / (way + b.reach * stay))
+      return { a, b, glide: f, change: f }
+    }
+    // the change starts when the comb is half way over, and ends a little after the words stand still
+    return { a, b, glide: ease((y - a.to) / way), change: clamp((y - a.to - way * 0.42) / (way * 0.58 + stay * 0.42)) }
   }
 
-  function pose(time, { a, b, glide, change }) {
-    CELLS.forEach((c, i) => {
-      const [from, to] = [poses[i][a.shape], poses[i][b.shape]]
-      const late = 0.3 * (c.far / 5.2) * (0.6 + 0.4 * c.chance(7))
-      const f = ease((change - late) / 0.7)
-      for (const k in to) now[i][k] = mix(from[k], to[k], f)
+  /** The cells, between two stops' shapes. */
+  function shape(t, time, { a, b, change }) {
+    const count = t < OUT ? n : PIECE.length
+    for (const m of cells) m.count = count
+    for (let i = 0; i < count; i++) {
+      const c = CELLS[i]
       const s = now[i]
+      if (a.stop === OUT - 1 && b.stop === OUT) leave(c, change, s)
+      else {
+        const [from, to] = [POSES[i][a.stop], POSES[i][b.stop]]
+        // the bee's cell waits for the message; further on the outer cells move a little after the inner ones
+        const first = b.stop === 1 && a !== b
+        const late = first ? 0.45 : 0.3 * min(1, c.far / 5.2) * (0.6 + 0.4 * c.chance(7))
+        const f = ease((change - late) / (first ? 0.55 : 0.7))
+        for (const k in to) s[k] = mix(from[k], to[k], f)
+      }
       const breath = sin(time * 0.9 + c.chance(8) * 6.3)
       s.z += 0.03 * breath
       s.lit *= 1 + 0.12 * breath
-      m4.compose(v.set(s.x, s.y, s.z), q.setFromEuler(e.set(s.rx, s.ry, s.rz)), one.setScalar(1))
-      walls.setMatrixAt(i, m4)
+    }
+  }
+  function draw(time) {
+    for (let i = 0; i < walls.count; i++) {
+      const c = CELLS[i]
+      const s = now[i]
       const level = mix(FLOOR + 0.06, TOP - 0.16, s.full)
-      state.setXY(i, s.lit, level)
-      w.set(0, 0, level).applyQuaternion(q).add(v)
+      state.setXYZW(i, s.lit, level, i * 3.7, s.soak)
+      hue.setXY(i, s.honey, s.blue)
+      m4.compose(v.set(s.x, s.y, s.z), q.setFromEuler(e.set(s.rx, s.ry, s.rz)), one.setScalar(s.fit))
+      walls.setMatrixAt(i, m4)
+      w.set(0, 0, level * s.fit).applyQuaternion(q).add(v)
       honey.setMatrixAt(i, m4.compose(w, q, one))
-      w.set(0, 0, TOP - 0.1).applyQuaternion(q).add(v)
-      lids.setMatrixAt(i, m4.compose(w, q, one.setScalar(c.i ? max(1e-4, ease(s.lid)) : 1)))
-
+      // the wax lid comes up through the honey
+      w.set(0, 0, mix(level - 0.16, TOP - 0.1, ease(s.lid))).applyQuaternion(q).add(v)
+      lids.setMatrixAt(i, m4.compose(w, q, one.setScalar(s.lid > 0.001 ? s.fit : 1e-4)))
       const thing = things[c.name]
-      if (thing) {
-        const up = ease(s.thing)
-        thing.visible = up > 0.002
-        w.set(0, 0, mix(-0.1, 1.02, up) + 0.04 * sin(time * 1.3 + i)).applyQuaternion(q).add(v)
-        thing.position.copy(w)
-        thing.scale.setScalar(max(1e-3, up) * 1.42)
-        thing.rotation.set(s.rx + 0.05 * sin(time + i), s.ry + (1 - up) * -2.6 + PI * ease(s.work) + 0.09 * sin(time * 0.8 + i * 2), 0)
-      }
-    })
-    state.needsUpdate = walls.instanceMatrix.needsUpdate = honey.instanceMatrix.needsUpdate = lids.instanceMatrix.needsUpdate = true
+      if (!thing) continue
+      const up = ease(s.thing)
+      thing.visible = up > 0.002
+      w.set(0, 0, mix(-0.1, 1.02, up) + 0.04 * sin(time * 1.3 + i)).applyQuaternion(q).add(v)
+      thing.position.copy(w)
+      thing.scale.setScalar(max(1e-3, up) * 1.42)
+      thing.rotation.set(s.rx + 0.05 * sin(time + i), s.ry + (1 - up) * -2.6 + PI * ease(s.work) + 0.09 * sin(time * 0.8 + i * 2), 0)
+    }
+    state.needsUpdate = hue.needsUpdate = true
+    for (const m of cells) m.instanceMatrix.needsUpdate = true
+  }
 
+  function branches(time) {
     const home = now[0]
-    bee.position.set(home.x, home.y - 0.02, home.z + TOP + 0.42 + 0.04 * sin(time * 0.9))
-    bee.rotation.set(0.26, home.ry, 0)
-    bee.scale.setScalar(1.42)
-    const beat = 0.05 * sin(time * 1.7) + 0.1 * max(0, sin(time * 0.55)) ** 12 * sin(time * 34)
-    for (const { piece, side, rest } of wings) piece.rotation.y = rest + side * (0.03 + beat)
-
     CREW.forEach((name, k) => {
       const s = now[at[name].i]
       const { mesh, uniforms: u } = threads[k]
@@ -564,22 +850,70 @@ function start(canvas) {
         one.rotation.set(0.2, 0.3 * sin(time + j), 0)
       })
     })
-
-    const [p, r] = [STANDS[a.shape], STANDS[b.shape]]
-    const s = mix(p.size, r.size, glide)
-    const drift = 0.05 * sin(time * 0.35)
-    const swing = sin(glide * PI) * (b.side - a.side) * 0.12
-    object.rotation.set(mix(p.pitch, r.pitch, glide) + 0.03 * sin(time * 0.5) + pointer.sy * 0.1, mix(p.yaw, r.yaw, glide) + drift + swing + pointer.sx * 0.16, mix(p.roll, r.roll, glide))
-    // smaller while it crosses, so that it passes between the two texts
-    const crossing = a === b || a.side === b.side ? 0 : sin(clamp(glide) * PI)
-    const wide = clamp(width / height / 1.78, 0.55, 1.12)
-    object.scale.setScalar(s * (upright ? 0.52 : wide) * (1 - (upright ? 0 : 0.2) * crossing))
-    const side = mix(a.side, b.side, glide)
-    halo.value.set(upright ? 0 : side * 0.46, upright ? 0.42 : 0)
-    // the lens is shifted, not the object: the lights and its perspective stay as they are
-    camera.setViewOffset(width, height, (-halo.value.x * width) / 2, (halo.value.y * height) / 2, width, height)
   }
 
+  /** Where it is seen from, and the light that goes with that: night inside, warm once it floats. */
+  function look(t, time, { a, b, glide }) {
+    const [p, r] = [VIEWS[a.stop], VIEWS[b.stop]]
+    const out = a.stop === OUT - 1 && b.stop === OUT
+    const g = out ? ease(glide) * 0.7 + clamp(glide) * 0.3 : glide
+    const between = (k, x, y) => (out ? (1 - g) ** 2 * x + 2 * g * (1 - g) * (k === 'away' ? Math.log(RISE.away) : RISE[k]) + g * g * y : mix(x, y, g))
+    for (const k of ['x', 'y', 'z', 'pitch', 'yaw', 'roll']) view[k] = between(k, p[k], r[k])
+    view.away = exp(between('away', Math.log(p.away), Math.log(r.away)))
+    view.beside = between('beside', a.side * p.beside, b.side * r.beside)
+    const free = rise(t, OUT - 0.6, OUT) // 0 in the hive, 1 afloat
+    const full = rise(t, OUT - 0.95, OUT - 0.6) // the hive full of honey, and lit by it
+    const crossing = a.side * b.side < 0 ? sin(clamp(glide) * PI) : 0
+    // smaller while it crosses, so that it passes between the two texts
+    const wide = upright ? 0.52 : clamp(width / height / 1.78, 0.55, 1.12)
+    const away = view.away / mix(1, wide * (1 - (upright ? 0 : 0.2) * crossing), upright ? 0.4 + 0.6 * free : free)
+    const swing = free * crossing * (b.side - a.side) * 0.12
+    // it is never quite still: it sways, and goes on a little with every turn of the wheel
+    const slip = sin((top / height) * 1.1)
+    object.rotation.set(
+      view.pitch + 0.03 * mix(0.4, 1, free) * sin(time * 0.5) + pointer.sy * 0.1,
+      view.yaw + 0.05 * free * sin(time * 0.35) + swing + pointer.sx * mix(0.07, 0.16, free),
+      view.roll + 0.05 * slip + 0.012 * sin(time * 0.23),
+    )
+    camera.position.z = away
+    object.position.set(-view.x, -view.y, -view.z).applyEuler(object.rotation)
+    night.halo.value.set(upright ? 0 : view.beside, upright ? 0.42 : 0.1 * (1 - abs(view.beside) / 0.46) * free)
+    // the lens is shifted, not the comb: the lights and its perspective stay as they are
+    camera.setViewOffset(width, height, (-night.halo.value.x * width) / 2, (night.halo.value.y * height) / 2, width, height)
+
+    night.open.value = rise(t, OUT - 0.45, OUT)
+    scene.fog.near = away + mix(-1, 1, free)
+    scene.fog.far = away + mix(4 + 0.75 * away, 13, free)
+    const morning = mix(0.62, 1, rise(t, 0.4, 1))
+    sun.color.copy(moon).lerp(day, full)
+    sun.intensity = mix(mix(3.6, 1.9, full), 2.5, free) * morning
+    cold.color.copy(ice).lerp(sky, free)
+    cold.intensity = mix(2.0, 1.7, free) * morning
+    scene.environmentIntensity = mix(1.15, 0.5, free) * morning
+    bloom.strength = mix(0.3, 0.16, free)
+    const reach = clamp(away * 0.62, 5, 14)
+    if (abs(reach - sun.shadow.camera.right) > 0.01) {
+      Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach })
+      sun.shadow.camera.updateProjectionMatrix()
+    }
+  }
+
+  function live(t, time) {
+    const home = now[0]
+    // in the hive it sits in its cell; as the comb comes free it rises over it and is seen whole
+    const big = rise(t, OUT - 0.55, OUT - 0.05)
+    bee.position.set(home.x, home.y - 0.02, home.z + TOP + mix(0.17, 0.42, big) + 0.04 * sin(time * 0.9))
+    bee.rotation.set(mix(0.42, 0.26, big), home.ry, 0)
+    bee.scale.setScalar(mix(0.7, 1.42, big))
+    const beat = 0.05 * sin(time * 1.7) + 0.1 * max(0, sin(time * 0.55)) ** 12 * sin(time * 34)
+    for (const { piece, side, rest } of wings) piece.rotation.y = rest + side * (0.03 + beat)
+  }
+
+  const spotOf = (name) => {
+    if (name.startsWith('commit')) return w.copy(work.beads[+name.at(-1)].position)
+    const s = now[at[name].i]
+    return w.set(s.x, s.y, s.z + (s.thing > 0.5 ? 0.9 : TOP))
+  }
   function tags({ a, b, change }) {
     for (const part of parts) {
       const on = part === b && (part === a || change > 0.9)
@@ -587,11 +921,31 @@ function start(canvas) {
         tag.classList.toggle('on', on)
         if (part !== a && part !== b) continue
         const [name, dx = 0, dy = 0] = tag.dataset.at.split(' ')
-        const s = now[at[name].i]
-        w.set(s.x + +dx, s.y + +dy, s.z + 0.9).applyMatrix4(object.matrixWorld).project(camera)
+        spotOf(name)
+        w.set(w.x + +dx, w.y + +dy, w.z).applyMatrix4(object.matrixWorld).project(camera)
         tag.style.transform = `translate(${(((w.x + 1) * width) / 2).toFixed(1)}px,${(((1 - w.y) * height) / 2).toFixed(1)}px) translate(-50%,-50%)`
       }
     }
+  }
+  function veil({ a, b }) {
+    ;[a, b].forEach(({ el, side, words, from, to, wait }, k) => {
+      // words in the middle would go up over the comb: they go out where they stand
+      const left = side ? 1 : 1 - rise((scrollY - to) / height, 0, 0.22)
+      much.value.setComponent(k, left)
+      if (!side) el.style.opacity = left
+      const y = from + clamp(scrollY - from, wait, to - from) - scrollY // where its .words is now
+      const [cx, cy] = [(words.left + words.right) / 2, y + (words.top + words.bottom) / 2]
+      boxes.value[k].set((cx / width) * 2 - 1, 1 - (cy / height) * 2, (words.right - words.left) / width, (words.bottom - words.top) / height)
+    })
+  }
+  function render(time, spot) {
+    const t = spot.a === spot.b ? spot.b.stop : mix(spot.a.stop, spot.b.stop, spot.change)
+    shape(t, time, spot)
+    look(t, time, spot)
+    work.update(t, time, now)
+    draw(time)
+    live(t, time)
+    branches(time)
   }
 
   // ---- The loop. On a slow machine the picture gets coarser, never the movement ----
@@ -599,11 +953,12 @@ function start(canvas) {
   function frame(ms) {
     requestAnimationFrame(frame)
     const dt = min(0.05, (ms - last) / 1000)
-    if (last && ms - last < 100) {
-      slow = mix(slow, ms - last, 0.05)
+    if (last) {
+      // (one long gap, as after coming back to the tab, does not count for more than 100 ms)
+      slow = mix(slow, min(100, ms - last), 0.05)
       // shortcut: 21 ms fits screens of 60 Hz and more; a 50 Hz one would lose sharpness for nothing
-      if (++seen > 60 && slow > 21 && quality > 0.5) {
-        quality *= 0.82
+      if (++seen > 20 + 1000 / slow && slow > 21 && quality > 0.4) {
+        quality = max(0.4, quality * clamp(21 / slow, 0.6, 0.82))
         seen = 0
         resize()
       }
@@ -614,18 +969,20 @@ function start(canvas) {
     pointer.sx += (pointer.x - pointer.sx) * (1 - exp(-dt * 3))
     pointer.sy += (pointer.y - pointer.sy) * (1 - exp(-dt * 3))
     const spot = place(top)
-    pose(ms / 1000, spot)
+    render(ms / 1000, spot)
     object.updateMatrixWorld()
     tags(spot)
+    veil(spot)
     composer.render(dt)
   }
   measure()
   // once with everything in sight, so that no material is made ready in the middle of a movement
-  pose(0, place(top))
+  render(0, place(top))
   object.traverse((o) => (o.visible = true))
   composer.render(0)
   new ResizeObserver(measure).observe(document.body)
   addEventListener('resize', measure)
+  document.fonts?.ready.then(measure)
   requestAnimationFrame((ms) => {
     frame(ms)
     document.documentElement.classList.add('live')

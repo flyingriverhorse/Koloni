@@ -31,8 +31,11 @@ a:hover{text-decoration-thickness:2px}
 .bar nav{display:flex;gap:28px}
 
 /* A section is taller than the screen: its words stand still while the object takes its shape */
-.part{position:relative;height:190vh}
-.part.first{height:150vh}
+.part{position:relative;height:175vh}
+.part.first{height:135vh}
+.part.out{height:275vh;display:flow-root}
+.part.out .words{width:auto;margin:100vh var(--side) 0;justify-content:flex-end;align-items:center;padding-bottom:max(40px,7vh);text-align:center}
+.part.out p{font:400 clamp(27px,2.5vw,46px)/1.15 "Instrument Serif",Georgia,serif;color:var(--white);max-width:none}
 .part.first .words{width:min(47vw,900px)}
 .words{position:sticky;top:0;height:100vh;height:100svh;width:min(41vw,760px);margin-left:var(--side);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:clamp(20px,2.4vh,30px);padding-top:40px}
 .part[data-side=left] .words{margin-left:auto;margin-right:var(--side);width:min(38vw,700px)}
@@ -49,7 +52,13 @@ a:hover{text-decoration-thickness:2px}
 .tags .on{opacity:1}
 .tags small{font-size:.86em;color:#46526f;font-weight:450}
 .tags b{font-weight:680}
-.tags code{display:block;font:500 .88em/1.4 "JetBrains Mono",monospace;color:#34406180;color:#344061}
+.tags .ask{white-space:normal;width:min(330px,76vw);padding:12px 17px 13px;border-radius:16px 16px 16px 4px;font-weight:500}
+.tags .card{white-space:normal;width:min(23em,76vw);padding:13px 16px 14px;border-radius:11px}
+.tags .card b{display:block}
+.tags .card span{display:flex;gap:8px;margin-top:10px}
+.tags .card i{font-style:normal;padding:5px 14px;border-radius:7px;box-shadow:inset 0 0 0 1px #aab4cc}
+.tags .card i:first-child{background:var(--honey);box-shadow:none}
+.tags code{display:block;font:500 .88em/1.4 "JetBrains Mono",monospace;color:#344061}
 
 /* Upright: the object above, the words under it */
 @media(max-width:819px),(max-aspect-ratio:1/1){

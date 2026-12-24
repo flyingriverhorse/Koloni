@@ -56,13 +56,63 @@
 </header>
 
 <main>
-<section class="part first" data-shape="whole" data-side="right">
+<section class="part first" data-shape="rest" data-side="right">
   <div class="words">
     <h1><span>Write one message.</span> <span>A colony gets to&nbsp;work.</span></h1>
     <p>KOLONİ puts the coding agents you already use to work together, in one chat on your own machine.</p>
     <p class="go"><a class="button" href="manual/getting-started/quick-start/">Get started</a><a href="manual/">Read the guide</a></p>
-    <small>Free and open source. KOLONİ is Turkish for colony.</small>
+    <small>Free and open source.</small>
   </div>
+</section>
+
+<section class="part" id="message" data-shape="message" data-side="left">
+  <div class="words">
+    <h2>You write one message.</h2>
+    <p>Say what you want, as you would to a colleague. The Orchestrator reads it and decides who is needed.</p>
+  </div>
+  <ul class="tags" aria-label="An example">
+    <li class="ask" data-at="bee 0 -1.35">Add a dark mode to the settings page. Test it and have it reviewed.</li>
+  </ul>
+</section>
+
+<section class="part" id="agents" data-shape="agents" data-side="right">
+  <div class="words">
+    <h2>It calls in agents.</h2>
+    <p>A Coder, a Tester, a Reviewer: each can run on a model of its own, from a subscription you have or on your machine.</p>
+  </div>
+  <ul class="tags" aria-label="An example">
+    <li data-at="reviewer 0 -1"><b>Reviewer</b> Claude Code</li>
+    <li data-at="tester 0 -1"><b>Tester</b> GitHub Copilot CLI</li>
+    <li data-at="researcher 0 -1"><b>Researcher</b> llama.cpp</li>
+    <li data-at="coder 0 -1"><b>Coder</b> Codex</li>
+  </ul>
+</section>
+
+<section class="part" id="branch" data-shape="branch" data-side="left">
+  <div class="words">
+    <h2>Each works on its own branch.</h2>
+    <p>An agent changes files on a git branch of its own, so two never write over each other. You can go on talking while they work.</p>
+    <p><a href="manual/use/talk-while-agents-work/">Talking while agents work</a></p>
+  </div>
+  <ul class="tags" aria-label="An example">
+    <li data-at="commit0 -.05 .36"><code>koloni/coder-3f2a91</code></li>
+    <li data-at="commit1 0 -.33">wrote settings.css</li>
+    <li data-at="commit2 -.12 .36">ran npm test</li>
+  </ul>
+</section>
+
+<section class="part" id="merge" data-shape="merge" data-side="right">
+  <div class="words">
+    <h2>It comes back as one piece.</h2>
+    <p>You have the last word: say “I’ll look first”, and finished work waits on a card for your Merge. Otherwise the Orchestrator takes in what it judges ready, and tells you what was done and which tests ran.</p>
+  </div>
+  <ul class="tags" aria-label="An example">
+    <li class="card" data-at="coder .1 -1.3"><b>Merge koloni/coder-3f2a91 into main?</b> settings.css, theme.ts, theme.test.ts <span><i>Merge</i><i>Discard</i></span></li>
+  </ul>
+</section>
+
+<section class="part out" data-shape="whole" data-side="middle" data-reach=".62">
+  <div class="words"><p>KOLONİ is Turkish for colony. This one is yours.</p></div>
 </section>
 
 <section class="part" id="team" data-shape="team" data-side="left">
@@ -81,17 +131,17 @@
   </ul>
 </section>
 
-<section class="part" id="branches" data-shape="apart" data-side="right">
+<section class="part" id="record" data-shape="apart" data-side="right">
   <div class="words">
-    <h2>Each agent gets a branch of its own.</h2>
-    <p>The Orchestrator decides who is needed and splits the work. An agent changes files on its own git branch, so two never write over each other. What it finishes waits on a card until it is merged.</p>
-    <p><a href="manual/use/chat-and-canvas/">How the work is split</a></p>
+    <h2>Open what an agent did.</h2>
+    <p>Its branch, the files it changed, its commands and how its tests ended, one after another. KOLONİ writes this down itself; it does not take the agent’s word for it.</p>
+    <p><a href="manual/use/chat-and-canvas/">Chat and canvas</a></p>
   </div>
   <ul class="tags" aria-label="An example">
-    <li data-at="claude 0 -.95"><b>Reviewer</b> reads the diff</li>
-    <li data-at="codex .1 -.95"><b>Coder</b> settings.css <code>koloni/coder-3f2a91</code></li>
-    <li data-at="copilot -.1 -.95"><b>Tester</b> runs npm test</li>
-    <li data-at="local 0 -.95"><b>Researcher</b> reads the docs</li>
+    <li data-at="claude 0 -.95"><b>Reviewer</b> read 4 files</li>
+    <li data-at="codex .1 -.95"><b>Coder</b> wrote settings.css <code>koloni/coder-3f2a91</code></li>
+    <li data-at="copilot -.1 -.95"><b>Tester</b> npm test, exit code 0</li>
+    <li data-at="local 0 -.95"><b>Researcher</b> read the docs</li>
   </ul>
 </section>
 </main>
