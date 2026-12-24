@@ -50,7 +50,7 @@ ECHO = int(RATE * 0.9)
 UNHEARD = int(RATE * 0.8)
 # Words that cut a reading are heard twice, the second time with so much more sound: nearly the same
 # sound is misheard the same way twice. (A fast engine writes down every 0.45 s: its own voice from
-# the speakers cut the reading in 3 of 4, on the graphics card, 25 Dec 2026.) So it takes two such
+# the speakers cut the reading in 3 of 4, on the graphics card, 24 Dec 2026.) So it takes two such
 # steps as they go on, and words over sooner than a second are too few to tell.
 APART = int(RATE * 0.7)
 KNOWN = ("tr", "en")
