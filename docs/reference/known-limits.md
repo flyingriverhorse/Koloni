@@ -357,6 +357,9 @@ A program that runs as administrator is not used, nor is a locked screen.
 
 - **Words are misheard.** On ten recordings of one voice the processor got 15 % of the words wrong, one graphics card 9 %.
   Names and short words are worst. Read what was written before it matters.
+- **With loudspeakers KOLONİ also hears itself.** "Dur" or "Stop" said over the reading is then often missed. With nobody
+  speaking, its own voice may still be taken for words of yours: the reading stops, and the words may land in the message
+  box, not sent. With made-up echo on a graphics card this stopped the reading in 3 of 16 tries. Use headphones.
 - **KOLONİ's voice in another browser or on another device** counts as yours if the microphone hears it. Use headphones.
 - **"Stop" said alone** may be taken for the reading's own voice where the text holds that word. Say "Dur", or press
   **Stop**.
