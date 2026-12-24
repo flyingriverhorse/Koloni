@@ -76,7 +76,7 @@ Either way a role that only reads stays so. Change **How it runs** later on the 
 ### What each CLI's own check does
 
 This is what looks at a **Native** CLI in a Full auto chat. None of these checks is a wall. If the check is not there,
-the turn stops and says so.
+the answer stops and says so.
 
 - **Claude Code**: its auto mode, a model of Claude's. KOLONİ sees each step first
   ([more](../use/permissions.md#claude-codes-own-check)).

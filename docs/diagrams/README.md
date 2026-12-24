@@ -19,6 +19,7 @@ the code it was drawn from and the day it was checked against it.
 | `data-model.drawio` | [Architecture](../developer/architecture.md) |
 | `runner.drawio` | [Architecture](../developer/architecture.md) |
 | `cli-modes.drawio` | [Set up a CLI](../models/setup-cli.md) |
+| `computer.drawio` | [Your computer](../tools/computer.md) |
 | `working-copy.drawio` | [Branches and Take in](../use/workspace.md#the-way-of-the-work) |
 | `install-update.drawio` | [Backup and update](../backup-and-update.md) |
 
