@@ -17,7 +17,7 @@ from alembic import command
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from app.teams.roles import ALL_TOOLS, BUILTIN_ROLES, LEAD, OFF, tools_off
+from app.teams.roles import ALL_TOOLS, BUILTIN_ROLES, COMPUTER, LEAD, OFF, tools_off
 from tests.test_migration_0002 import _config
 
 MINE = "Mine: hand every change on, and ask me before a big one."
@@ -149,7 +149,7 @@ def _off(db) -> frozenset[str]:
     engine = create_engine(f"sqlite:///{db}")
     try:
         with Session(engine) as session:
-            return tools_off(session)
+            return tools_off(session) - set(COMPUTER)  # (none here: the tests have no computer)
     finally:
         engine.dispose()
 

@@ -48,6 +48,8 @@ interface Props {
   onOpenTools?: (server?: string) => void
   /** KOLONİ's own tools switched off on the Tools page (slice 61): kept by the role, offered to no agent. */
   off?: string[]
+  /** The groups of tools shown (`groupsHere`). */
+  groups?: readonly string[]
   /** The MCP servers switched off on the Tools page: said on the role's chip; a skill that asks for one cannot run. */
   serversOff?: string[]
   /** The skills KOLONİ keeps (K-skill-uyum), to say which of the role's can run; the Tools page, where a role is given one: on that skill. */
@@ -93,6 +95,7 @@ export function RolePanel({
   onPatch,
   onOpenTools,
   off = [],
+  groups = TOOL_GROUPS,
   serversOff = [],
   skills = [],
   onOpenSkills,
@@ -233,6 +236,7 @@ export function RolePanel({
     </>
   )
 
+  const here = ROLE_TOOLS.filter(tool => groups.includes(tool.group))
   /** The Tools tab: how many it may use, its tools as tiles by group, its servers and skills. */
   const toolsTab = () => (
     <>
@@ -240,7 +244,7 @@ export function RolePanel({
         <span>
           May use{' '}
           <b>
-            {ROLE_TOOLS.filter(tool => has.includes(tool.name)).length} of {ROLE_TOOLS.length}
+            {here.filter(tool => has.includes(tool.name)).length} of {here.length}
           </b>{' '}
           tools · {plural(role.mcp.length, 'MCP server')} ·{' '}
           {skills.length > 0 ? `${givenSkills.length} of ${skills.length} skills` : plural(role.skills.length, 'skill')}
@@ -250,7 +254,7 @@ export function RolePanel({
           Orchestrator’s own questions come to you on a card.
         </Hint>
       </p>
-      {TOOL_GROUPS.map(group => {
+      {groups.map(group => {
         const all = ROLE_TOOLS.filter(tool => tool.group === group)
         return (
           <div

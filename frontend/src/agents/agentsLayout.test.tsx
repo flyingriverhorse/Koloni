@@ -422,7 +422,7 @@ test('a role’s model part says where it runs now, then its sections; a new rol
     within(tools)
       .getAllByRole('heading')
       .map(h => h.textContent),
-  ).toEqual(['It may', 'Files', 'Commands', 'Web', 'Browser', 'Team', 'To-do', 'Memory'])
+  ).toEqual(['It may', 'Files', 'Commands', 'Web', 'Browser', 'Computer', 'Team', 'To-do', 'Memory'])
   const switches = within(tools).getAllByRole('switch')
   expect(switches.map(s => s.getAttribute('aria-label')).sort()).toEqual(ROLE_TOOLS.map(t => t.name).sort())
   expect(within(tools).getByRole('switch', { name: 'run_command' })).not.toBeChecked()

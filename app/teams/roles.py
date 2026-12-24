@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
+from app.computer import base as computer
 from app.db.models import Category, Flag, Role
 
 # view_image reads a file too, so whoever reads files is given it.
@@ -30,6 +31,19 @@ BROWSER = (
     "browser_scroll",
     "browser_read",
     "browser_console",
+)
+# The user's own computer: a desktop program looked at, read and pressed (`ComputerMixin`).
+# In the roles that look at a page; offered only where KOLONİ can (`computer.supported`).
+COMPUTER = (
+    "computer_windows",
+    "computer_look",
+    "computer_read",
+    "computer_press",
+    "computer_type",
+    "computer_keys",
+    "computer_scroll",
+    "computer_window",
+    "computer_open",
 )
 # A draw.io diagram drawn as a picture beside it - a file written, unasked. It is
 # given by role, to those who write documents, designs and code (not the
@@ -55,6 +69,7 @@ ALL_TOOLS = (
     "run_command",
     *WEB,
     *BROWSER,
+    *COMPUTER,
     "notify",
     "spawn_agent",
     "create_role",
@@ -87,8 +102,27 @@ EXPERT_TILES = ("ask_user", LEARN, LOOKUP)
 # shortcut: a CLI session is offered KOLONİ's once as it starts (one switched off later is refused
 # when called).
 SWITCHABLE = ("web_search", "http_request", "read_attachment", "recall_output", *DIAGRAM)
+# All of the computer tools, by one switch, and the light at the screen's edges while they are
+# used - shown on the Tools page where KOLONİ can use the computer (`switches`).
+COMPUTER_ON, COMPUTER_LIGHT = "computer", "computer_light"
 # A Flag's name, before the tool's: there while the tool is off, so a missing row is on.
 OFF = "tool_off:"
+
+
+def switches() -> tuple[str, ...]:
+    """What the Tools page switches on this computer."""
+    here = (COMPUTER_ON, COMPUTER_LIGHT) if computer.supported() else ()
+    return (*SWITCHABLE, *here)
+
+
+COMPUTER_WAY = "computer_way"  # a Flag: "behind" or "front"; none is the agent's own choice
+
+
+def computer_way(session: Session) -> str:
+    """How agents use the computer, as the Tools page says: "behind" the user's windows, "front",
+    or "" - each time as the agent judges."""
+    kept = session.get(Flag, COMPUTER_WAY)
+    return kept.value if kept is not None else ""
 
 
 def tools_off(session: Session) -> frozenset[str]:
@@ -100,9 +134,10 @@ def tools_off(session: Session) -> frozenset[str]:
         for name in session.scalars(
             select(Flag.name).where(Flag.name.startswith(OFF, autoescape=True))
         )
-    ) & frozenset(SWITCHABLE)
+    ) & frozenset(switches())
     # A page read is a web request: off with http_request, no switch of its own.
-    return off | {"read_page"} if "http_request" in off else off
+    off |= {"read_page"} if "http_request" in off else frozenset()
+    return off if computer.supported() and COMPUTER_ON not in off else off | {*COMPUTER}
 
 
 # The project's backlog: read it, add to it and change it - at once, on the record (0.2.0).
@@ -206,6 +241,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
             *DIAGRAM,
             "run_command",
             *BROWSER,
+            *COMPUTER,
             "spawn_agent",
             "ask_user",
             "message_agent",
@@ -218,7 +254,16 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "Runs the tests and reports what passes and what fails.",
         "Run the checks you are asked to run and report the results exactly. Do not "
         f"change files. {RAN}",
-        (*READ, "run_command", *BROWSER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
+        (
+            *READ,
+            "run_command",
+            *BROWSER,
+            *COMPUTER,
+            "ask_user",
+            "message_agent",
+            *NOTEBOOK,
+            *MEMORY,
+        ),
         "check",
     ),
     "Reviewer": RoleSpec(
@@ -231,7 +276,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
     "Researcher": RoleSpec(
         "Finds things out in the codebase.",
         "Answer the question from what the files actually say, and name the files you relied on.",
-        (*READ, *WEB, *BROWSER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
+        (*READ, *WEB, *BROWSER, *COMPUTER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "plan",
     ),
     "Debugger": RoleSpec(
@@ -245,6 +290,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
             *WRITE,
             "run_command",
             *BROWSER,
+            *COMPUTER,
             "spawn_agent",
             "ask_user",
             "message_agent",
@@ -296,6 +342,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
             "show",
             *DIAGRAM,
             *BROWSER,
+            *COMPUTER,
             "ask_user",
             "message_agent",
             *NOTEBOOK,
@@ -503,6 +550,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
             "show",
             *DIAGRAM,
             *BROWSER,
+            *COMPUTER,
             "ask_user",
             "message_agent",
             *NOTEBOOK,
@@ -520,7 +568,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "needs them; give images alt text, link related pages and keep URLs readable. Write for "
         "the reader, never stuff keywords, and say in a line why each change helps. Never give "
         "traffic or ranking numbers you did not measure.",
-        (*READ, *WRITE, *BROWSER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
+        (*READ, *WRITE, *BROWSER, *COMPUTER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "build",
     ),
     "Copywriter": RoleSpec(
@@ -530,7 +578,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "case, one voice throughout; a button says what it does, an error what to do next. "
         "Change only the text, not the layout, styles or code around it; if those need a change, "
         "say so in your report.",
-        (*READ, *WRITE, *BROWSER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
+        (*READ, *WRITE, *BROWSER, *COMPUTER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "build",
     ),
     "Accessibility reviewer": RoleSpec(
@@ -542,7 +590,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         'each problem with file and line, the criterion it fails (or "best practice" where none '
         "applies) and the smallest fix. Say plainly when you find none. Do not change files. "
         f"{RAN}",
-        (*READ, *BROWSER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
+        (*READ, *BROWSER, *COMPUTER, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",
     ),
 }

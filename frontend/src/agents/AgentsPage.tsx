@@ -101,6 +101,8 @@ export interface Props {
   onOpenTools?: (server?: string) => void
   /** KOLONİ's own tools switched off there (slice 61): a role keeps them, no agent is offered them. */
   off?: string[]
+  /** The groups of tools shown here (`groupsHere`). */
+  groups?: readonly string[]
   /** The MCP servers switched off there: given to no agent. */
   serversOff?: string[]
   /** K-bilgi: what makes an expert, and gives a role a knowledge. */
@@ -212,6 +214,7 @@ export function AgentsPage({
   onOpenConversation,
   onOpenTools,
   off,
+  groups,
   serversOff,
   skills,
   onOpenSkills,
@@ -304,6 +307,7 @@ export function AgentsPage({
       categories={categories}
       onModels={onModels}
       off={off}
+      groups={groups}
       {...handlers}
       onCreate={create}
       onCancel={done}
@@ -492,6 +496,7 @@ export function AgentsPage({
           onPatch={(roleId, change) => onPatch?.(roleId, change) ?? Promise.resolve()}
           onOpenTools={onOpenTools}
           off={off}
+          groups={groups}
           serversOff={serversOff}
           skills={skills}
           onOpenSkills={onOpenSkills}

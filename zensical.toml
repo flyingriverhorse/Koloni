@@ -53,6 +53,7 @@ nav = [
   ] },
   { "Tools" = [
     { "KOLONİ's tools" = "tools/built-in.md" },
+    { "Your computer" = "tools/computer.md" },
     { "MCP servers and trust" = "tools/mcp.md" },
     { "Skills" = "tools/skills.md" },
   ] },

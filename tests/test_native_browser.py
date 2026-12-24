@@ -11,7 +11,8 @@ from app.agent import AgentRunner
 from app.agent.browser_mixin import ASK_FIRST
 from app.db.models import AllowedWeb
 from app.levels import NOT_JUDGED
-from app.teams.roles import BROWSER, DIAGRAM
+from app.teams.roles import BROWSER, COMPUTER, DIAGRAM
+from tests.computer_fake import PNG, computer  # noqa: F401  (a fixture)
 from tests.kept_helpers import patch_role
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_browser import FAKE as FAKE_BROWSER
@@ -134,6 +135,29 @@ def test_it_looks_at_the_page_it_built_and_is_handed_the_picture_and_each_file_i
     assert views(client, cid) == sorted(
         [shot, "docs/page.png", "docs/flow.png", "docs/flow.svg", "index.html"]
     )
+
+
+@pytest.mark.parametrize("cli", CLIS)
+def test_it_uses_the_computer_and_is_handed_the_picture(
+    native, wait_run, project_dir, computer, monkeypatch, cli
+):
+    client, provider, record = native(
+        cli,
+        [
+            use("computer_look", window=1),
+            use("computer_type", window=1, element=2, text="hi"),
+        ],
+    )
+    # (a program of this chat's own: nothing is judged)
+    monkeypatch.setattr(AgentRunner, "_built_here", lambda _self, _ctx, _target: True)
+    cid, run_id = go(client, project_dir, provider)
+    snap = ended(wait_run, client, cid, run_id)
+    assert set(record()["tools"]) >= {*COMPUTER} and let_by(cli, record()) >= {*COMPUTER}
+    ran = sorted((t["name"], t["status"], t["origin"]) for t in snap["tool_calls"])
+    assert ran == [(name, "succeeded", "koloni") for name in ("computer_look", "computer_type")]
+    said, picture = record()["results"][0]["content"]
+    assert said["type"] == "text" and base64.b64decode(picture["data"]) == PNG
+    assert [one["text"] for one in computer.did("type")] == ["hi"]
 
 
 def test_a_role_without_the_tiles_is_given_show_alone(native, wait_run, project_dir):

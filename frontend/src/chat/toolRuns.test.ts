@@ -108,6 +108,8 @@ test('a call that failed, was refused or was cut off is not counted as done but 
     toolCall(`b${at}`, 'r', name, 'succeeded'),
   )
   expect(runHead([ok, ...browsed], none).what).toBe('Read 1 file, tried the page in 3 steps')
+  const used = ['computer_look', 'computer_press'].map((name, at) => toolCall(`c${at}`, 'r', name, 'succeeded'))
+  expect(runHead(used, none).what).toBe('Used the computer in 2 steps')
   expect(runHead([ok, { ...bad, status: 'denied' }], none)).toMatchObject({
     marks: [['denied', 1]],
     status: 'succeeded',

@@ -46,6 +46,7 @@ from app.db.turn_models import NotedDecision
 from app.judge import injection, no_room, push_ask, push_judge, whole
 from app.shapes.schemas_decisions import Decision, DecisionLine, DecisionLink, DecisionLog
 from app.shell.commands import OutputMask
+from app.teams.roles import COMPUTER
 from app.todo.backlog import ORCHESTRATOR
 from app.todo.stories import BLANK_LOOKING
 from app.toolbox.tools import WRITE_TOOLS
@@ -888,6 +889,7 @@ ACTION_WHAT = {
     "browser_type": "Let {who} type on a site's page without asking",
     "browser_key": "Let {who} act on a site's page without asking",
     "add_skill": "Let {who} add a skill without asking",
+    **dict.fromkeys(COMPUTER, "Let {who} use a program on your computer without asking"),
 }
 # A step let through that went, then failed (a send timed out, an MCP tool said it failed).
 FAILED_AFTER = " - it failed after it was let through"

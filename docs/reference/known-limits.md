@@ -705,6 +705,80 @@ Nothing stricter holds these either, you there or not - read from the code, not 
   `DISPLAY` or `WAYLAND_DISPLAY` set) are shown as herdr shows them and are tested with stand-ins only: not yet
   seen on a Mac or a Linux desktop. A text that starts with a dash is shown after a space.
 
+## Your computer { #your-computer }
+
+Agents' use of [your computer](../tools/computer.md) (0.2.2):
+
+- Windows only. On a Mac and on Linux no agent is offered these tools.
+- Whether a command of the chat started a program is read from the processes above it, and otherwise from where its file
+  is. A program whose starter ended first, a Store app that ran already, or one that hands its window to a copy you had
+  open counts as yours: the judge is asked. A program an agent copies into the project counts as the chat's: a browser copied there and
+  started with your profile is used unasked, but for its pages of passwords.
+- A terminal inside another program (an editor's) is not known for one, so what is written there is not held to the
+  limits of a command: its Enter goes to the judge. Where the judge let the agent work in that program,
+  it is not asked about either; the judge is told to call a program that holds a terminal one where each step is asked.
+- In a program the judge let the agent work in, a button that deletes, a file saved over another one in its dialog, or
+  "Don't save" is not asked about: the judge answered for the program, from its name, its title and what you asked.
+- A small judge may let the agent go on unasked where you asked it only to read: in 20 cases measured on 23 Dec 2026
+  Claude Code haiku did so for a bank page, a chat and a shop, Codex luna for none. The step's row says what the judge
+  let through.
+- What has the keyboard in a window behind yours may be read only roughly (Explorer names its list, not the chosen
+  file). The judge is told so where it is asked about keys there. Keys that would act on something nobody was asked
+  about are refused, and the agent is told to bring the window to the front.
+- In a browser an extension's pop-up counts as the page under it.
+- An agent's Ctrl+C puts its own text in your clipboard, in place of what you had copied.
+- What a terminal's line holds is known from what agents wrote there. What you typed on the same line is not in it.
+- In a file dialog a path is held to the file tools' limits only where it is written whole. A name with no folder, or a
+  file chosen with the mouse, is not.
+- Password managers are known by their program's name, a fixed list, and a browser's page of saved passwords by its
+  address. One not on the list is not refused.
+  Their browser extensions are known by the page's title.
+- KOLONİ's own terminal is known by the title KOLONİ gives it (Windows Terminal, only while KOLONİ's tab is in front) or
+  by its process. Where KOLONİ was started in an editor's terminal, no agent uses that editor, its other windows too.
+- Text that cannot be put into a field at once is typed letter by letter, 20 to 30 letters a second: some programs mix up
+  faster ones. You wait for your keyboard that long, 13 to 19 seconds for the longest text (400 characters).
+- A rename box or a menu in a window behind yours closes after the call that opened it, as your window has the keyboard
+  back: the agent has to give its steps in one call, or work in front.
+- Behind you, a window still comes to the front for a moment, once you pause, for: a right click, a double click, a drag,
+  the mouse wheel, keys, text into a field that takes none through its program, and a point with no button, link, menu
+  item, tab, tick box or row of a list under it. Maximizing one brings it to the front, and so do some programs by
+  themselves as they open or are pressed: your window is put back at once, or where the program comes later, for three
+  seconds after the press. A click outside your own program's windows, Alt or the Windows key in that time counts as your going
+  there, and it stays. A link that opens in another program (a browser) is not put back.
+- A button pressed behind your window is not given the keyboard, so that its program stays behind. A row of a list and a
+  field written into are given it, for the keys that come next: their program may come to the front for a moment.
+- A press on a row of a list or a table, by its number, its words or a point, chooses the row through its program and
+  opens no file. No judge is asked about that: a mail chosen so may open, and is then marked read. Where the program
+  does not offer it, the row is chosen already, or it was pressed so just before, the real mouse clicks there, and the
+  judge is asked about the words or the button under it (not about a click on an empty part of the row). A part of a
+  row that a click would act on, but which the program does not say can be pressed, is taken for the row's own words the
+  first time.
+- A window's reading leaves out what no step can use: containers without a name, Windows' own layers, a title bar's
+  buttons where the program names them twice, and words that the button or the row they stand in says already.
+- A program that is open already and answers **Open a program** with no new window is known at once if it is a Store app,
+  if its Start menu entry names its file, or if what was started hands over to it and ends. Of any other the agent waits
+  five seconds and then looks through the open windows. A second window that takes longer than a second and a half to
+  come is taken for none, and the program's earlier window is named.
+- A program whose process Windows does not name counts as opened by the chat if it is the only new one whose window
+  comes within those seconds. One you started yourself in the same moment may be taken for it.
+- In front, a press of yours that falls between two looks (a fifth of a second) reaches the agent's window. Windows says
+  only when the last input was, in steps of 16 ms: a single one of yours in the few thousandths of a second between
+  KOLONİ's own and the end of that step is not told from it, but the next one is (a key gives two, down and up).
+- What a step led to is shown once the window has not changed for a tenth of a second, and after two seconds at the
+  latest. Where the window is being drawn anew and gives no reading, it is asked again for two seconds. A program that
+  just started is shown once it has a control to use and no more came for 0.6 seconds, after three seconds at the latest. What comes later is seen at the next step. A window
+  that comes later is named at one of the next steps of the same call, else in the list of open windows alone.
+- In a call of several steps, an element that the step before it made anew is found again by its kind and name where it is
+  the only one, and waited for a second. Whether a program's open menu can be read so was not tried in each.
+- After Enter, Tab or a repeated key the window is looked at again after a short moment. A program slower than that is seen
+  at the next key.
+- A program that runs as administrator is not used, nor is a locked screen.
+- Before Windows 10 version 2004 the light and the bar are in the pictures agents take.
+- Every step that is judged is one more call of the judge's model. A judge that runs as a CLI starts anew for each: about
+  9 seconds in one job measured on 23 Dec 2026.
+- What the judge says of a program as it lets it be opened has the same cases as its question about a program, but this
+  joined question was not measured on a small model yet.
+
 ## Systems
 
 macOS, Linux and the Docker image have been tested less than Windows. See

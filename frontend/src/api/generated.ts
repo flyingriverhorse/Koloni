@@ -541,6 +541,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/builtin-tools/computer/way": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Way At The Computer
+         * @description Where agents work at the computer.
+         */
+        get: operations["way_at_the_computer_api_builtin_tools_computer_way_get"];
+        /**
+         * Set Way At The Computer
+         * @description Say where agents work at the computer, from their next step on.
+         */
+        put: operations["set_way_at_the_computer_api_builtin_tools_computer_way_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/builtin-tools/{name}": {
         parameters: {
             query?: never;
@@ -5921,6 +5945,18 @@ export interface components {
              * @enum {string}
              */
             status: "queued" | "running" | "waiting_approval" | "completed" | "failed" | "cancelled" | "interrupted";
+        };
+        /**
+         * ComputerWay
+         * @description Where agents work at the computer: behind the user's windows, in front, or each time as the
+         *     agent judges ("own").
+         */
+        ComputerWay: {
+            /**
+             * Way
+             * @enum {string}
+             */
+            way: "own" | "behind" | "front";
         };
         /**
          * ConversationIn
@@ -11945,6 +11981,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BuiltinToolOut"][];
+                };
+            };
+        };
+    };
+    way_at_the_computer_api_builtin_tools_computer_way_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputerWay"];
+                };
+            };
+        };
+    };
+    set_way_at_the_computer_api_builtin_tools_computer_way_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComputerWay"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputerWay"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

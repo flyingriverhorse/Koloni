@@ -2175,6 +2175,15 @@ fieldset.choice > label .choice-note {
   border-top: 0;
 }
 
+/* Where agents work at the computer, under its group's tools. */
+.tools-way {
+  display: grid;
+  gap: 6px;
+  padding: 8px 0 2px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-body);
+}
+
 .tools-tool-text {
   display: flex;
   flex-direction: column;

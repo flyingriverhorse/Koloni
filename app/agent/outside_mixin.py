@@ -32,6 +32,7 @@ from app.db.models import (
     AllowedWeb,
     Conversation,
     McpServer,
+    ToolCall,
     project_of,
 )
 from app.db.settings_models import app_settings
@@ -1088,7 +1089,15 @@ class OutsideMixin:
         """What KOLONİ saw of a judged file step, and how it ended, on its call's row
         (`ToolCall.why_asked`; S3a's "KOLONİ saw", masked and cut as a command's record has it)."""
         saw = _facts_of(facts).get("facts") or [SAW_OUTSIDE]
-        self._set_call(ctx.cid, call_id, why_asked=SAW.format(facts="; ".join(saw), end=end))
+        self._row_says(ctx, call_id, SAW.format(facts="; ".join(saw), end=end))
+
+    def _row_says(self: "AgentRunner", ctx: Ctx, call_id: str, words: str) -> None:
+        """`words` on a call's row, after those there: a call of several steps (computer_press) may
+        be asked about at each of them."""
+        with self._factory() as session:
+            was = session.get_one(ToolCall, call_id).why_asked
+        if words not in (was or ""):
+            self._set_call(ctx.cid, call_id, why_asked=f"{was}\n{words}" if was else words)
 
     @staticmethod
     def _not_read(real: Path, why: str) -> str:

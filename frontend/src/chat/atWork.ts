@@ -1,6 +1,7 @@
 import { titleOf } from '../agents/agentStatus'
 import type { Agent, Run } from '../api/types'
 import { activeRun, type ConvState } from '../state/applyEvent'
+import { waitsForPause } from '../claims/claims'
 import { money } from '../usage/cost'
 import { waitingCards } from './chatLine'
 import { reportsWaiting } from './woken'
@@ -118,6 +119,7 @@ export function waitsFor(conv: ConvState, agent: Agent): string | null {
 
 /** `waitsFor`'s part with no record of its own calls: another agent, or a place. */
 function waitsOther(conv: ConvState, agent: Agent): string | null {
+  if (waitsForPause(agent.waiting_for)) return 'you to leave the mouse and keyboard for a moment'
   if (agent.waiting_for?.agent_name)
     return `${titleOf(agent.waiting_for.agent_name)}, which holds ${waitWords(agent.waiting_for.path)}`
   if (agent.status === 'queued')

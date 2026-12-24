@@ -17,7 +17,7 @@ from sqlalchemy import select
 import app.toolbox.web
 from app.db.models import AllowedWeb, Event
 from app.llm.model_cli import ClaudeSearch, CodexSearch
-from app.teams.roles import BROWSER
+from app.teams.roles import BROWSER, COMPUTER
 from tests.test_agy_agent import read_record
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import said
@@ -581,13 +581,14 @@ def test_a_role_can_be_given_the_web_tools(client):
     roles = {role["name"]: role["tools"] for role in client.get("/api/roles").json()}
     # after the tools that act on the project, before the ones agents work together with
     # (slice 51: the browser's tools between the web's and the team's; 28e: view_image a READ;
-    # K-drawio: diagram_image after the file tools and show)
-    assert roles["Lead"][8:21] == [
+    # K-drawio: diagram_image after the file tools and show; the computer's after the browser's)
+    assert roles["Lead"][8 : 21 + len(COMPUTER)] == [
         "run_command",
         "web_search",
         "http_request",
         "read_page",
         *BROWSER,
+        *COMPUTER,
         "notify",
     ]
     assert roles["Researcher"][2:15] == [

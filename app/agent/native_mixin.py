@@ -54,6 +54,7 @@ from app.llm.model_native import (
 from app.llm.model_session import SessionResult
 from app.teams.roles import (
     BROWSER,
+    COMPUTER,
     DIAGRAM,
     LEARN,
     LOOKUP,
@@ -373,11 +374,11 @@ class NativeMixin:
         # Read-only it reads and writes with KOLONİ's file tools too, over the bridge:
         # held to KOLONİ's rules where they run (`_ws`: its line's copy). One with no
         # web tool of its own (Copilot) is given KOLONİ's, run as in a session (`_run_from_cli`);
-        # every one KOLONİ's browser, its drawer of diagrams and `show`.
+        # every one KOLONİ's browser, its computer tools, its drawer of diagrams and `show`.
         bridged = (
             COLLABORATION_TOOLS
             + tuple(READ_TOOLS | WRITE_TOOLS if ro and collaborates else ())
-            + ((*BROWSER, *DIAGRAM) if collaborates else ())
+            + ((*BROWSER, *COMPUTER, *DIAGRAM) if collaborates else ())
             + (WEB if collaborates and not getattr(ctx.model, "own_web", True) else ())
         )
         given = [tool for tool in told.tools if tool in bridged]

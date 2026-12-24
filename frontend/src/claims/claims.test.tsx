@@ -88,6 +88,24 @@ test('only the write call of the agent that waits reads as waiting', () => {
   ).toBeNull()
 })
 
+test('an agent that waits for its turn at the computer says for whom (0.2.2)', () => {
+  const agents = state.agents.map(a =>
+    a.id === 'coder2' ? { ...a, waiting_for: { ...waitingFor, path: 'the computer' } } : a,
+  )
+  const call = toolCall('5', 'r', 'computer_press', 'running', '{"window":7}', { agent_id: 'coder2' })
+  expect(callWaits({ ...state, agents }, call)).toBe('waiting for Coder to finish with the computer')
+})
+
+test('an agent that needs the mouse and keyboard says it waits for you to leave them (0.2.2)', () => {
+  const pause = { ...waitingFor, agent_id: '', agent_name: 'you', path: 'the mouse and keyboard' }
+  const agents = state.agents.map(a => (a.id === 'coder2' ? { ...a, waiting_for: pause } : a))
+  const call = toolCall('5', 'r', 'computer_keys', 'running', '{"window":7}', { agent_id: 'coder2' })
+  expect(callWaits({ ...state, agents }, call)).toBe('waiting for you to leave the mouse and keyboard for a moment')
+  expect(waitLine(agents.find(a => a.id === 'coder2')!)).toBe(
+    'waits for you to leave the mouse and keyboard for a moment',
+  )
+})
+
 test('B-140: a file another chat holds names that chat, and says when your answer there frees it', () => {
   const elsewhere = {
     ...waitingFor,

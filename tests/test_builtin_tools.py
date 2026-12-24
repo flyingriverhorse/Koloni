@@ -3,7 +3,7 @@ whatever its role lists, and a call to one is refused; switched on again they ar
 alone, nothing changes."""
 
 from app.db.models import Flag
-from app.teams.roles import SWITCHABLE, tools_off
+from app.teams.roles import COMPUTER, SWITCHABLE, tools_off
 from tests.kept_helpers import OWN, fake_search, offered_to
 from tests.test_attachment_agents import send, step, told_of_files
 from tests.test_attachments import attach
@@ -171,7 +171,7 @@ def test_a_row_of_a_tool_no_longer_switched_here_keeps_nothing_off(make_client, 
     with client.app.state.session_factory() as session:
         session.add(Flag(name="tool_off:run_command", value="1"))
         session.commit()
-        assert tools_off(session) == frozenset()
+        assert tools_off(session) == frozenset(COMPUTER)  # (no computer in the tests)
     # Switched twice the same way, as a double click sends it: no error, one row.
     assert switch(client, "web_search", False).status_code == 200
     assert switch(client, "web_search", False).json()[0]["on"] is False

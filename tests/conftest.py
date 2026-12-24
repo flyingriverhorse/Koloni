@@ -158,6 +158,16 @@ def no_file_manager_or_program_is_started(monkeypatch):
     monkeypatch.setattr(opening, "startfile", refused)
 
 
+@pytest.fixture(autouse=True)
+def no_computer(monkeypatch):
+    """No test uses the computer it runs on: the computer_* tools are not there, on Windows as on
+    Linux. A test of them stands a helper in (`tests.computer_fake.computer`)."""
+    from app.computer import base
+
+    monkeypatch.setattr(base, "SYSTEMS", ())
+    monkeypatch.delenv(base.FAKE, raising=False)
+
+
 # Full auto's judge (0.1.9) is on in a new project: at Full auto every command no read nor ordinary
 # would ask the judge's model - in a test, a scripted one's steps, or its line that none is there. It
 # stands aside (0.2.1: nothing decided, the command runs - KOLONİ's code limits still hold, they
