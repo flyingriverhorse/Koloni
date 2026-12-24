@@ -1,109 +1,124 @@
 # Quick start
 
-From install to your first approved change, in five steps.
+From nothing to a first finished piece of work, in five steps.
 
-## 1. Install and start
+## 1. Install and start { #1-install-and-start }
 
-Follow [Install](install.md) for your system. When KOLONİ starts, its window prints one line:
+You need [Git](https://git-scm.com/), [uv](https://docs.astral.sh/uv/), Python 3.12, 3.13 or 3.14, and Node.js 24.
+Open a terminal where KOLONİ's folder should go, and run:
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    git clone https://github.com/flyingriverhorse/Koloni.git
+    cd Koloni
+    uv venv .venv --python 3.12
+    uv pip install --python .venv/Scripts/python.exe -r requirements-dev.lock
+    uv pip install --python .venv/Scripts/python.exe --no-deps -e .
+    npm --prefix frontend ci
+    npm --prefix frontend run build
+    .venv/Scripts/python.exe -m app.main
+    ```
+
+=== "macOS and Linux"
+
+    ```bash
+    git clone https://github.com/flyingriverhorse/Koloni.git
+    cd Koloni
+    uv venv .venv --python 3.12
+    uv pip install --python .venv/bin/python -r requirements-dev.lock
+    uv pip install --python .venv/bin/python --no-deps -e .
+    npm --prefix frontend ci
+    npm --prefix frontend run build
+    .venv/bin/python -m app.main
+    ```
+
+The last line starts KOLONİ. It prints a link and opens it in your browser:
 
 ```
 KOLONİ is open at http://127.0.0.1:8790/#key=…
 ```
 
-Started from a terminal, KOLONİ also opens this page in your browser. If it does not, open the link
-from the window. Keep the window open while you use KOLONİ; Ctrl+C in it stops KOLONİ.
+Keep that window open while you use KOLONİ; Ctrl+C in it stops KOLONİ. If no page opened, open the link yourself.
+For Docker, another port, or where your data goes, see [Install](install.md).
 
-On first open, the canvas shows **First steps**: a provider, a folder, and your first message.
-The step you are on has a button that takes you where you do it.
+The canvas now shows **First steps**: a provider, a folder, a message. The step you are on has a button.
 
-## 2. Add a model
+## 2. Add a model { #2-add-a-model }
 
-Press **Add a provider** (in First steps, or on the **Models** page). Fill in:
+A **provider** is where a model runs. Take the way that fits you:
 
-- **Name**: any name you like.
-- **Kind**: **OpenAI-compatible server**, **Anthropic API**, or a CLI: **Claude Code (CLI)**,
-  **Codex (CLI)** or **GitHub Copilot CLI** (**agy (CLI)** is under [Experimental](../models/setup-cli.md#experimental-clis)).
-- For a server: its **Address** (a llama.cpp server is usually `http://127.0.0.1:8080/v1`) and an
-  **API key** if it needs one.
-- For the Anthropic API: your **API key** and a **Default model**.
-- For a CLI: nothing more, as long as the CLI is installed and you signed in to it in your own
-  terminal. KOLONİ never signs in for you. Once you add it, its **Setup** box
-  shows the command for what is missing.
+- **You use Claude Code or Codex.** If it was installed when KOLONİ first started, it is on the list already. First steps
+  says that "Local" isn't answering (a model server KOLONİ looks for on your computer) and offers your CLI: press
+  **Use … for new chats**.
+- **You use another CLI, or installed it later.** Press **Add a provider**, choose its **Kind** and press **Add
+  provider**. Its **Setup** box shows the command for what is missing.
+- **You have an API key or a model server.** Press **Add a provider** and choose **Anthropic API** (your key and a
+  **Default model**) or **OpenAI-compatible server** (its **Address**, and a key if it needs one). Press **Add provider**.
 
-Press **Save**, then **Test** to check that it answers.
+Sign in to a CLI in your own terminal; KOLONİ never signs in for you. What it uses counts against your plan.
 
-The first provider on the Models page is the default: new chats run on it, unless Settings › How agents work ›
-[A new chat starts with](../settings.md#a-new-chat-starts-with) names a model. KOLONİ makes one called
-"Local" at the first start, for a model server on this machine. If you do not run one, First steps
-says that Local isn't answering. If the Models page holds another provider that is switched on,
-First steps offers **Use … for new chats** with its name: press it to make that provider the
-default. Or open the provider on the Models page and press **Make default**. KOLONİ never changes
-the default by itself, and the step is done once the default answers.
+New chats run on the first provider of the **Models** page. To choose another, open it there and press **Make default**;
+**Test** beside it checks a provider.
 
-If a CLI was installed when KOLONİ first started, you may find it on the Models page already.
+## 3. Choose a folder { #3-choose-a-folder }
 
-## 3. Choose a folder
+Press the folder button at the top left, then **Open a folder…**, and pick a project your agents may work in. For a first
+try, take a small one. (**No folder · a plain chat** only talks: no files, no commands.)
 
-Press the folder button at the top left and choose **Open a folder…**. Pick the project your agents
-should work in. To only talk, without files or commands, choose **No folder · a plain chat**.
+??? note "If the folder is not a git repository yet"
 
-A folder that is not a git repository yet is made one as you open it: KOLONİ runs `git init` and
-commits its files as the first commit, by its own name and with no hook - so that each agent can work on
-a branch of its own. Secrets (by name, by what KOLONİ knows, or shaped like a key or a token), links,
-KOLONİ's own `.koloni/`, files over 50 MB and, with no `.gitignore`, dependency and build folders are left
-untracked. A line at the top of the page says what was committed and what was left out - or why nothing
-was - and the Project page's **Tests and git** keeps saying it. The commit stays on this machine: nothing
-is pushed ([Source Control](../use/source-control.md)).
+    KOLONİ makes it one, so that each agent can work on a branch of its own: it runs `git init` and commits your files
+    as the first commit, under KOLONİ's name. Left out are secrets (by name, by what KOLONİ knows, or shaped like a key),
+    links, `.koloni/`, files over 50 MB and, where there is no `.gitignore`, dependency and build folders. A line at the
+    top of the page says what was committed and what was not, or why nothing was; the Project page's **Tests and git**
+    keeps saying it. Nothing is pushed.
 
-## 4. Write your first message
+    A repository that has no commit yet is left to you: make its first commit yourself.
 
-Next to the message box is the permission level. A new chat is at **Full auto**: changes and commands run without asking - a small
-judge model looks at a command first and refuses one that looks risky -, and each file change can be reverted on its
-row. KOLONİ reads a command's line, it does not wall it in:
-see [Permission levels](../use/permissions.md) for what that holds, and for
-**Full access**, the level with no judge. A Claude Code, Codex or Copilot you added runs **Native**, with its own
-tools: [its own check](../models/setup-cli.md#how-it-runs) looks at those, not KOLONİ's judge.
+## 4. Ask for something { #4-write-your-first-message }
 
-Write what you want done, for example "Add a README that explains how to run this project", and
-send it.
+Write this in the message box and press **Send**:
 
-The chat shows the Orchestrator's answer and a row for each agent it opened. The canvas draws the
-answer: each agent as a box with its tools, commands and files.
+> Have a Coder add a README that explains how to run this project. I'll look first.
 
-## 5. Answer the cards
+"I'll look first" keeps the result out of your folder until you say so. Without it, the Orchestrator takes finished work
+in when it judges it ready.
 
-In a new project the Orchestrator plans, asks and checks, does a small job itself and hands bigger work to
-a sub-agent (for code, a Coder); untick its write tiles on the Agents page and it hands every change on. A
-sub-agent works on a git branch of its own, not in your folder. The
-Orchestrator's answer may end while it works: you can write on, and the sub-agent's report wakes the
-Orchestrator's next answer. Nothing asks you before a sub-agent opens (0.2.1): its row in the chat says its role
-and its task, and its window's Details the model it runs on - and who picked that model, and why. What asks you does so on a card in the chat.
+The chat shows a row for the Coder, and the canvas a box for each agent with its tools, commands and files. The
+Orchestrator's answer may end while the Coder works. You can go on writing; the Coder's report wakes the next answer.
 
-A command never waits on a card: it runs, or Full auto's judge (a Native CLI's own check) refuses it and the answer says so. Its row says why;
-to have it run, ask for it again in your own words ([A refused
-command](../use/permissions.md#not-done-this-turn)).
+!!! warning "What runs without asking you"
 
-**Merge koloni/coder-… into main?** (with the sub-agent's branch) comes when the sub-agent has
-finished. It lists the files it changed; click a file to see its diff. Nothing is in your folder yet.
-The Orchestrator takes the work in when it judges it ready, unless you said you want to look first ("I'll
-look first"); or press **Merge** to bring the changes into your project, or **Discard** to throw the
-branch away. Once the work is in, the Orchestrator runs your tests itself where it judges
-them worth running - say "run the tests" to have them run: its answer says what ran, how it ended
-and what was not run, and each command's row shows how it ended. See
-[Working copies and Take in](../use/workspace.md).
+    A new chat is at **Full auto**, named beside the message box. Agents change files and run commands without asking. A
+    second model, Full auto's judge, looks first at what leaves the ordinary, and refuses what it finds risky. A Claude
+    Code, Codex or Copilot you added runs **Native**, on [its own check](../models/setup-cli.md#how-it-runs) instead.
+    Neither is a wall: see [Permission levels](../use/permissions.md).
 
-What the Orchestrator writes itself, and an agent's work where git can hold no branch here (a repository with no
-commit yet, a very large project), goes into your folder as it is written - with no card; a file that steers agents (`.claude/`, `.github/`, …; not
-`AGENTS.md` alone) goes to Full auto's judge first - and **Revert** on its row in **Changes** puts it back. (Settings' **Who changes the files** is gone since 0.2.1: the Orchestrator's own Tools tiles say
-whether it writes - [upgrade notes](../reference/upgrade-notes.md#021).)
+## 5. Look at the work and merge it { #5-answer-the-cards }
 
-While something waits for you, the project's tab above the canvas turns orange, and **Work** on the
-rail counts it, so you can do something else meanwhile.
+When the Coder is done, a card comes in the chat: **Merge koloni/coder-… into main?** Click a file on it to see its diff.
+
+- **Merge** brings the work into your folder as one commit. Nothing is pushed.
+- **Discard** deletes the branch.
+- Or write what should be different, and the Orchestrator sends the Coder on.
+
+Your first piece of work is done. Changed your mind? Say "take that back", and the Orchestrator reverts the commit.
+
+??? note "If no such card comes"
+
+    - The Orchestrator did the job itself. Then the change is in your folder already, and **Revert** on its row in
+      **Changes** puts it back.
+    - Git can hold no branch here (no commit yet, or a very large project). Then agents write in your folder too.
+    - Something was refused. Its row says why; to have it done, [ask again in your own
+      words](../use/permissions.md#not-done-this-turn).
+    - The answer failed. The error says what to do next; see [Troubleshooting](../troubleshooting.md#when-a-turn-fails).
+
+What waits for you is counted at **Work** on the left rail, also while you do something else.
 
 ## Next
 
-- [Permission levels](../use/permissions.md): what runs, what Full auto's judge looks at and what still
-  waits on a card.
-- [Memory](../memory.md): what KOLONİ remembers between chats.
-- [Settings](../settings.md): one list, the same in every project and chat; a project's own things are on its
-  [Project page](../use/project-page.md).
+- [Say it aloud](../use/voice.md): **Talk**, beside the message box.
+- [Agree on a plan first](../use/plan-first.md), for a bigger job.
+- [Have the tests run](../tools/built-in.md#the-orchestrators-own-tools): say "run the tests".
+- [KOLONİ's words](concepts.md), each in two or three sentences.
