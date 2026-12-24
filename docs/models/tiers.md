@@ -21,8 +21,8 @@ order they are tried. Drag a model, or use its move up and move down buttons, to
 once. A model agents may not use is marked "off for agents".
 
 A greyed model shows how its provider looked when the page last read it ("not answering"). A provider that is not
-installed, not signed in, without a key or not answering is passed over, and the next model is tried. Press its **Check**
-once you put it right. If every model of a tier looks so, the first is still tried.
+installed, not signed in or without a key is passed over, and so is a model server that has not answered for two minutes.
+The next model is tried. Press the provider's **Check** once you put it right. If every model of a tier looks so, the first is still tried.
 
 ## Agents may use
 
