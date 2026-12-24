@@ -7,18 +7,20 @@ the code it was drawn from and the day it was checked against it.
 | File | Shown in |
 |---|---|
 | `system-map.drawio` | [Architecture](../developer/architecture.md) |
-| `concept-map.drawio` | [Home](../index.md), [KOLONİ in 5 minutes](../getting-started/concepts.md) |
+| `concept-map.drawio` | [KOLONİ in 5 minutes](../getting-started/concepts.md) |
 | `turn.drawio` | [Chat and canvas](../use/chat-and-canvas.md) |
 | `permissions.drawio` | [Permission levels](../use/permissions.md#what-asks-at-each-level) |
 | `memory.drawio` | [Memory](../memory.md) |
 | `topics.drawio` | [Memory › Topics](../memory.md#topics) |
 | `models.drawio` | [Providers](../models/providers.md) |
+| `add-model.drawio` | [Providers](../models/providers.md) |
 | `security.drawio` | [Security model](../security/model.md) |
 | `message-flow.drawio` | [Architecture](../developer/architecture.md) |
 | `data-model.drawio` | [Architecture](../developer/architecture.md) |
 | `runner.drawio` | [Architecture](../developer/architecture.md) |
 | `cli-modes.drawio` | [Set up a CLI](../models/setup-cli.md) |
-| `working-copy.drawio` | [Working copies and Take in](../use/workspace.md) |
+| `computer.drawio` | [Your computer](../tools/computer.md) |
+| `working-copy.drawio` | [Branches and Take in](../use/workspace.md#the-way-of-the-work) |
 | `install-update.drawio` | [Backup and update](../backup-and-update.md) |
 
 ## Opening and editing

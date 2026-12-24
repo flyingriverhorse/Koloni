@@ -1,43 +1,39 @@
 # Roadmap
 
-What KOLONİ is now, and what is planned next. Plans change; nothing here is promised.
+What is out, what comes next, and what is planned after it. Plans change; nothing here is promised.
 
-## 0.2.0
+## Out now: 0.2.1
 
-0.2.0 brought none of the plans below. It changed how KOLONİ works with your agents, to work as a
-Claude Code session does: each agent works on a git branch of its own, the Orchestrator's answer ends
-while agents work and each agent's report wakes its next answer, and the Orchestrator - not KOLONİ by
-itself - takes their work in and runs the checks. It also took out what no longer fitted: ☾ Away and
-its nights, To-do starting work by itself, KOLONİ's own Undo, and smaller checks and settings. See the
-[Upgrade notes](reference/upgrade-notes.md#020) for all of it.
+Nearly every approval card is gone, and with them recipes, teams, and KOLONİ's own test runs. What leaves the ordinary goes to Full auto's judge, a second model. New are **Full access**, a level with no judge,
+and **Native**, a CLI run with its own tools on its own check. See the
+[Changelog](changelog.md) and the [Upgrade notes](reference/upgrade-notes.md#021).
 
-## 0.2.1
+## Next: 0.2.2
 
-0.2.1 goes on the same way, and takes more out than it puts in: recipes, teams and team leads, Docker for agents'
-commands, KOLONİ's own test runs, the permission level Auto-edit files and nearly every approval card. What leaves the
-ordinary now goes to Full auto's judge, a second model, and a push goes on your own words. New are **Full access**, a
-level you pick for a chat, with no judge and no card, and **Native** as the way a new Claude Code, Codex or Copilot
-starts: with its own tools, on its own check, in one session for a whole topic. See the
-[Upgrade notes](reference/upgrade-notes.md#021).
+In this version already, and described in this guide:
 
-## Planned next
+- **[Talk](use/voice.md)** to the Orchestrator and hear its answer, with speech models on your computer; a graphics card
+  can write down what you say.
+- **[GitHub's checks watched](tools/built-in.md#waiting-for-githubs-checks)** after a push, while you go on. The answer
+  comes back by itself when they end.
+- **[Spec and plan](use/plan-first.md#spec-and-plan)**: agree on a design first, kept in files of the project.
+- **[Your computer](tools/computer.md)**: on Windows, agents can see and use the programs open on it. On a Mac this is
+  Experimental.
+- **A 3D bee** as KOLONİ's icon.
 
-- **Go back to any step of an answer** and run it again from there. KOLONİ keeps a hidden snapshot of each
-  step.
-- **Watch a pull request**: its checks and reviews on the canvas as a **Watch** node, and an agent that
-  fixes what fails.
-- **Add a GitHub issue to the To-do** (a chat can already start from one).
+## Planned
+
+- **Go back to any step of an answer**, and run it again from there.
+- **Watch a pull request on the canvas**: its reviews too, not only its checks.
+- **Add a GitHub issue to the To-do.** A chat can already start from one.
 - **Pull requests outside GitHub**, such as GitLab.
 - **Who wrote this line**: the agent and the answer behind each change.
-- **Voice**: your own speech server, a word that starts the talk, and a voice for each role.
+- **Voice**: a speech server of your own, a word that starts the talk, and a voice for each role.
 - **Models that make images, audio and video**, on the canvas and for roles.
-- **Remote MCP servers** (reached over HTTP, with sign-in).
+- **Remote MCP servers**, reached over HTTP, with sign-in.
 - **Plugins** that install a package's parts into KOLONİ.
 - **Arranging agents on the canvas**: tools to group and place them.
-- **Screen control**: only apps you pick, each action or session asked, never for an agent nobody watches.
-  This needs a design first.
 
 ## May come later
 
-- Versioned documentation, and a "What's new" note after an update.
-- New screenshots and videos in this guide.
+- Documentation for each version, and a "What's new" note after an update.

@@ -1654,6 +1654,11 @@ a.view-run {
   font-size: var(--text-meta);
 }
 
+/* A link, wherever it stands; one that is a button or a note has its class's colour. */
+a {
+  color: var(--accent);
+}
+
 .link-btn {
   padding: 0;
   border: 0;
@@ -2302,10 +2307,6 @@ button.turn-name:hover {
 
 .md-diagram p {
   margin: 4px 0 0;
-}
-
-.markdown a {
-  color: var(--accent);
 }
 
 /* B-334: a wide table scrolls in its own box; its words wrap whole, never letter by letter. */

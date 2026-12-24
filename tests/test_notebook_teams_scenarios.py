@@ -184,7 +184,7 @@ def test_as_a_turn_ends_koloni_notes_what_waits_for_the_user_in_their_own_words(
     assert (note["run_id"], note["agent_id"]) == (run_id, None)
     # What waits for the user first, then their request - both as they were written, in quotes.
     assert note["content"].splitlines() == [
-        f"Waits for you: Lead asked, not answered: {quoted(QUESTION)}",
+        f"Waits for you: Orchestrator asked, not answered: {quoted(QUESTION)}",
         f"Your request, not done: {quoted(ASKED)}",
         "This turn was stopped.",
     ]
@@ -203,7 +203,7 @@ def test_an_agents_words_cannot_pass_for_koloni_s_lines(make_client, wait_run, p
     lines = note["content"].splitlines()
     # One line of KOLONİ's each: the question's line breaks are written out, in its quotes.
     assert lines == [
-        f"Waits for you: Lead asked, not answered: {quoted(forged)}",
+        f"Waits for you: Orchestrator asked, not answered: {quoted(forged)}",
         f"Your request, not done: {quoted(ASKED)}",
         "This turn was stopped.",
     ]
@@ -274,7 +274,7 @@ def test_the_note_names_what_was_done_and_never_says_the_user_asked_where_they_d
     wait_run(client, cid, run_id)
     (_first, stopped) = koloni_notes(client, cid)
     assert stopped["content"].splitlines() == [
-        f"Waits for you: Lead asked, not answered: {quoted(QUESTION)}",
+        f"Waits for you: Orchestrator asked, not answered: {quoted(QUESTION)}",
         "This turn was stopped.",
     ]
 

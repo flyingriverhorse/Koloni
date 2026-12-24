@@ -15,7 +15,7 @@ const codex: Limits = {
   source: null,
   plan: 'pro',
   windows: [{ name: null, minutes: 10080, used_percent: 7, resets_at: SOON, stale: false }],
-  credits: { balance: '49675.89', has_credits: true, unlimited: false },
+  credits: { balance: '1234.56', has_credits: true, unlimited: false },
 }
 const claude: Limits = {
   unknown: null,
@@ -67,7 +67,7 @@ test('each CLI has a row with what it says of its plan, and what is not known sa
   render(<PlanLimits providers={providers} onLimits={onLimits} />)
   const rows = within(screen.getByRole('table', { name: 'Plan limits by provider' }))
   expect(await rows.findByRole('row', { name: /^Codex/ })).toHaveTextContent(
-    `pro · 7% of the week used, resets ${dayAndTime(SOON)} · credits 49,675.89`,
+    `pro · 7% of the week used, resets ${dayAndTime(SOON)} · credits 1,234.56`,
   )
   expect(rows.getByRole('row', { name: /^Codex/ })).toHaveTextContent('read 3 min ago')
   // A window that has reset since is not shown as it was, nor as a zero; one without a measured length goes by its name.
@@ -175,7 +175,7 @@ test('opening the page reads nothing afresh; "Check now" does, and a reading tha
   await check()
   expect(row()).toHaveTextContent('could not be read: the server is away')
   await check()
-  expect(row()).toHaveTextContent('pro · the week: stale — check again · credits 49,675.89')
+  expect(row()).toHaveTextContent('pro · the week: stale — check again · credits 1,234.56')
   // A reading that fails after a good one leaves the good one, with its time, and says so beside it.
   await check()
   expect(row()).toHaveTextContent('pro · 7% of the week used')

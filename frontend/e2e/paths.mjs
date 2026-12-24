@@ -12,8 +12,12 @@ export const APP_URL = `http://127.0.0.1:${APP_PORT}`
 export const MODEL_URL = `http://127.0.0.1:${MODEL_PORT}`
 // The backend's page key (slice 94): given, so that every request of a spec can carry it.
 export const PAGE_KEY = 'e2e-page-key-of-a-test-run-not-a-secret'
+// The scripted model's name on the page; the guide's pictures are taken with another (guide-shots.spec.ts).
+export const MODEL_NAME = process.env.FAKE_MODEL_NAME || 'fake-qwen'
 // A command that runs the stand-in for Claude Code working natively; start-backend.mjs writes it.
 export const FAKE_CLAUDE = path.join(E2E_ROOT, process.platform === 'win32' ? 'fake-claude.cmd' : 'fake-claude')
+// What that stand-in does, read at each of its starts.
+export const CLAUDE_PLAN = path.join(E2E_ROOT, 'claude-plan.json')
 // The same stand-in, never signed in.
 export const FAKE_CLAUDE_OUT = path.join(
   E2E_ROOT,

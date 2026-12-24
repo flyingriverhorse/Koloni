@@ -5,7 +5,7 @@ import { ChatPanel } from '../chat/ChatPanel'
 import type { ConvState } from '../state/applyEvent'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, assistantMessage, convState, run, userMessage } from '../test-fixtures'
-import { DEFAULTS, useVoice, VOICE_KEY } from './voice'
+import { DEFAULTS, loadModels, useVoice, VOICE_KEY } from './voice'
 import { VoiceSettings } from './VoiceSettings'
 import {
   gone,
@@ -533,6 +533,21 @@ test('Written down by: what is chosen goes to KOLONİ, what the card needs is do
     ['PUT', '/voice/writer', { choice: 'card' }],
     ['PUT', '/voice/writer', { choice: 'card' }],
   ])
+})
+
+test('an older look at the models that is answered late does not take a newer one’s place', async () => {
+  const answers: ((models: unknown) => void)[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify(await new Promise(resolve => answers.push(resolve))))),
+  )
+  const older = loadModels()
+  const newer = loadModels()
+  answers[1](modelsOf({ state: 'none' }))
+  await newer
+  answers[0](modelsOf())
+  await older
+  expect(useVoice.getState().models).toEqual(modelsOf({ state: 'none' }))
 })
 
 test('the window that Talk opens asks for the two parts it needs, never the graphics card’s', async () => {

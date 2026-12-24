@@ -1,18 +1,32 @@
 # Run from source
 
-KOLONİ always runs from its source folder; [Install](../getting-started/install.md) covers that.
+KOLONİ always runs from its source folder: [Install](../getting-started/install.md) sets it up. This page is about working
+on it.
 
-## Live reload for the page (Windows)
+## Live reload for the page
+
+On Windows, in KOLONİ's folder:
 
 ```powershell
 ./scripts/dev.ps1
 ```
 
-It starts the backend with `KOLONI_DEV=1` and `KOLONI_OPEN_BROWSER=0`, and Vite's dev server on port
-5173. Open the link the backend prints, with the port changed to 5173. `KOLONI_DEV=1` lets the backend
-accept the page from port 5173. Stopping the script stops the backend too.
+It starts the backend and Vite's dev server on port 5173. Open the link the backend prints, **with the port changed to
+5173**. A change in `frontend/src/` shows at once. After a change in `app/`, stop the script and start it again; stopping
+it stops the backend too.
 
-Vite sends `/api` to `127.0.0.1:8790`, so run the dev backend on the default port.
+On Linux and macOS, do the same in two terminals:
+
+```bash
+KOLONI_DEV=1 KOLONI_OPEN_BROWSER=0 .venv/bin/python -m app.main
+cd frontend && npm run dev
+```
+
+`KOLONI_DEV=1` lets the backend take the page on port 5173. Vite sends `/api` to `127.0.0.1:8790`, so leave the backend on
+its default port.
+
+!!! tip "Your own KOLONİ uses the same port and data"
+    Stop it first. To keep its data apart, set `KOLONI_RUNTIME_ROOT` to an empty folder before you start.
 
 ## After changing an API shape
 
@@ -21,19 +35,15 @@ cd frontend
 npm run generate:api
 ```
 
-This writes `frontend/src/api/generated.ts` from the backend's schema. The full check fails while the
-committed file is stale.
+This writes `frontend/src/api/generated.ts` from the backend's schema. The checks fail while the committed file is stale.
 
 ## Build this guide
 
 ```powershell
-uv pip install -e ".[docs]"
-zensical build      # the site in runtime/site
-zensical serve      # or watch it at http://127.0.0.1:8000
+uv pip install -e ".[docs]"   # once
+zensical serve                # watch it at http://127.0.0.1:8000
 ```
 
-`.github/workflows/docs.yml` builds the guide, checks it, and pushes it to the `gh-pages` branch under
-`manual/`, beside the site's root files in `pages/`, when started by hand, and on each push to `main`
-that changes the guide once the repository variable `PAGES_ENABLED` is `true`. Pages must be switched
-on once in the repository's Settings → Pages: **Deploy from a branch**, `gh-pages`, `/ (root)`
-(`.github/CI.md` has the custom domain and DNS steps).
+`zensical build` writes the site to `runtime/site`. [The guide's checks](verify.md#the-guides-checks) find broken links. On
+each push to `main` that changes the guide, `.github/workflows/docs.yml` can publish it to GitHub Pages; `.github/CI.md`
+has the setup.

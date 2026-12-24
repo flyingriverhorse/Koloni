@@ -30,7 +30,7 @@ function tellTabs(reads: boolean) {
 /** Whether a tab of this browser reads aloud now, as it says. */
 export function tabReads(): boolean {
   try {
-    return parseInt(localStorage.getItem(READS) ?? '0') > Date.now()
+    return Number.parseInt(localStorage.getItem(READS) ?? '0', 10) > Date.now()
   } catch {
     return false
   }

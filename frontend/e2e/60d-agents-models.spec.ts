@@ -66,7 +66,7 @@ for (const theme of ['light', 'dark'] as const) {
     const preview = page.getByRole('region', { name: 'Tiers from the catalogue' })
     await expect(page.getByRole('heading', { name: 'Tiers from the catalogue' })).toBeFocused()
     // Its command is not on this machine, so it comes unticked: ticked here, by hand.
-    const tick = preview.getByLabel(`Agents may choose this: ${NAME}`)
+    const tick = preview.getByLabel(`Agents may use this provider: ${NAME}`)
     await expect(tick).not.toBeChecked()
     await tick.check()
     await expect(preview.getByLabel(`Tier of haiku on ${NAME}`)).toHaveValue('fast')

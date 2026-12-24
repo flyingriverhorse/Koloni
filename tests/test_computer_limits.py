@@ -174,6 +174,7 @@ def test_a_program_started_by_a_short_name_is_known_by_its_full_one():
         ("/Applications/Slack.app/Contents/MacOS/Slack", True),
         ("/System/Cryptexes/App/System/Applications/Safari.app", True),
         ("/System/Library/CoreServices/Finder.app", True),
+        ("/Applications/Outer.app/Contents/Frameworks/Outer Helper.app", True),
         ("/System/Library/CoreServices/Applications/Screen Sharing.app", True),
         ("/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app", False),
         ("/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app", False),

@@ -94,9 +94,7 @@ test('"Say it in words" asks the open conversation’s model once, and its text 
   )
   const hint = screen.getByText(/^A fast model writes this summary/)
   expect(hint).not.toBeVisible()
-  expect(hint).toHaveTextContent(
-    'give a model the fast tier on the Models page and tick “Agents may choose this” for its provider',
-  )
+  expect(hint).toHaveTextContent('give a model the fast tier on the Models page and turn on “Agents may use” for it.')
   await userEvent.click(screen.getByRole('button', { name: 'About this' }))
   expect(hint).toBeVisible()
   const said = await screen.findByRole('figure', { name: /Model text/ })

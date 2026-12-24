@@ -1,148 +1,162 @@
 # Voice
 
-Talk with the Orchestrator: you say it, it is sent, and the answer is read to you. Two speech models on your
-computer do both, in Turkish and English. What you say is written down on this computer and answers are read on
-it: no sound and no word of it goes to a speech service.
+You can talk with the Orchestrator: you say it, it is sent, and the answer is read to you. Two speech models on your
+computer do both, in Turkish and English. No sound and no word goes to a speech service.
+
+!!! tip "Use a headset"
+    With loudspeakers the microphone also hears KOLONİ's own voice. KOLONİ leaves out what it takes for its own voice,
+    but it can be wrong: it may miss a word of yours, or put a sentence into the box for you to send yourself.
+    With headphones, or a headset with a microphone, you can cut in at any time.
 
 ## Before the first time
 
-Press **Talk** beside the message box. Until the models are on your computer, a window opens that downloads them:
+1. Press **Talk** beside the message box. While the models are not on your computer, a window opens that downloads them.
+2. Press **Download both**.
+3. Press **Talk** again. The browser asks once whether the page may use the microphone. It gives it only to a page on this
+   computer or over https.
+4. In Settings › **Voice** press **Try the microphone** and say a sentence. A bar shows how loud you are, and the words
+   appear as they are written down.
 
-| Part | Model | To download | On disk |
-|---|---|---|---|
-| Reads aloud | Supertonic 3 (licence OpenRAIL-M) | 129 MB | 145 MB |
-| Writes down what you say | Whisper turbo (licence MIT), with the Silero voice detector | 0.6 GB | 1.0 GB |
+- **Reads aloud** (Supertonic 3, licence OpenRAIL-M), for Talk and reading answers: 129 MB to download, 145 MB on disk.
+- **Writes down what you say** (Whisper turbo, licence MIT, with the Silero voice detector), for Talk and Dictate:
+  0.6 GB to download, 1.0 GB on disk.
 
-They come from GitHub (`k2-fsa/sherpa-onnx`), each file is checked, and they are kept in KOLONİ's own data folder.
-**Cancel** stops a download; **Try again** starts it from the beginning. To read answers aloud only the first part
-is needed, to dictate only the second. **Remove** takes a part off the disk: Settings › **Voice**.
-
-A graphics card can do the writing down: [On the graphics card](#on-the-graphics-card).
-
-The browser asks once whether the page may use the microphone. It gives it only to a page on this computer or
-over https.
+The files come from GitHub (`k2-fsa/sherpa-onnx`), are checked, and are kept in KOLONİ's own data folder. **Cancel** stops a
+download, **Try again** starts it from the beginning, and **Remove** in Settings › **Voice** takes a part off the disk.
 
 ## Talk
 
-**Talk** is in the message box's row, beside **Dictate**. While it is on:
+Press **Talk** and speak. A line over the message box says what it does now and what it heard, with **Mute** and
+**End**.
 
-- What you say goes to the Orchestrator as a message once you are quiet for a second and a half, marked **Spoken** in
-  the chat. Till then your words stand in the line over the box, and what you add belongs to the same message. It is
-  written down anew together with what you said before the pause, so the words in the line may still change. **Send**
-  or Enter with nothing in the box sends it at once. Settings › **Voice** has a shorter and a longer wait.
-- Where your words do not end a sentence as they were written down ("Now go online and"), it waits for four seconds.
-  What was sent in mid-sentence all the same, the Orchestrator leaves unanswered: the chat says **Go on: waiting for the
-  rest**, nothing is read, and its next answer covers both. That is the model's own judgement: now and then it answers half a sentence. If you had
-  said it all, say so.
-- While an answer is being made what you say goes into that work, as **Send now** does; where the Orchestrator asked
-  you something, it is the answer. The question itself is not read aloud.
-- The answer is read to you, as [Auto-read](#reading-answers-aloud) would, whether Auto-read is on or not.
-- You may go on after your words were sent. An answer that is ready meanwhile does not begin to be read over you: the
-  Orchestrator is told that you have not heard it, and its next answer covers both. The first stays in the chat to read.
-- **Cut in** by talking: the reading stops once your words were heard twice alike, a second or two into them, and
-  KOLONİ listens on. A word to stop said alone does it at once. Other words over in less than a second
-  ("Evet") do not stop it, and are put into the box. The reading stands still as soon as a voice is heard
-  over it, and goes on from there if it was a cough; not so where KOLONİ has heard its own voice from the speakers in this talk.
-- What sounds like the reading itself is taken for KOLONİ's own voice from the speakers and left out. What may be
-  either is not sent: it is put into the box, with a line that says so. Send it if you said it.
-- A word said alone can be an order, and is not sent: "**Dur**", "**Stop**", "**Yeter**", "**Enough**", "**İptal**" or
-  "**Cancel**" stops the reading and the answer, as **Stop** does, and what you said just before it does not go
-  where it has not gone yet; "**Sus**", "**Bekle**" or "**Wait**" stops the reading alone; "**Sesi kapat**" or "**Stop listening**" ends the talk. In a sentence they are words as any other.
-- While the Orchestrator's question waits, such a word is your answer to it ("Shall I go on?" - "Stop."): the
-  Orchestrator reads it, and nothing is stopped behind your back. Press **Stop** to stop the work itself.
-- A line over the message box says what it does now and what it heard last, with **Mute** and **End**. What you
-  have written in the box stays there. Words that had not gone when the talk ends are put into the box.
-- Opening another chat ends the talk. One page listens at a time: starting Talk or Dictate in another takes it over.
+![A talk at work: over the message box a line says "Hearing you" and what it heard so far, "Is delivery free when the cart holds", with Mute and End](../images/voice-talk.png)
 
-The Orchestrator is told that a message was spoken, so that it can ask you back when a name or a number may have
-been misheard. A message that did not go (over the month's budget, say) is put into the box with the reason, and
-the talk ends.
+*A talk at work, in the middle of a sentence.*
 
-You can ask for a push aloud: a spoken message is your own word. The model that reads whether you asked for it is told
-that it was said aloud, so that a misheard word, or somebody else's voice, can be weighed. What is heard while KOLONİ
-reads aloud, in this tab or another of this browser, may hold its own voice from the speakers: a message, or an answer to a question, with any of it
-counts as pasted, so it never [allows a push](permissions.md#two-keys-for-a-push). What you had said before the reading
-began is sent as yours. KOLONİ does not know of a reading in another browser or on another device: its voice would count
-as yours. Headphones keep the two apart best.
+- **Your words are sent when you pause** for a second and a half. They stand in the chat as a message marked **Spoken**.
+  In the middle of a sentence it waits 4 seconds. **Send**, or Enter with nothing in the box, sends them at once.
+- **The answer is read to you** when it is ready, also with Auto-read off.
+- **While an answer is being made**, what you say goes into that work, as **Send now** does. If the Orchestrator asked you
+  something, it is your answer. The question itself is not read aloud.
+- **Talk over the reading to stop it.** It stops a second or two into your words. A word to stop does it at once.
+  Other words over in less than a second ("Evet") do not stop it, and are put into the box.
+
+### Words that are orders { #words-that-are-orders }
+
+Said **alone**, these are not sent. In a sentence they are words like any other.
+
+| You say | It does |
+|---|---|
+| "**Dur**", "**Durdur**", "**Yeter**", "**İptal**", "**Stop**", "**Enough**", "**Cancel**" | Stops the reading and the answer, as **Stop** does |
+| "**Bekle**", "**Sus**", "**Wait**" | Stops the reading only. The work goes on |
+| "**Sesi kapat**", "**Stop listening**" | Ends the talk |
+
+While a question of the Orchestrator's waits, a word to stop is your answer to it ("Shall I go on?" - "Stop."), and
+nothing is stopped. Press **Stop** to stop the work itself.
+
+??? note "More about a talk"
+    - The words in the line may still change: they are written down again together with what you add.
+    - If half a sentence was sent, the Orchestrator leaves it unanswered. The chat says **Go on: waiting for the rest**,
+      and its next answer covers both. That is the model's judgement: now and then it answers half a sentence. If you had
+      said it all, say so.
+    - If you go on talking after your words were sent, an answer that is ready does not begin to be read over you. The
+      next answer covers both, and the first stays in the chat to read.
+    - If a noise stopped the reading for a moment, it goes on from there. It does not where KOLONİ has heard its own
+      voice from the speakers in this talk.
+    - What may be your voice or KOLONİ's is put into the box and not sent. Send it if you said it.
+    - A message that could not go (over the month's budget, say) is put into the box with the reason, and the talk ends.
+      Words that had not gone when the talk ends are put there too. What you had written in the box stays.
+    - Opening another chat ends the talk. One page listens at a time: Talk or Dictate in another page takes it over.
+    - The Orchestrator is told that a message was spoken, so that it can ask back about a name or a number.
+
+### Asking for a push aloud { #asking-for-a-push-aloud }
+
+A spoken message is your own word, so you can ask for a [push](permissions.md#two-keys-for-a-push) with it. The model
+that reads whether you asked is told that it was said aloud.
+
+What was heard **while KOLONİ reads aloud**, in any tab of this browser, may hold its own voice. It counts as pasted and
+never allows a push. KOLONİ does not know of a reading in another browser or on another device: that voice would count as
+yours.
 
 ## Dictating
 
-**Dictate** writes what you say into the message box where the cursor is, and nothing is sent. Press it again to
-stop; typing stops it too, and so does opening another chat.
+**Dictate** writes what you say into the message box where the cursor is. Nothing is sent. Press it again to stop. Typing
+or opening another chat stops it too.
 
 ## Reading answers aloud
 
-- **Read aloud**, under an answer, reads all of that answer; **Stop reading** stops. Code is not read out: it is
-  said to be there.
-- **Auto-read**, in the message box's row, reads each answer as it comes; it is lit while it is on.
-- **What is read**, in Settings › **Voice**: a **Summary** (what the Orchestrator adds to be said: a
-  sentence or two for a short answer, that much on each point for a long one. It is read when the work ends and shown under the answer;
-  where it added none, the first two sentences are read) or the
-  **Whole answer**, sentence by sentence as it is written.
+- **Read aloud**, under an answer, reads all of it. **Stop reading** stops. Code is not read out: it is said to be there.
+- **Auto-read**, in the message box's row, reads each answer as it comes.
+- **What is read**, in Settings › **Voice**, says how much Auto-read and Talk read:
+    - **Summary**: what the Orchestrator adds to be said, when the work ends. It stands under the answer. If it added
+      nothing, the first two sentences are read.
+    - **Whole answer**: sentence by sentence, as it is written.
 
 Typing, sending a message and **Stop** end the reading.
 
 ## Settings
 
-Settings › **Voice**: the models and what writes down, for every browser, and this browser's own choices, for every chat:
+In Settings › **Voice**. The models and **Written down by** are for every browser. The rest is this browser's, for every
+chat.
 
-- **Written down by**: Automatic, the graphics card or the processor, for every browser
-  ([On the graphics card](#on-the-graphics-card)).
-- **What is read**, as above.
-- **Microphone**, with **Try the microphone** under it: speak, and see a bar move with how loud it comes, and the words
-  as they are written down. Press again to end it; 15 seconds without a word end it too. Nothing of it is sent to a chat
-  or kept. It ends a talk that is on.
-- **Voice** and its **Rate**: choose another and a sample is read in it at once. **Listen** reads it again. There are
-  twenty-two: the model's own ten, and twelve that are each half and half of two of them, as their names say (**Voice 11 (1 and 2)**).
-- **Let me interrupt while it reads**: on, any words of yours cut in. Off, only the words to stop do, and what else you
-  say over the reading is not heard: for loud speakers whose sound the microphone hears.
-- **How long it waits when you pause**, in a talk: **Short** (0.8 seconds), **Normal** (1.5) or **Long** (2.5). Then what
-  you said is sent; in the middle of a sentence it waits for four seconds. A word to stop acts sooner, whichever you choose, and **Dictate** sends nothing, so it does not wait.
-- **How the Orchestrator speaks**: up to 300 characters, sent with your message when a summary is to be read.
+| Setting | What it does |
+|---|---|
+| **Written down by** | **Automatic**, **Graphics card** or **Processor** ([below](#on-the-graphics-card)) |
+| **What is read** | **Summary** or **Whole answer** |
+| **Microphone** | Which one listens. **Try the microphone** tests it: nothing is sent or kept. It ends a talk that is on, and stops by itself after 15 seconds without a word |
+| **Voice** and **Rate** | Twenty-two voices: the model's own ten, and twelve that are each half and half of two of them (**Voice 11 (1 and 2)**). A sample is read when you choose one; **Listen** reads it again |
+| **Let me interrupt while it reads** | On: any words of yours cut in. Off: only the words to stop do, and nothing else you say over the reading is heard. Turn it off if you use loudspeakers |
+| **How long it waits when you pause** | **Short (0.8 s)**, **Normal (1.5 s)** or **Long (2.5 s)**, then your words are sent. In the middle of a sentence it is always 4 seconds. Words to stop act sooner. It is for Talk only |
+| **How the Orchestrator speaks** | Up to 300 characters, such as "short and friendly". Sent with your message when a summary is to be read |
 
 ## On the graphics card
 
-What you say can be written down by the graphics card in place of the processor. On ten recordings of one voice, an
-NVIDIA RTX 5070 Ti took 0.1 seconds a sentence where the processor took 1.3, and got 9 % of the words wrong, not 15 %.
-The words in the line come sooner, and a full processor does not slow them down.
+The graphics card can write down what you say in place of the processor. On ten recordings of one voice an NVIDIA RTX 5070
+Ti took 0.1 seconds a sentence and got 9 % of the words wrong. The processor took 1.3 seconds and got 15 % wrong.
 
-It works on Windows (x64) and on Macs with Apple silicon and macOS 13.3 or newer. It was tried on Windows; the macOS part
-is built and checked by GitHub, and not yet tried on a Mac. On Linux and on Intel Macs the processor writes, and so it does where KOLONİ's Python
-was made for Intel (under Rosetta): Settings say so.
+It works on Windows (x64) and on Macs with Apple silicon and macOS 13.3 or newer. **It was tried on Windows only**: the macOS
+part is built and checked by GitHub, and not yet tried on a Mac. On Linux and on Intel Macs the processor writes.
 
-1. In Settings › **Voice**, press **Download** at **Writes down on the graphics card**: about 0.6 GB, Whisper from Hugging Face
-   (`ggerganov/whisper.cpp`) and KOLONİ's own small library from its page on GitHub. It never downloads by itself. The part
-   **Writes down what you say** is needed too: its detector finds where you speak, and it goes on where the card cannot.
-2. **Written down by** says who does it, for every browser of this KOLONİ:
-    - **Automatic**: the graphics card, once its part is here: an NVIDIA card on Windows, the Mac's own on Apple silicon.
-      Else the processor.
+1. In Settings › **Voice** press **Download** at **Writes down on the graphics card** (about 0.6 GB). It never downloads
+   by itself. Keep **Writes down what you say** too: it is needed to find where you speak, and it goes on where the card
+   cannot.
+2. Choose **Written down by**:
+    - **Automatic**: an NVIDIA card on Windows, the Mac's own on Apple silicon, once the download is here. Else the
+      processor.
     - **Graphics card**: any card the library can use, an AMD or Intel one too.
     - **Processor**: never the card.
 
-The line under it names the card at work, or says why the processor writes. The card holds the model, some 850 MB of its
-memory, from the start of a talk until five minutes after the last word heard or read.
+The line under it names the card at work, or says why the processor writes.
 
-Where the card fails at a sentence, the processor writes that same sentence down and goes on; the card is tried again after those five
-minutes. Where the speech process ended while the card was at work, the processor writes until you press **Try the graphics
-card again**, choose again, or restart KOLONİ. Reading aloud always runs on the processor.
+**If you change this while you speak**, the sentence you are saying is lost. KOLONİ says so: "The speech process ended
+and is started again: say that once more."
+
+??? note "Memory, and when the card fails"
+    - The model takes some 850 MB of the card's memory, from the start of a talk until five minutes after the last word
+      heard or read.
+    - If the card fails at a sentence, the processor writes that same sentence down and goes on. The card is tried again
+      after those five minutes.
+    - If the speech process ended while the card was at work, the processor writes until you press **Try the graphics
+      card again**, choose again, or restart KOLONİ.
+    - The downloads come from Hugging Face (`ggerganov/whisper.cpp`) and from KOLONİ's own page on GitHub.
+    - If KOLONİ's Python on a Mac was made for Intel (under Rosetta), the processor writes.
+    - Reading aloud always runs on the processor.
 
 ## When something is wrong
 
-- **"Nothing comes from this microphone"**: the chosen microphone has given plain silence since you started, often because the browser
-  took another device than the one you speak into. Choose yours in the list beside the words. KOLONİ never changes
-  it by itself.
-- **The first words take long**: the models are opened when you start, and the listening one is large. You can
-  talk already; it catches up.
-- **"Stop" does nothing while it reads**: where the text being read holds the word "Stop" itself, a lone "Stop" may be
-  taken for the reading's own voice. Say "Dur", or press **Stop**.
-- **KOLONİ hears itself**: turn the speakers down, use headphones, or turn off **Let me interrupt while it reads**.
-- **A word is written wrong**: names and short words are misheard most. Say it again in a sentence, or write it.
-- **"The speech model does not answer"**: it took more than 30 seconds for one thing you said. The talk ends; press
-  **Talk** again and the model is started afresh.
-- **"What runs the voice models … is not installed"**: run KOLONİ's update, then open the page again.
+| What happens | What to do |
+|---|---|
+| "Nothing comes from this microphone" | The browser often takes another device than the one you speak into. Choose yours in the list beside the words. KOLONİ never changes it by itself |
+| KOLONİ hears itself | Use a headset, turn the speakers down, or turn off **Let me interrupt while it reads** |
+| "Stop" does nothing while it reads | The text being read holds the word "Stop", so yours is taken for the reading. Say "Dur", or press **Stop** |
+| The first words take long | The models are being opened. You can talk already; it catches up |
+| A word is written wrong | Names and short words are misheard most. Say it again in a sentence, or type it |
+| "The speech process ended and is started again: say that once more." | Say your last sentence again |
+| "The speech model does not answer" | It took more than 30 seconds for one thing you said, and the talk ended. Press **Talk** again |
+| "What runs the voice models … is not installed" | Run KOLONİ's update, then open the page again |
 
 ## Privacy
 
-KOLONİ keeps no sound, and writes no word you said into its log. Your spoken message is a message like any other:
-it goes to the model provider you chose for the Orchestrator. Downloading the models is the only time Voice reaches
-the internet ([Data and privacy](../security/privacy.md#what-leaves-your-machine)).
+KOLONİ keeps no sound, and writes no word you said into its log. Your spoken message is a message like any other: it goes
+to the model provider you chose for the Orchestrator. Voice reaches the internet only to download the models
+([Data and privacy](../security/privacy.md#what-leaves-your-machine)).

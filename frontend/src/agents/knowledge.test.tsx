@@ -185,7 +185,7 @@ test('k-uzman-kutucuk: Full is open to a role that writes and to a built-in one;
   await userEvent.click(screen.getByRole('tab', { name: 'Knowledge' }))
   const full = within(screen.getByRole('group', { name: 'Pay: how' })).getByRole('button', { name: 'Full' })
   expect(full).toBeEnabled()
-  expect(full).toHaveAttribute('title', 'An expert in it: its whole guide at each step')
+  expect(full).toHaveAttribute('title', 'An expert in it: its guide at each step, up to 12,000 characters')
   unmount()
   const builtin = role({
     id: 'r3',

@@ -156,11 +156,11 @@ export function FillTiers({ providers, onFillAll, onSaveFillAll, button: asButto
             <input
               id={`fill-${p.id}`}
               type="checkbox"
-              aria-label={`Agents may choose this: ${p.name}`}
+              aria-label={`Agents may use this provider: ${p.name}`}
               checked={p.for_agents}
               onChange={e => change(p.id, () => ({ for_agents: e.target.checked }))}
             />
-            <span>Agents may choose this</span>
+            <span>Agents may use this provider</span>
           </label>
           {p.models.length === 0 ? (
             <p className="muted provider-note">No catalogue and no models listed: add its models on the Models page.</p>

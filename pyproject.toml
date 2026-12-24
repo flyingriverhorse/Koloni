@@ -19,7 +19,7 @@ dependencies = [
   "sqlalchemy>=2.0,<2.1",
   "alembic>=1.16,<2",
   # A PDF's text, for one attached to a chat (slice 85b): BSD-3-Clause, pinned.
-  "pypdf==6.21.4",
+  "pypdf==7.2.0",
   # The project's CI workflows, read for the end check's commands (kanıtlı bitiş S8): MIT.
   "pyyaml>=6,<7",
   # What is in a window, read through Windows' UI Automation (app/computer/windows_reading.py): MIT, pinned.

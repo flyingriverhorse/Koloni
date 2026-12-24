@@ -32,7 +32,7 @@ def told_by_codex(resets_at, used=7, credits=True):
         "limitId": "codex",
         "primary": window,
         "secondary": None,
-        "credits": {"hasCredits": credits, "unlimited": False, "balance": "49675.89"},
+        "credits": {"hasCredits": credits, "unlimited": False, "balance": "1234.56"},
         "planType": "pro",
         "rateLimitReachedType": None,
     }
@@ -83,7 +83,7 @@ def test_what_is_left_of_a_codex_plan_is_shown_and_its_account_is_not(limits):
     (window,) = told["windows"]
     assert (window["minutes"], window["used_percent"], window["stale"]) == (10080, 7, False)
     assert window["resets_at"].startswith(time.strftime("%Y-%m-%d", time.gmtime(week)))
-    assert told["credits"]["balance"] == "49675.89"
+    assert told["credits"]["balance"] == "1234.56"
     assert ACCOUNT not in shown.text
     assert len(asked) == 1
 

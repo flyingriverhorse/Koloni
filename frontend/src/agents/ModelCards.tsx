@@ -898,7 +898,7 @@ function PicksCard({ values, set, from, providers }: Pick<CardsProps, 'values' |
       </div>
       {choice === 'some' && <PickList values={values} set={set} providers={providers} />}
       <LearnMore>
-        <p>Only a provider in the team guide (Models page, “Agents may choose this”) can ever be picked.</p>
+        <p>Only a provider in the team guide (Models page, “Agents may use”) can ever be picked.</p>
       </LearnMore>
     </Card>
   )
@@ -915,7 +915,7 @@ function PickList({ values, set, providers }: Pick<CardsProps, 'values' | 'set' 
   if (pickable.length === 0)
     return (
       <span className="choice-note">
-        No provider is in the team guide: tick “Agents may choose this” for one on the Models page.
+        No provider is in the team guide: turn on “Agents may use” for a model on the Models page.
       </span>
     )
   return (

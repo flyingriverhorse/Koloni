@@ -663,13 +663,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
         one key, the push question (`_push_goes`) - run, or refused and its agent told why
         (`_push_refused`); one from a working copy git holds no branch of is refused first
         (`_push_held`). `tool`: the git tool's line - its push looks again as it
-        runs (`_git_pinned`). `known`:
+        runs (`_git_pinned`), its stage is ordinary (`risk_judge.tool_stage`). `known`:
         False where `cwd` is no fact (a CLI's folder not known, or its model's word): no program is
         read, nothing is kept for its line. `program`: the one it runs, as the judge is shown it,
         where the caller knows it (a skill's script, in KOLONİ's store). `read`: the line as
         KOLONİ's look at its words reads it, where that is not `command` (that script's own place
         in the store is no path outside the project: `_limits_read`)."""
-        read = read or command
+        read = read or (tool and risk_judge.tool_stage(command)) or command
         pushes = push_judge.pushes(command) and self._push_judged_on(ctx)
         if pushes and (held := self._push_held(ctx)):
             return self._push_refused(held)[1]
@@ -716,7 +716,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             facts = list(dict.fromkeys([*found, *unread, *context]))
             # (a line KOLONİ found a fact of is asked - C1 of the s3a fix round)
             judged = await self._risk_judging(
-                ctx, command, cwd, root, known, facts, bool(facts), program
+                ctx, command, cwd, root, known, facts, bool(facts), program, tool
             )
             return self._risk_refuses(ctx, judged)
         except asyncio.CancelledError:
@@ -1017,6 +1017,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         below: bool = False,
         judged: bool = False,
         unread: list[tuple[str, str]] | None = None,
+        tool: bool = False,
     ) -> tuple[bool, Path | None, tuple[str, str, int] | None, str, bool]:
         """Whether a line is let by unjudged: ordinary (`risk_judge.ordinary`; no git `below`) and
         nothing it runs an agent's (`_planted`); the file it runs as its program (`_named_file`,
@@ -1025,12 +1026,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
         (`_Files.exact`). `judged`: an ordinary line judged all the same (for the links git tracks):
         its file is found too, as `_risk_moved` finds it once the judge answered. A file found that
         KOLONİ cannot read (held, denied) is no program shown and no key: its `unread` fact goes
-        into `unread`, and the line is judged. Blocking."""
+        into `unread`, and the line is judged. `tool`: the git tool's line, whose stage is ordinary
+        whatever its files' names hold (`risk_judge.tool_stage`). Blocking."""
         npm = [_program(word) for word in _words(command.strip())[:1]] == ["npm"]  # (npm.cmd)
         # (where it runs and the project's own root - a working copy's base project: `ctx.root` -
         # for the project's own venv's Python; not where `cwd` is no fact)
         here = (root / cwd, Path(ctx.root)) if known and ctx.root else None
-        ordinary = risk_judge.ordinary(command, npm_run=True, here=here) and not below
+        ordinary = not below and (
+            (tool and risk_judge.tool_stage(command) != "")
+            or risk_judge.ordinary(command, npm_run=True, here=here)
+        )
         plain = (
             ordinary
             and _planted(self._factory, ctx.cid, root, command, cwd) is None
@@ -1067,6 +1072,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         facts: list[tuple[str, str]],
         asked: bool = False,
         given: tuple[str, str, int] | None = None,
+        tool: bool = False,
     ) -> dict | None:
         """`_risk_judged`'s work, which may raise (a bug of KOLONİ's: what an input breaks of its
         look is an `unread` fact, `_looked`). A line is judged whatever its words where it harms
@@ -1107,7 +1113,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             unread,
             (False, None, None, "", False),
             self._risk_line,
-            *(ctx, read, cwd or ".", root, known, below, bool(links or led), unread),
+            *(ctx, read, cwd or ".", root, known, below, bool(links or led), unread, tool),
         )
         must, program = must or bool(unread), program or given
         own = own and not must

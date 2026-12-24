@@ -1,11 +1,7 @@
-# Role and skill formats
+# Skill format and `.koloni/`
 
-Recipes, and their JSON files in a folder's `.koloni/recipes/`, are gone since 0.2.1: KOLONİ reads such a
-file no more and leaves it on disk, yours to keep or delete ([upgrade notes](upgrade-notes.md#021)).
-
-## Roles
-
-Roles have no file format. You make and change them on the Agents page.
+The files you can write yourself: a skill, and what is in a project's `.koloni/` folder. Roles have no file format: you make
+and change them on the Agents page.
 
 ## Skills
 
@@ -22,33 +18,35 @@ allowed-tools: Bash, Read
 Instructions for the agent.
 ```
 
-- **name** (required): letters, digits, `.`, `_` and `-`, starting with a letter or digit, at most 64.
-- **description**: at most 1024 characters are kept.
-- **license**: used if the folder has no `LICENSE` or `COPYING` file.
-- **allowed-tools**: KOLONİ maps these to its groups of tools. A role that lacks them is shown, with a way
-  to give them.
-- At most 200 files and 5 MiB in all; `SKILL.md` at most 256 KiB; a `.zip` at most 25 MiB. Secret files
-  are not copied.
+| Field | What it takes |
+|---|---|
+| `name` (required) | Letters, digits, `.`, `_` and `-`, starting with a letter or digit, at most 64 |
+| `description` | At most 1,024 characters are kept |
+| `license` | Used if the folder has no `LICENSE` or `COPYING` file |
+| `allowed-tools` | KOLONİ maps these to its groups of tools, and shows which roles lack them |
+
+At most 200 files and 5 MiB in all; `SKILL.md` at most 256 KiB; a `.zip` at most 25 MiB. Secret files are not copied. See
+[Skills](../tools/skills.md).
 
 ## The folder's `.koloni/`
 
+KOLONİ keeps its own files of a project here.
+
+**Yours, and your agents' to read and write:**
+
 | Path | What it is |
 |---|---|
-| `rules.md` | The project's rules (Memory page, at most 1500 characters). Every agent is told them - as yours where they are what you saved, else in quotes as the folder's (an agent may write this file). |
-| `specs/` | Designs the Orchestrator writes with [Spec and plan](../use/plan-first.md#spec-and-plan) on, `YYYY-MM-DD-<name>.md`. Yours to commit, edit or delete; KOLONİ reads none of it. |
-| `plans/` | Their plans, under the same file name; likewise. |
-| `recipes/` | Recipes kept in this folder before 0.2.1: read no more, left as they are. |
-| `knowledge/` | Knowledge topics: each one's guide; the pages read are kept out of git. |
-| `shared/` | Files the teams of an older KOLONİ shared (before 0.2.1); written and read no more, kept out of git. |
-| `browser/` | KOLONİ's own browser: its profiles (`browser/profile-…`: their cookies, never read by an agent's tools - [why](../security/model.md#places-agents-never-open)) and its screenshots (`browser/shots/`, gone after a week, as new ones come - an agent that wants one in the project gives the screenshot tool a `path`, and KOLONİ saves it there too); kept out of git. |
-| `images/` | Copies of the images an agent looked at, a folder each look's, shown under its step; gone after a week, as new ones come; kept out of git. |
-| `tmp/` | Before 0.2.1, the agents' scratch and where KOLONİ kept the two above: written no more, and yours to delete. Its `browser/profile-…` held sites' cookies. |
-| `worktrees/` | KOLONİ's git worktrees for the agents on a branch of their own (a ☾ Away job's too, before 0.2.0), each KOLONİ's in a folder of its own; kept out of git by the repository's `.git/info/exclude` and by `.koloni/.gitignore` ([where](../use/workspace.md#where-copies-and-worktrees-are)). |
-| `copies/` | Plain copies of the project that KOLONİ makes where it has no git (an older KOLONİ's too); likewise. |
+| `rules.md` | The project's rules, from the Memory page: at most 1,500 characters. Every agent is given them: as yours where they are what you saved, else in quotes as the folder's, because an agent may write this file too. |
+| `specs/`, `plans/` | Designs and plans the Orchestrator writes with [Spec and plan](../use/plan-first.md#spec-and-plan), as `YYYY-MM-DD-<name>.md`. Commit, edit or delete them as you like. |
+| `knowledge/` | Each Knowledge topic's guide. The pages it read are kept out of git. |
 
-Agents may read and write everything here but `worktrees/`, `copies/` and `browser/`, which are KOLONİ's own
-([The folder's `.koloni/`](../use/permissions.md#the-folders-koloni)).
+**KOLONİ's own, kept out of git:**
 
-A `settings.json` an older KOLONİ wrote there (where commands ran: this machine or Docker) is read no more since 0.2.1,
-and left as it is.
+| Path | What it is |
+|---|---|
+| `worktrees/`, `copies/` | The agents' working copies: git worktrees, or plain copies where the project has no git. [No agent changes them from outside](../use/permissions.md#the-folders-koloni). |
+| `browser/` | The agents' browser. Its profile holds cookies and saved logins; [no agent's tool opens it](../security/model.md#places-agents-never-open). Its screenshots, in `shots/`, go after a week. |
+| `images/` | Copies of the pictures agents looked at, those of your computer's windows too. They go after a week, as new ones come. |
 
+**Left by older versions, yours to delete:** `recipes/`, `shared/`, `settings.json` and `tmp/`. KOLONİ reads them no more.
+`tmp/browser/profile-…` held cookies of sites.

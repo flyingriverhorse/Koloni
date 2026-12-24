@@ -1183,7 +1183,7 @@ class Role(Base):
     # The skills (their names) its agents are given (`app.extensions.skills`).
     skills: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # The knowledge it uses, [{"knowledge_id", "mode"}] - "full": it is an expert in it
-    # (its whole guide at each step); "map": where its guide is. Replaced whole, not changed in
+    # (its guide at each step); "map": where its guide is. Replaced whole, not changed in
     # place (a JSON field changed in place is not seen).
     knows: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # Also offered to a Claude Code or Copilot Lead as one of its own sub-agents: cheaper,

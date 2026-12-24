@@ -1,78 +1,74 @@
 # Backup and update
 
-[![Install, update and backup: what is in KOLONİ's folder and elsewhere, the update script's steps in order, and what Export and Restore cover](diagrams/install-update.svg)](diagrams/install-update.svg)
+How to bring KOLONİ to the newest version, and how to keep a copy of your data or put one back.
 
-*What is where, what the update script does in order, and what Export and Restore cover. ([full size](diagrams/install-update.svg))*
+[![The update script's steps in order: it refuses or backs up the database, pulls, updates the Python packages, builds the page and the guide, and you start KOLONİ again; below, what the export holds, what it leaves out, and what a restore does](diagrams/install-update.svg)](diagrams/install-update.svg)
+
+## Updating
+
+1. Stop KOLONİ: press Ctrl+C in its window.
+2. In KOLONİ's folder, run the update script:
+
+    === "Windows (PowerShell)"
+
+        ```powershell
+        ./scripts/update.ps1
+        ```
+
+    === "macOS and Linux"
+
+        ```bash
+        ./scripts/update.sh
+        ```
+
+3. Start KOLONİ again. The database is upgraded as it starts.
+4. Read the [Upgrade notes](reference/upgrade-notes.md) of the new version: what needs your attention.
+
+The script changes nothing if you have uncommitted changes in KOLONİ's files, if something answers on KOLONİ's port, or if
+the folder is not the main git checkout. Then it backs up the database, pulls the new version (`git pull --ff-only`),
+updates the Python packages, updates the page's packages and builds the page, and rebuilds
+[this guide](getting-started/install.md#this-guide-inside-koloni) where Zensical is installed.
+
+It stops at the first step that fails, and nothing after it runs. Only the guide's rebuild just warns. `-DryRun`
+(Windows) or `--dry-run` prints the steps and runs nothing. If it stops, see
+[Troubleshooting](troubleshooting.md#updating). In Docker, see [Install](getting-started/install.md#docker).
 
 ## Backups KOLONİ makes by itself
 
-Before a new version changes the database, KOLONİ copies it to `runtime/data/backups/`. It keeps the
-last five copies. The update script's own backup goes in the same folder and counts among those five.
+They are whole copies of the database, in `runtime/data/backups/`:
 
-At its first start of a day (by the date in UTC), KOLONİ also copies the database there, as
-`daily-koloni-<date and time>.db`, and keeps the last three. These are counted apart from the five
-above, and a KOLONİ that is left running makes none until its next start.
+| Copy | When | Kept |
+|---|---|---|
+| Before an upgrade | The update script makes one, and KOLONİ makes one before a new version changes the database | The last five of both together |
+| `daily-koloni-<date and time>.db` | At KOLONİ's first start of a day (by the date in UTC); none while it is left running | The last three |
 
-Backups hold your API keys, in plain text, like the database itself. Keep `runtime/` private.
+**They hold your API keys in plain text**, as the database does. Keep `runtime/` private.
 
 ## Export everything
 
-Settings › **Your data** › **Export**: "Everything KOLONİ keeps, in one .zip: chats, agents,
-providers, memory, skills and attachments. Your project folders stay where they are."
+Settings › **Your data** › **Export everything** downloads one `.zip`: chats, agents, providers, memory, skills and
+attachments.
 
-Not in the file: your project folders (with their `.koloni/` folders and Knowledge), working copies,
-logs, and the CLIs' own sign-ins.
+Not in it: your project folders (with their `.koloni/` folders and Knowledge), working copies, logs, previews, the speech
+models, the CLIs' own sign-ins, and the database's own backups.
 
-- **Include API keys and secrets (keep this file safe)**: without it, the keys KOLONİ stores in its
-  settings are left out, and so are secret files you attached to a chat (a `.env`, a key file: the chat
-  keeps their name, and the page lists them once you choose the file to restore). A key that was ever written in a chat, in
-  another file you attached, an agent's output or a command stays in the file either way.
-- **Export everything** downloads the file.
+**Include API keys and secrets (keep this file safe)** is off at first. The keys KOLONİ stores in its settings are then
+left out, and so are secret files you attached to a chat (a `.env`, a key file: the chat keeps their name). **A key that
+was ever written in a chat, in another file you attached, in an agent's output or in a command is in the file either
+way.**
 
 ## Restore
 
 "Restore only a file you exported yourself: it decides which programs KOLONİ may start."
 
-1. Settings › Your data › **Restore from a file…**, and choose the `.zip`.
-2. Nothing changes yet. Close KOLONİ and start it again; the restore happens at that start. Until then
-   you can **Cancel** it.
-3. Your data as it was is set aside in `runtime/before-restore/`, not deleted.
-4. "What starts by itself waits until you press Resume." KOLONİ starts held (**Held · Resume** in the top bar).
+1. Settings › **Your data** › **Restore from a file…**, and choose the `.zip`. Nothing changes yet, and you can still
+   **Cancel** it.
+2. Close KOLONİ and start it again. The restore happens now. Your data as it was is set aside in
+   `runtime/before-restore/`, not deleted.
+3. KOLONİ starts held: "What starts by itself waits until you press Resume." Press **Held · Resume** in the top bar.
 
-If the file had no keys, the page lists what needs its key again. A restore is refused while an answer or an agent is at
-work, or if the file is not a KOLONİ export, comes from a newer KOLONİ, or is damaged. If a restore fails
-at the start, your old data is put back, and the page says so. A file from an older KOLONİ is migrated at
-that start like any database (since 0.2.1 no command waits on a card, whatever the file said of a risky command).
+If the file had no keys, the page lists what needs its key again.
 
-## Updating
-
-Stop KOLONİ first (Ctrl+C in its window). Then, in its folder:
-
-=== "Windows (PowerShell)"
-
-    ```powershell
-    ./scripts/update.ps1
-    ```
-
-=== "macOS and Linux"
-
-    ```bash
-    ./scripts/update.sh
-    ```
-
-It refuses if the folder is not a git checkout, if you have uncommitted changes in KOLONİ's files, or if
-something answers on KOLONİ's port. Otherwise, in order:
-
-1. backs up the database to `runtime/data/backups/`;
-2. pulls the new version (`git pull --ff-only`);
-3. updates the Python packages;
-4. updates the page's packages and builds the page;
-5. where Zensical is installed, rebuilds this guide (see
-   [This guide inside KOLONİ](getting-started/install.md#this-guide-inside-koloni)).
-
-It stops at the first step that fails: "nothing after it ran". Only the guide's rebuild is different: if it
-fails, it warns and KOLONİ is updated all the same. At the end it says "Restart KOLONİ; the
-database is migrated when it starts", and where the backup is. `-DryRun` (Windows) or `--dry-run`
-prints the steps without running them.
-
-For Docker, see [Install](getting-started/install.md#docker).
+A restore is refused while an answer or an agent is at work, while a working copy holds changes that never reached the
+project, or if the file is not a KOLONİ export, comes from a newer KOLONİ, or is damaged. If it fails at the start, your
+old data is put back, and the page says so. A file from an older KOLONİ is upgraded at that start.
