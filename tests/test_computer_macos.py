@@ -1149,9 +1149,14 @@ def test_an_address_is_opened_whatever_its_kind(monkeypatch):
     for one in ("file:///work/a.txt", "mailto:a@b.example"):
         on(mac).open(one, "", ".")
         assert mac.did("open")[-1] == ("open", one, [])
-    with pytest.raises(base.ComputerError, match="takes no arguments"):
-        on(mac).open("https://a.example", "--remote-debugging-port=1", ".")
-    assert len(mac.did("open")) == 3
+    # (as Windows opens one with no http:// before it; its port makes it none of another kind)
+    for one in ("www.a.example", "WWW.a.example:8080/x"):
+        assert f"asked to open {one}" in on(mac).open(one, "", ".")[0]
+        assert mac.did("open")[-1] == ("open", f"http://{one}", [])
+    for one in ("https://a.example", "www.a.example"):
+        with pytest.raises(base.ComputerError, match="takes no arguments"):
+            on(mac).open(one, "--remote-debugging-port=1", ".")
+    assert len(mac.did("open")) == 5
 
 
 def test_an_address_is_handed_to_macos_as_one_and_a_path_as_a_file():

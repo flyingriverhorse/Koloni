@@ -24,6 +24,8 @@ FEW = 3
 # 16 ms each, three where its stamp comes late, so 13 to 19 s.
 MOST_TYPED = 400
 AWAY = 60.0  # s without a touch of mouse or keyboard after which the user counts as away
+# What `open` takes for an address, not a program or a file. (Never a drive: that is one letter.)
+ADDRESS = re.compile(r"^(?:[a-z][a-z0-9+.-]+:|www\.)", re.IGNORECASE)
 FAKE = "KOLONI_COMPUTER_FAKE"  # (tests: a script run as the helper process)
 
 

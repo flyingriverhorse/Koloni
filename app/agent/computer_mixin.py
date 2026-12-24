@@ -141,7 +141,6 @@ NO_PASTE = (
 NO_PUSH = "not done: push with run_command, where KOLONİ can look at what goes out"
 MAC_LEAVES = ("space", "tab", "q", "esc")
 NOT_THERE = "not written: {why}"
-ADDRESS = re.compile(r"^(?:[a-z][a-z0-9+.-]+:|www\.)", re.IGNORECASE)  # (never a drive: 1 letter)
 
 Shown = tuple[str, str]
 
@@ -1247,7 +1246,7 @@ class ComputerMixin:
         arguments = args.get("arguments") or ""
         if not isinstance(arguments, str) or "\n" in program + arguments:
             raise ToolError("program and arguments are one line of text each")
-        address = ADDRESS.match(program)
+        address = base.ADDRESS.match(program)
         with contextlib.suppress(WorkspaceError, OSError, ValueError):
             if (found := ws.resolve(program)).exists():
                 program = str(found)

@@ -14,7 +14,6 @@ import contextlib
 import functools
 import json
 import os
-import re
 import shlex
 import shutil
 import subprocess
@@ -83,7 +82,6 @@ BROWSERS = frozenset(
     )
 )
 ENGINES = ("Electron Framework.framework", "Chromium Embedded Framework.framework")
-WEB = re.compile(r"([a-z][a-z0-9+.-]+:)", re.IGNORECASE)  # (an address of any kind)
 APPS = "the Applications folder"  # (what Finder calls it; Launchpad shows the same)
 # The title KOLONİ gives its terminal (`app.main.name_window`), anywhere in one: Terminal puts the
 # folder's name before it.
@@ -1236,11 +1234,9 @@ class MacOS(base.Backend):
         front, running = self._fronted(), self.mac.processes()
         before, since = {one.id for one in self.mac.windows()}, time.monotonic()
         there = {one.id for one in self.mac.windows(shown=False)}  # (put away ones too)
-        path, ids, others = os.path.expanduser(program), [], []
-        if web := WEB.match(program):
-            if words:
-                raise ComputerError("not opened: an address takes no arguments")
-        elif not os.path.isabs(path):
+        web, ids, others = _web(program, words), [], []
+        path = web or os.path.expanduser(program)
+        if not web and not os.path.isabs(path):
             ids, others = self.menu.pop(program, None) or self._listed(program)
             path = ids[0] if ids else ""
         also = ", ".join(others[:8])
@@ -1355,6 +1351,16 @@ class MacOS(base.Backend):
 
     def release(self) -> None:
         self.hands.release()
+
+
+def _web(program: str, words: list[str]) -> str:
+    """The address to open; "" for what is none."""
+    if not base.ADDRESS.match(program):
+        return ""
+    if words:
+        raise ComputerError("not opened: an address takes no arguments")
+    # (as Windows makes of it; macOS opens none without its kind)
+    return f"http://{program}" if program.casefold().startswith("www.") else program
 
 
 def _started(path: str, words: list[str], folder: str) -> subprocess.Popen | None:
