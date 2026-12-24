@@ -10,7 +10,7 @@ the tile to the edges). The files made from it, by LOOK SIZE SAMPLES:
     frontend/public/icon-512.png                tile 512 200
     frontend/public/apple-touch-icon.png        full 180 256
 
-docs/assets/ and pages/assets/ hold copies of these.
+docs/assets/ and pages/assets/ hold copies of these. banner.py builds on this file.
 """
 
 import math
@@ -22,7 +22,6 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
-LOOK, SIZE, SAMPLES, OUT = sys.argv[sys.argv.index("--") + 1 :][:4]
 SVG = Path(__file__).resolve().parents[2] / "frontend/public/brand/koloni_ari_vektor.svg"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -178,15 +177,17 @@ def material(name, low, high, y0, y1, rough, **more):
     return m
 
 
-def solid(name, line, half, bevel, z, mat):
+def solid(name, lines, half, bevel, z, mat):
+    """Flat outlines (any after the first are holes) as a body; the bevel grows out of them."""
     c = bpy.data.curves.new(name, "CURVE")
     c.dimensions, c.fill_mode = "2D", "BOTH"
     c.extrude, c.bevel_depth, c.bevel_resolution, c.offset = half - bevel, bevel, 12, 0
-    s = c.splines.new("POLY")
-    s.points.add(len(line) - 1)
-    for p, (x, y) in zip(s.points, line, strict=True):
-        p.co = (x, y, 0, 1)
-    s.use_cyclic_u = True
+    for line in lines:
+        s = c.splines.new("POLY")
+        s.points.add(len(line) - 1)
+        for p, (x, y) in zip(s.points, line, strict=True):
+            p.co = (x, y, 0, 1)
+        s.use_cyclic_u = True
     c.materials.append(mat)
     b = bpy.data.objects.new(name, c)
     b.location.z = z
@@ -240,18 +241,20 @@ def paths(node, group=""):
             yield from paths(one, group + " " + one.get("id", ""))
 
 
-for group, one in paths(ET.parse(SVG).getroot()):
-    k = kind(group, one.get("id", ""))
-    if k == "antennae":
-        continue
-    half, bevel, z, tilt = HOW[k]
-    line = outline(one.get("d"), "scale(-1" in (one.get("transform") or ""))
-    corners = 0.03 if k not in ("honey", "lower-wings") else 0.012
-    b = solid(one.get("id") or k, soft(line, bevel, corners), half, bevel, z, M[k])
-    if tilt:
-        b.rotation_euler.y = math.radians(tilt if sum(x for x, _ in line) < 0 else -tilt)
-for side in (-1, 1):
-    antenna(side, M["antennae"])
+def bee():
+    """The bee, its middle on 0, 0 and about 2 wide."""
+    for group, one in paths(ET.parse(SVG).getroot()):
+        k = kind(group, one.get("id", ""))
+        if k == "antennae":
+            continue
+        half, bevel, z, tilt = HOW[k]
+        line = outline(one.get("d"), "scale(-1" in (one.get("transform") or ""))
+        corners = 0.03 if k not in ("honey", "lower-wings") else 0.012
+        b = solid(one.get("id") or k, [soft(line, bevel, corners)], half, bevel, z, M[k])
+        if tilt:
+            b.rotation_euler.y = math.radians(tilt if sum(x for x, _ in line) < 0 else -tilt)
+    for side in (-1, 1):
+        antenna(side, M["antennae"])
 
 
 def lamp(name, place, size, power, color="FFFFFF"):
@@ -264,66 +267,76 @@ def lamp(name, place, size, power, color="FFFFFF"):
     scene.collection.objects.link(b)
 
 
-lamp("key", (-2.2, 3.2, 4.2), 2.4, 285, "FFFAF2")
-lamp("fill", (3.5, -0.5, 4.0), 4.0, 95)
+def surroundings(low, high, strength):
+    """What is reflected: `low` below, `high` above."""
+    world = bpy.data.worlds.new("world")
+    world.use_nodes = True
+    t = world.node_tree
+    kinds = ("TexCoord", "SeparateXYZ", "MapRange", "ValToRGB")
+    place, split, shift, mix = (t.nodes.new(f"ShaderNode{k}") for k in kinds)
+    ramp = mix.color_ramp.elements
+    ramp[0].color, ramp[1].color = linear(low), linear(high)
+    ramp[0].position, ramp[1].position = 0.3, 0.6
+    shift.inputs["From Min"].default_value, shift.inputs["From Max"].default_value = -1, 1
+    t.links.new(place.outputs["Generated"], split.inputs[0])
+    t.links.new(split.outputs["Y"], shift.inputs["Value"])
+    t.links.new(shift.outputs[0], mix.inputs[0])
+    t.links.new(mix.outputs[0], t.nodes["Background"].inputs[0])
+    t.nodes["Background"].inputs[1].default_value = strength
+    scene.world = world
 
-if LOOK in ("tile", "full"):
-    # full: to the edges, the phone cuts its own corners
-    r, n, e = (0.44, 24, 1.16) if LOOK == "tile" else (0.1, 24, 2.2)
-    quarters = ((1, 1, 0), (-1, 1, 0.5), (-1, -1, 1), (1, -1, 1.5))
-    corner = [
-        (
-            sx * (e - r) + r * math.cos(math.pi * turn + math.pi / 2 * s / n),
-            sy * (e - r) + r * math.sin(math.pi * turn + math.pi / 2 * s / n),
-        )
-        for sx, sy, turn in quarters
-        for s in range(n + 1)
-    ]
-    white = material("tile", "DCE6F5", "FFFFFF", -1.1, 1.1, 0.35, Coat_Weight=0.3)
-    solid("tile", corner, 0.10, 0.06, -0.28, white)
-    for o in scene.objects:
-        if o.name != "tile" and o.type in ("CURVE", "MESH"):
-            o.scale = (0.96, 0.96, 0.96)
-            o.location *= 0.96
 
-world = bpy.data.worlds.new("world")
-world.use_nodes = True
-t = world.node_tree
-kinds = ("TexCoord", "SeparateXYZ", "MapRange", "ValToRGB")
-place, split, shift, mix = (t.nodes.new(f"ShaderNode{k}") for k in kinds)
-ramp = mix.color_ramp.elements
-ramp[0].color, ramp[1].color = linear("2A3348"), linear("F2F4F8")
-ramp[0].position, ramp[1].position = 0.3, 0.6
-shift.inputs["From Min"].default_value, shift.inputs["From Max"].default_value = -1, 1
-t.links.new(place.outputs["Generated"], split.inputs[0])
-t.links.new(split.outputs["Y"], shift.inputs["Value"])
-t.links.new(shift.outputs[0], mix.inputs[0])
-t.links.new(mix.outputs[0], t.nodes["Background"].inputs[0])
-t.nodes["Background"].inputs[1].default_value = 0.5
-scene.world = world
+def render(width, height, samples, out, clear=True):
+    scene.render.engine = "CYCLES"
+    try:
+        p = bpy.context.preferences.addons["cycles"].preferences
+        p.compute_device_type = "OPTIX"
+        p.get_devices()
+        for device in p.devices:
+            device.use = device.type == "OPTIX"
+        scene.cycles.device = "GPU"
+    except Exception as why:
+        print("CPU", why)
+    scene.cycles.samples, scene.cycles.use_denoising = samples, True
+    scene.render.film_transparent = clear
+    scene.render.resolution_x, scene.render.resolution_y = width, height
+    scene.view_settings.view_transform = "Standard"
+    image = scene.render.image_settings
+    image.file_format, image.color_mode = "PNG", "RGBA"
+    scene.render.filepath = out
+    bpy.ops.render.render(write_still=True)
 
-cam = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
-cam.data.type, cam.data.ortho_scale = "ORTHO", 2.62 if LOOK in ("tile", "full") else 2.2
-tilt = math.radians(12)
-cam.location = (0, -6 * math.sin(tilt), 6 * math.cos(tilt))
-cam.rotation_euler = (tilt, 0, 0)
-scene.collection.objects.link(cam)
-scene.camera = cam
-scene.render.engine = "CYCLES"
-try:
-    p = bpy.context.preferences.addons["cycles"].preferences
-    p.compute_device_type = "OPTIX"
-    p.get_devices()
-    for device in p.devices:
-        device.use = device.type == "OPTIX"
-    scene.cycles.device = "GPU"
-except Exception as why:
-    print("CPU", why)
-scene.cycles.samples, scene.cycles.use_denoising = int(SAMPLES), True
-scene.render.film_transparent = True
-scene.render.resolution_x = scene.render.resolution_y = int(SIZE)
-scene.view_settings.view_transform = "Standard"
-image = scene.render.image_settings
-image.file_format, image.color_mode = "PNG", "RGBA"
-scene.render.filepath = OUT
-bpy.ops.render.render(write_still=True)
+
+if __name__ == "__main__":
+    LOOK, SIZE, SAMPLES, OUT = sys.argv[sys.argv.index("--") + 1 :][:4]
+    bee()
+    lamp("key", (-2.2, 3.2, 4.2), 2.4, 285, "FFFAF2")
+    lamp("fill", (3.5, -0.5, 4.0), 4.0, 95)
+
+    if LOOK in ("tile", "full"):
+        # full: to the edges, the phone cuts its own corners
+        r, n, e = (0.44, 24, 1.16) if LOOK == "tile" else (0.1, 24, 2.2)
+        quarters = ((1, 1, 0), (-1, 1, 0.5), (-1, -1, 1), (1, -1, 1.5))
+        corner = [
+            (
+                sx * (e - r) + r * math.cos(math.pi * turn + math.pi / 2 * s / n),
+                sy * (e - r) + r * math.sin(math.pi * turn + math.pi / 2 * s / n),
+            )
+            for sx, sy, turn in quarters
+            for s in range(n + 1)
+        ]
+        white = material("tile", "DCE6F5", "FFFFFF", -1.1, 1.1, 0.35, Coat_Weight=0.3)
+        solid("tile", [corner], 0.10, 0.06, -0.28, white)
+        for o in scene.objects:
+            if o.name != "tile" and o.type in ("CURVE", "MESH"):
+                o.scale = (0.96, 0.96, 0.96)
+                o.location *= 0.96
+    surroundings("2A3348", "F2F4F8", 0.5)
+    cam = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
+    cam.data.type, cam.data.ortho_scale = "ORTHO", 2.62 if LOOK in ("tile", "full") else 2.2
+    tilt = math.radians(12)
+    cam.location = (0, -6 * math.sin(tilt), 6 * math.cos(tilt))
+    cam.rotation_euler = (tilt, 0, 0)
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    render(int(SIZE), int(SIZE), int(SAMPLES), OUT)
