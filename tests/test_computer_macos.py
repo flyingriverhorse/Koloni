@@ -1110,9 +1110,15 @@ def test_a_user_who_went_elsewhere_while_a_program_opens_is_left_there(
 ):
     monkeypatch.setattr(macos, "COMES_WITHIN", 0.1)
     mac = FakeMac()
-    mac.in_front, mac.since = BROWSER, since
+    mac.in_front = BROWSER
+
+    def opens(*_):
+        time.sleep(0.05)  # (else their input is from before it opened: told apart by the time)
+        mac.in_front, mac.since = TERMINAL, since
+        return 0, ""
+
     monkeypatch.setattr(mac, "app_named", lambda _name: str(tmp_path))
-    monkeypatch.setattr(mac, "open", lambda *_: setattr(mac, "in_front", TERMINAL) or (0, ""))
+    monkeypatch.setattr(mac, "open", opens)
     assert on(mac).open("x", "", str(tmp_path))[2] == [] and mac.in_front == front
 
 
