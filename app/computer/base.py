@@ -282,10 +282,20 @@ def _for_good(op: str, args: dict) -> bool:
     return op == "window" and args.get("action") == "close"
 
 
+# A browser's empty page whose address says all that is in it. (Not about:blank: a site may open one
+# and write its own page into it, with the same address and no title.)
+EMPTY = "data:,"
+# This computer's own address, as an address bar shows it without its http://.
+LOCAL = re.compile(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:[/?#]|$)", re.IGNORECASE)
+
+
 def site(one: Target) -> str:
-    """The site a browser's window shows ("https://example.com"), "" where it is not known."""
+    """The site a browser's window shows ("https://example.com"), `EMPTY` for that page: what is let
+    through there is for no site; "" where it is not known."""
+    if (address := one.address) == EMPTY:
+        return address
     try:
-        parts = urlsplit(one.address)
+        parts = urlsplit(f"http://{address}" if LOCAL.match(address) else address)
     except ValueError:
         return ""
     host = parts.netloc.rpartition("@")[2].casefold()

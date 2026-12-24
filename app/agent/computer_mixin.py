@@ -1175,7 +1175,7 @@ class ComputerMixin:
             elif key not in ("window", "element", "x", "y") and value:
                 # ("action" in what is shown is a file read's: `_judged`)
                 shown["does" if key == "action" else key] = value
-        if one.browser and not base.site(one).startswith("http"):
+        if one.browser and not base.site(one).startswith(("http", base.EMPTY)):
             facts.append(("terminal", TERMINAL))
         if _orders(one):
             facts.append(("orders", TOOL_ORDERS))

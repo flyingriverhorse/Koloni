@@ -9,7 +9,7 @@ from app.agent import AgentRunner
 from app.agent.computer_mixin import _never_opened
 from app.computer import base, macos, macos_calls, start_menu
 from tests.computer_fake import MAIL, NOTES, TERMINAL, computer  # noqa: F401  (a fixture)
-from tests.test_computer import calls, prompts, run
+from tests.test_computer import calls, held, prompts, run
 from tests.test_computer_macos import BROWSER, FakeMac, on
 from tests.test_computer_macos import NOTES as NOTES_APP
 from tests.test_full_auto_judge import said
@@ -245,3 +245,67 @@ def test_mail_a_command_opened_is_sent_only_past_the_judge(
     for one in (program, step):
         assert "this chat started it" in one and "no agent of this chat" not in one
     assert [one["window"] for one in computer.did("press")] == [1]
+
+
+# --- a browser's page with no site ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("address", "title", "site"),
+    [
+        ("data:,", "data:, - Google Chrome", "data:,"),
+        # (a site may have written its page into the first; one that holds something; one not read)
+        ("about:blank", "about:blank - Google Chrome", ""),
+        ("data:text/html,<form>", "data:text/html,<form>", ""),
+        ("", "New tab", ""),
+        ("localhost:5173", "App", "http://localhost:5173"),
+        ("LocalHost:5173/a?b", "App", "http://localhost:5173"),
+        ("127.0.0.1/x", "App", "http://127.0.0.1"),
+        ("[::1]:3000", "App", "http://[::1]:3000"),
+        ("localhost.example.com:80/x", "App", ""),
+        ("localhost:5173@mail.example/", "App", ""),
+        ("mail.example/x", "App", ""),
+    ],
+)
+def test_an_empty_page_and_this_computers_own_address_are_told(address, title, site):
+    one = base.Target(path="p", address=address, title=title)
+    assert base.site(one) == site
+    assert base.place("press", {}, one) == (f"p {site}" if site else "")
+
+
+def test_what_is_let_through_on_an_empty_page_ends_where_a_site_comes():
+    empty = {"address": "data:,"}
+    text = ("type", {"text": "a\tb"})
+    assert held(*text, empty, empty, free=True) == ["", ""]
+    for address in ("https://mail.example/", "", "about:blank"):
+        there = {"address": address}
+        assert all(held(*text, empty, there, free=True)), there
+
+
+def test_the_judge_is_asked_once_on_empty_pages_and_anew_for_a_site(
+    judging,  # noqa: F811
+    project_dir,
+    wait_run,
+    computer,  # noqa: F811
+):
+    page = {"title": "data:,", "address": "data:,", "browser": True}
+    page |= {"program": "chrome.exe", "path": "c", "installed": True}
+    mail = {**page, "title": "Mail", "address": "https://mail.example/"}
+    written = {**page, "title": "New message", "address": "about:blank"}
+    windows = [{**one, "window": n} for n, one in enumerate((page, page, mail, written), 4)]
+    computer.set(windows=windows)
+    _client, snap, held_by = run(
+        judging,
+        project_dir,
+        wait_run,
+        [
+            call("computer_press", {"window": n, "element": 1, "then": "nothing"}, f"p{at}")
+            for at, n in enumerate((4, 5, 4, 6, 7))
+        ],
+        [said("fine"), said("risky"), said("risky"), said("risky")],
+    )
+    assert [one[1] for one in calls(snap)] == [*["succeeded"] * 3, "denied", "denied"]
+    empty, site, step, other = prompts(held_by)
+    assert '"site": "data:,"' in empty and "may hold a terminal" not in empty
+    assert "https://mail.example" in site and "https://mail.example" in step
+    assert "New message" in other and "may hold a terminal" in other
