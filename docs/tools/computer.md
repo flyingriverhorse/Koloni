@@ -94,7 +94,7 @@ The keys work as long as the agent that used the computer is at work, also after
 | Windows' own keys (Win+R, Alt+Tab) | The judge is asked each time |
 | Text into a terminal, the Run box or an address bar of Explorer | It is a command: [the limits of a command](../use/permissions.md#what-asks-at-each-level) and the judge apply, in the program being built too. A line written with its Enter in one step, where nothing stood before, is judged as that command. Any other Enter goes to the judge as one on a line not seen whole, with everything done there since the last. A paste there, a press in its menu and a `git push` are refused |
 | A file's new name, or a search, in Explorer | Text as in any other program, no command |
-| A path written into a field, in any program | One that KOLONİ's file tools never open (a secret, KOLONİ's own data or code) is refused |
+| A path written into a field, in any program | One that KOLONİ's file tools never open (a secret, KOLONİ's own data or code) is refused, also as one of several in quotes |
 | **Open a program** | It is a command too. The judge sees which program the Start menu opens by that name. It says in the same answer whether the agent may then work in that program unasked, so its first step there asks nothing more. A program that was open before is yours, and is asked about on its own. A browser is asked about by its site and Explorer on its own; so is a window that Windows does not name as the opened program's |
 
 In a [Full access](../use/permissions.md#full-access) chat no judge is asked. Whatever the level, no agent uses:

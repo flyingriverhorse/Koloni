@@ -469,11 +469,19 @@ def _told(line: Line, facts: list[Shown]) -> str:
 
 
 def _never_opened(text: str, runtime: Path) -> str:
-    """Why a path written whole into a window (a file dialog's field) is none a file tool of
-    KOLONİ's opens: its own data and code, a secret place. "" for any other text.
+    """Why a path written whole into a window (a file dialog's field), or one of several there, each
+    in quotes, is none a file tool of KOLONİ's opens: its own data and code, a secret place. "" for
+    any other text.
     shortcut: a name with no folder, a path written in pieces and one chosen with the mouse are not
     seen; docs/reference/known-limits.md says so."""
-    path = text.strip().strip('"')
+    text = text.strip()
+    quoted = re.fullmatch(r'(?:"[^"]*"\s*)*"[^"]*"?', text)
+    paths = re.findall(r'"([^"]*)"?', text) if quoted else [text.strip('"')]
+    return next((why for one in paths if (why := _path_refused(one, runtime))), "")
+
+
+def _path_refused(path: str, runtime: Path) -> str:
+    """The same of one path."""
     if path[:5].casefold() == "file:":  # ("file:///C:/x", "file:///home/x")
         path = re.sub(r"^/+(?=[A-Za-z]:)", "", unquote(path[5:]))
     path = os.path.expandvars(path)
