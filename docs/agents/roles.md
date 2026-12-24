@@ -17,7 +17,7 @@ steer it in three ways:
 
 The Orchestrator is always on. Every other role can be switched off.
 
-KOLONİ comes with 31 roles. As they come, those marked ✎ can change files, and those marked ▶ can run commands.
+KOLONİ comes with 31 roles, grouped here by what they do. As they come, those marked ✎ can change files, and those marked ▶ can run commands.
 
 **Plan and find out**
 
@@ -78,7 +78,7 @@ KOLONİ comes with 31 roles. As they come, those marked ✎ can change files, an
 A role of your own that already had the name of a new built-in one keeps it; the built-in one then has "(built-in)"
 after its name.
 
-On the page the roles are cards in categories. **Filter roles…** searches names and descriptions. Drag a card to another
+On the page the roles are cards in categories: **Plan**, **Build**, **Check** and **Write & keep up**, and your own. **Filter roles…** searches names and descriptions. Drag a card to another
 category to move it. A category's **⋯** renames, colours, moves or deletes it (one you made, once it is empty).
 
 ## A role's panel

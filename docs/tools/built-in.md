@@ -110,7 +110,7 @@ Whatever an agent reads goes to the provider of its model, unless that model run
 
 | Tool | What is sent, and where |
 |---|---|
-| **Search the web** | The search words, to the search or to the CLI that searches |
+| **Search the web** | The search words, to your own SearXNG if you set one, to a CLI's search, or to DuckDuckGo |
 | **Web requests** | The request, to the address |
 | **Read pages** | The address and the question, to the vendor of the CLI that reads it (Anthropic, OpenAI or GitHub) |
 | **Browser** | What the page itself loads, and what the agent types there |
@@ -177,7 +177,8 @@ is what that model made of the page, marked as data from the web, not the page's
 3. Where no CLI can read it, or the address holds what looks like a secret (`key=`, `token=`), KOLONİ fetches the page
    itself and says so.
 
-An address on this machine or in your network is refused.
+A CLI's answer counts only if it read that very address. The moment it does something else, it is stopped. An address on
+this machine or in your network is refused.
 
 !!! warning "Each read is a model run on your plan"
     These runs count toward no token limit or budget of KOLONİ's, and KOLONİ does not limit how many there are. **Each
@@ -224,7 +225,9 @@ judges it ready, unless you said you want to look first ([Sub-agents](../use/per
 | "open a pull request for it" | The branch is pushed to GitHub as one commit and a pull request opened. Nothing is merged here |
 | "drop that branch" | Nothing enters the project. The branch stays in git; only its working folder goes, with what git ignores there |
 | "merge it with the message: Add slugify" | As above, with your words |
-| "take that back" | A new commit takes the merged work out again ([Taking work back](../use/chat-and-canvas.md#taking-work-back)) |
+
+To take merged work out again, say "take that back": the **git** tool reverts it with a new commit ([Taking work
+back](../use/chat-and-canvas.md#taking-work-back)).
 
 The card then says **Taken in by the Orchestrator**, on whose judgement or by which words of yours, and it is a row of
 [Decided for you](../use/decisions.md). KOLONİ does not check the words it quotes.

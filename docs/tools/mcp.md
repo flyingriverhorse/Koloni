@@ -55,11 +55,11 @@ A new server offers nothing until you press **Read its tools** on its card. That
 | **trusted** | The mark of each tool decides ([below](#when-a-tool-runs)) |
 | **trust taken back** | As watching |
 
-The judge is told that you have not trusted the server. It is not shown the server's own words about a tool. In a [Full
+The judge is told that you have not trusted the server. It is not shown the server's own words about a tool. Its yes lets one call run and trusts nothing. In a [Full
 access](../use/permissions.md#full-access) chat no judge looks, and every call runs
 ([more](../use/permissions.md#a-web-send-an-mcp-call-a-sites-page-a-skill)).
 
-You trust the tools as they were read. KOLONİ takes the trust back when the command or a variable changes, or when a new reading
+You trust the tools as they were read; before the first reading there is nothing to trust, and KOLONİ refuses it. KOLONİ takes the trust back when the command or a variable changes, or when a new reading
 finds new or changed tools. **See the difference** then lists them by name, until you leave the page, and **Trust it
 again** trusts them.
 

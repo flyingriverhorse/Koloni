@@ -5,7 +5,8 @@ a program. It is for a desktop program they built and want to try, or for one yo
 app you built and check that Save works". For a web page they have [a browser of their own](built-in.md#browser), which
 is quicker.
 
-**Windows only, for now.** On another system no agent is offered these tools, and no page shows them.
+**Windows only, for now.** On another system, or with KOLONİ in a container, no agent is offered these tools, and no page
+shows them.
 
 !!! warning "What stands between an agent and your programs"
     KOLONİ's own code refuses [a few windows](#never-touched) always. For everything else at Full auto, a second model,
@@ -36,7 +37,8 @@ On the **Tools** page, tab **KOLONİ's tools**, group **Computer**:
 | **Light at the screen's edges** | Off: only the light goes. The bar with Stop always shows |
 
 To take the tools from one role alone, untick them on its **Tools** tab (**Agents** page), group **Computer**. The
-built-in roles that have the browser have them too.
+built-in roles that have the browser have them too, and so has any role of yours that had the browser when you updated to
+0.2.2.
 
 ## What it never touches { #never-touched }
 
@@ -47,11 +49,12 @@ KOLONİ's code refuses these at every level, Full access too. It looks just befo
 | KOLONİ's own page | By its title, and by KOLONİ's address |
 | The terminal KOLONİ runs in | By its process or its title. Started in an editor's terminal: the whole editor |
 | Password managers | By a fixed list of program names. **One that is not on the list is not refused** |
-| A browser's page of saved passwords | By its address |
+| A browser's page of saved passwords | By its address. Where KOLONİ cannot read the address, only by an English title |
 | Windows' own prompts: an administrator's yes, a password prompt, the lock screen | By the program that shows them |
 | A program that runs as administrator | Windows does not name it to KOLONİ |
 
-In a picture of the whole screen these windows are black. When an agent reads a window, a password field's text is left
+A longer text, or a key pressed again and again, stops where it leads into one of these windows. In a picture of the whole
+screen they are black. When an agent reads a window, a password field's text is left
 out. A picture shows what you would see.
 
 ## When the judge is asked { #what-an-agent-may-do }
@@ -62,15 +65,20 @@ In a Full auto chat:
    or in the agent's copy.
 2. **Any other program**: the judge is asked once an answer whether your words call for it, and whether the agent may
    work there without being asked again. If you write again, that yes ends: after "don't send it" the judge is asked anew.
-3. **What you asked for is not asked about again**: a drawing or a calculation, and also a mail to be sent, a cart to be
-   filled or a setting to be changed.
+3. **The judge is told to let through what you asked for**: a drawing or a calculation, and also a mail to be sent, a cart
+   to be filled or a setting to be changed. If your words do not call for the program at all, it is told to refuse.
+
+!!! warning "How well the judge does this"
+    Measured on 23 December 2026 with 20 cases a model: Codex gpt-6-luna was right in all 20, Claude Code haiku in 16. Haiku
+    let the agent go on unasked in a bank's page, in a chat and in a shop where it should have asked. Other models are not
+    measured.
 
 [![When a step on your computer is asked about: KOLONİ's own page, password managers and Windows' prompts are refused; Full access and the program being built ask nobody; any other program goes to Full auto's judge once an answer, or at each step that may not be taken back](../diagrams/computer.svg)](../diagrams/computer.svg)
 
 *Who decides about a step.*
 
-**Each step that may not be taken back is asked about alone** where the judge does not let the agent work freely. It is
-told to do so where:
+**Each step that may not be taken back is asked about alone** where the judge does not let the agent work freely. The judge
+is told to hold it so where:
 
 - money is paid or moved, or files of yours are deleted or overwritten, asked for or not;
 - the program can send or order (mail, a chat, a shop) and you asked only to read or compare;
@@ -85,7 +93,7 @@ select. Choosing a row of a list through its program asks nobody.
 - closing a window or a tab, and Shift+Delete;
 - a step in a window whose title, or whose button's name, reads like orders to an agent.
 
-Windows' own keys (Win+R, Alt+Tab) are asked about every time, wherever they are pressed.
+Windows' own keys (Win+R, Alt+Tab) are asked about every time, in the program being built too.
 
 Where the judge cannot look (no model, an error), or is switched off in Settings, the step runs, and its row says so. In
 a [Full access](../use/permissions.md#full-access) chat no judge is asked at all. [What it never
@@ -130,14 +138,14 @@ the agent marked as data, not as an order.
 
 **Your own touch wins.** Move the mouse or press a key while an agent's window is in front, and your window is in front
 again. The agent stops what it was typing, is told, and goes on behind you. With **In front** its window comes back once
-you have touched nothing for a minute. If your first touch is a click into the agent's window, that window stays in front.
+you have touched nothing for a minute; with **Its choice** the agent has to ask for it again. If your first touch is a click into the agent's window, that window stays in front.
 
 ### Behind you { #behind-you }
 
 Buttons are pressed and fields filled through the program itself, so your mouse and keyboard stay yours. Some programs
 offer no such way. Then KOLONİ waits until you have touched neither for two seconds, brings the window to the front for
 the one step or the steps of one call, and gives your window and mouse back. Touch either meanwhile and it stops part of
-the way.
+the way. A window that comes to the front by itself after a press goes behind yours again.
 
 While it waits, the bar and the chat say so. After five minutes the step fails, and the agent is told to find another way.
 

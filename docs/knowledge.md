@@ -11,7 +11,7 @@ remembers is on the first tab ([Memory](memory.md)).
 1. Press **+ Add knowledge** and pick what it is.
 2. Give it a **Topic**, the name agents see (at most 40 characters), and its sources, one a line, at most 10.
 3. Press **Add and learn**, or **Add without learning** to learn later.
-4. Tick a role under **Used by:** ([below](#giving-knowledge-to-a-role)).
+4. Under **Used by:**, choose a role in **+ Role…** and press **Give** ([below](#giving-knowledge-to-a-role)).
 
 | Kind | What it reads |
 |---|---|
@@ -72,7 +72,8 @@ pages are deleted.
 
 ## Giving knowledge to a role
 
-Tick the role under **Used by:** on the card, or open the role's **Knowledge** tab on the Agents page. There you choose:
+On the card, under **Used by:**, choose the role in **+ Role…** and press **Give**: it uses the knowledge as a **Map**. Untick a role there to
+take it away. For **Full**, open the role's **Knowledge** tab on the Agents page:
 
 | Choice | What the role gets |
 |---|---|
@@ -101,7 +102,7 @@ agent, opens it when a job needs it.
 **When its guide has no answer**, it may search the web if **Agents may search the web when it has no answer** is on, whatever
 its tiles say. If that is off, it asks the Orchestrator. What it finds is not added to the guide by itself.
 
-An expert can learn again by itself while it answers, from web sources only while **Web requests** is on on the [Tools
+An expert can learn again by itself while it answers (never KOLONİ's own guide or a folder on this machine), from web sources only while **Web requests** is on on the [Tools
 page](tools/built-in.md). With a model paid per token it learns at most once an answer.
 
 ## A repository
@@ -110,7 +111,7 @@ Add it as `https://github.com/<owner>/<name>`. Only public GitHub repositories c
 
 KOLONİ reads three things: its Markdown files, its most central code files for a guide to how the code works, and a
 free **code map** of its Python, JavaScript and TypeScript files. With the map agents can ask where a name is defined and who calls
-it.
+it. What they read there is marked as data, not as instructions.
 
 If the card says **N of M code files in the guide**, press **Learn more** to go on.
 
