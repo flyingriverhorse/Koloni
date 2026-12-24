@@ -1,7 +1,7 @@
 // The page's one scene, drawn live (three.js) behind every section. It begins inside a dark hive, where the
 // camera goes along while light runs in the seams; honey fills the comb, the camera comes out, the cells
 // further off sink away, and what stays afloat is a piece of comb with the chat, a speech bubble, over its middle.
-// The bee is there at the very start and the very end only. That piece goes down the page:
+// The bee is there at the very end only. That piece goes down the page:
 // between two sections it glides to the other side and turns, and its cells move into the section's shape.
 // The scroll position says where in all this the page is. No words here: the tags are HTML, and this file only
 // moves them to where the things are.
@@ -403,6 +403,14 @@ const AGENTS = [ // who works inside the hive, and the way there from the chat's
   { name: 'researcher', turn: 150, sign: 'lines' },
 ]
 const works = (c) => AGENTS.some((a) => a.name === c.name)
+// Honey from other days, in groups and alone: never beside an agent's cell, whose own colour tells how far it is,
+// and never where a section's paragraph stands before it; further out than any of those it may lie anywhere.
+const STORE = new Set(['0,-1', '0,-2', '-3,-2', '-2,-3', '-4,-3', '1,-3', '-5,2', '-6,2', '-5,3', '-3,4', '-2,4', '0,3', '0,4', '2,2', '2,3', '4,-1', '4,0', '5,-1', '5,-3'])
+const stored = (c) => STORE.has(`${c.at}`) || (c.far > 10 && sin(c.x * 0.95 + 1.7) + sin(c.y * 1.15 - c.x * 0.45 + 0.6) > 0.7)
+const stock = (c) => {
+  const lid = +(c.far > 6 && c.chance(10) > 0.7)
+  return { lit: lid ? 0.34 : 0.2 + 0.2 * c.chance(12), full: mix(0.25, 0.85, c.chance(2)), honey: 1, soak: 0.62 + 0.3 * c.chance(9), lid }
+}
 
 // A cell's shape: place, turn, size (`fit`), how lit, how full (0 to 1), honey or a bare floor, blue light or amber,
 // how far the amber has soaked it, how much wax lid, how far it is `gone` into the night,
@@ -411,14 +419,19 @@ const NONE = { rx: 0, ry: 0, rz: 0, lid: 0, thing: 0, work: 0, fit: 1, honey: 1,
 const bare = (c) => ({
   x: c.x, y: c.y, z: c.i ? 0.32 * (c.chance(1) - 0.75) - 0.008 * c.far : 0,
   fit: 0.92, lit: 0, full: c.i && c.chance(2) > 0.6 ? 0.55 : 0, honey: 0, blue: 0, soak: 0,
+  ...(stored(c) && stock(c)),
 })
-const awake = (c) => (c.i ? bare(c) : { ...bare(c), z: 0.28, lit: 0.55, full: 0.1, soak: 1 })
+const empty = (c, ...which) => which.includes(`${c.at}`) && { lit: 0, full: 0, honey: 0, soak: 0, lid: 0 } // a paragraph is before it
+// the chat's cell is full of honey from the start, and two near it have some until the message comes
+const asleep = (c) => (c.i ? { ...bare(c), ...(['1,0', '0,2'].includes(`${c.at}`) && stock(c)), ...empty(c, '0,-2') } : { ...bare(c), z: 0.16, lit: 0.85, full: 0.8, honey: 1, soak: 1 })
+const awake = (c) => (c.i ? bare(c) : { ...bare(c), z: 0.28, lit: 0.55, full: 0.5, honey: 1, soak: 1 })
 const SHAPES = {
-  rest: bare,
-  message: awake,
+  rest: asleep,
+  message: (c) => ({ ...awake(c), ...empty(c, '0,-2') }),
   agents: (c) => (works(c) ? { ...bare(c), z: 0.32, lit: 1, full: 0.2, blue: 1 } : awake(c)),
   branch: (c) => (works(c) ? { ...bare(c), z: 0.32, lit: 0.9, full: 0.55, honey: 1 } : awake(c)),
-  merge: (c) => (works(c) ? { ...bare(c), z: c.name === 'coder' ? 0.42 : 0.3, lit: 1, full: 0.72, honey: 1, soak: c.name === 'coder' ? 1 : 0.55 } : awake(c)),
+  merge: (c) => (works(c) ? { ...bare(c), z: c.name === 'coder' ? 0.42 : 0.3, lit: 1, full: 0.72, honey: 1, soak: c.name === 'coder' ? 1 : 0.55 }
+    : { ...awake(c), ...empty(c, '0,-1') }),
   whole: (c) =>
     c.rest
       ? { x: c.x, y: c.y, z: -14, fit: 0.92, lit: 0, full: 0.5, soak: 0.5, gone: 1 }
@@ -454,7 +467,7 @@ const SHAPES = {
 }
 const ORDER = Object.keys(SHAPES)
 const OUT = ORDER.indexOf('whole')
-// how large the chat is over the middle at each stop; at the first and the last the bee is there
+// how large the chat is over the middle at each stop; at the first it is still in the honey, at the last the bee is there
 const CHAT = [0, 0.8, 0.8, 0.8, 0.8, 1.4, 1.45, 1.45, 0.95, 0.95, 0]
 const POSES = CELLS.map((c) => ORDER.map((name) => ({ ...NONE, ...SHAPES[name](c) })))
 
@@ -474,7 +487,7 @@ function leave(c, u, s) {
   s.full = mix(mix(from.full, 0.35 + 0.4 * c.chance(2), honey), to.full, go)
   s.honey = max(from.honey, honey)
   s.soak = max(from.soak, soak * (c.rest ? 0.55 : 1))
-  s.lid = to.lid * rise(u, 0.72, 0.98)
+  s.lid = max(from.lid * (1 - rise(u, 0, 0.2)), to.lid * rise(u, 0.72, 0.98))
   s.gone = to.gone * rise(u, start - 0.06, start + 0.13)
 }
 
@@ -658,7 +671,8 @@ function makeWork(object) {
       lamps.lampAt.value[k].set(s.x, s.y, s.z + up, 1 / reach)
       lamps.lampLight.value[k].copy(light).multiplyScalar(much * gone)
     }
-    lamp(0, now[0], -0.1, some.copy(pale).lerp(honey, rise(t, 3.6, 3.92)), woken * 1.5, 1.4)
+    const dawn = 1 - rise(t, 0.2, 0.55) // its own warm light, until the message's
+    lamp(0, now[0], dawn ? 0.6 : -0.1, some.copy(pale).lerp(honey, max(dawn, rise(t, 3.6, 3.92))), dawn * 0.7 + woken * 1.5, 1.4)
     agents.forEach(({ name, cell, mark, out, back }, k) => {
       const s = now[cell.i]
       const coder = name === 'coder'
@@ -1002,8 +1016,7 @@ function start(canvas) {
     )
     camera.position.z = away
     object.position.set(-view.x, -view.y, -view.z).applyEuler(object.rotation)
-    // (upright the bee stands a little lower: its feelers would be under the bar)
-    night.halo.value.set(upright ? 0 : view.beside, upright ? mix(0.34, 0.42, rise(t, 0, 1)) : 0.1 * (1 - abs(view.beside) / 0.46) * free)
+    night.halo.value.set(upright ? 0 : view.beside, upright ? 0.42 : 0.1 * (1 - abs(view.beside) / 0.46) * free)
     night.halo.value.y += lift
     // the lens is shifted, not the comb: the lights and its perspective stay as they are
     camera.setViewOffset(width, height, (-night.halo.value.x * width) / 2, (night.halo.value.y * height) / 2, width, height)
@@ -1011,12 +1024,12 @@ function start(canvas) {
     night.open.value = rise(t, OUT - 0.45, OUT)
     scene.fog.near = away + mix(-1, 1, free)
     scene.fog.far = away + mix(4 + 0.75 * away, 13, free)
-    const morning = mix(0.62, 1, rise(t, 0.4, 1))
+    const morning = mix(0.9, 1, rise(t, 0.4, 1))
     sun.color.copy(moon).lerp(day, full)
-    sun.intensity = mix(mix(3.6, 1.9, full), 2.5, free) * morning
+    sun.intensity = mix(mix(4.6, 1.9, full), 2.5, free) * morning
     cold.color.copy(ice).lerp(sky, free)
     cold.intensity = mix(2.0, 1.7, free) * morning
-    scene.environmentIntensity = mix(1.15, 0.5, free) * morning
+    scene.environmentIntensity = mix(1.7, 0.5, free) * morning
     bloom.strength = mix(0.3, 0.16, free)
     const reach = clamp(away * 0.62, 5, 14)
     if (abs(reach - sun.shadow.camera.right) > 0.01) {
@@ -1038,21 +1051,22 @@ function start(canvas) {
   }
   function live(t, time, { a, b, change }) {
     const home = now[0]
-    const last = b.stop === ORDER.length - 1
-    // the bee flies off over the hive when the message comes, and is back at the page's end
-    const off = last ? 0 : rise(t, 0.02, 0.66)
-    const big = last ? 1.42 : 0.7
-    const lean = last ? 0.2 : 0.36
-    bee.visible = off < 1
+    // the bee is there at the page's end only
+    const big = 1.42
+    const lean = 0.2
+    bee.visible = b.stop === ORDER.length - 1
     bee.scale.setScalar(big)
-    bee.rotation.set(lean + 0.3 * off, home.ry, -0.25 * off)
-    bee.position.set(home.x + 2.5 * off * off, home.y - 0.02 + 6.5 * off * off, over(0.86 * big, big * (0.94 * sin(lean) + 0.2)) + 0.03 + 0.03 * sin(time * 0.9) + 3 * off)
-    // from then on the chat is in the middle
+    bee.rotation.set(lean, home.ry, 0)
+    bee.position.set(home.x, home.y - 0.02, over(0.86 * big, big * (0.94 * sin(lean) + 0.2)) + 0.03 + 0.03 * sin(time * 0.9))
+    // the chat rises out of its cell's honey, and is over the middle from then on
     const size = mix(CHAT[a.stop], CHAT[b.stop], b.stop === 1 ? rise(change, 0.16, 0.8) : rise(change, 0.5, 0.95))
     chat.visible = size > 0.002
     chat.scale.setScalar(max(1e-3, size))
     chat.rotation.set(mix(0.42, 0.24, rise(t, OUT - 0.55, OUT)), home.ry + 0.05 * sin(time * 0.7), 0)
-    chat.position.set(home.x, home.y + 0.06, over(0.7 * size, size * (0.75 * sin(chat.rotation.x) + 0.17)) + 0.03 + 0.03 * sin(time * 0.9))
+    const low = size * (0.75 * sin(chat.rotation.x) + 0.17)
+    const above = over(0.7 * size, low) + 0.03 + 0.03 * sin(time * 0.9)
+    const within = home.z + mix(FLOOR + 0.06, TOP - 0.16, home.full) * home.fit - low - 0.06 // lying under the honey, unseen
+    chat.position.set(home.x, home.y + 0.06, b.stop === 1 ? mix(min(within, above), above, rise(size, 0.24, 0.62)) : above)
     dots.forEach((dot, k) => dot.scale.setScalar(1 + 0.22 * max(0, sin(time * 2.6 - k * 0.8))))
     const beat = 0.05 * sin(time * 1.7) + 0.1 * max(0, sin(time * 0.55)) ** 12 * sin(time * 34)
     for (const { piece, side, rest } of wings) piece.rotation.y = rest + side * (0.03 + beat)
