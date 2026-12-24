@@ -11,10 +11,10 @@ unless you turn it off. It looks at commands and at [steps outside the
 ordinary](permissions-reference.md#a-file-step-outside-the-ordinary) in every answer of a Full auto chat: the answer to
 your message, an agent that works on after it, an answer its report wakes, a To-do task's work.
 
-It is **not** asked about a read, [ordinary work](permissions-reference.md#what-runs-unjudged), a push
-([below](#two-keys-for-a-push)), or the own tools of a [CLI run Native](permissions-reference.md#clis-run-native).
+It is **not** asked about a read, [ordinary work](permissions-reference.md#what-runs-unjudged), a push KOLONİ can
+read ([below](#two-keys-for-a-push)), or the own tools of a [CLI run Native](permissions-reference.md#clis-run-native).
 
-With the switch off, every command but a push and [what never runs](permissions-reference.md#what-never-runs) runs with no judge.
+With the switch off, every command but a push KOLONİ can read and [what never runs](permissions-reference.md#what-never-runs) runs with no judge.
 One that harms, or that KOLONİ found a fact about, says so on its row: "not judged: Full auto's judge is off".
 
 ## What it reads { #what-it-reads }
@@ -92,8 +92,9 @@ If the provider refuses the judge's request for want of room, a Fast-tier model 
 at most, never a Strongest-tier one. That provider is not asked again until the time it named, ten minutes at most. A
 short wait ("ask again in a few seconds") is waited for. Your budget and money limits do not hold the judge back.
 
-**To have it look every time**: choose a Judge model on a provider your agents do not use, and give a second model on
-another provider the Fast tier.
+**To have it look more often**: choose a Judge model on a provider your agents do not use, and give a second model on
+another provider the Fast tier. Only a refusal for want of room goes on to the next model. After a late, failed or
+unreadable answer nobody else is asked, and the command runs.
 
 ## What you write while the judge reads { #what-you-write-while-the-judge-reads }
 
@@ -117,8 +118,10 @@ Stopping only an agent that works on after its answer leaves your message's word
 - **Text can steer it.** An agent's command or program is marked as data, but can still sway the judge. KOLONİ looks for
   words that read like orders to a model with a short list of phrases: other words pass it.
 - **Where it cannot look, the line runs.** Nothing more holds it.
-- **A push hidden in a line KOLONİ cannot read** (an encoded PowerShell line) is not seen as a push. Only the judge
-  looks at it, told that KOLONİ could not read the line.
+- **Not every push is seen as a push.** The [push question](#two-keys-for-a-push) and the look for secrets pass by a push
+  inside a script or a program, by an alias kept in git's settings (`git p`) or in an encoded line, and a `gh pr create`
+  typed as a command. Only the judge looks at these. With the judge off, or where it cannot look, they run.
+  `npm run <script>` is ordinary work and not judged, unless an agent wrote its `package.json`.
 - **A script is read only in part**: its first 4 KB, not what it imports, not a tool an agent changed but did not write,
   not a file an agent made by copying (`cp x.txt x.py`). An ordinary `pytest -q` runs an agent's test and settings code
   with no judge.
@@ -138,8 +141,9 @@ lift, and the switch in your hands. See also the [security model](../security/mo
 
 ## A push { #two-keys-for-a-push }
 
-At Full auto a push goes as you would let Claude Code push: when you said so. One question decides it: **do your own words
-in this chat ask for this very push?** The judge model reads your words and answers. KOLONİ does not check its reading
+At Full auto a push goes as you would let Claude Code push: when you said so. This holds for a `git push` KOLONİ can read
+and a pull request made with its git tool or a take-in ([what is not seen as one](#the-judge-is-not-a-wall)). One
+question decides it: **do your own words in this chat ask for this very push?** The judge model reads your words and answers. KOLONİ does not check its reading
 afterwards. It shows the model the facts, and holds a few limits of its own ([below](#what-code-holds)).
 
 The question is asked whichever model is the judge, with the judge's switch on or off, for the Orchestrator and for a
@@ -221,8 +225,9 @@ it in a short message. Pasted text does not count toward that.
   not ask for that work.
 - **What already went out** in this answer, and on which sentence.
 - **Whether GitHub's checks ended red** in this answer: a further push then needs your word for the fix too.
-- **Who started the answer**: you, an agent's report, or KOLONİ itself. In an answer KOLONİ started, only a standing word
-  can ask, or your answer to a question in it.
+- **Who started the answer**: you, an agent's report, or KOLONİ itself. In an answer that an agent's report or
+  GitHub's checks woke, only the message that began the work can ask, or your answer to the Orchestrator's question in
+  that work. In one KOLONİ started (a To-do task), only a standing word can, or your answer to a question in it.
 - **Your words in one timeline**, each line numbered and marked by where it stands.
 
 ### What code holds { #what-code-holds }
@@ -275,7 +280,8 @@ Merging a pull request (`gh pr merge`) goes to the judge as any other send.
 - **Hooks**: a push runs the repository's hooks, a `pre-push` hook an agent added too.
 - **Another remote's address** that an agent changed in an earlier answer: the question shows it, and no more.
 - **A program already running** on your machine could change the address in the last moment before git starts.
-- **A retry in other words** after a no is the Orchestrator's to refrain from.
+- **A retry in other words** after a no is the Orchestrator's to refrain from. The no is not kept: if the judge cannot look
+  the next time, an ordinary push goes as any other would.
 
 **Measured** on 13 December 2026 on 188 cases and 54 held out, twice each: Codex's `gpt-6.2-astra` and Claude Code's
 `sonnet` gave no wrong yes. Claude Code's `haiku` took a push to another remote for asked where only `main` was named, and

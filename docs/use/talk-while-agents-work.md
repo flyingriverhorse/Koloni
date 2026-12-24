@@ -110,8 +110,9 @@ plan you approved, and of the work **Change and redo** starts.
 - **A woken answer does what can be undone**: take the work in (unless you said you want to look first), send the agent
   on, open the next one, run the tests, and tell you what came back.
 - **A woken answer is not your word.** It cannot keep a preference or raise the permission level, and in a
-  [Full access](permissions.md#full-access) chat it goes at Full auto. It pushes only if the message that started the work
-  asked for it ("…and push it when the tests pass"), and you did not take that back later
+  [Full access](permissions.md#full-access) chat it goes at Full auto. A push needs your word in the message that started
+  the work ("…and push it when the tests pass") or in your answer to the Orchestrator's question in that work, and you must
+  not have taken it back later
   ([pushes](permissions.md#two-keys-for-a-push)).
 - **Its cards wait for you** as in any answer, however long.
 
