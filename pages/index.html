@@ -245,7 +245,7 @@ if (gl && !/swiftshader|llvmpipe|basic render/i.test(gl.getExtension('WEBGL_debu
 <section class="block" id="before">
   <h2>Before you install</h2>
   <table>
-    <tr><th scope="row">Systems</th><td>Windows, in daily use. Linux and macOS pass the automatic tests of every release; hands-on use on a Mac is still to come. It also runs in Docker, with an API key or a model server only; that is the least tested way.</td></tr>
+    <tr><th scope="row">Systems</th><td>Windows, in daily use. Linux and macOS pass the automatic tests of every release; hands-on use on a Mac is still to come.</td></tr>
     <tr><th scope="row">Permissions</th><td>Agents run commands with your own account; KOLONİ has no sandbox of its own. A new chat starts at Full auto: agents change files and run commands without asking you. KOLONİ’s judge, or the CLI’s own check, looks at some of them first, and can be wrong. At Full access nobody looks. What is deleted stays deleted. <a href="manual/use/permissions/">Permission levels</a></td></tr>
     <tr><th scope="row">Your code</th><td>What an agent reads goes to the provider of its model; a command to check may go to another. KOLONİ sends no telemetry. <a href="manual/security/privacy/">Privacy</a></td></tr>
     <tr><th scope="row">Your data</th><td>Most of it is in <code>runtime/</code> inside KOLONİ’s folder, API keys in plain text: keep it private. To remove KOLONİ, stop it, look in each project’s <code>.koloni/</code> for work you want, then delete those folders and KOLONİ’s own. <a href="manual/security/privacy/#deleting">What else to delete</a></td></tr>
