@@ -4,8 +4,9 @@
 
 Makes FOLDER/work and FOLDER/tour, and each once more upright for a phone, one after another; --set
 makes one alone. In each: 000.webp ..., stop0.webp ... (the picture at each stop) and film.json for
-pages/scene.js. --scale 1.5 --samples 128 is the last quality. A frame that is there already is not
-made again, so a run that was cut off goes on; ten frames, then a short rest for the machine.
+pages/scene.js. The draft is 960x540; --scale 1.3333 --samples 128 is the last quality (1280x720).
+A frame that is there already is not made again, so a run that was cut off goes on - and another
+quality goes to an empty folder first, then in place of the old one. Ten frames, then a short rest.
 
 work, the hive at work: 0 the comb at rest, 1 a message lights the bee's cell, 2 light runs to four
 cells and they open, 3 one of them at work on its branch, 4 its work waits, 5 everything is back in
