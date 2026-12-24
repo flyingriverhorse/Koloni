@@ -605,8 +605,9 @@ function makeLine(width, size) {
   return { mesh, uniforms, beads, joints, spot, measure, at, width, all: [mesh, ...joints, ...beads] }
 }
 
-/** A line of light in the seams, through these points, its corners round; `show` says which part of it (0 to 1). */
-function makeRay(points, { width = 0.045, bend = 0.15, hex = '#00a2ff', bright = 1.5 } = {}) {
+/** A line of light in the seams, through these points, its corners round; `show` says which part of it (0 to 1).
+ *  A `ring` ends where it begins, and its parts count from its first corner, both ways at once. */
+function makeRay(points, { width = 0.045, bend = 0.15, hex = '#00a2ff', bright = 1.5, ring = false } = {}) {
   const path = new T.CurvePath()
   let last = points[0]
   points.slice(1).forEach((here, k) => {
@@ -618,17 +619,19 @@ function makeRay(points, { width = 0.045, bend = 0.15, hex = '#00a2ff', bright =
     path.add(new T.QuadraticBezierCurve3(before, here, after))
     last = after
   })
-  const size = path.getLength()
-  const uniforms = { hue: { value: color(hex) }, bright: { value: bright }, thin: { value: 0 }, from: { value: 0 }, to: { value: 0 }, pulse: { value: 0 }, size: { value: size }, time: { value: 0 } }
+  const long = path.getLength()
+  const size = ring ? long / 2 : long
+  const uniforms = { hue: { value: color(hex) }, bright: { value: bright }, thin: { value: 0 }, from: { value: 0 }, to: { value: 0 }, pulse: { value: 0 }, size: { value: size }, before: { value: 0 }, time: { value: 0 } }
   const mesh = new T.Mesh(
-    new T.TubeGeometry(path, Math.ceil(size * 9), width, 8),
+    new T.TubeGeometry(path, Math.ceil(long * 24), width, 10, ring),
     new T.ShaderMaterial({
       uniforms,
       vertexShader: 'uniform float thin; varying float u, face; void main() { u = uv.x; face = abs(normalize(normalMatrix * normal).z); gl_Position = projectionMatrix * modelViewMatrix * vec4(position - normal * thin, 1.0); }',
-      fragmentShader: `uniform vec3 hue; uniform float bright, from, to, pulse, size, time; varying float u, face;
+      fragmentShader: `uniform vec3 hue; uniform float bright, from, to, pulse, size, before, time; varying float u, face;
         void main() {
-          if (u < from || u > to || to - from < 0.0005) discard;
-          float head = exp(-(to - u) * size * 2.2) * step(to, 0.999), run = fract(u * size / 3.2 - time * 0.42);
+          float far = ${ring ? 'abs(fract(u - 1.0 / 12.0 + 0.5) - 0.5) * 2.0' : 'u'};
+          if (far < from || far > to + 0.0005 || to - from < 0.0005) discard;
+          float head = exp(-(to - far) * size * 2.2) * step(to, 0.999), run = fract((far * size + before) / 3.2 - time * 0.42);
           float wave = pulse * exp(-pow((run - 0.5) * 7.0, 2.0));
           // white-hot along its middle, its own colour at the sides
           gl_FragColor = vec4(mix(hue, mix(hue, vec3(1.0), 0.72) + 0.12, clamp(0.55 * pow(face, 4.0) + 0.4 * head + 0.25 * wave, 0.0, 1.0)) * bright * (0.7 + 0.5 * face + 0.7 * head + 0.6 * wave), 1.0);
@@ -641,30 +644,41 @@ function makeRay(points, { width = 0.045, bend = 0.15, hex = '#00a2ff', bright =
     uniforms.to.value = to
     mesh.visible = to - from > 0.02
   }
-  return { mesh, uniforms, show }
+  return { mesh, uniforms, size, show }
 }
 
 const SEAM = 0.3 // how high in the seam the light runs
 const corner = ({ x, y }, degrees) => new T.Vector3(x + cos((degrees * PI) / 180), y + sin((degrees * PI) / 180), SEAM)
-/** Half way round a cell from its corner at `degrees`, one way or the other, and a little past the far corner. */
-const round = (cell, degrees, way) => [0, 1, 2, 3].map((k) => corner(cell, degrees + 60 * k * way)).concat(corner(cell, degrees + 180 * way).lerp(corner(cell, degrees + 240 * way), 0.2))
+/** Light round a cell, from its corner at `degrees` both ways until it has closed; with a `start` it comes from there first. */
+function makeRing(cell, degrees, look, start) {
+  const mid = corner(cell, degrees).lerp(corner(cell, degrees - 60), 0.5)
+  const ring = makeRay([mid, ...[0, 1, 2, 3, 4, 5].map((k) => corner(cell, degrees + 60 * k)), mid], { ...look, ring: true })
+  if (!start) return { ...ring, meshes: [ring.mesh] }
+  // from the middle of one ring's round corner to that of the other
+  const end = corner(cell, degrees)
+  const line = makeRay([start.clone().lerp(end, -0.0375), end.clone().lerp(start, -0.0375)], look)
+  const { hue, bright, thin, pulse, time } = line.uniforms
+  Object.assign(ring.uniforms, { hue, bright, thin, pulse, time, before: { value: line.size } })
+  const all = line.size + ring.size
+  const show = (from, to) => {
+    line.show(clamp((from * all) / line.size), clamp((to * all) / line.size))
+    ring.show(clamp((from * all - line.size) / ring.size), clamp((to * all - line.size) / ring.size))
+  }
+  return { meshes: [line.mesh, ring.mesh], uniforms: line.uniforms, show }
+}
 
 /** The light and the work inside the hive: the message coming in, its way to the agents and back. */
 function makeWork(object) {
-  const add = (...one) => {
-    const ray = makeRay(...one)
-    object.add(ray.mesh)
-    return ray
-  }
   const step = Math.sqrt(3) / 2
-  const message = add(Array.from({ length: 15 }, (_, k) => new T.Vector3(-step * (15 - k), k % 2 ? -1 : -0.5, SEAM)), { hex: '#8fe0ff' })
-  const halo = [1, -1].map((way) => add(round(at.chat, 210, way), { hex: '#8fe0ff', bright: 1.7 }))
+  const message = makeRay(Array.from({ length: 15 }, (_, k) => new T.Vector3(-step * (15 - k), k % 2 ? -1 : -0.5, SEAM)), { hex: '#8fe0ff' })
+  const halo = makeRing(at.chat, 210, { hex: '#8fe0ff', bright: 1.7 })
+  object.add(message.mesh, ...halo.meshes)
   const agents = AGENTS.map(({ name, turn, sign: which }) => {
     const cell = at[name]
-    const halves = [1, -1].map((way) => [corner(at.chat, turn), ...round(cell, turn + 180, way)])
+    const [out, back] = [{}, { width: 0.052, hex: '#ff9a10', bright: 1.5 }].map((look) => makeRing(cell, turn + 180, look, corner(at.chat, turn)))
     const mark = sign(which, ink, 0.042)
-    object.add(mark)
-    return { name, cell, mark, out: halves.map((one) => add(one)), back: halves.map((one) => add(one, { width: 0.052, hex: '#ff9a10', bright: 1.5 })) }
+    object.add(mark, ...out.meshes, ...back.meshes)
+    return { name, cell, mark, out, back }
   })
   const [blue, honey, pale, some] = ['#1590ff', '#ff8a10', '#8fe0ff', '#fff'].map(color)
 
@@ -672,10 +686,8 @@ function makeWork(object) {
     const gone = 1 - rise(t, OUT - 0.72, OUT - 0.4)
     const woken = rise(t, 0.45, 0.98)
     message.show(rise(t, 0.5, 1.02) * 0.999, rise(t, 0.02, 0.62))
-    for (const { show, uniforms } of halo) {
-      show(0, woken * gone)
-      uniforms.hue.value.copy(pale).lerp(honey, rise(t, 3.6, 3.92))
-    }
+    halo.show(0, woken * gone)
+    halo.uniforms.hue.value.copy(pale).lerp(honey, rise(t, 3.6, 3.92))
     const lamp = (k, s, up, light, much, reach) => {
       lamps.lampAt.value[k].set(s.x, s.y, s.z + up, 1 / reach)
       lamps.lampLight.value[k].copy(light).multiplyScalar(much * gone)
@@ -688,15 +700,13 @@ function makeWork(object) {
       const done = coder ? rise(t, 2.2, 3) : rise(t, 2.3 + 0.1 * k, 2.95 + 0.02 * k)
       // the others are taken in while the coder's work still waits for a yes
       const merged = coder ? rise(t, 4.04, 4.24) : rise(t, 3.35 + 0.08 * k, 3.85 + 0.05 * k)
-      for (const { show, uniforms } of out) {
-        show(0, rise(t, 1 + 0.06 * k, 1.55 + 0.06 * k) * (merged < 0.995))
-        uniforms.pulse.value = rise(t, 1.6, 2) * (1 - done)
-        // the branch is what shines while it is told of
-        uniforms.bright.value = mix(1.5, 0.6, rise(t, 2.1, 2.6))
-        uniforms.thin.value = 0.028 * rise(t, 2.1, 2.6)
-        uniforms.time.value = time
-      }
-      for (const { show } of back) show(1 - merged, gone)
+      out.show(0, rise(t, 1 + 0.06 * k, 1.55 + 0.06 * k) * (merged < 0.995))
+      out.uniforms.pulse.value = rise(t, 1.6, 2) * (1 - done)
+      // the branch is what shines while it is told of
+      out.uniforms.bright.value = mix(1.5, 0.6, rise(t, 2.1, 2.6))
+      out.uniforms.thin.value = 0.028 * rise(t, 2.1, 2.6)
+      out.uniforms.time.value = time
+      back.show(1 - merged, gone)
       // blue goes down before the honey comes up: never the grey between them
       const dip = 1 - 0.85 * sin(PI * done)
       if (t < OUT - 1) {
