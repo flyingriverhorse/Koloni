@@ -881,6 +881,7 @@ test.describe('the guide’s videos', () => {
 // --- 0.1.12, Candidates and Evolve from the chat (docs/use/candidates.md) -------------------------------------------------
 test.describe('Candidates from the chat (0.1.12)', () => {
   test('the / menu offers candidates and evolve', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 766 }) // (the menu is half as high: it ends under a whole row)
     await openFreshConversation(page, { leadWrites: false, root: (await shop(page)).root })
     const chat = page.getByRole('region', { name: 'Chat' })
     await page.getByLabel('Message', { exact: true }).fill('/')

@@ -111,7 +111,8 @@ npx playwright test e2e/guide-shots.spec.ts --workers=1
 
 Run the whole file for the pictures you commit: Chats and Usage show what the pictures before them left. While you work on
 one, `-g "the main screen"` takes it alone. Look at each one before you commit it. A picture whose text names a folder of
-your home fails its test. `claude` and `codex` are stand-ins in this run; your own are not started.
+your home fails its test. Take them on Windows: the group Computer is on no other system. `claude` and `codex`
+are stand-ins in this run; your own are not started.
 
 ??? note "Pictures taken elsewhere, and how a page shows a video"
 
