@@ -240,8 +240,9 @@ log), what a native CLI reads with its own tools, and files you attach yourself.
 
 ## The page key
 
-Every request that changes something must carry the page key, and so must nearly every other; each must come to `127.0.0.1`
-or `localhost`. So a command an agent runs cannot answer cards or change your settings. Agents never get the key: KOLONİ takes it out of its own environment, hides
+Every request to KOLONİ but the few below must carry the page key, and every one must come to `127.0.0.1` or `localhost`.
+So a command an agent runs cannot answer cards or change your settings. KOLONİ does not give agents the key: it takes it
+out of its own environment, hides
 it in output, and opens your browser with a one-time code. See [Install](../getting-started/install.md).
 
 It is no wall against a program running as you that deliberately goes after it, for example in your browser's files. Such
