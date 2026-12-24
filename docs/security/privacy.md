@@ -18,6 +18,7 @@ Everything KOLONİ keeps is under `runtime/` in its folder, or under `KOLONI_RUN
 | `cli-homes/claude-sessions/<id>/` | The empty folder a Claude Code session run as **One session per agent** is started in, one per session: Claude Code finds a session only from the folder it began in. Its transcript is in the provider's sign-in folder (above), and both are removed when Copilot's is (the row above). On your own sign-in the transcript is in your `~/.claude`: it stays, and only this folder is removed. KOLONİ writes nothing in it: each run's settings, pictures and the key to its tools are in the system's temp folder, removed when the run ends. |
 | `server-homes/` | Empty homes for Claude Code or Codex run on your own model server, so that none of your own sign-in or settings is used. They are not removed. |
 | `agy-home/` | agy's home for one run, removed after it and at each start. |
+| `voice/` | What you downloaded for [Talk](../use/voice.md): the speech models and the graphics card's library, and `writer`, your choice at **Written down by**. No sound and no word you said. Not in a backup. |
 
 Working copies of a project with no git, and every branch's worktree, are in the project's own
 `.koloni/` ([where](../use/workspace.md#where-copies-and-worktrees-are)). If `runtime/` is inside a git
@@ -62,7 +63,8 @@ Only these, and each only when you set it up or an agent is allowed to:
    fetches the page itself.
 4. **The agents' browser**: previews on this machine, and public sites - one you marked **Ask first** goes to Full auto's
    judge first.
-5. **The voice models' download**: from GitHub, when you press **Download**. After that speech is written down and
+5. **The voice models' download**: from GitHub, and for the graphics card from Hugging Face too, when you press
+   **Download**. After that speech is written down and
    read aloud on this computer: no sound and no word of it goes to a speech service, and KOLONİ keeps no
    sound ([Voice](../use/voice.md)).
 6. **The model catalogue** (models.dev): when you press **Update catalogue**, and at a start once your

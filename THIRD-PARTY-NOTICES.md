@@ -2,14 +2,14 @@
 
 This file lists the third-party software and assets that KOLONİ ships or runs for the user, with each one's licence, its copyright lines and the licence texts. KOLONİ's own licence, AGPL-3.0-or-later, is in [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
 
-Generated on 23 December 2026 by `scripts/notices.py` from the installed versions: `frontend/node_modules` and the backend `.venv` (Windows, Python 3.12). Licence texts and copyright lines are copied from the licence files in the installed packages; the declared licence is the `license` of the package's own `package.json`, or the `License-Expression` / `License` / classifier of its `METADATA`. To make it again, after a dependency changes and before a release: `.venv\Scripts\python.exe scripts\notices.py` (or `.venv/bin/python scripts/notices.py`).
+Generated on 24 December 2026 by `scripts/notices.py` from the installed versions: `frontend/node_modules` and the backend `.venv` (Windows, Python 3.12). Licence texts and copyright lines are copied from the licence files in the installed packages; the declared licence is the `license` of the package's own `package.json`, or the `License-Expression` / `License` / classifier of its `METADATA`. To make it again, after a dependency changes and before a release: `.venv\Scripts\python.exe scripts\notices.py` (or `.venv/bin/python scripts/notices.py`).
 
 - **Frontend (bundled)**: the `dependencies` of `frontend/package.json` and everything they bring in at run time, from `frontend/package-lock.json`. This is a superset of the bundle: a few Node-only parts are listed although the browser build does not use them (for example `@antfu/install-pkg`, `package-manager-detector`, `tinyexec`, `import-meta-resolve`, and d3-dsv's command-line `commander`, `iconv-lite`, `safer-buffer`, `rw`). Type-only packages (`@types/*`, `csstype`) and the dev tools are not listed, except `vite` and `rolldown`: the build puts their small runtime helpers (the module-preload helper, `rolldown-runtime-*.js`) into the bundle. `elkjs` is not shipped (see Check).
 - **Backend (Python)**: the `[project] dependencies` of `pyproject.toml` (with `uvicorn[standard]`) and what they require on this machine, from each package's `Requires-Dist`. The dev extra (`pytest`, `ruff`, `ty`, ...) is not listed.
 - A package that appears twice is installed in two versions; each is listed.
 - Each licence text is printed once, under **Licence texts**, without its copyright lines; each package names the text it uses and shows its own copyright lines.
 
-Counts: Frontend (bundled) 189, Fonts 2, Backend (Python) 33, Assets in the repository 4.
+Counts: Frontend (bundled) 189, Fonts 2, Backend (Python) 33, Assets in the repository 5.
 
 ## Frontend (bundled)
 
@@ -2565,6 +2565,17 @@ Licence file `frontend/public/drawio/LICENSE`: text [L2](#l2).
 
 _No copyright line in the licence file._
 
+### whisper.cpp 1.9.6
+
+- Licence: `MIT` (app/voice/card/whisper.cpp.LICENSE)
+- `koloni-card.dll` and `libkoloni-card.dylib`, which KOLONİ downloads when the user asks for writing down on the graphics card, are built from `app/voice/card/` and whisper.cpp with its ggml (github.com/ggml-org/whisper.cpp).
+
+Licence file `app/voice/card/whisper.cpp.LICENSE`: text [L1](#l1).
+
+```text
+Copyright (c) 2023-2026 The ggml authors
+```
+
 ### herdr 0.9.5
 
 - Licence: `Apache-2.0` (github.com/herdrdev/herdr)
@@ -2575,7 +2586,7 @@ _No copyright line in the licence file._
 
 ### L1
 
-Used by 35 (declared: MIT): @antfu/install-pkg 2.1.0, @braintree/sanitize-url 7.1.2, @iconify/types 2.0.0, @iconify/utils 3.1.7, @phosphor-icons/react 2.1.10, @upsetjs/venn.js 2.0.0, @xyflow/react 12.12.0, @xyflow/system 0.0.83, cose-base 1.0.3, cose-base 2.2.0, dayjs 1.11.23, es-toolkit 1.52.0, escape-string-regexp 5.0.0, hachure-fill 0.5.2, httptools 0.8.0, is-plain-obj 4.1.0, layout-base 1.0.2, layout-base 2.0.1, models.dev data trimmed copy, package-manager-detector 1.9.0, path-data-parser 0.1.0, points-on-curve 0.2.0, points-on-path 0.2.1, react 19.3.0, react-dom 19.3.0, roughjs 4.6.6, safer-buffer 2.1.2, scheduler 0.28.0, stylis 4.4.0, tinyexec 1.3.1, ts-dedent 2.3.0, typing-inspection 0.4.4, use-sync-external-store 1.7.0, zustand 4.5.7, zustand 5.0.15.
+Used by 36 (declared: MIT): @antfu/install-pkg 2.1.0, @braintree/sanitize-url 7.1.2, @iconify/types 2.0.0, @iconify/utils 3.1.7, @phosphor-icons/react 2.1.10, @upsetjs/venn.js 2.0.0, @xyflow/react 12.12.0, @xyflow/system 0.0.83, cose-base 1.0.3, cose-base 2.2.0, dayjs 1.11.23, es-toolkit 1.52.0, escape-string-regexp 5.0.0, hachure-fill 0.5.2, httptools 0.8.0, is-plain-obj 4.1.0, layout-base 1.0.2, layout-base 2.0.1, models.dev data trimmed copy, package-manager-detector 1.9.0, path-data-parser 0.1.0, points-on-curve 0.2.0, points-on-path 0.2.1, react 19.3.0, react-dom 19.3.0, roughjs 4.6.6, safer-buffer 2.1.2, scheduler 0.28.0, stylis 4.4.0, tinyexec 1.3.1, ts-dedent 2.3.0, typing-inspection 0.4.4, use-sync-external-store 1.7.0, whisper.cpp 1.9.6, zustand 4.5.7, zustand 5.0.15.
 
 ```text
 MIT License

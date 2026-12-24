@@ -235,6 +235,16 @@ def test_what_a_crash_left_is_taken_away_at_the_start(github, tmp_path):
     assert not made.here("listening")  # (two of its files are not there)
 
 
+def test_a_part_of_single_files_from_whole_addresses(github, tmp_path, monkeypatch):
+    one = file("detector.onnx", DETECTOR)
+    there = Download(f"{github.address}/detector.onnx", one.size, one.sha256, one)
+    monkeypatch.setitem(models.PARTS, "listening", Part((there,), "", ()))
+    monkeypatch.setattr(models, "FROM", "http://127.0.0.1:1/not-this-one")
+    made, said = bring(tmp_path / "voice")
+    assert (said["state"], said["error"]) == ("here", None)
+    assert (made.folder / "listening" / one.name).read_bytes() == DETECTOR
+
+
 def test_the_real_parts_say_what_is_downloaded():
     for part in models.PARTS.values():
         for one in (*part.all_files, *part.downloads):
