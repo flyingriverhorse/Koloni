@@ -122,7 +122,7 @@ Whatever an agent reads goes to the provider of its model, unless that model run
 
 ## The KOLONİ's tools tab
 
-![The KOLONİ's tools tab: the tools grouped as on a role's Tools tab, each with its cell; the switchable ones with their switches](../images/tools-koloni.png)
+![The KOLONİ's tools tab: the tools grouped as on a role's Tools tab - here Files, Commands, Web, Browser, Computer and Team -, each with its cell; the switchable ones with their switches](../images/tools-koloni.png)
 
 It shows the same groups. A tool marked "by role" is given on a role's own tab. These have a switch here, for every
 agent at once, whatever a role says:

@@ -4,7 +4,7 @@ A provider is where your agents' models run: a CLI you already pay for, an API k
 add and change them on the **Models** page, from the left rail. Each provider is a card that shows how it is paid for
 and what it has left. Click a card to open its window.
 
-![The Models page: the Local provider card, Add a provider, and the Strongest, Balanced and Fast tiers](../images/models.png)
+![The Models page: a card each for Local, Claude Code, Codex and an API key, the two CLIs with what is left of the week's plan; Add a provider; and the Strongest, Balanced and Fast tiers with their models](../images/models.png)
 
 *The Models page with one provider, a model server on this machine.*
 

@@ -60,7 +60,7 @@ A chat's own settings stand where they are used ([a chat's own settings](../sett
 
 An agent on a branch keeps its work there, on its card ([when an agent stops](workspace.md#when-an-agent-stops)).
 
-![The chat while the Orchestrator's command python -u slow.py runs at Full auto: its row says working, with Stop at its right, and its output open under it, its ticks so far; the message box below with the command's name, Local and the answer's own stop](../images/command-stop.png)
+![The chat while the Orchestrator's command python -u checkout_test.py runs at Full auto: its row says working, with Stop at its right, and its output open under it, the orders paid so far; the message box below with the command's name, Local and the answer's own stop](../images/command-stop.png)
 
 *A command that runs, with its own Stop.*
 

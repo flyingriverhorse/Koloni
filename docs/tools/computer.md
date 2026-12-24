@@ -36,6 +36,10 @@ On the **Tools** page, tab **KOLONİ's tools**, group **Computer**:
 | **Where it works** | [Behind you, in front, or as the agent judges](#behind-or-in-front) |
 | **Light at the screen's edges** | Off: only the light goes. The bar with Stop always shows |
 
+![The group Computer on the KOLONİ's tools tab: its tools, the switches Use this computer and Light at the screen's edges, and Where it works at Its choice](../images/tools-computer.png)
+
+*The group Computer, on Windows.*
+
 To take the tools from one role alone, untick them on its **Tools** tab (**Agents** page), group **Computer**. The
 built-in roles that have the browser have them too, and so has any role of yours that had the browser when you updated to
 0.2.2.

@@ -22,7 +22,7 @@ on a git branch of its own.
 4. **Read the answer.** The Orchestrator takes in the one it judges best and says why. The others wait on their cards: take one in or
    **Discard** it.
 
-![The message box with / typed: the menu above it lists /new, /stop, /model, /mode, /plan, /candidates (Try it several ways - the Orchestrator picks the role and the models; at most 3) and /evolve (round after round, up to 4 rounds), then one entry for each role](../images/candidates-chat.png)
+![The message box with / typed: the menu above it lists /new, /stop, /model, /mode, /plan, /spec, /candidates (Try it several ways - the Orchestrator picks the role and the models; at most 3) and /evolve (round after round, up to 4 rounds), then one entry for each role](../images/candidates-chat.png)
 
 *The slash menu.*
 
@@ -44,6 +44,10 @@ Without a number of yours, the Orchestrator chooses how many. It also chooses th
 4. **The Orchestrator chooses.** It takes in the one it judges best, which need not be the first, and says why. It may also ask you.
    A wrong choice is taken back as [any work is](workspace.md#the-way-of-the-work).
 5. **The others wait on their cards.** Their branches are deleted only by **Discard**.
+
+![One round in the chat: the cards of Coder and Coder 3, which wait with Merge and Discard; between them Coder 2's work, taken in by the Orchestrator; under them the score KOLONİ measured for each, and KOLONİ's order: Coder 2, Coder, Coder 3](../images/candidates-order.png)
+
+*One round of three: KOLONİ's order, the choice, and the two that wait.*
 
 KOLONİ runs none of their tests. A candidate runs what it judges worth running, and its report says what ran. If the tests should
 count, put them in your measure command.

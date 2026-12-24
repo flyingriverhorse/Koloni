@@ -38,20 +38,26 @@ export function repoProject(name: string, files: Record<string, string> = {}): s
   const root = path.join(os.tmpdir(), `${stem}${Date.now()}`)
   cpSync(PROJECT_DIR, root, { recursive: true, filter: from => path.basename(from) !== '.koloni' })
   for (const [name, text] of Object.entries(files)) writeFileSync(path.join(root, name), text)
+  gitOf(root, 'e2e', 'first')
+  return root
+}
+
+/** The folder `root` made a git repository, its files committed on `main` by `who`. Returns git in it. */
+export function gitOf(root: string, who: string, first: string) {
   // (Nothing of this machine's own git settings - a signing key, a hook - in its commits; KOLONİ commits as it.)
-  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, stdio: 'pipe' })
+  const git = (...args: string[]) => void execFileSync('git', args, { cwd: root, stdio: 'pipe' })
   git('init', '-q', '-b', 'main')
   for (const [key, value] of [
-    ['user.email', 'e2e@example.com'],
-    ['user.name', 'e2e'],
+    ['user.email', `${who}@example.com`],
+    ['user.name', who],
     ['commit.gpgsign', 'false'],
     ['core.autocrlf', 'false'], // (a merge writes the bytes it was given)
     ['core.hooksPath', path.join(root, '.git', 'no-hooks')],
   ])
     git('config', key, value)
   git('add', '-A')
-  git('commit', '-q', '-m', 'first')
-  return root
+  git('commit', '-q', '-m', first)
+  return git
 }
 
 /** The git branch an agent of the chat `cid` works on (`koloni/coder-3f2a91`), once it has one. */
@@ -621,4 +627,65 @@ export async function viewChanges(page: Page) {
   await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeHidden({ timeout: 20_000 })
   await chat.getByRole('button', { name: 'details ▸' }).last().click()
   await chat.getByRole('button', { name: 'View changes' }).last().click()
+}
+
+/** A real WAV of silence, `ms` long (16 kHz, one channel, 16 bit). */
+function silence(ms: number) {
+  const data = 32 * ms
+  const wav = Buffer.alloc(44 + data)
+  wav.write('RIFF', 0)
+  wav.writeUInt32LE(36 + data, 4)
+  wav.write('WAVEfmt ', 8)
+  wav.writeUInt32LE(16, 16)
+  wav.writeUInt16LE(1, 20) // PCM
+  wav.writeUInt16LE(1, 22) // one channel
+  wav.writeUInt32LE(16000, 24)
+  wav.writeUInt32LE(32000, 28)
+  wav.writeUInt16LE(2, 32)
+  wav.writeUInt16LE(16, 34)
+  wav.write('data', 36)
+  wav.writeUInt32LE(data, 40)
+  return wav
+}
+
+type Heard = {
+  state?: string
+  partial?: string
+  said?: { text: string; over: boolean; order: string; unsure: boolean }[]
+  cut?: boolean
+}
+
+/** The speech models as the page sees them: here or not, what they hear next, what they were given to read. */
+export async function voiceModels(page: Page, { here = true, sound = 100 } = {}) {
+  const voice = { said: [] as string[], hears: [] as Heard[], bytes: 0, reading: false, asked: [] as string[] }
+  const part = (name: string, size: number, disk: number) => ({
+    name,
+    state: here ? 'here' : 'none',
+    got: 0,
+    size,
+    disk,
+    error: null,
+  })
+  const models = {
+    package: true,
+    parts: [part('reading', 128_774_318, 145_295_768), part('listening', 564_434_061, 1_037_257_645)],
+  }
+  await page.route('**/api/voice/**', async route => {
+    const url = new URL(route.request().url())
+    const what = url.pathname.replace('/api/voice/', '')
+    if (what === 'say') {
+      voice.said.push(route.request().postDataJSON().text)
+      return route.fulfill({ status: 200, contentType: 'audio/wav', body: silence(sound) })
+    }
+    if (what === 'listen') return route.fulfill({ json: { listener: 'l1' } })
+    if (what === 'hear') {
+      voice.bytes += route.request().postDataBuffer()?.length ?? 0
+      voice.reading = url.searchParams.get('reading') === 'true'
+      const quiet = { state: 'quiet', open: true, partial: '', said: [], cut: false, holds: false, note: null }
+      return route.fulfill({ json: { ...quiet, ...voice.hears.shift() } })
+    }
+    voice.asked.push(`${route.request().method()} ${what}`)
+    return route.fulfill({ json: models })
+  })
+  return voice
 }

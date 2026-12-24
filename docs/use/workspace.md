@@ -157,6 +157,10 @@ folder: two KOLONİs on one project never clear away each other's.
 The card waits after the answer, after a Stop and after a restart. It holds nothing open: you can go on writing, and switch
 the project's branch. In an answer that writes a plan nothing is changed, so there is no card.
 
+![A branch's card: Merge koloni/coder-… into main? with its two files, the test's diff open, Keep this branch after merging, and Merge and Discard](../images/branch-card.png)
+
+*A branch's card, with one file's diff open.*
+
 | Button | What it does |
 |---|---|
 | **Merge** | Brings what the branch holds now into the branch the card names, as one commit by KOLONİ. Then the branch is deleted, unless you keep it. |

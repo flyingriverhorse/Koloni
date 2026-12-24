@@ -37,6 +37,10 @@ Two more fields matter from the start:
 It is on a CLI provider's **Connection** tab. It has one row for **Installed** and one for **Signed in**, and says how
 many are done ("1 of 2 done").
 
+![The Setup box at 1 of 2 done: Installed has its check mark; Signed in is missing, with the command claude auth login to copy, the link Sign-in docs, and Check again](../images/cli-setup.png)
+
+*Claude Code is installed, but not signed in yet.*
+
 | Mark | What it means |
 |---|---|
 | **✓** | Done. |
@@ -55,6 +59,10 @@ is no sign-in row, as none is used.
 ## How it runs
 
 **How it runs** decides whose tools the CLI works with, and who checks its steps.
+
+![How it runs on a provider's Connection tab: the choice at Native, and under it the two ways side by side with what each does](../images/cli-how-it-runs.png)
+
+*The choice, with what each way does.*
 
 | | **One session per agent, with KOLONİ's tools** | **Native: its own tools, in the project** |
 |---|---|---|

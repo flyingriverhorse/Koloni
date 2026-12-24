@@ -12,7 +12,7 @@ folder and each of its chats has a **Project page** button too.
 The page opens over what you are doing. Esc, its ✕ or a click beside it closes it. A chat with no folder has no Project page: its ⚙
 opens **Runs without asking in this chat**.
 
-![The Project page in a window over the chat: its head, Project · project with the folder's path and its ✕; scrolled to New chats here start with - its folders -, Memory with Also look in the memory of, Runs without asking with Show the rules, and Delete project…](../images/project-page.png)
+![The Project page in a window over the chat: its head, Project · shop with the folder's path and its ✕; scrolled to New chats here start with - its folders -, Memory with Also look in the memory of, Runs without asking with Show the rules, and Delete project…](../images/project-page.png)
 
 **To save**, press **Save** in the bar at the foot. The bar is there only while something is changed, and says what. Closing with a
 change you have not saved asks first. A part's test command and the list of sites are saved on their own. Opening a chat of another

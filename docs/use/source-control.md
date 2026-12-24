@@ -14,7 +14,7 @@ stage, commit, push. Everything in the bar is your own click. For the same work 
 5. **Push.** With nothing staged, the same button becomes **Sync Changes ↑N** or **Publish branch**.
 6. **Open a pull request.** Ask the Orchestrator: "open a pull request into main".
 
-![The Source Control bar beside a staged file's diff, wide in the Workspace: the bar's head with Ask Orchestrator, ↻, ⋯ and ✕; the branch; the message and Commit 2 staged with ▾; Staged changes and Changes; Branches, Stashes and the Graph in lanes with main, origin/main, feat/halve and v0.1](../images/source-control.png)
+![The Source Control bar beside a staged file's diff, wide in the Workspace: the bar's head with Ask Orchestrator, ↻, ⋯ and ✕; the branch; the message and Commit 2 staged with ▾; Staged changes and Changes; Branches, Stashes and the Graph in lanes with main, origin/main, feat/search and the tag opening-day](../images/source-control.png)
 
 *The Source Control bar.*
 
@@ -298,6 +298,11 @@ You need GitHub's CLI, `gh`, signed in. Then say what you want to happen after t
 
 - "Push it and tell me how the checks end": KOLONİ watches the checks, and you can go on meanwhile. A line in the chat says
   "Watching GitHub's checks of #12 · 8 of 49 done", with its own **Stop**. When they end, a new answer brings the result.
+
+    ![The line in the chat: Watching GitHub's checks of #12, 8 of 49 done, with Stop at its right](../images/ci-line.png)
+
+    *The line while GitHub's checks run.*
+
 - "Fix it until GitHub is green and push each fix": the Orchestrator also mends a red check and pushes again. Without such words
   it tells you what is red, and the next push is yours to ask for.
 

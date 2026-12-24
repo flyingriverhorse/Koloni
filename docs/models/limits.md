@@ -15,6 +15,10 @@ depends on how the provider is paid. Press **Save limits** to keep a change.
 Give a whole number from 50 to 100, or leave it empty for never. A role that always runs on one tier, or on one model, is
 never stepped down.
 
+![Codex's Limits tab: Step down a tier at 80 % of the plan, saved, and Save limits](../images/cli-limits.png)
+
+*A CLI's Limits tab.*
+
 On the Usage page, **Plan limits** marks this share with a line on the plan's bar. Past it, the bar turns orange.
 
 ## An API key

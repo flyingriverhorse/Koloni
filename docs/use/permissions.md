@@ -17,6 +17,10 @@ Two more pages hold the details:
 
 The level stands in the message box's row: a small comb and the level's name. A click opens its menu.
 
+![The permission level's menu: Full auto and Full access, the judge's switch, Before the work starts, and What agents may do](../images/permission-menu.png)
+
+*The level's menu, at Full auto.*
+
 | Level | Comb | What it means |
 |---|---|---|
 | **Full auto** (the default) | One cell filled | Files are changed and commands run without asking. A second, small model, [the judge](#full-autos-judge), looks first at what is neither a read nor ordinary work. What it finds risky does not run. |
