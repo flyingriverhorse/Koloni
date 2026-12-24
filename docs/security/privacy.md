@@ -14,7 +14,7 @@ further down also start by themselves: the model catalogue, and what is left of 
 | Your messages, and what the agents read, write and run for them | The model providers you added; a CLI talks to its own vendor | At each step of an agent |
 | A command or step to check, with some of what led to it | The provider of Full auto's judge. If that one has no room, up to two other providers with a **Fast** model | When a step [goes to the judge](../use/permissions.md#full-autos-judge) |
 | The Orchestrator's summary, question and last steps, with the secrets KOLONİ knows hidden | The provider of the **Advisor model** | When the Orchestrator asks for advice |
-| Pictures of a window, and the words read in it (Windows) | The provider of the model of the agent that looks | When an agent uses [your computer](../tools/computer.md). KOLONİ says so once, the first time |
+| Pictures of a window, and the words read in it (Windows, Mac) | The provider of the model of the agent that looks | When an agent uses [your computer](../tools/computer.md). KOLONİ says so once, the first time |
 | Search words | Your SearXNG if you set one; else a CLI's search or DuckDuckGo, in the order you set; last the Anthropic API | When an agent searches the web |
 | Web requests | The site. A page read for a question (**Read pages**) also goes, with the question, to the vendor of the CLI that reads it | When an agent opens a page or calls an address |
 | The agents' browser | The site | When an agent opens a public page |

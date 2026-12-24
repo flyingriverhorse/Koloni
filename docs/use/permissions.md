@@ -75,7 +75,7 @@ Other steps with KOLONİ's own tools:
 | A web search, a web request that only fetches a page | Runs |
 | A file outside the project, a secret file (`.env`, a key), a file that steers later work or runs by itself (`.claude/`, `.github/`, a hook) | [Judged](#a-file-step-outside-the-ordinary) |
 | A web request that sends data, an MCP tool that is not trusted or is marked **Ask**, a form, a sign-in or a payment on a site, a site marked **Ask first**, a skill an agent adds | [Judged](#a-web-send-an-mcp-call-a-sites-page-a-skill) |
-| A program on your computer that is not the one being built (Windows) | [Judged](#a-step-on-your-computer) |
+| A program on your computer that is not the one being built (Windows, Mac) | [Judged](#a-step-on-your-computer) |
 | Opening a sub-agent, making a new role | Runs. [What limits it](#sub-agents) |
 
 In a folder with no git, agents write into the project itself, a new file with a secret's name too. Each change's own
@@ -341,8 +341,8 @@ cannot be undone. If you want none at all, switch the tool or the server off on 
 
 ### A step on your computer { #a-step-on-your-computer }
 
-On Windows an agent may use the programs open on your computer. It uses the program being built freely; about any other
-the judge is asked. KOLONİ's own page, password managers and Windows' own prompts are refused in code at both levels.
+On Windows and on a Mac an agent may use the programs open on your computer. It uses the program being built freely; about any other
+the judge is asked. KOLONİ's own page, password managers and the system's own prompts are refused in code at both levels.
 [Your computer](../tools/computer.md#what-an-agent-may-do)
 
 ### How a command is read { #how-a-command-is-read }

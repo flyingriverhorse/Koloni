@@ -16,13 +16,16 @@ from typing import Protocol
 from urllib.parse import urlsplit
 
 # The systems with a module here; elsewhere the tools are offered to nobody.
-SYSTEMS = ("win32",)
+SYSTEMS = ("win32", "darwin")
+MAC = sys.platform == "darwin"
 # A reading of no more lines says next to nothing: the window still loads, or draws its controls.
 FEW = 3
 # Characters typed one by one while the user waits for their keyboard: two of Windows' steps of
 # 16 ms each, three where its stamp comes late, so 13 to 19 s.
 MOST_TYPED = 400
 AWAY = 60.0  # s without a touch of mouse or keyboard after which the user counts as away
+# What `open` takes for an address, not a program or a file. (Never a drive: that is one letter.)
+ADDRESS = re.compile(r"^(?:[a-z][a-z0-9+.-]+:|www\.)", re.IGNORECASE)
 FAKE = "KOLONI_COMPUTER_FAKE"  # (tests: a script run as the helper process)
 
 
@@ -124,6 +127,7 @@ KEEPERS = (
     "roboform",
     "stickypassword",
     "keychainaccess",
+    "passwords",
 )
 # The browsers' own pages of saved passwords and cards, by address; by the title where the address
 # could not be read (English only: `Target.address` is the way they are known).
@@ -133,7 +137,8 @@ PASSWORD_PAGES = re.compile(
     re.IGNORECASE,
 )
 PASSWORD_TITLES = re.compile(
-    r"^(?:(?:google |microsoft )?password manager|settings - passwords|about:logins) ?(?:-|–|—|$)",
+    r"^(?:(?:google |microsoft )?password manager"
+    r"|settings [-–] (?:passwords|payment methods)|about:logins) ?(?:-|–|—|$)",
     re.IGNORECASE,
 )
 # KOLONİ's page's title in a browser's: alone, with how many wait before it, with the browser's
@@ -256,11 +261,12 @@ FILES = ("explorer.exe", "finder")  # the systems' file managers
 
 def _for_good(op: str, args: dict) -> bool:
     """Whether a step closes a window or a tab, by its keys too (alt+f4, ctrl+w, ctrl+q), or deletes
-    past the bin."""
+    past the bin (a Mac's backspace with cmd and alt; with cmd and shift it empties the bin)."""
     if op == "keys":
         mods, key = combo(args["keys"])
-        if key == "delete":
-            return "shift" in mods
+        if key in ("delete", "backspace"):
+            mac = "meta" in mods and ("alt" in mods or "shift" in mods)
+            return mac or (key == "delete" and "shift" in mods)
         return key in ("f4", "w", "q") and bool({*mods} - {"shift"})
     return op == "window" and args.get("action") == "close"
 
@@ -312,7 +318,8 @@ def weighs(op: str, args: dict, one: Target) -> str | None:
         mods, key = combo(args["keys"])
         if key in MOVES and set(mods) <= {"shift"}:
             return None
-        if key in ("a", "f") and mods in (("ctrl",), ("meta",)):  # (select all, find)
+        # (select all, find; a Mac's ctrl is for other things)
+        if key in ("a", "f") and (mods == ("meta",) or (mods == ("ctrl",) and not MAC)):
             return None
         on = f" with {what} chosen" if one.name else ""
         return f"press the keys {args['keys']}{on}"

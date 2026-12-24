@@ -4,6 +4,7 @@ import type { BuiltinTool } from '../api/types'
 import { ROLE_TOOLS, groupsHere } from '../agents/roleTools'
 import { Cell } from '../shell/Cell'
 import { builtinRuns, runsCell } from './cells'
+import { ComputerAccess } from './ComputerAccess'
 import { ComputerWay } from './ComputerWay'
 
 /** Its name as a role's tile says it. */
@@ -137,7 +138,11 @@ export function BuiltIn({
                 </div>
               )
             })}
-            {group === 'Computer' && <ComputerWay />}
+            {group === 'Computer' && (
+              <ComputerAccess>
+                <ComputerWay />
+              </ComputerAccess>
+            )}
           </div>
         ))}
       </div>

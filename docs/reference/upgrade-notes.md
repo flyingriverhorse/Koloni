@@ -73,13 +73,17 @@ off, its task stays **doing**: change it on To-do. The notes in its
 **For scripts:** a chat's `plan_first` and the settings' `new_chat_plan_first` read `"off"`, `"plan"` or `"spec"`; `true`
 and `false` are still taken.
 
-#### Agents can use your computer (Windows) { #022-computer }
+#### Agents can use your computer (Windows, Mac) { #022-computer }
 
 The upgrade gives the [computer tools](../tools/computer.md) to every role that has the browser tools, your own roles
 too. Such an agent can see and use the programs open on your computer. Full auto's judge is asked about a program of
 yours; where it cannot look or is off, and in a chat at Full access, the agent goes on with nobody asked. KOLONİ's own
 page, the password managers it knows and Windows' own prompts stay closed. To have none of it, switch **Use this computer** off on the Tools page, or take the tiles of the group **Computer**
 off a role. It needs one more Python package on Windows, `comtypes`, which the update script installs.
+
+On a Mac the tools are Experimental and do little until you give the program you start KOLONİ from (Terminal, say) two
+permissions of macOS, **Accessibility** and **Screen Recording**: [what a Mac needs](../tools/computer.md#mac). KOLONİ
+does not ask macOS for them by itself. The update script installs `pyobjc` there.
 
 #### Migrations { #022-migrations }
 

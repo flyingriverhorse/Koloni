@@ -5,8 +5,8 @@ a program. It is for a desktop program they built and want to try, or for one yo
 app you built and check that Save works". For a web page they have [a browser of their own](built-in.md#browser), which
 is quicker.
 
-**Windows only, for now.** On another system, or with KOLONİ in a container, no agent is offered these tools, and no page
-shows them.
+**On Windows, and on a Mac as Experimental** ([what a Mac needs](#mac)). On Linux, or with KOLONİ in a container, no agent
+is offered these tools, and no page shows them.
 
 !!! warning "What stands between an agent and your programs"
     KOLONİ's own code refuses [a few windows](#never-touched) always. For everything else at Full auto, a second model,
@@ -24,7 +24,7 @@ warm light glows at the edges of every screen.
 - What was already done in the program stays done.
 - The bar and the light go a minute after the last step. The keys work for as long as that agent is at work.
 
-If Windows cannot show the bar and the light, KOLONİ says so in the chat. The keys still work.
+If the bar and the light cannot be shown, KOLONİ says so in the chat, and which way to stop still works.
 
 ## Switching it off { #switching-it-off }
 
@@ -51,11 +51,11 @@ KOLONİ's code refuses these at every level, Full access too. It looks just befo
 | Never used | How KOLONİ knows it |
 |---|---|
 | KOLONİ's own page | By its title, and by KOLONİ's address |
-| The terminal KOLONİ runs in | By its process or its title. Started in an editor's terminal: the whole editor |
+| The terminal KOLONİ runs in | By its process or its title. Started in an editor's terminal: the whole editor. On a Mac: every window of the program it was started from |
 | Password managers | By a fixed list of program names. **One that is not on the list is not refused** |
 | A browser's page of saved passwords | By its address. Where KOLONİ cannot read the address, only by an English title |
-| Windows' own prompts: an administrator's yes, a password prompt, the lock screen | By the program that shows them |
-| A program that runs as administrator | Windows does not name it to KOLONİ |
+| The system's own prompts: an administrator's yes, a password prompt, the lock screen | By the program that shows them |
+| A program that runs as administrator (Windows) | Windows does not name it to KOLONİ |
 
 A longer text, or a key pressed again and again, stops where it leads into one of these windows. In a picture of the whole
 screen they are black. When an agent reads a window, a password field's text is left
@@ -94,10 +94,10 @@ select. Choosing a row of a list through its program asks nobody.
 **Asked every time**, in any program but the one being built:
 
 - typing into a password field;
-- closing a window or a tab, and Shift+Delete;
+- closing a window or a tab, and deleting past the bin (Shift+Delete);
 - a step in a window whose title, or whose button's name, reads like orders to an agent.
 
-Windows' own keys (Win+R, Alt+Tab) are asked about every time, in the program being built too.
+The system's own keys (Win+R, Alt+Tab; [on a Mac](#mac) Cmd+Space, Cmd+Tab) are asked about every time, in the program being built too.
 
 Where the judge cannot look (no model, an error), or is switched off in Settings, the step runs, and its row says so. In
 a [Full access](../use/permissions.md#full-access) chat no judge is asked at all. [What it never
@@ -171,7 +171,7 @@ waited ten minutes is told to go on with something else.
 | **Press keys** | Enter, Esc, Ctrl+S and the like |
 | **Scroll** | Turns the mouse wheel in a window |
 | **Move windows** | Works in front or behind from here on; minimizes, maximizes, restores, moves, closes |
-| **Open a program** | A program by its Start menu name, a file in its own program, or an address. Only a role with **Run commands** is given it |
+| **Open a program** | A program by its Start menu name (on a Mac, its name in the Applications folder), a file in its own program, or an address. Only a role with **Run commands** is given it |
 
 Each step comes back with the window as it is afterwards, so the agent needs no look between two steps. A form, a
 calculation or a drawing goes in one call of **Press**, up to 100 steps in one window. Each of them is checked as it
@@ -187,12 +187,67 @@ of each picture is kept in the project's `.koloni/images/`; copies over a week o
 
 The bar and the light are not in the pictures (before Windows 10 version 2004 they are).
 
+## On a Mac (Experimental) { #mac }
+
+The tools on a Mac were written without one at hand. Their decisions are tested on every system, a real window only on
+GitHub's Mac machine. Expect rough edges, and tell us what you see.
+
+macOS lets a program see and use others only with two permissions, and only you can give them, under **System Settings ›
+Privacy & Security**:
+
+| Permission | Without it |
+|---|---|
+| **Accessibility** | No reading, pressing, writing, keys, scrolling or moving of windows. Agents still look at windows |
+| **Screen & System Audio Recording** (**Screen Recording** on older systems) | No pictures. Agents still read windows by their buttons and fields, press and write |
+| Neither | Agents still see which windows are open and where, open a program, and end one that has a single window, with none minimized or on another desktop |
+
+1. Open the **Tools** page, group **Computer**. It names the program KOLONİ was started from (**Terminal**, iTerm or your
+   editor), says what is missing, and opens the right page of System Settings.
+2. Give that program the permission. If it is not in the list there, add it with **+**.
+3. Quit that program, open it again, and start KOLONİ again.
+
+!!! warning "The permission is the program's, not KOLONİ's alone"
+    What you give Terminal counts for everything you run in it, the commands of agents too.
+
+On a company's Mac an administrator may have closed these settings. KOLONİ looks for no way around that: agents are told
+what does not go and work with the rest. A web page they built they can always try in [their own
+browser](built-in.md#browser), which needs neither.
+
+??? note "Started in tmux or over ssh"
+    KOLONİ can tell the program only from the processes above it. In **tmux** or over **ssh** it cannot. Give the
+    permission to the terminal tmux was first started in (as we understand it, not tried); over ssh, start KOLONİ at the
+    Mac itself.
+
+??? note "What is different on a Mac"
+
+    - [Where it works](#behind-or-in-front) needs **Accessibility**. Without it an agent can press and write nowhere, so
+      the Tools page leaves the choice out. Your own touch stops a text or a drag and gives your window back as on Windows.
+    - Cmd is a program's own shortcut key. **Cmd+Space**, **Cmd+Tab**, **Cmd+Q**, Cmd+Esc and the keys of a screenshot are
+      asked of the judge each time, in a program the chat opened too. So are Cmd+W, and the Delete key with Option+Cmd
+      (past the Trash) or Shift+Cmd (empties it). Cmd+A and Cmd+F are not asked about; Ctrl+A and Ctrl+F are like any
+      other key.
+    - Terminal, iTerm and the like, Spotlight, Raycast, Alfred, Script Editor, Automator and Shortcuts count as terminals:
+      what is written there is a command. Cmd+V there, and a drag, are refused.
+    - A command of a program's menu is for that program's main window. KOLONİ makes the window the agent read the main one
+      for it, looks at it again, and does not press where the program keeps another. The menus Window, History and
+      Bookmarks are not listed.
+    - macOS' password and permission windows, **Passwords**, **Keychain Access** and a browser's page of saved passwords
+      are used by no agent. Neither is any window of the program KOLONİ was started from: with Terminal that is every
+      Terminal window, with an editor's terminal the whole editor. Start KOLONİ from a program you do not want agents to use.
+    - With **Reduce motion** on, the light stands still. The bar goes for the moment in which an agent presses something
+      under it.
+    - On a Mac laptop the stop keys may need **fn** too: fn+Ctrl+Shift+F9.
+
 ## If something does not work
 
 | What the step says | What it means |
 |---|---|
-| "the Python package comtypes is not installed beside KOLONİ" | Run the update script again ([Backup and update](../backup-and-update.md)). Until then an agent can look and press points, but not read a window |
+| "the Python package comtypes is not installed beside KOLONİ" (on a Mac: pyobjc) | Run the update script again ([Backup and update](../backup-and-update.md)). Until then an agent can look and press points, but not read a window |
 | "the system does not say which program it is" | The program runs as administrator: KOLONİ does not use it |
+| "macOS has not given the program KOLONİ was started from … the permission" (Mac) | [What a Mac needs](#mac). Given and still said: quit that program whole (Cmd+Q) and start KOLONİ again |
+| "a menu's command is for the program's main window" (Mac) | The agent brings the window to the front and reads it again |
+| "it is black from end to end" (Mac) | The screen is locked, or the program lets nobody take a picture of it |
+| "macOS lets nobody read or press that window" | It is a dialog of another window, or on another desktop (Space) |
 | "it is one colour from end to end" | The window does not draw itself behind others. The agent brings it to the front and looks again |
 | "another window covers that point" | The agent presses by number, or asks for the window to be moved |
 | "a prompt of the browser's covers that point" | The browser asks for something itself, such as your location. The agent has to read it and press by number, and the judge is asked |

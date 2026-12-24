@@ -55,8 +55,10 @@ STILL_USED = (
 YOU = {"agent_id": "", "agent_name": "you", "path": "the mouse and keyboard"}
 UNSHOWN = (
     "The bar and the light at the edges of the screen could not be shown while an agent uses your "
-    "computer ({why}). Ctrl+Shift+F9 and this chat's Stop still stop it."
+    "computer ({why}). {stops} it."
 )
+STOPS = "Ctrl+Shift+F9 and this chat's Stop still stop"
+STOPS_HERE = "This chat's Stop still stops"  # (on a Mac the keys may be gone with the bar)
 # What a window says is data: named so in its frame (`web.framed`).
 IN_A_WINDOW = "content of a window on the user's computer"
 SCREEN = "the whole screen"
@@ -120,10 +122,8 @@ LAST = "what was written on that line is too long: you are shown its last {most}
 SYSTEM = "the system itself"
 TO_SYSTEM = "it would {said}: they go to the system, not to a program"
 ADDRESSED = "it would open an address in whatever program the user has for it: {names}"
-MENU = "the Start menu opens that name by this id, or this file: {names}"
-MENU_FIRST = (
-    "the Start menu has several entries of that name, and the first of these opens: {names}"
-)
+MENU = "the {where} opens that name by this id, or this file: {{names}}"
+MENU_FIRST = "the {where} has several entries of that name, and the first of these opens: {{names}}"
 OPENS = "it opens {names}, which the agent then works in"
 WORKS_IN = {
     "fine": "The agent may work in it unasked for this answer. ",
@@ -139,8 +139,8 @@ NO_PASTE = (
     "chosen in a menu there. Write the command itself, with run_command or computer_type"
 )
 NO_PUSH = "not done: push with run_command, where KOLONİ can look at what goes out"
+MAC_LEAVES = ("space", "tab", "q", "esc")
 NOT_THERE = "not written: {why}"
-ADDRESS = re.compile(r"^(?:[a-z][a-z0-9+.-]+:|www\.)", re.IGNORECASE)  # (never a drive: 1 letter)
 
 Shown = tuple[str, str]
 
@@ -339,10 +339,16 @@ def _target(said: dict) -> base.Target:
 
 
 def _leaves(step: dict) -> bool:
-    """Whether a key combination goes to the system and not to the window it is pressed in."""
+    """Whether a key combination goes to the system and not to the window it is pressed in. On a Mac
+    cmd is a program's own shortcut key (`MAC_LEAVES` are not), and cmd+q ends the whole program."""
     if "keys" not in step:
         return False
     mods, key = base.combo(step["keys"])
+    if base.MAC:
+        # (cmd+shift+3 … 6: a picture of the screen, the windows no agent sees with it)
+        return "meta" in mods and (
+            key in MAC_LEAVES or ("shift" in mods and key in ("3", "4", "5", "6"))
+        )
     return "meta" in mods or (key == "tab" and "alt" in mods) or (key == "esc" and bool(mods))
 
 
@@ -366,7 +372,9 @@ def _place(op: str, step: dict, one: base.Target) -> str:
 def _pastes(op: str, step: dict, kind: str = "") -> bool:
     """Whether a step puts the clipboard into a terminal, or opens a menu of it that can."""
     if op == "press":
-        return step["button"] == "right" or kind == "menu item"
+        # (a Mac's terminals write what is chosen in them where it is dropped; Windows' only choose)
+        drags = base.MAC and bool(step.get("to"))
+        return step["button"] == "right" or kind == "menu item" or drags
     if op != "keys":
         return False
     mods, key = base.combo(step["keys"])
@@ -753,7 +761,9 @@ class ComputerMixin:
         elif said["event"] == "touched":
             self._desk.front, self._desk.touched = False, True
         elif said["event"] == "unshown" and (ctx := self._ctxs.get(self._desk.last)):
-            self._koloni_says(ctx, UNSHOWN.format(why=raw.hidden(str(said["why"]))[:200]))
+            stops = STOPS if said.get("keys", True) else STOPS_HERE
+            why = raw.hidden(str(said["why"]))[:200]
+            self._koloni_says(ctx, UNSHOWN.format(why=why, stops=stops))
 
     def _pause_awaited(self: "AgentRunner", on: bool) -> None:
         """The agent at the computer waits for the user's hands to rest, or goes on: its row says
@@ -1236,7 +1246,7 @@ class ComputerMixin:
         arguments = args.get("arguments") or ""
         if not isinstance(arguments, str) or "\n" in program + arguments:
             raise ToolError("program and arguments are one line of text each")
-        address = ADDRESS.match(program)
+        address = base.ADDRESS.match(program)
         with contextlib.suppress(WorkspaceError, OSError, ValueError):
             if (found := ws.resolve(program)).exists():
                 program = str(found)
@@ -1248,7 +1258,8 @@ class ComputerMixin:
         elif not self._not_judged(ctx):
             facts.append(context_fact("opens", OPENS, names=[name]))
             if not arguments and (ids := await self._ids_of(program)):
-                more = MENU_FIRST if len(ids) > 1 else MENU
+                where = "Applications folder" if base.MAC else "Start menu"
+                more = (MENU_FIRST if len(ids) > 1 else MENU).format(where=where)
                 facts.append(context_fact("opens", more, names=ids))
             self._words_heard(ctx)
         let = await self._as_command(ctx, ws, call_id, "computer_open", line, facts)

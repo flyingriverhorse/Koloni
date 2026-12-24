@@ -15,7 +15,7 @@ its way, and where that ends. **KOLONİ has no sandbox of its own**: use it for 
 | **It reads your secrets** | KOLONİ's file tools go to the judge for a secret file, and never open your key folders at Full auto. Variables with secret names are not passed on. Values KOLONİ knows are hidden in output | A command the judge calls fine can read what your account can. What an agent reads goes to its model's provider |
 | **It sends something out**: a request, a push, a payment | A request that sends data goes to the judge. A push KOLONİ can read needs [your own words](../use/permissions.md#two-keys-for-a-push) in the chat. The judge is told that a payment is fine only on your words for that very payment | At Full access, and for the own push of a CLI run Native, no such question is asked. A push inside a script is not seen as a push. A plain page read (a GET) runs unasked. A send cannot be taken back |
 | **A web page, an issue or a file gives it orders** | Text from outside is [framed as data](#outside-content), and text that reads like orders is marked | A model can still follow it |
-| **It uses your programs** (Windows) | Full auto's judge is asked about programs that are not the one being built. KOLONİ's own page, the password managers it knows and Windows' prompts are closed at every level | Where the judge cannot look or is off, and at Full access, the step runs. A program works with your rights and your sign-ins |
+| **It uses your programs** (Windows, Mac) | Full auto's judge is asked about programs that are not the one being built. KOLONİ's own page, the password managers it knows and the system's prompts are closed at every level | Where the judge cannot look or is off, and at Full access, the step runs. A program works with your rights and your sign-ins |
 | **Another program or site drives KOLONİ** | [The page key](#the-page-key), and changes only from KOLONİ's own page | A program running as you that goes after the key can find it |
 
 What you always have: **Stop**, the record of every step with what KOLONİ saw and what the judge refused, and git.
@@ -293,9 +293,12 @@ role, a project, a setting.
 - **Your own Claude Code setup** (**Use my own Claude Code setup**): KOLONİ neither shows nor approves the MCP servers in
   it. An agent that may both write and run commands uses them on Claude Code's own check. Nothing looks for secrets in
   what it hands them, but for the planted test key.
-- **Your computer's programs** (Windows): KOLONİ's own page and terminal, password managers, Windows' own prompts and
+- **Your computer's programs** (Windows, Mac): KOLONİ's own page and terminal, password managers, the system's own prompts and
   programs that run as administrator are refused at every level, and black in a picture of the screen. A password field's
   text is never read. See [what an agent may do](../tools/computer.md#what-an-agent-may-do).
+  On a Mac nothing goes beyond the [two permissions](../tools/computer.md#mac) you give; KOLONİ looks for no way around
+  one that is missing. They belong to the program KOLONİ was started from: a command an agent runs has them too. No
+  agent uses a window of that program.
 - **What is shown as yours or KOLONİ's**: an agent's words are never drawn as your message, as KOLONİ's, or as KOLONİ's
   record of what it did. **Send now** and **Stop** on an agent are taken only from KOLONİ's own page.
 

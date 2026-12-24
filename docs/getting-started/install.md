@@ -31,7 +31,7 @@ KOLONİ runs from its source folder. You install a few tools once, then build an
 | macOS | The automatic tests run on GitHub's Macs. Not yet used on a real Mac. |
 | Docker | The image was built and started. It is the least tested way to run KOLONİ. |
 
-Agents can use [the programs on your computer](../tools/computer.md) on Windows only.
+Agents can use [the programs on your computer](../tools/computer.md) on Windows, and on a Mac as Experimental.
 
 ## Install and start
 

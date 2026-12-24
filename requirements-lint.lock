@@ -91,6 +91,35 @@ pydantic-core==2.50.1
     # via
     #   -c requirements-dev.lock
     #   pydantic
+pyobjc-core==13.1 ; sys_platform == 'darwin'
+    # via
+    #   -c requirements-dev.lock
+    #   koloni-agent (pyproject.toml)
+    #   pyobjc-framework-applicationservices
+    #   pyobjc-framework-cocoa
+    #   pyobjc-framework-coretext
+    #   pyobjc-framework-quartz
+pyobjc-framework-applicationservices==13.1 ; sys_platform == 'darwin'
+    # via
+    #   -c requirements-dev.lock
+    #   koloni-agent (pyproject.toml)
+pyobjc-framework-cocoa==13.1 ; sys_platform == 'darwin'
+    # via
+    #   -c requirements-dev.lock
+    #   koloni-agent (pyproject.toml)
+    #   pyobjc-framework-applicationservices
+    #   pyobjc-framework-coretext
+    #   pyobjc-framework-quartz
+pyobjc-framework-coretext==13.1 ; sys_platform == 'darwin'
+    # via
+    #   -c requirements-dev.lock
+    #   pyobjc-framework-applicationservices
+pyobjc-framework-quartz==13.1 ; sys_platform == 'darwin'
+    # via
+    #   -c requirements-dev.lock
+    #   koloni-agent (pyproject.toml)
+    #   pyobjc-framework-applicationservices
+    #   pyobjc-framework-coretext
 pypdf==6.21.4
     # via
     #   -c requirements-dev.lock

@@ -2,6 +2,7 @@
 
 import contextlib
 import importlib
+from collections.abc import Callable
 from typing import Any
 
 APPS = "shell:AppsFolder"  # the Start menu's list
@@ -24,13 +25,15 @@ def names() -> list[tuple[str, str]]:
     return []
 
 
-def found(program: str) -> tuple[list[str], list[str]]:
+def found(
+    program: str, every: Callable[[], list[tuple[str, str]]] | None = None
+) -> tuple[list[str], list[str]]:
     """The ids of what the Start menu has under this name, the one it is opened by first; the other
-    names there that hold it."""
+    names there that hold it. `every`: another list than the Start menu's (a Mac's apps)."""
     word = program.casefold().removesuffix(".exe")
     if not word or any(one in program for one in "\\/:"):  # (a path, an address)
         return [], []
-    listed = names()
+    listed = (every or names)()
     exact = [app for name, app in listed if name.casefold() == program.casefold()]
     others = {name for name, app in listed if word in name.casefold() and app not in exact}
     return exact, sorted(others)

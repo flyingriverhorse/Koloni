@@ -65,7 +65,7 @@ A browser of the agents' own, not yours.
 
 ### Computer
 
-**Windows only.** The programs open on your computer. What an agent may do there, and how to stop it, is on
+**Windows, and a Mac as [Experimental](computer.md#mac).** The programs open on your computer. What an agent may do there, and how to stop it, is on
 [Your computer](computer.md).
 
 | Tool | What it does |
@@ -134,10 +134,10 @@ agent at once, whatever a role says:
 | **Read attached files** | No reading of the text of files you attach |
 | **Read earlier output again** | No second look at an output that was cut short |
 | **Diagram pictures** | No diagram pictures |
-| **Use this computer** (Windows) | None of the group **Computer** |
-| **Light at the screen's edges** (Windows) | No light. The bar with Stop still shows |
+| **Use this computer** (Windows, Mac) | None of the group **Computer** |
+| **Light at the screen's edges** (Windows, Mac) | No light. The bar with Stop still shows |
 
-**Where it works** (Windows) is a choice, not a switch: [Behind you, or in front](computer.md#behind-or-in-front).
+**Where it works** (Windows, Mac) is a choice, not a switch: [Behind you, or in front](computer.md#behind-or-in-front).
 
 While **Search the web** or **Web requests** is off, a command that KOLONİ sees would reach the internet (`curl`, `git
 clone`, an `https` address) is not run. Its row says "Not run: web access is off on the Tools page …".
@@ -159,7 +159,7 @@ Each tool and each server has a honeycomb cell. Its tooltip and the words beside
 
 ??? note "CLIs run Native"
     A CLI run **Native** (Claude Code, Codex, Copilot, agy) uses its own file and command tools. Beside them it is given
-    KOLONİ's browser, **Diagram pictures**, **Show you a file** and, on Windows, the computer tools, by the same rules as
+    KOLONİ's browser, **Diagram pictures**, **Show you a file** and, on Windows and a Mac, the computer tools, by the same rules as
     any agent. A browser step that is judged goes to KOLONİ's judge, not to the CLI's own check. A site not marked **Ask
     first** opens with nobody looking, beside Codex's sandbox too.
 

@@ -325,6 +325,8 @@ def _still_empty(lines: list[str]) -> bool:
     for line in lines:
         kind = line.partition("] ")[2].partition(' "')[0]
         bar = kind == "title bar" or (bar and kind in ("button", "menu bar", "menu item"))
+        if base.MAC and kind == "menu item":  # (its program's menus, there before any window)
+            continue
         if not bar and kind and kind not in STILL_EMPTY:
             return False
     return True
@@ -386,6 +388,10 @@ def main() -> None:
         from app.computer import windows
 
         serve(windows.make)
+    elif sys.platform == "darwin":
+        from app.computer import macos
+
+        serve(macos.make)
     raise SystemExit("KOLONİ does not use the computer on this system")
 
 

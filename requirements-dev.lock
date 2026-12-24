@@ -69,6 +69,28 @@ pydantic-core==2.50.1
     # via pydantic
 pygments==2.21.0
     # via pytest
+pyobjc-core==13.1 ; sys_platform == 'darwin'
+    # via
+    #   koloni-agent (pyproject.toml)
+    #   pyobjc-framework-applicationservices
+    #   pyobjc-framework-cocoa
+    #   pyobjc-framework-coretext
+    #   pyobjc-framework-quartz
+pyobjc-framework-applicationservices==13.1 ; sys_platform == 'darwin'
+    # via koloni-agent (pyproject.toml)
+pyobjc-framework-cocoa==13.1 ; sys_platform == 'darwin'
+    # via
+    #   koloni-agent (pyproject.toml)
+    #   pyobjc-framework-applicationservices
+    #   pyobjc-framework-coretext
+    #   pyobjc-framework-quartz
+pyobjc-framework-coretext==13.1 ; sys_platform == 'darwin'
+    # via pyobjc-framework-applicationservices
+pyobjc-framework-quartz==13.1 ; sys_platform == 'darwin'
+    # via
+    #   koloni-agent (pyproject.toml)
+    #   pyobjc-framework-applicationservices
+    #   pyobjc-framework-coretext
 pypdf==6.21.4
     # via koloni-agent (pyproject.toml)
 pytest==9.1.1

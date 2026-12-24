@@ -53,6 +53,9 @@ CHECK_NOTES = [
     "Not installed on Windows, so not listed when made there: on Linux and macOS "
     "`uvicorn[standard]` also installs **uvloop** (`sys_platform != 'win32'`). Run this script "
     "on those platforms before a release there.",
+    "Not installed on Windows either: on macOS KOLONİ also installs **PyObjC**, `MIT` "
+    "(`pyobjc-core` and its frameworks `Cocoa`, `Quartz`, `CoreText` and `ApplicationServices`; "
+    "`sys_platform == 'darwin'`), for the computer tools.",
 ]
 # OFL: derived fonts stay under it, and its text must go with the fonts.
 COPYLEFT = re.compile(r"\b(A?GPL|LGPL|MPL|EPL|CDDL|EUPL|OSL|SSPL|CC-BY-SA|OFL)", re.I)

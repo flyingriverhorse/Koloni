@@ -140,9 +140,10 @@ COMPUTER_SCHEMAS = [
     ),
     fn(
         "computer_keys",
-        "Press a key or a combination in a window: enter, esc, ctrl+s, alt+f4, shift+tab, f5. "
-        "Where you work behind, the user's window has the keyboard back after each step: for what "
-        "closes then (a rename box, a menu) give the steps in one call (computer_press).",
+        "Press a key or a combination in a window: enter, esc, ctrl+s, alt+f4, shift+tab, f5 - on "
+        "a Mac cmd+s, cmd+w. Where you work behind, the user's window has the keyboard back after "
+        "each step: for what closes then (a rename box, a menu) give the steps in one call "
+        "(computer_press).",
         {
             "window": _WINDOW,
             "keys": {"type": "string"},
@@ -175,7 +176,11 @@ COMPUTER_SCHEMAS = [
                 "type": "string",
                 "enum": ["front", "behind", "minimize", "maximize", "restore", "move", "close"],
             },
-            "left": {"type": "integer", "description": "For move, in the screen's pixels."},
+            "left": {
+                "type": "integer",
+                "description": "For move, as the other three: in the numbers computer_windows "
+                "gives a window's place in, not a picture's pixels.",
+            },
             "top": {"type": "integer", "description": "For move."},
             "width": {"type": "integer", "description": "For move."},
             "height": {"type": "integer", "description": "For move."},
@@ -185,14 +190,14 @@ COMPUTER_SCHEMAS = [
     ),
     fn(
         "computer_open",
-        "Open a program (Notepad, or a .exe of the project), or a file in its own program; the "
-        "answer names the window that came and shows it. It is held to what "
+        "Open a program (Notepad, TextEdit, or one of the project), or a file in its own program; "
+        "the answer names the window that came and shows it. It is held to what "
         f"run_command is, and needs it. {_WEB}",
         {
             "program": {
                 "type": "string",
-                "description": "A program's name as the Start menu has it, or a path from the "
-                "project folder.",
+                "description": "A program's name as the Start menu has it (a Mac: the "
+                "Applications folder), or a path from the project folder.",
             },
             "arguments": {"type": "string", "description": "What it is started with, if anything."},
             "front": {
