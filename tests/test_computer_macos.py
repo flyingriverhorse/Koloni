@@ -22,6 +22,7 @@ from app.computer import base, glow_macos, macos, macos_calls, macos_elements
 from app.computer.client import Computer
 from app.computer.macos_calls import Process, Window
 from app.computer.worker import Worker
+from app.toolbox.computer_tools import COMPUTER_SCHEMAS
 from app.workspace import opening
 from tests.conftest import scaled
 from tests.keyed import OWN
@@ -1021,6 +1022,21 @@ def test_windows_are_moved_through_accessibility():
     assert "asked to close" in one.window(1, "close", {}) and close.done == ["AXPress"]
     one.window(1, "minimize", {})
     assert mac.ax(NOTES).said["AXMinimized"]
+
+
+def test_a_window_is_moved_in_the_numbers_the_list_gives_on_every_screen():
+    """The list's, whatever a screen's sharpness: a picture's pixels are its own."""
+    mac = FakeMac()  # (two pixels a point)
+    one = on(mac)
+    for place in ((1100, 40, 300, 200), (-700, 60, 640, 480)):
+        one.window(1, "move", dict(zip(("left", "top", "width", "height"), place, strict=True)))
+        left, top, width, height = place
+        assert one.windows()[0][1] == f"{left},{top} {width}x{height}, in front"
+    schema = next(
+        s["function"] for s in COMPUTER_SCHEMAS if s["function"]["name"] == "computer_window"
+    )
+    said = schema["parameters"]["properties"]["left"]["description"]
+    assert "computer_windows" in said and "screen's pixels" not in said
 
 
 # --- pictures ------------------------------------------------------------------------------------

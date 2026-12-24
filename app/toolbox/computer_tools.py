@@ -176,7 +176,11 @@ COMPUTER_SCHEMAS = [
                 "type": "string",
                 "enum": ["front", "behind", "minimize", "maximize", "restore", "move", "close"],
             },
-            "left": {"type": "integer", "description": "For move, in the screen's pixels."},
+            "left": {
+                "type": "integer",
+                "description": "For move, as the other three: in the numbers computer_windows "
+                "gives a window's place in, not a picture's pixels.",
+            },
             "top": {"type": "integer", "description": "For move."},
             "width": {"type": "integer", "description": "For move."},
             "height": {"type": "integer", "description": "For move."},
