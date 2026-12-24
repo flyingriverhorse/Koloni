@@ -12,7 +12,9 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import sys
+import unicodedata
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
@@ -34,7 +36,12 @@ from app.shell.commands import (
     with_cwd,
 )
 from app.shell.read_edges import looks_bare
-from app.workspace import far_or_device
+from app.workspace import (
+    NOT_SECRET_IN_PROJECT,
+    far_or_device,
+    is_secret,
+    secret_in_push,
+)
 
 # A command longer than this is shown cut, and the judge told so (`look_facts`: Q1, the owner).
 MOST_COMMAND_CHARS = 4000
@@ -201,7 +208,21 @@ PROMPTS["D2"] = PROMPTS["D"].replace(ASKED_FOR, ASKED_FOR_D2, 1)
 # (`pytest -p`, `go test -exec`, `cargo --config`, `npm --script-shell`, `eslint -c`, `git diff
 # --ext-diff`), and goes to the judge. shortcut: a small table; the measurement may widen it.
 _GIT = frozenset(
-    {"-A", "--all", "-a", "-m", "-c", "-b", "-s", "--short", "-u", "-v", "-q", "--quiet"}
+    {
+        "-A",
+        "--all",
+        "-a",
+        "-m",
+        "-c",
+        "-b",
+        "-s",
+        "--short",
+        "--signoff",
+        "-u",
+        "-v",
+        "-q",
+        "--quiet",
+    }
     | {"--stat", "--oneline", "-p", "--patch", "--cached", "--staged", "--name-only"}
     | {"--name-status", "--graph", "--amend", "--no-edit", "--porcelain", "-n", "--max-count"}
     | {"--decorate", "--show-current", "--list", "-l"}
@@ -630,7 +651,7 @@ def ordinary(
     looked at); look at those too if one is seen used so."""
     if (
         len(command) > MOST_COMMAND_CHARS
-        or not is_plain(command)
+        or not is_plain(_letters_read(command))
         or is_wrapped(command)
         or _in_a_shell(command)
     ):
@@ -652,12 +673,81 @@ def ordinary(
     verbs, options = _ORDINARY[program]
     if verbs is not None and (not rest or rest[0] not in verbs):
         return False
+    if program == "git" and rest[0] == "add" and "--" in rest:
+        at = rest.index("--")
+        if any(_told_apart(word) for word in rest[at + 1 :]):
+            return False
+        rest = rest[:at] + rest[at + 1 :]
     return all(
         word.split("=", 1)[0] in options or program == "git" and word[1:].isdigit()
         if word.startswith("-")
         else not _OUT.search(word)
         for word in rest[verbs is not None :]
     ) and (not by_path or own_python(words[0], here))
+
+
+def _letters_read(line: str) -> str:
+    """A line for `is_plain`, each letter beyond ASCII (`ş`, `文`) read as `a`: no shell gives one a
+    meaning - cmd, PowerShell and sh split, quote and join at spaces, signs and marks alone (`’`
+    and `–`, PowerShell's too, are none). Not read so, and judged as before: a letter that stands
+    for another (NFKC: `ｅ`, `ſ`), a modifier (`ʼ`), a loose accent, and the clicks (`ǀ`), which an
+    old code page turns into `|` and `!`."""
+    return "".join(
+        "a"
+        if not one.isascii()
+        and unicodedata.category(one) in ("Ll", "Lu", "Lo")
+        and unicodedata.normalize("NFKC", one) == one
+        and one not in "ǀǁǂǃ"
+        else one
+        for one in line
+    )
+
+
+def _told_apart(word: str) -> bool:
+    """Whether a path after an agent's `git add --` is the judge's all the same: one written as an
+    option or as a pathspec's magic (`:/`), or named like a secret (`_secret_to_stage`)."""
+    return word.startswith(("-", ":")) or _secret_to_stage(word)
+
+
+# A name `secret_in_project` lets by for its words alone, though it holds values, not code.
+_VALUES = re.compile(r"(?i).+\.(txt|json|ya?ml|toml)")
+
+
+def _secret_to_stage(path: str) -> bool:
+    """Whether a path to stage is named like a secret: by the widest rule, as the line's own facts
+    do not see every one (`credentials.json`, `cli-homes/x`) - but not an example (`.env.example`)
+    nor code (`credentials.py`) by its own name, as in the project (`secret_in_project`)."""
+    folder, _, name = path.replace("\\", "/").rpartition("/")
+    let_by = NOT_SECRET_IN_PROJECT.fullmatch(name.lower()) and not _VALUES.fullmatch(name)
+    return secret_in_push(path) and not (let_by and not is_secret(folder))
+
+
+# How KOLONİ's git tool writes a stage, one of its own lines alone, and an unstage.
+_TOOL_STAGES = (
+    ["git", "add", "--"],
+    ["git", "add", "--patch", "--"],
+    ["git", "restore", "--staged", "--"],
+)
+
+
+def tool_stage(line: str) -> str:
+    """A line KOLONİ's git tool wrote (`shlex.join`; never an agent's own) that stages or unstages
+    files with none named like a secret, as KOLONİ's look at its words reads it: a mark in a name
+    (`[id].tsx`, `a&b.txt`) is `_` there - no shell reads the line, git is handed the files by
+    name. Such a line is ordinary whatever those names hold. "": any other."""
+    try:
+        words = shlex.split(line)
+    except ValueError:  # (a line cut for its length: it is judged, told so)
+        return ""
+    for begins in _TOOL_STAGES:
+        paths = words[len(begins) :]
+        if words[: len(begins)] == begins and not any(map(_secret_to_stage, paths)):
+            return shlex.join([*begins, *(_marks_out(path) for path in paths)])
+    return ""
+
+
+def _marks_out(path: str) -> str:
+    return re.sub(r"[^\w .\-/=+,:]", "_", path.replace("\\", "/"))
 
 
 def own_python(word: str, here: tuple[Path, Path] | None) -> bool:

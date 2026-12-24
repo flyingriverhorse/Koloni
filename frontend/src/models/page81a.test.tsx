@@ -740,7 +740,7 @@ test('the Models tab is read first: a tier or agents switched is saved at once a
   expect(within(dialog).queryByLabelText('New model’s name')).not.toBeInTheDocument()
   // The provider's own settings are on Connection, saved there without the models.
   expect(within(dialog).getByLabelText('Never run a model that is not on this list')).not.toBeVisible()
-  expect(within(dialog).queryByLabelText('Agents may choose this')).not.toBeInTheDocument()
+  expect(within(dialog).queryByLabelText('Agents may use this provider')).not.toBeInTheDocument()
   await userEvent.click(within(dialog).getByRole('tab', { name: 'Connection' }))
   await userEvent.type(within(dialog).getByLabelText('What it is good for'), 'Local work.')
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))

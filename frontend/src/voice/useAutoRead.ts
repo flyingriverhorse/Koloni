@@ -9,7 +9,7 @@ import { loadModels, read, useVoice } from './voice'
 const DONE = -1
 
 /** The label of a last line to say: a Lead once asked for one (a short summary) may go on writing it. The server takes it off at the turn's end, after this has read it. */
-const LABEL = /(^|\n)\*{0,2}Say:\*{0,2}[ \t]*(?=[^\n]*$)/
+const LABEL = /(^|\n)\*{0,2}Say:(?=[^\n]*$)\*{0,2}[ \t]*/
 export const withoutLabel = (answer: string) => answer.trimEnd().replace(LABEL, '$1')
 
 /** By the conversation (`cid`): what it held when opened, how many sentences of each answer were queued, and the stops counted so far. */

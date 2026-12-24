@@ -173,7 +173,10 @@ class Voice:
         # wait for its end if that bothers anyone
         async with self._lock:
             self.models.folder.mkdir(parents=True, exist_ok=True)
-            self._kept.write_text(writer, "ascii")
+            # (whole or not at all; one left over is written over)
+            part = self._kept.with_name(".writer")
+            part.write_text(writer, "ascii")
+            await models._moved(part, self._kept)
             self.writer = writer
             await self._end()
             self._forget_card()

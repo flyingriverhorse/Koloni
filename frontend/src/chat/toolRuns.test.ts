@@ -98,6 +98,14 @@ test('the head counts what was done by kind, a run of a kind together, whatever 
   })
 })
 
+test('a run on the To-do list is said in words; one that begins with another tool’s name has it as its row does', () => {
+  const none = { commands: [], fileChanges: [] }
+  const todo = ['read_backlog', 'change_task', 'add_task'].map((name, i) => toolCall(`${i}`, 'r', name, 'succeeded'))
+  expect(runHead(todo, none).what).toBe('Read the To-do list 1 time, added 1 task, changed 1 task')
+  const others = ['notify', 'notify', 'read_notes'].map((name, i) => toolCall(`${i}`, 'r', name, 'succeeded'))
+  expect(runHead(others, none).what).toBe('notify ×2, read_notes ×1')
+})
+
 test('a call that failed, was refused or was cut off is not counted as done but marked by its own number; none done, the run reads as the worst', () => {
   const ok = toolCall('1', 'r', 'read_file', 'succeeded', '{"path":"a.py"}')
   const bad = toolCall('2', 'r', 'read_file', 'failed', '{"path":"gone.py"}')

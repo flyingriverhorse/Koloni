@@ -50,7 +50,7 @@ from app.shapes.serialize import (
     tool_call_out,
 )
 from app.teams import board
-from app.teams.roles import shown_name
+from app.teams.roles import shown_name, title_of
 from app.workspace import in_trees
 
 if TYPE_CHECKING:
@@ -573,13 +573,14 @@ class RecordMixin:
         slow model), which is moot once closed - and, of any turn of the chat but `but`, a plan
         still to decide on and a kept copy still to take in or discard. What somebody wrote is
         quoted (`board.said`)."""
-        names = dict(
-            session.execute(
+        names = {
+            agent_id: title_of(name)
+            for agent_id, name in session.execute(
                 select(Agent.id, Agent.name)
                 .join(Run, Run.id == Agent.run_id)
                 .where(Run.conversation_id == cid)
-            ).all()
-        )
+            )
+        }
         other = Run.id != but if but else true()
         waits = [
             f"{names.get(asked.agent_id, 'an agent')} asked, not answered: "

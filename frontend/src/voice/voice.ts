@@ -137,12 +137,17 @@ export const ready = (s: { models: VoiceModels | null }, name: VoicePart['name']
   s.models?.package === true && partOf(s.models, name)?.state === 'here'
 
 let next: ReturnType<typeof setTimeout> | undefined
+// The looks begun, and the newest one shown: an older one answered after it is let go.
+let looks = 0
+let shown = 0
 
 /** Asks which speech models are here - again in half a second, while one is on its way. */
 export async function loadModels(): Promise<void> {
   clearTimeout(next)
+  const mine = ++looks
   const models = await api.get<VoiceModels>('/voice/models').catch(() => null)
-  if (!models?.parts) return
+  if (!models?.parts || mine < shown) return
+  shown = mine
   useVoice.setState({ models })
   if (models.parts.some(part => part.state === 'downloading' || part.state === 'unpacking'))
     next = setTimeout(() => void loadModels(), 500)

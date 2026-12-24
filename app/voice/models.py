@@ -397,7 +397,8 @@ class Models:
         ):
             if answer.status_code != 200:
                 raise Bad(f"{answer.url.host} answered {answer.status_code}")
-            with open(at, "xb") as out:
+            # (a new file on this disk; opened in a thread, a cancel would leave it held)
+            with open(at, "xb") as out:  # NOSONAR
                 async for chunk in answer.aiter_raw():
                     got += len(chunk)
                     if got > one.size:

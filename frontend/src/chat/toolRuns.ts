@@ -61,6 +61,9 @@ const KINDS: Record<string, [string, string, string]> = {
   list_dir: ['listed', 'folder', 'folders'],
   search: ['searched', 'time', 'times'],
   recall: ['recalled', 'memory', 'memories'],
+  read_backlog: ['read the To-do list', 'time', 'times'],
+  add_task: ['added', 'task', 'tasks'],
+  change_task: ['changed', 'task', 'tasks'],
   run_command: ['ran', 'command', 'commands'],
   edit_file: ['edited', 'file', 'files'],
   // (`isBesideCall`: not its own)
@@ -116,19 +119,18 @@ export function runHead(
     const kind = kindOf(call, commands, fileChanges)
     kinds.set(kind, [...(kinds.get(kind) ?? []), call])
   }
-  const done = [...kinds]
-    .sort(([a], [b]) => rank(a) - rank(b))
-    .map(([kind, of]) => {
-      if (!Object.hasOwn(KINDS, kind)) return `${kind} ×${of.length}`
-      const [verb, one, more] = KINDS[kind]
-      const said = `${verb} ${of.length} ${of.length === 1 ? one : more}`
-      if (kind !== 'edit_file') return said
-      // (Lines made, in the project or the agent's copy: not those of a change turned down or undone.)
-      const made = fileChanges.filter(f => MADE.has(f.status) && of.some(call => call.id === f.tool_call_id))
-      return made.length
-        ? `${said} (+${made.reduce((n, f) => n + f.additions, 0)} −${made.reduce((n, f) => n + f.deletions, 0)})`
-        : said
-    })
+  const sorted = [...kinds].sort(([a], [b]) => rank(a) - rank(b))
+  const done = sorted.map(([kind, of]) => {
+    if (!Object.hasOwn(KINDS, kind)) return `${kind} ×${of.length}`
+    const [verb, one, more] = KINDS[kind]
+    const said = `${verb} ${of.length} ${of.length === 1 ? one : more}`
+    if (kind !== 'edit_file') return said
+    // (Lines made, in the project or the agent's copy: not those of a change turned down or undone.)
+    const made = fileChanges.filter(f => MADE.has(f.status) && of.some(call => call.id === f.tool_call_id))
+    return made.length
+      ? `${said} (+${made.reduce((n, f) => n + f.additions, 0)} −${made.reduce((n, f) => n + f.deletions, 0)})`
+      : said
+  })
   const now = calls.find(call => call.status === 'running')
   const what = [done.join(', '), now && `now: ${toolSummary(now)}`].filter(Boolean).join(' · ')
   const count = (end: End) => calls.filter(call => endOf(call, commands) === end).length
@@ -139,7 +141,9 @@ export function runHead(
   const marks = ENDS.slice(1)
     .filter(end => count(end) > 0)
     .map(end => [end, count(end)] as [End, number])
-  return { what: what.charAt(0).toUpperCase() + what.slice(1), marks, status }
+  // (A line that begins with a tool's own name keeps it as the tool's row has it: `notify`.)
+  const named = sorted.length > 0 && !Object.hasOwn(KINDS, sorted[0][0])
+  return { what: named ? what : what.charAt(0).toUpperCase() + what.slice(1), marks, status }
 }
 
 /** How a run's call ended, as its line counts it: the call's own status, parked, or refused - by a judge, or by KOLONİ

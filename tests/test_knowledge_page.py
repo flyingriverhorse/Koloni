@@ -133,7 +133,8 @@ def test_knowledge_is_the_projects_and_many_roles_use_it(client, project_dir):
     ] == [[], []]
 
 
-def test_a_role_off_and_back_keeps_its_place(client, project_dir):
+@pytest.mark.parametrize("words", ["EXPERT_DESCRIPTION", "EXPERT_DESCRIPTION_WAS"])
+def test_a_role_off_and_back_keeps_its_place(client, project_dir, words):
     pid = _pid(client, project_dir)
     one = client.post(f"/api/projects/{pid}/knowledge", json=PAY, headers=OWN).json()
     two = client.post(
@@ -141,6 +142,7 @@ def test_a_role_off_and_back_keeps_its_place(client, project_dir):
         headers=OWN,
         json={"topic": "Ship", "sources": ["docs/ship.md"]},
     ).json()
+    from app.memory import knows
     from app.memory.knows import EXPERT_DESCRIPTION
 
     made = expert(
@@ -149,7 +151,7 @@ def test_a_role_off_and_back_keeps_its_place(client, project_dir):
         {
             "name": "Tax expert",
             "tools": READS,
-            "description": EXPERT_DESCRIPTION.format("Tax"),
+            "description": getattr(knows, words).format("Tax"),
             "knowledge": {"topic": "Tax", "sources": ["tax.md"]},
         },
     )
