@@ -1,4 +1,4 @@
-// The film and the commands. Without this file the film has the browser's own controls and both systems can be chosen.
+// The film, the bar's button and the commands. Without this file the film has the browser's own controls and both systems can be chosen.
 const film = document.querySelector('.film')
 const video = film.querySelector('video')
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -41,6 +41,10 @@ video.loop = true
 show()
 video.after(row)
 new IntersectionObserver(([{ isIntersecting }]) => (isIntersecting ? wanted && play() : video.pause()), { threshold: 0.4 }).observe(video)
+
+// The bar's button comes when the first screen's own has gone
+const later = document.querySelector('.bar .button')
+new IntersectionObserver(([{ isIntersecting }]) => later.classList.toggle('later', isIntersecting)).observe(document.querySelector('.first .button'))
 
 const code = document.querySelector('.code')
 if (!/Win/.test(navigator.userAgent)) code.querySelector('#on-unix').checked = true

@@ -118,8 +118,9 @@ A picture or video whose text names a folder of your home fails its test, so nei
 paths. Look at each one before you commit it. `source-control.png` is not among them: it is the `look-page.png` that
 `e2e/k-source-control.spec.ts` leaves in the system's temp folder (`koloni-docs/scm-shots`).
 
-The landing page's pictures (`pages/assets/ways/`) are copies of the guide's (`docs/images/`) under the same names:
-take one anew there, then copy it over. The part of three.js its scene is drawn with is bundled by `scripts/brand/three.mjs`, whose first lines say how.
+The landing page's still pictures, its cards and its share card are taken from its own live scene by
+`node scripts/brand/stills.mjs`; `pages/README.md` says which file is what. The part of three.js the scene is drawn with
+is bundled by `scripts/brand/three.mjs`, whose first lines say how.
 
 In a page, a video's `src` is written from the page's own file (`../videos/ready.webm` in
 `docs/use/ready.md`) and its `poster` from the built page, one folder deeper

@@ -2,6 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+// The live scene runs where there is WebGL on a graphics card and motion is welcome; else the page shows still pictures
+const gl = !matchMedia('(prefers-reduced-motion: reduce)').matches && document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })
+if (gl && !/swiftshader|llvmpipe|basic render/i.test(gl.getExtension('WEBGL_debug_renderer_info') ? gl.getParameter(37446) : '')) document.documentElement.classList.add('may')
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KOLONİ: write one message, a colony gets to work</title>
 <meta name="description" content="KOLONİ is an open-source workspace on your own machine where AI coding agents work together: Claude Code, Codex, GitHub Copilot CLI, agy and your local model in one chat, each on its own git branch.">
@@ -28,21 +33,21 @@
 <meta property="og:image" content="https://koloni.skyulf.com/assets/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Write one message. A colony gets to work. Beside it KOLONİ’s 3D bee in a lit honeycomb cell">
+<meta property="og:image:alt" content="Write one message. A colony gets to work. Beside it KOLONİ’s 3D bee over a dark honeycomb">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="KOLONİ: write one message, a colony gets to work">
 <meta name="twitter:description" content="KOLONİ is an open-source workspace on your own machine where AI coding agents work together: Claude Code, Codex, GitHub Copilot CLI, agy and your local model in one chat, each on its own git branch.">
 <meta name="twitter:image" content="https://koloni.skyulf.com/assets/og.jpg">
-<meta name="twitter:image:alt" content="Write one message. A colony gets to work. Beside it KOLONİ’s 3D bee in a lit honeycomb cell">
+<meta name="twitter:image:alt" content="Write one message. A colony gets to work. Beside it KOLONİ’s 3D bee over a dark honeycomb">
 
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.skyulf.com/#org","name":"Skyulf","url":"https://www.skyulf.com/","logo":"https://koloni.skyulf.com/assets/skyulf.png","founder":{"@type":"Person","name":"Murat H. Unsal","sameAs":["https://www.linkedin.com/in/murat-u/"]},"sameAs":["https://kayra.skyulf.com/","https://koloni.skyulf.com/","https://github.com/flyingriverhorse/Koloni"]},{"@type":"WebSite","@id":"https://koloni.skyulf.com/#website","url":"https://koloni.skyulf.com/","name":"KOLONİ","description":"KOLONİ by Skyulf: an open-source, local workspace where AI agents work on your project together.","publisher":{"@id":"https://www.skyulf.com/#org"},"inLanguage":"en"},{"@type":"SoftwareApplication","name":"KOLONİ","operatingSystem":"Windows, Linux","applicationCategory":"DeveloperApplication","softwareVersion":"0.2.2","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"license":"https://www.gnu.org/licenses/agpl-3.0.html","description":"KOLONİ is an open-source workspace on your own machine where AI coding agents work together: Claude Code, Codex, GitHub Copilot CLI, agy and your local model in one chat, each on its own git branch.","author":{"@id":"https://www.skyulf.com/#org"},"featureList":"One chat with an Orchestrator and its agents, Claude Code, Codex, GitHub Copilot CLI, agy, Anthropic API and OpenAI-compatible APIs, llama.cpp, A git branch for each agent, Canvas from the record, Source Control, Memory with sources, Permission levels with a judge model, Spec and plan, Voice on your own computer, Watching GitHub checks, Use of Windows programs, To-do, Candidates, MCP servers and skills","softwareRequirements":"Python 3.12 to 3.14, Node.js 24, Git","screenshot":"https://koloni.skyulf.com/assets/ways/main-screen.png","url":"https://koloni.skyulf.com/","image":"https://koloni.skyulf.com/assets/koloni-192.png"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.skyulf.com/#org","name":"Skyulf","url":"https://www.skyulf.com/","logo":"https://koloni.skyulf.com/assets/skyulf.png","founder":{"@type":"Person","name":"Murat H. Unsal","sameAs":["https://www.linkedin.com/in/murat-u/"]},"sameAs":["https://kayra.skyulf.com/","https://koloni.skyulf.com/","https://github.com/flyingriverhorse/Koloni"]},{"@type":"WebSite","@id":"https://koloni.skyulf.com/#website","url":"https://koloni.skyulf.com/","name":"KOLONİ","description":"KOLONİ by Skyulf: an open-source, local workspace where AI agents work on your project together.","publisher":{"@id":"https://www.skyulf.com/#org"},"inLanguage":"en"},{"@type":"SoftwareApplication","name":"KOLONİ","operatingSystem":"Windows, Linux","applicationCategory":"DeveloperApplication","softwareVersion":"0.2.2","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"license":"https://www.gnu.org/licenses/agpl-3.0.html","description":"KOLONİ is an open-source workspace on your own machine where AI coding agents work together: Claude Code, Codex, GitHub Copilot CLI, agy and your local model in one chat, each on its own git branch.","author":{"@id":"https://www.skyulf.com/#org"},"featureList":"One chat with an Orchestrator and its agents, Claude Code, Codex, GitHub Copilot CLI, agy, Anthropic API and OpenAI-compatible APIs, llama.cpp, A git branch for each agent, Canvas from the record, Source Control, Memory with sources, Permission levels with a judge model, Spec and plan, Voice on your own computer, Watching GitHub checks, Use of Windows programs, To-do, Candidates, MCP servers and skills","softwareRequirements":"Python 3.12 to 3.14, Node.js 24, Git","screenshot":"https://koloni.skyulf.com/assets/run.jpg","url":"https://koloni.skyulf.com/","image":"https://koloni.skyulf.com/assets/koloni-192.png"}]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What does it cost?","acceptedAnswer":{"@type":"Answer","text":"KOLONİ is free, under the AGPL-3.0-or-later. The models use the subscription or key you have, and their limits apply. A llama.cpp server costs nothing. A commercial license is available if the AGPL does not fit your use."}},{"@type":"Question","name":"Do I need all of these CLIs?","acceptedAnswer":{"@type":"Answer","text":"No. One model is enough: a CLI you are signed in to, an API key or a llama.cpp server. KOLONİ never signs in for you."}},{"@type":"Question","name":"Why not simply use one CLI?","acceptedAnswer":{"@type":"Answer","text":"If one session at a time is enough for you, do. KOLONİ is for several agents on one project: each on a git branch of its own, on the model that suits it, with one chat to talk to and one place that shows what they did."}},{"@type":"Question","name":"Does my code leave my machine?","acceptedAnswer":{"@type":"Answer","text":"KOLONİ listens on 127.0.0.1 only and sends no telemetry. What an agent reads goes to the model you chose for it: to that provider with a CLI or an API, nowhere with a llama.cpp server on your machine. A web search goes out as any search does. Now and then KOLONİ downloads the public list of models from models.dev; no code is sent, and you can turn it off."}},{"@type":"Question","name":"Can an agent break my project?","acceptedAnswer":{"@type":"Answer","text":"Agents work on git branches of their own, and a merge is one commit that git can take back. Where git can hold no branch, such as a folder that is no repository, an agent writes in the project itself. The Orchestrator can also make a change itself, in your folder. Commands run on your machine: a check looks at them first, but it can be wrong. Keep a backup of what git does not hold."}},{"@type":"Question","name":"Does it push by itself?","acceptedAnswer":{"@type":"Answer","text":"At Full auto a push goes only where your own words asked for it, as a second model reads them. A CLI with its own tools goes by its own check. At Full access nothing asks."}},{"@type":"Question","name":"Which systems does it run on?","acceptedAnswer":{"@type":"Answer","text":"Windows, in daily use. Linux and macOS pass the automatic tests of every release; hands-on use on a Mac is still to come. There is a Docker image; it is the least tested way."}}]}</script>
 
 <link rel="preload" href="assets/fonts/instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="assets/three/three.js">
 <link rel="stylesheet" href="site.css">
-<script type="module" src="scene.js"></script>
+<script type="module" src="scene.js" onerror="document.documentElement.classList.remove('may')"></script>
 <script type="module" src="page.js"></script>
 </head>
 <body>
@@ -52,12 +57,14 @@
   <a class="brand" href="./"><img src="assets/koloni-96.png" alt="" width="30" height="30">KOLONİ</a>
   <nav aria-label="KOLONİ">
     <a href="manual/">Guide</a>
-    <a href="https://github.com/flyingriverhorse/Koloni">GitHub</a>
+    <a class="source" href="https://github.com/flyingriverhorse/Koloni">GitHub</a>
+    <a class="button" href="#start">Get started</a>
   </nav>
 </header>
 
 <main>
 <section class="part first" data-shape="rest" data-side="right">
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/rest-tall.webp"><img src="assets/stills/rest.webp" width="2400" height="1350" loading="lazy" alt=""></picture>
   <div class="words">
     <h1><span>Write one message.</span> <span>A colony gets to&nbsp;work.</span></h1>
     <p>KOLONİ puts the coding agents you already use to work together, in one chat on your own machine.</p>
@@ -67,6 +74,7 @@
 </section>
 
 <section class="part" id="message" data-shape="message" data-side="left">
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/message-tall.webp"><img src="assets/stills/message.webp" width="2400" height="1350" loading="lazy" alt="The bee’s cell has lit up in amber, with light in the seams around it. A message: Add a dark mode to the settings page. Test it and have it reviewed."></picture>
   <div class="words">
     <h2>You write one message.</h2>
     <p>Say what you want, as you would to a colleague. The Orchestrator reads it and decides who is needed.</p>
@@ -77,6 +85,7 @@
 </section>
 
 <section class="part" id="agents" data-shape="agents" data-side="right">
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/agents-tall.webp"><img src="assets/stills/agents.webp" width="2400" height="1350" loading="lazy" alt="Light runs from the bee’s cell to four others: Reviewer on Claude Code, Tester on GitHub Copilot CLI, Researcher on llama.cpp, Coder on Codex."></picture>
   <div class="words">
     <h2>It calls in agents.</h2>
     <p>A Coder, a Tester, a Reviewer: each can run on a model of its own, from a subscription you have or on your machine.</p>
@@ -90,6 +99,7 @@
 </section>
 
 <section class="part" id="branch" data-shape="branch" data-side="left">
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/branch-tall.webp"><img src="assets/stills/branch.webp" width="2400" height="1350" loading="lazy" alt="The coder’s cell, full of honey, and over it a branch, koloni/coder-3f2a91, with three commits."></picture>
   <div class="words">
     <h2>Each works on its own branch.</h2>
     <p>An agent changes files on a git branch of its own, so two never write over each other. You can go on talking while they work; each report wakes the Orchestrator.</p>
@@ -103,6 +113,7 @@
 </section>
 
 <section class="part" id="merge" data-shape="merge" data-side="right">
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/merge-tall.webp"><img src="assets/stills/merge.webp" width="2400" height="1350" loading="lazy" alt="The coder’s cell has turned to amber. A card asks: Merge koloni/coder-3f2a91 into main?"></picture>
   <div class="words">
     <h2>It comes back as one piece.</h2>
     <p>You have the last word: say “I’ll look first”, and finished work waits on a card for your Merge. Otherwise the Orchestrator takes in what it judges ready, and tells you what was done and which tests ran.</p>
@@ -113,10 +124,12 @@
 </section>
 
 <section class="part out" data-shape="whole" data-side="middle" data-reach=".94">
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/whole-tall.webp"><img src="assets/stills/whole.webp" width="2400" height="1350" loading="lazy" alt="A piece of amber honeycomb with the bee on it, floating in the night."></picture>
   <div class="words"><p>KOLONİ is Turkish for colony. This one is yours.</p></div>
 </section>
 
 <section class="part" id="team" data-shape="team" data-side="left">
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/team-tall.webp"><img src="assets/stills/team.webp" width="2400" height="1350" loading="lazy" alt="Around the bee: Claude Code, Codex, GitHub Copilot CLI, agy, an API key and llama.cpp."></picture>
   <div class="words">
     <h2>Your subscriptions, one team.</h2>
     <p>The CLIs you are signed in to, an API key and a model on your own machine work side by side, around one Orchestrator. Each agent shows the model it ran on.</p>
@@ -133,6 +146,7 @@
 </section>
 
 <section class="part" id="record" data-shape="apart" data-side="right">
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/apart-tall.webp"><img src="assets/stills/apart.webp" width="2400" height="1350" loading="lazy" alt="The comb has come apart. Threads run from the bee to four agents and what each did."></picture>
   <div class="words">
     <h2>Open what an agent did.</h2>
     <p>Its branch, the files it changed, its commands and how its tests ended, one after another. KOLONİ writes this down itself; it does not take the agent’s word for it.</p>
@@ -163,6 +177,7 @@
 </section>
 
 <section class="part" data-shape="keeps" data-side="middle">
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/keeps-tall.webp"><img src="assets/stills/keeps.webp" width="2400" height="1350" loading="lazy" alt="At the left a cell closed with wax: Tests run with npm test, package.json line 8. At the right a dark cell: rm -rf ../photos, risky, not run."></picture>
   <div class="words pair">
     <div id="memory">
       <h2>It remembers, with the source.</h2>
@@ -171,7 +186,7 @@
     </div>
     <div id="permissions">
       <h2>You choose how far it goes alone.</h2>
-      <p>At Full auto a second, small model looks at each command that is not ordinary work; what it finds risky does not run. Full access goes without it. A CLI with its own tools uses its own check. A model can be wrong: none of this is a wall.</p>
+      <p>At Full auto a second model reads each command that is not ordinary work; what it finds risky does not run. Full access goes without it, and a CLI’s own tools go by its own check. A model can be wrong: this is no wall.</p>
       <p><a href="manual/use/permissions/">Permission levels</a></p>
     </div>
   </div>
@@ -182,6 +197,7 @@
 </section>
 
 <section class="part" data-shape="speaks" data-side="middle">
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/speaks-tall.webp"><img src="assets/stills/speaks.webp" width="2400" height="1350" loading="lazy" alt="At the left a question goes into the comb: How far is the tester? At the right a check mark: GitHub’s checks, all green."></picture>
   <div class="words pair">
     <div id="voice">
       <h2>Say it aloud.</h2>
@@ -282,6 +298,7 @@ npm --prefix frontend run build
 </div>
 
 <section class="part end" data-shape="end" data-side="middle">
+  <picture class="still"><source media="(max-width: 819px), (max-aspect-ratio: 1/1)" srcset="assets/stills/end-tall.webp"><img src="assets/stills/end.webp" width="2400" height="1350" loading="lazy" alt="The whole comb, full of honey, with the bee on it."></picture>
   <div class="words pair">
     <h2>Give it the first message.</h2>
     <p class="go"><a class="button" href="#start">Get started</a><a href="https://github.com/flyingriverhorse/Koloni">See the source</a></p>

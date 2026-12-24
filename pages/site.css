@@ -28,7 +28,11 @@ a:hover{text-decoration-thickness:2px}
 .bar a{text-decoration:none;padding:10px 0}
 .bar a:hover{text-decoration:underline}
 .brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:19px}
-.bar nav{display:flex;gap:28px}
+.bar nav{display:flex;align-items:center;gap:28px}
+/* page.js takes it away as long as the first screen's own button is in sight */
+.bar .button{min-height:40px;padding:0 18px;border-radius:20px;background:var(--honey);color:#1a1100;font-size:16px;font-weight:600;display:inline-flex;align-items:center;transition:opacity .3s,visibility .3s}
+.bar .button:hover{background:#ffc862;text-decoration:none}
+.bar .button.later{opacity:0;visibility:hidden}
 
 /* A section is taller than the screen: its words stand still while the object takes its shape */
 .part{position:relative;height:175vh}
@@ -68,14 +72,15 @@ a:hover{text-decoration-thickness:2px}
 .words.pair{display:grid;grid-template-columns:1fr 1fr;column-gap:min(42vw,82vh);align-items:center;width:auto;margin-inline:var(--side)}
 .pair>div{display:grid;gap:clamp(14px,1.8vh,22px)}
 .pair h2{font-size:clamp(32px,3.1vw,62px);line-height:1.02}
-.pair p{font-size:clamp(16px,1.12vw,19px)}
+.pair p{font-size:clamp(17px,1.2vw,21px)}
 .part.end{height:100vh;height:100svh}
 .end .words.pair{display:flex;justify-content:flex-end;align-items:center;gap:26px;padding-bottom:max(40px,7vh)}
 .end h2{font-size:clamp(42px,5vw,98px)}
 
 /* Here the comb has gone out of sight */
 .block{padding:14vh var(--side)}
-.look{width:min(100%,132vh + 2*var(--side));margin-inline:auto}
+/* The film with its row of chapters is never higher than the screen under the bar */
+.look{width:min(100%,1360px + 2*var(--side),(100vh - 160px)*1.6 + 2*var(--side));margin-inline:auto}
 .block h2{max-width:15em}
 .block>h2+*{margin-top:clamp(28px,5vh,56px)}
 .look>h2+*{margin-top:22px}
@@ -84,7 +89,7 @@ a:hover{text-decoration-thickness:2px}
 h3{font-size:clamp(19px,1.45vw,24px);font-weight:600;line-height:1.3}
 .film{margin-top:clamp(28px,5vh,52px)}
 .film video{display:block;width:100%;height:auto;aspect-ratio:1.6;border-radius:12px;background:#f7f2e8}
-.film figcaption{color:var(--pale);font-size:16px;margin-top:14px}
+.film figcaption{color:var(--pale);font-size:17px;margin-top:14px}
 .film .play{flex:none;min-width:98px;align-self:center}
 .film button,.code button{font:inherit;font-size:16px;color:var(--white);cursor:pointer;border:0;border-radius:22px;min-height:44px;padding:0 18px;background:#1b2748}
 .film button:hover,.code button:hover{background:#293a68}
@@ -100,7 +105,7 @@ h3{font-size:clamp(19px,1.45vw,24px);font-weight:600;line-height:1.3}
 .cards p{margin-top:8px}
 .on-systems{display:inline-block;margin-left:.4em;padding:1px 9px 2px;border-radius:6px;background:var(--paper);color:var(--ink);font-size:14px;font-weight:550;vertical-align:.12em}
 .under{display:flex;flex-wrap:wrap;gap:10px 32px;justify-content:space-between;align-items:baseline;margin-top:34px}
-.under small{color:var(--pale);font-size:15px}
+.under small{color:var(--pale);font-size:16px}
 .start{display:grid;grid-template-columns:1fr 1.25fr;gap:clamp(32px,5vw,96px);align-items:center}
 .start p{margin-top:22px}
 .code{background:#0c1430;border-radius:14px;padding:16px 0 8px}
@@ -124,22 +129,39 @@ summary{cursor:pointer;padding:20px 0;font-weight:600;font-size:clamp(18px,1.4vw
 summary::marker{color:var(--honey)}
 details p{padding:0 0 26px}
 
+/* Without the live scene (reduced motion, no WebGL, no script) each part has its picture, taken from that scene */
+.may .still{display:none}
+html:not(.may) .object{display:none}
+html:not(.may) .part{height:auto;aspect-ratio:16/9;display:block}
+html:not(.may) .part .words{position:relative;height:100%;margin-block:0}
+html:not(.may) .tags{display:block;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.still img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+
+@media(max-width:1199px){.tags li{font-size:12.5px;padding:3px 8px 4px}}
 /* Upright: the object above, the words under it */
 @media(max-width:819px),(max-aspect-ratio:1/1){
   .words,.part.first .words,.part[data-side=left] .words{width:auto;margin-inline:var(--side);justify-content:flex-end;gap:16px;padding:0 0 max(34px,5vh)}
   h1{font-size:clamp(40px,11.6vw,84px)}
   h2{font-size:clamp(36px,10vw,72px)}
-  .tags li{font-size:12.5px;padding:3px 8px 4px}
   .words.pair{display:flex}
   .pair h2{font-size:clamp(25px,7vw,48px)}
-  .pair p{font-size:15px}
+  .pair p{font-size:16px;line-height:1.45}
   .block{padding-block:9vh}
   .cards,.start,.diff{grid-template-columns:1fr}
   .cards li{display:grid;grid-template-columns:minmax(0,1fr)}
-  th{display:block;padding-bottom:0;border:0}
-  td{display:block}
+  th,td{display:block;width:auto}
+  td{border:0;padding-top:6px}
+  th{padding-bottom:0}
   .chapters{display:grid;grid-template-columns:1fr 1fr}
   .chapters .play{grid-column:1/3;justify-self:start}
+  .bar nav{gap:18px}
+  .bar .button.later{display:none}
+  #agents .tags b{display:block}
+  .bar nav:has(.button:not(.later)) .source{display:none}
+  html:not(.may) .part{aspect-ratio:auto;padding-bottom:9vh}
+  html:not(.may) .part .words{height:auto;padding:0}
+  .still img{position:static;height:auto;max-height:64vh}
 }
 
 footer{padding:40px var(--side);color:var(--pale);font-size:16px}

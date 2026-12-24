@@ -451,15 +451,16 @@ function leave(c, u, s) {
 }
 
 // How each stop is seen: the point looked at, from how far, the tilt, and how far beside the middle.
-// Within the hive that is a camera standing `up` degrees over it, `turn` degrees round
+// Within the hive that is a camera standing `up` degrees over it, `turn` degrees round; `tall` is how far on an
+// upright screen, where the whole crew has to fit in its width
 const inside = ([x, y, z], away, turn, up) => ({ x, y, z, away, pitch: ((up - 90) * PI) / 180, yaw: 0, roll: (-turn * PI) / 180, beside: 0.36 })
 const afloat = (away, pitch, yaw, roll, beside = 0.46) => ({ x: 0, y: 0, z: 0, away, pitch, yaw, roll, beside })
 const VIEWS = [
-  inside([0.1, 0.25, 0.4], 7, -20, 37),
-  inside([0, 0.1, 0.3], 8.6, -8, 47),
-  { ...inside([0.1, 0.7, 0], 18.6, 4, 55), beside: 0.42 },
-  { ...inside([at.coder.x - 0.1, at.coder.y + 0.15, 0.9], 6, 22, 37), beside: 0.42 },
-  inside([1.1, 0, 0.2], 12, 12, 47),
+  { ...inside([0.1, 0.25, 0.4], 7, -20, 37), tall: 8.7 },
+  { ...inside([0, 0.1, 0.3], 8.6, -8, 47), tall: 13 },
+  { ...inside([0.1, 0.7, 0], 18.6, 4, 55), beside: 0.42, tall: 42 },
+  { ...inside([at.coder.x - 0.1, at.coder.y + 0.15, 0.9], 6, 22, 37), beside: 0.42, tall: 15 },
+  { ...inside([1.1, 0, 0.2], 12, 12, 47), tall: 31 },
   afloat(26, -0.54, -0.3, 0.06, 0),
   afloat(26, -0.4, 0.34, -0.04),
   afloat(33, -0.36, -0.34, 0.03, 0.42),
@@ -759,6 +760,8 @@ function start(canvas) {
       const box = part.el.getBoundingClientRect()
       part.from = box.top + scrollY
       part.to = part.from + max(0, box.height - height)
+      part.text = part.el.querySelector('.words')
+      for (const tag of part.tags) tag.half = tag.offsetWidth / 2 + 8
       // the words' own place on the screen while they stand still, where the comb can come behind them
       const words = part.el.querySelector('.words:not(.pair)')
       if (!words) continue
@@ -893,14 +896,15 @@ function start(canvas) {
     const g = out ? ease(glide) * 0.7 + clamp(glide) * 0.3 : glide
     const between = (k, x, y) => (out ? (1 - g) ** 2 * x + 2 * g * (1 - g) * (k === 'away' ? Math.log(RISE.away) : RISE[k]) + g * g * y : mix(x, y, g))
     for (const k of ['x', 'y', 'z', 'pitch', 'yaw', 'roll']) view[k] = between(k, p[k], r[k])
-    view.away = exp(between('away', Math.log(p.away), Math.log(r.away)))
+    const far = (one) => Math.log((upright && one.tall) || one.away)
+    view.away = exp(between('away', far(p), far(r)))
     view.beside = between('beside', a.side * p.beside, b.side * r.beside)
     const free = rise(t, OUT - 0.6, OUT) // 0 in the hive, 1 afloat
     const full = rise(t, OUT - 0.95, OUT - 0.6) // the hive full of honey, and lit by it
     const crossing = a.side * b.side < 0 ? sin(clamp(glide) * PI) : 0
     // smaller while it crosses, so that it passes between the two texts
     const wide = upright ? 0.52 : clamp(width / height / 1.78, 0.55, 1.12)
-    const away = view.away / mix(1, wide * (1 - (upright ? 0 : 0.2) * crossing), upright ? 0.4 + 0.6 * free : free)
+    const away = view.away / mix(1, wide * (1 - (upright ? 0 : 0.2) * crossing), free)
     const swing = free * crossing * (b.side - a.side) * 0.12
     // it is never quite still: it sways, and goes on a little with every turn of the wheel
     const slip = sin((top / height) * 1.1)
@@ -958,17 +962,17 @@ function start(canvas) {
         const [name, dx = 0, dy = 0] = tag.dataset.at.split(' ')
         spotOf(name)
         w.set(w.x + +dx, w.y + +dy, w.z).applyMatrix4(object.matrixWorld).project(camera)
-        tag.style.transform = `translate(${(((w.x + 1) * width) / 2).toFixed(1)}px,${(((1 - w.y) * height) / 2).toFixed(1)}px) translate(-50%,-50%)`
+        tag.style.transform = `translate(${clamp(((w.x + 1) * width) / 2, tag.half, width - tag.half).toFixed(1)}px,${(((1 - w.y) * height) / 2).toFixed(1)}px) translate(-50%,-50%)`
       }
     }
   }
   function veil({ a, b }) {
-    ;[a, b].forEach(({ el, reach, words, from, to, wait }, k) => {
-      // the words on the way out would go up over the comb: they go out where they stand
-      const left = !words ? 0 : reach ? 1 - rise((scrollY - to) / height, 0, 0.22) : 1
-      much.value.setComponent(k, left)
+    ;[a, b].forEach(({ text, reach, words, from, to, wait }, k) => {
+      // words under the comb would go up over it, unless it goes with them: they go out where they stand
+      const left = reach || (upright && a !== b) ? 1 - rise((scrollY - to) / height, 0, reach ? 0.22 : 0.14) : 1
+      text.style.opacity = left
+      much.value.setComponent(k, words ? left : 0)
       if (!words) return
-      if (reach) el.style.opacity = left
       const y = from + clamp(scrollY - from, wait, to - from) - scrollY // where its .words is now
       const [cx, cy] = [(words.left + words.right) / 2, y + (words.top + words.bottom) / 2]
       boxes.value[k].set((cx / width) * 2 - 1, 1 - (cy / height) * 2, (words.right - words.left) / width, (words.bottom - words.top) / height)
@@ -988,6 +992,7 @@ function start(canvas) {
   // `slow` is how long a frame takes by now, `was` the same before the last step down
   let [last, slow, seen, before, was, settled] = [0, 16, 0, 0, 0, false]
   function frame(ms) {
+    if (!root.classList.contains('may')) return
     requestAnimationFrame(frame)
     const dt = min(0.05, (ms - last) / 1000)
     if (last && !settled) {
@@ -998,6 +1003,8 @@ function start(canvas) {
       // shortcut: 21 ms fits screens of 60 Hz and more; a 50 Hz one stays sharp by the test that follows
       if (++seen > 20 + 1000 / slow && slow > 21) {
         if (was && slow > was * 0.9) {
+          // still pictures are better than ten frames a second
+          if (slow > 100) return still()
           // fewer pixels did not help (a browser that saves power, say): back to what it was, and leave it
           quality = held
           settled = true
@@ -1038,8 +1045,29 @@ function start(canvas) {
   document.fonts?.ready.then(measure)
   requestAnimationFrame((ms) => {
     frame(ms)
-    document.documentElement.classList.add('live')
+    root.classList.add('live')
   })
+  return { object, bee }
 }
 
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) start(document.querySelector('.object'))
+// index.html's first script says whether it may run (`may`); where it does not, the page shows its still pictures
+const root = document.documentElement
+function still() {
+  const here = document.elementsFromPoint(innerWidth / 2, innerHeight / 2).find((el) => el.matches('main section'))
+  root.classList.remove('may', 'live')
+  for (const el of document.querySelectorAll('.words')) el.style.opacity = ''
+  if (scrollY) here?.scrollIntoView({ behavior: 'instant' })
+}
+let shown
+if (root.classList.contains('may')) {
+  const canvas = document.querySelector('.object')
+  canvas.addEventListener('webglcontextlost', still)
+  try {
+    shown = start(canvas)
+  } catch (error) {
+    console.error(error)
+    still()
+  }
+}
+// for scripts/brand/stills.mjs, which puts the cards' things into this scene
+export { T, VIEWS, box, hexagon, honeyLight, ink, light, physical, shown, sign, slab, stroke }
