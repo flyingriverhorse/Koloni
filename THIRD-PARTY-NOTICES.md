@@ -9,7 +9,7 @@ Generated on 24 December 2026 by `scripts/notices.py` from the installed version
 - A package that appears twice is installed in two versions; each is listed.
 - Each licence text is printed once, under **Licence texts**, without its copyright lines; each package names the text it uses and shows its own copyright lines.
 
-Counts: Frontend (bundled) 189, Fonts 2, Backend (Python) 34, Assets in the repository 5.
+Counts: Frontend (bundled) 189, Fonts 2, Backend (Python) 34, Assets in the repository 6.
 
 ## Frontend (bundled)
 
@@ -2576,6 +2576,17 @@ Licence file `frontend/public/drawio/LICENSE`: text [L2](#l2).
 
 _No copyright line in the licence file._
 
+### three.js (the website's part of it) 0.186.1
+
+- Licence: `MIT` (pages/assets/three/LICENSE)
+- `pages/assets/three/three.js` is the part of three.js (github.com/mrdoob/three.js) that draws the website's scene, bundled by `scripts/brand/three.mjs`; the app does not use it.
+
+Licence file `pages/assets/three/LICENSE`: text [L34](#l34).
+
+```text
+Copyright © 2010-2026 three.js authors
+```
+
 ### whisper.cpp 1.9.6
 
 - Licence: `MIT` (app/voice/card/whisper.cpp.LICENSE)
@@ -4269,7 +4280,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### L34
 
-Used by 1 (declared: MIT): httptools 0.8.0.
+Used by 2 (declared: MIT): httptools 0.8.0, three.js (the website's part of it) 0.186.1.
 
 ```text
 The MIT License

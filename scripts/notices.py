@@ -370,6 +370,22 @@ def render(today: datetime.date, out: Path) -> None:
             "for the agents' `diagram_image`.",
         },
         {
+            "name": "three.js (the website's part of it)",
+            "version": "0.186.1",
+            "licence": "MIT",
+            "source": "pages/assets/three/LICENSE",
+            "sbom": [],
+            "files": [
+                (
+                    "pages/assets/three/LICENSE",
+                    (ROOT / "pages" / "assets" / "three" / "LICENSE").read_text("utf-8-sig"),
+                )
+            ],
+            "note": "`pages/assets/three/three.js` is the part of three.js "
+            "(github.com/mrdoob/three.js) that draws the website's scene, bundled by "
+            "`scripts/brand/three.mjs`; the app does not use it.",
+        },
+        {
             "name": "whisper.cpp",
             "version": "1.9.6",
             "licence": "MIT",

@@ -119,7 +119,7 @@ paths. Look at each one before you commit it. `source-control.png` is not among 
 `e2e/k-source-control.spec.ts` leaves in the system's temp folder (`koloni-docs/scm-shots`).
 
 The landing page's pictures (`pages/assets/ways/`) are copies of the guide's (`docs/images/`) under the same names:
-take one anew there, then copy it over. Its two films are made by `scripts/brand/hive.py`, whose first lines say how.
+take one anew there, then copy it over. The part of three.js its scene is drawn with is bundled by `scripts/brand/three.mjs`, whose first lines say how.
 
 In a page, a video's `src` is written from the page's own file (`../videos/ready.webm` in
 `docs/use/ready.md`) and its `poster` from the built page, one folder deeper
