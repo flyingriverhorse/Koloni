@@ -27,17 +27,11 @@ KOLONİ runs from its source folder. You install a few tools once, then build an
 | System | State |
 |---|---|
 | Windows | Used and tested every day, with the real CLIs. |
-<<<<<<< HEAD
-| Linux | The automatic tests run on every change. A clean install and daily use are less tested, and the real CLIs are not measured there yet. Desktop notifications come through `notify-send` on a desktop (none on a server or over SSH); not yet tried on a real Linux desktop. |
-| macOS | The backend's automatic tests run on it. KOLONİ has not been tried on a real Mac yet. |
-| Docker | The image has been built and started; it is the newest and least tested way to run KOLONİ. |
-=======
-| Linux | The automatic tests run on every pull request. A clean install and daily use are less tested; desktop notifications (`notify-send`) are not yet tried on a real desktop. |
+| Linux | The automatic tests run on every pull request. A clean install and daily use are less tested, and the real CLIs are not measured there yet; desktop notifications (`notify-send`) are not yet tried on a real desktop. |
 | macOS | The automatic tests run on GitHub's Macs. Not yet used on a real Mac. |
 | Docker | The image was built and started. It is the least tested way to run KOLONİ. |
 
 Agents can use [the programs on your computer](../tools/computer.md) on Windows only.
->>>>>>> k-rehber-022-1
 
 ## Install and start
 
