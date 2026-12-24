@@ -1184,8 +1184,9 @@ class ComputerMixin:
         paste is refused: nobody sees what it runs. Text with its Enter in one step, on a line that
         is empty (an agent's Enter ran the last, or computer_open just opened the window), is judged
         as that command. Any other Enter goes to the judge as one on a line KOLONİ did not see
-        whole, told all that was done there since the last; one on an empty line runs nothing. Gives
-        the line with the step; None for a step that does nothing to it."""
+        whole, told all that was done there since the last. One on a line that is empty is
+        asked of nobody: it runs no command, but may answer one that still runs, which was judged
+        itself. Gives the line with the step; None for a step that does nothing to it."""
         op, step = does
         if _pastes(op, step, one.kind):
             raise ToolError(NO_PASTE)
