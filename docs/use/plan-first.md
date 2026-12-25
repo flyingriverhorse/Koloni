@@ -21,8 +21,14 @@ Orchestrator is told to follow.
 1. **Send your message.** The Orchestrator writes a plan and says which role does which part. At any permission level it can
    only list, read and search files, look at pictures, read notes and memory, and ask you questions.
 2. **Read the plan** on the card **Approve this plan?**
-3. **Decide.** **Approve** starts the work at once. **Edit** lets you change the plan, then **Approve edited plan**. **Reject**, then
-   **Reject plan**, takes a reason if you want to give one.
+3. **Choose the steps**, where the plan is one numbered list. Each step is a checkbox. Uncheck one to leave it out. **Add something
+   to do or to look at…**, then **Add** (or Enter), puts a line of yours under them. A plan written another way has no
+   checkboxes and is approved as a whole.
+4. **Decide.** **Approve** starts the work at once; with steps left out the button says "Approve 3 of 4 steps". The
+   Orchestrator gets the whole plan, the steps it must not do, and your lines in your own words. **Edit** lets you change
+   the plan's text, then **Approve edited plan**. **Reject**, then **Reject plan**, takes a reason if you want to give one.
+
+KOLONİ does not check that a step you left out was not done: look at what changed, as after any work.
 
 If a later message started meanwhile, the card says "This plan was not decided": reject it, or ask again. Over the monthly
 budget, approving asks "Start the work anyway?", with **Go on anyway** and **Cancel**.
@@ -40,7 +46,7 @@ The work runs as it does for any message:
 - No test runs by itself at the end. Say "run the tests" if you want to be sure of it.
 
 **A push needs your own words.** "Add a CSV export and push it to origin" lets the push go. The plan's text does not count, even
-once you approve it, and neither does what you add with **Edit**. The same goes for a pull request, a role the plan names and a line
+once you approve it, and neither does what you add with **Edit** or as a line under its steps. The same goes for a pull request, a role the plan names and a line
 to keep as a preference. A push nobody typed for is refused, also in an answer that an agent's report started. Say it in the chat
 instead ([one key for a push](permissions.md#two-keys-for-a-push)).
 

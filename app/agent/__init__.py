@@ -467,8 +467,9 @@ PART_GONE = (
 PLAN_TURN = (
     "This turn is for a plan only. Read and search the project as much as you need, but "
     "change nothing. Answer with the plan the user will approve, edit or turn down: the "
-    "steps in order, the files that will change, which role should do which part, and the "
-    "risks. The work itself starts in a later turn, once the user has approved the plan."
+    "steps in order as one numbered list, the files that will change, which role should do which "
+    "part, and the risks. The work itself starts in a later turn, once the user has approved the "
+    "plan."
 )
 # A run a trigger started (`runs.unattended`) never runs again: triggers are gone since 0.1.10,
 # and no turn of the app's makes one (`_old_trigger_turn`).

@@ -101,6 +101,40 @@ for (const theme of ['light', 'dark'] as const)
     await expect(chat.getByText('Done, as the approved plan said.')).toHaveCount(1)
   })
 
+for (const theme of ['light', 'dark'] as const)
+  test(`in the ${theme} theme: a plan approved step by step - one left out, one added, by keyboard`, async ({
+    page,
+  }) => {
+    await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
+    await openFreshConversation(page)
+    const chat = page.getByRole('region', { name: 'Chat' })
+    const box = chat.getByRole('textbox', { name: 'Message', exact: true })
+    await box.fill('/plan')
+    await page.keyboard.press('Enter')
+    await expect(chat.getByRole('button', { name: /^Permission level: Full auto, Plan first on/ })).toBeVisible()
+    await box.fill('plan a dark mode')
+    await chat.getByRole('button', { name: 'Send', exact: true }).click()
+    const card = chat.locator('.cmd-approval').filter({ hasText: 'Approve this plan?' })
+    await expect(card.getByRole('checkbox')).toHaveCount(4, { timeout: 20_000 })
+    await card.getByRole('checkbox', { name: /^Check it in the browser/ }).focus()
+    await page.keyboard.press('Space')
+    await expect(card.getByRole('button', { name: 'Approve 3 of 4 steps' })).toBeVisible()
+    await card.getByRole('textbox', { name: 'Add to the plan' }).fill('look at the phone too')
+    await page.keyboard.press('Enter')
+    await expect(card.getByRole('checkbox', { name: /^look at the phone too/ })).toBeChecked()
+    await reads(card, 8)
+    if (process.env.KOLONI_SHOTS) {
+      await shot(page, `plan-steps-${theme}`)
+      const narrow = await page.addStyleTag({ content: '.stage { --chat-w: 420px !important; }' })
+      await shot(chat, `plan-steps-${theme}-420`)
+      await narrow.evaluate(el => el.remove())
+    }
+    await card.getByRole('button', { name: 'Approve 4 of 5 steps' }).click()
+    await expect(
+      chat.getByText('Done, without "4. Check it in the browser", and with "look at the phone too".'),
+    ).toBeVisible({ timeout: 20_000 })
+  })
+
 /** A new chat as the user starts one: Chats › New chat (in the open chat's folder), back on the canvas. */
 async function newChat(page: Page) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Chats', exact: true }).click()

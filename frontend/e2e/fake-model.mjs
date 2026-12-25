@@ -856,6 +856,13 @@ function nextStep(all, tools = [], model = '') {
     if (wish) return toolCall('c1211', 'suggest_preference', { quote: wish[1], standing: true, scope })
     // Slice 49: a plan turn (told so in its instructions) answers with a plan; the work turn
     // of an approved one says it went by it.
+    // (0.2.3, 49: a plan in four steps, and the work that says what of it the user left out and added)
+    const chosen = /left them out:\n- (.+)\n\nThe user added, in their own words:\n- (.+)$/.exec(last.content)
+    if (chosen) return say(`Done, without "${chosen[1]}", and with "${chosen[2]}".`)
+    if (/^plan a dark mode/.test(last.content))
+      return say(
+        'Here is the plan.\n\n1. **Read the settings page** — settings.css, theme.ts\n2. **Add the dark colours** — Coder, in theme.ts\n3. **Write the tests** — Tester\n4. **Check it in the browser** — 420 px and wide\n\nRisk: none, no other page changes.',
+      )
     if (String(messages[0].content).includes('This turn is for a plan only'))
       return say('PLAN: 1. Read hello.py. 2. Say what it prints.')
     if (/^Go ahead: carry out the approved plan/.test(last.content)) return say('Done, as the approved plan said.')

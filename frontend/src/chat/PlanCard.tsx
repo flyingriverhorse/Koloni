@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { errorText, overWhat } from '../api/client'
 import type { Run } from '../api/types'
 import { TERMINAL } from '../state/applyEvent'
+import { PlanSteps, usePlanSteps } from './PlanSteps'
 import { plannedBy } from './planText'
 
 interface Props {
@@ -26,19 +27,10 @@ const decided = (plan: NonNullable<Run['plan']>) => (
 
 /**
  * Under a plan turn: the plan it wrote (shown above, as the Lead's answer) put before the
- * user - approved as it is or edited, or turned down with why. Decided, it stays on record.
+ * user - approved as it is, step by step or edited, or turned down with why. Decided, it stays on record.
  */
 export function PlanCard({ run, stale = false, onDecide }: Props) {
   const plan = run.plan
-  const [editing, setEditing] = useState<string | null>(null)
-  // Why it is turned down: asked once Reject is pressed; null until then.
-  const [why, setWhy] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  // The server held the work back over the month's budget: the user is asked to go on.
-  const [over, setOver] = useState<string | null>(null)
-  const approveButton = useRef<HTMLButtonElement>(null)
-
   if (!plan) {
     // (Queued, its message says so; ended with no plan, the turn's own notice says why.)
     if (run.status === 'queued' || TERMINAL.has(run.status)) return null
@@ -49,6 +41,19 @@ export function PlanCard({ run, stale = false, onDecide }: Props) {
     )
   }
   if (plan.status !== 'proposed') return decided(plan)
+  return <Proposed plan={plan} stale={stale} onDecide={onDecide} />
+}
+
+function Proposed({ plan, stale, onDecide }: Pick<Props, 'stale' | 'onDecide'> & { plan: NonNullable<Run['plan']> }) {
+  const steps = usePlanSteps(plan.text)
+  const [editing, setEditing] = useState<string | null>(null)
+  // Why it is turned down: asked once Reject is pressed; null until then.
+  const [why, setWhy] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  // The server held the work back over the month's budget: the user is asked to go on.
+  const [over, setOver] = useState<string | null>(null)
+  const approveButton = useRef<HTMLButtonElement>(null)
 
   async function decide(decision: 'approve' | 'reject', text?: string, overBudget = false) {
     setBusy(true)
@@ -65,6 +70,10 @@ export function PlanCard({ run, stale = false, onDecide }: Props) {
     }
   }
 
+  /** What Approve sends (`text`; undefined: as proposed) and says: the plan as edited, or by its steps. */
+  const approval =
+    editing === null ? steps : { text: editing, none: editing.trim() === '', label: 'Approve edited plan' }
+
   /** The user's words to a plan: Approve (as it is, or edited), Edit, Reject - a plan gone stale can only be rejected. */
   const words = (text: string) => (
     <div className="change-actions">
@@ -73,15 +82,15 @@ export function PlanCard({ run, stale = false, onDecide }: Props) {
           ref={approveButton}
           type="button"
           className="btn btn-small btn-primary"
-          disabled={busy || editing?.trim() === ''}
-          onClick={() => decide('approve', editing ?? undefined)}
+          disabled={busy || approval.none}
+          onClick={() => decide('approve', approval.text)}
         >
           <Check size={13} />
-          {editing !== null ? 'Approve edited plan' : 'Approve'}
+          {approval.label}
         </button>
       )}
       {editing === null && !stale && (
-        <button type="button" className="btn btn-small" disabled={busy} onClick={() => setEditing(text)}>
+        <button type="button" className="btn btn-small" disabled={busy} onClick={() => setEditing(steps.text ?? text)}>
           <PencilSimple size={13} />
           Edit
         </button>
@@ -107,6 +116,7 @@ export function PlanCard({ run, stale = false, onDecide }: Props) {
           ? 'A later message has started since this plan: reject it, or ask again.'
           : 'Approve here — a new message plans again.'}
       </div>
+      {editing === null && !stale && <PlanSteps plan={steps} disabled={busy} />}
       {/* shortcut: a model's plan longer than the server takes (20000) is cut when edited; raise both if plans grow so. */}
       {editing !== null && !stale && (
         <textarea
@@ -144,7 +154,7 @@ export function PlanCard({ run, stale = false, onDecide }: Props) {
             type="button"
             className="btn btn-small"
             autoFocus
-            onClick={() => void decide('approve', editing ?? undefined, true)}
+            onClick={() => void decide('approve', approval.text, true)}
           >
             Go on anyway
           </button>

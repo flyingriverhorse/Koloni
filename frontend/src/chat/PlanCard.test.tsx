@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { run } from '../test-fixtures'
 import { PlanCard } from './PlanCard'
+import { planSteps } from './planText'
 
 const proposed = (strongest = true) =>
   run('p', 'completed', {
@@ -120,4 +121,99 @@ test('decided, the card stays on the record with what was decided', () => {
     />,
   )
   expect(screen.getByRole('note')).toHaveTextContent('Plan approved')
+})
+
+const FOUR = `Here is the plan.
+
+1. **Read the settings page** — settings.css, theme.ts
+2. Add the dark colours
+3. Write \`tests\` for it - three of them
+4. Check it in the browser
+
+Files: settings.css. Risks: none.`
+
+const four = run('p', 'completed', {
+  plan_turn: true,
+  plan: { text: FOUR, status: 'proposed', model_id: 'm', strongest: false },
+})
+
+test('the steps of a plan are checkboxes, all checked; what is taken out and added goes with Approve, the plan whole', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  render(<PlanCard run={four} onDecide={onDecide} />)
+  const boxes = screen.getAllByRole('checkbox')
+  expect(boxes).toHaveLength(4)
+  for (const box of boxes) expect(box).toBeChecked()
+  expect(boxes[0]).toHaveAccessibleName(/^Read the settings page\s*settings.css, theme.ts$/)
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Check it in the browser' }))
+  expect(screen.getByRole('button', { name: 'Approve 3 of 4 steps' })).toBeEnabled()
+
+  const add = screen.getByRole('textbox', { name: 'Add to the plan' })
+  expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
+  await userEvent.type(add, 'look at the phone too{Enter}')
+  expect(add).toHaveValue('')
+  expect(screen.getByRole('checkbox', { name: /^look at the phone too\s*added by you$/ })).toBeChecked()
+  await userEvent.type(add, 'and Safari')
+  await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: /and Safari/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve 4 of 6 steps' }))
+  expect(onDecide).toHaveBeenCalledWith(
+    'approve',
+    `${FOUR}
+
+Do not do these steps - the user left them out:
+- 4. Check it in the browser
+
+The user added, in their own words:
+- look at the phone too`,
+  )
+})
+
+test('checked again, the plan goes as proposed; with none left there is nothing to approve', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  render(<PlanCard run={four} onDecide={onDecide} />)
+  for (const box of screen.getAllByRole('checkbox')) await userEvent.click(box)
+  expect(screen.getByRole('button', { name: 'Choose a step' })).toBeDisabled()
+  for (const box of screen.getAllByRole('checkbox')) await userEvent.click(box)
+  await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
+  expect(onDecide).toHaveBeenCalledWith('approve', undefined)
+})
+
+test('a line typed and not added still goes with Approve; Edit starts from what was chosen', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  render(<PlanCard run={four} onDecide={onDecide} />)
+  await userEvent.type(screen.getByRole('textbox', { name: 'Add to the plan' }), 'look at Safari')
+  await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
+  const text = `${FOUR}\n\nThe user added, in their own words:\n- look at Safari`
+  expect(onDecide).toHaveBeenCalledWith('approve', text)
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(screen.getByRole('textbox', { name: 'Plan' })).toHaveValue(text)
+  expect(screen.queryByRole('checkbox')).toBeNull()
+})
+
+test('a plan gone stale has no steps to choose', () => {
+  render(<PlanCard run={four} stale onDecide={vi.fn()} />)
+  expect(screen.queryByRole('checkbox')).toBeNull()
+})
+
+const titles = (text: string) => planSteps(text)?.map(step => step.title) ?? null
+
+test('steps are read as headings, bold lines and plain ones; their sub-points and code are none', () => {
+  expect(titles('### Step 1: Read it\n- a.py\n### Step 2: Mend it')).toEqual(['Read it', 'Mend it'])
+  expect(titles('**1. Read it** — a.py\n**2. Mend it**')).toEqual(['Read it', 'Mend it'])
+  expect(titles('1) Read it\n   1. all of it\n```\n1. not this\n```\n2) Mend it')).toEqual(['Read it', 'Mend it'])
+})
+
+test.each([
+  ['words alone', 'I would read it, then mend it.'],
+  ['a list in one line', 'PLAN: 1. Read it. 2. Mend it.'],
+  ['one step', '1. Read it'],
+  ['points without numbers', '- Read it\n- Mend it'],
+  ['two lists', '1. Read it\n2. Mend it\n\nRisks:\n1. It breaks'],
+])('%s: no steps to choose, the card is as it was', (_, text) => {
+  expect(planSteps(text)).toBeNull()
+  render(<PlanCard run={{ ...four, plan: { ...four.plan!, text } }} onDecide={vi.fn()} />)
+  expect(screen.queryByRole('checkbox')).toBeNull()
+  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
 })
