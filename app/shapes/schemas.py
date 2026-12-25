@@ -2965,6 +2965,14 @@ class MemoryProof(BaseModel):
     more_files: int
 
 
+class MemoryConnection(BaseModel):
+    """Another sentence in effect that shares something with one (`learned.connected`): they rest on
+    the same file, were checked with the same test command, or were learned in the same chat."""
+
+    id: str
+    why: Literal["file", "test", "chat"]
+
+
 class MemoryOut(BaseModel):
     """One record of a project's memory, with how its source stands now."""
 
@@ -2978,6 +2986,7 @@ class MemoryOut(BaseModel):
     kind: Literal["tried", "works"] | None = None
     proof: MemoryProof | None = None
     opened: int = 0  # (in how many answers an Orchestrator looked it up; on the Memory page)
+    connected: list[MemoryConnection] = []  # (the nearest first; on the Memory page)
     # Whose words these are. "auto": KOLONİ's summariser, a fast model that was given
     # what was said in a turn and looked at nothing itself - `noted_by` says which model
     # (as it was asked for); null for every other record. None made since 0.2.0 but

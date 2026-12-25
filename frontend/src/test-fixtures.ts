@@ -423,6 +423,7 @@ export function memoryRecord(id: string, over: Partial<MemoryRecord> = {}): Memo
     last_change: null,
     not_in_project: false,
     opened: 0,
+    connected: [],
     ...over,
   }
 }

@@ -8224,6 +8224,20 @@ export interface components {
             unusable: string | null;
         };
         /**
+         * MemoryConnection
+         * @description Another sentence in effect that shares something with one (`learned.connected`): they rest on
+         *     the same file, were checked with the same test command, or were learned in the same chat.
+         */
+        MemoryConnection: {
+            /** Id */
+            id: string;
+            /**
+             * Why
+             * @enum {string}
+             */
+            why: "file" | "test" | "chat";
+        };
+        /**
          * MemoryDecision
          * @description Something decided in the user's name: on a record, or on the rules.
          */
@@ -8299,6 +8313,11 @@ export interface components {
             agent_name: string | null;
             /** Checked How */
             checked_how: string | null;
+            /**
+             * Connected
+             * @default []
+             */
+            connected: components["schemas"]["MemoryConnection"][];
             /** Conversation Id */
             conversation_id: string | null;
             /**

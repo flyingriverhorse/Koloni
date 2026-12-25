@@ -294,3 +294,15 @@ export const ordersSaid = (rules: string[]) =>
 /** Where a line was not a sentence you typed alone - words shown, a piece of a sentence, words pasted
  *  (`preference_words.not_own`) - said wherever one click keeps or confirms it. */
 export const heardFrom = (fact: string | null | undefined) => (fact ? `heard from ${fact}` : null)
+
+/** Why another sentence is connected to `record` (the server's `learned.connected`). */
+export const connectedBy = (record: Pick<MemoryRecord, 'source'>, why: 'file' | 'test' | 'chat') =>
+  ({
+    file: `both about ${record.source?.path}`,
+    test: 'checked with the same command',
+    chat: 'learned in the same chat',
+  })[why]
+
+/** A sentence in a word or two: its subject, or how it begins. */
+export const nameOf = (record: Pick<MemoryRecord, 'about' | 'text'>) =>
+  record.about ?? (record.text.length > 50 ? `${record.text.slice(0, 50).trimEnd()}…` : record.text)

@@ -1308,9 +1308,10 @@ def looked_up(
 ) -> tuple[str, dict[str, str]]:
     """What `recall` returns: the learned sentence `query` names by its id, or those in effect that
     match, each with what stands behind it, its source and how that source stands now - or that
-    nothing is on record. And, for whoever watches them from here on (`withdrawn`): each record
-    shown, by its id, with the state its source was shown in. A linked project's record is tagged
-    with the project and not checked: its files are not here."""
+    nothing is on record. Under one named by its id, those connected to it. And, for whoever
+    watches them from here on (`withdrawn`): each record shown, by its id, with the state its
+    source was shown in. A linked project's record is tagged with the project and not checked: its
+    files are not here."""
     from app.memory import learned  # (it imports this module)
 
     one = learned.by_id(session, [project.id, *(also.linked if also else ())], query)
@@ -1326,7 +1327,7 @@ def looked_up(
         for record in found
     }
     linked_ = also.linked if also else {}
-    return "\n".join(
+    said = "\n".join(
         [
             FOUND_HEAD,
             *(
@@ -1340,7 +1341,10 @@ def looked_up(
                 for record in found
             ),
         ]
-    ), {record_id: state.state for record_id, state in states.items()}
+    )
+    if one and one.project_id == project.id:
+        said += learned.beside(session, project, one)
+    return said, {record_id: state.state for record_id, state in states.items()}
 
 
 def elsewhere_state(record: Memory) -> State:
@@ -1664,9 +1668,23 @@ def overview(session: Session, project: Project) -> dict:
                 seen[record.id] = {**record_, "opened": opened[record.id]}
         return [seen[record.id] for record in wanted]
 
+    facts = shown_(core)
+    notes = shown_([r for r in records if r.tier == "note" and r.status == "active"])
+    held: dict[str, learned.Held] = {
+        one["id"]: (
+            one["source"] and one["source"]["path"],
+            one["proof"] and one["proof"]["test"],
+            one["conversation_id"],
+        )
+        for one in sorted(facts + notes, key=lambda one: one["observed_at"], reverse=True)
+    }
+    for one in facts + notes:
+        near = learned.connected(held, one["id"])
+        one["connected"] = [{"id": other, "why": why} for other, why in near]
+
     return {
-        "core": shown_(core),
-        "journal": shown_([r for r in records if r.tier == "note" and r.status == "active"]),
+        "core": facts,
+        "journal": notes,
         "past": shown_(past),
         "suggestions": shown_(
             [r for r in records if r.tier == "preference" and r.status == "proposed"]

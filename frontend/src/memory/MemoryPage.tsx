@@ -293,6 +293,7 @@ export function MemoryPage({ memory, error, sources = false, onPart, sourcesPart
           onRestore={on.onRestore}
           onConfirm={on.onConfirm}
           onOpenChat={on.onOpenChat}
+          onShowAll={() => setQuery('')}
         />
       </div>
     </>,

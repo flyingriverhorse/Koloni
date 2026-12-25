@@ -228,7 +228,16 @@
 
 .comb-off {
   opacity: 0.16;
+}
+
+.comb-off[aria-disabled='true'] {
   cursor: default;
+}
+
+/* (Pointed at or reached by the arrows, a dimmed one is read as any other.) */
+.comb-off:hover,
+.comb-off:focus-visible {
+  opacity: 1;
 }
 
 /* The one moment at the load: the honey rises. And one when a sentence is removed: it runs out. */
@@ -398,6 +407,12 @@
 .sentence-more dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.sentence-connected {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .sentence-more p {

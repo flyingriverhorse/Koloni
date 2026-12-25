@@ -36,6 +36,7 @@ const on = () => ({
   onRestore: vi.fn().mockResolvedValue(undefined),
   onConfirm: vi.fn().mockResolvedValue(undefined),
   onOpenChat: vi.fn(),
+  onShowAll: vi.fn(),
 })
 const page = (records: MemoryRecord[], h = on(), query = '') => (
   <Learned records={records} query={query} found={null} {...h} />
@@ -251,4 +252,43 @@ test('over a hundred, the comb has the newest hundred and says how many are olde
   expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(100)
   await userEvent.click(screen.getByRole('button', { name: 'Show 30 older' }))
   expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(130)
+})
+
+const dimmed = () => cells().map(cell => cell.classList.contains('comb-off'))
+
+test('an open row says what it is connected to and why; those stay lit in the comb, the rest dims', async () => {
+  const other = memoryRecord('other', { text: 'Prices are in cents everywhere.', about: null, observed_at: day(3) })
+  const linked: MemoryRecord = {
+    ...port,
+    connected: [
+      { id: 'csv', why: 'file' },
+      { id: 'other', why: 'chat' },
+    ],
+  }
+  const { rerender } = render(page([csv, other, linked, yours]))
+  await userEvent.click(cells()[2])
+  expect(dimmed()).toEqual([false, false, false, true])
+  const near = within(row(port)).getAllByRole('listitem')
+  expect(near.map(one => one.textContent)).toEqual([
+    'CSV import, both about settings.txt',
+    'Prices are in cents everywhere., learned in the same chat',
+  ])
+  // a dimmed one still opens its row; the row pointed at is not dimmed
+  await userEvent.hover(row(yours))
+  expect(dimmed()).toEqual([false, false, false, false])
+  await userEvent.click(within(row(port)).getByRole('button', { name: 'CSV import' }))
+  expect(say(csv)).toHaveFocus()
+  expect(say(csv)).toHaveAttribute('aria-expanded', 'true')
+  // nothing connected to that one: no line, nothing dims
+  expect(row(csv)).not.toHaveTextContent('Connected to')
+  expect(dimmed()).toEqual([false, false, false, false])
+  // while something is typed the search says what is lit; one it leaves out is opened with the search emptied
+  const h = on()
+  h.onShowAll.mockImplementation(() => rerender(page([csv, other, linked, yours], h)))
+  rerender(page([csv, other, linked, yours], h, 'service'))
+  await userEvent.click(cells()[2])
+  expect(dimmed()).toEqual([true, true, false, true])
+  await userEvent.click(within(row(port)).getByRole('button', { name: 'CSV import' }))
+  expect(h.onShowAll).toHaveBeenCalled()
+  expect(say(csv)).toHaveFocus()
 })

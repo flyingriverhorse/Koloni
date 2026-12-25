@@ -4,12 +4,26 @@ import type { MemoryRecord } from '../api/types'
 import { useApp } from '../state/store'
 import { daysOld, kindOf } from './combLayout'
 import { CellMark } from './Comb'
-import { checkedHow, day, ordersSaid, proofFiles, proofTest, rowId, saidOf, sayId, summariser } from './memoryText'
+import {
+  checkedHow,
+  connectedBy,
+  day,
+  nameOf,
+  ordersSaid,
+  proofFiles,
+  proofTest,
+  rowId,
+  saidOf,
+  sayId,
+  summariser,
+} from './memoryText'
 import { Evidence } from './RecordCard'
 import { MAX_ABOUT, MAX_TEXT, useAsk } from './useAsk'
 
 interface Props {
   record: MemoryRecord
+  /** Of the open one: the sentences connected to it, the nearest first. */
+  connected?: MemoryRecord[]
   open: boolean
   now: number
   onOpen: (id: string) => void
@@ -20,6 +34,8 @@ interface Props {
   onRemove: (id: string) => Promise<void>
   onStillTrue: (id: string) => Promise<void>
   onOpenChat?: (id: string) => void
+  /** Opens the row of a connected sentence. */
+  onGo: (id: string) => void
 }
 
 /** One line of what stands behind a sentence; none where there is nothing to say. */
@@ -50,7 +66,12 @@ function Lines({ record }: { record: MemoryRecord }) {
 }
 
 /** What stands behind a sentence: what was tried, KOLONİ's own record of that answer, its lines, its chat. */
-function Behind({ record, onOpenChat }: Pick<Props, 'record' | 'onOpenChat'>) {
+function Behind({
+  record,
+  connected = [],
+  onOpenChat,
+  onGo,
+}: Pick<Props, 'record' | 'connected' | 'onOpenChat' | 'onGo'>) {
   const chat = useApp(s => s.conversations.find(one => one.id === record.conversation_id))
   return (
     <dl className="sentence-more">
@@ -69,6 +90,20 @@ function Behind({ record, onOpenChat }: Pick<Props, 'record' | 'onOpenChat'>) {
           </button>
         ) : (
           chat?.title
+        )}
+      </Said>
+      <Said name="Connected to">
+        {connected.length > 0 && (
+          <ul className="sentence-connected">
+            {connected.map(other => (
+              <li key={other.id}>
+                <button type="button" className="link-btn" title={other.text} onClick={() => onGo(other.id)}>
+                  {nameOf(other)}
+                </button>
+                , {connectedBy(record, record.connected.find(one => one.id === other.id)!.why)}
+              </li>
+            ))}
+          </ul>
         )}
       </Said>
     </dl>
@@ -139,7 +174,7 @@ function CorrectForm({
 }
 
 /** One sentence of the list: what it says, a plain line on it, and what can be done about it in one click. */
-export const Sentence = memo(function Sentence({ record, open, now, onOpen, onLit, ...on }: Props) {
+export const Sentence = memo(function Sentence({ record, connected, open, now, onOpen, onLit, ...on }: Props) {
   const { busy, error, ask } = useAsk()
   const [editing, setEditing] = useState(false)
   const kind = kindOf(record)
@@ -190,7 +225,7 @@ export const Sentence = memo(function Sentence({ record, open, now, onOpen, onLi
         </div>
       )}
       {editing && <CorrectForm record={record} onSave={on.onCorrect} onCancel={() => setEditing(false)} />}
-      {open && !editing && <Behind record={record} onOpenChat={on.onOpenChat} />}
+      {open && !editing && <Behind record={record} connected={connected} onOpenChat={on.onOpenChat} onGo={on.onGo} />}
     </li>
   )
 })

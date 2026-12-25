@@ -11,6 +11,8 @@ import re
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path
+from textwrap import shorten
+from typing import Literal
 
 from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session
@@ -39,6 +41,7 @@ OPENS = (
 )
 OPENS_ONE = "; recall {id} shows what was tried"  # after the line another agent is given
 MOST_REMOVED = 3  # of the sentences the user removed, as many as one answer names
+MOST_CONNECTED = 8  # of the sentences connected to one, as many as are named
 MOST_FILES = 5  # of the files an answer changed, as many as a record's evidence names
 
 
@@ -241,9 +244,65 @@ def opened(session: Session, project_id: str) -> Counter[str]:
     return Counter(one for line in lines for one in line.memory or ())
 
 
-def proof(session: Session, record: Memory) -> dict | None:
-    """What KOLONİ has on record of the answer an agent wrote a sentence in: the last test run
-    before it and the files changed. The model writes none of it. None where nothing is."""
+# What a record holds that another may share: its source file, the test run before it, its chat.
+Held = tuple[str | None, str | None, str | None]
+Reason = Literal["file", "test", "chat"]
+REASONS: tuple[Reason, ...] = ("file", "test", "chat")
+
+
+def _shared(mine: Held, theirs: Held) -> int | None:
+    """The first thing two records both hold, by its place in `REASONS`."""
+    pairs = enumerate(zip(mine, theirs, strict=True))
+    return next((at for at, (one, other) in pairs if one and one == other), None)
+
+
+def connected(held: dict[str, Held], one: str) -> list[tuple[str, Reason]]:
+    """The sentences connected to `one`, each with the first reason: they rest on the same file,
+    were checked with the same test command, or were learned in the same chat. In that order, then
+    as `held` has them (newest first), the first `MOST_CONNECTED`: one long chat does not connect
+    everything. Nothing else is read into them."""
+    near = [
+        (at, other)
+        for other, theirs in held.items()
+        if other != one and (at := _shared(held[one], theirs)) is not None
+    ]
+    near.sort(key=lambda pair: pair[0])
+    return [(other, REASONS[at]) for at, other in near[:MOST_CONNECTED]]
+
+
+def beside(session: Session, project: Project, record: Memory) -> str:
+    """Under a sentence opened by its id: the ones connected to it that an agent is given too
+    (`stands`), by id and subject, a line; "" for none."""
+    read: dict[str, list[str] | None] = {}
+    others = {
+        one.id: one
+        for one in in_effect(session, project.id)
+        if one.id == record.id or stands(project.root_path, one, read)
+    }
+    held: dict[str, Held] = {}
+    for one in others.values():
+        test = tested(session, one)
+        held[one.id] = (one.source_path, test.command if test else None, one.conversation_id)
+    near = connected(held, record.id)
+    if not near:
+        return ""
+    named = {one.id: one for one in clean(session, [others[other] for other, _why in near])}
+    why = {
+        "file": f"both about {quoted(kept.one_line(record.source_path or ''))}",
+        "test": "checked with the same command",
+        "chat": "learned in the same chat",
+    }
+    said = "; ".join(
+        f"{short(named[other])} {f'{injection.NOTE} ' if kept.orders(named[other]) else ''}"
+        f"{quoted(shorten(kept.one_line(named[other].about or named[other].text), 80))} "
+        f"({why[reason]})"
+        for other, reason in near
+    )
+    return f"\n  connected to, each opened by its id: {said}"
+
+
+def tested(session: Session, record: Memory) -> Command | None:
+    """The last test an agent ran before it wrote a sentence, in that answer."""
     if record.origin != "agent" or record.tier == "preference" or record.run_id is None:
         return None
     ran = session.scalars(
@@ -255,7 +314,15 @@ def proof(session: Session, record: Memory) -> dict | None:
         )
         .order_by(Command.created_at.desc())
     )
-    test = next((one for one in ran if TESTS.search(one.command)), None)
+    return next((one for one in ran if TESTS.search(one.command)), None)
+
+
+def proof(session: Session, record: Memory) -> dict | None:
+    """What KOLONİ has on record of the answer an agent wrote a sentence in: the last test run
+    before it and the files changed. The model writes none of it. None where nothing is."""
+    if record.origin != "agent" or record.tier == "preference" or record.run_id is None:
+        return None
+    test = tested(session, record)
     files = sorted(
         set(
             session.scalars(

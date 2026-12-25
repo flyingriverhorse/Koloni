@@ -23,6 +23,8 @@ interface Props {
   onRestore: (id: string) => Promise<void>
   onConfirm: (id: string) => Promise<void>
   onOpenChat?: (id: string) => void
+  /** Empties the search: a connected sentence it leaves out is opened. */
+  onShowAll: () => void
 }
 
 /** The removed sentence's Undo, until it is used, closed or the next one is removed. */
@@ -51,7 +53,17 @@ const byNeed = (records: MemoryRecord[]) => [
 ]
 
 /** What the project learned: the comb, and the same sentences as a list - a cell and its row are one thing. */
-export function Learned({ records, query, found, onCorrect, onReject, onRestore, onConfirm, onOpenChat }: Props) {
+export function Learned({
+  records,
+  query,
+  found,
+  onCorrect,
+  onReject,
+  onRestore,
+  onConfirm,
+  onOpenChat,
+  onShowAll,
+}: Props) {
   const [open, setOpen] = useState<string | null>(null)
   const [lit, setLit] = useState<string | null>(null)
   const [gone, setGone] = useState<string | null>(null)
@@ -64,25 +76,42 @@ export function Learned({ records, query, found, onCorrect, onReject, onRestore,
   const most = MOST_CELLS + sorted.filter(record => kindOf(record) === 'look').length
   const shown = all ? sorted : sorted.slice(0, most)
 
-  // The sentence whose button takes the focus once it is on the page: after a removal, a correction, a pressed cell.
-  const next = useRef<((one: MemoryRecord) => boolean) | null>(null)
-  const focusNext = useCallback(() => {
-    const to = next.current && records.find(next.current)
-    if (!to) return
+  // The open one's connected sentences stay lit in the comb, the rest dims - but not while something is typed: then the
+  // search says what is lit.
+  const connected = useMemo(() => {
+    const near = records.find(record => record.id === open)?.connected ?? []
+    return near.flatMap(({ id }) => records.find(record => record.id === id) ?? [])
+  }, [records, open])
+  const near = useCallback(
+    (record: MemoryRecord) => connected.length === 0 || record.id === open || connected.includes(record),
+    [connected, open],
+  )
+
+  // The sentence that takes the focus once its row is on the page: of a pressed cell, after a removal, a correction.
+  const next = useRef<{ is: (one: MemoryRecord) => boolean; block: 'center' | 'nearest' } | null>(null)
+  useEffect(() => {
+    const wanted = next.current
+    const to = wanted && records.find(wanted.is)
+    const button = to && document.getElementById(sayId(to.id))
+    if (!button) return
     next.current = null
-    const button = document.getElementById(sayId(to.id))
-    button?.focus({ preventScroll: true })
-    return button
-  }, [records])
-  useEffect(() => void focusNext(), [focusNext])
+    button.focus({ preventScroll: true })
+    button.closest('li')?.scrollIntoView?.({ block: wanted.block, behavior: calm() ? 'auto' : 'smooth' })
+  })
 
   const toggle = useCallback((id: string) => setOpen(was => (was === id ? null : id)), [])
-  const pick = (id: string) => {
-    toggle(id)
-    if (open === id) return
-    const button = document.getElementById(sayId(id))
-    button?.focus({ preventScroll: true })
-    button?.closest('li')?.scrollIntoView?.({ block: 'center', behavior: calm() ? 'auto' : 'smooth' })
+  const go = useCallback((id: string) => {
+    next.current = { is: one => one.id === id, block: 'center' }
+    setOpen(id)
+  }, [])
+  const pick = (id: string) => (open === id ? setOpen(null) : go(id))
+  /** To a connected one, which the search or the list's end may leave out. */
+  const goConnected = (id: string) => {
+    if (!shown.some(record => record.id === id)) {
+      setAll(true)
+      onShowAll()
+    }
+    go(id)
   }
   const remove = async (id: string) => {
     const at = shown.findIndex(record => record.id === id)
@@ -90,24 +119,30 @@ export function Learned({ records, query, found, onCorrect, onReject, onRestore,
     setGone(id)
     await new Promise(done => setTimeout(done, calm() ? 0 : DRAIN_MS))
     try {
-      next.current = one => one.id === after
       await onReject(id)
+      next.current = { is: one => one.id === after, block: 'nearest' }
       setRemoved(id)
-    } catch (err) {
-      next.current = null
-      throw err
     } finally {
       setGone(null)
     }
   }
   const correct = async (id: string, changes: { text: string; about: string | null }) => {
-    next.current = one => one.supersedes_id === id
+    next.current = { is: one => one.supersedes_id === id, block: 'nearest' }
     await onCorrect(id, changes)
   }
 
   return (
     <>
-      <Comb records={records} hit={hit} open={open} lit={lit} gone={gone} now={now} onPick={pick} />
+      <Comb
+        records={records}
+        hit={hit}
+        near={query ? hit : near}
+        open={open}
+        lit={lit}
+        gone={gone}
+        now={now}
+        onPick={pick}
+      />
       {found}
       {records.length === 0 && (
         <div className="memory-empty">
@@ -130,6 +165,7 @@ export function Learned({ records, query, found, onCorrect, onReject, onRestore,
             key={record.id}
             record={record}
             open={open === record.id}
+            connected={open === record.id ? connected : undefined}
             now={now}
             onOpen={toggle}
             onLit={setLit}
@@ -137,6 +173,7 @@ export function Learned({ records, query, found, onCorrect, onReject, onRestore,
             onRemove={remove}
             onStillTrue={onConfirm}
             onOpenChat={onOpenChat}
+            onGo={goConnected}
           />
         ))}
       </ul>
@@ -150,8 +187,8 @@ export function Learned({ records, query, found, onCorrect, onReject, onRestore,
           <Removed
             key={removed}
             onUndo={async () => {
-              next.current = one => one.id === removed
               await onRestore(removed)
+              next.current = { is: one => one.id === removed, block: 'nearest' }
             }}
             onClose={() => setRemoved(null)}
           />

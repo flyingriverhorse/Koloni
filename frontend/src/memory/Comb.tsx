@@ -85,8 +85,10 @@ const filled = (kind: CellKind) => kind === 'learned' || kind === 'yours'
 interface Props {
   /** The sentences, newest first: as many of them are drawn as fit. */
   records: MemoryRecord[]
-  /** Those the search leaves out are dimmed. */
+  /** Those the search leaves out are dimmed, and have no row to open. */
   hit: (record: MemoryRecord) => boolean
+  /** With a row open, those not connected to it are dimmed too. */
+  near: (record: MemoryRecord) => boolean
   /** The one whose row is open, the one whose row is pointed at, and the one being removed. */
   open: string | null
   lit: string | null
@@ -99,7 +101,7 @@ interface Props {
  * What the project knows at a glance: a cell for each sentence, its subject in it. The list under it says the same in
  * words; the comb is one stop of the Tab key, its cells reached by the arrows.
  */
-export const Comb = memo(function Comb({ records, hit, open, lit, gone, now, onPick }: Props) {
+export const Comb = memo(function Comb({ records, hit, near, open, lit, gone, now, onPick }: Props) {
   const { box, width } = useWidth(1120)
   const comb = layout(records.length, width)
   const [still, setStill] = useState(false)
@@ -130,7 +132,7 @@ export const Comb = memo(function Comb({ records, hit, open, lit, gone, now, onP
     const marks = [
       (open === record.id || lit === record.id) && 'comb-on',
       gone === record.id && 'comb-gone',
-      !hit(record) && 'comb-off',
+      !(near(record) || lit === record.id) && 'comb-off',
     ]
     return (
       <g
