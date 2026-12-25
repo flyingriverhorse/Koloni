@@ -57,8 +57,10 @@ def _done(request: Request, session: Session, project: Project, change) -> dict:
     return kept.out(session, project.root_path, record)
 
 
+# (Not async: hundreds of sentences take seconds to read - in a worker thread, not on the event
+# loop.)
 @router.get("/projects/{project_id}/memory", response_model=ProjectMemoryOut)
-async def read_memory(
+def read_memory(
     project_id: str,
     past: int = Query(kept.MAX_PAST, ge=0),
     session: Session = Depends(get_session),

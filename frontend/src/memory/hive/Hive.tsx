@@ -61,7 +61,8 @@ function Solid({
   const put = useRef<Put>(null)
   const drawn = useRef<Drawn>(undefined)
   const dark = useDark()
-  const [zoom, setZoom] = useState(1)
+  /** Null until it is drawn: its code comes, and the card gets ready, in a moment. */
+  const [zoom, setZoom] = useState<number | null>(null)
   const shown = useMemo(() => ({ cells, threads }), [cells, threads])
   const latest = useRef(shown)
   useLayoutEffect(() => {
@@ -112,19 +113,29 @@ function Solid({
         onOver={name => drawn.current?.lift(name)}
       />
       <div className="hive-tools hive-turn">
-        <button type="button" aria-label="Turn the hive left" onClick={() => drawn.current?.step(-1)}>
+        <button type="button" aria-label="Turn the hive left" disabled={!zoom} onClick={() => drawn.current?.step(-1)}>
           ‹
         </button>
         <span>Drag to turn</span>
-        <button type="button" aria-label="Turn the hive right" onClick={() => drawn.current?.step(1)}>
+        <button type="button" aria-label="Turn the hive right" disabled={!zoom} onClick={() => drawn.current?.step(1)}>
           ›
         </button>
       </div>
       <div className="hive-tools hive-zoom">
-        <button type="button" aria-label="Closer" disabled={zoom >= MOST_ZOOM} onClick={() => drawn.current?.zoom(1)}>
+        <button
+          type="button"
+          aria-label="Closer"
+          disabled={!zoom || zoom >= MOST_ZOOM}
+          onClick={() => drawn.current?.zoom(1)}
+        >
           +
         </button>
-        <button type="button" aria-label="Further" disabled={zoom <= 1.001} onClick={() => drawn.current?.zoom(-1)}>
+        <button
+          type="button"
+          aria-label="Further"
+          disabled={!zoom || zoom <= 1.001}
+          onClick={() => drawn.current?.zoom(-1)}
+        >
           −
         </button>
       </div>
