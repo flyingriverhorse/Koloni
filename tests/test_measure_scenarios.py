@@ -41,7 +41,13 @@ PLANS = {
             "1": [
                 {
                     "koloni": "spawn_agent",
-                    "args": {"role": "Coder", "task": "Write mean in stats.py"},
+                    # (A tier the one listed model does not have: it runs on that model all the same.)
+                    "args": {
+                        "role": "Coder",
+                        "task": "Write mean in stats.py",
+                        "tier": "strongest",
+                        "why": "It must be exact",
+                    },
                 },
                 {"say": "A Coder is on it."},
             ],
@@ -53,6 +59,7 @@ PLANS = {
             ],
         },
         "script": [{"say": "The Coder is done, and its work waits for you to look at it."}],
+        "more_result": {"modelUsage": {"claude-fake-1": {"costBasis": "list"}}},
     },
     "second-chat": {
         "at_start": {
@@ -133,6 +140,12 @@ def test_two_scenarios_end_to_end(fake_claude, tmp_path, monkeypatch, capsys):
     assert (coder["waits"], coder["files"]) == (["work to take in"], [])
     assert (coder["tests"], coder["pushed"], coder["tools"]) == ("pass", None, {"spawn_agent": 1})
     assert coder["tokens_in"] and coder["tokens_out"]
+    assert coder["cost"] == {"usd_at_list_price": pytest.approx(3 * 0.027)}
+    assert coder["agents"][0]["why"] == "It must be exact"
+    # The CLI ran on the sign-in it has: no folder, server or key of KOLONİ's.
+    record = json.loads((fake_claude.parent / "look-first-coder.record").read_text("utf-8"))
+    assert record["sign_in"]["CLAUDE_CONFIG_DIR"] is record["sign_in"]["base_url"] is None
+    assert not record["sign_in"]["placeholder"]
 
     assert (second["name"], second["ended"]) == ("second-chat", "finished"), said
     assert second["tools"] == {"recall": 1, "remember": 1}  # (one in each of its two chats)

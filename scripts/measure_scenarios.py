@@ -282,7 +282,9 @@ def make_project(root: Path, scenario: dict) -> tuple[Path, str]:
 
 
 def tests_of(folder: Path) -> str | None:
-    """What the project's own tests say now: "pass", "fail", "did not end"; None: it has none."""
+    """What the project's own tests say now: "pass", "fail", "did not end"; None: it has none.
+    shortcut: unittest finds them, as the project's own are; run pytest too once a model is seen to
+    write tests only pytest runs."""
     try:
         done = subprocess.run(
             [sys.executable, "-B", "-m", "unittest"],
