@@ -55,17 +55,24 @@ export function allIn(bounds: Rect, part: Rect): View {
 
 /**
  * Where a long request is looked at while the user has not moved the view: its newest end - `end`, what is at work or the
- * last answer - in the part at the zoom given, with as much before it as fits. Null where all of it fits at that zoom.
+ * last answer - in the part at the zoom given, with as much before it as fits: its foot where the work goes `down`, else
+ * its right. Null where all of it fits at that zoom.
  */
-export function newestEnd(bounds: Rect, part: Rect, zoom: number, end: Rect | null): View | null {
+export function newestEnd(bounds: Rect, part: Rect, zoom: number, end: Rect | null, down: boolean): View | null {
   if (fitted(bounds, part).zoom >= zoom) return null
-  const last = end ?? { ...bounds, x: bounds.x + bounds.width, width: 0 }
-  const [from, to] = [part.x + EDGE, part.x + part.width - EDGE]
-  const right = to - (bounds.x + bounds.width) * zoom
-  // (Further left only as far as brings `end` in; of one wider than the part, its right.)
-  const x = Math.min(Math.max(right, from - last.x * zoom), to - (last.x + last.width) * zoom)
-  const tall = bounds.height * zoom > part.height - 2 * EDGE
-  return { x, y: centredOn(tall ? last : bounds, part, zoom).y, zoom }
+  const last = end ?? bounds
+  /** The view along one of its ways: all in the middle where it fits; else at `last` - its `foot`, or its middle. */
+  const along = (at: 'x' | 'y', size: 'width' | 'height', foot: boolean) => {
+    const [from, to] = [part[at] + EDGE, part[at] + part[size] - EDGE]
+    const [first, far] = [from - bounds[at] * zoom, to - (bounds[at] + bounds[size]) * zoom]
+    if (far >= first) return (first + far) / 2
+    const wanted = foot
+      ? // (Back only as far as brings `last` in; of one longer than the part, its end.)
+        Math.min(Math.max(far, from - last[at] * zoom), to - (last[at] + last[size]) * zoom)
+      : (from + to) / 2 - (last[at] + last[size] / 2) * zoom
+    return Math.max(far, Math.min(first, wanted))
+  }
+  return { x: along('x', 'width', !down), y: along('y', 'height', down), zoom }
 }
 
 /** The view that has the middle of a rectangle of the turn in the middle of a part of the stage, at a zoom. */

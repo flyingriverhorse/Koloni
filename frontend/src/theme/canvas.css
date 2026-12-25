@@ -569,6 +569,11 @@ button.shared-row:hover,
   transform-box: fill-box;
   transform: translateX(calc(50% + 6px));
 }
+/* (The work going down, that line runs across: over it.) */
+[data-direction='down'] .edge-findings .react-flow__edge-text,
+[data-direction='down'] .edge-findings .react-flow__edge-textbg {
+  transform: translateY(calc(-50% - 6px));
+}
 
 /* An agent at work (slice 84d): the dot of what it does now blinks, and the lines of work at work flow. */
 .node-now .status::before {

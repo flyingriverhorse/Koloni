@@ -2,7 +2,19 @@ import { expect, test } from 'vitest'
 import { agent, command, convState, fileChange, note, run, toolCall, userMessage } from '../test-fixtures'
 import { deriveGraph, type GraphEdge, type GraphNode, type NodeKind } from './deriveGraph'
 import { foldAll, foldGraph } from './foldGraph'
-import { COL_GAP, FILES_HEAD, FOUND_GAP, NODE_H, NODE_W, ROW_GAP, bendOf, keepInside, layoutGraph } from './layout'
+import {
+  COL_GAP,
+  type Direction,
+  FILES_HEAD,
+  FOUND_GAP,
+  NODE_H,
+  NODE_W,
+  ROW_GAP,
+  STEP_DOWN,
+  bendOf,
+  keepInside,
+  layoutGraph,
+} from './layout'
 import { topicOf } from './thread.fixtures'
 import { oneTurn } from './turns'
 
@@ -31,8 +43,8 @@ interface Rect {
 }
 
 /** Where every node is on the canvas itself, and how big, as the layout has it. */
-function rects(nodes: GraphNode[]): Map<string, Rect> {
-  const { positions, sizes } = layoutGraph(nodes)
+function rects(nodes: GraphNode[], direction: Direction = 'right'): Map<string, Rect> {
+  const { positions, sizes } = layoutGraph(nodes, [], direction)
   const placed = new Map<string, Rect>()
   for (const n of nodes) {
     // a group comes before what is inside it
@@ -52,9 +64,13 @@ const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y 
 const contains = (box: Rect, r: Rect) =>
   r.x >= box.x && r.y >= box.y && r.x + r.w <= box.x + box.w && r.y + r.h <= box.y + box.h
 
-/** The two things a layout must always give: boxes hold what is in them, and nothing sits on anything else. */
+/** The two things a layout must always give, whichever way the work goes: boxes hold what is in them, and nothing sits on
+ * anything else. */
 function expectSound(nodes: GraphNode[]) {
-  const placed = rects(nodes)
+  for (const direction of ['right', 'down'] as const) expectSoundTo(nodes, direction)
+}
+function expectSoundTo(nodes: GraphNode[], direction: Direction) {
+  const placed = rects(nodes, direction)
   for (const n of nodes) {
     if (n.parent) expect(contains(placed.get(n.parent)!, placed.get(n.id)!), `${n.parent} holds ${n.id}`).toBe(true)
     // within one box, and among the boxes themselves - the cards of what was shared too
@@ -377,6 +393,7 @@ test('a turn in which memory played no part is laid out exactly as it was before
   `)
   expect(layoutGraph(foldGraph(whole, foldAll(whole, true)).nodes)).toMatchInlineSnapshot(`
     {
+      "gutters": {},
       "lines": {},
       "positions": {
         "agent:a1": {
@@ -547,4 +564,76 @@ test('a line close to the box it goes to is bent half way; farther, just left of
   expect(bendOf(514, 535)).toEqual({ centerX: 524.5, offset: 0 })
   expect(bendOf(500, 545)).toEqual({ centerX: 525 })
   expect(bendOf(600, 300)).toEqual({ centerX: 280 })
+})
+
+/** `n` sub-agents of one Lead, after its message; `kids`: what some of them opened. */
+const team = (n: number, kids: Record<string, number> = {}): GraphNode[] => [
+  node('request:a', 'request', 'a'),
+  agentNode('lead'),
+  ...Array.from({ length: n }, (_, i) => agentNode(`s${i}`, 'lead')),
+  ...Object.entries(kids).flatMap(([id, m]) => Array.from({ length: m }, (_, i) => agentNode(`${id}-${i}`, id))),
+]
+
+test('going down: the message on top, its Orchestrator under it, over the middle of the agents it opened, what one led to under that one', () => {
+  const nodes = team(2, { s0: 1 })
+  const { positions: pos, gutters } = layoutGraph(nodes, [], 'down')
+  const row = NODE_H + STEP_DOWN
+  expect(pos['agent:s0'].y).toBe(2 * row)
+  expect(pos['agent:s1'].y).toBe(2 * row)
+  expect(pos['agent:lead']).toEqual({ x: (pos['agent:s0'].x + pos['agent:s1'].x) / 2, y: row })
+  expect(pos['request:a']).toEqual({ x: pos['agent:lead'].x, y: 0 })
+  expect(pos['agent:s0-0']).toEqual({ x: pos['agent:s0'].x, y: 3 * row })
+  expect(gutters).toEqual({})
+  expectSound(nodes)
+})
+
+test('going down, more than five side by side go in rows as even as they come, each under all of the one before; their lines have a free column', () => {
+  for (const [n, rows] of [
+    [5, [5]],
+    [6, [3, 3]],
+    [10, [5, 5]],
+    [11, [4, 4, 3]],
+  ] as const) {
+    const nodes = team(n, { s1: 1, 's1-0': 1 })
+    const placed = rects(nodes, 'down')
+    const { positions: pos, gutters } = layoutGraph(nodes, [], 'down')
+    const tops = Array.from({ length: n }, (_, i) => pos[`agent:s${i}`].y)
+    expect([...new Set(tops)].map(y => tops.filter(top => top === y).length)).toEqual(rows)
+    expectSound(nodes)
+    expect(Object.keys(gutters)).toHaveLength(n - rows[0])
+    for (const { from, x } of Object.values(gutters)) {
+      expect(from).toBe('agent:lead')
+      for (const box of placed.values()) expect(x < box.x || x > box.x + box.w).toBe(true)
+    }
+  }
+})
+
+test('going down, a row is no wider than what can be read: a sub-agent with many of its own goes with fewer beside it', () => {
+  const nodes = team(5, { s0: 3, s1: 3 })
+  const { positions: pos } = layoutGraph(nodes, [], 'down')
+  expect(pos['agent:s1'].y).toBeGreaterThan(pos['agent:s0-0'].y)
+  expectSound(nodes)
+})
+
+test('going down, a plan and the files stand beside their message, an approved plan before its Orchestrator, a discussion with the agents', () => {
+  const nodes = [
+    ...team(2),
+    node('plan:a', 'plan', 'a'),
+    node('attachment:f', 'attachment', 'a'),
+    node('attachment:g', 'attachment', 'a'),
+    node('planned:p', 'plan', 'a'),
+    { ...node('discussion:d', 'discussion', 'a'), agentId: 'lead' },
+  ]
+  const { positions: pos } = layoutGraph(nodes, [], 'down')
+  const xs = ['request:a', 'plan:a', 'attachment:f', 'attachment:g'].map(id => {
+    expect(pos[id].y, id).toBe(0)
+    return pos[id].x
+  })
+  expect(xs).toEqual([...xs].sort((a, b) => a - b))
+  expect(pos['planned:p'].y).toBe(pos['agent:lead'].y)
+  expect(pos['planned:p'].x).toBeLessThan(pos['agent:lead'].x)
+  expect(pos['discussion:d'].y).toBe(pos['agent:s0'].y)
+  expect(pos['discussion:d'].x).toBeLessThan(pos['agent:s0'].x)
+  // (Here every node is taken to be as high as an agent: of the files, lower, only one.)
+  expectSound(nodes.filter(n => n.id !== 'attachment:g'))
 })

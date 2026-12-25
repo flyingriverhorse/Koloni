@@ -16,13 +16,13 @@ const LINES: [dash: string | undefined, colour: string, width: number, what: str
     DASH.plan,
     'var(--border-strong)',
     1.5,
-    'From your message down to its plan, and from an approved plan down to the Orchestrator that carries it out',
+    'From your message to its plan, and from an approved plan to the Orchestrator that carries it out',
   ],
   [
     DASH.talk,
     'var(--member-line)',
     1.5,
-    'A member’s line to its discussion: from the members under it round the right of their column and in at its side, with an arrow',
+    'A member’s line to its discussion: round the members beside it and in, with an arrow',
   ],
   [
     undefined,

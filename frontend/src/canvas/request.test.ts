@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { Attachment } from '../api/types'
 import { agent, assistantMessage, convState, note, run, toolCall, userMessage } from '../test-fixtures'
 import { type AgentData, deriveGraph, statusWords } from './deriveGraph'
-import { layoutGraph } from './layout'
+import { layoutGraph, NODE_W } from './layout'
 import { requestOf } from './thread.fixtures'
 import { timeline } from './timeline'
 import { answersOf, currentTurn, frontTurn, oneTurn, startsNewTurn, turnOf, turnRows } from './turns'
@@ -186,6 +186,12 @@ test('your words sent into a woken answer, and their files, are drawn: under the
   // One under the other, none on another.
   column.slice(1).forEach((one, i) => expect(one.y - column[i].y).toBeGreaterThanOrEqual(52))
   expect(p['agent:w1'].x).toBeGreaterThan(p['request:w1'].x)
+  // The work going down, turned: beside that agent, over the answer.
+  const { positions: d } = layoutGraph(own.nodes, own.edges, 'down')
+  const row = ['agent:coder', 'request:w1', 'attachment:plan', 'agent:tester'].map(id => d[id])
+  expect(new Set(row.map(one => one.y)).size).toBe(1)
+  row.slice(1).forEach((one, i) => expect(one.x - row[i].x).toBeGreaterThanOrEqual(NODE_W))
+  expect(d['agent:w1'].y).toBeGreaterThan(d['request:w1'].y)
 })
 
 test('a stopped or failed answer whose agents work on says so too', () => {

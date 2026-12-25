@@ -1,4 +1,6 @@
 import {
+  ArrowDown,
+  ArrowRight,
   ArrowsInSimple,
   ArrowsOutSimple,
   ChartBarHorizontal,
@@ -13,6 +15,7 @@ import {
   Controls,
   type Edge,
   MarkerType,
+  Position,
   type Node,
   type NodeChange,
   ReactFlow,
@@ -26,7 +29,7 @@ import { ChipBoard } from './chipPlaces'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData } from './deriveGraph'
 import { LaneEdge, LevelEdge, type LineData } from './edges'
 import { type Folds, agentOf, foldAll, foldGraph, isGroup, nodeOf, readFolds, unfold, writeFolds } from './foldGraph'
-import { DASH, FILES_HEAD, NODE_H, NODE_W, keepInside, layoutGraph, stacked } from './layout'
+import { DASH, type Direction, FILES_HEAD, NODE_H, NODE_W, abreast, keepInside, layoutGraph } from './layout'
 import { AgentNode, AttachmentNode, DiscussionNode, FilesNode, PlanNode, RequestNode } from './nodes'
 import { useOutputs } from './outputs'
 import { SharedNode } from './SharedNode'
@@ -60,7 +63,8 @@ import {
 import { answersOf, currentTurn, frontTurn, oneTurn, turnOf, turnRows } from './turns'
 
 // A line round its right between two cards one over the other, or with talk on it; an agent's line to its card (K-shared-bagli).
-const edgeTypes = { lane: LaneEdge, level: LevelEdge }
+// (`round`: into a later row, with no arrow, as any line of the work.)
+const edgeTypes = { lane: LaneEdge, round: LaneEdge, level: LevelEdge }
 
 const nodeTypes = {
   request: RequestNode,
@@ -100,6 +104,45 @@ function storedTimeline(): boolean {
   } catch {
     return false
   }
+}
+
+const DIRECTION_KEY = 'koloni-canvas-direction'
+
+function storedDirection(): Direction {
+  try {
+    return localStorage.getItem(DIRECTION_KEY) === 'right' ? 'right' : 'down'
+  } catch {
+    return 'down'
+  }
+}
+
+/** Which way the work is drawn, kept in this browser, and its turn to the other. */
+function useDirection() {
+  const [direction, setDirection] = useState(storedDirection)
+  const down = direction === 'down'
+  const turn = () => {
+    const next = down ? 'right' : 'down'
+    setDirection(next)
+    try {
+      localStorage.setItem(DIRECTION_KEY, next)
+    } catch {
+      // it just is not kept
+    }
+  }
+  return { direction, down, turn }
+}
+
+/** Among the canvas's buttons: which way the work goes, and a click to the other. */
+function DirectionButton({ down, onTurn }: { down: boolean; onTurn: () => void }) {
+  return (
+    <ControlButton
+      title={down ? 'The work goes down: draw it to the right' : 'The work goes to the right: draw it down'}
+      aria-label={down ? 'Draw the work to the right' : 'Draw the work down'}
+      onClick={onTurn}
+    >
+      {down ? <ArrowDown /> : <ArrowRight />}
+    </ControlButton>
+  )
 }
 
 type Positions = Record<string, { x: number; y: number }>
@@ -340,7 +383,8 @@ export function CanvasView({
   const [folds, setFolds] = useState<Folds>(() => (conversationId ? readFolds(conversationId) : {}))
   // The turn as it is drawn.
   const graph = useMemo(() => foldGraph(own, folds), [own, folds])
-  const auto = useMemo(() => layoutGraph(graph.nodes, graph.edges), [graph.nodes, graph.edges])
+  const { direction, down, turn } = useDirection()
+  const auto = useMemo(() => layoutGraph(graph.nodes, graph.edges, direction), [graph.nodes, graph.edges, direction])
   // The talk line whose words are shown, by its edge's id: it and its two agents stay lit (K-canvas-dili) - while the
   // selection it was picked under stands: another, made here or elsewhere, ends it.
   const [talk, setTalk] = useState<{ line: string; under: string | null } | null>(null)
@@ -433,12 +477,15 @@ export function CanvasView({
       if (!instance || !lastAnswer.current) return null
       const part = roomIn(stage)
       if (wantsAll.current) return allIn(bounds, part)
-      const end = newestEnd(bounds, part, zoom, running() ?? rectOf(lastAnswer.current))
+      const end = newestEnd(bounds, part, zoom, running() ?? rectOf(lastAnswer.current), down)
       // (A node picked is being read: new work at the end does not take it away.)
       const node = rectOf(selectedNode.current)
-      return end && node ? keepInView(instance.getViewport(), stage, node, lyingOver(container.current)) : end
+      if (!end || !node) return end
+      const view = instance.getViewport()
+      // (Never as small as Fit View leaves it.)
+      return keepInView({ ...view, zoom: Math.max(view.zoom, zoom) }, stage, node, lyingOver(container.current))
     },
-    [roomIn, running, rectOf],
+    [roomIn, running, rectOf, down],
   )
 
   // Till when the view is on its way to a fit: read on the way, it is neither kept nor moved from (84b2 - the follow of the
@@ -581,6 +628,16 @@ export function CanvasView({
     }
   }
 
+  /** Turned: laid out anew, so what was dragged goes back and the view is the canvas's own again. */
+  const turnIt = () => {
+    turn()
+    setPins({})
+    userMoved.current = false
+    wantsAll.current = false
+    centre.current = null
+    sent.current = null
+  }
+
   const nodeCount = graph.nodes.length
   // How far the turn reaches, as laid out: it grows with no node added too - a card growing.
   const reach = useMemo(() => {
@@ -589,13 +646,16 @@ export function CanvasView({
       Object.entries(auto.positions)
         .filter(([id]) => !inside.has(id))
         // (As measured where the layout does not size it.)
-        .reduce((far, [id, at]) => Math.max(far, at.x + (auto.sizes[id]?.width ?? sizes[id]?.width ?? NODE_W)), 0)
+        .reduce((far, [id, at]) => {
+          const size = auto.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }
+          return Math.max(far, down ? at.y + size.height : at.x + size.width)
+        }, 0)
     )
-  }, [graph.nodes, auto, sizes])
+  }, [graph.nodes, auto, sizes, down])
   useEffect(() => {
     // Keep new work in view until the user takes over the viewport.
     if (nodeCount > 0 && !userMoved.current && !centre.current) requestAnimationFrame(fit)
-  }, [nodeCount, reach, fit])
+  }, [nodeCount, reach, direction, fit])
 
   useEffect(() => {
     // Another turn is drawn: it is fitted, wherever the view was left on the one before.
@@ -774,7 +834,7 @@ export function CanvasView({
    * colour, who, a click) - not "2 messages" -, and so is the Orchestrator's with a sub-agent it opened, on their spawn
    * line. The user's option A (21 Nov): two cards one over the other in a column - a member under its discussion or room,
    * an agent and the one whose file it waits for, two agents that talked (10 Dec, its 💬 in the middle of that side) - are
-   * joined round their right, on one line down that side, into the far one's side dot. (`waits:` by its id: a night's job
+   * joined round their right (going down, their foot), on one line along that side, into the far one's side dot. (`waits:` by its id: a night's job
    * to its report waits too.) K-shared-bagli: a line to its card, where the layout found it room - else none.
    * shortcut: a member or a holder in another column keeps React Flow's curve, which can loop back; route it if that is seen.
    * shortcut: two places stacked in one column share one vertical at its right; give each place its own offset if they
@@ -787,9 +847,13 @@ export function CanvasView({
       return auto.lines[e.id]
         ? { type: 'level', data: { line: auto.lines[e.id], colour: e.shared.colour } }
         : { hidden: true }
-    if ((e.talk || e.id.startsWith('waits:')) && stacked(s, t)) return { type: 'lane', targetHandle: 'side-in', data }
+    const gutter = auto.gutters[e.target]
+    if (gutter?.from === e.source) return { type: e.messages ? 'lane' : 'round', data: { ...data, gutter: gutter.x } }
+    if ((e.talk || e.id.startsWith('waits:')) && abreast(s, t, down))
+      return { type: 'lane', targetHandle: 'side-in', data }
     if (e.messages) return { type: 'lane', data }
-    return {}
+    // (Going down, square: a curve to one far beside runs flat along the tops of the others.)
+    return down && e.findings === undefined ? { type: 'round', data } : {}
   }
   // What is lit: the talk line whose words are shown, or the agent selected and its lines; the rest fades (W).
   // (A line of another turn's is not on this one.)
@@ -815,6 +879,9 @@ export function CanvasView({
     return {
       id: n.id,
       type: n.kind,
+      // (React Flow measures its dots again where these change.)
+      sourcePosition: down ? Position.Bottom : Position.Right,
+      targetPosition: down ? Position.Top : Position.Left,
       // A box may have become smaller since a node inside it was dragged.
       position: within ? keepInside(placed, sizeOf(n.id), within, FILES_HEAD) : placed,
       data: { ...n.data },
@@ -882,7 +949,8 @@ export function CanvasView({
         labelBgStyle: { fill: 'var(--bg)' },
         // Which way the work, the findings and the talk go.
         ...(drawn.type &&
-          drawn.type !== 'level' && {
+          drawn.type !== 'level' &&
+          drawn.type !== 'round' && {
             markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: colour },
           }),
         style: {
@@ -982,6 +1050,7 @@ export function CanvasView({
         )}
       <div
         className="canvas-flow"
+        data-direction={direction}
         ref={container}
         onPointerMove={event => gate.moved(event.clientX, event.clientY)}
         onKeyDownCapture={event => {
@@ -1082,6 +1151,7 @@ export function CanvasView({
                 >
                   <CornersOut />
                 </ControlButton>
+                <DirectionButton down={down} onTurn={turnIt} />
                 <ControlButton
                   title="Follow running: keep the agents at work in view"
                   aria-label="Follow running"

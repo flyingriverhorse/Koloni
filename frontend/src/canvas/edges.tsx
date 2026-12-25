@@ -1,7 +1,7 @@
 import { BaseEdge, type Edge, EdgeLabelRenderer, type EdgeProps, Position, getSmoothStepPath } from '@xyflow/react'
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { outerSpot, type Pt, pointsOf } from './chipPlaces'
-import { ARC_HOOK, bendOf } from './layout'
+import { ARC_HOOK, bendOf, STEP_DOWN } from './layout'
 import { NodeActions } from './toggleGroup'
 
 /** What the canvas hands a line it draws itself (K-canvas-dili). */
@@ -18,6 +18,8 @@ export type LineData = {
   turned?: boolean
   /** Another agent or line is picked: its label and doors fade with it. */
   faded?: boolean
+  /** To a box in a second row or later, going down: the free column it goes down in. */
+  gutter?: number
   /** K-shared-bagli: where a line to a card runs, as the layout found it. */
   line?: { x1: number; y1: number; x2: number; y2: number }
 }
@@ -126,7 +128,9 @@ export function LaneEdge({
   const [path, x, y] = lanePath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }, data)
   // (Its count on its own side where it goes round outside both its ends - not in the gap it starts and ends in.)
   const corners = pointsOf(path)
-  const spot = outerSpot(corners) ?? { x, y }
+  const spot = (sourcePosition === Position.Bottom && targetPosition === Position.Bottom
+    ? flip(outerSpot(corners.map(flip)))
+    : outerSpot(corners)) ?? { x, y }
   return (
     <>
       <BaseEdge id={id} path={path} {...arrowOf(markerEnd, data)} style={style} />
@@ -136,19 +140,54 @@ export function LaneEdge({
   )
 }
 
+const flip = <T extends Pt | null>(p: T) => (p && { x: p.y, y: p.x }) as T
+
+/** A square line through these corners, each rounded. */
+const through = (points: Pt[]): string =>
+  points
+    .map((p, i) => {
+      const [from, to] = [points[i - 1], points[i + 1]]
+      if (!from || !to) return `${from ? 'L' : 'M'}${p.x} ${p.y}`
+      const near = (q: Pt) => {
+        const far = Math.hypot(q.x - p.x, q.y - p.y)
+        const r = Math.min(8, far / 2) / (far || 1)
+        return `${p.x + (q.x - p.x) * r} ${p.y + (q.y - p.y) * r}`
+      }
+      return `L${near(from)}Q${p.x} ${p.y} ${near(to)}`
+    })
+    .join('')
+
 type Ends = Pick<EdgeProps<Line>, 'sourceX' | 'sourceY' | 'targetX' | 'targetY' | 'sourcePosition' | 'targetPosition'>
+
+/** How far over a box its line turns in to it. */
+const DOOR = 20
 
 /**
  * A lane's path, and where React Flow would label it. Out of one card's right and into another's right side - two one over
  * the other joined round their right (`lineOf`) -, with talk on it: a bracket ARC_HOOK out, its count clear of both
- * cards in the middle of its leg.
+ * cards in the middle of its leg. Going down the same, turned: out of the foot and back into it, or into a top. Into a
+ * later row (`gutter`): round the rows before it.
  */
 export function lanePath(ends: Ends, data?: LineData): [string, number, number] {
   const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition } = ends
   const from = sourcePosition === Position.Left ? Position.Right : sourcePosition
   const across = from === Position.Right && targetPosition === Position.Left
   const upDown = [from, targetPosition].sort().join() === `${Position.Bottom},${Position.Top}`
-  const bracket = from === Position.Right && targetPosition === Position.Right && !!data?.messages
+  const bracket = from === targetPosition && !!data?.messages
+  if (data?.gutter !== undefined) {
+    // (Level with the turn of the lines to the first row: a dot stands out 4 px of its box at each end.)
+    const [under, over] = [sourceY + STEP_DOWN - DOOR - 8, targetY - DOOR]
+    const corners = [
+      { x: sourceX, y: sourceY },
+      { x: sourceX, y: under },
+      { x: data.gutter, y: under },
+      { x: data.gutter, y: over },
+      { x: targetX, y: over },
+      { x: targetX, y: targetY },
+    ]
+    return [through(corners), data.gutter, (under + over) / 2]
+  }
+  const down = from === Position.Bottom && targetPosition === Position.Top && sourceX !== targetX
   const [path, x, y] = getSmoothStepPath({
     sourceX,
     sourceY,
@@ -160,6 +199,7 @@ export function lanePath(ends: Ends, data?: LineData): [string, number, number] 
     ...(across && bendOf(sourceX, targetX)),
     // (React Flow's 20 px stubs, longer than half the gap between two one over the other, stepped back behind both: the
     // bend half way.)
+    ...(down && { centerY: bendOf(sourceY, targetY).centerX }),
     ...(upDown && { offset: Math.min(20, Math.abs(targetY - sourceY) / 2) }),
     ...(bracket && { offset: ARC_HOOK }),
   })
