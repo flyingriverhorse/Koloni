@@ -253,7 +253,7 @@ def test_codex_reaches_other_agents_and_the_user_through_koloni(native_app, wait
         *("recall", "stop_agent", "agents_at_work", "ask_advisor", "note_decision"),  # (0.1.11)
         "suggest_preference",
         "take_in",  # (0.2.0)
-        "recall_output",
+        *("recall_output", "start_server", "command_output", "stop_command"),  # (0.2.3)
     ]
     assert [reported(r["content"][0]["text"]) for r in seen["results"]] == [
         "The user answered: strict",

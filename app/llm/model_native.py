@@ -123,6 +123,8 @@ The "koloni" MCP server gives you what your own tools cannot:
 - create_role adds a role agents can be opened in;
 - watch_ci, where you have it, watches GitHub's checks after a push: call it rather than wait with
   gh yourself - it answers at once and their end reaches you as a note or a new answer;
+- start_server, where you have it, starts a server the user wants left on: it goes on after your
+  answer. Never detach one from your shell yourself: KOLONİ could not show or stop it;
 - the browser_* tools, where you have them, show you a page you built: look before you say it works;
 - the computer_* tools, where you have them, do the same for a desktop program.
 Use them when the instructions call for it. Where the instructions or the conversation
@@ -2359,7 +2361,8 @@ as a note or a new answer. Notes the others leave reach you only with the result
 one of these tools. Use them when the instructions call for it.
 A command you run in the background keeps your answer open until it ends, and you are told then;
 once it printed nothing for about 15 minutes it is ended with your answer, so stop one you no
-longer need before you finish.
+longer need before you finish. A server the user wants left on is started with start_server,
+where you have it, never detached by hand: it goes on after your answer, and the user can stop it.
 Where the instructions or the conversation mention tools such as read_file, edit_file or
 run_command, use your own equivalents.
 

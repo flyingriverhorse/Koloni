@@ -187,7 +187,8 @@ or press **Stop**. The open answer keeps its place among the agents at work.
 KOLONİ ends the answer and the command once neither Claude Code nor the command printed anything for 15 minutes. That
 meets a server nobody calls, and also a long test run that prints nothing until its end. The chat says so in one line,
 and the command's row says that KOLONİ ended it. A server that goes on printing keeps the answer open until you press
-**Stop**.
+**Stop**. For a server that is to stay on, ask for just that: the Orchestrator then has KOLONİ start it
+([Preview](chat-and-canvas.md#preview)).
 
 ### Messages between agents: reply, leave, now { #messages-between-agents-reply-leave-now }
 

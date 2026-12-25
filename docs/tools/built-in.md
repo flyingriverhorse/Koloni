@@ -163,6 +163,9 @@ Each tool and each server has a honeycomb cell. Its tooltip and the words beside
     any agent. A browser step that is judged goes to KOLONİ's judge, not to the CLI's own check. A site not marked **Ask
     first** opens with nobody looking, beside Codex's sandbox too.
 
+    An Orchestrator that may run commands is also given a tool to start a server that stays on, and the two above to read
+    and stop it ([Preview](../use/chat-and-canvas.md#preview)).
+
     Copilot run Native has no web tool of its own here. It is given KOLONİ's **Search the web**, **Web requests** and
     **Read pages** where its role has them.
 

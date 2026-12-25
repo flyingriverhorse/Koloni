@@ -265,25 +265,30 @@ def mixed_app(settings_env, tmp_path, project_dir):
         client.__exit__(None, None, None)
 
 
-def test_claude_code_run_native_is_given_neither(mixed_app, wait_run, project_dir, gate):
-    """A CLI with tools of its own runs its commands with them (Claude Code has its own
-    BashOutput and KillShell): KOLONİ's two go with KOLONİ's run_command, not given it."""
+def test_claude_code_run_native_reads_a_server_and_stops_none_it_did_not_start(
+    mixed_app, wait_run, project_dir, gate
+):
+    """A CLI with tools of its own is given KOLONİ's two beside start_server."""
     executor = ScriptedExecutor([Script(LOG[:2], hold=gate)])
     client, provider = mixed_app([], [serve(), text("up")], executor)
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     wait_run(client, cid, run_id)
     (command,) = snap(client, cid)["commands"]
     mixed_app.rescript(
-        [{"koloni": "command_output", "args": {"id": command["id"]}}, {"say": "Read it."}]
+        [
+            {"koloni": "command_output", "args": {"id": command["id"]}},
+            {"koloni": "stop_command", "args": {"id": command["id"]}},
+            {"say": "Read it."},
+        ]
     )
     client.patch(f"/api/conversations/{cid}", json={"provider_id": provider["id"]}, headers=ORIGIN)
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "logs?"}).json()
     done = wait_run(client, cid, second["run"]["id"], 30.0)
     assert done["runs"][-1]["status"] == "completed", done["runs"][-1]["error"]
-    argv = mixed_app.record()["argv"]
-    allowed = set(argv[argv.index("--allowedTools") + 1].split(","))
-    assert not {"mcp__koloni__command_output", "mcp__koloni__stop_command"} & allowed
-    assert results(done, "command_output") == []  # (its call never reached KOLONİ)
+    ((status, said),) = results(done, "command_output")
+    assert status == "succeeded" and LOG[0].strip() in said
+    ((status, _why),) = results(done, "stop_command")
+    assert (status, done["commands"][0]["status"]) == ("failed", "running")
 
 
 def test_a_cli_session_is_given_both_at_its_start_and_serves_reads_and_stops_in_one_turn(

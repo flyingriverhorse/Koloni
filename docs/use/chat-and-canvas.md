@@ -207,7 +207,12 @@ An agent can start a dev server that keeps running on this machine, and show its
 are listed under **Previews** in the Workspace, each with **Reload**, **Open in browser** and **Stop**.
 
 An agent that may run commands can read what a server printed, and the last output of one that ended. It can stop only a
-server it started itself; the others are yours to stop. Neither works for a CLI run **Native**.
+server it started itself; the others are yours to stop.
+
+An Orchestrator run **Native** can do all three too: start a server, read it, stop it. KOLONİ runs that server, not the CLI.
+So Full auto's judge looks at its command first, and it does not run in Codex's sandbox. A server the CLI starts with its
+own shell is no preview: it ends with the answer
+([Commands in the background](talk-while-agents-work.md#commands-in-the-background)). Other agents run Native start none.
 
 Secrets in that output are hidden, and text that tries to give orders shows the **Text tried to give orders** card. The
 output of a server whose line names a secret file (`node --env-file=.env server.js`) is not read again later.

@@ -52,6 +52,7 @@ from app.llm.model_native import (
     inside_name,
 )
 from app.llm.model_session import SessionResult
+from app.shell.command_wait import COMMAND_OUTPUT_SCHEMA, START_SERVER_SCHEMA
 from app.teams.roles import (
     BROWSER,
     COMPUTER,
@@ -66,7 +67,7 @@ from app.teams.roles import (
     title_of,
 )
 from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, not_listed, reads_only
-from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
+from app.toolbox.tools import READ_TOOLS, STOP_COMMAND_SCHEMA, WRITE_TOOLS
 from app.workspace import Outside, Workspace, WorkspaceError, copies, opened
 from app.workspace.project_view import ProjectView
 from app.workspace.project_view import standing as standing_files
@@ -135,6 +136,18 @@ REPORT_SCHEMA = {
         },
     },
 }
+
+
+def server_asked(arguments: str) -> str:
+    """start_server's arguments as run_command's: everything of KOLONİ's that looks at, records or
+    limits a command that keeps running then does so with this one."""
+    try:
+        given = json.loads(arguments)
+    except ValueError:
+        given = None
+    given = given if isinstance(given, dict) else {}
+    asked = {"command": given.get("command"), "cwd": given.get("folder") or "."}
+    return json.dumps({**asked, "keep_running": True})
 
 
 class NativeMixin:
@@ -386,6 +399,7 @@ class NativeMixin:
         given = [tool for tool in told.tools if tool in bridged]
         show = collaborates and not ctx.answering  # (as a session's: `_session_loop`)
         offered = self._offered(ctx, given, always=True, show=show)
+        offered += [] if ro or reads else self._servers_offered(ctx)
         off = self._off()
         withheld = tuple(
             what
@@ -776,8 +790,10 @@ class NativeMixin:
         # What the CLI changed itself goes on record first; what the tool (a
         # sub-agent, say) changes is that tool's doing and is already on record.
         await self._look(ctx, transcript, watch, "changed by the CLI")
-        request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
         parent = watch.koloni_under(name, arguments)
+        if name == "start_server" and name in watch.koloni:
+            name, arguments = "run_command", server_asked(arguments)
+        request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
         ((call_id, _payload),) = self._record_calls(
             ctx, transcript.take(), [request], parent=parent
         )
@@ -798,6 +814,20 @@ class NativeMixin:
             + self._heard_later.pop(ctx.agent_id, [])  # (KOLONİ's word to it: `_word_to`)
         )
         return status == "succeeded", "\n\n".join([output, *notes]), self._result_images(call_id)
+
+    def _servers_offered(self: "AgentRunner", ctx: Ctx) -> list[dict]:
+        """start_server, with the tools that read and stop what it started (`_serving_call`): the
+        Orchestrator's of a native CLI that may run commands, at its own work in the project
+        itself (`CommandRunner._may_serve`: a copy has none)."""
+        if (
+            ctx.depth
+            or not getattr(ctx.model, "collaborates", True)
+            or self._serving_not(ctx) is not None
+            or self._works_in(ctx) is not None
+            or "run_command" in self._off()
+        ):
+            return []
+        return [START_SERVER_SCHEMA, COMMAND_OUTPUT_SCHEMA, STOP_COMMAND_SCHEMA]
 
     def _native_work_door(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", door: Steer | None
