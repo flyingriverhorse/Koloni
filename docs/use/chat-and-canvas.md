@@ -176,8 +176,8 @@ does now, for how long, and its tokens where they are known.
 **One request is one picture**: your message, the answer to it, the agents it opened, and each answer that an agent's
 report started, under that agent - or under all of those that started it. The work goes down: your message on top, the
 agents of one answer side by side, as many as can still be read on the canvas, at most five. The rest go in rows under
-them, all in one thin frame: one line leads into it, and one out of it to the answer that all their reports started. If only
-some of them started an answer, each of those has its own line to it. Where the answer is over and its agents still work, the Orchestrator's box says "Answered · 2 agents at work", and
+them, joined at their sides by the gap between them: a dashed line from the Orchestrator that opened them, moving while that
+agent works, and a solid one from each whose report started the next answer. Where the answer is over and its agents still work, the Orchestrator's box says "Answered · 2 agents at work", and
 so does the top bar. An answer that a report starts does not move the canvas away from what you look at.
 
 - **Click an agent** for the **Inspector**, a short report card: why it failed, what waits for you, who asked it what, its

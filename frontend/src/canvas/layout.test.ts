@@ -399,7 +399,6 @@ test('a turn in which memory played no part is laid out exactly as it was before
   `)
   expect(layoutGraph(foldGraph(whole, foldAll(whole, true)).nodes, [], 'right')).toMatchInlineSnapshot(`
     {
-      "frames": [],
       "groups": [],
       "lines": {},
       "positions": {
@@ -458,6 +457,7 @@ test('a turn in which memory played no part is laid out exactly as it was before
           "width": 234,
         },
       },
+      "trunks": {},
       "ways": {},
     }
   `)
@@ -642,7 +642,7 @@ test('going down: the message on top, its Orchestrator under it, over the middle
   expectSound(nodes)
 })
 
-test('going down, more than five side by side go in rows as even as they come, each under all of the one before, in one frame', () => {
+test('going down, more than five side by side go in rows as even as they come, each under all of the one before; a line to each', () => {
   for (const [n, rows] of [
     [5, [5]],
     [6, [3, 3]],
@@ -651,26 +651,19 @@ test('going down, more than five side by side go in rows as even as they come, e
   ] as const) {
     const nodes = team(n, { s1: 1, 's1-0': 1 })
     const placed = rects(nodes, 'down')
-    const { positions: pos, frames, ways } = layoutGraph(nodes, opens(nodes), 'down')
+    const { positions: pos, trunks, ways } = layoutGraph(nodes, opens(nodes), 'down')
     const tops = Array.from({ length: n }, (_, i) => pos[`agent:s${i}`].y)
     expect([...new Set(tops)].map(y => tops.filter(top => top === y).length)).toEqual(rows)
     expectSound(nodes)
-    // One line in for all of them; what they led to is in it too.
-    const inside = [...placed.values()].filter(b => !['request:a', 'agent:lead'].includes(b.id))
-    expect(frames.length, `${n}`).toBe(rows.length > 1 ? 1 : 0)
-    for (const { x, y, width, height, joined } of frames) {
-      expect(joined.map(one => [one.edge.id, one.of.length])).toEqual([['agent:lead>rows:agent:lead', n]])
-      expect(joined[0].line).toEqual({
-        x1: joined[0].line.x2,
-        x2: joined[0].line.x1,
-        y1: pos['agent:lead'].y + NODE_H,
-        y2: y,
-      })
-      for (const b of inside)
-        expect(b.x > x && b.y > y && b.x + b.w < x + width && b.y + b.h < y + height, b.id).toBe(true)
+    // To the side of each, through no box; in one row to its top, with no way of its own.
+    const into = Object.entries(trunks)
+    expect(into.length, `${n}`).toBe(rows.length > 1 ? n - (rows[0] % 2) : 0)
+    for (const [id, points] of into) {
+      const [box, end] = [placed.get(id.split('>')[1])!, points[points.length - 1]]
+      expect([box.x, box.x + box.w], id).toContain(end.x)
+      expect(end.y > box.y && end.y < box.y + box.h, id).toBe(true)
     }
-    // (Each has a way of its own between the boxes, for when they stand apart.)
-    for (const { x } of Object.values(ways)) expect(x).toBeGreaterThan(0)
+    expect(ways).toEqual({})
   }
 })
 
@@ -719,48 +712,37 @@ test('in two columns five agents go two, two and one, what each led to under it'
   expect(rows[2].y).toBe(rows[0].y + 2 * (NODE_H + STEP_DOWN))
 })
 
-test('rows within a row: a frame within the frame, a line to each', () => {
-  const nodes = team(4, { s0: 4 })
-  const { frames } = layoutGraph(nodes, opens(nodes), 'down', 2)
-  const [inner, outer] = ['agent:s0', 'agent:lead'].map(id => frames.find(f => f.from === id)!)
-  expect(inner.x).toBeGreaterThan(outer.x)
-  expect(inner.y + inner.height).toBeLessThan(outer.y + outer.height)
-  expect([inner, outer].map(f => f.joined.map(one => one.of.length))).toEqual([[4], [4]])
-})
-
-test('a frame follows its boxes where they are put; none while a box of others would stand in it', () => {
+test('a box of several rows put elsewhere keeps its lines at its side, on the trunk the others have', () => {
   const { nodes, edges } = chain(5, [{ by: ['s0', 's1', 's2', 's3', 's4'] }])
   const auto = layoutGraph(nodes, edges, 'down', 2)
-  const [frame] = auto.frames
+  const ids = ['agent:lead>agent:s1', 'agent:s1>agent:w0']
   const at = auto.positions['agent:s1']
-  const put = withPut(nodes, edges, auto, { 'agent:s1': { x: at.x + 300, y: at.y } })
-  expect(put.frames).toEqual([
-    { ...frame, width: frame.width + 300, joined: frame.joined.map(one => ({ ...one, line: expect.any(Object) })) },
-  ])
-  const answer = auto.positions['agent:w0']
-  const among = withPut(nodes, edges, auto, { 'agent:s1': { x: at.x, y: answer.y + 200 } })
-  expect(among.frames).toEqual([])
-  // (Then each of them has its own line again, between the boxes.)
-  expect(among.ways).toHaveProperty(['agent:s0>agent:w0'])
+  const put = withPut(nodes, edges, auto, { 'agent:s1': { x: at.x + 60, y: at.y + 30 } })
+  const trunks = [auto, put].map(one => ids.map(id => one.trunks[id].map(p => p.x)))
+  const side = trunks[1].map((xs, i) => xs[i ? 0 : xs.length - 1])
+  expect(side).toEqual([at.x + 60, at.x + 60])
+  for (const i of [0, 1])
+    expect(trunks[1][i].filter(x => x !== at.x + 60)).toEqual(trunks[0][i].filter(x => x !== at.x))
+  expect(put.trunks['agent:lead>agent:s0']).toEqual(auto.trunks['agent:lead>agent:s0'])
 })
 
 test('three with their cards under them abreast where they can be read so, not two and one drawn larger', () => {
   const nodes = team(3)
   const { nodes: all, edges } = withCards({ nodes, edges: opens(nodes) }, { 'shared:a:s1': 'agent:s1' })
   const tops = (width: number) => {
-    const { positions: pos, frames } = layoutGraph(
+    const { positions: pos, trunks } = layoutGraph(
       all,
       edges,
       'down',
       bestColumns(all, edges, { width, height: 850 }, 1),
     )
-    return [new Set([0, 1, 2].map(i => pos[`agent:s${i}`].y)).size, frames.length]
+    return [new Set([0, 1, 2].map(i => pos[`agent:s${i}`].y)).size, Object.keys(trunks).length]
   }
   expect([1000, 494, 430, 330].map(tops)).toEqual([
     [1, 0],
     [1, 0],
     [1, 0],
-    [2, 1],
+    [2, 3],
   ])
 })
 
@@ -844,7 +826,7 @@ test('going down, an agent’s two cards - its notes and what it made - stand by
     ...{ id: `to:${id}`, source: 'agent:w0-0', target: id },
     ...{ active: false, shared: 'red' },
   })) as unknown as GraphEdge[]
-  const { positions: pos, sizes, lines, ways } = layoutGraph([...nodes, ...cards], [...edges, ...joined], 'down', 2)
+  const { positions: pos, sizes, lines } = layoutGraph([...nodes, ...cards], [...edges, ...joined], 'down', 2)
   const foot = (id: string) => pos[id].y + (sizes[id]?.height ?? NODE_H)
   expect(pos[ids[0]].x).toBe(pos[ids[1]].x)
   expect(pos[ids[0]].y).toBeGreaterThan(foot('agent:w0-0'))
@@ -859,8 +841,6 @@ test('going down, an agent’s two cards - its notes and what it made - stand by
   expect([x1 - x2, y1, y2]).toEqual([0, foot(ids[0]), pos[ids[1]].y])
   expect(pos['agent:w0-2'].y).toBeGreaterThan(foot(ids[1]))
   expect(Object.keys(lines).sort()).toEqual(['to:output:n', 'to:shared:n'])
-  // Its line past the next row turns out under both.
-  expect(foot('agent:w0-0') + ways['agent:w0-0>agent:w1'].under).toBeGreaterThan(foot(ids[1]))
 })
 
 test('going right, an answer several woke stands in the row of the first: the notes of the others keep their lines', () => {
@@ -1086,9 +1066,10 @@ test('the files in a box of them move with it once, not twice; their lines’ wa
 
 test('a line that goes round the rows is an ordinary one once an end of it was put elsewhere; one moved a pixel by a click keeps its way', () => {
   const nodes = team(6)
-  const edges = opens(nodes)
+  const past = [3, 4, 5].map(i => `waits:agent:s${i}>agent:s0`)
+  const waits = past.map((id, i) => ({ id, source: `agent:s${i + 3}`, target: 'agent:s0', active: false, waits: true }))
+  const edges = [...opens(nodes), ...waits]
   const auto = layoutGraph(nodes, edges, 'down', 3)
-  const past = [3, 4, 5].map(i => edges.find(e => e.target === `agent:s${i}`)!.id)
   expect(Object.keys(auto.ways)).toEqual(past)
   const moved = (id: string, by: number) => {
     const { x, y } = auto.positions[id]
@@ -1096,6 +1077,6 @@ test('a line that goes round the rows is an ordinary one once an end of it was p
   }
   expect(moved('agent:s4', 200)).toEqual([past[0], past[2]])
   expect(moved('agent:s4', 1)).toEqual(past)
-  expect(moved('agent:lead', 200)).toEqual([])
+  expect(moved('agent:s0', 200)).toEqual([])
   expect(moved('agent:s0', 200)).toEqual(past)
 })

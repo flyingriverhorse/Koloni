@@ -11,7 +11,6 @@ import { FILE_H, layoutGraph, NODE_H, NODE_W } from './layout'
 
 type Box = { id: string; kind: string; x: number; y: number; width: number; height: number; parent?: string }
 export type Drawn = {
-  frames: Omit<Box, 'id' | 'kind'>[]
   nodes: Box[]
   edges: { id: string; source: string; target: string; d: string; cls: string }[]
 }
@@ -100,11 +99,7 @@ export async function drawScene(state: ConvState, folds: Record<string, boolean>
       cls: el.getAttribute('class') ?? '',
     }
   })
-  const frames = Array.from(document.querySelectorAll<HTMLElement>('.rows-frame')).map(({ style }) => {
-    const [, x, y] = /translate\((-?[\d.]+)px, ?(-?[\d.]+)px\)/.exec(style.transform)!
-    return { x: Number(x), y: Number(y), width: parseFloat(style.width), height: parseFloat(style.height) }
-  })
-  return { frames, nodes, edges }
+  return { nodes, edges }
 }
 
 /** Where a dot of a node is: the middle of its side. */
@@ -144,7 +139,7 @@ export function along(d: string): [number, number][] {
 }
 
 /** The lines drawn behind a card - another, or one of its own ends past where it meets it: each line, and the card. */
-export function underCards({ nodes, edges }: Pick<Drawn, 'nodes' | 'edges'>): string[] {
+export function underCards({ nodes, edges }: Drawn): string[] {
   const cards = nodes.filter(n => !n.parent)
   /** (Going down the line of your words sent into an answer comes out from behind their files, right under them.) */
   const itsOwn = (e: Drawn['edges'][number], card: Drawn['nodes'][number]) => {

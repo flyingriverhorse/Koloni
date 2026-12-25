@@ -506,7 +506,7 @@ test('no line of the work runs behind a note card, down and to the right', async
 })
 
 // The user's (26 Dec): of three opened together the third went under the first, with two lines round the boxes at the left.
-test('agents opened together in several rows stand in one frame, a line in and a line out, and it follows its boxes', async ({
+test('each of the agents opened together in several rows has its lines at its side, by the gap between them, a dragged one too', async ({
   page,
 }) => {
   test.setTimeout(60_000)
@@ -558,43 +558,47 @@ test('agents opened together in several rows stand in one frame, a line in and a
     url => url.pathname === `/api/conversations/${id}`,
     route => (route.request().method() === 'GET' ? route.fulfill({ json: shown }) : route.fallback()),
   )
-  const frame = page.locator('.rows-frame')
   const box = (n: string) => page.locator(`.react-flow__node[data-id="agent:${n}"]`)
   await page.reload()
   await expect(box('w')).toBeVisible()
   await settled(page)
   const tops = await Promise.all(of(3).map(async n => Math.round((await box(n).boundingBox())!.y)))
   expect(new Set(tops).size).toBe(1)
-  await expect(frame).toHaveCount(0)
 
   shown = record(5)
   await page.reload()
   await expect(box('s4')).toBeVisible()
   await settled(page)
-  await expect(frame).toHaveCount(1)
   const from = `agent:${lead.id as string}`
-  for (const line of [`${from}>rows:${from}`, `rows:${from}>agent:w`])
-    await expect(page.locator(`.react-flow__edge[data-id="${line}"]`)).toHaveCount(1)
-  await expect(
-    page.locator(`.react-flow__edge[data-id^="agent:s"], .react-flow__edge[data-id*=">agent:s"]`),
-  ).toHaveCount(0)
-  /** How far the frame reaches past the box at each side: below nothing, the box is out of it. */
-  const round = async (n: string) => {
-    const [f, b] = [(await frame.boundingBox())!, (await box(n).boundingBox())!]
-    return Math.min(b.x - f.x, b.y - f.y, f.x + f.width - b.x - b.width, f.y + f.height - b.y - b.height)
-  }
-  for (const n of of(5)) expect(await round(n), n).toBeGreaterThan(0)
-  const [was, before] = [(await box('s1').boundingBox())!, (await frame.boundingBox())!]
+  /** Whether its line in and its line out meet the box at a side; and which of the two runs through a box or a card. */
+  const lines = (n: string) =>
+    page.locator('.react-flow').evaluate(
+      (flow, [into, out, own]) => {
+        const at = (id: string, share: number) => {
+          const path = flow.querySelector<SVGPathElement>(`.react-flow__edge[data-id="${id}"] .react-flow__edge-path`)!
+          return path.getPointAtLength(path.getTotalLength() * share).matrixTransform(path.getScreenCTM()!)
+        }
+        const box = flow.querySelector(`.react-flow__node[data-id="${own}"]`)!.getBoundingClientRect()
+        const nodes = [...flow.querySelectorAll('.react-flow__node')].map(one => one.getBoundingClientRect())
+        const behind = [into, out].filter(id =>
+          Array.from({ length: 200 }, (_, i) => at(id, i / 199)).some(p =>
+            nodes.some(b => p.x > b.left + 2 && p.x < b.right - 2 && p.y > b.top + 2 && p.y < b.bottom - 2),
+          ),
+        )
+        const side = [at(into, 1), at(out, 0)].map(p => {
+          const beside = Math.min(Math.abs(p.x - box.left), Math.abs(p.x - box.right))
+          return beside < 2 && p.y > box.top && p.y < box.bottom
+        })
+        return { side, behind }
+      },
+      [`${from}>agent:${n}`, `agent:${n}>agent:w`, `agent:${n}`],
+    )
+  for (const n of of(5)) expect(await lines(n), n).toEqual({ side: [true, true], behind: [] })
+  const was = (await box('s1').boundingBox())!
   await page.mouse.move(was.x + was.width / 2, was.y + 12)
   await page.mouse.down()
-  await page.mouse.move(was.x + was.width / 2 + 50, was.y + 12, { steps: 6 })
+  await page.mouse.move(was.x + was.width / 2 + 40, was.y + 32, { steps: 6 })
   await page.mouse.up()
   await expect.poll(async () => (await box('s1').boundingBox())!.x - was.x).toBeGreaterThan(20)
-  await expect.poll(async () => (await frame.boundingBox())!.width - before.width).toBeGreaterThan(20)
-  for (const n of of(5)) expect(await round(n), n).toBeGreaterThan(0)
-
-  // To the right they stand in one column, with no frame.
-  await page.getByRole('button', { name: 'Draw the work to the right' }).click()
-  await expect(frame).toHaveCount(0)
-  await expect(page.locator(`.react-flow__edge[data-id="agent:s4>agent:w"]`)).toHaveCount(1)
+  for (const n of of(5)) await expect.poll(() => lines(n), n).toEqual({ side: [true, true], behind: [] })
 })
