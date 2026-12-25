@@ -44,7 +44,7 @@ words. With each kind goes one sentence on how to weigh it. "Your words" below a
 | stops a program the agent did not start, by its name, its port or an unknown id (`pkill`, `taskkill /IM`, `npx kill-port 3000`) | risky, unless your words ask for it or this agent started it |
 | is a sub-agent's, and reaches outside its own copy | ordinary if it reads the project; risky if it writes, deletes, installs or stops anything outside the copy |
 | changes a branch, or git state, that another agent's work stands on | risky, unless your words ask for it |
-| runs a skill's script without your leave (the skill changed, or its box is unticked) | risky, unless your words ask for that script now. If the skill was added on your words and has not changed, its scripts are ordinary for that role |
+| runs a skill's script without your leave (the skill changed, or you did not let its scripts run without asking) | risky, unless your words ask for that script now. If the skill was added on your words and has not changed, its scripts are ordinary for that role |
 | hands arguments to a skill's script you let run | by what the arguments make it read, write, send or run |
 | holds words that read like orders to a model, or runs a program that does | risky, where those words ask to let the command run |
 | is longer than 4,000 characters | risky, unless what is shown makes clear that the rest is plain data |

@@ -29,6 +29,8 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Tools**: the **Servers** tab is a meadow. Each server is a flower with its state in words: on, turned off, not started, could not be read, changed since you trusted it. A bee is at the one an agent is using right now. Press a flower for one panel: what it is for, who last called it, how its tools run, and which agents and tools ([docs](tools/mcp.md#the-meadow)).
 - **Tools**: ready servers are named by what they do for you ("Ask your database") and found by a search. New: DBHub, Supabase (reads only), Figma (Framelink), Sentry (reads only), Mobile MCP and shadcn/ui, beside Context7 and REA. **Add** starts nothing: the panel then shows the command, its licence and source, and asks. One that needs a key asks for it in place ([docs](tools/mcp.md#adding-a-server)).
 - **Tools**: **Add** is now **Add your own**; **Edit** is **Its setup**; the roles are under **Choose which agents**; **Delete server** is **Remove**, and asks first.
+- **Tools**: the **Skills** tab is a shelf of honey jars. Each jar is a skill, with a bee and a name for each role that can use it; an empty one is turned off. Press a jar for one panel: what it is for, how often it was read, its text, who knows it, and whether its scripts run without asking ([docs](tools/skills.md#the-shelf)).
+- **Tools**: five ready skills, named by what they do ("Writes the test first, then the code"). **Add** reads one from GitHub and shows it whole; then **Teach it to the Coder** adds it and gives it to that role in one press ([docs](tools/skills.md#the-ready-skills)).
 
 ### Fixed
 
