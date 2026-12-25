@@ -35,6 +35,7 @@ OPENS = (
     "it was found."
 )
 OPENS_ONE = "; recall {id} shows what was tried"  # after the line another agent is given
+MOST_REMOVED = 3  # of the sentences the user removed, as many as one answer names
 MOST_FILES = 5  # of the files an answer changed, as many as a record's evidence names
 
 
@@ -117,6 +118,32 @@ def hidden(asked: "kept.Asked", pass_env: str | None) -> "kept.Asked":
     )
     return replace(
         asked, text=text or "", about=about, about_key=kept.check_about(about)[1], detail=detail
+    )
+
+
+def removed(session: Session, project_id: str, asked: "kept.Asked") -> str | None:
+    """What an agent is told in place of having its sentence kept, where the user removed ones it
+    may repeat (`kept.search`, as `recall` finds): the days and the words. Whether it says the same
+    is the agent's judgement: with `again` it is kept. None where nothing like it was removed."""
+    gone = session.scalars(
+        select(Memory).where(
+            Memory.project_id == project_id,
+            Memory.tier.in_(TIERS),
+            Memory.status == "rejected",
+            Memory.decided_by == "user",
+        )
+    )
+    found = kept.search(asked.text, list(gone))[:MOST_REMOVED]
+    if not found:
+        return None
+    said = "; ".join(
+        f"on {one.decided_at or one.created_at:%d %b %Y}: {quoted(kept.one_line(one.text))}"
+        for one in found
+    )
+    return (
+        f"Not kept yet. The user removed this from the memory {said}. If yours says the same, "
+        "leave it. If the user asked for it again, or yours says something else, call remember "
+        "once more with again: true."
     )
 
 

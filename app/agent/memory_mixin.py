@@ -284,10 +284,15 @@ class MemoryMixin:
                         if self._has_read(session, ctx, ws, source)
                         else kept.NOT_SEEN
                     )
+                asked = learned.hidden(asked, project.pass_env)
+                if args.get("again") is not True:
+                    gone = learned.removed(session, project_id, asked)
+                    if gone is not None:
+                        raise ToolError(gone)
                 note = kept.keep_note(
                     session,
                     project_id,
-                    learned.hidden(asked, project.pass_env),
+                    asked,
                     agent_id=ctx.agent_id,
                     run_id=ctx.run_id,
                     conversation_id=ctx.cid,

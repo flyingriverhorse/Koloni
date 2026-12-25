@@ -73,8 +73,8 @@ from app.teams.roles import DIAGRAM, LEARN, WRITE, find_role, shown_name, tools_
 from app.teams.team import guide, quoted
 from app.todo import topics
 from app.toolbox import browser, web
-from app.toolbox.tools import NOT_A_MODEL, REMEMBER_PROMPT, WRITE_TOOLS, ToolError, parse_arguments
-from app.toolbox.tools_at_work import KEEP_PROMPT
+from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
+from app.toolbox.tools_at_work import KEEP_PROMPT, REMEMBER_PROMPT
 from app.workspace import WorkspaceError, attachments, koloni, never
 
 if TYPE_CHECKING:

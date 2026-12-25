@@ -11,7 +11,7 @@ from app import memory as kept
 from app.db.models import Command, Memory, Project
 from app.judge import injection
 from app.memory import learned
-from app.toolbox.tools import REMEMBER_PROMPT
+from app.toolbox.tools_at_work import REMEMBER_PROMPT
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import git_project, setup, write
 from tests.test_copy_runner import merges
@@ -288,3 +288,29 @@ def test_an_agent_on_a_branch_names_a_line_it_wrote_and_it_counts_once_taken_in(
     went = client.post(f"/api/merges/{snap['merges'][0]['id']}/approve")
     assert went.status_code == 200, went.text
     assert handed() == [note["id"]]
+
+
+def test_what_the_user_removed_is_said_before_it_is_kept_again(make_client, wait_run, project_dir):
+    client, model, snap, pid = chat(make_client, wait_run, project_dir, step(remember()))
+    (line,) = lines(snap, "Learned: ")
+    assert client.post(f"/api/memory/{line['memory'][0]}/undo").status_code == 200
+    reworded = "Port 8191 must be free, else the tests hang."
+    model.by_agent["Lead"] += [
+        step(remember("rm2", reworded)),
+        step(remember("rm3", "Commits are signed off.", "commits")),
+        step(remember("rm4", reworded, again=True)),
+        text("noted"),
+    ]
+    model.by_agent["Lead"].pop(0)  # ("and again")
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="run them again")
+    snap = wait_run(client, cid, run_id)
+    (first, told), (other, _), (again, _) = result(snap, "remember")
+    with client.app.state.session_factory() as session:
+        day = f"{session.get_one(Memory, line['memory'][0]).decided_at:%d %b %Y}"
+    # not kept, and the agent judges whether it says the same; nothing like it removed: kept at once
+    assert (
+        first == "failed" and f"removed this from the memory on {day}: {json.dumps(PORT)}" in told
+    )
+    assert (other, again) == ("succeeded", "succeeded")
+    kept_now = {one["text"] for one in memory(client, pid)["journal"]}
+    assert kept_now == {"Commits are signed off.", reworded}
