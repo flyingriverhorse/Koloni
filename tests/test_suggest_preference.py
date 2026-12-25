@@ -8,7 +8,7 @@ their quote above it, for their Add or Not now."""
 import pytest
 
 from app import memory as kept
-from app.db.models import Message, UserPreferences
+from app.db.models import Message, Project, UserPreferences
 from app.memory import preference_words
 from app.toolbox.tools_at_work import NOT_OPEN, SUGGESTED
 from tests.test_background_spawn import tool_result
@@ -367,6 +367,12 @@ def test_a_push_or_words_shown_are_added_unconfirmed(make_client, wait_run, proj
     heard = record["noted_by"].get("not_own")
     assert heard == (preference_words.SHOWN if label in SHOWN_LABELS else None), (label, heard)
     assert (record["noted_by"]["sentence"] is None) == (label in SHOWN_LABELS)  # (`by_click`)
+    # What they only showed is never given as their own word to follow.
+    with client.app.state.session_factory() as session:
+        given = preference_words.given(session, session.get_one(Project, pid))
+    (block,) = [one for one in given if one]
+    head = preference_words.NOTED_HEAD if label in SHOWN_LABELS else preference_words.SAID_HEAD
+    assert block == f"{head}\n{line}"
 
 
 def test_undo_never_overwrites_an_edit_made_meanwhile(make_client, wait_run, project_dir):

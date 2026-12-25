@@ -64,40 +64,72 @@ export function RowMenu({ of, items, disabled }: { of: string; items: [string, (
   )
 }
 
-interface CoreProps {
+interface LearnedProps {
   record: MemoryRecord
-  onCorrect: (id: string, changes: { text: string; about: string | null }) => Promise<void>
+  /** Of a fact of yours. An agent's sentence is its word: not rewritten, but it can be made a fact of yours. */
+  onCorrect?: (id: string, changes: { text: string; about: string | null }) => Promise<void>
+  onMakeFact?: (record: MemoryRecord) => void
   onReject: (id: string) => Promise<void>
   /** Of a source that moved: these are the same lines. */
   onConfirm: (id: string) => Promise<void>
 }
 
+/** Look again, unfolded: a record's lines as they read now, and what can be done about it. */
+function ItsLines({
+  record,
+  busy,
+  onConfirm,
+  onCorrect,
+  onRemove,
+}: {
+  record: MemoryRecord
+  busy: boolean
+  onConfirm: () => void
+  onCorrect?: () => void
+  onRemove: () => void
+}) {
+  return (
+    <div role="group" aria-label="Its lines now" className="memory-look">
+      <Evidence record={record} />
+      <div className="memory-actions">
+        {record.source_state === 'moved' && (
+          <button type="button" className="btn btn-small" disabled={busy} onClick={onConfirm}>
+            These are the same lines
+          </button>
+        )}
+        {onCorrect && (
+          <button type="button" className="btn btn-small" disabled={busy} onClick={onCorrect}>
+            Correct
+          </button>
+        )}
+        <button type="button" className="btn btn-small" disabled={busy} onClick={onRemove}>
+          Remove
+        </button>
+      </div>
+    </div>
+  )
+}
+
 /**
- * A fact of the core, one row: corrected (a new record takes its place) or removed (it goes to
- * Past). One whose source changed or moved is looked at again: its lines unfold under it. Moved,
+ * A sentence of the project's memory, one row - yours or an agent's: corrected (a new record takes
+ * its place), made a fact of yours, or removed (it goes to Past). One whose source changed or moved is looked at again: its lines unfold under it. Moved,
  * you can say they are the same lines; changed, the server would refuse that, so it is not offered.
  */
-export function CoreFact({ record, onCorrect, onReject, onConfirm }: CoreProps) {
+export function Learned({ record, onCorrect, onMakeFact, onReject, onConfirm }: LearnedProps) {
   const { busy, error, ask } = useAsk()
   const [editing, setEditing] = useState(false)
   const [looking, setLooking] = useState(false)
   const [text, setText] = useState(record.text)
   const [about, setAbout] = useState(record.about ?? '')
-  // No work can name it, so it is never given unasked: it has no subject, or one made of
-  // words that say nothing. Which subjects those are is the backend's to say (given_unasked).
-  const note = record.given_unasked
-    ? undefined
-    : record.about
-      ? 'this subject is too general to be matched: only found by looking it up'
-      : 'no subject: only found by looking it up'
-  const cell = FACT_CELL[factStands(record)]
-  const stale = record.source_state === 'changed' || record.source_state === 'moved'
+  const stands = factStands(record)
+  const cell = FACT_CELL[stands]
+  const stale = stands === 'stale'
   const remove = () => void ask(() => onReject(record.id))
   return (
     <RecordCard
       record={record}
       error={error}
-      note={note}
+      note={record.about ? undefined : 'no subject: the Orchestrator is given it, another agent only finds it'}
       id={rowId(record.id)}
       mark={<Cell tone={cell.tone} fill={cell.fill} label={cell.word} />}
       actions={
@@ -112,41 +144,36 @@ export function CoreFact({ record, onCorrect, onReject, onConfirm }: CoreProps) 
               Look again
             </button>
           )}
+          {onMakeFact && (
+            <button type="button" className="link-btn" onClick={() => onMakeFact(record)}>
+              Make it a fact
+            </button>
+          )}
           <RowMenu
             of={record.text}
             disabled={busy}
-            items={[
-              ['Correct', () => setEditing(true)],
-              ['Remove', remove],
-            ]}
+            items={
+              onCorrect
+                ? [
+                    ['Correct', () => setEditing(true)],
+                    ['Remove', remove],
+                  ]
+                : [['Remove', remove]]
+            }
           />
         </div>
       }
     >
       {looking && !editing && (
-        <div role="group" aria-label="Its lines now" className="memory-look">
-          <Evidence record={record} />
-          <div className="memory-actions">
-            {record.source_state === 'moved' && (
-              <button
-                type="button"
-                className="btn btn-small"
-                disabled={busy}
-                onClick={() => void ask(() => onConfirm(record.id))}
-              >
-                These are the same lines
-              </button>
-            )}
-            <button type="button" className="btn btn-small" disabled={busy} onClick={() => setEditing(true)}>
-              Correct
-            </button>
-            <button type="button" className="btn btn-small" disabled={busy} onClick={remove}>
-              Remove
-            </button>
-          </div>
-        </div>
+        <ItsLines
+          record={record}
+          busy={busy}
+          onConfirm={() => void ask(() => onConfirm(record.id))}
+          onCorrect={onCorrect && (() => setEditing(true))}
+          onRemove={remove}
+        />
       )}
-      {editing && (
+      {editing && onCorrect && (
         <form
           className="memory-edit"
           onSubmit={event => {
@@ -201,7 +228,7 @@ interface ProposalProps {
   onConfirm: (id: string) => Promise<void>
 }
 
-/** A note that waits for you: into the core as it is, in your words, or not at all. */
+// shortcut: nothing waits for a yes since 0.2.3; goes once ready/ReadyViews.tsx no longer shows it.
 export function Proposal({ record, replaces, onApprove, onReject, onConfirm }: ProposalProps) {
   const { busy, error, ask } = useAsk()
   const [editing, setEditing] = useState(false)
@@ -283,38 +310,6 @@ export function Proposal({ record, replaces, onApprove, onReject, onConfirm }: P
         </div>
       )}
     </article>
-  )
-}
-
-/**
- * An agent's note in the journal, one row. It is the agent's word: not rewritten, but it can be
- * taken as the start of a fact of your own (in sight), or removed (its ⋯).
- */
-export function JournalNote({
-  record,
-  onReject,
-  onMakeFact,
-}: {
-  record: MemoryRecord
-  onReject: (id: string) => Promise<void>
-  onMakeFact: (record: MemoryRecord) => void
-}) {
-  const { busy, error, ask } = useAsk()
-  return (
-    <RecordCard
-      record={record}
-      error={error}
-      id={rowId(record.id)}
-      note={record.wants_core ? 'put forward for the core' : undefined}
-      actions={
-        <div className="memory-actions">
-          <button type="button" className="link-btn" onClick={() => onMakeFact(record)}>
-            Make it a fact
-          </button>
-          <RowMenu of={record.text} disabled={busy} items={[['Remove', () => void ask(() => onReject(record.id))]]} />
-        </div>
-      }
-    />
   )
 }
 

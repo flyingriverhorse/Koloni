@@ -101,8 +101,8 @@ can open again a task you marked done. None of these starts work. More: [Follow-
 
 | Tool | What it does |
 |---|---|
-| **Remember** | Keeps a note about the project |
-| **Recall** | Looks in the project's memory, earlier messages, and the knowledge the role uses |
+| **Remember** | Keeps one sentence about what the agent learned, by itself ([when](../memory.md#who-writes-what)) |
+| **Recall** | Opens what stands behind a sentence, and looks in the project's memory, earlier messages, and the knowledge the role uses |
 | **Learn**, **Look up** | Only for a role that uses knowledge ([how](../knowledge.md#how-agents-look-things-up)) |
 
 ## What leaves your computer

@@ -143,8 +143,8 @@ def test_one_sentence_of_theirs_goes_as_before(make_client, wait_run, project_di
     client, pid, told = asked(
         make_client, wait_run, project_dir, project, "tests live under", scope="project"
     )
-    (waiting,) = memory(client, pid)["suggestions"]
-    assert (waiting["text"], waiting["checked_how"], waiting["noted_by"]["sentence"]) == (
+    (wish,) = [one for one in memory(client, pid)["from_words"] if one["status"] == "active"]
+    assert (wish["text"], wish["checked_how"], wish["noted_by"]["sentence"]) == (
         project,
         None,
         project,

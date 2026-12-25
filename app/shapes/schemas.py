@@ -579,6 +579,7 @@ class MessageOut(Out):
     ci_watch: str | None = None
     # On KOLONİ's note of how a command that went on after its answer ended: its line.
     command_over: str | None = None
+    memory: list[str] | None = None  # (KOLONİ's "Learned" / "From memory" line: those records)
 
 
 class ToolCallOut(Out):
@@ -2957,19 +2958,27 @@ class MemoryLastChange(BaseModel):
     at: datetime
 
 
+class MemoryProof(BaseModel):
+    """What KOLONİ has on record of the answer a sentence was learned in (`learned.proof`)."""
+
+    test: str | None  # the last test command run before it, and how it exited
+    exit_code: int | None
+    files: list[str]  # the first files changed in it, and how many more
+    more_files: int
+
+
 class MemoryOut(BaseModel):
     """One record of a project's memory, with how its source stands now."""
 
     id: str
     project_id: str
-    # "preference": a line suggested for the user's preferences, waiting.
+    # "note": an agent's; "fact": the user's; "preference": a wish from the user's own words.
     tier: Literal["note", "fact", "preference"]
     text: str
     about: str | None
-    # Whether an agent can be given this unasked: a fact in the core on a subject work can
-    # name (and then only while its source stands). False: only found by looking it up -
-    # a note, a record not in effect, or a subject that is empty or too general.
-    given_unasked: bool
+    detail: str | None = None  # (what was tried, and when it holds)
+    kind: Literal["tried", "works"] | None = None
+    proof: MemoryProof | None = None
     # Whose words these are. "auto": KOLONİ's summariser, a fast model that was given
     # what was said in a turn and looked at nothing itself - `noted_by` says which model
     # (as it was asked for); null for every other record. None made since 0.2.0 but
@@ -3001,9 +3010,8 @@ class MemoryOut(BaseModel):
     modified_in_turn: bool | None
     checked_how: str | None
     status: Literal["active", "proposed", "superseded", "rejected"]
-    # The record this one took the place of - or, while it waits, asks to.
+    # The record this one took the place of.
     supersedes_id: str | None
-    wants_core: bool
     # ("auto": a note made by itself that a newer one of its kind took the place of.)
     decided_by: Literal["user", "agent", "auto"] | None
     decided_at: datetime | None
@@ -3021,6 +3029,7 @@ class MemoryOut(BaseModel):
             "removed",
             "replaced",
             "added",
+            "waited",  # (for a yes none is asked for any more: in History, to take back)
         ]
         | None
     )
@@ -3054,7 +3063,7 @@ class MemoryDecision(BaseModel):
 
 class ProjectMemoryOut(BaseModel):
     core: list[MemoryOut]
-    proposals: list[MemoryOut]  # (put forward for the core, or on a subject it has a fact on)
+    proposals: list[MemoryOut]  # (none since 0.2.3)
     journal: list[MemoryOut]
     # What is no longer in effect, newest first.
     past: list[MemoryOut]
@@ -3122,11 +3131,6 @@ class MemoryIn(BaseModel):
     file: str | None = None
     start_line: int | None = None
     end_line: int | None = None
-
-
-class MemoryApproveIn(BaseModel):
-    # Left out to approve the note as it is.
-    text: str | None = None
 
 
 class MemoryPatch(BaseModel):

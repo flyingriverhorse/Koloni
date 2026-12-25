@@ -140,6 +140,7 @@ const UNFOLDED = [
   /^Merged .+'s work over changes in /,
   /^Evolve: round \d+ of \d+ opened by the Orchestrator/,
   /^Evolve ended after round \d+ of \d+/,
+  /^(Learned|From memory|Kept for this project|Added to your preferences): /, // (each with its way back or See)
 ]
 
 /** A turn's end as a card that only tells: a failure is said at once - an alert - with the one thing to do about it. */

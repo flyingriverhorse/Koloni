@@ -26,7 +26,7 @@ interface Props {
   onToggleTheme: () => void
   /** How many things stop you: what the Work page shows first. */
   waiting: number
-  /** How many proposed facts and suggested preferences wait on the Memory page. */
+  /** How many suggested preferences wait on the Memory page. */
   memoryWaiting?: number
   /** Settings (tek-ev): its own page, opened and closed by ⚙; the focus comes back to it. */
   settingsOpen?: boolean

@@ -35,6 +35,7 @@ import {
   FILES_HEAD,
   NODE_H,
   NODE_W,
+  PUT,
   abreast,
   bestColumns,
   EDGE,
@@ -42,6 +43,7 @@ import {
   isWait,
   keepInside,
   layoutGraph,
+  withPut,
 } from './layout'
 import { AgentNode, AttachmentNode, DiscussionNode, FilesNode, PlanNode, RequestNode } from './nodes'
 import { useOutputs } from './outputs'
@@ -181,8 +183,6 @@ const CHAT = '.chat, .view-panel:not(.view-panel-wide), .react-flow__controls'
 const COUNT = 26
 /** How long the canvas's width stands still before the rows are worked out for it. */
 const STILL_MS = 250
-/** Dragged this far, a box was put where it is: it stays there as the rows change (a click can move one a pixel). */
-const PUT = 10
 
 /** As a node is drawn at work: an agent running or waiting on its own, a node whose calls run. */
 function atWork(data: object): boolean {
@@ -437,7 +437,7 @@ export function CanvasView({
   useEffect(() => {
     selectedNow.current = selectedId
   })
-  // Only nodes the user dragged keep a position of their own; the rest follow the layout.
+  // Only nodes the user dragged keep a position of their own; the rest follow the layout - or the box they belong to (`withPut`).
   // (Inside a box a position is counted from the box's corner, so a box that is moved
   // takes what is inside it along.) A node belongs to one turn, so each turn keeps its own.
   // Kept only while the layout still puts the node where it stood when dragged: a click that moved a card a pixel pinned
@@ -456,6 +456,18 @@ export function CanvasView({
     const at = positions[id]
     return at && pin.from.x === at.x && pin.from.y === at.y ? pin.to : undefined
   }
+  // The layout as it is drawn: what belongs to a box that was dragged goes with it, live.
+  const laid = withPut(
+    graph.nodes,
+    graph.edges,
+    auto,
+    Object.fromEntries(
+      graph.nodes.flatMap(({ id }) => {
+        const to = dragged(id)
+        return to ? [[id, to]] : []
+      }),
+    ),
+  )
   // What React Flow measured each node to be. The nodes are rebuilt from the records on
   // every render, and a node handed back without its size is hidden until measured again.
   const [sizes, setSizes] = useState<Sizes>({})
@@ -527,8 +539,8 @@ export function CanvasView({
   // The leftmost line that goes past the rows: part of the turn as its boxes are.
   const lines = useRef(0)
   useEffect(() => {
-    const past = graph.edges.filter(e => auto.ways[e.id])
-    lines.current = Math.min(0, ...past.map(e => auto.ways[e.id].x - (e.messages ? COUNT : EDGE)))
+    const past = graph.edges.filter(e => laid.ways[e.id])
+    lines.current = Math.min(0, ...past.map(e => laid.ways[e.id].x - (e.messages ? COUNT : EDGE)))
   })
   /** Every node of the turn, and the lines beside its rows, taken together; null while there is none, or one is not laid out yet. */
   const turnBounds = useCallback((): Rect | null => {
@@ -944,10 +956,10 @@ export function CanvasView({
     [onSelect],
   )
 
-  // Where the layout put a node.
+  // Where a node stands: where the layout, or the user, put it.
   const byId = new Map(graph.nodes.map(n => [n.id, n]))
   const rect = (id: string) => ({
-    ...(auto.positions[id] ?? { x: 0, y: 0 }),
+    ...(laid.positions[id] ?? { x: 0, y: 0 }),
     ...(auto.sizes[id] ?? { width: NODE_W, height: NODE_H }),
   })
   /**
@@ -965,10 +977,10 @@ export function CanvasView({
     const [s, t] = [rect(e.source), rect(e.target)]
     const data: LineData = { messages: e.messages, last: e.last }
     if (e.shared)
-      return auto.lines[e.id]
-        ? { type: 'level', data: { line: auto.lines[e.id], colour: e.shared.colour } }
+      return laid.lines[e.id]
+        ? { type: 'level', data: { line: laid.lines[e.id], colour: e.shared.colour } }
         : { hidden: true }
-    if (auto.ways[e.id]) return roundLine(e, { ...data, findings: e.findings, way: auto.ways[e.id] })
+    if (laid.ways[e.id]) return roundLine(e, { ...data, findings: e.findings, way: laid.ways[e.id] })
     if ((e.talk || isWait(e)) && abreast(s, t, down)) return { type: 'lane', targetHandle: 'side-in', data }
     if (e.messages) return { type: 'lane', data }
     // (Going down, square: a curve to one far beside runs flat along the tops of the others.)
@@ -993,7 +1005,7 @@ export function CanvasView({
   const sizeOf = (id: string) => auto.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }
   const nodes: Node[] = graph.nodes.map(n => {
     const sized = auto.sizes[n.id]
-    const placed = dragged(n.id) ?? auto.positions[n.id] ?? { x: 0, y: 0 }
+    const placed = laid.positions[n.id] ?? { x: 0, y: 0 }
     const within = n.parent ? auto.sizes[n.parent] : undefined
     return {
       id: n.id,

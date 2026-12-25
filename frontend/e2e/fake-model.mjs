@@ -853,8 +853,8 @@ function nextStep(all, tools = [], model = '') {
   if (last.role === 'user') {
     // suggest_preference's scope (11 Dec 2026): a wish heard for this project - its card, This project / Every project.
     const wish = /from now on, (tests live under tests\/unit|answers stay short|answers stay plain)/i.exec(last.content)
-    // ("plain": a wish for every project, typed alone - added by itself, until Keep as mine)
-    const scope = /plain/.test(wish?.[1] ?? '') ? 'all' : 'project'
+    // ("plain": a wish for every project, or with "in this project" for this one, typed alone - kept by itself)
+    const scope = /plain(?! in this project)/.test(last.content) ? 'all' : 'project'
     if (wish) return toolCall('c1211', 'suggest_preference', { quote: wish[1], standing: true, scope })
     // Slice 49: a plan turn (told so in its instructions) answers with a plan; the work turn
     // of an approved one says it went by it.
@@ -1198,7 +1198,7 @@ function nextStep(all, tools = [], model = '') {
       String(messages.findLast(m => m.role === 'user')?.content),
     )
   ) {
-    if (result.startsWith('Added')) return say('Added it for you.')
+    if (/^(Added|Kept)/.test(result)) return say('Added it for you.')
     return say(result.startsWith('Suggested') ? 'It waits for you on a card.' : `Not kept: ${result}`)
   }
   if (/\bnightly run\b/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
@@ -1247,19 +1247,21 @@ function nextStep(all, tools = [], model = '') {
     )
   }
   // A turn on the project's memory (the latest request, not an earlier turn's): what it
-  // read goes into the journal with the line it rests on, put forward for the core.
+  // read is written down with the line it rests on.
   if (/note the port/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
-    if (result.startsWith('     1\t')) {
-      return toolCall('c23', 'remember', {
+    // (an earlier spec took the same sentence out: KOLONİ says so first, and the user asks for it here)
+    const again = result.includes('Not kept yet')
+    if (again || result.startsWith('     1\t')) {
+      return toolCall(again ? 'c24' : 'c23', 'remember', {
+        ...(again && { again }),
         text: 'The service listens on port 8123.',
         about: 'port',
         file: 'settings.txt',
         start_line: 2,
         end_line: 2,
-        propose: true,
       })
     }
-    if (result.startsWith('noted')) return say('Noted where the port is set. It waits for you.')
+    if (result.startsWith('Kept')) return say('Noted where the port is set.')
   }
   if (result.startsWith('     1\t')) {
     // Flip the greeting whichever way the file currently reads.

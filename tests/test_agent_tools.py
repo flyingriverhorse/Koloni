@@ -126,7 +126,13 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
     from app.agent.words import REVIEW_YOURS, TALK_PROMPT, TALKS_PROMPT, TESTS_YOURS
     from app.executors.host import SHELL_WRITES
     from app.teams.roles import WHO_SPLITS
-    from app.toolbox.tools_at_work import AGREE_PROMPT, KEEP_PROMPT, STEPS_PROMPT, WAYS_PROMPT
+    from app.toolbox.tools_at_work import (
+        AGREE_PROMPT,
+        KEEP_PROMPT,
+        REMEMBER_PROMPT,
+        STEPS_PROMPT,
+        WAYS_PROMPT,
+    )
 
     # (The Lead's own instructions end with the split rule, K-rol-cogul: counted as they grew;
     # and the blanked read is said in a line, with its id: K-gecmis-zengin. The system
@@ -156,6 +162,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
                 WAYS_PROMPT,
                 TALKS_PROMPT,
                 TALK_PROMPT,
+                REMEMBER_PROMPT,
                 BRIEF_PROMPT,
                 REPORT_ONCE,
                 TESTS_YOURS + " " + REVIEW_YOURS,
