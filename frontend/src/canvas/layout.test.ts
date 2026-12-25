@@ -3,7 +3,7 @@ import { agent, command, convState, fileChange, note, run, toolCall, userMessage
 import { deriveGraph, type GraphEdge, type GraphNode, type NodeKind } from './deriveGraph'
 import { foldAll, foldGraph } from './foldGraph'
 import {
-  columnsIn,
+  bestColumns,
   COL_GAP,
   type Direction,
   FILE_H,
@@ -497,7 +497,7 @@ test('records with a discussion, notes and memory: the graph drawn from them is 
     expect(after.positions[id]).toEqual({ ...before.positions[id], y: before.positions[id].y + lower })
 })
 
-test('going down, what an agent noted stands beside its own box, on a line - with others beside it, and in a row under', () => {
+test('going down, what an agent noted stands under its own box, on a short line, and what the agent led to under both', () => {
   const state = busy(
     { boardPosts: ['a1', 'a2'].map(id => note(`n-${id}`, 'r', { agent_id: id })), discussions: [] },
     { lead: ['f1'] },
@@ -509,9 +509,13 @@ test('going down, what an agent noted stands beside its own box, on a line - wit
     ['shared:r:agent:a2', 'agent:a2'],
   ]
   for (const columns of [1, 5]) {
-    const { positions: pos, lines } = layoutGraph(g.nodes, g.edges, 'down', columns)
+    const { positions: pos, sizes, lines } = layoutGraph(g.nodes, g.edges, 'down', columns)
     for (const [card, by] of cards) {
-      expect(pos[card], card).toEqual({ x: pos[by].x + NODE_W + COL_GAP, y: pos[by].y })
+      const [under, next] = [pos[card].y - pos[by].y - NODE_H, sizes[card].height + STEP_DOWN]
+      expect([pos[card].x, sizes[card].width], card).toEqual([pos[by].x, NODE_W])
+      expect(under, card).toBeGreaterThan(0)
+      expect(under, card).toBeLessThan(20)
+      if (by === 'agent:lead') expect(pos['agent:a1'].y).toBe(pos[card].y + next)
       expect(lines[g.edges.find(e => e.target === card)!.id], card).toBeDefined()
     }
     expect(pos['agent:a1'].y === pos['agent:a2'].y).toBe(columns === 5)
@@ -679,10 +683,7 @@ test('going down, a plan and the files stand beside their message, an approved p
   expectSound(nodes.filter(n => n.id !== 'attachment:g'))
 })
 
-test('a narrower canvas has fewer agents side by side, two while two can be read: five at 970 px, two at 530 and 380, one under that', () => {
-  // (As the canvas asks it: at the least size that is read, 8 px free at each side.)
-  const columns = [970, 530, 380, 340].map(width => columnsIn((width - 16) / 0.7))
-  expect(columns).toEqual([5, 2, 2, 1])
+test('in two columns five agents go two, two and one, what each led to under it', () => {
   const nodes = team(5, { s0: 1, s1: 1, s2: 1, s3: 1, s4: 1 })
   const { positions: pos } = layoutGraph(nodes, [], 'down', 2)
   const rows = [0, 1, 2, 3, 4].map(i => pos[`agent:s${i}`])
@@ -699,4 +700,125 @@ test('rows within a row: each opener’s line to its later rows goes down in a c
   const { ways } = layoutGraph(nodes, opens(nodes), 'down', 2)
   const [outer, inner] = ['agent:lead>agent:s2', 'agent:s0>agent:s0-2'].map(id => ways[id])
   expect(outer.x).toBeLessThan(inner.x)
+})
+
+/** An answer woken by the reports of `by`: its Orchestrator, and the lines from them. */
+const woken = (id: string, by: string[]) => ({
+  node: agentNode(id, by[0], by.length > 1 ? { wokenBy: by } : {}),
+  edges: by.map(one => ({
+    id: `agent:${one}>agent:${id}`,
+    source: `agent:${one}`,
+    target: `agent:${id}`,
+    active: false,
+  })),
+})
+/** A request of answers woken one after the other, each opening some agents. */
+function chain(first: number, answers: { by: string[]; opens?: number }[]) {
+  const nodes = team(first)
+  const edges: GraphEdge[] = []
+  answers.forEach(({ by, opens: n = 0 }, i) => {
+    const one = woken(`w${i}`, by)
+    nodes.push(one.node, ...Array.from({ length: n }, (_, k) => agentNode(`w${i}-${k}`, `w${i}`)))
+    edges.push(...one.edges)
+  })
+  const spawned = opens(nodes).filter(e => !edges.some(one => one.target === e.target))
+  return {
+    nodes,
+    edges: [
+      { id: 'request:a>agent:lead', source: 'request:a', target: 'agent:lead', active: false },
+      ...spawned,
+      ...edges,
+    ],
+  }
+}
+/** The user's (25 Dec): one agent failed, its answer opened three together, all three woke the last. */
+const theirs = () => chain(1, [{ by: ['s0'], opens: 3 }, { by: ['w0-0', 'w0-1', 'w0-2'] }])
+const three = ['agent:w0-0', 'agent:w0-1', 'agent:w0-2']
+
+/** No line of the work starts under where it ends, whichever way it goes. */
+function expectOnward({ nodes, edges }: ReturnType<typeof chain>, direction: Direction, columns?: number) {
+  const { positions: pos } = layoutGraph(nodes, edges, direction, columns)
+  for (const e of edges)
+    expect(
+      direction === 'down' ? pos[e.source].y + NODE_H < pos[e.target].y : pos[e.source].x + NODE_W < pos[e.target].x,
+      `${direction} ${columns}: ${e.id}`,
+    ).toBe(true)
+}
+
+test('the user’s chain in 460 to 520 px: the three opened together abreast, the answer they woke under all of them, in their middle', () => {
+  const { nodes, edges } = theirs()
+  for (const width of [460, 480, 520]) {
+    const columns = bestColumns(nodes, edges, { width, height: 650 }, 1)
+    const { positions: pos } = layoutGraph(nodes, edges, 'down', columns)
+    expect(new Set(three.map(id => pos[id].y)).size, `${width}`).toBe(1)
+    expect(pos['agent:w1'].y).toBe(pos[three[0]].y + NODE_H + STEP_DOWN)
+    expect(pos['agent:w1'].x).toBe(pos[three[1]].x)
+  }
+})
+
+test('an answer woken by several stands after all of them: in rows, in a chain, woken by agents of different answers, either way', () => {
+  for (const request of [
+    theirs(),
+    chain(5, [{ by: ['s0', 's4'], opens: 4 }, { by: ['w0-0', 'w0-3'], opens: 2 }, { by: ['w1-1', 'w1-0'] }]),
+    chain(3, [{ by: ['s1'], opens: 2 }, { by: ['s0', 'w0-1'], opens: 1 }, { by: ['s2', 'w1-0'] }]),
+    // (One of them led to the other.)
+    chain(2, [{ by: ['s1'], opens: 1 }, { by: ['s1', 'w0-0'] }]),
+  ]) {
+    for (const columns of [1, 2, 3, 5]) expectOnward(request, 'down', columns)
+    expectOnward(request, 'right')
+    expectSound(request.nodes)
+  }
+})
+
+test('going right, an answer several woke stands in the row of the first: the notes of the others keep their lines', () => {
+  const { nodes, edges } = theirs()
+  const by = ['w0-1', 'w0-2']
+  const row = { kind: 'notebook', text: 'noted' }
+  const cards = by.map(id => ({
+    ...{ id: `shared:${id}`, kind: 'shared', runId: 'a', refId: id },
+    data: { who: id, colour: 'red', projectId: null, runId: 'a', rows: [row] },
+  })) as unknown as GraphNode[]
+  const joined = by.map(id => ({
+    ...{ id: `to:${id}`, source: `agent:${id}`, target: `shared:${id}` },
+    ...{ active: false, shared: 'red' },
+  })) as unknown as GraphEdge[]
+  const { lines } = layoutGraph([...nodes, ...cards], [...edges, ...joined], 'right')
+  expect(Object.keys(lines).sort()).toEqual(['to:w0-1', 'to:w0-2'])
+})
+
+test('as many abreast as can be read, else as many as draw it largest; a few pixels change nothing', () => {
+  const rows = (n: number, width: number, height = 650, now = 5) => {
+    const nodes = team(n)
+    const columns = bestColumns(nodes, opens(nodes), { width, height }, now)
+    const { positions: pos } = layoutGraph(nodes, opens(nodes), 'down', columns)
+    const tops = Array.from({ length: n }, (_, i) => pos[`agent:s${i}`].y)
+    return [...new Set(tops)].map(y => tops.filter(top => top === y).length)
+  }
+  const at = (width: number) => [1, 2, 3, 5, 6].map(n => rows(n, width).join('+'))
+  expect(at(910)).toEqual(['1', '2', '3', '5', '3+3'])
+  expect(at(480)).toEqual(['1', '2', '3', '2+2+1', '2+2+2'])
+  expect(at(328)).toEqual(['1', '2', '2+1', '2+2+1', '2+2+2'])
+  // Dragged to and fro over the width at which they change, they stay as they are.
+  const nodes = team(3)
+  const best = (width: number, now: number) => bestColumns(nodes, opens(nodes), { width, height: 650 }, now)
+  const turn = Array.from({ length: 200 }, (_, i) => 500 - i).find(width => best(width, 5) !== 5)!
+  const narrow = best(turn, 5)
+  expect([1, 5, 10, 20].map(by => best(turn + by, narrow))).toEqual([narrow, narrow, narrow, narrow])
+  expect(best(turn + 60, narrow)).toBe(5)
+})
+
+test('a long chain that is read in parts is as wide as can be read, those opened together abreast', () => {
+  const long = chain(
+    2,
+    Array.from({ length: 6 }, (_, i) => ({ by: i ? [`w${i - 1}-0`, `w${i - 1}-1`] : ['s0', 's1'], opens: 2 })),
+  )
+  for (const [width, abreast] of [
+    [910, true],
+    [480, true],
+    [230, false],
+  ] as const) {
+    const columns = bestColumns(long.nodes, long.edges, { width, height: 650 }, 5)
+    const { positions: pos } = layoutGraph(long.nodes, long.edges, 'down', columns)
+    expect(pos['agent:w5-0'].y === pos['agent:w5-1'].y, `${width}`).toBe(abreast)
+  }
 })

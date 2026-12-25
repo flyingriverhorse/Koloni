@@ -36,7 +36,9 @@ import {
   NODE_H,
   NODE_W,
   abreast,
-  columnsIn,
+  bestColumns,
+  EDGE,
+  FIT_MAX_ZOOM,
   isWait,
   keepInside,
   layoutGraph,
@@ -56,8 +58,6 @@ import { TimelineStrip } from './TimelineStrip'
 import { TurnList } from './TurnList'
 import {
   ALL_ZOOM,
-  EDGE,
-  FIT_MAX_ZOOM,
   MAX_ZOOM,
   MIN_ZOOM,
   READ_ZOOM,
@@ -415,7 +415,7 @@ export function CanvasView({
   const graph = useMemo(() => foldGraph(own, folds), [own, folds])
   const { direction, down, turn } = useDirection()
   // Going down, how many agents stand side by side: what the canvas's width has room for (`recount`).
-  const [columns, setColumns] = useState(() => columnsIn(Infinity))
+  const [columns, setColumns] = useState(5)
   const auto = useMemo(
     () => layoutGraph(graph.nodes, graph.edges, direction, columns),
     [graph.nodes, graph.edges, direction, columns],
@@ -506,6 +506,7 @@ export function CanvasView({
   }, [])
   /** The part of the stage the turn is drawn in: all of it but what the chat covers. */
   const roomIn = useCallback((stage: Size): Rect => freePart(stage, lyingOver(container.current, CHAT)), [])
+  const drawn = useRef(graph)
   // A box is being dragged: nothing moves under it.
   const dragging = useRef(false)
   /** The rows of agents for the canvas's width - at its full one, whatever panel is open beside it, as a fit has it. Not
@@ -513,11 +514,16 @@ export function CanvasView({
   const recount = useCallback(() => {
     const stage = stageSize()
     if (!stage?.width || userMoved.current || dragging.current) return
-    const free = roomIn(stage).width
-    setColumns(columnsIn((free + Math.max(full.current - stage.width, 0) - 2 * EDGE) / READ_ZOOM))
+    const { width, height } = roomIn(stage)
+    const room = { width: width + Math.max(full.current - stage.width, 0), height }
+    const { nodes, edges } = drawn.current
+    setColumns(now => (nodes.length > 0 ? bestColumns(nodes, edges, room, now) : now))
   }, [stageSize, roomIn])
-  // (Before the first paint: the rows are right from the start.)
-  useLayoutEffect(recount, [recount])
+  // (Before it is painted: the rows are right from the start, and as agents come.)
+  useLayoutEffect(() => {
+    drawn.current = graph
+    if (down) recount()
+  }, [graph, down, recount])
   // The leftmost line that goes past the rows: part of the turn as its boxes are.
   const lines = useRef(0)
   useEffect(() => {
@@ -742,7 +748,7 @@ export function CanvasView({
   useEffect(() => {
     // Keep new work in view until the user takes over the viewport.
     if (nodeCount > 0 && !userMoved.current && !centre.current) requestAnimationFrame(fit)
-  }, [nodeCount, reach, direction, fit])
+  }, [nodeCount, reach, direction, columns, fit])
 
   useEffect(() => {
     // Another turn is drawn: it is fitted, wherever the view was left on the one before.

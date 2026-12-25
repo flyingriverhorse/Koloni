@@ -131,6 +131,8 @@ export function underCards({ nodes, edges }: Drawn): string[] {
   const cards = nodes.filter(n => !n.parent)
   return edges.flatMap(e =>
     cards
+      // (Going down a line comes out from behind its own agent's card.)
+      .filter(c => !edges.some(one => one.source === e.source && one.target === c.id && c.id.startsWith('shared:')))
       .filter(c =>
         along(e.d).some(([x, y]) => x > c.x + 2 && x < c.x + c.width - 2 && y > c.y + 2 && y < c.y + c.height - 2),
       )

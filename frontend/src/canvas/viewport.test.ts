@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest'
 import {
-  FIT_MAX_ZOOM,
   HoverGate,
   MIN_ZOOM,
   READ_ZOOM,
@@ -14,6 +13,7 @@ import {
   keepWork,
   newestEnd,
 } from './viewport'
+import { FIT_MAX_ZOOM } from './layout'
 
 /** A turn 1000 wide and 200 high, and its Coder at the right end of it. */
 const turn = { x: 0, y: 0, width: 1000, height: 200 }
@@ -322,14 +322,14 @@ test.each([false, true])(
   },
 )
 
-test('a long request going down is drawn a hair smaller where that brings all its width in, never under 60%', () => {
+test('a long request going down is drawn a hair smaller where that brings all its width in, never under 55%', () => {
   const part = { x: 400, y: 0, width: 366, height: 800 }
   const at = (width: number) => newestEnd({ x: 0, y: 0, width, height: 4000 }, part, READ_ZOOM, null, true)!
   // 8 px are kept free at each side: 350 px for it.
   const hair = at(540)
   expect(hair.zoom).toBeCloseTo(350 / 540)
   expect([hair.x, 540 * hair.zoom + hair.x].map(Math.round)).toEqual([408, 758])
-  expect(at(600).zoom).toBe(READ_ZOOM)
+  expect(at(650).zoom).toBe(READ_ZOOM)
   // Narrow enough as it is: no smaller.
   expect(at(400).zoom).toBe(READ_ZOOM)
 })

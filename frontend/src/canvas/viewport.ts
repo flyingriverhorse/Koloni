@@ -7,6 +7,7 @@
  * of rectangles; the canvas measures them and moves.
  */
 import { getViewportForBounds } from '@xyflow/react'
+import { EDGE, FIT_MAX_ZOOM, LEAST_ZOOM } from './layout'
 
 /** A view of the canvas: a point of the turn at (x, y) is drawn at (x * zoom + view.x, y * zoom + view.y). */
 export interface View {
@@ -33,17 +34,12 @@ export interface Rect extends Size {
  */
 export const MIN_ZOOM = 0.3
 export const MAX_ZOOM = 1.6
-export const FIT_MAX_ZOOM = 1.25
 /** The least a box's words are read at: a request of several answers is not drawn smaller by itself (`newestEnd`). */
 export const READ_ZOOM = 0.7
-/** The least it is drawn at so that no box is cut at its side. */
-const WIDE_ZOOM = 0.6
 /** As far out as the user goes, and Fit to all of a long request. */
 export const ALL_ZOOM = 0.04
 /** The room a fit leaves around the turn, as a share of it (React Flow's own). */
 const FIT_PADDING = 0.1
-/** How near the edge of the stage a node may be and still count as in view. */
-export const EDGE = 8
 
 /** The view React Flow's `fitView` gives a turn on a stage of this size. */
 export function fitted(bounds: Rect, stage: Size, least = MIN_ZOOM): View {
@@ -58,12 +54,14 @@ export function allIn(bounds: Rect, part: Rect): View {
 /**
  * Where a long request is looked at while the user has not moved the view: its newest end - `end`, what is at work or the
  * last answer - in the part at the zoom given, with as much before it as fits: its foot where the work goes `down`, else
- * its right. A hair smaller where that brings all its width in. Null where all of it fits at that zoom.
+ * its right. Smaller, while it can be read (`LEAST_ZOOM`), where that brings all of it in, or all its width. Null where
+ * all of it fits at that zoom.
  */
 export function newestEnd(bounds: Rect, part: Rect, at: number, end: Rect | null, down: boolean): View | null {
   if (fitted(bounds, part).zoom >= at) return null
   const wide = (part.width - 2 * EDGE) / bounds.width
-  const zoom = down && wide >= WIDE_ZOOM ? Math.min(at, wide) : at
+  const whole = Math.min(wide, (part.height - 2 * EDGE) / bounds.height)
+  const zoom = down && wide >= LEAST_ZOOM ? Math.min(at, whole >= LEAST_ZOOM ? whole : wide) : at
   const last = end ?? bounds
   /** The view along one of its ways: all in the middle where it fits; else at `last` - its `foot`, or its middle. */
   const along = (at: 'x' | 'y', size: 'width' | 'height', foot: boolean) => {

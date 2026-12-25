@@ -1058,7 +1058,7 @@ const lyingAt = (selector: string, rect: { left: number; top: number; width: num
 
 test('the canvas’s buttons take their room from the rows: beside the chat no box opens under it', async () => {
   const { measure, stage, moved } = laidOut()
-  lyingAt('.react-flow__controls', { left: 328, top: 300, width: 28, height: 185 })
+  lyingAt('.react-flow__controls', { left: 248, top: 300, width: 28, height: 185 })
   const state = convState({
     runs: [run('r', 'completed')],
     messages: [userMessage('r', 'go')],
@@ -1075,8 +1075,8 @@ test('the canvas’s buttons take their room from the rows: beside the chat no b
   await waitFor(() => expect(node('agent:b')).not.toBeNull())
   const y = (id: string) => /, ?(-?[\d.]+)px/.exec((node(id) as HTMLElement).style.transform)![1]
   act(() => void window.dispatchEvent(new Event('resize')))
-  // (370 px hold two at the size that is read, the 328 left of the buttons one.)
-  stage(370)
+  // (290 px hold two at the least size, the 248 left of the buttons one.)
+  stage(290)
   measure()
   await moved()
   await waitFor(() => expect(y('agent:a')).not.toBe(y('agent:b')))
