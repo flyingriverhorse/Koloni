@@ -53,7 +53,7 @@ def test_a_project_wish_is_kept_by_itself_with_undo_and_no_judge_reads_it(
     with client.app.state.session_factory() as session:
         project = session.get_one(Project, pid)
         said, given = kept.briefing(session, project, "", lead=True)
-        assert (said, given) == (f"{preference_words.NOTED_HEAD}\n{PROJECT}", [])
+        assert (said, given) == (f"{preference_words.SAID_HEAD}\n{PROJECT}", [])
         assert preference_words.confirmed(session) is None and project.rules is None
     # (what looks the memory up finds what was learned, never a wish)
     assert client.get(f"/api/projects/{pid}/memory/search?q=tests").json()["memory"] == []
