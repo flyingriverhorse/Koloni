@@ -1,0 +1,64 @@
+"""What a model writes to the user through a tool, with its letters as letters: a model may escape
+twice in a tool's arguments, and its question came as `Anlad\\u0131m` (seen live, haiku)."""
+
+import json
+import re
+import unicodedata
+from dataclasses import replace
+
+from app.llm.model_client import ToolCallRequest
+from app.toolbox.tools import ToolError, parse_arguments
+
+# The tools whose words the user reads.
+TO_USER = frozenset(
+    {"ask_user", "agree_first", "update_plan", "note_decision", "suggest_preference", "remember"}
+)
+# A fenced block (one left open runs to the end) or a code span: kept as written.
+_CODE = re.compile(
+    r"^[ \t]*(`{3,}|~{3,}).*?(?:^[ \t]*\1[`~]*[ \t]*$|\Z)|(?<!`)(`+)(?!`).+?(?<!`)\2(?!`)",
+    re.M | re.S,
+)
+# An emoji's pair, or one character; not after another backslash.
+_ESCAPE = re.compile(
+    r"(?<!\\)(?:\\u[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|\\u[0-9a-fA-F]{4})"
+)
+
+
+def _letter(escape: re.Match) -> str:
+    told = escape.group()
+    units = bytes.fromhex(told.replace("\\u", ""))
+    one = units.decode("utf-16-be", "replace")
+    # (L and M: a letter and the marks some scripts write it with; a pair may be a symbol, S)
+    kinds = "LM" if len(units) == 2 else "LMS"
+    return one if ord(one) > 127 and unicodedata.category(one)[0] in kinds else told
+
+
+def letters(text: str) -> str:
+    """`text` with `\\uXXXX` turned into its letter where that is one outside ASCII, or an emoji's
+    pair - outside code spans and fences. All else stays as written."""
+    if "\\u" not in text:
+        return text
+    done, at = [], 0
+    for code in _CODE.finditer(text):
+        done += [_ESCAPE.sub(_letter, text[at : code.start()]), code.group()]
+        at = code.end()
+    return "".join(done) + _ESCAPE.sub(_letter, text[at:])
+
+
+def _all(value):
+    if isinstance(value, str):
+        return letters(value)
+    if isinstance(value, list):
+        return [_all(one) for one in value]
+    return {key: _all(one) for key, one in value.items()} if isinstance(value, dict) else value
+
+
+def spelled(request: ToolCallRequest) -> ToolCallRequest:
+    """A call as it is run: the words of one that writes to the user in their letters."""
+    if request.name not in TO_USER or r"\\u" not in request.arguments:
+        return request
+    try:
+        args = parse_arguments(request.arguments)
+    except ToolError:
+        return request  # (its call says what is wrong)
+    return replace(request, arguments=json.dumps(_all(args), ensure_ascii=False))

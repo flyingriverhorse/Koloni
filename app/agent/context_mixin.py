@@ -94,15 +94,15 @@ to that change, not to the task: carry on with the rest, and say at the end what
 not do. The same goes for a command the user declined to run.
 
 Use run_command to run tests and builds and check your work. {where} A non-zero exit
-code is information, not a tool failure: read the output and act on it.
-When you are done, say briefly what you did and what you did not verify."""
+code is information, not a tool failure: read the output and act on it."""
+# After it or PLAIN_PROMPT, to a sub-agent: how the Orchestrator closes is TALK_PROMPT's.
+DONE_PROMPT = "When you are done, say briefly what you did and what you did not verify."
 # In its place in a plain chat, which has no folder.
 PLAIN_PROMPT = (
     "You are KOLONİ's agent, in a chat with no folder: you have no tool that changes files or "
     "runs commands.{reads} Talk with the user, look things up on the web where you have the "
     "tools for it, and hand parts of the work to sub-agents. Where the work needs files, say "
-    "so: the user picks a folder with the folder button at the top of the chat.\n"
-    "When you are done, say briefly what you did and what you did not verify."
+    "so: the user picks a folder with the folder button at the top of the chat."
 )
 # In it, to an agent offered read_file. "~", not the home folder's path: that
 # holds the user's name, which would go to the provider with every turn.
@@ -237,9 +237,9 @@ NO_WRITES_PROMPT = (
 # Seen live: an Orchestrator woken for each sub-agent's report wrote its whole Done /
 # In progress / Not verified report each time, five in one turn. Said to one that opens sub-agents.
 REPORT_ONCE = (
-    "Write your report - what you did and what you did not verify - once, in your last message "
-    "of the turn, when no sub-agent you opened is still at work. A message before it is one or "
-    "two sentences on where the work stands."
+    "Write your closing words once, in your last message of the turn, when no sub-agent you "
+    "opened is still at work. A message before it is one or two sentences on where the work "
+    "stands."
 )
 
 # Seen live: a report that came after the Orchestrator's summary woke it, and its "Understood. No
@@ -1305,6 +1305,7 @@ class ContextMixin:
             if root is None
             else SYSTEM_PROMPT.format(root=here, where=where)
         )
+        system += f"\n{DONE_PROMPT}" if ctx.depth else ""
         system = self._history_folders(session, ctx, project, system)
         # "Answer in", the same for every agent (added after its briefing).
         write_in = kept.write_in(session, KEPT_ENGLISH)

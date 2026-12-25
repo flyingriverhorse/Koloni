@@ -304,6 +304,7 @@ from app.teams.roles import (
 from app.teams.team import Entry, only_in_project, quoted, would_run
 from app.todo import topics
 from app.toolbox import browser, diagram, signs, web
+from app.toolbox.spelled import spelled
 from app.toolbox.tools import (
     BACKLOG_TOOLS,
     BROWSER_TOOLS,
@@ -2997,6 +2998,7 @@ class AgentRunner(
         # The project folder, or the working copy this agent changes files in. A plain chat
         # has neither, and what it may call needs neither (refused below otherwise).
         ws = self._ws(ctx) if ctx.root is not None else cast(Workspace, None)
+        request = spelled(request)  # (on record as the model wrote it)
         self._set_call(ctx.cid, call_id, status="running", started_at=now())
         self._set_agent(ctx.cid, ctx.agent_id, last_event_at=now())
         try:

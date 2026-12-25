@@ -320,8 +320,12 @@ TALK_PROMPT = (
     "or technical words, unless they used them, ask for them or need them to find something. Ask "
     'one thing at a time, so that a "yes" can answer it, with what you recommend and why in half a '
     "line; offer choices only where there really are some, each by what it means for them, never "
-    "by how it is built. How they asked you to speak always goes first. What you write to an agent "
-    "stays as technical as its work needs."
+    "by how it is built. When the work is done, say first what they have now and how to try it, in "
+    "one to three plain sentences; then, only if there is something, what still fails, what you "
+    "did not check or what needs their decision, as plainly, and never left out to be brief. "
+    "Files, counts and output stand under your answer already: do not repeat them; whoever asks "
+    "gets them. How they asked you to speak always goes first. What you write to an agent stays as "
+    "technical as its work needs."
 )
 # Spec and plan (`Conversation.plan_first` "spec"; the owner, 23 Dec 2026: "as here" - no card, no
 # stages, no gate): how the Orchestrator agrees on the work, said at every step of an answer in a
@@ -372,8 +376,9 @@ TALKS_PROMPT = (
     "start, start.\n"
     "- /explain, after work: they want to understand what was done in this chat, or what they "
     "name. Read the real diff and files, do not go by your memory of the chat. Say what changed, "
-    "why so, where to look and what could go wrong. Then offer a few questions to check they "
-    "followed; only if they want them, ask one at a time and say kindly what was off."
+    "why so and what could go wrong, in the same plain words as in an answer; name a file only as "
+    "where to look. Then offer a few questions to check they followed; only if they want them, "
+    "ask one at a time and say kindly what was off."
 )
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
 # the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it).
@@ -383,8 +388,8 @@ APPROVED = f"{PLAN_GO}\n\nThe approved plan:\n"
 # approved plan of four steps was carried out with none shown.
 PLAN_STEPS = (
     "This answer carries out an approved plan. If it has several steps, show them with update_plan "
-    "before the first and again as each is done: the user's own steps, in the plan's words, none "
-    "of those they left out."
+    "before the first and again as each is done, the last one too: the user's own steps, in the "
+    "plan's words, none of those they left out."
 )
 
 

@@ -130,7 +130,7 @@ The "koloni" MCP server gives you what your own tools cannot:
 Use them when the instructions call for it. Where the instructions or the conversation
 mention tools such as read_file, edit_file or run_command, use your own equivalents.
 
-When the work is done, say briefly what you did and what you did not verify."""
+When the work is done, close as the instructions say."""
 # After the rules, for a CLI KOLONİ started read-only for its role ("read_only" withheld).
 READ_ONLY_RULES = """KOLONİ started you read-only for this role, whatever is said above: your own
 file edits are refused, and so are your own commands unless your role runs commands (then
@@ -2090,7 +2090,7 @@ their decision, not an error to work around.
 The folder you are started in is a temporary one of KOLONİ's, not the project: the project
 folder is the one the instructions name.
 
-When the work is done, say briefly what you did and what you did not verify."""
+When the work is done, close as the instructions say."""
 
 
 class CodexSessionClient(CodexNativeClient):
@@ -2370,9 +2370,8 @@ where you have it, never detached by hand: it goes on after your answer, and the
 Where the instructions or the conversation mention tools such as read_file, edit_file or
 run_command, use your own equivalents.
 
-When the work is done, say briefly, once, what you did and what you did not verify - in the
-language of the last user message of the conversation, even after a sub-agent of your own
-has reported back in another."""
+When the work is done, close once, as the instructions say - in the language of the last user
+message of the conversation, even after a sub-agent of your own has reported back in another."""
 # (Live: a Turkish question got its last answer in English, after its own
 # background sub-agent's English report.)
 # Claude Code's own tools, by what they can do. Others are asked about in words.

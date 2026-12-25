@@ -6,6 +6,7 @@ import json
 
 import pytest
 
+from app.agent.context_mixin import DONE_PROMPT
 from app.agent.words import TALK_PROMPT, TALKS_PROMPT
 from tests.test_chat_flow import text
 from tests.test_plain_chat_scenarios import plain, say
@@ -31,6 +32,8 @@ def test_the_orchestrator_is_told_and_no_other(make_client, wait_run, project_di
     assert all((SAID in one) == (plan_first == "spec") for one in told)
     coder = [sent[0]["content"] for sent in model.calls_of.get("Coder", [])]
     assert not any(TALKS_PROMPT in one or TALK_PROMPT in one for one in coder)
+    # How a job is closed is said once to each: plainly to the user, in full to who opened it.
+    assert all(DONE_PROMPT in one for one in coder) and not any(DONE_PROMPT in one for one in told)
 
 
 def test_in_a_chat_with_no_folder_too(make_client, wait_run):
