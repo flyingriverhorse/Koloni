@@ -84,7 +84,7 @@ PLANS = {
                 {"tool": "Read", "input": {"file_path": "checks.py"}, "parent": "toolu_sub"},
                 {"result_for": "toolu_sub", "result": "It reads CALC_MODE."},
                 {"tool": "Bash", "input": {"command": "echo hi"}, "result": "Running aside\nmore"},
-                # (Taken for a standing wish for this project: that waits on a card.)
+                # (Taken for a standing wish for this project: kept in the user's words, no card.)
                 {"koloni": "suggest_preference", "args": WISH},
                 {"say": "It needs the variable CALC_MODE: that is not set on this machine."},
             ]
@@ -180,9 +180,9 @@ def test_two_scenarios_end_to_end(fake_claude, tmp_path, monkeypatch, capsys):
         "Running aside",
     )
     assert command["seconds"] is not None
-    # The wish is not kept, it waits - though every answer is over.
-    assert (second["preferences"], second["waits"]) == ([], ["a preference to keep"])
-    assert "waits for the user: a preference to keep: Find out why" in said
+    # The wish is kept as the user wrote it, and nothing waits for them.
+    assert (second["preferences"], second["waits"]) == ([WISH["quote"]], [])
+    assert "waits for the user: a preference" not in said
     assert second["memory"] == ["checks.py needs CALC_MODE=strict"]
     assert (second["files"], second["commits"], second["agents"]) == ([], 0, [])
     assert second["language"] == "English"
