@@ -55,15 +55,11 @@ from app.db.models import (
     now,
 )
 from app.db.settings_models import app_settings
-from app.llm.limits import another_account
 from app.llm.model_client import EFFORTS, ModelClient, ModelUnavailable, ToolCallRequest
 from app.llm.providers import (
     TIERS,
     NotListed,
     allowed,
-    is_on,
-    list_providers,
-    mode_of,
     per_token,
     stand_in,
 )
@@ -86,17 +82,11 @@ from app.teams.team import (
     Would,
     cannot_pick,
     choose,
-    closed_to_agents,
-    guide,
     is_named,
     not_listed,
-    nth_choice,
     outside_rule,
-    place_of,
     quoted,
     tier_for,
-    tier_of,
-    tier_range,
     would_run,
 )
 from app.teams.team import find as find_entry
@@ -328,10 +318,6 @@ def _agents_pick(
                 model_name, chosen = entry_model, True
     return provider, model_name, chosen, not_to_be_had
 
-
-# A sub-agent whose provider failed before its first word was opened once more on the next
-# model in the user's order - said to its opener, and kept on its record.
-MOVED_ON = "{name} moved from {old} to {new}, {where}: {why}."
 
 FOLDER_SKIPPED = (
     "\n\nThe task names the part {part}: pass it as folder next time, so the "
@@ -1110,11 +1096,7 @@ class SpawnMixin:
             self.claims.awaiting(ctx.agent_id, child.agent_id)
             let_go = lead_questions.waits_on(self, ctx, child.agent_id, told is None)
             try:
-                status, error = await self._see_through_run(ctx, child)
-                moved = ""
-                if status == "failed" and (went := await self._moved_on(ctx, child)):
-                    child, moved = went[0], "\n\n" + went[1]
-                    status, error = await self._see_through_run(ctx, child)
+                child, status, error, moved = await self._until_it_runs(ctx, child)
                 report = self._last_text(child.agent_id, final_only=status == "completed")
                 # (Only those are told the format, `FINDINGS_PROMPT`.)
                 found = self._found(child, report) if status == "completed" else None
@@ -1346,150 +1328,6 @@ class SpawnMixin:
         if before is None or to.id in named or not per_token(to) or per_token(before):
             return None
         return PAID_SWITCH.format(to=shown_name(to.name), from_=shown_name(before.name))
-
-    async def _moved_on(self: "AgentRunner", ctx: Ctx, child: Ctx) -> tuple[Ctx, str] | None:
-        """A sub-agent whose provider failed before its first word - the server down, a limit -
-        opened once more on the next model in the user's order: along the role's list of models
-        (`Would.preferred`), then the ladder of the tier it is given with none named - or, for a
-        role with a model of its own, that model instead; each model once, none past its limit,
-        down, or barred now. Its opener is told (`MOVED_ON`), its record keeps both
-        (`chosen_why`). Returns its context on the new model and those words; None, among them,
-        where it stays as it failed (told which providers have room, `_room`): an opener's pick,
-        a role with a model of its own and no list, a model outside its list and tier, nobody
-        after it. A move onto a provider paid per token is said in those words too
-        (`PAID_SWITCH`): nobody is asked."""
-        if child.agent_id not in self._failed or (
-            self._calls_of(child) or self._last_text(child.agent_id, final_only=False)
-        ):
-            return None
-        with self._factory() as session:
-            agent = session.get_one(Agent, child.agent_id)
-            role = find_role(session, child.role)
-            provider = session.get(Provider, child.provider_id) if child.provider_id else None
-            if (
-                agent.chosen
-                or role is None
-                or provider is None
-                or (role.provider_id and not role.models)
-            ):
-                return None
-            listed = any(
-                (one["provider_id"], one["model_id"]) == (provider.id, child.model_name)
-                for one in role.models or []
-            )
-            tier = tier_of(provider, child.model_name)
-            if not listed and tier not in tier_range(role):  # (stepped down: `Would.pick`)
-                return None
-            conversation = session.get_one(Conversation, child.cid)
-            would = would_run(
-                session,
-                role,
-                conversation,
-                tools=child.tools,
-                tier=None if listed else tier,
-            )
-            if listed:
-                tier = tier_for(role, None)
-            # The role's own model, where it has one, is the last step after its list
-            # (`would_run`'s order); its tier's ladder is the last where it has none.
-            own = (
-                next(
-                    (
-                        e
-                        for e in guide(list_providers(session))
-                        if e.provider_id == role.provider_id
-                    ),
-                    None,
-                )
-                if role.provider_id
-                else None
-            )
-            if own is not None and closed_to_agents(
-                session.get_one(Provider, own.provider_id), role.model_id or own.default
-            ):
-                own = None  # (its model is closed to agents)
-            # (Each once, in its first place: a list entry also on the ladder is not moved onto
-            # itself.)
-            ladder = list(
-                dict.fromkeys(
-                    [
-                        *would.preferred,
-                        *(would.tried(tier) if tier and not role.provider_id else []),
-                        *([(own, role.model_id or own.default)] if own else []),
-                    ]
-                )
-            )
-            # (One switched off as it failed - `_refused` - is no longer on it: from the
-            # ladder's start.)
-            at = next(
-                (
-                    i
-                    for i, (entry, name) in enumerate(ladder)
-                    if (entry.provider_id, name) == (provider.id, child.model_name)
-                ),
-                -1 if not is_on(provider, child.model_name) else len(ladder),
-            )
-            # (Not one past its limit, nor one that was not answering when last looked at, nor
-            # one a pick could not open now - a list entry needing Full auto, say.)
-            # shortcut: a subscription past its step-down share (`plan_used`) is not stepped
-            # down here as `Would.pick` does: the tier's next is taken; step it down too if a
-            # move is seen landing on one.
-            # (Nor, past a limit, another account of its CLI: `another_account`.)
-            failure = self._failed[child.agent_id][1]
-            found = next(
-                (
-                    (entry, name)
-                    for entry, name in ladder[at + 1 :]
-                    if entry.name not in would.past_limit
-                    and entry.name not in would.cannot_pick
-                    and entry.name not in would.down
-                    and on_list(session.get_one(Provider, entry.provider_id), name)  # (model_gate)
-                    and not another_account(
-                        provider, session.get_one(Provider, entry.provider_id), failure
-                    )
-                ),
-                None,
-            )
-            if found is None:
-                return None
-            to, model_name = session.get_one(Provider, found[0].provider_id), found[1]
-            note = MOVED_ON.format(
-                name=child.name,
-                old=shown_name(provider.name),
-                new=shown_name(to.name),
-                where=f"the role's {nth_choice(place_of(role, found))}"
-                if found in would.preferred
-                else "the role's own model"
-                if found[0] is own
-                else f"the next {tier} model",
-                why=self._failed[child.agent_id][0].rstrip("."),
-            )
-            # (where it runs now, against its role's first - its list's, else its tier's ladder's -
-            # or the one that failed, where that was the ladder's first and is off now)
-            paid = self._paid_for(
-                session, ctx, role, conversation, to, list(child.tools), None if listed else tier
-            ) or self._paid_switch(role, provider, to)
-            had = agent.chosen_why
-        self._set_agent(
-            # (model_from: none - not auto's pick any more.)
-            ctx.cid,
-            child.agent_id,
-            provider_name=to.name,
-            model_id=model_name,
-            model_from=None,
-            provider_mode=mode_of(to),
-            cli_context_used=None,  # (the CLI's it left, not where it runs now)
-            cli_context_window=None,
-            chosen_why=_then(had or "", note)[:MAX_WHY],
-            paid=paid,
-        )
-        note += f" {paid}." if paid else ""
-        model = _in_its_chat(ctx, self.providers.client(to, model_name))
-        moved = replace(
-            child, model=model, provider=to.name, provider_id=to.id, model_name=model_name
-        )
-        self._ctxs[child.agent_id] = moved
-        return moved, note
 
     def _sign_of(self: "AgentRunner", agent_id: str) -> str:
         """What was last counted of an agent's calls, for the one who opened it."""

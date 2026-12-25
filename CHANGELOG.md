@@ -61,6 +61,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Models**: a model your Codex account does not have no longer stops an agent. It goes to the next one until one runs, and no other agent begins with the refused one: its row says "Not on your plan" and is off until you press **Check** or switch it on. A model GitHub Copilot refuses is passed over the same way, as often as needed. Before, an agent tried one other model and every next agent met the same refusal ([docs](docs/models/providers.md#codex-and-claude-codes-own-lists)).
 - **Chat**: a question, a plan or a step whose letters and signs came as `\u0131` shows them as they are meant. Code in backticks and paths stay as written.
 - **Work**: a plan that waits for you there can be read whole on its card, under **The plan**. The card asked for your word without showing it.
 - **Chat**: while a plan waits for your word, an agent's report, the end of GitHub's checks or of a long command no longer starts an answer, which could begin the work and left the plan's card behind. It goes into the plan's work once you approve it, and an answer reads it at once if you reject it - never one of an agent or answer you stopped ([docs](docs/use/plan-first.md#in-words)).

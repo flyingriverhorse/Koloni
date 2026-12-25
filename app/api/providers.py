@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.config import REPO_ROOT, THIS_MACHINE
 from app.db.models import Agent, Conversation, Flag, OwnRequest, Price, Provider, Role, now
-from app.llm import catalog, limits, models_dev, own_models
+from app.llm import catalog, limits, models_dev, not_on_plan, own_models
 from app.llm.copilot_offers import offered_names
 from app.llm.kept_sessions import drop
 from app.llm.limits import CLI_HOMES, PROVIDER_ID, account, cli_home, of_session
@@ -972,7 +972,9 @@ async def availability(
     elif kind == "anthropic" and not provider.api_key:
         why = "needs an API key"
     home = cli_home(request.app.state.settings.runtime_root, provider)
-    await own_models.read(provider, home, told.get("signed_in"), told.get("plan"), again)
+    own = await own_models.read(provider, home, told.get("signed_in"), told.get("plan"), again)
+    if own is not None and again:
+        not_on_plan.again(session, provider)
     listed, failed = (
         (None, None) if why else await _listed_by(provider, request.app.state.providers)
     )

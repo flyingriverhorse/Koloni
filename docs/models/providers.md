@@ -103,7 +103,9 @@ KOLONİ do that by itself.
 Codex and Claude Code tell KOLONİ which models they have, with no model request. So on these two:
 
 - **●** means the CLI lists the model, **!** "not offered by the provider now" that it does not. A listed model may still
-  not run on your account: only a request to it shows that.
+  not run on your account: only a request to it shows that. When Codex refuses one so, KOLONİ switches it off
+  ("Not on your plan"), the agent goes to the next model of its list or tier, and no other agent begins with it.
+  **Check** lets it be tried again, on every provider of that account.
 - An alias shows the model it runs today: `opus → claude-opus-5-5`.
 - A row with no note of yours takes the CLI's own description, and says so ("Codex's own list, read 10 Dec").
 - **Thinking** shows the levels the CLI gives. A run sends the nearest level the model takes.
