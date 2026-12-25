@@ -241,6 +241,18 @@
     0 4px 14px rgba(0, 0, 0, 0.06);
 }
 
+/* Agents opened together that take several rows: as quiet a frame, on the canvas itself. */
+.rows-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel) 60%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border-strong) 65%, transparent);
+  pointer-events: none;
+}
+
 .group-open.node-running {
   box-shadow:
     0 0 0 1px var(--accent),
@@ -314,6 +326,14 @@
   border-radius: 10px;
   background: var(--surface);
   font-size: var(--text-note);
+  container: shared-block / inline-size;
+}
+
+/* Under its agent it is too narrow for what was noted: its kind alone, the rest on hover. */
+@container shared-block (max-width: 100px) {
+  .shared-said {
+    display: none;
+  }
 }
 
 .shared-who {
@@ -1274,6 +1294,10 @@ button.shared-row:hover,
   height: 12px;
   border-radius: 4px;
   background: var(--surface);
+}
+
+.legend-ring-rows {
+  box-shadow: 0 0 0 1px var(--border-strong);
 }
 
 .legend-ring-running {

@@ -20,7 +20,7 @@ export type LineData = {
   faded?: boolean
   /** Past a row of agents, going down: its way round them, as the layout found it. */
   way?: Way
-  /** K-shared-bagli: where a line to a card runs, as the layout found it. */
+  /** Where a line to a card, or to or from the frame of a group, runs, as the layout found it. */
   line?: { x1: number; y1: number; x2: number; y2: number }
 }
 type Line = Edge<LineData>
@@ -125,7 +125,9 @@ export function LaneEdge({
   style,
   data,
 }: EdgeProps<Line>) {
-  const [path, x, y] = lanePath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }, data)
+  const { x1, y1, x2, y2 } = data?.line ?? { x1: sourceX, y1: sourceY, x2: targetX, y2: targetY }
+  const ends = { sourceX: x1, sourceY: y1, targetX: x2, targetY: y2, sourcePosition, targetPosition }
+  const [path, x, y] = lanePath(ends, data)
   // (Its count on its own side where it goes round outside both its ends - not in the gap it starts and ends in.)
   const corners = pointsOf(path)
   const spot = (sourcePosition === Position.Bottom && targetPosition === Position.Bottom

@@ -504,3 +504,97 @@ test('no line of the work runs behind a note card, down and to the right', async
     await expect.poll(covered).toEqual({ cards: 4, lines: 5, behind: [], lies: [] })
   }
 })
+
+// The user's (26 Dec): of three opened together the third went under the first, with two lines round the boxes at the left.
+test('agents opened together in several rows stand in one frame, a line in and a line out, and it follows its boxes', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 1010, height: 900 })
+  const id = await openFreshConversation(page)
+  await say(page, 'hello, five at once', 'Hello! Ask me to read or change a file.')
+  const snap = (await (await page.request.get(`/api/conversations/${id}`)).json()) as Json & {
+    agents: Json[]
+    runs: Json[]
+    messages: Json[]
+  }
+  const [lead, run] = [snap.agents[0], snap.runs[0]]
+  const user = snap.messages.find(m => m.role === 'user')
+  const of = (n: number) => Array.from({ length: n }, (_, i) => `s${i}`)
+  /** `n` opened by the first answer, whose reports woke the next. */
+  const record = (n: number) => ({
+    ...snap,
+    runs: [run, { ...run, id: 'w', woken: true, by_user: false, woken_by: run.id }],
+    messages: [
+      ...snap.messages,
+      ...of(n).map(by => ({
+        ...user,
+        ...{ id: `report-${by}`, run_id: 'w', role: 'agent', agent_id: 'w', from_agent_id: by, content: 'done' },
+      })),
+    ],
+    agents: [
+      lead,
+      ...of(n).map(aid => ({
+        ...lead,
+        ...{ id: aid, role_name: 'Coder', name: aid, parent_agent_id: lead.id, depth: 1, task: 'its part' },
+      })),
+      { ...lead, id: 'w', run_id: 'w' },
+    ],
+    board_posts: [
+      {
+        id: 'n1',
+        run_id: run.id,
+        agent_id: 's1',
+        content: 'noted',
+        seq: 1,
+        created_at: at,
+        read_by: [],
+        koloni: false,
+      },
+    ],
+  })
+  let shown = record(3)
+  await page.route(
+    url => url.pathname === `/api/conversations/${id}`,
+    route => (route.request().method() === 'GET' ? route.fulfill({ json: shown }) : route.fallback()),
+  )
+  const frame = page.locator('.rows-frame')
+  const box = (n: string) => page.locator(`.react-flow__node[data-id="agent:${n}"]`)
+  await page.reload()
+  await expect(box('w')).toBeVisible()
+  await settled(page)
+  const tops = await Promise.all(of(3).map(async n => Math.round((await box(n).boundingBox())!.y)))
+  expect(new Set(tops).size).toBe(1)
+  await expect(frame).toHaveCount(0)
+
+  shown = record(5)
+  await page.reload()
+  await expect(box('s4')).toBeVisible()
+  await settled(page)
+  await expect(frame).toHaveCount(1)
+  const from = `agent:${lead.id as string}`
+  for (const line of [`${from}>rows:${from}`, `rows:${from}>agent:w`])
+    await expect(page.locator(`.react-flow__edge[data-id="${line}"]`)).toHaveCount(1)
+  await expect(
+    page.locator(`.react-flow__edge[data-id^="agent:s"], .react-flow__edge[data-id*=">agent:s"]`),
+  ).toHaveCount(0)
+  /** How far the frame reaches past the box at each side: below nothing, the box is out of it. */
+  const round = async (n: string) => {
+    const [f, b] = [(await frame.boundingBox())!, (await box(n).boundingBox())!]
+    return Math.min(b.x - f.x, b.y - f.y, f.x + f.width - b.x - b.width, f.y + f.height - b.y - b.height)
+  }
+  for (const n of of(5)) expect(await round(n), n).toBeGreaterThan(0)
+  const [was, before] = [(await box('s1').boundingBox())!, (await frame.boundingBox())!]
+  await page.mouse.move(was.x + was.width / 2, was.y + 12)
+  await page.mouse.down()
+  await page.mouse.move(was.x + was.width / 2 + 50, was.y + 12, { steps: 6 })
+  await page.mouse.up()
+  await expect.poll(async () => (await box('s1').boundingBox())!.x - was.x).toBeGreaterThan(20)
+  await expect.poll(async () => (await frame.boundingBox())!.width - before.width).toBeGreaterThan(20)
+  for (const n of of(5)) expect(await round(n), n).toBeGreaterThan(0)
+
+  // To the right they stand in one column, with no frame.
+  await page.getByRole('button', { name: 'Draw the work to the right' }).click()
+  await expect(frame).toHaveCount(0)
+  await expect(page.locator(`.react-flow__edge[data-id="agent:s4>agent:w"]`)).toHaveCount(1)
+})

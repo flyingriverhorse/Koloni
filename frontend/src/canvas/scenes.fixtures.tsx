@@ -10,7 +10,11 @@ import { FILE_H, layoutGraph, NODE_H, NODE_W } from './layout'
 // pictures of 9 Dec were of team frames: gone with teams, 0.2.1.)
 
 type Box = { id: string; kind: string; x: number; y: number; width: number; height: number; parent?: string }
-export type Drawn = { nodes: Box[]; edges: { id: string; source: string; target: string; d: string; cls: string }[] }
+export type Drawn = {
+  frames: Omit<Box, 'id' | 'kind'>[]
+  nodes: Box[]
+  edges: { id: string; source: string; target: string; d: string; cls: string }[]
+}
 
 /**
  * A turn as the real canvas draws it, in jsdom: every node as big as the layout makes it - its dots in the middle of its
@@ -25,8 +29,13 @@ export async function drawScene(state: ConvState, folds: Record<string, boolean>
     g.edges,
     localStorage.getItem('koloni-canvas-direction') === 'right' ? 'right' : 'down',
   )
+  // (A card is as wide as the canvas's rows let it.)
+  const widthOf = (id: string) => {
+    const { width, height } = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`)?.style ?? {}
+    return width && height ? { width: parseFloat(width), height: parseFloat(height) } : undefined
+  }
   const files = new Set(g.nodes.filter(n => n.kind === 'attachment').map(n => n.id))
-  const sizeOf = (id: string) => sizes[id] ?? { width: NODE_W, height: files.has(id) ? FILE_H : NODE_H }
+  const sizeOf = (id: string) => widthOf(id) ?? sizes[id] ?? { width: NODE_W, height: files.has(id) ? FILE_H : NODE_H }
   const watchers: { element: Element; told: ResizeObserverCallback }[] = []
   vi.stubGlobal(
     'ResizeObserver',
@@ -91,7 +100,11 @@ export async function drawScene(state: ConvState, folds: Record<string, boolean>
       cls: el.getAttribute('class') ?? '',
     }
   })
-  return { nodes, edges }
+  const frames = Array.from(document.querySelectorAll<HTMLElement>('.rows-frame')).map(({ style }) => {
+    const [, x, y] = /translate\((-?[\d.]+)px, ?(-?[\d.]+)px\)/.exec(style.transform)!
+    return { x: Number(x), y: Number(y), width: parseFloat(style.width), height: parseFloat(style.height) }
+  })
+  return { frames, nodes, edges }
 }
 
 /** Where a dot of a node is: the middle of its side. */
@@ -131,7 +144,7 @@ export function along(d: string): [number, number][] {
 }
 
 /** The lines drawn behind a card - another, or one of its own ends past where it meets it: each line, and the card. */
-export function underCards({ nodes, edges }: Drawn): string[] {
+export function underCards({ nodes, edges }: Pick<Drawn, 'nodes' | 'edges'>): string[] {
   const cards = nodes.filter(n => !n.parent)
   /** (Going down the line of your words sent into an answer comes out from behind their files, right under them.) */
   const itsOwn = (e: Drawn['edges'][number], card: Drawn['nodes'][number]) => {

@@ -20,6 +20,7 @@ import {
   type NodeChange,
   ReactFlow,
   type ReactFlowInstance,
+  ViewportPortal,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -33,6 +34,7 @@ import {
   DASH,
   type Direction,
   FILES_HEAD,
+  type Frame,
   NODE_H,
   NODE_W,
   PUT,
@@ -41,6 +43,7 @@ import {
   EDGE,
   FIT_MAX_ZOOM,
   isWait,
+  joinedIn,
   keepInside,
   layoutGraph,
   withPut,
@@ -329,11 +332,12 @@ function focusOf(
   )
 }
 
-/** The lines lit by what is in focus, and the nodes - null while nothing is. */
-function litOf({ edges }: { edges: GraphEdge[] }, focus: string | null) {
+/** The lines lit by what is in focus - a group's as one of those it stands for -, and the nodes; null while nothing is. */
+function litOf({ edges }: { edges: GraphEdge[] }, focus: string | null, groupLines: Frame['joined']) {
   const lit = focus ? edges.filter(e => e.id === focus || e.source === focus || e.target === focus) : null
   const litNodes = lit && new Set([focus!, ...lit.flatMap(e => [e.source, e.target])])
-  return { lit, litNodes }
+  const groups = groupLines.filter(({ of }) => lit?.some(e => of.includes(e.id))).map(one => one.edge)
+  return { lit: lit && [...lit, ...groups], litNodes }
 }
 
 /**
@@ -538,18 +542,24 @@ export function CanvasView({
   }, [graph, down, recount])
   // The leftmost line that goes past the rows: part of the turn as its boxes are.
   const lines = useRef(0)
+  // (And the frames round the rows.)
+  const frames = useRef<Rect[]>([])
+  const joined = joinedIn(laid.frames)
   useEffect(() => {
-    const past = graph.edges.filter(e => laid.ways[e.id])
+    const past = graph.edges.filter(e => laid.ways[e.id] && !joined.has(e.id))
     lines.current = Math.min(0, ...past.map(e => laid.ways[e.id].x - (e.messages ? COUNT : EDGE)))
+    frames.current = laid.frames
   })
-  /** Every node of the turn, and the lines beside its rows, taken together; null while there is none, or one is not laid out yet. */
+  /** Every node of the turn, the frames round its rows and the lines beside them, taken together; null while there is none, or one is not laid out yet. */
   const turnBounds = useCallback((): Rect | null => {
     const nodes = flow.current?.getNodes() ?? []
     if (nodes.length === 0 || nodes.some(node => !node.measured?.width)) return null
     const bounds = flow.current?.getNodesBounds(nodes)
     if (!bounds) return null
-    const x = Math.min(bounds.x, lines.current)
-    return { ...bounds, x, width: bounds.x + bounds.width - x }
+    const all = [bounds, ...frames.current]
+    const [x, y] = [Math.min(lines.current, ...all.map(b => b.x)), Math.min(...all.map(b => b.y))]
+    const [right, foot] = [Math.max(...all.map(b => b.x + b.width)), Math.max(...all.map(b => b.y + b.height))]
+    return { x, y, width: right - x, height: foot - y }
   }, [])
 
   /** A view for the box picked: with those beside it as the work goes down (`keepRow`) - in a view of the user's own the
@@ -962,6 +972,7 @@ export function CanvasView({
     ...(laid.positions[id] ?? { x: 0, y: 0 }),
     ...(auto.sizes[id] ?? { width: NODE_W, height: NODE_H }),
   })
+  const groupLines = laid.frames.flatMap(f => f.joined)
   /**
    * How a line is drawn (`edges.tsx`); any other as React Flow draws it. B-133: talk is its bubble too (count, pair
    * colour, who, a click) - not "2 messages" -, and so is the Orchestrator's with a sub-agent it opened, on their spawn
@@ -976,6 +987,8 @@ export function CanvasView({
   const lineOf = (e: GraphEdge): Partial<Edge> => {
     const [s, t] = [rect(e.source), rect(e.target)]
     const data: LineData = { messages: e.messages, last: e.last }
+    const group = groupLines.find(one => one.edge === e)
+    if (group) return { type: 'round', data: { line: group.line, way: group.way } }
     if (e.shared)
       return laid.lines[e.id]
         ? { type: 'level', data: { line: laid.lines[e.id], colour: e.shared.colour } }
@@ -996,7 +1009,7 @@ export function CanvasView({
     shown,
     graph.edges.find(e => e.id === hover && e.messages),
   )
-  const { lit, litNodes } = litOf(graph, focus)
+  const { lit, litNodes } = litOf(graph, focus, groupLines)
   const faded = (id: string): boolean => {
     const node = byId.get(id)
     return !!litNodes && !litNodes.has(id) && !(node?.parent && !faded(node.parent))
@@ -1045,7 +1058,8 @@ export function CanvasView({
   const whoOn = (e: GraphEdge) =>
     [e.source, e.target].every(id => byId.get(id)?.agentId) ? `${whoOf(e.source)} ↔ ${whoOf(e.target)}` : undefined
   const edges: Edge[] = graph.edges
-    .filter(e => !e.plan)
+    .filter(e => !e.plan && !joined.has(e.id))
+    .concat(groupLines.map(one => one.edge))
     .map(e => {
       const drawn = lineOf(e)
       const { talking, talkHue } = talkOf(e, drawn, talkHues)
@@ -1257,6 +1271,16 @@ export function CanvasView({
               proOptions={{ hideAttribution: true }}
             >
               <Background variant={BackgroundVariant.Dots} gap={20} color="var(--canvas-dot)" />
+              {/* Those opened together that take several rows, as one: under their boxes and lines, never in a click's way. */}
+              <ViewportPortal>
+                {laid.frames.map(({ from, x, y, width, height }) => (
+                  <div
+                    key={from}
+                    className="rows-frame"
+                    style={{ transform: `translate(${x}px, ${y}px)`, width, height }}
+                  />
+                ))}
+              </ViewportPortal>
               {/* The zoom buttons move the view as a pan does: the canvas no longer follows the agents at work. At the
                   bottom right (slice 66): the open chat, at the left, covered them at the top left. The turn is drawn clear
                   of them (CHAT); the Workspace window ends left of them (base.css). */}

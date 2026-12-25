@@ -62,6 +62,10 @@ export function Legend() {
         <li>
           <span className="legend-ring legend-ring-approval" aria-hidden /> Waits for you
         </li>
+        <li>
+          <span className="legend-ring legend-ring-rows" aria-hidden /> A frame round several: opened together, in more
+          than one row. A line to or from the frame is the line of all of them
+        </li>
       </ul>
       <div className="kicker">Lines</div>
       <ul className="legend-list">
