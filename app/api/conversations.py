@@ -513,7 +513,10 @@ async def snapshot(
         "allowed_web": [allowed_web_out(rule) for rule in web_rules],
         "agents": [agent_out(agent) for agent in agents],
         "channel_messages": [channel_message_out(message) for message in channel],
-        "questions": [question_out(question) for question in questions],
+        "questions": [
+            question_out(question, request.app.state.runner.goes_on_at.get(question.id))
+            for question in questions
+        ],
         "discussions": [discussion_out(session, talk) for talk in discussions],
         "discussion_posts": [discussion_post_out(post) for post in posts],
         "board_posts": [board_post_out(note, read_by.get(note.id, ())) for note in notes],

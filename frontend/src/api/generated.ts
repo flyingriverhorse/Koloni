@@ -9656,6 +9656,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Goes On At */
+            goes_on_at?: string | null;
             /** Id */
             id: string;
             /** Lead Why */

@@ -2,6 +2,7 @@
 
 import functools
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import PurePath
 
 from sqlalchemy import select
@@ -223,9 +224,12 @@ def role_out(role: Role) -> dict:
     return RoleOut.model_validate(role).model_dump(mode="json")
 
 
-def question_out(question: Question) -> dict:
-    """A question row as the API gives it: a JSON-ready dict."""
-    return QuestionOut.model_validate(question).model_dump(mode="json")
+def question_out(question: Question, goes_on_at: datetime | None = None) -> dict:
+    """A question row as the API gives it: a JSON-ready dict. `goes_on_at`: the runner's, on no
+    record (`AgentRunner.goes_on_at`)."""
+    out = QuestionOut.model_validate(question)
+    out.goes_on_at = goes_on_at
+    return out.model_dump(mode="json")
 
 
 def discussion_out(session, discussion) -> dict:

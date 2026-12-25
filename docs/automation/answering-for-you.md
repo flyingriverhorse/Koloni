@@ -14,7 +14,8 @@ Settings › When you're asked › **When you're away** holds for every project:
 | **The Orchestrator decides what can be undone** (at first, after 5 minutes) | It goes on without your answer. It decides what can be undone and notes each decision. What goes out or cannot be undone (a push, a send, a delete, spending) it is told to leave for you |
 | **Its question waits for you** | It waits as long as it takes |
 
-The minutes can be 0 to 1440. When they are over, the card closes with "went on without your answer - the Orchestrator
+The minutes can be 0 to 1440. The question's card says how many are left: "It goes on by itself in 8 min". Where nothing is
+said, it waits for you. When they are over, the card closes with "went on without your answer - the Orchestrator
 decided: see its answer", and the chat says so too. An answer to a closed card is not taken: write a message instead. Words you
 were typing on the card move into the message box.
 

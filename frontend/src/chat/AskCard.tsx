@@ -1,6 +1,7 @@
 import { CaretDown, CaretRight, Check, Question as QuestionIcon } from '@phosphor-icons/react'
 import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
+import { GoesOn } from '../agents/QuestionCard'
 import { PARKED_ENDED, WENT_ON, shownOption } from '../agents/teamRun'
 import { errorText } from '../api/client'
 import type { Question } from '../api/types'
@@ -271,6 +272,7 @@ function AskForm(p: {
           </div>
         )}
         <div className="ask-foot">
+          <GoesOn question={question} />
           <button type="submit" className="btn btn-small btn-primary" disabled={!answer || busy}>
             Submit
           </button>

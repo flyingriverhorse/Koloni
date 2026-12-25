@@ -4,6 +4,7 @@ import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { useApp } from '../state/store'
 import { titleOf } from './agentStatus'
+import { useNow } from './useNow'
 import { PARKED_ENDED, READY_FOR_YOU, TEAMS_READY, WENT_ON, shownOption, shownQuestion } from './teamRun'
 
 interface Props {
@@ -67,6 +68,18 @@ function QuestionHead({ question }: Pick<Props, 'question'>) {
       <div className="kicker cmd-approval-kicker">{title}</div>
       {said && <p className="card-said question-text">{said}</p>}
     </>
+  )
+}
+
+/** When the Orchestrator goes on without an answer, by the minute; nothing where it does not, or the moment has passed. */
+export function GoesOn({ question }: Pick<Props, 'question'>) {
+  const now = useNow(10_000)
+  const left = question.goes_on_at ? new Date(question.goes_on_at).getTime() - now : 0
+  if (left <= 0) return null
+  return (
+    <p className="card-said muted">
+      It goes on by itself in {left < 60_000 ? 'less than a minute' : `${Math.round(left / 60_000)} min`}
+    </p>
   )
 }
 
@@ -164,6 +177,7 @@ export function QuestionCard({ question, onAnswer }: Props) {
           </button>
         </div>
       )}
+      <GoesOn question={question} />
       {error && (
         <div role="alert" className="alert">
           {error}

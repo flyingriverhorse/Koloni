@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, convState, question } from '../test-fixtures'
@@ -12,6 +12,22 @@ test('an option is answered with one click', async () => {
   expect(screen.getByText('Which greeting?')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'hey' }))
   expect(onAnswer).toHaveBeenCalledWith('hey')
+})
+
+test('it says when the Orchestrator goes on without an answer, by the minute; nothing where it does not', () => {
+  vi.useFakeTimers()
+  onTestFinished(() => void vi.useRealTimers())
+  const at = (ms: number | null) => ({ goes_on_at: ms === null ? null : new Date(Date.now() + ms).toISOString() })
+  const card = (over: ReturnType<typeof at>) => <QuestionCard question={question('q', 'r', over)} onAnswer={vi.fn()} />
+  const { rerender } = render(card(at(8 * 60_000)))
+  expect(screen.getByText('It goes on by itself in 8 min')).toBeInTheDocument()
+  act(() => vi.advanceTimersByTime(7 * 60_000 + 10_000))
+  expect(screen.getByText('It goes on by itself in less than a minute')).toBeInTheDocument()
+  // (Over by its moment, or with none known: no guess.)
+  act(() => vi.advanceTimersByTime(60_000))
+  expect(screen.queryByText(/goes on by itself/)).toBeNull()
+  rerender(card(at(null)))
+  expect(screen.queryByText(/goes on by itself/)).toBeNull()
 })
 
 test('any question can be answered in your own words, but not with nothing', async () => {

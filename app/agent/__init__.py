@@ -819,6 +819,8 @@ class AgentRunner(
         self._canaries: dict[str, str] = {}
         # question id -> future resolved with the user's answer
         self._answers: dict[str, asyncio.Future[str]] = {}
+        # question id -> when the Orchestrator goes on without that answer (`_away_clock`)
+        self.goes_on_at: dict[str, datetime] = {}
         # conversation id -> how many of its agents are working with tools of their own
         self._native: dict[str, int] = {}
         # agent id -> its context, for the agents of the turns now running

@@ -2539,7 +2539,9 @@ button.turn-name:hover {
 
 .ask-foot {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 10px;
 }
 
 /* In its turn: the open question as one line that goes to the card; once over, what was asked and answered. */

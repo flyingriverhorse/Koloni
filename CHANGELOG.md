@@ -21,6 +21,9 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+### Added
+- **Chat**: the Orchestrator's question says when it goes on without your answer: "It goes on by itself in 8 min", on its card in the chat and on **Work** ([docs](docs/automation/answering-for-you.md#when-you-are-not-at-the-screen)).
+
 ### Changed
 - **Work**: its first tab, **Agents’ work**, now says what your agents did. What stops you is first: a question, answered right there, a plan or spec to approve, a secret, work that waits on its branch. Then one sentence on what happened since you last looked, with what was decided for you; then who is at work and GitHub's checks, with **Open**, and **Stop** on what can be stopped; then what finished in the last 7 days, the Orchestrator's own work in the project too, each row opening to its report, its files and its card. The number on **Work** counts only what stops you; a finished agent's work is in it once its chat is at rest, for until then the Orchestrator may take it in itself (the line over the chat, the Chats page and the bell count it so too) ([docs](docs/use/ready.md)).
 - **Work**: **Decided for you** lists what you have not said **OK** to first, however old, then the rest of the week. **Today**, **Week** and **Not seen** are gone.

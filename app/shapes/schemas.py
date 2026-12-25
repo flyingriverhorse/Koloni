@@ -1835,6 +1835,8 @@ class QuestionOut(Out):
     # said OK to that; None: not yet (it is under "Decided for you").
     lead_why: str | None
     seen_at: datetime | None
+    # When the Orchestrator goes on without an answer (its away clock); None: it does not, or over.
+    goes_on_at: datetime | None = None
 
 
 class AnswerIn(BaseModel):
