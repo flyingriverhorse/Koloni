@@ -21,7 +21,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Changed
 
-- **Chat**: plans you can read. A plan is now one sentence on what you will have and at most five short steps in everyday words; files, roles, checks and risks are folded under **Details**. A design (**Spec and plan**) is told in the chat in a sentence or two, with where its document is ([docs](use/plan-first.md#plan-first)).
+- **Chat**: plans you can read. A plan is now one sentence on what you will have and at most five short steps in everyday words; files, roles, checks and risks are folded under **Details**. Steps you can choose from stand once, as checkboxes. A design (**Spec and plan**) is told in the chat in a sentence or two, with where its document is ([docs](use/plan-first.md#plan-first)).
 - **Chat**: the Orchestrator talks with you in plain words, in its answers, questions and explanations: first what it means for you, one question at a time with what it recommends, no file names or code you did not ask for. How you asked it to speak still goes first ([docs](use/chat-and-canvas.md)).
 - **Work**: its first tab, **Agents’ work**, now says what your agents did. What stops you is first: a question, answered right there, a plan or spec to approve, a secret, work that waits on its branch. Then one sentence on what happened since you last looked, with what was decided for you; then who is at work and GitHub's checks, with **Open**, and **Stop** on what can be stopped; then what finished in the last 7 days, the Orchestrator's own work in the project too, each row opening to its report, its files and its card. The number on **Work** counts only what stops you; a finished agent's work is in it once its chat is at rest, for until then the Orchestrator may take it in itself (the line over the chat, the Chats page and the bell count it so too) ([docs](use/ready.md)).
 - **Work**: **Decided for you** lists what you have not said **OK** to first, however old, then the rest of the week. **Today**, **Week** and **Not seen** are gone.
@@ -37,7 +37,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ### Fixed
 
 - **Work**: a plan that waits for you there can be read whole on its card, under **The plan**. The card asked for your word without showing it.
-- **Chat**: while a plan waits for your word, an agent's report, the end of GitHub's checks or of a long command no longer starts an answer, which could begin the work and left the plan's card behind. It goes into the plan's work once you approve it, and an answer reads it at once if you reject it ([docs](use/plan-first.md#in-words)).
+- **Chat**: while a plan waits for your word, an agent's report, the end of GitHub's checks or of a long command no longer starts an answer, which could begin the work and left the plan's card behind. It goes into the plan's work once you approve it, and an answer reads it at once if you reject it - never one of an agent or answer you stopped ([docs](use/plan-first.md#in-words)).
 - **Canvas**: an answer that an agent's report starts no longer takes the canvas away from the request you picked.
 - **Canvas**: the timeline shows an agent that works on after its answer while it works, not only once it has ended. It covers the whole request, its tokens and cost too, and says the cost also while a finished branch waits for your Merge. **Agents** counts the agents opened, as **details** does, without the Orchestrator.
 - **Canvas**: an agent that waits for several others names all of them, not only the last one opened.

@@ -7,7 +7,7 @@ import { stepLists } from './stepList'
 import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Markdown, UserText } from './Markdown'
 import { PlanDetails, PlanText } from './PlanWords'
-import { PLAN_GO, planParts } from './planText'
+import { PLAN_GO, planParts, unlisted } from './planText'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
@@ -1057,14 +1057,21 @@ export function MessageList({
     </>
   )
 
+  /** A plan turn's words: while its plan is still to be chosen from, the card under them lists its steps. */
+  const planWords = (message: Message, run: Run) => {
+    const text = answerText(message, run)
+    const listed = run.plan?.status === 'proposed' && run.plan.text.trim() === text.trim()
+    return listed && state.runs.at(-1)?.id === run.id ? unlisted(text) : text
+  }
+
   /** The Lead's words - a quiet line where they only wait for the rest of the user's. */
   const wordsOf = (message: Message, run: Run | undefined) =>
     waitsForRest(message, ordered) ? (
       <div className="msg-status">{message === lastWords ? 'Go on: waiting for the rest' : 'Waited for the rest'}</div>
-    ) : (
+    ) : run?.plan_turn && !planWords(message, run) ? null : (
       <div className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}>
         {run?.plan_turn ? (
-          <PlanText written={message.status === 'complete'}>{answerText(message, run)}</PlanText>
+          <PlanText written={message.status === 'complete'}>{planWords(message, run)}</PlanText>
         ) : (
           <AnswerMarkdown written={message.status === 'complete'}>{answerText(message, run)}</AnswerMarkdown>
         )}

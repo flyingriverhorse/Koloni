@@ -26,6 +26,9 @@ export interface SlashCommand {
 /** The commands' names: a role of one of these names is left out, not shown as a second one. */
 const COMMANDS = ['new', 'stop', 'model', 'mode', 'plan', 'spec', 'grill', 'explain', 'candidates', 'evolve']
 
+/** Those that take words after their name: such a message is the built-in's, never an own command's of that name. */
+const WITH_WORDS = ['grill', 'explain', 'candidates', 'evolve']
+
 /** What the box's commands act on: the Composer's state and its parts that are there or not. */
 export interface SlashOn {
   draft: string
@@ -132,7 +135,9 @@ function wishes(on: SlashOn, closed: string | null): SlashCommand[] {
 function ownCommand(c: OwnCommand, draft: string, roles: Role[]): SlashCommand {
   // Its name, then a space or a new line: what follows may take more lines.
   const called =
-    fold(draft.slice(0, c.name.length + 1)) === fold(`/${c.name}`) && /\s/.test(draft.charAt(c.name.length + 1))
+    !WITH_WORDS.includes(fold(c.name)) &&
+    fold(draft.slice(0, c.name.length + 1)) === fold(`/${c.name}`) &&
+    /\s/.test(draft.charAt(c.name.length + 1))
   const typed = called ? draft.slice(c.name.length + 2).trim() : ''
   const line = c.template.split('\n')[0]
   // (split/join, not replace: a `$&` typed stays as it was typed.)

@@ -242,7 +242,7 @@ async def reject_plan(
     run.plan = {**(run.plan or {}), "status": "rejected", "why": (body.why or "").strip() or None}
     session.commit()
     request.app.state.bus.emit(run.conversation_id, run.id, "run.updated", run_out(run))
-    request.app.state.runner.plan_rejected(run.conversation_id)
+    request.app.state.runner.plan_rejected(run.id)
     return {}
 
 

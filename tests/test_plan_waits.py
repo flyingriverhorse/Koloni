@@ -6,7 +6,7 @@ behind, and could begin its work before their yes."""
 import pytest
 
 from app.agent import chat_candidates
-from app.agent.living_mixin import WAKE_PLANNED
+from app.agent.living_mixin import WAKE_LEFT, WAKE_PLANNED
 from app.db.models import Run
 from app.llm.model_client import StepResult
 from tests.conftest import Gate, set_settings
@@ -22,6 +22,8 @@ from tests.test_long_command import notes as command_notes
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_outlive_scenarios import (
     a_repository,  # noqa: F401  (a fixture: each agent's branch)
+    coder_of,
+    gone,
     outlived,
     until_true,
 )
@@ -97,6 +99,53 @@ def test_rejected_what_waited_wakes_an_answer(make_client, wait_run, project_dir
     assert woken_runs(client, cid) == []
     rejected(client, run_id)
     read_by_one(client, model, cid)
+
+
+def not_woken(client, cid, run_id):
+    """The plan is turned down and nothing starts by itself."""
+    rejected(client, run_id)
+    settled(client, cid, 30)
+    assert woken_runs(client, cid) == []
+
+
+@pytest.mark.parametrize("restarted", [False, True])
+@BY
+def test_rejected_an_agent_the_user_stopped_wakes_none(
+    make_client, wait_run, project_dir, by, restarted
+):
+    lead = [*LEAD[:2], *plan_steps(by), text("never"), text("x")]
+    client, _model, cid, first, _gate = outlived(make_client, wait_run, project_dir, lead=lead)
+    run_id = planned(client, wait_run, cid, by)
+    coder_id = coder_of(client.get(f"/api/conversations/{cid}").json())["id"]
+    assert client.post(f"/api/agents/{coder_id}/stop", headers=OWN).status_code == 204
+    gone(client, first)
+    if restarted:
+        client.app.state.runner._wake_due.clear()
+    with client.app.state.session_factory() as session:  # (KOLONİ's word of it does wait)
+        left = client.app.state.runner._waiting_notes(session, cid, None)
+        assert any("the user stopped Coder" in one.content for one in left)
+    not_woken(client, cid, run_id)
+
+
+def test_rejected_what_a_stopped_answer_left_waits_for_the_next_message(
+    make_client, wait_run, project_dir
+):
+    hold = Gate()
+    lead = [LEAD[0], hold.step(text("long")), text(PLAN), text("Read."), text("x")]
+    gate = Gate()
+    client, model = make_client({"Lead": lead, "Coder": [gate.step(text("A done"))]})
+    cid, first = begin(client, project_dir, mode="full_auto")
+    hold.wait_partial()
+    gate.release()
+    until_true(lambda: client.app.state.runner._wake_due, 30)
+    assert client.post(f"/api/runs/{first}/cancel", headers=OWN).status_code == 202
+    wait_run(client, cid, first, 30)
+    until_true(lambda: said(client, cid) == [WAKE_LEFT], 30)
+    run_id = planned(client, wait_run, cid, "Plan first")
+    not_woken(client, cid, run_id)
+    assert switch(client, cid, "off").status_code == 200
+    wait_run(client, cid, say(client, cid, "go on"), 30)
+    assert "A done" in str(model.calls_of["Lead"][-1])
 
 
 def test_a_report_kept_goes_into_the_answer_to_the_next_message(make_client, wait_run, project_dir):
@@ -249,5 +298,10 @@ def test_an_evolves_round_over_while_a_plan_waits_goes_on_in_the_answer_that_rea
     # (the second round wrote nothing, so no score tells it: the evolve is over, never silent)
     until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 60)
     settled(client, cid, 60)
+    # The answer that reads the round has round_why from its first step on.
+    at = next(at for at, sent in enumerate(model.calls) if "Yours to decide" in str(sent))
+    (spawn,) = [t for t in model.tool_args[at] if t["function"]["name"] == "spawn_agent"]
+    assert "round_why" in spawn["function"]["parameters"]["properties"]
+    assert "\nNow: " in spawn["function"]["description"]
     orders = [one for one in said(client, cid) if "order of the 2" in one]
     assert len(orders) == 1 + goes_on, said(client, cid)

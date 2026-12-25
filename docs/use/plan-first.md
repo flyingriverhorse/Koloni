@@ -27,7 +27,8 @@ Orchestrator is told to follow.
    only list, read and search files, look at pictures, read notes and memory, and ask you questions.
 2. **Read the plan** on the card **Approve this plan?** What the one who does the work needs (files, roles, checks, risks) is folded
    under **Details**. You need not open it.
-3. **Choose the steps**, where the plan is one numbered list, or one list of headings "Step 1: …". Each step is a checkbox. Uncheck one to leave it out. **Add something
+3. **Choose the steps**, where the plan is one numbered list, or one list of headings "Step 1: …". Each step is a checkbox, and the plan's text above
+   leaves them to the card until you decide. Uncheck one to leave it out. **Add something
    to do or to look at…**, then **Add** (or Enter), puts a line of yours under them. A plan written another way has no
    checkboxes and is approved as a whole.
 4. **Decide.** **Approve** starts the work at once; with steps left out the button says "Approve 3 of 4 steps". The

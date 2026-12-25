@@ -45,7 +45,8 @@ left out.
 
 ### 0.2.3
 
-**A slash command of your own named `/grill` or `/explain`** comes after the built-in one now: rename yours
+**A slash command of your own named `/grill` or `/explain`** comes after the built-in one now, and `/grill` with
+words after it is always the built-in's: rename yours in Settings
 ([what the two do](../use/plan-first.md#grill-and-explain)).
 
 ### 0.2.2

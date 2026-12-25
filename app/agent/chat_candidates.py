@@ -283,6 +283,11 @@ def begins(runner: "AgentRunner", session, run) -> bool:
     return True
 
 
+def waits(runner: "AgentRunner", cid: str) -> bool:
+    """Whether an `/evolve` of the chat waits for the Orchestrator's word on another round."""
+    return any(one.deciding and one.cid == cid for one in _wishes(runner).values())
+
+
 def reads(runner: "AgentRunner", session: Session, ctx: "Ctx", runs: set[str]) -> None:
     """An answer took over the reports left for the turns `runs`: where one is of an `/evolve` that
     waits for the Orchestrator's word, this answer reads the round's order and gives it - an

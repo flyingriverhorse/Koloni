@@ -17,7 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, literal_column, or_, select, update
+from sqlalchemy import exists, func, literal_column, or_, select, update
 from sqlalchemy.orm import aliased
 
 from app import git
@@ -964,12 +964,30 @@ class LivingMixin:
             self._wake_due.discard(one)
             self._wake(*one)
 
-    def plan_rejected(self: "AgentRunner", cid: str) -> None:
-        """The user turned a plan down: the reports that waited for that wake an answer now. By the
-        record, not `_wake_due` alone: KOLONİ may have been restarted while the plan waited."""
+    def plan_rejected(self: "AgentRunner", run_id: str) -> None:
+        """The user turned the plan of `run_id` down: the reports that waited for that wake an
+        answer now. KOLONİ may have been restarted while it waited (`_wake_due` is empty then): the
+        record says which came since the plan's answer began - none of an agent the user stopped,
+        nor one an answer they stopped left for their next message."""
+        sender = aliased(Agent)
         with self._factory() as session:
-            waiting = self._waiting_notes(session, cid, None)
-            self._wake_due |= {(cid, one.run_id) for one in waiting}
+            run = session.get_one(Run, run_id)
+            cid = run.conversation_id
+            came = session.scalars(
+                _waiting(select(Message.run_id))
+                .outerjoin(sender, sender.id == Message.from_agent_id)
+                .where(
+                    Message.conversation_id == cid,
+                    Message.created_at >= (run.started_at or run.created_at),
+                    not_left(),
+                    # (KOLONİ's own word that the user stopped one has the Orchestrator as sender)
+                    or_(
+                        KOLONIS_END,
+                        (sender.id != Message.agent_id) & (sender.status != "cancelled"),
+                    ),
+                )
+            )
+            self._wake_due |= {(cid, one) for one in came}
         self.wake_held(cid)
 
     def leave_held(self: "AgentRunner", cid: str, run_id: str) -> None:
@@ -1139,6 +1157,16 @@ KOLONIS_END = or_(
     Message.blocks["ci_watch"].as_string().is_not(None),
     Message.blocks["command_over"].as_string().is_not(None),
 )
+
+
+def not_left():
+    """A report no later Stop left for the user's next message (`leave_held`)."""
+    stopped = aliased(Run)
+    return ~exists().where(
+        stopped.conversation_id == Message.conversation_id,
+        stopped.status == "cancelled",
+        stopped.ended_at >= Message.created_at,
+    )
 
 
 def _waiting(query):

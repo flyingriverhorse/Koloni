@@ -234,7 +234,11 @@ def native() -> None:  # noqa: C901
                 stdout=subprocess.PIPE,
             )
             koloni("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}})
-            record["tools"] = [t["name"] for t in koloni("tools/list", {})["result"]["tools"]]
+            listed = koloni("tools/list", {})["result"]["tools"]
+            record["tools"] = [t["name"] for t in listed]
+            record["tools_take"] = {
+                t["name"]: sorted(t["inputSchema"]["properties"]) for t in listed
+            }
         number = next(numbers)
         assert bridge.stdin is not None and bridge.stdout is not None
         bridge.stdin.write(

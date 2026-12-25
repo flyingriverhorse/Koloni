@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { run } from '../test-fixtures'
 import { PlanCard } from './PlanCard'
-import { planParts, planSteps } from './planText'
+import { planParts, planSteps, unlisted } from './planText'
 
 const proposed = (strongest = true) =>
   run('p', 'completed', {
@@ -347,4 +347,36 @@ test('a plan put on the card in an ordinary answer: its text with it, to choose 
   rerender(<PlanCard run={own('completed', 'rejected')} onDecide={vi.fn()} />)
   expect(screen.getByRole('note')).toHaveTextContent('Plan rejected.')
   expect(screen.getByText('The plan').closest('details')).not.toHaveAttribute('open')
+})
+
+test.each([
+  [
+    'the sentence before and the question after',
+    'You get it.\n\n1. Add it\n\n2. Test it\n\nOne page or all?',
+    'You get it.\n\n\nOne page or all?',
+  ],
+  ['the details stay', parted, 'You will have a dark page.\n\n## Details\n\n1. theme.ts\n2. a test'],
+  ['a list alone', '1. Add it\n2. Test it', ''],
+])('the text beside the boxes leaves the steps to them: %s', (_, text, rest) => {
+  expect(unlisted(text)).toBe(rest)
+})
+
+test.each([
+  ['no steps', 'I would read it, then mend it.'],
+  ['more under a step', '1. Add it\n   - in theme.ts\n2. Test it'],
+  ['more under the last one', 'So:\n\n1. Add it\n2. Test it\n\n   on a phone too'],
+  ['its line goes on', '1. Add it\n2. Test it\non a phone too'],
+  ['headings', '## Step 1: Add it\n## Step 2: Test it'],
+])('%s: the text stays whole', (_, text) => {
+  expect(unlisted(text)).toBe(text)
+})
+
+test('a plan on the card in an ordinary answer says its steps once: as boxes; decided or stale, its text is whole', () => {
+  const own = { ...four, plan_turn: false, plan: { ...four.plan!, text: parted } }
+  const { rerender } = render(<PlanCard run={own} onDecide={vi.fn()} />)
+  expect(screen.getByText('You will have a dark page.')).toBeVisible()
+  expect(screen.getAllByText('Add the colours')).toHaveLength(1)
+  rerender(<PlanCard run={own} stale onDecide={vi.fn()} />)
+  expect(screen.queryByRole('checkbox')).toBeNull()
+  expect(screen.getByText('Add the colours')).toBeVisible()
 })

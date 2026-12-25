@@ -706,6 +706,18 @@ test('with a role, it becomes that role’s chip with the text; a role that is g
   expect(box).toHaveValue('Do it')
 })
 
+test('an own command saved as /grill before KOLONİ had one comes after it, and /grill with words is KOLONİ’s', async () => {
+  useApp.setState({ ownCommands: [own('grill', 'My own: {args}')] })
+  const onSend = vi.fn().mockResolvedValue(undefined)
+  render(<Composer {...props} onSend={onSend} />)
+  const box = screen.getByRole('textbox', { name: 'Message' })
+  await userEvent.type(box, '/grill')
+  expect(names()).toEqual(['/grill', '/grill'])
+  expect(screen.getAllByRole('option')[1]).toHaveTextContent("grill's line")
+  await userEvent.type(box, ' the login form{Enter}')
+  expect(onSend.mock.calls[0][0]).toBe('/grill the login form')
+})
+
 test('an own command named like a role is not offered: the role’s chip is meant', async () => {
   useApp.setState({ roles: roles('Coder'), ownCommands: [own('coder', 'x'), own('tidy', 'y')] })
   render(<Composer {...props} />)

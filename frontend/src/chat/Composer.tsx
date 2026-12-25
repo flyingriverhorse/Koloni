@@ -771,7 +771,7 @@ function SlashMenu({
     >
       {shown.map((command, index) => (
         <li
-          key={command.name}
+          key={index}
           id={`${id}-${index}`}
           role="option"
           aria-selected={index === active}

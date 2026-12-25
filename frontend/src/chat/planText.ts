@@ -116,6 +116,21 @@ export const planCovered = (text: string, steps: PlanStep[] | null): boolean =>
   planParts(text).details === null &&
   !written(text).some(line => /^#{1,6} /.test(line) && !steps.some(step => step.line === line))
 
+/** A plan's text without its numbered steps, for where its card lists them as boxes; whole where more than the steps' own
+ *  lines stands in the list, or its steps are headings. */
+export function unlisted(text: string): string {
+  const { plain, details } = planParts(text)
+  const steps = planSteps(plain)
+  if (!steps || steps[0].line.startsWith('#')) return text
+  const lines = plain.split('\n').map(line => line.trimEnd())
+  const [first, last] = [steps[0], steps[steps.length - 1]].map(step => lines.indexOf(step.line))
+  const list = lines.slice(first, last + 1).filter(Boolean)
+  const after = lines.slice(last + 1)
+  if (list.length !== steps.length || after[0] || /^\s/.test(after.find(Boolean) ?? '')) return text
+  const rest = [...lines.slice(0, first), ...after].join('\n').trim()
+  return details ? `${rest}\n\n${DETAILS}\n\n${details}` : rest
+}
+
 /** The plan as the user leaves it: as it stands, then the steps they took out and what they typed themselves - before its
  *  details, which stay as they were written: they are told of too where a step is out. */
 export function chosenPlan(text: string, out: string[], added: string[]): string {

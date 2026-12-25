@@ -58,6 +58,15 @@ class ChatRowsMixin:
         discussion, nor another turn."""
         return self._wish_turn(ctx) and self._at_work_open(ctx)
 
+    def _wish_read(self: "AgentRunner", ctx: Ctx) -> None:
+        """Before an answer's tools are made: where it is about to read the round of an `/evolve`
+        that waits for the Orchestrator's word (`_adopt_notes`), it is that wish's already - a
+        CLI's tools stay as they were at its start."""
+        if chat_candidates.waits(self, ctx.cid):
+            with self._factory() as session:
+                left = {one.run_id for one in self._adoptable(session, ctx)}
+                chat_candidates.reads(self, session, ctx, left)
+
     # --- ...or its plain words did: try_ways ----------------------------------------------
 
     def _ways_open(self: "AgentRunner", session, ctx: Ctx) -> bool:

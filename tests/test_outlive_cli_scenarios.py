@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import AgentRunner
+from app.agent import AgentRunner, chat_candidates
 from app.agent.living_mixin import PLAN_REACHED, WOKEN
 from app.config import load_settings
 from app.db.models import Conversation, Message, Run
@@ -109,6 +109,32 @@ def test_a_cli_lead_answer_ends_while_its_coder_works_and_the_report_resumes_its
     with client.app.state.session_factory() as session:
         rows = session.query(Message).filter(Message.run_id == woken.id).all()
         assert [one for one in rows if one.role == "user" and one.agent_id is None] == []
+
+
+def test_a_cli_answer_that_reads_an_evolves_round_may_open_the_next(cli_chat):
+    """Its tools stay as they were at its start: round_why is there though the round's order, held
+    while a plan waited, is only handed to it after they are made."""
+    client, cid, run_id, gate, rescript, record = cli_chat()
+    until(client, cid, lambda s: statuses(s).get("Coder") == "running", timeout=30)
+    runner = client.app.state.runner
+    # (a round of its, over after its answer, that waits for the Orchestrator's word)
+    wish = chat_candidates.Wish(cid, "evolve", 2, rounds=3, runs={run_id}, over={run_id})
+    wish.opened, wish.done, wish.deciding = ["one"], {"one": True}, True
+    chat_candidates._wishes(runner)[run_id] = wish
+    with client.app.state.session_factory() as session:  # (a plan of it waits for the user)
+        of_model = {"model_id": "m", "strongest": False}
+        session.get_one(Run, run_id).plan = {"text": "x", "status": "proposed", **of_model}
+        session.commit()
+    gate.release()
+    until_true(lambda: runner._wake_due, 30)
+    assert woken_runs(client, cid) == []
+    rescript({"koloni": "agents_at_work", "args": {}}, {"say": "It is enough."})
+    said = {"content": "go on"}
+    client.post(f"/api/conversations/{cid}/messages", json=said, headers=OWN_PAGE)
+    settled(client, cid, 30)
+    seen = record()
+    assert "A done" in seen["stdin"]
+    assert "round_why" in seen["tools_take"]["spawn_agent"]
 
 
 def test_a_cli_whose_session_does_not_go_on_wakes_a_fresh_answer(cli_chat, monkeypatch):

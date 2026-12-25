@@ -59,3 +59,20 @@ test('three backticks with more after them on the line are inline code, not a fe
   expect(bubble.querySelector('pre')).toBeNull()
   expect(bubble.textContent).toBe(said)
 })
+
+test.each(['proposed', 'approved'] as const)('a plan turn, its plan %s: its steps stand once', status => {
+  const text = 'You get an export.\n\n1. Add it\n2. Test it'
+  const plan = { text, status, model_id: 'big-model', strongest: true }
+  render(
+    <MessageList
+      {...handlers}
+      state={convState({
+        runs: [run('p', 'completed', { plan_turn: true, plan })],
+        messages: [userMessage('p', 'an export'), assistantMessage('m1', 'p', text)],
+      })}
+    />,
+  )
+  expect(screen.getByText('You get an export.')).toBeVisible()
+  expect(screen.getAllByText('Add it')).toHaveLength(1)
+  expect(screen.queryAllByRole('checkbox')).toHaveLength(status === 'proposed' ? 2 : 0)
+})

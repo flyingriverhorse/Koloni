@@ -5,7 +5,7 @@ import type { Run } from '../api/types'
 import { TERMINAL } from '../state/applyEvent'
 import { PlanText } from './PlanWords'
 import { PlanSteps, usePlanSteps } from './PlanSteps'
-import { plannedBy } from './planText'
+import { plannedBy, unlisted } from './planText'
 
 interface Props {
   /** A plan turn (slice 49), or an answer whose Orchestrator put its plan on the card (agree_first, 0.2.3). */
@@ -64,11 +64,12 @@ export function PlanCard({ run, stale = false, alone = false, onDecide }: Props)
         The plan waits for you once this answer ends.
       </div>
     )
+  const above = stale ? plan.text : unlisted(plan.text)
   return (
     <>
-      {own && !alone && (
+      {own && !alone && above && (
         <div className="msg msg-assistant markdown">
-          <PlanText>{plan.text}</PlanText>
+          <PlanText>{above}</PlanText>
         </div>
       )}
       <Proposed plan={plan} asked={own} stale={stale} alone={alone} onDecide={onDecide} />
