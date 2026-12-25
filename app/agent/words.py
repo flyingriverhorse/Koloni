@@ -388,8 +388,8 @@ APPROVED = f"{PLAN_GO}\n\nThe approved plan:\n"
 # approved plan of four steps was carried out with none shown.
 PLAN_STEPS = (
     "This answer carries out an approved plan. If it has several steps, show them with update_plan "
-    "before the first and again as each is done, the last one too: the user's own steps, in the "
-    "plan's words, none of those they left out."
+    "before the first and again as each is done: the user's own steps, in the plan's words, none "
+    "of those they left out."
 )
 
 

@@ -99,7 +99,8 @@ SAID_MOST = 300  # characters of an agent's last words
 
 # The Orchestrator's plan, shown as its own words (`LeadToolsMixin._update_plan`).
 # Seen live: haiku said "39 passed" and left its last step, the tests, open. Said beside the tool
-# wherever it is offered (its description, `STEPS_PROMPT`), so a plan's work and a woken answer too.
+# wherever it is offered (its description, `STEPS_PROMPT`), so in a plan's work (`PLAN_STEPS`) and
+# a woken answer (`STEPS_SO_FAR`) too.
 TICK_LAST = "Mark the last step completed too, before your closing words."
 UPDATE_PLAN_SCHEMA = _fn(
     "update_plan",
@@ -134,9 +135,9 @@ STEPS_PROMPT = (
 # ...and in an answer a report woke, the request's list as it stood (`LeadToolsMixin._steps_told`).
 # Seen live: it knew of none, and the list stayed at "0 of 3 done" with the Coder's work in.
 STEPS_SO_FAR = (
-    "Your own list of steps for this request, as the user sees it now:\n{steps}\n"
+    "Your own list of steps for this request, as it stood when you were started:\n{steps}\n"
     "First bring it up to date with update_plan, by what the reports show: the same list, the done "
-    "ones marked completed. Keep it so while you go on, the last step too."
+    "ones marked completed. Keep it so while you go on."
 )
 
 # A plan as the user reads it, on agree_first's `plan` and in a plan turn (`PLAN_TURN`); what the

@@ -921,7 +921,7 @@ p.hive-empty {
   cursor: pointer;
 }
 
-/* Task 6 (0.1.11): "3 agents at work · step 3 of 6 · 1 waits for you · ≈ 0.40 USD", under the tabs; it opens its panel. */
+/* Task 6 (0.1.11): "3 agents at work · 1 waits for you · ≈ 0.40 USD", under the tabs; it opens its panel. */
 .at-work {
   flex: none;
   border-bottom: 1px solid var(--border);

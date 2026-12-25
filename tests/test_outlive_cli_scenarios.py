@@ -21,7 +21,7 @@ from app.llm.limits import Limits, of_codex
 from app.llm.model_native import CodexNativeClient
 from app.main import create_app
 from app.toolbox.tools_at_work import STEPS_SO_FAR
-from tests.conftest import Gate
+from tests.conftest import Gate, answer_question
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agy_agent import agy_app, read_record  # noqa: F401  (a fixture)
@@ -129,6 +129,22 @@ def test_a_woken_cli_answer_is_given_the_requests_steps(cli_chat, monkeypatch, r
     assert seen["thread_method"] == ("thread/resume" if resumes else "thread/start")
     told = STEPS_SO_FAR.format(steps="- Mend it (inProgress)\n- Test it (pending)")
     assert (seen["stdin"] + json.dumps(seen["thread"])).count(json.dumps(told)[1:-1]) == 1
+
+
+def test_a_clis_question_it_escaped_twice_is_read_in_letters(cli_chat):
+    """`app/toolbox/spelled.py`: on its card, and in the call's own row."""
+    client, cid, _run_id, gate, rescript, _record = cli_chat()
+    asked = {"question": r"Anlad\u0131m: hem y\u00fczdeyi?", "options": ["Evet", r"Hay\u0131r"]}
+    rescript({"koloni": "ask_user", "args": asked}, {"say": "A is in."})
+    gate.release()
+    snap = until(client, cid, lambda s: s["questions"], timeout=30)
+    (question,) = snap["questions"]
+    assert question["question"] == "Anladım: hem yüzdeyi?"
+    assert question["options"] == ["Evet", "Hayır"]
+    (row,) = [one for one in snap["tool_calls"] if one["name"] == "ask_user"]
+    assert "Anladım" in row["arguments"]
+    answer_question(client, cid, "Evet")
+    woken_one(client, cid, 30)
 
 
 def test_a_cli_answer_that_reads_an_evolves_round_may_open_the_next(cli_chat):

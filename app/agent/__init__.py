@@ -2998,7 +2998,9 @@ class AgentRunner(
         # The project folder, or the working copy this agent changes files in. A plain chat
         # has neither, and what it may call needs neither (refused below otherwise).
         ws = self._ws(ctx) if ctx.root is not None else cast(Workspace, None)
-        request = spelled(request)  # (on record as the model wrote it)
+        if (read := spelled(request)) is not request:
+            request = read
+            self._set_call(ctx.cid, call_id, arguments=read.arguments)  # (its row is read too)
         self._set_call(ctx.cid, call_id, status="running", started_at=now())
         self._set_agent(ctx.cid, ctx.agent_id, last_event_at=now())
         try:

@@ -38,9 +38,9 @@ def test_only_a_letter_outside_ascii_and_outside_code_is_turned(written, read):
 
 
 def test_only_what_the_user_reads_and_a_call_that_does_not_parse_is_left_alone():
-    asked = json.dumps({"question": SEEN, "options": [SEEN, "No"], "n": 2})
+    asked = json.dumps({"question": SEEN, "options": [SEEN, "No"], "file": r"a\u0131.py"})
     given = json.loads(spelled(ToolCallRequest("1", "ask_user", asked)).arguments)
-    assert given == {"question": MEANT, "options": [MEANT, "No"], "n": 2}
+    assert given == {"question": MEANT, "options": [MEANT, "No"], "file": r"a\u0131.py"}
     for name, arguments in (("write_file", asked), ("ask_user", asked[:-1])):
         request = ToolCallRequest("1", name, arguments)
         assert spelled(request) is request

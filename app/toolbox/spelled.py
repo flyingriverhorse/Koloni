@@ -50,7 +50,9 @@ def _all(value):
         return letters(value)
     if isinstance(value, list):
         return [_all(one) for one in value]
-    return {key: _all(one) for key, one in value.items()} if isinstance(value, dict) else value
+    if isinstance(value, dict):  # (`file`: a path, no words)
+        return {key: one if key == "file" else _all(one) for key, one in value.items()}
+    return value
 
 
 def spelled(request: ToolCallRequest) -> ToolCallRequest:
