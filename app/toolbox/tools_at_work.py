@@ -98,11 +98,15 @@ AT_WORK_SAID = {"queued": "waits for a place"}
 SAID_MOST = 300  # characters of an agent's last words
 
 # The Orchestrator's plan, shown as its own words (`LeadToolsMixin._update_plan`).
+# Seen live: haiku said "39 passed" and left its last step, the tests, open. Said beside the tool
+# wherever it is offered (its description, `STEPS_PROMPT`), so a plan's work and a woken answer too.
+TICK_LAST = "Mark the last step completed too, before your closing words."
 UPDATE_PLAN_SCHEMA = _fn(
     "update_plan",
     "Show the user your plan for this turn, in your own words: its steps, each pending, "
-    "inProgress or completed - the whole plan each time it changes. The user sees it in your "
-    "answer and over the chat; it changes nothing else. At most 30 steps of 200 characters.",
+    "inProgress or completed - the whole plan each time it changes. "
+    f"{TICK_LAST} The user sees it over the message box and in your answer; it changes nothing "
+    "else. At most 30 steps of 200 characters.",
     {
         "steps": {
             "type": "array",
@@ -123,8 +127,16 @@ PLAN_SHOWN = "Plan shown to the user: step {k} of {m}."
 # measured (25 Dec 2026), with the tool and no sentence, no CLI called it.
 STEPS_PROMPT = (
     "For a job of three steps or more, show the user your steps with update_plan before you begin, "
-    "and call it again each time one is done or changes: they watch it while you work. A small job "
-    "or a question needs none."
+    "and call it again each time one is done or changes: they watch it while you work. "
+    f"{TICK_LAST} A small job or a question needs none."
+)
+
+# ...and in an answer a report woke, the request's list as it stood (`LeadToolsMixin._steps_told`).
+# Seen live: it knew of none, and the list stayed at "0 of 3 done" with the Coder's work in.
+STEPS_SO_FAR = (
+    "Your own list of steps for this request, as the user sees it now:\n{steps}\n"
+    "First bring it up to date with update_plan, by what the reports show: the same list, the done "
+    "ones marked completed. Keep it so while you go on, the last step too."
 )
 
 # A plan as the user reads it, on agree_first's `plan` and in a plan turn (`PLAN_TURN`); what the

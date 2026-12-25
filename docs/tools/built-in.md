@@ -203,7 +203,7 @@ The Orchestrator has these besides its tiles. No sub-agent has them.
 | **read_status** | Reads KOLONİ's records of this project: what waits for you, work not taken in, the month's spend, the newest 10 decisions. Reads neither git nor the network. Needs a To-do tool |
 | **agents_at_work** | Who is at work in the chat, since when, and what each waits for |
 | **stop_agent** | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |
-| **update_plan** | Shows you the steps of a longer job in its answer, and marks each as it is done |
+| **update_plan** | Shows you the steps of a longer job above the message box and in its answer, and marks each as it is done |
 | **agree_first** | Puts its plan on a card for you to approve, or turns [Spec and plan](../use/plan-first.md#in-words) on, where you asked for it |
 | **try_ways** | Starts [candidates or Evolve](../use/candidates.md#in-words), where you asked for it in words |
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |

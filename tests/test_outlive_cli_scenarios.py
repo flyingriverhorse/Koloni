@@ -20,6 +20,7 @@ from app.db.models import Conversation, Message, Run
 from app.llm.limits import Limits, of_codex
 from app.llm.model_native import CodexNativeClient
 from app.main import create_app
+from app.toolbox.tools_at_work import STEPS_SO_FAR
 from tests.conftest import Gate
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
@@ -55,7 +56,7 @@ def cli_chat(settings_env, tmp_path, project_dir):
     opened the Coder and ended. (client, cid, run_id, gate, rescript, record)."""
     opened = []
 
-    def make():
+    def make(*first):
         settings = load_settings(settings_env)
         record, plan = tmp_path / "record.json", tmp_path / "plan.json"
 
@@ -65,7 +66,7 @@ def cli_chat(settings_env, tmp_path, project_dir):
                 json.dumps({**told, "last_input": 9000, "window": 258400}), encoding="utf-8"
             )
 
-        rescript(SPAWN, {"say": "Coder is at work on it."})
+        rescript(*first, SPAWN, {"say": "Coder is at work on it."})
         home = settings.runtime_root / "cli-homes" / ("c" * 32)
         cli = CodexNativeClient(
             None, None, timeout=30, launcher=FAKE, env={"FAKE_CLI_PLAN": str(plan)}, home=home
@@ -109,6 +110,25 @@ def test_a_cli_lead_answer_ends_while_its_coder_works_and_the_report_resumes_its
     with client.app.state.session_factory() as session:
         rows = session.query(Message).filter(Message.run_id == woken.id).all()
         assert [one for one in rows if one.role == "user" and one.agent_id is None] == []
+
+
+@pytest.mark.parametrize("resumes", [True, False])
+def test_a_woken_cli_answer_is_given_the_requests_steps(cli_chat, monkeypatch, resumes):
+    """In its own thread, and where a new one starts: seen live, it left its list as it was."""
+    steps = [{"step": "Mend it", "status": "inProgress"}, {"step": "Test it", "status": "pending"}]
+    client, cid, _run_id, gate, rescript, record = cli_chat(
+        {"koloni": "update_plan", "args": {"steps": steps}}
+    )
+    until(client, cid, lambda s: statuses(s).get("Coder") == "running", timeout=30)
+    if not resumes:
+        monkeypatch.setattr(CodexNativeClient, "resumes", property(lambda _self: False))
+    rescript({"say": "A is in."})
+    gate.release()
+    woken_one(client, cid, 30)
+    seen = record()
+    assert seen["thread_method"] == ("thread/resume" if resumes else "thread/start")
+    told = STEPS_SO_FAR.format(steps="- Mend it (inProgress)\n- Test it (pending)")
+    assert (seen["stdin"] + json.dumps(seen["thread"])).count(json.dumps(told)[1:-1]) == 1
 
 
 def test_a_cli_answer_that_reads_an_evolves_round_may_open_the_next(cli_chat):

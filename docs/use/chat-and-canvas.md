@@ -86,7 +86,7 @@ switched on in Settings › Notifications.
   that answer's box on the canvas opens its window. After another message of yours, the answer has its head again.
 - **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A command opens by itself while
   its output comes, or when it failed.
-- **The steps of a job**, on a card, for a job of three steps or more ([below](#the-steps-of-a-job)).
+- **The steps of a job**, for a job of three steps or more ([below](#the-steps-of-a-job)).
 - **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s". It counts what failed, and gives
   the first reason under it. What waits for you stays outside, in sight.
 - **At the foot**, one line sums up what was done, such as "2 agents · 3 files changed". **details ▸** opens a small
@@ -100,7 +100,7 @@ switched on in Settings › Notifications.
   branch into yours as one commit; **Discard** deletes the branch. If the Orchestrator took the work in itself, the card
   says **Taken in by the Orchestrator**
   ([A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card)).
-- **While agents work**, one line over the chat says so: "3 agents at work · step 3 of 6 · 1 waits for you · ≈ 0.40 USD"
+- **While agents work**, one line over the chat says so: "3 agents at work · 1 waits for you · ≈ 0.40 USD"
   ([The line over the chat](talk-while-agents-work.md#the-line-over-the-chat)).
 - **A link to a file of the project** opens the [Workspace](workspace.md#show-in-folder) on it. A path outside the project
   is plain text. A web address opens in a new tab.
@@ -115,15 +115,18 @@ switched on in Settings › Notifications.
 
 #### The steps of a job { #the-steps-of-a-job }
 
-For a job of three steps or more, the Orchestrator is told to show its steps first, whichever model or CLI runs it. A card
-in the answer has them: "Steps", "2 of 4 done", and a mark at each.
+For a job of three steps or more, the Orchestrator is told to show its steps first, whichever model or CLI runs it. While
+the work goes on they are one line right above the message box, in view however far you scroll: "2 of 4 done", the step at
+work, and who is at work and since when. Click the line for the whole list. Click again, or press Escape, to close it.
 
 - **The words and the marks are the Orchestrator's own**, not a measurement. A model may skip the list, or mark a step late.
-- **At work: Coder · 2m 10s**, under the steps, comes from KOLONİ's record. The record does not say which step an agent is
-  at, so no name stands beside a step.
-- **All done**, the card is one line: "4 of 4 steps done". Click it to open it.
-- **If the answer failed or you stopped it**, the card says "Stopped" and what was not finished.
-- **Where agents' reports started more answers**, only the newest list of the request is open. The ones before are one line.
+- **Who is at work** comes from KOLONİ's record. The record does not say which step an agent is at, so no name stands beside
+  a step in the list. While nobody is at work, as when a question waits for you, the ring stands still.
+- **One list a request.** An answer that an agent's report started is given the list and told to bring it up to date.
+- **In the answer** stands one quiet line you can open: "Steps · 2 of 4 done". It stays when the work is over: "4 of 4 steps
+  done". A step the Orchestrator left open reads "not ticked", and the line "4 of 5 steps ticked": it may have
+  been done all the same. KOLONİ never ticks one itself. "Stopped" stands before it if the answer failed or you stopped it.
+- **Two requests at work**: the line above the message box is the newest one's.
 
 #### What an agent did, from KOLONİ's record { #what-an-agent-did }
 

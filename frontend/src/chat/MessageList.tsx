@@ -1,7 +1,6 @@
 import { ArrowDown, CaretRight, ChatsCircle, Clock, Copy, DotsThree, Graph, Moon } from '@phosphor-icons/react'
 import { SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
 import { goesOnFrom, wokeBy } from './woken'
-import { agentsAtWork, runningTurn } from './atWork'
 import { StepsCard } from './StepsCard'
 import { stepLists } from './stepList'
 import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
@@ -890,9 +889,7 @@ export function MessageList({
   const callView = (call: ToolCall): View => {
     const steps = lists.get(call.id)
     if (steps) {
-      const at = agentsAtWork(state, runningTurn(state)).filter(a => steps.runIds.includes(a.run_id))
-      const agents = steps.look === 'working' ? at : []
-      return { stands: true, folds: false, node: <StepsCard key={call.id} list={steps} agents={agents} /> }
+      return { stands: true, folds: false, node: <StepsCard key={call.id} list={steps} /> }
     }
     const change = state.fileChanges.find(f => f.tool_call_id === call.id)
     const commands = commandsOf(state.commands, call.id)
@@ -916,7 +913,7 @@ export function MessageList({
     return toolCallRow(call, { question, asked, pending, change })
   }
   // A Lead's calls in a row, no words between them: one line, at its first call (K-ozet-satiri).
-  // (The Orchestrator's steps are one card at their first call, no rows.)
+  // (The Orchestrator's steps are one line at their first call, no rows.)
   const callsOf = callsByMessage(calls)
   const views = new Map(
     ordered

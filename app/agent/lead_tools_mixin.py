@@ -16,7 +16,7 @@ from sqlalchemy import literal_column, select
 from app import git
 from app import memory as kept
 from app.agent.cards import _answer
-from app.agent.chain import plan_work
+from app.agent.chain import chain_of, plan_work
 from app.agent.ci_watch_mixin import CiWatchMixin
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
@@ -24,6 +24,7 @@ from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
 from app.agent.words import PLAN_STEPS, SPEC_AND_PLAN, TALKS_PROMPT
 from app.db.models import (
+    Agent,
     Conversation,
     Memory,
     Message,
@@ -66,6 +67,7 @@ from app.toolbox.tools_at_work import (
     STANDING_MOST,
     STANDING_NOTED,
     STANDING_SCOPE,
+    STEPS_SO_FAR,
     SUGGEST_PREFERENCE_SCHEMA,
     SUGGESTED,
     TOO_LONG_SAID,
@@ -165,9 +167,9 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
 
     def _update_plan(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
         """The update_plan tool: the Orchestrator's plan, shown to the user as its own words.
-        It is shown over the chat and in its window, as a CLI's own plan is (`_show_live`), till the
+        It is shown in its window, as a CLI's own plan is (`_show_live`), till the
         turn ends (`_lead_tools_forget`), and stays on record as the call's own arguments, as shown
-        (`shown_plan`): the chat's Steps card is the answer's last such call. Changes nothing
+        (`shown_plan`): the chat's steps are the request's last such call. Changes nothing
         else. The model gets `PLAN_SHOWN` (the step it is on, and how many there are). ToolError
         where `steps` holds no step."""
         plan = shown_plan(args.get("steps"))
@@ -179,6 +181,32 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         self._show_live(ctx, plan)
         done = sum(one["status"] == "completed" for one in plan["plan"])
         return PLAN_SHOWN.format(k=min(done + 1, len(plan["plan"])), m=len(plan["plan"]))
+
+    def _steps_told(self: "AgentRunner", session, ctx: Ctx) -> str:
+        """The steps an earlier answer of this request showed last, for one a report woke
+        (`STEPS_SO_FAR`): its own list to go on with. The same at each step of the answer. "" where
+        none was shown, all are done or this answer has no update_plan."""
+        if not self._at_work_open(ctx):
+            return ""
+        earlier = [one for one in chain_of(session, ctx.run_id) if one != ctx.run_id]
+        kept = session.scalar(
+            select(ToolCall.arguments)
+            .join(Agent, Agent.id == ToolCall.agent_id)
+            .where(
+                ToolCall.run_id.in_(earlier),
+                ToolCall.name == "update_plan",
+                ToolCall.status == "succeeded",
+                Agent.depth == 0,
+            )
+            .order_by(literal_column("tool_calls.rowid").desc())
+            .limit(1)
+        )
+        steps = json.loads(kept)["steps"] if kept else []
+        if all(one["status"] == "completed" for one in steps):
+            return ""
+        return STEPS_SO_FAR.format(
+            steps="\n".join(f"- {one['step']} ({one['status']})" for one in steps)
+        )
 
     # --- the turn's git, and the git tool's pr_comments --------------------------
 

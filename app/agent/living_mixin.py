@@ -1013,7 +1013,7 @@ class LivingMixin:
         run = session.get(Run, ctx.run_id)
         if run is None or not run.woken or run.by_user:
             return ""
-        return WOKEN
+        return "\n\n".join(filter(None, [WOKEN, self._steps_told(session, ctx)]))
 
     def _forget_turn(self: "AgentRunner", run_id: str, cid: str | None) -> list[tuple]:
         """`execute`'s `finally`, however the turn ended: what its agents and the turn held,

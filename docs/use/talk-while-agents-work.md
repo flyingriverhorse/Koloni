@@ -246,16 +246,15 @@ open.
 
 While agents work, or something waits for you, one line stands over the chat:
 
-> 3 agents at work · step 3 of 6 · 1 waits for you · ≈ 0.40 USD
+> 3 agents at work · 1 waits for you · ≈ 0.40 USD
 
 - **agents at work**: those working, or waiting for an agent, a place or a file.
-- **step 3 of 6**: the Orchestrator's plan, while it shows one.
 - **waits for you**: the cards of this chat that wait for your word. A finished agent's work is counted once the chat is at rest:
   until then the Orchestrator may take it in itself.
 - **the cost** of this answer so far at your prices. "≥" means that a part of it has no price. With no price at all it is
   left out.
 
-Click it for **At work on this message**: each agent with **Stop** and **Message**, what it waits for, the plan, and
+Click it for **At work on this message**: each agent with **Stop** and **Message**, what it waits for, and
 **Open Work**. With no answer running it is **At work in this chat**.
 
 ## What the Orchestrator has while its agents work
@@ -266,7 +265,7 @@ data, with secrets masked.
 | Tool | What it does |
 |---|---|
 | **agents_at_work** | Who is at work in this chat, since when, what each waits for and its last words. What an agent waits for comes from KOLONİ's records; where they say nothing it is "unknown". It also says what an agent repeats and how long nothing moved ([more](../agents/step-limits.md#what-the-orchestrator-sees-before-that)) |
-| **update_plan** | Shows you its [steps](chat-and-canvas.md#the-steps-of-a-job) in the answer, and under **Plan (its own words)** here |
+| **update_plan** | Shows you its [steps](chat-and-canvas.md#the-steps-of-a-job) above the message box and in the answer |
 | **agree_first** | Puts its plan on a card, or turns Spec and plan on, where [you asked for it](plan-first.md#in-words) |
 | **try_ways** | Starts candidates or Evolve, where [you asked for it](candidates.md#in-words) |
 | **ask_advisor** | Asks a second model for advice on a hard choice (below) |
