@@ -536,7 +536,7 @@ test('the Memory page', async ({ page, request }) => {
     const rows = page.getByRole('list', { name: 'What the project learned' }).getByRole('listitem')
     await expect(rows).toHaveCount(5)
     await rows.getByRole('button', { name: 'The service listens on port 8123.' }).click()
-    await expect(page.getByText('settings.txt:2-2', { exact: false }).first()).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Read' })).toContainText('settings.txt:2-2')
     await picture(page, 'memory')
   } finally {
     await clearMemory(request, pid)
