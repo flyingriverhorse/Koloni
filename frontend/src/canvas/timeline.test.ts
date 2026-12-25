@@ -74,7 +74,7 @@ test('each agent is a lane, a sub-agent under the one that opened it; a CLI’s 
 
 test('the turn’s length, its agents and their tokens; a token count not reported leaves the sum unknown', () => {
   const line = timeline(over(), 'r', ms(500))!
-  expect([line.from, line.to, line.length, line.agents]).toEqual([ms(0), ms(100), 100_000, 2])
+  expect([line.from, line.to, line.length, line.agents]).toEqual([ms(0), ms(100), 100_000, 1])
   expect(line.tokens).toEqual({ input_tokens: 150, output_tokens: 15 })
   const state = over()
   state.agents[1] = { ...state.agents[1], input_tokens: null }

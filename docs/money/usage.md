@@ -20,10 +20,11 @@ Once all of it is over, **details** under the last answer has two columns: **Thi
 - **Agents** and **Files**: how many agents worked, and how many files they changed. **View changes** opens them.
 - **Tokens**: of every agent in the column's answers, and of KOLONİ's own requests in them. The exact number is under
   the pointer.
-- **Cost**: at your prices, and apart from it what the CLIs say. The line under the table says which it is.
+- **Cost**: at your prices, or models.dev's for a model you wrote no price for, and apart from it what the CLIs say. The
+  line under the table says which it is.
 
 A "+" after a number means that a part of it is not known. The line under the table names whose: "+ and what gpt-6-sol
-used: its price is not known." A row with nothing in it is left out.
+used: its cost is not known." A row with nothing in it is left out.
 
 While something of it is still at work, only each answer's own numbers show.
 

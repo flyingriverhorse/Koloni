@@ -69,13 +69,16 @@ const modelIn = (rows: Usage['by_model'], row: Usage['by_model'][number]) =>
     ? `${row.model_id ?? 'a model'} (${row.provider_name ?? 'provider not known'})`
     : (row.model_id ?? 'a model')
 
+/** Whether nothing is known of what a row cost. */
+const costUnknown = (row: Usage['by_model'][number]) => !row.cost && unitsSaid([row]) === null
+
 /**
  * What an answer, or a request, is known to have cost: what is priced (`totalCost`), what its CLIs say, and the models of
  * which nothing is known, never left out as if they were free; a dash where nothing ran.
  */
 export function knownCost(rows: Usage['by_model'], prices: Price[]): string {
   const priced = totalCost(rows, prices)
-  const missing = rows.filter(row => !row.cost && unitsSaid([row]) === null).map(row => modelIn(rows, row))
+  const missing = rows.filter(costUnknown).map(row => modelIn(rows, row))
   return (
     [priced !== '–' && priced, unitsSaid(rows), missing.length > 0 && `not known: ${missing.join(', ')}`]
       .filter(Boolean)
@@ -97,9 +100,9 @@ function shortMoney(amount: number, currency: string): string {
 
 /**
  * What an answer, or a request, is known to have cost, in one short cell: what your prices make, and apart from it what
- * its CLIs say (their list prices are no money billed: never added to yours); a "+" where a part is not known (`unknownOf` names it). A dash: nothing is known.
+ * its CLIs say (their list prices are no money billed: never added to yours); a "+" where a part of the cost is not known (`unknownOf` names it). A dash: nothing is known.
  */
-export function costShort(rows: Usage['by_model'], prices: Price[]): string {
+export function costShort(rows: Usage['by_model']): string {
   const sums = new Map<string, number>()
   for (const row of rows) {
     if (typeof row.cost?.amount === 'number')
@@ -112,28 +115,33 @@ export function costShort(rows: Usage['by_model'], prices: Price[]): string {
   const worth = listed !== null && `${sums.size > 0 ? 'worth ' : ''}${shortMoney(listed, 'USD')}`
   const units = unitsSaid(rows.map(row => ({ ...row, list_cost: null, list_cost_at_least: false })))
   const said = [...[...sums].map(([currency, amount]) => shortMoney(amount, currency)), units, worth].filter(Boolean)
-  const part = rows.some(row => lacks(row, prices).length > 0)
+  const part = rows.some(
+    row =>
+      costUnknown(row) ||
+      row.cost?.at_least ||
+      row.cost?.cache_unpriced ||
+      (row.list_cost != null && row.list_cost_at_least),
+  )
   return said.length === 0 ? '–' : said.join(' · ') + (part ? '+' : '')
 }
 
 /** What is not known of a model's use, as `unknownOf` says it ([]: all is). */
-function lacks(row: Usage['by_model'][number], prices: Price[]): string[] {
+function lacks(row: Usage['by_model'][number]): string[] {
   const none = row.input_tokens === null && row.output_tokens === null
-  const priced = row.cost || unitsSaid([row]) !== null || prices.some(price => price.model_id === row.model_id)
   return [
     none && 'tokens',
     !none && row.unknown_agents > 0 && 'other tokens',
-    !priced && 'price',
+    costUnknown(row) && 'cost',
     row.cost?.cache_unpriced && 'price of the cache',
     row.list_cost != null && row.list_cost_at_least && 'whole cost',
   ].filter(Boolean) as string[]
 }
 
-/** The models a "+" stands for, by what of each is not known: "what gpt-6-sol used: its price is not known". */
-export function unknownOf(rows: Usage['by_model'], prices: Price[]): string[] {
+/** The models a "+" stands for, by what of each is not known: "what gpt-6-sol used: its cost is not known". */
+export function unknownOf(rows: Usage['by_model']): string[] {
   const names = new Map<string, string[]>()
   for (const row of rows) {
-    const what = lacks(row, prices).join(' and ')
+    const what = lacks(row).join(' and ')
     if (what) names.set(what, [...(names.get(what) ?? []), modelIn(rows, row)])
   }
   return [...names].map(([what, models]) => {

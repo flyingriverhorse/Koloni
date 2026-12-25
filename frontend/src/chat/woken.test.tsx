@@ -42,6 +42,25 @@ test('an answer nobody wrote to says what woke it: the agents whose reports it r
   expect(noted()).toEqual([expect.stringMatching(/^Coder and Tester reported · \S/)])
 })
 
+test('an agent that failed is said in words: alone, all of them, or how many of them', () => {
+  const state = woke()
+  const failed = (...ids: string[]) => ({
+    ...state,
+    agents: state.agents.map(one => (ids.includes(one.id) ? { ...one, status: 'failed' as const } : one)),
+  })
+  const said = (conv: typeof state) => {
+    const { who, did, failed } = wokeBy(conv, conv.runs[1])!
+    return [`${who} ${did}`, failed]
+  }
+  expect(said(failed('tester'))).toEqual(['Coder and Tester reported, one failed', true])
+  expect(said(failed('coder', 'tester'))).toEqual(['Coder and Tester failed', true])
+  const one = failed('tester')
+  expect(said({ ...one, messages: one.messages.filter(m => m.from_agent_id !== 'coder') })).toEqual([
+    'Tester failed',
+    true,
+  ])
+})
+
 test('with nothing at work, the reports that wait for your next message are counted', () => {
   const state = convState({
     runs: [run('a', 'completed')],
@@ -144,7 +163,7 @@ test('the answers of one request read as one talk: who answered is said once, th
 
 test('an answer on another model says it on the small line', () => {
   expect(heads(show(talk({ model: 'luna' })))).toEqual(['author', 'small', 'small'])
-  expect(noted()[1]).toMatch(/^Tester reported · .* · luna$/)
+  expect(noted()[1]).toMatch(/^Tester failed · .* · luna$/)
 })
 
 test('after another message of yours, or with words of yours in it, a woken answer says who answers too', () => {

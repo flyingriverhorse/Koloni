@@ -73,12 +73,12 @@ switched on in Settings › Notifications.
 
 ### What the chat shows
 
-- **An answer** has a small head (who answered, with which model, when), its steps and its words. The Orchestrator's name
-  opens its window.
+- **An answer** has a small head (who answered, with which model, when), its steps and its words. Click the name in the
+  head for the Orchestrator's window.
 - **The answers of one request read as one talk.** Where an agent's report started the next answer, a thin line at the
-  left joins the two, with a dot and "Researcher reported · 06:07 PM" in place of the head. The dot is red where that
-  agent failed. The model is named there only where it changed. After another message of yours, the answer has its head
-  again.
+  left joins the two, with a dot and "Researcher reported · 06:07 PM" in place of the head. If that agent failed, the
+  line says "Researcher failed" and the dot is red. The model is named there only where it changed. **Open window** on
+  that answer's box on the canvas opens its window. After another message of yours, the answer has its head again.
 - **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A command opens by itself while
   its output comes, or when it failed.
 - **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s". It counts what failed, and gives
@@ -175,9 +175,9 @@ does now, for how long, and its tokens where they are known.
 
 **One request is one picture**: your message, the answer to it, the agents it opened, and each answer that an agent's
 report started, under that agent. The work goes down: your message on top, the agents of one answer side by side, as
-many as the canvas has room for, at most five. The rest go in rows under them. Where the answer is over and its agents still work, the Orchestrator's box says
-"Answered · 2 agents at work", and so does the top bar. An answer that a report starts does not move the canvas away from
-what you look at.
+many as the canvas has room for, at most five. The rest go in rows under them. Where the answer is over and its agents
+still work, the Orchestrator's box says "Answered · 2 agents at work", and so does the top bar. An answer that a report
+starts does not move the canvas away from what you look at.
 
 - **Click an agent** for the **Inspector**, a short report card: why it failed, what waits for you, who asked it what, its
   **Report**, and its **Changes** with **View diff**.
@@ -186,7 +186,8 @@ what you look at.
   ([more](talk-while-agents-work.md#stop-and-message-on-one-agent)).
 - **Lines** show work handed on, agents that talked, and an agent that waits for a file another holds. **Canvas legend**
   explains each one. Click a line, or its 💬 count, to read what the two said to each other.
-- **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice.
+- **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
+  dragged is where you put it once the work is drawn that way again.
 - **A long request** opens at its newest end, at a size you can read. **Fit View** shows all of it. Once you moved or
   zoomed the view, it stays where you put it.
 - **Collapse all** / **Expand all** and **Follow running** change the view. **Recent** picks which

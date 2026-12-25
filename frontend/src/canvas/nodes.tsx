@@ -248,7 +248,7 @@ export function PlanNode({ data, selected, sourcePosition: to }: NodeProps<Node<
       tone={data.status === 'proposed' ? 'approval' : data.status === 'writing' ? 'running' : 'idle'}
       selected={selected}
       to={to}
-      // (Its lines are straight, top and foot: from the message over it, or down to the Orchestrator under it.)
+      // (Its lines come and go at its plan-in and plan-out ends, never at its two dots.)
       unused="both"
     >
       <div className="node-said">{data.by ?? 'Only reads; nothing changes before you approve.'}</div>

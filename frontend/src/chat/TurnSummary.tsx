@@ -52,7 +52,7 @@ function spentCells(
   if (rows)
     return {
       tokens: { said: tokensShort(rows), exact: tokensSpent(rows) },
-      cost: { said: costShort(rows, prices), exact: knownCost(rows, prices) },
+      cost: { said: costShort(rows), exact: knownCost(rows, prices) },
     }
   const agents = ranIn(state, runs)
   const { input_tokens: sent, output_tokens: wrote } = turnTokens(state, run, runs)
@@ -61,10 +61,19 @@ function spentCells(
 }
 
 /** What stands under the table, said once: what the "+" leaves out, at what prices the cost is, what the time holds. */
-function notesOf(rows: Usage['by_model'], prices: Price[], plus: boolean, whole: boolean): string[] {
-  const missing = unknownOf(rows, prices)
-  const [own, listed] = [rows.some(row => row.cost), rows.some(row => row.list_cost != null)]
-  const at = [own && 'at your prices', listed && `${own ? 'worth ' : ''}at list prices`].filter(Boolean).join(', ')
+function notesOf(rows: Spent, plus: boolean, whole: boolean): string[] {
+  // (Until they are read, a "+" is of an agent that reported none.)
+  const missing = rows ? unknownOf(rows) : plus ? ['what was not reported'] : []
+  // (A model you wrote no price for: the catalogue's, by its name.)
+  const whose = new Set((rows ?? []).flatMap(row => (row.cost ? [row.cost.price_from ?? ''] : [])))
+  const priced = [...whose].sort((a, b) => a.localeCompare(b)).map(from => (from ? `${from}’s` : 'your'))
+  const listed = rows?.some(row => row.list_cost != null)
+  const at = [
+    priced.length > 0 && `at ${priced.join(' and ')} prices`,
+    listed && `${priced.length > 0 ? 'worth ' : ''}at list prices`,
+  ]
+    .filter(Boolean)
+    .join(', ')
   return [
     ...missing.map((one, i) => `${plus && i === 0 ? `+ and ${one}` : `${one[0].toUpperCase()}${one.slice(1)}`}.`),
     ...(at ? [`Cost ${at}.`] : []),
@@ -222,7 +231,7 @@ function Details({
       answers={whole && all.length}
       notes={[
         ...(failed && !known ? ['What it cost could not be read.'] : []),
-        ...notesOf(known ? known[known.length - 1] : [], prices, plus, several),
+        ...notesOf(known && known[known.length - 1], plus, several),
       ]}
       onChanges={changed ? () => onOpenChange(changed.id) : null}
     />

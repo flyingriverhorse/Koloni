@@ -114,7 +114,7 @@ test('a price written while its details are open reads its cost again (K-38f2)',
   expect(within(line).getByText('1 agent')).toBeInTheDocument()
   await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
   await vi.waitFor(() => expect(onUsage).toHaveBeenCalledTimes(1))
-  expect(await within(line).findByText('What qwen used: its price is not known.')).toBeInTheDocument()
+  expect(await within(line).findByText('What qwen used: its cost is not known.')).toBeInTheDocument()
   // (the same prices, another array: not read again)
   rerender(list([]))
   rerender(list([{ model_id: 'qwen', currency: 'USD', input: 1, output: 2 }]))
@@ -148,8 +148,57 @@ test('the known cost holds what its CLIs say themselves - Copilot’s credits, C
     'title',
     '≈ 0.42 USD · 0.6 AI credits · worth ≥ 0.0018 USD at list prices · not known: sonnet, gpt',
   )
-  expect(line).toHaveTextContent('+ and what sonnet and gpt used: their price is not known.')
+  expect(line).toHaveTextContent('+ and what sonnet and gpt used: their cost is not known.')
   expect(line).toHaveTextContent('Cost at your prices, worth at list prices.')
+})
+
+test('a cost not known is said though its model has a price; a price of the catalogue is named; tokens not reported are the tokens’ "+", not the cost’s', async () => {
+  const state = convState({
+    runs: [run('r', 'completed')],
+    messages: said('r'),
+    agents: [
+      agent('r', 'completed', { input_tokens: 100, output_tokens: 10 }),
+      coder('r', { input_tokens: null, output_tokens: null }),
+    ],
+  })
+  const price = { model_id: 'gpt-6-sol', currency: 'USD', input: 1, output: 2 } as Price
+  let read!: (usage: Usage) => void
+  const spent = [
+    row({ cost: { amount: 0.04, currency: 'USD', price_from: 'models.dev' } }),
+    row({ model_id: 'gpt-6-sol', cost: null }),
+  ]
+  const onUsage = vi
+    .fn()
+    .mockReturnValueOnce(new Promise<Usage>(resolve => (read = resolve)))
+    .mockResolvedValueOnce(
+      usage([
+        row({ cost: { amount: 0.04, currency: 'USD' } }),
+        row({ model_id: 'luna', cost: null, nano_aiu: 602_273_000, unknown_agents: 1 }),
+      ]),
+    )
+  const list = (prices: Price[]) => (
+    <MessageList
+      state={state}
+      onRemoveQueued={() => {}}
+      onOpenChange={() => {}}
+      onDecide={noop}
+      onUsage={onUsage}
+      prices={prices}
+    />
+  )
+  const { rerender } = render(list([price]))
+  const line = screen.getByRole('region', { name: WORK })
+  await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
+  const notes = () => line.querySelector('.turn-table-notes')
+  // Not read yet: the "+" of the page's own count says what it stands for too.
+  expect(within(line).getByText('110+')).toBeInTheDocument()
+  expect(notes()).toHaveTextContent('+ and what was not reported.')
+  read(usage(spent))
+  expect(await within(line).findByText('≈ $0.04+')).toBeInTheDocument()
+  expect(notes()).toHaveTextContent('+ and what gpt-6-sol used: its cost is not known. Cost at models.dev’s prices.')
+  rerender(list([]))
+  expect(await within(line).findByText('≈ $0.04 · 0.6 AI credits')).toBeInTheDocument()
+  expect(notes()).toHaveTextContent('+ and what luna used: its other tokens are not known. Cost at your prices.')
 })
 
 test('what is not known is left out of the line and of the details - never a made-up zero', async () => {
@@ -290,7 +339,7 @@ test('under the last answer of a request its whole: the answers its agents’ re
   ).toEqual(['This answer', 'Whole request · 3 answers'])
   expect(within(last).getByText('117+')).toHaveAttribute('title', '≥ 117 tokens · 1 unknown')
   expect(last.querySelector('.turn-table-notes')).toHaveTextContent(
-    '+ and what luna used: its other tokens and price are not known. Cost at your prices. The whole request’s time counts the waiting.',
+    '+ and what luna used: its other tokens and cost are not known. Cost at your prices. The whole request’s time counts the waiting.',
   )
   expect(onUsage.mock.calls).toEqual([['w2'], ['w2', true]])
 })

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Merge, Usage } from '../api/types'
+import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { agent, convState, question, run, toolCall } from '../test-fixtures'
 import { TimelineStrip } from './TimelineStrip'
@@ -72,8 +73,10 @@ const state = convState({
 test('the strip says the turn’s totals and each agent as a row of a table: start, length, waiting, status - a sub-agent under its lead', async () => {
   render(<TimelineStrip state={state} runId="r" onOpen={() => {}} onClose={() => {}} />)
   const strip = screen.getByRole('region', { name: 'Timeline' })
-  for (const said of ['1m 40s', '2', 'in 1,210 · out 301'])
+  for (const said of ['1m 40s', 'in 1,210 · out 301'])
     expect(within(strip).getAllByText(said).length).toBeGreaterThan(0)
+  // (The Reviewer: the Orchestrator is no agent it counts, as in the details.)
+  expect(within(strip).getByText('Agents').nextElementSibling).toHaveTextContent(/^1$/)
   const table = within(strip).getByRole('table', { name: 'Its agents in time' })
   // The drawing is not read out: no column of it is said, empty.
   expect(
@@ -124,6 +127,16 @@ test('the known cost is said once the turn is over and its usage read; while it 
     within(screen.getAllByRole('region', { name: 'Timeline' })[1]).getByText('Cost').nextElementSibling,
   ).toHaveTextContent('–')
   expect(read).not.toHaveBeenCalled()
+})
+
+test('work that begins again takes the cost away until the new one is read', async () => {
+  const strip = (conv: ConvState) => <TimelineStrip state={conv} runId="r" onOpen={() => {}} onClose={() => {}} />
+  const { rerender } = render(strip(state))
+  expect(await screen.findByText('≈ $0.42')).toBeInTheDocument()
+  rerender(strip({ ...state, runs: [{ ...state.runs[0], status: 'running' as const, ended_at: null }] }))
+  read.mockReturnValue(new Promise(() => {}))
+  rerender(strip(state))
+  expect(screen.queryByText('≈ $0.42')).toBeNull()
 })
 
 test('a card that waits for your Merge is no work: what was spent is said, as the details under the answer say it', async () => {

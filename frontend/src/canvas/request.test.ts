@@ -139,7 +139,7 @@ test('the timeline shows an agent that works on after its answer, and the answer
     ['Orchestrator', ms(60), ms(80)],
     ['Orchestrator', ms(120), ms(140)],
   ])
-  expect([over.atWork, over.length, over.agents]).toEqual([false, 138_000, 5])
+  expect([over.atWork, over.length, over.agents]).toEqual([false, 138_000, 2])
 })
 
 test('an agent that waits for several says all of them', () => {

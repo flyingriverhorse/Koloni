@@ -5,7 +5,7 @@ import { isKept } from '../changes/copies'
 import { SAW, TOOL_STATUS } from '../chat/ToolRow'
 import { partTokens, turnTokens } from '../shell/tokens'
 import type { ConvState } from '../state/applyEvent'
-import { answersOf } from './turns'
+import { answersOf, workOf } from './turns'
 
 /** A stretch of the turn, in ms since the epoch. */
 export interface Span {
@@ -56,6 +56,7 @@ export interface Timeline extends Span {
   length: number | null
   /** Something in it is at work: what is drawn grows with the time. */
   atWork: boolean
+  /** The sub-agents that ran, as the details under the answer count them. */
   agents: number
   tokens: Pick<Run, 'input_tokens' | 'output_tokens'>
   /** Its tokens where a part of them is not known (`partTokens`); null: all of them are, or none. */
@@ -147,7 +148,7 @@ export function timeline(state: ConvState, runId: string, now: number): Timeline
     to: times.length > 0 ? Math.max(...times) : (time(run.created_at) ?? now),
     length: lengthOf(started, atWork ? now : lastEnd(state, runs)),
     atWork: atWork || lanes.some(l => l.waits.some(w => w.open && w.to !== null)),
-    agents: agents.filter(a => a.started_at).length,
+    agents: workOf(state, [...ids]).agents,
     tokens: turnTokens(state, run, runs),
     partOfTokens: partTokens(state, run, runs),
     lanes,

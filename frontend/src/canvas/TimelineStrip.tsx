@@ -82,6 +82,8 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
     )
     return () => {
       mine = false
+      // (Work began again, or a price changed: what was read is of before.)
+      setSpent(null)
     }
   }, [usage, runId, over, priced])
 
@@ -139,7 +141,7 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
     ['Length', took(line.length)],
     ['Agents', String(line.agents)],
     spent ? ['Tokens', tokensShort(spent), tokensSpent(spent)] : ['Agents’ tokens', agentsTokens],
-    spent ? ['Cost', costShort(spent, prices), knownCost(spent, prices)] : ['Cost', '–'],
+    spent ? ['Cost', costShort(spent), knownCost(spent, prices)] : ['Cost', '–'],
     ...(line.marks.length > 0 ? [['Its work', marked(line.marks)] as [string, string]] : []),
   ]
   const index = new Map(line.lanes.map((l, i) => [l.id, i]))
