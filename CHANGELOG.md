@@ -24,6 +24,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 - **Agents**: when a report wakes the Orchestrator's next answer, that answer can hand the Reviewer's findings straight to the Coder, word for word. Before, it was told that no agent of that name was there, since the Reviewer had been opened in the answer before, and it had to retell the findings in its own words.
+- **CLIs**: Codex and GitHub Copilot run **Native** as the Orchestrator are told, as Claude Code is, to have KOLONİ watch GitHub's checks after a push instead of waiting for them with `gh` themselves ([docs](docs/tools/built-in.md#waiting-for-githubs-checks)).
 
 ## [0.2.2] - 2026-12-25
 
