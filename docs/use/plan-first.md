@@ -45,7 +45,8 @@ Which changes the Orchestrator makes itself, and which go to a sub-agent, is set
 
 ### After you approve { #after-you-approve }
 
-The work runs as it does for any message:
+Your message in the chat says "Approved the plan", or "Approved the plan: 3 of 4 steps", with the plan folded in it. The work
+runs as it does for any message:
 
 - Each agent works on a git branch of its own, and its finished work waits on a card
   ([From an agent's branch to GitHub](workspace.md#the-way-of-the-work)). In a folder with no git, agents write in the project itself.

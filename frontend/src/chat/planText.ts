@@ -15,8 +15,12 @@ export interface PlanStep {
 /** The line a plan's text is parted at, the same in every language (`DETAILS`, app/toolbox/tools_at_work.py). */
 const DETAILS = '## Details'
 
-/** How the message an approved plan's work starts with begins (`PLAN_GO`, app/agent/words.py). */
-export const PLAN_GO = 'Go ahead: carry out the approved plan below.'
+/** How the message an approved plan's work starts with begins (`APPROVED`, app/agent/words.py). */
+const APPROVED = 'Go ahead: carry out the approved plan below.\n\nThe approved plan:\n'
+
+/** How the lines over what the user left out and what they added end (`chosenPlan`). */
+const LEFT_OUT = 'the user left them out:'
+const ADDED = 'The user added, in their own words:'
 
 /** A plan's text parted: what the user reads and decides on, and what stands under its `## Details` line for the one who
  *  does the work. Null `details`, the text whole: no such line (one in other words is none), or nothing before or after it. */
@@ -140,14 +144,26 @@ export function chosenPlan(text: string, out: string[], added: string[]): string
     plain +
     list(
       details
-        ? 'Do not do these steps, nor what the details say of them - the user left them out:'
-        : 'Do not do these steps - the user left them out:',
+        ? `Do not do these steps, nor what the details say of them - ${LEFT_OUT}`
+        : `Do not do these steps - ${LEFT_OUT}`,
       out.map(line => `- ${line}`),
     ) +
     list(
-      'The user added, in their own words:',
+      ADDED,
       added.map(line => `- ${line}`),
     ) +
     (details ? `\n\n${DETAILS}\n\n${details}` : '')
   )
+}
+
+/** The message an approved plan's work starts with, as the chat says it: what the user did, and the plan as it was
+ *  approved. Null: any other message. */
+export function approvedPlan(message: string): { said: string; plan: string } | null {
+  if (!message.startsWith(APPROVED)) return null
+  const plan = message.slice(APPROVED.length)
+  const { plain } = planParts(plan)
+  const under = (head: string) => plain.split(`${head}\n`)[1]?.split('\n\n')[0].split('\n').length ?? 0
+  const out = under(LEFT_OUT)
+  const all = (planSteps(plain)?.length ?? 0) + under(ADDED) // (as its button counted them)
+  return { said: out ? `Approved the plan: ${all - out} of ${all} steps` : 'Approved the plan', plan }
 }

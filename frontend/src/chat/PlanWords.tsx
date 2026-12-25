@@ -13,10 +13,10 @@ export const PlanText = memo(function PlanText({ children, written = false }: { 
   )
 })
 
-export function PlanDetails({ children }: { children: string }) {
+export function PlanDetails({ children, title = 'Details' }: { children: string; title?: string }) {
   return (
     <details className="card-more">
-      <summary>Details</summary>
+      <summary>{title}</summary>
       <div className="markdown">
         <Markdown>{children}</Markdown>
       </div>

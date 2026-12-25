@@ -6,7 +6,7 @@ import { stepLists } from './stepList'
 import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Markdown, UserText } from './Markdown'
 import { PlanDetails, PlanText } from './PlanWords'
-import { PLAN_GO, planParts, unlisted } from './planText'
+import { approvedPlan, unlisted } from './planText'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
@@ -508,13 +508,21 @@ interface UserMessageProps {
   onShow?: (runId: string) => void
 }
 
-/** A message's words - an approved plan's, which its work starts with, without its details: they are folded. */
-function UserWords({ text }: { text: string }) {
-  const { plain, details } = text.startsWith(PLAN_GO) ? planParts(text) : { plain: text, details: null }
+/** A message's words, with chips for its links - an approved plan's, which stands on its card above, folded. */
+function UserWords({ text, files }: { text: string; files: Attachment[] }) {
+  const approved = approvedPlan(text)
   return (
     <>
-      <UserText>{plain}</UserText>
-      {details && <PlanDetails>{details}</PlanDetails>}
+      {approved ? (
+        <>
+          <UserText>{approved.said}</UserText>
+          <PlanDetails title="The plan">{approved.plan}</PlanDetails>
+        </>
+      ) : (
+        text && <UserText>{text}</UserText>
+      )}
+      {/* The files sent with it (slice 85b), and its links: these are chips in the chat too. */}
+      <Minis files={files} links={approved ? [] : linksIn(text)} />
     </>
   )
 }
@@ -540,9 +548,7 @@ function UserMessage({ message, run, files = [], saved = [], onRemove, onShow }:
           className="msg-bubble"
           onClick={event => run && onShow && !removed && picked(event.nativeEvent) && onShow(run.id)}
         >
-          {message.content && <UserWords text={message.content} />}
-          {/* The files sent with it (slice 85b), and its links: these are chips in the chat too. */}
-          <Minis files={files} links={linksIn(message.content)} />
+          <UserWords text={message.content} files={files} />
         </div>
       </div>
       {saved.map(change => (

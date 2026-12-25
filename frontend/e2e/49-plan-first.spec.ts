@@ -76,9 +76,13 @@ for (const theme of ['light', 'dark'] as const)
     await plan.fill('PLAN: 1. Read hello.py. 2. Say it in one line.')
     await card.getByRole('button', { name: 'Approve edited plan' }).click()
     await expect(chat.getByText('Plan approved: its work starts as a new answer.')).toBeVisible()
-    await expect(
-      chat.getByText(/The approved plan:\s*PLAN: 1\. Read hello\.py\. 2\. Say it in one line\./),
-    ).toBeVisible()
+    // Your message says what you did; the plan as you approved it is folded in it.
+    const go = chat.locator('.msg-user').last()
+    await expect(go).toContainText('Approved the plan')
+    const carriedOut = go.getByText('PLAN: 1. Read hello.py. 2. Say it in one line.')
+    await expect(carriedOut).toBeHidden()
+    await go.getByText('The plan', { exact: true }).click()
+    await expect(carriedOut).toBeVisible()
     await expect(chat.getByText('Done, as the approved plan said.')).toBeVisible({ timeout: 20_000 })
     // the work turn shows the plan it carries out, over its Lead; a click opens it in the panel
     const carried = page.locator('.react-flow__node-plan[data-id^="planned:"]')
@@ -131,6 +135,8 @@ for (const theme of ['light', 'dark'] as const)
       await narrow.evaluate(el => el.remove())
     }
     await card.getByRole('button', { name: 'Approve 4 of 5 steps' }).click()
+    await expect(chat.getByText('Approved the plan: 4 of 5 steps')).toBeVisible()
+    if (process.env.KOLONI_SHOTS) await shot(chat, `plan-approved-${theme}`)
     await expect(
       chat.getByText('Done, without "4. Check it in the browser — 420 px and wide", and with "look at the phone too".'),
     ).toBeVisible({ timeout: 20_000 })
