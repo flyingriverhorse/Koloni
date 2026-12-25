@@ -1,3 +1,4 @@
+import { AT_WORK } from '../agents/agentStatus'
 import type { Message, Run } from '../api/types'
 import { isBeside, isKept } from '../changes/copies'
 import type { ConvState } from '../state/applyEvent'
@@ -17,7 +18,7 @@ export const ENDED_COLOR: Record<TurnEnded, string> = {
   interrupted: 'var(--warn)',
 }
 
-/** One turn of a conversation as the turn list shows it. */
+/** One turn of a conversation as the turn list shows it: a message, its answer and those its agents' reports woke. */
 export interface TurnRow {
   runId: string
   /** A trigger started it, and nobody was there to be asked. */
@@ -30,6 +31,10 @@ export interface TurnRow {
   agents: number
   files: number
   ended: TurnEnded
+  /** Its agents that work on though no answer of it does. */
+  atWork: number
+  /** The answer to the message itself is at work - not one an agent's report woke. */
+  answering: boolean
   /** Something in it waits for the user's decision or answer. */
   waits: boolean
   /** A working copy of it was kept on disk and is not decided yet: the turn is over, and its changes are still yours to take in or discard. */
@@ -86,7 +91,20 @@ function waitsIn(state: ConvState, run: Run): boolean {
   )
 }
 
-/** The turn a run is listed and drawn as: a comparison's sides (slice 54) are one turn, its first side's. */
+/** The answer to your message that led to this one, by whose agent's report woke it (`woken_by`, always an earlier
+ *  answer) - as far back as the page has it. */
+function headOf(state: Pick<ConvState, 'runs'>, run: Run): Run {
+  const by = run.woken_by ? state.runs.find(one => one.id === run.woken_by) : undefined
+  return by ? headOf(state, by) : run
+}
+
+/** The answers of one request, oldest first: the one to your message, and those its agents' reports woke. */
+export function answersOf(state: Pick<ConvState, 'runs'>, run: Run): Run[] {
+  const head = headOf(state, run)
+  return state.runs.filter(one => headOf(state, one) === head)
+}
+
+/** The turn a run is listed and drawn as: a request's answers are one turn, its first's (0.2.3); so are a comparison's sides (slice 54). */
 export function turnOf(state: Pick<ConvState, 'runs'>, runId: string): string {
   const run = state.runs.find(one => one.id === runId)
   return run ? turnOfRun(state, run) : runId
@@ -94,7 +112,7 @@ export function turnOf(state: Pick<ConvState, 'runs'>, runId: string): string {
 
 /** Use the run already in hand when iterating over a whole conversation. */
 export function turnOfRun(state: Pick<ConvState, 'runs'>, run: Run): string {
-  return (run.compare_id && state.runs.find(one => one.compare_id === run.compare_id)?.id) || run.id
+  return (run.compare_id && state.runs.find(one => one.compare_id === run.compare_id)?.id) || headOf(state, run).id
 }
 
 /** What these runs did that is work, not only words: the sub-agents opened, and the files changed in the project. */
@@ -111,6 +129,13 @@ export function workOf(
   }
 }
 
+/** The agents these runs' answers opened that are at work now. */
+export const atWorkIn = (state: Pick<ConvState, 'agents'>, runIds: string[]): number =>
+  state.agents.filter(a => runIds.includes(a.run_id) && a.depth > 0 && AT_WORK.has(a.status)).length
+
+/** "Answered · 2 agents at work": an answer that is over while agents it opened work on. */
+export const answeredText = (atWork: number) => `Answered · ${atWork} agent${atWork === 1 ? '' : 's'} at work`
+
 /** "2 agents · 3 files" ("3 files changed"), or "" for a message with no work. */
 export function workText({ agents, files }: { agents: number; files: number }, changed = false): string {
   const count = (n: number, one: string) => (n > 0 ? `${n} ${one}${n === 1 ? '' : 's'}` : null)
@@ -121,6 +146,14 @@ export function workText({ agents, files }: { agents: number; files: number }, c
 
 const endedOf = (run: Run): TurnEnded =>
   run.status === 'failed' && (run.error ?? '').startsWith('budget:') ? 'over budget' : ENDED[run.status]
+
+/** How a turn stands by its runs: at work while one is, or one side waits for the other; else as its newest answer ended -
+ *  a comparison as the first side that did not end well. */
+function standing(runs: Run[]): TurnEnded {
+  const each = runs.map(endedOf)
+  if (each.includes('working') || (each.includes('queued') && each.some(e => e !== 'queued'))) return 'working'
+  return (runs[0].compare_id && each.find(e => e !== 'done')) || each[each.length - 1]
+}
 
 /** The first user or trigger message starts a run. Later messages can arrive while it works. */
 export function requestsByRun(messages: Message[]) {
@@ -134,33 +167,34 @@ export function requestsByRun(messages: Message[]) {
 /** The turns of a conversation, oldest first. A message taken out of the queue never became one. */
 export function turnRows(state: ConvState): TurnRow[] {
   const requests = requestsByRun(state.messages)
+  const turns = new Map<string, Run[]>()
+  for (const run of state.runs) {
+    const turn = turnOfRun(state, run)
+    turns.set(turn, [...(turns.get(turn) ?? []), run])
+  }
   return state.runs
-    .filter(run => !(run.status === 'cancelled' && !run.started_at) && turnOfRun(state, run) === run.id)
+    .filter(run => !(run.status === 'cancelled' && !run.started_at) && turns.has(run.id))
     .map(run => {
-      const sides = run.compare_id ? state.runs.filter(one => one.compare_id === run.compare_id) : [run]
+      const runs = turns.get(run.id)!
+      const ids = runs.map(one => one.id)
+      const ended = standing(runs)
       const asked = requests.get(run.id)
       const line =
         (asked?.content ?? '')
           .split('\n')
           .map(part => part.trim())
           .find(Boolean) ?? ''
-      // At work while a side is, or one waits for the other; else as the first that did not end well ended.
-      const each = sides.map(endedOf)
       return {
         runId: run.id,
         unattended: run.unattended,
         text: line.length > TEXT_CHARS ? `${line.slice(0, TEXT_CHARS)}…` : line,
         triggerName: run.unattended ? run.trigger_name : null,
-        ...workOf(
-          state,
-          sides.map(side => side.id),
-        ),
-        ended:
-          each.includes('working') || (each.includes('queued') && each.some(e => e !== 'queued'))
-            ? 'working'
-            : (each.find(e => e !== 'done') ?? 'done'),
-        waits: sides.some(side => waitsIn(state, side)),
-        kept: state.merges.some(m => sides.some(side => side.id === m.run_id) && isKept(m)),
+        ...workOf(state, ids),
+        ended,
+        atWork: atWorkIn(state, ids),
+        answering: ended === 'working' && !runs[runs.length - 1].woken,
+        waits: runs.some(one => waitsIn(state, one)),
+        kept: state.merges.some(m => ids.includes(m.run_id) && isKept(m)),
         // (the message's own time, as the chat says it: one clock for both)
         at: asked?.created_at ?? run.created_at,
       }
@@ -169,15 +203,16 @@ export function turnRows(state: ConvState): TurnRow[] {
 
 /**
  * What the canvas has in front while nothing is picked (slice 107): the newest message of the
- * user's that waits for them (a plan to approve too), else the newest at work, else the newest
- * whose work opened sub-agents or changed files. Null: none has - the newest is drawn.
+ * user's that waits for them (a plan to approve too), else the newest being answered (an answer a
+ * report wakes takes nothing from the one looked at), else the newest whose work opened sub-agents or
+ * changed files. Null: none has - the newest is drawn.
  */
 export function frontTurn(rows: TurnRow[]): string | null {
   const own = rows.filter(row => !row.unattended)
   return (
     (
       own.findLast(row => row.waits) ??
-      own.findLast(row => row.ended === 'working') ??
+      own.findLast(row => row.answering) ??
       own.findLast(row => row.agents > 0 || row.files > 0)
     )?.runId ?? null
   )
@@ -198,11 +233,12 @@ export function currentTurn(rows: TurnRow[], picked: string | null): string | nu
 
 /**
  * Whether this news of a turn means a turn of the user's has just started: then the canvas
- * goes to it, whatever was picked. `before` is the turn as it was known, if it was.
+ * goes to it, whatever was picked - not to an answer an agent's report woke. `before` is the turn
+ * as it was known, if it was.
  */
 export function startsNewTurn(before: Run | undefined, after: Run): boolean {
   const atWork = (run: Run) => run.status === 'running' || run.status === 'waiting_approval'
-  return !after.unattended && atWork(after) && (before === undefined || before.status === 'queued')
+  return !after.unattended && !after.woken && atWork(after) && (before === undefined || before.status === 'queued')
 }
 
 interface Graph {

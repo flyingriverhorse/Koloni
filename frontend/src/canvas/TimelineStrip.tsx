@@ -4,6 +4,7 @@ import { WAITS } from '../agents/agentStatus'
 import type { Usage } from '../api/types'
 import { waitingId } from '../chat/waiting'
 import { StatusLabel } from '../shell/StatusLabel'
+import { tokensSaid } from '../shell/tokens'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { knownCost } from '../usage/cost'
@@ -35,7 +36,6 @@ function storedHeight(): number {
   }
 }
 
-const n = (value: number | null) => (value === null ? '–' : value.toLocaleString('en-US'))
 const lengthOf = (wait: Wait) => took(wait.from !== null && wait.to !== null ? wait.to - wait.from : null)
 const waitLabel = (wait: Wait) => (wait.who === 'you' ? WAITS : wait.who ? `waits for ${wait.who}` : 'waits')
 /** A lane's row: how deep it is drawn, and dashed where it is a CLI's own sub-agent - which its name's title says in words. */
@@ -70,7 +70,7 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
     if (atWork) return
     let mine = true
     // A reading that fails leaves the cost a dash.
-    usage(null, null, runId).then(
+    usage(null, null, runId, true).then(
       usage => mine && setSpent(usage.by_model),
       () => {},
     )
@@ -130,12 +130,7 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
   const totals: [string, string][] = [
     ['Length', took(line.length)],
     ['Agents', String(line.agents)],
-    [
-      'Tokens',
-      line.tokens.input_tokens === null && line.tokens.output_tokens === null
-        ? '–'
-        : `in ${n(line.tokens.input_tokens)} · out ${n(line.tokens.output_tokens)}`,
-    ],
+    ['Tokens', tokensSaid(line.partOfTokens, line.tokens.input_tokens, line.tokens.output_tokens)],
     ['Known cost', spent && !atWork ? knownCost(spent, prices) : '–'],
     ...(line.marks.length > 0 ? [['Its work', marked(line.marks)] as [string, string]] : []),
   ]

@@ -1,9 +1,17 @@
 import type { Agent, Run } from '../api/types'
 import type { AgentLive, ConvState } from '../state/applyEvent'
 
-/** Tokens of the whole turn: every agent that started; unknown if any did not report. */
-export function turnTokens(conv: ConvState, run: Run): Pick<Run, 'input_tokens' | 'output_tokens'> {
-  const agents = conv.agents.filter(a => a.run_id === run.id && a.started_at)
+/** The agents that ran in these runs. */
+const ranIn = (conv: ConvState, runs: Run[]) =>
+  conv.agents.filter(a => a.started_at && runs.some(run => run.id === a.run_id))
+
+/** Tokens of the whole turn - or of `runs`, a request's answers: every agent that started; unknown if any did not report. */
+export function turnTokens(
+  conv: ConvState,
+  run: Run,
+  runs: Run[] = [run],
+): Pick<Run, 'input_tokens' | 'output_tokens'> {
+  const agents = ranIn(conv, runs)
   if (agents.length === 0) return run
   const sum = (values: (number | null)[]) =>
     values.some(v => v === null) ? null : values.reduce<number>((total, v) => total + (v ?? 0), 0)
@@ -17,12 +25,18 @@ export function turnTokens(conv: ConvState, run: Run): Pick<Run, 'input_tokens' 
  * K-r152: a turn where some agents said their tokens and some did not - "≥ 277k tokens · 3 unknown", what was said and
  * how many did not say. Null where all said, or none did: `tokens(turnTokens(…))` says those.
  */
-export function partTokens(conv: ConvState, run: Run): string | null {
-  const agents = conv.agents.filter(a => a.run_id === run.id && a.started_at)
+export function partTokens(conv: ConvState, run: Run, runs: Run[] = [run]): string | null {
+  const agents = ranIn(conv, runs)
   const unknown = agents.filter(a => a.input_tokens === null || a.output_tokens === null).length
   const known = agents.reduce((sum, a) => sum + (a.input_tokens ?? 0) + (a.output_tokens ?? 0), 0)
   if (unknown === 0 || agents.every(a => a.input_tokens === null && a.output_tokens === null)) return null
   return `≥ ${known >= 1000 ? `${Math.round(known / 1000)}k` : known} tokens · ${unknown} unknown`
+}
+
+/** A turn's tokens as a row says them: as its parts say them (`partTokens`), else in and out - a dash where neither is known. */
+export function tokensSaid(parts: string | null, sent: number | null, wrote: number | null): string {
+  const show = (n: number | null) => (n === null ? '–' : n.toLocaleString('en-US'))
+  return parts ?? (sent === null && wrote === null ? '–' : `in ${show(sent)} · out ${show(wrote)}`)
 }
 
 /** A token count the model reported, or "unknown" — never a made-up zero. */

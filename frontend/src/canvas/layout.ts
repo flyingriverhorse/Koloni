@@ -130,7 +130,7 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout
     const byId = new Map(own.map(n => [n.id, n]))
     // Everyone's card: beside the Lead - each side's, in a compare turn -, level with it, on a short line from it; what
     // hangs off the Lead starts under it.
-    const everyone = everyoneCards(own, edges, roots, runId)
+    const everyone = everyoneCards(own, edges, agents, runId)
 
     /** The room everyone's card takes under the Lead's box, beside which it stands; none under any other. */
     const underEveryone = (agent: GraphNode) => {
@@ -209,17 +209,17 @@ interface Cards extends Placing {
 
 /**
  * Everyone's card - the Lead's, contracts/, decisions/, or only the way to all the shared files - with the Lead it stands
- * beside (of `roots`; none: no agent is drawn). A compare turn has one for each side's Lead (21 Nov): found by its line,
+ * beside (of `agents`; none: no agent is drawn). A turn of several answers has one for each's Lead (21 Nov): found by its line,
  * as it keeps its own run's id.
  */
 function everyoneCards(
   own: GraphNode[],
   edges: GraphEdge[],
-  roots: GraphNode[],
+  agents: GraphNode[],
   runId: string,
 ): [GraphNode | undefined, GraphNode][] {
   const first = own.find(n => n.kind === 'shared' && n.id === `shared:${runId}:top`)
-  if (!roots.length) return first ? [[undefined, first]] : []
+  if (!agents.length) return first ? [[undefined, first]] : []
   const lineTo = (root: GraphNode) =>
     own.find(
       n =>
@@ -228,9 +228,9 @@ function everyoneCards(
         edges.some(e => e.shared && e.source === root.id && e.target === n.id),
     )
   const pairs: [GraphNode, GraphNode][] = []
-  for (const root of roots) {
-    const card = lineTo(root) ?? (root === roots[0] ? first : undefined)
-    if (card) pairs.push([root, card])
+  for (const lead of agents) {
+    const card = lineTo(lead) ?? (lead === agents[0] ? first : undefined)
+    if (card) pairs.push([lead, card])
   }
   return pairs
 }

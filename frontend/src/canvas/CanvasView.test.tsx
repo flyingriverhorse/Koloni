@@ -420,7 +420,7 @@ test('the legend: its button among the canvas’s opens what the states, lines a
     'failed',
     'Handed to a sub-agent',
     // (A night's jobs: the line to the Orchestrator's is the work's, one waiting for you dashed as a wait.)
-    'The work: from your message to the Orchestrator',
+    'The work: from your message to the Orchestrator, and from an agent to the answer its report woke',
     'Waits for a file another agent holds',
     // (Talk on a spawn line keeps that line's colour: only a line of its own has the pair's.)
     'Talk between two agents: on the line that already joins them, or else on a line of its own - “💬 2 messages”. A line of its own has its pair’s colour (talk on a line already there keeps that line’s), and a click shows what was said',

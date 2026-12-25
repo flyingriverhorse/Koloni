@@ -5,7 +5,12 @@ import { DASH } from './layout'
 /** The lines of the canvas, drawn as CanvasView draws them: dash, colour, width, and what each says. */
 const LINES: [dash: string | undefined, colour: string, width: number, what: string][] = [
   ['5', 'var(--accent)', 2, 'At work: its dashes move'],
-  [undefined, 'var(--border-strong)', 1.5, 'The work: from your message to the Orchestrator'],
+  [
+    undefined,
+    'var(--border-strong)',
+    1.5,
+    'The work: from your message to the Orchestrator, and from an agent to the answer its report woke',
+  ],
   [DASH.spawn, 'var(--border-strong)', 1.5, 'Handed to a sub-agent'],
   [
     DASH.plan,

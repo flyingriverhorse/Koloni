@@ -106,7 +106,7 @@ test('a click on an agent - its name or its bar - opens its window; a CLI’s ow
 test('the known cost is said once the turn is over and its usage read; while it works, a dash', async () => {
   render(<TimelineStrip state={state} runId="r" onOpen={() => {}} onClose={() => {}} />)
   expect(await screen.findByText('≈ 0.42 USD')).toBeInTheDocument()
-  expect(read).toHaveBeenCalledWith(null, null, 'r')
+  expect(read).toHaveBeenCalledWith(null, null, 'r', true)
   read.mockClear()
   const working = { ...state, runs: [{ ...state.runs[0], status: 'running' as const, ended_at: null }] }
   render(<TimelineStrip state={working} runId="r" onOpen={() => {}} onClose={() => {}} />)

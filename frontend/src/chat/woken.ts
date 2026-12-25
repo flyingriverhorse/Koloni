@@ -1,23 +1,31 @@
-import type { Run } from '../api/types'
+import type { Message, Run } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { nameIn } from './questionNote'
 
 const ENDED: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
 
-/** "after Tester's report", "after Coder's question": what started an answer nobody wrote to (0.2.0, `Run.woken`) - null
- *  for any other turn. It is what the answer read first: an agent's report, or KOLONİ's note of an agent's question
- *  (`question`) - and the others of that kind, by name, in the order they came -, or of how GitHub's checks it watched
- *  ended (`ci_watch`). */
-export function wokeBy(conv: ConvState, run: Run | undefined): string | null {
-  if (!run?.woken) return null
-  const named = (id: string) => nameIn(conv, id)
+/** The agents whose reports or questions (`asked`) woke an answer, in the order it read them: what it read first, and the
+ *  others of that kind; none where GitHub's checks did (`checks`: of what). An agent it opened itself woke nothing. */
+export function wokenFrom(conv: ConvState, run: Run): { ids: string[]; asked: boolean; checks: string | null } {
+  const own = new Set(conv.agents.filter(a => a.run_id === run.id).map(a => a.id))
+  const from = (m: Message) => m.from_agent_id ?? m.question?.asker_id
   const read = conv.messages.filter(
-    m => m.run_id === run.id && m.role === 'agent' && (m.from_agent_id || m.question || m.ci_watch),
+    m => m.run_id === run.id && m.role === 'agent' && (from(m) || m.question || m.ci_watch) && !own.has(from(m) ?? ''),
   )
-  if (read[0]?.ci_watch) return `after GitHub’s checks of ${read[0].ci_watch}`
+  if (read[0]?.ci_watch) return { ids: [], asked: false, checks: read[0].ci_watch }
   const asked = !!read[0] && !read[0].from_agent_id
   const ids = read.map(m => (asked ? m.question?.asker_id : m.from_agent_id)).filter(id => !!id) as string[]
-  const names = [...new Set(ids.map(named))]
+  return { ids: [...new Set(ids)], asked, checks: null }
+}
+
+/** "after Tester's report", "after Coder's question": what started an answer nobody wrote to (0.2.0, `Run.woken`) - null
+ *  for any other turn. It is what the answer read first (`wokenFrom`): an agent's report, or KOLONİ's note of an agent's
+ *  question - and the others of that kind, by name, in the order they came -, or of how GitHub's checks it watched ended. */
+export function wokeBy(conv: ConvState, run: Run | undefined): string | null {
+  if (!run?.woken) return null
+  const { ids, asked, checks } = wokenFrom(conv, run)
+  if (checks) return `after GitHub’s checks of ${checks}`
+  const names = [...new Set(ids.map(id => nameIn(conv, id)))]
   if (!names.length) return 'after an agent’s report'
   const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
   const what = asked ? 'question' : 'report'
