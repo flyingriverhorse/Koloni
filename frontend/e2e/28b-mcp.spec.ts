@@ -78,13 +78,13 @@ test('an MCP server is added on the Tools page, read, given to the Lead, and a c
   // it is trusted.
   const panel = page.locator('.open-panel')
   await expect(panel).toContainText('You have not trusted it yet: a second model looks at each use first')
-  await expect(flower).toContainText('No agent has it yet')
+  await expect(flower).toContainText('No agent has it yet, watched')
   await expect(page.getByRole('tab', { name: 'Servers 1 watching' })).toBeVisible()
   // Turned off it is given to no agent, and says so; on again, as it was.
   await panel.getByRole('button', { name: 'Turn off' }).click()
   await expect(flower).toContainText('Turned off')
   await panel.getByRole('button', { name: 'Turn on' }).click()
-  await expect(flower).toContainText('No agent has it yet')
+  await expect(flower).toContainText('No agent has it yet, watched')
   // One the user does not want offered is switched off, and the sum counts one fewer.
   const hang = page.getByRole('group', { name: 'When an agent calls hang' })
   await hang.getByRole('button', { name: 'Off', exact: true }).click()

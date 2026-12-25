@@ -127,7 +127,7 @@ function Runs({
         </Hint>
       </p>
       {!server.trusted && (
-        <div className="tools-bar tools-trust">
+        <div className="tools-bar">
           {read && (
             <button
               type="button"

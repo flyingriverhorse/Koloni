@@ -2192,6 +2192,11 @@ fieldset.choice > label .choice-note {
   background: var(--surface);
 }
 
+.tools-row-text .tools-command {
+  flex: none;
+  font-size: var(--text-meta);
+}
+
 /* Skills (0.1.10): a card each, side by side where the page is wide - an open one across the page, its box under it;
    above them the ones agents proposed. */
 .tools-skills {

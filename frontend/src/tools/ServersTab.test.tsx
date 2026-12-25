@@ -214,7 +214,7 @@ test('the ready servers: the eight, each pinned to a version and a name the serv
 
 test('the search is by what a server does; one that is there already is shown, one not there says how to add it', async () => {
   const dbhub = server({ id: 'db', name: 'dbhub', command: ['npx', '-y', '@bytebase/dbhub@2.0.0'] })
-  render(<ToolsPage servers={[dbhub]} roles={[]} {...handlers()} />)
+  render(<ToolsPage servers={[dbhub, server({ name: 'our-tickets' })]} roles={[]} {...handlers()} />)
   const find = screen.getByRole('searchbox', { name: 'Search what your agents could do' })
   const offered = () =>
     screen.queryAllByRole('button', { name: /^Add (?!your own)/ }).map(b => b.getAttribute('aria-label'))
@@ -226,6 +226,9 @@ test('the search is by what a server does; one that is there already is shown, o
   expect(offered()).toEqual([])
   await userEvent.click(screen.getByRole('button', { name: 'Show DBHub' }))
   expect(plant('DBHub')).toHaveAttribute('aria-expanded', 'true')
+  await userEvent.clear(find)
+  await userEvent.type(find, 'tickets')
+  expect(screen.getByRole('button', { name: 'Show our-tickets' })).toBeInTheDocument()
   await userEvent.clear(find)
   await userEvent.type(find, 'coffee')
   expect(screen.getByText('None of these does that')).toBeInTheDocument()
@@ -343,7 +346,7 @@ test('a reading that takes a trusted server’s trust back: its flower says it c
   rerender(<ToolsPage servers={[server()]} roles={[]} {...h} />)
   expect(screen.queryByRole('button', { name: 'See the difference' })).toBeNull()
   rerender(<ToolsPage servers={[server({ trusted: false, command: ['my-rea', '--other'] })]} roles={[]} {...h} />)
-  expect(plant('rea')).toHaveAccessibleName('rea No agent has it yet')
+  expect(plant('rea')).toHaveAccessibleName('rea No agent has it yet, watched')
   expect(screen.getByRole('button', { name: 'Trust this server' })).toBeEnabled()
 })
 
@@ -797,7 +800,7 @@ test('a server only watched - never trusted on this page - is not said to have c
   render(<ToolsPage servers={[watched]} roles={[]} picked="s1" {...h} />)
   await userEvent.click(screen.getByRole('button', { name: 'Read its tools' }))
   expect(await screen.findByRole('status')).toHaveTextContent('4 tools read. New: scan.')
-  expect(plant('rea')).toHaveAccessibleName('rea No agent has it yet')
+  expect(plant('rea')).toHaveAccessibleName('rea No agent has it yet, watched')
   expect(screen.queryByRole('button', { name: 'See the difference' })).toBeNull()
 })
 

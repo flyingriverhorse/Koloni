@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { type CSSProperties, useState } from 'react'
 import type { McpServer } from '../api/types'
 import { Bee, FlowerHead } from './Flower'
 import { kindOf, titleOfServer } from './ready'
@@ -31,6 +31,8 @@ export function Meadow({
   fresh: string | null
   onOpen: (id: string) => void
 }) {
+  // (Grown once: not again each time the tab is shown.)
+  const [grown, setGrown] = useState<string | null>(null)
   return (
     <div className={`meadow${plants.length > FEW ? ' meadow-many' : ''}`}>
       <svg className="meadow-land" viewBox="0 0 1000 250" preserveAspectRatio="none" aria-hidden="true">
@@ -58,7 +60,10 @@ export function Meadow({
                   onClick={() => onOpen(server.id)}
                 >
                   <svg className="plant-drawn" viewBox="0 0 150 190" aria-hidden="true">
-                    <g className={fresh === server.id ? 'plant-grows' : undefined}>
+                    <g
+                      className={fresh === server.id && grown !== fresh ? 'plant-grows' : undefined}
+                      onAnimationEnd={() => setGrown(server.id)}
+                    >
                       <path
                         className="plant-stem"
                         d={`M75 190C${75 + bend} ${190 - high * 0.35} ${75 - bend} ${190 - high * 0.7} 75 ${190 - high}`}

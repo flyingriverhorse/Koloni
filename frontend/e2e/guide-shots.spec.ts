@@ -811,7 +811,7 @@ test('the Tools page: its servers - one watched, one trusted, one turned off, on
     await expect(head('browser-tools')).toContainText('Changed: look again')
     await page.getByRole('button', { name: 'See the difference' }).click()
     await expect(page.getByText(/^New: evaluate\./)).toBeVisible()
-    await expect(page.getByRole('tab', { name: 'Servers 3 watching' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Servers 2 watching' })).toBeVisible()
     await page.setViewportSize({ width: 1280, height: 700 })
     await picture(page, 'tools-servers')
     // the trusted one's panel: its tools, each with its three marks

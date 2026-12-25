@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type APIRequestContext, type Locator, type Page } from './fixtures'
 import { contrasts, openFreshConversation, OWN, rail, shot } from './helpers'
+import { READY } from '../src/tools/ready'
 import { PROJECT_DIR } from './paths.mjs'
 
 // Slice 60c: the Tools and Memory pages read at a glance - in both themes, every text at a
@@ -92,7 +93,12 @@ for (const theme of ['light', 'dark'] as const) {
       // nothing was started by adding it
       expect(await (await request.get('/api/mcp-servers')).json()).toMatchObject([{ read_at: null, tools: [] }])
       await readable(page, page.locator('.tools-page'))
-      for (let n = 1; n < 30; n++)
+      // each of the others is one KOLONİ takes, as its Add sends it
+      for (const { name, command, env, ask: value } of READY.slice(1)) {
+        const sent = { name, command, env: { ...env, ...(value && { [value.variable]: 'not-a-real-key' }) } }
+        expect((await request.post('/api/mcp-servers', { headers: OWN, data: sent })).status(), name).toBe(201)
+      }
+      for (let n = READY.length; n < 30; n++)
         await request.post('/api/mcp-servers', { headers: OWN, data: { name: `one-${n}`, command: ['one', `${n}`] } })
       await page.reload()
       await rail(page, 'Tools').click()

@@ -26,8 +26,7 @@ export function standing(server: McpServer, taken: boolean, given: boolean, agen
     return ['bud', 'Read its tools again']
   if (on === 0) return ['off', 'No tool is on']
   if (agents.length > 0) return ['open', usingOf(agents)]
-  if (!given) return ['open', 'No agent has it yet']
-  return ['open', count(on, 'tool') + (server.trusted ? '' : ', watched')]
+  return ['open', (given ? count(on, 'tool') : 'No agent has it yet') + (server.trusted ? '' : ', watched')]
 }
 
 /** How its tools run, as a call of one goes (app/agent/outside_mixin.py): watched, by each one's mark, or unknown. */

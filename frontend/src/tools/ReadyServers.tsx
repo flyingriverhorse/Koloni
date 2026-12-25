@@ -2,7 +2,7 @@ import { type FormEvent, type ReactNode, useState } from 'react'
 import { errorText } from '../api/client'
 import type { McpServer, NewMcpServer } from '../api/types'
 import { FlowerHead } from './Flower'
-import { freeName, READY, type Ready, readyOf } from './ready'
+import { freeName, READY, type Ready, readyOf, titleOfServer } from './ready'
 import { WhatElse } from './WhatElse'
 
 const saysWord = (ready: Ready, wanted: string) =>
@@ -100,7 +100,10 @@ export function ReadyServers({
   const [failed, setFailed] = useState<{ name: string; why: string } | null>(null)
   const connected = (ready: Ready) => servers.find(server => readyOf(server) === ready)
   const found = READY.filter(ready => saysWord(ready, wanted))
-  const have = wanted ? found.filter(connected) : []
+  // Connected already: one of these, or your own by its name.
+  const have = servers.filter(
+    server => wanted && (server.name.includes(wanted) || found.some(ready => readyOf(server) === ready)),
+  )
 
   async function add(ready: Ready, value?: string) {
     setBusy(true)
@@ -172,9 +175,9 @@ export function ReadyServers({
         have.length > 0 ? (
           <>
             <b>You have it already</b>
-            {have.map(ready => (
-              <button key={ready.name} type="button" className="btn" onClick={() => onShow(connected(ready)!.id)}>
-                Show {ready.title}
+            {have.map(server => (
+              <button key={server.id} type="button" className="btn" onClick={() => onShow(server.id)}>
+                Show {titleOfServer(server)}
               </button>
             ))}
           </>

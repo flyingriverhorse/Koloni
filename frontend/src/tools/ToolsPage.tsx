@@ -65,8 +65,8 @@ export function ToolsPage({ servers, picked, builtin = [], onSwitchTool, skills 
   // (or where `picked` says). Keep it in the address if the user is seen coming back to another tab.
   const kinds = KINDS.filter(([id]) => (id !== 'builtin' || onSwitchTool) && (id !== 'skills' || skillActions))
   const [kind, setKind] = useState<Kind>(firstKind(toSkills, skillActions, picked, onSwitchTool))
-  // What waits on a tab, beside its name: the servers watched.
-  const watched = servers.filter(server => !server.trusted).length
+  // What waits on a tab, beside its name: the servers watched. (Before its first reading there is nothing to trust.)
+  const watched = servers.filter(server => !server.trusted && server.read_at !== null).length
   const badges: Record<Kind, string> = {
     builtin: '',
     servers: watched ? `${watched} watching` : '',

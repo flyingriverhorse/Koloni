@@ -33,7 +33,8 @@ meadow and starts nothing. One that needs a key asks for it first and says where
 | **shadcn/ui** | Finds ready-made screen parts | – |
 | **REA** | Looks inside a finished program | A large download, and about 170 tools: turn off the ones you do not need |
 
-Each is given a fixed version, and where its maker names a way to switch its usage reports off, KOLONİ sets it (Figma, Mobile MCP). The search at the top finds one by what it does.
+Each has a fixed version. Figma's and Mobile MCP's usage reports are switched off. The search at the top finds one by
+what it does.
 
 For any other server, **Add your own**:
 
@@ -123,7 +124,7 @@ Each server you added is a flower, with its state in words under it. Press one t
 |---|---|---|
 | Open | **3 tools**, or **3 tools, watched** | On. Watched: you have not trusted it yet |
 | Open, with a bee | **Coder is using it** | An agent has a call of it open right now |
-| Open | **No agent has it yet** | Choose which agents may use it |
+| Open | **No agent has it yet**, watched or not | Choose which agents may use it |
 | Closed bud | **Not started yet**, **Read its tools again** | Not read yet, or its command changed since |
 | Hollow, grey | **Turned off**, **No tool is on** | Given to no agent |
 | Hollow, orange, hanging | **Could not be read** | Its panel says why |
