@@ -1072,11 +1072,13 @@ test('a box put elsewhere has its note card with it, also once the work was turn
   const put = x('agent:b')
   expect(put).toBeGreaterThan(b)
   const drawn = () => ['agent:a', 'shared:r:agent:a', 'agent:b', 'shared:r:agent:b'].map(x)
-  expect(drawn()).toEqual([a, a, put, put])
+  // (Each beside its box.)
+  const beside = [a, a + 244, put, put + 244]
+  expect(drawn()).toEqual(beside)
   await userEvent.click(screen.getByRole('button', { name: 'Draw the work to the right' }))
   await waitFor(() => expect(x('agent:a')).toBe(x('agent:b')))
   await userEvent.click(screen.getByRole('button', { name: 'Draw the work down' }))
-  await waitFor(() => expect(drawn()).toEqual([a, a, put, put]))
+  await waitFor(() => expect(drawn()).toEqual(beside))
 })
 
 const rectOf = Element.prototype.getBoundingClientRect

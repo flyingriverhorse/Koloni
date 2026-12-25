@@ -151,7 +151,8 @@ function rowsOf({ state, turn, notes, memory }: Used, anchor: string, all = fals
           .join(' · ')
         return {
           kind: 'notebook' as const,
-          text: `${who}: “${post.content.split('\n')[0]}”`,
+          // (An agent's own card says whose it is.)
+          text: `${anchor === 'top' ? `${who}: ` : ''}“${post.content.split('\n')[0]}”`,
           note: post.id,
           title: `${head}\n${post.content}`,
         }
