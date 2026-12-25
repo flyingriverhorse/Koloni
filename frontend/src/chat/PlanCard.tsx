@@ -3,7 +3,7 @@ import { type ReactNode, useRef, useState } from 'react'
 import { errorText, overWhat } from '../api/client'
 import type { Run } from '../api/types'
 import { TERMINAL } from '../state/applyEvent'
-import { Markdown } from './Markdown'
+import { PlanText } from './PlanWords'
 import { PlanSteps, usePlanSteps } from './PlanSteps'
 import { plannedBy } from './planText'
 
@@ -23,7 +23,7 @@ const whole = (text: string, open = false) => (
   <details className="card-more" open={open}>
     <summary>The plan</summary>
     <div className="markdown">
-      <Markdown>{text}</Markdown>
+      <PlanText>{text}</PlanText>
     </div>
   </details>
 )
@@ -68,7 +68,7 @@ export function PlanCard({ run, stale = false, alone = false, onDecide }: Props)
     <>
       {own && !alone && (
         <div className="msg msg-assistant markdown">
-          <Markdown>{plan.text}</Markdown>
+          <PlanText>{plan.text}</PlanText>
         </div>
       )}
       <Proposed plan={plan} asked={own} stale={stale} alone={alone} onDecide={onDecide} />

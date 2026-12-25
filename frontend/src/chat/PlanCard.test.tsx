@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { run } from '../test-fixtures'
 import { PlanCard } from './PlanCard'
-import { planSteps } from './planText'
+import { planParts, planSteps } from './planText'
 
 const proposed = (strongest = true) =>
   run('p', 'completed', {
@@ -258,6 +258,45 @@ test('where a heading may say more to do than the boxes, the plan stands open be
   rerender(card('## Step 1: Read it\n## Step 2: Mend it'))
   expect(screen.getAllByRole('checkbox')).toHaveLength(2)
   expect(screen.getByText('The plan').closest('details')).not.toHaveAttribute('open')
+})
+
+const parted = 'You will have a dark page.\n\n1. Add the colours\n2. Try it\n\n## Details\n\n1. theme.ts\n2. a test'
+
+test('what stands under the exact line ## Details is folded; its lists are no steps, and go with what is approved', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  render(<PlanCard run={{ ...four, plan_turn: false, plan: { ...four.plan!, text: parted } }} onDecide={onDecide} />)
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+  const details = screen.getByText('Details').closest('details')
+  expect(details).not.toHaveAttribute('open')
+  expect(details).toHaveTextContent('theme.ts')
+  expect(details).not.toHaveTextContent('dark page')
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Try it' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve 1 of 2 steps' }))
+  const told =
+    'You will have a dark page.\n\n1. Add the colours\n2. Try it\n\n' +
+    'Do not do these steps, nor what the details say of them - the user left them out:\n- 2. Try it\n\n' +
+    '## Details\n\n1. theme.ts\n2. a test'
+  expect(onDecide).toHaveBeenCalledWith('approve', told)
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(screen.getByRole('textbox', { name: 'Plan' })).toHaveValue(told)
+})
+
+test('on Work the short words stand open, the details folded in them', () => {
+  render(<PlanCard alone run={{ ...four, plan: { ...four.plan!, text: parted } }} onDecide={vi.fn()} />)
+  expect(screen.getByText('The plan').closest('details')).toHaveAttribute('open')
+  expect(screen.getByText('Details').closest('details')).not.toHaveAttribute('open')
+})
+
+test.each([
+  ['no such line', 'Read it.\nMend it.'],
+  ['the line in other words', 'Oku.\n\n## Ayrıntılar\n\ntheme.ts'],
+  ['a smaller heading', 'Read it.\n### Details\ntheme.ts'],
+  ['more on the line', 'Read it.\n## Details of it\ntheme.ts'],
+  ['in a code block', 'Read it.\n```\n## Details\n```'],
+  ['nothing before it', '## Details\n\ntheme.ts'],
+  ['nothing after it', 'Read it.\n\n## Details\n'],
+])('%s: the plan is shown whole', (_, text) => {
+  expect(planParts(text)).toEqual({ plain: text, details: null })
 })
 
 test('a step left out is told in its own line; a long plan too', async () => {

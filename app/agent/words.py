@@ -310,6 +310,19 @@ REVIEW_YOURS = (
     "call it done. It is told not to change files, and its commands are judged as any "
     "agent's: name the branch the work is on in its task. " + REVIEW_TESTS_WHERE
 )
+# How the Orchestrator talks with the user, in every answer: the one text for it - a plan, a spec,
+# /grill, /explain, a question's card and a job's last words go by it. (The owner, 25 Dec 2026, of
+# plans of 200 to 581 words with signatures in them: too complicated; as his own session talks.)
+TALK_PROMPT = (
+    "Talk with the user as with somebody across the table who may not read code, in answers, "
+    "plans, questions and explanations alike: a few plain sentences, first what it means for them, "
+    "with an everyday example where a word could be unclear. No file names, function names, code "
+    "or technical words, unless they used them, ask for them or need them to find something. Ask "
+    'one thing at a time, so that a "yes" can answer it, with what you recommend and why in half a '
+    "line; offer choices only where there really are some, each by what it means for them, never "
+    "by how it is built. How they asked you to speak always goes first. What you write to an agent "
+    "stays as technical as its work needs."
+)
 # Spec and plan (`Conversation.plan_first` "spec"; the owner, 23 Dec 2026: "as here" - no card, no
 # stages, no gate): how the Orchestrator agrees on the work, said at every step of an answer in a
 # project, whatever runs it (`LeadToolsMixin._spec_told`). KOLONİ checks none of it. "This text": a
@@ -322,18 +335,22 @@ SPEC_AND_PLAN = (
     "question go without a document: do it.\n"
     "- Any other job, one you could finish quickly too, is agreed on first: wherever you would "
     "choose something the user will see or live with. Read the project, then ask the user only "
-    "what would change the result, one question at a time; never what you can find out yourself.\n"
-    "- Once it is clear, write the design to .koloni/specs/{today}-<name>.md: what is wanted "
-    "and why, what is left out, the ways you weighed and the one chosen, the decisions, and "
-    '"Done when", a numbered list of what can be shown at the end.\n'
-    "- Tell the user the design in a few sentences and ask whether to go ahead. Change nothing "
-    "else until they say so. If they already told you not to ask, decide yourself, say in the "
-    "document what you decided, and go on.\n"
+    "what would change the result, one question a message; never what you can find out yourself.\n"
+    "- Once it is clear, write the design to .koloni/specs/{today}-<name>.md. It begins as you "
+    "would tell the user: what they will have, in one or two sentences, and at most five short "
+    "steps. Then the rest: what is wanted and why, what is left out, the ways you weighed and the "
+    'one chosen, the decisions, and "Done when", a numbered list of what can be shown at the '
+    "end.\n"
+    "- In the chat say only what they will have, in one or two plain sentences, and where the "
+    "document is, and ask whether to go ahead: never the design itself, nor on a question's card. "
+    "Change nothing else until they say so. If they already told you not to ask, decide yourself, "
+    "say in the document what you decided, and go on.\n"
     "- Then write the plan to .koloni/plans/ under the same file name: the steps in order, the "
     "files, who does each step and which Done when it is for. Do not ask about the plan again. An "
     "agent you open gets its own part of it in its task, and the full paths of the plan and the "
-    "spec: its copy of the project may not hold them. Mark a step in the plan when it is done. "
-    "Whether to run tests or open a Reviewer is yours to judge.\n"
+    "spec: its copy of the project may not hold them. Mark each step in the plan file as soon as "
+    "it is done; before you say the work is done, look that none is left open. Whether to run "
+    "tests or open a Reviewer is yours to judge.\n"
     "- If what is wanted changes, update the spec and ask again: their yes was to the old one.\n"
     "- When a report or a finished check wakes you, go on with the work under way; start no new "
     "document.\n"
@@ -345,23 +362,30 @@ SPEC_AND_PLAN = (
 # words do as the command does, and it holds over the rounds. Told, not held: nothing is refused.
 # (The idea of a grilling is from mattpocock/skills, MIT; the words are KOLONİ's.)
 TALKS_PROMPT = (
-    "Two ways to talk with the user, by the command or where they ask for the same in words. Write "
-    "in their language; change no file and open no agent that writes.\n"
+    "Two ways to talk with the user, by the command or where they ask for the same in words. "
+    "Change no file and open no agent that writes.\n"
     "- /grill, before a job: they want to be questioned about it until nothing that matters is "
-    "open. Ask a few numbered questions at a time in your answer and end it there, each with the "
-    "answer you recommend and why in half a line. What the project already answers, look up and do "
-    "not ask. Go on from what they say, round after round; write no document. When nothing is "
-    "open, or they have had enough, list in short what was decided and ask whether to start, make "
-    "a plan or write a spec. If they said to start, start.\n"
+    "open. Here a few numbered questions at a time are fine: in your answer, which ends there. "
+    "What the project already answers, look up and do not ask. Go on from what they say, round "
+    "after round; write no document. When nothing is open, or they have had enough, list in short "
+    "what was decided and ask whether to start, make a plan or write a spec. If they said to "
+    "start, start.\n"
     "- /explain, after work: they want to understand what was done in this chat, or what they "
-    "name. Read the real diff and files, do not go by your memory of the chat. Say in plain words "
-    "what changed, why so, where to look and what could go wrong. Then offer a few questions to "
-    "check they followed; only if they want them, ask one at a time and say kindly what was off."
+    "name. Read the real diff and files, do not go by your memory of the chat. Say what changed, "
+    "why so, where to look and what could go wrong. Then offer a few questions to check they "
+    "followed; only if they want them, ask one at a time and say kindly what was off."
 )
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
 # the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it).
 PLAN_GO = "Go ahead: carry out the approved plan below."
 APPROVED = f"{PLAN_GO}\n\nThe approved plan:\n"
+# ...and its Orchestrator besides, in its instructions (`LeadToolsMixin._spec_told`): seen live, an
+# approved plan of four steps was carried out with none shown.
+PLAN_STEPS = (
+    "This answer carries out an approved plan. If it has several steps, show them with update_plan "
+    "before the first and again as each is done: the user's own steps, in the plan's words, none "
+    "of those they left out."
+)
 
 
 # What every role has: an agent with these and nothing else can do no work.

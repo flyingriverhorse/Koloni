@@ -11,7 +11,7 @@ from app.agent.words import SPEC_AND_PLAN
 from app.db.models import Conversation, Run
 from app.shapes.serialize import conversation_out, run_out
 from app.toolbox.tools import ToolError
-from app.toolbox.tools_at_work import AGREE_FIRST_SCHEMA, TRY_WAYS_SCHEMA
+from app.toolbox.tools_at_work import AGREE_FIRST_SCHEMA, DETAILS, TRY_WAYS_SCHEMA
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -74,17 +74,23 @@ class PlanningMixin:
             if not self._agree_open(session, ctx):
                 raise ToolError(NOT_ASKED.format(tool="agree_first"))
             if args.get("way") == "plan":
-                return self._plan_on_card(session, ctx, args.get("plan"))
+                return self._plan_on_card(session, ctx, args.get("plan"), args.get("details"))
             if args.get("way") == "spec":
                 return self._spec_on(session, ctx)
         raise ToolError("way: plan or spec")
 
-    def _plan_on_card(self: "AgentRunner", session, ctx: Ctx, plan: object) -> str:
-        """This answer's plan, proposed as a plan turn's is (`_take_plan`): approved or turned down
-        by the same routes. The rest of the answer changes nothing (`_plan_holds`)."""
+    def _plan_on_card(self: "AgentRunner", session, ctx: Ctx, plan: object, details: object) -> str:
+        """This answer's plan, proposed as a plan turn's is (`_take_plan`), its `details` last under
+        `DETAILS` as there: approved or turned down by the same routes. The rest of the answer
+        changes nothing (`_plan_holds`)."""
         text = plan.strip() if isinstance(plan, str) else ""
         if not text or len(text) > PLAN_MOST:
             raise ToolError(f"plan: the whole plan, at most {PLAN_MOST} characters")
+        more = details.strip() if isinstance(details, str) else ""
+        if len(more) > PLAN_MOST:
+            raise ToolError(f"details: at most {PLAN_MOST} characters")
+        more = more.removeprefix(DETAILS).lstrip()  # (a head the model wrote itself)
+        text += f"\n\n{DETAILS}\n\n{more}" if more else ""
         run = session.get_one(Run, ctx.run_id)
         if run.plan and run.plan["status"] != "proposed":
             raise ToolError("the user has decided on this answer's plan already")

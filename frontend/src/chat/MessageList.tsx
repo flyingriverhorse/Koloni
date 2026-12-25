@@ -6,6 +6,8 @@ import { StepsCard } from './StepsCard'
 import { stepLists } from './stepList'
 import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Markdown, UserText } from './Markdown'
+import { PlanDetails, PlanText } from './PlanWords'
+import { PLAN_GO, planParts } from './planText'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
@@ -495,7 +497,7 @@ function MessageMenu({ at, copy, onShow }: { at: string; copy: string; onShow?: 
 
 /** What is drawn of it by a click: not a click that selected its words, nor one on a link or a button in it. */
 const picked = (event: MouseEvent) =>
-  window.getSelection()?.isCollapsed !== false && !(event.target as Element).closest('a, button')
+  window.getSelection()?.isCollapsed !== false && !(event.target as Element).closest('a, button, summary')
 
 interface UserMessageProps {
   message: Message
@@ -505,6 +507,17 @@ interface UserMessageProps {
   saved?: FileChange[]
   onRemove: () => void
   onShow?: (runId: string) => void
+}
+
+/** A message's words - an approved plan's, which its work starts with, without its details: they are folded. */
+function UserWords({ text }: { text: string }) {
+  const { plain, details } = text.startsWith(PLAN_GO) ? planParts(text) : { plain: text, details: null }
+  return (
+    <>
+      <UserText>{plain}</UserText>
+      {details && <PlanDetails>{details}</PlanDetails>}
+    </>
+  )
 }
 
 /** The user's message, with ⋯ - Copy, Show its work (slice 107). (Its ↺ Undo went in 0.2.0.) */
@@ -528,7 +541,7 @@ function UserMessage({ message, run, files = [], saved = [], onRemove, onShow }:
           className="msg-bubble"
           onClick={event => run && onShow && !removed && picked(event.nativeEvent) && onShow(run.id)}
         >
-          {message.content && <UserText>{message.content}</UserText>}
+          {message.content && <UserWords text={message.content} />}
           {/* The files sent with it (slice 85b), and its links: these are chips in the chat too. */}
           <Minis files={files} links={linksIn(message.content)} />
         </div>
@@ -1050,7 +1063,11 @@ export function MessageList({
       <div className="msg-status">{message === lastWords ? 'Go on: waiting for the rest' : 'Waited for the rest'}</div>
     ) : (
       <div className={`msg msg-assistant markdown${answerLook(message, answerOf.get(message.run_id), run)}`}>
-        <AnswerMarkdown written={message.status === 'complete'}>{answerText(message, run)}</AnswerMarkdown>
+        {run?.plan_turn ? (
+          <PlanText written={message.status === 'complete'}>{answerText(message, run)}</PlanText>
+        ) : (
+          <AnswerMarkdown written={message.status === 'complete'}>{answerText(message, run)}</AnswerMarkdown>
+        )}
       </div>
     )
 

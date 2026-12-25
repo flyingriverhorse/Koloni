@@ -864,7 +864,11 @@ function nextStep(all, tools = [], model = '') {
     if (/^plan a dark mode/.test(last.content)) return say(`Here is the plan.\n\n${DARK_PLAN}`)
     // (0.2.3: Plan first is off, and the user's words ask for a plan or for a talk: agree_first)
     if (/dark mode, but show me a plan first$/.test(last.content))
-      return toolCall(`c23p${messages.length}`, 'agree_first', { way: 'plan', plan: DARK_PLAN })
+      return toolCall(`c23p${messages.length}`, 'agree_first', {
+        way: 'plan',
+        plan: 'You will have a dark page for the evenings.\n\n1. Add the dark colours\n2. Look at it in the browser',
+        details: 'The Coder, in theme.ts. Risk: none, no other page changes.',
+      })
     if (/^let us design the dark mode first/.test(last.content))
       return toolCall(`c23s${messages.length}`, 'agree_first', { way: 'spec' })
     if (String(messages[0].content).includes('This turn is for a plan only'))

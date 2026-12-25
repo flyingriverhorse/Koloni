@@ -1,11 +1,12 @@
 """/grill and /explain (0.2.3): two ways to talk, told the Orchestrator of every answer of its own,
-whatever runs it, with Spec and plan on too; the message goes as it was typed."""
+whatever runs it, with Spec and plan on too; the message goes as it was typed. And how it talks with
+the user (`TALK_PROMPT`), told once, in every one of its answers, never to a sub-agent."""
 
 import json
 
 import pytest
 
-from app.agent.words import TALKS_PROMPT
+from app.agent.words import TALK_PROMPT, TALKS_PROMPT
 from tests.test_chat_flow import text
 from tests.test_plain_chat_scenarios import plain, say
 from tests.test_session_resume import (
@@ -24,10 +25,12 @@ def test_the_orchestrator_is_told_and_no_other(make_client, wait_run, project_di
     cid, run_id = begin(client, project_dir, plan_first=plan_first)
     wait_run(client, cid, run_id)
     told = [sent[0]["content"] for sent in model.calls_of["Lead"]]
+    assert all(one.count(TALK_PROMPT) == 1 for one in told)
     # (a plan answer has its own job)
     assert told and all(one.count(TALKS_PROMPT) == (plan_first != "plan") for one in told)
     assert all((SAID in one) == (plan_first == "spec") for one in told)
-    assert not any(TALKS_PROMPT in sent[0]["content"] for sent in model.calls_of.get("Coder", []))
+    coder = [sent[0]["content"] for sent in model.calls_of.get("Coder", [])]
+    assert not any(TALKS_PROMPT in one or TALK_PROMPT in one for one in coder)
 
 
 def test_in_a_chat_with_no_folder_too(make_client, wait_run):

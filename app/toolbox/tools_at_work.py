@@ -127,6 +127,18 @@ STEPS_PROMPT = (
     "or a question needs none."
 )
 
+# A plan as the user reads it, on agree_first's `plan` and in a plan turn (`PLAN_TURN`); what the
+# one who does the work needs goes under `DETAILS`, folded on the page (frontend `planParts`).
+PLAN_SHAPE = (
+    "The user decides on it, so it is for them, in their language and in everyday words, with no "
+    "file names, code or technical words they did not use themselves. First one sentence: what "
+    "they will have when it is done. Then the steps as one numbered list, at most five, each one "
+    "short sentence on what will be done. A small job needs no list: the one sentence is the whole "
+    "plan. Only where their choice changes the result: one line with that question, and what you "
+    "do if they do not answer."
+)
+DETAILS = "## Details"
+
 # Agreeing on the work first, by the user's own words (`app.agent.planning_mixin`).
 AGREE_FIRST_SCHEMA = _fn(
     "agree_first",
@@ -138,8 +150,13 @@ AGREE_FIRST_SCHEMA = _fn(
         "way": {"type": "string", "enum": ["plan", "spec"]},
         "plan": {
             "type": "string",
-            "description": "With way plan: the whole plan - the steps in order as one numbered "
-            "list, each a short line with its files and who does it, then the risks.",
+            "description": f"With way plan: the plan. {PLAN_SHAPE}",
+        },
+        "details": {
+            "type": "string",
+            "description": "With way plan: what the one who does the work needs and the user need "
+            "not read - the files, which role does which part, cases, checks, risks. The page "
+            "folds it away.",
         },
     },
     ["way"],

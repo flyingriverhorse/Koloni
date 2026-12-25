@@ -16,12 +16,13 @@ from sqlalchemy import literal_column, select
 from app import git
 from app import memory as kept
 from app.agent.cards import _answer
+from app.agent.chain import plan_work
 from app.agent.ci_watch_mixin import CiWatchMixin
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
-from app.agent.words import SPEC_AND_PLAN, TALKS_PROMPT
+from app.agent.words import PLAN_STEPS, SPEC_AND_PLAN, TALKS_PROMPT
 from app.db.models import (
     Conversation,
     Memory,
@@ -401,7 +402,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         with no folder, nor in a plan answer Plan first queued before the switch. Where it is not
         on, when the user's words ask for it (`AGREE_PROMPT`, beside agree_first). And when to try
         a job several ways (`WAYS_PROMPT`, beside try_ways). And, with no folder too, what /grill
-        and /explain are (`TALKS_PROMPT`)."""
+        and /explain are (`TALKS_PROMPT`); and in an approved plan's work, to show its steps
+        (`PLAN_STEPS`)."""
         on = session.get_one(Conversation, ctx.cid).plan_first == "spec"
         run = session.get_one(Run, ctx.run_id)
         talks = not (run.plan_turn or ctx.answering or ctx.discussion)
@@ -412,6 +414,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             told = [*(told or [AGREE_PROMPT]), WAYS_PROMPT]
         if talks and not (ctx.depth or run.task_id):
             told.append(TALKS_PROMPT)
+        if work and run.users_click and plan_work(session, run.id):
+            told.append(PLAN_STEPS)
         return "\n\n".join(told)
 
     def _noted_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:

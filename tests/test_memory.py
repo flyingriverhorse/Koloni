@@ -26,7 +26,7 @@ from app.agent import (
     shell_note,
 )
 from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
-from app.agent.words import OWN_TESTS, REVIEW_YOURS, TALKS_PROMPT, TESTS_YOURS
+from app.agent.words import OWN_TESTS, REVIEW_YOURS, TALK_PROMPT, TALKS_PROMPT, TESTS_YOURS
 from app.config import load_settings
 from app.db.models import Memory, Project
 from app.llm.model_native import CodexNativeClient
@@ -147,7 +147,7 @@ def plain(value, root: str):
         # report's headings (K-devir-1); how much a sub-agent gets (K-brief-kalitesi); "ran:"
         # (K-kanit); one report a turn (K-r152); no question in words (B-204); a turn's end (S2).
         for later in (
-            "\n\n" + HAND_ON_PROMPT,
+            *("\n\n" + HAND_ON_PROMPT, "\n\n" + TALK_PROMPT),
             " " + FINDINGS_PROMPT,
             *("\n\n" + one for one in (KEEP_PROMPT, STEPS_PROMPT, AGREE_PROMPT, WAYS_PROMPT)),
             *("\n\n" + BRIEF_PROMPT, "\n\n" + REPORT_ONCE, "\n\n" + TALKS_PROMPT),

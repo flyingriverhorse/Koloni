@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent.planning_mixin import HELD, NOT_ASKED, ON_ITS_CARD, SPEC_ON, PlanningMixin
-from app.agent.words import APPROVED
+from app.agent.words import APPROVED, PLAN_STEPS
 from app.db.models import Run
 from app.toolbox.tools_at_work import AGREE_PROMPT, WAYS_PROMPT
 from tests.test_agy_hook_scenarios import (  # noqa: F401  (a fixture)
@@ -99,6 +99,24 @@ def test_way_plan_waits_on_the_card_and_the_answer_changes_nothing_more(
     assert model.calls[-1][0]["content"].count(AGREE_PROMPT) == 1
 
 
+@pytest.mark.parametrize("details", ["Files: export.py", "## Details\n\nFiles: export.py"])
+def test_its_details_stand_last_under_their_line_and_go_with_the_work(
+    make_client, wait_run, project_dir, details
+):
+    client, model = make_client(
+        [step(call("agree_first", {**CARD, "details": details}, "a")), text("Ok."), text("Done.")]
+    )
+    cid, run_id = begin(client, project_dir)
+    whole = f"{PLAN}\n\n## Details\n\nFiles: export.py"
+    assert wait_run(client, cid, run_id)["runs"][0]["plan"]["text"] == whole
+    work = client.post(f"/api/runs/{run_id}/plan/approve", json={}, headers=OWN).json()["run_id"]
+    snap = wait_run(client, cid, work)
+    assert APPROVED + whole in [m["content"] for m in snap["messages"] if m["run_id"] == work]
+    # (only the plan's work is told to show its steps)
+    told = [PLAN_STEPS in sent[0]["content"] for sent in model.calls]
+    assert told == [False, False, True]
+
+
 def test_way_spec_turns_spec_and_plan_on_and_says_how_at_once(make_client, wait_run, project_dir):
     client, model = make_client(
         [step(call("agree_first", {"way": "spec"}, "a")), text("What is it for?"), text("Fine.")]
@@ -126,6 +144,7 @@ def test_way_spec_turns_spec_and_plan_on_and_says_how_at_once(make_client, wait_
         ({"way": "plan"}, "plan: the whole plan"),
         ({"way": "plan", "plan": " \n"}, "plan: the whole plan"),
         ({"way": "plan", "plan": "x" * 20_001}, "plan: the whole plan"),
+        ({"way": "plan", "plan": PLAN, "details": "x" * 20_001}, "details: at most"),
     ],
 )
 def test_what_is_neither_way_or_no_plan_is_refused(make_client, wait_run, project_dir, args, why):

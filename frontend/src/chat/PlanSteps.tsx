@@ -1,10 +1,10 @@
 import { Plus } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { chosenPlan, planCovered, planSteps } from './planText'
+import { chosenPlan, planCovered, planParts, planSteps } from './planText'
 
 /** What the user made of a plan's steps on its card, and the plan's text with it. */
 export function usePlanSteps(text: string) {
-  const found = planSteps(text)
+  const found = planSteps(planParts(text).plain)
   const [added, setAdded] = useState<string[]>([])
   // The rows taken out, by their place: the plan's steps first, then the added lines.
   const [out, setOut] = useState<number[]>([])

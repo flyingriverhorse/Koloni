@@ -12,6 +12,31 @@ export interface PlanStep {
   detail: string
 }
 
+/** The line a plan's text is parted at, the same in every language (`DETAILS`, app/toolbox/tools_at_work.py). */
+const DETAILS = '## Details'
+
+/** How the message an approved plan's work starts with begins (`PLAN_GO`, app/agent/words.py). */
+export const PLAN_GO = 'Go ahead: carry out the approved plan below.'
+
+/** A plan's text parted: what the user reads and decides on, and what stands under its `## Details` line for the one who
+ *  does the work. Null `details`, the text whole: no such line (one in other words is none), or nothing before or after it. */
+export function planParts(text: string): { plain: string; details: string | null } {
+  let code = false
+  const lines = text.split('\n')
+  const at = lines.findIndex(line => {
+    if (FENCE.test(line)) code = !code
+    return !code && line.trimEnd() === DETAILS
+  })
+  const plain = lines.slice(0, at).join('\n').trim()
+  const details = lines
+    .slice(at + 1)
+    .join('\n')
+    .trim()
+  return at > 0 && plain && details ? { plain, details } : { plain: text, details: null }
+}
+
+const FENCE = /^\s*(```|~~~)/
+
 /** "1. Read it", "2) Read it", "Step 3: Read it", "**4. Read it** — why": the number, and the words after it. No heading. */
 const NUMBERED = /^(\*\*)?(?:step +)?(\d{1,2})[.):] +(\S.*)$/i
 
@@ -49,7 +74,7 @@ function written(text: string): string[] {
   return text
     .split('\n')
     .filter(line => {
-      const fence = /^\s*(```|~~~)/.test(line)
+      const fence = FENCE.test(line)
       if (fence) code = !code
       return !code && !fence
     })
@@ -84,22 +109,30 @@ export function planSteps(text: string): PlanStep[] | null {
   return steps.length > 1 ? steps : null
 }
 
-/** Whether a plan's boxes (`planSteps`) are all its text is about: not with a heading that is no step - it may say more to do. */
+/** Whether a plan's boxes (`planSteps`) are all its text is about: not with a heading that is no step - it may say more to
+ *  do -, nor with details: what stands before them is short, and written to be read. */
 export const planCovered = (text: string, steps: PlanStep[] | null): boolean =>
-  steps !== null && !written(text).some(line => /^#{1,6} /.test(line) && !steps.some(step => step.line === line))
+  steps !== null &&
+  planParts(text).details === null &&
+  !written(text).some(line => /^#{1,6} /.test(line) && !steps.some(step => step.line === line))
 
-/** The plan as the user leaves it: whole as it stands, then the steps they took out and what they typed themselves. */
+/** The plan as the user leaves it: as it stands, then the steps they took out and what they typed themselves - before its
+ *  details, which stay as they were written: they are told of too where a step is out. */
 export function chosenPlan(text: string, out: string[], added: string[]): string {
   const list = (head: string, lines: string[]) => (lines.length ? `\n\n${head}\n${lines.join('\n')}` : '')
+  const { plain, details } = planParts(text)
   return (
-    text +
+    plain +
     list(
-      'Do not do these steps - the user left them out:',
+      details
+        ? 'Do not do these steps, nor what the details say of them - the user left them out:'
+        : 'Do not do these steps - the user left them out:',
       out.map(line => `- ${line}`),
     ) +
     list(
       'The user added, in their own words:',
       added.map(line => `- ${line}`),
-    )
+    ) +
+    (details ? `\n\n${DETAILS}\n\n${details}` : '')
   )
 }

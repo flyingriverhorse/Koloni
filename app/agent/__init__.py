@@ -321,7 +321,7 @@ from app.toolbox.tools import (
     run_read_tool,
 )
 from app.toolbox.tools import who_line as who_line
-from app.toolbox.tools_at_work import AT_WORK_TOOLS
+from app.toolbox.tools_at_work import AT_WORK_TOOLS, DETAILS, PLAN_SHAPE
 from app.workspace import (
     Workspace,
     WorkspaceError,
@@ -466,10 +466,11 @@ PART_GONE = (
 )
 PLAN_TURN = (
     "This turn is for a plan only. Read and search the project as much as you need, but "
-    "change nothing. Answer with the plan the user will approve, edit or turn down: the "
-    "steps in order as one numbered list, the files that will change, which role should do which "
-    "part, and the risks. The work itself starts in a later turn, once the user has approved the "
-    "plan."
+    "change nothing. Answer with the plan alone, which the user will approve, edit or turn down. "
+    f"{PLAN_SHAPE} What the one who does the work needs goes last, under a line that is exactly "
+    f"`{DETAILS}`, in English in every language: the files that will change, which role does which "
+    "part, cases, checks, risks. The page folds that part away. The work itself starts in a later "
+    "turn, once the user has approved the plan."
 )
 # A run a trigger started (`runs.unattended`) never runs again: triggers are gone since 0.1.10,
 # and no turn of the app's makes one (`_old_trigger_turn`).

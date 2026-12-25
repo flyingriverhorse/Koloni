@@ -40,6 +40,10 @@ It has three tabs:
   `/candidates` and `/evolve`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
 - **Pasted code** becomes a code block. **Paste as plain text** undoes that.
 
+**How it talks with you.** The Orchestrator is told to speak in plain sentences, first what it means for you, to ask one thing at a
+time with what it recommends, and to leave out file names, code and technical words you did not use yourself. Want it otherwise? Say
+so, or write it under **Your preferences** on the Memory page: your words go first.
+
 A chat's own settings stand where they are used ([a chat's own settings](../settings.md#this-chat)).
 
 ??? note "More about the message box"

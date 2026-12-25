@@ -43,6 +43,7 @@ from app.agent.words import (
     OWN_TESTS,
     REVIEW_TESTS_WHERE,
     REVIEW_YOURS,
+    TALK_PROMPT,
     TESTS_YOURS,
     UNFINISHED,
 )
@@ -1309,6 +1310,7 @@ class ContextMixin:
         write_in = kept.write_in(session, KEPT_ENGLISH)
         if ctx.depth == 0 and not write_in:
             system += "\n\n" + LANGUAGE_PROMPT
+        system += "\n\n" + TALK_PROMPT if ctx.depth == 0 else ""
         if "ask_user" in ctx.tools:
             system += "\n\n" + ASK_PROMPT
             away = USER_AWAY.format(record=self._record_where(ctx, "note_decision" in has))

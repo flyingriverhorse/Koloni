@@ -22,14 +22,16 @@ Orchestrator is told to follow.
 
 ## Plan first { #plan-first }
 
-1. **Send your message.** The Orchestrator writes a plan and says which role does which part. At any permission level it can
+1. **Send your message.** The Orchestrator writes a plan for you to decide on, not for a programmer: one sentence on what you
+   will have, then at most five short steps, and a question only where your choice changes the result. At any permission level it can
    only list, read and search files, look at pictures, read notes and memory, and ask you questions.
-2. **Read the plan** on the card **Approve this plan?**
+2. **Read the plan** on the card **Approve this plan?** What the one who does the work needs (files, roles, checks, risks) is folded
+   under **Details**. You need not open it.
 3. **Choose the steps**, where the plan is one numbered list, or one list of headings "Step 1: …". Each step is a checkbox. Uncheck one to leave it out. **Add something
    to do or to look at…**, then **Add** (or Enter), puts a line of yours under them. A plan written another way has no
    checkboxes and is approved as a whole.
 4. **Decide.** **Approve** starts the work at once; with steps left out the button says "Approve 3 of 4 steps". The
-   Orchestrator gets the whole plan, the steps it must not do, and your lines in your own words. **Edit** lets you change
+   Orchestrator gets the whole plan with its details, the steps it must not do, and your lines in your own words. **Edit** lets you change
    the plan's text, then **Approve edited plan**. **Reject**, then **Reject plan**, takes a reason if you want to give one.
 
 KOLONİ does not check that a step you left out was not done: look at what changed, as after any work.
@@ -130,7 +132,8 @@ The Orchestrator is told to work like this:
 1. It reads the project, then asks you only what would change the result, one question at a time.
 2. It writes the **design** to `.koloni/specs/YYYY-MM-DD-<name>.md`: what is wanted and why, what is left out, the ways it weighed, the
    decisions, and **Done when**, a numbered list of what can be shown at the end.
-3. It tells you the design in a few sentences and asks whether to go ahead. You answer in the chat, in your own words.
+3. It tells you in a sentence or two what you will have, says where the document is, and asks whether to go ahead. You answer in the
+   chat, in your own words. The document itself begins with the same plain words; the rest of it is for whoever does the work.
 4. It writes the **plan** to `.koloni/plans/`, under the same file name: the steps, the files, and who does each step. It does
    not ask about the plan again, and marks each step as it is done.
 5. At the end it goes through **Done when** line by line: done and how that was shown, not done and why, or for you to look at.
