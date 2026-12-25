@@ -769,6 +769,7 @@
 }
 
 .open-panel-head {
+  scroll-margin: 20px 0 140px; /* (its first lines too: openInView) */
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;

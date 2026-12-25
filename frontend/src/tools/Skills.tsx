@@ -4,6 +4,7 @@ import type { Role, Skill, SkillPreview, SkillRecordRow, SkillSource } from '../
 import type { RoleChange } from '../agents/RolePanel'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
+import { openInView } from './inView'
 import { AddSkill } from './AddSkill'
 import { ReadySkills } from './ReadySkills'
 import { Shelf } from './Shelf'
@@ -82,7 +83,7 @@ export function SkillsSection({
   const shownId = shown?.id
   // The jar opened - pressed, just added, or picked from a role - is in sight.
   useLayoutEffect(() => {
-    if (shownId) document.getElementById(`tools-skill-${shownId}`)?.scrollIntoView?.({ block: 'nearest' })
+    if (shownId) openInView(`tools-skill-${shownId}`)
   }, [shownId])
   const act = (action: Promise<unknown>) => {
     setError(null)

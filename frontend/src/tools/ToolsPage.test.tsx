@@ -89,7 +89,12 @@ test('KOLONİ’s tools: a scene for each thing they do; every tool a role can b
     seen.push(...panel.getAllByRole('listitem').map(item => item.firstChild!.textContent!))
   }
   expect(seen.sort()).toEqual(
-    [...ROLE_TOOLS.map(tool => tool.label), 'Read attached files', 'Read earlier output again'].sort(),
+    [
+      ...ROLE_TOOLS.map(tool => tool.label),
+      'Read attached files',
+      'Read earlier output again',
+      'Light at the screen’s edges',
+    ].sort(),
   )
   // the groups of a role's Tools tab are named where a scene holds more than one
   const together = within(screen.getByRole('region', { name: 'Work together' }))
@@ -159,7 +164,7 @@ test('the computer’s scene says that macOS has not given a permission, without
   await vi.waitFor(() => expect(scene('Use this computer')).toHaveTextContent('Needs a permission from macOS'))
   await userEvent.click(scene('Use this computer'))
   expect(screen.getByText(`On this Mac ${why}.`)).toBeInTheDocument()
-  // switched off, it needs none
+  // switched off, it needs none - though its light is a switch of its own
   rerender(builtInPage({ ...ALL, computer: false }))
   expect(scene('Use this computer')).toHaveTextContent('Switched off for every agent')
 })

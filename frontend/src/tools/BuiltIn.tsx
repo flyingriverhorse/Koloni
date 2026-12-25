@@ -5,6 +5,7 @@ import type { BuiltinTool, ComputerAccess as Access } from '../api/types'
 import { ROLE_TOOLS, type RoleTool, groupsHere, switchedOff } from '../agents/roleTools'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
+import { openInView } from './inView'
 import { ComputerAccess } from './ComputerAccess'
 import { ComputerWay } from './ComputerWay'
 import { Scene, type SceneId } from './Scenes'
@@ -77,6 +78,7 @@ const SCENES: { id: SceneId; name: string; says: string; colour: string; groups:
     says: 'See and use your open programs',
     colour: 'docs',
     groups: ['Computer'],
+    more: [{ name: 'computer_light', label: 'Light at the screen’s edges', line: 'while an agent is at it' }],
   },
   {
     id: 'team',
@@ -97,6 +99,9 @@ const listsOf = (scene: SceneOf, tools: BuiltinTool[]): [Group, Item[]][] =>
       ...(at === 0 ? (scene.more ?? []).filter(item => tools.some(tool => tool.name === item.name)) : []),
     ],
   ])
+/** Every tool a role can be given there is switched off; what else is listed (the light) gives no agent anything. */
+const goneIn = (scene: SceneOf, off: string[]) =>
+  ROLE_TOOLS.filter(tool => scene.groups.includes(tool.group)).every(tool => off.includes(tool.name))
 const itemsOf = (scene: SceneOf, tools: BuiltinTool[]) => listsOf(scene, tools).flatMap(([, items]) => items)
 
 const has = (words: string[], wanted: string) => words.join('\n').toLowerCase().includes(wanted)
@@ -135,14 +140,14 @@ export function BuiltIn({ tools, onSwitch, wanted, onAgents }: Props) {
   const shown = scenes.find(scene => scene.id === open)
   const shownId = shown?.id
   useLayoutEffect(() => {
-    if (shownId) document.getElementById(`tools-scene-${shownId}`)?.scrollIntoView?.({ block: 'nearest' })
+    if (shownId) openInView(`tools-scene-${shownId}`)
   }, [shownId])
   const switches = tools.filter(({ name }) => has([BUILT_IN[name]?.label ?? name, BUILT_IN[name]?.line ?? ''], wanted))
   return (
     <section className="tools-builtin" aria-label="KOLONİ’s tools">
       <div className="scenes">
         {scenes.map(scene => {
-          const gone = itemsOf(scene, tools).every(item => off.includes(item.name))
+          const gone = goneIn(scene, off)
           const lacks = scene.id === 'computer' && !gone && (access?.lacks?.length ?? 0) > 0
           return (
             <button

@@ -4,6 +4,7 @@ import { errorText } from '../api/client'
 import type { McpServer, McpServerChange } from '../api/types'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
+import { openInView } from './inView'
 import { AddServer, type Way } from './AddServer'
 import { takenBack } from './cells'
 import { Meadow } from './Meadow'
@@ -86,7 +87,7 @@ export function ServersTab({ servers, shown, wanted, selected, onSelect, adding,
   // The flower opened - pressed, just added, or picked from Ctrl+K - is in sight.
   const openId = open?.id
   useLayoutEffect(() => {
-    if (openId) document.getElementById(`tools-row-${openId}`)?.scrollIntoView?.({ block: 'nearest' })
+    if (openId) openInView(`tools-row-${openId}`)
   }, [openId])
 
   const givenTo = (server: McpServer) => roles.filter(role => role.mcp.includes(server.name))
