@@ -168,10 +168,9 @@ test('while the canvas works, its nodes at work stay in view as the chat grows a
   await settled(page)
   const kept = await zoom()
   expect(kept).toBeLessThanOrEqual(drawnAt + 0.0005)
-  // (0.075: the two reviewers stand side by side, and to have both in view beside the inspector keepWork goes out by about
-  // 0.05, from 1.225 - a little more or less as the view stood when the inspector came. A fit to the canvas the inspector
-  // narrows, 1060 of 1376 px, would go out by about 0.2.)
-  expect(kept).toBeGreaterThan(drawnAt - 0.075)
+  // (0.075 at most: the two reviewers side by side beside the inspector need 1.175, and a fit draws no closer than 1.25.
+  // A fit to the canvas the inspector narrows, 1060 of 1376 px, would go out by about 0.2.)
+  expect(kept).toBeGreaterThan(drawnAt - 0.0755)
 
   // Esc closes it, and the canvas is as wide as it was.
   await inspector.getByRole('button', { name: 'Close inspector' }).focus()

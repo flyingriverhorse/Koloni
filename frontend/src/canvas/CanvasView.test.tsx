@@ -1018,6 +1018,10 @@ test('the rows follow the canvas’s width once it stands still - not while the 
   measure()
   await moved()
   expect(rows()).toBe(1)
+  // A panel beside it, no smaller window: the rows stay.
+  stage(700)
+  await moved()
+  expect(rows()).toBe(1)
   act(() => void window.dispatchEvent(new Event('resize')))
   stage(530)
   expect(rows()).toBe(1)
@@ -1073,6 +1077,27 @@ test('a panel that opens after the user moved the view leaves it theirs, though 
   await moved()
   const own = view()
   expect(at('agent:r6').from).toBeGreaterThan(600)
+  stage(1000)
+  await moved()
+  expect(view()).toEqual(own)
+})
+
+test('so in a request of one answer: its agents at work do not pull back a view the user moved', async () => {
+  const subs = [0, 1, 2, 3].map(i => agent('r', 'running', { id: `s${i}`, parent_agent_id: 'r', depth: 1 }))
+  const { stage, measure, view, moved } = laidOut()
+  render(
+    <Selecting
+      conv={convState({ runs: [run('r')], messages: [userMessage('r', 'go')], agents: [agent('r'), ...subs] })}
+    />,
+  )
+  await waitFor(() => expect(node('agent:s3')).not.toBeNull())
+  stage(1400)
+  measure()
+  await moved()
+  fireEvent.wheel(document.querySelector('.react-flow__pane')!, { deltaY: -800, clientX: 0, clientY: 0 })
+  await moved()
+  const own = view()
+  expect(drawnAt('agent:s3', own, true).to).toBeGreaterThan(600)
   stage(1000)
   await moved()
   expect(view()).toEqual(own)

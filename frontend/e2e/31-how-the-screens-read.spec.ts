@@ -330,7 +330,8 @@ test('a turn of two nodes opens closer and whole; an agent’s header and a role
     await expect(where).toHaveText(' · Local · fake-strong')
     expect(await readInFull(name)).toBe(true)
     const [named, ran] = [(await name.boundingBox())!, (await where.boundingBox())!]
-    expect(Math.round(ran.x)).toBe(Math.round(named.x + named.width))
+    // (Beside it with a small gap, not touching: 5 px at life size.)
+    expect((ran.x - named.x - named.width) / zoom).toBeCloseTo(5, 0)
     expect(
       await page
         .locator('.react-flow__node-agent .node')

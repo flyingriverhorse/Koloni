@@ -278,3 +278,15 @@ test.each([false, true])(
     expect(fit.bottom).toBeLessThanOrEqual(part.y + part.height)
   },
 )
+
+test('a long request going down is drawn a hair smaller where that brings all its width in, never under 60%', () => {
+  const part = { x: 400, y: 0, width: 366, height: 800 }
+  const at = (width: number) => newestEnd({ x: 0, y: 0, width, height: 4000 }, part, READ_ZOOM, null, true)!
+  // 8 px are kept free at each side: 350 px for it.
+  const hair = at(540)
+  expect(hair.zoom).toBeCloseTo(350 / 540)
+  expect([hair.x, 540 * hair.zoom + hair.x].map(Math.round)).toEqual([408, 758])
+  expect(at(600).zoom).toBe(READ_ZOOM)
+  // Narrow enough as it is: no smaller.
+  expect(at(400).zoom).toBe(READ_ZOOM)
+})
