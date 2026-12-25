@@ -43,6 +43,7 @@ from app.toolbox import advisor, pr_feedback
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import (
     ADDED_TOLD,
+    ALREADY_KEPT,
     ASK_ADVISOR_SCHEMA,
     GIT_FULL_ACCESS_SCHEMA,
     GIT_SCHEMA,
@@ -439,12 +440,12 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
         - at "ask": a card (This project / Every project / Not now), with their sentence for this
           project, `line` for every one.
         Masked, on one line, cut; one that reads like orders to an agent refused
-        (`injection.scan`: a preference reaches the judges once confirmed); one in the
-        preferences or waiting already refused. On the record (`noted_by`): the masked quote and
-        sentence (words shown, a piece of a sentence: `not_own`, a fact), `standing`, `scope` and
-        what KOLONİ did (`did`); the user's answer is its decision. The record is the one
-        `memory.suggest_preference` makes for the summariser, with the Orchestrator named as its
-        origin."""
+        (`injection.scan`: a preference reaches the judges once confirmed); one kept already
+        (`preference_words.held`) said to be so, with no card; one that waits already refused. On
+        the record (`noted_by`): the masked quote and sentence (words shown, a piece of a sentence:
+        `not_own`, a fact), `standing`, `scope` and what KOLONİ did (`did`); the user's answer is
+        its decision. The record is the one `memory.suggest_preference` makes for the summariser,
+        with the Orchestrator named as its origin."""
         quote = args.get("quote")
         if not isinstance(quote, str) or len(preference_words.plain(quote)) < QUOTE_LEAST:
             raise ToolError(f"quote: {OWN_SENTENCE}")
@@ -464,6 +465,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
             said = preference_words.kept_line(line)
             if injection.scan(line) or injection.scan(said):
                 raise ToolError(READS_AS_ORDERS)
+            if preference_words.held(session, project, said):
+                return ALREADY_KEPT.format(line=quoted(said))
             noted_by = {
                 "provider_name": ctx.provider,
                 "model_id": ctx.model_name,
