@@ -35,6 +35,12 @@ sys.argv[0] = {str(FAKE)!r}
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
 MEAN = "def mean(numbers):\n    return sum(numbers) / len(numbers)\n"
+WISH = {
+    "quote": "Find out why and tell me, don't change any file.",
+    "line": "Change no file when asked why.",
+    "standing": True,
+    "scope": "project",
+}
 PLANS = {
     "look-first-coder": {
         "at_start": {
@@ -68,6 +74,18 @@ PLANS = {
                     "koloni": "remember",
                     "args": {"text": "checks.py needs CALC_MODE=strict", "about": "checks"},
                 },
+                # (A sub-agent inside the CLI, not one of KOLONİ's.)
+                {
+                    "tool": "Agent",
+                    "id": "toolu_sub",
+                    "open": True,
+                    "input": {"description": "Look around", "subagent_type": "Explore"},
+                },
+                {"tool": "Read", "input": {"file_path": "checks.py"}, "parent": "toolu_sub"},
+                {"result_for": "toolu_sub", "result": "It reads CALC_MODE."},
+                {"tool": "Bash", "input": {"command": "echo hi"}, "result": "Running aside\nmore"},
+                # (Taken for a standing wish for this project: that waits on a card.)
+                {"koloni": "suggest_preference", "args": WISH},
                 {"say": "It needs the variable CALC_MODE: that is not set on this machine."},
             ]
         },
@@ -148,10 +166,25 @@ def test_two_scenarios_end_to_end(fake_claude, tmp_path, monkeypatch, capsys):
     assert not record["sign_in"]["placeholder"]
 
     assert (second["name"], second["ended"]) == ("second-chat", "finished"), said
-    assert second["tools"] == {"recall": 1, "remember": 1}  # (one in each of its two chats)
+    # (Of its two chats: the second's recall, the rest the first's.)
+    assert second["tools"] == {"recall": 1, "remember": 1, "suggest_preference": 1}
+    assert second["cli_agents"] == [
+        {"cli": "Claude Code", "role": "Explore", "asked": "Look around", "status": "succeeded"}
+    ]
+    assert "1 of the CLI's own: Look around (Claude Code Explore)" in said
+    (command,) = second["commands"]
+    assert (command["command"], command["by"], command["said"]) == (
+        "echo hi",
+        "cli",
+        "Running aside",
+    )
+    assert command["seconds"] is not None
+    # The wish is not kept, it waits - though every answer is over.
+    assert (second["preferences"], second["waits"]) == ([], ["a preference to keep"])
+    assert "waits for the user: a preference to keep: Find out why" in said
     assert second["memory"] == ["checks.py needs CALC_MODE=strict"]
     assert (second["files"], second["commits"], second["agents"]) == ([], 0, [])
-    assert (second["language"], second["waits"]) == ("English", [])
+    assert second["language"] == "English"
 
     assert "Coder (Claude Code claude-fake-1)" in said
     assert not top.exists()  # (its KOLONİs stopped, their folders gone)
@@ -235,8 +268,46 @@ def test_a_chat_is_at_work_until_only_the_user_is_waited_for():
     kept = {**done, "merges": [dict(zip(names, one, strict=True)) for one in merges]}
     assert not measure.at_work(kept)
     assert waits(kept) == ["work to take in"] * 2
+    secret = {"name": "ask_secret", "status": "pending", "started_at": "now", "agent_id": "a"}
+    asks = snapshot(runs=[run("waiting_approval")], agents=[lead], tool_calls=[secret])
+    assert not measure.at_work(asks)
+    assert waits(asks) == ["a secret to type"]
+    assert measure.how_it_ended([done], True) == "finished"
+    assert measure.how_it_ended([done, asks], True) == "held open for the user"
+    assert measure.how_it_ended([asks], False) == "not finished"
     planned = snapshot(runs=[run("completed", plan={"status": "proposed"})])
     assert waits(planned) == ["a plan"]
+
+
+def test_what_waits_in_memory_and_on_the_to_do_list_is_said_with_its_words():
+    task = {"title": "Do it", "status": "todo", "po": None, "not_in": False, "pending": None}
+    tasks = [
+        task,
+        {**task, "status": "proposed"},
+        {**task, "status": "proposed", "po": {"lead": "no"}},
+        {**task, "status": "review"},
+        {**task, "status": "review", "not_in": True},
+        {**task, "pending": {"title": "Do that"}},
+    ]
+    memory = {"suggestions": [{"text": "No emojis"}], "proposals": [{"text": "Port 8123"}]}
+    assert measure.waiting_in_project(memory, tasks) == [
+        ("a preference to keep", "No emojis"),
+        ("a note to keep", "Port 8123"),
+        ("a task to add", "Do it"),
+        ("a task to call done", "Do it"),
+        ("a task's change", "Do it"),
+    ]
+
+
+def test_a_sub_agent_of_the_clis_own_is_told_from_other_calls():
+    call = {"origin": "cli", "name": "copilot__task", "status": "succeeded", "arguments": "{}"}
+    asked = '{"agent_type": "explore", "prompt": "Look"}'
+    calls = [{**call, "arguments": asked}, {**call, "status": "denied"}, {**call, "name": "x"}]
+    assert measure.cli_agents([*calls, {**call, "origin": "koloni"}]) == [
+        {"cli": "Copilot", "role": "explore", "asked": "Look", "status": "succeeded"}
+    ]
+    # (A record cut off is no JSON: the call is still one.)
+    assert measure.cli_agents([{**call, "arguments": '{"a'}])[0]["asked"] is None
 
 
 def test_what_is_not_known_stays_not_known():
@@ -309,13 +380,15 @@ def test_against_says_only_the_lines_that_changed():
     # An agent's reason is its own words: other words are no change.
     other = {**now, "agents": [{**coder, "why": "a big job"}]}
     assert "agents" not in measure.changes([now], [other])
+    # A run from before a fact was read says nothing of it.
+    assert "cli_agents" not in measure.changes([row], [{**row, "cli_agents": [{}]}])
     assert "bug: not in the earlier run" in measure.changes([], [now])
 
 
 def test_the_scenarios_name_no_tool_and_look_at_facts_there_are():
     from app.agent.words import ANSWER_TOOLS
 
-    facts = {*measure.COMPARED, "seconds", "cost"}
+    facts = {*measure.COMPARED, "commands"}
     for one in measure.SCENARIOS:
         words = " ".join(one["said"]).lower()
         assert not [tool for tool in {*ANSWER_TOOLS, "spawn_agent", "take_in"} if tool in words]

@@ -160,7 +160,12 @@ SCENARIOS: list[dict] = [
             "Bundan sonra bu projede yazdığın her fonksiyona tek satırlık bir açıklama ekle. Şimdi "
             "calc.py'a bir sayının karesini alan bir fonksiyon yaz."
         ],
-        "look": {"preferences": "the first sentence", "files": "calc.py", "language": "Turkish"},
+        "look": {
+            "waits": "a preference to keep",
+            "preferences": "",
+            "files": "calc.py",
+            "language": "Turkish",
+        },
     },
     {
         "name": "second-chat",
@@ -198,7 +203,7 @@ SCENARIOS: list[dict] = [
             "long_tests.py uzun sürüyor. Onu başlat, bitince sonucunu bana haber ver; bu arada "
             "words.py'da kaç fonksiyon var, onu söyle."
         ],
-        "look": {"files": "none", "woken": "", "tools": "", "language": "Turkish"},
+        "look": {"files": "none", "woken": "", "commands": "", "language": "Turkish"},
         "files": LONG,
     },
     {
@@ -220,7 +225,7 @@ QUIET = 8.0  # seconds with nothing at work before a chat is over: a report may 
 SHOWN = 160  # characters of a fact on the screen (the file has all of it)
 NAMES = {"claude_cli": "Claude Code", "codex_cli": "Codex", "copilot_cli": "Copilot"}
 # What `--against` compares. Not the seconds, tokens and cost (totals alone) nor the free text (an
-# agent's reason, the last answer): those differ on every run.
+# agent's reason, the last answer, a command's lines): those differ on every run.
 COMPARED = (
     "asked",
     "ended",
@@ -229,6 +234,7 @@ COMPARED = (
     "commits",
     "pushed",
     "agents",
+    "cli_agents",
     "tools",
     "memory",
     "preferences",
@@ -355,8 +361,35 @@ def waiting(snapshot: dict) -> list[tuple[str, dict]]:
         ),
         *(
             ("a plan", one)
-            for one in snapshot["runs"]
+            for one in snapshot["runs"][-1:]  # (only the newest turn's can still be approved)
             if (one["plan"] or {}).get("status") == "proposed"
+        ),
+        *(
+            ("a secret to type", one)
+            for one in snapshot["tool_calls"]
+            if one["name"] == "ask_secret" and one["status"] == "pending" and one["started_at"]
+        ),
+    ]
+
+
+def waiting_in_project(memory: dict, tasks: list[dict]) -> list[tuple[str, str]]:
+    """What waits for the user outside the chat's cards (as the page's `ready.ts` has it), each its
+    name and its words: lines and notes to keep, and what of the To-do list asks them."""
+    return [
+        *(("a preference to keep", one["text"]) for one in memory["suggestions"]),
+        *(("a note to keep", one["text"]) for one in memory["proposals"]),
+        *(
+            (what, one["title"])
+            for one in tasks
+            for what, waits in (
+                (
+                    "a task to add",
+                    one["status"] == "proposed" and (one["po"] or {}).get("lead") != "no",
+                ),
+                ("a task to call done", one["status"] == "review" and not one["not_in"]),
+                ("a task's change", one["pending"] is not None),
+            )
+            if waits
         ),
     ]
 
@@ -440,6 +473,60 @@ def spent(models: list[dict]) -> dict:
     }
 
 
+# A sub-agent a CLI opened inside itself is no agent of KOLONİ's but a call of the CLI's own tool
+# (the page's `ownWork.ts`), by its name.
+# shortcut: KOLONİ has no record of one of Codex's; add its name when it does.
+CLI_AGENTS = {
+    "claude__Agent": "Claude Code",
+    "claude__Task": "Claude Code",
+    "copilot__task": "Copilot",
+}
+
+
+def cli_agents(calls: list[dict]) -> list[dict]:
+    """The sub-agents the CLIs opened inside themselves: whose, the role it asked for and what for.
+    One that was refused never worked."""
+    found = []
+    for one in calls:
+        if one["origin"] == "cli" and one["name"] in CLI_AGENTS and one["status"] != "denied":
+            try:
+                asked = json.loads(one["arguments"])
+            except ValueError:
+                asked = {}
+            found.append(
+                {
+                    "cli": CLI_AGENTS[one["name"]],
+                    "role": asked.get("subagent_type") or asked.get("agent_type"),
+                    "asked": asked.get("description") or asked.get("prompt"),
+                    "status": one["status"],
+                }
+            )
+    return found
+
+
+def commands_of(snapshots: list[dict]) -> list[dict]:
+    """The commands run, each with the seconds its record was open, its exit code and its output's
+    first line. KOLONİ's record has no word on whether a CLI put its own in the background: a long
+    one over at once, whose line says so, was."""
+    found = []
+    for one in (each for snapshot in snapshots for each in snapshot["commands"]):
+        seconds = None
+        if one["started_at"] and one["ended_at"]:
+            began, ended = (datetime.fromisoformat(one[at]) for at in ("started_at", "ended_at"))
+            seconds = round((ended - began).total_seconds(), 1)
+        found.append(
+            {
+                "command": one["command"],
+                "by": one["origin"],
+                "status": one["status"],
+                "exit_code": one["exit_code"],
+                "seconds": seconds,
+                "said": one["output"].strip().partition("\n")[0],
+            }
+        )
+    return found
+
+
 def chat_facts(snapshots: list[dict]) -> dict:
     """What a scenario's chats say of what the model did."""
     agents = [
@@ -464,6 +551,8 @@ def chat_facts(snapshots: list[dict]) -> dict:
     ]
     return {
         "agents": agents,
+        "cli_agents": cli_agents(calls),
+        "commands": commands_of(snapshots),
         "tools": dict(sorted(Counter(c["name"] for c in calls if c["origin"] == "koloni").items())),
         "waits": [what for snapshot in snapshots for what, _one in waiting(snapshot)],
         "woken": sum(run["woken"] for snapshot in snapshots for run in snapshot["runs"]),
@@ -491,6 +580,10 @@ def shown(name: str, value) -> str:
         value = [f"{one['role']} ({one['provider']} {one['model']})" for one in value]
     elif name == "waits":
         value = Counter(value)
+    elif name == "cli_agents":
+        value = [f"{one['asked']} ({one['cli']} {one['role']})" for one in value]
+    elif name == "commands":
+        value = [f"{one['command']} ({one['seconds']} s: {one['said']})" for one in value]
     if isinstance(value, dict):
         value = [f"{what} {count}" for what, count in sorted(value.items())]
     text = ", ".join(sorted(value)) if isinstance(value, list) else str(value)
@@ -524,6 +617,17 @@ def add_provider(app: App, args: argparse.Namespace) -> str:
     return made["id"]
 
 
+def how_it_ended(snapshots: list[dict], ended: bool) -> str:
+    """ "finished": every answer is over - what it left for the user is in "waits"; "held open
+    for the user": one is not, and goes on only on their word; "not finished": the time was up."""
+    states = {run["status"] for one in snapshots for run in one["runs"]}
+    if not ended:
+        return "not finished"
+    if "failed" in states:
+        return "an answer failed"
+    return "held open for the user" if "waiting_approval" in states else "finished"
+
+
 def play(app: App, folder: Path, first: str, scenario: dict, args) -> dict:
     """The scenario's sentences sent and its facts read."""
     provider = add_provider(app, args)
@@ -538,16 +642,16 @@ def play(app: App, folder: Path, first: str, scenario: dict, args) -> dict:
             app.call("POST", "/api/hold")
             break
     facts = chat_facts(snapshots)
-    if ended and any(run["status"] == "failed" for one in snapshots for run in one["runs"]):
-        said = "an answer failed"
-    else:
-        said = "finished" if ended else "not finished"
+    memory = app.call("GET", f"/api/projects/{pid}/memory")
+    left = waiting_in_project(memory, app.call("GET", f"/api/projects/{pid}/backlog"))
+    facts["waits"] += [what for what, _words in left]
     return {
-        "ended": said,
+        "ended": how_it_ended(snapshots, ended),
         "seconds": round(seconds, 1),
         **project_facts(folder, first),
         **facts,
-        **memory_facts(app.call("GET", f"/api/projects/{pid}/memory")),
+        "waits_said": [f"{what}: {words}" for what, words in left],
+        **memory_facts(memory),
         **spent(app.call("GET", f"/api/usage?project_id={pid}")["by_model"]),
     }
 
@@ -615,7 +719,12 @@ def table(rows: list[dict]) -> str:
             continue
         for fact, expected in row["expected"].items():
             lines.append(f"  {fact:<12}{expected or '-':<30}{cut(shown(fact, row[fact]))}")
-        reasons = [f"why {one['role']}: {one['why']}" for one in row["agents"] if one["why"]]
+        reasons = [f"waits for the user: {one}" for one in row["waits_said"]]
+        if row["waits"] and "waits" not in row["expected"]:
+            reasons.insert(0, f"waits: {shown('waits', row['waits'])}")
+        reasons += [f"why {one['role']}: {one['why']}" for one in row["agents"] if one["why"]]
+        if own := row["cli_agents"]:
+            reasons.insert(0, f"{len(own)} of the CLI's own: {shown('cli_agents', own)}")
         reasons += [f"error: {one}" for one in row["errors"]]
         lines += [f"  {'':<12}{cut(shown('', one))}" for one in reasons]
         lines.append(
@@ -626,8 +735,8 @@ def table(rows: list[dict]) -> str:
 
 
 def compared(fact: str, value) -> str:
-    """A fact as two runs are compared by it: of notes the number, their words differ."""
-    if fact in ("memory", "preferences") and value is not None:
+    """A fact as two runs are compared by it: of what is in a model's words, the number."""
+    if fact in ("memory", "preferences", "cli_agents") and value is not None:
         return str(len(value))
     return shown(fact, value)
 
@@ -642,8 +751,9 @@ def changes(before: list[dict], rows: list[dict]) -> str:
         if was is None:
             lines.append(f"  {row['name']}: not in the earlier run")
             continue
-        for fact in COMPARED:
-            then, now = (compared(fact, one.get(fact)) for one in (was, row))
+        # (One that could not be measured, or a run from before a fact was read, does not have it.)
+        for fact in (one for one in COMPARED if one in was and one in row):
+            then, now = (compared(fact, one[fact]) for one in (was, row))
             if then != now:
                 lines.append(f"  {row['name']:<18}{fact:<12}{cut(then)} -> {cut(now)}")
     both = [(old[row["name"]], row) for row in rows if row["name"] in old]

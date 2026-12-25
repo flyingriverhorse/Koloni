@@ -141,8 +141,9 @@ from another, `--keep` keeps its logs and data).
 
 After a change of the Orchestrator's instructions, and before a release, `scripts/measure_scenarios.py` sends thirteen
 plain requests, in English and Turkish, to a real model through a KOLONİ it starts for each, in a small project of its own.
-It writes down what happened: whether the project's tests pass, the files changed, the agents opened, the KOLONİ tools
-called, what was kept in memory, what waits for you, the time and the tokens. Your own KOLONİ is not touched. It uses your
+It writes down what happened: whether the project's tests pass, the files changed, the agents opened (those
+the CLI opened inside itself apart), the KOLONİ tools called, what was kept in memory, what waits for you, the time and
+the tokens. Your own KOLONİ is not touched. It uses your
 CLI's plan, so run it on a cheap model:
 
 ```powershell
