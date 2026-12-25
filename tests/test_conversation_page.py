@@ -117,6 +117,22 @@ def test_an_old_turn_that_still_waits_comes_with_the_first_page(client, project_
     assert (page["older"], page["older_from"]) == (7, ids[7])
 
 
+def test_a_page_holds_every_answer_of_a_message_it_shows_one_of(client, project_dir):
+    """A message's picture on the canvas is all of its answers: the one to it and those its agents'
+    reports woke (`Run.woken_by`), however far back they began."""
+    cid, ids = chat_of(client, project_dir, 12)
+    with client.app.state.session_factory() as session:
+        for one, by in ((ids[4], ids[1]), (ids[9], ids[4])):
+            woke = session.get_one(Run, one)
+            woke.by_user, woke.woken, woke.woken_by = False, True, by
+        session.commit()
+    page = client.get(f"/api/conversations/{cid}", params={"turns": 5}).json()
+    assert [run["id"] for run in page["runs"]] == [ids[1], ids[4], *ids[7:]]
+    assert [run["woken_by"] for run in page["runs"][:3]] == [None, ids[1], None]
+    # (what is left out, and where the next page begins, as without them)
+    assert (page["older"], page["older_from"]) == (7, ids[7])
+
+
 def test_another_chat_read_by_its_newest_turn_alone_has_every_card_ready_for_you_draws(
     client, project_dir
 ):

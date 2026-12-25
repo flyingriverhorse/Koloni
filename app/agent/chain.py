@@ -38,13 +38,13 @@ def chain_of(session: Session, run_id: str) -> list[str]:
         )
         if by is not None
     }
-    head = _root(woke, run_id)
+    head = root_of(woke, run_id)
     found = session.get(Run, head) if head else None
     if head is None or found is None or found.conversation_id != run.conversation_id:
         return [run_id]
     if not (found.by_user or found.users_click):
         return [run_id]
-    return [head, *(one for one in woke if _root(woke, one) == head)]
+    return [head, *(one for one in woke if root_of(woke, one) == head)]
 
 
 def plan_work(session: Session, run_id: str) -> bool:
@@ -64,7 +64,7 @@ def plan_work(session: Session, run_id: str) -> bool:
     return (first or "").startswith(APPROVED)
 
 
-def _root(woke: dict[str, str], run_id: str) -> str | None:
+def root_of(woke: dict[str, str], run_id: str) -> str | None:
     """Where the wakes of `run_id` lead back to (`woken_by`, followed): None for a loop."""
     seen = {run_id}
     while run_id in woke:

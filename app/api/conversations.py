@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app import git, levels
 from app.agent import NEW_CONVERSATION, TERMINAL, chat_candidates, folders_of, prune_commit_sides
-from app.agent.chain import busy_runs, outlived
+from app.agent.chain import busy_runs, outlived, root_of
 from app.agent.living_mixin import reports_waiting
 from app.agent.words import AGENT_TERMINAL, ByVoice
 from app.api.deps import (
@@ -339,7 +339,8 @@ def _page(
     session: Session, runs: list[Run], turns: int, before: str | None
 ) -> tuple[list[Run], int, str | None]:
     """A long chat's page (`?turns=`): its newest `turns` turns - before run `before`, where given -
-    and, on the first page, every older one that holds what still waits (`_waits_in`). How many
+    and, on the first page, every older one that holds what still waits (`_waits_in`) - with the
+    other answers of the messages shown (`Run.woken_by`), one picture on the canvas. How many
     turns before the page are not sent, and the run the next page is read before."""
     ids = [run.id for run in runs]
     if before is not None and before not in ids:
@@ -347,7 +348,9 @@ def _page(
     end = ids.index(before) if before is not None else len(ids)
     start = max(0, end - turns)
     waiting = _waits_in(session, runs[:start]) if before is None and start else set()
-    shown = [run for run in runs[:start] if run.id in waiting] + runs[start:end]
+    woke = {run.id: run.woken_by for run in runs if run.woken_by}
+    heads = {root_of(woke, run_id) for run_id in {*waiting, *ids[start:end]}}
+    shown = [run for run in runs[:start] if root_of(woke, run.id) in heads] + runs[start:end]
     return shown, start, runs[start].id if start else None
 
 

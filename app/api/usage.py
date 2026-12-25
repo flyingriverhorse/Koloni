@@ -165,17 +165,21 @@ def usage(
     run_id: str | None = None,
     until: datetime | None = None,
     conversation_id: str | None = None,
+    whole: bool = False,
     session: Session = Depends(get_session),
 ):
     """The agents that ran in turns started at or after `since` (all of them without it),
     and before `until` where it is given, in one project or in all - or in one chat
-    (`conversation_id`) or one turn (`run_id`: its summary in the chat). An agent that was
+    (`conversation_id`) or one turn (`run_id`: its summary in the chat; `whole`: with the other
+    answers of its message, `chain_of`). An agent that was
     never started is not among them. What KOLONİ asked a model itself for one of them
     (`OwnRequest`) is counted like one more agent, under the provider and model that were
     asked - not where its agent ran; what it asked with no turn (made at or after `since`,
     in the project) too, as "KOLONİ itself" - though not in one chat's or one turn's.
     Sums by model, by chat, by who started the turn and by day; 404 for an unknown chat; 422
     for a `since` or `until` out of range."""
+    from app.agent.chain import chain_of  # (that package reads this module)
+
     turns = []  # what narrows the turns asked about
     own: list | None = []  # and KOLONİ's own requests with no turn
     if project_id:
@@ -189,7 +193,7 @@ def usage(
         turns.append(Conversation.id == conversation_id)
         own = None
     if run_id:
-        turns.append(Run.id == run_id)
+        turns.append(Run.id.in_(chain_of(session, run_id) if whole else [run_id]))
         own = None
     for moment, after in ((since, True), (until, False)):
         if moment is None:
