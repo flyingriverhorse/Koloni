@@ -122,7 +122,7 @@ test('a ready server with no key: Add adds it and starts nothing; its panel says
   const made = server({
     id: 'n',
     name: 'context7',
-    command: ['npx', '-y', '@upstash/context7-mcp@4.9.20'],
+    command: ['npx', '-y', '@upstash/context7-mcp@4.9.19'],
     env_names: [],
     tools: [],
     read_at: null,
@@ -137,9 +137,9 @@ test('a ready server with no key: Add adds it and starts nothing; its panel says
   expect(plant('Context7')).toHaveAccessibleName('Context7 Not started yet')
   const ask = screen.getByRole('region', { name: 'Read its tools?' })
   expect(ask).toHaveTextContent(
-    'It may download @upstash/context7-mcp@4.9.20 from the internet before it starts. The server runs on this machine with your rights.',
+    'It may download @upstash/context7-mcp@4.9.19 from the internet before it starts. The server runs on this machine with your rights.',
   )
-  expect(ask).toHaveTextContent('npx -y @upstash/context7-mcp@4.9.20')
+  expect(ask).toHaveTextContent('npx -y @upstash/context7-mcp@4.9.19')
   expect(ask).toHaveTextContent('Licence MIT.')
   expect(within(ask).getByRole('link')).toHaveAttribute('href', 'https://github.com/upstash/context7')
   expect(within(ask).getByRole('checkbox', { name: /osv\.dev/ })).toBeChecked()

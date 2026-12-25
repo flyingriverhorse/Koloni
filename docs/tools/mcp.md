@@ -25,7 +25,7 @@ meadow and starts nothing. One that needs a key asks for it first and says where
 | Server | What it does | It needs |
 |---|---|---|
 | **Context7** | Looks up the current docs of a library | – |
-| **DBHub** | Asks your database: Postgres, MySQL, SQLite or MongoDB | The database's address. It can change and delete data: give it a user that can only read |
+| **DBHub** | Asks your database: Postgres, MySQL or SQLite | The database's address. It can change and delete data: give it a user that can only read |
 | **Supabase** | Looks into your Supabase project, reading only | A Supabase access token |
 | **Figma (Framelink)** | Turns a Figma design into code | A Figma key. Free Figma plans allow only a few file reads a month |
 | **Sentry** | Shows the errors your live app throws | A Sentry User Auth Token |

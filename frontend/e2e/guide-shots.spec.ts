@@ -764,7 +764,7 @@ test('the Tools page: its servers - one watched, one trusted, one turned off, on
   ).toBe(true)
   const context7 = await request.post('/api/mcp-servers', {
     headers: OWN,
-    data: { name: 'context7', command: ['npx', '-y', '@upstash/context7-mcp@4.9.20'] },
+    data: { name: 'context7', command: ['npx', '-y', '@upstash/context7-mcp@4.9.19'] },
   })
   ids.push(wiki, (await context7.json()).id)
   // Two skills, uploaded (a folder's path would name this machine's folders).
