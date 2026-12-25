@@ -1,6 +1,6 @@
 import { Plus } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { chosenPlan, planSteps } from './planText'
+import { chosenPlan, planCovered, planSteps } from './planText'
 
 /** What the user made of a plan's steps on its card, and the plan's text with it. */
 export function usePlanSteps(text: string) {
@@ -18,6 +18,8 @@ export function usePlanSteps(text: string) {
   const gone = (found ?? []).map(step => step.line).filter((_, i) => out.includes(i))
   return {
     has: found !== null,
+    /** The boxes say all the plan does: else its text stands open beside them. */
+    covers: planCovered(text, found),
     all,
     typed,
     setTyped,

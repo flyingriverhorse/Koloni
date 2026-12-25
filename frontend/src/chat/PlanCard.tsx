@@ -156,7 +156,7 @@ function Proposed({
       <div className="kicker cmd-approval-kicker">{stale ? 'This plan was not decided' : 'Approve this plan?'}</div>
       <div className="muted mono">{plannedBy(plan)}</div>
       <div className="muted cmd-approval-note">{whatNext(stale, asked)}</div>
-      {alone && whole(plan.text, !steps.has)}
+      {alone && whole(plan.text, !steps.covers)}
       {editing === null && !stale && <PlanSteps plan={steps} disabled={busy} />}
       {editing !== null && !stale && (
         <textarea

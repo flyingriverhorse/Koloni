@@ -228,6 +228,11 @@ const titles = (text: string) => planSteps(text)?.map(step => step.title) ?? nul
 test('steps are read as bold lines and plain ones; headings, sub-points and code are none', () => {
   expect(titles('Step 1: Read it\n- a.py\nStep 2: Mend it')).toEqual(['Read it', 'Mend it'])
   expect(titles('## 1. Goal\nShip it\n## 2. Work\n1. Read it\n2. Mend it')).toEqual(['Read it', 'Mend it'])
+  expect(titles('## Step 1: Move it\n- a.py\n## Step 2: Delete the old table')).toEqual([
+    'Move it',
+    'Delete the old table',
+  ])
+  expect(titles('### **Step 1: Read it**\n### Step 2 — Mend it')).toEqual(['Read it', 'Mend it'])
   expect(titles('**1. Read it** — a.py\n**2. Mend it**')).toEqual(['Read it', 'Mend it'])
   expect(titles('1) Read it\n   1. all of it\n```\n1. not this\n```\n2) Mend it')).toEqual(['Read it', 'Mend it'])
 })
@@ -241,6 +246,18 @@ test.each([
   ['Move **`a.py`** — to b.py', 'Move a.py', 'to b.py'],
 ])('%s: shown whole, no mark but those that are part of a name', (words, title, detail) => {
   expect(planSteps(`1. ${words}\n2. Test it`)?.[0]).toEqual({ line: `1. ${words}`, title, detail })
+})
+
+test('where a heading may say more to do than the boxes, the plan stands open beside them (Work)', () => {
+  const card = (text: string) => (
+    <PlanCard alone key={text} run={{ ...four, plan: { ...four.plan!, text } }} onDecide={vi.fn()} />
+  )
+  const { rerender } = render(card('## 1. Clean up\nDrop it.\n## 2. Work\n1. Read it\n2. Mend it'))
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+  expect(screen.getByText('The plan').closest('details')).toHaveAttribute('open')
+  rerender(card('## Step 1: Read it\n## Step 2: Mend it'))
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+  expect(screen.getByText('The plan').closest('details')).not.toHaveAttribute('open')
 })
 
 test('a step left out is told in its own line; a long plan too', async () => {
@@ -261,6 +278,10 @@ test.each([
   ['a list in one line', 'PLAN: 1. Read it. 2. Mend it.'],
   ['one step', '1. Read it'],
   ['points without numbers', '- Read it\n- Mend it'],
+  ['step headings with a list under one', '## Step 1: Move it\n1. a.py\n2. b.py\n## Step 2: Delete the old table'],
+  ['step headings after a list', '1. a.py\n2. b.py\n## Step 3: Delete the old table'],
+  ['a numbered part after the list', '## 1. Move\n1. a.py\n2. b.py\n## 2. Delete the old table'],
+  ['parts by a word', '## Phase 1\nDelete it\n## Phase 2\n1. a.py\n2. b.py'],
   ['two lists', '1. Read it\n2. Mend it\n\nRisks:\n1. It breaks'],
 ])('%s: no steps to choose, the card is as it was', (_, text) => {
   expect(planSteps(text)).toBeNull()
