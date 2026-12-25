@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import or_, select
+from sqlalchemy import inspect, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -37,9 +37,11 @@ from app.db.models import (
     FileChange,
     Flag,
     Memory,
+    Merge,
     Project,
     Run,
     UserPreferences,
+    new_id,
     now,
 )
 from app.judge import injection
@@ -74,6 +76,9 @@ MOVE_MAX_FILE_LINES = 20_000
 READ_HERE = "read by the agent in the turn it was noted"
 NOT_SEEN = "not seen by KOLONİ"
 CHANGED_HERE = "changed by an agent in the turn it was noted"
+# The user's Still true on lines that are not found again: their word, with its day, in the place of
+# a fingerprint (`confirm`).
+STILL_TRUE = "the user said on {day} that it is still true"
 # A fact put forward from an agent's working state (until 0.2.3): it rests on no file, and only the
 # user's yes let it into the core.
 FROM_WORKING_STATE = (
@@ -90,6 +95,8 @@ SOURCE_SAYS = {
     "unchanged": "source unchanged since noted",
     "changed": "source changed since noted: check again",
     "moved": "source moved since noted: check again",
+    # (`STILL_TRUE` stands beside it, with the day.)
+    "confirmed": "source changed since noted",
     "none": "no source",
     # A linked project's record - its file is not in this project, so nobody looked.
     "elsewhere": "not checked here: the file is in another project",
@@ -394,7 +401,8 @@ class Source:
 
 @dataclass(frozen=True)
 class State:
-    """How a record's source stands now: "unchanged", "changed", "moved" or "none".
+    """How a record's source stands now: "unchanged", "changed", "moved", "confirmed" (it changed,
+    and the user said that the record is still true: `STILL_TRUE`) or "none".
     `start` and `end` are always the lines it was noted on; `found` is where the same
     block stands now when it has moved - which nobody has looked at yet."""
 
@@ -473,18 +481,25 @@ def _source_lines(root: str | Path, record) -> list[str] | None:
         return None
 
 
+def on_users_word(record) -> bool:
+    """Whether the user said of a record that it is still true though its lines are not found."""
+    said = getattr(record, "checked_how", None) or ""
+    return said.startswith(STILL_TRUE.partition("{")[0])
+
+
 def _state(record, lines: list[str] | None) -> State:
     """How a record's source stands against `lines`, its file as read now (`source_state`)."""
     if record.source_kind != "file":
         return State("none")
     start, end, wanted = record.source_start, record.source_end, record.source_hash
-    changed = State("changed", start, end)
+    said = on_users_word(record)
+    changed = State("confirmed" if said else "changed", start, end)
     if lines is None or not start or not end or not wanted or start > end:
         return changed
     if end <= len(lines) and digest(lines[start - 1 : end]) == wanted:
         return State("unchanged", start, end)
     size = end - start + 1
-    if len(lines) > MOVE_MAX_FILE_LINES:
+    if said or len(lines) > MOVE_MAX_FILE_LINES:
         return changed
     found = [at for at in range(len(lines) - size + 1) if digest(lines[at : at + size]) == wanted]
     if len(found) != 1 or not _has_size(lines[found[0] : found[0] + size]):
@@ -514,8 +529,11 @@ def orders(record) -> list[str]:
     behind it, its file's path (somebody's choice of words too) - not the user's own words. A mark,
     never a refusal: the record is kept and says so where an agent is handed it (`shown`) and on the
     Memory page (`out`). A judge reads none."""
-    # (What was tried stays an agent's words where the user corrected the sentence before it.)
-    theirs = ("detail",) if record.origin == "user" else ("text", "about", "detail", "source_path")
+    # (Of an agent's sentence the user corrected - it has the agent's `run_id` - the rest stays the
+    # agent's words. shortcut: a subject the user wrote anew then is scanned too; keep which part
+    # they changed if such a mark is ever seen.)
+    rest = ("about", "detail", "source_path") if getattr(record, "run_id", None) else ()
+    theirs = rest if record.origin == "user" else ("text", "about", "detail", "source_path")
     said = [getattr(record, of, None) for of in theirs]
     return sorted({rule for one in said if one for rule in injection.scan(one)})
 
@@ -539,7 +557,8 @@ def shown(record, who: str | None, state: State, elsewhere: str | None = None) -
     if record.source_kind == "file":
         where = f"{one_line(record.source_path or '')}:{state.start}-{state.end}"
         rests = f"source {quoted(where)}; {SOURCE_SAYS[state.state]}"
-        if (how := getattr(record, "checked_how", None)) in (NOT_SEEN, CHANGED_HERE):
+        how = getattr(record, "checked_how", None)
+        if how in (NOT_SEEN, CHANGED_HERE) or state.state == "confirmed":
             rests += f"; {how}"  # (as the Memory page says it)
     elif record.source_kind == "user":
         rests = "the user's own words, no file behind them"
@@ -1010,27 +1029,31 @@ def _copy_source(record: Memory, words: str) -> dict:
 
 
 def confirm(session: Session, root: str, record: Memory) -> Memory:
-    """The user has looked at a record whose source changed or moved and says: still true. It rests
-    from now on on the lines as they read now - where the block moved to, or at the same numbers -
-    and is out of effect again when those change. Lines that are not there any more, or empty, leave
-    it with no file behind it."""
-    if record.status not in ("active", "proposed"):
-        raise Refused("this record is not in effect and does not wait for a decision", 409)
+    """The user has looked at a record whose source changed or moved and says: still true. As a
+    correction does, a new record takes its place - the same sentence, in its place in the lists -
+    and the old one stays in History (`restore` puts it back). Where the block it was noted on
+    stands once somewhere else (`source_state`), it rests on that from now on, and asks again when
+    it changes. Else nothing says what it should rest on now: its old source stays, and what stands
+    for it is the user's word, with its day (`STILL_TRUE`)."""
+    if record.status != "active":
+        raise Refused("this record is not in effect", 409)
     state = source_state(root, record)
     if state.state not in ("changed", "moved"):
         raise Refused(f"nothing to say about its source: {SOURCE_SAYS[state.state]}", 409)
-    try:
-        source = read_source(
-            root, record.source_path or "", *(state.found or (state.start or 0, state.end or 0))
-        )
-    except Refused:
-        _drop_source(record)
+    same = {one.key: getattr(record, one.key) for one in inspect(Memory).column_attrs}
+    same |= {"id": new_id(), "supersedes_id": record.id, "decided_how": "confirmed"}
+    same |= {"decided_by": "user", "decided_at": now()}
+    if state.found:
+        same |= {"source_start": state.found[0], "source_end": state.found[1], "checked_how": None}
     else:
-        record.source_start, record.source_end = source.start, source.end
-        record.source_hash, record.checked_how = source.digest, None
-    record.decided_by, record.decided_at, record.decided_how = "user", now(), "confirmed"
-    session.commit()
-    return record
+        # (their own day, not the UTC one: the page says "today" beside it)
+        same["checked_how"] = STILL_TRUE.format(day=f"{datetime.now().astimezone():%Y-%m-%d}")
+    _retire(record, "superseded", "user")
+    session.flush()  # (it steps down before the new one stands: one per subject)
+    said = Memory(**same)
+    session.add(said)
+    _commit(session)
+    return said
 
 
 def _drop_source(record: Memory) -> None:
@@ -1059,9 +1082,20 @@ def reject(session: Session, record: Memory) -> Memory:
 def restore(session: Session, record: Memory) -> Memory:
     """The user takes a rejected or superseded record back. It never pushes another record
     aside: a fact is Refused 409 where another fact stands on the subject (remove that one first),
-    a note where a newer note does; a suggestion for the preferences waits again."""
+    a note where a newer note does; a suggestion for the preferences waits again. Only their own
+    Still true on it (`confirm`) steps down: the same sentence."""
     if record.status not in ("rejected", "superseded"):
         raise Refused("only a rejected or superseded record can be restored", 409)
+    said = session.scalar(
+        select(Memory).where(
+            Memory.supersedes_id == record.id,
+            Memory.status == "active",
+            Memory.decided_how == "confirmed",
+        )
+    )
+    if said is not None:
+        _retire(said, "superseded", "user")
+        session.flush()
     if _said_already(session, record.project_id, record.text, (record.tier,), but=record.id):
         raise Refused("the same words are on record already", 409)
     if record.tier == "fact":
@@ -1095,8 +1129,8 @@ def correct(session: Session, root: str, record: Memory, changes: dict) -> Memor
     if record.tier == "fact" and words_ == record.text and subject == record.about:
         return record
     state = source_state(root, record).state
-    stale = state in ("changed", "moved")
-    if stale and words_ == record.text:
+    stale = state in ("changed", "moved", "confirmed")
+    if stale and state != "confirmed" and words_ == record.text:
         raise Refused(MOVED_SINCE if state == "moved" else CHANGED_SINCE, 409)
     if _said_already(session, record.project_id, words_, ("fact",), but=record.id):
         raise Refused(SAID_ALREADY, 409)
@@ -1120,7 +1154,7 @@ def correct(session: Session, root: str, record: Memory, changes: dict) -> Memor
         decided_how="corrected",
         **_copy_source(record, words_),
     )
-    if stale:
+    if stale and words_ != record.text:
         _drop_source(new)
     session.add(new)
     _commit(session)
@@ -1223,6 +1257,15 @@ def briefing(
     return "\n\n".join(part for part in parts if part), [one.id for one in fit]
 
 
+def _said_on(session: Session, record: Memory) -> bool:
+    """Whether the record that took this one's place says the same: the user's Still true on it, or
+    another subject for it. Nothing was removed then."""
+    after = select(Memory.id).where(
+        Memory.supersedes_id == record.id, Memory.text == record.text, Memory.status == "active"
+    )
+    return session.scalar(after) is not None
+
+
 def withdrawn(
     session: Session,
     project: Project,
@@ -1248,7 +1291,9 @@ def withdrawn(
         .where(Memory.id.in_([*given, *looked_up]))
         .order_by(Memory.created_at, Memory.id)
     ):
-        gone = record.status == "rejected" or (record.tier == "fact" and record.status != "active")
+        gone = record.status == "rejected" or (
+            record.tier == "fact" and record.status != "active" and not _said_on(session, record)
+        )
         changed = (
             record.status == "active"
             and (record.id in given or looked_up[record.id] == "unchanged")
@@ -1459,13 +1504,32 @@ def _modified(session: Session, root: str | Path, record: Memory) -> tuple:
     return at, in_turn is not None
 
 
-def _not_in_project(record: Memory, state: State, modified: datetime | None) -> bool:
+def _not_in_project(
+    session: Session, record: Memory, state: State, modified: datetime | None
+) -> bool:
     """Whether the lines a record rests on are an agent's work not taken into the project yet: they
-    read differently here, and this file was not touched since the record was noted."""
+    read differently here, this file was not touched since the record was noted, and the agent
+    works in a copy of its own whose card has not been answered since. (Else the lines were here,
+    or never will be: the file changed or is gone.)
+    shortcut: work the user merged with git themselves is not on record; ask git if that is seen."""
     if state.state != "changed" or record.checked_how != CHANGED_HERE:
         return False
     noted = record.created_at if record.created_at.tzinfo else record.created_at.replace(tzinfo=UTC)
-    return modified is None or modified < noted
+    if modified is not None and modified >= noted:
+        return False
+    agent = session.get(Agent, record.agent_id) if record.agent_id else None
+    if agent is None or (agent.copy or {}).get("state") not in ("own", "parent"):
+        return False
+    answered = session.scalars(
+        select(Merge.files)
+        .join(Run, Run.id == Merge.run_id)
+        .where(
+            Run.conversation_id == record.conversation_id,
+            Merge.status.in_(("applied", "rejected")),
+            Merge.decided_at >= record.created_at,
+        )
+    )
+    return not any(one["path"] == record.source_path for files in answered for one in files)
 
 
 def out(session: Session, root: str, record: Memory, elsewhere: str | None = None) -> dict:
@@ -1495,7 +1559,7 @@ def out(session: Session, root: str, record: Memory, elsewhere: str | None = Non
         if record.source_kind == "file"
         else None,
         "source_state": state.state,
-        "not_in_project": _not_in_project(record, state, modified),
+        "not_in_project": _not_in_project(session, record, state, modified),
         "found_at": {
             "start": state.found[0],
             "end": state.found[1],
@@ -1559,14 +1623,16 @@ def exported(session: Session, project: Project) -> str:
         if fact.about:
             lines.append(f"  - subject: {plain_markdown(fact.about)}")
         if fact.detail:
-            lines.append(f"  - what was tried: {plain_markdown(one_line(fact.detail))}")
+            whose = ", in an agent's words" if fact.origin == "user" else ""
+            lines.append(f"  - what was tried{whose}: {plain_markdown(one_line(fact.detail))}")
         lines.append(f"  - {by} on {fact.observed_at:%Y-%m-%d}")
         if fact.source_kind == "file":
             state = source_state(project.root_path, fact)
             where = f"{fact.source_path or ''}:{state.start}-{state.end}"
+            word = f"; {fact.checked_how}" if state.state == "confirmed" else ""
             lines += [
                 f"  - source: {plain_markdown(where)}",
-                f"  - now: {SOURCE_SAYS[state.state]}",
+                f"  - now: {SOURCE_SAYS[state.state]}{word}",
             ]
         elif fact.source_kind == "user":
             lines.append("  - source: the user's own words, no file behind them")
@@ -1640,9 +1706,10 @@ def decisions(session: Session, project: Project) -> list[dict]:
     return found[:MAX_DECISIONS]
 
 
-def overview(session: Session, project: Project) -> dict:
+def overview(session: Session, project: Project, most_past: int = MAX_PAST) -> dict:
     """The project's memory for its page: the user's facts, the agents' notes, the suggested
-    preferences, what is no longer in effect (the newest hundred), and the user's rules."""
+    preferences, what is no longer in effect (the newest `most_past`, and how many there are), and
+    the user's rules."""
     from app.memory import learned  # (it imports this module)
 
     records = session.scalars(
@@ -1655,11 +1722,11 @@ def overview(session: Session, project: Project) -> dict:
         r
         for r in reversed(records)
         if r.status in ("superseded", "rejected") and r.tier != "preference"
-    ][:MAX_PAST]
+    ]
     seen: dict[str, dict] = {}
     folder = rules_file(project.root_path)[0]
 
-    opened = learned.opened(session, project.id)
+    opened = learned.opened(session, project.id, records)
 
     def shown_(wanted: list[Memory]) -> list[dict]:
         for record in wanted:
@@ -1673,8 +1740,8 @@ def overview(session: Session, project: Project) -> dict:
     held: dict[str, learned.Held] = {
         one["id"]: (
             one["source"] and one["source"]["path"],
-            one["proof"] and one["proof"]["test"],
             one["conversation_id"],
+            one["proof"] and one["proof"]["test"],
         )
         for one in sorted(facts + notes, key=lambda one: one["observed_at"], reverse=True)
     }
@@ -1685,7 +1752,8 @@ def overview(session: Session, project: Project) -> dict:
     return {
         "core": facts,
         "journal": notes,
-        "past": shown_(past),
+        "past": shown_(past[:most_past]),
+        "past_total": len(past),
         "suggestions": shown_(
             [r for r in records if r.tier == "preference" and r.status == "proposed"]
         ),

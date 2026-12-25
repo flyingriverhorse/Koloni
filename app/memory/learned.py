@@ -7,8 +7,10 @@ id too. Always in quotes, as data: no sentence is an order, a permission, or rea
 Left out of what is given unasked while the lines it rests on read differently in the project
 (`stands`); `recall` still finds it, marked."""
 
+import json
 import re
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 from textwrap import shorten
@@ -19,7 +21,17 @@ from sqlalchemy.orm import Session
 
 from app import memory as kept
 from app.checked.ledger import TESTS
-from app.db.models import Command, Conversation, FileChange, Memory, Message, Project, now
+from app.db.models import (
+    Agent,
+    Command,
+    Conversation,
+    FileChange,
+    Memory,
+    Project,
+    Run,
+    ToolCall,
+    now,
+)
 from app.judge import injection
 from app.teams.team import quoted
 from app.todo import stories
@@ -46,9 +58,10 @@ MOST_FILES = 5  # of the files an answer changed, as many as a record's evidence
 
 
 def stands(root: str | Path, record: Memory, read: dict[str, list[str] | None]) -> bool:
-    """Whether a record may be handed on: it rests on no file, or its lines still read the same
-    where they were noted. `read`: the files read so far, by path - a list rests on few."""
-    if record.source_kind != "file":
+    """Whether a record may be handed on: it rests on no file, the user said it is still true, or
+    its lines still read the same where they were noted. `read`: the files read so far, by path - a
+    list rests on few."""
+    if record.source_kind != "file" or kept.on_users_word(record):
         return True
     path, start, end = record.source_path or "", record.source_start or 0, record.source_end or 0
     if path not in read:
@@ -121,10 +134,12 @@ def line(record: Memory) -> str:
 
 
 def behind(record: Memory) -> str:
-    """What stands behind a sentence, under its line where it was looked up; "" for nothing."""
-    return (
-        f"\n  what was tried, and when it holds: {quoted(record.detail)}" if record.detail else ""
-    )
+    """What stands behind a sentence, under its line where it was looked up; "" for nothing. Under
+    one the user corrected it is still the agent's (they write none)."""
+    if not record.detail:
+        return ""
+    whose = ", in an agent's words, not the user's" if record.origin == "user" else ""
+    return f"\n  what was tried, and when it holds{whose}: {quoted(record.detail)}"
 
 
 def by_id(session: Session, projects: list[str], query: str) -> Memory | None:
@@ -158,13 +173,14 @@ def removed(session: Session, project_id: str, asked: "kept.Asked") -> str | Non
     """What an agent is told in place of having its sentence kept, where the user removed ones it
     may repeat (`kept.search`, as `recall` finds): the days and the words - never the words of one
     the user wrote themselves. Whether it says the same is the agent's judgement: with `again` it
-    is kept. None where nothing like it was removed."""
+    is kept. None where nothing like it was removed (one they answered Not now was never in)."""
     gone = session.scalars(
         select(Memory).where(
             Memory.project_id == project_id,
             Memory.tier.in_(TIERS),
             Memory.status == "rejected",
             Memory.decided_by == "user",
+            Memory.decided_how.is_distinct_from("rejected"),
         )
     )
     found = kept.search(asked.text, list(gone))[:MOST_REMOVED]
@@ -229,25 +245,47 @@ def undo(session: Session, record: Memory) -> Memory:
     return record
 
 
-def opened(session: Session, project_id: str) -> Counter[str]:
-    """How often an Orchestrator opened each sentence, by its id: once an answer, as KOLONİ's lines
-    in the project's chats say it ("From memory: …"). A sub-agent's look is not counted."""
-    lines = session.scalars(
-        select(Message)
-        .join(Conversation, Conversation.id == Message.conversation_id)
+def opened(session: Session, project_id: str, records: Sequence[Memory]) -> Counter[str]:
+    """In how many answers an Orchestrator opened each of the project's `records` by its id, by that
+    id. One a search showed it is not counted, nor a sub-agent's look. A record that took another's
+    place in the same words (the user's Still true) goes on with its count."""
+    asked = session.execute(
+        select(ToolCall.run_id, ToolCall.arguments)
+        .join(Agent, Agent.id == ToolCall.agent_id)
+        .join(Run, Run.id == ToolCall.run_id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
         .where(
             Conversation.project_id == project_id,
-            Message.role == "koloni",
-            Message.content.startswith(FROM_MEMORY),
+            Agent.depth == 0,
+            ToolCall.name == "recall",
+            ToolCall.status == "succeeded",
         )
     )
-    return Counter(one for line in lines for one in line.memory or ())
+    looks = Counter(one for _run, one in {(run, _named(said)) for run, said in asked})
+    held = {one.id: one for one in records}
+    count: Counter[str] = Counter()
+    for record in records:
+        one: Memory | None = record
+        while one is not None and one.text == record.text:
+            count[record.id] += looks[short(one)]
+            one = held.get(one.supersedes_id or "")
+    return count
 
 
-# What a record holds that another may share: its source file, the test run before it, its chat.
+def _named(arguments: str) -> str | None:
+    """The id a `recall` call asked for, as `short` has it; None for a search."""
+    try:
+        query = json.loads(arguments).get("query")
+    except (ValueError, AttributeError):
+        return None
+    named = ID.fullmatch(query.strip().lower()) if isinstance(query, str) else None
+    return named and named[1]
+
+
+# What a record holds that another may share: its source file, its chat, the test run before it.
 Held = tuple[str | None, str | None, str | None]
-Reason = Literal["file", "test", "chat"]
-REASONS: tuple[Reason, ...] = ("file", "test", "chat")
+Reason = Literal["file", "chat", "test"]
+REASONS: tuple[Reason, ...] = ("file", "chat", "test")
 
 
 def _shared(mine: Held, theirs: Held) -> int | None:
@@ -258,32 +296,36 @@ def _shared(mine: Held, theirs: Held) -> int | None:
 
 def connected(held: dict[str, Held], one: str) -> list[tuple[str, Reason]]:
     """The sentences connected to `one`, each with the first reason: they rest on the same file,
-    were checked with the same test command, or were learned in the same chat. In that order, then
-    as `held` has them (newest first), the first `MOST_CONNECTED`: one long chat does not connect
-    everything. Nothing else is read into them."""
+    were learned in the same chat, or were checked with the same test command - not one more than
+    `MOST_CONNECTED` of all share: the project's own command says nothing of a sentence. In that
+    order, then as `held` has them (newest first), the first `MOST_CONNECTED`: one long chat does
+    not connect everything. Nothing else is read into them."""
+    path, chat, test = held[one]
+    if sum(theirs[2] == test for theirs in held.values()) > MOST_CONNECTED:
+        test = None
     near = [
         (at, other)
         for other, theirs in held.items()
-        if other != one and (at := _shared(held[one], theirs)) is not None
+        if other != one and (at := _shared((path, chat, test), theirs)) is not None
     ]
     near.sort(key=lambda pair: pair[0])
     return [(other, REASONS[at]) for at, other in near[:MOST_CONNECTED]]
 
 
 def beside(session: Session, project: Project, record: Memory) -> str:
-    """Under a sentence opened by its id: the ones connected to it that an agent is given too
-    (`stands`), by id and subject, a line; "" for none."""
+    """Under a sentence opened by its id: the ones connected to it, as the Memory page has them,
+    that an agent is given too (`stands`), by id and subject, a line; "" for none."""
     read: dict[str, list[str] | None] = {}
-    others = {
-        one.id: one
-        for one in in_effect(session, project.id)
-        if one.id == record.id or stands(project.root_path, one, read)
-    }
+    others = {one.id: one for one in in_effect(session, project.id)}
     held: dict[str, Held] = {}
     for one in others.values():
         path, test = one.source_path if one.source_kind == "file" else None, tested(session, one)
-        held[one.id] = (path, test.command if test else None, one.conversation_id)
-    near = connected(held, record.id)
+        held[one.id] = (path, one.conversation_id, test.command if test else None)
+    near = [
+        (other, why)
+        for other, why in connected(held, record.id)
+        if stands(project.root_path, others[other], read)
+    ]
     if not near:
         return ""
     named = {one.id: one for one in clean(session, [others[other] for other, _why in near])}

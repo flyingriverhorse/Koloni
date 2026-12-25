@@ -2003,8 +2003,9 @@ export interface paths {
         put?: never;
         /**
          * Confirm
-         * @description Say of a record whose source changed or moved: still true. It rests on the lines as they
-         *     read now. Anything but such a source is a 409.
+         * @description Say of a record whose source changed or moved: still true. A new record takes its place, on
+         *     the lines where they stand now or, where they are not found, on the user's word (the source
+         *     state "confirmed"). Anything but such a source is a 409.
          */
         post: operations["confirm_api_memory__memory_id__confirm_post"];
         delete?: never;
@@ -3433,7 +3434,8 @@ export interface paths {
         };
         /**
          * Read Memory
-         * @description The project's memory as the page shows it, with the lines kept from suggestions.
+         * @description The project's memory as the page shows it, with the lines kept from suggestions. `past`: how
+         *     many of what is no longer in effect, the newest first.
          */
         get: operations["read_memory_api_projects__project_id__memory_get"];
         put?: never;
@@ -3482,6 +3484,27 @@ export interface paths {
          *     user sees what an agent would be shown. Words that say nothing find nothing.
          */
         get: operations["search_memory_api_projects__project_id__memory_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/memory/{memory_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One Memory
+         * @description One record, wherever it stands, for a line in a chat of the project: also one the page has
+         *     not loaded, or another project's, by that project's name (its file is not looked at here).
+         */
+        get: operations["one_memory_api_projects__project_id__memory__memory_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8226,7 +8249,7 @@ export interface components {
         /**
          * MemoryConnection
          * @description Another sentence in effect that shares something with one (`learned.connected`): they rest on
-         *     the same file, were checked with the same test command, or were learned in the same chat.
+         *     the same file, were learned in the same chat, or were checked with the same test command.
          */
         MemoryConnection: {
             /** Id */
@@ -8235,7 +8258,7 @@ export interface components {
              * Why
              * @enum {string}
              */
-            why: "file" | "test" | "chat";
+            why: "file" | "chat" | "test";
         };
         /**
          * MemoryDecision
@@ -8383,7 +8406,7 @@ export interface components {
              * Source State
              * @enum {string}
              */
-            source_state: "unchanged" | "changed" | "moved" | "none" | "elsewhere";
+            source_state: "unchanged" | "changed" | "moved" | "confirmed" | "none" | "elsewhere";
             /**
              * Status
              * @enum {string}
@@ -9327,6 +9350,8 @@ export interface components {
             journal: components["schemas"]["MemoryOut"][];
             /** Past */
             past: components["schemas"]["MemoryOut"][];
+            /** Past Total */
+            past_total: number;
             /** Preferences */
             preferences?: string | null;
             /** Project Notes */
@@ -17158,7 +17183,9 @@ export interface operations {
     };
     read_memory_api_projects__project_id__memory_get: {
         parameters: {
-            query?: never;
+            query?: {
+                past?: number;
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -17273,6 +17300,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemorySearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    one_memory_api_projects__project_id__memory__memory_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryOut"];
                 };
             };
             /** @description Validation Error */

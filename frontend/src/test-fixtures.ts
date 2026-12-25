@@ -434,6 +434,7 @@ export function projectMemory(over: Partial<ProjectMemory> = {}): ProjectMemory 
     core,
     journal: [],
     past: [],
+    past_total: over.past?.length ?? 0,
     suggestions: [],
     from_words: [],
     unconfirmed: [],

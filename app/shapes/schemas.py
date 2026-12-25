@@ -2967,10 +2967,10 @@ class MemoryProof(BaseModel):
 
 class MemoryConnection(BaseModel):
     """Another sentence in effect that shares something with one (`learned.connected`): they rest on
-    the same file, were checked with the same test command, or were learned in the same chat."""
+    the same file, were learned in the same chat, or were checked with the same test command."""
 
     id: str
-    why: Literal["file", "test", "chat"]
+    why: Literal["file", "chat", "test"]
 
 
 class MemoryOut(BaseModel):
@@ -3005,7 +3005,8 @@ class MemoryOut(BaseModel):
     # stands once somewhere else in the file (`found_at`) - which may be a copy; it is
     # given to nobody until the user confirms it. "none": no file behind it.
     # "elsewhere": a linked project's record - its file is not here, nobody looked.
-    source_state: Literal["unchanged", "changed", "moved", "none", "elsewhere"]
+    # "confirmed": changed, and the user said that the record is still true (`checked_how`: when).
+    source_state: Literal["unchanged", "changed", "moved", "confirmed", "none", "elsewhere"]
     # The name of the linked project a found record is from; null for this project's.
     from_project: str | None = None
     found_at: MemoryFoundAt | None
@@ -3074,8 +3075,9 @@ class MemoryDecision(BaseModel):
 class ProjectMemoryOut(BaseModel):
     core: list[MemoryOut]
     journal: list[MemoryOut]
-    # What is no longer in effect, newest first.
+    # What is no longer in effect, newest first, as many as asked for; and how many there are.
     past: list[MemoryOut]
+    past_total: int
     # Lines suggested for the user's preferences (the Orchestrator's; until 0.2.0 also the
     # summariser's), waiting for the user.
     suggestions: list[MemoryOut] = []

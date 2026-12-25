@@ -289,9 +289,14 @@ def test_an_agent_on_a_branch_names_a_line_it_wrote_and_it_counts_once_taken_in(
 
     # the project does not hold those lines yet: nobody is given the sentence unasked
     assert not (project_dir / "ports.md").exists() and handed() == []
+    assert note["not_in_project"] is True
     went = client.post(f"/api/merges/{snap['merges'][0]['id']}/approve")
     assert went.status_code == 200, went.text
     assert handed() == [note["id"]]
+    # deleted later, it was there: that is not "not yet"
+    (project_dir / "ports.md").unlink()
+    (note,) = memory(client, pid)["journal"]
+    assert (note["source_state"], note["not_in_project"]) == ("changed", False)
 
 
 def test_what_the_user_removed_is_said_before_it_is_kept_again(make_client, wait_run, project_dir):
@@ -447,18 +452,18 @@ def test_a_secret_in_an_older_sentence_is_hidden_wherever_it_is_handed_on(mem, m
 
 def test_sentences_are_connected_by_a_file_a_test_command_or_a_chat_the_first_as_the_reason():
     held: dict[str, learned.Held] = {
-        "one": ("a.py", "pytest -q", "c1"),
-        "chat": (None, None, "c1"),
-        "test": ("b.py", "pytest -q", "c1"),
-        "file": ("a.py", "pytest -q", "c2"),
-        "none": (None, "pytest", "c3"),
+        "one": ("a.py", "c1", "pytest -q"),
+        "chat": ("b.py", "c1", "pytest -q"),
+        "test": ("b.py", "c4", "pytest -q"),
+        "file": ("a.py", "c2", "pytest -q"),
+        "none": (None, "c3", "pytest"),
         "bare": (None, None, None),
     }
-    assert learned.connected(held, "one") == [("file", "file"), ("test", "test"), ("chat", "chat")]
+    assert learned.connected(held, "one") == [("file", "file"), ("chat", "chat"), ("test", "test")]
     assert learned.connected(held, "bare") == []  # (nothing shared is no thing shared)
     # one long chat: the newest of it, behind the one on the same file
-    long: dict[str, learned.Held] = {f"n{n}": (None, None, "c1") for n in range(20)}
-    near = learned.connected({**long, "far": ("a.py", None, "c9"), "one": held["one"]}, "one")
+    long: dict[str, learned.Held] = {f"n{n}": (None, "c1", None) for n in range(20)}
+    near = learned.connected({**long, "far": ("a.py", "c9", None), "one": held["one"]}, "one")
     assert len(near) == learned.MOST_CONNECTED
     assert near[:3] == [("far", "file"), ("n0", "chat"), ("n1", "chat")]
 

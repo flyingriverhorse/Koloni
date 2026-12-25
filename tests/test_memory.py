@@ -28,7 +28,7 @@ from app.agent import (
 from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
 from app.agent.words import OWN_TESTS, REVIEW_YOURS, TESTS_YOURS
 from app.config import load_settings
-from app.db.models import Memory, Project
+from app.db.models import Agent, Conversation, Memory, Project, Run
 from app.llm.model_native import CodexNativeClient
 from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
@@ -943,24 +943,35 @@ def test_lines_that_changed_or_moved_are_pinned_nowhere_until_the_user_has_looke
         True,
         "active",
     )
-    assert mem.row(noted).source_hash == before.source_hash  # the digest it was noted with
-    assert mem.client.post(f"/api/memory/{noted}/confirm").status_code == 409  # nothing moved
-    # changed for good, and still true: on the lines as they read now, until they change again
-    says = lambda text: (mem.root / "notes.md").write_text(text, encoding="utf-8", newline="\n")  # noqa: E731
-    says("top\n" + NOTES.replace("merhaba", "selam"))
-    now_ = mem.client.post(f"/api/memory/{noted}/confirm").json()
-    assert (now_["source_state"], now_["source"]["start"]) == ("unchanged", 4)
-    assert mem.row(noted).source_hash != before.source_hash
-    says(NOTES)
-    assert mem.read()["journal"][0]["source_state"] == "changed"
-    # the lines gone: still true, with no file behind it
-    says("one line\n")
-    bare = mem.client.post(f"/api/memory/{noted}/confirm").json()
-    assert (bare["source_state"], bare["source"], bare["origin"]) == ("none", None, "agent")
+    said = confirmed["id"]
+    assert mem.row(said).source_hash == before.source_hash  # the digest it was noted with
+    assert mem.client.post(f"/api/memory/{said}/confirm").status_code == 409  # nothing moved
+    # those lines change in their new place: it asks again
+    (mem.root / "notes.md").write_text(NOTES, encoding="utf-8", newline="\n")
+    assert mem.read()["journal"][0]["source_state"] == "moved"
+
+
+def by_one_with_a_copy(mem, note):
+    """Make `note` one by an agent that works in a copy of its own; the agent's row."""
+    with mem.factory() as session:
+        talk = Conversation(project_id=mem.pid, title="t")
+        session.add(talk)
+        session.flush()
+        run = Run(conversation_id=talk.id, status="completed")
+        session.add(run)
+        session.flush()
+        agent = Agent(run_id=run.id, role_name="Coder", tools=[], copy={"state": "own"})
+        session.add(agent)
+        session.flush()
+        row = session.get_one(Memory, note)
+        row.agent_id, row.conversation_id = agent.id, talk.id
+        session.commit()
+        return agent
 
 
 def test_lines_of_a_branch_not_taken_in_yet_are_told_from_lines_that_changed(mem):
-    mem.note(lines=(3, 4), how=kept.CHANGED_HERE)
+    note = mem.note(lines=(3, 4), how=kept.CHANGED_HERE)
+    by_one_with_a_copy(mem, note)
     said = lambda: (r := mem.read()["journal"][0]) and (r["source_state"], r["not_in_project"])  # noqa: E731
     assert said() == ("unchanged", False)
     path = mem.root / "notes.md"
@@ -1009,10 +1020,10 @@ def test_a_fact_that_moved_is_given_to_nobody_until_the_user_confirms_the_lines(
         assert mem.read()["core"][0]["source"]["start"] == 3
     assert mem.row(fact["id"]).source_start == 3
     # the user says these are the same lines: pinned there, and given again
-    assert mem.client.post(f"/api/memory/{fact['id']}/confirm").status_code == 200
-    row = mem.row(fact["id"])
+    said = mem.client.post(f"/api/memory/{fact['id']}/confirm").json()["id"]
+    row = mem.row(said)
     assert (row.source_start, row.source_end, row.decided_by) == (10, 11, "user")
-    assert given()[1] == [fact["id"]]
+    assert given()[1] == [said]
     assert mem.client.post("/api/memory/nope/confirm").status_code == 404
 
 

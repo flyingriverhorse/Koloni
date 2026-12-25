@@ -313,14 +313,14 @@ class RecordMixin:
         self: "AgentRunner", cid: str, run_id: str, text: str, blocks: dict | None = None
     ) -> None:
         """A line of KOLONİ's own in the chat - a "koloni" message, which no agent is given -
-        once a turn for the same words (an agent refused on a model closed to agents, a role not
-        opened). `blocks`: what the page alone reads of it (`Message.question`)."""
+        once a turn for the same words on the same thing (an agent refused on a model closed to
+        agents, a role not opened). `blocks`: what the page alone reads of it (`Message.question`):
+        a sentence learned again is another record, with an Undo of its own."""
         with self._factory() as session:
-            if session.scalar(
-                select(Message.id)
-                .where(Message.run_id == run_id, Message.role == "koloni", Message.content == text)
-                .limit(1)
-            ):
+            said = select(Message.blocks).where(
+                Message.run_id == run_id, Message.role == "koloni", Message.content == text
+            )
+            if blocks in session.scalars(said).all():
                 return
             note = Message(
                 conversation_id=cid, run_id=run_id, role="koloni", content=text, blocks=blocks
