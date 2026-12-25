@@ -195,6 +195,29 @@ test('a line typed and not added still goes with Approve; Edit starts from what 
   expect(screen.queryByRole('checkbox')).toBeNull()
 })
 
+test.each([
+  ['a plan turn', true],
+  ['asked for in words', false],
+])('%s: without its answer (Work) the card holds the plan, folded where its steps are shown', (_, plan_turn) => {
+  const { rerender } = render(<PlanCard alone run={{ ...four, plan_turn }} onDecide={vi.fn()} />)
+  const plan = () => screen.getByText('The plan').closest('details')
+  expect(plan()).not.toHaveAttribute('open')
+  expect(plan()).toHaveTextContent('Risks: none.')
+  expect(screen.getAllByText(/Risks: none/)).toHaveLength(1)
+  rerender(
+    <PlanCard
+      alone
+      key="b"
+      run={{ ...four, plan_turn, plan: { ...four.plan!, text: 'I read it.' } }}
+      onDecide={vi.fn()}
+    />,
+  )
+  expect(plan()).toHaveAttribute('open')
+  expect(screen.getByText('I read it.')).toBeVisible()
+  rerender(<PlanCard key="c" run={{ ...four, plan_turn: true }} onDecide={vi.fn()} />)
+  expect(screen.queryByText('The plan')).toBeNull() // (in the chat it stands above, as the answer)
+})
+
 test('a plan gone stale has no steps to choose', () => {
   render(<PlanCard run={four} stale onDecide={vi.fn()} />)
   expect(screen.queryByRole('checkbox')).toBeNull()

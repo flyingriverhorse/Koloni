@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent.planning_mixin import HELD, NOT_ASKED, ON_ITS_CARD, SPEC_ON, PlanningMixin
+from app.agent.words import APPROVED
 from app.db.models import Run
 from app.toolbox.tools_at_work import AGREE_PROMPT, WAYS_PROMPT
 from tests.test_agy_hook_scenarios import (  # noqa: F401  (a fixture)
@@ -23,9 +24,10 @@ from tests.test_claude_native import (
     hooked,
     reasons,
 )
+from tests.test_codex_app_server_scenarios import DECLINE, PATCH, RUN, answers
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
 from tests.test_copilot_agent import start as copilot_start
-from tests.test_native_agent import start
+from tests.test_native_agent import native_app, start  # noqa: F401  (a fixture)
 from tests.test_outlive_scenarios import outlived
 from tests.test_plain_chat_scenarios import plain, say
 from tests.test_session_resume import (
@@ -252,9 +254,38 @@ def test_a_claude_codes_own_write_is_refused_while_its_plan_waits(
 
 
 @pytest.mark.usefixtures("every_plan_waits")
-def test_agys_own_write_is_refused_while_its_plan_waits(hooked_app, wait_run, project_dir):  # noqa: F811
+@pytest.mark.parametrize("mode", ["full_auto", "full_access"])
+def test_agys_own_write_is_refused_while_its_plan_waits(hooked_app, wait_run, project_dir, mode):  # noqa: F811
     client, provider = hooked_app([write_file("a.txt", "x"), {"say": "On its card."}])
-    cid, run_id = start(client, project_dir, provider)
+    cid, run_id = start(client, project_dir, provider, mode=mode)
     snap = wait_run(client, cid, run_id)
     assert decisions(hooked_app) == ["deny"] and snap["file_changes"] == []
     assert not (project_dir / "a.txt").exists()
+
+
+def test_codexs_own_steps_are_refused_at_full_access(native_app, wait_run, project_dir):  # noqa: F811
+    """At Full auto it asks KOLONİ nothing (docs/use/plan-first.md says so)."""
+    before = hello(project_dir)
+    card = {"koloni": "agree_first", "args": CARD}
+    steps = [{"write": "hello.py", "content": "x"}, {"run": "echo x", "touches": {"ran.txt": "x"}}]
+    client, provider, _ = native_app([card, *steps, {"say": "On its card."}])
+    cid, run_id = start(client, project_dir, provider, mode="full_access")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["plan"]["status"] == "proposed", snap["runs"][0]
+    assert answers(native_app)[1:] == [(PATCH, DECLINE), (RUN, DECLINE)]  # (first: agree_first)
+    assert hello(project_dir) == before and not (project_dir / "ran.txt").exists()
+
+
+def test_a_long_plan_is_approved_with_a_step_left_out(make_client, wait_run, project_dir):
+    client, _model = make_client([step(call("agree_first", CARD, "a")), text("Ok."), text("Done.")])
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    told = (
+        f"{PLAN}\n\n{'x' * 20_000}\n\nDo not do these steps - the user left them out:\n- 2. Test it"
+    )
+    done = client.post(f"/api/runs/{run_id}/plan/approve", json={"text": told}, headers=OWN)
+    assert done.status_code == 200, done.text
+    work = done.json()["run_id"]
+    snap = wait_run(client, cid, work)
+    (sent,) = [m for m in snap["messages"] if m["run_id"] == work and m["role"] == "user"]
+    assert sent["content"] == APPROVED + told

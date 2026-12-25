@@ -422,7 +422,7 @@ function turnCard(
 ): ReactNode {
   switch (row.what) {
     case 'plan':
-      return <PlanCard run={row.item} onDecide={(...decision) => onDecidePlan(row.item.id, ...decision)} />
+      return <PlanCard alone run={row.item} onDecide={(...decision) => onDecidePlan(row.item.id, ...decision)} />
     case 'merge':
       return (
         <MergeCard

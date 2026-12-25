@@ -12,9 +12,21 @@ interface Props {
   run: Run
   /** A later turn has started since: it can only be turned down (the server says the same). */
   stale?: boolean
+  /** It stands without its answer (Work): the card holds the plan's whole text itself. */
+  alone?: boolean
   /** Approve (`text`: the plan as edited) or reject (`text`: why). `overBudget`: the user's word to start the work over the month's budget. */
   onDecide: (decision: 'approve' | 'reject', text?: string, overBudget?: boolean) => Promise<void>
 }
+
+/** The plan's whole text in the card, folded unless `open`. */
+const whole = (text: string, open = false) => (
+  <details className="card-more" open={open}>
+    <summary>The plan</summary>
+    <div className="markdown">
+      <Markdown>{text}</Markdown>
+    </div>
+  </details>
+)
 
 /** A plan that was decided, on record: approved, or rejected with why. */
 const decided = (plan: NonNullable<Run['plan']>, children: ReactNode) => (
@@ -31,7 +43,7 @@ const decided = (plan: NonNullable<Run['plan']>, children: ReactNode) => (
  * Under a plan turn: the plan it wrote (shown above, as the Lead's answer) put before the
  * user - approved as it is, step by step or edited, or turned down with why. Decided, it stays on record.
  */
-export function PlanCard({ run, stale = false, onDecide }: Props) {
+export function PlanCard({ run, stale = false, alone = false, onDecide }: Props) {
   const plan = run.plan
   if (!plan) {
     // (Queued, its message says so; ended with no plan, the turn's own notice says why.)
@@ -43,19 +55,10 @@ export function PlanCard({ run, stale = false, onDecide }: Props) {
     )
   }
   // (A plan turn's plan is its answer, shown above; one put on the card stands nowhere else.)
-  const text = run.plan_turn ? null : <Markdown>{plan.text}</Markdown>
-  if (plan.status !== 'proposed')
-    return decided(
-      plan,
-      text && (
-        <details className="card-more">
-          <summary>The plan</summary>
-          <div className="markdown">{text}</div>
-        </details>
-      ),
-    )
+  const own = !run.plan_turn
+  if (plan.status !== 'proposed') return decided(plan, own && whole(plan.text))
   // (Not to be chosen from while the answer still writes: its messages come under the card and make it anew.)
-  if (text && !TERMINAL.has(run.status))
+  if (own && !TERMINAL.has(run.status))
     return (
       <div role="note" className="msg-status mono">
         The plan waits for you once this answer ends.
@@ -63,8 +66,12 @@ export function PlanCard({ run, stale = false, onDecide }: Props) {
     )
   return (
     <>
-      {text && <div className="msg msg-assistant markdown">{text}</div>}
-      <Proposed plan={plan} asked={text !== null} stale={stale} onDecide={onDecide} />
+      {own && !alone && (
+        <div className="msg msg-assistant markdown">
+          <Markdown>{plan.text}</Markdown>
+        </div>
+      )}
+      <Proposed plan={plan} asked={own} stale={stale} alone={alone} onDecide={onDecide} />
     </>
   )
 }
@@ -74,8 +81,9 @@ function Proposed({
   plan,
   asked,
   stale,
+  alone,
   onDecide,
-}: Pick<Props, 'stale' | 'onDecide'> & { plan: NonNullable<Run['plan']>; asked: boolean }) {
+}: Pick<Props, 'stale' | 'alone' | 'onDecide'> & { plan: NonNullable<Run['plan']>; asked: boolean }) {
   const steps = usePlanSteps(plan.text)
   const [editing, setEditing] = useState<string | null>(null)
   // Why it is turned down: asked once Reject is pressed; null until then.
@@ -149,6 +157,7 @@ function Proposed({
             ? 'Approve here. A new message leaves this plan behind.'
             : 'Approve here — a new message plans again.'}
       </div>
+      {alone && whole(plan.text, !steps.has)}
       {editing === null && !stale && <PlanSteps plan={steps} disabled={busy} />}
       {editing !== null && !stale && (
         <textarea

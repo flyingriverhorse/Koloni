@@ -33,6 +33,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Work**: a plan that waits for you there can be read whole on its card, under **The plan**. The card asked for your word without showing it.
 - **Chat**: while a plan waits for your word, an agent's report, the end of GitHub's checks or of a long command no longer starts an answer, which could begin the work and left the plan's card behind. It goes into the answer that starts the plan's work, or into the answer to your next message ([docs](use/plan-first.md#in-words)).
 - **Canvas**: an answer that an agent's report starts no longer takes the canvas away from the request you picked.
 - **Canvas**: the timeline shows an agent that works on after its answer while it works, not only once it has ended. It covers the whole request, its tokens and cost too, and says the cost also while a finished branch waits for your Merge. **Agents** counts the agents opened, as **details** does, without the Orchestrator.

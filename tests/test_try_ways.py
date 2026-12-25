@@ -180,18 +180,20 @@ def test_no_answer_but_the_messages_own_starts_it(make_client, project_dir, turn
         assert client.app.state.runner._ways_open(session, ctx) is its
 
 
+@needs_git
 def test_the_work_of_an_approved_plan_may_start_it(make_client, wait_run, project_dir):
     """The user approved the plan that says "three ways": its work is no message of theirs."""
     card = call("agree_first", {"way": "plan", "plan": PLAN}, "a")
-    client, model = make_client([step(card), text("On its card."), text("Done.")])
-    cid, run_id = begin(client, project_dir, content="try it three ways, a plan first")
-    wait_run(client, cid, run_id)
+    client, model = make_client([step(card), text("On its card."), step(ways()), text("Done.")])
+    cid = in_git(client, project_dir)
+    run_id = say(client, cid, "try it three ways, a plan first")
+    wait_run(client, cid, run_id, 30)
     work = client.post(f"/api/runs/{run_id}/plan/approve", json={}, headers=OWN).json()["run_id"]
-    snap = wait_run(client, cid, work)
+    snap = wait_run(client, cid, work, 30)
     assert any(m["content"].startswith(APPROVED) for m in snap["messages"] if m["run_id"] == work)
-    assert "try_ways" in [tool["function"]["name"] for tool in model.tool_args[-1]]
-    told = model.calls[-1][0]["content"]
-    assert (WAYS_PROMPT in told, AGREE_PROMPT in told) == (True, True)
+    ((status, result),) = said_by(snap, "try_ways")
+    assert status == "succeeded" and "with spawn_agent" in result, result
+    assert "Candidates started by the Orchestrator, as you asked." in said(client, cid)
 
 
 def test_an_orchestrator_that_opens_no_agents_is_refused_as_the_command_is(
