@@ -455,7 +455,9 @@ class PlanApproveIn(BaseModel):
     """The user's approval of a plan; `text`: as they edited it (left out or empty: as proposed)."""
 
     # The plan as the user edited it; left out or empty: as it was proposed.
-    text: str | None = Field(default=None, max_length=20_000)
+    # (Longer than a model's answer: a plan turn's plan has no other limit, and what the user
+    # left out and added stands under it.)
+    text: str | None = Field(default=None, max_length=200_000)
     # The user's word to start the work though KOLONİ is over this month's budget.
     over_budget: bool = False
     # The level the page's box showed as the user acted: a chat above it starts nothing (409).

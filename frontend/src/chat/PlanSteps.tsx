@@ -15,7 +15,7 @@ export function usePlanSteps(text: string) {
   const none = found !== null && left === 0 && !typed.trim()
   // (Words typed and not yet added count as added: Approve never drops them unseen.)
   const own = [...added.filter((_, i) => !out.includes(planned + i)), ...(typed.trim() ? [typed.trim()] : [])]
-  const gone = (found ?? []).map((step, i) => `${i + 1}. ${step.title}`).filter((_, i) => out.includes(i))
+  const gone = (found ?? []).map(step => step.line).filter((_, i) => out.includes(i))
   return {
     has: found !== null,
     all,

@@ -202,13 +202,38 @@ test('a plan gone stale has no steps to choose', () => {
 
 const titles = (text: string) => planSteps(text)?.map(step => step.title) ?? null
 
-test('steps are read as headings, bold lines and plain ones; their sub-points and code are none', () => {
-  expect(titles('### Step 1: Read it\n- a.py\n### Step 2: Mend it')).toEqual(['Read it', 'Mend it'])
+test('steps are read as bold lines and plain ones; headings, sub-points and code are none', () => {
+  expect(titles('Step 1: Read it\n- a.py\nStep 2: Mend it')).toEqual(['Read it', 'Mend it'])
+  expect(titles('## 1. Goal\nShip it\n## 2. Work\n1. Read it\n2. Mend it')).toEqual(['Read it', 'Mend it'])
   expect(titles('**1. Read it** — a.py\n**2. Mend it**')).toEqual(['Read it', 'Mend it'])
   expect(titles('1) Read it\n   1. all of it\n```\n1. not this\n```\n2) Mend it')).toEqual(['Read it', 'Mend it'])
 })
 
 test.each([
+  ['**Do not** delete the tables', 'Do not delete the tables', ''],
+  ['**Read it:** all of it', 'Read it', 'all of it'],
+  ['**Read it** — `a.py`', 'Read it', 'a.py'],
+  ['Mend app/__init__.py and src/**/*.ts', 'Mend app/__init__.py and src/**/*.ts', ''],
+  ['Mend `src/**/*.ts` and **only** `__main__.py`', 'Mend src/**/*.ts and only __main__.py', ''],
+  ['Move **`a.py`** — to b.py', 'Move a.py', 'to b.py'],
+])('%s: shown whole, no mark but those that are part of a name', (words, title, detail) => {
+  expect(planSteps(`1. ${words}\n2. Test it`)?.[0]).toEqual({ line: `1. ${words}`, title, detail })
+})
+
+test('a step left out is told in its own line; a long plan too', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  const text = `1. **Do not** delete \`app/__init__.py\`\n2. Test it\n\n${'x'.repeat(20000)}`
+  render(<PlanCard run={{ ...four, plan: { ...four.plan!, text } }} onDecide={onDecide} />)
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Do not delete app/__init__.py' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Approve 1 of 2 steps' }))
+  const told = `${text}\n\nDo not do these steps - the user left them out:\n- 1. **Do not** delete \`app/__init__.py\``
+  expect(onDecide).toHaveBeenCalledWith('approve', told)
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  expect(screen.getByRole('textbox', { name: 'Plan' })).toHaveValue(told)
+})
+
+test.each([
+  ['headings alone', '## 1. Goal\n## 2. Files'],
   ['words alone', 'I would read it, then mend it.'],
   ['a list in one line', 'PLAN: 1. Read it. 2. Mend it.'],
   ['one step', '1. Read it'],

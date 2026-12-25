@@ -131,7 +131,7 @@ for (const theme of ['light', 'dark'] as const)
     }
     await card.getByRole('button', { name: 'Approve 4 of 5 steps' }).click()
     await expect(
-      chat.getByText('Done, without "4. Check it in the browser", and with "look at the phone too".'),
+      chat.getByText('Done, without "4. Check it in the browser — 420 px and wide", and with "look at the phone too".'),
     ).toBeVisible({ timeout: 20_000 })
   })
 

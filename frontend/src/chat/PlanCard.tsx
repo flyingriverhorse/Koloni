@@ -58,7 +58,7 @@ export function PlanCard({ run, stale = false, onDecide }: Props) {
   if (text && !TERMINAL.has(run.status))
     return (
       <div role="note" className="msg-status mono">
-        The plan waits for you once this answer ends. Nothing changes before you approve it.
+        The plan waits for you once this answer ends.
       </div>
     )
   return (
@@ -150,13 +150,12 @@ function Proposed({
             : 'Approve here — a new message plans again.'}
       </div>
       {editing === null && !stale && <PlanSteps plan={steps} disabled={busy} />}
-      {/* shortcut: a model's plan longer than the server takes (20000) is cut when edited; raise both if plans grow so. */}
       {editing !== null && !stale && (
         <textarea
           aria-label="Plan"
           className="input"
           rows={8}
-          maxLength={20000}
+          maxLength={200000}
           value={editing}
           disabled={busy}
           onChange={e => setEditing(e.target.value)}

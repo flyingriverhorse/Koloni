@@ -75,6 +75,14 @@ test('an answer over with steps left says how many were done, and calls nothing 
   expect(screen.queryByText('Stopped')).toBeNull()
 })
 
+test('an answer whose plan is on its card has no card of steps beside it, nor rows of them', () => {
+  const state = chat('completed', [DONE, NOW, NEXT])
+  const onCard = { text: '1. A\n2. B', status: 'proposed' as const, model_id: 'm', strongest: false }
+  const { calls, lists } = stepLists({ ...state, runs: state.runs.map(one => ({ ...one, plan: onCard })) })
+  expect(lists.size).toBe(0)
+  expect(calls.some(call => call.name === 'update_plan')).toBe(false)
+})
+
 const child = (id: string, runId: string, status: 'running' | 'completed') =>
   agent(runId, status, {
     id,

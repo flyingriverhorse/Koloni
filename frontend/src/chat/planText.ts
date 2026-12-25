@@ -5,23 +5,36 @@ export function plannedBy(plan: NonNullable<Run['plan']>): string {
   return `Planned by ${plan.model_id ?? 'a model not on record'} · ${plan.strongest ? 'the Strongest tier’s model' : 'this conversation’s model'}`
 }
 
-/** A step of a plan as its card lists it: its first words, and what the same line says after them. */
+/** A step of a plan as its card lists it: its first words, what the same line says after them, and the line as written. */
 export interface PlanStep {
+  line: string
   title: string
   detail: string
 }
 
-/** "1. Read it", "2) Read it", "### Step 3: Read it", "**4. Read it** — why": the number, and the words after it. */
-const NUMBERED = /^(?:#{1,6} +)?(\*\*)?(?:step +)?(\d{1,2})[.):] +(\S.*)$/i
+/** "1. Read it", "2) Read it", "Step 3: Read it", "**4. Read it** — why": the number, and the words after it. No heading. */
+const NUMBERED = /^(\*\*)?(?:step +)?(\d{1,2})[.):] +(\S.*)$/i
 
-/** Words with their Markdown marks taken off: a checkbox's label is plain text. */
-const plain = (text: string) => text.replace(/\*\*|__|`/g, '').trim()
+const BOLD = /(^|[\s("'“‘[])\*\*(?=\S)(.*?\S)\*\*(?=[\s.,:;!?)\]"'”’]|$)/g
 
-/** The step's first words - a bold part it starts with, or what stands before " — " - and the rest of its line. */
-function stepOf(bold: string | undefined, words: string): PlanStep {
-  const [, title, detail] =
-    /^\*\*(.+?)\*\*:?\s*(?:[—–:-]\s+)?(.*)$/.exec((bold ?? '') + words) ?? /^(.+?)\s+[—–]\s+(.*)$/.exec(words) ?? []
-  return { title: plain(title ?? words), detail: plain(detail ?? '') }
+/** Words with bold and code marks taken off, as a checkbox's label is plain text: never a mark that is part of a name
+ *  (`src/**`, `__init__.py`), nor anything inside code. */
+function plain(text: string): string {
+  const code: string[] = []
+  return text
+    .replace(/`([^`]+)`/g, (_, said: string) => `\uE000${code.push(said) - 1}\uE000`)
+    .replace(BOLD, '$1$2')
+    .replace(/\uE000(\d+)\uE000/g, (_, at: string) => code[Number(at)])
+    .trim()
+}
+
+/** A bold part the line starts with, set off from the rest: "**Read it**", "**Read it:** why", "**Read it** — why". */
+const LEAD = /^\*\*((?:(?!\*\*).)+?)(?::\*\*|\*\*:|\*\*\s+[—–-](?=\s)|\*\*$)\s*(.*)$/
+
+/** The step's first words - its bold `LEAD`, or what stands before " — " - and the rest of its line; else the whole line. */
+function stepOf(line: string, words: string): PlanStep {
+  const [, title, detail] = LEAD.exec(words) ?? /^(.+?)\s+[—–]\s+(.*)$/.exec(words) ?? []
+  return { line, title: plain(title ?? words), detail: plain(detail ?? '') }
 }
 
 /**
@@ -36,7 +49,7 @@ export function planSteps(text: string): PlanStep[] | null {
     const found = code ? null : NUMBERED.exec(line.trimEnd())
     if (!found) continue
     if (Number(found[2]) !== steps.length + 1) return null
-    steps.push(stepOf(found[1], found[3]))
+    steps.push(stepOf(line.trimEnd(), (found[1] ?? '') + found[3]))
   }
   return steps.length > 1 ? steps : null
 }

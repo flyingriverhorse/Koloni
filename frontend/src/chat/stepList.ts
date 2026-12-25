@@ -37,7 +37,8 @@ export function stepLists(state: ConvState): { calls: ToolCall[]; lists: Map<str
   for (const run of state.runs) {
     const mine = shows.filter(call => call.run_id === run.id && call.status === 'succeeded')
     const steps = stepsOf(mine.at(-1))
-    if (!steps) continue
+    // (An answer whose plan is on its card shows its steps there: they move only once approved, in another answer.)
+    if (!steps || run.plan) continue
     const answers = answersOf(state, run)
     const list: StepList = { steps, look: 'line', runIds: answers.map(one => one.id) }
     lists.set(mine[0].id, list)

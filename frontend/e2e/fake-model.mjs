@@ -860,7 +860,7 @@ function nextStep(all, tools = [], model = '') {
     // of an approved one says it went by it.
     // (0.2.3, 49: a plan in four steps, and the work that says what of it the user left out and added)
     const chosen = /left them out:\n- (.+)\n\nThe user added, in their own words:\n- (.+)$/.exec(last.content)
-    if (chosen) return say(`Done, without "${chosen[1]}", and with "${chosen[2]}".`)
+    if (chosen) return say(`Done, without "${chosen[1].replaceAll('**', '')}", and with "${chosen[2]}".`)
     if (/^plan a dark mode/.test(last.content)) return say(`Here is the plan.\n\n${DARK_PLAN}`)
     // (0.2.3: Plan first is off, and the user's words ask for a plan or for a talk: agree_first)
     if (/dark mode, but show me a plan first$/.test(last.content))
