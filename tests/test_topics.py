@@ -627,6 +627,7 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
     from app.agent.words import OWN_TESTS
     from app.executors.host import SHELL_WRITES
     from app.teams.handoff import REPORT_PROMPT
+    from app.toolbox.tools import REMEMBER_PROMPT
 
     # (tight on purpose: the newest link just fits; grown with the prompts, B-109 - B-182's line and B-192's,
     # and twice B-321's 77 characters on a refusal, B-324's shell line, K-devir-1's report
@@ -647,6 +648,8 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
         + len(NO_CHANGE_TOLD)
         + 440
         + 2 * (77 + len(SHELL_WRITES) + len(REPORT_PROMPT) + len(TRUST_RECORD) + len(OWN_TESTS) + 2)
+        + len(REMEMBER_PROMPT)  # (0.2.3; and the shortened links' share of it, measured)
+        + 124
         # (0.2.0: every writer is told OWN_TESTS, 89 characters longer than 0.1.13's NEAR_TESTS: the
         # chain then fit whole, so the filler grew a phrase and the budget with it - measured)
         + 291

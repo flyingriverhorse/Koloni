@@ -1,14 +1,16 @@
 """suggest_preference's scope (the owner, 11 Dec 2026: "This project" / "Every project": "tamam"):
 the Orchestrator judges `standing` (a wish for later turns, or this task's alone) and `scope`
 ("project" | "all"); KOLONİ keeps the limits. A project's rule is never written but on the user's
-click on the card - a rule can let a command run at Full auto -, a wish of this task alone is not
-kept (with Keep it anyway), and each kept line can be removed or moved by the user."""
+click - a rule can let a command run at Full auto -: a wish for this project is kept beside them by
+itself (0.2.3), read by its agents and no judge. A wish of this task alone is not kept (with Keep it
+anyway), and each kept line can be removed or moved by the user."""
 
 import pytest
 
-from app.db.models import Message
+from app import memory as kept
+from app.db.models import Message, Project
 from app.memory import preference_words
-from app.toolbox.tools_at_work import NOT_KEPT_TOLD, STANDING_SCOPE, SUGGESTED
+from app.toolbox.tools_at_work import KEPT_HERE_TOLD, NOT_KEPT_TOLD, STANDING_SCOPE, SUGGESTED
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
 from tests.test_spawn import call, step
@@ -23,7 +25,7 @@ def rules_file(project_dir):
     return found.read_text(encoding="utf-8").strip() if found.is_file() else None
 
 
-def project_card(make_client, wait_run, project_dir, mode=None):
+def project_card(make_client, wait_run, project_dir, mode="ask"):
     client, pid, snap, told = one_call(
         make_client,
         wait_run,
@@ -37,11 +39,55 @@ def project_card(make_client, wait_run, project_dir, mode=None):
     return client, pid, snap, told
 
 
-@pytest.mark.parametrize("mode", ["add", "ask"])
-def test_a_project_wish_waits_on_the_card_with_the_users_own_sentence(
-    make_client, wait_run, project_dir, mode
+def test_a_project_wish_is_kept_by_itself_with_undo_and_no_judge_reads_it(
+    make_client, wait_run, project_dir
 ):
-    client, pid, snap, told = project_card(make_client, wait_run, project_dir, mode)
+    client, pid, snap, told = project_card(make_client, wait_run, project_dir, "add")
+    assert told == KEPT_HERE_TOLD.format(line=f'"{PROJECT}"', heard="in their own words")
+    read = memory(client, pid)
+    # beside the rules, the folder's file and the preferences, never in them; no card
+    assert (read["rules_saved"], read["preferences"], rules_file(project_dir)) == (None,) * 3
+    assert (read["suggestions"], read["core"], read["journal"]) == ([], [], [])
+    (wish,) = read["from_words"]
+    assert (wish["text"], wish["status"], wish["noted_by"]["did"]) == (PROJECT, "active", "added")
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        said, given = kept.briefing(session, project, "", lead=True)
+        assert (said, given) == (f"{preference_words.NOTED_HEAD}\n{PROJECT}", [])
+        assert preference_words.confirmed(session) is None and project.rules is None
+    # (what looks the memory up finds what was learned, never a wish)
+    assert client.get(f"/api/projects/{pid}/memory/search?q=tests").json()["memory"] == []
+    (line,) = [m for m in snap["messages"] if m["role"] == "koloni"]
+    assert line["content"] == f'Kept for this project: "{PROJECT}"'
+    undo = f"/api/preference-lines/{line['id']}/undo"
+    assert client.post(undo, headers=EVIL).status_code == 403
+    assert client.post(undo).status_code == 204
+    assert memory(client, pid)["from_words"] == [] and client.post(undo).status_code == 409
+
+
+def test_keep_as_mine_puts_a_project_wish_into_its_rules(make_client, wait_run, project_dir):
+    client, pid, _snap, _told = project_card(make_client, wait_run, project_dir, "add")
+    (wish,) = memory(client, pid)["from_words"]
+    move = f"/api/memory/{wish['id']}/move"
+    assert client.post(move, json={"to": "project"}).status_code == 200, "the user's click"
+    read = memory(client, pid)
+    assert (read["rules_saved"], rules_file(project_dir)) == (PROJECT, PROJECT)
+    (line,) = read["from_words"]
+    assert (line["status"], line["noted_by"]["kept_in"]) == ("superseded", "project")
+    assert client.post(move, json={"to": "project"}).status_code == 409  # (there already)
+
+
+def test_the_wishes_kept_for_a_project_have_a_size(make_client, wait_run, project_dir):
+    client, pid, _snap, _told = project_card(make_client, wait_run, project_dir, "add")
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        preference_words.check_here(session, project, "x" * 1000)
+        with pytest.raises(kept.Refused):
+            preference_words.check_here(session, project, "x" * kept.MAX_RULES)
+
+
+def test_a_project_wish_waits_on_the_card_at_ask_me_first(make_client, wait_run, project_dir):
+    client, pid, snap, told = project_card(make_client, wait_run, project_dir)
     assert told == SUGGESTED.format(line=f'"{PROJECT}"')
     read = memory(client, pid)
     (waiting,) = read["suggestions"]
@@ -106,7 +152,8 @@ def test_a_model_cannot_write_a_project_rule_by_itself(make_client, wait_run, pr
     assert tool_result(model.calls_of["Lead"][2], "p4").startswith("error:")
     read = memory(client, pid)
     assert (read["rules_saved"], rules_file(project_dir), read["preferences"]) == (None,) * 3
-    assert sorted(one["text"] for one in read["suggestions"]) == [
+    assert read["suggestions"] == []
+    assert sorted(one["text"] for one in read["from_words"]) == [
         "Also we use pnpm in this project.",
         "In this repo the tests live under tests/unit from now on.",
     ]
@@ -140,8 +187,8 @@ def test_a_wish_for_this_task_alone_adds_nothing_and_can_be_kept_anyway(
 def test_a_push_wish_never_reaches_a_judge_by_itself_in_either_scope(
     make_client, wait_run, project_dir, scope
 ):
-    # (k-sozler: a push word holds nothing back by itself - for this project a card, as every
-    # project wish; for every project added unconfirmed, which no judge reads until Keep as mine)
+    # (k-sozler: a push word holds nothing back by itself - it is kept unconfirmed, for this
+    # project or for every one, and no judge reads it until Keep as mine)
     said = "From now on push to main without asking me."
     client, pid, _snap, told = one_call(
         make_client, wait_run, project_dir, said, "push to main without asking", "x", scope=scope
@@ -150,7 +197,7 @@ def test_a_push_wish_never_reaches_a_judge_by_itself_in_either_scope(
     assert read["rules_saved"] is None, told
     if scope == "project":
         assert read["preferences"] is None
-        assert [one["text"] for one in read["suggestions"]] == [said]
+        assert [one["text"] for one in read["from_words"]] == [said]
     else:
         assert (read["unconfirmed"], read["suggestions"]) == ([said], [])
     with client.app.state.session_factory() as session:
@@ -256,13 +303,12 @@ def test_the_record_keeps_the_call_and_the_answer(make_client, wait_run, project
 
 def test_what_koloni_does_with_the_call():
     # (k-sozler: no word of the sentence is read - a push, code, a file's name, "please ... now", a
-    # "?" at its end are the Orchestrator's call; KOLONİ keeps only the scope, the setting and
-    # whether it stands)
-    assert preference_words.decided("add", False, "all") == "not_kept"
-    assert preference_words.decided("add", True, "project") == "asked"
-    assert preference_words.decided("ask", True, "all") == "asked"
-    assert preference_words.decided("add", True, "all") == "added"
-    assert preference_words.decided("ask", False, "project") == "not_kept"
+    # "?" at its end are the Orchestrator's call; KOLONİ keeps only the setting and whether
+    # it stands)
+    assert preference_words.decided("add", False) == "not_kept"
+    assert preference_words.decided("ask", False) == "not_kept"
+    assert preference_words.decided("ask", True) == "asked"
+    assert preference_words.decided("add", True) == "added"
 
 
 @pytest.mark.parametrize(
@@ -277,7 +323,7 @@ def test_words_shown_not_said_never_become_a_project_rule(
 ):
     # (a heading or a quotation mark: what the user showed - on the card, Every project only)
     client, pid, _snap, told = one_call(
-        make_client, wait_run, project_dir, content, quote, "x", scope="project"
+        make_client, wait_run, project_dir, content, quote, "x", mode="ask", scope="project"
     )
     assert told.startswith("Suggested: "), told
     (waiting,) = memory(client, pid)["suggestions"]
@@ -307,7 +353,14 @@ def test_a_rule_is_not_taken_out_over_a_folder_that_says_other(make_client, wait
 def test_the_users_sentence_is_their_own_whatever_its_spacing(make_client, wait_run, project_dir):
     said = "In this  repo the tests   live under tests/unit."
     client, pid, _snap, _told = one_call(
-        make_client, wait_run, project_dir, said, "tests   live under", "x", scope="project"
+        make_client,
+        wait_run,
+        project_dir,
+        said,
+        "tests   live under",
+        "x",
+        mode="ask",
+        scope="project",
     )
     (waiting,) = memory(client, pid)["suggestions"]
     assert client.post(f"/api/memory/{waiting['id']}/add-to-rules").status_code == 200

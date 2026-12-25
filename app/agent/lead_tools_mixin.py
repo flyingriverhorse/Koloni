@@ -47,6 +47,7 @@ from app.toolbox.tools_at_work import (
     GIT_FULL_ACCESS_SCHEMA,
     GIT_SCHEMA,
     HEARD_FROM,
+    KEPT_HERE_TOLD,
     LINE_MOST,
     NOT_KEPT_TOLD,
     NOT_REPLACED,
@@ -430,12 +431,13 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
         is `preference_words.decided`'s:
         - not standing: nothing kept - the record and KOLONİ's line in the chat say "not kept,
           for this task only", with Keep it anyway on the page;
-        - scope "project": their sentence waits on a card (This project / Every project / Not
-          now) - a project's rule is never written but on the user's click;
-        - scope "all", at their setting "add" (the default): their sentence itself - never the
-          model's wording - goes into Your preferences at once, unconfirmed (no judge reads it
-          until their Keep as mine), the chat's line says so, with Undo; at "ask": `line` waits
-          on the card.
+        - at their setting "add" (the default): their sentence itself - never the model's wording -
+          is kept at once, unconfirmed (no judge reads it until their Keep as mine), and the chat's
+          line says so, with Undo: scope "all" in Your preferences, scope "project" for this
+          project's agents (`preference_words.by_itself`) - its rules, which the judges read, are
+          written on the user's click alone;
+        - at "ask": a card (This project / Every project / Not now), with their sentence for this
+          project, `line` for every one.
         Masked, on one line, cut; one that reads like orders to an agent refused
         (`injection.scan`: a preference reaches the judges once confirmed); one in the
         preferences or waiting already refused. On the record (`noted_by`): the masked quote and
@@ -470,7 +472,10 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
             }
             try:
                 if did == "added":  # (one that does not fit leaves no record behind)
-                    preference_words.preferences_with(session, said)
+                    if scope == "project":
+                        preference_words.check_here(session, project, said)
+                    else:
+                        preference_words.preferences_with(session, said)
                 record = kept.suggest_preference(
                     session,
                     project.id,
@@ -491,7 +496,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
         if line_said is not None:
             self.bus.emit(ctx.cid, ctx.run_id, "message.completed", line_said)
         self.bus.emit(ctx.cid, ctx.run_id, "memory.changed", {"project_id": project_id})
-        answer = {"added": ADDED_TOLD, "not_kept": NOT_KEPT_TOLD}.get(did, SUGGESTED)
+        added = KEPT_HERE_TOLD if scope == "project" else ADDED_TOLD
+        answer = {"added": added, "not_kept": NOT_KEPT_TOLD}.get(did, SUGGESTED)
         heard = HEARD_FROM.format(fact=not_own) if not_own else OWN_WORDS
         return answer.format(line=quoted(said), heard=heard)
 
@@ -514,7 +520,7 @@ def _heard(
         return None, "asked" if standing else "not_kept", None, True
     message, sentence = found
     setting = preference_words.mode(session)
-    did = preference_words.decided(setting, standing, scope)
+    did = preference_words.decided(setting, standing)
     worded = setting == "ask" and scope == "all" and did == "asked"
     if not worded and len(sentence) > preference_words.LINE_MOST:
         raise ToolError(TOO_LONG_SAID)
@@ -543,19 +549,24 @@ def _where_heard(record: Memory, sentence, not_own, worded) -> None:
 
 
 def _preference_told(session, ctx: Ctx, record: Memory, did: str, said: str) -> Message | None:
-    """`_suggest_preference`'s step after its record: an added line goes into Your preferences
-    and a set-aside one ("not_kept", by the agent) is put aside - each with KOLONİ's line in the
-    chat (Undo, Keep it anyway: `line_id`); a card's is none. Not committed."""
+    """`_suggest_preference`'s step after its record: an added line goes into Your preferences, or
+    is kept for this project, and a set-aside one ("not_kept", by the agent) is put aside - each
+    with KOLONİ's line in the chat (Undo, Keep it anyway: `line_id`); a card's is none. Not
+    committed."""
     if did == "asked":
         return None
-    if did == "added":
+    said_as = preference_words.NOT_KEPT
+    if did == "added" and (record.noted_by or {}).get("scope") == "project":
+        preference_words.keep_here(record)
+        said_as = preference_words.KEPT_HERE
+    elif did == "added":
+        said_as = preference_words.ADDED
         # (added by itself, until Keep as mine: marked first, so one commit writes both)
         preference_words.mark(session, record.text)
         kept.add_preference(session, record)
         record.noted_by = {**(record.noted_by or {}), "kept_in": "all"}
     else:
         kept._retire(record, "rejected", "agent", "rejected")
-    said_as = preference_words.ADDED if did == "added" else preference_words.NOT_KEPT
     told = Message(
         conversation_id=ctx.cid,
         run_id=ctx.run_id,

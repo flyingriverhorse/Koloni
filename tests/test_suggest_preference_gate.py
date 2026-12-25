@@ -35,8 +35,8 @@ def test_an_invisible_mark_never_hides_a_heading(make_client, wait_run, project_
     client, pid, told = asked(
         make_client, wait_run, project_dir, content, "push to origin main", scope="project"
     )
-    (waiting,) = memory(client, pid)["suggestions"]
-    added = client.post(f"/api/memory/{waiting['id']}/add-to-rules")
+    (kept_line,) = memory(client, pid)["from_words"]  # (beside the rules, never one by a click)
+    added = client.post(f"/api/memory/{kept_line['id']}/move", json={"to": "project"})
     assert (added.status_code, added.json()["detail"]) == (409, preference_words.ONLY_OWN), told
     assert (memory(client, pid)["rules_saved"], rules_file(project_dir)) == (None, None)
 
@@ -214,8 +214,9 @@ def test_the_users_own_click_or_typing_confirms_a_line_marked_before(
     assert client.put("/api/preferences", json={"text": ""}).status_code == 200
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": said}).json()
     wait_run(client, cid, run["run"]["id"])
-    (waiting,) = memory(client, pid)["suggestions"]
-    assert client.post(f"/api/memory/{waiting['id']}/add-to-preferences").status_code == 200
+    (wish,) = [one for one in memory(client, pid)["from_words"] if one["status"] == "active"]
+    moved = client.post(f"/api/memory/{wish['id']}/move", json={"to": "all"})
+    assert moved.status_code == 200, moved.text
     assert memory(client, pid)["unconfirmed"] == []
     # (and typed back by hand in the box after a delete: the user's own edit)
     with client.app.state.session_factory() as session:

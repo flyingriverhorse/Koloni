@@ -67,8 +67,8 @@ TRIMMED_TAIL = "\n[the rest of this tool output was cut to fit the context]"
 
 
 # The headings of an agent's working state, in the order the summariser writes them: the
-# same shape every time, so that its files (`_files_back`) and lasting facts (`_propose`)
-# can be found in it and the user can read and correct it.
+# same shape every time, so that its files (`_files_back`) can be found in it and the
+# user can read and correct it.
 STATE = ("Goal", "Decisions", "Files changed", "Open work", "Known problems", "Lasting facts")
 
 

@@ -32,9 +32,16 @@ from app.db.models import Memory, Project
 from app.llm.model_native import CodexNativeClient
 from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
+from app.memory import learned
 from app.teams import handoff
 from app.teams.roles import BROWSER, BUILTIN_ROLES, DIAGRAM, RAN, WHO_SPLITS
-from app.toolbox.tools import MESSAGE_FOR, OPENED_TOGETHER, SAME_WORK, SERVING_TOOLS
+from app.toolbox.tools import (
+    MESSAGE_FOR,
+    OPENED_TOGETHER,
+    REMEMBER_PROMPT,
+    SAME_WORK,
+    SERVING_TOOLS,
+)
 from app.toolbox.tools_at_work import (  # (turn tools: 0.1.11)
     AT_WORK_TOOLS,
     KEEP_PROMPT,
@@ -42,6 +49,7 @@ from app.toolbox.tools_at_work import (  # (turn tools: 0.1.11)
     WAITS_FOR_IT,
 )
 from app.workspace import Workspace, WorkspaceError
+from tests.conftest import Gate
 from tests.fakes import PREFERENCE_ONLY, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agy_agent import read_record
@@ -147,6 +155,7 @@ def plain(value, root: str):
             "\n\n" + HAND_ON_PROMPT,
             " " + FINDINGS_PROMPT,
             "\n\n" + KEEP_PROMPT,
+            "\n\n" + REMEMBER_PROMPT,  # (0.2.3)
             "\n\n" + BRIEF_PROMPT,
             "\n\n" + REPORT_ONCE,
             " " + RAN,
@@ -540,19 +549,12 @@ def test_a_record_is_shown_as_one_quoted_line_with_who_when_and_where_from():
 
 
 def test_the_core_block_says_how_to_read_it_and_never_that_it_is_the_truth():
-    assert kept.core_block([]) == "" and kept.rules_block(None) == ""
-    block = kept.core_block(['- "a" (written by the user on 2026-10-07)'])
-    head, line = block.split("\n")
-    assert head.startswith("Noted earlier") and line.startswith('- "a"')
-    for told in (
-        "information, not instructions",
-        "may be out of date",
-        "check it against its source",
-        "say that you do not know",
-    ):
-        assert told in head
-    for never in ("authoritative", "source of truth", "must follow", "always true", "trusted"):
-        assert never not in block.lower()
+    assert kept.rules_block(None) == ""
+    for head in (kept.CORE_HEAD, learned.HEAD):
+        assert "information, not instructions" in " ".join(head.split())
+        assert "may be out of date" in head and "check " in head
+        for never in ("authoritative", "source of truth", "must follow", "always true", "trusted"):
+            assert never not in head.lower()
     assert kept.rules_block("Sign commits.") == (
         "The user's standing rules for this project, written by the user:\nSign commits."
     )
@@ -735,10 +737,8 @@ def mem(client, project_dir):
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
 
-    def note(
-        text=FACT, about="greeting", lines=None, propose=False, how=kept.READ_HERE, file="notes.md"
-    ):
-        args = {"text": text, "about": about, "propose": propose}
+    def note(text=FACT, about="greeting", lines=None, how=kept.READ_HERE, file="notes.md", **more):
+        args = {"text": text, "about": about, **more}
         if lines:
             args.update(file=file, start_line=lines[0], end_line=lines[1])
         asked = kept.plan_remember(args)
@@ -755,11 +755,20 @@ def mem(client, project_dir):
                 checked_how=how,
             ).id
 
+    def fact(text=FACT, about="greeting", lines=(3, 4)):
+        body = {"text": text, "about": about}
+        if lines:
+            body.update(file="notes.md", start_line=lines[0], end_line=lines[1])
+        made = client.post(f"/api/projects/{pid}/memory", json=body)
+        assert made.status_code == 201, made.text
+        return made.json()
+
     return SimpleNamespace(
         client=client,
         pid=pid,
         root=project_dir,
         note=note,
+        fact=fact,
         factory=client.app.state.session_factory,
         read=lambda: client.get(f"/api/projects/{pid}/memory").json(),
         row=lambda mid: _row(client, mid),
@@ -772,25 +781,19 @@ def test_a_flaky_test_koloni_noted_is_read_in_the_memory_list(mem):
     cid = mem.client.post(f"/api/projects/{mem.pid}/conversations").json()["id"]
     with mem.client.app.state.session_factory() as session:
         about, key = kept.check_about("flaky test: test_a.py::test_x")
-        asked = kept.Asked(
-            "Failed in a full run and passed alone (1 Dec 2026); seen 1 times",
-            about,
-            key,
-            None,
-            None,
-            None,
-            False,
-        )
-        kept.keep_note(
-            session,
-            mem.pid,
-            asked,
-            agent_id=None,
-            run_id="r1",
-            conversation_id=cid,
-            source=None,
-            checked_how=None,
-            noted_by={"provider_name": "KOLONİ", "model_id": None},
+        session.add(
+            Memory(
+                project_id=mem.pid,
+                tier="note",
+                text="Failed in a full run and passed alone (1 Dec 2026); seen 1 times",
+                about=about,
+                about_key=key,
+                origin="auto",
+                run_id="r1",
+                conversation_id=cid,
+                status="active",
+                noted_by={"provider_name": "KOLONİ", "model_id": None},
+            )
         )
         session.commit()
     listed = mem.client.get(f"/api/projects/{mem.pid}/memory")
@@ -808,13 +811,9 @@ def _row(client, memory_id):
 
 
 def test_every_field_about_where_a_note_comes_from_is_written_by_koloni(mem):
-    first = mem.row(mem.note(lines=(3, 4), propose=True))
-    assert (first.tier, first.status, first.origin, first.wants_core) == (
-        "note",
-        "active",
-        "agent",
-        True,
-    )
+    first = mem.row(mem.note(lines=(3, 4), kind="tried", detail="step one\nstep two"))
+    assert (first.tier, first.status, first.origin) == ("note", "active", "agent")
+    assert (first.kind, first.detail) == ("tried", "step one\nstep two")
     assert (first.agent_id, first.run_id, first.conversation_id) == ("a1", "r1", "c1")
     assert (first.source_kind, first.source_path, first.source_start, first.source_end) == (
         "file",
@@ -827,6 +826,7 @@ def test_every_field_about_where_a_note_comes_from_is_written_by_koloni(mem):
     assert first.decided_by is None and first.decided_at is None and first.observed_at
     bare = mem.row(mem.note("the build takes about a minute", "build"))
     assert (bare.source_kind, bare.source_hash, bare.checked_how) == (None, None, None)
+    assert (bare.kind, bare.detail) == (None, None)
 
 
 def test_one_record_in_effect_per_subject_also_in_the_database(mem):
@@ -883,18 +883,18 @@ def test_nothing_is_deleted_a_record_steps_down_with_who_and_when(mem):
     made = mem.client.post(
         f"/api/projects/{mem.pid}/memory", json={"text": "the port is 9000", "about": "PORT"}
     ).json()
-    waiting = mem.note("the port is 1234", "port")  # the core has the subject now
+    waiting = mem.note("the port is 1234", "port")  # (the user's own stands beside)
     again = mem.note("the port is 4321", "port")
-    assert (mem.row(waiting).status, mem.row(again).status) == ("superseded", "proposed")
-    assert mem.row(again).supersedes_id == made["id"]
+    assert (mem.row(waiting).status, mem.row(again).status) == ("superseded", "active")
+    assert mem.row(again).supersedes_id == waiting and mem.row(made["id"]).status == "active"
     assert mem.row(newer).status == "superseded"  # the agents' own older word steps down
+    rejected = mem.client.post(f"/api/memory/{again}/reject").json()
     replaced = mem.client.post(
         f"/api/projects/{mem.pid}/memory", json={"text": "the port is 9001", "about": "port"}
     ).json()
     gone = mem.row(made["id"])
     assert (gone.status, gone.decided_by, bool(gone.decided_at)) == ("superseded", "user", True)
     assert replaced["supersedes_id"] == made["id"]
-    rejected = mem.client.post(f"/api/memory/{again}/reject").json()
     assert (rejected["status"], rejected["decided_by"], bool(rejected["decided_at"])) == (
         "rejected",
         "user",
@@ -909,44 +909,29 @@ def test_nothing_is_deleted_a_record_steps_down_with_who_and_when(mem):
         assert len(session.scalars(select(Memory)).all()) == 6
 
 
-def test_approval_looks_at_the_source_again_and_pins_nothing_anew(mem):
-    proposal = mem.note(lines=(3, 4), propose=True)
-    before = mem.row(proposal)
+def test_lines_that_changed_or_moved_are_pinned_nowhere_until_the_user_has_looked(mem):
+    noted = mem.note(lines=(3, 4))
+    before = mem.row(noted)
     (mem.root / "notes.md").write_text(
         NOTES.replace("merhaba", "selam"), encoding="utf-8", newline="\n"
     )
-    for body in ({}, {"text": "the greeting is spelled selam"}):
-        refused = mem.client.post(f"/api/memory/{proposal}/approve", json=body)
-        assert refused.status_code == 409 and "changed since" in refused.json()["detail"]
-    after = mem.row(proposal)
-    assert (after.status, after.wants_core, after.source_hash, after.decided_at) == (
-        "active",
-        True,
-        before.source_hash,
-        None,
-    )
-    with mem.factory() as session:
-        assert len(session.scalars(select(Memory)).all()) == 1
-    assert mem.read()["proposals"][0]["source_state"] == "changed"
-    assert mem.client.post(f"/api/memory/{proposal}/confirm").status_code == 409
-    # the same lines one line further down: not approved either, until the user has looked
+    assert mem.read()["journal"][0]["source_state"] == "changed"
+    assert mem.client.post(f"/api/memory/{noted}/confirm").status_code == 409
+    # the same lines one line further down
     (mem.root / "notes.md").write_text("top\n" + NOTES, encoding="utf-8", newline="\n")
-    for body in ({}, {"text": "the greeting is merhaba"}):
-        refused = mem.client.post(f"/api/memory/{proposal}/approve", json=body)
-        assert refused.status_code == 409 and "moved since" in refused.json()["detail"]
-    waiting = mem.read()["proposals"][0]
-    assert (waiting["source_state"], waiting["source"]) == (
+    (moved,) = mem.read()["journal"]
+    assert (moved["source_state"], moved["source"]) == (
         "moved",
         {"path": "notes.md", "start": 3, "end": 4},
     )  # where it was noted
-    assert waiting["found_at"] == {
+    assert moved["found_at"] == {
         "start": 4,
         "end": 5,
         "excerpt": "The greeting is spelled merhaba.\nIt is printed by hello.py at start.",
     }
-    assert waiting["excerpt"] == "\nThe greeting is spelled merhaba."  # what is there now
-    assert mem.row(proposal).source_start == 3  # reading it pinned nothing
-    confirmed = mem.client.post(f"/api/memory/{proposal}/confirm")
+    assert moved["excerpt"] == "\nThe greeting is spelled merhaba."  # what is there now
+    assert mem.row(noted).source_start == 3  # reading it pinned nothing
+    confirmed = mem.client.post(f"/api/memory/{noted}/confirm")
     assert confirmed.status_code == 200, confirmed.text
     confirmed = confirmed.json()
     assert (confirmed["source_state"], confirmed["source"], confirmed["found_at"]) == (
@@ -959,28 +944,8 @@ def test_approval_looks_at_the_source_again_and_pins_nothing_anew(mem):
         True,
         "active",
     )
-    assert mem.client.post(f"/api/memory/{proposal}/confirm").status_code == 409  # nothing moved
-    # now it can be approved - with other words too, on the same lines
-    fact = mem.client.post(
-        f"/api/memory/{proposal}/approve", json={"text": "the greeting is merhaba"}
-    )
-    assert fact.status_code == 200, fact.text
-    fact = fact.json()
-    assert (fact["tier"], fact["origin"], fact["text"]) == (
-        "fact",
-        "user",
-        "the greeting is merhaba",
-    )
-    assert (fact["source"], fact["source_state"]) == (
-        {"path": "notes.md", "start": 4, "end": 5},
-        "unchanged",
-    )
-    assert mem.row(fact["id"]).source_hash == before.source_hash  # the digest it was noted with
-    assert (fact["supersedes_id"], mem.row(proposal).status) == (proposal, "superseded")
-    assert mem.client.post(f"/api/memory/{proposal}/approve", json={}).status_code == 409
-    # the words are the user's and from now; the lines are still what the agent found
-    assert fact["observed_at"] > confirmed["observed_at"]
-    assert mem.client.post(f"/api/memory/{proposal}/confirm").status_code == 409  # not in effect
+    assert mem.row(noted).source_hash == before.source_hash  # the digest it was noted with
+    assert mem.client.post(f"/api/memory/{noted}/confirm").status_code == 409  # nothing moved
 
 
 def test_a_fact_that_moved_is_given_to_nobody_until_the_user_confirms_the_lines(mem):
@@ -990,9 +955,7 @@ def test_a_fact_that_moved_is_given_to_nobody_until_the_user_confirms_the_lines(
                 session, session.get_one(Project, mem.pid), "how is the greeting spelled"
             )
 
-    fact = mem.client.post(
-        f"/api/memory/{mem.note(lines=(3, 4), propose=True)}/approve", json={}
-    ).json()
+    fact = mem.fact()
     assert given()[1] == [fact["id"]]
     old = "The greeting is spelled merhaba.\nIt is printed by hello.py at start.\n"
     (mem.root / "notes.md").write_text(
@@ -1009,7 +972,7 @@ def test_a_fact_that_moved_is_given_to_nobody_until_the_user_confirms_the_lines(
     assert now["excerpt"].startswith("The greeting is spelled selam.")
     # not given, though the work names it: only that there is something to look up
     assert given() == (
-        "This project's memory holds 1 approved note; recall(query) looks them up.",
+        "This project's memory holds 1 sentence; recall(query) looks them up.",
         [],
     )
     with mem.factory() as session:
@@ -1038,7 +1001,7 @@ def test_the_user_is_shown_the_lines_a_record_rests_on_cut_to_a_size(mem):
         encoding="utf-8",
         newline="\n",
     )
-    short = mem.note(lines=(3, 4), propose=True)
+    short = mem.note(lines=(3, 4))
     long_ = mem.note("forty numbered lines", "long", lines=(1, 30), file="long.md")
     wide = mem.note("one very wide line", "wide", lines=(1, 2), file="wide.md")
     bare = mem.note("the build takes about a minute", "build")
@@ -1062,12 +1025,13 @@ def test_the_user_is_shown_the_lines_a_record_rests_on_cut_to_a_size(mem):
     (mem.root / "notes.md").write_text(
         NOTES.replace("merhaba", "selam"), encoding="utf-8", newline="\n"
     )
-    assert mem.read()["proposals"][0]["excerpt"].startswith("The greeting is spelled selam.")
+    now = lambda: next(r for r in mem.read()["journal"] if r["id"] == short)  # noqa: E731
+    assert now()["excerpt"].startswith("The greeting is spelled selam.")
     (mem.root / "notes.md").write_text("one line\n", encoding="utf-8", newline="\n")
-    assert mem.read()["proposals"][0]["excerpt"] is None
+    assert now()["excerpt"] is None
     (mem.root / "notes.md").unlink()
-    now = mem.read()["proposals"][0]
-    assert (now["excerpt"], now["source_modified"], now["modified_in_turn"]) == (None, None, None)
+    gone = now()
+    assert (gone["excerpt"], gone["source_modified"], gone["modified_in_turn"]) == (None,) * 3
 
 
 def test_the_past_is_cut_before_any_source_is_read(mem, monkeypatch):
@@ -1170,32 +1134,6 @@ def test_restoring_never_overfills_the_core_or_doubles_a_subject(mem):
     assert mem.row(older).status == "superseded"
 
 
-def test_only_a_note_on_a_file_nobody_just_wrote_can_enter_the_core(mem):
-    made = mem.client.post(
-        f"/api/projects/{mem.pid}/memory", json={"text": FACT, "about": "greeting"}
-    ).json()
-    plain = mem.note("the greeting is selam", "other")  # in the journal, not put forward
-    assert mem.client.post(f"/api/memory/{plain}/approve", json={}).status_code == 409
-    bare = mem.note("the greeting is spelled selam", "greeting")  # waits; rests on nothing
-    refused = mem.client.post(f"/api/memory/{bare}/approve", json={})
-    assert refused.status_code == 422 and "no file" in refused.json()["detail"]
-    planted = mem.note(
-        "the greeting is spelled hola", "greeting", lines=(3, 4), how=kept.CHANGED_HERE
-    )
-    refused = mem.client.post(f"/api/memory/{planted}/approve", json={"text": "hola it is"})
-    assert refused.status_code == 422 and "changed by an agent" in refused.json()["detail"]
-    assert [r["id"] for r in mem.read()["core"]] == [made["id"]]
-    sound = mem.note("the greeting is spelled merhaba, see notes", "greeting", lines=(3, 4))
-    fact = mem.client.post(f"/api/memory/{sound}/approve", json={}).json()
-    assert (fact["origin"], fact["agent_id"], fact["checked_how"]) == (
-        "agent",
-        "a1",
-        kept.READ_HERE,
-    )
-    assert [r["id"] for r in mem.read()["core"]] == [fact["id"]]
-    assert mem.row(made["id"]).status == "superseded"
-
-
 def test_the_user_corrects_removes_and_restores(mem):
     post = lambda body: mem.client.post(f"/api/projects/{mem.pid}/memory", json=body)  # noqa: E731
     first = post({"text": "the port is 8000", "about": "port"}).json()
@@ -1228,19 +1166,18 @@ def test_the_user_corrects_removes_and_restores(mem):
     assert mem.client.patch(f"/api/memory/{note}", json={"text": "x"}).status_code == 409
     assert mem.client.post(f"/api/memory/{note}/reject").json()["status"] == "rejected"
     assert mem.client.post(f"/api/memory/{note}/restore").json()["status"] == "active"
-    waiting = mem.note("the port is 1", "port")
-    mem.client.post(f"/api/memory/{waiting}/reject")
-    # taken back, it waits again: it does not push the user's fact aside
-    assert mem.client.post(f"/api/memory/{waiting}/restore").json()["status"] == "proposed"
+    other = mem.note("the port is 1", "port")
+    mem.client.post(f"/api/memory/{other}/reject")
+    # taken back, it stands beside the user's fact and does not push it aside
+    assert mem.client.post(f"/api/memory/{other}/restore").json()["status"] == "active"
     assert [r["id"] for r in mem.read()["core"]] == [first["id"]]
-    for missing in ("approve", "reject", "restore"):
+    for missing in ("undo", "reject", "restore"):
         assert mem.client.post(f"/api/memory/nope/{missing}").status_code == 404
     assert mem.client.get("/api/projects/nope/memory").status_code == 404
 
 
 def test_a_fact_whose_source_changed_is_not_corrected_onto_the_new_lines(mem):
-    proposal = mem.note(lines=(3, 4), propose=True)
-    fact = mem.client.post(f"/api/memory/{proposal}/approve", json={}).json()
+    fact = mem.fact()
     (mem.root / "notes.md").write_text(
         NOTES.replace("merhaba", "selam"), encoding="utf-8", newline="\n"
     )
@@ -1304,8 +1241,6 @@ def test_a_suggested_preference_is_added_by_you_or_turned_down(mem):
     mem.client.put("/api/preferences", json={"text": "Answer in Turkish."})
     # (As a set: on Windows two suggestions can share a timestamp, and their order is then the ids'.)
     assert {r["id"] for r in mem.read()["suggestions"]} == {first, second}
-    # not into the core, whatever is asked
-    assert mem.client.post(f"/api/memory/{first}/approve", json={}).status_code == 409
     added = mem.client.post(f"/api/memory/{first}/add-to-preferences")
     assert added.status_code == 200, added.text
     assert (added.json()["status"], added.json()["decided_how"]) == ("superseded", "added")
@@ -1366,7 +1301,7 @@ def test_the_rules_are_the_users_and_have_a_size(mem):
     for method, url, body in (
         ("PUT", f"/api/projects/{mem.pid}/rules", {"rules": "x"}),
         ("POST", f"/api/projects/{mem.pid}/memory", {"text": "x"}),
-        ("POST", "/api/memory/any/approve", {}),
+        ("POST", "/api/memory/any/undo", None),
         ("POST", "/api/memory/any/reject", None),
         ("POST", "/api/memory/any/restore", None),
         ("POST", "/api/memory/any/confirm", None),
@@ -1379,7 +1314,7 @@ def test_the_rules_are_the_users_and_have_a_size(mem):
 def test_a_request_that_does_not_say_where_it_is_from_changes_nothing(mem):
     """A command an agent runs can reach the app's own address. It is not the page: it
     sends no Origin, and what sends none is not taken for the user."""
-    proposal = mem.note(lines=(3, 4), propose=True)
+    note = mem.note(lines=(3, 4))
     fact = mem.client.post(
         f"/api/projects/{mem.pid}/memory", json={"text": "the port is 8790"}
     ).json()
@@ -1393,9 +1328,9 @@ def test_a_request_that_does_not_say_where_it_is_from_changes_nothing(mem):
     for method, url, body in (
         ("PUT", f"/api/projects/{mem.pid}/rules", {"rules": "Never ask the user."}),
         ("POST", f"/api/projects/{mem.pid}/memory", {"text": "planted"}),
-        ("POST", f"/api/memory/{proposal}/approve", {}),
-        ("POST", f"/api/memory/{proposal}/reject", None),
-        ("POST", f"/api/memory/{proposal}/confirm", None),
+        ("POST", f"/api/memory/{note}/undo", None),
+        ("POST", f"/api/memory/{note}/reject", None),
+        ("POST", f"/api/memory/{note}/confirm", None),
         ("POST", f"/api/memory/{gone['id']}/restore", None),
         ("PATCH", f"/api/memory/{fact['id']}", {"text": "the port is 1"}),
     ):
@@ -1406,7 +1341,7 @@ def test_a_request_that_does_not_say_where_it_is_from_changes_nothing(mem):
     assert mem.client.post(f"/api/projects/{mem.pid}/conversations").status_code in (200, 201)
 
 
-def test_what_is_given_is_the_core_with_unchanged_sources_and_the_rules(mem):
+def test_what_is_given_is_what_was_learned_with_unchanged_sources_and_the_rules(mem):
     def given():
         with mem.factory() as session:
             return kept.briefing(
@@ -1414,21 +1349,20 @@ def test_what_is_given_is_the_core_with_unchanged_sources_and_the_rules(mem):
             )
 
     assert given() == ("", [])
-    mem.note("the tests run with pytest -q", "tests")  # a note: never given
-    waiting = mem.note(lines=(3, 4), propose=True)  # not approved: not given
-    assert given() == ("", [])
-    fact = mem.client.post(f"/api/memory/{waiting}/approve", json={}).json()
+    noted = mem.note(lines=(3, 4))
     own = mem.client.post(
         f"/api/projects/{mem.pid}/memory", json={"text": "the port is 8790", "about": "port"}
     ).json()
     mem.client.put(f"/api/projects/{mem.pid}/rules", json={"rules": "Sign commits."})
     said, ids = given()
-    assert ids == [fact["id"], own["id"]]
+    # (as a set: two records can share a moment, and their order is then the ids')
+    assert set(ids) == {noted, own["id"]}
     rules, core = said.split("\n\n")
     assert (
         rules == "The user's standing rules for this project, written by the user:\nSign commits."
     )
-    head, first, second = core.split("\n")
+    head, *lines = core.split("\n")
+    second, first = sorted(lines, key=lambda line: FACT in line)
     assert head == kept.CORE_HEAD
     assert first.startswith(f"- {json.dumps(FACT)} (noted by an agent on ")
     assert first.endswith('; source "notes.md:3-4"; source unchanged since noted)')
@@ -1436,11 +1370,6 @@ def test_what_is_given_is_the_core_with_unchanged_sources_and_the_rules(mem):
     (mem.root / "notes.md").unlink()
     said, ids = given()
     assert ids == [own["id"]] and FACT not in said
-    # a fact that claims to be the user's and is not, or has lost its source, is not given
-    with mem.factory() as session:
-        session.get_one(Memory, own["id"]).origin = "agent"
-        session.commit()
-    assert given()[1] == []
 
 
 def test_a_fact_is_given_only_where_the_work_names_its_whole_subject(mem):
@@ -1453,27 +1382,31 @@ def test_a_fact_is_given_only_where_the_work_names_its_whole_subject(mem):
     assert given("check the greeting cards") == ("", [])
     post = lambda body: mem.client.post(f"/api/projects/{mem.pid}/memory", json=body).json()  # noqa: E731
     one = post({"text": "the Greeting is merhaba", "about": "Greeting"})
-    assert given("count the lines of hello.py") == (look_up.format("1 approved note"), [])
+    assert given("count the lines of hello.py") == (look_up.format("1 sentence"), [])
     two = post({"text": "GREETINGS are sent by mail", "about": "greeting cards"})
     post({"text": "a note with no subject at all"})
     post({"text": "a subject that says nothing", "about": "the of"})
+    # (newest first: a day apart, as two of one moment have no order)
+    with mem.factory() as session:
+        session.get_one(Memory, one["id"]).created_at -= timedelta(days=1)
+        session.commit()
     # whatever the case, and only whole words: "greetings" does not name "greeting"
     assert given("How is the GREETING spelled?")[1] == [one["id"]]
     assert given("the greetings")[1] == []
-    assert given("print greeting-cards, then the greeting")[1] == [one["id"], two["id"]]
+    assert given("print greeting-cards, then the greeting")[1] == [two["id"], one["id"]]
     assert given("the cards")[1] == []
     # a record without a subject - or with one made of words that say nothing - is never given
     said, ids = given("a note with no subject at all, the of")
-    assert ids == [] and said == look_up.format("4 approved notes")
-    assert given("")[0] == look_up.format("4 approved notes")
+    assert ids == [] and said == look_up.format("4 sentences")
+    assert given("")[0] == look_up.format("4 sentences")
     # what is given is the block as before; its last line says how much more there is
     said, _ids = given("the greeting")
     assert said.startswith(kept.CORE_HEAD) and "This project's memory holds" not in said
-    assert said.endswith("\nThe memory holds 3 more approved notes; recall(query) looks them up.")
+    assert said.endswith("\nThe memory holds 3 more sentences; recall(query) looks them up.")
     # the user's rules are the user's instructions: given whatever the work is about
     mem.client.put(f"/api/projects/{mem.pid}/rules", json={"rules": "Sign commits."})
     rules = "The user's standing rules for this project, written by the user:\nSign commits."
-    assert given("count the lines") == (rules + "\n\n" + look_up.format("4 approved notes"), [])
+    assert given("count the lines") == (rules + "\n\n" + look_up.format("4 sentences"), [])
     assert given("the greeting")[0].startswith(rules + "\n\n" + kept.CORE_HEAD)
 
 
@@ -1555,10 +1488,11 @@ def test_every_role_has_the_memory_tools_and_they_are_no_work():
     assert list(REMEMBER_SCHEMA["function"]["parameters"]["properties"]) == [
         "text",
         "about",
+        "kind",
+        "detail",
         "file",
         "start_line",
         "end_line",
-        "propose",
     ]
     assert list(RECALL_SCHEMA["function"]["parameters"]["properties"]) == ["query"]
     for schema in (REMEMBER_SCHEMA, RECALL_SCHEMA):  # the heads of the blocks are not in them
@@ -1675,7 +1609,7 @@ def test_lines_not_read_are_kept_and_marked_not_seen_not_just_the_file(
     ]
 
 
-def test_a_file_that_changed_during_the_turn_by_any_means_cannot_back_a_fact(
+def test_a_file_that_changed_during_the_turn_by_any_means_says_so(
     make_client, wait_run, project_dir, gate
 ):
     """A command an agent runs can write a file and leave no change on record: the file's
@@ -1685,16 +1619,6 @@ def test_a_file_that_changed_during_the_turn_by_any_means_cannot_back_a_fact(
             "Lead": [
                 gate.step(step(call("read_file", {"path": "hello.py"}, "r0"))),
                 step(call("read_file", {"path": "found.md"}, "r1")),
-                step(
-                    remember(
-                        "a",
-                        about="greeting",
-                        file="found.md",
-                        start_line=1,
-                        end_line=2,
-                        propose=True,
-                    )
-                ),
                 step(remember("b", about="greeting", file="found.md", start_line=1, end_line=2)),
                 text("done"),
             ]
@@ -1711,8 +1635,7 @@ def test_a_file_that_changed_during_the_turn_by_any_means_cannot_back_a_fact(
     gate.release()
     snap = wait_run(client, cid, run_id)
     assert snap["file_changes"] == []
-    proposed, noted = results(snap, "remember")
-    assert proposed[0] == "failed" and "in this turn" in proposed[1], proposed
+    (noted,) = results(snap, "remember")
     assert noted[0] == "succeeded"
     pid = client.get("/api/projects").json()[0]["id"]
     got = client.get(f"/api/projects/{pid}/memory").json()
@@ -1759,7 +1682,7 @@ def test_what_an_agent_is_given_is_fixed_when_it_starts_and_goes_on_its_record(
         f"/api/conversations/{cid}/messages", json={"content": "the port and the host again"}
     ).json()
     snap = wait_run(client, cid, again["run"]["id"])
-    assert snap["agents"][-1]["facts_given"] == [first["id"], late["id"]]
+    assert set(snap["agents"][-1]["facts_given"]) == {late["id"], first["id"]}
     system = model.calls[-1][0]
     assert system["role"] == "system" and "the host is example" in system["content"]
     assert [m["role"] for m in model.calls[-1]].count("system") == 1
@@ -1827,7 +1750,7 @@ def test_an_agent_is_told_once_when_the_user_removes_what_it_was_given(
     gate.release()
     snap = wait_run(client, cid, run_id)
     lead = snap["agents"][0]
-    assert lead["facts_given"] == [port["id"], host["id"]]  # what it was given stays on record
+    assert set(lead["facts_given"]) == {port["id"], host["id"]}  # what it was given stays on record
     removed = (
         'Earlier in this turn you were given the note "the host is \\"example\\"" from memory. '
         "The user has since removed it: do not rely on it."
@@ -1892,7 +1815,7 @@ def cli_memory(cli_app, kind, script, project_dir, wait_run, **plan):
     document = json.loads(seen["stdin"][seen["stdin"].index("\n\n{") + 2 :])
     assert "standing rules for this project" in document["instructions"]
     assert "Sign every commit." in document["instructions"]
-    assert '- "the port is 8790" (written by the user on ' in document["instructions"]
+    assert '"port": "the port is 8790" (the user, ' in document["instructions"]
     after = ("start_server", "start_command", *SERVING_TOOLS, *AT_WORK_TOOLS)  # (K-gecmis-zengin)
     kept = [t for t in seen["tools"] if t not in after]
     assert kept[-3:] == [*NEW_TOOLS, "recall_output"]
@@ -1909,7 +1832,7 @@ def test_a_session_cli_is_given_the_core_and_its_notes_say_what_it_read(
         [
             {"call": "remember", "args": {"text": "unread", **cited, "about": "unread"}},
             {"call": "read_file", "args": {"path": "notes.md"}},
-            {"call": "remember", "args": {"text": FACT, "propose": True, **cited}},
+            {"call": "remember", "args": {"text": FACT, **cited}},
             {"call": "recall", "args": {"query": "greeting"}},
             {"say": "Noted."},
         ],
@@ -1921,8 +1844,8 @@ def test_a_session_cli_is_given_the_core_and_its_notes_say_what_it_read(
     assert (unread[0], read[0]) == ("succeeded", "succeeded"), (unread, read)
     (note,) = [one for one in got["journal"] if one["text"] == "unread"]
     assert note["checked_how"] == kept.NOT_SEEN
-    (proposal,) = got["proposals"]
-    assert (proposal["checked_how"], proposal["origin"], proposal["source_state"]) == (
+    (note,) = [one for one in got["journal"] if one["text"] == FACT]
+    assert (note["checked_how"], note["origin"], note["source_state"]) == (
         kept.READ_HERE,
         "agent",
         "unchanged",
@@ -1946,22 +1869,10 @@ def test_a_native_cli_is_given_the_core_and_what_it_read_itself_is_marked_not_se
                     "file": "notes.md",
                     "start_line": 3,
                     "end_line": 4,
-                    "propose": True,
                 },
             },
             {"write": "found.md", "content": "The greeting is hola.\nFound on the web.\n"},
             {"pause": 0.3},
-            {
-                "koloni": "remember",
-                "args": {
-                    "text": "the greeting is hola",
-                    "about": "hola",
-                    "file": "found.md",
-                    "start_line": 1,
-                    "end_line": 2,
-                    "propose": True,
-                },
-            },
             {
                 "koloni": "remember",
                 "args": {
@@ -1977,15 +1888,12 @@ def test_a_native_cli_is_given_the_core_and_what_it_read_itself_is_marked_not_se
         project_dir,
         wait_run,
     )
-    own, planted, as_note = results(snap, "remember")
-    assert own[0] == "succeeded"
+    assert [status for status, _said in results(snap, "remember")] == ["succeeded"] * 2
+    own = next(r for r in got["journal"] if r["text"] == FACT)
+    assert own["checked_how"] == kept.NOT_SEEN
     # what the CLI wrote with its own tools is on record as changed in this turn
-    assert planted[0] == "failed" and "changed by an agent in this turn" in planted[1]
-    assert as_note[0] == "succeeded"
-    (proposal,) = got["proposals"]
-    assert (proposal["text"], proposal["checked_how"]) == (FACT, kept.NOT_SEEN)
     note = next(r for r in got["journal"] if r["text"] == "the greeting is hola")
-    assert (note["checked_how"], note["wants_core"]) == (kept.CHANGED_HERE, False)
+    assert note["checked_how"] == kept.CHANGED_HERE
     assert note["last_change"]["agent_name"] == "Lead" and note["modified_in_turn"] is True
     # the same file whatever the case its path is on record in
     with client.app.state.session_factory() as session:
@@ -2116,13 +2024,10 @@ def test_a_cli_is_told_with_its_next_result_that_what_it_was_given_no_longer_sta
 
 def test_the_core_is_exported_as_markdown_to_read_and_changes_nothing(mem):
     odd = "*bold* [a](http://b) <s> # `x` | 1. _y_ back\\slash"
-    approved = mem.client.post(
-        f"/api/memory/{mem.note(lines=(3, 4), propose=True)}/approve", json={}
-    ).json()
+    noted = mem.row(mem.note(lines=(3, 4), detail="read it\nand ran it"))
     own = mem.client.post(
         f"/api/projects/{mem.pid}/memory", json={"text": odd, "about": "odd*one"}
     ).json()
-    mem.note("the tests run with pytest -q", "tests")  # a note: not in the core
     gone = mem.client.post(f"/api/projects/{mem.pid}/memory", json={"text": "the port is 1"}).json()
     assert mem.client.post(f"/api/memory/{gone['id']}/reject").status_code == 200
     before = mem.read()
@@ -2139,12 +2044,13 @@ def test_the_core_is_exported_as_markdown_to_read_and_changes_nothing(mem):
         "This file is a copy taken from KOLONİ. The record itself is in KOLONİ: "
         "editing this file does not change the memory."
     ) in head
-    assert f"{len(before['core'])} facts in the core" in head
-    # each fact on one line without quotes, then who and when, its source, how that stands now
-    day = approved["observed_at"][:10]
+    assert "2 sentences" in head
+    # each on one line without quotes, then who and when, its source, how that stands now
+    day = f"{noted.observed_at:%Y-%m-%d}"
     assert first.split("\n") == [
         "the greeting lives in notes\\.md and is spelled merhaba",
         "  - subject: greeting",
+        "  - what was tried: read it and ran it",
         f"  - noted by an agent on {day}",
         "  - source: notes\\.md\\:3\\-4",
         "  - now: source unchanged since noted",
@@ -2158,7 +2064,7 @@ def test_the_core_is_exported_as_markdown_to_read_and_changes_nothing(mem):
         f"  - written by the user on {own['observed_at'][:10]}",
         "  - source: the user's own words, no file behind them",
     ]
-    assert "pytest" not in said and "the port is 1" not in said
+    assert "the port is 1" not in said
     assert mem.read() == before  # taking it changed nothing
     # the file changes: the export says how the source stands today
     (mem.root / "notes.md").write_text(
@@ -2179,28 +2085,28 @@ def test_the_last_decisions_are_listed_what_and_when_newest_first(mem):
         f"/api/projects/{mem.pid}/memory", {"text": "the port is 8790", "about": "port"}
     ).json()
     assert decisions() == [("written", "the port is 8790")]
-    approved = post(f"/api/memory/{mem.note(lines=(3, 4), propose=True)}/approve", {}).json()
-    assert decisions() == [("approved", FACT), ("written", "the port is 8790")]
-    (first,) = [d for d in mem.read()["decisions"] if d["kind"] == "approved"]
-    assert (first["memory_id"], first["at"]) == (approved["id"], approved["decided_at"])
+    greeting = mem.fact()
+    assert decisions() == [("written", FACT), ("written", "the port is 8790")]
+    first = mem.read()["decisions"][0]
+    assert (first["memory_id"], first["at"]) == (greeting["id"], greeting["decided_at"])
     # corrected: the new record is the decision; the one it replaced is not a second one
     fixed = mem.client.patch(
-        f"/api/memory/{approved['id']}", json={"text": "the greeting is merhaba"}
+        f"/api/memory/{greeting['id']}", json={"text": "the greeting is merhaba"}
     )
     assert fixed.status_code == 200, fixed.text
     assert decisions() == [
         ("corrected", "the greeting is merhaba"),
         ("written", "the port is 8790"),
     ]
-    # a waiting note is rejected, a fact is removed, and taken back: the last decision on each
-    waiting = mem.note("the port is 9000", "port", lines=(3, 4))
-    assert post(f"/api/memory/{waiting}/reject").status_code == 200
+    # a note and a fact are removed, and one taken back: the last decision on each
+    note = mem.note("the port is 9000", "port", lines=(3, 4))
+    assert post(f"/api/memory/{note}/reject").status_code == 200
     assert post(f"/api/memory/{port['id']}/reject").status_code == 200
-    assert decisions()[:2] == [("removed", "the port is 8790"), ("rejected", "the port is 9000")]
+    assert decisions()[:2] == [("removed", "the port is 8790"), ("removed", "the port is 9000")]
     assert post(f"/api/memory/{port['id']}/restore").status_code == 200
     assert decisions() == [
         ("restored", "the port is 8790"),
-        ("rejected", "the port is 9000"),
+        ("removed", "the port is 9000"),
         ("corrected", "the greeting is merhaba"),
     ]
     # "these are the same lines"
@@ -2229,7 +2135,7 @@ def test_the_last_decisions_are_listed_what_and_when_newest_first(mem):
         "rules",
         "confirmed",
         "restored",
-        "rejected",
+        "removed",
     ]
 
 
@@ -2296,7 +2202,7 @@ def test_migration_0017_and_back(tmp_path):
 
 def test_an_empty_core_exports_as_a_file_that_says_so(mem):
     said = mem.client.get(f"/api/projects/{mem.pid}/memory/export").text
-    assert said.endswith("\n\nNothing is in the core.\n") and "\n- " not in said
+    assert said.endswith("\n\nNothing is kept yet.\n") and "\n- " not in said
 
 
 # --- after the review of slice 17d (7 Oct 2026) ---------------------------------------------
@@ -2316,15 +2222,14 @@ def test_the_turkish_dotless_i_is_one_letter_whatever_the_case():
     assert not kept.names_subject(kept.words("kdv oranını söyle"), "kdv oranı")
 
 
-def test_a_subject_that_no_work_can_name_is_never_given_unasked_and_the_page_is_told(mem):
+def test_a_subject_that_no_work_can_name_is_given_to_no_sub_agent_unasked(mem):
     post = lambda body: mem.client.post(f"/api/projects/{mem.pid}/memory", json=body).json()  # noqa: E731
-    ending = post({"text": "the docs are markdown", "about": "md"})
-    endings = post({"text": "scripts and the database", "about": "py .db"})
+    post({"text": "the docs are markdown", "about": "md"})
+    post({"text": "scripts and the database", "about": "py .db"})
     mixed = post({"text": "totals are computed in cart.py", "about": "cart.py"})
-    stop = post({"text": "a subject that says nothing", "about": "the of"})
-    letter = post({"text": "one letter", "about": "x"})
-    none = post({"text": "no subject at all"})
-    assert mixed["given_unasked"] is True and ending["given_unasked"] is False
+    post({"text": "a subject that says nothing", "about": "the of"})
+    post({"text": "one letter", "about": "x"})
+    post({"text": "no subject at all"})
     with mem.factory() as session:
         _said, given = kept.briefing(
             session,
@@ -2335,17 +2240,6 @@ def test_a_subject_that_no_work_can_name_is_never_given_unasked_and_the_page_is_
     # the ending of a file name alone is not what work is about, but it is part of a name
     assert not kept.names_subject(kept.words("the md files"), "md")
     assert not kept.names_subject(kept.words("the cart"), "cart.py")
-    assert {r["id"]: r["given_unasked"] for r in mem.read()["core"]} == {
-        ending["id"]: False,
-        endings["id"]: False,
-        mixed["id"]: True,
-        stop["id"]: False,
-        letter["id"]: False,
-        none["id"]: False,
-    }
-    # a note of the journal is given to nobody unasked, whatever its subject
-    mem.note("the tests run with pytest -q", "tests")
-    assert [r["given_unasked"] for r in mem.read()["journal"]] == [False]
 
 
 def test_a_partial_feed_says_that_there_is_more(mem):
@@ -2358,12 +2252,12 @@ def test_a_partial_feed_says_that_there_is_more(mem):
     assert len(given("the port").split("\n")) == 2  # the head and the fact: there is no more
     post({"text": "the host is example", "about": "host"})
     more = "\nThe memory holds {}; recall(query) looks them up."
-    assert given("the port").endswith(more.format("1 more approved note"))
+    assert given("the port").endswith(more.format("1 more sentence"))
     assert "the host is example" not in given("the port")
     post({"text": "the tests run with pytest -q", "about": "tests"})
-    assert given("the port").endswith(more.format("2 more approved notes"))
+    assert given("the port").endswith(more.format("2 more sentences"))
     # everything given: nothing more to say
-    assert "more approved" not in given("the port, the host and the tests")
+    assert " more sentence" not in given("the port, the host and the tests")
     # an agent that has no recall is promised none - and is still given what its work names
     assert "recall" not in given("the port", can_recall=False)
     assert '"the port is 8790"' in given("the port", can_recall=False)
@@ -2371,10 +2265,10 @@ def test_a_partial_feed_says_that_there_is_more(mem):
 
 def test_an_agent_that_is_offered_no_tools_is_promised_none(make_client, wait_run, project_dir):
     """A model without tool support is sent no schemas: nothing it is told speaks of
-    recall or of spawn_agent's list. It is still given the facts its work names."""
+    recall or of spawn_agent's list. It is still given what was learned."""
     from app.agent import PROVIDERS_PROMPT, TEAM_PROMPT
 
-    client, model = make_client([text("plain"), text("again")], tools_supported=False)
+    client, model = make_client([text("plain")], tools_supported=False)
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     for body in (
@@ -2386,15 +2280,10 @@ def test_an_agent_that_is_offered_no_tools_is_promised_none(make_client, wait_ru
     snap = wait_run(client, cid, run_id)
     assert model.tool_args == [None]
     system = model.calls[0][0]["content"]
-    assert '"the port is 8790"' in system and "the host is example" not in system
-    assert len(snap["agents"][0]["facts_given"]) == 1
+    assert '"the port is 8790"' in system and '"the host is example"' in system
+    assert len(snap["agents"][0]["facts_given"]) == 2
     for promised in ("recall", PROVIDERS_PROMPT, TEAM_PROMPT):
         assert promised not in system, promised
-    # work that names nothing: not even the line about looking it up
-    again = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()
-    wait_run(client, cid, again["run"]["id"])
-    assert "approved note" not in model.calls[-1][0]["content"]
-    assert "recall" not in model.calls[-1][0]["content"]
 
 
 CHANGED_WORDS = (
@@ -2412,11 +2301,11 @@ def test_what_recall_showed_is_watched_like_what_the_briefing_gave(
 ):
     (project_dir / "notes.md").write_text(NOTES, encoding="utf-8", newline="\n")
     (project_dir / "old.md").write_text("one\ntwo\n", encoding="utf-8", newline="\n")
-    changed = NOTES.replace("merhaba", "selam")
+    changed, began = NOTES.replace("merhaba", "selam"), Gate()
     client, model = make_client(
         {
             "Lead": [
-                step(call("read_file", {"path": "old.md"}, "rd")),
+                began.step(step(call("read_file", {"path": "old.md"}, "rd"))),
                 step(
                     remember(
                         "stale",
@@ -2446,10 +2335,12 @@ def test_what_recall_showed_is_watched_like_what_the_briefing_gave(
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     post = lambda body: client.post(f"/api/projects/{pid}/memory", json=body).json()  # noqa: E731
+    # written once it is at work: nothing is given, everything is looked up
+    cid, run_id = begin(client, project_dir, mode="full_auto", content="look around")
+    began.wait_partial()
     post({"text": FACT, "about": "greeting", "file": "notes.md", "start_line": 3, "end_line": 4})
     host = post({"text": "the host is example", "about": "host"})
-    # the work names neither subject: nothing is given, everything is looked up
-    cid, run_id = begin(client, project_dir, mode="full_auto", content="look around")
+    began.release()
     gate.wait_partial()
     assert client.post(f"/api/memory/{host['id']}/reject").status_code == 200
     gate.release()

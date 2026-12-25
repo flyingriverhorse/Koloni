@@ -1149,13 +1149,13 @@ def test_the_users_rules_and_the_memory_core_reach_agy(agy_app, wait_run, projec
     instructions = json.loads(prompt[prompt.index("\n\n{") + 2 :])["instructions"]
     assert "standing rules for this project" in instructions
     assert "Sign every commit." in instructions
-    assert '- "the port is 8790" (written by the user on ' in instructions
+    assert '"port": "the port is 8790" (the user, ' in instructions
     told_of_kolonis(prompt)
 
 
 def test_agy_is_told_to_look_up_with_recall_now_that_it_has_it(agy_app, wait_run, project_dir):
-    """Work that names no subject of the core: an agent is told there is a memory to look in
-    with recall. B-310: agy has KOLONİ's recall over its bridge, so it is told too."""
+    """An Orchestrator is told to open what it was given with recall. B-310: agy has KOLONİ's
+    recall over its bridge, so it is told too."""
     client, provider, _ = agy_app([{"say": "It prints hi."}])
     client.headers["Origin"] = "http://127.0.0.1:8790"
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
@@ -1163,9 +1163,9 @@ def test_agy_is_told_to_look_up_with_recall_now_that_it_has_it(agy_app, wait_run
     cid, run_id = start(client, project_dir, provider)  # "what does it print?"
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert snap["agents"][0]["facts_given"] == []
+    assert len(snap["agents"][0]["facts_given"]) == 1
     prompt = json.loads(agy_app.record()["stdin"])["message"]["content"]
-    assert "8790" not in prompt and "1 approved note; recall(query)" in prompt
+    assert "the port is 8790" in prompt and "recall with its id" in prompt
     told_of_kolonis(prompt)
 
 
