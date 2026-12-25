@@ -123,10 +123,31 @@ Whatever an agent reads goes to the provider of its model, unless that model run
 
 ## The KOLONİ's tools tab
 
-![The KOLONİ's tools tab: the tools grouped as on a role's Tools tab - here Files, Commands, Web, Browser, Computer and Team -, each with its cell; the switchable ones with their switches](../images/tools-koloni.png)
+![The KOLONİ's tools tab: six pictures side by side - Files, Run commands, Look at your app, Look things up, Use this computer, Work together -, and under them the switches that take a tool from every agent](../images/tools-koloni.png)
 
-It shows the same groups. A tool marked "by role" is given on a role's own tab. These have a switch here, for every
-agent at once, whatever a role says:
+### The pictures { #the-cells }
+
+Six pictures show what agents can do with KOLONİ's own tools. Press one: a panel under them names each tool in it.
+**Choose which agents** there opens the **Agents** page, where a role is given its tools.
+
+| Picture | Groups of a role's **Tools** tab |
+|---|---|
+| **Files** | Files |
+| **Run commands** | Commands |
+| **Look at your app** | Browser |
+| **Look things up** | Web |
+| **Use this computer** (Windows, Mac) | Computer, and [where it works](computer.md#behind-or-in-front) |
+| **Work together** | Team, To-do, Memory |
+
+A picture turns grey and says "Switched off for every agent" when all of its tools are. On a Mac, **Use this computer**
+says when a permission is missing.
+
+The search over the page opens the first picture that has the tool, and leaves the switches that match.
+
+### The switches
+
+**Switch off for every agent** is under the pictures. A tool switched off here is given to no agent, whatever its role
+says. The other tools are given role by role.
 
 | Switch | Off means |
 |---|---|
@@ -138,23 +159,12 @@ agent at once, whatever a role says:
 | **Use this computer** (Windows, Mac) | None of the group **Computer** |
 | **Light at the screen's edges** (Windows, Mac) | No light. The bar with Stop still shows |
 
-**Where it works** (Windows, Mac) is a choice, not a switch: [Behind you, or in front](computer.md#behind-or-in-front).
-
 While **Search the web** or **Web requests** is off, a command that KOLONİ sees would reach the internet (`curl`, `git
 clone`, an `https` address) is not run. Its row says "Not run: web access is off on the Tools page …".
 
 !!! warning "Codex run Native at Full auto is only told"
     On Windows, with its older sandbox, its commands still reach the internet while the web is off here
     ([its own check](../use/permissions.md#codexs-own-check)).
-
-### The cells { #the-cells }
-
-Each tool has a honeycomb cell. Its tooltip and the words beside it say the same as its colour.
-
-| Cell | Meaning |
-|---|---|
-| Green, filled | **runs without asking** |
-| Empty | **off: given to no agent** |
 
 ??? note "CLIs run Native"
     A CLI run **Native** (Claude Code, Codex, Copilot, agy) uses its own file and command tools. Beside them it is given

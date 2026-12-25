@@ -825,7 +825,10 @@ test('the Tools page: its servers - one watched, one trusted, one turned off, on
 
     await page.getByRole('tab', { name: /^KOLONİ’s tools/ }).click()
     await expect(page.getByRole('region', { name: 'KOLONİ’s tools' })).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 1576 })
+    const scene = page.getByRole('button', { name: /^Look at your app/ })
+    await scene.click()
+    await scene.evaluate(it => Promise.all(it.getAnimations({ subtree: true }).map(one => one.finished)).then(() => {}))
+    await page.setViewportSize({ width: 1280, height: 930 })
     await picture(page, 'tools-koloni')
 
     await page.getByRole('tab', { name: /^Skills/ }).click()
@@ -962,8 +965,9 @@ test('Tools › KOLONİ’s tools: the group Computer', async ({ page }) => {
   await openChat(page)
   await rail(page, 'Tools').click()
   await page.getByRole('tab', { name: /^KOLONİ’s tools/ }).click()
-  await page.setViewportSize({ width: 1280, height: 1520 })
-  const group = page.locator('.tools-group').filter({ hasText: 'Where it works' })
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await page.getByRole('button', { name: /^Use this computer/ }).click()
+  const group = page.locator('.open-panel').filter({ hasText: 'Where it works' })
   await expect(group.getByRole('radio', { checked: true })).toHaveCount(1)
   await picture(group, 'tools-computer')
 })

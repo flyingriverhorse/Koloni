@@ -28,17 +28,19 @@ If the bar and the light cannot be shown, KOLONİ says so in the chat, and which
 
 ## Switching it off { #switching-it-off }
 
-On the **Tools** page, tab **KOLONİ's tools**, group **Computer**:
+On the **Tools** page, tab **KOLONİ's tools**, under **Switch off for every agent**:
 
 | Switch | What it does |
 |---|---|
 | **Use this computer** | Off: no agent is given any of these tools |
-| **Where it works** | [Behind you, in front, or as the agent judges](#behind-or-in-front) |
 | **Light at the screen's edges** | Off: only the light goes. The bar with Stop always shows |
 
-![The group Computer on the KOLONİ's tools tab: its tools, the switches Use this computer and Light at the screen's edges, and Where it works at Its choice](../images/tools-computer.png)
+Press the picture **Use this computer** there for its tools and **Where it works**: [behind you, in front, or as the
+agent judges](#behind-or-in-front).
 
-*The group Computer, on Windows.*
+![The panel of Use this computer on the KOLONİ's tools tab: its tools, Choose which agents, and Where it works at Its choice](../images/tools-computer.png)
+
+*The panel of Use this computer, on Windows.*
 
 To take the tools from one role alone, untick them on its **Tools** tab (**Agents** page), group **Computer**. The
 built-in roles that have the browser have them too, and so has any role of yours that had the browser when you updated to
@@ -214,7 +216,7 @@ Privacy & Security**:
 | **Screen & System Audio Recording** (**Screen Recording** on older systems) | No pictures. Agents still read windows by their buttons and fields, press and write |
 | Neither | Agents still see which windows are open and where, open a program, and end one that has a single window, with none minimized or on another desktop |
 
-1. Open the **Tools** page, group **Computer**. It names the program KOLONİ was started from (**Terminal**, iTerm or your
+1. Open the **Tools** page, tab **KOLONİ's tools**, and press **Use this computer**. It names the program KOLONİ was started from (**Terminal**, iTerm or your
    editor), says what is missing, and opens the right page of System Settings.
 2. Give that program the permission. If it is not in the list there, add it with **+**.
 3. Quit that program, open it again, and start KOLONİ again.
