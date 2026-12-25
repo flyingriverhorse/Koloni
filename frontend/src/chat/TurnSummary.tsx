@@ -1,11 +1,11 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Price, Run, Usage } from '../api/types'
 import { lastEnd, took } from '../canvas/timeline'
 import { answersOf, overIn, requestsByRun, workOf, workText } from '../canvas/turns'
 import { isBeside, isKept } from '../changes/copies'
-import { partTokens, tokensSaid, tokensSpent, turnTokens } from '../shell/tokens'
+import { partTokens, ranIn, tokensSaid, tokensShort, tokensSpent, turnTokens } from '../shell/tokens'
 import type { ConvState } from '../state/applyEvent'
-import { knownCost } from '../usage/cost'
+import { costShort, knownCost, unknownOf } from '../usage/cost'
 
 interface Props {
   state: ConvState
@@ -15,6 +15,10 @@ interface Props {
   onUsage?: (runId: string, whole?: boolean) => Promise<Usage>
   prices?: Price[]
 }
+
+/** How long an answer ran itself. */
+const ownTime = (run: Run) =>
+  took(run.started_at && run.ended_at ? Date.parse(run.ended_at) - Date.parse(run.started_at) : null)
 
 /** What of the turn is left for you, in words ('': nothing). */
 const leftOpen = (merges: number, proposed: boolean, serving: boolean) =>
@@ -32,17 +36,111 @@ function askedOf(state: ConvState, runId: string): string {
   return asked === 0 ? '' : `${asked} question${asked === 1 ? '' : 's'}`
 }
 
-/** The tokens of an answer - or of `runs`, a request's. */
-function tokensOf(state: ConvState, run: Run, runs?: Run[]): string {
+/** One cell of the table: what it says, and the exact of it under the pointer. */
+type Cell = { said: string; exact?: string }
+type Spent = Usage['by_model'] | null
+
+/** The tokens and the cost of an answer, or of `runs`, a request's: of the same agents and requests, as the server read
+ *  them; until it has, the page's own count of the agents' tokens, and no cost. */
+function spentCells(
+  state: ConvState,
+  run: Run,
+  runs: Run[],
+  rows: Spent,
+  prices: Price[],
+): { tokens: Cell; cost: Cell } {
+  if (rows)
+    return {
+      tokens: { said: tokensShort(rows), exact: tokensSpent(rows) },
+      cost: { said: costShort(rows, prices), exact: knownCost(rows, prices) },
+    }
+  const agents = ranIn(state, runs)
   const { input_tokens: sent, output_tokens: wrote } = turnTokens(state, run, runs)
-  return tokensSaid(partTokens(state, run, runs), sent, wrote)
+  const exact = tokensSaid(partTokens(state, run, runs), sent, wrote)
+  return { tokens: { said: tokensShort(agents.length > 0 ? agents : [run]), exact }, cost: { said: '–' } }
 }
 
-/** What was spent, tokens and cost of the same agents and requests; the page's own count of the agents' until it is read. */
-const spentRows = (agents: string, rows: Usage['by_model'] | null, prices: Price[]): [string, string][] => [
-  rows ? ['Tokens', tokensSpent(rows)] : ['Agents’ tokens', agents],
-  ['Known cost', rows ? knownCost(rows, prices) : '–'],
-]
+/** What stands under the table, said once: what the "+" leaves out, at what prices the cost is, what the time holds. */
+function notesOf(rows: Usage['by_model'], prices: Price[], plus: boolean, whole: boolean): string[] {
+  const missing = unknownOf(rows, prices)
+  const [own, listed] = [rows.some(row => row.cost), rows.some(row => !row.cost && row.list_cost != null)]
+  const at = [own && 'at your prices', listed && 'at list prices'].filter(Boolean).join(' and ')
+  return [
+    ...missing.map((one, i) => `${plus && i === 0 ? `+ and ${one}` : `${one[0].toUpperCase()}${one.slice(1)}`}.`),
+    ...(at ? [`Cost ${at}.`] : []),
+    ...(whole ? ['The whole request’s time counts the waiting.'] : []),
+  ]
+}
+
+const count = (n: number): Cell => ({ said: n ? String(n) : '–' })
+
+/** The table of "details": a row with nothing in it is not there. */
+function DetailsTable({
+  rows,
+  left,
+  answers,
+  notes,
+  onChanges,
+}: {
+  rows: [string, Cell[]][]
+  left: string
+  /** How many answers the whole request has; null: only this answer's column. */
+  answers: number | null
+  notes: string[]
+  /** Opens Changes at what this answer changed; null: it changed nothing. */
+  onChanges: (() => void) | null
+}) {
+  return (
+    <>
+      <table className="turn-table">
+        <thead>
+          <tr>
+            <td />
+            <th scope="col">This answer</th>
+            {answers && <th scope="col">Whole request · {answers} answers</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows
+            .filter(([, cells]) => cells.some(cell => cell.said !== '–'))
+            .map(([name, cells]) => (
+              <tr key={name}>
+                <th scope="row">
+                  {name}{' '}
+                  {name === 'Files' && onChanges && (
+                    <button type="button" className="link-btn" onClick={onChanges}>
+                      View changes
+                    </button>
+                  )}
+                </th>
+                {cells.map((cell, i) => (
+                  <td key={i} title={cell.exact}>
+                    {cell.said}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          {left && (
+            <tr>
+              <th scope="row">Left open</th>
+              <td colSpan={answers ? 2 : 1}>{left}</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+      {notes.length > 0 && <p className="turn-table-notes">{notes.join(' ')}</p>}
+    </>
+  )
+}
+
+/** What of these answers is left for you, in words ('': nothing). */
+function leftIn(state: ConvState, ids: string[]): string {
+  const merges = state.merges.filter(m => ids.includes(m.run_id) && (m.status === 'pending' || isKept(m))).length
+  const proposed = state.fileChanges.some(f => ids.includes(f.run_id) && f.status === 'proposed')
+  // (a server it started keeps running after it: slice 42b)
+  const serving = state.commands.some(c => ids.includes(c.run_id) && c.keep_running && c.status === 'running')
+  return leftOpen(merges, proposed, serving)
+}
 
 /**
  * The whole of your request, under its last answer once nothing of it is at work: its answers - the one to your message
@@ -59,85 +157,98 @@ function wholeOf(state: ConvState, run: Run): { runs: Run[]; time: string } | nu
 }
 
 /**
- * Under an answer whose message did work (slice 107): one quiet line - "2 agents · 3 files
- * changed · details ▸" - of what is known, and nothing at all under a plain answer. "details"
- * opens the summary: what it changed (with the way to Changes), the sub-agents, the tokens and
- * the cost as far as they are known, and what is left for you; there what is not known is a dash.
- * The cost is read only then: one request per message opened, not one per message of the chat.
- * Under the last answer of a request whose agents' reports woke answers, the whole of it too (`wholeOf`).
+ * "details", once opened: this answer and, under a request's last (`whole`), all of it, side by side. What was spent is
+ * read only now: one request per message opened, not one per message of the chat.
  */
-export function TurnSummary({ state, run, onOpenChange, onUsage, prices = [] }: Props) {
-  const [spent, setSpent] = useState<Usage['by_model'] | null>(null)
-  const [allSpent, setAllSpent] = useState<Usage['by_model'] | null>(null)
-  const whole = wholeOf(state, run)
-  const several = whole !== null
-  const [open, setOpen] = useState(false)
+function Details({
+  state,
+  run,
+  whole,
+  onOpenChange,
+  onUsage,
+  prices = [],
+}: Props & { whole: ReturnType<typeof wholeOf> }) {
+  // Each column's, once all are read (both of one kind: the page's own count of the tokens until then).
+  const [read, setRead] = useState<Usage['by_model'][] | null>(null)
+  const [failed, setFailed] = useState(false)
   // Read again when a price is written: the server prices what was spent (by what the prices say, not by the array).
   const priced = JSON.stringify(prices)
+  const several = whole !== null
   useEffect(() => {
-    if (!open) return
+    if (!onUsage) return
     let mine = true
-    // A reading that fails leaves the cost unknown: a dash, as when nothing is priced.
-    onUsage?.(run.id).then(
-      usage => mine && setSpent(usage.by_model),
-      () => {},
+    Promise.all([onUsage(run.id), ...(several ? [onUsage(run.id, true)] : [])]).then(
+      all => {
+        if (!mine) return
+        setRead(all.map(usage => usage.by_model))
+        setFailed(false)
+      },
+      () => mine && setFailed(true),
     )
-    if (several)
-      onUsage?.(run.id, true).then(
-        usage => mine && setAllSpent(usage.by_model),
-        () => {},
-      )
     return () => {
       mine = false
     }
-  }, [open, onUsage, run.id, priced, several])
+  }, [onUsage, run.id, priced, several])
 
-  const changed = state.fileChanges.filter(
+  const changed = state.fileChanges.find(
     f => f.run_id === run.id && !isBeside(f) && (f.status === 'applied' || f.status === 'merged'),
   )
-  const work = workOf(state, [run.id])
-  const merges = state.merges.filter(m => m.run_id === run.id && (m.status === 'pending' || isKept(m))).length
-  const proposed = state.fileChanges.some(f => f.run_id === run.id && f.status === 'proposed')
-  // (a server it started keeps running after it: slice 42b)
-  const serving = state.commands.some(c => c.run_id === run.id && c.keep_running && c.status === 'running')
-  const left = leftOpen(merges, proposed, serving)
+  const columns = whole ? [[run], whole.runs] : [[run]]
+  const all = columns[columns.length - 1]
+  const works = columns.map(runs =>
+    workOf(
+      state,
+      runs.map(one => one.id),
+    ),
+  )
+  // (A request that is seen to be over only now has a column not read yet.)
+  const known = read?.length === columns.length ? read : null
+  const cells = columns.map((runs, i) => spentCells(state, run, runs, known && known[i], prices))
+  const times = [ownTime(run), ...(whole ? [whole.time] : [])]
+  const plus = cells.some(one => [one.tokens, one.cost].some(cell => cell.said.endsWith('+')))
+  return (
+    <DetailsTable
+      rows={[
+        ['Time', times.map(said => ({ said }))],
+        ['Agents', works.map(one => count(one.agents))],
+        ['Files', works.map(one => count(one.files))],
+        [known ? 'Tokens' : 'Agents’ tokens', cells.map(one => one.tokens)],
+        ['Cost', cells.map(one => one.cost)],
+      ]}
+      left={leftIn(
+        state,
+        all.map(one => one.id),
+      )}
+      answers={whole && all.length}
+      notes={[
+        ...(failed && !known ? ['What it cost could not be read.'] : []),
+        ...notesOf(known ? known[known.length - 1] : [], prices, plus, several),
+      ]}
+      onChanges={changed ? () => onOpenChange(changed.id) : null}
+    />
+  )
+}
+
+/**
+ * Under an answer whose message did work (slice 107): one quiet line - "2 agents · 3 files
+ * changed · details ▸" - of what is known, and nothing at all under a plain answer. "details"
+ * opens a small table: its time, the agents, what it changed (with the way to Changes), the tokens and the cost as
+ * far as they are known - a "+" where a part is not, named under it -, and what is left for you.
+ * Under the last answer of a request whose agents' reports woke answers, the whole of it in a second column (`wholeOf`).
+ */
+export function TurnSummary(props: Props) {
+  const { state, run } = props
+  const whole = wholeOf(state, run)
+  const [open, setOpen] = useState(false)
   const line = [
-    workText(work, true),
+    workText(workOf(state, [run.id]), true),
     askedOf(state, run.id),
-    left,
+    leftIn(state, [run.id]),
     whole && `your request: ${whole.runs.length} answers in ${whole.time}`,
   ]
     .filter(Boolean)
     .join(' · ')
   if (!line) return null
-  const rows: [string, ReactNode][] = [
-    [
-      'Files changed',
-      <>
-        {work.files}
-        {work.files > 0 && (
-          <>
-            {' '}
-            <button type="button" className="btn btn-small" onClick={() => onOpenChange(changed[0].id)}>
-              View changes
-            </button>
-          </>
-        )}
-      </>,
-    ],
-    ['Sub-agents', work.agents],
-    ...spentRows(tokensOf(state, run), spent, prices),
-    ['Left open', left || 'nothing'],
-  ]
-  if (whole)
-    rows.push(
-      ['Your whole request', `${whole.runs.length} answers`],
-      ['Its time', `${whole.time} from your message to the last end, waiting included`],
-      ...spentRows(tokensOf(state, run, whole.runs), allSpent, prices).map(([term, value]): [string, string] => [
-        `Its ${term[0].toLowerCase()}${term.slice(1)}`,
-        value,
-      ]),
-    )
   return (
     <section className="turn-summary" aria-label="What it did">
       <div className="turn-summary-line">
@@ -146,15 +257,7 @@ export function TurnSummary({ state, run, onOpenChange, onUsage, prices = [] }: 
           details {open ? '▾' : '▸'}
         </button>
       </div>
-      {open && (
-        <dl>
-          {rows.map(([term, value]) => (
-            <div key={term}>
-              <dt>{term}</dt> <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {open && <Details {...props} whole={whole} />}
     </section>
   )
 }

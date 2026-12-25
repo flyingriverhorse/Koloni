@@ -74,7 +74,7 @@ test('92: the answer ends and the agent works on, the line over the chat, and St
 })
 
 // 0.2.0 (S3): a background Coder that ends after the answer wakes a new answer of the Orchestrator's - no message of
-// yours above it, "after Coder's report" in its place; it is still there after a reload, and a woken answer is stopped
+// yours above it, "Coder reported" in its place; it is still there after a reload, and a woken answer is stopped
 // like any answer.
 test('92: a finished Coder’s report wakes an answer, and a woken answer is stopped like any', async ({ page }) => {
   const id = await openFreshConversation(page, { root })
@@ -89,7 +89,7 @@ test('92: a finished Coder’s report wakes an answer, and a woken answer is sto
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(chat.getByText('Coder is at work on it.')).toBeVisible()
   await expect(chat.getByText('Coder counted the words of hello.py: 3.')).toBeVisible({ timeout: 15_000 })
-  await expect(chat.getByText('after Coder’s report')).toBeVisible()
+  await expect(chat.getByRole('note').filter({ hasText: /^Coder reported · / })).toBeVisible()
   // One request, one picture (0.2.3): your message, its answer, the Coder and the answer its report woke - one row in
   // Recent -, and under the last answer the whole of it.
   const boxes = page.locator('.react-flow__node')
@@ -102,13 +102,13 @@ test('92: a finished Coder’s report wakes an answer, and a woken answer is sto
   await page.keyboard.press('Escape')
   await expect(chat.getByText(/^your request: 2 answers in /)).toBeVisible()
   await page.reload()
-  await expect(chat.getByText('after Coder’s report')).toBeVisible()
+  await expect(chat.getByRole('note').filter({ hasText: /^Coder reported · / })).toBeVisible()
   await expect(chat.getByText('Coder counted the words of hello.py: 3.')).toBeVisible()
 
   // A woken answer that keeps working: Stop on the chat stops it, as any answer.
   await box.fill('wake me and hold it')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(chat.getByText('after Coder’s report')).toHaveCount(2, { timeout: 15_000 })
+  await expect(chat.getByRole('note').filter({ hasText: /^Coder reported · / })).toHaveCount(2, { timeout: 15_000 })
   await chat.getByRole('button', { name: 'Stop', exact: true }).click()
   await expect
     .poll(async () => {

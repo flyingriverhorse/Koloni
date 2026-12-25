@@ -8,6 +8,7 @@ import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { ReadAloud } from '../voice/VoiceControls'
 import { useVoice } from '../voice/voice'
+import type { wokeBy } from './woken'
 
 interface Props {
   state: ConvState
@@ -22,6 +23,8 @@ interface Props {
   waits: boolean
   /** The chat's newest turn: its Copy and Read aloud are always in sight. */
   latest?: boolean
+  /** It goes on its request's talk (`goesOnFrom`): the line of what woke it, in place of who answered. */
+  goesOn?: ReactNode
   /** It ends with its answer's words: hidden, its foot of only those stands over their end, taking no room. */
   wordsEnd?: boolean
 }
@@ -35,6 +38,34 @@ function lastAt(state: ConvState, run: Run, lead: Agent | undefined) {
     state.messages.findLast(
       m => m.run_id === run.id && m.role !== 'away' && m.role !== 'checked' && (!m.agent_id || m.agent_id === lead?.id),
     )?.created_at ?? run.created_at
+  )
+}
+
+/**
+ * What woke an answer, a small line of its own with a dot (red: an agent of them failed): "Researcher reported · 06:07 PM".
+ * Where the answer goes on the talk (`TurnCard.goesOn`) it stands in the head's place, and says its Lead's model where
+ * that changed, and that it waits for you.
+ */
+export function WokeLine({
+  woke,
+  lead,
+  before,
+  waits = false,
+}: {
+  woke: NonNullable<ReturnType<typeof wokeBy>>
+  lead?: Agent
+  /** The Lead of the answer it goes on from. */
+  before?: Agent
+  waits?: boolean
+}) {
+  const { model, why } = modelOf(lead)
+  const changed = before && model && model !== modelOf(before).model
+  return (
+    <div className={`turn-woke${woke.failed ? ' turn-woke-failed' : ''}`} role="note">
+      <b>{woke.who}</b> {woke.did} · <time dateTime={woke.at}>{when(woke.at)}</time>
+      {changed && <span title={why ?? undefined}> · {model}</span>}
+      {waits && <span className="tag tag-warn">{WAITS}</span>}
+    </div>
   )
 }
 
@@ -60,6 +91,28 @@ function TurnName({ lead, name }: { lead: Agent | undefined; name: string }) {
   )
 }
 
+/** Who answered, with what model and when - or that it waits for you. */
+function TurnHead({ lead, name, waits, at }: { lead: Agent | undefined; name: string; waits: boolean; at: string }) {
+  const { model, why } = modelOf(lead)
+  return (
+    <>
+      <div className="turn-head">
+        <span className="turn-avatar" aria-hidden>
+          {name.charAt(0)}
+        </span>
+        <TurnName lead={lead} name={name} />
+        {model && <span className="turn-model">{model}</span>}
+        {waits ? <span className="tag tag-warn">{WAITS}</span> : <time dateTime={at}>{when(at)}</time>}
+      </div>
+      {why && (
+        <div className="turn-why" title={why}>
+          {why}
+        </div>
+      )}
+    </>
+  )
+}
+
 /** The turn's message read aloud now, if one is. */
 const saidOf = (state: ConvState, run: Run, speaking: string | null) =>
   state.messages.find(m => m.id === speaking && m.run_id === run.id)
@@ -79,33 +132,23 @@ export function TurnCard({
   waits,
   latest = false,
   wordsEnd = false,
+  goesOn,
 }: Props) {
   // (Whole answer reads a step's words while the next step is written: the ■ stays with the step still heard.)
   const said = useVoice(s => saidOf(state, run, s.speaking))
   const name = titleOf(lead?.name || 'Agent')
-  const { model, why } = modelOf(lead)
   const at = lastAt(state, run, lead)
   const label = waits ? WAITS : when(at)
   const over = summary !== null
   return (
     <article
-      className={['turn', latest && 'turn-latest', wordsEnd && 'turn-words-end'].filter(Boolean).join(' ')}
+      className={['turn', latest && 'turn-latest', wordsEnd && 'turn-words-end', goesOn && 'turn-goes-on']
+        .filter(Boolean)
+        .join(' ')}
       data-run={run.id}
       aria-label={`${name}, ${label}`}
     >
-      <div className="turn-head">
-        <span className="turn-avatar" aria-hidden>
-          {name.charAt(0)}
-        </span>
-        <TurnName lead={lead} name={name} />
-        {model && <span className="turn-model">{model}</span>}
-        {waits ? <span className="tag tag-warn">{WAITS}</span> : <time dateTime={at}>{label}</time>}
-      </div>
-      {why && (
-        <div className="turn-why" title={why}>
-          {why}
-        </div>
-      )}
+      {goesOn ?? <TurnHead lead={lead} name={name} waits={waits} at={at} />}
       {children}
       {(over || said) && (
         // Its parts in fixed places: at the turn's end the ■ the keyboard is on stays the same button.

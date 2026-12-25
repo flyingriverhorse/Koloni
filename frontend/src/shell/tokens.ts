@@ -2,7 +2,7 @@ import type { Agent, Run, Usage } from '../api/types'
 import type { AgentLive, ConvState } from '../state/applyEvent'
 
 /** The agents that ran in these runs. */
-const ranIn = (conv: ConvState, runs: Run[]) =>
+export const ranIn = (conv: ConvState, runs: Run[]) =>
   conv.agents.filter(a => a.started_at && runs.some(run => run.id === a.run_id))
 
 /** Tokens of the whole turn - or of `runs`, a request's answers: every agent that started; unknown if any did not report. */
@@ -44,6 +44,17 @@ export function tokensSpent(rows: Usage['by_model']): string {
   const unknown = rows.reduce((all, row) => all + row.unknown_agents, 0)
   const part = unknown > 0 && (sent !== null || wrote !== null)
   return tokensSaid(part ? partSaid((sent ?? 0) + (wrote ?? 0), unknown) : null, sent, wrote)
+}
+
+/** "675k", "1.2M": sent and written, of agents or of models' rows, in one short number; "+": a part is not known; a dash: none is. */
+export function tokensShort(
+  rows: (Pick<Run, 'input_tokens' | 'output_tokens'> & Partial<Pick<Usage['by_model'][number], 'unknown_agents'>>)[],
+): string {
+  const said = rows.flatMap(row => [row.input_tokens, row.output_tokens]).filter(n => n !== null)
+  if (said.length === 0) return '–'
+  const all = said.reduce((sum, n) => sum + n, 0)
+  const short = all < 1000 ? `${all}` : all < 999_500 ? `${Math.round(all / 1000)}k` : `${(all / 1e6).toFixed(1)}M`
+  return said.length < 2 * rows.length || rows.some(row => row.unknown_agents) ? `${short}+` : short
 }
 
 /** A turn's tokens as a row says them: as its parts say them (`partTokens`), else in and out - a dash where neither is known. */

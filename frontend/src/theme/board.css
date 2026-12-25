@@ -315,27 +315,38 @@
   margin-left: auto;
 }
 
-.turn-summary dl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  margin: 6px 0 0;
+/* "details": this answer and the whole request side by side; at 320 px its words wrap, no number does. */
+.turn-table {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+  color: var(--text);
 }
 
-.turn-summary dl > div {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.turn-table :is(th, td) {
+  padding: 4px 0 4px 12px;
+  border-top: 1px solid var(--border);
+  font-weight: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  vertical-align: baseline;
 }
 
-.turn-summary dt {
-  flex: none;
+.turn-table thead :is(th, td) {
+  border-top: 0;
+}
+
+.turn-table th {
   color: var(--muted);
 }
 
-.turn-summary dd {
-  margin: 0;
-  font-family: var(--mono);
+.turn-table th[scope='row'] {
+  padding-left: 0;
+  text-align: left;
+}
+
+.turn-table-notes {
+  margin: 6px 0 0;
 }
 
 /* --- Ready for you (tek-ev §1): its panel from the right, its page ------------- */

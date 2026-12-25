@@ -95,7 +95,7 @@ const heads = new WeakMap<Run[], Map<string, string>>()
 
 /** By answer, the one to your message that led to it, by whose agent's report woke it (`woken_by`, always an earlier
  *  answer) - as far back as the page has it. Worked out once for each list of runs: every answer of a chat asks. */
-function headsOf(runs: Run[]): Map<string, string> {
+export function headsOf(runs: Run[]): Map<string, string> {
   let known = heads.get(runs)
   if (!known) {
     heads.set(runs, (known = new Map()))

@@ -118,10 +118,13 @@ test('an answer woken by a question says so', () => {
     agents: [agent('r', 'completed'), agent('r', 'waiting', { id: 'coder', role_name: 'Coder', depth: 1 })],
     messages: [{ ...note('n', {}), run_id: 'w' }],
   })
-  expect(wokeBy(woken, woken.runs[1])).toBe('after Coder’s question')
-  // (what it read first woke it: the Coder's report it read later does not make it "after Coder's report")
+  expect(wokeBy(woken, woken.runs[1])).toMatchObject({ who: 'Coder', did: 'asked' })
+  // (what it read first woke it: the Coder's report it read later does not make it "Coder reported")
   const report: Message = { ...assistantMessage('rep', 'w', 'Done.'), role: 'agent', from_agent_id: 'coder' }
   const later = { ...woken, messages: [...woken.messages, report] }
-  expect(wokeBy(later, later.runs[1])).toBe('after Coder’s question')
-  expect(wokeBy({ ...woken, messages: [report, ...woken.messages] }, woken.runs[1])).toBe('after Coder’s report')
+  expect(wokeBy(later, later.runs[1])).toMatchObject({ who: 'Coder', did: 'asked' })
+  expect(wokeBy({ ...woken, messages: [report, ...woken.messages] }, woken.runs[1])).toMatchObject({
+    who: 'Coder',
+    did: 'reported',
+  })
 })

@@ -74,18 +74,19 @@ test('slice 107: an answer whose message did work has one quiet line - sub-agent
   const line = screen.getByRole('region', { name: WORK })
   expect(screen.getAllByRole('region', { name: WORK })).toHaveLength(1)
   expect(within(line).getByText('1 agent · 2 files changed · changes to take in or discard')).toBeInTheDocument()
-  expect(line.querySelector('dl')).toBeNull()
+  expect(line.querySelector('table')).toBeNull()
   // Nothing is read for a cost until it is asked for: no request per message of the chat.
   expect(onUsage).not.toHaveBeenCalled()
   await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
   expect(within(line).getByRole('button', { name: 'details ▾' })).toHaveAttribute('aria-expanded', 'true')
   expect(onUsage.mock.calls).toEqual([['r2']])
-  expect(line).toHaveTextContent('Files changed 2')
-  expect(line).toHaveTextContent('Sub-agents 1')
-  expect(await within(line).findByText('≈ 0.42 USD')).toBeInTheDocument()
+  expect(within(line).getByRole('row', { name: 'Files View changes 2' })).toBeInTheDocument()
+  expect(within(line).getByRole('row', { name: 'Agents 1' })).toBeInTheDocument()
+  expect(await within(line).findByText('≈ $0.42')).toHaveAttribute('title', '≈ 0.42 USD')
   // (of the same as the cost: KOLONİ's own requests of the answer with its agents' 2,000)
-  expect(line).toHaveTextContent('Tokens in 2,100 · out 55')
-  expect(line).toHaveTextContent('Left open changes to take in or discard')
+  expect(within(line).getByText('2k')).toHaveAttribute('title', 'in 2,100 · out 55')
+  expect(line).toHaveTextContent('Cost at your prices.')
+  expect(within(line).getByRole('row', { name: 'Left open changes to take in or discard' })).toBeInTheDocument()
   await userEvent.click(within(line).getByRole('button', { name: 'View changes' }))
   expect(onOpenChange).toHaveBeenCalledWith('f1')
 })
@@ -113,11 +114,11 @@ test('a price written while its details are open reads its cost again (K-38f2)',
   expect(within(line).getByText('1 agent')).toBeInTheDocument()
   await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
   await vi.waitFor(() => expect(onUsage).toHaveBeenCalledTimes(1))
-  expect(await within(line).findByText('not known: qwen')).toBeInTheDocument()
+  expect(await within(line).findByText('What qwen used: its price is not known.')).toBeInTheDocument()
   // (the same prices, another array: not read again)
   rerender(list([]))
   rerender(list([{ model_id: 'qwen', currency: 'USD', input: 1, output: 2 }]))
-  expect(await within(line).findByText('≈ 0.42 USD')).toBeInTheDocument()
+  expect(await within(line).findByText('≈ $0.42')).toBeInTheDocument()
   expect(onUsage).toHaveBeenCalledTimes(2)
 })
 
@@ -142,14 +143,16 @@ test('the known cost holds what its CLIs say themselves - Copilot’s credits, C
   )
   const line = screen.getByRole('region', { name: WORK })
   await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
-  expect(
-    await within(line).findByText(
-      '≈ 0.42 USD · 0.6 AI credits · worth ≥ 0.0018 USD at list prices · not known: sonnet, gpt',
-    ),
-  ).toBeInTheDocument()
+  // (one sum of dollars, Copilot's own unit beside it, the whole of it under the pointer)
+  expect(await within(line).findByText('≈ $0.42 · 0.6 AI credits+')).toHaveAttribute(
+    'title',
+    '≈ 0.42 USD · 0.6 AI credits · worth ≥ 0.0018 USD at list prices · not known: sonnet, gpt',
+  )
+  expect(line).toHaveTextContent('+ and what sonnet and gpt used: their price is not known.')
+  expect(line).toHaveTextContent('Cost at your prices and at list prices.')
 })
 
-test('what is not known is left out of the line, and is a dash in the details - never a made-up zero', async () => {
+test('what is not known is left out of the line and of the details - never a made-up zero', async () => {
   const state = convState({
     runs: [run('r', 'failed', { error: 'boom' })],
     messages: said('r'),
@@ -162,10 +165,11 @@ test('what is not known is left out of the line, and is a dash in the details - 
   const line = screen.getByRole('region', { name: WORK })
   expect(within(line).getByText('1 agent')).toBeInTheDocument()
   await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
-  expect(line).toHaveTextContent('Files changed 0')
-  expect(line).toHaveTextContent('Agents’ tokens –')
-  expect(line).toHaveTextContent('Known cost –')
-  expect(line).toHaveTextContent('Left open nothing')
+  expect(
+    within(line)
+      .getAllByRole('rowheader')
+      .map(one => one.textContent!.trim()),
+  ).toEqual(['Agents'])
   expect(within(line).getAllByRole('button')).toHaveLength(1)
 })
 
@@ -227,17 +231,15 @@ test('what is left open is said in its order - changes to approve, then a server
   render(<MessageList state={state} onRemoveQueued={() => {}} onOpenChange={() => {}} onDecide={noop} />)
   const line = screen.getByRole('region', { name: WORK })
   expect(line.querySelector('.turn-summary-line > span')).toHaveTextContent(/changes to approve, a server running$/)
-  expect(line.querySelector('dl')).toBeNull()
+  expect(line.querySelector('table')).toBeNull()
   await userEvent.click(within(line).getByRole('button', { name: /^details/ }))
   expect(within(line).getByRole('button', { name: /^details/ })).toHaveAttribute('aria-expanded', 'true')
-  expect(Array.from(line.querySelectorAll('dl > div > dt'), term => term.textContent)).toEqual([
-    'Files changed',
-    'Sub-agents',
-    'Agents’ tokens',
-    'Known cost',
-    'Left open',
-  ])
-  expect(line).toHaveTextContent('Left open changes to approve, a server running')
+  expect(
+    within(line)
+      .getAllByRole('rowheader')
+      .map(one => one.textContent!.trim()),
+  ).toEqual(['Left open'])
+  expect(within(line).getByRole('row', { name: 'Left open changes to approve, a server running' })).toBeInTheDocument()
 })
 
 const listOf = (state: Parameters<typeof MessageList>[0]['state'], onUsage = vi.fn().mockResolvedValue(usage([]))) => (
@@ -272,10 +274,24 @@ test('under the last answer of a request its whole: the answers its agents’ re
   )
   expect(onUsage).not.toHaveBeenCalled()
   await userEvent.click(within(last).getByRole('button', { name: 'details ▸' }))
-  expect(last).toHaveTextContent('Its time 2m 20s from your message to the last end, waiting included')
-  expect(await within(last).findByText('≥ 0.90 USD · not known: luna')).toBeInTheDocument()
-  expect(last).toHaveTextContent('Its tokens ≥ 117 tokens · 1 unknown')
-  expect(await within(last).findByText('≈ 0.10 USD')).toBeInTheDocument()
+  expect(await within(last).findByText('≈ $0.90+')).toHaveAttribute('title', '≥ 0.90 USD · not known: luna')
+  const rows = within(last).getAllByRole('row')
+  expect(
+    rows.map(one =>
+      within(one)
+        .getAllByRole('cell')
+        .map(cell => cell.textContent),
+    ),
+  ).toEqual([[''], ['20s', '2m 20s'], ['–', '2'], ['110', '117+'], ['≈ $0.10', '≈ $0.90+']])
+  expect(
+    within(last)
+      .getAllByRole('columnheader')
+      .map(one => one.textContent),
+  ).toEqual(['This answer', 'Whole request · 3 answers'])
+  expect(within(last).getByText('117+')).toHaveAttribute('title', '≥ 117 tokens · 1 unknown')
+  expect(last.querySelector('.turn-table-notes')).toHaveTextContent(
+    '+ and what luna used: its other tokens and price are not known. Cost at your prices. The whole request’s time counts the waiting.',
+  )
   expect(onUsage.mock.calls).toEqual([['w2'], ['w2', true]])
 })
 
@@ -285,8 +301,9 @@ test('of a request’s whole, what is not known is said so: a part of its tokens
   render(listOf(state, vi.fn().mockRejectedValue(new Error('gone'))))
   const last = screen.getByText('your request: 3 answers in –').closest('section')!
   await userEvent.click(within(last).getByRole('button', { name: 'details ▸' }))
-  expect(last).toHaveTextContent('Its agents’ tokens ≥ 440 tokens · 1 unknown')
-  expect(last).toHaveTextContent('Its known cost –')
+  expect(within(last).getByRole('row', { name: /^Agents’ tokens/ })).toHaveTextContent('440+')
+  expect(await within(last).findByText(/^What it cost could not be read\./)).toBeInTheDocument()
+  expect(within(last).queryByRole('row', { name: /^Cost/ })).toBeNull()
 })
 
 test('no whole is said while something of the request is at work, nor for a request of one answer', () => {
