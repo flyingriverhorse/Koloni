@@ -6,6 +6,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
 
+
+### Fixed
+- **Agents**: when a report wakes the Orchestrator's next answer, that answer can hand the Reviewer's findings straight to the Coder, word for word. Before, it was told that no agent of that name was there, since the Reviewer had been opened in the answer before, and it had to retell the findings in its own words.
+
 ## [0.2.2] - 2026-12-25
 
 ### Added

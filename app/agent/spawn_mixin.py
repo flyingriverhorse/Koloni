@@ -743,7 +743,11 @@ class SpawnMixin:
         """`_spawn_one`'s findings_from: the agent's id and the findings it hands on, checked,
         and the task with them under it."""
         with self._factory() as session:
-            found = _agent_named(session, ctx.run_id, source)
+            # (of an answer a report woke, the earlier answers' of its message too: newest first)
+            chain = reversed(chain_of(session, ctx.run_id))
+            found = next(
+                (one for run in chain if (one := _agent_named(session, run, source))), None
+            )
             if found is None:
                 raise ToolError(f"findings_from: no agent of this turn is named {source[:60]}")
             if not found.findings:
