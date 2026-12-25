@@ -34,7 +34,8 @@ export function madeSince(log: DecisionLog, since: string): number | null {
 
 /**
  * The project's decisions of this week - and since `last`, where that is longer ago -, with those not seen of any age:
- * read again after your OK or Change, on what the store hears change them (a task decided, a card answered or changed)
+ * read again after your OK or Change, on what the store hears change them (a task decided, a card answered or changed;
+ * the Board's count)
  * and when the window comes back.
  */
 export function useDecisions(onLoad: LoadDecisions, last: string | null) {
@@ -42,6 +43,7 @@ export function useDecisions(onLoad: LoadDecisions, last: string | null) {
   const [error, setError] = useState<string | null>(null)
   const [again, setAgain] = useState(0)
   const heard = useApp(s => heardOf(s.backlog, s.conv))
+  const decided = useApp(s => s.board?.decided) // (another chat's too)
   const week = weekStart()
   const from = last && last < week ? last : week
   useEffect(() => {
@@ -64,7 +66,7 @@ export function useDecisions(onLoad: LoadDecisions, last: string | null) {
     return () => {
       live = false
     }
-  }, [onLoad, from, last, again, heard])
+  }, [onLoad, from, last, again, heard, decided])
   return { read, error, reread: () => setAgain(n => n + 1) }
 }
 

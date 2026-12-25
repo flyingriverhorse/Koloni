@@ -107,10 +107,18 @@ test('the three kinds, in order: questions, decisions, ready - the last turn’s
   expect(waitingOf(state).map(row => [row.kind, row.what, row.key, row.current])).toEqual([
     ['question', 'question', 'q', true],
     ['question', 'question', 'late', false],
-    ['decision', 'merge', 'clash', true],
+    // (work to take in: not while an answer is at work)
+    ['decision', 'merge', 'clash', false],
     ['ready', 'question', 'ready', true],
-    ['ready', 'merge', 'kept', true],
+    ['ready', 'merge', 'kept', false],
   ])
+  const ended = { status: 'completed' as const }
+  const over = waitingOf({
+    ...state,
+    runs: state.runs.map(one => ({ ...one, ...ended })),
+    agents: state.agents.map(one => ({ ...one, ...ended })),
+  })
+  expect(over.filter(row => row.what === 'merge').map(row => row.current)).toEqual([true, true])
   expect(waitingOf(convState())).toEqual([])
 })
 
@@ -179,7 +187,7 @@ test('each is answered at its own card; a question no longer asked cannot be ans
   // (The chat open in the store, as on the page: a question's card finds there who asks.)
   useApp.setState({ conv: state })
   onTestFinished(() => useApp.setState({ conv: null }))
-  const rows = waitingOf(state).filter(row => row.current)
+  const rows = waitingOf(state).filter(row => row.key !== 'late')
   render(
     <>
       {rows.map(row => (

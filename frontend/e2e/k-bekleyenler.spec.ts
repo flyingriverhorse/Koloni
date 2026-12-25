@@ -2,7 +2,7 @@ import { mkdirSync, existsSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { OWN, contrasts, openFreshConversation, putAppBack } from './helpers'
+import { OWN, contrasts, openFreshConversation, putAppBack, rail } from './helpers'
 import { PROJECT_DIR } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
@@ -35,7 +35,7 @@ for (const theme of ['light', 'dark'] as const) {
     const chat = page.getByRole('region', { name: 'Chat' })
     const work = page.locator('.ready-page')
     // (the rail counts what waits anywhere; the chat's own line says its one, and opens the list)
-    await expect(page.getByRole('navigation', { name: 'Main' }).locator('.rail-badge')).toHaveText(/^\d+$/, {
+    await expect(rail(page, 'Work').locator('.rail-badge')).toHaveText(/^\d+$/, {
       timeout: 20_000,
     })
     const atWork = chat.locator('.at-work-line')

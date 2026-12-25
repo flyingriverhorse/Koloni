@@ -342,6 +342,14 @@ test('it is read again on what the store hears change it, and when the window co
   await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(4))
   act(() => void window.dispatchEvent(new Event('focus')))
   await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(6))
+  // (Another chat's: the Board counts it.)
+  act(() =>
+    useApp.setState({
+      board: { conversations: [], conflicts: [], backlog_waiting: 0, running: 0, limit: 4, decided: 1 },
+    }),
+  )
+  await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(8))
+  act(() => useApp.setState({ board: null }))
 })
 
 test('a line of your own message is "Your words"; another rule of yours "Your rule"', async () => {

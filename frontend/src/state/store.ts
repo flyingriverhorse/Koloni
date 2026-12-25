@@ -750,12 +750,12 @@ export const useApp = create<AppStore>()((set, get) => {
       const all = get().cardsShown ? (get().everywhere?.conversations ?? []) : []
       const rows = new Map(
         all
-          .filter(c => c.conversation_id !== open && waitCount(c) > 0)
+          .filter(c => c.conversation_id !== open && (waitCount(c) > 0 || c.merges_pending > 0))
           .map(c => [
             c.conversation_id,
             JSON.stringify([
               c.merges_pending,
-              c.turn?.plan_waits,
+              [c.turn?.id, c.turn?.status, c.turn?.plan_waits],
               c.agents.map(a => [a.id, a.status, a.changes_to_approve, a.questions]),
             ]),
           ]),

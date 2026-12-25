@@ -1,7 +1,8 @@
 # Memory
 
 Memory is what a project remembers from one chat to the next. Open it with **Memory** on the left rail. Each project has
-its own. This page says what is kept, who may write it, and how you put it right.
+its own. A number on the button counts what waits for your word there. This page says what is kept, who
+may write it, and how you put it right.
 
 The page has two tabs: **What the project knows** (this page) and **Sources to look things up in**
 ([Knowledge](knowledge.md)).

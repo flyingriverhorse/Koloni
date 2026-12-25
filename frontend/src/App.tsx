@@ -7,6 +7,7 @@ import type { Board, Project } from './api/types'
 import { AgentsPage } from './agents/AgentsPage'
 import { type AgentAsks, AgentWindow } from './agents/AgentWindow'
 import { BacklogPage, type TodoAsked } from './backlog/BacklogPage'
+import { declined } from './backlog/tree'
 import { OPEN_TODO } from './chat/TodoCards'
 import { ConflictStrip } from './board/ConflictStrip'
 import { QuestionCard } from './agents/QuestionCard'
@@ -506,6 +507,7 @@ export function App() {
       theme={theme}
       onToggleTheme={() => setTheme(toggleTheme())}
       waiting={waiting.count}
+      memoryWaiting={(memory?.proposals ?? []).length + (memory?.suggestions ?? []).length}
       settingsOpen={settingsOpen}
       // (⚙ opens them on their first section: a section asked for before is not asked again.)
       onSettings={() => {
@@ -749,10 +751,9 @@ export function App() {
       asked={workAsked}
       onAsked={() => setWorkAsked(null)}
       todo={todoHalf()}
-      // (Its tab's count: the tasks not done, once the list is read; proposals are no tasks yet.)
-      todoOpen={
-        project && backlog ? backlog.filter(task => task.status !== 'proposed' && task.status !== 'done').length : null
-      }
+      covered={settingsOpen}
+      // (Its tab's count: the tasks not done, once the list is read - and the proposals that wait there.)
+      todoOpen={project && backlog ? backlog.filter(task => task.status !== 'done' && !declined(task)).length : null}
     />
   )
   /** To-do, Work's second tab (0.1.10). */

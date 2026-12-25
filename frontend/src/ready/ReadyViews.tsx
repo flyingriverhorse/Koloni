@@ -1,4 +1,11 @@
-import { type KeyboardEvent as KeyEvent, type ReactNode, useEffect } from 'react'
+import {
+  type FocusEvent,
+  type KeyboardEvent as KeyEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { count, since } from '../board/columns'
 import { type RequestHandlers, WaitingCard } from '../chat/MessageList'
@@ -143,11 +150,37 @@ function useAsked(asked?: string | null, onAsked?: () => void) {
 
 type Waits = ReturnType<typeof useReady>
 
+/** Once the card with the focus is answered and gone, the focus goes to the next card, else to the page's heading: never to
+ *  the top of the document. `ids`: the cards', in order; returns what their list hears. */
+function useFocusKept(ids: string[]) {
+  const held = useRef<string | null>(null)
+  const was = useRef(ids)
+  useLayoutEffect(() => {
+    const at = held.current
+    if (at && !ids.includes(at)) {
+      held.current = null
+      const later = was.current.slice(was.current.indexOf(at) + 1)
+      if (document.activeElement === document.body) [...later, WORK_HEAD].some(goTo)
+    }
+    was.current = ids
+  })
+  return {
+    onFocus: (event: FocusEvent<HTMLElement>) => {
+      held.current = event.target.closest('.ready-item')?.id || null
+    },
+    // (To nothing - its button is off while the answer goes, or it is gone - it still holds the focus.)
+    onBlur: (event: FocusEvent<HTMLElement>) => {
+      if (event.relatedTarget) held.current = null
+    },
+  }
+}
+
 /** What stops you, first on the page and only where something does: each on its card - one of a chat not read, a way to it. */
 function Stops({ waits, below, openChat }: { waits: Waits; below: (item: ReadyItem) => boolean; openChat: OpenChat }) {
+  const heard = useFocusKept(waits.items.map(item => readyId(item.key)))
   if (waits.count === 0) return null
   return (
-    <section aria-label="Waits for you">
+    <section aria-label="Waits for you" {...heard}>
       <ul className="ready-items">
         {waits.items.map(item =>
           below(item) ? (
@@ -178,6 +211,8 @@ interface PageProps {
   onDecisions: LoadDecisions
   /** How often the work is read while the page is shown, in ms. */
   every: number
+  /** Another page lies over it (Settings). */
+  covered?: boolean
   /** An element of the page asked for (`openWork`), and `onAsked` once it is in view. */
   asked?: string | null
   onAsked?: () => void
@@ -190,8 +225,9 @@ interface PageProps {
 function AgentsWork(props: PageProps & { projectId: string; shown: boolean }) {
   const { projectId, waits, openChat, onOpen, onDecisions, every, shown, asked, onAsked } = props
   const last = useLastLook(projectId, shown)
-  const merges = waits.items.filter(item => item.row.what === 'merge')
+  const { merges } = waits
   const { work, error, reread } = useWork(projectId, last, shown, every, merges.map(item => item.key).join())
+  const stopping = new Set(waits.items.map(item => item.key))
   const decisions = useDecisions(onDecisions, last)
   const finished = work?.finished ?? []
   const held = new Set(finished.filter(standing).map(done => done.merge_id))
@@ -224,8 +260,9 @@ function AgentsWork(props: PageProps & { projectId: string; shown: boolean }) {
         <>
           <AtWorkNow agents={work.at_work} watches={work.watches} onOpen={onOpen} onStopped={reread} />
           <Finished
-            finished={finished}
-            more={work.more}
+            projectId={projectId}
+            work={work}
+            waits={id => stopping.has(id)}
             cardOf={id => {
               const item = merges.find(one => one.key === id)
               return item && <ChatCard item={item} openChat={openChat} />
@@ -293,7 +330,7 @@ function WorkTabs({ tab, open }: { tab: WorkTab; open: number | null }) {
  * store's; both stay drawn, so what is typed or open in one stays as the other is shown.
  */
 export function ReadyPage(props: PageProps & { todo?: ReactNode; todoOpen?: number | null }) {
-  const { projectId, todo, todoOpen = null } = props
+  const { projectId, todo, todoOpen = null, covered = false } = props
   const tab = useApp(s => s.readyTab)
   const panelOf = (of: WorkTab) => ({
     id: `work-panel-${of}`,
@@ -311,7 +348,7 @@ export function ReadyPage(props: PageProps & { todo?: ReactNode; todoOpen?: numb
       </div>
       <div {...panelOf('ready')} className="ready-left">
         {projectId ? (
-          <AgentsWork key={projectId} {...props} projectId={projectId} shown={tab === 'ready'} />
+          <AgentsWork key={projectId} {...props} projectId={projectId} shown={tab === 'ready' && !covered} />
         ) : (
           <NoProject {...props} />
         )}

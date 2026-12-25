@@ -46,12 +46,10 @@ class WorkDone(BaseModel):
     conversation_id: str
     chat: str
     name: str
+    depth: int  # 0: the Orchestrator, which wrote in the project itself
     task: str | None
     status: AgentStatus
     ended_at: datetime
-    # Its report, masked; `report_cut`: its chat has the rest.
-    report: str | None
-    report_cut: bool
     # "branch" and "copy" wait on the card `merge_id`; None: it changed nothing on record.
     where: Literal["project", "pull_request", "branch", "copy", "discarded"] | None
     merge_id: str | None
@@ -61,6 +59,13 @@ class WorkDone(BaseModel):
     files: list[WorkFile]
 
 
+class WorkReportOut(BaseModel):
+    """What an agent said at its end, masked; `cut`: its chat has the rest."""
+
+    report: str | None
+    cut: bool
+
+
 class WorkOut(BaseModel):
     at_work: list[WorkAgent]
     watches: list[WorkWatch]
@@ -68,5 +73,6 @@ class WorkOut(BaseModel):
     # newest first - `more` where there were more.
     finished: list[WorkDone]
     more: bool
+    waiting_more: int  # (of those that still stand, how many are not in `finished`)
     # How many pieces of work went into the project since the moment asked; None: none was asked.
     landed: int | None

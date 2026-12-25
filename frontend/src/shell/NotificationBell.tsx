@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AGENT_STATUS, titleOf } from '../agents/agentStatus'
 import type { Board, Budget } from '../api/types'
-import { waitCount } from '../board/waiting'
+import { toTakeIn, waitCount } from '../board/waiting'
 import { TERMINAL } from '../state/applyEvent'
 import { budgetWarning } from '../usage/budgetText'
 import type { Near } from '../usage/limitsText'
@@ -38,7 +38,7 @@ type Talk = Board['conversations'][number]
 function whatWaits(c: Talk, old: Talk | undefined) {
   // Said of what is new: an agent that began to ask, or else changes put before you, or a plan.
   const asked = new Set(old?.agents.filter(asks).map(a => a.id))
-  const merged = c.merges_pending > (old?.merges_pending ?? 0)
+  const merged = toTakeIn(c) > (old ? toTakeIn(old) : 0)
   const planned = Boolean(c.turn?.plan_waits) && !(old?.turn?.id === c.turn?.id && old?.turn?.plan_waits)
   const who = c.agents.find(a => asks(a) && !asked.has(a.id)) ?? (merged || planned ? undefined : c.agents.find(asks))
   if (who) return `${titleOf(who.name)} ${who.own_questions > 0 ? 'asks you' : 'waits for you'}`

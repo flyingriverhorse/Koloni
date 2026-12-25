@@ -1,13 +1,15 @@
+import { AT_WORK } from '../agents/agentStatus'
 import { isReadyCard } from '../agents/teamRun'
 import type { Command, FileChange, Merge, Question, Run, ToolCall } from '../api/types'
 import { keptToTake } from '../changes/copies'
-import type { ConvState } from '../state/applyEvent'
+import { type ConvState, TERMINAL } from '../state/applyEvent'
 import { asksSecret } from './toolSummary'
 
 /** What a thing that waits for you is (K-bekleyenler): a question, a decision on a card, a copy ready for Take in. */
 export type WaitingKind = 'question' | 'decision' | 'ready'
 
-/** One thing that waits for you, with the record its card is drawn from; `current`: false for a question no longer asked. */
+/** One thing that waits for you, with the record its card is drawn from; `current`: false for a question no longer asked, and
+ *  for work to take in while its chat is at work. */
 export type Waiting = { kind: WaitingKind; key: string; agentId: string | null; current: boolean } & (
   | { what: 'question'; item: Question }
   | { what: 'change'; item: FileChange }
@@ -43,6 +45,8 @@ const holdsWork = (conv: ConvState, runId: string) =>
  */
 export function waitingOf(conv: ConvState): Waiting[] {
   const last = conv.runs.at(-1)
+  // (Work to take in waits for you once no answer and no agent is at work: the Orchestrator may take it in itself.)
+  const over = conv.runs.every(run => TERMINAL.has(run.status)) && !conv.agents.some(agent => AT_WORK.has(agent.status))
   // A recipe's "Ready for you" card over a copy that changed nothing still asks (Ask for changes), as a decision.
   const ready = (q: Question): WaitingKind =>
     !isReadyCard(q) ? 'question' : holdsWork(conv, q.run_id) ? 'ready' : 'decision'
@@ -82,7 +86,7 @@ export function waitingOf(conv: ConvState): Waiting[] {
             : ('decision' as const),
         key: m.id,
         agentId: m.agent_id,
-        current: true,
+        current: over,
         what: 'merge' as const,
         item: m,
       })),

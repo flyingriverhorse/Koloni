@@ -84,7 +84,11 @@ test('the evening note counts what waits the same way: the cases of `waiting_in`
     ],
   })
   // (an agent "proposed" before 0.2.1 waits for nothing: no card asks before one opens)
-  expect([mixed, proposed, two].map(waitCount)).toEqual([3, 0, 2])
+  // (work to take in waits only once no agent and no answer is at work: the Orchestrator may take it in itself)
+  expect([mixed, proposed, two].map(waitCount)).toEqual([1, 0, 2])
+  const kept = (status: 'running' | 'completed') =>
+    waitCount(talk('f', 'Kept', { merges_pending: 2, turn: boardTurn('r', status, null) }))
+  expect([kept('running'), kept('completed')]).toEqual([0, 2])
   // a plan that waits for a yes is one thing more (K-60b-kalan)
   expect(
     waitCount(talk('d', 'Plan', { merges_pending: 1, turn: boardTurn('r', 'completed', 't', { plan_waits: true }) })),
@@ -242,18 +246,15 @@ test('a second thing waiting in the same conversation is a note of its own that 
   const live = liveOf(container)
   rerender(<NotificationBell board={at([lead])} shownId={null} onOpen={() => {}} bellIn={bellIn} />)
   expect(live).toHaveTextContent('Orchestrator waits for you · Docs')
-  // changes put before you while the lead still asks: the note says it is changes, not the lead again
-  rerender(<NotificationBell board={at([lead], 1)} shownId={null} onOpen={() => {}} bellIn={bellIn} />)
+  // answered, and its answer over: its changes wait - the note says it is changes, not the lead again
+  const next = (agents: BoardAgent[], merges: number) =>
+    rerender(<NotificationBell board={at(agents, merges)} shownId={null} onOpen={() => {}} bellIn={bellIn} />)
+  next([worker()], 1)
+  next([], 1)
   expect(live).toHaveTextContent('Changes wait for you · Docs')
   expect(live).not.toHaveTextContent('Orchestrator')
-  rerender(
-    <NotificationBell
-      board={at([lead, worker({ name: 'Coder', status: 'waiting_approval' })], 1)}
-      shownId={null}
-      onOpen={() => {}}
-      bellIn={bellIn}
-    />,
-  )
+  next([worker()], 1)
+  next([worker(), worker({ name: 'Coder', status: 'waiting_approval' })], 1)
   expect(live).toHaveTextContent('Coder waits for you · Docs')
   await userEvent.click(screen.getByRole('button', { name: 'Notifications, 3 new' }))
   expect(listed()).toEqual([

@@ -49,7 +49,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     // The rail's badge: how many wait anywhere, two or more (other specs' chats may wait too); the chat's line says the
     // rest are elsewhere, and opens Work.
-    const badge = page.getByRole('navigation', { name: 'Main' }).locator('.rail-badge')
+    const badge = rail(page, 'Work').locator('.rail-badge')
     await expect.poll(async () => Number(await badge.textContent())).toBeGreaterThanOrEqual(2)
     await expect(chat.locator('.composer-waits')).toHaveAccessibleName(/^Open Work: \d+ more waits? elsewhere$/, {
       timeout: 15_000,

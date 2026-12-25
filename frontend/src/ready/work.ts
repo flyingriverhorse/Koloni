@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import { api, errorText } from '../api/client'
-import type { Work } from '../api/types'
+import type { Work, WorkReport } from '../api/types'
 import { count } from '../board/columns'
 
 const seenKey = (projectId: string) => `koloni-work-seen-${projectId}`
 
-/** When this browser last showed the project's work; null: never, or its storage is closed to the page. */
+/** When this browser last showed the project's work; null: never, its storage is closed to the page, or the moment lies
+ *  ahead (the clock was set back). */
 function lastLook(projectId: string): string | null {
   try {
-    return localStorage.getItem(seenKey(projectId))
+    const kept = localStorage.getItem(seenKey(projectId))
+    return kept && new Date(kept).getTime() <= Date.now() ? kept : null
   } catch {
     return null
   }
@@ -23,8 +25,8 @@ function looked(projectId: string) {
 }
 
 /**
- * When the user last looked at the project's work, before now; null: not known. A look ends as the page is left, its
- * other tab is shown (`shown`) or the window goes out of sight: that moment is the next look's.
+ * When the user last looked at the project's work, before now; null: not known. A look ends as the page is left, covered
+ * or its other tab shown (`shown`), or as the window goes out of sight: that moment is the next look's.
  */
 export function useLastLook(projectId: string, shown: boolean): string | null {
   const [last, setLast] = useState(() => lastLook(projectId))
@@ -36,8 +38,9 @@ export function useLastLook(projectId: string, shown: boolean): string | null {
   }
   useEffect(() => {
     if (!shown) return
-    const leave = () => looked(projectId)
-    const turned = () => (document.hidden ? leave() : setLast(lastLook(projectId)))
+    // (Closed while out of sight: that look had ended already.)
+    const leave = () => document.hidden || looked(projectId)
+    const turned = () => (document.hidden ? looked(projectId) : setLast(lastLook(projectId)))
     document.addEventListener('visibilitychange', turned)
     window.addEventListener('pagehide', leave)
     return () => {
@@ -74,6 +77,22 @@ export function useWork(projectId: string, last: string | null, shown: boolean, 
     }
   }, [projectId, last, shown, every, heard, again])
   return { work, error, reread: () => setAgain(n => n + 1) }
+}
+
+/** What a finished agent said at its end, read as its row opens; `said` null: not read yet. */
+export function useReport(projectId: string, agentId: string) {
+  const [read, setRead] = useState<{ said: WorkReport | null; error: string | null }>({ said: null, error: null })
+  useEffect(() => {
+    let live = true
+    api.get<WorkReport>(`/projects/${projectId}/work/${agentId}/report`).then(
+      said => live && setRead({ said, error: null }),
+      err => live && setRead({ said: null, error: errorText(err) }),
+    )
+    return () => {
+      live = false
+    }
+  }, [projectId, agentId])
+  return read
 }
 
 /** What happened since the last look, after "Since you last looked:"; `decided` null: more than is known. */

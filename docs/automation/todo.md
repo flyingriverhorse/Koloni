@@ -3,7 +3,7 @@
 To-do holds a project's tasks, in your order. **Nothing on it starts by itself**: you tell the Orchestrator which tasks to
 work on, and you decide when each is done. Open **Work** on the left rail, then its tab **To-do**.
 
-![Work on its To-do tab - "To-do · 3" beside Ready for you under the heading: a story that is done, a story at work - its first task's cell honey, the second's empty - and the tasks without a story](../images/ready-todo.png)
+![Work on its To-do tab - the second tab under the heading: a story that is done, a story at work - its first task's cell honey, the second's empty - and the tasks without a story](../images/ready-todo.png)
 
 *Each story is a card with its tasks. The meaning of the cells is under the cards.*
 

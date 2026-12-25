@@ -513,7 +513,7 @@ test("K-dal-takim: a backlog task's whole turn on a branch - the Orchestrator's 
   const { waitingSummary, waitingOf } = await import('../chat/waiting')
   const branch = { name: 'koloni/second-task', into: 'main', conflicts: [], dirty: [], note: null }
   const state = convState({
-    runs: [run('r', 'waiting_approval')],
+    runs: [run('r', 'completed')],
     agents: [agent('r', 'completed', { id: 'lead' })],
     messages: [userMessage('r', 'Second task'), { ...assistantMessage('m0', 'r', 'done'), agent_id: 'lead' }],
     merges: [merge({ agent_id: 'lead', run_id: 'r', files: [file('b.txt', { kind: 'new' })], branch })],

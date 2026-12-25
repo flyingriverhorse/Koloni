@@ -1,7 +1,7 @@
 import { type ReactNode, useId, useState } from 'react'
 import { AGENT_STATUS, titleOf } from '../agents/agentStatus'
-import type { WorkAgent, WorkDone, WorkWatch } from '../api/types'
-import { since } from '../board/columns'
+import type { Work, WorkAgent, WorkDone, WorkWatch } from '../api/types'
+import { count, since } from '../board/columns'
 import { Committed } from '../changes/Committed'
 import { decidedBy } from '../changes/copies'
 import { Markdown } from '../chat/Markdown'
@@ -10,17 +10,18 @@ import { Cell } from '../shell/Cell'
 import { CELL, type Stands } from './cells'
 import { stamp } from './decisionLog'
 import { readyId } from './ready'
+import { useReport } from './work'
 
 const files = (n: number) => `${n} file${n === 1 ? '' : 's'}`
 
 /** Open a chat - `runId`: at that message's answer; `agentId`: with that agent's window. */
 export type OpenWork = (conversationId: string, at?: { runId: string; agentId?: string }) => void
 
-/** A line of the page's lists: its cell, who, what, the line under it, and what stands at its end. */
-function Line(props: { stands: Stands; who: string; what: ReactNode; under: ReactNode; end: ReactNode }) {
+/** A line of the page's lists: its cell (`word`: what it says), who, what, the line under it, and what stands at its end. */
+function Line(props: { stands: Stands; word: string; who: string; what: ReactNode; under: ReactNode; end: ReactNode }) {
   return (
     <>
-      <Cell {...CELL[props.stands]} label={props.stands} hidden />
+      <Cell {...CELL[props.stands]} label={props.word} hidden />
       <b className="work-who">{props.who}</b>{' '}
       {/* (a space between the parts: a row that is a button is named by them) */}
       <span className="work-what">
@@ -47,6 +48,7 @@ function AgentRow({ agent, onOpen, onStopped }: { agent: WorkAgent; onOpen: Open
     <li className="work-row">
       <Line
         stands={asks(agent) ? 'yours' : 'running'}
+        word={AGENT_STATUS[agent.status][0]}
         who={who}
         what={agent.task ?? `“${agent.chat}”`}
         under={under.filter(Boolean).join(' · ')}
@@ -82,6 +84,7 @@ function WatchRow({ watch, onOpen, onStopped }: { watch: WorkWatch; onOpen: Open
     <li className="work-row">
       <Line
         stands="running"
+        word="at work"
         who="GitHub"
         what={`Checks of ${watch.what}`}
         under={
@@ -121,11 +124,17 @@ export function AtWorkNow(props: {
 }) {
   const { agents, watches, onOpen, onStopped } = props
   const id = useId()
-  const n = agents.length + watches.length
+  const asking = agents.filter(asks).length
+  // (In words, as "Since you last looked" counts them: an agent that waits for you is not at work.)
+  const said = [
+    agents.length > asking && count(agents.length - asking, 'agent'),
+    asking > 0 && `${asking} ${asking === 1 ? 'waits' : 'wait'} for you`,
+    watches.length > 0 && count(watches.length, 'GitHub watch', 'GitHub watches'),
+  ].filter(Boolean)
   return (
     <section className="work-part" aria-labelledby={id}>
-      <h3 id={id}>At work now {n > 0 && <span className="muted">{n}</span>}</h3>
-      {n === 0 ? (
+      <h3 id={id}>At work now {said.length > 0 && <span className="muted">{said.join(' · ')}</span>}</h3>
+      {said.length === 0 ? (
         <p className="muted">Nothing is at work.</p>
       ) : (
         <ul className="work-rows work-now">
@@ -149,7 +158,7 @@ const WHERE: Record<NonNullable<WorkDone['where']>, [word: string, tag: string, 
   discarded: ['discarded', 'tag', 'queued'],
 }
 
-/** Whether a finished piece of work still waits for you: on its branch or in its copy. */
+/** Whether a finished piece of work still stands on its branch or in its copy. */
 export const standing = (done: WorkDone) => done.where === 'branch' || done.where === 'copy'
 
 /** Lines added and removed; nothing where they are not known. */
@@ -166,9 +175,13 @@ function Lines({ added, removed }: { added: number | null; removed: number | nul
 /** A number of all the files, where each says its own. */
 const sum = (of: (number | null)[]) => (of.includes(null) ? null : of.reduce<number>((all, one) => all + one!, 0))
 
-/** A finished piece's words and cell: where its work is, else how its agent ended. */
-function endOf(done: WorkDone): [string, string, Stands] {
-  if (done.where) return WHERE[done.where]
+/** A finished piece's words and cell: where its work is, else how its agent ended. `waits`: for you - while its chat is
+ *  still at work, work on its branch does not yet. */
+function endOf(done: WorkDone, waits: boolean): [string, string, Stands] {
+  if (done.where) {
+    const [word, tag, stands] = WHERE[done.where]
+    return [word, tag, stands === 'yours' && !waits ? 'queued' : stands]
+  }
   return [AGENT_STATUS[done.status][0], 'tag', done.status === 'completed' ? 'done' : 'stuck']
 }
 
@@ -190,21 +203,37 @@ function DoneUnder({ done }: { done: WorkDone }) {
   )
 }
 
-/** What a finished piece holds: its report, and - its card where it still waits (`card`) - else its files and how it went. */
-function DoneBody({ done, card, onOpen }: { done: WorkDone; card: ReactNode; onOpen: OpenWork }) {
+/** What a finished agent said at its end: its report - of an Orchestrator the last words of its answer. */
+function Report({ projectId, done }: { projectId: string; done: WorkDone }) {
+  const { said, error } = useReport(projectId, done.agent_id)
+  const lead = done.depth === 0
+  if (error) return <p role="alert">Its report could not be read: {error}</p>
+  if (!said) return <p className="muted">Reading its report…</p>
+  if (!said.report) return <p className="muted">It left no report.</p>
+  return (
+    <div className="work-report">
+      <span className="kicker">{lead ? 'Its answer' : 'Its report'}</span>
+      <Markdown>{said.report}</Markdown>
+      {said.cut && <p className="muted">The rest is in its {lead ? 'chat' : 'window'}.</p>}
+    </div>
+  )
+}
+
+/** A finished row's own parts: its record, its card where its work still stands, and the ways out of it. */
+interface DoneProps {
+  projectId: string
+  done: WorkDone
+  card: ReactNode
+  onOpen: OpenWork
+}
+
+/** What a finished piece holds: its report, and - its card where it still stands (`card`) - else its files and how it went. */
+function DoneBody({ projectId, done, card, onOpen }: DoneProps) {
   const who = titleOf(done.name)
   const status = done.where === 'discarded' ? 'discarded' : 'applied'
   return (
     <>
-      {done.report ? (
-        <div className="work-report">
-          <span className="kicker">Its report</span>
-          <Markdown>{done.report}</Markdown>
-          {done.report_cut && <p className="muted">The rest is in its window.</p>}
-        </div>
-      ) : (
-        <p className="muted">It left no report.</p>
-      )}
+      <Report projectId={projectId} done={done} />
       {card ?? (
         <>
           {done.by_orchestrator && <p className="muted">{decidedBy({ status, commit: done.commit })}</p>}
@@ -227,13 +256,15 @@ function DoneBody({ done, card, onOpen }: { done: WorkDone; card: ReactNode; onO
         </>
       )}
       <div className="work-end">
-        <button
-          type="button"
-          className="btn btn-small"
-          onClick={() => onOpen(done.conversation_id, { runId: done.run_id, agentId: done.agent_id })}
-        >
-          Open its window
-        </button>
+        {done.depth > 0 && (
+          <button
+            type="button"
+            className="btn btn-small"
+            onClick={() => onOpen(done.conversation_id, { runId: done.run_id, agentId: done.agent_id })}
+          >
+            Open its window
+          </button>
+        )}
         <button
           type="button"
           className="btn btn-small"
@@ -247,13 +278,14 @@ function DoneBody({ done, card, onOpen }: { done: WorkDone; card: ReactNode; onO
 }
 
 /** A finished piece of work: a line, which opens to the rest - open from the start where it waits for you. */
-function DoneRow({ done, card, onOpen }: { done: WorkDone; card: ReactNode; onOpen: OpenWork }) {
+function DoneRow({ waits, ...of }: DoneProps & { waits: boolean }) {
+  const { done } = of
   const id = useId()
   const [picked, setPicked] = useState<boolean | null>(null)
-  const open = picked ?? standing(done)
+  const open = picked ?? waits
   const who = titleOf(done.name)
   const what = done.task ?? `“${done.chat}”`
-  const [word, tag, stands] = endOf(done)
+  const [word, tag, stands] = endOf(done, waits)
   return (
     <li id={readyId(done.merge_id ?? done.agent_id)} tabIndex={-1} aria-label={`${who}: ${what}`}>
       <button
@@ -265,6 +297,7 @@ function DoneRow({ done, card, onOpen }: { done: WorkDone; card: ReactNode; onOp
       >
         <Line
           stands={stands}
+          word={word}
           who={who}
           what={what}
           under={<DoneUnder done={done} />}
@@ -273,7 +306,7 @@ function DoneRow({ done, card, onOpen }: { done: WorkDone; card: ReactNode; onOp
       </button>
       {open && (
         <div id={id} className="work-body">
-          <DoneBody done={done} card={card} onOpen={onOpen} />
+          <DoneBody {...of} />
         </div>
       )}
     </li>
@@ -282,14 +315,17 @@ function DoneRow({ done, card, onOpen }: { done: WorkDone; card: ReactNode; onOp
 
 const MOST = 5 // rows shown before "Show all", beside those that wait for you
 
-/** What finished in the project: what still waits on its branch first, then the last week's. `cardOf`: a waiting one's card. */
+/** What finished in the project: what still stands on its branch first, then the last week's. `cardOf`: such a one's card;
+ *  `waits`: whether it waits for you. */
 export function Finished(props: {
-  finished: WorkDone[]
-  more: boolean
+  projectId: string
+  work: Pick<Work, 'finished' | 'more' | 'waiting_more'>
   cardOf: (mergeId: string) => ReactNode
+  waits: (mergeId: string) => boolean
   onOpen: OpenWork
 }) {
-  const { finished, more, cardOf, onOpen } = props
+  const { projectId, cardOf, waits, onOpen } = props
+  const { finished, more, waiting_more: left } = props.work
   const id = useId()
   const [all, setAll] = useState(false)
   const most = finished.filter(standing).length + MOST
@@ -305,13 +341,16 @@ export function Finished(props: {
           {finished.slice(0, all ? undefined : most).map(done => (
             <DoneRow
               key={done.agent_id}
+              projectId={projectId}
               done={done}
+              waits={standing(done) && done.merge_id !== null && waits(done.merge_id)}
               card={standing(done) && done.merge_id ? cardOf(done.merge_id) : null}
               onOpen={onOpen}
             />
           ))}
         </ul>
       )}
+      {left > 0 && <p className="muted">And {left} more on their branches, in their chats.</p>}
       {!all && finished.length > most && (
         <button type="button" className="usage-open" onClick={() => setAll(true)}>
           Show all {finished.length}

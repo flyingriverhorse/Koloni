@@ -46,6 +46,15 @@ class Turn:
         return one.id
 
 
+def wrote(agent, path, **over):
+    """A file an agent wrote in the project itself, on record."""
+    return FileChange(
+        **{"run_id": agent.run_id, "agent_id": agent.id, "path": path, "kind": "new"}
+        | {"after_content": "", "after_sha": "s", "status": "applied"}
+        | over
+    )
+
+
 def work(client, pid, **asked):
     got = client.get(f"/api/projects/{pid}/work", params=asked)
     assert got.status_code == 200, got.text
@@ -83,16 +92,37 @@ def test_each_finished_piece_says_where_its_work_is(client, tmp_path):
         turn.agent("Reviewer", days=4, status="failed", report="x" * 5000)
         direct = turn.agent("Direct", days=5)
         for path, origin in (("w.py", "koloni"), ("yours.py", "beside")):
-            session.add(
-                FileChange(
-                    **{"run_id": turn.run, "agent_id": direct.id, "path": path, "kind": "new"}
-                    | {"after_content": "", "after_sha": "s", "status": "applied"}
-                    | {"origin": origin}
-                )
+            session.add(wrote(direct, path, origin=origin))
+        # What the Orchestrator wrote in the project itself is a piece too; a line of an answer
+        # alone, an attachment saved and a file written elsewhere are none.
+        alone = Turn(session, cid)
+        lead = session.get(Agent, alone.lead)
+        lead.name, lead.ended_at = f"Lead {SECRET}", now() - timedelta(days=5, hours=1)
+        for path, over in (
+            ("own.py", {}),
+            ("mine.txt", {"after_from": "x"}),
+            ("C:/elsewhere.txt", {}),
+            ("/elsewhere.txt", {}),
+        ):
+            session.add(wrote(lead, path, **over))
+        session.add(
+            Message(conversation_id=cid, run_id=alone.run, agent_id=lead.id, role="assistant")
+        )
+        session.add(
+            Message(
+                **{"conversation_id": cid, "run_id": alone.run, "agent_id": lead.id}
+                | {"role": "assistant", "content": "Renamed it."}
             )
+        )
+        # A kept copy with no file has no card: it does not wait.
+        empty = turn.agent("Empty copy", days=6)
+        turn.merge(empty, "interrupted", kept_in=str(tmp_path / "copy"))
         turn.agent("Too old", days=8)
         session.commit()
     told = work(client, pid)
+    by = {one["name"]: one for one in told["finished"]}
+    own = next(name for name, one in by.items() if one["depth"] == 0)
+    assert SECRET not in own
     assert [(one["name"], one["where"]) for one in told["finished"]] == [
         ("Old", "branch"),  # (what waits for the user first, however old)
         ("Coder", "project"),
@@ -100,23 +130,46 @@ def test_each_finished_piece_says_where_its_work_is(client, tmp_path):
         ("Coder 3", "discarded"),
         ("Reviewer", None),
         ("Direct", "project"),
+        (own, "project"),
+        ("Empty copy", None),
     ]
-    by = {one["name"]: one for one in told["finished"]}
+    assert [one["path"] for one in by[own]["files"]] == ["own.py"]
     assert (by["Old"]["task"], by["Old"]["merge_id"]) == ("Address book", waits)
     assert by["Coder"]["files"] == [{"path": "in.py", "additions": 3, "deletions": 1}]
     assert by["Coder"]["commit"]["sha"] == "3f2a91c"
     assert [name for name, one in by.items() if one["by_orchestrator"]] == ["Coder"]
-    assert SECRET not in by["Coder"]["report"] and by["Coder"]["report"].startswith("Done.")
-    assert by["Reviewer"]["report_cut"] and len(by["Reviewer"]["report"]) == 2000
+
+    def report(name):
+        got = client.get(f"/api/projects/{pid}/work/{by[name]['agent_id']}/report")
+        return got.json()["report"], got.json()["cut"]
+
+    said, cut = report("Coder")
+    assert SECRET not in said and said.startswith("Done.") and not cut
+    assert report("Reviewer") == ("x" * 2000, True)
+    assert report("Direct") == (None, False)
+    assert report(own) == ("Renamed it.", False)
+    assert client.get(f"/api/projects/{pid}/work/none/report").status_code == 404
     assert by["Direct"]["files"] == [{"path": "w.py", "additions": None, "deletions": None}]
-    assert (told["more"], told["landed"]) == (False, None)
+    assert (told["more"], told["waiting_more"], told["landed"]) == (False, 0, None)
     # What went in since a moment: the merge - not the pull request nor the discarded one -, and
     # what an agent wrote in the project itself.
     since = (now() - timedelta(hours=1)).isoformat()
     assert work(client, pid, since=since)["landed"] == 1
     since = (now() - timedelta(days=6)).isoformat()
-    assert work(client, pid, since=since)["landed"] == 2
+    assert work(client, pid, since=since)["landed"] == 3
     assert work(client, pid, since=(now() + timedelta(hours=1)).isoformat())["landed"] == 0
+
+
+def test_more_that_wait_than_the_page_lists_are_counted(client, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.api.work.MOST", 2)
+    pid, cid = chat(client, tmp_path / "shop")
+    with client.app.state.session_factory() as session:
+        turn = Turn(session, cid)
+        for name in ("One", "Two", "Three", "Four", "Five"):
+            turn.merge(turn.agent(name), "pending", files=[file("a.py")])
+        session.commit()
+    told = work(client, pid)
+    assert (len(told["finished"]), told["waiting_more"], told["more"]) == (2, 3, False)
 
 
 def test_who_is_at_work_and_what_github_checks_are_watched(client, tmp_path):

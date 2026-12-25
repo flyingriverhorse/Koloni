@@ -17,14 +17,17 @@ function atOf(state: ConvState, row: Waiting): string {
   return state.runs.find(run => run.id === runId)?.created_at ?? ''
 }
 
+/** Every row of these chats' `waitingOf`, current or not. */
+const itemsOf = (chats: ConvState[]): ReadyItem[] =>
+  chats.flatMap(state => waitingOf(state).map(row => ({ key: row.key, at: atOf(state, row), state, row })))
+
+/** Their work to take in: its card is under Finished, whether it waits for the user yet or not. */
+export const mergeItems = (chats: ConvState[]) => itemsOf(chats).filter(item => item.row.what === 'merge')
+
 /** What stops the user, oldest first: the cards of these chats that can be answered now (`waitingOf`). */
 export const readyItems = (chats: ConvState[]): ReadyItem[] =>
-  chats
-    .flatMap(state =>
-      waitingOf(state)
-        .filter(row => row.current)
-        .map(row => ({ key: row.key, at: atOf(state, row), state, row })),
-    )
+  itemsOf(chats)
+    .filter(item => item.row.current)
     // (Those with no time last, in the order they came.)
     .sort((a, b) => (!a.at || !b.at ? Number(!a.at) - Number(!b.at) : a.at.localeCompare(b.at)))
 

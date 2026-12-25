@@ -3670,6 +3670,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/work/{agent_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Work Report
+         * @description What a finished agent said at its end, for its row once opened: its report, masked and cut -
+         *     an Orchestrator's, which writes none, the last words of its answer.
+         */
+        get: operations["work_report_api_projects__project_id__work__agent_id__report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/providers": {
         parameters: {
             query?: never;
@@ -11245,6 +11266,8 @@ export interface components {
             commit: components["schemas"]["MergeCommitOut"] | null;
             /** Conversation Id */
             conversation_id: string;
+            /** Depth */
+            depth: number;
             /**
              * Ended At
              * Format: date-time
@@ -11256,10 +11279,6 @@ export interface components {
             merge_id: string | null;
             /** Name */
             name: string;
-            /** Report */
-            report: string | null;
-            /** Report Cut */
-            report_cut: boolean;
             /** Run Id */
             run_id: string;
             /**
@@ -11291,8 +11310,20 @@ export interface components {
             landed: number | null;
             /** More */
             more: boolean;
+            /** Waiting More */
+            waiting_more: number;
             /** Watches */
             watches: components["schemas"]["WorkWatch"][];
+        };
+        /**
+         * WorkReportOut
+         * @description What an agent said at its end, masked; `cut`: its chat has the rest.
+         */
+        WorkReportOut: {
+            /** Cut */
+            cut: boolean;
+            /** Report */
+            report: string | null;
         };
         /** WorkWatch */
         WorkWatch: {
@@ -17532,6 +17563,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    work_report_api_projects__project_id__work__agent_id__report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkReportOut"];
                 };
             };
             /** @description Validation Error */

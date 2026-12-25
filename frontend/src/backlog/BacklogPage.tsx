@@ -26,7 +26,7 @@ import { NotebookButton } from './Notebook'
 import { StoryPicker } from './StoryPicker'
 import { CellLegend, StoryCards, StoryPanel } from './StoryCards'
 import { TaskMarks, TodoBar, type TreeActions } from './TodoParts'
-import { type Card, cardId, cardsOf, useTreeView, wholeOf } from './tree'
+import { type Card, cardId, cardsOf, declined, useTreeView, wholeOf } from './tree'
 
 type Priority = BacklogTask['priority']
 type Status = BacklogTask['status']
@@ -426,9 +426,6 @@ interface Wait {
   /** A proposed task's Edit: its title and detail changed, then it is added. */
   edit?: (fields: { title: string; detail: string | null }) => Promise<void>
 }
-
-/** A task the Scout proposed and the Orchestrator said no to at Full auto: under "Decided for you" in its chat, not waiting here. */
-const declined = (task: BacklogTask) => task.status === 'proposed' && task.po?.lead === 'no'
 
 /** What waits for your word, one row each, in the page's order: proposed tasks, then "done?", then changes. */
 function waitsOf(tasks: BacklogTask[], onDecide: Props['onDecide'], onChange: Props['onChange']): Wait[] {
