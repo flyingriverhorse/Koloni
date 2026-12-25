@@ -51,6 +51,7 @@ function costSaid(rows: Usage['by_model'], prices: Price[]): string {
  * and under any answer but the last.
  */
 function wholeOf(state: ConvState, run: Run): { runs: Run[]; time: string } | null {
+  if (state.runs.some(one => one.woken_by === run.id)) return null
   const runs = answersOf(state, run)
   const ids = runs.map(one => one.id)
   if (runs.length < 2 || run.id !== ids[ids.length - 1] || atWorkIn(state, ids)) return null
@@ -141,7 +142,7 @@ export function TurnSummary({ state, run, onOpenChange, onUsage, prices = [] }: 
   return (
     <section className="turn-summary" aria-label="What it did">
       <div className="turn-summary-line">
-        {line && <span>{line}</span>}
+        <span title={line}>{line}</span>
         <button type="button" className="link-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
           details {open ? '▾' : '▸'}
         </button>

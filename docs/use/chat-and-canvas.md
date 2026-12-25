@@ -171,7 +171,8 @@ does now, for how long, and its tokens where they are known.
 
 **One request is one picture**: your message, the answer to it, the agents it opened, and each answer that an agent's
 report started, at the right of that agent. Where the answer is over and its agents still work, the Orchestrator's box says
-"Answered · 2 agents at work". An answer that a report starts does not move the canvas away from what you look at.
+"Answered · 2 agents at work", and so does the top bar. An answer that a report starts does not move the canvas away from
+what you look at.
 
 - **Click an agent** for the **Inspector**, a short report card: why it failed, what waits for you, who asked it what, its
   **Report**, and its **Changes** with **View diff**.

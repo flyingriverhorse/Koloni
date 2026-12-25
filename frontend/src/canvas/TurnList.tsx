@@ -2,7 +2,7 @@ import { CaretDown, PencilSimple } from '@phosphor-icons/react'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { errorText } from '../api/client'
 import { StatusLabel } from '../shell/StatusLabel'
-import { answeredText, ENDED_COLOR, type TurnRow, when, workText } from './turns'
+import { ENDED_COLOR, type TurnRow, when, workedOn, workText } from './turns'
 
 /** How many of the newest messages "Recent" lists. */
 export const RECENT = 5
@@ -22,8 +22,7 @@ interface Props {
 /** A message's row: its time, its first words, its work and how it stands. */
 function Row({ row, current, onPick }: { row: TurnRow; current: boolean; onPick: () => void }) {
   const work = workText(row)
-  // (Its answer is over, its agents are not.)
-  const atWork = row.ended === 'done' && row.atWork > 0
+  const left = workedOn(row.ended, row.atWork)
   return (
     <li className="recent-row">
       <button type="button" className="turn-row" aria-current={current ? 'true' : undefined} onClick={onPick}>
@@ -33,9 +32,7 @@ function Row({ row, current, onPick }: { row: TurnRow; current: boolean; onPick:
         <span className="turn-row-meta mono">
           <span>{when(row.at)}</span>
           {work && <span>{work}</span>}
-          <StatusLabel color={ENDED_COLOR[atWork ? 'working' : row.ended]}>
-            {atWork ? answeredText(row.atWork).toLowerCase() : row.ended}
-          </StatusLabel>
+          <StatusLabel color={ENDED_COLOR[left ? 'working' : row.ended]}>{left ?? row.ended}</StatusLabel>
         </span>
         {row.waits && <span className="tag tag-warn turn-row-waits">waits for you</span>}
         {row.kept && <span className="tag turn-row-waits">changes kept</span>}

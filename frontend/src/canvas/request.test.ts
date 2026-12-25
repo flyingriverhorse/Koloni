@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest'
+import type { Attachment } from '../api/types'
 import { agent, assistantMessage, convState, note, run, toolCall, userMessage } from '../test-fixtures'
 import { type AgentData, deriveGraph, statusWords } from './deriveGraph'
 import { layoutGraph } from './layout'
 import { requestOf } from './thread.fixtures'
 import { timeline } from './timeline'
-import { currentTurn, frontTurn, oneTurn, startsNewTurn, turnOf, turnRows } from './turns'
+import { answersOf, currentTurn, frontTurn, oneTurn, startsNewTurn, turnOf, turnRows } from './turns'
 
 // One request of the user's is one picture (0.2.3): the message, its agents, their reports and the answers they woke.
 
@@ -155,4 +156,54 @@ test('an agent that waits for several says all of them', () => {
     ],
   })
   expect(box(deriveGraph(state), 'r')).toBe('Waiting for Coder, Tester')
+})
+
+test('your words sent into a woken answer, and their files, are drawn: under the agent that woke it, joined to that answer’s Orchestrator', () => {
+  const state = requestOf()
+  state.messages.push({ ...userMessage('w1', 'and the docs'), id: 'word', created_at: at(65) })
+  state.attachments = [
+    {
+      id: 'plan',
+      message_id: 'word',
+      name: 'plan.md',
+      kind: 'text',
+      given_to: [],
+      shown_to: {},
+      size: 9,
+      frame_of: null,
+    } as unknown as Attachment,
+  ]
+  const own = oneTurn(deriveGraph(state), 'a')
+  expect(own.nodes.filter(n => n.kind === 'request').map(n => [n.id, n.refId])).toEqual([
+    ['request:a', 'u-a'],
+    ['request:w1', 'word'],
+  ])
+  expect(own.edges.filter(e => e.target === 'agent:w1').map(e => e.source)).toEqual(['agent:coder', 'request:w1'])
+  const { positions: p } = layoutGraph(own.nodes, own.edges)
+  expect(p['request:a']).toEqual({ x: 0, y: 0 })
+  const column = ['agent:coder', 'request:w1', 'attachment:plan', 'agent:tester'].map(id => p[id])
+  expect(new Set(column.map(one => one.x)).size).toBe(1)
+  // One under the other, none on another.
+  column.slice(1).forEach((one, i) => expect(one.y - column[i].y).toBeGreaterThanOrEqual(52))
+  expect(p['agent:w1'].x).toBeGreaterThan(p['request:w1'].x)
+})
+
+test('a stopped or failed answer whose agents work on says so too', () => {
+  for (const [status, box_, row] of [
+    ['cancelled', 'Stopped · 2 agents at work', 'stopped'],
+    ['failed', 'Failed · 2 agents at work', 'failed'],
+  ] as const) {
+    const state = requestOf(30)
+    state.runs[0] = { ...state.runs[0], status }
+    expect(box(deriveGraph(state), 'a')).toBe(box_)
+    expect(turnRows(state)[0]).toMatchObject({ ended: row, atWork: 2 })
+  }
+})
+
+test('a request of 400 answers, each woken by the one before, is put together at once', () => {
+  const runs = [...Array(400).keys()].map(n => run(`r${n}`, 'completed', n ? { woken_by: `r${n - 1}` } : {}))
+  const start = performance.now()
+  for (const one of runs) expect(answersOf({ runs }, one)).toHaveLength(400)
+  // (It took 8.8 s when each answer looked its first one up by itself.)
+  expect(performance.now() - start).toBeLessThan(3000)
 })

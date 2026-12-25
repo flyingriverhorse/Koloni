@@ -11,12 +11,14 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Changed
 - **Canvas**: one request is one picture and one row under **Recent**: your message, its answer, the agents, and each answer an agent's report started, at the right of that agent. Before, such an answer was a lone box, listed as "No message" ([docs](use/chat-and-canvas.md#the-canvas)).
-- **Canvas**: while agents work on after the answer, the Orchestrator's box says "Answered · 2 agents at work", and so does **Recent**. Both said "done".
+- **Canvas**: while agents work on after the answer, the Orchestrator's box says "Answered · 2 agents at work", and so do **Recent** and the top bar; one that was stopped or failed says it too. All three said only how the answer had ended.
 
 ### Fixed
 - **Canvas**: an answer that an agent's report starts no longer takes the canvas away from the request you picked.
 - **Canvas**: the timeline shows an agent that works on after its answer while it works, not only once it has ended. It covers the whole request, its tokens and known cost too.
 - **Canvas**: an agent that waits for several others names all of them, not only the last one opened.
+- **Canvas**: the timeline says "waits for the Orchestrator" of work the Orchestrator took in or discarded itself. It said "waits for you", though nothing had waited for you.
+- **Chat**: "older answers are not shown" in a long chat no longer counts older ones that are shown because something in them waits for you.
 - **Docs**: an agent's branch is said in its window, not on its box on the canvas.
 
 ## [0.2.2] - 2026-12-25

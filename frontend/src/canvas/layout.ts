@@ -143,6 +143,7 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout
       positions[agent.id] = { x, y }
       const { width, height } = box(agent)
       const next = x + width + COL_GAP
+      let under = height
       let below = y + underEveryone(agent)
       let before: GraphNode | null = null
       for (const one of talks.filter(t => opener(t) === key(agent))) {
@@ -154,14 +155,19 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout
         if (before && found(before, child)) below += FOUND_GAP - ROW_GAP
         below += place(child, next, below) + ROW_GAP
         before = child
+        // Your words sent into the answer it woke, and their files: under it, left of that answer's Orchestrator.
+        for (const word of own.filter(n => n.into === key(child) && !n.parent)) {
+          positions[word.id] = { x, y: y + under + ROW_GAP }
+          under += ROW_GAP + heightOf(word, box)
+        }
       }
-      return Math.max(height, below - ROW_GAP - y)
+      return Math.max(under, below - ROW_GAP - y)
     }
 
     let used = 0
     for (const root of roots) used += place(root, NODE_W + COL_GAP, top + used) + ROW_GAP
     for (const node of own) {
-      if (node.kind === 'request') positions[node.id] = { x: 0, y: top }
+      if (node.kind === 'request') positions[node.id] ??= { x: 0, y: top }
       // A plan turn's plan stands under its request: at the turn's start.
       if (node.id === `plan:${runId}`) positions[node.id] = { x: 0, y: top + NODE_H + ROW_GAP }
     }
@@ -330,6 +336,10 @@ function besideTurn(
   return used
 }
 
+/** How high a message, one of its files or their box is. */
+const heightOf = (node: GraphNode, box: (group: GraphNode) => Size) =>
+  node.kind === 'request' ? NODE_H : node.kind === 'files' ? box(node).height : FILE_H
+
 /** The files of a turn's message placed under its request (and plan), with `box`; returns where the last of them ends. */
 function filesUnder(
   own: GraphNode[],
@@ -342,8 +352,9 @@ function filesUnder(
   // The files of its message, under its request (and plan): one under the other, or their box.
   let under = top + plans * (NODE_H + ROW_GAP)
   for (const node of own.filter(n => n.kind === 'files' || (n.kind === 'attachment' && !n.parent))) {
+    if (positions[node.id]) continue // (under the agent whose woken answer they were sent into)
     positions[node.id] = { x: 0, y: under }
-    under += (node.kind === 'files' ? box(node).height : FILE_H) + IN_GAP
+    under += heightOf(node, box) + IN_GAP
   }
   return under
 }

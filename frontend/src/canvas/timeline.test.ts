@@ -211,6 +211,18 @@ test('0.2.0: a kept card waits for you while it is undecided - to now, leading t
       { from: ms(40), to: ms(52), who: 'you', what: 'changes to take in', open: false },
     ])
   expect(timeline(state({ status: 'kept' }), 'r', ms(90))!.atWork).toBe(true)
+  // Decided by the Orchestrator, it never waited for you.
+  const over = { kept_in: null, decided_at: T(52), files: [{}] as Merge['files'] }
+  const who = (merge: Partial<Merge>) => waits({ ...over, ...merge }).map(w => w.who)
+  expect(who({ status: 'applied', taken: { waits: false, by: 'orchestrator' } })).toEqual(['the Orchestrator'])
+  // Your click on a card left for it: yours. Taken back as its agent went on: nobody's on record.
+  expect(who({ status: 'applied', taken: { waits: true } })).toEqual(['you'])
+  expect(who({ status: 'discarded', taken: { waits: true }, files: [] })).toEqual([null])
+  // Left for the Orchestrator: its to decide while the request is at work, yours once nothing is.
+  const left = state({ status: 'kept', taken: { waits: true }, files: over.files })
+  expect(timeline(left, 'r', ms(90))!.lanes[1].waits[0].who).toBe('you')
+  left.runs[0] = { ...left.runs[0], status: 'running', ended_at: null }
+  expect(timeline(left, 'r', ms(90))!.lanes[1].waits[0]).toMatchObject({ who: 'the Orchestrator', open: true })
 })
 
 test('a wait that never happened is not drawn: a change the CLI made, one approved at once, an answer within a second; one asked and left without an end is said with no length', () => {

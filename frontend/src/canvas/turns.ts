@@ -91,17 +91,23 @@ function waitsIn(state: ConvState, run: Run): boolean {
   )
 }
 
-/** The answer to your message that led to this one, by whose agent's report woke it (`woken_by`, always an earlier
- *  answer) - as far back as the page has it. */
-function headOf(state: Pick<ConvState, 'runs'>, run: Run): Run {
-  const by = run.woken_by ? state.runs.find(one => one.id === run.woken_by) : undefined
-  return by ? headOf(state, by) : run
+const heads = new WeakMap<Run[], Map<string, string>>()
+
+/** By answer, the one to your message that led to it, by whose agent's report woke it (`woken_by`, always an earlier
+ *  answer) - as far back as the page has it. Worked out once for each list of runs: every answer of a chat asks. */
+function headsOf(runs: Run[]): Map<string, string> {
+  let known = heads.get(runs)
+  if (!known) {
+    heads.set(runs, (known = new Map()))
+    for (const run of runs) known.set(run.id, known.get(run.woken_by ?? '') ?? run.id)
+  }
+  return known
 }
 
 /** The answers of one request, oldest first: the one to your message, and those its agents' reports woke. */
 export function answersOf(state: Pick<ConvState, 'runs'>, run: Run): Run[] {
-  const head = headOf(state, run)
-  return state.runs.filter(one => headOf(state, one) === head)
+  const known = headsOf(state.runs)
+  return state.runs.filter(one => known.get(one.id) === known.get(run.id))
 }
 
 /** The turn a run is listed and drawn as: a request's answers are one turn, its first's (0.2.3); so are a comparison's sides (slice 54). */
@@ -112,7 +118,10 @@ export function turnOf(state: Pick<ConvState, 'runs'>, runId: string): string {
 
 /** Use the run already in hand when iterating over a whole conversation. */
 export function turnOfRun(state: Pick<ConvState, 'runs'>, run: Run): string {
-  return (run.compare_id && state.runs.find(one => one.compare_id === run.compare_id)?.id) || headOf(state, run).id
+  return (
+    (run.compare_id && state.runs.find(one => one.compare_id === run.compare_id)?.id) ||
+    headsOf(state.runs).get(run.id)!
+  )
 }
 
 /** What these runs did that is work, not only words: the sub-agents opened, and the files changed in the project. */
@@ -133,8 +142,11 @@ export function workOf(
 export const atWorkIn = (state: Pick<ConvState, 'agents'>, runIds: string[]): number =>
   state.agents.filter(a => runIds.includes(a.run_id) && a.depth > 0 && AT_WORK.has(a.status)).length
 
-/** "Answered · 2 agents at work": an answer that is over while agents it opened work on. */
-export const answeredText = (atWork: number) => `Answered · ${atWork} agent${atWork === 1 ? '' : 's'} at work`
+/** "answered · 2 agents at work", "stopped · 1 agent at work": an answer that is over while agents of it work on; null: none does. */
+export const workedOn = (ended: TurnEnded, atWork: number): string | null =>
+  atWork > 0 && ended !== 'working' && ended !== 'queued'
+    ? `${ended === 'done' ? 'answered' : ended} · ${atWork} agent${atWork === 1 ? '' : 's'} at work`
+    : null
 
 /** "2 agents · 3 files" ("3 files changed"), or "" for a message with no work. */
 export function workText({ agents, files }: { agents: number; files: number }, changed = false): string {
@@ -144,7 +156,7 @@ export function workText({ agents, files }: { agents: number; files: number }, c
     .join(' · ')
 }
 
-const endedOf = (run: Run): TurnEnded =>
+export const endedOf = (run: Run): TurnEnded =>
   run.status === 'failed' && (run.error ?? '').startsWith('budget:') ? 'over budget' : ENDED[run.status]
 
 /** How a turn stands by its runs: at work while one is, or one side waits for the other; else as its newest answer ended -

@@ -261,7 +261,7 @@ function StateLine({ data, said }: { data: AgentData; said: string }) {
   return (
     <div className="node-line mono" title={data.asks || said}>
       {sign}
-      <StatusLabel color={AGENT_STATUS[data.status][1]}>{said}</StatusLabel>
+      <StatusLabel color={AGENT_STATUS[data.left ? 'running' : data.status][1]}>{said}</StatusLabel>
     </div>
   )
 }

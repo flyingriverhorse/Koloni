@@ -256,7 +256,11 @@ test('under the last answer of a request its whole: the answers its agents’ re
   const last = all[all.length - 1]
   // Said once, under the last: 0 s to 140 s.
   expect(screen.getAllByText(/your request/)).toHaveLength(1)
-  expect(within(last).getByText('your request: 3 answers in 2m 20s')).toBeInTheDocument()
+  // (whole under the pointer: a narrow chat cuts the line)
+  expect(within(last).getByText('your request: 3 answers in 2m 20s')).toHaveAttribute(
+    'title',
+    'your request: 3 answers in 2m 20s',
+  )
   expect(onUsage).not.toHaveBeenCalled()
   await userEvent.click(within(last).getByRole('button', { name: 'details ▸' }))
   expect(last).toHaveTextContent('Its time 2m 20s from your message to the last end, waiting included')

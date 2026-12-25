@@ -1,6 +1,6 @@
 import { AGENT_STATUS, AT_WORK, titleOf } from '../agents/agentStatus'
 import { homeOf, isOwnSubAgent, ownSubAgentTask, subAgentIds } from '../agents/ownWork'
-import type { Agent, Run, ToolCall } from '../api/types'
+import type { Agent, Merge, Run, ToolCall } from '../api/types'
 import { isKept } from '../changes/copies'
 import { SAW, TOOL_STATUS } from '../chat/ToolRow'
 import { partTokens, turnTokens } from '../shell/tokens'
@@ -323,9 +323,18 @@ function askedWaits({ state, here, laneOf, callOf }: Turn, wait: AddWait) {
   }
 }
 
-/** What waited for your leave: changes to take in, the web, a call outside the folder or to a secret file.
- * 0.2.0: a finished agent's work is kept on its card at once - undecided, it waits for you as a pending card did. */
-function leaveWaits({ state, calls, here, laneOf }: Turn, wait: AddWait) {
+/** Whose word a card waits, or waited, for: the Orchestrator's where it decided it, or may yet - the card left for its
+ * take_in, the request at work (`going`) -; nobody's on record for one taken back as its agent went on; else yours. */
+function decides(merge: Merge, going: boolean): string | null {
+  const { taken } = merge
+  if (taken?.by === 'orchestrator' || (taken?.waits && isKept(merge) && going)) return 'the Orchestrator'
+  return taken?.waits && merge.status === 'discarded' && !merge.files.length ? null : you
+}
+
+/** What waited for your leave, or the Orchestrator's: changes to take in, the web, a call outside the folder or to a
+ * secret file. 0.2.0: a finished agent's work is kept on its card at once, undecided. */
+function leaveWaits({ state, runs, agents, calls, here, laneOf }: Turn, wait: AddWait) {
+  const going = runs.some(r => RUN_AT_WORK.has(r.status)) || agents.some(a => AT_WORK.has(a.status))
   for (const m of here(state.merges)) {
     // (A kept card's decided_at is when it was kept; it is taken in or discarded later.)
     const kept = isKept(m)
@@ -334,7 +343,7 @@ function leaveWaits({ state, calls, here, laneOf }: Turn, wait: AddWait) {
       m.created_at,
       kept ? null : m.decided_at,
       kept || m.status === 'pending',
-      you,
+      decides(m, going),
       'changes to take in',
       true,
       m.id,
