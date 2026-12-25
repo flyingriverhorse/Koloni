@@ -40,9 +40,9 @@ async function clearMemory(request: APIRequestContext) {
 async function noteThePort(page: Page) {
   await page.getByLabel('Message', { exact: true }).fill('note the port')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(
-    page.getByRole('region', { name: 'Chat' }).getByText('Noted where the port is set. It waits for you.'),
-  ).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('region', { name: 'Chat' }).getByText('Noted where the port is set.')).toBeVisible({
+    timeout: 15_000,
+  })
 }
 
 test.beforeEach(async ({ request }) => {
@@ -56,28 +56,9 @@ test.afterEach(async ({ request }) => {
   writeFileSync(settings, SETTINGS)
 })
 
-test('a refused approval says why beside the note: its source changed (409), or the core is full (422)', async ({
-  page,
-  request,
-}) => {
+test('a note made a fact is refused beside it when the core is full, and stays a note', async ({ page, request }) => {
   await openFreshConversation(page)
   await noteThePort(page)
-  await rail(page, 'Memory').click()
-  const waiting = page.getByRole('region', { name: 'Waits for you' })
-  const core = page.getByRole('region', { name: 'Facts', exact: true })
-  const proposal = waiting.getByRole('article')
-  await expect(proposal).toContainText(FACT)
-  await expect(proposal).toContainText('source unchanged since noted')
-
-  // The line it rests on changes on disk after the page read it: the server looks again and says no.
-  writeFileSync(settings, '# settings\nThe service listens on port 9000.\n')
-  await proposal.getByRole('button', { name: 'Approve', exact: true }).click()
-  await expect(proposal.getByRole('alert')).toHaveText('source changed since it was noted: check again')
-  await expect(proposal).toHaveCount(1)
-  await expect(core.getByText(/Nothing is in the core yet/)).toBeVisible()
-
-  // The file reads as it did again, but the core has no room left for it.
-  writeFileSync(settings, SETTINGS)
   const [project]: { id: string }[] = await (await request.get('/api/projects')).json()
   for (let n = 0; n < 8; n++) {
     const made = await request.post(`/api/projects/${project.id}/memory`, {
@@ -86,14 +67,16 @@ test('a refused approval says why beside the note: its source changed (409), or 
     })
     expect(made.status()).toBe(201)
   }
-  await page.getByRole('button', { name: 'Look at the sources again' }).click()
+  await rail(page, 'Memory').click()
+  const core = page.getByRole('region', { name: 'Facts', exact: true })
+  const note = page.getByRole('region', { name: 'Notes', exact: true }).getByRole('article')
   await expect(core.getByText('3 984 / 4 000 characters')).toBeVisible()
-  await expect(proposal).toContainText('source unchanged since noted')
-  await proposal.getByRole('button', { name: 'Approve', exact: true }).click()
-  await expect(proposal.getByRole('alert')).toContainText('the core holds at most 4000 characters and has 3984')
-  // Refused twice, it still waits; nothing entered the core beside what was written there.
-  await expect(proposal).toHaveCount(1)
-  await expect(core.getByRole('article')).toHaveCount(8)
+  await expect(note).toContainText(FACT)
+  await note.getByRole('button', { name: 'Make it a fact' }).click()
+  const write = page.getByRole('region', { name: 'Add a fact' })
+  await write.getByRole('button', { name: 'Add to the core' }).click()
+  await expect(write.getByRole('alert')).toContainText('the core holds at most 4000 characters and has 3984')
+  await expect(note).toHaveCount(1)
   await expect(core.getByText(FACT)).toHaveCount(0)
 })
 
@@ -123,8 +106,8 @@ test('in the dark theme every text of the Memory page stands out from what it is
   await page.addInitScript(() => localStorage.setItem('koloni-theme', 'dark'))
   await openFreshConversation(page)
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
-  // Something in every part of the page: a fact, one removed, rules, and a note that
-  // would take the fact's place (the two side by side).
+  // Something in every part of the page: a fact, one removed, rules, and what an
+  // agent learned.
   const [project]: { id: string }[] = await (await request.get('/api/projects')).json()
   const write = (data: object) => request.post(`/api/projects/${project.id}/memory`, { headers: OWN, data })
   expect(
@@ -139,9 +122,7 @@ test('in the dark theme every text of the Memory page stands out from what it is
     await noteThePort(page)
     await rail(page, 'Memory').click()
     const memory = page.locator('.memory-page')
-    await expect(
-      page.getByRole('region', { name: 'Waits for you' }).getByRole('group', { name: 'Would replace' }),
-    ).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Notes', exact: true }).getByRole('article')).toContainText(FACT)
     // No colour is on its way from one theme to the other.
     await expect(page.locator('html')).not.toHaveClass(/theme-switching/)
 
@@ -179,14 +160,6 @@ test('in the dark theme every text of the Memory page stands out from what it is
 test('what an agent was given says how its source stands now, read again when its window opens', async ({ page }) => {
   await openFreshConversation(page)
   await noteThePort(page)
-  await rail(page, 'Memory').click()
-  await page
-    .getByRole('region', { name: 'Waits for you' })
-    .getByRole('button', { name: 'Approve', exact: true })
-    .click()
-  await expect(page.getByRole('region', { name: 'Facts', exact: true }).getByRole('article')).toContainText(FACT)
-
-  await rail(page, 'Canvas').click()
   // The request and the Reviewer's task name the fact's subject, so the Reviewer is given it.
   await page.getByLabel('Message', { exact: true }).fill('review the port of hello.py')
   await page.getByRole('button', { name: 'Send', exact: true }).click()

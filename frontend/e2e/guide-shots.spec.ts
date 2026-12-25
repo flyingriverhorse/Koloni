@@ -504,7 +504,7 @@ test('the Memory page as cells', async ({ page, request }) => {
   const write = async (data: object) =>
     expect((await request.post(`/api/projects/${pid}/memory`, { headers: OWN, data })).status()).toBe(201)
   try {
-    // A fact the lead's note would take the place of; one of your words; one too general to be given; one whose lines
+    // Your own on the port, which the agent's note stands beside; one of your words; two more, one whose lines
     // change after it was written.
     await write({ text: 'The service listens on port 8000.', about: 'port', file: 'settings.txt', start_line: 1 })
     await write({ text: 'Commits are signed off.', about: 'commits' })
@@ -525,15 +525,13 @@ test('the Memory page as cells', async ({ page, request }) => {
       headers: OWN,
       data: { text: '- The export module is being rewritten: leave export.py alone.' },
     })
-    await say(page, 'Note the port in memory.', 'Noted where the port is set. It waits for you.')
+    await say(page, 'Note the port in memory.', 'Noted where the port is set.')
     // (Loaded again: the turn's "Done" is not on the bell in the picture.)
     await page.reload()
     await rail(page, 'Memory').click()
-    await expect(
-      page.getByRole('region', { name: 'Waits for you' }).getByRole('group', { name: 'Would replace' }),
-    ).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Notes', exact: true }).getByRole('article')).toHaveCount(1)
     await expect(page.getByRole('region', { name: 'Facts', exact: true }).getByRole('article')).toHaveCount(4)
-    // (Taller than the others: the box that waits, the facts with their cells and your words, in one picture.)
+    // (Taller than the others: the facts and the notes with their cells and your words, in one picture.)
     await page.setViewportSize({ width: 1280, height: 1506 })
     await picture(page, 'memory')
   } finally {
