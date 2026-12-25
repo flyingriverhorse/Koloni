@@ -32,7 +32,7 @@ left out.
 
 | Version | What needs you |
 |---|---|
-| [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the notes once. |
+| [0.2.3](#023) | What agents learned is given to the next chats with no approval: look over the Memory page once. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
 | [0.2.1](#021) | **Before you update**, write down your recipes, teams and Docker projects. Afterwards no command asks you first. |
 | [0.2.0](#020) | Each agent works on a git branch of its own; ☾ Away is gone. |
@@ -45,20 +45,27 @@ left out.
 
 ### 0.2.3
 
-**Look over the Memory page's notes once.** What agents wrote down is now given to the Orchestrator at the start of each
+**Look over the Memory page once.** What agents wrote down is now given to the Orchestrator at the start of each
 answer, with no **Approve** before it. Your old notes are given too: **Remove** what is wrong
 ([Memory](../memory.md#who-writes-what)).
 
 **What still waited for your Approve** is not given to anybody. It is under **History**, "was still waiting for your word":
-**Take back** makes it a note.
+**Take back** puts it among what was learned. The findings KOLONİ offered for the Project notes and you had not answered
+are there too.
+
+**The Memory page is new.** Facts and notes are one list now, under **Learned**, with a cell for each. Your preferences,
+the project's rules and the Project notes are under **Your rules**; History and Export under **More**. Nothing was lost on
+the way ([Memory](../memory.md#the-page)).
 
 **A wish for one project** ("from now on in this project …") is kept at once, with **Undo**, as one for every project is.
 To be asked first, choose **Ask me first** under **New preferences from your words** ([Settings](../settings.md)).
 
 **For scripts:** `POST /api/memory/{id}/approve` is gone, and a memory's `given_unasked` with it. The `proposals` list is
-always empty.
+gone too. `PATCH /api/memory/{id}` corrects an agent's sentence as well and makes it the user's own;
+`POST /api/memory/{id}/confirm` takes one whose source changed, not only one that moved.
 
-**Migrations:** 0249 adds what was tried and the kind to each note, and moves what waited to History.
+**Migrations:** 0249 adds what was tried and the kind to each note, and moves what waited to History. 0250 moves the findings still
+offered for the Project notes there, and drops their table.
 
 ### 0.2.2
 

@@ -580,7 +580,7 @@ test('Memory search and Usage', async ({ page, request }) => {
   await page.getByLabel('Search what KOLONİ knows here').fill('courier')
   await search.getByRole('button', { name: 'Search deeper' }).click()
   await expect(search.getByRole('list', { name: 'In earlier messages' }).getByRole('listitem').first()).toBeVisible()
-  await page.setViewportSize({ width: 1280, height: 512 }) // (what was found, and no half of the page's facts)
+  await page.setViewportSize({ width: 1280, height: 780 }) // (what was found, in one picture)
   await picture(page, 'memory-search')
 
   // Usage's picture: a price for the model and a monthly budget three times what the month spent at it (the earlier

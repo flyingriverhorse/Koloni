@@ -64,9 +64,6 @@ KOLONİ's own words, as they appear on screen.
 : The group of tools with which agents see and use the programs open on your computer (Windows; a Mac as
   Experimental). See [Your computer](../tools/computer.md).
 
-**Core**
-: The facts in a project's memory: what you wrote yourself, and what you approved before 0.2.3. See [Memory](../memory.md).
-
 **Decided for you**
 : The list of what was decided without asking you: the Orchestrator's noted decisions ("Decided: …"), work it took in,
   tasks it changed, reads outside the project the judge let through, commands no judge could look at, a push that
@@ -82,8 +79,7 @@ KOLONİ's own words, as they appear on screen.
   What it may do is on its tiles, as for any role.
 
 **Fact**
-: A sentence of the project's memory that you wrote. An agent never replaces it. It is given to agents as a
-  [note](../memory.md) is.
+: On the canvas and in an agent's window: a learned sentence of the project's [memory](../memory.md), yours or an agent's.
 
 **Full access**
 : The permission level above Full auto, picked per chat: no judge and no question before a push. KOLONİ's own data
@@ -103,9 +99,6 @@ KOLONİ's own words, as they appear on screen.
 : The built-in role that keeps the To-do list: it turns a goal into stories and tasks, each with what
   makes it done, and puts them in order. See [To-do](../automation/todo.md).
 
-**Journal**
-: The notes in a project's memory: what agents learned and wrote down by themselves.
-
 **Kept card**
 : A card for work kept on disk as files, not as a branch to merge, with **Take in** and **Discard**. It comes from
   before 0.2.0, or from a worktree that could not be read. Only your click takes it in: it writes every file
@@ -113,9 +106,13 @@ KOLONİ's own words, as they appear on screen.
   in](../use/workspace.md#taking-work-in).
 
 **Knowledge**
-: The Memory page's second part, **Sources to look things up in**: topics read once from
+: The Memory page's **Sources** tab: topics read once from
   web pages or project files into pages and a guide, for the roles you give them to. See
   [Sources](../knowledge.md).
+
+**Learned**
+: A short sentence an agent wrote with its **Remember** tool when it found out something that lasts: "Learned: …" in
+  the chat, with **Undo**. The next chats are given it. So are the sentences you write. See [Memory](../memory.md).
 
 **Loop guard**
 : KOLONİ's count of calls and messages an agent repeats with nothing moving between. The agent and the one that opened
@@ -132,15 +129,11 @@ KOLONİ's own words, as they appear on screen.
 
 **Memory**
 : What a project remembers between chats: your preferences, the project's rules and Project notes,
-  facts and notes. See [Memory](../memory.md).
+  and what was learned. See [Memory](../memory.md).
 
 **Native**
 : A way to run a CLI: with its own tools, on its own check. KOLONİ's judge does not look at those tools. See [How a CLI
   runs](#how-a-cli-runs).
-
-**Note**
-: A short sentence an agent wrote with its **Remember** tool when it learned something that lasts: "Learned: …" in
-  the chat, with **Undo**. The next chats are given it. See [Memory](../memory.md).
 
 **Notebook**
 : On To-do, a story's short notes, for you to read. In a chat, the **Notes** tab: what the agents of one answer wrote
