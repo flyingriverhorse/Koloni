@@ -34,6 +34,7 @@ const server = (over: Partial<McpServer> = {}): McpServer => ({
 })
 const role = (id: string, name: string, mcp: string[] = []) => ({ id, name, mcp }) as Role
 const handlers = () => ({
+  onAgents: vi.fn(),
   onAdd: vi.fn().mockResolvedValue(server({ id: 's2', name: 'new', tools: [], read_at: null })),
   onSave: vi.fn().mockResolvedValue(undefined),
   onDelete: vi.fn().mockResolvedValue(undefined),

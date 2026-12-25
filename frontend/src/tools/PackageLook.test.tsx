@@ -34,6 +34,7 @@ const unread = (command: string[]): McpServer => ({
   enabled: true,
 })
 const handlers = () => ({
+  onAgents: vi.fn(),
   onAdd: vi.fn(),
   onSave: vi.fn(),
   onDelete: vi.fn(),

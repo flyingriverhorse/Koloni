@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { McpRead, McpServer } from '../api/types'
-import { builtinRuns, mergedRead, takenBack } from './cells'
+import { mergedRead, takenBack } from './cells'
 
 const server = (over: Partial<McpServer> = {}): McpServer => ({
   id: 's1',
@@ -29,9 +29,4 @@ test('a reading that took a server’s trust back is said until it is trusted or
   expect([merged.new, merged.changed, merged.gone]).toEqual([['a', 'c'], ['b'], ['d']])
   expect(mergedRead(merged, read()).new).toEqual(['a', 'c'])
   expect(mergedRead(undefined, read({ new: ['z'] })).new).toEqual(['z'])
-})
-
-test('one of KOLONİ’s own tools: off where switched off, else as its role tile says', () => {
-  expect(builtinRuns(true)[0]).toBe('free')
-  expect(builtinRuns(false)[0]).toBe('off')
 })

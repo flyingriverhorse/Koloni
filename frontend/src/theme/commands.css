@@ -2107,50 +2107,14 @@ fieldset.choice > label .choice-note {
   padding: 0;
 }
 
-/* KOLONİ's own tools (0.1.10): a box a group, as a role's Tools tab groups them; a row a tool - its cell, its name and
-   line, its switch or "by role". */
-.tools-groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 12px;
-  align-items: start;
-}
-
-.tools-group {
-  margin: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.tools-tool {
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
-  gap: 9px;
-  align-items: center;
-  padding: 5px 0;
-  border-top: 1px solid var(--border);
-  font-size: var(--text-body);
-}
-
-.tools-group > h4 + .tools-tool {
-  border-top: 0;
-}
-
 /* Where agents work at the computer, under its group's tools. */
 .tools-way {
   display: grid;
+  justify-items: start;
   gap: 6px;
   padding: 8px 0 2px;
   border-top: 1px solid var(--border);
   font-size: var(--text-body);
-}
-
-.tools-tool-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
 }
 
 /* What macOS lets the Computer tools do, under them. */
@@ -2164,18 +2128,6 @@ fieldset.choice > label .choice-note {
 
 .tools-access p {
   margin: 0 0 6px;
-}
-
-.tools-by-role {
-  font-size: var(--text-meta);
-}
-
-/* The key of the cells of KOLONİ's own tools, over them. */
-.tools-key {
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
 }
 
 /* A tool's three marks side by side, the one pressed: its check and weight say it, and its ground - green only on a

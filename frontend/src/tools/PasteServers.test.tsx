@@ -17,6 +17,7 @@ const fetchServer: McpServer = {
   enabled: true,
 }
 const handlers = () => ({
+  onAgents: vi.fn(),
   onAdd: vi.fn().mockResolvedValue({ ...fetchServer, id: 's2', name: 'github' }),
   onSave: vi.fn().mockResolvedValue(undefined),
   onDelete: vi.fn().mockResolvedValue(undefined),

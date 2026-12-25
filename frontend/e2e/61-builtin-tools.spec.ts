@@ -25,12 +25,16 @@ for (const theme of ['light', 'dark'] as const)
     await expect(group.getByRole('switch', { name: 'Read attached files' })).toBeChecked()
     await web.click()
     await expect(web).not.toBeChecked()
+    // Its scene's panel says so too, and leads to where the others are given.
+    await group.getByRole('button', { name: /^Look things up/ }).click()
+    const things = group.getByRole('region', { name: 'Look things up' })
+    await expect(things.getByRole('listitem').filter({ hasText: 'Search the web' })).toContainText('switched off below')
     await shot(group, `61-builtin-${theme}`)
     await shot(page, `61-tools-page-${theme}`)
     expect((await group.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
 
     // The role editor: the Lead's role still lists it, and its tile says it is off on the Tools page.
-    await page.getByRole('button', { name: 'Agents', exact: true }).click()
+    await things.getByRole('button', { name: 'Choose which agents' }).click()
     await roleRow(page, 'Lead').click()
     const panel = page.getByRole('complementary', { name: 'Role Orchestrator' })
     await panel.getByRole('tab', { name: 'Tools' }).click()

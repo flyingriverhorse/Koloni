@@ -27,7 +27,7 @@ const linesOf = (text: string) =>
     .map(line => line.trim())
     .filter(Boolean)
 
-export interface EditorProps extends Omit<Props, 'servers' | 'onDelete'> {
+export interface EditorProps extends Omit<Props, 'servers' | 'onDelete' | 'onAgents'> {
   server: McpServer | null
   /** Added a moment ago: what its first reading would start is asked at once, if it downloads. */
   fresh?: boolean
