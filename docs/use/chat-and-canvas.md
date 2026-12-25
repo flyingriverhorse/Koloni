@@ -206,8 +206,9 @@ agy agent run Native cannot hear messages while it works: its box sends your wor
 An agent can start a dev server that keeps running on this machine, and show its page. At most three run in a chat. They
 are listed under **Previews** in the Workspace, each with **Reload**, **Open in browser** and **Stop**.
 
-An agent that may run commands can read what a server printed, and the last output of one that ended. It can stop only a
-server it started itself; the others are yours to stop.
+An agent that may run commands can read what a server printed, and the last output of one that ended. The
+Orchestrator can stop any server of its chat, one from an earlier answer too. Other agents stop only a server they
+started themselves.
 
 An Orchestrator run **Native** can do all three too: start a server, read it, stop it. KOLONİ runs that server, not the CLI.
 So Full auto's judge looks at its command first, and it does not run in Codex's sandbox. A server the CLI starts with its

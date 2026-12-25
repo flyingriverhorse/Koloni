@@ -1101,13 +1101,13 @@ RECALL_OUTPUT_SCHEMA = _fn(
     ["id"],
 )
 # Offered beside run_command while a command keeps running in the conversation
-# (`AgentRunner._serving_offered`) - its later output, and the stop of one the agent started.
+# (`AgentRunner._serving_offered`) - its later output, and its stop.
 _COMMAND_ID = {"type": "string", "description": "The command's id, as its start gave it."}
 STOP_COMMAND_SCHEMA = _fn(
     "stop_command",
-    "Stop a command that keeps running which you started yourself, with what it started, and "
-    "wait until it has ended - before you start it again, say. One you did not start is the "
-    "user's to stop, under Preview.",
+    "Stop a command that keeps running, with what it started, and wait until it has ended - "
+    "before you start it again, say. The Orchestrator stops any of this chat's, an earlier "
+    "answer's too; another agent only one it started itself.",
     {"id": _COMMAND_ID},
     ["id"],
 )

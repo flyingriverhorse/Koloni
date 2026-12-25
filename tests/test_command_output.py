@@ -1,6 +1,6 @@
 """0.1.8: an agent that started a command that keeps running (a dev server) reads what it printed
-later (command_output) and stops it (stop_command) - only one it started itself; another turn's
-is read, never stopped. Its output is hidden as any command's is, scanned as a page is, and read
+later (command_output) and stops it (stop_command). The Orchestrator stops any of its chat's, a
+sub-agent only one it started itself. Its output is hidden as any command's is, scanned as a page is, and read
 again only where recall_output would give it again."""
 
 import json
@@ -111,7 +111,7 @@ def test_a_coloured_order_in_a_server_s_output_is_noted_too(
     assert status == "succeeded" and said.startswith(injection.NOTE), said
 
 
-def test_an_earlier_turn_s_server_is_read_but_only_the_user_stops_it(
+def test_an_earlier_turn_s_server_is_read_and_stopped_by_the_orchestrator(
     make_client, wait_run, project_dir, gate
 ):
     executor = ScriptedExecutor([Script(LOG[:2], hold=gate)])
@@ -124,7 +124,7 @@ def test_an_earlier_turn_s_server_is_read_but_only_the_user_stops_it(
             call("command_output", {"id": "nope"}, "o0"),
             call("command_output", {"id": command["id"]}, "o1"),
             call("stop_command", {"id": command["id"]}, "s1"),
-            text("left it"),
+            text("stopped it"),
         ]
     )
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "logs?"}).json()
@@ -133,7 +133,56 @@ def test_an_earlier_turn_s_server_is_read_but_only_the_user_stops_it(
     assert missing == "failed" and f"these run now - {command['id']} (npm run dev)" in unknown
     assert status == "succeeded" and "GET / 500 boom in handler" in said
     ((status, said),) = results(done, "stop_command")
-    assert status == "failed" and "was not started by you" in said and "under Preview" in said
+    assert status == "succeeded" and said.endswith("is stopped (killed)."), said
+    assert snap(client, cid)["commands"][0]["status"] == "killed"
+
+
+def test_a_sub_agent_stops_only_its_own_and_the_orchestrator_stops_a_sub_agent_s(
+    make_client, wait_run, project_dir, gate
+):
+    executor = ScriptedExecutor([Script(LOG[:2], hold=gate), Script(LOG[:2], hold=gate)])
+
+    async def stop_the_first(_on_delta):
+        said = json.dumps(model.calls_of["Lead"][1])
+        (command_id,) = set(re.findall(r"keeps running as command (\w+)", said))
+        return call("stop_command", {"id": command_id}, "s1")
+
+    asked = call("spawn_agent", {"role": "Tester", "task": "look"}, "a1")
+    client, model = make_client(
+        {
+            "Lead": [serve(), asked, *[text("ok")] * 4],
+            "Tester": [stop_the_first, serve("npm run api", "k2"), text("left it")],
+        },
+        executor=executor,
+    )
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    wait_run(client, cid, run_id)
+    until(lambda: len(model.calls_of.get("Tester", ())) == 3)
+    until(lambda: all(run["status"] == "completed" for run in snap(client, cid)["runs"]))
+    ((status, said),) = results(snap(client, cid), "stop_command")
+    assert status == "failed" and "was not started by you" in said, said
+    ours, its = sorted(snap(client, cid)["commands"], key=lambda c: c["command"], reverse=True)
+    assert (ours["command"], ours["status"]) == ("npm run dev", "running")
+    assert (its["command"], its["status"]) == ("npm run api", "running")
+    model.by_agent["Lead"] = [call("stop_command", {"id": its["id"]}, "s2"), text("stopped")]
+    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "stop it"}).json()
+    done = wait_run(client, cid, second["run"]["id"])
+    assert {c["command"]: c["status"] for c in done["commands"]} == {
+        "npm run dev": "running",
+        "npm run api": "killed",
+    }
+
+
+def test_another_chat_s_server_is_not_stopped(make_client, wait_run, project_dir, gate):
+    executor = ScriptedExecutor([Script(LOG[:2], hold=gate)])
+    client, model = make_client([serve(), text("up")], executor=executor)
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
+    wait_run(client, cid, run_id)
+    (command,) = snap(client, cid)["commands"]
+    model.steps.extend([call("stop_command", {"id": command["id"]}, "s1"), text("no")])
+    other, run_id = start_in_mode(client, project_dir, "full_auto")
+    ((status, said),) = results(wait_run(client, other, run_id), "stop_command")
+    assert status == "failed" and "no command that keeps running in this conversation" in said
     assert snap(client, cid)["commands"][0]["status"] == "running"
 
 
@@ -223,8 +272,8 @@ def test_an_ended_server_s_last_output_and_end_are_read(make_client, wait_run, p
     ((status, said),) = results(done, "command_output")
     assert status == "succeeded" and "has ended (exited, exit code 3)" in said
     assert said.endswith("crashed\n")
-    ((status, said),) = results(done, "stop_command")  # (an earlier turn's: not its own either)
-    assert status == "failed" and "was not started by you" in said
+    ((status, said),) = results(done, "stop_command")
+    assert status == "failed" and "is not running: it has ended (exited)" in said
 
 
 FAKE_CLAUDE = [sys.executable, str(Path(__file__).with_name("fake_claude_native_cli.py"))]
@@ -265,7 +314,7 @@ def mixed_app(settings_env, tmp_path, project_dir):
         client.__exit__(None, None, None)
 
 
-def test_claude_code_run_native_reads_a_server_and_stops_none_it_did_not_start(
+def test_claude_code_run_native_reads_and_stops_an_earlier_answer_s_server(
     mixed_app, wait_run, project_dir, gate
 ):
     """A CLI with tools of its own is given KOLONİ's two beside start_server."""
@@ -278,7 +327,7 @@ def test_claude_code_run_native_reads_a_server_and_stops_none_it_did_not_start(
         [
             {"koloni": "command_output", "args": {"id": command["id"]}},
             {"koloni": "stop_command", "args": {"id": command["id"]}},
-            {"say": "Read it."},
+            {"say": "Stopped it."},
         ]
     )
     client.patch(f"/api/conversations/{cid}", json={"provider_id": provider["id"]}, headers=ORIGIN)
@@ -287,8 +336,8 @@ def test_claude_code_run_native_reads_a_server_and_stops_none_it_did_not_start(
     assert done["runs"][-1]["status"] == "completed", done["runs"][-1]["error"]
     ((status, said),) = results(done, "command_output")
     assert status == "succeeded" and LOG[0].strip() in said
-    ((status, _why),) = results(done, "stop_command")
-    assert (status, done["commands"][0]["status"]) == ("failed", "running")
+    ((status, said),) = results(done, "stop_command")
+    assert (status, done["commands"][0]["status"]) == ("succeeded", "killed"), said
 
 
 def test_a_cli_session_is_given_both_at_its_start_and_serves_reads_and_stops_in_one_turn(

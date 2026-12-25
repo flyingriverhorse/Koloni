@@ -202,7 +202,7 @@ class TalkMixin:
             return await self._command_later_call(ctx, name, later, since, waits)
         command = self.commands.server(ctx.cid, command_id.strip())
         if name == "stop_command":
-            return await self.commands.stop_own(command, ctx.agent_id)
+            return await self.commands.stop_own(command, ctx.agent_id, ctx.depth == 0)
         # Read again only where recall_output would give its command's output again: not one
         # read for that once (a line that names a secret file), nor another
         # topic's, nor - below the lead - another line's.

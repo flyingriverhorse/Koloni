@@ -60,10 +60,10 @@ TRUNCATED_NOTE = "\n[output truncated: more than 1 MiB]"
 # command_output: at most this much of a command that keeps running at a time - as much
 # as of a command's output the model is shown (`for_model`).
 OUTPUT_AT_MOST = MODEL_HEAD + MODEL_TAIL
-# stop_command: the one way round the command gate is to stop a command the agent started itself.
+# stop_command by a sub-agent: the Orchestrator stops any of its chat's.
 NOT_YOURS = (
-    "command {id} was not started by you, and you stop only one you started: another agent's "
-    "or an earlier turn's is the user's to stop, under Preview"
+    "command {id} was not started by you, and you stop only one you started: the Orchestrator "
+    "or the user (under Preview) stops the others"
 )
 # A refusal ends that one action, not the task - told "do not try another way" and
 # "stop and ask", Codex once gave up the whole task over one part of one command.
@@ -993,12 +993,13 @@ class CommandRunner:
             said += "; past 1 MiB its output is no longer kept"
         return f"{said}:\n{shown}" if shown else f"{said}: nothing new."
 
-    async def stop_own(self, command: Command, agent_id: str) -> str:
+    async def stop_own(self, command: Command, agent_id: str, lead: bool) -> str:
         """stop_command: a command that keeps running (`server`), stopped with what it started -
-        only one `agent_id` started itself (its card was its) - and waited for until it is on record
-        ended, so that it can be started again at once (its port free, MAX_SERVING not reached)."""
+        any of the chat's for its Orchestrator (`lead`: a new agent in each answer), else only one
+        `agent_id` started itself - and waited for until it is on record ended, so that it can be
+        started again at once (its port free, MAX_SERVING not reached)."""
         command_id = command.id
-        if command.agent_id != agent_id:
+        if not lead and command.agent_id != agent_id:
             raise ToolError(NOT_YOURS.format(id=command_id))
         serving = self._serving.get(command_id)
         if serving is None and command.status in ("proposed", "approved"):

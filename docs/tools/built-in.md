@@ -40,7 +40,8 @@ five of them. Big binary files are left out without a word.
 
 With it come two tools for a command that keeps running, such as a dev server ([Preview](../use/chat-and-canvas.md#preview)).
 One reads what it printed since. It can wait for a text such as "listening on", 30 seconds unless the agent says more, 2
-minutes at most. The other stops the command, only one the agent started itself. Both are given in an answer to your own message.
+minutes at most. The other stops the command: the Orchestrator any of its chat, another agent only one it
+started itself. Both are given in an answer to your own message.
 
 **Read earlier output again** has no tile: only its [switch](#the-kolonis-tools-tab).
 
