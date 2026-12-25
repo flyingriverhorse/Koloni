@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Attachment, ChannelMessage } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { agent, convState, run, userMessage } from '../test-fixtures'
-import { drawScene, underCards } from './scenes.fixtures'
+import { along, drawScene, underCards } from './scenes.fixtures'
 
 const at = '2026-10-05T10:00:00Z'
 
@@ -134,6 +134,24 @@ const CASES: Record<string, [string[], () => ConvState]> = {
     () => ({ ...scene(6), attachments: [file('f', ['s4', 's0']), file('g', ['s5'])] }),
   ],
 }
+
+test('talk and findings past the same rows run beside each other, their two labels apart', async () => {
+  const drawn = await drawScene(
+    { ...scene(6, { w: ['s0'] }), channelMessages: [said('s5', 's0'), said('s1', 's4', 'findings')] },
+    {},
+    530,
+  )
+  const column = (id: string) => Math.min(...along(drawn.edges.find(e => e.id === id)!.d).map(([x]) => x))
+  expect(column('findings:findings-s1-s4')).toBeLessThan(column('talk:agent:s5>agent:s0'))
+  const [count, findings] = ['.edge-talk', '.edge-arc'].map(one =>
+    /translate\((-?[\d.]+)px, (-?[\d.]+)px\)$/
+      .exec(document.querySelector<HTMLElement>(one)!.style.transform)!
+      .slice(1)
+      .map(Number),
+  )
+  // (A label is about 60 by 24.)
+  expect(Math.abs(count[0] - findings[0]) > 60 || Math.abs(count[1] - findings[1]) > 24).toBe(true)
+})
 
 describe.each([
   ['1600', 1600],

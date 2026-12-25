@@ -360,9 +360,13 @@ const DOOR = DOOR_PAD / 2
 const OUT = STEP_DOWN - DOOR - 8
 /** How far a line that is not its opener's runs beside that one: on none of its turns. */
 const ASIDE = 8
+/** And findings beside talk, whose colours would mix. */
+const APART = 6
 
 /** An agent's line to the one whose file it waits for (by its id: a night's job to its report waits too). */
 export const isWait = (e: GraphEdge) => e.id.startsWith('waits:')
+
+type Box = Point & Size & { n: GraphNode }
 
 /** The corners of a line out of a box's foot, across at `under` to `x`, along it, and across at `over` into a box's top. */
 export const cornersOf = (from: Point, to: Point, { x, under, over }: Way): Point[] => [
@@ -376,9 +380,14 @@ export const cornersOf = (from: Point, to: Point, { x, under, over }: Way): Poin
 const clearOf = (points: Point[], boxes: (Point & Size)[]) =>
   points.slice(1).every((p, i) => !crosses({ x1: points[i].x, y1: points[i].y, x2: p.x, y2: p.y }, boxes))
 
+/** A line between two agents - talk, findings, a wait, a member's to its discussion -, not one from what opened its target. */
+const isBetween = (e: GraphEdge, s: Box, t: Box) =>
+  !(t.n.kind === 'discussion' && t.n.agentId === s.n.agentId) && (!!e.talk || e.findings !== undefined || isWait(e))
+
 /** Whether a line needs no way of its own: as it is drawn without one it runs through none of `boxes`, nor along an
- *  opener's (`between`: talk, findings, a wait, a member's - not from what opened its target). */
-function straightOn(e: GraphEdge, between: boolean, s: Point & Size, t: Point & Size, boxes: (Point & Size)[]) {
+ *  opener's (one between two agents would). */
+function straightOn(e: GraphEdge, s: Box, t: Box, boxes: Box[]) {
+  const between = isBetween(e, s, t)
   if (!abreast(s, t, true)) {
     const [from, to] = [footOf(s), topOf(t)]
     return !between && clearOf([from, { x: from.x, y: to.y - DOOR }, { x: to.x, y: to.y - DOOR }, to], boxes)
@@ -390,8 +399,6 @@ function straightOn(e: GraphEdge, between: boolean, s: Point & Size, t: Point & 
 }
 const footOf = (box: Point & Size): Point => ({ x: box.x + box.width / 2, y: box.y + box.height })
 const topOf = (box: Point & Size): Point => ({ x: box.x + box.width / 2, y: box.y })
-
-type Box = Point & Size & { n: GraphNode }
 
 /** The way round `boxes`: the shortest of one straight down, those in `columns`, and - two of one row - beside its target.
  *  shortcut: where every one is crossed (a tall card of an old chat between two rows) it goes in the last, the outermost. */
@@ -424,9 +431,10 @@ function waysOf(
   }
   const byId = new Map(nodes.filter(n => positions[n.id]).map(n => [n.id, rectOf(n)]))
   const boxes = [...byId.values()].filter(b => !b.n.parent)
-  const columns = [...Object.values(gutters).map(one => one.x), ...boxes.map(b => b.x - BESIDE / 2)]
-  const outer = Math.min(...columns) - ASIDE
-  const beside = Object.values(gutters).map(one => one.x - ASIDE)
+  const beside = Object.values(gutters).map(one => one.x)
+  const outer = Math.min(...beside, ...boxes.map(b => b.x - BESIDE / 2))
+  const columns = [...beside, outer].map(x => x - ASIDE)
+  const apart = columns.map(x => x - APART)
   const ways: Layout['ways'] = {}
   for (const e of edges) {
     const [s, t] = [byId.get(e.source), byId.get(e.target)]
@@ -437,10 +445,8 @@ function waysOf(
     }
     // (A file leaves its message's box of them through that box.)
     const others = boxes.filter(b => b.n.id !== s.n.parent)
-    const opened = t.n.kind === 'discussion' && t.n.agentId === s.n.agentId
-    const between = !opened && (!!e.talk || e.findings !== undefined || isWait(e))
-    if (straightOn(e, between, s, t, others)) continue
-    ways[e.id] = wayRound(s, t, [...beside, outer], others)
+    if (straightOn(e, s, t, others)) continue
+    ways[e.id] = wayRound(s, t, e.findings === undefined ? columns : apart, others)
   }
   return ways
 }

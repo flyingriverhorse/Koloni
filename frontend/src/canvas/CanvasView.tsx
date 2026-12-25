@@ -178,6 +178,8 @@ const CHAT = '.chat, .view-panel:not(.view-panel-wide), .react-flow__controls'
 
 /** What makes the canvas narrower for its rows of agents: those that stand beside it, not its buttons. */
 const BESIDE = '.chat, .view-panel:not(.view-panel-wide)'
+/** Half of a talk's count, which sits on its line, and a little room. */
+const COUNT = 26
 /** How long the canvas's width stands still before the rows are worked out for it. */
 const STILL_MS = 250
 /** Dragged this far, a box was put where it is: it stays there as the rows change (a click can move one a pixel). */
@@ -519,7 +521,8 @@ export function CanvasView({
   // The leftmost line that goes past the rows: part of the turn as its boxes are.
   const lines = useRef(0)
   useEffect(() => {
-    lines.current = Math.min(0, ...Object.values(auto.ways).map(way => way.x - EDGE))
+    const past = graph.edges.filter(e => auto.ways[e.id])
+    lines.current = Math.min(0, ...past.map(e => auto.ways[e.id].x - (e.messages ? COUNT : EDGE)))
   })
   /** Every node of the turn, and the lines beside its rows, taken together; null while there is none, or one is not laid out yet. */
   const turnBounds = useCallback((): Rect | null => {

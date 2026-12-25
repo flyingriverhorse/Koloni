@@ -159,6 +159,19 @@ const through = (points: Pt[]): string =>
 
 type Ends = Pick<EdgeProps<Line>, 'sourceX' | 'sourceY' | 'targetX' | 'targetY' | 'sourcePosition' | 'targetPosition'>
 
+/** A line's path past a row, and its label: how many findings on its leg out to the column, talk's count in the column. */
+function roundPath(
+  { sourceX, sourceY, targetX, targetY }: Ends,
+  way: Way,
+  findings: boolean,
+): [string, number, number] {
+  const corners = cornersOf({ x: sourceX, y: sourceY }, { x: targetX, y: targetY }, way)
+  const [, out, side, over] = corners
+  return findings && out.x !== side.x
+    ? [through(corners), (out.x + side.x) / 2, out.y]
+    : [through(corners), side.x, (side.y + over.y) / 2]
+}
+
 /**
  * A lane's path, and where React Flow would label it. Out of one card's right and into another's right side - two one over
  * the other joined round their right (`lineOf`) -, with talk on it: a bracket ARC_HOOK out, its count clear of both
@@ -171,10 +184,7 @@ export function lanePath(ends: Ends, data?: LineData): [string, number, number] 
   const across = from === Position.Right && targetPosition === Position.Left
   const upDown = [from, targetPosition].sort().join() === `${Position.Bottom},${Position.Top}`
   const bracket = from === targetPosition && !!data?.messages
-  if (data?.way) {
-    const corners = cornersOf({ x: sourceX, y: sourceY }, { x: targetX, y: targetY }, data.way)
-    return [through(corners), data.way.x, (corners[2].y + corners[3].y) / 2]
-  }
+  if (data?.way) return roundPath(ends, data.way, data.findings !== undefined)
   const down = from === Position.Bottom && targetPosition === Position.Top && sourceX !== targetX
   const [path, x, y] = getSmoothStepPath({
     sourceX,
