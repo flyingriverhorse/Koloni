@@ -502,7 +502,7 @@ interface PanelProps {
 /** The tab's own content: Notes, Talk, or the chat's messages with every card in them. */
 function ChatPane({ conv, tab, onSetup }: { conv: ConvState | null; tab: ChatTab } & PanelProps) {
   const usage = useApp(s => s.usage)
-  const turnUsage = useCallback((runId: string) => usage(null, null, runId), [usage])
+  const turnUsage = useCallback((runId: string, whole?: boolean) => usage(null, null, runId, whole), [usage])
   const providers = useApp(s => s.providers)
   const prices = useApp(s => s.prices)
   const app = useApp.getState()

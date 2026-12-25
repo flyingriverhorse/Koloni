@@ -329,6 +329,7 @@
 }
 
 .turn-summary dt {
+  flex: none;
   color: var(--muted);
 }
 

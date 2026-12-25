@@ -89,7 +89,7 @@ interface Props {
   /** The providers as they stand now: the one the Orchestrator runs on, what a notice says of it. Not known, it does not. */
   providers?: Provider[]
   /** What a turn's agents spent and its known cost, read when an answer's details are opened; without it the cost is a dash. */
-  onUsage?: (runId: string) => Promise<Usage>
+  onUsage?: (runId: string, whole?: boolean) => Promise<Usage>
   prices?: Price[]
   /** A comparison of two models (slice 54): read, and decided - one side's work taken (its turn), or both thrown away (null). */
   onLoadCompare?: (compareId: string) => Promise<Compare>

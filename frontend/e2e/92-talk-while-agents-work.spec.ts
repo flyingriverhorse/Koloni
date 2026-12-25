@@ -90,6 +90,17 @@ test('92: a finished Coder’s report wakes an answer, and a woken answer is sto
   await expect(chat.getByText('Coder is at work on it.')).toBeVisible()
   await expect(chat.getByText('Coder counted the words of hello.py: 3.')).toBeVisible({ timeout: 15_000 })
   await expect(chat.getByText('after Coder’s report')).toBeVisible()
+  // One request, one picture (0.2.3): your message, its answer, the Coder and the answer its report woke - one row in
+  // Recent -, and under the last answer the whole of it.
+  const boxes = page.locator('.react-flow__node')
+  await expect(boxes).toHaveCount(4)
+  await expect(boxes.locator('.node-title')).toHaveText(['You', 'Orchestrator', 'Coder', 'Orchestrator'])
+  await page.getByRole('button', { name: /^Recent/ }).click()
+  const recent = page.getByRole('complementary', { name: 'Recent' })
+  await expect(recent.getByRole('listitem')).toHaveCount(1)
+  await expect(recent.getByRole('listitem')).toContainText('wake me when it is done')
+  await page.keyboard.press('Escape')
+  await expect(chat.getByText(/^your request: 2 answers in /)).toBeVisible()
   await page.reload()
   await expect(chat.getByText('after Coder’s report')).toBeVisible()
   await expect(chat.getByText('Coder counted the words of hello.py: 3.')).toBeVisible()

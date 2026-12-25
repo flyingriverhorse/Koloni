@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Merge, Price, Usage } from '../api/types'
 import { agent, assistantMessage, command, convState, fileChange, run, userMessage } from '../test-fixtures'
+import { requestOf } from '../canvas/thread.fixtures'
 import { MessageList } from './MessageList'
 
 const noop = async () => {}
@@ -228,4 +229,56 @@ test('what is left open is said in its order - changes to approve, then a server
     'Left open',
   ])
   expect(line).toHaveTextContent('Left open changes to approve, a server running')
+})
+
+const listOf = (state: Parameters<typeof MessageList>[0]['state'], onUsage = vi.fn().mockResolvedValue(usage([]))) => (
+  <MessageList state={state} onRemoveQueued={() => {}} onOpenChange={() => {}} onDecide={noop} onUsage={onUsage} />
+)
+/** The request of the canvas's tests, each answer with words of its own and every agent's tokens known (100 in, 10 out). */
+function request(until?: number) {
+  const state = requestOf(until)
+  state.messages.push(...state.runs.map(one => assistantMessage(`said-${one.id}`, one.id, `Answer ${one.id}.`)))
+  state.agents = state.agents.map(one => ({ ...one, input_tokens: 100, output_tokens: 10 }))
+  return state
+}
+
+test('under the last answer of a request its whole: the answers its agents’ reports woke, the time from the message, what all of it spent', async () => {
+  const onUsage = vi.fn((_: string, whole?: boolean) =>
+    Promise.resolve(
+      usage([
+        row({ cost: { amount: whole ? 0.9 : 0.1, currency: 'USD', at_least: whole } }),
+        ...(whole ? [row({ model_id: 'luna' })] : []),
+      ]),
+    ),
+  )
+  render(listOf(request(), onUsage))
+  const all = screen.getAllByRole('region', { name: WORK })
+  const last = all[all.length - 1]
+  // Said once, under the last: 0 s to 140 s.
+  expect(screen.getAllByText(/your request/)).toHaveLength(1)
+  expect(within(last).getByText('your request: 3 answers in 2m 20s')).toBeInTheDocument()
+  expect(onUsage).not.toHaveBeenCalled()
+  await userEvent.click(within(last).getByRole('button', { name: 'details ▸' }))
+  expect(last).toHaveTextContent('Its time 2m 20s from your message to the last end, waiting included')
+  expect(last).toHaveTextContent('Its tokens in 500 · out 50')
+  expect(await within(last).findByText('≥ 0.90 USD · not known: luna')).toBeInTheDocument()
+  expect(await within(last).findByText('≈ 0.10 USD')).toBeInTheDocument()
+  expect(onUsage.mock.calls).toEqual([['w2'], ['w2', true]])
+})
+
+test('of a request’s whole, what is not known is said so: a part of its tokens, an end not on record, a cost that could not be read', async () => {
+  const state = request()
+  state.agents[1] = { ...state.agents[1], input_tokens: null, output_tokens: null, ended_at: null }
+  render(listOf(state, vi.fn().mockRejectedValue(new Error('gone'))))
+  const last = screen.getByText('your request: 3 answers in –').closest('section')!
+  await userEvent.click(within(last).getByRole('button', { name: 'details ▸' }))
+  expect(last).toHaveTextContent('Its tokens ≥ 440 tokens · 1 unknown')
+  expect(last).toHaveTextContent('Its known cost –')
+})
+
+test('no whole is said while something of the request is at work, nor for a request of one answer', () => {
+  const { rerender } = render(listOf(request(90)))
+  expect(screen.queryByText(/your request/)).toBeNull()
+  rerender(listOf(request(50)))
+  expect(screen.queryByText(/your request/)).toBeNull()
 })
