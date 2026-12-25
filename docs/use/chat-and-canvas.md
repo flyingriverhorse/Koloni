@@ -226,8 +226,8 @@ Orchestrator is told the same, so that a claimed change is not passed on to you.
     - Files you attached stand beside your message, one under the other. Five or more are one box, "5 files".
     - A message you sent into an answer that a report started stands right above that answer, its files under it - where
       the work is drawn to the right, one step before it.
-    - What an agent noted, shared or remembered stands on a card close under its box - where the work is drawn to the
-      right, at the end of its row -, joined by a line.
+    - What an agent noted, shared or remembered stands on a card right beside its box - where the work is drawn to the
+      right, at the end of its row -, joined by a short line. No line of the work runs behind it.
     - A discussion stands with the agents its opener opened, before them. Click it to light its agents.
     - The box with what two agents said can be dragged by its title. A double click on the title puts it back.
     - "reads only" marks a CLI agent started without leave to write or run; "works with its own tools" marks one run Native.
