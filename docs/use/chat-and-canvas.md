@@ -188,6 +188,7 @@ so does the top bar. An answer that a report starts does not move the canvas awa
   explains each one. Click a line, or its 💬 count, to read what the two said to each other.
 - **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
   dragged is where you put it once the work is drawn that way again.
+- **Drag a box** to put it elsewhere. An agent takes its cards along, a message its files.
 - **A long request** opens at its newest end, at a size you can read. **Fit View** shows all of it. Once you moved or
   zoomed the view, it stays where you put it.
 - **Collapse all** / **Expand all** and **Follow running** change the view. **Recent** picks which
