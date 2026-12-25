@@ -66,25 +66,27 @@ function WayBackLine({ message, way }: { message: Message; way: (typeof WAYS)[nu
   const done = message.content.endsWith(way.done)
   return (
     <p className="msg msg-from muted" role="note">
-      {message.content}
-      {!done && (
-        <>
-          {' · '}
-          <button
-            type="button"
-            className="usage-open"
-            disabled={busy}
-            onClick={() =>
-              void ask(async () => {
-                await api.post(`/preference-lines/${message.id}/${way.path}`)
-                await useApp.getState().loadMemory()
-              })
-            }
-          >
-            {way.label}
-          </button>
-        </>
-      )}
+      <span>
+        {message.content}
+        {!done && (
+          <>
+            {' · '}
+            <button
+              type="button"
+              className="usage-open"
+              disabled={busy}
+              onClick={() =>
+                void ask(async () => {
+                  await api.post(`/preference-lines/${message.id}/${way.path}`)
+                  await useApp.getState().loadMemory()
+                })
+              }
+            >
+              {way.label}
+            </button>
+          </>
+        )}
+      </span>
       {error && (
         <span role="alert" className="alert">
           {error}

@@ -3,7 +3,7 @@ import { api } from '../api/client'
 import type { Message } from '../api/types'
 import { useApp } from '../state/store'
 import { findRecord } from './memoryText'
-import { RecordBody } from './RecordCard'
+import { Evidence, RecordBody } from './RecordCard'
 import { useAsk } from './useAsk'
 
 /**
@@ -24,21 +24,23 @@ export function MemoryLine({ message, ids }: { message: Message; ids: string[] }
   }
   return (
     <div className="msg msg-from muted" role="note">
-      {message.content}
-      {stands === 'rejected' && ' · undone'}
-      {stands === 'superseded' && ' · replaced since'}
-      {' · '}
-      <button type="button" className="usage-open" aria-expanded={open} onClick={() => setOpen(!open)}>
-        See
-      </button>
-      {learned && (stands === undefined || stands === 'active') && (
-        <>
-          {' · '}
-          <button type="button" className="usage-open" disabled={busy} onClick={() => void ask(undo)}>
-            Undo
-          </button>
-        </>
-      )}
+      <span>
+        {message.content}
+        {stands === 'rejected' && ' · undone'}
+        {stands === 'superseded' && ' · replaced since'}
+        {' · '}
+        <button type="button" className="usage-open" aria-expanded={open} onClick={() => setOpen(!open)}>
+          See
+        </button>
+        {learned && (stands === undefined || stands === 'active') && (
+          <>
+            {' · '}
+            <button type="button" className="usage-open" disabled={busy} onClick={() => void ask(undo)}>
+              Undo
+            </button>
+          </>
+        )}
+      </span>
       {error && (
         <span role="alert" className="alert">
           {error}
@@ -46,7 +48,12 @@ export function MemoryLine({ message, ids }: { message: Message; ids: string[] }
       )}
       {open &&
         (records.length > 0 ? (
-          records.map(record => <RecordBody key={record.id} record={record} evidence />)
+          records.map(record => (
+            <div key={record.id} className="msg-quote">
+              <RecordBody record={record} />
+              {record.source && <Evidence record={record} />}
+            </div>
+          ))
         ) : (
           <p>{memory ? 'It is no longer on the Memory page.' : 'Reading the project’s memory…'}</p>
         ))}
