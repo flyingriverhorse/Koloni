@@ -18,14 +18,17 @@ const files = (n: number) => `${n} file${n === 1 ? '' : 's'}`
 export type OpenWork = (conversationId: string, at?: { runId: string; agentId?: string }) => void
 
 /** A line of the page's lists: its cell (`word`: what it says), who, what, the line under it, and what stands at its end. */
-function Line(props: { stands: Stands; word: string; who: string; what: ReactNode; under: ReactNode; end: ReactNode }) {
+function Line(props: { stands: Stands; word: string; who: string; what: string; under: ReactNode; end: ReactNode }) {
   return (
     <>
       <Cell {...CELL[props.stands]} label={props.word} hidden />
       <b className="work-who">{props.who}</b>{' '}
       {/* (a space between the parts: a row that is a button is named by them) */}
       <span className="work-what">
-        {props.what} <span className="muted work-under">{props.under}</span>
+        <span className="work-task" title={props.what}>
+          {props.what}
+        </span>{' '}
+        <span className="muted work-under">{props.under}</span>
       </span>{' '}
       <span className="work-end">{props.end}</span>
     </>

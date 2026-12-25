@@ -536,6 +536,18 @@
   font-weight: var(--weight-strong);
 }
 
+/* A task's line stays one line; an opened row, which a finger can reach, says all of it. */
+.work-task {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work-fold[aria-expanded='true'] .work-task {
+  white-space: normal;
+}
+
 .work-under {
   display: block;
   font-size: var(--text-note);

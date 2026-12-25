@@ -305,6 +305,8 @@ test('at work now: agents and GitHub’s checks, each with Open, and Stop where 
   const now = await screen.findByRole('region', { name: 'At work now 3 agents · 1 waits for you · 1 GitHub watch' })
   const [coder, orchestrator, look, , github] = within(now).getAllByRole('listitem')
   expect(coder).toHaveTextContent('Coder Payment form working · 4 min · claude-haiku-5-5 · “Fix the login”')
+  // (a long task is cut to one line: its tooltip says all of it)
+  expect(within(coder).getByTitle('Payment form')).toHaveClass('work-task')
   expect(orchestrator).toHaveTextContent('Orchestrator “Fix the login” working')
   expect(within(look).queryByRole('button', { name: /^Stop/ })).toBeNull()
   expect(github).toHaveTextContent('GitHub Checks of #12 31 of 49 done')
