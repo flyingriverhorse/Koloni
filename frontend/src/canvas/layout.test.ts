@@ -988,6 +988,11 @@ test.each(['down', 'right'] as const)(
     expect(put['attachment:w0-0']).toEqual(by('attachment:w0-0', 40, 50))
     expect(put['attachment:w0-1']).toEqual(alone)
     expect(put['attachment:a-0']).toEqual(auto.positions['attachment:a-0'])
+    // (One that a click moved a pixel was not put anywhere.)
+    const clicked = { 'request:w0': by('request:w0', 40, 50), 'attachment:w0-1': by('attachment:w0-1', 1, 0) }
+    expect(withPut(nodes, request.edges, auto, clicked).positions['attachment:w0-1']).toEqual(
+      by('attachment:w0-1', 41, 50),
+    )
     const own = withPut(nodes, request.edges, auto, { 'request:a': by('request:a', 40, 50) }).positions
     expect(own['attachment:a-0']).toEqual(by('attachment:a-0', 40, 50))
     expect(own['attachment:w0-0']).toEqual(auto.positions['attachment:w0-0'])

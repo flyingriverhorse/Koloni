@@ -406,8 +406,14 @@ test('an agent dragged takes its note card and the card’s line along, down and
     await page.mouse.down()
     // (The first steps only begin the drag.)
     await page.mouse.move(x + 60, y + 60, { steps: 6 })
-    const [[held]] = from(await nodeAt('agent:d1'), before.agent)
-    expect(held).toBeGreaterThan(30)
+    let held = 0
+    await expect
+      .poll(async () => {
+        const [was, [[now]]] = [held, from(await nodeAt('agent:d1'), before.agent)]
+        held = now
+        return now > 30 && now === was
+      })
+      .toBe(true)
     await goesAlong(held, held)
     await page.mouse.move(x + 90, y + 150, { steps: 6 })
     await page.mouse.up()

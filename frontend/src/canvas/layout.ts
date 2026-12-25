@@ -873,14 +873,17 @@ export function withPut(nodes: GraphNode[], edges: GraphEdge[], auto: Layout, pu
   const wentBy = (id: string | undefined): Point => {
     if (!id) return { x: 0, y: 0 }
     const [from, to] = [positions[id], put[id]]
-    return from && to ? { x: to.x - from.x, y: to.y - from.y } : wentBy(whose.get(id))
+    const own = from && to ? { x: to.x - from.x, y: to.y - from.y } : { x: 0, y: 0 }
+    if (Math.hypot(own.x, own.y) >= PUT) return own
+    const along = wentBy(whose.get(id))
+    return { x: own.x + along.x, y: own.y + along.y }
   }
   const placed = nodes
     // (Inside a box a place is counted from its corner.)
     .filter(n => positions[n.id] && !n.parent)
     .map(({ id }): [string, Point] => {
       const by = wentBy(id)
-      return [id, put[id] ?? { x: positions[id].x + by.x, y: positions[id].y + by.y }]
+      return [id, { x: positions[id].x + by.x, y: positions[id].y + by.y }]
     })
   const lines = { ...auto.lines }
   for (const { id, source, target } of cards) {
