@@ -9,7 +9,7 @@ is told about it and can use it.
 
 ## Adding a skill
 
-1. **Tools** › **Skills** › **Add** › **A skill · from a folder or GitHub**.
+1. **Tools** › **Add your own** › **A skill · from a folder or GitHub**.
 2. Give a folder's path and press **Read the folder**, use **Choose folder…** (at most 5 MiB) or **Upload .zip…** (at most 25
    MiB), or give a public GitHub address and press **Read from GitHub**.
 3. Look at the card: the licence, the files, which of them run as programs, and what was not copied. **Show SKILL.md**

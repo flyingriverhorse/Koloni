@@ -149,14 +149,12 @@ clone`, an `https` address) is not run. Its row says "Not run: web access is off
 
 ### The cells { #the-cells }
 
-Each tool and each server has a honeycomb cell. Its tooltip and the words beside it say the same as its colour.
+Each tool has a honeycomb cell. Its tooltip and the words beside it say the same as its colour.
 
 | Cell | Meaning |
 |---|---|
 | Green, filled | **runs without asking** |
-| Honey rim, lightly filled | **judged first**: a tool of a server you have not trusted, or one you marked **Ask** |
 | Empty | **off: given to no agent** |
-| Red-orange, filled | **changed: trust taken back**: a new reading of the server found new or changed tools ([Trust](mcp.md#trust)) |
 
 ??? note "CLIs run Native"
     A CLI run **Native** (Claude Code, Codex, Copilot, agy) uses its own file and command tools. Beside them it is given

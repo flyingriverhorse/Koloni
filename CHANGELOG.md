@@ -41,6 +41,9 @@ How to write an entry (every release looks the same):
 - **Chat**: **details** under an answer is one small table of time, agents, files, tokens and cost, with a second column for the whole request. A "+" after a number means that a part is not known, and the line under the table names whose; it also says whose prices the cost is at. Opened under the last answer it comes into view; it opened below the edge of the chat ([docs](docs/money/usage.md#a-whole-request)).
 - **Canvas**: one request is one picture and one row under **Recent**: your message, its answer, the agents, and each answer an agent's report started, under that agent. Before, such an answer was a lone box, listed as "No message" ([docs](docs/use/chat-and-canvas.md#the-canvas)).
 - **Canvas**: while agents work on after the answer, the Orchestrator's box says "Answered · 2 agents at work", and so do **Recent** and the top bar; one that was stopped or failed says it too. All three said only how the answer had ended.
+- **Tools**: the **Servers** tab is a meadow. Each server is a flower with its state in words: on, turned off, not started, could not be read, changed since you trusted it. A bee is at the one an agent is using right now. Press a flower for one panel: what it is for, who last called it, how its tools run, and which agents and tools ([docs](docs/tools/mcp.md#the-meadow)).
+- **Tools**: ready servers are named by what they do for you ("Ask your database") and found by a search. New: DBHub, Supabase (reads only), Figma (Framelink), Sentry (reads only), Mobile MCP and shadcn/ui, beside Context7 and REA. **Add** starts nothing: the panel then shows the command, its licence and source, and asks. One that needs a key asks for it in place ([docs](docs/tools/mcp.md#adding-a-server)).
+- **Tools**: **Add** is now **Add your own**; **Edit** is **Its setup**; the roles are under **Choose which agents**; **Delete server** is **Remove**, and asks first.
 
 ### Fixed
 
@@ -64,6 +67,7 @@ How to write an entry (every release looks the same):
 ### Removed
 
 - **Ready**: the **Ready for you** panel at the right, and the greeting and the filters of its page. What opened it - the line under the message box, a timeline's "waits for you", Ctrl+K - opens **Work**. The **Decided for you** box in a chat with no folder is gone too: it held only answers a version before 0.2.1 gave for you.
+- **Tools**: the ready servers Filesystem, Fetch, Git, Browser (Playwright), Chrome DevTools and GitHub: agents read and write files, open pages and use Git and GitHub with KOLONİ's own tools. One you added before keeps running as it did.
 
 ## [0.2.2] - 2026-12-25
 
