@@ -575,6 +575,8 @@ class MessageOut(Out):
     question: QuestionNoteOut | None = None
     # On KOLONİ's note of how GitHub's checks it watched ended: what was watched ("#12", a branch).
     ci_watch: str | None = None
+    # On KOLONİ's note of how a command that went on after its answer ended: its line.
+    command_over: str | None = None
 
 
 class ToolCallOut(Out):

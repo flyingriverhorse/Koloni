@@ -40,7 +40,8 @@ five of them. Big binary files are left out without a word.
 
 With it come two tools for a command that keeps running, such as a dev server ([Preview](../use/chat-and-canvas.md#preview)).
 One reads what it printed since. It can wait for a text such as "listening on", 30 seconds unless the agent says more, 2
-minutes at most. The other stops the command, only one the agent started itself. Both are given in an answer to your own message.
+minutes at most. The other stops the command: the Orchestrator any of its chat, another agent only one it
+started itself. Both are given in an answer to your own message.
 
 **Read earlier output again** has no tile: only its [switch](#the-kolonis-tools-tab).
 
@@ -162,6 +163,9 @@ Each tool and each server has a honeycomb cell. Its tooltip and the words beside
     KOLONİ's browser, **Diagram pictures**, **Show you a file** and, on Windows and a Mac, the computer tools, by the same rules as
     any agent. A browser step that is judged goes to KOLONİ's judge, not to the CLI's own check. A site not marked **Ask
     first** opens with nobody looking, beside Codex's sandbox too.
+
+    An Orchestrator that may run commands is also given a tool to start a server that stays on, and the two above to read
+    and stop it ([Preview](../use/chat-and-canvas.md#preview)).
 
     Copilot run Native has no web tool of its own here. It is given KOLONİ's **Search the web**, **Web requests** and
     **Read pages** where its role has them.
@@ -307,7 +311,9 @@ and watches again. Each push needs [your word](../use/permissions.md#two-keys-fo
 not for the push, the push waits for you. After a restart of KOLONİ it waits too. If you only asked how the tests ended, it tells you and changes
 nothing. Merging the pull request stays yours to ask for.
 
-**Stop** on the answer leaves the watch running. **Stop everything** ends it. A watch you stop starts no answer.
+**Stop** on the answer leaves the watch running. **Stop everything** ends it, and so does KOLONİ's own stop of the answer (over
+its token limit, say). A watch you stop starts no answer. Nor does a result that came while the answer you stopped was at
+work: the answer to your next message gets it.
 
 ??? note "Limits and special cases"
     - KOLONİ asks GitHub every 30 seconds, for at most 3 hours. A chat has at most five watches.
@@ -318,7 +324,7 @@ nothing. Merging the pull request stays yours to ask for.
     - For a commit not pushed yet, the branch's last commit on origin is watched, and the Orchestrator is told which.
     - For a pull request that conflicts with its base, GitHub starts no pull request checks, and KOLONİ says so. The
       Orchestrator [can settle it](../use/source-control.md#a-pull-request-that-conflicts-with-main).
-    - A watch goes on after a restart. A secret you gave for the message does not, so a failed job's log is then left out
-      and its link given.
+    - A watch goes on after a restart, and a result that came just before it wakes its answer then. A secret you gave for
+      the message does not go on, so a failed job's log is then left out and its link given.
     - A sub-agent, a To-do task's answer and an answer that works in a copy have no **watch_ci**.
     - What GitHub says is data to the agent, never your word, and it is masked as a command's output is.

@@ -15,14 +15,16 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
+from sqlalchemy.orm import aliased
 
 from app import git
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
+from app.agent.living_mixin import KOLONIS_END, _waiting
 from app.agent.story_branch_mixin import _secret_given
 from app.checked import ci_checks
-from app.db.models import Message, Project, now
+from app.db.models import Message, Project, Run, now
 from app.db.turn_models import CiWatch
 from app.judge import injection
 from app.shapes.serialize import ci_watch_out, message_out
@@ -161,10 +163,30 @@ class CiWatchMixin:
             return (mark, note.content.removeprefix(ENDED)) if note and mark else None
 
     def watch_ci_again(self: "AgentRunner") -> None:
-        """At KOLONİ's start: every watch its last end cut off goes on."""
+        """At KOLONİ's start: every watch its last end cut off goes on, and a result left just
+        before it, which nobody read, wakes its chat (`_wake`) - not one that waits for the user's
+        next message since they stopped the answer it came to (`leave_held`)."""
+        stopped = aliased(Run)
         with self._factory() as session:
             for one in session.scalars(select(CiWatch.id).where(CiWatch.status == "watching")):
                 self._watch_on(one)
+            left = session.execute(
+                _waiting(select(Message.conversation_id, Message.run_id))
+                .where(
+                    KOLONIS_END,
+                    ~exists().where(
+                        stopped.conversation_id == Message.conversation_id,
+                        stopped.status == "cancelled",
+                        stopped.ended_at >= Message.created_at,
+                    ),
+                )
+                .distinct()
+            ).all()
+        for cid, run_id in left:
+            try:
+                self._wake(cid, run_id)
+            except Exception:  # (never KOLONİ's start: the chat's next answer reads it)
+                log.warning("chat %s: a result left before the start woke none", cid, exc_info=True)
 
     def end_watches(self: "AgentRunner", *where, status: str = "stopped") -> int:
         """The watches `where` picks (none given: every one) end now, with no note: the user's Stop
@@ -319,7 +341,9 @@ async def _till_done(step: Callable[[], object]) -> bool:
             step()
             return True
         except Exception:
-            log.warning("the end of a ci watch: failed, %d tries left", left, exc_info=True)
+            log.warning(
+                "the end of what KOLONİ watched: failed, %d tries left", left, exc_info=True
+            )
         if left:
             await asyncio.sleep(ci_checks.POLL_SECONDS)
     return False

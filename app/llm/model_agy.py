@@ -109,7 +109,9 @@ REACH_KOLONI = (
     'The "koloni" MCP server gives you KOLONİ\'s own tools, which yours cannot do: {tools}. Use '
     "them where the instructions call for it (spawn_agent, where you have it, hands a part of "
     "the job to another agent and returns its report). They are yours already: call them by "
-    "these names, with no need to look for them first."
+    "these names, with no need to look for them first. A server the user wants left on: "
+    "start_server, where you have it, never one detached from your shell - KOLONİ could not show "
+    "or stop it."
 )
 # Reading only, it listed that folder with a command, refused there, and ended mute.
 DEFINED_IN = (

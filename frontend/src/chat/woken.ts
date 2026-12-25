@@ -6,21 +6,27 @@ import { nameIn } from './questionNote'
 const ENDED: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
 
 /** The agents whose reports or questions (`asked`) woke an answer, in the order it read them: what it read first, and the
- *  others of that kind; none where GitHub's checks did (`checks`: of what). An agent it opened itself woke nothing. */
-export function wokenFrom(conv: ConvState, run: Run): { ids: string[]; asked: boolean; checks: string | null } {
+ *  others of that kind; none where KOLONİ's note of an
+ *  end did (`over`: of GitHub's checks it watched, or of a command that went on after its answer). An agent it opened itself woke nothing. */
+export function wokenFrom(conv: ConvState, run: Run): { ids: string[]; asked: boolean; over: string | null } {
   const own = new Set(conv.agents.filter(a => a.run_id === run.id).map(a => a.id))
   const from = (m: Message) => m.from_agent_id ?? m.question?.asker_id
   const read = conv.messages.filter(
-    m => m.run_id === run.id && m.role === 'agent' && (from(m) || m.question || m.ci_watch) && !own.has(from(m) ?? ''),
+    m =>
+      m.run_id === run.id &&
+      m.role === 'agent' &&
+      (from(m) || m.question || m.ci_watch || m.command_over) &&
+      !own.has(from(m) ?? ''),
   )
-  if (read[0]?.ci_watch) return { ids: [], asked: false, checks: read[0].ci_watch }
+  if (read[0]?.ci_watch) return { ids: [], asked: false, over: `GitHub’s checks of ${read[0].ci_watch}` }
+  if (read[0]?.command_over) return { ids: [], asked: false, over: `“${read[0].command_over}”` }
   const asked = !!read[0] && !read[0].from_agent_id
   const ids = read.map(m => (asked ? m.question?.asker_id : m.from_agent_id)).filter(id => !!id) as string[]
-  return { ids: [...new Set(ids)], asked, checks: null }
+  return { ids: [...new Set(ids)], asked, over: null }
 }
 
 /** What started an answer nobody wrote to (0.2.0, `Run.woken`), as its small line says it: "Tester reported", "Coder and
- *  Tester reported", "Tester failed", "Coder asked", "GitHub's checks of #12 ended" - null for any other turn. It is what the answer read
+ *  Tester reported", "Tester failed", "Coder asked", "GitHub's checks of #12 ended", "“pytest -q” ended" - null for any other turn. It is what the answer read
  *  first (`wokenFrom`), and the others of that kind, by name, in the order they came; `at`: when that came; `failed`: an
  *  agent of them did. */
 export function wokeBy(
@@ -28,9 +34,9 @@ export function wokeBy(
   run: Run | undefined,
 ): { who: string; did: string; at: string; failed: boolean } | null {
   if (!run?.woken) return null
-  const { ids, asked, checks } = wokenFrom(conv, run)
+  const { ids, asked, over } = wokenFrom(conv, run)
   const at = conv.messages.find(m => m.run_id === run.id && m.role === 'agent')?.created_at ?? run.created_at
-  if (checks) return { who: `GitHub’s checks of ${checks}`, did: 'ended', at, failed: false }
+  if (over) return { who: over, did: 'ended', at, failed: false }
   const names = [...new Set(ids.map(id => nameIn(conv, id)))]
   const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]
   const failed = asked ? 0 : conv.agents.filter(one => ids.includes(one.id) && one.status === 'failed').length
@@ -73,7 +79,7 @@ export function reportsWaiting(conv: ConvState): number {
   return conv.messages.filter(
     m =>
       m.role === 'agent' &&
-      (m.from_agent_id || m.ci_watch) &&
+      (m.from_agent_id || m.ci_watch || m.command_over) &&
       !m.delivered_at &&
       plain.has(m.run_id) &&
       leads.has(m.agent_id ?? ''),

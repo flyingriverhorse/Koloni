@@ -42,7 +42,7 @@ these does nothing to providers that already exist.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `KOLONI_MODEL_FIRST_TOKEN_SECONDS` | `900` | How long a model may take to start answering before the run fails. |
+| `KOLONI_MODEL_FIRST_TOKEN_SECONDS` | `900` | How long a model may take to start answering before the run fails. Also how long a CLI, and a command Claude Code put in the background, may print nothing. |
 | `KOLONI_MODEL_STALL_SECONDS` | `120` | How long an answer may pause before the run fails. |
 | `KOLONI_CONTEXT_CHARS` | `240000` | How much history, in characters, an agent keeps when its model's context window is not known. |
 | `KOLONI_SEARCH_SECONDS` | `20` | How long a search through the project's files may take before it is given up. A value that is not a positive number is ignored. |

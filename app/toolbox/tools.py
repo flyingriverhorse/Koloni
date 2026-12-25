@@ -535,7 +535,8 @@ def spawn_schema(roles, team=()) -> dict:
     }
     properties["findings_from"] = {
         "type": "string",
-        "description": "Optional: the name of an agent of this turn whose report had "
+        "description": "Optional: the name of an agent of this turn - or of an earlier "
+        "answer to the same message, or whose report came to you from one - whose report had "
         "findings. The sub-agent is given, under your task, those for its role (all of them "
         "if none is), a suggestion marked so.",
     }
@@ -1100,13 +1101,13 @@ RECALL_OUTPUT_SCHEMA = _fn(
     ["id"],
 )
 # Offered beside run_command while a command keeps running in the conversation
-# (`AgentRunner._serving_offered`) - its later output, and the stop of one the agent started.
-_COMMAND_ID = {"type": "string", "description": "The command's id, as run_command gave it."}
+# (`AgentRunner._serving_offered`) - its later output, and its stop.
+_COMMAND_ID = {"type": "string", "description": "The command's id, as its start gave it."}
 STOP_COMMAND_SCHEMA = _fn(
     "stop_command",
-    "Stop a command that keeps running which you started yourself, with what it started, and "
-    "wait until it has ended - before you start it again, say. One you did not start is the "
-    "user's to stop, under Preview.",
+    "Stop a command that keeps running, with what it started, and wait until it has ended - "
+    "before you start it again, say. The Orchestrator stops any of this chat's, an earlier "
+    "answer's too; another agent only one it started itself.",
     {"id": _COMMAND_ID},
     ["id"],
 )

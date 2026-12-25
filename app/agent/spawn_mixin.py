@@ -30,8 +30,10 @@ from app.agent.summary import (
     _hand_on,
     _lines_written_out,
     _path_in_text,
+    _reported_as,
 )
 from app.agent.take_in_mixin import NO_PLACE_WHY
+from app.agent.waiting import new_branch_said
 from app.agent.words import (
     MAX_WHY,
     NOT_WORK,
@@ -743,7 +745,14 @@ class SpawnMixin:
         """`_spawn_one`'s findings_from: the agent's id and the findings it hands on, checked,
         and the task with them under it."""
         with self._factory() as session:
-            found = _agent_named(session, ctx.run_id, source)
+            # (of an answer a report woke, the earlier answers' of its message too: newest first)
+            chain = chain_of(session, ctx.run_id)
+            found = next(
+                (one for run in reversed(chain) if (one := _agent_named(session, run, source))),
+                None,
+            ) or _reported_as(
+                session, ctx, chain, source
+            )  # (a report it was given after your Stop)
             if found is None:
                 raise ToolError(f"findings_from: no agent of this turn is named {source[:60]}")
             if not found.findings:
@@ -1189,13 +1198,16 @@ class SpawnMixin:
         """`_see_through`'s start: an agent on a branch has its place - its worktree, or, git
         holding none, the project itself - before its opener hears it began (`told`, with that
         fact: one in the project is waited for, `_outlives`; and where it runs on a provider paid
-        per token, that: before it spends, not with its result - `_paid_told`)."""
-        if child.agent_id in self._on_branch:
-            await self._working_copy(child, child.agent_id)
+        per token, that: before it spends, not with its result - `_paid_told`). A new branch is
+        told so too (`new_branch_said`)."""
+        named, made = self._on_branch.get(child.agent_id, ""), None
+        if named:
+            made = await self._working_copy(child, child.agent_id)
         if told is not None and not told.done():
             here = self._no_place_told(child, child, keep=True)
             with self._factory() as session:
                 paid = session.get_one(Agent, child.agent_id).paid
+                here = here or new_branch_said(session, child.cid, named, made)
             said = PAID_TOLD.format(name=child.name, said=paid).strip() if paid else ""
             told.set_result(
                 " ".join(filter(None, [SPAWN_STARTED.format(name=child.name), here, said]))

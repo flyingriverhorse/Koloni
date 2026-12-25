@@ -136,3 +136,23 @@ Remove-Item Env:KOLONI_LIVE
 `pytest tests/test_upgrade_rehearsal.py -m rehearsal` rehearses an upgrade of this checkout to itself, with two apps and a
 stand-in model. Before a release, `scripts/upgrade_rehearsal.py` rehearses the upgrade from the last release (`--from <tag>`
 from another, `--keep` keeps its logs and data).
+
+## What a model does with plain sentences
+
+After a change of the Orchestrator's instructions, and before a release, `scripts/measure_scenarios.py` sends thirteen
+plain requests, in English and Turkish, to a real model through a KOLONİ it starts for each, in a small project of its own.
+It writes down what happened: whether the project's tests pass, the files changed, the agents opened (those
+the CLI opened inside itself apart), the KOLONİ tools called, what was kept in memory, what waits for you, the time and
+the tokens. Your own KOLONİ is not touched. It uses your
+CLI's plan, so run it on a cheap model:
+
+```powershell
+.venv/Scripts/python.exe scripts/measure_scenarios.py --provider claude_cli --model haiku --out runtime/scenarios/before.json
+# a later run, only what changed since
+.venv/Scripts/python.exe scripts/measure_scenarios.py --provider claude_cli --model haiku --out runtime/scenarios/now.json --against runtime/scenarios/before.json
+```
+
+Keep these files under `runtime/`, which git ignores: they can hold paths with your account's name.
+
+`--only bug,second-chat` runs those two. It is not a gate: there is no score, and "expected" is there for you to compare.
+A model does not do the same thing twice, so run a changed line again before you believe it.

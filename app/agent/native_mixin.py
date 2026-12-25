@@ -41,7 +41,7 @@ from app.llm.copilot_own_agents import copilot_tools, with_own_calls
 from app.llm.delivery import UNKNOWN, Delivery
 from app.llm.kept_sessions import forget_session, session_folder
 from app.llm.limits import CLI_HOMES
-from app.llm.model_client import ModelInfo, ModelUnavailable, ToolCallRequest
+from app.llm.model_client import ModelInfo, ModelUnavailable, ToolCallRequest, count_of
 from app.llm.model_native import (
     USED_INSIDE,
     ClaudeNativeClient,
@@ -52,6 +52,11 @@ from app.llm.model_native import (
     inside_name,
 )
 from app.llm.model_session import SessionResult
+from app.shell.command_wait import (
+    COMMAND_OUTPUT_SCHEMA,
+    START_COMMAND_SCHEMA,
+    START_SERVER_SCHEMA,
+)
 from app.teams.roles import (
     BROWSER,
     COMPUTER,
@@ -66,7 +71,7 @@ from app.teams.roles import (
     title_of,
 )
 from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, not_listed, reads_only
-from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
+from app.toolbox.tools import READ_TOOLS, STOP_COMMAND_SCHEMA, WRITE_TOOLS
 from app.workspace import Outside, Workspace, WorkspaceError, copies, opened
 from app.workspace.project_view import ProjectView
 from app.workspace.project_view import standing as standing_files
@@ -77,6 +82,8 @@ if TYPE_CHECKING:
 # How long past the app's Longest command a command of a CLI's own may be at work before
 # KOLONİ ends its turn (`CliStepClient.command_most`), in seconds.
 OVER_LONGEST = 60.0
+# What a turn of a CLI's used (`_Watch.spent`), in the order `_cut` takes it.
+SPENT = ("input_tokens", "output_tokens", "cached_input_tokens", "cache_creation_input_tokens")
 # What a CLI working with its own tools still needs KOLONİ for.
 # shortcut: not add_skill - a native CLI Orchestrator proposes no skill; add it here (and to its
 # rules' words) when one should.
@@ -133,6 +140,19 @@ REPORT_SCHEMA = {
         },
     },
 }
+
+
+def server_asked(arguments: str) -> str:
+    """start_server's (start_command's) arguments as run_command's: everything of KOLONİ's that
+    looks at, records or limits a command that keeps running then does so with this one."""
+    try:
+        given = json.loads(arguments)
+    except ValueError:
+        given = None
+    given = given if isinstance(given, dict) else {}
+    asked = {"command": given.get("command"), "keep_running": True}
+    # (with no folder named, run_command's own: the part of the project it works in)
+    return json.dumps({**asked, "cwd": given["folder"]} if given.get("folder") else asked)
 
 
 class NativeMixin:
@@ -384,6 +404,7 @@ class NativeMixin:
         given = [tool for tool in told.tools if tool in bridged]
         show = collaborates and not ctx.answering  # (as a session's: `_session_loop`)
         offered = self._offered(ctx, given, always=True, show=show)
+        offered += [] if ro or reads else self._servers_offered(ctx)
         off = self._off()
         withheld = tuple(
             what
@@ -528,8 +549,8 @@ class NativeMixin:
             with contextlib.suppress(Exception):
                 self._reached(ctx, ended or transcript.opened > before)
             if not ended:
-                with contextlib.suppress(Exception):
-                    self._cut(ctx)  # it says what it spent only at its end
+                with contextlib.suppress(Exception):  # (it says what it spent as a turn ends)
+                    self._cut(ctx, *(count_of(watch.spent.get(key)) for key in SPENT))
             self._forget_unkept(kept, left, stored)
             self._native[ctx.cid] -= counted
             self._end_live(ctx)
@@ -774,17 +795,23 @@ class NativeMixin:
         # What the CLI changed itself goes on record first; what the tool (a
         # sub-agent, say) changes is that tool's doing and is already on record.
         await self._look(ctx, transcript, watch, "changed by the CLI")
-        request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
         parent = watch.koloni_under(name, arguments)
+        told_after = name == "start_command"  # (its end: `LongCommandMixin`)
+        if name in ("start_server", "start_command") and name in watch.koloni:
+            name, arguments = "run_command", server_asked(arguments)
+        request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
         ((call_id, _payload),) = self._record_calls(
             ctx, transcript.take(), [request], parent=parent
         )
+        if told_after:
+            self.commands.tells[call_id] = partial(self._long_command_on, ctx)
         try:
             # While KOLONİ works for it the CLI does nothing of its own: another
             # agent with tools of its own - a sub-agent it opens, say - may work.
             async with hold.away():
                 status, output = await self._run_from_cli(ctx, call_id, request)
         finally:
+            self.commands.tells.pop(call_id, None)
             async with watch.looking:
                 await asyncio.to_thread(view.changes)  # taken in, not reported
         # The only way anything reaches it while it works: with the result of a
@@ -796,6 +823,21 @@ class NativeMixin:
             + self._heard_later.pop(ctx.agent_id, [])  # (KOLONİ's word to it: `_word_to`)
         )
         return status == "succeeded", "\n\n".join([output, *notes]), self._result_images(call_id)
+
+    def _servers_offered(self: "AgentRunner", ctx: Ctx) -> list[dict]:
+        """start_server (Codex: start_command too), with the tools that read and stop what it
+        started (`_serving_call`): the Orchestrator's of a native CLI that may run commands, at its
+        own work in the project itself (`CommandRunner._may_serve`: a copy has none)."""
+        if (
+            ctx.depth
+            or not getattr(ctx.model, "collaborates", True)
+            or self._serving_not(ctx) is not None
+            or self._works_in(ctx) is not None
+            or "run_command" in self._off()
+        ):
+            return []
+        told_after = [START_COMMAND_SCHEMA] if self._long_command_offered(ctx) else []
+        return [START_SERVER_SCHEMA, *told_after, COMMAND_OUTPUT_SCHEMA, STOP_COMMAND_SCHEMA]
 
     def _native_work_door(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", door: Steer | None
