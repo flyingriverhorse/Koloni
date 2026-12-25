@@ -319,7 +319,7 @@ result that came while the answer you stopped was at work: the answer to your ne
     - For a commit not pushed yet, the branch's last commit on origin is watched, and the Orchestrator is told which.
     - For a pull request that conflicts with its base, GitHub starts no pull request checks, and KOLONİ says so. The
       Orchestrator [can settle it](../use/source-control.md#a-pull-request-that-conflicts-with-main).
-    - A watch goes on after a restart. A secret you gave for the message does not, so a failed job's log is then left out
-      and its link given.
+    - A watch goes on after a restart, and a result that came just before it wakes its answer then. A secret you gave for
+      the message does not go on, so a failed job's log is then left out and its link given.
     - A sub-agent, a To-do task's answer and an answer that works in a copy have no **watch_ci**.
     - What GitHub says is data to the agent, never your word, and it is masked as a command's output is.

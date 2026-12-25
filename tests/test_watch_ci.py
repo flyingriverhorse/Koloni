@@ -1133,6 +1133,24 @@ def test_an_answer_you_stopped_starts_none_for_a_result_that_waited(  # noqa: F8
         assert woken_runs(client, cid) == [] and not client.app.state.runner._wake_due
 
 
+def test_a_result_left_just_before_a_restart_wakes_one_once(  # noqa: F811
+    settings_env, gh, repo, wait_run, monkeypatch
+):
+    gh.answer((0, GREEN))
+    with monkeypatch.context() as closing:
+        closing.setattr(AgentRunner, "_wake", lambda *_a: None)  # (KOLONİ is gone by then)
+        with restarted(settings_env, [step(call("watch_ci", {}, "w1")), text("on")]) as client:
+            cid, run_id = begun(client, repo)
+            wait_run(client, cid, run_id, 60)
+            until_true(lambda: notes(client, cid), 60)
+            assert woken_runs(client, cid) == []
+    with restarted(settings_env, [text("It is green."), text("x")]) as client:
+        assert woken_one(client, cid, 30).woken_by == run_id
+        settled(client, cid, 30)
+    with restarted(settings_env, [text("never")]) as client:
+        assert len(woken_runs(client, cid)) == 1
+
+
 def restarted(settings_env, steps):
     """KOLONİ started (again) on the same data, its Orchestrator's model `steps`."""
     app = create_app(load_settings(settings_env), model=ScriptedModel({"Lead": steps}))
