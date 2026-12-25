@@ -1893,8 +1893,8 @@ def cli_memory(cli_app, kind, script, project_dir, wait_run, **plan):
     assert "standing rules for this project" in document["instructions"]
     assert "Sign every commit." in document["instructions"]
     assert '- "the port is 8790" (written by the user on ' in document["instructions"]
-    # (every agent's: K-gecmis-zengin - and after them a session's command_output / stop_command)
-    kept = [t for t in seen["tools"] if t not in (*SERVING_TOOLS, *AT_WORK_TOOLS)]
+    after = ("start_server", *SERVING_TOOLS, *AT_WORK_TOOLS)  # (K-gecmis-zengin: every agent's)
+    kept = [t for t in seen["tools"] if t not in after]
     assert kept[-3:] == [*NEW_TOOLS, "recall_output"]
     return snap, seen, client.get(f"/api/projects/{pid}/memory").json(), client
 
