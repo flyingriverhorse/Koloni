@@ -281,8 +281,8 @@ def beside(session: Session, project: Project, record: Memory) -> str:
     }
     held: dict[str, Held] = {}
     for one in others.values():
-        test = tested(session, one)
-        held[one.id] = (one.source_path, test.command if test else None, one.conversation_id)
+        path, test = one.source_path if one.source_kind == "file" else None, tested(session, one)
+        held[one.id] = (path, test.command if test else None, one.conversation_id)
     near = connected(held, record.id)
     if not near:
         return ""

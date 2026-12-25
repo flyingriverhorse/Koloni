@@ -275,7 +275,7 @@ test('the Models, Settings › When you’re asked and Knowledge pages', async (
   })
   await page.reload() // (the plans' line over the page goes with their providers)
   await page.getByRole('button', { name: 'Memory', exact: true }).click()
-  await page.getByRole('tab', { name: /^Sources to look things up in/ }).click()
+  await page.getByRole('tab', { name: /^Sources/ }).click()
   await expect(page.getByRole('article', { name: 'MLflow' })).toBeVisible()
   await page.setViewportSize({ width: 1280, height: 760 })
   await picture(page, 'knowledge')
