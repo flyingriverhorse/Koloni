@@ -97,6 +97,10 @@ STOPPED_WORKS_ON = (
 STOPPED_WORK_ON = (
     "{who} still work - their reports will start a new answer; Stop everything ends that."
 )
+# ...or a command it started with start_command (`LongCommandMixin`), with such agents or none.
+STOPPED_RUNS_ON = (
+    "Still at work: {who}. What comes of it will start a new answer; Stop everything ends that."
+)
 # Why a CLI Orchestrator's answer is not woken (`_lead_wakes`), in `WAKE_HELD`.
 PLAN_REACHED = "{name}'s plan: its limit is reached, as it last said"
 # Why no answer woke for a report (`_wake`): said once in the chat.
@@ -623,12 +627,12 @@ class LivingMixin:
         """`_forget_turn`'s question: whether agents of the turn work on past its answer - then only
         the answer's own is let go now, and its Orchestrator is kept as it was (`_lead_for`).
         Else the turn's recall is written where its end left it to them."""
+        with contextlib.suppress(Exception):
+            self._stopped_says(run_id)
         if self._living.get(run_id):
             self._answer_over.add(run_id)
             if (lead := self._lead_of(run_id)) is not None:
                 self._leads_after[run_id] = lead
-            with contextlib.suppress(Exception):
-                self._stopped_says(run_id)
             return True
         if run_id in self._index_due:
             self._index_due.discard(run_id)
@@ -638,21 +642,24 @@ class LivingMixin:
         return False
 
     def _stopped_says(self: "AgentRunner", run_id: str) -> None:
-        """An answer the user stopped while agents of it work on: the chat says that its Stop
-        did not end them, what their reports will do, and what ends them (`STOPPED_WORKS_ON`)."""
+        """An answer the user stopped while agents or long commands of it work on: the chat says
+        that its Stop did not end them, what comes of them, and what ends them
+        (`STOPPED_WORKS_ON`)."""
         with self._factory() as session:
             run = session.get_one(Run, run_id)
             if run.status != "cancelled":
                 return
             cid = run.conversation_id
+            lines = [f"`{line}`" for line in self._long_lines(session, run_id)]
         names = [
             known.name or known.role
             for one in self._living.get(run_id, ())
             if (known := self._ctxs.get(one)) is not None
         ]
-        if names:
+        if names := [*names, *lines]:
             who = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
             said = STOPPED_WORKS_ON if len(names) == 1 else STOPPED_WORK_ON
+            said = STOPPED_RUNS_ON if lines else said
             self._koloni_line(cid, run_id, said.format(who=who))
 
     def _lead_for(self: "AgentRunner", ctx: Ctx) -> Ctx | None:

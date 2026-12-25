@@ -75,7 +75,8 @@ START_COMMAND_SCHEMA = _fn(
     "KOLONİ runs it and answers after a few seconds; when it ends you are told its exit code and "
     "the end of its output, in a new answer if this one is over. At most three commands and "
     "servers keep running in a conversation. command_output reads what it prints meanwhile; "
-    "stop_command stops it, and you are then told nothing more of it.",
+    "stop_command stops it, and you are then told nothing more of it. Once it has ended, start the "
+    "same command again only after something changed.",
     START_SERVER_SCHEMA["function"]["parameters"]["properties"],
     ["command"],
 )

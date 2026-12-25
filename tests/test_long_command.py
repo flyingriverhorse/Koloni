@@ -7,9 +7,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import AgentRunner
+from app.agent import AgentRunner, long_command_mixin
 from app.agent.ctx import Ctx
-from app.db.models import Event, Message
+from app.agent.words import CANARY_STOPPED
+from app.checked import ci_checks
+from app.db.models import Command, Event, Message, ToolCall
 from app.judge import injection
 from app.llm.model_native import (
     CLAUDE_RULES,
@@ -17,10 +19,12 @@ from app.llm.model_native import (
     CodexNativeClient,
     CopilotNativeClient,
 )
+from app.shapes.serialize import message_out
+from app.shell.commands import OutputMask
 from tests.keyed import OWN
 from tests.test_native_agent import native_app, start, wait_run  # noqa: F401  (fixtures)
 from tests.test_outlive_scenarios import until_true
-from tests.test_wake_scenarios import settled, woken_one, woken_runs
+from tests.test_wake_scenarios import settled, until, woken_one, woken_runs
 
 SLOW = """import pathlib, sys, time
 print("began", flush=True)
@@ -149,11 +153,103 @@ def test_one_that_is_stopped_tells_nobody(
     else:
         client.portal.call(runner.shutdown)
     until_true(lambda: not runner._long_commands, 30)
+    until(client, cid, lambda s: s["commands"][0]["status"] != "running", 30)
     if how == "Stop everything":
         assert client.post("/api/hold/resume", headers=OWN).status_code == 200
     (row,) = client.get(f"/api/conversations/{cid}").json()["commands"]
     assert row["status"] == ("interrupted" if how == "KOLONİ closes" else "killed")
     assert notes(client, cid) == [] and woken_runs(client, cid) == []
+
+
+def test_a_turn_koloni_stops_takes_its_long_command_with_it(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    slow,
+):
+    client, provider, _ = native_app([slow(), {"hang": True}])
+    cid, run_id = start(client, project_dir, provider)
+    runner = client.app.state.runner
+    until_true(lambda: runner._long_commands, 30)
+    client.portal.call(_over, runner, run_id)
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "failed"
+    snap = until(client, cid, lambda s: s["commands"][0]["status"] != "running", 30)
+    assert snap["commands"][0]["status"] == "killed"
+    assert notes(client, cid) == [] and woken_runs(client, cid) == []
+
+
+async def _over(runner, run_id):  # (on the loop: as the canary's trip does)
+    runner._over_budget(run_id, CANARY_STOPPED)
+
+
+def test_an_answer_you_stop_names_the_command_that_goes_on(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    slow,
+):
+    client, provider, _ = native_app([slow(), {"hang": True}])
+    cid, run_id = start(client, project_dir, provider)
+    until_true(lambda: client.app.state.runner._long_commands, 30)
+    assert client.post(f"/api/runs/{run_id}/cancel").status_code in (200, 202)
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "cancelled"
+    snap = until(client, cid, lambda s: any(m["role"] == "koloni" for m in s["messages"]), 30)
+    (said,) = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+    assert said.startswith("Still at work: `") and "`. What comes of it will start" in said, said
+    assert snap["commands"][0]["status"] == "running"
+
+
+def test_a_secret_split_by_a_colour_is_hidden_in_what_is_told(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    slow,
+    monkeypatch,
+):
+    monkeypatch.setenv("SHOP_API_TOKEN", "tok-5f0c93ab77e1")  # (this machine's)
+    script = SLOW.replace("41 checks passed", "tok-5f0c\\x1b[31m93ab77e1 41 checks passed")
+    (project_dir / "slow.py").write_text(script, encoding="utf-8")
+    client, provider, _ = native_app([slow(), {"say": "It runs."}])
+    cid, _run_id, _command = begins(client, provider, project_dir, wait_run)
+    native_app.rescript([{"say": "It ended."}])
+    slow.go()
+    woken_one(client, cid, 30)
+    ((note, _read),) = notes(client, cid)
+    assert "41 checks passed" in note and "93ab77e1" not in note
+
+
+def test_a_note_tried_again_is_one_note_and_its_calls_state_withholds_nothing(
+    native_app,  # noqa: F811
+    wait_run,  # noqa: F811
+    project_dir,
+    slow,
+    monkeypatch,
+):
+    client, provider, _ = native_app([slow(), {"say": "It runs."}])
+    cid, _run_id, command = begins(client, provider, project_dir, wait_run)
+    native_app.rescript([{"say": "It ended."}])
+    with client.app.state.session_factory() as session:  # (it ended before its call was closed)
+        call = session.get_one(ToolCall, session.get_one(Command, command["id"]).tool_call_id)
+        call.status = "running"
+        session.commit()
+    failed = []
+
+    def out(note):
+        if not failed:
+            failed.append(note)
+            raise OSError("past the commit")
+        return message_out(note)
+
+    monkeypatch.setattr(long_command_mixin, "message_out", out)
+    monkeypatch.setattr(ci_checks, "POLL_SECONDS", 0.01)
+    slow.go()
+    woken_one(client, cid, 30)
+    ((note, _read),) = notes(client, cid)
+    assert failed and "41 checks passed" in note
+
+
+def test_a_lines_backtick_does_not_end_its_quote():
+    assert long_command_mixin._line("echo `date`\n  done", OutputMask([])) == "echo 'date' done"
 
 
 def test_one_over_at_once_is_told_by_its_own_call_alone(

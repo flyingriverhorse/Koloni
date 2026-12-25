@@ -33,6 +33,7 @@ from app.agent.ci_watch_mixin import (
     _same,
 )
 from app.agent.living_mixin import WOKEN
+from app.agent.words import CANARY_STOPPED
 from app.checked import ci_checks, failures
 from app.config import load_settings
 from app.db.models import Message, Run, now
@@ -1109,6 +1110,23 @@ def test_the_answers_own_stop_leaves_the_watch(make_client, wait_run, gh, repo):
     hold.release()
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "cancelled"
     assert [one.status for one in rows(client)] == ["watching"]
+
+
+def test_a_turn_koloni_stops_ends_its_watch(make_client, wait_run, gh, repo):  # noqa: F811
+    hold = Gate()
+    gh.answer((8, PENDING))
+    steps = [step(call("watch_ci", {}, "w1")), hold.step(text("on")), text("x")]
+    client, _model, cid, run_id = setup(make_client, repo, {"Lead": steps})
+    reached(hold)
+
+    async def over():  # (on the loop: as the canary's trip does)
+        client.app.state.runner._over_budget(run_id, CANARY_STOPPED)
+
+    client.portal.call(over)
+    hold.release()
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "failed"
+    assert [one.status for one in rows(client)] == ["stopped"]
+    assert notes(client, cid) == [] and woken_runs(client, cid) == []
 
 
 def test_an_answer_you_stopped_starts_none_for_a_result_that_waited(  # noqa: F811

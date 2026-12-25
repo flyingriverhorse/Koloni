@@ -311,8 +311,9 @@ and watches again. Each push needs [your word](../use/permissions.md#two-keys-fo
 not for the push, the push waits for you. After a restart of KOLONİ it waits too. If you only asked how the tests ended, it tells you and changes
 nothing. Merging the pull request stays yours to ask for.
 
-**Stop** on the answer leaves the watch running. **Stop everything** ends it. A watch you stop starts no answer. Nor does a
-result that came while the answer you stopped was at work: the answer to your next message gets it.
+**Stop** on the answer leaves the watch running. **Stop everything** ends it, and so does KOLONİ's own stop of the answer (over
+its token limit, say). A watch you stop starts no answer. Nor does a result that came while the answer you stopped was at
+work: the answer to your next message gets it.
 
 ??? note "Limits and special cases"
     - KOLONİ asks GitHub every 30 seconds, for at most 3 hours. A chat has at most five watches.

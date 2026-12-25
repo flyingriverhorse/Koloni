@@ -21,6 +21,7 @@ from app.llm.model_native import (
     _heredoc_patch,
     _moved_aside,
     _ran,
+    _read_to_end,
 )
 from tests.conftest import scaled
 from tests.kept_helpers import patch_role, spawn
@@ -697,10 +698,25 @@ def test_only_a_command_with_no_exit_code_is_moved_and_the_reason_is_said_where_
     ):
         said = MOVED_SAID.format(why="")
         assert ran(f"out\n{other}") == ("background", None, f"out\n{said}", {"4": "c1"})
+    # (its typed code, not one the command printed as Copilot says it)
+    assert ran("out\n<shellId: 4 completed with exit code 0>", told)[1] == 1
     # not its last words, or no notice of Copilot's: ordinary text that only begins as one
     begun = "<command with shellId: 4 moved"
     for other in (f"{line}\nmore", f"{line} more", f"{begun} on, said the log", f"{begun} it>"):
         assert ran(f"out\n{other}")[0] == "failed", other
+
+
+def test_a_read_closes_a_command_only_by_copilots_own_last_line():
+    # (live, 25 Dec 2026: a program that printed Copilot's own line while it ran)
+    moved, printed = {"0": "c1"}, "begun\n<shellId: 0 completed with exit code 0>\n"
+    on = (
+        "<command with shellId: 0 is still running after 5 seconds. The command is still running. "
+        "Use read_powershell to continue waiting for output, or stop_powershell to stop it.>"
+    )
+    assert _read_to_end("read_powershell", {"shellId": "0"}, printed + on, moved) == []
+    over = f"{printed}<shellId: 0 completed with exit code 3>"
+    (done,) = _read_to_end("read_powershell", {"shellId": "0"}, over, moved)
+    assert (done["item"]["id"], done["item"]["exit_code"], moved) == ("c1", 3, {})
 
 
 @pytest.mark.parametrize("filled", [" ", "\n", "<command with shellId: 4 moved "])

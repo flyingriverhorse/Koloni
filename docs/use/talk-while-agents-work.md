@@ -119,7 +119,8 @@ plan you approved, and of the work **Change and redo** starts.
 ### What stops an agent in the background { #what-stops-a-background-agent }
 
 - **Stop** on the answer stops the answer only. The answer says so: *"Coder still works - its report will start a new answer;
-  Stop everything ends that."*
+  Stop everything ends that."* A [long command](#commands-in-the-background) KOLONİ runs for Codex goes on too, and the
+  same line names it.
 - **Stop starts nothing by itself.** A report, or the end of GitHub's checks, that came while the stopped answer worked wakes
   no answer. The chat says *"Reports wait: you stopped this answer. They come to the answer to your next message."* One that
   comes after the Stop wakes an answer as ever.
@@ -202,7 +203,8 @@ What a **Native** Orchestrator does with a long command, by its CLI:
 A command Codex starts in its own shell ends with its answer. One that KOLONİ runs for it goes on. It counts among the three
 that may keep running in a chat, and is listed under **Previews** too, with **Stop**. If an answer is at work when the
 command ends, that answer reads the result, and no new one starts. A command that you, the Orchestrator, **Stop everything**
-or the end of KOLONİ stopped starts no answer.
+or the end of KOLONİ stopped starts no answer. If KOLONİ itself stops the answer (its token limit, say), it stops the
+command too, and its watch of GitHub's checks.
 
 ### Messages between agents: reply, leave, now { #messages-between-agents-reply-leave-now }
 

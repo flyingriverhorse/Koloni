@@ -3976,11 +3976,13 @@ def _subjects(request: dict, root: Path) -> list[str]:
 
 
 def _exit_code(said: str, data: dict) -> int | None:
-    """A shell call's exit code: its output's trailer (EXIT_CODE), or else its completion's
-    shellExecution (protocol 4 types it; its trailer may be gone)."""
-    code = EXIT_CODE.search(said)
+    """A shell call's exit code: its completion's shellExecution (protocol 4 types it), or else
+    its output's trailer (EXIT_CODE), which a command can print itself."""
     told = _dict(data.get("shellExecution")).get("exitCode")
-    return int(code[1]) if code else told if type(told) is int else None
+    if type(told) is int:
+        return told
+    code = EXIT_CODE.search(said)
+    return int(code[1]) if code else None
 
 
 def _moved_aside(said: str) -> re.Match[str] | None:
@@ -4040,7 +4042,9 @@ def _ran(
 
 def _read_to_end(name: str, given: dict, said: str, moved: dict[str, str]) -> list[dict]:
     """The end of a command Copilot has in the background (`_ran`), where this is its read of that
-    shell and says its exit code; [] for anything else."""
+    shell and says its exit code; [] for anything else. (A program that prints such a line itself
+    ends no row: a read of a shell still at work ends with Copilot's own "<command with shellId: 0
+    is still running after 5 seconds. ...>", after all it printed - measured, 25 Dec 2026.)"""
     shell, end = str(given.get("shellId", "")), EXIT_CODE.search(said)
     if name not in COPILOT_FOLLOWS or shell not in moved or end is None:
         return []
