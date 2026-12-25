@@ -1479,14 +1479,15 @@ class ContextMixin:
         skills: bool,
     ) -> None:
         """What every agent's instructions end with."""
+        if skills:
+            messages[0]["content"] += self._skills_told(ctx, "use_skill" in has)
         if briefing:
-            # The user's rules and the core of the project's memory, as they stood
-            # when this agent started. With neither, nothing is added.
+            # The user's rules and what the project learned, as they stood when this agent
+            # started - after what does not change, for the prompt's cache. With neither,
+            # nothing is added.
             messages[0]["content"] += "\n\n" + briefing
         if write_in:
             messages[0]["content"] += "\n\n" + write_in
-        if skills:
-            messages[0]["content"] += self._skills_told(ctx, "use_skill" in has)
 
     def _history_files(
         self: "AgentRunner",

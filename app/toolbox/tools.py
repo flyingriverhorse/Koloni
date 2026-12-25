@@ -835,7 +835,8 @@ REMEMBER_SCHEMA = _fn(
         "file": {
             "type": "string",
             "description": "Optional: the file whose lines show it, relative to the project "
-            "folder. The sentence is given to nobody once those lines change.",
+            "folder. Once those lines change, the next chats are no longer given the sentence; "
+            "recall still finds it, marked as changed.",
         },
         "start_line": {"type": "integer", "description": "With file: the first of those lines."},
         "end_line": {"type": "integer", "description": "With file: the last of them."},

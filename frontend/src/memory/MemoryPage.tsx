@@ -151,7 +151,7 @@ function FactLegend() {
 }
 
 const FACTS_MORE =
-  'What you wrote, and what you once approved. At the start of an answer the Orchestrator is given the newest hundred sentences, yours and the agents’; another agent gets those whose subject its work names; any agent can look the rest up. They are information to an agent, never your permission. One whose source changed, or moved within its file, is given to no agent until you look at it again. “Source unchanged since noted” only means the file lines a record rests on read as they did when it was written. It does not mean the record is right.'
+  'What you wrote, and what you once approved. At the start of an answer the Orchestrator is given all of yours and the agents’ newest, up to a hundred sentences; another agent gets those whose subject its work names; any agent can look the rest up. They are information to an agent, never your permission. One whose source changed, or moved within its file, is given to no agent at its start until you look at it again; Recall still finds it, marked. “Source unchanged since noted” only means the file lines a record rests on read as they did when it was written. It does not mean the record is right.'
 
 /** What the project learned saved as MEMORY.md (`download`: the key in no address the browser keeps), and a refusal said beside it. */
 function ExportButton({ onExport }: { onExport: () => Promise<void> }) {

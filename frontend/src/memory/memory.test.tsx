@@ -201,11 +201,11 @@ test('a sentence’s cell says how it stands for agents - given, or given to non
     within(panel(area))
       .getAllByRole('article')
       .map(row => within(row).getByRole('img').getAttribute('aria-label'))
-  expect(cells('Facts')).toEqual(['given to agents', 'given to no agent until you look again', 'given to agents'])
+  expect(cells('Facts')).toEqual(['given to agents', 'not given at the start until you look again', 'given to agents'])
   expect(cells('Notes')).toEqual(['given to agents'])
   // each in words beside its colour, once, above the rows
   expect(panel('Facts').querySelector('.cell-legend')).toHaveTextContent(
-    'given to agentsgiven to no agent until you look again',
+    'given to agentsnot given at the start until you look again',
   )
 })
 
@@ -289,7 +289,7 @@ test('a stored reason that says "turn" reads in the page\'s words; any other is 
 
 test('who is given what is behind the Facts’ "?"; one without a subject says who is given it', () => {
   render(<MemoryPage memory={projectMemory({ core: [fact, own] })} {...handlers()} />)
-  expect(panel('Facts')).toHaveTextContent('the Orchestrator is given the newest hundred sentences')
+  expect(panel('Facts')).toHaveTextContent('the Orchestrator is given all of yours and the agents’ newest')
   expect(panel('Facts')).toHaveTextContent('never your permission')
   const [withSubject, without] = within(panel('Facts')).getAllByRole('article')
   expect(without).toHaveTextContent('no subject: the Orchestrator is given it, another agent only finds it')
@@ -381,7 +381,7 @@ test('Look again: a moved source shows both places, and you say these are the sa
   expect(within(card).getByRole('group', { name: 'notes.md:3-4 as it reads now' })).toHaveTextContent('selam')
   const found = within(card).getByRole('group', { name: 'the lines as they were noted, found at notes.md:10-11' })
   expect(found).toHaveTextContent('The greeting is spelled merhaba.')
-  expect(card).toHaveTextContent('Given to no agent until you have looked')
+  expect(card).toHaveTextContent('Not given at the start until you have looked')
   h.onConfirm.mockRejectedValueOnce(new ApiError(409, 'source changed since it was noted: check again'))
   await userEvent.click(within(card).getByRole('button', { name: 'These are the same lines' }))
   expect(h.onConfirm).toHaveBeenCalledWith('f1')

@@ -260,8 +260,8 @@ class MemoryMixin:
         A sentence that rests on lines of a file names them as they read where the agent works
         (`ws`: its copy, if it has one) and says how they were checked (`checked_how`): read with
         read_file in this turn, changed in it, or not seen by KOLONİ. While they read differently in
-        the project - work not taken in yet - it is handed to nobody (`learned.stands`). ToolError
-        where refused. Nothing here waits (no await): it is checked and written in one go."""
+        the project - work not taken in yet - it is given to nobody unasked (`learned.stands`).
+        ToolError where refused. Nothing here waits (no await): checked and written in one go."""
         try:
             asked = kept.plan_remember(args)
             source, checked = None, None
@@ -299,7 +299,7 @@ class MemoryMixin:
                     source=source,
                     checked_how=checked,
                 )
-                told = learned.told(session, note)
+                told = learned.told(session, note, ctx.folder)
                 line = f"Learned: {quoted(note.text)}"
                 note_id = note.id
         except kept.Refused as exc:
@@ -344,9 +344,8 @@ class MemoryMixin:
         """KOLONİ's line in the chat on the sentences the Orchestrator looked up, with See on the
         page: once an answer for the same ones."""
         with self._factory() as session:
-            rows = {
-                one.id: one for one in session.scalars(select(Memory).where(Memory.id.in_(ids)))
-            }
+            found = session.scalars(select(Memory).where(Memory.id.in_(ids)))
+            rows = {one.id: one for one in learned.clean(session, list(found))}
             named = [kept.one_line(rows[one].about or rows[one].text) for one in ids if one in rows]
         if named:
             said = ", ".join(quoted(one) for one in named)

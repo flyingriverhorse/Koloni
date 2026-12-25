@@ -170,7 +170,7 @@ export type FactStands = 'given' | 'stale'
 /** Each one's cell (`shell/Cell.tsx`) and words: green says it is given, never that it is right. */
 export const FACT_CELL: Record<FactStands, { tone: CellTone; fill: CellFill; word: string }> = {
   given: { tone: 'ok', fill: 'full', word: 'given to agents' },
-  stale: { tone: 'warn', fill: 'full', word: 'given to no agent until you look again' },
+  stale: { tone: 'warn', fill: 'full', word: 'not given at the start until you look again' },
 }
 
 export const factStands = (record: Pick<MemoryRecord, 'source_state'>): FactStands =>

@@ -1169,23 +1169,24 @@ def briefing(
     The user's preferences and the project's rules (`rules_in_effect`), always: the rules saved
     in KOLONİ as the user's, or the folder's `.koloni/rules.md`, where it is read and differs from
     them, as one quoted string (an empty one: no rules at all). Then what the project learned, of
-    which only what still stands (`learned.stands`), newest first: the Orchestrator (`lead`) the
-    newest `learned.MOST_GIVEN`, a line each (`learned.line`); another agent the sentences whose
-    subject its `work` names, as `recall` shows them. The rest is spoken of in one line - how many,
-    `recall` looks them up - in place of the block, or at its end; not to an agent without `recall`
-    (`can_recall`). Returns the text ("" when there is nothing) and the ids of the sentences in
-    it."""
+    which only what still stands (`learned.stands`), the user's own and the newest of the agents'
+    (`learned.newest`): the Orchestrator (`lead`) a line each (`learned.line`); another agent those
+    whose subject its `work` names, as `recall` shows them. The rest is spoken of in one line - how
+    many, `recall` looks them up - in place of the block, or at its end; not to an agent without
+    `recall` (`can_recall`). Returns the text ("" when there is nothing) and the ids of the
+    sentences in it."""
     from app.memory import learned, preference_words  # (they import this module)
 
     records = learned.in_effect(session, project.id)
     named = words(work)
     read: dict[str, list[str] | None] = {}
-    fit = [
+    standing = [
         one
         for one in records
         if (lead or names_subject(named, one.about))
         and learned.stands(project.root_path, one, read)
-    ][: learned.MOST_GIVEN]
+    ]
+    fit = learned.clean(session, learned.newest(standing))
     names = _names(session, fit)
     lines = [
         learned.line(one)
@@ -1244,7 +1245,8 @@ def withdrawn(
         )
         if gone or changed:
             words_ = GIVEN_REMOVED if gone else GIVEN_CHANGED
-            told[record.id] = words_.format(text=quoted(one_line(record.text)))
+            (said,) = learned.clean(session, [record])
+            told[record.id] = words_.format(text=quoted(one_line(said.text)))
     return told
 
 
@@ -1304,6 +1306,7 @@ def looked_up(
     found = [one] if one else matching(session, project, query, intent, also)
     if not found:
         return NOTHING, {}
+    found = learned.clean(session, found)
     names = _names(session, found)
     states = {
         record.id: source_state(project.root_path, record)

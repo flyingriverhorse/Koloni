@@ -170,8 +170,8 @@ def test_the_newest_are_given_and_the_rest_is_spoken_of(mem, monkeypatch):  # no
             session.get_one(Memory, one).created_at -= timedelta(days=days)
         session.commit()
     said, handed = given(mem)
-    assert handed == [ids[2], ids[1]]
-    assert said.index("sentence number 2") < said.index("sentence number 1")
+    assert handed == [ids[1], ids[2]]
+    assert said.index("sentence number 1") < said.index("sentence number 2")
     assert "sentence number 0" not in said and "1 more sentence" in said
     assert "recall" not in given(mem, can_recall=False)[0]
 
@@ -201,8 +201,8 @@ def test_the_users_sentence_and_an_agents_stand_side_by_side(mem):  # noqa: F811
     assert set(ids) == {own["id"], note}
     assert "(the user, " in said and "(an agent, " in said
     with mem.factory() as session:
-        told = learned.told(session, session.get_one(Memory, note))
-    assert "the port is 8790" in told
+        told = learned.told(session, session.get_one(Memory, note), mem.root)
+    assert "the port is 8790" in told and "the next chats are given it, and" in told
 
 
 def test_what_the_user_writes_takes_the_place_of_an_agents_sentence(mem):  # noqa: F811
@@ -275,7 +275,8 @@ def test_an_agent_on_a_branch_names_a_line_it_wrote_and_it_counts_once_taken_in(
     )
     client.headers["Origin"] = ORIGIN
     snap = until(client, cid, lambda s: merges(s) == ["kept"], timeout=60)
-    assert result(snap, "remember")[0][0] == "succeeded", result(snap, "remember")
+    ((status, said),) = result(snap, "remember")
+    assert status == "succeeded" and "given it once they are" in said, said
     pid = client.get("/api/projects").json()[0]["id"]
     (note,) = memory(client, pid)["journal"]
     assert (note["checked_how"], note["source_state"]) == (kept.CHANGED_HERE, "changed")
@@ -284,7 +285,7 @@ def test_an_agent_on_a_branch_names_a_line_it_wrote_and_it_counts_once_taken_in(
         with client.app.state.session_factory() as session:
             return kept.briefing(session, session.get_one(Project, pid), "", lead=True)[1]
 
-    # the project does not hold those lines yet: nobody is given the sentence
+    # the project does not hold those lines yet: nobody is given the sentence unasked
     assert not (project_dir / "ports.md").exists() and handed() == []
     went = client.post(f"/api/merges/{snap['merges'][0]['id']}/approve")
     assert went.status_code == 200, went.text
@@ -341,3 +342,102 @@ def test_a_native_cli_is_told_when_to_write_keeps_a_sentence_and_the_next_answer
     new = native_app.record()["stdin"]
     assert learned.HEAD in new and PORT in new and REMEMBER_PROMPT in new
     assert learned.HEAD in same and PORT in same
+
+
+def flood(mem, count):  # noqa: F811
+    """`count` notes of an agent's, a second apart (two of one moment have no order)."""
+    with mem.factory() as session:
+        for n in range(count):
+            session.add(
+                Memory(
+                    project_id=mem.pid,
+                    tier="note",
+                    text=f"sentence {n}.",
+                    about=f"subject {n}",
+                    about_key=f"subject {n}",
+                    origin="agent",
+                    status="active",
+                    created_at=kept.now() + timedelta(seconds=n + 1),
+                )
+            )
+        session.commit()
+
+
+def test_the_users_facts_always_stand_in_the_list_and_a_new_sentence_comes_at_its_end(mem):  # noqa: F811
+    own = mem.fact("Never touch the billing tables by hand", "billing", lines=None)
+    flood(mem, learned.MOST_GIVEN - 2)
+    before, _ids = given(mem, can_recall=False)
+    flood_end = f"sentence {learned.MOST_GIVEN - 3}."
+    assert before.index("billing tables") < before.index("sentence 0.") < before.index(flood_end)
+    with mem.factory() as session:
+        session.add(
+            Memory(
+                project_id=mem.pid,
+                tier="note",
+                text="the newest one",
+                origin="agent",
+                status="active",
+                created_at=kept.now() + timedelta(days=1),
+            )
+        )
+        session.commit()
+    after, ids = given(mem, can_recall=False)
+    # (all before it reads the same, which the prompt's cache needs)
+    assert after.startswith(before) and "the newest one" in after.removeprefix(before)
+    assert len(ids) == learned.MOST_GIVEN
+    with mem.factory() as session:  # one more than fits: the oldest note goes, never the fact
+        session.add(
+            Memory(
+                project_id=mem.pid,
+                tier="note",
+                text="one too many",
+                origin="agent",
+                status="active",
+                created_at=kept.now() + timedelta(days=2),
+            )
+        )
+        session.commit()
+    said, ids = given(mem)
+    assert ids[0] == own["id"] and len(ids) == learned.MOST_GIVEN
+    assert "one too many" in said and "sentence 0." not in said
+
+
+def test_a_secret_in_an_older_sentence_is_hidden_wherever_it_is_handed_on(mem, monkeypatch):  # noqa: F811
+    secret = "zebra-quilt-4471"
+    monkeypatch.setenv("SHOP_LOGIN", secret)
+    fact = mem.fact(f"the shop opens with {secret}", "shop login", lines=None)
+    with mem.factory() as session:
+        session.get_one(Project, mem.pid).pass_env = "SHOP_LOGIN"
+        old = Memory(
+            project_id=mem.pid,
+            tier="note",
+            text=f"the staging shop opens with {secret} too",
+            about="staging shop",
+            about_key="staging shop",
+            detail=f"typed {secret}",
+            origin="agent",
+            status="active",
+        )
+        session.add(old)
+        session.commit()
+        project, note = session.get_one(Project, mem.pid), old.id
+        ways = [
+            kept.briefing(session, project, "x", lead=True)[0],
+            kept.briefing(session, project, "staging shop")[0],
+            kept.looked_up(session, project, "staging shop")[0],
+            kept.looked_up(session, project, note[:8])[0],
+        ]
+        for said in ways:
+            assert "the staging shop opens with" in said and secret not in said
+        kept.reject(session, old)
+        (gone,) = kept.withdrawn(session, project, [note]).values()
+        asked = kept.plan_remember({"text": "the staging shop opens with a login"})
+        removed = learned.removed(session, mem.pid, asked)
+        for said in (gone, removed):
+            assert "the staging shop opens with" in said and secret not in said
+        # the record itself is as it was written
+        assert secret in session.get_one(Memory, note).text
+        # of a sentence the user wrote themselves an agent hears no word, only the day
+        kept.reject(session, session.get_one(Memory, fact["id"]))
+        removed = learned.removed(session, mem.pid, asked)
+        assert "one of their own" in removed and removed.count("shop opens with") == 1

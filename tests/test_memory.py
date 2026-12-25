@@ -1386,14 +1386,14 @@ def test_a_fact_is_given_only_where_the_work_names_its_whole_subject(mem):
     two = post({"text": "GREETINGS are sent by mail", "about": "greeting cards"})
     post({"text": "a note with no subject at all"})
     post({"text": "a subject that says nothing", "about": "the of"})
-    # (newest first: a day apart, as two of one moment have no order)
+    # (newest last: a day apart, as two of one moment have no order)
     with mem.factory() as session:
         session.get_one(Memory, one["id"]).created_at -= timedelta(days=1)
         session.commit()
     # whatever the case, and only whole words: "greetings" does not name "greeting"
     assert given("How is the GREETING spelled?")[1] == [one["id"]]
     assert given("the greetings")[1] == []
-    assert given("print greeting-cards, then the greeting")[1] == [two["id"], one["id"]]
+    assert given("print greeting-cards, then the greeting")[1] == [one["id"], two["id"]]
     assert given("the cards")[1] == []
     # a record without a subject - or with one made of words that say nothing - is never given
     said, ids = given("a note with no subject at all, the of")

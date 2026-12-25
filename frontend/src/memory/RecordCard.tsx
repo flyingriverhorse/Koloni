@@ -46,7 +46,7 @@ export function Evidence({ record }: { record: MemoryRecord }) {
             <Lines label={`the lines as they were noted, found at ${found}`} text={record.found_at.excerpt} />
           )}
           <div className="memory-meta mono memory-state-moved">
-            The same lines stand at {found} now. That may be a copy. Given to no agent until you have looked.
+            The same lines stand at {found} now. That may be a copy. Not given at the start until you have looked.
           </div>
         </>
       )}

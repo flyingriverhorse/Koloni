@@ -48,13 +48,14 @@ Removing never deletes a record: it stays in **History**. There is no button tha
 
 ## How memory reaches an agent { #the-three-ways-memory-reaches-an-agent }
 
-[![Memory: an agent writes down what it learned, you write facts or make a note one; a sentence whose lines changed is given to nobody; and the ways memory reaches an agent](diagrams/memory.svg)](diagrams/memory.svg)
+[![Memory: an agent writes down what it learned, you write facts or make a note one; a sentence whose lines changed is not given at the start; and the ways memory reaches an agent](diagrams/memory.svg)](diagrams/memory.svg)
 
 *What an agent learned, and how the next one gets it.*
 
 1. **Given at the start.** Your preferences and the project's rules go to every agent, the Project notes to the
-   Orchestrator. The Orchestrator is also given the newest hundred facts and notes at the start of each answer. Another
-   agent gets those whose subject is in its task, every word of it. Each is told how many more there are.
+   Orchestrator. At the start of each answer the Orchestrator is also given your facts, all of them, and the newest
+   notes, up to a hundred sentences in all. Another agent gets those whose subject is in its task, every word of it.
+   Each is told how many more there are.
 2. **Found when asked.** With **Recall** an agent opens what was tried behind a sentence, and finds older ones, earlier
    messages and the memory of linked projects. When the Orchestrator does, the chat says **From memory: …**, and
    **See** shows what it read.
@@ -70,7 +71,7 @@ The cell beside a fact or a note says how it stands. It never says that the sent
 | Cell | Meaning |
 |---|---|
 | Green, filled | Given to agents |
-| Red-orange, filled | Given to no agent until you look again: its source changed or moved |
+| Red-orange, filled | Given to no agent at its start until you look again: its source changed or moved. **Recall** still finds it, marked |
 
 ## Sources and evidence
 
@@ -84,8 +85,9 @@ KOLONİ keeps a fingerprint of a source's lines and compares it each time the me
 | **no source** | It points to no file |
 | **not checked here: the file is in another project** | It came from a linked project |
 
-A fact or a note whose source moved or changed is given to no agent until you press **Look again**. You see the lines as
-they are now and choose **These are the same lines** (when they only moved), **Correct** (a fact) or **Remove**.
+A fact or a note whose source moved or changed is given to no agent at its start until you press **Look again**.
+**Recall** still finds it, and says that its source changed. **Look again** shows you the lines as they are now: choose
+**These are the same lines** (when they only moved), **Correct** (a fact) or **Remove**.
 
 ## Who writes what
 
@@ -104,11 +106,12 @@ with **See** and **Undo**.
   agent does not write that part.
 - A newer note on the same subject replaces the older one. An agent never replaces a sentence of yours: its own stands
   beside it.
-- When a new note is like one you removed, the agent is told so, with the day and the words, before it is kept. It keeps
+- When a new note is like one you removed, the agent is told so, with the day, before it is kept. It is given an agent's
+  words, never those of a fact you wrote. It keeps
   it only if you asked for it again or it says something else.
 - A note about a file names its lines. The note says whether the agent read them, changed them, or whether KOLONİ did not
-  see it look. An agent on a branch can name lines it wrote there: the note is given to agents once that work is in the
-  project.
+  see it look. An agent on a branch can name lines it wrote there: the note is given to the next chats once that work is
+  in the project. Until then only **Recall** finds it, marked.
 - A note that reads like orders to an agent is kept, and its row says so. Agents get facts and notes in quotes, as data:
   never as orders, and never as your permission. No judge reads them.
 
