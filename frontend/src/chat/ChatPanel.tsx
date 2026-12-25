@@ -456,7 +456,11 @@ function useChatOpen(conv: ConvState | null, tab: ChatTab) {
     keep(OPEN_KEY, open ? '0' : '1')
   }
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key === 'Escape' && open) toggle()
+    if (event.key !== 'Escape' || !open) return
+    // An open list of steps lies over the chat: it goes first, wherever the focus is.
+    const list = box.current?.querySelector<HTMLElement>('.steps-line > [aria-expanded="true"]')
+    if (list) list.click()
+    else toggle()
   }
   return { open, toggle, onKeyDown, box }
 }

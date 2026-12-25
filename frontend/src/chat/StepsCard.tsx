@@ -1,5 +1,5 @@
 import { CaretDown, CaretRight, CaretUp, CheckCircle, Circle, CircleNotch } from '@phosphor-icons/react'
-import { type KeyboardEvent, useId, useRef, useState } from 'react'
+import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { useNow } from '../agents/useNow'
 import type { Agent } from '../api/types'
@@ -80,33 +80,51 @@ export function StepsCard({ list }: { list: StepList }) {
  * are done, the step at work, who is at work and since when. Closed at first; it opens upwards, over the chat.
  */
 export function StepsLine({ conv }: { conv: ConvState | null }) {
-  const id = useId()
-  const button = useRef<HTMLButtonElement>(null)
   // Open or closed, by the chat's id, while the page is open.
   const [opened, setOpened] = useState<Record<string, boolean>>({})
   const list = conv && pinnedSteps(conv)
   if (!list) return null
-  const { steps, turns } = list
   const chat = conv.conversation.id
-  const open = opened[chat] ?? false
+  return (
+    <Line
+      list={list}
+      workers={workersOf(conv, list)}
+      open={opened[chat] ?? false}
+      onOpen={to => setOpened(was => ({ ...was, [chat]: to }))}
+    />
+  )
+}
+
+interface LineProps {
+  list: StepList
+  workers: Agent[]
+  open: boolean
+  onOpen: (to: boolean) => void
+}
+
+function Line({ list, workers, open, onOpen }: LineProps) {
+  const id = useId()
+  const line = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const { steps, turns } = list
   const at = steps.find(step => step.status === 'inProgress')
-  const workers = workersOf(conv, list)
-  const turn = (to: boolean) => setOpened(was => ({ ...was, [chat]: to }))
+  // Gone with the focus in it, the focus goes on into the message box.
+  useLayoutEffect(() => {
+    const drawn = line.current
+    const chat = drawn?.closest('.chat')
+    return () => {
+      if (drawn?.contains(document.activeElement)) chat?.querySelector<HTMLElement>('.composer-input')?.focus()
+    }
+  }, [])
   function onKeyDown(event: KeyboardEvent) {
     if (event.key !== 'Escape' || !open) return
     event.stopPropagation() // (the line's: the chat stays open)
-    turn(false)
+    onOpen(false)
     button.current?.focus()
   }
   return (
-    <div className="steps-line" onKeyDown={onKeyDown}>
-      {open && (
-        // (it scrolls: a keyboard's user has to reach it)
-        <section id={id} className="steps-line-list" aria-label="Steps" tabIndex={0}>
-          <Steps list={list} />
-        </section>
-      )}
-      <button ref={button} type="button" aria-expanded={open} aria-controls={id} onClick={() => turn(!open)}>
+    <div ref={line} className="steps-line" onKeyDown={onKeyDown}>
+      <button ref={button} type="button" aria-expanded={open} aria-controls={id} onClick={() => onOpen(!open)}>
         <Mark status={doneOf(steps) === steps.length ? 'completed' : (at?.status ?? 'pending')} turns={turns} />
         <span className="steps-line-count">
           <span className="visually-hidden">Steps: </span>
@@ -118,6 +136,12 @@ export function StepsLine({ conv }: { conv: ConvState | null }) {
         </span>
         {open ? <CaretDown size={12} aria-hidden /> : <CaretUp size={12} aria-hidden />}
       </button>
+      {open && (
+        // (it scrolls: a keyboard's user has to reach it)
+        <section id={id} className="steps-line-list" aria-label="Steps" tabIndex={0}>
+          <Steps list={list} />
+        </section>
+      )}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { AT_WORK } from '../agents/agentStatus'
 import type { Agent, Run, ToolCall } from '../api/types'
-import { answersOf, atWorkIn } from '../canvas/turns'
+import { answersOf, atWorkIn, headsOf } from '../canvas/turns'
 import { TERMINAL, type AgentLive, type ConvState } from '../state/applyEvent'
 
 export type Step = NonNullable<AgentLive['plan']>[number]
@@ -29,24 +29,41 @@ function stepsOf(call: ToolCall | undefined): Step[] | null {
   }
 }
 
-/** The chat's calls without those that show steps, and each request's one list by its first such call, which stays: the list's place. */
-export function stepLists(state: ConvState): { calls: ToolCall[]; lists: Map<string, StepList> } {
+interface Lists {
+  calls: ToolCall[]
+  lists: Map<string, StepList>
+}
+
+const known = new WeakMap<ToolCall[], Pick<ConvState, 'runs' | 'agents'> & { found: Lists }>()
+
+/** The chat's calls without those that show steps, and each request's one list by its first such call, which stays: the
+ *  list's place. Oldest request first. Worked out once for the chat and the line over its message box. */
+export function stepLists(state: ConvState): Lists {
+  const { runs, agents, toolCalls } = state
+  const kept = known.get(toolCalls)
+  if (kept?.runs === runs && kept.agents === agents) return kept.found
+  const found = listsOf(state)
+  known.set(toolCalls, { runs, agents, found })
+  return found
+}
+
+function listsOf(state: ConvState): Lists {
   const leads = new Set(state.agents.filter(a => a.depth === 0).map(a => a.id))
   const shows = state.toolCalls.filter(call => leads.has(call.agent_id) && showsSteps(call))
-  const lists = new Map<string, StepList>()
   const withSteps = new Set(shows.map(call => call.run_id))
-  const seen = new Set<string>()
+  const heads = headsOf(state.runs)
+  const asked = new Set(state.runs.filter(run => withSteps.has(run.id)).map(run => heads.get(run.id)))
+  const lists = new Map<string, StepList>()
   for (const run of state.runs) {
-    if (seen.has(run.id) || !withSteps.has(run.id)) continue
+    if (!asked.delete(heads.get(run.id))) continue
     const answers = answersOf(state, run)
-    for (const one of answers) seen.add(one.id)
     // (An answer whose plan is on its card shows its steps there: they move only once approved, in another answer.)
     const mine = answers
       .filter(one => !one.plan)
       .flatMap(one =>
         shows.filter(call => call.run_id === one.id && call.status === 'succeeded').sort((a, b) => a.seq - b.seq),
       )
-    const steps = stepsOf(mine.at(-1))
+    const steps = stepsOf(mine.findLast(call => stepsOf(call)))
     if (steps) lists.set(mine[0].id, { steps, runIds: answers.map(one => one.id), ...lookOf(state, steps, answers) })
   }
   const hidden = new Set(shows.map(call => call.id).filter(id => !lists.has(id)))

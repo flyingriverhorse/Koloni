@@ -6,7 +6,7 @@ import type { ConvState } from '../state/applyEvent'
 import { agent, assistantMessage, convState, run, toolCall, userMessage } from '../test-fixtures'
 import { MessageList } from './MessageList'
 import { StepsLine } from './StepsCard'
-import { stepLists } from './stepList'
+import { pinnedSteps, stepLists } from './stepList'
 
 afterEach(cleanup)
 
@@ -198,11 +198,34 @@ test('of two requests at work, the newest one’s steps are over the box; each h
 })
 
 test('one step is no list, a call that went wrong keeps its row, a sub-agent’s is none of the chat’s', () => {
-  expect(stepLists(chat('running', [NOW])).lists.size).toBe(0)
+  expect(stepLists(chat('running', [], { toolCalls: [plan('one', 'r', [NOW])] })).lists.size).toBe(0)
   const state = chat('running', [DONE, NOW])
   const wrong = plan('bad', 'r', [], { status: 'failed' })
   const below = plan('sub', 'r', [NOW, NEXT], { agent_id: 'Coder' })
   const { calls, lists } = stepLists({ ...state, toolCalls: [...state.toolCalls, wrong, below] })
   expect(calls.map(call => call.id)).toEqual(['p1', 'c', 'bad', 'sub'])
   expect([...lists.keys()]).toEqual(['p1'])
+})
+
+test('an older request a report wakes does not take the line from a newer one at work', () => {
+  const lead = (id: string) => agent(id, 'completed')
+  const two = convState({
+    runs: [run('r', 'completed'), run('n', 'completed'), run('w', 'running', { woken_by: 'r', by_user: false })],
+    agents: [lead('r'), lead('n'), child('Coder', 'n', 'running'), agent('w', 'running')],
+    toolCalls: [plan('new', 'n', [NOW, NEXT]), plan('old', 'w', [DONE, NOW, NEXT])],
+  })
+  expect(pinnedSteps(two)!.steps).toHaveLength(2)
+})
+
+test('a later list of one step does not take the request’s list away', () => {
+  const state = chat('running', [DONE, NOW, NEXT])
+  const { lists } = stepLists({ ...state, toolCalls: [...state.toolCalls, plan('p9', 'r', [NOW])] })
+  expect([...lists.values()].map(list => list.steps.length)).toEqual([3])
+})
+
+test('Tab goes from the line into its open list', async () => {
+  render(<StepsLine conv={chat('running', [DONE, NOW, NEXT])} />)
+  await userEvent.click(pinned()!)
+  await userEvent.tab()
+  expect(screen.getByRole('region', { name: 'Steps' })).toHaveFocus()
 })
