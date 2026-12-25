@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app import git, levels
 from app.agent import NEW_CONVERSATION, TERMINAL, chat_candidates, folders_of, prune_commit_sides
-from app.agent.chain import busy_runs, outlived, root_of
+from app.agent.chain import busy_runs, outlived, roots_of
 from app.agent.living_mixin import reports_waiting
 from app.agent.words import AGENT_TERMINAL, ByVoice
 from app.api.deps import (
@@ -348,8 +348,8 @@ def _page(
     end = ids.index(before) if before is not None else len(ids)
     start = max(0, end - turns)
     waiting = _waits_in(session, runs[:start]) if start else set()
-    woke = {run.id: run.woken_by for run in runs if run.woken_by}
-    heads = {run_id: root_of(woke, run_id) for run_id in ids}
+    roots = roots_of({run.id: run.woken_by for run in runs if run.woken_by})
+    heads = {run_id: roots.get(run_id, run_id) for run_id in ids}
     here = {heads[run_id] for run_id in {*waiting, *ids[start:end]}}
     shown = [run for run in runs[:start] if heads[run.id] in here] + runs[start:end]
     # (the pages read before this one, from `before` on, brought the whole of their requests too)

@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.agent import AgentRunner
-from app.agent.chain import branch_held, busy_runs, chain_of
+from app.agent.chain import branch_held, busy_runs, chain_of, roots_of
 from app.agent.ctx import Ctx
 from app.agent.judge_mixin import STARTED_ELSE
 from app.agent.take_in_texts import MAY
@@ -72,6 +72,12 @@ def _lead(run_id, cid):
     return Ctx(
         run_id=run_id, cid=cid, root=".", agent_id="lead", role="Orchestrator", tools=(), depth=0
     )
+
+
+def test_where_each_wake_leads_back_to():
+    woke = {"c": "b", "b": "a", "d": "a", "f": "e", "y": "x", "x": "y", "z": "y"}
+    back = {"b": "a", "c": "a", "d": "a", "f": "e", "x": None, "y": None, "z": None}
+    assert roots_of(woke) == back  # (in any order; a loop leads nowhere)
 
 
 def test_chain_starts_at_the_newest_message_of_yours(client):

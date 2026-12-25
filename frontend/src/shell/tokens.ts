@@ -1,4 +1,4 @@
-import type { Agent, Run } from '../api/types'
+import type { Agent, Run, Usage } from '../api/types'
 import type { AgentLive, ConvState } from '../state/applyEvent'
 
 /** The agents that ran in these runs. */
@@ -30,7 +30,20 @@ export function partTokens(conv: ConvState, run: Run, runs: Run[] = [run]): stri
   const unknown = agents.filter(a => a.input_tokens === null || a.output_tokens === null).length
   const known = agents.reduce((sum, a) => sum + (a.input_tokens ?? 0) + (a.output_tokens ?? 0), 0)
   if (unknown === 0 || agents.every(a => a.input_tokens === null && a.output_tokens === null)) return null
-  return `≥ ${known >= 1000 ? `${Math.round(known / 1000)}k` : known} tokens · ${unknown} unknown`
+  return partSaid(known, unknown)
+}
+
+const partSaid = (known: number, unknown: number) =>
+  `≥ ${known >= 1000 ? `${Math.round(known / 1000)}k` : known} tokens · ${unknown} unknown`
+
+/** The tokens of what a cost is said of (`knownCost`), KOLONİ's own requests with them, in `tokensSaid`'s words. */
+export function tokensSpent(rows: Usage['by_model']): string {
+  const sum = (of: 'input_tokens' | 'output_tokens') =>
+    rows.reduce<number | null>((all, row) => (row[of] === null ? all : (all ?? 0) + row[of]), null)
+  const [sent, wrote] = [sum('input_tokens'), sum('output_tokens')]
+  const unknown = rows.reduce((all, row) => all + row.unknown_agents, 0)
+  const part = unknown > 0 && (sent !== null || wrote !== null)
+  return tokensSaid(part ? partSaid((sent ?? 0) + (wrote ?? 0), unknown) : null, sent, wrote)
 }
 
 /** A turn's tokens as a row says them: as its parts say them (`partTokens`), else in and out - a dash where neither is known. */

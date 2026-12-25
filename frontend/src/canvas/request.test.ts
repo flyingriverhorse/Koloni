@@ -202,8 +202,11 @@ test('a stopped or failed answer whose agents work on says so too', () => {
 
 test('a request of 400 answers, each woken by the one before, is put together at once', () => {
   const runs = [...Array(400).keys()].map(n => run(`r${n}`, 'completed', n ? { woken_by: `r${n - 1}` } : {}))
+  const chain = runs.map(one => one.id)
+  runs.splice(200, 0, run('other', 'completed'))
   const start = performance.now()
-  for (const one of runs) expect(answersOf({ runs }, one)).toHaveLength(400)
+  for (const one of runs)
+    expect(answersOf({ runs }, one).map(each => each.id)).toEqual(one.id === 'other' ? ['other'] : chain)
   // (It took 8.8 s when each answer looked its first one up by itself.)
   expect(performance.now() - start).toBeLessThan(3000)
 })

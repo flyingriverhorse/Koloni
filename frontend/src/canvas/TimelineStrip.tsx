@@ -4,10 +4,11 @@ import { WAITS } from '../agents/agentStatus'
 import type { Usage } from '../api/types'
 import { waitingId } from '../chat/waiting'
 import { StatusLabel } from '../shell/StatusLabel'
-import { tokensSaid } from '../shell/tokens'
+import { tokensSaid, tokensSpent } from '../shell/tokens'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { knownCost } from '../usage/cost'
+import { answersOf, overIn } from './turns'
 import { type Lane, type Mark, type Wait, place, timeline, took } from './timeline'
 
 interface Props {
@@ -63,11 +64,16 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
     return () => clearInterval(timer)
   }, [atWork])
 
-  // The known cost, as the chat's turn summary reads it: once the turn is over (while it works it would be out of date at once).
+  // The tokens and the known cost, as the chat's turn summary reads them: once the turn is over, whatever still waits for
+  // you (while it works they would be out of date at once).
+  const run = state.runs.find(one => one.id === runId)
+  const over = run !== undefined && overIn(state, answersOf(state, run))
   const [usage, prices] = [useApp(s => s.usage), useApp(s => s.prices)]
-  const [spent, setSpent] = useState<Usage['by_model'] | null>(null)
+  const [read, setSpent] = useState<Usage['by_model'] | null>(null)
+  const spent = over ? read : null
+  const priced = JSON.stringify(prices)
   useEffect(() => {
-    if (atWork) return
+    if (!over) return
     let mine = true
     // A reading that fails leaves the cost a dash.
     usage(null, null, runId, true).then(
@@ -77,7 +83,7 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
     return () => {
       mine = false
     }
-  }, [usage, runId, atWork])
+  }, [usage, runId, over, priced])
 
   const strip = useRef<HTMLElement>(null)
   const [height, setHeight] = useState(storedHeight)
@@ -130,8 +136,10 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
   const totals: [string, string][] = [
     ['Length', took(line.length)],
     ['Agents', String(line.agents)],
-    ['Tokens', tokensSaid(line.partOfTokens, line.tokens.input_tokens, line.tokens.output_tokens)],
-    ['Known cost', spent && !atWork ? knownCost(spent, prices) : '–'],
+    spent
+      ? ['Tokens', tokensSpent(spent)]
+      : ['Agents’ tokens', tokensSaid(line.partOfTokens, line.tokens.input_tokens, line.tokens.output_tokens)],
+    ['Known cost', spent ? knownCost(spent, prices) : '–'],
     ...(line.marks.length > 0 ? [['Its work', marked(line.marks)] as [string, string]] : []),
   ]
   const index = new Map(line.lanes.map((l, i) => [l.id, i]))

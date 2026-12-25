@@ -1,7 +1,7 @@
 import { AT_WORK } from '../agents/agentStatus'
 import type { Message, Run } from '../api/types'
 import { isBeside, isKept } from '../changes/copies'
-import type { ConvState } from '../state/applyEvent'
+import { type ConvState, TERMINAL } from '../state/applyEvent'
 import type { GraphEdge, GraphNode } from './deriveGraph'
 
 /** How a turn stands, by its own record: an outcome nobody has put down yet is "working", as its agents say. */
@@ -142,6 +142,14 @@ export function workOf(
 export const atWorkIn = (state: Pick<ConvState, 'agents'>, runIds: string[]): number =>
   state.agents.filter(a => runIds.includes(a.run_id) && a.depth > 0 && AT_WORK.has(a.status)).length
 
+/** Whether these answers are over and no agent of them is at work: what they took and spent can be added up. */
+export const overIn = (state: Pick<ConvState, 'agents'>, runs: Run[]): boolean =>
+  runs.every(run => TERMINAL.has(run.status)) &&
+  atWorkIn(
+    state,
+    runs.map(run => run.id),
+  ) === 0
+
 /** "answered · 2 agents at work", "stopped · 1 agent at work": an answer that is over while agents of it work on; null: none does. */
 export const workedOn = (ended: TurnEnded, atWork: number): string | null =>
   atWork > 0 && ended !== 'working' && ended !== 'queued'
@@ -182,7 +190,9 @@ export function turnRows(state: ConvState): TurnRow[] {
   const turns = new Map<string, Run[]>()
   for (const run of state.runs) {
     const turn = turnOfRun(state, run)
-    turns.set(turn, [...(turns.get(turn) ?? []), run])
+    const same = turns.get(turn)
+    if (same) same.push(run)
+    else turns.set(turn, [run])
   }
   return state.runs
     .filter(run => !(run.status === 'cancelled' && !run.started_at) && turns.has(run.id))

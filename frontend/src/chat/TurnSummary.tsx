@@ -1,11 +1,11 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import type { Price, Run, Usage } from '../api/types'
 import { lastEnd, took } from '../canvas/timeline'
-import { answersOf, atWorkIn, requestsByRun, workOf, workText } from '../canvas/turns'
+import { answersOf, overIn, requestsByRun, workOf, workText } from '../canvas/turns'
 import { isBeside, isKept } from '../changes/copies'
-import { partTokens, tokensSaid, turnTokens } from '../shell/tokens'
+import { partTokens, tokensSaid, tokensSpent, turnTokens } from '../shell/tokens'
 import type { ConvState } from '../state/applyEvent'
-import { knownCost, unitsSaid } from '../usage/cost'
+import { knownCost } from '../usage/cost'
 
 interface Props {
   state: ConvState
@@ -38,12 +38,11 @@ function tokensOf(state: ConvState, run: Run, runs?: Run[]): string {
   return tokensSaid(partTokens(state, run, runs), sent, wrote)
 }
 
-/** What a request is known to have cost, and the models of which nothing is known: never left out as if they were free. */
-function costSaid(rows: Usage['by_model'], prices: Price[]): string {
-  const known = knownCost(rows, prices)
-  const missing = rows.filter(row => !row.cost && unitsSaid([row]) === null).map(row => row.model_id ?? 'a model')
-  return known === '–' || !missing.length ? known : `${known} · not known: ${missing.join(', ')}`
-}
+/** What was spent, tokens and cost of the same agents and requests; the page's own count of the agents' until it is read. */
+const spentRows = (agents: string, rows: Usage['by_model'] | null, prices: Price[]): [string, string][] => [
+  rows ? ['Tokens', tokensSpent(rows)] : ['Agents’ tokens', agents],
+  ['Known cost', rows ? knownCost(rows, prices) : '–'],
+]
 
 /**
  * The whole of your request, under its last answer once nothing of it is at work: its answers - the one to your message
@@ -53,8 +52,7 @@ function costSaid(rows: Usage['by_model'], prices: Price[]): string {
 function wholeOf(state: ConvState, run: Run): { runs: Run[]; time: string } | null {
   if (state.runs.some(one => one.woken_by === run.id)) return null
   const runs = answersOf(state, run)
-  const ids = runs.map(one => one.id)
-  if (runs.length < 2 || run.id !== ids[ids.length - 1] || atWorkIn(state, ids)) return null
+  if (runs.length < 2 || run.id !== runs[runs.length - 1].id || !overIn(state, runs)) return null
   const asked = requestsByRun(state.messages).get(runs[0].id)?.created_at ?? runs[0].created_at
   const end = lastEnd(state, runs)
   return { runs, time: took(end === null ? null : end - Date.parse(asked)) }
@@ -128,16 +126,17 @@ export function TurnSummary({ state, run, onOpenChange, onUsage, prices = [] }: 
       </>,
     ],
     ['Sub-agents', work.agents],
-    ['Tokens', tokensOf(state, run)],
-    ['Known cost', spent ? knownCost(spent, prices) : '–'],
+    ...spentRows(tokensOf(state, run), spent, prices),
     ['Left open', left || 'nothing'],
   ]
   if (whole)
     rows.push(
       ['Your whole request', `${whole.runs.length} answers`],
       ['Its time', `${whole.time} from your message to the last end, waiting included`],
-      ['Its tokens', tokensOf(state, run, whole.runs)],
-      ['Its known cost', allSpent ? costSaid(allSpent, prices) : '–'],
+      ...spentRows(tokensOf(state, run, whole.runs), allSpent, prices).map(([term, value]): [string, string] => [
+        `Its ${term[0].toLowerCase()}${term.slice(1)}`,
+        value,
+      ]),
     )
   return (
     <section className="turn-summary" aria-label="What it did">

@@ -28,7 +28,13 @@ const coder = (runId: string, over = {}) => agent(runId, 'completed', { id: `k-$
 test('slice 107: an answer whose message did work has one quiet line - sub-agents, files changed, what is left - and the summary, with the cost, under "details"', async () => {
   const onOpenChange = vi.fn()
   const onUsage = vi.fn((runId: string) =>
-    Promise.resolve(usage(runId === 'r2' ? [row({ cost: { amount: 0.42, currency: 'USD' } })] : [row()])),
+    Promise.resolve(
+      usage(
+        runId === 'r2'
+          ? [row({ input_tokens: 2100, output_tokens: 55, cost: { amount: 0.42, currency: 'USD' } })]
+          : [row()],
+      ),
+    ),
   )
   const kept: Merge = {
     id: 'm',
@@ -76,8 +82,9 @@ test('slice 107: an answer whose message did work has one quiet line - sub-agent
   expect(onUsage.mock.calls).toEqual([['r2']])
   expect(line).toHaveTextContent('Files changed 2')
   expect(line).toHaveTextContent('Sub-agents 1')
-  expect(line).toHaveTextContent('Tokens in 2,000 · out 50')
   expect(await within(line).findByText('≈ 0.42 USD')).toBeInTheDocument()
+  // (of the same as the cost: KOLONİ's own requests of the answer with its agents' 2,000)
+  expect(line).toHaveTextContent('Tokens in 2,100 · out 55')
   expect(line).toHaveTextContent('Left open changes to take in or discard')
   await userEvent.click(within(line).getByRole('button', { name: 'View changes' }))
   expect(onOpenChange).toHaveBeenCalledWith('f1')
@@ -106,7 +113,7 @@ test('a price written while its details are open reads its cost again (K-38f2)',
   expect(within(line).getByText('1 agent')).toBeInTheDocument()
   await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
   await vi.waitFor(() => expect(onUsage).toHaveBeenCalledTimes(1))
-  expect(line).toHaveTextContent('Known cost –')
+  expect(await within(line).findByText('not known: qwen')).toBeInTheDocument()
   // (the same prices, another array: not read again)
   rerender(list([]))
   rerender(list([{ model_id: 'qwen', currency: 'USD', input: 1, output: 2 }]))
@@ -136,7 +143,9 @@ test('the known cost holds what its CLIs say themselves - Copilot’s credits, C
   const line = screen.getByRole('region', { name: WORK })
   await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
   expect(
-    await within(line).findByText('≈ 0.42 USD · 0.6 AI credits · worth ≥ 0.0018 USD at list prices'),
+    await within(line).findByText(
+      '≈ 0.42 USD · 0.6 AI credits · worth ≥ 0.0018 USD at list prices · not known: sonnet, gpt',
+    ),
   ).toBeInTheDocument()
 })
 
@@ -154,7 +163,7 @@ test('what is not known is left out of the line, and is a dash in the details - 
   expect(within(line).getByText('1 agent')).toBeInTheDocument()
   await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
   expect(line).toHaveTextContent('Files changed 0')
-  expect(line).toHaveTextContent('Tokens –')
+  expect(line).toHaveTextContent('Agents’ tokens –')
   expect(line).toHaveTextContent('Known cost –')
   expect(line).toHaveTextContent('Left open nothing')
   expect(within(line).getAllByRole('button')).toHaveLength(1)
@@ -224,7 +233,7 @@ test('what is left open is said in its order - changes to approve, then a server
   expect(Array.from(line.querySelectorAll('dl > div > dt'), term => term.textContent)).toEqual([
     'Files changed',
     'Sub-agents',
-    'Tokens',
+    'Agents’ tokens',
     'Known cost',
     'Left open',
   ])
@@ -247,7 +256,7 @@ test('under the last answer of a request its whole: the answers its agents’ re
     Promise.resolve(
       usage([
         row({ cost: { amount: whole ? 0.9 : 0.1, currency: 'USD', at_least: whole } }),
-        ...(whole ? [row({ model_id: 'luna' })] : []),
+        ...(whole ? [row({ model_id: 'luna', input_tokens: 7, output_tokens: null, unknown_agents: 1 })] : []),
       ]),
     ),
   )
@@ -264,8 +273,8 @@ test('under the last answer of a request its whole: the answers its agents’ re
   expect(onUsage).not.toHaveBeenCalled()
   await userEvent.click(within(last).getByRole('button', { name: 'details ▸' }))
   expect(last).toHaveTextContent('Its time 2m 20s from your message to the last end, waiting included')
-  expect(last).toHaveTextContent('Its tokens in 500 · out 50')
   expect(await within(last).findByText('≥ 0.90 USD · not known: luna')).toBeInTheDocument()
+  expect(last).toHaveTextContent('Its tokens ≥ 117 tokens · 1 unknown')
   expect(await within(last).findByText('≈ 0.10 USD')).toBeInTheDocument()
   expect(onUsage.mock.calls).toEqual([['w2'], ['w2', true]])
 })
@@ -276,7 +285,7 @@ test('of a request’s whole, what is not known is said so: a part of its tokens
   render(listOf(state, vi.fn().mockRejectedValue(new Error('gone'))))
   const last = screen.getByText('your request: 3 answers in –').closest('section')!
   await userEvent.click(within(last).getByRole('button', { name: 'details ▸' }))
-  expect(last).toHaveTextContent('Its tokens ≥ 440 tokens · 1 unknown')
+  expect(last).toHaveTextContent('Its agents’ tokens ≥ 440 tokens · 1 unknown')
   expect(last).toHaveTextContent('Its known cost –')
 })
 

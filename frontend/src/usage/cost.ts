@@ -63,11 +63,25 @@ export function unitsSaid(rows: Usage['by_model']): string | null {
   )
 }
 
-/** What a turn is known to have cost: what is priced (`totalCost`), and beside it what its CLIs say; a dash for neither. */
+/**
+ * What an answer, or a request, is known to have cost: what is priced (`totalCost`), what its CLIs say, and the models of
+ * which nothing is known, never left out as if they were free; a dash where nothing ran.
+ */
 export function knownCost(rows: Usage['by_model'], prices: Price[]): string {
   const priced = totalCost(rows, prices)
-  const said = unitsSaid(rows)
-  return said === null ? priced : priced === '–' ? said : `${priced} · ${said}`
+  const missing = rows
+    .filter(row => !row.cost && unitsSaid([row]) === null)
+    // (The same model may be known on another provider: then this one is named with its own.)
+    .map(row =>
+      rows.some(one => one !== row && one.model_id === row.model_id)
+        ? `${row.model_id ?? 'a model'} (${row.provider_name ?? 'provider not known'})`
+        : (row.model_id ?? 'a model'),
+    )
+  return (
+    [priced !== '–' && priced, unitsSaid(rows), missing.length > 0 && `not known: ${missing.join(', ')}`]
+      .filter(Boolean)
+      .join(' · ') || '–'
+  )
 }
 
 /**

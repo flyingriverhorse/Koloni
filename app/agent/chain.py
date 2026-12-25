@@ -45,11 +45,12 @@ def answers_of(session: Session, run_id: str) -> list[str]:
         )
         if by is not None
     }
-    head = root_of(woke, run_id)
+    roots = roots_of(woke)
+    head = roots.get(run_id, run_id)
     found = session.get(Run, head) if head else None
     if head is None or found is None or found.conversation_id != run.conversation_id:
         return [run_id]
-    return [head, *(one for one in woke if root_of(woke, one) == head)]
+    return [head, *(one for one in woke if roots[one] == head)]
 
 
 def plan_work(session: Session, run_id: str) -> bool:
@@ -69,15 +70,16 @@ def plan_work(session: Session, run_id: str) -> bool:
     return (first or "").startswith(APPROVED)
 
 
-def root_of(woke: dict[str, str], run_id: str) -> str | None:
-    """Where the wakes of `run_id` lead back to (`woken_by`, followed): None for a loop."""
-    seen = {run_id}
-    while run_id in woke:
-        run_id = woke[run_id]
-        if run_id in seen:
-            return None
-        seen.add(run_id)
-    return run_id
+def roots_of(woke: dict[str, str]) -> dict[str, str | None]:
+    """By woken answer, where its wakes lead back to (`woken_by`, followed): None for a loop."""
+    roots: dict[str, str | None] = {}
+    for at in woke:
+        way: dict[str, None] = {}
+        while at in woke and at not in roots and at not in way:
+            way[at] = None
+            at = woke[at]
+        roots.update(dict.fromkeys(way, None if at in way else roots.get(at, at)))
+    return roots
 
 
 def busy_runs() -> ColumnElement[bool]:
