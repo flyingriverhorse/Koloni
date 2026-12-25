@@ -448,6 +448,18 @@ test('in a project’s chat the rail counts that project’s waiting chats, and 
   expect(readOf('z')).toHaveLength(1)
 })
 
+test('what waits on the Memory page is counted on its button while another page is open', async () => {
+  const memory = { core: [], journal: [], past: [], proposals: [{ id: 'm1' }], suggestions: [{ id: 'm2' }] }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => answer(url, { '/api/projects/p/memory': memory })),
+  )
+  render(<App />)
+  const rail = within(await screen.findByRole('navigation', { name: 'Main' }))
+  await vi.waitFor(() => expect(rail.getByRole('button', { name: 'Memory' })).toHaveAccessibleDescription('2 waiting'))
+  expect(rail.getByRole('button', { name: 'Work' })).toHaveAccessibleDescription('')
+})
+
 test('Settings in a plain chat is the same one list as a folder’s chat has (0.1.11), and neither has a line of the Project page under it', async () => {
   const plain = { ...chat, id: 'n', project_id: null }
   vi.stubGlobal(
@@ -789,7 +801,10 @@ test('no panel over a page (0.2.3): what was decided for you is the chat’s chi
 
 test('the other chats’ cards are read while Work or Chats is shown, not as the app opens; the rail counts them all along', async () => {
   const row = { conversation_id: 'x', title: 'Pay', merges_pending: 1, turn: null, project_id: 'p', agents: [] }
-  const pages = emptyPages({ '/api/board': { ...BOARD, conversations: [row] } })
+  const pages = emptyPages({
+    '/api/board': { ...BOARD, conversations: [row] },
+    '/api/conversations/x': { ...snapshot, conversation: { ...conversation, id: 'x' } },
+  })
   const read = vi.fn(async (url: string) => pages(url))
   vi.stubGlobal('fetch', read)
   render(<App />)

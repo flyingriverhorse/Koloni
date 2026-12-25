@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import type { DecisionLog, Merge, Work, WorkDone } from '../api/types'
 import { Rail } from '../shell/Rail'
 import { resetStoreForTests, useApp } from '../state/store'
@@ -344,6 +344,7 @@ test('since you last looked: nothing at the first visit; then from the moment th
 
 test('a look ends as the window goes out of sight or Settings lies over it, not as it is closed later', async () => {
   const hidden = vi.spyOn(document, 'hidden', 'get')
+  onTestFinished(() => hidden.mockRestore())
   const hide = (is: boolean) => {
     hidden.mockReturnValue(is)
     document.dispatchEvent(new Event('visibilitychange'))
@@ -362,7 +363,6 @@ test('a look ends as the window goes out of sight or Settings lies over it, not 
   localStorage.setItem('koloni-work-seen-p', '2026-10-01T22:00:00.000Z')
   unmount()
   expect(seen()).toBe('2026-10-01T22:00:00.000Z')
-  hidden.mockRestore()
 })
 
 test('a last look that lies ahead - the clock was set back - is none', async () => {

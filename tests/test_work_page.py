@@ -114,6 +114,13 @@ def test_each_finished_piece_says_where_its_work_is(client, tmp_path):
                 | {"role": "assistant", "content": "Renamed it."}
             )
         )
+        # ...and so is what an older version kept in a copy of its own, once taken in.
+        copied = Turn(session, cid)
+        lead = session.get(Agent, copied.lead)
+        lead.name, lead.ended_at = "Lead of a copy", now() - timedelta(days=6, hours=1)
+        turn.merge(
+            lead, "applied", files=[file("c.py", "applied")], decided_at=now() - timedelta(days=7)
+        )
         # A kept copy with no file has no card: it does not wait.
         empty = turn.agent("Empty copy", days=6)
         turn.merge(empty, "interrupted", kept_in=str(tmp_path / "copy"))
@@ -132,6 +139,7 @@ def test_each_finished_piece_says_where_its_work_is(client, tmp_path):
         ("Direct", "project"),
         (own, "project"),
         ("Empty copy", None),
+        ("Lead of a copy", "project"),
     ]
     assert [one["path"] for one in by[own]["files"]] == ["own.py"]
     assert (by["Old"]["task"], by["Old"]["merge_id"]) == ("Address book", waits)

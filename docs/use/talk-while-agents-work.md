@@ -219,7 +219,8 @@ While agents work, or something waits for you, one line stands over the chat:
 
 - **agents at work**: those working, or waiting for an agent, a place or a file.
 - **step 3 of 6**: the Orchestrator's plan, while it shows one.
-- **waits for you**: the cards of this chat that wait for your word.
+- **waits for you**: the cards of this chat that wait for your word. A finished agent's work is counted once the chat is at rest:
+  until then the Orchestrator may take it in itself.
 - **the cost** of this answer so far at your prices. "≥" means that a part of it has no price. With no price at all it is
   left out.
 
