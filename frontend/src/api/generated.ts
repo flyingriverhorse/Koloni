@@ -1832,6 +1832,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mcp-servers/in-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * In Use
+         * @description The servers with a call open right now, each with the agents that made one, by name.
+         *     (Read every few seconds while the page is open: through the agents at work, not over every
+         *     call on record.)
+         */
+        get: operations["in_use_api_mcp_servers_in_use_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mcp-servers/package": {
         parameters: {
             query?: never;
@@ -1900,6 +1922,27 @@ export interface paths {
          *     have.
          */
         patch: operations["patch_server_api_mcp_servers__server_id__patch"];
+        trace?: never;
+    };
+    "/api/mcp-servers/{server_id}/last-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Last Use
+         * @description The last call of the server's tools that ran and ended, and the agent that made it; null:
+         *     none is on record. One from before the server was added was another's of its name.
+         */
+        get: operations["last_use_api_mcp_servers__server_id__last_use_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/mcp-servers/{server_id}/read": {
@@ -8119,6 +8162,29 @@ export interface components {
             package: string;
             /** Records */
             records: string[];
+        };
+        /**
+         * McpInUseOut
+         * @description An MCP server with a call open right now, and the agents that made one.
+         */
+        McpInUseOut: {
+            /** Agents */
+            agents: string[];
+            /** Server Id */
+            server_id: string;
+        };
+        /**
+         * McpLastUseOut
+         * @description The last call of an MCP server's tools on record.
+         */
+        McpLastUseOut: {
+            /** Agent */
+            agent: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
         };
         /** McpReadIn */
         McpReadIn: {
@@ -14362,6 +14428,26 @@ export interface operations {
             };
         };
     };
+    in_use_api_mcp_servers_in_use_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpInUseOut"][];
+                };
+            };
+        };
+    };
     about_package_api_mcp_servers_package_post: {
         parameters: {
             query?: never;
@@ -14479,6 +14565,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["McpServerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    last_use_api_mcp_servers__server_id__last_use_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpLastUseOut"] | null;
                 };
             };
             /** @description Validation Error */

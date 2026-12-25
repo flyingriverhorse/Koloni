@@ -78,6 +78,9 @@ export type SkillRecordRow = Schemas['SkillRecordRow']
 /** A program that speaks MCP, added by the user: its command, the names of its variables and its tools as last read. */
 export type McpServer = Schemas['McpServerOut']
 export type McpTool = Schemas['McpToolOut']
+/** The agents with a call of a server open right now, and the last call of one on record. */
+export type McpInUse = Schemas['McpInUseOut']
+export type McpLastUse = Schemas['McpLastUseOut']
 export type BuiltinTool = Schemas['BuiltinToolOut']
 export type ComputerAccess = Schemas['ComputerAccessOut']
 export type ComputerWay = Schemas['ComputerWay']
