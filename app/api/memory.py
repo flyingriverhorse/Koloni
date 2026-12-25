@@ -1,5 +1,5 @@
-"""The project's memory, for the user: read it, write a fact, decide on what agents put
-forward, and set the standing rules. Every change here is the user's own - so every route
+"""The project's memory, for the user: read it, write a fact, take out what an agent learned, and
+set the standing rules. Every change here is the user's own - so every route
 that changes something takes only a request that says it comes from the app's own page
 (`require_own_origin`). Reading is open."""
 
@@ -13,9 +13,8 @@ from app import memory as kept
 from app.agent import announce_memory
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Memory, Message, Project
-from app.memory import earlier, preference_words, project_notes
+from app.memory import earlier, learned, preference_words, project_notes
 from app.shapes.schemas import (
-    MemoryApproveIn,
     MemoryIn,
     MemoryOut,
     MemoryPatch,
@@ -94,10 +93,12 @@ def search_memory(project_id: str, q: str = "", session: Session = Depends(get_s
 @router.get(
     "/projects/{project_id}/memory/export",
     response_class=Response,
-    responses={200: {"content": {"text/markdown": {}}, "description": "The core, as MEMORY.md"}},
+    responses={
+        200: {"content": {"text/markdown": {}}, "description": "What was learned, as MEMORY.md"}
+    },
 )
 def export_memory(project_id: str, session: Session = Depends(get_session)):
-    """The core as a Markdown file to read or keep. A copy: it is never read back."""
+    """What the project learned, as a Markdown file to keep. A copy: it is never read back."""
     return Response(
         kept.exported(session, _project(session, project_id)),
         media_type="text/markdown; charset=utf-8",
@@ -263,22 +264,14 @@ async def remove_line(memory_id: str, request: Request, session: Session = Depen
 
 
 @router.post(
-    "/memory/{memory_id}/approve",
+    "/memory/{memory_id}/undo",
     response_model=MemoryOut,
     dependencies=[Depends(require_own_origin)],
 )
-async def approve(
-    memory_id: str,
-    request: Request,
-    body: MemoryApproveIn | None = None,
-    session: Session = Depends(get_session),
-):
-    """Let a waiting note into the core, as it is or with its words corrected."""
+async def undo(memory_id: str, request: Request, session: Session = Depends(get_session)):
+    """Undo on the chat's "Learned: …" line: the sentence out, what it replaced back."""
     record, project = _record(session, memory_id)
-    text = body.text if body else None
-    return _done(
-        request, session, project, lambda: kept.approve(session, project.root_path, record, text)
-    )
+    return _done(request, session, project, lambda: learned.undo(session, record))
 
 
 @router.post(
@@ -287,7 +280,7 @@ async def approve(
     dependencies=[Depends(require_own_origin)],
 )
 async def reject(memory_id: str, request: Request, session: Session = Depends(get_session)):
-    """Say no to a waiting note, or take a record out of effect. It stays on record."""
+    """Say no to a suggestion, or take a record out of effect. It stays on record."""
     record, project = _record(session, memory_id)
     return _done(request, session, project, lambda: kept.reject(session, record))
 

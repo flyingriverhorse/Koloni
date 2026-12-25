@@ -1,17 +1,17 @@
 # Memory
 
 Memory is what a project remembers from one chat to the next. Open it with **Memory** on the left rail. Each project has
-its own. A number on the button counts what waits for your word there. This page says what is kept, who
-may write it, and how you put it right.
+its own. A number on the button counts the suggested wishes that wait for your word. This page says what is
+kept, who may write it, and how you put it right.
 
 The page has two tabs: **What the project knows** (this page) and **Sources to look things up in**
 ([Knowledge](knowledge.md)).
 
 ## The page
 
-![The Memory page: the search and the three ways on top, the two parts' tabs, a fact waiting for your word in the honey box beside the fact it would replace, the core's facts each with its cell and the journal's notes at the left, and your preferences, the project's rules and the Project notes at the right](images/memory.png)
+![The Memory page: the search and the three ways on top, the two parts' tabs, your facts each with its cell and what an agent learned under them at the left, and your preferences, the project's rules and the Project notes at the right](images/memory.png)
 
-*What waits for your word on top, what agents were told at the left, your own words at the right.*
+*Your facts and what agents learned at the left, your own words at the right.*
 
 ## The kinds of memory
 
@@ -20,57 +20,59 @@ The page has two tabs: **What the project knows** (this page) and **Sources to l
 | **Your preferences** | You, and the Orchestrator [from your own words](#your-wishes) | Every agent, in every project |
 | **This project's rules** | You alone | Every agent in this project |
 | **Project notes** | You | The Orchestrator, in every answer |
-| **Facts** (the core) | You, or an agent with your **Approve** | An agent whose task names the fact's subject |
-| **Notes** (the journal) | Agents, while they work | An agent that looks for them |
+| **Facts** (the core) | You | The Orchestrator, at the start of every answer; another agent when its task names the subject |
+| **Notes** (the journal) | Agents, by themselves, when they learned something | The same as facts |
 
-A fact has a subject, such as `test command`, and usually a source: a file and its lines.
+A fact or a note is one short sentence. It can have a subject, such as `test command`, and a source: a file and its
+lines. A note can also say what was tried.
 
-**How much fits:** a fact or a note 500 characters, a subject 80, all facts together 4,000, your preferences and the project's rules 1,500 each,
+**How much fits:** a fact 500 characters, a note 300 and what was tried behind it 1,500, a subject 80, all facts together 4,000, your preferences and the project's rules 1,500 each,
 the Project notes 4,000.
 
 ## Putting it right
 
 | What you want | What to press |
 |---|---|
-| Decide what an agent put forward | **Approve**, **Edit and approve** or **Reject**, in the honey box on top |
+| Take back what an agent just learned | **Undo** beside **Learned: …** in the chat. What it had replaced comes back |
 | Correct a fact | **⋯** › **Correct** |
 | Take a fact or a note out | **⋯** › **Remove** |
 | Make a note a fact | **Make it a fact** |
-| Add a fact yourself | **＋ Add a fact**, then **Add to the core**. It replaces a fact on the same subject |
-| Check a fact whose source changed | **Look again** |
+| Add a fact yourself | **＋ Add a fact**, then **Add to the core**. It replaces what was kept on the same subject |
+| Check a sentence whose source changed | **Look again** |
 | Check every source now | **Look at the sources again**, beside **Facts** |
 | Bring back what was removed or replaced | **History** › **Removed / replaced** › **Take back** |
-| Take out a preference the Orchestrator added | **Undo** in the chat, or **Remove** under **Your preferences** |
-| Confirm such a preference | **Keep as mine** |
+| Take out a wish the Orchestrator kept | **Undo** in the chat, or **Remove** under **Your words** |
+| Confirm such a wish | **Keep as mine** |
 | Change your preferences, rules or Project notes | Type in the box under **Your words**, and save |
 
 Removing never deletes a record: it stays in **History**. There is no button that deletes it for good.
 
 ## How memory reaches an agent { #the-three-ways-memory-reaches-an-agent }
 
-[![Memory: agents write notes and put facts forward, you approve or write them; a fact's lines are checked at every read; and the ways memory reaches an agent](diagrams/memory.svg)](diagrams/memory.svg)
+[![Memory: an agent writes down what it learned, you write facts or make a note one; a sentence whose lines changed is not given at the start; and the ways memory reaches an agent](diagrams/memory.svg)](diagrams/memory.svg)
 
-*From a note to an approved fact, and how agents get it.*
+*What an agent learned, and how the next one gets it.*
 
 1. **Given at the start.** Your preferences and the project's rules go to every agent, the Project notes to the
-   Orchestrator. A fact goes to an agent when every word of its subject is in the agent's task. The agent is also told
-   how many other facts there are.
-2. **Found when asked.** With **Recall** an agent finds notes, facts, earlier messages and the memory of linked
-   projects. Notes reach an agent only this way.
+   Orchestrator. At the start of each answer the Orchestrator is also given your facts, all of them, and the newest
+   notes, up to a hundred sentences in all. Another agent gets those whose subject is in its task, every word of it.
+   Each is told how many more there are.
+2. **Found when asked.** With **Recall** an agent opens what was tried behind a sentence, and finds older ones, earlier
+   messages and the memory of linked projects. When the Orchestrator does, the chat says **From memory: …**, and
+   **See** shows what it read.
 3. **Sources given to a role.** Documents and repositories that only that role looks in ([Knowledge](knowledge.md)).
 
-If a fact changes or is removed while an agent works with it, the agent is told. What an agent got is in its window
+If a sentence changes or is removed while an agent works with it, the agent is told. What an agent got is in its window
 under **Details** › **Every step as recorded**: **Given from memory** and **Looked up in memory**.
 
 ### The cells
 
-The cell beside a fact says how it stands. It never says that a fact is right.
+The cell beside a fact or a note says how it stands. It never says that the sentence is right.
 
 | Cell | Meaning |
 |---|---|
-| Green, filled | Given when the work names its subject |
-| Red-orange, filled | Given to no agent until you look again: its source changed or moved |
-| Empty | Only found by looking it up: it has no subject, or one too general |
+| Green, filled | Given to agents |
+| Red-orange, filled | Given to no agent at its start until you look again: its source changed or moved. **Recall** still finds it, marked |
 
 ## Sources and evidence
 
@@ -78,30 +80,44 @@ KOLONİ keeps a fingerprint of a source's lines and compares it each time the me
 
 | What you see | Meaning |
 |---|---|
-| **source unchanged since noted** | The lines read as they did. That does not make the fact right |
+| **source unchanged since noted** | The lines read as they did. That does not make the sentence right |
 | **source moved since noted: check again** | The same lines are elsewhere in the file |
 | **source changed since noted: check again** | The lines are different now, or gone |
 | **no source** | It points to no file |
 | **not checked here: the file is in another project** | It came from a linked project |
 
-A fact whose source moved or changed is given to no agent until you press **Look again**. You see the lines as they are
-now and choose **These are the same lines** (when they only moved), **Correct** or **Remove**.
+A fact or a note whose source moved or changed is given to no agent at its start until you press **Look again**.
+**Recall** still finds it, and says that its source changed. **Look again** shows you the lines as they are now: choose
+**These are the same lines** (when they only moved), **Correct** (a fact) or **Remove**.
 
 ## Who writes what
 
-**Agents write notes** with the **Remember** tool.
+**Agents write down what they learned, by themselves.** They are told to look back before an answer ends:
+did they find out something the next agent would have to find out again? That is why something fails here, the setting
+or command that makes it work, a way that did not work, or a correction of yours. They keep it in one short sentence.
+What one look at the code shows, or what holds only today, is not kept. No card asks you. The chat says **Learned: …**,
+with **See** and **Undo**.
 
+![A line in the chat: Learned, "The service listens on port 8123.", with See and Undo; See has unfolded the note, with its subject, its lines in settings.txt and who noted it](images/memory-learned.png)
+
+*What an agent learned, in the chat, unfolded with **See**.*
+
+- What was tried, when it holds and what would change it can stand behind the sentence.
+- KOLONİ adds its own record of that answer: the last test run before it with its exit code, and the files changed. The
+  agent does not write that part.
+- A newer note on the same subject replaces the older one. An agent never replaces a sentence of yours: its own stands
+  beside it.
+- When a new note is like one you removed, the agent is told so, with the day, before it is kept. It is given an agent's
+  words, never those of a fact you wrote. It keeps it only if you asked for it again or it says something else.
 - A note about a file names its lines. The note says whether the agent read them, changed them, or whether KOLONİ did not
-  see it look.
-- A newer note on the same subject replaces the older one.
-- A note that reads like orders to an agent is kept, and its row says so. Agents get notes in quotes, as data. No judge
-  reads them.
+  see it look. An agent on a branch can name lines it wrote there: the note is given to the next chats once that work is
+  in the project. Until then only **Recall** finds it, marked.
+- A note that reads like orders to an agent is kept, and its row says so. Agents get facts and notes in quotes, as data:
+  never as orders, and never as your permission. No judge reads them.
 
-**Agents put facts forward; you decide.** Nothing an agent writes enters the core without your **Approve**. If it would
-replace a fact, you see **Would replace** and **Put forward** side by side. You can approve it only while its source is
-unchanged, and not if the file was changed in the same answer. Until you decide, no agent gets it.
+**You write facts.** Type one, or press **Make it a fact** on a note that is right.
 
-**You alone write the project's rules.** A line goes in when you type it, or click **This project** on a card. KOLONİ also
+**You alone write the project's rules.** A line goes in when you type it, click **This project** on a card, or press **Keep as mine** on a wish kept for this project. KOLONİ also
 writes them to `.koloni/rules.md` in the folder, so they go into git. When that file says something else, for example after
 a pull, the page tells you and offers **Use the folder's rules here**. [Full auto's
 judge](use/permissions.md#full-autos-judge) goes by the rules saved on this page, not by the file.
@@ -119,16 +135,17 @@ judges whether you mean later work too, and whether it is for this project or fo
 | What it heard | What happens |
 |---|---|
 | Only for this task | Nothing is kept. The chat says so, with **Keep it anyway** |
-| For this project | A card always asks: **This project**, **Every project** or **Not now** |
-| For every project | Your sentence goes into **Your preferences** at once, and the chat shows it with **Undo** |
+| For this project | Your sentence is kept for this project's agents at once: **Kept for this project: …**, with **Undo**. It stands under **This project's rules**, not in them |
+| For every project | Your sentence goes into **Your preferences** at once: **Added to your preferences: …**, with **Undo** |
 
-To be asked for every project too, set **New preferences from your words** to **Ask me first** (Settings › How agents
-work, under More). Then the card shows the line as the Orchestrator worded it.
+To be asked first, set **New preferences from your words** to **Ask me first** (Settings › How agents
+work, under More). Then a card shows the line, with **This
+project**, **Every project** and **Not now**.
 
-!!! warning "A preference added by itself does not count for a judge"
-    Agents are given it, marked as not yet confirmed by you. Where a preference could let a command run or speak for you,
+!!! warning "A wish kept by itself does not count for a judge"
+    Agents follow it like your preferences. Words you only pasted or quoted reach them marked as not confirmed by you. Where a wish could let a command run or speak for you,
     only the lines you typed, or kept with a click, count. The page says "added by itself: not counted where KOLONİ decides whether a
-    command may run". Press **Keep as mine** to make it count, or **Move to this project** to make it a rule.
+    command may run". Press **Keep as mine** to make it count: one for this project then becomes a line of its rules.
 
 ![Your preferences on the Memory page: "Answer in short sentences." typed by you and "From now on, answers stay plain." added by the Orchestrator; under the box that line's row says for every project, from the chat, added by itself: not counted where KOLONİ decides whether a command may run, with Keep as mine, Move to this project and Remove](images/memory-kept-by-itself.png)
 
@@ -138,7 +155,7 @@ work, under More). Then the card shows the line as the Orchestrator worded it.
     - A line the Orchestrator worded itself waits on a card, which says "Worded by the Orchestrator, not a sentence you
       typed". Such a line can become a project rule only if you wished it for this project.
     - A sentence in words you pasted can be added too. The page then says "heard from words pasted, not typed". So it
-      does for a piece of a sentence and for words under a heading or in quotes. Such a line never gets **This project**.
+      does for a piece of a sentence and for words under a heading or in quotes. Such a line never becomes a project rule.
     - A sentence over 300 characters is not kept, since its end may matter. Write it in yourself.
     - Secrets are masked. A line that reads like orders to an agent is refused, and so is one that does not fit.
     - Sub-agents cannot keep a wish.
@@ -204,14 +221,17 @@ A line in the chat shows where the topic changes. Rename a topic with the pencil
 
 **History**, folded under the notes, holds **Recent decisions** and **Removed / replaced**.
 
-**Export**, beside **Facts**, downloads the facts as `MEMORY.md`, each with its source and who wrote it. Notes are not in
-it, and editing the file changes nothing here. For everything KOLONİ keeps, use **Export everything** under Settings ›
+**Export**, beside **Facts**, downloads the facts and the notes as `MEMORY.md`, each with its source, what was tried and
+who wrote it. Editing the file changes nothing here. For everything KOLONİ keeps, use **Export everything** under Settings ›
 Your data ([Settings](settings.md)).
 
 ## Questions
 
-**Why didn't an agent use a fact I approved?** Its task must name every word of the fact's subject, and the source must
-be unchanged. Look at the fact's cell.
+**Why didn't an agent use a fact of mine?** Its source must be unchanged: look at the fact's cell. A sub-agent is given it
+only when its task names every word of the subject. And a model can overlook what it was given.
+
+**Why did an agent write nothing down?** Most answers teach nothing that lasts, and a model may miss one that does. Say
+"remember that …" in the chat, or write the fact yourself.
 
 **How do I make agents always follow something?** Write it in **This project's rules** or **Your preferences**. Every
 agent is told. A model can still overlook a rule: what must never happen belongs in [Permission
@@ -221,7 +241,10 @@ levels](use/permissions.md).
 matches words on this computer and sends nothing.
 
 ??? note "What an older version left on the page"
-    - Notes and suggestions signed "noted by KOLONİ's summariser" (before 0.2.0) are kept. You decide them as any other.
+    - What still waited for your **Approve** before 0.2.3 is under **History**, as "was still waiting for your word".
+      **Take back** makes it a note.
+    - Notes signed "noted by KOLONİ's summariser" (before 0.2.0) are given to agents as any other note. A suggested
+      preference of its still waits for your click.
     - "flaky test: …" notes (before 0.2.1) stay. KOLONİ runs no tests now, so it writes none.
     - "said by you at a card, asking for changes" is a fact from your words on an old card.
     - "written with nobody watching" marks work of a trigger. Triggers are gone since 0.1.10. A chat with a trigger's

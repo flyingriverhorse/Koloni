@@ -97,10 +97,10 @@ test('the canvas draws one turn, picked in Recent or from the chat; what a node 
   const inspector = page.getByRole('complementary', { name: 'Inspector' })
   await expect(page.getByText('No message yet. Write one to start.')).toBeVisible()
 
-  // You write a fact into the core, about the port. The page says who will be given it.
+  // You write a fact into the core, about the port. The page says whose it is.
   await rail(page, 'Memory').click()
   const core = page.getByRole('region', { name: 'Facts', exact: true })
-  await expect(core.getByText('Given to an agent when its work names the subject.')).toBeVisible()
+  await expect(core.getByText('Written by you. An agent never replaces one.')).toBeVisible()
   await core.getByRole('button', { name: '＋ Add a fact' }).click()
   const write = page.getByRole('region', { name: 'Add a fact' })
   await write.getByLabel('Fact').fill(FACT)
@@ -110,8 +110,8 @@ test('the canvas draws one turn, picked in Recent or from the chat; what a node 
   await expect(core.getByRole('article')).toContainText(FACT)
   await expect(core.getByRole('article')).not.toContainText('no subject')
 
-  // Turn 1 is about something else: the greeting. Nobody is given the fact, nobody looks
-  // anything up - the turn has no memory node. It is the one row of Recent.
+  // Turn 1 is about something else: the greeting. The Orchestrator is given the fact as it is given all of them; the
+  // Reviewer, whose work does not name it, is not. It is the one row of Recent.
   await rail(page, 'Canvas').click()
   await ask(page, 'review the greeting', 1)
   // The work line under its answer stands out from what it is on (slice 107), in this theme too.
@@ -119,7 +119,7 @@ test('the canvas draws one turn, picked in Recent or from the chat; what a node 
   await expect(work).toContainText('1 agent')
   expect((await work.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
   await expect(agents).toHaveCount(2)
-  await expect(memoryNodes).toHaveCount(0)
+  await expect(memoryNodes).toHaveText(['memory1 fact given'])
   await openTurns(page)
   await expect(turns).toHaveCount(1)
   await expect(turns).toContainText('review the greeting')
@@ -142,7 +142,7 @@ test('the canvas draws one turn, picked in Recent or from the chat; what a node 
   await expect(ownLines).toHaveCount(4)
   await expect.poll(() => overlapping(page)).toEqual([])
 
-  // Picked in the list, the first turn is drawn in its place, as it was: no memory node.
+  // Picked in the list, the first turn is drawn in its place, as it was: the Orchestrator's memory row alone.
   await openTurns(page)
   await turns.last().click()
   await openTurns(page)
@@ -150,8 +150,8 @@ test('the canvas draws one turn, picked in Recent or from the chat; what a node 
   await expect(turns.first()).not.toHaveAttribute('aria-current', 'true')
   await expect(requests).toHaveText(['review the greeting'])
   await expect(agents).toHaveCount(2)
-  await expect(memoryNodes).toHaveCount(0)
-  await expect(ownLines).toHaveCount(2)
+  await expect(memoryNodes).toHaveText(['memory1 fact given'])
+  await expect(ownLines).toHaveCount(3)
   await expect.poll(() => overlapping(page)).toEqual([])
   // It is fitted: the whole turn is in sight.
   const stage = page.locator('.canvas-flow')

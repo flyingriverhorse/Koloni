@@ -106,13 +106,27 @@ export function findRecord(memory: ProjectMemory, id: string): MemoryRecord | un
   return undefined
 }
 
+/** What kind of thing a sentence tells, where its writer said it. */
+export const KIND_SAYS: Record<NonNullable<MemoryRecord['kind']>, string> = {
+  tried: 'what was tried',
+  works: 'how this project works',
+}
+
+/** KOLONİ's own record of the answer a sentence was learned in; the model wrote none of it. */
+export function proofSaid(proof: NonNullable<MemoryRecord['proof']>): string {
+  const files = proof.files.join(', ') + (proof.more_files ? ` and ${proof.more_files} more` : '')
+  return [
+    proof.test && `last test run before it: ${proof.test} (exit code ${proof.exit_code ?? 'not known'})`,
+    files && `changed in that answer: ${files}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 /** A subject as compared: case and spacing aside; '' for none. */
 export const subject = (about: string | null) => (about ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
 
-/**
- * The fact of the core a waiting note would take the place of if approved: the one it was
- * written against, or the one the core has on the same subject now.
- */
+// shortcut: nothing waits for a yes since 0.2.3; this goes with `Proposal` once ready/ReadyViews.tsx uses neither.
 export function wouldReplace(memory: ProjectMemory, note: MemoryRecord): MemoryRecord | undefined {
   return (
     memory.core.find(fact => fact.id === note.supersedes_id) ??
@@ -150,35 +164,23 @@ export const AREAS = [
 ] as const
 export type Area = (typeof AREAS)[number][0]
 
-/**
- * How a fact of the core stands for agents: given, given to none until you look, or only found by looking - and one no
- * work can name whose source changed, which looking again does not make given (`staleAsked`).
- */
-export type FactStands = 'given' | 'stale' | 'asked' | 'staleAsked'
+/** How a sentence stands for agents: given, or given to none until you look at its source again. */
+export type FactStands = 'given' | 'stale'
 
 /** Each one's cell (`shell/Cell.tsx`) and words: green says it is given, never that it is right. */
 export const FACT_CELL: Record<FactStands, { tone: CellTone; fill: CellFill; word: string }> = {
-  given: { tone: 'ok', fill: 'full', word: 'given when the work names its subject' },
-  stale: { tone: 'warn', fill: 'full', word: 'given to no agent until you look again' },
-  asked: { tone: 'plain', fill: 'none', word: 'only found by looking it up' },
-  staleAsked: { tone: 'warn', fill: 'full', word: 'its source changed: look again - only found by looking it up' },
+  given: { tone: 'ok', fill: 'full', word: 'given to agents' },
+  stale: { tone: 'warn', fill: 'full', word: 'not given at the start until you look again' },
 }
 
-/** The legend: one entry for each colour (`staleAsked` says its own words on its row). */
-export const FACT_LEGEND = [FACT_CELL.given, FACT_CELL.stale, FACT_CELL.asked]
-
-export function factStands(record: Pick<MemoryRecord, 'source_state' | 'given_unasked'>): FactStands {
-  const stale = record.source_state === 'changed' || record.source_state === 'moved'
-  if (record.given_unasked) return stale ? 'stale' : 'given'
-  return stale ? 'staleAsked' : 'asked'
-}
+export const factStands = (record: Pick<MemoryRecord, 'source_state'>): FactStands =>
+  record.source_state === 'changed' || record.source_state === 'moved' ? 'stale' : 'given'
 
 /** The lines of your preferences or rules that say something. */
 export const linesOf = (text: string | null | undefined) => (text ?? '').split('\n').filter(line => line.trim())
 
 /** A record's row on the page, for a search hit to go to. */
 export const rowId = (id: string) => `mem-${id}`
-/** A note that waits, on the waiting line (the journal has the same note: another id). */
 export const waitId = (id: string) => `wait-${id}`
 
 /** A decision's line in History, for a search hit to go to. */
@@ -218,6 +220,7 @@ export function byTopic(records: MemoryRecord[]): Topic[] {
 /** How a record that is no longer in effect left, as far as on record. */
 export function leftHow(record: MemoryRecord): string {
   const when = record.decided_at ? ` · ${day(record.decided_at)}` : ''
+  if (record.decided_how === 'waited') return `was still waiting for your word${when}`
   if (record.status === 'rejected') return `removed by ${record.decided_by === 'user' ? 'you' : 'an agent'}${when}`
   if (record.decided_by === 'agent') return `replaced by an agent’s newer note${when}`
   if (record.decided_by === 'auto') return `replaced by a newer note of KOLONİ’s summariser${when}`

@@ -1,9 +1,9 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Message } from '../api/types'
 import { useApp } from '../state/store'
-import { assistantMessage, convState, run, userMessage } from '../test-fixtures'
+import { assistantMessage, convState, memoryRecord, projectMemory, run, userMessage } from '../test-fixtures'
 import { KoloniLine } from './KoloniLine'
 import { MessageList } from './MessageList'
 
@@ -30,6 +30,60 @@ test('suggest_preference at Add them, tell me: the chat says what was added, and
   rerender(<KoloniLine message={line('Added to your preferences: "Never push without asking." · undone')} />)
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   rerender(<KoloniLine message={line('Coder was named but never opened.')} />)
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  // a wish for this project alone has the same way back
+  rerender(<KoloniLine message={line('Kept for this project: "Write tests first."')} />)
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+})
+
+test('Learned: See unfolds the record, Undo takes it out, and the line says how it stands since', async () => {
+  const asked = vi.fn(async () => new Response('{}', { status: 200 }))
+  vi.stubGlobal('fetch', asked)
+  const note = memoryRecord('n1', { text: 'Port 8191 must be free.', kind: 'tried', detail: 'Ran it twice.' })
+  const loadMemory = vi.fn().mockResolvedValue(undefined)
+  useApp.setState({ loadMemory, memory: projectMemory({ journal: [note] }) })
+  const learned = { ...line('Learned: "Port 8191 must be free."'), memory: ['n1'] }
+  render(<KoloniLine message={learned} />)
+  expect(screen.queryByText(/Ran it twice/)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'See' }))
+  expect(screen.getByText(/Ran it twice/)).toBeInTheDocument()
+  expect(screen.getByText('what was tried')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+  await waitFor(() =>
+    expect(asked).toHaveBeenCalledWith('/api/memory/n1/undo', expect.objectContaining({ method: 'POST' })),
+  )
+  expect(loadMemory).toHaveBeenCalled()
+  const now = (status: 'rejected' | 'superseded') =>
+    act(() => useApp.setState({ memory: projectMemory({ past: [{ ...note, status }] }) }))
+  now('rejected')
+  expect(screen.getByRole('note')).toHaveTextContent('Learned: "Port 8191 must be free." · undone · See')
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  now('superseded')
+  expect(screen.getByRole('note')).toHaveTextContent('· replaced since · See')
+})
+
+test('From memory: what the Orchestrator looked up can be seen, with nothing to undo; it stays in sight beside the fold', async () => {
+  const note = memoryRecord('n1', { text: 'Port 8191 must be free.', about: 'test port' })
+  useApp.setState({ memory: projectMemory({ journal: [note] }) })
+  const said: Message = {
+    ...assistantMessage('k', 'a', 'From memory: "test port"'),
+    role: 'koloni',
+    agent_id: null,
+    memory: ['n1'],
+  }
+  render(
+    <MessageList
+      onRemoveQueued={vi.fn()}
+      onOpenChange={vi.fn()}
+      onDecide={vi.fn()}
+      state={convState({
+        runs: [run('a', 'completed')],
+        messages: [userMessage('a', 'why do the tests hang?'), said, assistantMessage('m1', 'a', 'The port is taken.')],
+      })}
+    />,
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'See' }))
+  expect(screen.getByText('Port 8191 must be free.')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
 })
 

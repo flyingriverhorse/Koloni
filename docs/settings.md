@@ -98,13 +98,13 @@ What each chat you start from now on begins with. Chats you already have keep th
 
 ??? note "New preferences: what is added, and when you are asked"
 
-    - **Add them, tell me** puts one sentence of yours, word for word, into Your preferences. The chat says so, with
-      **Undo**. It does not count where KOLONİ decides whether a command may run until you press **Keep as mine** on the
+    - **Add them, tell me** keeps one sentence of yours, word for word: in Your preferences, or for this project alone. The
+      chat says so, with **Undo**. It does not count where KOLONİ decides whether a command may run until you press **Keep as mine** on the
       Memory page.
     - Anything else the Orchestrator understood waits on a card that shows its wording: several sentences, a wish in other
       words, a quoted paste.
-    - **Ask me first** shows a card each time, with **Every project** and **Not now**.
-    - A wish for this project only always waits on a card. A wish for this task alone is not kept.
+    - **Ask me first** shows a card each time, with **This project**, **Every project** and **Not now**.
+    - A wish for this task alone is not kept.
 
     See [Memory](memory.md#who-writes-what).
 

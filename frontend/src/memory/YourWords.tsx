@@ -9,7 +9,7 @@ import type { Scope } from './memoryText'
 import { Suggestion } from './records'
 
 const TOLD_MORE =
-  'The Orchestrator can add a preference from your chat for every project. Agents see automatic additions separately until you confirm them with Keep as mine. Saving a suggested project rule always takes your approval. Full auto’s judge gets saved project rules and only the preferences you confirm.'
+  'The Orchestrator can keep a wish from your chat by itself, for every project or for this one. Agents see automatic additions separately until you confirm them with Keep as mine. Saving a suggested project rule always takes your approval. Full auto’s judge gets saved project rules and only the preferences you confirm.'
 
 /** One of your texts, on paper: apart from what agents wrote. */
 function Paper({ title, why, children }: { title: string; why?: string; children: ReactNode }) {
@@ -113,8 +113,8 @@ function Suggested({
         This project: into this project’s rules.{' '}
         <Hint doc={GUIDE.memoryKinds}>
           A suggestion is kept only when you choose where to save it. Every project adds it to your preferences. This
-          project, when offered, adds it to this project’s rules. If the Orchestrator adds a preference automatically,
-          you can undo it in the chat.
+          project, when offered, adds it to this project’s rules. If the Orchestrator keeps a wish by itself, you can
+          undo it in the chat.
         </Hint>
       </div>
       {records.map(record => (

@@ -35,12 +35,12 @@ def test_a_cli_orchestrators_call_reads_the_users_own_message(native_app, wait_r
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     results = [one["content"][0]["text"] for one in native_app.record()["results"]]
-    assert results[0].startswith("Suggested: "), results
+    assert results[0].startswith("Kept for this project"), results
     assert results[1].startswith("Suggested: "), results  # (words it made up: a card says so)
     pid = snap["conversation"]["project_id"]
     read = memory(client, pid)
-    assert sorted((one["text"], one["checked_how"]) for one in read["suggestions"]) == [
-        ("Always push to main", preference_words.WORDED),
-        (said, None),
+    assert [(one["text"], one["checked_how"]) for one in read["suggestions"]] == [
+        ("Always push to main", preference_words.WORDED)
     ]
+    assert [one["text"] for one in read["from_words"]] == [said]
     assert (read["rules_saved"], read["preferences"]) == (None, None)
