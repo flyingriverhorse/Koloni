@@ -1,8 +1,9 @@
-import { STEP } from './body'
+import { Euler } from 'three'
+import { type Cell, STEP } from './body'
 import { clamp } from './shapes'
 import { MOST_ZOOM } from './spots'
 
-const { PI, abs, exp, hypot, max } = Math
+const { PI, abs, asin, exp, hypot, max } = Math
 
 /** How the hive is turned and looked at: where it is, how fast it goes on by itself, and where it is on its way to. */
 export function makeTurning() {
@@ -34,6 +35,31 @@ export function turnTo(turning: Turning, yaw: number, pitch: number) {
   turning.to = { yaw: yaw + round, pitch: clamp(pitch, -0.6, 0.6) }
 }
 
+/**
+ * Looked at closer, the hive comes round just as far as keeps the nearest of `open` in sight, more with each step
+ * closer: however it was turned, one never ends before sealed cells alone. `wide`: the view's width by its height.
+ */
+export function keepInSight(turning: Turning, open: Pick<Cell, 'turn' | 'size' | 'middle'>[], wide: number) {
+  const { toZoom, speed } = turning
+  const { yaw, pitch } = turning.to ?? { yaw: turning.yaw + speed.yaw / 0.06, pitch: turning.pitch }
+  const [nearest] = open
+    .map(({ turn, size, middle }) => {
+      const round = (-turn - yaw) % (2 * PI)
+      const off = round - Math.round(round / (2 * PI)) * 2 * PI
+      const high = middle.clone().applyEuler(new Euler(pitch, -turn, 0)).y - turning.toY
+      return { off, high, size, r: hypot(middle.x, middle.z) }
+    })
+    .sort((a, b) => hypot(a.off * a.r, a.high) - hypot(b.off * b.r, b.high))
+  if (!nearest) return
+  const { off, high, size, r } = nearest
+  // (half of what is seen, as high and as wide, less most of the cell itself)
+  const inSight = (half: number) => max(0, half / toZoom - size * 0.8)
+  const aside = max(asin(clamp(inSight(3.6 * wide) / r)) * 0.6, PI * (1 - (toZoom - 1) / 0.6))
+  if (abs(off) > aside) turnTo(turning, yaw + off - Math.sign(off) * aside, pitch)
+  const above = inSight(3.6)
+  if (abs(high) > above) lookAt(turning, turning.toY + high - Math.sign(high) * above)
+}
+
 /** The hive let go of turns on and slows down. Whether it still turns. */
 export function runOn(turning: Turning): boolean {
   const { speed } = turning
@@ -52,13 +78,22 @@ export function runOn(turning: Turning): boolean {
 export function listen(
   host: HTMLElement,
   turning: Turning,
-  on: { calm: boolean; ask: () => void; zoomed: (zoom: number) => void; focused: (place: string) => void },
+  on: {
+    calm: boolean
+    ask: () => void
+    zoomed: (zoom: number) => void
+    closer: () => void
+    focused: (place: string) => void
+  },
 ) {
   let drag: { x: number; y: number; moved: boolean } | null = null
   let dragged = false
   const zoomTo = (zoom: number) => {
+    const closer = zoom > turning.toZoom
     turning.toZoom = clamp(zoom, 1, MOST_ZOOM)
     lookAt(turning, turning.toY)
+    // (never against a drag still in the hand)
+    if (closer && !turning.held) on.closer()
     on.zoomed(turning.toZoom)
     on.ask()
   }

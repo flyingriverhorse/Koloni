@@ -12,8 +12,8 @@ function move(element: HTMLElement | undefined, [x, y]: [number, number], shown:
   element.style.pointerEvents = shown > 0.4 ? '' : 'none'
 }
 
-/** How much of something is seen that goes out of sight from `least` on. */
-const seen = (facing: number, least: number) => (facing - least) / 0.22
+/** How much of something is seen that goes out of sight at `least`: soon whole, as a half seen name cannot be read. */
+const seen = (facing: number, least: number) => (facing - least) / 0.07
 
 function putCell(at: Map<string, HTMLElement>, name: string, { middle, wide, high, facing, size, ...of }: CellSpot) {
   const button = at.get(`cell ${name}`)

@@ -1,8 +1,9 @@
-import { Vector3 } from 'three'
+import { Euler, Vector3 } from 'three'
 import { expect, test } from 'vitest'
 import { MOST_PLACES } from '../places'
 import { CELLS, ROUND, ROWS, SEATS, sideAt } from './body'
 import { wayOver } from './threads'
+import { keepInSight, makeTurning } from './turning'
 
 test('every folder has a cell of its own, the first at the front', () => {
   expect(CELLS).toHaveLength(ROWS.length * ROUND)
@@ -33,4 +34,30 @@ test('a line begins and ends at its lights, and goes over the hive, never throug
     for (const { x, y, z } of way.slice(1, -1))
       expect(new Vector3(x, 0, z).distanceTo(new Vector3())).toBeGreaterThanOrEqual(sideAt('y', y).r)
   }
+})
+
+test.each([
+  [1, 0],
+  [3, 2.1],
+  [12, -2.4],
+  [MOST_PLACES, Math.PI],
+])('of %i folders, one is in sight once looked at closer, the hive turned by %f before', (many, yaw) => {
+  const open = SEATS.slice(0, many).map(seat => CELLS[seat])
+  const turning = Object.assign(makeTurning(), { yaw })
+  for (const zoom of [1.2, 1.45, 2, 2.6, 3]) {
+    turning.toZoom = zoom
+    keepInSight(turning, open, 1.15)
+  }
+  const [yawed, half] = [turning.to?.yaw ?? turning.yaw, 3.6 / 3]
+  const seen = open.filter(({ middle }) => {
+    const { x, y, z } = middle.clone().applyEuler(new Euler(turning.pitch, yawed, 0))
+    return z > 0 && Math.abs(x) < half * 1.15 && Math.abs(y - turning.toY) < half
+  })
+  expect(seen).not.toEqual([])
+})
+
+test('looked at closer where a folder is in sight already, the hive stays as it is turned', () => {
+  const turning = Object.assign(makeTurning(), { yaw: 0.1, toZoom: 1.45 })
+  keepInSight(turning, [CELLS[SEATS[0]]], 1.15)
+  expect(turning.to).toBeNull()
 })

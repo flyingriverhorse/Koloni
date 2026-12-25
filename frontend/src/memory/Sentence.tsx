@@ -165,7 +165,7 @@ export function CorrectForm({
         <button type="button" className="btn btn-small" disabled={busy} onClick={onCancel}>
           {record ? 'Cancel' : 'Close'}
         </button>
-        {record && <span className="muted memory-hint">Saved, it is yours: no agent replaces it.</span>}
+        {record && <span className="muted memory-hint">Once saved, it is yours: no agent replaces it.</span>}
       </div>
       {error && (
         <div role="alert" className="alert">

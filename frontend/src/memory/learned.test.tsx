@@ -222,7 +222,7 @@ test('Correct is for an agent’s sentence too, and the new one is read after it
   expect(within(reading()).queryByRole('button', { name: /^Still true: / })).toBeNull()
   await press(/^Correct: /)
   const form = within(reading()).getByRole('form', { name: 'Correct the sentence' })
-  expect(form).toHaveTextContent('Saved, it is yours: no agent replaces it.')
+  expect(form).toHaveTextContent('Once saved, it is yours: no agent replaces it.')
   const words = within(form).getByLabelText('Sentence')
   expect(words).toHaveFocus()
   await userEvent.clear(words)

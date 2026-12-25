@@ -7,7 +7,7 @@ import { clamp } from './shapes'
 import type { Spots } from './spots'
 import { makeStage } from './stage'
 import { makeThreads } from './threads'
-import { listen, lookAt, makeTurning, runOn, type Turning, turnTo } from './turning'
+import { keepInSight, listen, lookAt, makeTurning, runOn, type Turning, turnTo } from './turning'
 
 const { sin, cos, min, max, abs, hypot } = Math
 
@@ -265,7 +265,11 @@ export function startHive(
     lookAt(turning, cell.middle.clone().applyEuler(new Euler(pitch, yaw, 0)).y)
     ask()
   }
-  const hands = listen(host, turning, { calm, ask, zoomed: on.onZoomed, focused: face })
+  const closer = () => {
+    const open = body.live.filter(({ view }) => view).map(({ cell }) => cell)
+    keepInSight(turning, open, host.clientWidth / host.clientHeight)
+  }
+  const hands = listen(host, turning, { calm, ask, zoomed: on.onZoomed, closer, focused: face })
   const watch = new ResizeObserver(() => {
     seen = stage.fit()
     if (seen) ask()
