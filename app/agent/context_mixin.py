@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app import memory as kept
 from app.agent.cards import _answer, _hands_back, folders_of
-from app.agent.ctx import Ctx, announce_memory
+from app.agent.ctx import Ctx
 from app.agent.observe_mixin import read_it_all
 from app.agent.summary import (
     _ById,
@@ -74,7 +74,7 @@ from app.teams.team import guide, quoted
 from app.todo import topics
 from app.toolbox import browser, web
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
-from app.toolbox.tools_at_work import KEEP_PROMPT
+from app.toolbox.tools_at_work import KEEP_PROMPT, REMEMBER_PROMPT
 from app.workspace import WorkspaceError, attachments, koloni, never
 
 if TYPE_CHECKING:
@@ -681,30 +681,7 @@ class ContextMixin:
             summary_anchor=anchor,
             summary_note=None,
         )
-        self._propose_lasting(ctx, said)
         return _compacted(history, at, said, files)
-
-    def _propose_lasting(self: "AgentRunner", ctx: Ctx, state: str) -> None:
-        """What a working state calls lasting facts is put forward for the project's core,
-        for the user to decide on (`memory.propose_lasting`)."""
-        facts = _sections(state).get("Lasting facts")
-        if not facts:
-            return
-        with self._factory() as session:
-            project_id = session.get_one(Conversation, ctx.cid).project_id
-            if project_id is None:  # (a plain chat has no project's core to keep them in)
-                return
-            if not kept.propose_lasting(
-                session,
-                project_id,
-                facts,
-                agent_id=ctx.agent_id,
-                run_id=ctx.run_id,
-                conversation_id=ctx.cid,
-            ):
-                return
-        self.bus.emit(ctx.cid, ctx.run_id, "memory.changed", {"project_id": project_id})
-        announce_memory(self._factory, self.bus, project_id, but=ctx.cid)
 
     def _goes_on_from_summary(self: "AgentRunner", ctx: Ctx, window: int | None) -> None:
         """A later turn's Orchestrator goes on from the summary of the Orchestrator before it, as
@@ -1315,6 +1292,8 @@ class ContextMixin:
             system += f" {ASKED_IN_WORDS} {away}" if ctx.depth == 0 else ""
         if "suggest_preference" in has:
             system += "\n\n" + KEEP_PROMPT
+        if "remember" in has:
+            system += "\n\n" + REMEMBER_PROMPT
         if "message_agent" in ctx.tools:
             system += "\n\n" + MESSAGE_PROMPT
         if "spawn_agent" in has:
@@ -1500,14 +1479,15 @@ class ContextMixin:
         skills: bool,
     ) -> None:
         """What every agent's instructions end with."""
+        if skills:
+            messages[0]["content"] += self._skills_told(ctx, "use_skill" in has)
         if briefing:
-            # The user's rules and the core of the project's memory, as they stood
-            # when this agent started. With neither, nothing is added.
+            # The user's rules and what the project learned, as they stood when this agent
+            # started - after what does not change, for the prompt's cache. With neither,
+            # nothing is added.
             messages[0]["content"] += "\n\n" + briefing
         if write_in:
             messages[0]["content"] += "\n\n" + write_in
-        if skills:
-            messages[0]["content"] += self._skills_told(ctx, "use_skill" in has)
 
     def _history_files(
         self: "AgentRunner",

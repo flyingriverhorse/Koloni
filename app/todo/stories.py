@@ -6,7 +6,7 @@ comes from its tasks; it is done only by the user's word.
 import os
 import re
 import unicodedata
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
@@ -371,15 +371,20 @@ def drop_if_empty(session: Session, story: Story) -> None:
         renumber(session, Goal, goal.project_id)
 
 
-def masked(text: str, pass_env: str | None) -> str:
-    """With the secrets KOLONİ knows hidden, and what the project passes its commands
-    (`Project.pass_env`) too, whatever their names."""
+def hider(pass_env: str | None) -> Callable[[str], str]:
+    """`masked` for many texts: the secrets are looked up once."""
     passed = [
         os.environ[name.strip()]
         for name in (pass_env or "").split(",")
         if len(os.environ.get(name.strip(), "")) >= raw.MIN_SECRET
     ]
-    return OutputMask([*secret_values(os.environ), *passed]).hide(text)  # (KOLONİ's too: one pass)
+    return OutputMask([*secret_values(os.environ), *passed]).hide  # (KOLONİ's too: one pass)
+
+
+def masked(text: str, pass_env: str | None) -> str:
+    """With the secrets KOLONİ knows hidden, and what the project passes its commands
+    (`Project.pass_env`) too, whatever their names."""
+    return hider(pass_env)(text)
 
 
 def _said(text: object, pass_env: str | None) -> str | None:

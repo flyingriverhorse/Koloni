@@ -20,7 +20,11 @@ export type Drawn = { nodes: Box[]; edges: { id: string; source: string; target:
 export async function drawScene(state: ConvState, folds: Record<string, boolean> = {}, wide = 1600): Promise<Drawn> {
   writeFolds(state.conversation.id, folds)
   const g = foldGraph(deriveGraph(state), folds)
-  const { sizes } = layoutGraph(g.nodes, g.edges, 'down')
+  const { sizes } = layoutGraph(
+    g.nodes,
+    g.edges,
+    localStorage.getItem('koloni-canvas-direction') === 'right' ? 'right' : 'down',
+  )
   const files = new Set(g.nodes.filter(n => n.kind === 'attachment').map(n => n.id))
   const sizeOf = (id: string) => sizes[id] ?? { width: NODE_W, height: files.has(id) ? FILE_H : NODE_H }
   const watchers: { element: Element; told: ResizeObserverCallback }[] = []
@@ -129,12 +133,10 @@ export function along(d: string): [number, number][] {
 /** The lines drawn behind a card - another, or one of its own ends past where it meets it: each line, and the card. */
 export function underCards({ nodes, edges }: Drawn): string[] {
   const cards = nodes.filter(n => !n.parent)
-  /** (Going down a line comes out from behind its own agent's cards, right under it - your words', their files.) */
+  /** (Going down the line of your words sent into an answer comes out from behind their files, right under them.) */
   const itsOwn = (e: Drawn['edges'][number], card: Drawn['nodes'][number]) => {
-    const agent = nodes.find(n => n.id === e.source)
-    if (card.x !== agent?.x) return false
-    if (e.source.startsWith('request:')) return /^(attachment|files):/.test(card.id) && card.y > agent.y
-    return edges.some(one => one.id === `shared:${card.id}` && one.source === e.source)
+    const words = nodes.find(n => n.id === e.source && n.kind === 'request')
+    return card.x === words?.x && /^(attachment|files):/.test(card.id) && card.y > words.y
   }
   return edges.flatMap(e =>
     cards

@@ -3,18 +3,16 @@ import { partId } from './memoryText'
 
 /**
  * 0.1.10: the Memory page's two parts - what the project knows (your words, its facts and notes) and the sources to look
- * things up in (what was the Knowledge page) - as two tabs, each with what waits in it: notes put forward for your
- * word, sources that may be old. Ctrl+K's Knowledge opens the second. `waiting` / `old`: null while not read yet.
+ * things up in (what was the Knowledge page) - as two tabs, the second with how many sources may be old. Ctrl+K's
+ * Knowledge opens the second. `old`: null while not read yet.
  */
 export function MemoryParts({
   sources,
   onPart,
-  waiting,
   old,
 }: {
   sources: boolean
   onPart: (sources: boolean) => void
-  waiting: number | null
   old: number | null
 }) {
   // Two tabs: either arrow goes to the other, Home to the first, End to the last - on the tab that has the focus (the
@@ -51,11 +49,7 @@ export function MemoryParts({
   )
   return (
     <div role="tablist" aria-label="Memory’s parts" className="tabs memory-tabs">
-      {part(
-        false,
-        'What the project knows',
-        waiting ? `${waiting} ${waiting === 1 ? 'waits' : 'wait'} for your word` : null,
-      )}
+      {part(false, 'What the project knows', null)}
       {part(true, 'Sources to look things up in', old ? `${old} may be old` : null)}
     </div>
   )
@@ -68,13 +62,15 @@ export function Ways() {
       <li>
         <b>Given at the start</b>
         <span className="muted">
-          your preferences and rules, to every agent; the Project notes, to the Orchestrator; a fact, when the work
-          names its subject
+          your preferences and rules, to every agent; the Project notes and what the project learned, to the
+          Orchestrator; to another agent, what its work names
         </span>
       </li>
       <li>
         <b>Found when asked</b>
-        <span className="muted">an agent’s Recall: notes and facts, earlier messages, linked projects</span>
+        <span className="muted">
+          an agent’s Recall: what was tried, older sentences, earlier messages, linked projects
+        </span>
       </li>
       <li>
         <b>Sources given to a role</b>

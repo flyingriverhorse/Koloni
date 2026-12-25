@@ -93,7 +93,7 @@ test('0.1.10: the rail has no Knowledge - its sources are Memory’s second part
   expect(screen.getByRole('button', { name: 'Memory' })).toHaveAttribute('aria-pressed', 'true')
   cleanup()
   const onPart = vi.fn()
-  render(<MemoryParts sources onPart={onPart} waiting={0} old={1} />)
+  render(<MemoryParts sources onPart={onPart} old={1} />)
   const parts = screen.getByRole('tablist', { name: 'Memory’s parts' })
   expect(within(parts).getByRole('tab', { name: 'Sources to look things up in 1 may be old' })).toHaveAttribute(
     'aria-selected',

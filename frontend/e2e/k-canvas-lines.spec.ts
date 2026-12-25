@@ -436,3 +436,71 @@ test('an agent dragged takes its note card and the card’s line along, down and
     expect(await cardAt('agent:d1')).toEqual(stays)
   }
 })
+
+// The user's (25 Dec): a Coder's note card stood right under its box, over the lines to the answers below.
+test('no line of the work runs behind a note card, down and to the right', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const id = await openFreshConversation(page)
+  await say(page, 'hello, notes beside the work', 'Hello! Ask me to read or change a file.')
+  const snap = (await (await page.request.get(`/api/conversations/${id}`)).json()) as Json & {
+    agents: Json[]
+    runs: Json[]
+  }
+  const [lead, run] = [snap.agents[0], snap.runs[0]]
+  const agent = (aid: string, name: string, parent: unknown, depth: number) => ({
+    ...lead,
+    ...{ id: aid, role_name: name, name, parent_agent_id: parent, depth, status: 'completed', task: 'its part' },
+  })
+  const noted = (by: unknown, seq: number) => ({
+    ...{ id: `n${seq}`, run_id: run.id, agent_id: by, content: 'the names are in names.txt', seq },
+    ...{ created_at: at, read_by: [], koloni: false },
+  })
+  const record = {
+    ...snap,
+    agents: [
+      ...[lead, agent('c1', 'Coder', lead.id, 1), agent('d1', 'Docs writer', lead.id, 1)],
+      ...[agent('k1', 'Tester', 'c1', 2), agent('k2', 'Reviewer', 'c1', 2)],
+    ],
+    board_posts: [lead.id, 'c1', 'c1', 'c1', 'd1', 'k1'].map((by, i) => noted(by, i + 1)),
+  }
+  await page.route(
+    url => url.pathname === `/api/conversations/${id}`,
+    route => (route.request().method() === 'GET' ? route.fulfill({ json: record }) : route.fallback()),
+  )
+  await page.reload()
+  /** The lines that run through a card, or a card that lies on a box - as the page draws them. */
+  const covered = () =>
+    page.locator('.react-flow').evaluate(flow => {
+      const rects = (selector: string) =>
+        [...flow.querySelectorAll(selector)].map(one => ({
+          id: one.getAttribute('data-id'),
+          box: one.getBoundingClientRect(),
+        }))
+      const cards = rects('.react-flow__node-shared')
+      const boxes = rects('.react-flow__node:not(.react-flow__node-shared)')
+      const lies = cards.flatMap(({ id, box: a }) =>
+        boxes
+          .filter(({ box: b }) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+          .map(b => `${id} on ${b.id}`),
+      )
+      const lines = [...flow.querySelectorAll('.react-flow__edge:not([data-id^="shared:"])')]
+      const behind = lines.flatMap(line => {
+        const path = line.querySelector<SVGPathElement>('.react-flow__edge-path')!
+        const [length, onPage] = [path.getTotalLength(), path.getScreenCTM()!]
+        const points = Array.from({ length: 200 }, (_, i) =>
+          path.getPointAtLength((length * i) / 199).matrixTransform(onPage),
+        )
+        return cards
+          .filter(({ box: b }) => points.some(p => p.x > b.left && p.x < b.right && p.y > b.top && p.y < b.bottom))
+          .map(card => `${line.getAttribute('data-id')} behind ${card.id}`)
+      })
+      return { cards: cards.length, lines: lines.length, behind, lies }
+    })
+  for (const turn of [null, 'Draw the work to the right']) {
+    if (turn) await page.getByRole('button', { name: turn }).click()
+    await expect(page.locator('.react-flow__node-shared')).toHaveCount(4)
+    await settled(page)
+    await expect.poll(covered).toEqual({ cards: 4, lines: 5, behind: [], lies: [] })
+  }
+})

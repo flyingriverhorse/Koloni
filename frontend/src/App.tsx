@@ -507,7 +507,7 @@ export function App() {
       theme={theme}
       onToggleTheme={() => setTheme(toggleTheme())}
       waiting={waiting.count}
-      memoryWaiting={(memory?.proposals ?? []).length + (memory?.suggestions ?? []).length}
+      memoryWaiting={(memory?.suggestions ?? []).length}
       settingsOpen={settingsOpen}
       // (⚙ opens them on their first section: a section asked for before is not asked again.)
       onSettings={() => {
@@ -859,7 +859,6 @@ export function App() {
         searchFor={pick?.view === 'memory' ? { words: pick.id, n: pick.n } : undefined}
         memory={memory}
         error={memoryError}
-        onApprove={useApp.getState().approveMemory}
         onReject={useApp.getState().rejectMemory}
         onRestore={useApp.getState().restoreMemory}
         onConfirm={useApp.getState().confirmMemory}

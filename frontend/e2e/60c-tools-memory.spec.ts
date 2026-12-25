@@ -118,7 +118,7 @@ for (const theme of ['light', 'dark'] as const) {
     }
   })
 
-  test(`the Memory page as cells: the search and the three ways on top, the two parts' tabs, what waits in one box, the core and the journal beside your words (${theme})`, async ({
+  test(`the Memory page as cells: the search and the three ways on top, the two parts' tabs, the core and the journal beside your words (${theme})`, async ({
     page,
     request,
   }) => {
@@ -138,43 +138,40 @@ for (const theme of ['light', 'dark'] as const) {
       const gone = await write({ text: 'The host is example.', about: 'host' })
       await request.post(`/api/memory/${(await gone.json()).id}/reject`, { headers: OWN })
       await request.put(`/api/projects/${project.id}/rules`, { headers: OWN, data: { rules: 'Sign every commit.' } })
-      // The lead puts a note forward for the core.
+      // The lead writes down what it learned.
       await page.getByLabel('Message', { exact: true }).fill('note the port')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
-      await expect(
-        page.getByRole('region', { name: 'Chat' }).getByText('Noted where the port is set. It waits for you.'),
-      ).toBeVisible({ timeout: 15_000 })
+      await expect(page.getByRole('region', { name: 'Chat' }).getByText('Noted where the port is set.')).toBeVisible({
+        timeout: 15_000,
+      })
 
       await rail(page, 'Memory').click()
-      // The first part is open, its tab saying what waits in it; History holds what the specs before put away too.
-      // (The note would take the place of the fact on the port: it waits, and is not in the journal.)
+      // The first part is open, History holds what the specs before put away too.
       const memory = await (await request.get(`/api/projects/${project.id}/memory`)).json()
       expect(memory.past.length).toBeGreaterThan(0)
       const tabs = page.getByRole('tablist', { name: 'Memory’s parts' }).getByRole('tab')
-      await expect(tabs.first()).toHaveText('What the project knows 1 waits for your word')
+      await expect(tabs.first()).toHaveText('What the project knows')
       await expect(tabs.first()).toHaveAttribute('aria-selected', 'true')
       await expect(page.locator('.memory-history > summary')).toHaveText(
         `History ${memory.decisions.length + memory.past.length}`,
       )
       await expect(page.getByRole('region', { name: 'Facts', exact: true }).getByRole('article')).toHaveCount(2)
-      // The search over everything first, then the three ways, the tabs, what waits in its box; the core at the left
-      // of your words.
+      // The search over everything first, then the three ways, the tabs; the core at the left of your words, the
+      // journal under it.
       const box = (name: string) => page.getByRole('region', { name, exact: true }).boundingBox()
       const search = (await box('Search'))!
       const ways = (await page.getByRole('list', { name: 'How memory reaches an agent' }).boundingBox())!
       const tablist = (await page.getByRole('tablist', { name: 'Memory’s parts' }).boundingBox())!
-      const waits = (await box('Waits for you'))!
       const facts = (await box('Facts'))!
+      const notes = (await box('Notes'))!
       const words = (await box('Your words'))!
       expect(search.y).toBeLessThan(ways.y)
       expect(ways.y).toBeLessThan(tablist.y)
-      expect(tablist.y).toBeLessThan(waits.y)
-      expect(waits.y).toBeLessThan(facts.y)
+      expect(tablist.y).toBeLessThan(facts.y)
+      expect(facts.y).toBeLessThan(notes.y)
       expect(facts.x + facts.width).toBeLessThanOrEqual(words.x)
-      // In sight at once: what waits, with its Approve and Reject.
-      await expect(
-        page.getByRole('region', { name: 'Waits for you' }).getByRole('button', { name: 'Approve', exact: true }),
-      ).toBeVisible()
+      // (the user's fact on the port stands; what the agent learned of it is beside, not in its place)
+      await expect(page.getByRole('region', { name: 'Notes', exact: true }).getByRole('article')).toHaveCount(1)
       await shot(page, `60c-memory-${theme}`)
       await page.getByRole('button', { name: '＋ Add a fact' }).click()
       await page.getByRole('region', { name: 'Add a fact' }).getByText('Subject, file and lines').click()

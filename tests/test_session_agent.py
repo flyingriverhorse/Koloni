@@ -408,7 +408,7 @@ def test_a_message_whose_reply_the_cli_stopped_waiting_for_is_closed_with_the_tu
 
     def held_up(*_asked):
         held.wait(scaled(60))
-        return ""
+        return "", [], False
 
     # (The Reviewer's answer looks in the memory and is held there: a call of its own is open.)
     monkeypatch.setattr(client.app.state.runner, "_recall", held_up)

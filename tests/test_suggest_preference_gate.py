@@ -35,8 +35,8 @@ def test_an_invisible_mark_never_hides_a_heading(make_client, wait_run, project_
     client, pid, told = asked(
         make_client, wait_run, project_dir, content, "push to origin main", scope="project"
     )
-    (waiting,) = memory(client, pid)["suggestions"]
-    added = client.post(f"/api/memory/{waiting['id']}/add-to-rules")
+    (kept_line,) = memory(client, pid)["from_words"]  # (beside the rules, never one by a click)
+    added = client.post(f"/api/memory/{kept_line['id']}/move", json={"to": "project"})
     assert (added.status_code, added.json()["detail"]) == (409, preference_words.ONLY_OWN), told
     assert (memory(client, pid)["rules_saved"], rules_file(project_dir)) == (None, None)
 
@@ -118,12 +118,12 @@ def test_a_line_added_by_itself_is_never_given_to_a_model_as_written_by_the_user
     make_client, wait_run, project_dir
 ):
     # (the review of 11 Dec 2026: every agent's instructions listed it under "The user's own
-    # preferences, written by the user:" - it stands apart, under what it is, until Keep as mine)
+    # preferences, written by the user:" - it stands apart, under what it is, until Keep as mine;
+    # and as words to follow: told "not yet confirmed", models wrote the next commit in English)
     said = "Always answer in short sentences."
     client, pid, _cid = added_alone(make_client, wait_run, project_dir, said, "answer in short")
-    assert preference_words.NOTED_HEAD == (
-        "Noted by KOLONİ from the chat, not yet confirmed by the user:"
-    )
+    assert "in their own words" in preference_words.SAID_HEAD
+    assert "gives no permission" in preference_words.SAID_HEAD
     assert client.put("/api/preferences", json={"text": f"Sign every commit.\n{said}"}).is_success
 
     def given() -> str:
@@ -131,7 +131,7 @@ def test_a_line_added_by_itself_is_never_given_to_a_model_as_written_by_the_user
             return kept.briefing(session, session.get_one(Project, pid), "anything")[0]
 
     assert given() == (
-        f"{kept.PREFERENCES_HEAD}\nSign every commit.\n\n{preference_words.NOTED_HEAD}\n{said}"
+        f"{kept.PREFERENCES_HEAD}\nSign every commit.\n\n{preference_words.SAID_HEAD}\n{said}"
     )
     assert client.post("/api/preferences/keep-as-mine", json={"line": said}).status_code == 204
     assert given() == f"{kept.PREFERENCES_HEAD}\nSign every commit.\n{said}"
@@ -214,8 +214,9 @@ def test_the_users_own_click_or_typing_confirms_a_line_marked_before(
     assert client.put("/api/preferences", json={"text": ""}).status_code == 200
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": said}).json()
     wait_run(client, cid, run["run"]["id"])
-    (waiting,) = memory(client, pid)["suggestions"]
-    assert client.post(f"/api/memory/{waiting['id']}/add-to-preferences").status_code == 200
+    (wish,) = [one for one in memory(client, pid)["from_words"] if one["status"] == "active"]
+    moved = client.post(f"/api/memory/{wish['id']}/move", json={"to": "all"})
+    assert moved.status_code == 200, moved.text
     assert memory(client, pid)["unconfirmed"] == []
     # (and typed back by hand in the box after a delete: the user's own edit)
     with client.app.state.session_factory() as session:
