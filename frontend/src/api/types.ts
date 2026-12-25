@@ -241,3 +241,8 @@ export interface BranchSaid {
 
 /** What a message sent comes back with: its record, its turn, and why one sent now waits in the queue (D2). */
 export type PostMessageOut = Schemas['PostMessageOut']
+/** The Work page's reading of a project: who is at work, the checks watched on GitHub, and what finished. */
+export type Work = Schemas['WorkOut']
+export type WorkAgent = Work['at_work'][number]
+export type WorkWatch = Work['watches'][number]
+export type WorkDone = Work['finished'][number]

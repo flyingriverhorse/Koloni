@@ -86,6 +86,7 @@ from app.api import (
     views,
     voice,
     web_requests,
+    work,
 )
 from app.api import git as source_control
 from app.api import settings as settings_api  # (`settings` is create_app's)
@@ -554,6 +555,7 @@ def create_app(
         local_server,
         categories,
         ci_watches,
+        work,
         attachments,
         builtin_tools,
         hold,

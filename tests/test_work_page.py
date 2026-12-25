@@ -1,0 +1,168 @@
+"""The Work page's reading of a project (`app.api.work`): who is at work, what finished and where
+its work is, and how much went into the project since a moment."""
+
+from datetime import timedelta
+
+from app.db.models import Agent, FileChange, Merge, Message, Run, ToolCall, now
+from app.db.turn_models import CiWatch
+from tests.test_decisions import chat
+from tests.test_team import SECRET
+
+
+def file(path, state="ready", **over):
+    return {"path": path, "kind": "new", "state": state, "diff": "+x", "additions": 3} | over
+
+
+class Turn:
+    """An answer of a chat on record, with agents added to it."""
+
+    def __init__(self, session, cid):
+        self.session = session
+        run = Run(conversation_id=cid, status="completed")
+        session.add(run)
+        session.flush()
+        self.run = run.id
+        self.lead = self.agent("Lead", depth=0).id
+
+    def agent(self, name, days=0.0, **over):
+        ended = now() - timedelta(days=days)
+        status = over.pop("status", "completed")
+        one = Agent(
+            **{"run_id": self.run, "role_name": name, "name": name, "tools": [], "depth": 1}
+            | {"status": status, "started_at": ended, "created_at": ended}
+            | {"ended_at": ended if status == "completed" else None}
+            | over
+        )
+        self.session.add(one)
+        self.session.flush()
+        return one
+
+    def merge(self, agent, status, **over):
+        one = Merge(
+            **{"run_id": self.run, "agent_id": agent.id, "status": status, "files": []} | over
+        )
+        self.session.add(one)
+        self.session.flush()
+        return one.id
+
+
+def work(client, pid, **asked):
+    got = client.get(f"/api/projects/{pid}/work", params=asked)
+    assert got.status_code == 200, got.text
+    return got.json()
+
+
+def test_each_finished_piece_says_where_its_work_is(client, tmp_path):
+    pid, cid = chat(client, tmp_path / "shop")
+    branch = {"name": "koloni/coder", "into": "main", "conflicts": [], "dirty": [], "note": None}
+    with client.app.state.session_factory() as session:
+        turn = Turn(session, cid)
+        old = turn.agent("Old", days=30, task="\nAddress book\nfor the checkout")
+        waits = turn.merge(old, "pending", branch=branch, files=[file("a.py")])
+        landed = turn.agent("Coder", days=1, report=f"Done. The key is {SECRET}")
+        turn.merge(
+            landed,
+            "applied",
+            files=[file("in.py", "applied", deletions=1), file("out.py", "left_out")],
+            commit={"state": "committed", "message": "Cart", "sha": "3f2a91c"},
+            taken={"by": "orchestrator"},
+            decided_at=now(),
+        )
+        sent = turn.agent("Sender", days=2)
+        turn.merge(
+            sent,
+            "applied",
+            files=[file("p.py", "applied")],
+            commit={"state": "pull_request", "message": "PR", "url": "https://x/1"},
+            decided_at=now(),
+        )
+        thrown = turn.agent("Coder 3", days=3)
+        turn.merge(thrown, "discarded", files=[file("d.py")], decided_at=now())
+        went_on = turn.agent("Went on", days=3)
+        turn.merge(went_on, "discarded", taken={"waits": True}, branch=branch)
+        turn.agent("Reviewer", days=4, status="failed", report="x" * 5000)
+        direct = turn.agent("Direct", days=5)
+        for path, origin in (("w.py", "koloni"), ("yours.py", "beside")):
+            session.add(
+                FileChange(
+                    **{"run_id": turn.run, "agent_id": direct.id, "path": path, "kind": "new"}
+                    | {"after_content": "", "after_sha": "s", "status": "applied"}
+                    | {"origin": origin}
+                )
+            )
+        turn.agent("Too old", days=8)
+        session.commit()
+    told = work(client, pid)
+    assert [(one["name"], one["where"]) for one in told["finished"]] == [
+        ("Old", "branch"),  # (what waits for the user first, however old)
+        ("Coder", "project"),
+        ("Sender", "pull_request"),
+        ("Coder 3", "discarded"),
+        ("Reviewer", None),
+        ("Direct", "project"),
+    ]
+    by = {one["name"]: one for one in told["finished"]}
+    assert (by["Old"]["task"], by["Old"]["merge_id"]) == ("Address book", waits)
+    assert by["Coder"]["files"] == [{"path": "in.py", "additions": 3, "deletions": 1}]
+    assert by["Coder"]["commit"]["sha"] == "3f2a91c"
+    assert [name for name, one in by.items() if one["by_orchestrator"]] == ["Coder"]
+    assert SECRET not in by["Coder"]["report"] and by["Coder"]["report"].startswith("Done.")
+    assert by["Reviewer"]["report_cut"] and len(by["Reviewer"]["report"]) == 2000
+    assert by["Direct"]["files"] == [{"path": "w.py", "additions": None, "deletions": None}]
+    assert (told["more"], told["landed"]) == (False, None)
+    # What went in since a moment: the merge - not the pull request nor the discarded one -, and
+    # what an agent wrote in the project itself.
+    since = (now() - timedelta(hours=1)).isoformat()
+    assert work(client, pid, since=since)["landed"] == 1
+    since = (now() - timedelta(days=6)).isoformat()
+    assert work(client, pid, since=since)["landed"] == 2
+    assert work(client, pid, since=(now() + timedelta(hours=1)).isoformat())["landed"] == 0
+
+
+def test_who_is_at_work_and_what_github_checks_are_watched(client, tmp_path):
+    pid, cid = chat(client, tmp_path / "shop")
+    other, talk = chat(client, tmp_path / "other")
+    with client.app.state.session_factory() as session:
+        turn = Turn(session, cid)
+        said = Message(conversation_id=cid, run_id=turn.run, agent_id=turn.lead, role="assistant")
+        session.add(said)
+        session.flush()
+        call = ToolCall(
+            run_id=turn.run,
+            agent_id=turn.lead,
+            message_id=said.id,
+            seq=0,
+            provider_call_id="1",
+            name="spawn_agent",
+            arguments="{}",
+        )
+        session.add(call)
+        session.flush()
+        session.get(Agent, turn.lead).status = "waiting"
+        turn.agent("Coder", status="running", tool_call_id=call.id, task="Payment form")
+        turn.agent("Look", status="queued")
+        alone = Turn(session, cid)
+        session.get(Agent, alone.lead).status = "running"
+        Turn(session, talk).agent("Elsewhere", status="running")
+        session.add_all(
+            CiWatch(
+                **{"conversation_id": cid, "run_id": turn.run, "agent_id": turn.lead}
+                | {"project_id": pid, "repo": "o/r", "pull_request": number, "branch": "b"}
+                | {"commit": "c", "status": status, "done": 31, "total": 49}
+            )
+            for number, status in ((12, "watching"), (11, "green"))
+        )
+        session.commit()
+    told = work(client, pid)
+    # (The Orchestrator that waits for its agents is not a row of its own; one at work alone is.)
+    assert {one["name"]: (one["task"], one["stoppable"]) for one in told["at_work"]} == {
+        "Coder": ("Payment form", True),
+        "Look": (None, False),
+        "Lead": (None, True),
+    }
+    assert [(one["what"], one["done"], one["total"]) for one in told["watches"]] == [
+        ("#12", 31, 49)
+    ]
+    assert told["finished"] == []
+    assert [one["name"] for one in work(client, other)["at_work"]] == ["Elsewhere"]
+    assert client.get("/api/projects/none/work").status_code == 404
