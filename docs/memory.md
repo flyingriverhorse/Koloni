@@ -161,7 +161,7 @@ work, under More). Then a card shows the line, with **This
 project**, **Every project** and **Not now**.
 
 !!! warning "A wish kept by itself does not count for a judge"
-    Agents are given it, marked as not yet confirmed by you. Where a wish could let a command run or speak for you,
+    Agents follow it like your preferences. Words you only pasted or quoted reach them marked as not confirmed by you. Where a wish could let a command run or speak for you,
     only the lines you typed, or kept with a click, count. The page says "added by itself: not counted where KOLONİ decides whether a
     command may run". Press **Keep as mine** to make it count: one for this project then becomes a line of its rules.
 

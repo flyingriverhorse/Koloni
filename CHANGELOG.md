@@ -54,6 +54,7 @@ How to write an entry (every release looks the same):
 ### Fixed
 
 - **Memory**: an agent on a branch can keep a note that rests on lines it wrote there. Before, KOLONİ looked for them in the project's folder and refused it. The note is given to agents once that work is in the project.
+- **Memory**: agents follow what you said in a chat to hold "from now on", such as "always write commit messages in Turkish". They were told you had not confirmed it, and did not. It still gives no permission for anything, and words you only pasted or quoted are still marked as not confirmed ([docs](docs/memory.md)).
 - **Canvas**: an answer that an agent's report starts no longer takes the canvas away from the request you picked.
 - **Canvas**: the timeline shows an agent that works on after its answer while it works, not only once it has ended. It covers the whole request, its tokens and cost too, and says the cost also while a finished branch waits for your Merge. **Agents** counts the agents opened, as **details** does, without the Orchestrator.
 - **Canvas**: an agent that waits for several others names all of them, not only the last one opened.

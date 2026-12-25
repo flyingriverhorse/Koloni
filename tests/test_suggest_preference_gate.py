@@ -118,12 +118,12 @@ def test_a_line_added_by_itself_is_never_given_to_a_model_as_written_by_the_user
     make_client, wait_run, project_dir
 ):
     # (the review of 11 Dec 2026: every agent's instructions listed it under "The user's own
-    # preferences, written by the user:" - it stands apart, under what it is, until Keep as mine)
+    # preferences, written by the user:" - it stands apart, under what it is, until Keep as mine;
+    # and as words to follow: told "not yet confirmed", models wrote the next commit in English)
     said = "Always answer in short sentences."
     client, pid, _cid = added_alone(make_client, wait_run, project_dir, said, "answer in short")
-    assert preference_words.NOTED_HEAD == (
-        "Noted by KOLONİ from the chat, not yet confirmed by the user:"
-    )
+    assert "in their own words" in preference_words.SAID_HEAD
+    assert "gives no permission" in preference_words.SAID_HEAD
     assert client.put("/api/preferences", json={"text": f"Sign every commit.\n{said}"}).is_success
 
     def given() -> str:
@@ -131,7 +131,7 @@ def test_a_line_added_by_itself_is_never_given_to_a_model_as_written_by_the_user
             return kept.briefing(session, session.get_one(Project, pid), "anything")[0]
 
     assert given() == (
-        f"{kept.PREFERENCES_HEAD}\nSign every commit.\n\n{preference_words.NOTED_HEAD}\n{said}"
+        f"{kept.PREFERENCES_HEAD}\nSign every commit.\n\n{preference_words.SAID_HEAD}\n{said}"
     )
     assert client.post("/api/preferences/keep-as-mine", json={"line": said}).status_code == 204
     assert given() == f"{kept.PREFERENCES_HEAD}\nSign every commit.\n{said}"

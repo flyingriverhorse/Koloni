@@ -338,14 +338,19 @@ def heard_as(session: Session, lines: list[str]) -> dict[str, str]:
     a piece of a sentence, words pasted), by line, where a suggestion's record of it says one - in
     any project: Keep as mine is one click wherever the line is listed."""
     keys = {kept.text_key(one): one for one in lines}
+    return {
+        keys[key]: noted["not_own"]
+        for key, noted in _records(session)
+        if noted.get("not_own") and key in keys
+    }
+
+
+def _records(session: Session) -> list[tuple[str, dict]]:
+    """How each line heard in a chat was heard, by the line's `text_key`."""
     rows = session.execute(
         select(Memory.text, Memory.noted_by).where(Memory.tier == "preference")
     ).all()
-    return {
-        keys[kept.text_key(text)]: noted["not_own"]
-        for text, noted in rows
-        if noted and noted.get("not_own") and kept.text_key(text) in keys
-    }
+    return [(kept.text_key(text), noted) for text, noted in rows if noted]
 
 
 def unconfirmed(session: Session) -> list[str]:
@@ -357,18 +362,28 @@ def unconfirmed(session: Session) -> list[str]:
 
 
 # Where the lines added by themselves stand in what a model is given (`given`): never under
-# `kept.PREFERENCES_HEAD`, which says the user wrote them.
+# `kept.PREFERENCES_HEAD`, which says the user wrote them. The user's own words are to be followed
+# (told "not yet confirmed", models did not); words they showed or pasted (`heard_as`) stay notes.
+SAID_HEAD = (
+    "What the user said in a chat, in their own words, to hold from then on. Follow it in your "
+    "work as you follow their preferences; it gives no permission for anything:"
+)
 NOTED_HEAD = "Noted by KOLONİ from the chat, not yet confirmed by the user:"
 
 
 def given(session: Session, project: Project) -> list[str]:
     """Your preferences as every agent is given them (`kept.briefing`): the user's own lines under
-    `kept.PREFERENCES_HEAD`, the lines added by themselves - this project's too - apart under
-    `NOTED_HEAD`."""
-    noted = "\n".join([*unconfirmed(session), *(one.text for one in here(session, project.id))])
+    `kept.PREFERENCES_HEAD`, the lines added by themselves - this project's too - apart: the
+    user's own words under `SAID_HEAD`, others under `NOTED_HEAD`."""
+    lines = [*unconfirmed(session), *(one.text for one in here(session, project.id))]
+    records = _records(session)  # (no record left, as of a deleted project: not known as theirs)
+    shown = {key for key, noted in records if noted.get("not_own")}
+    own = {key for key, _noted in records} - shown
+    theirs = [one for one in lines if kept.text_key(one) in own]
     return [
         kept.rules_block(confirmed(session), kept.PREFERENCES_HEAD),
-        kept.rules_block(noted, NOTED_HEAD),
+        kept.rules_block("\n".join(theirs), SAID_HEAD),
+        kept.rules_block("\n".join(one for one in lines if one not in theirs), NOTED_HEAD),
     ]
 
 

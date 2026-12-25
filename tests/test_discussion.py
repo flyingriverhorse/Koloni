@@ -401,7 +401,7 @@ class GivesUp(ScriptedModel):
         """The Reviewer's `recall`, run in a thread: held until the test lets it go."""
         self.loop.call_soon_threadsafe(self.speaking.set)
         self.release.wait(scaled(60))
-        return "nothing kept"
+        return "nothing kept", [], False
 
     async def run_session(
         self, model_id, messages, tools, call_tool, on_text, on_message=None, **_more
