@@ -142,7 +142,8 @@ interface Laying {
   joinsOf: (agent: GraphNode) => GraphNode[]
   /** The agents whose reports woke an answer. */
   wakersOf: (answer: GraphNode) => GraphNode[]
-  /** Your words sent into the answers an agent's report woke, and their files. */
+  /** Your words, and their files, sent into the answers this agent's report woke, beside it - going down, into this
+   *  answer, over it. */
   wordsOf: (agent: GraphNode) => GraphNode[]
   /** How much room everyone's card takes beside a Lead - going down, an agent's own ones under it. */
   cardRoom: (agent: GraphNode) => number
@@ -173,20 +174,34 @@ function besideAgent(laying: Laying, agent: GraphNode) {
   const { down, along, across, side } = axis
   const size = box(agent)
   let cross = across(size)
-  let main = along(size) + (down ? cardRoom(agent) : 0)
-  const words = stacksOf(wordsOf(agent), down).map(stack => {
+  const main = along(size) + (down ? cardRoom(agent) : 0)
+  if (down) return { main, cross, words: [] }
+  const words = wordsOf(agent).map(word => {
     const at = cross + side
-    cross = at + across(sizeOf(stack[0], box))
-    if (down) main = Math.max(main, stackAlong(laying, stack))
-    return { stack, at }
+    cross = at + across(sizeOf(word, box))
+    return { word, at }
   })
   return { main, cross, words }
 }
 
+/** Going down, your words sent into this answer from `y`, their files close under them; returns where the answer starts:
+ *  a step under the last, or at `y`. */
+function placeWords({ axis, positions, placed, box, wordsOf }: Laying, answer: GraphNode, y: number) {
+  const words = axis.down ? wordsOf(answer) : []
+  let foot = y
+  for (const word of words) {
+    positions[word.id] = { x: 0, y: foot }
+    placed.push(word.id)
+    foot += sizeOf(word, box).height + IN_GAP
+  }
+  return { words, main: words.length ? foot - IN_GAP + axis.gap : y }
+}
+
 /** Place an agent's box and, a step on, all that hangs off it; returns the room it took. */
-function place(laying: Laying, agent: GraphNode, main: number, cross: number): Room {
+function place(laying: Laying, agent: GraphNode, start: number, cross: number): Room {
   const { axis, positions, placed, nextOf, cardRoom } = laying
   const { down, at, gap, side } = axis
+  const { words, main } = placeWords(laying, agent, start)
   const own = besideAgent(laying, agent)
   // (Going right, everyone's card stands beside the Lead, in the next column: what hangs off it starts under it.)
   const beside = down ? 0 : cardRoom(agent)
@@ -201,12 +216,13 @@ function place(laying: Laying, agent: GraphNode, main: number, cross: number): R
   const mine = down && under.length ? Math.max(cross, (first + last) / 2) : cross
   positions[agent.id] = at(main, mine)
   placed.push(agent.id)
-  for (const { stack, at: beside } of own.words) {
-    placeStack(laying, stack, main, mine + beside)
-    placed.push(...stack.map(word => word.id))
+  for (const word of words) positions[word.id].x = mine
+  for (const { word, at: beside } of own.words) {
+    positions[word.id] = at(main, mine + beside)
+    placed.push(word.id)
   }
   return {
-    main: joined.end - main,
+    main: joined.end - start,
     cross: Math.max(mine - cross + own.cross, rows.wide + joined.moved - cross, joined.wide - cross),
   }
 }
@@ -382,7 +398,8 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[], direction: D
       nextOf: agent => [...talks.filter(t => opener(t) === key(agent)), ...openedBy(agent).filter(a => !joinOf.has(a))],
       joinsOf: agent => agents.filter(a => joinOf.get(a) === agent),
       wakersOf,
-      wordsOf: agent => openedBy(agent).flatMap(child => own.filter(n => n.into === key(child) && !n.parent)),
+      wordsOf: agent =>
+        (axis.down ? [agent] : openedBy(agent)).flatMap(one => own.filter(n => n.into === key(one) && !n.parent)),
       cardRoom: agent =>
         besides
           .filter(([lead]) => lead === agent)
@@ -487,7 +504,7 @@ const APART = 6
 /** An agent's line to the one whose file it waits for (by its id: a night's job to its report waits too). */
 export const isWait = (e: GraphEdge) => e.id.startsWith('waits:')
 
-/** `card`: how much of its height is its cards, under it. */
+/** `card`: how much of its height is its cards - of your words, their files -, under it. */
 type Box = Point & Size & { n: GraphNode; card: number }
 
 /** The corners of a line out of a box's foot, across at `under` to `x`, along it, and across at `over` into a box's top. */
@@ -559,18 +576,27 @@ function waysOf(
   edges: GraphEdge[],
   { positions, sizes, gutters }: Pick<Layout, 'positions' | 'sizes'> & { gutters: Gutters },
 ): Layout['ways'] {
-  // (An agent and its cards under it are one: its lines come out from under those.)
+  // (An agent and its cards under it are one, your words and their files too: the lines come out from under those.)
   const cards = edges.filter(e => e.shared && positions[e.target] && positions[e.target].x === positions[e.source]?.x)
   const rectOf = (n: GraphNode): Box => {
     const [at, corner] = [positions[n.id], n.parent ? positions[n.parent] : { x: 0, y: 0 }]
     const { width, height } = sizes[n.id] ?? sizeOf(n, () => NODE)
-    const card = cards.filter(e => e.source === n.id).reduce((sum, e) => sum + CARD_STEP + sizes[e.target].height, 0)
+    const files =
+      n.kind === 'request' ? nodes.filter(one => n.into && one.into === n.into && !one.parent && one !== n) : []
+    const card =
+      cards.filter(e => e.source === n.id).reduce((sum, e) => sum + CARD_STEP + sizes[e.target].height, 0) +
+      files.reduce((sum, one) => sum + IN_GAP + sizeOf(one, box => sizes[box.id]).height, 0)
     return { n, x: at.x + corner.x, y: at.y + corner.y, width, height: height + card, card }
   }
   const byId = new Map(nodes.filter(n => positions[n.id]).map(n => [n.id, rectOf(n)]))
-  const under = new Set(cards.map(e => e.target))
+  const under = new Set([
+    ...cards.map(e => e.target),
+    ...nodes.filter(n => n.into && n.kind !== 'request').map(n => n.id),
+  ])
   const boxes = [...byId.values()].filter(b => !b.n.parent && !under.has(b.n.id))
-  const beside = Object.values(gutters).map(one => one.x)
+  // (The free columns: left of the rows, and of your words over an answer - their files' lines go down at the right.)
+  const words = boxes.filter(b => b.n.into).map(b => b.x - BESIDE / 2)
+  const beside = [...Object.values(gutters).map(one => one.x), ...words]
   const outer = Math.min(...beside, ...boxes.map(b => b.x - BESIDE / 2))
   const columns = [...beside, outer].map(x => x - ASIDE)
   const apart = columns.map(x => x - APART)

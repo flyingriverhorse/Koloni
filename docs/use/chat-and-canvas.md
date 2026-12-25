@@ -202,6 +202,8 @@ Orchestrator is told the same, so that a claimed change is not passed on to you.
     - A plan stands beside your message, and beside the Orchestrator in the answer that does its work
       ([Plan first](plan-first.md#on-the-canvas)).
     - Files you attached stand beside your message, one under the other. Five or more are one box, "5 files".
+    - A message you sent into an answer that a report started stands right above that answer, its files under it - where
+      the work is drawn to the right, one step before it.
     - What an agent noted, shared or remembered stands on a card close under its box - where the work is drawn to the
       right, at the end of its row -, joined by a line.
     - A discussion stands with the agents its opener opened, before them. Click it to light its agents.
