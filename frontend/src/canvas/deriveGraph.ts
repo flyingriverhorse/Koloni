@@ -129,7 +129,7 @@ export interface GraphNode {
   refId: string
   /** The agent the node is, or belongs to; a request belongs to none. */
   agentId?: string
-  /** Of your words sent into a woken answer, and their files: that answer's Orchestrator, left of which they stand. */
+  /** Of your words sent into a woken answer, and their files: that answer's Orchestrator, before which they stand. */
   into?: string
   /** The group node it sits inside: its agent, or a sub-agent of the CLI's own. */
   parent?: string
@@ -465,7 +465,7 @@ function handedLines(attached: ConvState['attachments'], nodes: GraphNode[], edg
 /** The message an answer hangs from: its turn's - or your own words sent into a woken answer. */
 const requestIdOf = (run: Run, turn: string) => `request:${run.woken ? run.id : turn}`
 
-/** Of a woken answer drawn in an earlier one's turn: its Orchestrator, left of which your words into it stand. */
+/** Of a woken answer drawn in an earlier one's turn: its Orchestrator, before which your words into it stand. */
 function wordsInto(state: ConvState, run: Run, turn: string): Pick<GraphNode, 'into'> {
   const lead = turn !== run.id && state.agents.find(a => a.run_id === run.id && a.depth === 0)
   return lead ? { into: lead.id } : {}

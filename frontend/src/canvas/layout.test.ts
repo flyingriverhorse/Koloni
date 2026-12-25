@@ -4,6 +4,7 @@ import { deriveGraph, type GraphEdge, type GraphNode, type NodeKind } from './de
 import { foldAll, foldGraph } from './foldGraph'
 import {
   bestColumns,
+  LEAST_ZOOM,
   COL_GAP,
   type Direction,
   FILE_H,
@@ -51,7 +52,7 @@ function rects(nodes: GraphNode[], direction: Direction = 'right'): Map<string, 
   for (const n of nodes) {
     // a group comes before what is inside it
     const parent = n.parent ? placed.get(n.parent)! : { x: 0, y: 0 }
-    const size = sizes[n.id] ?? { width: NODE_W, height: NODE_H }
+    const size = sizes[n.id] ?? { width: NODE_W, height: n.kind === 'attachment' ? 52 : NODE_H }
     placed.set(n.id, {
       id: n.id,
       x: parent.x + positions[n.id].x,
@@ -845,3 +846,70 @@ test('a long chain that is read in parts is as wide as can be read, those opened
     expect(pos['agent:w5-0'].y === pos['agent:w5-1'].y, `${width}`).toBe(abreast)
   }
 })
+
+/** Your words sent into the answer `id`, with so many files. */
+const word = (id: string, files: number) => ({
+  nodes: [
+    { id: `request:${id}`, kind: 'request', runId: 'a', refId: id, into: id, data: { text: 'and this' } },
+    ...Array.from({ length: files }, (_, i) => ({
+      ...{ id: `attachment:${id}-${i}`, kind: 'attachment', runId: 'a', refId: `${id}-${i}`, into: id },
+      data: { name: 'names.txt', label: 'TXT', colour: 'red', meta: '1 line' },
+    })),
+  ] as unknown as GraphNode[],
+  edges: [
+    { id: `request:${id}>agent:${id}`, source: `request:${id}`, target: `agent:${id}`, active: false },
+    ...Array.from({ length: files }, (_, i) => ({
+      ...{ id: `handed:${id}-${i}`, source: `attachment:${id}-${i}`, target: `agent:${id}`, active: false },
+    })),
+  ] as GraphEdge[],
+})
+
+test.each([
+  // (The canvas, less its buttons.)
+  [420, 1],
+  [420, 2],
+  [520, 1],
+  [520, 2],
+  [970, 1],
+  [970, 2],
+])(
+  'going down, your words sent into an answer take no column: at %i px those opened together are abreast, the words and their %i file(s) over their answer',
+  (canvas, files) => {
+    const requests = {
+      both: [chain(2, [{ by: ['s0', 's1'], opens: 2 }, { by: ['w0-0', 'w0-1'] }]), ['w0']],
+      one: [chain(2, [{ by: ['s0'], opens: 2 }, { by: ['w0-1'] }]), ['w0', 'w1']],
+    } as const
+    for (const [name, [request, into]] of Object.entries(requests)) {
+      const words = into.map(id => word(id, files))
+      const nodes = [...request.nodes, ...words.flatMap(one => one.nodes)]
+      const edges = [...request.edges, ...words.flatMap(one => one.edges)]
+      const room = { width: canvas - 41, height: 650 }
+      const columns = bestColumns(nodes, edges, room, 5)
+      const { positions: pos } = layoutGraph(nodes, edges, 'down', columns)
+      // Who stands beside whom is as it is without the words.
+      const bare = layoutGraph(
+        [...request.nodes],
+        [...request.edges],
+        'down',
+        bestColumns([...request.nodes], [...request.edges], room, 5),
+      )
+      for (const n of request.nodes) expect(pos[n.id].x, `${name} ${n.id}`).toBe(bare.positions[n.id].x)
+      if (name === 'both') expect(pos['agent:s0'].y, name).toBe(pos['agent:s1'].y)
+      expect(pos['agent:w0-0'].y, name).toBe(pos['agent:w0-1'].y)
+      for (const id of into) {
+        const stack = [
+          `request:${id}`,
+          ...Array.from({ length: files }, (_, i) => `attachment:${id}-${i}`),
+          `agent:${id}`,
+        ]
+        expect(new Set(stack.map(one => pos[one].x)).size, `${name} ${id}`).toBe(1)
+        const tops = stack.map(one => pos[one].y)
+        expect(tops, `${name} ${id}`).toEqual([...tops].sort((a, b) => a - b))
+      }
+      const xs = nodes.map(n => pos[n.id].x)
+      expect((Math.max(...xs) + NODE_W - Math.min(...xs)) * LEAST_ZOOM, name).toBeLessThan(room.width)
+      expectOnward({ nodes, edges }, 'down', columns)
+      expectSound(nodes)
+    }
+  },
+)

@@ -133,6 +133,20 @@ const CASES: Record<string, [string[], () => ConvState]> = {
       boardPosts: ['s0', 's2', 'w'].map((id, n) => note(`n${n}`, id === 'w' ? 'w' : 'r', { agent_id: id })),
     }),
   ],
+  'your words with files sent into answers one, two and three agents woke': [
+    ['request:w>agent:w', 'agent:s0>agent:w', 'agent:w-1>agent:x', 'agent:x-1>agent:y', 'request:y>agent:y'],
+    () => {
+      const conv = scene(2, { w: ['s0'], x: ['w-0', 'w-1'], y: ['x-0', 'x-1', 'x-2'] }, { w: 2, x: 3 })
+      const into = ['w', 'x', 'y']
+      return {
+        ...conv,
+        messages: [...conv.messages, ...into.map(id => userMessage(id, 'and this'))],
+        attachments: into.flatMap(id =>
+          [`${id}1`, `${id}2`].map(one => ({ ...file(one, [id, `${id}-0`]), message_id: `u-${id}` })),
+        ),
+      }
+    },
+  ],
   'findings past an agent beside': [
     ['findings:findings-s0-s2'],
     () => ({ ...scene(5), channelMessages: [said('s0', 's2', 'findings')] }),
