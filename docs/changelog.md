@@ -8,6 +8,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Added
 - **CLIs**: an Orchestrator run **Native** (Claude Code, Codex, GitHub Copilot, agy) can start a server that stays on after its answer. KOLONİ runs it, as it does for the other models: its page is under **Previews** with **Stop**, at most three run in a chat, and its command is looked at as any command of KOLONİ's at your permission level. The Orchestrator can read what it prints and stop it, in a later answer too. Before, a server it started itself ended with its answer, or ran on where neither KOLONİ nor **Stop** could reach it ([docs](use/chat-and-canvas.md#preview)).
+- **CLIs**: Codex run **Native** can start a long command (a test suite, a build) and end its answer. KOLONİ runs the command, and when it ends the Orchestrator writes its result in a new answer by itself. Before, the command died with the answer and nothing came ([docs](use/talk-while-agents-work.md#commands-in-the-background)).
 
 ### Fixed
 - **Agents**: when a report wakes the Orchestrator's next answer, that answer can hand the Reviewer's findings straight to the Coder, word for word. Before, it was told that no agent of that name was there, since the Reviewer had been opened in the answer before, and it had to retell the findings in its own words. The same holds for a report that came to the answer after one you stopped.

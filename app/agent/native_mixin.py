@@ -52,7 +52,11 @@ from app.llm.model_native import (
     inside_name,
 )
 from app.llm.model_session import SessionResult
-from app.shell.command_wait import COMMAND_OUTPUT_SCHEMA, START_SERVER_SCHEMA
+from app.shell.command_wait import (
+    COMMAND_OUTPUT_SCHEMA,
+    START_COMMAND_SCHEMA,
+    START_SERVER_SCHEMA,
+)
 from app.teams.roles import (
     BROWSER,
     COMPUTER,
@@ -139,8 +143,8 @@ REPORT_SCHEMA = {
 
 
 def server_asked(arguments: str) -> str:
-    """start_server's arguments as run_command's: everything of KOLONİ's that looks at, records or
-    limits a command that keeps running then does so with this one."""
+    """start_server's (start_command's) arguments as run_command's: everything of KOLONİ's that
+    looks at, records or limits a command that keeps running then does so with this one."""
     try:
         given = json.loads(arguments)
     except ValueError:
@@ -792,18 +796,22 @@ class NativeMixin:
         # sub-agent, say) changes is that tool's doing and is already on record.
         await self._look(ctx, transcript, watch, "changed by the CLI")
         parent = watch.koloni_under(name, arguments)
-        if name == "start_server" and name in watch.koloni:
+        told_after = name == "start_command"  # (its end: `LongCommandMixin`)
+        if name in ("start_server", "start_command") and name in watch.koloni:
             name, arguments = "run_command", server_asked(arguments)
         request = ToolCallRequest(f"cli_{uuid.uuid4().hex[:16]}", name, arguments)
         ((call_id, _payload),) = self._record_calls(
             ctx, transcript.take(), [request], parent=parent
         )
+        if told_after:
+            self.commands.tells[call_id] = partial(self._long_command_on, ctx)
         try:
             # While KOLONİ works for it the CLI does nothing of its own: another
             # agent with tools of its own - a sub-agent it opens, say - may work.
             async with hold.away():
                 status, output = await self._run_from_cli(ctx, call_id, request)
         finally:
+            self.commands.tells.pop(call_id, None)
             async with watch.looking:
                 await asyncio.to_thread(view.changes)  # taken in, not reported
         # The only way anything reaches it while it works: with the result of a
@@ -817,9 +825,9 @@ class NativeMixin:
         return status == "succeeded", "\n\n".join([output, *notes]), self._result_images(call_id)
 
     def _servers_offered(self: "AgentRunner", ctx: Ctx) -> list[dict]:
-        """start_server, with the tools that read and stop what it started (`_serving_call`): the
-        Orchestrator's of a native CLI that may run commands, at its own work in the project
-        itself (`CommandRunner._may_serve`: a copy has none)."""
+        """start_server (Codex: start_command too), with the tools that read and stop what it
+        started (`_serving_call`): the Orchestrator's of a native CLI that may run commands, at its
+        own work in the project itself (`CommandRunner._may_serve`: a copy has none)."""
         if (
             ctx.depth
             or not getattr(ctx.model, "collaborates", True)
@@ -828,7 +836,8 @@ class NativeMixin:
             or "run_command" in self._off()
         ):
             return []
-        return [START_SERVER_SCHEMA, COMMAND_OUTPUT_SCHEMA, STOP_COMMAND_SCHEMA]
+        told_after = [START_COMMAND_SCHEMA] if self._long_command_offered(ctx) else []
+        return [START_SERVER_SCHEMA, *told_after, COMMAND_OUTPUT_SCHEMA, STOP_COMMAND_SCHEMA]
 
     def _native_work_door(
         self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", door: Steer | None

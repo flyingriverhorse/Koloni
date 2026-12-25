@@ -585,6 +585,10 @@ def port_of(url: str | None) -> int | None:
         return None
 
 
+# What a call whose command's end is told (`CommandRunner.tells`) says of it.
+TOLD = "\nYou are told when it ends: do not wait for it."
+
+
 class CommandRunner:
     """Records agents' commands and gets each decided; runs those of run_command to their end."""
 
@@ -614,6 +618,8 @@ class CommandRunner:
         self.closed_ports: Callable[[], set[int]] = set
         # A turn's secrets the user gave on a card, by run id: name -> value.
         self.secrets: Callable[[str], dict[str, str]] = lambda _run_id: {}
+        # A call -> who is told where the command it starts keeps running (`_long_command_on`).
+        self.tells: dict[str, Callable[[str, asyncio.Future], None]] = {}
         # command id -> (conversation id, its task) while a command that keeps running runs
         self._serving: dict[str, tuple[str, asyncio.Task]] = {}
         self._closing = False
@@ -786,6 +792,10 @@ class CommandRunner:
         self._serving[command_id] = (cid, life)
         life.add_done_callback(lambda _: self._serving.pop(command_id, None))
         status, said = await self._first_words(cid, command_id, life, heard, started)
+        # (not over: what is said above tells no end of it, and nothing came in between)
+        if (tell := self.tells.get(call_id)) is not None and not life.done():
+            tell(command_id, life)
+            said += TOLD
         return status, said + note
 
     async def _through(

@@ -145,7 +145,8 @@ Nothing counts them. What stops a chain is measured:
 
 Past a limit nothing wakes. The chat says "Reports wait: over …", and the report reaches the next answer you start. Nothing
 wakes either while **Stop everything** holds, in an archived chat, or after a restart, except for the end of
-[GitHub's checks](../tools/built-in.md#waiting-for-githubs-checks).
+[GitHub's checks](../tools/built-in.md#waiting-for-githubs-checks) or of a [command](#commands-in-the-background) that came
+just before KOLONİ closed.
 
 ??? note "When an answer still waits for its agents"
     - an answer that writes a plan (its candidates, with `/candidates`),
@@ -189,6 +190,19 @@ meets a server nobody calls, and also a long test run that prints nothing until 
 and the command's row says that KOLONİ ended it. A server that goes on printing keeps the answer open until you press
 **Stop**. For a server that is to stay on, ask for just that: the Orchestrator then has KOLONİ start it
 ([Preview](chat-and-canvas.md#preview)).
+
+What a **Native** Orchestrator does with a long command, by its CLI:
+
+| CLI | A long command | When it ends |
+|---|---|---|
+| Claude Code | Its own tool runs it in the background, and the answer stays open | Claude Code goes on in the same answer |
+| GitHub Copilot | Its own tool runs it in the background, and the answer stays open | Copilot goes on in the same answer |
+| Codex | It waits for it, or has KOLONİ run it (**start_command**) and ends its answer | A new answer brings the exit code and the end of the output |
+
+A command Codex starts in its own shell ends with its answer. One that KOLONİ runs for it goes on. It counts among the three
+that may keep running in a chat, and is listed under **Previews** too, with **Stop**. If an answer is at work when the
+command ends, that answer reads the result, and no new one starts. A command that you, the Orchestrator, **Stop everything**
+or the end of KOLONİ stopped starts no answer.
 
 ### Messages between agents: reply, leave, now { #messages-between-agents-reply-leave-now }
 

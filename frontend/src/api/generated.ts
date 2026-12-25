@@ -8644,6 +8644,8 @@ export interface components {
             by_voice: boolean;
             /** Ci Watch */
             ci_watch?: string | null;
+            /** Command Over */
+            command_over?: string | null;
             /** Content */
             content: string;
             /** Conversation Id */

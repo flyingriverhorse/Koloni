@@ -21,7 +21,7 @@ from sqlalchemy.orm import aliased
 from app import git
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
-from app.agent.living_mixin import _waiting
+from app.agent.living_mixin import KOLONIS_END, _waiting
 from app.agent.story_branch_mixin import _secret_given
 from app.checked import ci_checks
 from app.db.models import Message, Project, Run, now
@@ -173,7 +173,7 @@ class CiWatchMixin:
             left = session.execute(
                 _waiting(select(Message.conversation_id, Message.run_id))
                 .where(
-                    Message.blocks["ci_watch"].as_string().is_not(None),
+                    KOLONIS_END,
                     ~exists().where(
                         stopped.conversation_id == Message.conversation_id,
                         stopped.status == "cancelled",
@@ -341,7 +341,9 @@ async def _till_done(step: Callable[[], object]) -> bool:
             step()
             return True
         except Exception:
-            log.warning("the end of a ci watch: failed, %d tries left", left, exc_info=True)
+            log.warning(
+                "the end of what KOLONİ watched: failed, %d tries left", left, exc_info=True
+            )
         if left:
             await asyncio.sleep(ci_checks.POLL_SECONDS)
     return False

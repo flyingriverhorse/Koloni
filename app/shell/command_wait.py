@@ -68,6 +68,19 @@ START_SERVER_SCHEMA = _fn(
 )
 
 
+# ...and its one for a long command, on Codex alone (`LongCommandMixin`).
+START_COMMAND_SCHEMA = _fn(
+    "start_command",
+    "Start a long command that goes on after your answer, such as a whole test suite or a build. "
+    "KOLONİ runs it and answers after a few seconds; when it ends you are told its exit code and "
+    "the end of its output, in a new answer if this one is over. At most three commands and "
+    "servers keep running in a conversation. command_output reads what it prints meanwhile; "
+    "stop_command stops it, and you are then told nothing more of it.",
+    START_SERVER_SCHEMA["function"]["parameters"]["properties"],
+    ["command"],
+)
+
+
 def until_of(args: dict) -> tuple[str, float] | None:
     """The text a call waits for and how long it waits - None where it waits for nothing."""
     until, seconds = args.get("until"), args.get("timeout_seconds")

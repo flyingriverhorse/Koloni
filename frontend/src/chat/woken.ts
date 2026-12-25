@@ -7,14 +7,15 @@ const ENDED: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cance
 /** "after Tester's report", "after Coder's question": what started an answer nobody wrote to (0.2.0, `Run.woken`) - null
  *  for any other turn. It is what the answer read first: an agent's report, or KOLONİ's note of an agent's question
  *  (`question`) - and the others of that kind, by name, in the order they came -, or of how GitHub's checks it watched
- *  ended (`ci_watch`). */
+ *  ended (`ci_watch`), or a command that went on after its answer (`command_over`). */
 export function wokeBy(conv: ConvState, run: Run | undefined): string | null {
   if (!run?.woken) return null
   const named = (id: string) => nameIn(conv, id)
   const read = conv.messages.filter(
-    m => m.run_id === run.id && m.role === 'agent' && (m.from_agent_id || m.question || m.ci_watch),
+    m => m.run_id === run.id && m.role === 'agent' && (m.from_agent_id || m.question || m.ci_watch || m.command_over),
   )
   if (read[0]?.ci_watch) return `after GitHub’s checks of ${read[0].ci_watch}`
+  if (read[0]?.command_over) return `after “${read[0].command_over}” ended`
   const asked = !!read[0] && !read[0].from_agent_id
   const ids = read.map(m => (asked ? m.question?.asker_id : m.from_agent_id)).filter(id => !!id) as string[]
   const names = [...new Set(ids.map(named))]
@@ -36,7 +37,7 @@ export function reportsWaiting(conv: ConvState): number {
   return conv.messages.filter(
     m =>
       m.role === 'agent' &&
-      (m.from_agent_id || m.ci_watch) &&
+      (m.from_agent_id || m.ci_watch || m.command_over) &&
       !m.delivered_at &&
       plain.has(m.run_id) &&
       leads.has(m.agent_id ?? ''),

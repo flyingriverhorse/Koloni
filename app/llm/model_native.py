@@ -723,7 +723,11 @@ class CodexNativeClient(CliStepClient):
     # (`app.workspace.copies`). Measured for Codex and Claude Code (9 Oct 2026), Copilot (13 Dec
     # 2026); native agy too, not measured (`app.llm.model_agy`).
     own_copy = True
-    rules = NATIVE_RULES
+    # Measured (25 Dec 2026): told to report later, it let one of its own die with its answer.
+    rules = NATIVE_RULES + (
+        "\n\nWhat your own shell starts ends with your answer, and nobody is told of it: wait for "
+        "a long command before you finish, or start it with start_command, where you have it."
+    )
     # Why the run stops where a command of its own comes though it has no shell.
     no_shell_ran = NO_SHELL_RAN
 
