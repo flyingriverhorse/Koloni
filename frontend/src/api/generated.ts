@@ -1992,26 +1992,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/memory/{memory_id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve
-         * @description Let a waiting note into the core, as it is or with its words corrected.
-         */
-        post: operations["approve_api_memory__memory_id__approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/memory/{memory_id}/confirm": {
         parameters: {
             query?: never;
@@ -2064,7 +2044,7 @@ export interface paths {
         put?: never;
         /**
          * Reject
-         * @description Say no to a waiting note, or take a record out of effect. It stays on record.
+         * @description Say no to a suggestion, or take a record out of effect. It stays on record.
          */
         post: operations["reject_api_memory__memory_id__reject_post"];
         delete?: never;
@@ -2107,6 +2087,26 @@ export interface paths {
          * @description Take back a record that was rejected or superseded.
          */
         post: operations["restore_api_memory__memory_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/memory/{memory_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo
+         * @description Undo on the chat's "Learned: …" line: the sentence out, what it replaced back.
+         */
+        post: operations["undo_api_memory__memory_id__undo_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3458,7 +3458,7 @@ export interface paths {
         };
         /**
          * Export Memory
-         * @description The core as a Markdown file to read or keep. A copy: it is never read back.
+         * @description What the project learned, as a Markdown file to keep. A copy: it is never read back.
          */
         get: operations["export_memory_api_projects__project_id__memory_export_get"];
         put?: never;
@@ -8180,11 +8180,6 @@ export interface components {
             /** Unusable */
             unusable: string | null;
         };
-        /** MemoryApproveIn */
-        MemoryApproveIn: {
-            /** Text */
-            text?: string | null;
-        };
         /**
          * MemoryDecision
          * @description Something decided in the user's name: on a record, or on the rules.
@@ -8273,14 +8268,14 @@ export interface components {
             /** Decided By */
             decided_by: ("user" | "agent" | "auto") | null;
             /** Decided How */
-            decided_how: ("written" | "feedback" | "approved" | "corrected" | "confirmed" | "restored" | "rejected" | "removed" | "replaced" | "added") | null;
+            decided_how: ("written" | "feedback" | "approved" | "corrected" | "confirmed" | "restored" | "rejected" | "removed" | "replaced" | "added" | "waited") | null;
+            /** Detail */
+            detail?: string | null;
             /** Excerpt */
             excerpt: string | null;
             found_at: components["schemas"]["MemoryFoundAt"] | null;
             /** From Project */
             from_project?: string | null;
-            /** Given Unasked */
-            given_unasked: boolean;
             /** Id */
             id: string;
             /**
@@ -8288,6 +8283,8 @@ export interface components {
              * @default []
              */
             injection: string[];
+            /** Kind */
+            kind?: ("tried" | "works") | null;
             last_change: components["schemas"]["MemoryLastChange"] | null;
             /** Modified In Turn */
             modified_in_turn: boolean | null;
@@ -8304,6 +8301,7 @@ export interface components {
             origin: "user" | "agent" | "auto";
             /** Project Id */
             project_id: string;
+            proof?: components["schemas"]["MemoryProof"] | null;
             /** Run Id */
             run_id: string | null;
             source: components["schemas"]["MemorySource"] | null;
@@ -8330,8 +8328,6 @@ export interface components {
             tier: "note" | "fact" | "preference";
             /** Unattended */
             unattended: boolean;
-            /** Wants Core */
-            wants_core: boolean;
         };
         /** MemoryPatch */
         MemoryPatch: {
@@ -8339,6 +8335,20 @@ export interface components {
             about?: string | null;
             /** Text */
             text?: string | null;
+        };
+        /**
+         * MemoryProof
+         * @description What KOLONİ has on record of the answer a sentence was learned in (`learned.proof`).
+         */
+        MemoryProof: {
+            /** Exit Code */
+            exit_code: number | null;
+            /** Files */
+            files: string[];
+            /** More Files */
+            more_files: number;
+            /** Test */
+            test: string | null;
         };
         /**
          * MemorySearchOut
@@ -8663,6 +8673,8 @@ export interface components {
             from_agent_id: string | null;
             /** Id */
             id: string;
+            /** Memory */
+            memory?: string[] | null;
             question?: components["schemas"]["QuestionNoteOut"] | null;
             /** Record */
             record?: string | null;
@@ -14448,41 +14460,6 @@ export interface operations {
             };
         };
     };
-    approve_api_memory__memory_id__approve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                memory_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["MemoryApproveIn"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MemoryOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     confirm_api_memory__memory_id__confirm_post: {
         parameters: {
             query?: never;
@@ -14612,6 +14589,37 @@ export interface operations {
         };
     };
     restore_api_memory__memory_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_api_memory__memory_id__undo_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -17022,7 +17030,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The core, as MEMORY.md */
+            /** @description What was learned, as MEMORY.md */
             200: {
                 headers: {
                     [name: string]: unknown;

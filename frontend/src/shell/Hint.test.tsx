@@ -175,7 +175,6 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
       render(
         <MemoryPage
           memory={projectMemory({ suggestions: [suggested] })}
-          onApprove={none}
           onReject={none}
           onRestore={none}
           onConfirm={none}

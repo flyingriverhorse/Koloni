@@ -1,7 +1,18 @@
 import { titleOf } from '../agents/agentStatus'
 import type { ReactNode } from 'react'
 import type { MemoryRecord } from '../api/types'
-import { checkedHow, day, foundAt, moment, ordersSaid, sourceOf, whereOf, whoWhen } from './memoryText'
+import {
+  checkedHow,
+  day,
+  foundAt,
+  KIND_SAYS,
+  moment,
+  ordersSaid,
+  proofSaid,
+  sourceOf,
+  whereOf,
+  whoWhen,
+} from './memoryText'
 
 /** Lines of a file as they are, under where they are. */
 function Lines({ label, text }: { label: string; text: string }) {
@@ -48,6 +59,23 @@ export function Evidence({ record }: { record: MemoryRecord }) {
   )
 }
 
+/** What stands behind a sentence: what was tried, unfolded on demand, and KOLONİ's own record of that answer. */
+function Behind({ record }: { record: MemoryRecord }) {
+  return (
+    <>
+      {record.detail && (
+        <details>
+          <summary className="memory-meta">What was tried, and when it holds</summary>
+          <div className="memory-text" style={{ whiteSpace: 'pre-wrap' }}>
+            {record.detail}
+          </div>
+        </details>
+      )}
+      {record.proof && <div className="memory-meta mono muted">{proofSaid(record.proof)}</div>}
+    </>
+  )
+}
+
 /** What a record says and what it rests on; no more is claimed than the record holds. */
 export function RecordBody({ record, evidence }: { record: MemoryRecord; evidence?: boolean }) {
   const where = whereOf(record)
@@ -56,6 +84,7 @@ export function RecordBody({ record, evidence }: { record: MemoryRecord; evidenc
     <>
       <div className="memory-text">
         {record.text} {record.about && <span className="tag">{record.about}</span>}{' '}
+        {record.kind && <span className="tag">{KIND_SAYS[record.kind]}</span>}{' '}
         {/* Noted in a turn a trigger started: nobody saw it being written. */}
         {record.unattended && <span className="tag tag-warn">written with nobody watching</span>}
       </div>
@@ -64,6 +93,7 @@ export function RecordBody({ record, evidence }: { record: MemoryRecord; evidenc
         <span className={`memory-state memory-state-${record.source_state}`}>{sourceOf(record)}</span>
         <span className="muted">{whoWhen(record)}</span>
       </div>
+      <Behind record={record} />
       {/* (Of a fact with no file behind it - put forward from a working state - it says so on its own.) */}
       {record.checked_how && (
         <div className="memory-meta mono muted">
@@ -75,7 +105,7 @@ export function RecordBody({ record, evidence }: { record: MemoryRecord; evidenc
           last recorded change to {record.source.path} by an agent: {titleOf(change.agent_name)} · {day(change.at)}
         </div>
       )}
-      {/* (kept, not refused - on its row and where it waits for Approve: `memory.orders`) */}
+      {/* (kept, not refused: `memory.orders`) */}
       {!!record.injection?.length && (
         <div role="note" className="memory-meta muted">
           {ordersSaid(record.injection)}

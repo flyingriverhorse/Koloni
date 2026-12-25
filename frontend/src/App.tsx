@@ -864,7 +864,6 @@ export function App() {
         searchFor={pick?.view === 'memory' ? { words: pick.id, n: pick.n } : undefined}
         memory={memory}
         error={memoryError}
-        onApprove={useApp.getState().approveMemory}
         onReject={useApp.getState().rejectMemory}
         onRestore={useApp.getState().restoreMemory}
         onConfirm={useApp.getState().confirmMemory}

@@ -1,27 +1,26 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { errorText } from '../api/client'
 import type { MemoryRecord, MemorySearch, ProjectMemory } from '../api/types'
 import { Cell } from '../shell/Cell'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
-import { Find, type Place } from './Find'
+import { Find } from './Find'
 import { type NewFact, WriteBox } from './forms'
 import { MemoryParts, Ways } from './MemoryParts'
 import {
   byTopic,
   decisionId,
   decisionOf,
-  FACT_LEGEND,
+  FACT_CELL,
   meter,
   moment,
   partId,
   type Scope,
   subject,
-  waitId,
-  wouldReplace,
+  type Area,
   writerOf,
 } from './memoryText'
-import { CoreFact, JournalNote, PastRecord, Proposal } from './records'
+import { Learned, PastRecord } from './records'
 import { YourWords } from './YourWords'
 
 interface Props {
@@ -30,7 +29,6 @@ interface Props {
   /** Why it could not be read, if it could not. */
   error?: string | null
   /** Each of these throws ApiError with the server's reason; the memory is read again after. */
-  onApprove: (id: string, text?: string) => Promise<void>
   onReject: (id: string) => Promise<void>
   onRestore: (id: string) => Promise<void>
   /** Of a source that moved: these are the same lines. */
@@ -46,7 +44,7 @@ interface Props {
   onReload: () => Promise<void>
   /** What an agent's `recall` would find for these words; left out, there is no search deeper. */
   onSearch?: (query: string) => Promise<MemorySearch>
-  /** Saves the core as a Markdown file; left out when there is no project. */
+  /** Saves what the project learned as a Markdown file; left out when there is no project. */
   onExport?: () => Promise<void>
   /** Come from "Search in messages" (Ctrl+K), each time with a new count: the search box takes the focus, and searches the words deeper. */
   searchFor?: { words: string; n: number }
@@ -120,9 +118,6 @@ function TopicFilter({
   )
 }
 
-/** How many notes that wait for your word the box shows before "Show N more". */
-const SHOWN = 3
-
 const ofTopic = (records: MemoryRecord[], topic: string) =>
   topic ? records.filter(record => `=${subject(record.about)}` === topic) : records
 
@@ -141,11 +136,11 @@ function Room({ chars, limit }: { chars: number; limit: number }) {
   )
 }
 
-/** What a fact's cell says, each colour in words. */
+/** What a sentence's cell says, each colour in words. */
 function FactLegend() {
   return (
     <p className="cell-legend">
-      {FACT_LEGEND.map(one => (
+      {Object.values(FACT_CELL).map(one => (
         <span key={one.word}>
           <Cell tone={one.tone} fill={one.fill} label={one.word} hidden />
           {one.word}
@@ -156,9 +151,9 @@ function FactLegend() {
 }
 
 const FACTS_MORE =
-  'What agents are given: what you approved or wrote, each with its source. A fact is given to an agent whose work names its subject; any agent can look the rest up. Each rests on file lines: a fact whose source changed, or moved within its file, is given to no agent until you look at it again. “Source unchanged since noted” only means the file lines a record rests on read as they did when it was written. It does not mean the record is right.'
+  'What you wrote, and what you once approved. At the start of an answer the Orchestrator is given the newest hundred sentences, yours and the agents’; another agent gets those whose subject its work names; any agent can look the rest up. They are information to an agent, never your permission. One whose source changed, or moved within its file, is given to no agent until you look at it again. “Source unchanged since noted” only means the file lines a record rests on read as they did when it was written. It does not mean the record is right.'
 
-/** The core saved as MEMORY.md (`download`: the key in no address the browser keeps), and a refusal said beside it. */
+/** What the project learned saved as MEMORY.md (`download`: the key in no address the browser keeps), and a refusal said beside it. */
 function ExportButton({ onExport }: { onExport: () => Promise<void> }) {
   const [failed, setFailed] = useState<string | null>(null)
   const save = () => {
@@ -171,7 +166,7 @@ function ExportButton({ onExport }: { onExport: () => Promise<void> }) {
         type="button"
         className="btn btn-small"
         onClick={save}
-        title="The core as a Markdown file to read. A copy: editing it does not change the memory."
+        title="What the project learned, as a Markdown file to read. A copy: editing it does not change the memory."
       >
         Export
       </button>
@@ -186,8 +181,8 @@ function ExportButton({ onExport }: { onExport: () => Promise<void> }) {
 
 /**
  * What this project remembers (0.1.10, as cells): one search and the three ways memory reaches an agent on top, then the
- * page's two parts. What the project knows: what waits for your word in one honey box; the core's facts, each with a
- * cell for how it stands, and the journal's notes at the left, History folded under them; your own words at the right.
+ * page's two parts. What the project knows: your facts and what agents learned, each with a
+ * cell for how it stands, at the left, History folded under them; your own words at the right.
  * Its sources are the second part. Nothing is shown as surer than its record: a source is unchanged, changed, or not
  * there.
  */
@@ -226,25 +221,15 @@ export function MemoryPage({
     // (Not from a question that took the focus: "Replace what you typed?")
     if (!document.activeElement?.closest('[role="alertdialog"]')) row?.focus()
   }, [goTo, sources])
-  // (Once, as it is shown: the page is drawn again while it stands - a source learning on the other part.)
-  const focusOnce = useCallback((said: HTMLElement | null) => said?.focus(), [])
-  // Once something waited, its box stays while the page is open: deciding the last note does not take the place you were in.
-  const [waited, setWaited] = useState(false)
-  if (!waited && memory && memory.proposals.length > 0) setWaited(true)
 
-  // Many notes waiting: the first few in the box, the rest behind "Show N more" - Facts and your words stay near the top.
-  const [allWaits, setAllWaits] = useState(false)
-
-  // A hit, or the fact box: History unfolded for one of its rows, every note that waits for one of them, and this part
-  // shown.
-  const go = (to: Place, id: string) => {
+  // A hit, or the fact box: History unfolded for one of its rows, and this part shown.
+  const go = (to: Area, id: string) => {
     if (to === 'history') setHistoryOpen(true)
-    if (to === 'waiting') setAllWaits(true)
     if (sources) onPart?.(false)
     setGoTo(was => ({ id, n: (was?.n ?? 0) + 1 }))
   }
   // A hit is shown whatever the filters said.
-  const open = (to: Place, id: string) => {
+  const open = (to: Area, id: string) => {
     setFactTopic('')
     setNoteTopic('')
     setWriter('')
@@ -278,9 +263,7 @@ export function MemoryPage({
         <Find key={searchFor?.n} memory={memory} onOpen={open} onSearch={onSearch} searchFor={searchFor?.words} />
       )}
       <Ways />
-      {onPart && (
-        <MemoryParts sources={sources} onPart={onPart} waiting={memory ? memory.proposals.length : null} old={old} />
-      )}
+      {onPart && <MemoryParts sources={sources} onPart={onPart} old={old} />}
       <div {...panelOf(false)}>
         {error && (
           <div role="alert" className="alert">
@@ -301,46 +284,6 @@ export function MemoryPage({
   const by = writers.includes(writer) ? writer : ''
   const facts = ofTopic(memory.core, factsOf)
   const notes = ofTopic(memory.journal, notesOf).filter(record => !by || writerOf(record) === by)
-  const waiting = memory.proposals.length
-
-  /** What waits for your word: the one honey box, on top, each note beside the fact it would replace. */
-  const waits = () =>
-    (waiting > 0 || waited) && (
-      <section id="memory-waits" className="memory-waits" aria-label="Waits for you">
-        {waiting > 0 ? (
-          <>
-            <h3>
-              <Cell tone="honey" fill="soft" label="waits for your word" hidden />
-              {waiting} {waiting === 1 ? 'fact waits' : 'facts wait'} for your word
-            </h3>
-            <p className="muted memory-hint">
-              Notes agents put forward for the core. Nothing enters the core unless you approve it.
-            </p>
-          </>
-        ) : (
-          // (Shown as the last note is decided: the focus goes here, not to the page.)
-          <p className="muted" tabIndex={-1} ref={focusOnce}>
-            Nothing waits for you.
-          </p>
-        )}
-        {(allWaits ? memory.proposals : memory.proposals.slice(0, SHOWN)).map(record => (
-          <Proposal
-            key={record.id}
-            record={record}
-            replaces={wouldReplace(memory, record)}
-            onApprove={on.onApprove}
-            onReject={on.onReject}
-            onConfirm={on.onConfirm}
-          />
-        ))}
-        {!allWaits && waiting > SHOWN && (
-          // (Opened, the focus goes to the first that was folded: the button is gone.)
-          <button type="button" className="link-btn" onClick={() => go('waiting', waitId(memory.proposals[SHOWN].id))}>
-            Show {waiting - SHOWN} more
-          </button>
-        )}
-      </section>
-    )
 
   /** Facts: the core, a cell for how each stands, filtered by subject, and the box to add one. */
   const factsArea = () => (
@@ -351,7 +294,7 @@ export function MemoryPage({
         </h3>
         <Room chars={memory.core_chars} limit={memory.core_limit} />
       </div>
-      <AreaHead line="Given to an agent when its work names the subject." more={FACTS_MORE}>
+      <AreaHead line="Written by you. An agent never replaces one." more={FACTS_MORE}>
         <TopicFilter records={memory.core} value={factsOf} onChange={setFactTopic} />
         <button type="button" className="btn btn-small" onClick={() => void onReload()}>
           Look at the sources again
@@ -360,11 +303,9 @@ export function MemoryPage({
       </AreaHead>
       {memory.core.length > 0 && <FactLegend />}
       <div className="memory-rows">
-        {memory.core.length === 0 && (
-          <p className="muted">Nothing is in the core yet. Agents are given only what you approve or write here.</p>
-        )}
+        {memory.core.length === 0 && <p className="muted">You have written nothing here yet.</p>}
         {facts.map(record => (
-          <CoreFact
+          <Learned
             key={record.id}
             record={record}
             onCorrect={on.onCorrect}
@@ -390,7 +331,7 @@ export function MemoryPage({
       {adding && (
         <Section
           title="Add a fact"
-          hint="It goes into the core at once, replacing the fact on the same subject. Without a subject, it is found only when looked up."
+          hint="It goes into the core at once, in the place of what was kept on the same subject. Without a subject, only the Orchestrator is given it."
         >
           <WriteBox from={draft} onWrite={on.onWrite} />
         </Section>
@@ -398,15 +339,15 @@ export function MemoryPage({
     </section>
   )
 
-  /** Notes: the journal, filtered by subject and by who wrote it. */
+  /** Notes: the journal, what agents learned, filtered by subject and by who wrote it. */
   const notesArea = () => (
     <section className="memory-area" aria-label="Notes">
       <h3>
         Notes <span className="muted memory-hint">the journal</span>
       </h3>
       <AreaHead
-        line="Found only when an agent looks."
-        more="What agents noted. No agent is given these: an agent finds them only when it looks."
+        line="Written by agents, by themselves."
+        more="What an agent learned and wrote down: something that still holds in months and changes what the next agent does. Each was said in its chat, with Undo. They are given to agents like your facts, as an agent’s word; one never takes the place of a fact of yours. Remove what is wrong, or make it a fact of your own."
       >
         <TopicFilter records={memory.journal} value={notesOf} onChange={setNoteTopic} />
         <select
@@ -424,14 +365,20 @@ export function MemoryPage({
         </select>
       </AreaHead>
       {memory.journal.length === 0 ? (
-        <p className="muted hive-empty">Agents have noted nothing yet.</p>
+        <p className="muted hive-empty">Agents have written nothing down yet.</p>
       ) : (
         notes.length === 0 && <p className="muted">No note matches.</p>
       )}
       {notes.length > 0 && (
         <div className="memory-rows">
           {notes.map(record => (
-            <JournalNote key={record.id} record={record} onReject={on.onReject} onMakeFact={makeFact} />
+            <Learned
+              key={record.id}
+              record={record}
+              onMakeFact={makeFact}
+              onReject={on.onReject}
+              onConfirm={on.onConfirm}
+            />
           ))}
         </div>
       )}
@@ -482,7 +429,6 @@ export function MemoryPage({
 
   return page(
     <>
-      {waits()}
       <div className="memory-grid">
         <div className="memory-col">
           {factsArea()}

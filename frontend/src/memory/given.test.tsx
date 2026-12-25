@@ -79,9 +79,9 @@ test('an agent’s window lists what it was given from memory, each with its sou
   expect(items[1]).not.toHaveTextContent('now:') // no file: nothing that could have changed
   // since replaced: still on record, and shown as what it was given
   expect(items[2]).toHaveTextContent('The port is 8000.')
-  expect(items[2]).toHaveTextContent('now: no longer in the core')
+  expect(items[2]).toHaveTextContent('now: no longer kept')
   // not hidden when the record cannot be found
-  expect(items[3]).toHaveTextContent('a fact that is no longer on record')
+  expect(items[3]).toHaveTextContent('a sentence that is no longer on record')
   // never "then", and never surer than the record
   expect(given).not.toHaveTextContent(/\b(was|fresh|verified|valid|true)\b/i)
 })
@@ -109,8 +109,28 @@ test('each state of a source is said as it stands now, in the words used everywh
 test('until the memory has been read, nothing is called gone', async () => {
   await windowOf('lead', null)
   const given = screen.getByRole('group', { name: 'Given from memory' })
-  expect(given).toHaveTextContent('4 facts; reading the project’s memory…')
+  expect(given).toHaveTextContent('4 sentences; reading the project’s memory…')
   expect(given).not.toHaveTextContent('no longer on record')
+})
+
+test('an Orchestrator given many has the first five in sight, the rest unfolds', async () => {
+  const many = Array.from({ length: 8 }, (_, n) => memoryRecord(`m${n}`, { text: `Sentence ${n}.` }))
+  const lead = agent('r', 'completed', { id: 'lead', facts_given: many.map(one => one.id) })
+  render(
+    <AgentWindow
+      state={convState({ runs: [run('r', 'completed')], agents: [lead] })}
+      memory={projectMemory({ journal: many })}
+      agentId="lead"
+      onClose={() => {}}
+      onOpenChange={() => {}}
+      onSelectAgent={() => {}}
+    />,
+  )
+  await openAgentFold('Every step as recorded')
+  const given = screen.getByRole('group', { name: 'Given from memory' })
+  expect(within(given).getByText('Sentence 4.')).toBeVisible()
+  expect(within(given).getByText('Sentence 5.')).not.toBeVisible()
+  expect(within(given).getByText('3 more')).toBeInTheDocument()
 })
 
 test('an agent given nothing has no such section, and its lookups show what it asked and what came back', async () => {
@@ -148,7 +168,7 @@ test('its window’s raw steps show the two sections, each agent its own', async
   await openAgentFold('Every step as recorded')
   const given = screen.getByRole('group', { name: 'Given from memory' })
   expect(within(given).getAllByRole('listitem')).toHaveLength(4)
-  expect(given).toHaveTextContent('a fact that is no longer on record')
+  expect(given).toHaveTextContent('a sentence that is no longer on record')
   expect(screen.queryByRole('group', { name: 'Looked up in memory' })).not.toBeInTheDocument()
   rerender(shown('kid'))
   await openAgentFold('Every step as recorded')
