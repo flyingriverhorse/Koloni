@@ -26,6 +26,13 @@ def chain_of(session: Session, run_id: str) -> list[str]:
     turn - a To-do task's, a job's, Fix it, a comparison -, a woken one whose waking turn is not
     found, neither the user's own nor their click's or of another chat, or a turn not found: itself
     alone. Always holds `run_id`; never another chat's turn."""
+    answers = answers_of(session, run_id)
+    head = session.get(Run, answers[0])
+    return answers if head and (head.by_user or head.users_click) else [run_id]
+
+
+def answers_of(session: Session, run_id: str) -> list[str]:
+    """`chain_of`, whoever's the head is: the answers the canvas draws as one request."""
     run = session.get(Run, run_id)
     if run is None:
         return [run_id]
@@ -41,8 +48,6 @@ def chain_of(session: Session, run_id: str) -> list[str]:
     head = root_of(woke, run_id)
     found = session.get(Run, head) if head else None
     if head is None or found is None or found.conversation_id != run.conversation_id:
-        return [run_id]
-    if not (found.by_user or found.users_click):
         return [run_id]
     return [head, *(one for one in woke if root_of(woke, one) == head)]
 

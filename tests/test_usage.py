@@ -407,6 +407,11 @@ def test_a_message_costs_what_its_own_answer_and_those_its_agents_woke_did(
     # by either of its answers
     assert spent(second["id"], whole=True) == spent(first["id"], whole=True) == (120, 3, 2)
     assert spent(other["id"], whole=True) == (3, 3, 1)
+    # nor does it matter who asked: a To-do task's or a job's answers are drawn as one too
+    with client.app.state.session_factory() as session:
+        session.get_one(Run, first["id"]).by_user = False
+        session.commit()
+    assert spent(second["id"], whole=True) == (120, 3, 2)
 
 
 # --- the fixes after the review (design §10) ----------------------------------
