@@ -849,6 +849,55 @@ const edgeToEdge = (a: Point & Size, b: Point & Size, down: boolean, at: number)
     ? { x1: at, y1: a.y < b.y ? a.y + a.height : a.y, x2: at, y2: a.y < b.y ? b.y : b.y + b.height }
     : { x1: a.x < b.x ? a.x + a.width : a.x, y1: at, x2: a.x < b.x ? b.x : b.x + b.width, y2: at }
 
+/** Dragged this far, a box was put where it is (a click can move one a pixel). */
+export const PUT = 10
+
+/**
+ * The layout with what the user dragged where they put it (`put`, by id). What belongs to a box goes with it, as far as it
+ * went: an agent's cards - everyone's by its Orchestrator -, a message's files; not one dragged itself. A card's line goes with
+ * both its ends; one that goes round the rows has no way (`ways`) once an end was put elsewhere: it led where that stood.
+ */
+export function withPut(nodes: GraphNode[], edges: GraphEdge[], auto: Layout, put: Record<string, Point>): Layout {
+  if (!Object.keys(put).length) return auto
+  const { positions, sizes } = auto
+  const cards = edges.filter(e => e.shared)
+  const whose = new Map(cards.map(e => [e.target, e.source]))
+  for (const n of nodes.filter(one => headPart(one) === 'file')) {
+    const message = nodes.find(one => one.kind === 'request' && one.runId === n.runId && one.into === n.into)
+    const by = n.parent ?? message?.id
+    if (by) whose.set(n.id, by)
+  }
+  const wentBy = (id: string | undefined): Point => {
+    if (!id) return { x: 0, y: 0 }
+    const [from, to] = [positions[id], put[id]]
+    const own = from && to ? { x: to.x - from.x, y: to.y - from.y } : { x: 0, y: 0 }
+    if (Math.hypot(own.x, own.y) >= PUT) return own
+    const along = wentBy(whose.get(id))
+    return { x: own.x + along.x, y: own.y + along.y }
+  }
+  const placed = nodes
+    // (Inside a box a place is counted from its corner.)
+    .filter(n => positions[n.id] && !n.parent)
+    .map(({ id }): [string, Point] => {
+      const by = wentBy(id)
+      return [id, { x: positions[id].x + by.x, y: positions[id].y + by.y }]
+    })
+  const lines = { ...auto.lines }
+  for (const { id, source, target } of cards) {
+    const [line, from, to] = [lines[id], wentBy(source), wentBy(target)]
+    if (!line) continue
+    lines[id] = { x1: line.x1 + from.x, y1: line.y1 + from.y, x2: line.x2 + to.x, y2: line.y2 + to.y }
+  }
+  const stands = (id: string) => Math.hypot(wentBy(id).x, wentBy(id).y) < PUT
+  const round = edges.filter(e => auto.ways[e.id] && stands(e.source) && stands(e.target))
+  return {
+    positions: { ...positions, ...put, ...Object.fromEntries(placed) },
+    sizes,
+    lines,
+    ways: Object.fromEntries(round.map(e => [e.id, auto.ways[e.id]])),
+  }
+}
+
 /** A place inside a box of this size for a node of that size: the nearest to where it was. */
 export function keepInside(position: Point, size: Size, within: Size, head = 0): Point {
   return {

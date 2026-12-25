@@ -119,8 +119,8 @@ you again when that file changes once more. The record as it was stays in **Hist
 **Agents write down what they learned, by themselves.** They are told to look back before an answer ends:
 did they find out something the next agent would have to find out again? That is why something fails here, the setting
 or command that makes it work, a way that did not work, or a correction of yours. They keep it in one short sentence.
-What one look at the code shows, or what holds only today, is not kept. No card asks you. The chat says **Learned: …**,
-with **See** and **Undo**.
+The cause of a failure is kept also when they found it by reading alone. What nobody would trip over, or what holds
+only today, is not kept. No card asks you. The chat says **Learned: …**, with **See** and **Undo**.
 
 ![A line in the chat: Learned, "The service listens on port 8123.", with See and Undo; See has unfolded it, with its subject, its lines in settings.txt and who noted it](images/memory-learned.png)
 
