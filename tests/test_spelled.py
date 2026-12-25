@@ -29,6 +29,7 @@ MEANT = "Anladım: hem yüzdeyi hem farkları gösterecek"
         # A lone backtick opens no code.
         (r"a ` and \u0131", "a ` and ı"),
         (r"KOLON\u0130\u2019nin i\u015fi \u2013 \u201cbitti\u201d", "KOLONİ’nin işi – “bitti”"),
+        (r"\u0663 \u2077", "٣ ⁷"),
         (r"\u2705 \u26a0\ufe0f \ud83d\udc69\u200d\ud83d\udcbb", "✅ ⚠️ 👩\u200d💻"),
         # Broken, half a pair, ASCII, one not seen, a backslash of its own: as written.
         *((same, same) for same in (r"\u01", r"\u01zz", r"\ud83d!", r"\ude80", r"\u0041")),

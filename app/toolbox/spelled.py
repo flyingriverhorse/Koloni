@@ -31,8 +31,8 @@ _JOINER = re.compile(rf"(?<={_EMOJI})\\u200[dD](?={_EMOJI})")
 def _character(escape: re.Match) -> str:
     told = escape.group()
     one = bytes.fromhex(told.replace("\\u", "")).decode("utf-16-be", "surrogatepass")
-    # (a letter, a mark some scripts write one with, punctuation, a symbol: none that is not seen)
-    return one if ord(one) > 127 and unicodedata.category(one)[0] in "LMPS" else told
+    # (a letter, a mark some scripts write one with, a digit, punctuation, a symbol: none unseen)
+    return one if ord(one) > 127 and unicodedata.category(one)[0] in "LMNPS" else told
 
 
 def _word(found: re.Match) -> str:
