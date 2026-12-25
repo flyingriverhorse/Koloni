@@ -13,12 +13,16 @@ export interface Draft {
 
 type Drafts = Record<string, Draft>
 
-/** The drafts beside the sentences as they are now: one whose sentence was replaced goes to the new one. */
-function follow(drafts: Drafts, records: MemoryRecord[]): Drafts {
+/** The drafts beside the sentences as they are now: one whose sentence was replaced goes to the new one. Still true, and its Undo, put the same words in its place: no news. */
+function follow(drafts: Drafts, records: MemoryRecord[], before: MemoryRecord[]): Drafts {
   const moved = Object.entries(drafts).map(([id, draft]): [string, Draft] => {
     if (draft.held || records.some(record => record.id === id)) return [id, draft]
-    const newer = records.find(record => record.supersedes_id === id && !drafts[record.id])
-    return newer ? [newer.id, { ...draft, meanwhile: 'newer' }] : [id, { ...draft, meanwhile: 'gone' }]
+    const was = before.find(record => record.id === id)
+    const next = records.find(
+      record => !drafts[record.id] && (record.supersedes_id === id || record.id === was?.supersedes_id),
+    )
+    if (!next) return [id, { ...draft, meanwhile: 'gone' }]
+    return [next.id, next.text === was?.text ? draft : { ...draft, meanwhile: 'newer' }]
   })
   return Object.fromEntries(moved)
 }
@@ -28,7 +32,7 @@ export function useDrafts(records: MemoryRecord[]) {
   const [seen, setSeen] = useState(records)
   if (seen !== records) {
     setSeen(records)
-    setDrafts(follow(drafts, records))
+    setDrafts(follow(drafts, records, seen))
   }
   const change = (id: string, to: Partial<Draft>) =>
     setDrafts(was => (was[id] ? { ...was, [id]: { ...was[id], ...to } } : was))

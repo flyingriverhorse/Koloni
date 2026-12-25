@@ -43,8 +43,8 @@ export function MemoryLine({ message, ids }: { message: Message; ids: string[] }
         <button type="button" className="usage-open" aria-expanded={open} onClick={see}>
           See
         </button>
-        {/* (Every one in effect is loaded with the page: one that is not there has nothing to undo.) */}
-        {learned && stands === 'active' && (
+        {/* (Another project's sentence is taken out there.) */}
+        {learned && stands === 'active' && !records[0].from_project && (
           <>
             {' · '}
             <button type="button" className="usage-open" disabled={busy} onClick={() => void ask(undo)}>

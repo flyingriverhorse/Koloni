@@ -135,17 +135,23 @@ test('G110: where an answer’s work is, said after a later message came, stands
   expect(text.indexOf('Not in the project yet')).toBeLessThan(text.indexOf('and the docs?'))
 })
 
-test('one that is not loaded with the page is asked for by its id: whose project it is of, and no Undo that cannot work', async () => {
-  const far = memoryRecord('far', { text: 'Port 9000 is theirs.', status: 'superseded', from_project: 'shop' })
-  const asked = vi.fn(async () => new Response(JSON.stringify(far), { status: 200 }))
-  vi.stubGlobal('fetch', asked)
-  useApp.setState({ projectId: 'p1', memory: projectMemory() })
-  render(<KoloniLine message={{ ...line('Learned: "Port 9000 is theirs."'), memory: ['far'] }} />)
-  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
-  await userEvent.click(screen.getByRole('button', { name: 'See' }))
-  expect(await screen.findByText('from project shop')).toBeInTheDocument()
-  expect(screen.getByText('Port 9000 is theirs.')).toBeInTheDocument()
-  expect(asked).toHaveBeenCalledWith('/api/projects/p1/memory/far', expect.anything())
-  expect(screen.getByRole('note')).toHaveTextContent('· replaced since')
-  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
-})
+test.each([
+  ['superseded', ' · replaced since'],
+  ['active', ''],
+] as const)(
+  'one that is not loaded is asked for by its id: whose project it is of, and no Undo (%s)',
+  async (status, since) => {
+    const far = memoryRecord('far', { text: 'Port 9000 is theirs.', status, from_project: 'shop' })
+    const asked = vi.fn(async () => new Response(JSON.stringify(far), { status: 200 }))
+    vi.stubGlobal('fetch', asked)
+    useApp.setState({ projectId: 'p1', memory: projectMemory() })
+    render(<KoloniLine message={{ ...line('Learned: "Port 9000 is theirs."'), memory: ['far'] }} />)
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'See' }))
+    expect(await screen.findByText('from project shop')).toBeInTheDocument()
+    expect(screen.getByText('Port 9000 is theirs.')).toBeInTheDocument()
+    expect(asked).toHaveBeenCalledWith('/api/projects/p1/memory/far', expect.anything())
+    expect(screen.getByRole('note')).toHaveTextContent(`Learned: "Port 9000 is theirs."${since} · See`)
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  },
+)

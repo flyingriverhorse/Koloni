@@ -320,7 +320,8 @@ class RecordMixin:
             said = select(Message.blocks).where(
                 Message.run_id == run_id, Message.role == "koloni", Message.content == text
             )
-            if blocks in session.scalars(said).all():
+            before = session.scalars(said).all()
+            if blocks in before or (blocks is None and before):
                 return
             note = Message(
                 conversation_id=cid, run_id=run_id, role="koloni", content=text, blocks=blocks

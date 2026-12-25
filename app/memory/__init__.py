@@ -1089,6 +1089,7 @@ def restore(session: Session, record: Memory) -> Memory:
     said = session.scalar(
         select(Memory).where(
             Memory.supersedes_id == record.id,
+            Memory.text == record.text,
             Memory.status == "active",
             Memory.decided_how == "confirmed",
         )

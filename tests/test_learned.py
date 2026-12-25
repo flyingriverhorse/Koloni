@@ -297,6 +297,7 @@ def test_an_agent_on_a_branch_names_a_line_it_wrote_and_it_counts_once_taken_in(
     (project_dir / "ports.md").unlink()
     (note,) = memory(client, pid)["journal"]
     assert (note["source_state"], note["not_in_project"]) == ("changed", False)
+    assert note["source_modified"] is None  # (the page says: not in the project any more)
 
 
 def test_what_the_user_removed_is_said_before_it_is_kept_again(make_client, wait_run, project_dir):

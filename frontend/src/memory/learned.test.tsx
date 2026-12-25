@@ -375,6 +375,17 @@ test('Still true can be undone, and says when you said it, never that the lines 
   expect(h.onRestore).toHaveBeenCalledWith('port')
 })
 
+test('an open correction goes with its sentence through Still true and its Undo, with nothing said to be replaced', async () => {
+  const said = { ...port, id: 'said', supersedes_id: 'port', source_state: 'confirmed' as const }
+  const { rerender } = render(page(three))
+  await edit(port, ' DRAFT')
+  for (const now of [said, port]) {
+    rerender(page([csv, now, yours]))
+    expect(within(row(now)).getByDisplayValue(`${port.text} DRAFT`)).toBeInTheDocument()
+    expect(screen.getByRole('form')).not.toHaveTextContent('as you wrote')
+  }
+})
+
 test('a file that is gone from the project is said to be gone, with Still true and Remove', () => {
   const gone = { ...port, source_modified: null, excerpt: null }
   render(page([gone]))

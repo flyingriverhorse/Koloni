@@ -85,6 +85,21 @@ def test_still_true_leaves_the_old_one_in_history_and_take_back_undoes_it(mem): 
     assert [one["id"] for one in got["past"]] == [said["id"]]
 
 
+def test_take_back_leaves_other_words_alone_though_they_were_said_to_be_still_true(mem):  # noqa: F811
+    # (Still true of an earlier version kept the record, and what that had replaced)
+    old, new = (
+        mem.note("The port is 8000", about="port"),
+        mem.note("The port is 9000", about="port"),
+    )
+    with mem.factory() as session:
+        row = session.get_one(Memory, new)
+        assert row.supersedes_id == old
+        row.decided_how = "confirmed"
+        session.commit()
+    post(mem, f"{old}/restore", 409)
+    assert mem.row(new).status == "active"
+
+
 def test_new_words_are_not_still_true_because_the_old_ones_were(mem):  # noqa: F811
     note = mem.note("the greeting is merhaba", "greeting", lines=(3, 3))
     says(mem, "one line\n")
@@ -221,6 +236,7 @@ def test_a_sentence_learned_again_in_the_same_answer_has_a_line_of_its_own(
     wait_run(client, cid, run_id)
     for one in ("a", "a", "b"):
         runner._koloni_line(cid, run_id, "Learned: x", {"memory": [one]})
+    runner._koloni_line(cid, run_id, "Learned: x")  # (as a question's line comes a second time)
     snap = client.get(f"/api/conversations/{cid}").json()
     assert [line["memory"] for line in lines(snap, "Learned: ")] == [["a"], ["b"]]
 
