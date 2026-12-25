@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { Merge, Project, Provider } from '../api/types'
@@ -188,7 +188,7 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
           onSearch={vi.fn()}
         />,
       )
-      // (0.1.10: your words are beside the core, no tab to open.)
+      fireEvent.click(screen.getByRole('tab', { name: /^Your rules/ }))
     },
     [/Every project: told to every agent in every project as your instruction\./],
   ],

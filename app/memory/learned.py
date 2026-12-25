@@ -244,7 +244,7 @@ def opened(session: Session, project_id: str) -> Counter[str]:
 def proof(session: Session, record: Memory) -> dict | None:
     """What KOLONİ has on record of the answer an agent wrote a sentence in: the last test run
     before it and the files changed. The model writes none of it. None where nothing is."""
-    if record.origin != "agent" or record.run_id is None:
+    if record.origin != "agent" or record.tier == "preference" or record.run_id is None:
         return None
     ran = session.scalars(
         select(Command)

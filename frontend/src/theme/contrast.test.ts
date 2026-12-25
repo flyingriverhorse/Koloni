@@ -166,6 +166,18 @@ for (const [name, theme] of [
   })
 }
 
+for (const [name, theme] of [
+  ['light', light],
+  ['dark', dark],
+] as const) {
+  test(`what is written in the memory's comb reads on honey of any age, and in an empty cell, in the ${name} theme`, () => {
+    for (const honey of ['--honey-new', '--honey-old'])
+      expect(ratio(theme['--honey-ink'], theme[honey]), `--honey-ink on ${honey}`).toBeGreaterThanOrEqual(4.5)
+    for (const fg of ['--warn', '--muted'])
+      expect(ratio(theme[fg], theme['--comb-ground']), `${fg} on --comb-ground`).toBeGreaterThanOrEqual(4.5)
+  })
+}
+
 // Coloured code (slice 42a): each colour of it reads on a plain line, an added one and a removed one,
 // with the line numbers and the signs beside it - the tints changes.css lays over the window's ground.
 const changes = readFileSync(new URL('./changes.css', import.meta.url), 'utf8')

@@ -3,20 +3,21 @@ import type { MemoryRecord, ProjectMemory } from '../api/types'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { KEPT_IN_FOLDER } from '../shell/ProjectSettings'
-import { FolderRules, ProjectNotes, RulesBox } from './forms'
+import { FolderRules, RulesBox } from './forms'
 import { KeptFromWords } from './KeptFromWords'
-import type { Scope } from './memoryText'
-import { Suggestion } from './records'
+import { rowId, type Scope } from './memoryText'
+import { RecordCard } from './RecordCard'
+import { ScopeButtons } from './ScopeButtons'
 
 const TOLD_MORE =
   'The Orchestrator can keep a wish from your chat by itself, for every project or for this one. Agents see automatic additions separately until you confirm them with Keep as mine. Saving a suggested project rule always takes your approval. Full auto’s judge gets saved project rules and only the preferences you confirm.'
 
-/** One of your texts, on paper: apart from what agents wrote. */
-function Paper({ title, why, children }: { title: string; why?: string; children: ReactNode }) {
+/** One of your texts, under its heading. `name`: what the rest of KOLONİ calls it. */
+function Part({ title, name, why, children }: { title: string; name: string; why: ReactNode; children: ReactNode }) {
   return (
-    <section className="memory-paper" aria-label={title}>
-      <h4>{title}</h4>
-      {why && <p className="muted memory-why">{why}</p>}
+    <section className="memory-section" aria-label={name}>
+      <h3>{title}</h3>
+      <p className="muted memory-hint">{why}</p>
       {children}
     </section>
   )
@@ -32,34 +33,36 @@ interface Props {
   onReject: (id: string) => Promise<void>
   onSaveRules: (rules: string) => Promise<void>
   onSaveProjectNotes: (text: string) => Promise<void>
-  /** The other projects Search deeper and Recall also look in, by name; and the way to change them. */
-  linked?: string[]
-  onLinked?: () => void
 }
 
-/** Preferences, project rules (including differences in the folder’s rules.md), and project notes. */
-export function YourWords({ memory, linked, onLinked, ...on }: Props) {
+/** What you told KOLONİ yourself: your preferences, this project's rules and notes, and what it kept from your chats. */
+export function YourRules({ memory, ...on }: Props) {
   // Whether .koloni/rules.md was there before the last save of the rules: the save that put it there says so, once.
   const [keptBefore, setKeptBefore] = useState(true)
   return (
-    <section className="memory-area memory-words" aria-label="Your words">
-      <h3>Your words</h3>
-      <span className="muted memory-hint">
-        Agents see your preferences and this project’s rules. <Hint doc={GUIDE.memoryKinds}>{TOLD_MORE}</Hint>
-      </span>
-      <Paper title="Your preferences" why="Yours in every project.">
-        {/* Keyed by what is saved, so the text follows a save made here or elsewhere. */}
+    <div className="memory-rules">
+      {/* (Each box is keyed by what is saved, so its text follows a save made here or elsewhere.) */}
+      <Part
+        title="In every project"
+        name="Your preferences"
+        why={
+          <>
+            Your preferences. Every agent reads them first. <Hint doc={GUIDE.memoryKinds}>{TOLD_MORE}</Hint>
+          </>
+        }
+      >
         <RulesBox
           key={memory.preferences ?? ''}
           rules={memory.preferences ?? null}
           what="preferences"
           onSave={on.onSavePreferences}
         />
-        <Suggested records={memory.suggestions ?? []} onAdd={on.onAddPreference} onReject={on.onReject} />
-        <KeptFromWords memory={memory} where="all" />
-      </Paper>
-      <Paper title="This project’s rules" why="Kept in the folder’s .koloni/rules.md too, so they go into git.">
-        {/* Keyed by what is saved, so the text follows a save made here or elsewhere. */}
+      </Part>
+      <Part
+        title="In this project"
+        name="This project’s rules"
+        why="Every agent here reads them too. Kept in the folder’s .koloni/rules.md as well, so they go into git."
+      >
         <RulesBox
           key={boxRules(memory) ?? ''}
           rules={boxRules(memory)}
@@ -75,26 +78,50 @@ export function YourWords({ memory, linked, onLinked, ...on }: Props) {
           </p>
         )}
         {memory.rules_not_read && <p className="alert">{memory.rules_not_read}</p>}
-        <KeptFromWords memory={memory} where="project" />
-      </Paper>
-      <Paper title="Project notes">
-        <ProjectNotes text={memory.project_notes} onSave={on.onSaveProjectNotes} />
-      </Paper>
-      {linked && onLinked && (
-        <p className="muted memory-hint">
-          {linked.length > 0
-            ? `Search deeper and Recall also look in the memory of ${linked.join(', ')}.`
-            : 'Search deeper and Recall look in no other project’s memory.'}{' '}
-          <button type="button" className="link-btn" onClick={onLinked}>
-            Change
-          </button>
-        </p>
-      )}
-    </section>
+      </Part>
+      <FromChats memory={memory} onAdd={on.onAddPreference} onReject={on.onReject} />
+      <Part
+        title="Project notes"
+        name="Project notes"
+        why="What is worth knowing about this project, a line each. The Orchestrator is given them each time it answers, as notes: not as your instructions, and never in the folder’s rules.md."
+      >
+        <RulesBox
+          key={memory.project_notes ?? ''}
+          rules={memory.project_notes ?? null}
+          what="notes"
+          onSave={on.onSaveProjectNotes}
+        />
+      </Part>
+    </div>
   )
 }
 
-/** What is suggested for your preferences (22b) or this project's rules, under your preferences: kept by you, or not. Never by itself. */
+/** What you said in a chat: a line that waits for your word, and those kept by themselves. */
+function FromChats({
+  memory,
+  onAdd,
+  onReject,
+}: {
+  memory: ProjectMemory
+  onAdd: (id: string, where: Scope) => Promise<void>
+  onReject: (id: string) => Promise<void>
+}) {
+  const waiting = memory.suggestions ?? []
+  if (!waiting.length && !memory.from_words?.length && !memory.unconfirmed?.length) return null
+  return (
+    <Part
+      title="You said it in a chat"
+      name="You said it in a chat"
+      why="Kept from your own words. Keep a line as your rule, or remove it."
+    >
+      {waiting.length > 0 && <Suggested records={waiting} onAdd={onAdd} onReject={onReject} />}
+      <KeptFromWords memory={memory} where="all" />
+      <KeptFromWords memory={memory} where="project" />
+    </Part>
+  )
+}
+
+/** What is suggested for your preferences (22b) or this project's rules: kept by you, or not. Never by itself. */
 function Suggested({
   records,
   onAdd,
@@ -104,7 +131,6 @@ function Suggested({
   onAdd: (id: string, where: Scope) => Promise<void>
   onReject: (id: string) => Promise<void>
 }) {
-  if (records.length === 0) return null
   return (
     <div role="group" aria-label="Suggested for your preferences" className="memory-section">
       <div className="muted memory-hint">
@@ -118,7 +144,16 @@ function Suggested({
         </Hint>
       </div>
       {records.map(record => (
-        <Suggestion key={record.id} record={record} onAdd={onAdd} onReject={onReject} />
+        <RecordCard
+          key={record.id}
+          record={record}
+          id={rowId(record.id)}
+          actions={
+            <div className="memory-actions">
+              <ScopeButtons record={record} onAdd={onAdd} onReject={onReject} />
+            </div>
+          }
+        />
       ))}
     </div>
   )
