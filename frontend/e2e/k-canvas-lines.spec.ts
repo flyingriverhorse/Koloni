@@ -341,3 +341,76 @@ test('three talks round two agents side by side: each count on its own line, non
   await page.mouse.move(5, 5)
   await expect(page.locator(`.react-flow__node[data-id="agent:${lid}"]`)).not.toHaveClass(/canvas-faded/)
 })
+
+// The user's (25 Dec): an agent put elsewhere left its note card, and the card's short line, where it had been.
+test('an agent dragged takes its note card and the card’s line along, down and to the right', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const id = await openFreshConversation(page)
+  await say(page, 'hello, a card to take along', 'Hello! Ask me to read or change a file.')
+  const snap = (await (await page.request.get(`/api/conversations/${id}`)).json()) as Json & {
+    agents: Json[]
+    runs: Json[]
+  }
+  const [lead, run] = [snap.agents[0], snap.runs[0]]
+  const agent = (aid: string, name: string) => ({
+    ...lead,
+    ...{ id: aid, role_name: name, name, parent_agent_id: lead.id, depth: 1, status: 'completed', task: 'its part' },
+  })
+  const noted = (nid: string, by: unknown, seq: number) => ({
+    ...{ id: nid, run_id: run.id, agent_id: by, content: 'the names are in names.txt', seq },
+    ...{ created_at: at, read_by: [], koloni: false },
+  })
+  const record = {
+    ...snap,
+    agents: [lead, agent('c1', 'Coder'), agent('d1', 'Docs writer')],
+    board_posts: [noted('n1', lead.id, 1), noted('n2', 'c1', 2), noted('n3', 'd1', 3)],
+  }
+  await page.route(
+    url => url.pathname === `/api/conversations/${id}`,
+    route => (route.request().method() === 'GET' ? route.fulfill({ json: record }) : route.fallback()),
+  )
+  await page.reload()
+  const card = (by: string) => `shared:${run.id as string}:${by}`
+  /** Where the middle of each lies: these nodes, and the two ends of a card's line. */
+  const middles = async (selector: string) =>
+    page.locator(selector).evaluateAll(all =>
+      all.map(one => {
+        const box = one.getBoundingClientRect()
+        return [box.left + box.width / 2, box.top + box.height / 2]
+      }),
+    )
+  const nodeAt = (nid: string) => middles(`.react-flow__node[data-id="${nid}"]`)
+  const cardAt = async (by: string) => [
+    ...(await nodeAt(card(by))),
+    ...(await middles(`.react-flow__edge[data-id="shared:${card(by)}"] .edge-door`)),
+  ]
+  const from = (points: number[][], [[x, y]]: number[][]) =>
+    points.map(p => [Math.round(p[0] - x), Math.round(p[1] - y)])
+  for (const turn of [null, 'Draw the work to the right']) {
+    if (turn) await page.getByRole('button', { name: turn }).click()
+    await settled(page)
+    await expect(page.locator('.edge-door')).toHaveCount(6)
+    const before = { agent: await nodeAt('agent:d1'), other: await cardAt('agent:c1'), top: await cardAt('top') }
+    const hangs = from(await cardAt('agent:d1'), before.agent)
+    expect(hangs).toHaveLength(3)
+    const goesAlong = async (dx: number, dy: number) => {
+      await expect.poll(async () => from(await nodeAt('agent:d1'), before.agent)).toEqual([[dx, dy]])
+      const now = from(await cardAt('agent:d1'), await nodeAt('agent:d1')).flat()
+      // (A pixel: they are rounded.)
+      for (const [i, one] of hangs.flat().entries()) expect(Math.abs(now[i] - one), `${i}`).toBeLessThanOrEqual(1)
+      expect([await cardAt('agent:c1'), await cardAt('top')]).toEqual([before.other, before.top])
+    }
+    const [[x, y]] = before.agent
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    // (The first steps only begin the drag.)
+    await page.mouse.move(x + 60, y + 60, { steps: 6 })
+    const [[held]] = from(await nodeAt('agent:d1'), before.agent)
+    expect(held).toBeGreaterThan(30)
+    await goesAlong(held, held)
+    await page.mouse.move(x + 90, y + 150, { steps: 6 })
+    await page.mouse.up()
+    await goesAlong(held + 30, held + 90)
+  }
+})

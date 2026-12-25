@@ -17,6 +17,7 @@ import {
   bendOf,
   keepInside,
   layoutGraph,
+  withPut,
 } from './layout'
 import { topicOf } from './thread.fixtures'
 import { oneTurn } from './turns'
@@ -913,3 +914,117 @@ test.each([
     }
   },
 )
+
+/** `request` with a card under these: what they noted, or - `:top` - everyone's. */
+const withCards = ({ nodes, edges }: ReturnType<typeof chain>, cards: Record<string, string>) => ({
+  nodes: [
+    ...nodes,
+    ...(Object.keys(cards).map(id => ({
+      ...{ id, kind: 'shared', runId: 'a', refId: id },
+      data: { who: id, colour: 'red', projectId: null, runId: 'a', rows: [{ kind: 'notebook', text: 'noted' }] },
+    })) as unknown as GraphNode[]),
+  ],
+  edges: [
+    ...edges,
+    ...(Object.entries(cards).map(([id, by]) => ({
+      ...{ id: `to:${id}`, source: by, target: id },
+      ...{ active: false, shared: { colour: 'red' } },
+    })) as GraphEdge[]),
+  ],
+})
+
+test.each(['down', 'right'] as const)(
+  'a box put elsewhere takes its cards along, and their lines, going %s: no other card, and not everyone’s',
+  direction => {
+    const { nodes, edges } = withCards(theirs(), {
+      'shared:a:top': 'agent:lead',
+      'output:a:lead': 'agent:lead',
+      'shared:a:w0-1': 'agent:w0-1',
+      'output:a:w0-1': 'agent:w0-1',
+      'shared:a:s0': 'agent:s0',
+    })
+    const auto = layoutGraph(nodes, edges, direction)
+    const by = (id: string, x: number, y: number) => ({ x: auto.positions[id].x + x, y: auto.positions[id].y + y })
+    expect(withPut(nodes, edges, auto, {})).toEqual(auto)
+    const put = withPut(nodes, edges, auto, { 'agent:w0-1': by('agent:w0-1', 300, -70) })
+    const own = ['agent:w0-1', 'shared:a:w0-1', 'output:a:w0-1']
+    for (const n of nodes)
+      expect(put.positions[n.id], n.id).toEqual(own.includes(n.id) ? by(n.id, 300, -70) : by(n.id, 0, 0))
+    for (const [id, l] of Object.entries(auto.lines))
+      expect(put.lines[id], id).toEqual(
+        own.includes(id.slice(3)) ? { x1: l.x1 + 300, y1: l.y1 - 70, x2: l.x2 + 300, y2: l.y2 - 70 } : l,
+      )
+    expect(auto.lines).toHaveProperty(['to:shared:a:w0-1'])
+
+    // The Orchestrator's: what it made goes along; everyone's card stays, its line still from the box to it.
+    const lead = withPut(nodes, edges, auto, { 'agent:lead': by('agent:lead', 300, -70) })
+    expect(lead.positions['shared:a:top']).toEqual(auto.positions['shared:a:top'])
+    expect(lead.positions['output:a:lead']).toEqual(by('output:a:lead', 300, -70))
+    const [was, now] = [auto.lines['to:shared:a:top'], lead.lines['to:shared:a:top']]
+    expect(now).toEqual({ ...was, x1: was.x1 + 300, y1: was.y1 - 70 })
+    if (direction === 'down') {
+      // (Everyone's stood between the two: the line of the other starts at the box now.)
+      const line = lead.lines['to:output:a:lead']
+      expect(line.y1).toBe(lead.positions['agent:lead'].y + NODE_H)
+      expect(line.y2).toBe(lead.positions['output:a:lead'].y)
+    }
+  },
+)
+
+test.each(['down', 'right'] as const)(
+  'your words put elsewhere take their files along, going %s - not one dragged itself, nor another message’s',
+  direction => {
+    const request = chain(1, [{ by: ['s0'], opens: 2 }])
+    const [into, first] = [word('w0', 2), word('a', 1)]
+    const files = first.nodes.slice(1).map(n => ({ ...n, into: undefined }))
+    const nodes = [...request.nodes, ...into.nodes, ...files]
+    const auto = layoutGraph(nodes, [...request.edges, ...into.edges], direction)
+    const by = (id: string, x: number, y: number) => ({ x: auto.positions[id].x + x, y: auto.positions[id].y + y })
+    const alone = { x: 5, y: 900 }
+    const put = withPut(nodes, request.edges, auto, {
+      'request:w0': by('request:w0', 40, 50),
+      'attachment:w0-1': alone,
+    }).positions
+    expect(put['attachment:w0-0']).toEqual(by('attachment:w0-0', 40, 50))
+    expect(put['attachment:w0-1']).toEqual(alone)
+    expect(put['attachment:a-0']).toEqual(auto.positions['attachment:a-0'])
+    const own = withPut(nodes, request.edges, auto, { 'request:a': by('request:a', 40, 50) }).positions
+    expect(own['attachment:a-0']).toEqual(by('attachment:a-0', 40, 50))
+    expect(own['attachment:w0-0']).toEqual(auto.positions['attachment:w0-0'])
+  },
+)
+
+test('the files in a box of them move with it once, not twice; their lines’ ways are let go', () => {
+  const nodes = [
+    node('request:a', 'request', 'a'),
+    node('files:a', 'files', 'a', undefined, { inside: 6 }),
+    ...[0, 1].map(i => node(`attachment:${i}`, 'attachment', 'a', 'files:a')),
+    agentNode('lead'),
+  ]
+  const edges = [0, 1].map(i => ({
+    ...{ id: `handed:${i}`, source: `attachment:${i}`, target: 'agent:lead', active: false },
+  }))
+  const auto = layoutGraph(nodes, edges, 'down')
+  expect(Object.keys(auto.ways)).toEqual(['handed:0', 'handed:1'])
+  const { x, y } = auto.positions['request:a']
+  const put = withPut(nodes, edges, auto, { 'request:a': { x: x + 60, y } })
+  expect(put.positions['files:a'].x).toBe(auto.positions['files:a'].x + 60)
+  expect(put.positions['attachment:1']).toEqual(auto.positions['attachment:1'])
+  expect(put.ways).toEqual({})
+})
+
+test('a line that goes round the rows is an ordinary one once an end of it was put elsewhere; one moved a pixel by a click keeps its way', () => {
+  const nodes = team(6)
+  const edges = opens(nodes)
+  const auto = layoutGraph(nodes, edges, 'down', 3)
+  const past = [3, 4, 5].map(i => edges.find(e => e.target === `agent:s${i}`)!.id)
+  expect(Object.keys(auto.ways)).toEqual(past)
+  const moved = (id: string, by: number) => {
+    const { x, y } = auto.positions[id]
+    return Object.keys(withPut(nodes, edges, auto, { [id]: { x: x + by, y } }).ways)
+  }
+  expect(moved('agent:s4', 200)).toEqual([past[0], past[2]])
+  expect(moved('agent:s4', 1)).toEqual(past)
+  expect(moved('agent:lead', 200)).toEqual([])
+  expect(moved('agent:s0', 200)).toEqual(past)
+})

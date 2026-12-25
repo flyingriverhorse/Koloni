@@ -5,7 +5,7 @@ import { type ComponentProps, type ProviderProps, StrictMode, createElement, use
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Attachment, Message } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
-import { agent, command, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
+import { agent, command, convState, fileChange, note, run, toolCall, userMessage } from '../test-fixtures'
 import { CanvasView } from './CanvasView'
 import { chainOf, topicOf } from './thread.fixtures'
 import { type Actions, NodeActions } from './toggleGroup'
@@ -1047,6 +1047,36 @@ test('the rows follow the canvas’s width once it stands still - not while the 
   // (One row, and the one put by hand.)
   await waitFor(() => expect(rows()).toBe(2))
   expect(at('agent:s4')).toBe(put)
+})
+
+test('a box put elsewhere has its note card with it, also once the work was turned and back', async () => {
+  const { measure, stage, moved } = laidOut()
+  const state = convState({
+    runs: [run('r', 'completed')],
+    messages: [userMessage('r', 'go')],
+    agents: [
+      agent('r', 'completed'),
+      ...['a', 'b'].map(id => agent('r', 'completed', { id, parent_agent_id: 'r', depth: 1 })),
+    ],
+    boardPosts: ['a', 'b'].map(id => note(`n-${id}`, 'r', { agent_id: id })),
+  })
+  render(<Selecting conv={state} />)
+  await waitFor(() => expect(node('shared:r:agent:b')).not.toBeNull())
+  stage(1400)
+  measure()
+  await moved()
+  const x = (id: string) => Number(/\((-?[\d.]+)px/.exec((node(id) as HTMLElement).style.transform)![1])
+  const [a, b] = [x('agent:a'), x('agent:b')]
+  fireEvent.click(node('agent:b')!)
+  for (let i = 0; i < 3; i++) fireEvent.keyDown(node('agent:b')!, { key: 'ArrowRight', shiftKey: true })
+  const put = x('agent:b')
+  expect(put).toBeGreaterThan(b)
+  const drawn = () => ['agent:a', 'shared:r:agent:a', 'agent:b', 'shared:r:agent:b'].map(x)
+  expect(drawn()).toEqual([a, a, put, put])
+  await userEvent.click(screen.getByRole('button', { name: 'Draw the work to the right' }))
+  await waitFor(() => expect(x('agent:a')).toBe(x('agent:b')))
+  await userEvent.click(screen.getByRole('button', { name: 'Draw the work down' }))
+  await waitFor(() => expect(drawn()).toEqual([a, a, put, put]))
 })
 
 const rectOf = Element.prototype.getBoundingClientRect
