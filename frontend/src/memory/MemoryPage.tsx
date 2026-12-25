@@ -347,7 +347,7 @@ export function MemoryPage({
       </h3>
       <AreaHead
         line="Written by agents, by themselves."
-        more="What an agent learned and wrote down: something that still holds in months and changes what the next agent does. Each was said in its chat, with Undo. They are given to agents like your facts, as an agent’s word; one never takes the place of a fact of yours. Remove what is wrong, or make it a fact of your own."
+        more="What an agent learned and wrote down: something the next one would have to find out again. Each was said in its chat, with Undo. They are given to agents like your facts, as an agent’s word; one never takes the place of a fact of yours. Remove what is wrong, or make it a fact of your own."
       >
         <TopicFilter records={memory.journal} value={notesOf} onChange={setNoteTopic} />
         <select

@@ -89,10 +89,11 @@ they are now and choose **These are the same lines** (when they only moved), **C
 
 ## Who writes what
 
-**Agents write down what they learned, by themselves.** They are told to keep one short sentence when it will still be
-true in months and changes what the next agent does: you corrected them, a command or an oddity took effort to find, or
-a way did not work. When there was nothing like that, they keep nothing. No card asks you. The chat says
-**Learned: …**, with **See** and **Undo**.
+**Agents write down what they learned, by themselves.** They are told to look back before an answer ends:
+did they find out something the next agent would have to find out again? That is why something fails here, the setting
+or command that makes it work, a way that did not work, or a correction of yours. They keep it in one short sentence.
+What one look at the code shows, or what holds only today, is not kept. No card asks you. The chat says **Learned: …**,
+with **See** and **Undo**.
 
 ![A line in the chat: Learned, "The service listens on port 8123.", with See and Undo; See has unfolded the note, with its subject, its lines in settings.txt and who noted it](images/memory-learned.png)
 
