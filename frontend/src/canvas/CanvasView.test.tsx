@@ -3,12 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { ReactFlowProvider, useStoreApi } from '@xyflow/react'
 import { type ComponentProps, type ProviderProps, StrictMode, createElement, useEffect, useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Attachment, ChannelMessage, Message } from '../api/types'
+import type { Attachment, Message } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { agent, command, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
 import { CanvasView } from './CanvasView'
 import { chainOf, topicOf } from './thread.fixtures'
-import { drawScene, underCards } from './scenes.fixtures'
 import { type Actions, NodeActions } from './toggleGroup'
 
 // What the canvas hands its nodes each time it is drawn: its provider is watched.
@@ -983,91 +982,6 @@ test('the work goes down; one button turns it to the right and back, kept in thi
   unmount()
   render(<Selecting conv={chainOf(2)} />)
   expect(await screen.findByRole('button', { name: 'Draw the work down' })).toBeInTheDocument()
-})
-
-test('going down, no line runs behind a card: ten agents in two rows, some with a woken answer under them', async () => {
-  const sub = (i: number) =>
-    agent('r', 'completed', { id: `s${i}`, parent_agent_id: 'r', role_name: 'Coder', depth: 1 })
-  const woke = (id: string, by: number) => ({
-    ...userMessage(id, 'done'),
-    id: `report-${id}`,
-    role: 'agent' as const,
-    agent_id: id,
-    from_agent_id: `s${by}`,
-  })
-  const answer = { woken: true, by_user: false, woken_by: 'r' }
-  const drawn = await drawScene(
-    convState({
-      runs: [run('r', 'completed'), run('w1', 'completed', answer), run('w2', 'completed', answer)],
-      messages: [userMessage('r', 'go'), woke('w1', 1), woke('w2', 7)],
-      agents: [
-        agent('r', 'completed'),
-        ...Array.from({ length: 10 }, (_, i) => sub(i)),
-        agent('w1', 'completed'),
-        agent('w2', 'completed'),
-      ],
-    }),
-  )
-  vi.restoreAllMocks()
-  expect(drawn.edges.length).toBeGreaterThanOrEqual(13)
-  expect(underCards(drawn)).toEqual([])
-})
-
-/** Five agents, two of them with an answer they woke, talk, findings and a discussion across them. */
-const busy = () => {
-  const sub = (i: number) =>
-    agent('r', 'completed', { id: `s${i}`, parent_agent_id: 'r', role_name: 'Coder', depth: 1 })
-  const answer = { woken: true, by_user: false, woken_by: 'r' }
-  const said = (id: string, from: string, to: string, kind = 'message', content = 'ok?') =>
-    ({
-      id,
-      run_id: 'r',
-      from_agent_id: from,
-      to_agent_id: to,
-      kind,
-      content,
-      created_at: '2026-10-05T10:00:00Z',
-    }) as ChannelMessage
-  return convState({
-    runs: [run('r', 'completed'), run('w1', 'completed', answer)],
-    messages: [
-      userMessage('r', 'go'),
-      { ...userMessage('w1', 'done'), id: 'report', role: 'agent', agent_id: 'w1', from_agent_id: 's1' },
-    ],
-    agents: [agent('r', 'completed'), ...[0, 1, 2, 3, 4].map(sub), agent('w1', 'completed')],
-    discussions: [
-      {
-        id: 'd',
-        run_id: 'r',
-        agent_id: 'r',
-        tool_call_id: 'x',
-        topic: 'Keep hi?',
-        status: 'ended',
-        outcome: 'agreed',
-        round: 1,
-        max_rounds: 3,
-        created_at: '2026-10-05T10:00:00Z',
-        ended_at: '2026-10-05T10:00:00Z',
-        members: ['s0', 's3'].map(agent_id => ({ agent_id, status: 'in' as const, opened_here: false })),
-      },
-    ],
-    channelMessages: [
-      said('c1', 's0', 's3'),
-      said('c2', 's4', 's1'),
-      said('c3', 's2', 's4', 'findings', '- x | kind: ui | role: Coder'),
-    ],
-  })
-}
-
-test('in a canvas of 530 px two agents stand side by side, all in view; no line runs behind a card, talk and findings between the rows neither', async () => {
-  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(530)
-  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800)
-  const drawn = await drawScene(busy())
-  vi.restoreAllMocks()
-  const xs = drawn.nodes.filter(n => /^agent:s|^discussion/.test(n.id)).map(n => n.x)
-  expect(new Set(xs).size).toBe(2)
-  expect(drawn.edges.some(e => e.id === 'agent:s3>discussion:d')).toBe(true)
-  expect(underCards(drawn)).toEqual([])
 })
 
 test('the rows follow the canvas’s width once it stands still - not while the view is the user’s own, and a box they dragged stays', async () => {

@@ -1,7 +1,7 @@
 import { BaseEdge, type Edge, EdgeLabelRenderer, type EdgeProps, Position, getSmoothStepPath } from '@xyflow/react'
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { outerSpot, type Pt, pointsOf } from './chipPlaces'
-import { ARC_HOOK, bendOf, STEP_DOWN } from './layout'
+import { ARC_HOOK, bendOf, cornersOf, type Way } from './layout'
 import { NodeActions } from './toggleGroup'
 
 /** What the canvas hands a line it draws itself (K-canvas-dili). */
@@ -18,10 +18,8 @@ export type LineData = {
   turned?: boolean
   /** Another agent or line is picked: its label and doors fade with it. */
   faded?: boolean
-  /** To a box in a second row or later, going down: the free column it goes down in. */
-  gutter?: number
-  /** How far inside the turns of the other lines through there it turns: on none of them. */
-  inset?: number
+  /** Past a row of agents, going down: its way round them, as the layout found it. */
+  way?: Way
   /** K-shared-bagli: where a line to a card runs, as the layout found it. */
   line?: { x1: number; y1: number; x2: number; y2: number }
 }
@@ -161,14 +159,11 @@ const through = (points: Pt[]): string =>
 
 type Ends = Pick<EdgeProps<Line>, 'sourceX' | 'sourceY' | 'targetX' | 'targetY' | 'sourcePosition' | 'targetPosition'>
 
-/** How far over a box its line turns in to it. */
-const DOOR = 20
-
 /**
  * A lane's path, and where React Flow would label it. Out of one card's right and into another's right side - two one over
  * the other joined round their right (`lineOf`) -, with talk on it: a bracket ARC_HOOK out, its count clear of both
- * cards in the middle of its leg. Going down the same, turned: out of the foot and back into it, or into a top. Into a
- * later row (`gutter`): round the rows before it.
+ * cards in the middle of its leg. Going down the same, turned: out of the foot and back into it, or into a top. Past a
+ * row (`way`): round it.
  */
 export function lanePath(ends: Ends, data?: LineData): [string, number, number] {
   const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition } = ends
@@ -176,19 +171,9 @@ export function lanePath(ends: Ends, data?: LineData): [string, number, number] 
   const across = from === Position.Right && targetPosition === Position.Left
   const upDown = [from, targetPosition].sort().join() === `${Position.Bottom},${Position.Top}`
   const bracket = from === targetPosition && !!data?.messages
-  if (data?.gutter !== undefined) {
-    // (Level with the turn of the lines to the first row: a dot stands out 4 px of its box at each end.)
-    const inset = data.inset ?? 0
-    const [under, over] = [sourceY + STEP_DOWN - DOOR - 8 - inset, targetY - DOOR + inset]
-    const corners = [
-      { x: sourceX, y: sourceY },
-      { x: sourceX, y: under },
-      { x: data.gutter, y: under },
-      { x: data.gutter, y: over },
-      { x: targetX, y: over },
-      { x: targetX, y: targetY },
-    ]
-    return [through(corners), data.gutter, (under + over) / 2]
+  if (data?.way) {
+    const corners = cornersOf({ x: sourceX, y: sourceY }, { x: targetX, y: targetY }, data.way)
+    return [through(corners), data.way.x, (corners[2].y + corners[3].y) / 2]
   }
   const down = from === Position.Bottom && targetPosition === Position.Top && sourceX !== targetX
   const [path, x, y] = getSmoothStepPath({

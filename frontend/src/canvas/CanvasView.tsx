@@ -33,12 +33,11 @@ import {
   DASH,
   type Direction,
   FILES_HEAD,
-  type Layout,
   NODE_H,
   NODE_W,
-  STEP_DOWN,
   abreast,
   columnsIn,
+  isWait,
   keepInside,
   layoutGraph,
 } from './layout'
@@ -210,25 +209,13 @@ function lyingOver(flow: HTMLElement | null, over = OVER): Rect[] {
     .filter(box => box.width > 0 && box.height > 0) // (a closed panel lies over nothing)
 }
 
-/**
- * Going down, how a line that goes past a row of agents is drawn, in the free column beside the rows: an opener's to one
- * in a later row, or - beside that one - talk, findings or a wait between two of different rows (`s` and `t`: where they
- * are). To one right under it, straight on. Undefined for any other.
- */
-function roundRows(gutters: Layout['gutters'], e: GraphEdge, s: Rect, t: Rect): Partial<Edge> | undefined {
-  const data: LineData = { messages: e.messages, last: e.last }
-  if (gutters[e.target]?.from === e.source)
-    return { type: e.messages ? 'lane' : 'round', data: { ...data, gutter: gutters[e.target].x } }
-  const past = [gutters[e.source], gutters[e.target]].filter(Boolean).map(one => one.x)
-  if (past.length === 0 || abreast(s, t, true) || !(e.talk || e.findings !== undefined || isWait(e))) return undefined
-  const under = t.y - s.y - s.height
-  const gutter = under > 0 && under <= STEP_DOWN ? s.x + s.width / 2 : Math.min(...past) - 8
-  const dots = { sourceHandle: undefined, targetHandle: undefined }
-  return { type: 'lane', ...dots, data: { ...data, findings: e.findings, gutter, inset: 8 } }
-}
-
-/** An agent's line to the one whose file it waits for (by its id: a night's job to its report waits too). */
-const isWait = (e: GraphEdge) => e.id.startsWith('waits:')
+/** A line that goes round the rows (`ways`), foot to top: with an arrow where it says something, none on a line of the work. */
+const roundLine = (e: GraphEdge, data: LineData): Partial<Edge> => ({
+  type: e.talk || e.messages || e.findings !== undefined || isWait(e) ? 'lane' : 'round',
+  sourceHandle: undefined,
+  targetHandle: undefined,
+  data,
+})
 
 /**
  * An approved plan's line straight down to the Lead under it, or a message's to its plan under it: a relation, not a
@@ -528,10 +515,10 @@ export function CanvasView({
   }, [stageSize])
   // (Before the first paint: the rows are right from the start.)
   useLayoutEffect(recount, [recount])
-  // The leftmost line that goes down beside the rows: part of the turn as its boxes are.
+  // The leftmost line that goes past the rows: part of the turn as its boxes are.
   const lines = useRef(0)
   useEffect(() => {
-    lines.current = Math.min(0, ...Object.values(auto.gutters).map(one => one.x - EDGE))
+    lines.current = Math.min(0, ...Object.values(auto.ways).map(way => way.x - EDGE))
   })
   /** Every node of the turn, and the lines beside its rows, taken together; null while there is none, or one is not laid out yet. */
   const turnBounds = useCallback((): Rect | null => {
@@ -918,7 +905,8 @@ export function CanvasView({
    * line. The user's option A (21 Nov): two cards one over the other in a column - a member under its discussion or room,
    * an agent and the one whose file it waits for, two agents that talked (10 Dec, its 💬 in the middle of that side) - are
    * joined round their right (going down, their foot), on one line along that side, into the far one's side dot. K-shared-bagli: a line to its card, where the layout found it room - else none.
-   * shortcut: a member or a holder in another column keeps React Flow's curve, which can loop back; route it if that is seen.
+   * Going down, one that goes past a row goes round it (`ways`).
+   * shortcut: going right, a member or a holder in another column keeps React Flow's curve, which can loop back; route it if that is seen.
    * shortcut: two places stacked in one column share one vertical at its right; give each place its own offset if they
    * are seen to tangle.
    */
@@ -929,8 +917,7 @@ export function CanvasView({
       return auto.lines[e.id]
         ? { type: 'level', data: { line: auto.lines[e.id], colour: e.shared.colour } }
         : { hidden: true }
-    const round = down && roundRows(auto.gutters, e, s, t)
-    if (round) return round
+    if (auto.ways[e.id]) return roundLine(e, { ...data, findings: e.findings, way: auto.ways[e.id] })
     if ((e.talk || isWait(e)) && abreast(s, t, down)) return { type: 'lane', targetHandle: 'side-in', data }
     if (e.messages) return { type: 'lane', data }
     // (Going down, square: a curve to one far beside runs flat along the tops of the others.)

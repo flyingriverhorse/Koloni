@@ -274,7 +274,7 @@ test('one card an agent, joined to its box, folded to three and unfolded in plac
   })
   // Laid out as the shared cards are: right of the turn, its line from the box.
   const shut = foldGraph(g, {})
-  const placed = layoutGraph(shut.nodes, shut.edges)
+  const placed = layoutGraph(shut.nodes, shut.edges, 'right')
   expect(placed.positions[card.id]).toBeDefined()
   expect(placed.sizes[card.id].height).toBeGreaterThan(0)
   const open = foldGraph(g, { [card.id]: true })

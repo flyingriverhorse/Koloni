@@ -25,12 +25,8 @@ export const FOUND_GAP = 64
 // The box of the files attached to a message: its head, and its files stacked under it.
 export const GROUP_PAD = 14
 export const IN_GAP = 14
-export const TALL: ReadonlySet<string> = new Set(['discussion'])
-// Room beside a box for a line that goes round it, and above and under a row for a findings arc.
+// Room beside a box for a line that goes round it.
 export const DOOR_PAD = 40
-export const ARC_ROOM = 48
-/** Between two findings arcs of a frame on one side - a loop's rounds -, and so as much more room. */
-export const ARC_STEP = 18
 // K-shared-bagli, batch-26 (the user's): what an agent shared, noted and remembered is a small card - its width, a line
 // for whose it is, a row for each thing, its padding and border - joined by a short line; the gap between two cards.
 // (canvas.css draws them.)
@@ -111,9 +107,18 @@ export interface Layout {
   sizes: Record<string, Size>
   /** K-shared-bagli: a card's line - from an agent's box, or the Lead's - by the line's id; none where none is drawn. */
   lines: Record<string, Line>
-  /** Going down, what stands in a second row or later: whom it hangs off, and the free column its line goes down in. */
-  gutters: Record<string, { from: string; x: number }>
+  /** Going down, the lines that go past a row of agents, by the line's id: each its way round them. */
+  ways: Record<string, Way>
 }
+
+/** A line's way round the boxes: so far under its source, up or down the free column at `x`, in so far over its target. */
+export interface Way {
+  x: number
+  under: number
+  over: number
+}
+/** Going down, what stands in a second row or later: whom it hangs off, and the free column its opener's line goes down in. */
+type Gutters = Record<string, { from: string; x: number }>
 
 type Line = { x1: number; y1: number; x2: number; y2: number }
 
@@ -126,7 +131,7 @@ interface Laying {
   /** How many stand side by side at most, going down. */
   columns: number
   positions: Record<string, Point>
-  gutters: Layout['gutters']
+  gutters: Gutters
   box: (group: GraphNode) => Size
   /** Whether a findings line joins two. */
   found: (a: GraphNode, b: GraphNode) => boolean
@@ -266,17 +271,12 @@ function placeTurn(laying: Laying, own: GraphNode[], roots: GraphNode[], top: nu
  * is a card right of the turn; everyone's beside the Lead. The canvas draws
  * one turn at a time; handed more, each run starts below everything the one before used.
  */
-export function layoutGraph(
-  nodes: GraphNode[],
-  edges: GraphEdge[] = [],
-  direction: Direction = 'right',
-  columns = PER_ROW,
-): Layout {
+export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[], direction: Direction, columns = PER_ROW): Layout {
   const axis = axisOf(direction)
   const positions: Record<string, Point> = {}
   const sizes: Record<string, Size> = {}
   const lines: Record<string, Line> = {}
-  const gutters: Layout['gutters'] = {}
+  const gutters: Gutters = {}
   // shortcut: only a findings line between two boxes next to each other opens the gap; one that skips a box crosses it.
   const found = (a: GraphNode, b: GraphNode) =>
     edges.some(
@@ -352,7 +352,97 @@ export function layoutGraph(
     used = besideTurn(own, talks, top, used, positions, sizes)
     top += Math.max(room.head, used)
   }
-  return { positions, sizes, lines, gutters }
+  return { positions, sizes, lines, ways: axis.down ? waysOf(nodes, edges, { positions, sizes, gutters }) : {} }
+}
+
+/** How far over a box a line turns in to it (half of DOOR_PAD: `bendOf`), and under one it turns out to a column. */
+const DOOR = DOOR_PAD / 2
+const OUT = STEP_DOWN - DOOR - 8
+/** How far a line that is not its opener's runs beside that one: on none of its turns. */
+const ASIDE = 8
+
+/** An agent's line to the one whose file it waits for (by its id: a night's job to its report waits too). */
+export const isWait = (e: GraphEdge) => e.id.startsWith('waits:')
+
+/** The corners of a line out of a box's foot, across at `under` to `x`, along it, and across at `over` into a box's top. */
+export const cornersOf = (from: Point, to: Point, { x, under, over }: Way): Point[] => [
+  from,
+  { x: from.x, y: from.y + under },
+  { x, y: from.y + under },
+  { x, y: to.y - over },
+  { x: to.x, y: to.y - over },
+  to,
+]
+const clearOf = (points: Point[], boxes: (Point & Size)[]) =>
+  points.slice(1).every((p, i) => !crosses({ x1: points[i].x, y1: points[i].y, x2: p.x, y2: p.y }, boxes))
+
+/** Whether a line needs no way of its own: as it is drawn without one it runs through none of `boxes`, nor along an
+ *  opener's (`between`: talk, findings, a wait, a member's - not from what opened its target). */
+function straightOn(e: GraphEdge, between: boolean, s: Point & Size, t: Point & Size, boxes: (Point & Size)[]) {
+  if (!abreast(s, t, true)) {
+    const [from, to] = [footOf(s), topOf(t)]
+    return !between && clearOf([from, { x: from.x, y: to.y - DOOR }, { x: to.x, y: to.y - DOOR }, to], boxes)
+  }
+  // (Talk goes round their feet; findings go straight across, to the one beside.)
+  if (e.talk || isWait(e)) return true
+  const [x1, x2] = [Math.min(s.x + s.width, t.x + t.width), Math.max(s.x, t.x)]
+  return between && !crosses({ x1, y1: s.y + 1, x2, y2: s.y + 1 }, boxes)
+}
+const footOf = (box: Point & Size): Point => ({ x: box.x + box.width / 2, y: box.y + box.height })
+const topOf = (box: Point & Size): Point => ({ x: box.x + box.width / 2, y: box.y })
+
+type Box = Point & Size & { n: GraphNode }
+
+/** The way round `boxes`: the shortest of one straight down, those in `columns`, and - two of one row - beside its target.
+ *  shortcut: where every one is crossed (a tall card of an old chat between two rows) it goes in the last, the outermost. */
+function wayRound(s: Box, t: Box, columns: number[], boxes: Box[]): Way {
+  const [from, to] = [footOf(s), topOf(t)]
+  const rowOf = (r: Box) => boxes.filter(b => b.n.kind !== 'shared' && b.y < r.y + r.height && r.y < b.y + b.height)
+  const under = Math.max(from.y, ...rowOf(s).map(b => b.y + b.height)) + OUT - ASIDE - from.y
+  const over = to.y - Math.min(to.y, ...rowOf(t).map(b => b.y)) + DOOR - ASIDE
+  const far = (x: number) => Math.abs(from.x - x) + Math.abs(to.x - x)
+  const doors = abreast(s, t, true) ? [t.x - DOOR + ASIDE, t.x + t.width + DOOR - ASIDE] : []
+  const x = [from.x, ...columns, ...doors]
+    .sort((a, b) => far(a) - far(b))
+    .find(x => clearOf(cornersOf(from, to, { x, under, over }), boxes))
+  return { x: x ?? columns[columns.length - 1], under, over }
+}
+
+/**
+ * Going down, the way of every line that would run through a box, or along its opener's: out under its row, up or down
+ * the nearest free column - the one beside the rows its two ends stand in, or beside all of them -, and in over its
+ * target's row.
+ */
+function waysOf(
+  nodes: GraphNode[],
+  edges: GraphEdge[],
+  { positions, sizes, gutters }: Pick<Layout, 'positions' | 'sizes'> & { gutters: Gutters },
+): Layout['ways'] {
+  const rectOf = (n: GraphNode): Box => {
+    const [at, corner] = [positions[n.id], n.parent ? positions[n.parent] : { x: 0, y: 0 }]
+    return { n, x: at.x + corner.x, y: at.y + corner.y, ...(sizes[n.id] ?? sizeOf(n, () => NODE)) }
+  }
+  const byId = new Map(nodes.filter(n => positions[n.id]).map(n => [n.id, rectOf(n)]))
+  const boxes = [...byId.values()].filter(b => !b.n.parent)
+  const columns = [...Object.values(gutters).map(one => one.x), ...boxes.map(b => b.x - BESIDE / 2)]
+  const outer = Math.min(...columns) - ASIDE
+  const beside = Object.values(gutters).map(one => one.x - ASIDE)
+  const ways: Layout['ways'] = {}
+  for (const e of edges) {
+    const [s, t] = [byId.get(e.source), byId.get(e.target)]
+    if (e.shared || e.plan || !s || !t) continue
+    if (gutters[e.target]?.from === e.source) {
+      ways[e.id] = { x: gutters[e.target].x, under: OUT, over: DOOR }
+      continue
+    }
+    // (A file leaves its message's box of them through that box.)
+    const others = boxes.filter(b => b.n.id !== s.n.parent)
+    const opened = t.n.kind === 'discussion' && t.n.agentId === s.n.agentId
+    const between = !opened && (!!e.talk || e.findings !== undefined || isWait(e))
+    if (straightOn(e, between, s, t, others)) continue
+    ways[e.id] = wayRound(s, t, [...beside, outer], others)
+  }
+  return ways
 }
 
 /** What each box holds, by the box. */

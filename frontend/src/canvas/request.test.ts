@@ -41,7 +41,7 @@ test('a message, its agents and the answers their reports woke are one row and o
     'agent:coder>agent:w1',
     'agent:tester>agent:w2',
   ])
-  const { positions } = layoutGraph(own.nodes, own.edges)
+  const { positions } = layoutGraph(own.nodes, own.edges, 'right')
   for (const e of own.edges) expect(positions[e.target].x, e.id).toBeGreaterThan(positions[e.source].x)
   expect(positions['agent:w1'].y).toBe(positions['agent:coder'].y)
   expect(positions['agent:w2'].y).toBe(positions['agent:tester'].y)
@@ -56,7 +56,7 @@ test('an answer woken with no agent’s report on record hangs from the answer b
 test('what a woken answer’s Orchestrator noted stands beside its own box, not beside the first’s', () => {
   const state = { ...requestOf(), boardPosts: [note('p', 'w1', { agent_id: 'w1' })] }
   const own = oneTurn(deriveGraph(state), 'a')
-  const { positions } = layoutGraph(own.nodes, own.edges)
+  const { positions } = layoutGraph(own.nodes, own.edges, 'right')
   const [card, woke] = [positions['shared:w1:top'], positions['agent:w1']]
   expect(card.y).toBe(woke.y)
   expect(card.x).toBeGreaterThan(woke.x)
@@ -179,7 +179,7 @@ test('your words sent into a woken answer, and their files, are drawn: under the
     ['request:w1', 'word'],
   ])
   expect(own.edges.filter(e => e.target === 'agent:w1').map(e => e.source)).toEqual(['agent:coder', 'request:w1'])
-  const { positions: p } = layoutGraph(own.nodes, own.edges)
+  const { positions: p } = layoutGraph(own.nodes, own.edges, 'right')
   expect(p['request:a']).toEqual({ x: 0, y: 0 })
   const column = ['agent:coder', 'request:w1', 'attachment:plan', 'agent:tester'].map(id => p[id])
   expect(new Set(column.map(one => one.x)).size).toBe(1)
