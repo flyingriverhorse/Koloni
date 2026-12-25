@@ -3,6 +3,7 @@ import { agent, command, convState, fileChange, note, run, toolCall, userMessage
 import { deriveGraph, type GraphEdge, type GraphNode, type NodeKind } from './deriveGraph'
 import { foldAll, foldGraph } from './foldGraph'
 import {
+  columnsIn,
   COL_GAP,
   type Direction,
   FILES_HEAD,
@@ -636,4 +637,26 @@ test('going down, a plan and the files stand beside their message, an approved p
   expect(pos['discussion:d'].x).toBeLessThan(pos['agent:s0'].x)
   // (Here every node is taken to be as high as an agent: of the files, lower, only one.)
   expectSound(nodes.filter(n => n.id !== 'attachment:g'))
+})
+
+test('a narrower canvas has fewer agents side by side, two while two can be read: five at 970 px, two at 530 and 380, one under that', () => {
+  // (As the canvas asks it: at the least size that is read, 8 px free at each side.)
+  const columns = [970, 530, 380, 340].map(width => columnsIn((width - 16) / 0.7))
+  expect(columns).toEqual([5, 2, 2, 1])
+  const nodes = team(5, { s0: 1, s1: 1, s2: 1, s3: 1, s4: 1 })
+  const { positions: pos } = layoutGraph(nodes, [], 'down', 2)
+  const rows = [0, 1, 2, 3, 4].map(i => pos[`agent:s${i}`])
+  const [left, right] = [rows[0].x, rows[1].x]
+  expect(rows.map(at => at.x)).toEqual([left, right, left, right, left])
+  // What an agent led to stays under it: the next row starts under the tallest column.
+  for (const i of [0, 1, 2, 3, 4])
+    expect(pos[`agent:s${i}-0`]).toEqual({ x: rows[i].x, y: rows[i].y + NODE_H + STEP_DOWN })
+  expect(rows[2].y).toBe(rows[0].y + 2 * (NODE_H + STEP_DOWN))
+})
+
+test('rows within a row: each opener’s line to its later rows goes down in a column of its own', () => {
+  const { gutters } = layoutGraph(team(4, { s0: 4 }), [], 'down', 2)
+  const [outer, inner] = ['agent:s2', 'agent:s0-2'].map(id => gutters[id])
+  expect([outer.from, inner.from]).toEqual(['agent:lead', 'agent:s0'])
+  expect(outer.x).toBeLessThan(inner.x)
 })

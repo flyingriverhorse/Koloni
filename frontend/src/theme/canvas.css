@@ -1215,6 +1215,8 @@ button.shared-row:hover,
   flex: 1;
   min-width: 0;
   display: flex;
+  align-items: baseline;
+  gap: 5px;
   white-space: nowrap;
 }
 

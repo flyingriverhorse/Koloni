@@ -174,8 +174,8 @@ Every agent is a small box: its name and model, its state, and what it did, coun
 does now, for how long, and its tokens where they are known.
 
 **One request is one picture**: your message, the answer to it, the agents it opened, and each answer that an agent's
-report started, under that agent. The work goes down: your message on top, the agents of one answer side by side. More
-than five go in rows. Where the answer is over and its agents still work, the Orchestrator's box says
+report started, under that agent. The work goes down: your message on top, the agents of one answer side by side, as
+many as the canvas has room for, at most five. The rest go in rows under them. Where the answer is over and its agents still work, the Orchestrator's box says
 "Answered · 2 agents at work", and so does the top bar. An answer that a report starts does not move the canvas away from
 what you look at.
 

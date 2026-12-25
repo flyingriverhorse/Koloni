@@ -78,7 +78,7 @@ const axisOf = (direction: Direction) =>
         along: (size: Size) => size.height,
         across: (size: Size) => size.width,
         gap: STEP_DOWN,
-        side: 40,
+        side: BESIDE,
         found: 100,
       }
     : {
@@ -92,11 +92,14 @@ const axisOf = (direction: Direction) =>
       }
 type Axis = ReturnType<typeof axisOf>
 
-/** Going down, how many stand side by side, and how wide a row is, before the next go under them: about what can be read. */
+/** Going down, how many agents stand side by side at most before the next go under them; and between two of them. */
 const PER_ROW = 5
-const ROW_W = PER_ROW * (NODE_W + 40)
-/** `n` of them in rows as even as they come: six as three and three, not five and one. */
-const perRow = (n: number) => Math.ceil(n / Math.ceil(n / PER_ROW))
+const BESIDE = 40
+/** How many of them can be read side by side in so much of the turn's own width, a column for the lines past them beside. */
+export const columnsIn = (width: number) =>
+  Math.max(1, Math.min(PER_ROW, Math.floor((width + BESIDE / 2) / (NODE_W + BESIDE))))
+/** `n` of them in rows of at most `columns`, as even as they come: six as three and three, not five and one. */
+const perRow = (n: number, columns: number) => Math.ceil(n / Math.ceil(n / columns))
 
 export interface Layout {
   /** Where each node stands: on the canvas, or - inside a box - from the box's corner. */
@@ -120,6 +123,8 @@ const began = (a: GraphNode, b: GraphNode) => (a.at && b.at ? a.at.localeCompare
 /** What is laid out so far, and what a tree is placed with. */
 interface Laying {
   axis: Axis
+  /** How many stand side by side at most, going down. */
+  columns: number
   positions: Record<string, Point>
   gutters: Layout['gutters']
   box: (group: GraphNode) => Size
@@ -183,9 +188,12 @@ function place(laying: Laying, agent: GraphNode, main: number, cross: number): R
 /** `next` placed side by side from (`main`, `from`) - going down, in rows; returns how many are in the first, how far the
  *  widest reaches, and where the last ends. */
 function placeRows(laying: Laying, agent: GraphNode, next: GraphNode[], main: number, from: number) {
-  const { axis, positions, gutters, placed, found } = laying
+  const { axis, columns, positions, gutters, placed, found } = laying
   const { down, at, along, across, gap, side } = axis
-  const per = down ? perRow(next.length) : Infinity
+  const per = down ? perRow(next.length, columns) : Infinity
+  // (As wide as its boxes, and one findings line between two of them.)
+  const most = from + columns * (NODE_W + side) - side + (axis.found - side)
+  const all = placed.length
   let [row, deep, cross, wide, count, first] = [main, 0, from, from - side, 0, next.length]
   next.forEach((one, i) => {
     if (count && found(next[i - 1], one)) cross += axis.found - side
@@ -196,17 +204,19 @@ function placeRows(laying: Laying, agent: GraphNode, next: GraphNode[], main: nu
       placed.push(one.id)
       took = { main: along(NODE), cross: across(NODE) }
     } else took = place(laying, one, row, cross)
-    if (count && (count === per || (down && cross + took.cross > from + ROW_W))) {
+    if (count && (count === per || (down && cross + took.cross > most))) {
       first = Math.min(first, i)
       moveBy(laying, placed.slice(since), { x: from - cross, y: deep + gap })
       ;[row, deep, cross, count] = [row + deep + gap, 0, from, 0]
     }
-    if (i >= first) gutters[one.id] = { from: agent.id, x: from - side / 2 }
     deep = Math.max(deep, took.main)
     wide = Math.max(wide, cross + took.cross)
     cross += took.cross + side
     count += 1
   })
+  // Beside the lines that go down there within what it holds, never on one of them.
+  const inner = placed.slice(all).flatMap(id => (gutters[id]?.x < from ? [gutters[id].x - 8] : []))
+  for (const one of next.slice(first)) gutters[one.id] = { from: agent.id, x: Math.min(from - side / 2, ...inner) }
   return { first, wide, end: row + deep }
 }
 
@@ -252,11 +262,16 @@ function placeTurn(laying: Laying, own: GraphNode[], roots: GraphNode[], top: nu
 /**
  * One block per run: the request, then the agent tree, a step of the work after the other - down, or to the right
  * (`direction`). Every agent is a small box. Those it opened stand in the next step, side by side in the order they
- * began, the discussions first. What an agent shared (K-shared-bagli)
+ * began, the discussions first - going down, at most `columns` in a row. What an agent shared (K-shared-bagli)
  * is a card right of the turn; everyone's beside the Lead. The canvas draws
  * one turn at a time; handed more, each run starts below everything the one before used.
  */
-export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = [], direction: Direction = 'right'): Layout {
+export function layoutGraph(
+  nodes: GraphNode[],
+  edges: GraphEdge[] = [],
+  direction: Direction = 'right',
+  columns = PER_ROW,
+): Layout {
   const axis = axisOf(direction)
   const positions: Record<string, Point> = {}
   const sizes: Record<string, Size> = {}
@@ -306,6 +321,7 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = [], directi
     const kidsOf = (agent: GraphNode) => agents.filter(a => parentOf(a) === key(agent) && a !== agent)
     const laying: Laying = {
       axis,
+      columns,
       positions,
       gutters,
       box,

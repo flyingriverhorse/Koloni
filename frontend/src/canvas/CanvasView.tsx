@@ -29,7 +29,19 @@ import { ChipBoard } from './chipPlaces'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData } from './deriveGraph'
 import { LaneEdge, LevelEdge, type LineData } from './edges'
 import { type Folds, agentOf, foldAll, foldGraph, isGroup, nodeOf, readFolds, unfold, writeFolds } from './foldGraph'
-import { DASH, type Direction, FILES_HEAD, NODE_H, NODE_W, abreast, keepInside, layoutGraph } from './layout'
+import {
+  DASH,
+  type Direction,
+  FILES_HEAD,
+  type Layout,
+  NODE_H,
+  NODE_W,
+  STEP_DOWN,
+  abreast,
+  columnsIn,
+  keepInside,
+  layoutGraph,
+} from './layout'
 import { AgentNode, AttachmentNode, DiscussionNode, FilesNode, PlanNode, RequestNode } from './nodes'
 import { useOutputs } from './outputs'
 import { SharedNode } from './SharedNode'
@@ -45,6 +57,7 @@ import { TimelineStrip } from './TimelineStrip'
 import { TurnList } from './TurnList'
 import {
   ALL_ZOOM,
+  EDGE,
   FIT_MAX_ZOOM,
   MAX_ZOOM,
   READ_ZOOM,
@@ -163,6 +176,13 @@ const OVER = '.chat, .view-panel:not(.view-panel-wide), .agent-window'
 /** What the turn is drawn clear of: the chat, the view window (slice 39) - not one expanded over all of it - and the canvas's buttons. */
 const CHAT = '.chat, .view-panel:not(.view-panel-wide), .react-flow__controls'
 
+/** What makes the canvas narrower for its rows of agents: those that stand beside it, not its buttons. */
+const BESIDE = '.chat, .view-panel:not(.view-panel-wide)'
+/** How long the canvas's width stands still before the rows are worked out for it. */
+const STILL_MS = 250
+/** Dragged this far, a box was put where it is: it stays there as the rows change (a click can move one a pixel). */
+const PUT = 10
+
 /** As a node is drawn at work: an agent running or waiting on its own, a node whose calls run. */
 function atWork(data: object): boolean {
   const { status, running } = data as { status?: unknown; running?: unknown }
@@ -189,6 +209,26 @@ function lyingOver(flow: HTMLElement | null, over = OVER): Rect[] {
     })
     .filter(box => box.width > 0 && box.height > 0) // (a closed panel lies over nothing)
 }
+
+/**
+ * Going down, how a line that goes past a row of agents is drawn, in the free column beside the rows: an opener's to one
+ * in a later row, or - beside that one - talk, findings or a wait between two of different rows (`s` and `t`: where they
+ * are). To one right under it, straight on. Undefined for any other.
+ */
+function roundRows(gutters: Layout['gutters'], e: GraphEdge, s: Rect, t: Rect): Partial<Edge> | undefined {
+  const data: LineData = { messages: e.messages, last: e.last }
+  if (gutters[e.target]?.from === e.source)
+    return { type: e.messages ? 'lane' : 'round', data: { ...data, gutter: gutters[e.target].x } }
+  const past = [gutters[e.source], gutters[e.target]].filter(Boolean).map(one => one.x)
+  if (past.length === 0 || abreast(s, t, true) || !(e.talk || e.findings !== undefined || isWait(e))) return undefined
+  const under = t.y - s.y - s.height
+  const gutter = under > 0 && under <= STEP_DOWN ? s.x + s.width / 2 : Math.min(...past) - 8
+  const dots = { sourceHandle: undefined, targetHandle: undefined }
+  return { type: 'lane', ...dots, data: { ...data, findings: e.findings, gutter, inset: 8 } }
+}
+
+/** An agent's line to the one whose file it waits for (by its id: a night's job to its report waits too). */
+const isWait = (e: GraphEdge) => e.id.startsWith('waits:')
 
 /**
  * An approved plan's line straight down to the Lead under it, or a message's to its plan under it: a relation, not a
@@ -384,7 +424,12 @@ export function CanvasView({
   // The turn as it is drawn.
   const graph = useMemo(() => foldGraph(own, folds), [own, folds])
   const { direction, down, turn } = useDirection()
-  const auto = useMemo(() => layoutGraph(graph.nodes, graph.edges, direction), [graph.nodes, graph.edges, direction])
+  // Going down, how many agents stand side by side: what the canvas's width has room for (`recount`).
+  const [columns, setColumns] = useState(() => columnsIn(Infinity))
+  const auto = useMemo(
+    () => layoutGraph(graph.nodes, graph.edges, direction, columns),
+    [graph.nodes, graph.edges, direction, columns],
+  )
   // The talk line whose words are shown, by its edge's id: it and its two agents stay lit (K-canvas-dili) - while the
   // selection it was picked under stands: another, made here or elsewhere, ends it.
   const [talk, setTalk] = useState<{ line: string; under: string | null } | null>(null)
@@ -408,10 +453,18 @@ export function CanvasView({
   // Kept only while the layout still puts the node where it stood when dragged: a click that moved a card a pixel pinned
   // it (5 Nov).
   // shortcut: a card dragged on purpose goes back too once the layout moves it; keep it by an offset if that is missed.
-  const [pins, setPins] = useState<Record<string, { from?: Positions[string]; to: Positions[string] }>>({})
+  const [pins, setPins] = useState<
+    Record<string, { from?: Positions[string]; to: Positions[string]; columns: number }>
+  >({})
   const dragged = (id: string) => {
-    const [pin, at] = [pins[id], auto.positions[id]]
-    return pin?.from && at && pin.from.x === at.x && pin.from.y === at.y ? pin.to : undefined
+    const pin = pins[id]
+    if (!pin?.from) return undefined
+    // Its rows changed with the canvas's width: it stays where it was put, while the rows it was put in would be the same.
+    const other = pin.columns !== columns
+    if (other && Math.hypot(pin.to.x - pin.from.x, pin.to.y - pin.from.y) < PUT) return undefined
+    const { positions } = other ? layoutGraph(graph.nodes, graph.edges, direction, pin.columns) : auto
+    const at = positions[id]
+    return at && pin.from.x === at.x && pin.from.y === at.y ? pin.to : undefined
   }
   // What React Flow measured each node to be. The nodes are rebuilt from the records on
   // every render, and a node handed back without its size is hidden until measured again.
@@ -463,11 +516,31 @@ export function CanvasView({
   }, [])
   /** The part of the stage the turn is drawn in: all of it but what the chat covers. */
   const roomIn = useCallback((stage: Size): Rect => freePart(stage, lyingOver(container.current, CHAT)), [])
-  /** Every node of the turn, taken together; null while there is none, or one is not laid out yet. */
+  // A box is being dragged: nothing moves under it.
+  const dragging = useRef(false)
+  /** The rows of agents for the canvas's width - at its full one, whatever panel is open beside it, as a fit has it. Not
+   *  while the user drags, nor once the view is theirs: nothing moves under what they look at. */
+  const recount = useCallback(() => {
+    const stage = stageSize()
+    if (!stage?.width || userMoved.current || dragging.current) return
+    const free = freePart(stage, lyingOver(container.current, BESIDE)).width
+    setColumns(columnsIn((free + Math.max(full.current - stage.width, 0) - 2 * EDGE) / READ_ZOOM))
+  }, [stageSize])
+  // (Before the first paint: the rows are right from the start.)
+  useLayoutEffect(recount, [recount])
+  // The leftmost line that goes down beside the rows: part of the turn as its boxes are.
+  const lines = useRef(0)
+  useEffect(() => {
+    lines.current = Math.min(0, ...Object.values(auto.gutters).map(one => one.x - EDGE))
+  })
+  /** Every node of the turn, and the lines beside its rows, taken together; null while there is none, or one is not laid out yet. */
   const turnBounds = useCallback((): Rect | null => {
     const nodes = flow.current?.getNodes() ?? []
     if (nodes.length === 0 || nodes.some(node => !node.measured?.width)) return null
-    return flow.current?.getNodesBounds(nodes) ?? null
+    const bounds = flow.current?.getNodesBounds(nodes)
+    if (!bounds) return null
+    const x = Math.min(bounds.x, lines.current)
+    return { ...bounds, x, width: bounds.x + bounds.width - x }
   }, [])
 
   /** Where a request of several answers that does not fit at `zoom` is looked at; null where it fits, or is of one answer. */
@@ -636,6 +709,7 @@ export function CanvasView({
     wantsAll.current = false
     centre.current = null
     sent.current = null
+    recount()
   }
 
   const nodeCount = graph.nodes.length
@@ -661,8 +735,9 @@ export function CanvasView({
     // Another turn is drawn: it is fitted, wherever the view was left on the one before.
     userMoved.current = false
     wantsAll.current = false
+    recount()
     if (current && !centre.current) requestAnimationFrame(fit)
-  }, [current, fit])
+  }, [current, fit, recount])
 
   useEffect(() => {
     // The stage narrows when the inspector opens: the turn is not drawn smaller for that. It
@@ -675,7 +750,13 @@ export function CanvasView({
       // (Whoever watches the stage hears of it within this frame; after that it is a panel again.)
       requestAnimationFrame(() => requestAnimationFrame(() => (windowResized.current = false)))
     }
+    let still = 0
+    const widthSettled = () => {
+      window.clearTimeout(still)
+      still = window.setTimeout(recount, STILL_MS)
+    }
     const observer = new ResizeObserver(() => {
+      widthSettled()
       const stage = stageSize()
       if (!stage) return
       // Hidden: nothing is measured against a stage of no size; the view stays as it was.
@@ -707,11 +788,12 @@ export function CanvasView({
     stage?.addEventListener(MOVED, onMoved)
     window.addEventListener('resize', onWindow)
     return () => {
+      window.clearTimeout(still)
       observer.disconnect()
       stage?.removeEventListener(MOVED, onMoved)
       window.removeEventListener('resize', onWindow)
     }
-  }, [fit, goTo, settle, stageSize])
+  }, [fit, goTo, settle, stageSize, recount])
 
   useEffect(() => {
     // A window opened over the stage: a selected node under it is moved out from under it.
@@ -798,10 +880,11 @@ export function CanvasView({
       wantsAll.current = false
       centre.current = null
       sent.current = null
+      recount()
       if (runId === current) fit()
       onTurn?.(runId)
     },
-    [current, fit, onTurn],
+    [current, fit, onTurn, recount],
   )
   const actions = useMemo<Actions>(
     () => ({
@@ -834,8 +917,7 @@ export function CanvasView({
    * colour, who, a click) - not "2 messages" -, and so is the Orchestrator's with a sub-agent it opened, on their spawn
    * line. The user's option A (21 Nov): two cards one over the other in a column - a member under its discussion or room,
    * an agent and the one whose file it waits for, two agents that talked (10 Dec, its 💬 in the middle of that side) - are
-   * joined round their right (going down, their foot), on one line along that side, into the far one's side dot. (`waits:` by its id: a night's job
-   * to its report waits too.) K-shared-bagli: a line to its card, where the layout found it room - else none.
+   * joined round their right (going down, their foot), on one line along that side, into the far one's side dot. K-shared-bagli: a line to its card, where the layout found it room - else none.
    * shortcut: a member or a holder in another column keeps React Flow's curve, which can loop back; route it if that is seen.
    * shortcut: two places stacked in one column share one vertical at its right; give each place its own offset if they
    * are seen to tangle.
@@ -847,10 +929,9 @@ export function CanvasView({
       return auto.lines[e.id]
         ? { type: 'level', data: { line: auto.lines[e.id], colour: e.shared.colour } }
         : { hidden: true }
-    const gutter = auto.gutters[e.target]
-    if (gutter?.from === e.source) return { type: e.messages ? 'lane' : 'round', data: { ...data, gutter: gutter.x } }
-    if ((e.talk || e.id.startsWith('waits:')) && abreast(s, t, down))
-      return { type: 'lane', targetHandle: 'side-in', data }
+    const round = down && roundRows(auto.gutters, e, s, t)
+    if (round) return round
+    if ((e.talk || isWait(e)) && abreast(s, t, down)) return { type: 'lane', targetHandle: 'side-in', data }
     if (e.messages) return { type: 'lane', data }
     // (Going down, square: a curve to one far beside runs flat along the tops of the others.)
     return down && e.findings === undefined ? { type: 'round', data } : {}
@@ -977,7 +1058,7 @@ export function CanvasView({
     for (const change of changes) {
       if (change.type === 'position' && change.position) {
         const { id, position } = change
-        setPins(prev => ({ ...prev, [id]: { from: auto.positions[id], to: position } }))
+        setPins(prev => ({ ...prev, [id]: { from: auto.positions[id], to: position, columns } }))
       } else if (change.type === 'dimensions' && change.dimensions) {
         const { id, dimensions } = change
         setSizes(prev => ({ ...prev, [id]: dimensions }))
@@ -1083,6 +1164,8 @@ export function CanvasView({
                 if (!userMoved.current && !centre.current) requestAnimationFrame(fit)
               }}
               onNodesChange={onNodesChange}
+              onNodeDragStart={() => void (dragging.current = true)}
+              onNodeDragStop={() => void (dragging.current = false)}
               onEdgeMouseEnter={(_, edge) => {
                 if (edge.data?.messages && gate.open) setHover(edge.id)
               }}
@@ -1146,6 +1229,7 @@ export function CanvasView({
                     wantsAll.current = true
                     centre.current = null
                     sent.current = null
+                    recount()
                     fit()
                   }}
                 >

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { ReactFlowProvider, useStoreApi } from '@xyflow/react'
 import { type ComponentProps, type ProviderProps, StrictMode, createElement, useEffect, useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Attachment, Message } from '../api/types'
+import type { Attachment, ChannelMessage, Message } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { agent, command, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
 import { CanvasView } from './CanvasView'
@@ -1011,4 +1011,106 @@ test('going down, no line runs behind a card: ten agents in two rows, some with 
   vi.restoreAllMocks()
   expect(drawn.edges.length).toBeGreaterThanOrEqual(13)
   expect(underCards(drawn)).toEqual([])
+})
+
+/** Five agents, two of them with an answer they woke, talk, findings and a discussion across them. */
+const busy = () => {
+  const sub = (i: number) =>
+    agent('r', 'completed', { id: `s${i}`, parent_agent_id: 'r', role_name: 'Coder', depth: 1 })
+  const answer = { woken: true, by_user: false, woken_by: 'r' }
+  const said = (id: string, from: string, to: string, kind = 'message', content = 'ok?') =>
+    ({
+      id,
+      run_id: 'r',
+      from_agent_id: from,
+      to_agent_id: to,
+      kind,
+      content,
+      created_at: '2026-10-05T10:00:00Z',
+    }) as ChannelMessage
+  return convState({
+    runs: [run('r', 'completed'), run('w1', 'completed', answer)],
+    messages: [
+      userMessage('r', 'go'),
+      { ...userMessage('w1', 'done'), id: 'report', role: 'agent', agent_id: 'w1', from_agent_id: 's1' },
+    ],
+    agents: [agent('r', 'completed'), ...[0, 1, 2, 3, 4].map(sub), agent('w1', 'completed')],
+    discussions: [
+      {
+        id: 'd',
+        run_id: 'r',
+        agent_id: 'r',
+        tool_call_id: 'x',
+        topic: 'Keep hi?',
+        status: 'ended',
+        outcome: 'agreed',
+        round: 1,
+        max_rounds: 3,
+        created_at: '2026-10-05T10:00:00Z',
+        ended_at: '2026-10-05T10:00:00Z',
+        members: ['s0', 's3'].map(agent_id => ({ agent_id, status: 'in' as const, opened_here: false })),
+      },
+    ],
+    channelMessages: [
+      said('c1', 's0', 's3'),
+      said('c2', 's4', 's1'),
+      said('c3', 's2', 's4', 'findings', '- x | kind: ui | role: Coder'),
+    ],
+  })
+}
+
+test('in a canvas of 530 px two agents stand side by side, all in view; no line runs behind a card, talk and findings between the rows neither', async () => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(530)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(800)
+  const drawn = await drawScene(busy())
+  vi.restoreAllMocks()
+  const xs = drawn.nodes.filter(n => /^agent:s|^discussion/.test(n.id)).map(n => n.x)
+  expect(new Set(xs).size).toBe(2)
+  expect(drawn.edges.some(e => e.id === 'agent:s3>discussion:d')).toBe(true)
+  expect(underCards(drawn)).toEqual([])
+})
+
+test('the rows follow the canvas’s width once it stands still - not while the view is the user’s own, and a box they dragged stays', async () => {
+  const { measure, stage, moved } = laidOut()
+  const state = convState({
+    runs: [run('r', 'completed')],
+    messages: [userMessage('r', 'go')],
+    agents: [
+      agent('r', 'completed'),
+      ...[0, 1, 2, 3, 4].map(i => agent('r', 'completed', { id: `s${i}`, parent_agent_id: 'r', depth: 1 })),
+    ],
+  })
+  render(<Selecting conv={state} />)
+  await waitFor(() => expect(node('agent:s4')).not.toBeNull())
+  const at = (id: string) => (node(id) as HTMLElement).style.transform
+  const rows = () => new Set([0, 1, 2, 3, 4].map(i => /, ?(-?[\d.]+)px/.exec(at(`agent:s${i}`))![1])).size
+  stage(1400)
+  measure()
+  await moved()
+  expect(rows()).toBe(1)
+  act(() => void window.dispatchEvent(new Event('resize')))
+  stage(530)
+  expect(rows()).toBe(1)
+  await waitFor(() => expect(rows()).toBe(3))
+  // Put somewhere by hand (the arrow keys, 20 px each): it is there after the rows change too.
+  fireEvent.click(node('agent:s4')!)
+  for (let i = 0; i < 3; i++) fireEvent.keyDown(node('agent:s4')!, { key: 'ArrowRight', shiftKey: true })
+  const [put, other] = [at('agent:s4'), at('agent:s3')]
+  act(() => void window.dispatchEvent(new Event('resize')))
+  stage(970)
+  await waitFor(() => expect(at('agent:s3')).not.toBe(other))
+  expect(at('agent:s4')).toBe(put)
+  act(() => void window.dispatchEvent(new Event('resize')))
+  stage(530)
+  await waitFor(() => expect(at('agent:s3')).toBe(other))
+  // The view moved by the user: the rows wait until they give it back.
+  fireEvent.wheel(document.querySelector('.react-flow__pane')!, { deltaY: -300, clientX: 0, clientY: 0 })
+  act(() => void window.dispatchEvent(new Event('resize')))
+  stage(1400)
+  await moved()
+  expect(rows()).toBe(3)
+  await userEvent.click(screen.getByRole('button', { name: 'Fit View' }))
+  // (One row, and the one put by hand.)
+  await waitFor(() => expect(rows()).toBe(2))
+  expect(at('agent:s4')).toBe(put)
 })

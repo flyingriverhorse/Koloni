@@ -11,7 +11,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Canvas**: a button beside **Fit View** draws the work down or to the right. This browser keeps your choice ([docs](use/chat-and-canvas.md#the-canvas)).
 
 ### Changed
-- **Canvas**: the work goes down: your message on top, its Orchestrator under it, the agents it opened side by side under that. More than five go in rows. It went to the right, where a long request left the screen ([docs](use/chat-and-canvas.md#the-canvas)).
+- **Canvas**: the work goes down: your message on top, its Orchestrator under it, the agents it opened side by side under that, as many as the canvas has room for (at most five), the rest in rows. It went to the right, where a long request left the screen ([docs](use/chat-and-canvas.md#the-canvas)).
 - **Canvas**: a long request opens at its newest end, at a size you can read, in place of all of it too small to read; **Fit View** shows all of it. Once you moved the view, it stays.
 - **Chat**: the answers of one request read as one talk. A thin line joins them, and "Researcher reported · 06:07 PM" stands where an agent's report started the next one. Before, "after Researcher's report" stood bare, and who answered was said again ([docs](use/chat-and-canvas.md#what-the-chat-shows)).
 - **Chat**: **details** under an answer is one small table of time, agents, files, tokens and cost, with a second column for the whole request. A "+" after a number means that a part is not known, and the line under the table names whose ([docs](money/usage.md#a-whole-request)).

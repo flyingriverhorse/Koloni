@@ -20,6 +20,8 @@ export type LineData = {
   faded?: boolean
   /** To a box in a second row or later, going down: the free column it goes down in. */
   gutter?: number
+  /** How far inside the turns of the other lines through there it turns: on none of them. */
+  inset?: number
   /** K-shared-bagli: where a line to a card runs, as the layout found it. */
   line?: { x1: number; y1: number; x2: number; y2: number }
 }
@@ -176,7 +178,8 @@ export function lanePath(ends: Ends, data?: LineData): [string, number, number] 
   const bracket = from === targetPosition && !!data?.messages
   if (data?.gutter !== undefined) {
     // (Level with the turn of the lines to the first row: a dot stands out 4 px of its box at each end.)
-    const [under, over] = [sourceY + STEP_DOWN - DOOR - 8, targetY - DOOR]
+    const inset = data.inset ?? 0
+    const [under, over] = [sourceY + STEP_DOWN - DOOR - 8 - inset, targetY - DOOR + inset]
     const corners = [
       { x: sourceX, y: sourceY },
       { x: sourceX, y: under },
