@@ -30,6 +30,12 @@ export interface Props {
   skillActions?: SkillActions
 }
 
+/** What the search over the page asks, by the tab it looks through. */
+const ASKS = {
+  servers: ['Search what your agents could do', 'What should your agents be able to do?'],
+  skills: ['Search what your agents could know', 'What should your agents know how to do?'],
+}
+
 const KINDS = [
   ['builtin', 'KOLONİ’s tools'],
   ['servers', 'Servers'],
@@ -92,15 +98,16 @@ export function ToolsPage({ servers, picked, builtin = [], onSwitchTool, skills 
     <div className="memory-page tools-page">
       <div className="conv-head">
         <h2>Tools</h2>
-        <input
-          type="search"
-          className="input tools-find"
-          aria-label="Search what your agents could do"
-          placeholder="What should your agents be able to do?"
-          hidden={kind !== 'servers'}
-          value={wanted}
-          onChange={event => setWanted(event.target.value)}
-        />
+        {kind !== 'builtin' && (
+          <input
+            type="search"
+            className="input tools-find"
+            aria-label={ASKS[kind][0]}
+            placeholder={ASKS[kind][1]}
+            value={wanted}
+            onChange={event => setWanted(event.target.value)}
+          />
+        )}
         <AddMenu
           onServer={way => {
             // (Another way and back keeps what was typed.)
@@ -187,6 +194,7 @@ export function ToolsPage({ servers, picked, builtin = [], onSwitchTool, skills 
             off={builtin.filter(tool => !tool.on).map(tool => tool.name)}
             serversOff={servers.filter(server => !server.enabled).map(server => server.name)}
             picked={toSkills}
+            wanted={wanted.trim().toLowerCase()}
             adding={addingSkill}
             onAdding={setAddingSkill}
             {...skillActions}

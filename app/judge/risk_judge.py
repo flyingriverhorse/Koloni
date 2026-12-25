@@ -69,8 +69,8 @@ REFUSED = (
 )
 # ...and of a skill's script not let run unasked: where the user can allow it for good.
 SKILL_WAY = (
-    " The user can also let it run from now on: on the Tools page, tab Skills, the box "
-    '"Run the scripts of {name} without asking" of that skill.'
+    " The user can also let it run from now on: on the Tools page, tab Skills, "
+    '"Run without asking" in the panel of {name}.'
 )
 # The judge's refusals a turn, by all its agents, in a row - a command that started ends one - and
 # in all: once either is reached, the agent is told once (`STOP_TRYING`, after `REFUSED`) to stop -

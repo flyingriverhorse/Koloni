@@ -31,10 +31,10 @@ test('a skill is uploaded from a folder chosen in the browser, shown on the card
   await skills.getByText('Show scripts/count.py').click()
   await expect(skills.getByText("print('counted')")).toBeVisible()
   await skills.getByRole('button', { name: 'Add skill' }).click()
-  const card = skills.getByRole('listitem').filter({ hasText: 'Say less.' })
-  await expect(card.getByRole('switch', { name: 'brief on' })).toBeChecked()
-  // its card says where it came from (0.1.10); unfolded, with its licence
-  await expect(card.getByRole('button', { name: /^brief/ })).toContainText(/from uploaded \(brief\) · \d+ files?/)
-  await card.getByRole('button', { name: /^brief/ }).click()
-  await expect(card.locator('.tools-card-note')).toContainText(/from uploaded \(brief\)/)
+  // its panel is open: where it came from (0.1.10), and its text with its licence
+  const panel = skills.getByRole('region', { name: 'Say less.' })
+  await expect(panel.getByText('brief, uploaded (brief).')).toBeVisible()
+  await panel.getByRole('button', { name: 'Read it' }).click()
+  await expect(panel.getByText('licence unknown')).toBeVisible()
+  await expect(panel.getByText(/One line is enough\./)).toBeVisible()
 })

@@ -68,9 +68,11 @@ for (const [name, theme, layer] of [
     )
   })
 
-  test(`the words on the meadow's ground read in the ${name} theme`, () => {
+  test(`the words on the meadow's ground and on the shelf read in the ${name} theme`, () => {
     for (const fg of ['--text', '--text-soft', '--warn'])
       expect(ratio(theme[fg], theme['--meadow-ground']), fg).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(theme['--shelf-text'], theme['--shelf-edge']), 'the shelf').toBeGreaterThanOrEqual(4.5)
+    expect(ratio(theme['--jar-ink'], theme['--jar-paper']), 'a jar').toBeGreaterThanOrEqual(4.5)
   })
 
   test(`a role's tool groups read on every ground, and the ground on them, in the ${name} theme`, () => {

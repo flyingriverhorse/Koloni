@@ -1,13 +1,10 @@
-/* The Tools page: the meadow of servers, the panel of the one open, and what else there is to add. */
+/* The Tools page: the meadow of servers and the shelf of skills, the panel of the one open, and what else there is to
+   add. */
 
 .tools-find {
   flex: 1 1 220px;
   max-width: 420px;
   margin-left: auto;
-}
-
-.tools-find[hidden] {
-  display: none;
 }
 
 .tools-page .conv-head {
@@ -76,7 +73,8 @@
   padding: 8px 8px 12px;
 }
 
-.meadow-none {
+.meadow-none,
+.shelf-none {
   position: absolute;
   inset: 0 16px 40px;
   display: grid;
@@ -87,7 +85,8 @@
   text-align: center;
 }
 
-.meadow-none b {
+.meadow-none b,
+.shelf-none b {
   color: var(--text);
   font-size: var(--text-section);
   font-weight: var(--weight-title);
@@ -276,8 +275,6 @@
 
 .bee {
   display: block;
-  width: 26px;
-  height: 20px;
 }
 
 .bee-body {
@@ -292,6 +289,9 @@
 .bee-wing {
   fill: var(--text);
   transform-origin: 13px 9px;
+}
+
+.plant-bee .bee-wing {
   animation: bee-wings 0.14s linear infinite alternate;
 }
 
@@ -318,7 +318,198 @@
   }
 }
 
-/* What is open, under the meadow. */
+/* The shelf: rows of jars, each row on its board, whose edge has the words. */
+.shelf {
+  --jar: 1;
+  --jar-wide: 150px;
+  --row: 270px;
+  --edge: 60px;
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 clamp(0px, 2.4vw, 34px);
+  min-height: var(--row);
+  margin: 0;
+  padding: 0 8px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(
+      var(--shelf-wall) calc(100% - var(--edge)),
+      var(--shelf-board) 0 calc(100% - var(--edge) + 10px),
+      var(--shelf-edge) 0
+    )
+    0 0 / 100% var(--row) local;
+  list-style: none;
+  overflow: hidden;
+}
+
+.shelf-many {
+  --jar: 0.76;
+  --jar-wide: 124px;
+  --row: 220px;
+  max-height: 550px;
+  gap: 0 clamp(0px, 1.4vw, 20px);
+  overflow-y: auto;
+}
+
+.shelf-none {
+  inset: 0 16px var(--edge);
+}
+
+.jar {
+  position: relative;
+  display: block;
+  width: var(--jar-wide);
+  height: var(--row);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--shelf-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.jar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+  border-radius: var(--radius-lg);
+}
+
+/* (The glass ends 10 above the drawing's foot, and stands on the board.) */
+.jar-drawn {
+  position: absolute;
+  left: calc(50% - 65px * var(--jar));
+  bottom: calc(var(--edge) - 10px * var(--jar));
+  width: calc(130px * var(--jar));
+  height: calc(172px * var(--jar));
+  overflow: visible;
+  pointer-events: none;
+}
+
+.jar-glass {
+  fill: var(--jar-glass);
+}
+
+.jar-rim {
+  fill: none;
+  stroke: var(--jar-rim);
+  stroke-width: 2;
+}
+
+.jar-shine {
+  fill: #ffffff47;
+}
+
+.jar-gleam {
+  fill: none;
+  stroke: #ffffff47;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.jar-lid {
+  fill: var(--jar-lid);
+}
+
+.jar-lid-shine {
+  stroke: #ffffff38;
+  stroke-width: 2;
+}
+
+.jar-paper {
+  fill: var(--jar-paper);
+}
+
+.jar-top {
+  transform-origin: 104px 34px;
+  transition: transform 0.45s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+.jar:hover .jar-top {
+  transform: translateY(-4px);
+}
+
+.jar[aria-expanded='true'] .jar-top {
+  transform: translate(6px, -15px) rotate(16deg);
+}
+
+.jar[aria-expanded='true'] .jar-rim {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+/* Its name, on paper around the glass. */
+.jar-label {
+  position: absolute;
+  left: calc(50% - 50px * var(--jar));
+  bottom: calc(var(--edge) + 20px * var(--jar));
+  display: grid;
+  align-items: center;
+  width: calc(100px * var(--jar));
+  height: calc(62px * var(--jar));
+  padding: 0 3px;
+  background: var(--jar-paper);
+  color: var(--jar-ink);
+  font-size: var(--text-note);
+  font-weight: var(--weight-title);
+  line-height: 1.2;
+}
+
+.jar-label > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* Under it, on the board's edge: who knows it, or how it stands. */
+.jar-edge {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  height: calc(var(--edge) - 10px);
+  font-size: var(--text-note);
+  line-height: 1.25;
+}
+
+.jar-edge > span {
+  padding: 0 4px;
+  background: var(--shelf-edge);
+}
+
+.jar[aria-expanded='true'] .jar-edge > span {
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 4px;
+}
+
+/* One added a moment ago is filled; a role taught it a moment ago sends its bee. */
+.jar-poured {
+  transform-origin: 65px 162px;
+  animation: jar-poured 1s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes jar-poured {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.jar-guest {
+  animation: jar-guest 0.6s ease-out;
+}
+
+@keyframes jar-guest {
+  from {
+    opacity: 0;
+    transform: translate(60px, -50px);
+  }
+}
+
+/* What is open, under the meadow or the shelf. */
 .open-panel {
   flex: none;
   display: grid;
@@ -361,6 +552,113 @@
 .open-panel .confirm-box,
 .open-panel > .provider-note {
   margin: 0;
+}
+
+.open-panel-part {
+  align-items: center;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-body);
+}
+
+.open-panel h4 {
+  margin: 0 0 9px;
+  font-size: var(--text-body);
+  font-weight: var(--weight-title);
+}
+
+.skill-from {
+  overflow-wrap: anywhere;
+}
+
+.skill-read {
+  overflow-wrap: anywhere;
+}
+
+.skill-read p {
+  margin: 0 0 8px;
+  font-size: var(--text-note);
+}
+
+.skill-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.skill-role {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.skill-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 13px 4px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 99px;
+  background: none;
+  color: var(--text-soft);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.skill-pill:hover {
+  border-color: var(--text);
+}
+
+.skill-pill:disabled {
+  border-style: dashed;
+  color: var(--muted);
+  cursor: default;
+}
+
+.skill-pill .bee {
+  flex: none;
+  width: 20px;
+  height: 16px;
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.skill-pill[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: var(--weight-strong);
+}
+
+.skill-pill[aria-pressed='true'] .bee {
+  filter: none;
+  opacity: 1;
+}
+
+.skill-not {
+  color: var(--warn);
+}
+
+.skill-scripts legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.skill-scripts .choice {
+  display: inline-flex;
+  margin-right: 22px;
+}
+
+.skill-scripts .provider-note {
+  margin: 6px 0 0;
 }
 
 .server-runs {
@@ -453,7 +751,7 @@
   font-weight: var(--weight-title);
 }
 
-.what-else ul {
+.what-else > ul {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
   column-gap: 40px;
@@ -462,7 +760,7 @@
   list-style: none;
 }
 
-.what-else li {
+.what-else > ul > li {
   display: grid;
   grid-template-columns: 46px minmax(0, 1fr) auto;
   align-items: center;
@@ -472,6 +770,11 @@
   border-top: 1px solid var(--border);
 }
 
+/* (A skill shown whole before it is added takes the width.) */
+.what-else > ul > li:has(.cmd-approval) {
+  grid-column: 1 / -1;
+}
+
 .what-else-mark svg {
   display: block;
   width: 46px;
@@ -479,7 +782,7 @@
   overflow: visible;
 }
 
-.what-else li:hover .flower-bud {
+.what-else > ul > li:hover .flower-bud {
   --wide: 0.7;
   --long: 0.85;
 }
@@ -499,6 +802,7 @@
   display: grid;
   gap: 8px;
   margin-top: 12px;
+  overflow-wrap: anywhere;
 }
 
 .what-else-none {
@@ -577,19 +881,30 @@
     padding: 8px 0 12px;
   }
 
+  .shelf {
+    --jar: 0.76;
+    --jar-wide: 108px;
+    --row: 220px;
+    gap: 0;
+    padding: 0;
+  }
+
   .open-panel {
     padding: 14px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .petal {
+  .petal,
+  .jar-top {
     transition: none;
   }
 
+  .jar-poured,
+  .jar-guest,
   .plant-grows,
   .plant-bee,
-  .bee-wing {
+  .plant-bee .bee-wing {
     animation: none;
   }
 }

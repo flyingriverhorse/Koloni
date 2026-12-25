@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import type { McpServer, McpTool, Skill } from '../api/types'
+import type { McpServer, McpTool } from '../api/types'
 import { ToolsPage } from './ToolsPage'
 
 const tool = (name: string, over: Partial<McpTool> = {}): McpTool => ({
@@ -153,7 +153,7 @@ test('three tabs: a tablist the arrow keys move along, one tab stop; picked open
   screen.getByRole('tab', { name: /^Servers/ }).focus()
   await userEvent.keyboard('{ArrowRight}')
   expect(screen.getByRole('tab', { name: /^Skills/ })).toHaveFocus()
-  expect(screen.getByRole('tabpanel', { name: /^Skills/ })).toHaveTextContent('No skill yet.')
+  expect(screen.getByRole('tabpanel', { name: /^Skills/ })).toHaveTextContent('The shelf is empty')
   await userEvent.keyboard('{ArrowRight}')
   expect(screen.getByRole('tab', { name: /^KOLONİ’s tools/ })).toHaveFocus()
   expect(screen.getByRole('tabpanel', { name: /^KOLONİ’s tools/ })).toBeVisible()
@@ -246,11 +246,7 @@ test('K-skill-uyum: "A skill" in the Add menu opens Skills with its add form', a
   expect(screen.queryByLabelText('Skill folder')).toBeNull()
   await add(/^A skill/)
   const skills = screen.getByRole('tabpanel', { name: /^Skills/ })
-  expect(
-    within(skills).getByText(
-      'No skill yet. A skill is a folder of instructions (a SKILL.md) that a role’s agents read when they need it: add one with Add › A skill, at the top.',
-    ),
-  ).toBeVisible()
+  expect(within(skills).getByText('The shelf is empty')).toBeVisible()
   expect(within(skills).getByLabelText('Skill folder')).toBeVisible()
   expect(within(skills).getByLabelText('Skill folder')).toHaveFocus()
   // its heading is no fold that put it away when clicked (the user's, 6 Nov); Cancel does
@@ -258,27 +254,5 @@ test('K-skill-uyum: "A skill" in the Add menu opens Skills with its add form', a
   expect(within(skills).getByLabelText('Skill folder')).toBeVisible()
   await userEvent.click(within(skills).getByRole('button', { name: 'Cancel' }))
   expect(within(skills).queryByLabelText('Skill folder')).toBeNull()
-  expect(
-    within(skills).getByText(
-      'No skill yet. A skill is a folder of instructions (a SKILL.md) that a role’s agents read when they need it: add one with Add › A skill, at the top.',
-    ),
-  ).toBeVisible()
-})
-
-test('a skill’s card says nothing of the last 30 days while its record cannot be read', async () => {
-  const a = { ...skillActions(), onSkillRecord: vi.fn().mockRejectedValue(new Error('down')) }
-  const tidy = {
-    id: 'k1',
-    name: 'tidy',
-    description: 'Keep it plain.',
-    source: 'github.com/a/tidy',
-    files: ['SKILL.md'],
-    enabled: true,
-    needs: { groups: [], mcp: [], unknown: [], tools: {} },
-  } as unknown as Skill
-  render(<ToolsPage servers={[]} roles={[]} {...handlers()} skills={[tidy]} skillActions={a} picked="skills" />)
-  expect(screen.getByRole('button', { name: /^tidy/ })).toHaveTextContent('from github.com/a/tidy · 1 file')
-  await vi.waitFor(() => expect(a.onSkillRecord).toHaveBeenCalled())
-  expect(screen.queryByText('No agent had it in the last 30 days.')).toBeNull()
-  expect(screen.queryByRole('group', { name: 'tidy in the last 30 days' })).toBeNull()
+  expect(within(skills).getByText('The shelf is empty')).toBeVisible()
 })
