@@ -14,7 +14,7 @@ Two To-do tasks, done while you are away, each by an agent on a git branch of it
 4. The Orchestrator opens an agent for each task and ends its answer, saying who is at work. **Leave KOLONİ running:**
    closing it stops the agents.
 
-Each agent's report wakes a new answer in the chat, "after Coder's report". The Orchestrator takes the work in when it
+Each agent's report wakes a new answer in the chat, under "Coder reported". The Orchestrator takes the work in when it
 judges it ready, as one commit, runs the project's tests and marks the task done. What it decided by itself is under
 **Decided for you**.
 

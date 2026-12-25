@@ -57,7 +57,7 @@ test('an old chat that ran a team’s recipe opens: the Canvas draws its agents 
   expect(g.nodes.map(n => `${n.kind} ${n.id}`)).toEqual(['request request:r', 'agent agent:r', 'agent agent:coder'])
   expect(g.edges.map(e => e.id)).toEqual(['request:r>agent:r', 'agent:r>agent:coder'])
   // Nothing of a frame: no team, no round, no Judge, no request line.
-  expect(layoutGraph(g.nodes, g.edges).positions['agent:coder']).toBeDefined()
+  expect(layoutGraph(g.nodes, g.edges, 'right').positions['agent:coder']).toBeDefined()
 })
 
 test('an old chat that ran a team’s recipe opens in the chat: its pick is a plain row, no team named', () => {
@@ -89,7 +89,7 @@ test('the user’s (6 Nov): an agent’s card says what it left out - “+2 more
   expect(said(card({ [id]: true }))).toEqual(['web note 1', 'web note 2', 'web note 3', 'web note 4', 'Fewer'])
   // Unfolded, laid out as tall as it is, on no other box.
   const open = foldGraph(g, { [id]: true })
-  const { positions, sizes } = layoutGraph(open.nodes, open.edges)
+  const { positions, sizes } = layoutGraph(open.nodes, open.edges, 'right')
   const box = (one: string) => ({ ...positions[one], ...(sizes[one] ?? { width: 220, height: 104 }) })
   const drawn = { ...positions[id], width: 234, height: blockSize(card({ [id]: true })).height }
   expect(drawn.height).toBeGreaterThan(blockSize(card({})).height)

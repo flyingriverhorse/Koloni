@@ -238,4 +238,4 @@ def test_a_parked_command_holds_no_older_turn_on_the_first_page(make_client, pro
             session.commit()
     snap = client.get(f"/api/conversations/{cid}", params={"turns": 1}).json()
     assert {r["id"] for r in snap["runs"]} == {turns["proposed"], turns[None]}, snap["runs"]
-    assert snap["older"] == 2
+    assert snap["older"] == 1  # (the parked one: the other is on the page)

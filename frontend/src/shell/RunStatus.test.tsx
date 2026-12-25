@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { requestOf } from '../canvas/thread.fixtures'
 import { agent, convState, question, run } from '../test-fixtures'
 import { RunStatus } from './RunStatus'
 
@@ -60,8 +61,22 @@ test('reconnecting is said on its own; a turn in its word and colour, the one su
   )
   expect(screen.getByText('≥ 1k tokens · 1 unknown')).toBeInTheDocument()
   // Over: its word, nobody named.
-  rerender(<RunStatus conv={{ ...conv, runs: [run('r', 'cancelled')] }} connection="open" />)
+  const ended = conv.agents.map(one => ({ ...one, status: 'cancelled' as const }))
+  rerender(<RunStatus conv={{ ...conv, runs: [run('r', 'cancelled')], agents: ended }} connection="open" />)
   expect(container.querySelector('[data-run="cancelled"]')).toHaveTextContent(/^STOPPED$/)
+})
+
+test('while agents of the request work on after its answer, it says so as the box does, in the colour of work', () => {
+  const { container, rerender } = render(<RunStatus conv={requestOf(30)} connection="open" />)
+  const tag = () => container.querySelector('[data-run="completed"]')
+  expect(tag()).toHaveTextContent(/^ANSWERED · 2 agents at work$/)
+  expect(tag()).toHaveClass('tag-accent')
+  // (a woken answer is the one shown; the Tester was opened by the first)
+  rerender(<RunStatus conv={requestOf(90)} connection="open" />)
+  expect(tag()).toHaveTextContent(/^ANSWERED · 1 agent at work$/)
+  rerender(<RunStatus conv={requestOf()} connection="open" />)
+  expect(tag()).toHaveTextContent(/^DONE$/)
+  expect(tag()).toHaveClass('tag-ok')
 })
 
 // Slice 77a: how full the Lead's context is, as its window says it.

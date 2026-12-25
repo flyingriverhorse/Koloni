@@ -1,10 +1,11 @@
 import { AGENT_STATUS, AT_WORK, titleOf } from '../agents/agentStatus'
 import { homeOf, isOwnSubAgent, ownSubAgentTask, subAgentIds } from '../agents/ownWork'
-import type { Agent, Run, ToolCall } from '../api/types'
+import type { Agent, Merge, Run, ToolCall } from '../api/types'
 import { isKept } from '../changes/copies'
 import { SAW, TOOL_STATUS } from '../chat/ToolRow'
-import { turnTokens } from '../shell/tokens'
+import { partTokens, turnTokens } from '../shell/tokens'
 import type { ConvState } from '../state/applyEvent'
+import { answersOf, workOf } from './turns'
 
 /** A stretch of the turn, in ms since the epoch. */
 export interface Span {
@@ -51,12 +52,15 @@ export interface Lane {
 }
 
 export interface Timeline extends Span {
-  /** The turn's own length: started to ended, or to now while at work; null where not known. */
+  /** The turn's own length: started to its last end (`lastEnd`), or to now while at work; null where not known. */
   length: number | null
   /** Something in it is at work: what is drawn grows with the time. */
   atWork: boolean
+  /** The sub-agents that ran, as the details under the answer count them. */
   agents: number
   tokens: Pick<Run, 'input_tokens' | 'output_tokens'>
+  /** Its tokens where a part of them is not known (`partTokens`); null: all of them are, or none. */
+  partOfTokens: string | null
   lanes: Lane[]
   /** What happened to the turn itself, not to one agent: its budget ran out. */
   marks: Mark[]
@@ -84,15 +88,26 @@ export function took(ms: number | null): string {
   return `${Math.floor(s / 3600)}h ${two(Math.floor(s / 60) % 60)}m`
 }
 
+const lengthOf = (from: number | null, to: number | null) => (from !== null && to !== null ? to - from : null)
+
+/** When the last of a request's answers and of their agents ended; null where one of them has no end on record. */
+export function lastEnd(state: ConvState, runs: Run[]): number | null {
+  const agents = state.agents.filter(a => a.started_at && runs.some(run => run.id === a.run_id))
+  const ends = [...runs, ...agents].map(one => time(one.ended_at))
+  return ends.includes(null) ? null : Math.max(...(ends as number[]))
+}
+
 /**
- * One turn as time: its agents as lanes (each sub-agent under the one that opened it), their
- * bars, the calls in them, what they waited for and what happened to them; and the turn's
- * totals. All of it from the records the conversation already has; `now` ends what is at work.
+ * One turn as time - a request, with the answers its agents' reports woke: its agents as lanes
+ * (each sub-agent under the one that opened it), their bars, the calls in them, what they waited
+ * for and what happened to them; and the turn's totals. All of it from the records the conversation already has; `now` ends what is at work.
  */
 export function timeline(state: ConvState, runId: string, now: number): Timeline | null {
   const run = state.runs.find(r => r.id === runId)
   if (!run) return null
-  const here = <T extends { run_id: string }>(records: T[]) => records.filter(r => r.run_id === runId)
+  const runs = answersOf(state, run)
+  const ids = new Set(runs.map(r => r.id))
+  const here = <T extends { run_id: string }>(records: T[]) => records.filter(r => ids.has(r.run_id))
   const agents = here(state.agents)
   const calls = here(state.toolCalls)
   const subs = subAgentIds(calls)
@@ -102,10 +117,8 @@ export function timeline(state: ConvState, runId: string, now: number): Timeline
     homeOf(callId ? callOf.get(callId) : undefined, subs) ?? agentId
   // An end on record; else now, for what still waits or works; else not known.
   const until = (end: string | null, open: boolean) => time(end) ?? (open ? now : null)
-  // What is left at work on a turn that is over is not drawn growing.
-  const runAtWork = RUN_AT_WORK.has(run.status)
 
-  const turn: Turn = { state, run, now, agents, calls, subs, callOf, runAtWork, here, laneOf, until }
+  const turn: Turn = { state, runs, now, agents, calls, subs, callOf, here, laneOf, until }
   const lanes = lanesOf(turn)
 
   const lane = new Map(lanes.map(l => [l.id, l]))
@@ -120,22 +133,24 @@ export function timeline(state: ConvState, runId: string, now: number): Timeline
   turnMarks.sort((a, b) => a.at - b.at)
 
   const started = time(run.started_at)
+  // (An agent may work on after its answer ended.)
+  const atWork = runs.some(r => RUN_AT_WORK.has(r.status)) || lanes.some(l => l.atWork)
   const times = [
     started,
-    time(run.ended_at),
-    runAtWork ? now : null,
+    ...runs.map(r => time(r.ended_at)),
+    atWork ? now : null,
     ...lanes.flatMap(l => [l.from, l.to, l.opened, ...l.waits.flatMap(w => [w.from, w.to]), ...l.marks.map(m => m.at)]),
     ...turnMarks.map(m => m.at),
   ].filter((t): t is number => t !== null)
   const from = Math.min(...times)
-  const ended = until(run.ended_at, runAtWork)
   return {
     from: Number.isFinite(from) ? from : (time(run.created_at) ?? now),
     to: times.length > 0 ? Math.max(...times) : (time(run.created_at) ?? now),
-    length: started !== null && ended !== null ? ended - started : null,
-    atWork: runAtWork || lanes.some(l => l.atWork || l.waits.some(w => w.open && w.to !== null)),
-    agents: agents.filter(a => a.started_at).length,
-    tokens: turnTokens(state, run),
+    length: lengthOf(started, atWork ? now : lastEnd(state, runs)),
+    atWork: atWork || lanes.some(l => l.waits.some(w => w.open && w.to !== null)),
+    agents: workOf(state, [...ids]).agents,
+    tokens: turnTokens(state, run, runs),
+    partOfTokens: partTokens(state, run, runs),
     lanes,
     marks: turnMarks,
   }
@@ -144,13 +159,13 @@ export function timeline(state: ConvState, runId: string, now: number): Timeline
 /** A turn's records as its timeline reads them (`timeline`'s own, handed to its parts). */
 interface Turn {
   state: ConvState
-  run: Run
+  /** The answers of the request, oldest first. */
+  runs: Run[]
   now: number
   agents: Agent[]
   calls: ToolCall[]
   subs: ReturnType<typeof subAgentIds>
   callOf: Map<string, ToolCall>
-  runAtWork: boolean
   here: <T extends { run_id: string }>(records: T[]) => T[]
   laneOf: (agentId: string, callId: string | null) => string
   until: (end: string | null, open: boolean) => number | null
@@ -167,15 +182,20 @@ function lanesOf(turn: Turn): Lane[] {
 }
 
 function addLane(turn: Turn, lanes: Lane[], lane: Omit<Lane, 'calls' | 'waits' | 'marks'>) {
-  const { agents, calls, subs, runAtWork, until } = turn
+  const { agents, calls, subs, until } = turn
+  // A call left running by an agent that is over is not drawn growing.
+  const working = AT_WORK.has(agents.find(a => a.id === lane.agentId)!.status)
   const own = calls.filter(
     c => !isOwnSubAgent(c) && c.agent_id === lane.agentId && homeOf(c, subs) === (lane.cli ? lane.id : null),
   )
   lanes.push({
     ...lane,
     calls: own.flatMap(c => {
-      const [from, to] = [time(c.started_at), until(c.ended_at, runAtWork && c.status === 'running')]
-      return from !== null && to !== null ? [{ from, to, name: c.name, status: c.status }] : []
+      const [from, to] = [time(c.started_at), until(c.ended_at, working && c.status === 'running')]
+      // (The call that opened an agent in the background ends with it: that time is the agent's own lane's.)
+      return from !== null && to !== null
+        ? [{ from, to: Math.min(to, lane.to ?? to), name: c.name, status: c.status }]
+        : []
     }),
     waits: [],
     marks: [],
@@ -184,7 +204,7 @@ function addLane(turn: Turn, lanes: Lane[], lane: Omit<Lane, 'calls' | 'waits' |
   for (const sub of calls.filter(
     c => subs.has(c.id) && c.agent_id === lane.agentId && homeOf(c, subs) === (lane.cli ? lane.id : null),
   )) {
-    const at = runAtWork && (sub.status === 'running' || sub.status === 'pending')
+    const at = working && (sub.status === 'running' || sub.status === 'pending')
     addLane(turn, lanes, {
       id: sub.id,
       agentId: sub.agent_id,
@@ -204,7 +224,7 @@ function addLane(turn: Turn, lanes: Lane[], lane: Omit<Lane, 'calls' | 'waits' |
 }
 
 function addAgent(turn: Turn, lanes: Lane[], a: Agent, parent: Pick<Lane, 'id' | 'depth'> | null) {
-  const at = turn.runAtWork && AT_WORK.has(a.status)
+  const at = AT_WORK.has(a.status)
   addLane(turn, lanes, {
     id: a.id,
     agentId: a.id,
@@ -304,9 +324,18 @@ function askedWaits({ state, here, laneOf, callOf }: Turn, wait: AddWait) {
   }
 }
 
-/** What waited for your leave: changes to take in, the web, a call outside the folder or to a secret file.
- * 0.2.0: a finished agent's work is kept on its card at once - undecided, it waits for you as a pending card did. */
-function leaveWaits({ state, calls, here, laneOf }: Turn, wait: AddWait) {
+/** Whose word a card waits, or waited, for: the Orchestrator's where it decided it, or may yet - the card left for its
+ * take_in, the request at work (`going`) -; nobody's on record for one taken back as its agent went on; else yours. */
+function decides(merge: Merge, going: boolean): string | null {
+  const { taken } = merge
+  if (taken?.by === 'orchestrator' || (taken?.waits && isKept(merge) && going)) return 'the Orchestrator'
+  return taken?.waits && merge.status === 'discarded' && !merge.files.length ? null : you
+}
+
+/** What waited for your leave, or the Orchestrator's: changes to take in, the web, a call outside the folder or to a
+ * secret file. 0.2.0: a finished agent's work is kept on its card at once, undecided. */
+function leaveWaits({ state, runs, agents, calls, here, laneOf }: Turn, wait: AddWait) {
+  const going = runs.some(r => RUN_AT_WORK.has(r.status)) || agents.some(a => AT_WORK.has(a.status))
   for (const m of here(state.merges)) {
     // (A kept card's decided_at is when it was kept; it is taken in or discarded later.)
     const kept = isKept(m)
@@ -315,7 +344,7 @@ function leaveWaits({ state, calls, here, laneOf }: Turn, wait: AddWait) {
       m.created_at,
       kept ? null : m.decided_at,
       kept || m.status === 'pending',
-      you,
+      decides(m, going),
       'changes to take in',
       true,
       m.id,
@@ -372,7 +401,7 @@ function startWaits({ agents }: Turn, lane: Map<string, Lane>, wait: AddWait) {
 }
 
 /** What happened in the turn, put on its agents' lanes; returns what happened to the turn itself (not yet in order). */
-function marksOf({ state, run, agents, here }: Turn, lane: Map<string, Lane>): Mark[] {
+function marksOf({ state, runs, agents, here }: Turn, lane: Map<string, Lane>): Mark[] {
   const turnMarks: Mark[] = []
   const mark = (laneId: string | null, at: number | null, what: string) => {
     if (at !== null) (laneId && lane.get(laneId) ? lane.get(laneId)!.marks : turnMarks).push({ at, what })
@@ -386,7 +415,7 @@ function marksOf({ state, run, agents, here }: Turn, lane: Map<string, Lane>): M
     if (a.status === 'failed') mark(a.id, time(a.ended_at), limited ? 'limit reached' : 'failed')
     if (a.status === 'cancelled') mark(a.id, time(a.ended_at), 'stopped')
   }
-  if ((run.error ?? '').startsWith('budget:')) mark(null, time(run.ended_at), 'limit reached')
+  for (const run of runs) if ((run.error ?? '').startsWith('budget:')) mark(null, time(run.ended_at), 'limit reached')
   return turnMarks
 }
 

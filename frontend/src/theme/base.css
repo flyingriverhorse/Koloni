@@ -1925,6 +1925,68 @@ button.turn-name:hover {
   font-size: var(--text-meta);
 }
 
+/* The answers of one request read as one talk: a thin line under the avatar's middle, from the first on, and a dot on it
+   where an agent's report woke the next. All but who answered stands right of it, where the name does. */
+.turn-woke {
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+.turn-woke b {
+  color: var(--text);
+  font-weight: var(--weight-title);
+}
+
+.turn-woke .tag {
+  margin-left: 6px;
+}
+
+.turn-goes-on,
+.turn:has(+ .turn-goes-on) {
+  position: relative;
+}
+
+.turn-goes-on > *,
+.turn:has(+ .turn-goes-on) > :not(.turn-head) {
+  margin-left: 24px;
+}
+
+/* (Its end crosses the list's gap to the next.) */
+.turn-goes-on::before,
+.turn:has(+ .turn-goes-on)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 8px;
+  width: 2px;
+  background: var(--border);
+}
+
+.turn:has(+ .turn-goes-on)::before {
+  bottom: -12px;
+}
+
+.turn:not(.turn-goes-on):has(+ .turn-goes-on)::before {
+  top: 24px;
+}
+
+.turn-goes-on > .turn-woke::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 2px var(--panel);
+}
+
+.turn-goes-on > .turn-woke-failed::before {
+  background: var(--del);
+}
+
 /* Copilot's own reason for the model its auto or fusion picked: quiet, under the head by its name, two lines at most -
    whole in its tooltip. */
 .turn-why {

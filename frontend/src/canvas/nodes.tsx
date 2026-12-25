@@ -33,22 +33,31 @@ import { ToggleGroup } from './toggleGroup'
 
 type Tone = 'idle' | 'running' | 'approval'
 
-/**
- * Where lines leave and come in at a node's top and foot: a findings arc, an approved plan down to its Lead. And at its right side, a line from
- * one under or over it in its column (the user's option A, 21 Nov). Only the line shows. (After the left dot: a line
- * that names none still comes in on the left.)
- */
-const Ends = () => (
-  <>
-    <Handle type="source" id="found-out" position={Position.Bottom} isConnectable={false} className="found-handle" />
-    <Handle type="target" id="found-in" position={Position.Top} isConnectable={false} className="found-handle" />
-    <Handle type="source" id="up-out" position={Position.Top} isConnectable={false} className="found-handle" />
-    <Handle type="target" id="up-in" position={Position.Bottom} isConnectable={false} className="found-handle" />
-    <Handle type="source" id="plan-out" position={Position.Bottom} isConnectable={false} className="found-handle" />
-    <Handle type="target" id="plan-in" position={Position.Top} isConnectable={false} className="found-handle" />
-    <Handle type="target" id="side-in" position={Position.Right} isConnectable={false} className="found-handle" />
-  </>
-)
+/** A side of a box as it is where the work goes to the right, turned where it goes down: out at the foot, in at the top. */
+const DOWN = {
+  [Position.Right]: Position.Bottom,
+  [Position.Left]: Position.Top,
+  [Position.Bottom]: Position.Right,
+  [Position.Top]: Position.Left,
+}
+const turned = (side: Position, sourcePosition?: Position) => (sourcePosition === Position.Bottom ? DOWN[side] : side)
+
+/** The two sides of a node lines go by where the work goes to the right: a findings arc, an approved plan to its Lead. And
+ * where they leave it, a line in from one beside it (the user's option A, 21 Nov). Only the line shows. (After the first
+ * dot: a line that names none still comes in there.) */
+const ENDS: [type: 'source' | 'target', id: string, side: Position][] = [
+  ['source', 'found-out', Position.Bottom],
+  ['target', 'found-in', Position.Top],
+  ['source', 'up-out', Position.Top],
+  ['target', 'up-in', Position.Bottom],
+  ['source', 'plan-out', Position.Bottom],
+  ['target', 'plan-in', Position.Top],
+  ['target', 'side-in', Position.Right],
+]
+const Ends = ({ to }: { to?: Position }) =>
+  ENDS.map(([type, id, side]) => (
+    <Handle key={id} type={type} id={id} position={turned(side, to)} isConnectable={false} className="found-handle" />
+  ))
 
 /** Which of a card's two dots no line ever uses: hidden, the Handle kept (a line that names none still finds it). */
 type Unused = 'in' | 'out' | 'both'
@@ -64,13 +73,20 @@ interface CardProps {
   tone?: Tone
   selected?: boolean
   unused?: Unused
+  /** The side its lines leave by (React Flow's `sourcePosition`): its foot where the work goes down. */
+  to?: Position
   children: ReactNode
 }
 
-function Card({ icon, title, tip, label, tone = 'idle', selected, unused, children }: CardProps) {
+function Card({ icon, title, tip, label, tone = 'idle', selected, unused, to, children }: CardProps) {
   return (
     <div className={`node node-${tone}${selected ? ' node-selected' : ''}`}>
-      <Handle type="target" position={Position.Left} isConnectable={false} className={hiddenIf(unused, 'in')} />
+      <Handle
+        type="target"
+        position={turned(Position.Left, to)}
+        isConnectable={false}
+        className={hiddenIf(unused, 'in')}
+      />
       <div className="node-head">
         <span className="node-icon">{icon}</span>
         {/* (Whole on hover where the card's width cuts it: "Ended: nothin…" is how a discussion ended.) */}
@@ -84,8 +100,13 @@ function Card({ icon, title, tip, label, tone = 'idle', selected, unused, childr
         )}
       </div>
       <div className="node-body">{children}</div>
-      <Handle type="source" position={Position.Right} isConnectable={false} className={hiddenIf(unused, 'out')} />
-      <Ends />
+      <Handle
+        type="source"
+        position={turned(Position.Right, to)}
+        isConnectable={false}
+        className={hiddenIf(unused, 'out')}
+      />
+      <Ends to={to} />
     </div>
   )
 }
@@ -94,7 +115,11 @@ function clock(iso: string): string {
   return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 }
 
-export function RequestNode({ data, selected }: NodeProps<Node<RequestData & Record<string, unknown>>>) {
+export function RequestNode({
+  data,
+  selected,
+  sourcePosition: to,
+}: NodeProps<Node<RequestData & Record<string, unknown>>>) {
   return (
     <Card
       icon={data.trigger === null ? <User size={13} /> : <Clock size={13} />}
@@ -102,6 +127,7 @@ export function RequestNode({ data, selected }: NodeProps<Node<RequestData & Rec
       title={data.trigger === null ? 'You' : 'Trigger'}
       label={clock(data.time)}
       selected={selected}
+      to={to}
       // (No line comes into what started a turn.)
       unused="in"
     >
@@ -117,14 +143,18 @@ export function RequestNode({ data, selected }: NodeProps<Node<RequestData & Rec
 }
 
 /** A file the user attached (slice 85b): small, in its kind's colour; a click opens it in the inspector. */
-export function AttachmentNode({ data, selected }: NodeProps<Node<AttachmentData & Record<string, unknown>>>) {
+export function AttachmentNode({
+  data,
+  selected,
+  sourcePosition: to,
+}: NodeProps<Node<AttachmentData & Record<string, unknown>>>) {
   return (
     <div
       className={`node node-attachment${selected ? ' node-selected' : ''}`}
       style={{ '--c': `var(${data.colour})` } as CSSProperties}
     >
       {/* (No line comes into a file.) */}
-      <Handle type="target" position={Position.Left} isConnectable={false} className="found-handle" />
+      <Handle type="target" position={turned(Position.Left, to)} isConnectable={false} className="found-handle" />
       <span className="file-ic mono" aria-hidden="true">
         {data.label}
       </span>
@@ -134,13 +164,19 @@ export function AttachmentNode({ data, selected }: NodeProps<Node<AttachmentData
         </b>
         <span className="att-meta">{data.meta}</span>
       </span>
+      {/* (At its side whichever way the work goes: going down, the next file stands under it.) */}
       <Handle type="source" position={Position.Right} isConnectable={false} />
     </div>
   )
 }
 
 /** More files than FOLD_FILES on a message: one box, "N files", folded until it is opened. */
-export function FilesNode({ id, data, selected }: NodeProps<Node<GroupData & Record<string, unknown>>>) {
+export function FilesNode({
+  id,
+  data,
+  selected,
+  sourcePosition: to,
+}: NodeProps<Node<GroupData & Record<string, unknown>>>) {
   const toggle = useContext(ToggleGroup)
   return (
     <div className={`node group files-group${data.open ? ' group-open' : ''}${selected ? ' node-selected' : ''}`}>
@@ -164,12 +200,16 @@ export function FilesNode({ id, data, selected }: NodeProps<Node<GroupData & Rec
         </button>
       </div>
       {/* Closed, its files' lines leave from it, one to each agent handed files (foldGraph): only the line shows. */}
-      <Handle type="source" position={Position.Right} isConnectable={false} className="found-handle" />
+      <Handle type="source" position={turned(Position.Right, to)} isConnectable={false} className="found-handle" />
     </div>
   )
 }
 
-export function DiscussionNode({ data, selected }: NodeProps<Node<DiscussionData & Record<string, unknown>>>) {
+export function DiscussionNode({
+  data,
+  selected,
+  sourcePosition: to,
+}: NodeProps<Node<DiscussionData & Record<string, unknown>>>) {
   return (
     <Card
       icon={<ChatsCircle size={13} />}
@@ -177,6 +217,7 @@ export function DiscussionNode({ data, selected }: NodeProps<Node<DiscussionData
       label={data.line}
       tone={data.running ? 'running' : 'idle'}
       selected={selected}
+      to={to}
       // (Every line to a discussion goes into it. One inside a frame may be drawn from its right dot, but its
       // arrow is there and covers the dot.)
       unused="out"
@@ -199,7 +240,7 @@ export function DiscussionNode({ data, selected }: NodeProps<Node<DiscussionData
 }
 
 /** A plan turn's plan (slice 49), at the turn's start: what became of it, and who wrote it. */
-export function PlanNode({ data, selected }: NodeProps<Node<PlanData & Record<string, unknown>>>) {
+export function PlanNode({ data, selected, sourcePosition: to }: NodeProps<Node<PlanData & Record<string, unknown>>>) {
   return (
     <Card
       icon={<ListChecks size={13} />}
@@ -207,7 +248,8 @@ export function PlanNode({ data, selected }: NodeProps<Node<PlanData & Record<st
       label={data.status === 'writing' ? 'being written' : data.status}
       tone={data.status === 'proposed' ? 'approval' : data.status === 'writing' ? 'running' : 'idle'}
       selected={selected}
-      // (Its lines are straight, top and foot: from the message over it, or down to the Orchestrator under it.)
+      to={to}
+      // (Its lines come and go at its plan-in and plan-out ends, never at its two dots.)
       unused="both"
     >
       <div className="node-said">{data.by ?? 'Only reads; nothing changes before you approve.'}</div>
@@ -261,7 +303,7 @@ function StateLine({ data, said }: { data: AgentData; said: string }) {
   return (
     <div className="node-line mono" title={data.asks || said}>
       {sign}
-      <StatusLabel color={AGENT_STATUS[data.status][1]}>{said}</StatusLabel>
+      <StatusLabel color={AGENT_STATUS[data.left ? 'running' : data.status][1]}>{said}</StatusLabel>
     </div>
   )
 }
@@ -284,7 +326,7 @@ function WorkingLine({ data, said, sign }: { data: AgentData; said: string; sign
   )
 }
 
-function AgentCard({ id, data, selected }: AgentProps) {
+function AgentCard({ id, data, selected, sourcePosition: to }: AgentProps) {
   const tone = toneOf(data.status)
   const name = data.name || data.role
   // Provider and model; with neither on record it says so rather than nothing.
@@ -293,7 +335,7 @@ function AgentCard({ id, data, selected }: AgentProps) {
   const counted = [data.summary, data.spent].filter(Boolean).join(' · ')
   return (
     <div className={`node node-agent node-${tone}${selected ? ' node-selected' : ''}`}>
-      <Handle type="target" position={Position.Left} isConnectable={false} />
+      <Handle type="target" position={turned(Position.Left, to)} isConnectable={false} />
       <div className="node-head">
         <span className="node-icon">
           <Robot size={13} />
@@ -317,8 +359,8 @@ function AgentCard({ id, data, selected }: AgentProps) {
           </div>
         )}
       </div>
-      <Handle type="source" position={Position.Right} isConnectable={false} />
-      <Ends />
+      <Handle type="source" position={turned(Position.Right, to)} isConnectable={false} />
+      <Ends to={to} />
     </div>
   )
 }

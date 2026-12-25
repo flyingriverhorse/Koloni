@@ -1,28 +1,70 @@
-import type { Run } from '../api/types'
+import type { Message, Run } from '../api/types'
+import { headsOf } from '../canvas/turns'
 import type { ConvState } from '../state/applyEvent'
 import { nameIn } from './questionNote'
 
 const ENDED: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
 
-/** "after Tester's report", "after Coder's question": what started an answer nobody wrote to (0.2.0, `Run.woken`) - null
- *  for any other turn. It is what the answer read first: an agent's report, or KOLONİ's note of an agent's question
- *  (`question`) - and the others of that kind, by name, in the order they came -, or of how GitHub's checks it watched
- *  ended (`ci_watch`), or a command that went on after its answer (`command_over`). */
-export function wokeBy(conv: ConvState, run: Run | undefined): string | null {
-  if (!run?.woken) return null
-  const named = (id: string) => nameIn(conv, id)
+/** The agents whose reports or questions (`asked`) woke an answer, in the order it read them: what it read first, and the
+ *  others of that kind; none where KOLONİ's note of an
+ *  end did (`over`: of GitHub's checks it watched, or of a command that went on after its answer). An agent it opened itself woke nothing. */
+export function wokenFrom(conv: ConvState, run: Run): { ids: string[]; asked: boolean; over: string | null } {
+  const own = new Set(conv.agents.filter(a => a.run_id === run.id).map(a => a.id))
+  const from = (m: Message) => m.from_agent_id ?? m.question?.asker_id
   const read = conv.messages.filter(
-    m => m.run_id === run.id && m.role === 'agent' && (m.from_agent_id || m.question || m.ci_watch || m.command_over),
+    m =>
+      m.run_id === run.id &&
+      m.role === 'agent' &&
+      (from(m) || m.question || m.ci_watch || m.command_over) &&
+      !own.has(from(m) ?? ''),
   )
-  if (read[0]?.ci_watch) return `after GitHub’s checks of ${read[0].ci_watch}`
-  if (read[0]?.command_over) return `after “${read[0].command_over}” ended`
+  if (read[0]?.ci_watch) return { ids: [], asked: false, over: `GitHub’s checks of ${read[0].ci_watch}` }
+  if (read[0]?.command_over) return { ids: [], asked: false, over: `“${read[0].command_over}”` }
   const asked = !!read[0] && !read[0].from_agent_id
   const ids = read.map(m => (asked ? m.question?.asker_id : m.from_agent_id)).filter(id => !!id) as string[]
-  const names = [...new Set(ids.map(named))]
-  if (!names.length) return 'after an agent’s report'
-  const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-  const what = asked ? 'question' : 'report'
-  return `after ${who}’s ${names.length === 1 ? what : `${what}s`}`
+  return { ids: [...new Set(ids)], asked, over: null }
+}
+
+/** What started an answer nobody wrote to (0.2.0, `Run.woken`), as its small line says it: "Tester reported", "Coder and
+ *  Tester reported", "Tester failed", "Coder asked", "GitHub's checks of #12 ended", "“pytest -q” ended" - null for any other turn. It is what the answer read
+ *  first (`wokenFrom`), and the others of that kind, by name, in the order they came; `at`: when that came; `failed`: an
+ *  agent of them did. */
+export function wokeBy(
+  conv: ConvState,
+  run: Run | undefined,
+): { who: string; did: string; at: string; failed: boolean } | null {
+  if (!run?.woken) return null
+  const { ids, asked, over } = wokenFrom(conv, run)
+  const at = conv.messages.find(m => m.run_id === run.id && m.role === 'agent')?.created_at ?? run.created_at
+  if (over) return { who: over, did: 'ended', at, failed: false }
+  const names = [...new Set(ids.map(id => nameIn(conv, id)))]
+  const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]
+  const failed = asked ? 0 : conv.agents.filter(one => ids.includes(one.id) && one.status === 'failed').length
+  const did = asked
+    ? 'asked'
+    : failed === 0
+      ? 'reported'
+      : failed === ids.length
+        ? 'failed'
+        : `reported, ${failed === 1 ? 'one' : failed} failed`
+  return { who: who ?? 'An agent', did, at, failed: failed > 0 }
+}
+
+/**
+ * The woken answers that go on their request's talk: right under an answer of the same request, with nothing of the
+ * user's between them or in them - by run, with the run they go on from. (`shown`: the runs drawn as answers, in order.)
+ */
+export function goesOnFrom(conv: ConvState, ordered: Message[], shown: ReadonlySet<string>): Map<string, string> {
+  const heads = headsOf(conv.runs)
+  const woken = new Set(conv.runs.filter(run => run.woken).map(run => run.id))
+  const spoken = new Set(ordered.filter(m => m.role === 'user' || m.role === 'trigger').map(m => m.run_id))
+  const on = new Map<string, string>()
+  ordered.forEach((message, i) => {
+    const [id, before] = [message.run_id, ordered[i - 1]?.run_id]
+    if (!before || before === id || !woken.has(id) || spoken.has(id) || !shown.has(id) || !shown.has(before)) return
+    if (heads.get(id) === heads.get(before)) on.set(id, before)
+  })
+  return on
 }
 
 /** The reports that wait for the chat's next answer: an agent's, left for the Orchestrator of an answer to your message

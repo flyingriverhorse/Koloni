@@ -1,15 +1,19 @@
 import { expect, test } from 'vitest'
 import {
-  FIT_MAX_ZOOM,
   HoverGate,
   MIN_ZOOM,
+  READ_ZOOM,
+  allIn,
   centredOn,
   fitNarrowed,
   fitted,
   freePart,
   keepInView,
+  keepRow,
   keepWork,
+  newestEnd,
 } from './viewport'
+import { FIT_MAX_ZOOM } from './layout'
 
 /** A turn 1000 wide and 200 high, and its Coder at the right end of it. */
 const turn = { x: 0, y: 0, width: 1000, height: 200 }
@@ -70,6 +74,48 @@ test('a selected node the narrowed stage no longer shows is brought to its middl
   const half = keepInView({ x: -900, y: 0, zoom: 1 }, narrow, coder)
   expect(drawn(half, coder).left).toBeGreaterThanOrEqual(0)
   expect(half.zoom).toBe(1)
+})
+
+/** `n` agents side by side as the work goes down, and a stage of 850 with the chat over its left 420: 430 are free. */
+const rowOf = (n: number) => Array.from({ length: n }, (_, i) => ({ x: i * 260, y: 300, width: 220, height: 80 }))
+const beside = { width: 850, height: 600 }
+const chat = { x: 0, y: 0, width: 420, height: 600 }
+const wholeIn = (view: { x: number; y: number; zoom: number }, rect: typeof coder) => {
+  const at = drawn(view, rect)
+  return at.left >= chat.width && at.right <= beside.width && at.top >= 0 && at.bottom <= beside.height
+}
+
+test('a box picked keeps its whole row beside the chat: moved no more than that needs, drawn smaller only as far as it can be read', () => {
+  const [one, two] = rowOf(2)
+  // In view: nothing moves.
+  const seen = { x: 440, y: 100, zoom: 0.8 }
+  expect(keepRow(seen, beside, two, [one], [chat]).view).toBe(seen)
+  // The other one half under the chat: a shift, at the zoom it had.
+  const shifted = keepRow({ x: 350, y: 100, zoom: 0.8 }, beside, two, [one], [chat]).view
+  expect(shifted).toEqual({ x: 428, y: 100, zoom: 0.8 })
+  // Too large for the two: as much smaller as they need.
+  const smaller = keepRow({ x: 300, y: 0, zoom: 1.1 }, beside, two, [one], [chat]).view
+  expect(smaller.zoom).toBeCloseTo((430 - 16) / 480)
+  expect([one, two].map(box => wholeIn(smaller, box))).toEqual([true, true])
+})
+
+test('of a row too long to be read whole the box picked and as many as there is room for, none left half under the chat', () => {
+  const row = rowOf(4)
+  for (const [i, picked] of row.entries()) {
+    const others = row.filter(box => box !== picked)
+    const { view } = keepRow({ x: 420 - picked.x, y: 0, zoom: 1 }, beside, picked, others, [chat])
+    expect(view.zoom, `${i}`).toBe(0.7)
+    expect(wholeIn(view, picked), `${i}`).toBe(true)
+    expect(
+      row.filter(box => wholeIn(view, box)),
+      `${i}`,
+    ).toHaveLength(2)
+    const cut = row.filter(box => drawn(view, box).left < chat.width && drawn(view, box).right > chat.width)
+    expect(cut, `${i}`).toEqual([])
+    // Picked again it stays.
+    const again = keepRow(view, beside, picked, others, [chat]).view
+    for (const at of ['x', 'y', 'zoom'] as const) expect(again[at], `${i}`).toBeCloseTo(view[at])
+  }
 })
 
 test('a selected node that a window over the stage covers is moved to the middle of the largest part left free', () => {
@@ -232,4 +278,64 @@ test('a pan the canvas makes itself starts no hover: only the pointer’s own mo
   expect(fresh.open).toBe(false)
   fresh.moved(0, 0)
   expect(fresh.open).toBe(true)
+})
+
+/** The rectangle with its two ways exchanged. */
+const turned = (r: { x: number; y: number; width: number; height: number }) => ({
+  x: r.y,
+  y: r.x,
+  width: r.height,
+  height: r.width,
+})
+
+test.each([false, true])(
+  'a long request that would be drawn too small to read is looked at from its newest end, with as much before it as fits (down: %s)',
+  down => {
+    const way = down ? turned : (r: ReturnType<typeof turned>) => r
+    const part = way({ x: 100, y: 0, width: 1100, height: 800 })
+    const long = way({ x: 0, y: 0, width: 4000, height: 200 })
+    const box = (x: number, y = 0) => way({ x, y, width: 200, height: 200 })
+    /** A rectangle as it is drawn, `left` and `right` along the way the work goes. */
+    const seen = (whole: typeof long, end: typeof long | null, of: typeof long) => {
+      const at = drawn(newestEnd(whole, part, READ_ZOOM, end, down)!, of)
+      return down ? { left: at.top, right: at.bottom, top: at.left, bottom: at.right } : at
+    }
+    const all = seen(long, box(3700), long)
+    expect(all.right).toBeLessThanOrEqual(1200)
+    expect(all.right).toBeGreaterThan(1180)
+    expect((all.top + all.bottom) / 2).toBeCloseTo(400)
+    expect(seen(long, null, long)).toEqual(all)
+    // an agent still at work further back is brought in
+    const work = seen(long, box(2000), box(2000))
+    expect(work.left).toBeGreaterThanOrEqual(100)
+    expect(work.right).toBeLessThanOrEqual(1200)
+    // work longer than the part: its newest end, not its first
+    expect(seen(long, long, long).right).toBeLessThanOrEqual(1200)
+    // wider than the part: where what is at work stands
+    const wide = way({ x: 0, y: 0, width: 4000, height: 3000 })
+    expect(seen(wide, box(3700, 2700), box(3700, 2700)).bottom).toBeLessThanOrEqual(800)
+    // where all of it fits at that size it is drawn whole; and all of it can be asked for
+    expect(newestEnd(way({ x: 0, y: 0, width: 1200, height: 200 }), part, READ_ZOOM, null, down)).toBeNull()
+    const fit = drawn(allIn(long, part), long)
+    expect(fit.left).toBeGreaterThanOrEqual(part.x)
+    expect(fit.bottom).toBeLessThanOrEqual(part.y + part.height)
+  },
+)
+
+test('a long request going down is drawn a hair smaller where that brings all its width in, never under 55%', () => {
+  const part = { x: 400, y: 0, width: 366, height: 800 }
+  const at = (width: number) => newestEnd({ x: 0, y: 0, width, height: 4000 }, part, READ_ZOOM, null, true)!
+  // 8 px are kept free at each side: 350 px for it.
+  const hair = at(540)
+  expect(hair.zoom).toBeCloseTo(350 / 540)
+  expect([hair.x, 540 * hair.zoom + hair.x].map(Math.round)).toEqual([408, 758])
+  expect(at(650).zoom).toBe(READ_ZOOM)
+  // All of it, where that can be read: three abreast in a part of 500 by 650.
+  const abreast = { x: 0, y: 0, width: 740, height: 784 }
+  const all = newestEnd(abreast, { x: 0, y: 0, width: 500, height: 650 }, READ_ZOOM, null, true)!
+  expect(all.zoom).toBeCloseTo(484 / 740)
+  expect(all.y).toBeGreaterThan(0)
+  expect(784 * all.zoom + all.y).toBeLessThan(650)
+  // Narrow enough as it is: no smaller.
+  expect(at(400).zoom).toBe(READ_ZOOM)
 })

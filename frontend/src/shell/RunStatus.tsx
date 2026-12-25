@@ -2,6 +2,7 @@ import { CompactNow } from '../agents/AgentDetails'
 import { AT_WORK, titleOf, WAITS } from '../agents/agentStatus'
 import type { Agent, Run } from '../api/types'
 import { pendingMerge } from '../changes/copies'
+import { answersOf, atWorkIn as agentsAtWork, endedOf, workedOn } from '../canvas/turns'
 import { TERMINAL, activeRun, type ConvState } from '../state/applyEvent'
 import { contextFull, contextOf, partTokens, percentFull, tokens, turnTokens } from './tokens'
 import { usePanel } from './usePanel'
@@ -59,21 +60,25 @@ function leadContext(conv: ConvState, run: Run) {
   return contextFull(used, window) ?? (used === null ? 'context –' : `context ${used.toLocaleString('en-US')} tokens`)
 }
 
+/** A turn's word and tag; over while agents of its request work on, as its box on the canvas says it. */
+function labelOf(conv: ConvState, run: Run): [text: string, tag: string] {
+  const ids = answersOf(conv, run).map(one => one.id)
+  const left = workedOn(endedOf(run), agentsAtWork(conv, ids))
+  return left ? [left.replace(/^[^·]+/, word => word.toUpperCase()), LABEL.running[1]] : LABEL[run.status]
+}
+
 /** The turn the bar reports on: its word (or, waiting, whom), its tokens, and its lead's context. */
 function runTag(conv: ConvState, run: Run) {
   const { named, atWork } = atWorkIn(conv, run)
   const full = leadContext(conv, run)
+  const [word, tag] = labelOf(conv, run)
   return (
     <>
       {/* (Waiting: the dot and whom, its word in its title - how many wait, and the way there, is the rail's Work
           badge: tek-ev §1; the top bar's Ready pill went in 0.1.11.) */}
-      <span
-        className={LABEL[run.status][1]}
-        data-run={run.status}
-        title={run.status === 'waiting_approval' ? WAITS : undefined}
-      >
+      <span className={tag} data-run={run.status} title={run.status === 'waiting_approval' ? WAITS : undefined}>
         <span className="dot" />
-        {run.status === 'waiting_approval' ? named && titleOf(named.name || named.role_name) : LABEL[run.status][0]}
+        {run.status === 'waiting_approval' ? named && titleOf(named.name || named.role_name) : word}
         {run.status !== 'waiting_approval' &&
           (named ? ` · ${titleOf(named.name || named.role_name)}` : atWork > 1 && ` · ${atWork} agents`)}
         {/* (its word for a screen reader: the dot alone says nothing there - "Coder 2, waits for you", never a "2 waits"
