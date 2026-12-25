@@ -499,7 +499,7 @@ test('records with a discussion, notes and memory: the graph drawn from them is 
     expect(after.positions[id]).toEqual({ ...before.positions[id], y: before.positions[id].y + lower })
 })
 
-test('going down, what an agent noted stands under its own box, on a short line, and what the agent led to under both', () => {
+test('going down, what an agent noted stands beside its own box, on a short line, level with it, and what the agent led to under both', () => {
   const state = busy(
     { boardPosts: ['a1', 'a2'].map(id => note(`n-${id}`, 'r', { agent_id: id })), discussions: [] },
     { lead: ['f1'] },
@@ -513,12 +513,12 @@ test('going down, what an agent noted stands under its own box, on a short line,
   for (const columns of [1, 5]) {
     const { positions: pos, sizes, lines } = layoutGraph(g.nodes, g.edges, 'down', columns)
     for (const [card, by] of cards) {
-      const [under, next] = [pos[card].y - pos[by].y - NODE_H, sizes[card].height + STEP_DOWN]
-      expect([pos[card].x, sizes[card].width], card).toEqual([pos[by].x, NODE_W])
-      expect(under, card).toBeGreaterThan(0)
-      expect(under, card).toBeLessThan(20)
-      if (by === 'agent:lead') expect(pos['agent:a1'].y).toBe(pos[card].y + next)
-      expect(lines[g.edges.find(e => e.target === card)!.id], card).toBeDefined()
+      const { x1, y1, x2, y2 } = lines[g.edges.find(e => e.target === card)!.id]
+      expect(pos[card].y, card).toBe(pos[by].y)
+      expect([x1, x2, y2], card).toEqual([pos[by].x + NODE_W, pos[card].x, y1])
+      expect(x2 - x1, card).toBe(24)
+      if (by === 'agent:lead')
+        expect(pos['agent:a1'].y).toBe(pos[by].y + Math.max(NODE_H, sizes[card].height) + STEP_DOWN)
     }
     expect(pos['agent:a1'].y === pos['agent:a2'].y).toBe(columns === 5)
   }
@@ -772,7 +772,7 @@ test('an answer woken by several stands after all of them: in rows, in a chain, 
   }
 })
 
-test('going down, an agent’s two cards - its notes and what it made - stand under it, one under the other, clear of what is next', () => {
+test('going down, an agent’s two cards - its notes and what it made - stand beside it, one under the other, clear of what is next', () => {
   const { nodes, edges } = theirs()
   const row = { kind: 'notebook', text: 'noted' }
   const ids = ['shared:n', 'output:n']
@@ -786,9 +786,14 @@ test('going down, an agent’s two cards - its notes and what it made - stand un
   })) as unknown as GraphEdge[]
   const { positions: pos, sizes, lines, ways } = layoutGraph([...nodes, ...cards], [...edges, ...joined], 'down', 2)
   const foot = (id: string) => pos[id].y + (sizes[id]?.height ?? NODE_H)
-  expect(ids.map(id => pos[id].x)).toEqual([pos['agent:w0-0'].x, pos['agent:w0-0'].x])
-  expect(pos[ids[0]].y).toBeGreaterThan(foot('agent:w0-0'))
+  const right = pos['agent:w0-0'].x + NODE_W
+  expect(ids.map(id => pos[id].x)).toEqual([right + 24, right + 24])
+  expect(pos[ids[0]].y).toBe(pos['agent:w0-0'].y)
   expect(pos[ids[1]].y).toBeGreaterThan(foot(ids[0]))
+  expect(pos['agent:w0-1'].x).toBeGreaterThan(right + 24 + sizes[ids[0]].width)
+  // The second hangs from the first.
+  const { x1, x2, y1, y2 } = lines['to:output:n']
+  expect([x1 - x2, y1, y2]).toEqual([0, foot(ids[0]), pos[ids[1]].y])
   expect(pos['agent:w0-2'].y).toBeGreaterThan(foot(ids[1]))
   expect(Object.keys(lines).sort()).toEqual(['to:output:n', 'to:shared:n'])
   // Its line past the next row turns out under both.

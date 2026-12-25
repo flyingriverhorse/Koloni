@@ -133,6 +133,23 @@ const CASES: Record<string, [string[], () => ConvState]> = {
       boardPosts: ['s0', 's2', 'w'].map((id, n) => note(`n${n}`, id === 'w' ? 'w' : 'r', { agent_id: id })),
     }),
   ],
+  'notes and outputs, some a tall pile, of agents that talk, wait, found something and led to more': [
+    ['talk:agent:s1>agent:s0', 'findings:findings-s1-s4', 'waits:agent:s3>agent:s0', 'agent:s0>agent:w'],
+    () => {
+      const conv = waiting(scene(6, { w: ['s0'], x: ['s1', 's2'] }, { w: 2, x: 2 }), 's3', 's0')
+      // (An agent's pile: two notes, more of them, and its use of the memory.)
+      const pile = ['s0', 's4', 'w-0'].flatMap(id => [1, 2, 3].map(n => ({ id, n })))
+      const runOf = (id: string) => id.split('-')[0].replace(/^s\d$/, 'r')
+      return {
+        ...conv,
+        agents: conv.agents.map(one => ({ ...one, facts_given: ['f1'] })),
+        channelMessages: [said('s1', 's0'), said('s2', 's4'), said('s1', 's4', 'findings')],
+        boardPosts: [...pile, ...['s1', 'r', 'w', 'x'].map(id => ({ id, n: 1 }))].map(({ id, n }, i) =>
+          note(`n${i}-${n}`, runOf(id), { agent_id: id }),
+        ),
+      }
+    },
+  ],
   'your words with files sent into answers one, two and three agents woke': [
     ['request:w>agent:w', 'agent:s0>agent:w', 'agent:w-1>agent:x', 'agent:x-1>agent:y', 'request:y>agent:y'],
     () => {
@@ -208,4 +225,14 @@ describe.each([
     expect(drawn.edges.map(e => e.id)).toEqual(expect.arrayContaining(ids))
     expect(underCards(drawn)).toEqual([])
   })
+})
+
+const NOTED = Object.entries(CASES).filter(([name]) => name.startsWith('notes'))
+test.each(NOTED)('going right, no line runs behind a card: %s', async (_name, [ids, make]) => {
+  // (jsdom measures no text: a findings label's.)
+  Object.assign(SVGElement.prototype, { getBBox: () => ({ x: 0, y: 0, width: 60, height: 14 }) })
+  localStorage.setItem('koloni-canvas-direction', 'right')
+  const drawn = await drawScene(make())
+  expect(drawn.edges.map(e => e.id)).toEqual(expect.arrayContaining(ids))
+  expect(underCards(drawn).filter(one => one.includes(' under shared:'))).toEqual([])
 })

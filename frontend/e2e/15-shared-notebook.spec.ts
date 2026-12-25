@@ -74,8 +74,8 @@ test('two agents at work leave notes, you leave one too, and the notebook is on 
   await expect(page.locator('.react-flow__node-shared')).toHaveCount(3)
   const block = (who: string) => page.getByRole('region', { name: `${who}: shared, noted, remembered`, exact: true })
   await expect(block('Everyone')).toContainText('You: “Leave slow.py alone.”')
-  await expect(block('Reviewer')).toContainText('Reviewer: “hello.py is mine.”')
-  await expect(block('Reviewer 2')).toContainText('Reviewer 2: “check.py is mine.”')
+  await expect(block('Reviewer')).toContainText('“hello.py is mine.”')
+  await expect(block('Reviewer 2')).toContainText('“check.py is mine.”')
   await expect(page.locator('.react-flow__node-agent')).toHaveCount(3)
   await expect.poll(() => overlapping(page)).toBe(false)
   // A line runs to the card of each reviewer and from the Lead to everyone's; with the request and the two hand-offs, six.
