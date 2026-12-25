@@ -1059,6 +1059,129 @@ button.shared-row:hover,
   }
 }
 
+/* The Orchestrator's steps in its answer (0.2.3): a card while they are at work or stopped, one line once over. */
+.step-list {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  font-size: var(--text-note);
+}
+
+.step-list-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+}
+
+.step-list-head b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.step-list-bar {
+  height: 4px;
+  margin: 8px 0 6px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.step-list-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent-fill);
+  transition: width 0.2s;
+}
+
+.step-list-stopped .step-list-bar i {
+  background: var(--border-strong);
+}
+
+.step-list ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 3px 0;
+  color: var(--muted);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.step-list li > span {
+  min-width: 0;
+}
+
+.step-list li em {
+  flex: none;
+  margin-left: auto;
+  font-style: normal;
+  font-size: var(--text-meta);
+}
+
+.step-mark {
+  flex: none;
+  margin-top: 2px;
+}
+
+.step-mark-done {
+  color: var(--ok);
+}
+
+.step-list-working .step-inProgress {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.step-list-working .step-inProgress .step-mark {
+  color: var(--accent);
+}
+
+.step-list-who {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.step-list > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.step-list > summary::-webkit-details-marker {
+  display: none;
+}
+
+.step-list > summary .turn-steps-caret {
+  margin-left: auto;
+}
+
+.step-list[open] > summary {
+  margin-bottom: 6px;
+}
+
+.step-list[open] > summary .turn-steps-caret {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-list-bar i {
+    transition: none;
+  }
+}
+
 /* --- inspector ----------------------------------------------------------- */
 
 /* It takes its room from the canvas at once, and slides in from the right into it. */

@@ -74,7 +74,7 @@ from app.teams.team import guide, quoted
 from app.todo import topics
 from app.toolbox import browser, web
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
-from app.toolbox.tools_at_work import KEEP_PROMPT
+from app.toolbox.tools_at_work import KEEP_PROMPT, STEPS_PROMPT
 from app.workspace import WorkspaceError, attachments, koloni, never
 
 if TYPE_CHECKING:
@@ -1315,6 +1315,8 @@ class ContextMixin:
             system += f" {ASKED_IN_WORDS} {away}" if ctx.depth == 0 else ""
         if "suggest_preference" in has:
             system += "\n\n" + KEEP_PROMPT
+        if "update_plan" in has:
+            system += "\n\n" + STEPS_PROMPT
         if "message_agent" in ctx.tools:
             system += "\n\n" + MESSAGE_PROMPT
         if "spawn_agent" in has:

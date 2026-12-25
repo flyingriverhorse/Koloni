@@ -28,6 +28,7 @@ How to write an entry (every release looks the same):
 - **Canvas**: a button beside **Fit View** draws the work down or to the right. This browser keeps your choice ([docs](docs/use/chat-and-canvas.md#the-canvas)).
 - **CLIs**: an Orchestrator run **Native** (Claude Code, Codex, GitHub Copilot, agy) can start a server that stays on after its answer. KOLONİ runs it, as it does for the other models: its page is under **Previews** with **Stop**, at most three run in a chat, and its command is looked at as any command of KOLONİ's at your permission level. The Orchestrator can read what it prints and stop it, in a later answer too. Before, a server it started itself ended with its answer, or ran on where neither KOLONİ nor **Stop** could reach it ([docs](docs/use/chat-and-canvas.md#preview)).
 - **CLIs**: Codex run **Native** can start a long command (a test suite, a build) and end its answer. KOLONİ runs the command, and when it ends the Orchestrator writes its result in a new answer by itself. Before, the command died with the answer and nothing came ([docs](docs/use/talk-while-agents-work.md#commands-in-the-background)).
+- **Chat**: the steps of a longer job, live in the answer. The Orchestrator, whichever model or CLI runs it, shows its steps on a card, "2 of 4 done", and marks each as it goes, with who is at work under them. Done, it is one line you can open; stopped, it says what was not finished. It stays after a reload ([docs](docs/use/chat-and-canvas.md#the-steps-of-a-job)).
 
 ### Changed
 

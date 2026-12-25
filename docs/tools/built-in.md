@@ -203,7 +203,7 @@ The Orchestrator has these besides its tiles. No sub-agent has them.
 | **read_status** | Reads KOLONİ's records of this project: what waits for you, work not taken in, the month's spend, the newest 10 decisions. Reads neither git nor the network. Needs a To-do tool |
 | **agents_at_work** | Who is at work in the chat, since when, and what each waits for |
 | **stop_agent** | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |
-| **update_plan** | Shows you its plan (on an API model) |
+| **update_plan** | Shows you the steps of a longer job in its answer, and marks each as it is done |
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |
 | **note_decision** | Writes a decision it took to **Decided for you** |
 | **suggest_preference** | Keeps a sentence of yours as a preference, for this project or for all, as you set it |

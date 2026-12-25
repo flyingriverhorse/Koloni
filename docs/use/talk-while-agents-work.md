@@ -265,7 +265,7 @@ data, with secrets masked.
 | Tool | What it does |
 |---|---|
 | **agents_at_work** | Who is at work in this chat, since when, what each waits for and its last words. What an agent waits for comes from KOLONİ's records; where they say nothing it is "unknown". It also says what an agent repeats and how long nothing moved ([more](../agents/step-limits.md#what-the-orchestrator-sees-before-that)) |
-| **update_plan** | Shows you its plan, step by step, under **Plan (its own words)**. For an API model; a CLI keeps a plan of its own |
+| **update_plan** | Shows you its [steps](chat-and-canvas.md#the-steps-of-a-job) in the answer, and under **Plan (its own words)** here |
 | **ask_advisor** | Asks a second model for advice on a hard choice (below) |
 | **note_decision** | Puts a decision it took for you under **Decided for you**, with its reason. You press **OK** or **Change** ([Decisions](decisions.md#ok-and-change)) |
 | **git** | The project's repository, one action a call ([its git tool](source-control.md#the-orchestrators-git-tool)). **pr_comments** reads a pull request's reviews, comments and failed checks with your own `gh`. It cannot reply |

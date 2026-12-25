@@ -1,6 +1,9 @@
 import { ArrowDown, CaretRight, ChatsCircle, Clock, Copy, DotsThree, Graph, Moon } from '@phosphor-icons/react'
 import { SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
 import { goesOnFrom, wokeBy } from './woken'
+import { agentsAtWork, runningTurn } from './atWork'
+import { StepsCard } from './StepsCard'
+import { stepLists } from './stepList'
 import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Markdown, UserText } from './Markdown'
 import { KoloniLine } from './KoloniLine'
@@ -870,7 +873,14 @@ export function MessageList({
    * A call as the chat shows it; `stands`: it is more than a row - a card, a row that waits for you, or one of its own kind -
    * and is never inside a run; `folds`: nothing of it waits for you now, and it is no agent or discussion of the turn.
    */
+  const { calls, lists } = stepLists(state)
   const callView = (call: ToolCall): View => {
+    const steps = lists.get(call.id)
+    if (steps) {
+      const at = agentsAtWork(state, runningTurn(state)).filter(a => steps.runIds.includes(a.run_id))
+      const agents = steps.look === 'working' ? at : []
+      return { stands: true, folds: false, node: <StepsCard key={call.id} list={steps} agents={agents} /> }
+    }
     const change = state.fileChanges.find(f => f.tool_call_id === call.id)
     const commands = commandsOf(state.commands, call.id)
     const child = state.agents.find(a => a.tool_call_id === call.id)
@@ -893,7 +903,8 @@ export function MessageList({
     return toolCallRow(call, { question, asked, pending, change })
   }
   // A Lead's calls in a row, no words between them: one line, at its first call (K-ozet-satiri).
-  const callsOf = callsByMessage(state.toolCalls)
+  // (The Orchestrator's steps are one card at their first call, no rows.)
+  const callsOf = callsByMessage(calls)
   const views = new Map(
     ordered
       .flatMap(message => callsOf.get(message.id) ?? [])
@@ -1222,8 +1233,10 @@ export function MessageList({
     if (compare && message.role === 'user' && firstSide.get(compare) !== run?.id) return null
     const mine = callsOf.get(message.id) ?? []
     const last = lastOfRun.get(message.run_id) === message.id
-    // A step whose words are none and whose calls are all in a line above: nothing of it to show (not even the list's gap).
-    if (!last && !message.content && mine.length > 0 && mine.every(call => inLine.has(call.id))) return null
+    // A step whose words are none and whose calls are all in a line above, or its steps' card: nothing of it to show (not
+    // even the list's gap).
+    if (!last && message.role === 'assistant' && !message.content && mine.every(call => inLine.has(call.id)))
+      return null
     return {
       message,
       pieces: [

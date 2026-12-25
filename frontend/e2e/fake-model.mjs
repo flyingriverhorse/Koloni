@@ -326,6 +326,29 @@ function leave(messages) {
   return say('Took in Coder’s bye.py; Tester is still at work.')
 }
 
+// 0.2.3, steps-in-chat.spec.ts: a job in four steps, shown with update_plan - begun, then two done, and there its step
+// is held till it is stopped; "...and finish" shows them all done, and answers.
+const JOB_23 = /^add a dark mode, in four steps( and finish)?$/
+const STEPS_23 = ['Read the settings page', 'Add the dark colours', 'Write the tests', 'Check it in the browser']
+const shown23 = done => ({
+  steps: STEPS_23.map((step, i) => ({ step, status: i < done ? 'completed' : i === done ? 'inProgress' : 'pending' })),
+})
+const since23 = messages => messages.slice(messages.findLastIndex(m => m.role === 'user'))
+const job23 = messages => JOB_23.exec(String(since23(messages)[0]?.content))
+const heldSteps23 = messages =>
+  job23(messages)?.[1] === undefined &&
+  !!job23(messages) &&
+  since23(messages).filter(m => m.role === 'tool').length === 3
+function steps23(messages) {
+  const job = job23(messages)
+  if (!job) return null
+  const calls = since23(messages).filter(m => m.role === 'tool').length
+  if (calls === 0) return toolCall(`s23a${messages.length}`, 'update_plan', shown23(0))
+  if (calls === 1) return toolCall(`s23b${messages.length}`, 'read_file', { path: 'hello.py' })
+  if (calls === 2) return toolCall(`s23c${messages.length}`, 'update_plan', shown23(job[1] ? 4 : 2))
+  return say('Dark mode is in the settings page.')
+}
+
 function talk92(messages) {
   if (held92(messages)) return say('Counted.')
   if (!messages.some(m => m.role === 'user' && String(m.content) === TALK_92)) return null
@@ -698,7 +721,7 @@ function nextStep(all, tools = [], model = '') {
     if (last.role === 'user') return toolCall('c5', 'read_file', { path: 'hello.py' })
     return say('Looks fine.')
   }
-  const talk = talk92(messages) ?? wake92(messages) ?? careful(messages)
+  const talk = steps23(messages) ?? talk92(messages) ?? wake92(messages) ?? careful(messages)
   if (talk) return talk
   // The Coder writes a file and reports. Gone on with in a later turn of the topic, it is
   // sent what it did then and the lead's new message: it changes what it wrote, and says
@@ -1368,7 +1391,7 @@ http
       // (92, S3: the Coder ends after the answer that opened it; a woken answer "held" waits for its Stop)
       const after92 = messages.some(m => String(m.content) === TASK_92B)
       const wait =
-        held92(messages) || wokeHeld92(messages) || guideHolds(messages)
+        heldSteps23(messages) || held92(messages) || wokeHeld92(messages) || guideHolds(messages)
           ? 120000
           : great
             ? 25000

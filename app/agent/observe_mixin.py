@@ -18,6 +18,7 @@ from sqlalchemy import literal_column, select
 
 from app.agent.cards import _changes_nothing, _no_own_writes, _unasked_note
 from app.agent.ctx import Ctx, _Transcript, _Watch
+from app.agent.lead_tools_mixin import shown_plan
 from app.agent.merge import (
     TooLarge,
     _as_dict,
@@ -444,7 +445,11 @@ class ObserveMixin:
     ) -> None:
         """Turn one thing a native CLI did with its own tools into KOLONİ's records."""
         kind = item.get("type")
-        if kind == "live":  # (`run_native`: shown, on no record)
+        if kind == "live":  # (`run_native`: shown, on no record - but the Orchestrator's plan)
+            if item.get("plan") and ctx.depth == 0:  # (as its update_plan call: the Steps card)
+                item = shown_plan(item["plan"])
+                kept = {"steps": item["plan"]}
+                self._note(ctx, transcript, "update_plan", kept, "succeeded", None)
             self._show_live(ctx, item)
             return
         self._touch(ctx)

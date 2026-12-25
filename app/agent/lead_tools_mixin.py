@@ -4,6 +4,7 @@ from `AtWorkMixin._at_work_offered` and called through `AtWorkMixin._at_work_cal
 keep of a turn goes with it (`_lead_tools_forget`)."""
 
 import asyncio
+import json
 import logging
 import os
 from datetime import date
@@ -76,6 +77,19 @@ log = logging.getLogger("app.agent")
 LATE = "it did not answer in time, or could not be asked"
 
 
+def shown_plan(steps: object) -> dict:
+    """A plan as it is shown and kept (`model_native._plan`): each step on one line, masked, what
+    nobody sees taken out, cut."""
+    told = steps[: model_native.PLAN_STEPS] if isinstance(steps, list) else []
+    return model_native._plan(
+        [
+            {**one, "step": masking.masked(str(one.get("step") or ""))}
+            for one in told
+            if isinstance(one, dict)
+        ]
+    )
+
+
 class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
     """The Orchestrator's own tools of `AgentRunner` and the turn state they keep."""
 
@@ -110,8 +124,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
         """`_at_work_offered`'s part: the tools of the Orchestrator at its own work that may open
         agents (spawn_agent is offered: not a plan turn) - each where it
         is this one's. The same all through a turn: the tools are the prompt cache's first part."""
-        if self._background_offered(ctx):  # (an API model's: a CLI's own plan is its own)
-            schemas.append(UPDATE_PLAN_SCHEMA)
+        schemas.append(UPDATE_PLAN_SCHEMA)
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
         schemas.append(SUGGEST_PREFERENCE_SCHEMA)
@@ -126,7 +139,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
         """`_at_work_call`'s part for the Orchestrator's own tools, held to where they are offered
         (a model may name one it was not given). ToolError for a name that is none of them."""
         if name == "update_plan":
-            return self._update_plan(ctx, args)
+            return self._update_plan(ctx, call_id, args)
         if name == "ask_advisor":
             return await self._ask_advisor(ctx, args)
         if name == "note_decision":
@@ -139,28 +152,18 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
             return await self._take_in_call(ctx, call_id, args)
         raise ToolError(f"unknown tool: {name}")
 
-    def _update_plan(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """The update_plan tool: the API Orchestrator's plan, shown to the user as its own words.
-        It is shown over the chat and in its window, as a CLI's plan is (`_show_live`), each step
-        masked and cut, at most `model_native.PLAN_STEPS`. Gone with the turn
-        (`_lead_tools_forget`). Changes nothing else. The model gets `PLAN_SHOWN` (the step it
-        is on, and how many there are). ToolError where the agent is a CLI (it shows its own
-        plan) or `steps` holds no step."""
-        if not self._background_offered(ctx):
-            raise ToolError("update_plan is not available: a CLI shows its own plan")
-        steps = args.get("steps")
-        if not isinstance(steps, list) or not steps:
-            raise ToolError("steps: the plan's steps, each {step, status}")
-        # (each step on one line, masked, what nobody sees taken out: `masking.masked`)
-        plan = model_native._plan(
-            [
-                {**one, "step": masking.masked(str(one.get("step") or ""))}
-                for one in steps[: model_native.PLAN_STEPS]
-                if isinstance(one, dict)
-            ]
-        )
+    def _update_plan(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
+        """The update_plan tool: the Orchestrator's plan, shown to the user as its own words.
+        It is shown over the chat and in its window, as a CLI's own plan is (`_show_live`), till the
+        turn ends (`_lead_tools_forget`), and stays on record as the call's own arguments, as shown
+        (`shown_plan`): the chat's Steps card is the answer's last such call. Changes nothing
+        else. The model gets `PLAN_SHOWN` (the step it is on, and how many there are). ToolError
+        where `steps` holds no step."""
+        plan = shown_plan(args.get("steps"))
         if not plan["plan"]:
             raise ToolError("steps: the plan's steps, each {step, status}")
+        kept = json.dumps({"steps": plan["plan"]}, ensure_ascii=False)
+        self._set_call(ctx.cid, call_id, arguments=kept)
         self._planned[ctx.run_id] = ctx
         self._show_live(ctx, plan)
         done = sum(one["status"] == "completed" for one in plan["plan"])

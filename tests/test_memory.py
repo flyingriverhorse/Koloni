@@ -39,6 +39,7 @@ from app.toolbox.tools_at_work import (  # (turn tools: 0.1.11)
     AT_WORK_TOOLS,
     KEEP_PROMPT,
     SPAWN_GOES_ON,
+    STEPS_PROMPT,
     WAITS_FOR_IT,
 )
 from app.workspace import Workspace, WorkspaceError
@@ -146,9 +147,8 @@ def plain(value, root: str):
         for later in (
             "\n\n" + HAND_ON_PROMPT,
             " " + FINDINGS_PROMPT,
-            "\n\n" + KEEP_PROMPT,
-            "\n\n" + BRIEF_PROMPT,
-            "\n\n" + REPORT_ONCE,
+            *("\n\n" + KEEP_PROMPT, "\n\n" + STEPS_PROMPT),  # (0.2.3)
+            *("\n\n" + BRIEF_PROMPT, "\n\n" + REPORT_ONCE),
             " " + RAN,
             " " + WHO_SPLITS,
             " " + ASK_NOT_REPORT,

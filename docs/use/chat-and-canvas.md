@@ -81,6 +81,7 @@ switched on in Settings › Notifications.
   that answer's box on the canvas opens its window. After another message of yours, the answer has its head again.
 - **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A command opens by itself while
   its output comes, or when it failed.
+- **The steps of a job**, on a card, for a job of three steps or more ([below](#the-steps-of-a-job)).
 - **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s". It counts what failed, and gives
   the first reason under it. What waits for you stays outside, in sight.
 - **At the foot**, one line sums up what was done, such as "2 agents · 3 files changed". **details ▸** opens a small
@@ -106,6 +107,18 @@ switched on in Settings › Notifications.
     One line over the messages names the story and the task's place: **Story · Login · 2 / 3**. **📓 notes** opens the
     story's [notebook](../automation/todo.md#the-storys-notebook). Nothing of To-do starts in a chat by itself: tell the
     Orchestrator which tasks to work on ([To-do](../automation/todo.md#working-through-to-do)).
+
+#### The steps of a job { #the-steps-of-a-job }
+
+For a job of three steps or more, the Orchestrator is told to show its steps first, whichever model or CLI runs it. A card
+in the answer has them: "Steps", "2 of 4 done", and a mark at each.
+
+- **The words and the marks are the Orchestrator's own**, not a measurement. A model may skip the list, or mark a step late.
+- **At work: Coder · 2m 10s**, under the steps, comes from KOLONİ's record. The record does not say which step an agent is
+  at, so no name stands beside a step.
+- **All done**, the card is one line: "4 of 4 steps done". Click it to open it.
+- **If the answer failed or you stopped it**, the card says "Stopped" and what was not finished.
+- **Where agents' reports started more answers**, only the newest list of the request is open. The ones before are one line.
 
 #### What an agent did, from KOLONİ's record { #what-an-agent-did }
 
