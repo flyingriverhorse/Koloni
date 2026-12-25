@@ -37,9 +37,10 @@ test('an MCP server is added on the Tools page, read, given to the Lead, and a c
     'It is started in an empty folder of KOLONİ’s own, never in a project or a working copy',
   )
   await page.keyboard.press('Escape')
-  // With no server the page offers common ones; your own is added by hand, from the Add menu.
-  await expect(page.getByRole('region', { name: 'Start from a common server' }).getByRole('button')).toHaveCount(8)
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  // With no server the meadow is empty and the page offers the ready ones; your own is added by hand, from the menu.
+  await expect(page.getByText('Nothing planted yet')).toBeVisible()
+  await expect(servers.getByRole('button', { name: /^Add / })).toHaveCount(8)
+  await page.getByRole('button', { name: 'Add your own' }).click()
   await page.getByRole('menuitem', { name: /^A server, by hand/ }).click()
   const form = page.locator('form.tools-editor')
   await form.getByLabel('Name', { exact: true }).fill('fake')
@@ -48,8 +49,11 @@ test('an MCP server is added on the Tools page, read, given to the Lead, and a c
   await form.getByLabel('Variable 1', { exact: true }).fill('FAKE_MCP_PLAN')
   await form.getByLabel('Value 1', { exact: true }).fill(MCP_PLAN)
   await page.getByRole('button', { name: 'Add server' }).click()
-  // Saved: the variable is there by its name (behind Edit), and its value is not shown back.
-  await form.getByRole('button', { name: 'Edit', exact: true }).click()
+  // Saved: its flower is a bud, its panel open; the variable is there by its name (in its setup), its value not shown back.
+  const flower = page.getByRole('button', { name: /^fake / })
+  await expect(flower).toContainText('Not started yet')
+  await expect(flower).toHaveAttribute('aria-expanded', 'true')
+  await form.getByRole('button', { name: 'Its setup' }).click()
   await expect(page.getByLabel('New value of FAKE_MCP_PLAN')).toHaveValue('')
   await expect(page.getByText(/Its tools have not been read yet: no agent is offered any\./)).toBeVisible()
 
@@ -58,7 +62,10 @@ test('an MCP server is added on the Tools page, read, given to the Lead, and a c
   await expect(form.getByRole('status')).toContainText(
     '8 tools read. New: echo, where, boom, picture, big, hang, die, sample.',
   )
+  // nobody has it yet: who may use it is opened next to be ticked
+  await expect(page.getByRole('group', { name: 'Who may use it' })).toBeVisible()
   await shot(page, '28b-tools-form')
+  await form.getByRole('button', { name: 'Choose which tools' }).click()
   const echo = page.getByRole('row', { name: /^echo/ })
   await expect(echo).toContainText('“Says back what it is given.”')
   await expect(echo).toContainText(/about [\d,]+ characters/)
@@ -67,20 +74,17 @@ test('an MCP server is added on the Tools page, read, given to the Lead, and a c
   await echo.getByText('Its inputs, as an agent is given them').click()
   await expect(echo.locator('pre')).toContainText('"required"')
   await expect(page.getByText(/8 tools on: about [\d,]+ characters added to every model step/)).toBeVisible()
-  // Slice 92: a server added is watched - Full auto's judge looks at every call (0.2.1's k-ag-kartsiz: no card) - until
-  // it is trusted: its cell honey, its trust on its card's head (0.1.10).
-  await expect(page.getByRole('img', { name: "watching: Full auto's judge looks at every call" })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^fake/ })).toContainText('watching')
-  await expect(page.getByRole('button', { name: /^fake/ })).toContainText(
-    '8 tools · every call judged until you trust it',
-  )
+  // Slice 92: a server added is watched - a second model looks at every call (0.2.1's k-ag-kartsiz: no card) - until
+  // it is trusted.
+  const panel = page.locator('.open-panel')
+  await expect(panel).toContainText('You have not trusted it yet: a second model looks at each use first')
+  await expect(flower).toContainText('No agent has it yet')
   await expect(page.getByRole('tab', { name: 'Servers 1 watching' })).toBeVisible()
-  // Switched off it is given to no agent, and says so; on again, as it was.
-  await page.getByRole('switch', { name: 'fake on' }).click()
-  await expect(page.getByRole('button', { name: /^fake/ })).toContainText('off: given to no agent')
-  await page.getByRole('switch', { name: 'fake on' }).click()
-  await expect(page.getByRole('switch', { name: 'fake on' })).toBeChecked()
-  await expect(page.getByRole('button', { name: /^fake/ })).not.toContainText('off: given to no agent')
+  // Turned off it is given to no agent, and says so; on again, as it was.
+  await panel.getByRole('button', { name: 'Turn off' }).click()
+  await expect(flower).toContainText('Turned off')
+  await panel.getByRole('button', { name: 'Turn on' }).click()
+  await expect(flower).toContainText('No agent has it yet')
   // One the user does not want offered is switched off, and the sum counts one fewer.
   const hang = page.getByRole('group', { name: 'When an agent calls hang' })
   await hang.getByRole('button', { name: 'Off', exact: true }).click()
@@ -89,9 +93,10 @@ test('an MCP server is added on the Tools page, read, given to the Lead, and a c
 
   // The Lead may use it - its box says Orchestrator, as everywhere; the role's own page names it. (The box is ticked
   // once the role is saved.)
+  await form.getByRole('button', { name: 'Choose which agents' }).click()
   await page.getByLabel('Orchestrator', { exact: true }).click()
   await expect(page.getByLabel('Orchestrator', { exact: true })).toBeChecked()
-  await page.getByRole('table', { name: 'Tools of fake' }).scrollIntoViewIfNeeded()
+  await expect(flower).toContainText('7 tools, watched')
   await shot(page, '28b-tools-page')
   await page.getByRole('button', { name: 'Agents', exact: true }).click()
   await editRole(page, 'Lead', 'Tools')
@@ -122,14 +127,18 @@ test('an MCP server is added on the Tools page, read, given to the Lead, and a c
 
   // Put back, so that later runs start without it: deleting the server takes it from the Lead too.
   await rail(page, 'Tools').click()
+  await flower.click()
+  // its last call is on record, with who made it
+  await expect(panel).toContainText(/Last called by Orchestrator, .* ago\./)
   // trusted, it is watched no more (its calls go back to the marks and the level)
   await page.getByRole('button', { name: 'Trust this server' }).click()
   await expect(page.getByRole('button', { name: 'Trust this server' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^fake/ })).not.toContainText('watching')
+  await expect(flower).toContainText(/7 tools$/)
   await expect(page.getByRole('tab', { name: 'Servers', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Delete server' }).click()
-  // none left: the page offers the common servers again
-  await expect(page.getByRole('region', { name: 'Start from a common server' })).toBeVisible()
+  await panel.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(panel).toContainText('What was typed for FAKE_MCP_PLAN is deleted.')
+  await panel.getByRole('button', { name: 'Remove it' }).click()
+  await expect(page.getByText('Nothing planted yet')).toBeVisible()
   await page.getByRole('button', { name: 'Agents', exact: true }).click()
   await editRole(page, 'Lead', 'Tools')
   await expect(page.getByText(/^May use/)).toContainText('· 0 MCP servers ·')

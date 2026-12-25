@@ -2116,30 +2116,7 @@ fieldset.choice > label .choice-note {
 
 /* One layout whatever is open (slice 74b): what is added, then the servers, then the warning, each
    as tall as it is; the warning at the page's foot when the rest is short. */
-.tools-page > .tools-editor,
-.tools-page .tools-cards {
-  flex: none;
-}
-
-.tools-servers {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The open server's form under its row. */
-.tools-servers li {
-  display: grid;
-  gap: 14px;
-}
-
-.tools-servers li:has(form) {
-  padding-bottom: 14px;
-}
-
-/* The three ways to add a server (slice 74): the tabs over them start at the page's edge. */
+/* The page's tabs start at its edge. */
 .tools-tabs {
   padding: 0;
 }
@@ -2207,46 +2184,12 @@ fieldset.choice > label .choice-note {
   font-size: var(--text-meta);
 }
 
-/* The heading's line, and the key of the cells under it, once for the three tabs. */
-.tools-sub {
-  margin: 2px 0 0;
-  font-size: var(--text-note);
-}
-
+/* The key of the cells of KOLONİ's own tools, over them. */
 .tools-key {
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
-}
-
-/* A server's card (0.1.10): its head - switch, cell, name, command, state, roles -, its trust in sight while it is
-   not trusted, its editor under it while it is open. */
-.tools-servers > li {
-  gap: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-}
-
-.tools-servers > li:hover {
-  border-color: var(--border-strong);
-}
-
-.tools-servers > li > .tools-row {
-  border: 0;
-  background: none;
-}
-
-.tools-row-text .tools-command {
-  flex: none;
-  font-size: var(--text-meta);
-}
-
-.tools-trust,
-.tools-found {
-  margin: 0;
-  padding: 0 12px 10px;
 }
 
 /* Skills (0.1.10): a card each, side by side where the page is wide - an open one across the page, its box under it;
@@ -2323,10 +2266,6 @@ fieldset.choice > label .choice-note {
   gap: 6px;
   padding: 10px 12px;
   border-color: var(--accent);
-}
-
-.tools-trust {
-  flex-wrap: wrap;
 }
 
 /* A tool's three marks side by side, the one pressed: its check and weight say it, and its ground - green only on a
@@ -2446,11 +2385,6 @@ fieldset.choice > label .choice-note {
   flex: none;
 }
 
-/* What a row unfolds, in line with the row's text. */
-.tools-servers li > [id^='tools-server-'] {
-  padding: 0 12px;
-}
-
 .tools-row-open {
   flex: 1;
   min-width: 0;
@@ -2528,14 +2462,6 @@ fieldset.choice > label .choice-note {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-/* The common servers, each a card that fills a new server's form. */
-.tools-cards {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 /* What was pasted and what was read from it: side by side, one under the other when narrow. */
@@ -2687,44 +2613,6 @@ fieldset.choice > label .choice-note {
   margin-top: 4px;
 }
 
-.tools-cards-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-  align-content: start;
-  gap: 8px;
-}
-
-.tools-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-  font-size: var(--text-note);
-  line-height: 1.45;
-  text-align: left;
-  cursor: pointer;
-}
-
-.tools-card:hover {
-  border-color: var(--accent);
-}
-
-/* A card's button with its source's link under it. */
-.tools-card-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.tools-card-cell .tools-card {
-  flex: 1;
-}
-
 /* What code says outright (slice 92): each finding beside its name. */
 .seen-list {
   display: grid;
@@ -2755,16 +2643,6 @@ fieldset.choice > label .choice-note {
 .seen-unseen {
   margin: 0;
   padding-left: 16px;
-}
-
-.tools-card-title {
-  font-size: var(--text-body);
-  font-weight: var(--weight-strong);
-}
-
-.tools-card-note {
-  font-size: var(--text-meta);
-  overflow-wrap: anywhere;
 }
 
 /* Over a server's tools: the box that finds one by what is typed, and the two marks that

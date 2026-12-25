@@ -68,6 +68,11 @@ for (const [name, theme, layer] of [
     )
   })
 
+  test(`the words on the meadow's ground read in the ${name} theme`, () => {
+    for (const fg of ['--text', '--text-soft', '--warn'])
+      expect(ratio(theme[fg], theme['--meadow-ground']), fg).toBeGreaterThanOrEqual(4.5)
+  })
+
   test(`a role's tool groups read on every ground, and the ground on them, in the ${name} theme`, () => {
     // The group's heading is in its colour; its mark and a tile's check are the ground on it.
     for (const group of ['files', 'commands', 'web', 'browser', 'computer', 'team', 'to-do', 'memory'])

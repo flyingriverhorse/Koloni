@@ -1,0 +1,595 @@
+/* The Tools page: the meadow of servers, the panel of the one open, and what else there is to add. */
+
+.tools-find {
+  flex: 1 1 220px;
+  max-width: 420px;
+  margin-left: auto;
+}
+
+.tools-find[hidden] {
+  display: none;
+}
+
+.tools-page .conv-head {
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+/* The meadow: sky over a far hill and the ground the flowers stand on. */
+.meadow {
+  position: relative;
+  flex: none;
+  min-height: 250px;
+  border-radius: var(--radius-lg);
+  background: var(--meadow-sky);
+  overflow: hidden;
+  --plant-size: 1;
+  --plant-wide: 150px;
+  --plant-high: 250px;
+  --bee-far: 1;
+}
+
+.meadow-land {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 250px;
+}
+
+.meadow-hill {
+  fill: var(--meadow-hill);
+}
+
+.meadow-ground {
+  fill: var(--meadow-ground);
+}
+
+/* Many, or more than the window is wide for: rows of them, on ground all the way down. */
+.meadow-beds {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 clamp(0px, 5vw, 76px);
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
+}
+
+.meadow-many {
+  --plant-size: 0.68;
+  --plant-wide: 112px;
+  --plant-high: 178px;
+  --bee-far: 0.45;
+  max-height: 500px;
+  background: linear-gradient(var(--meadow-sky) 120px, var(--meadow-ground) 120px) local;
+  overflow-y: auto;
+}
+
+.meadow-many .meadow-land {
+  height: 150px;
+}
+
+.meadow-many .meadow-beds {
+  gap: 0 clamp(0px, 1.5vw, 24px);
+  padding: 8px 8px 12px;
+}
+
+.meadow-none {
+  position: absolute;
+  inset: 0 16px 40px;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  color: var(--text-soft);
+  font-size: var(--text-body);
+  text-align: center;
+}
+
+.meadow-none b {
+  color: var(--text);
+  font-size: var(--text-section);
+  font-weight: var(--weight-title);
+}
+
+/* A plant is a button: its flower, and its name and state on the ground under it. */
+.plant {
+  position: relative;
+  display: block;
+  width: var(--plant-wide);
+  height: var(--plant-high);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.plant:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+  border-radius: var(--radius-lg);
+}
+
+.plant-drawn {
+  position: absolute;
+  left: calc(50% - 75px * var(--plant-size));
+  bottom: 54px;
+  width: calc(150px * var(--plant-size));
+  height: calc(190px * var(--plant-size));
+  overflow: visible;
+  pointer-events: none;
+}
+
+.plant-label {
+  position: absolute;
+  inset: auto 0 10px;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  min-height: 42px;
+  font-size: var(--text-body);
+  line-height: 1.3;
+}
+
+.plant-name,
+.plant-label small {
+  max-width: 100%;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--meadow-ground);
+  overflow-wrap: anywhere;
+}
+
+.plant-name {
+  font-weight: var(--weight-title);
+}
+
+.plant-label small {
+  color: var(--text-soft);
+  font-size: var(--text-note);
+}
+
+.plant-bad .plant-label small,
+.plant-changed .plant-label small {
+  color: var(--warn);
+  font-weight: var(--weight-strong);
+}
+
+.plant:hover .flower,
+.plant[aria-expanded='true'] .flower {
+  filter: brightness(1.12);
+}
+
+.plant[aria-expanded='true'] .plant-name {
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 4px;
+}
+
+.plant-stem {
+  fill: none;
+  stroke: var(--meadow-stem);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.plant-leaf {
+  fill: var(--meadow-stem);
+}
+
+.plant-off .plant-stem {
+  stroke: var(--petal-off);
+}
+
+.plant-off .plant-leaf {
+  fill: var(--petal-off);
+}
+
+/* A flower's head by how it stands: open; a closed bud; off - hollow and grey; bad - hollow and orange (it hangs);
+   changed - every other petal hollow. */
+.petal {
+  transform: rotate(var(--turn)) scale(var(--wide, 1), var(--long, 1));
+  fill: none;
+  stroke: var(--petal);
+  stroke-width: 3;
+  transition: transform 0.7s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+.flower circle {
+  fill: var(--petal);
+}
+
+.flower-open .petal,
+.flower-changed .petal {
+  fill: var(--petal);
+  stroke: var(--meadow-sky);
+  stroke-width: 1.5;
+}
+
+.flower-open circle,
+.flower-changed circle {
+  fill: var(--accent-fill);
+}
+
+.flower-changed .petal:nth-child(even) {
+  fill: none;
+  stroke: var(--warn);
+  stroke-width: 2.5;
+}
+
+.flower-changed circle {
+  fill: var(--warn);
+}
+
+.flower-bud {
+  --wide: 0.5;
+  --long: 0.62;
+}
+
+.flower-off,
+.flower-bad {
+  --wide: 0.42;
+  --long: 0.8;
+}
+
+.flower-off .petal {
+  stroke: var(--petal-off);
+}
+
+.flower-off circle {
+  fill: var(--petal-off);
+}
+
+.flower-bad .petal {
+  stroke: var(--warn);
+}
+
+.flower-bad circle {
+  fill: var(--warn);
+}
+
+/* One added a moment ago comes up out of the ground; its petals open once its tools are read. */
+.plant-grows {
+  transform-origin: 75px 190px;
+  animation: plant-grows 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes plant-grows {
+  from {
+    transform: scaleY(0.05);
+  }
+}
+
+/* The bee, from beside to the flower's head (`--head`, in the drawing) and back. */
+.plant-bee {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--plant-high) - 54px + (var(--head) - 190px) * var(--plant-size));
+  width: 26px;
+  height: 20px;
+  margin: -24px 0 0 -4px;
+  animation: bee-flies 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.bee {
+  display: block;
+  width: 26px;
+  height: 20px;
+}
+
+.bee-body {
+  fill: var(--accent-fill);
+}
+
+.bee-stripes {
+  stroke: #1d1304;
+  stroke-width: 2.6;
+}
+
+.bee-wing {
+  fill: var(--text);
+  transform-origin: 13px 9px;
+  animation: bee-wings 0.14s linear infinite alternate;
+}
+
+@keyframes bee-flies {
+  0%,
+  100% {
+    transform: translate(calc(-150px * var(--bee-far)), -18px);
+  }
+  20% {
+    transform: translate(calc(-70px * var(--bee-far)), 16px);
+  }
+  42%,
+  60% {
+    transform: none;
+  }
+  80% {
+    transform: translate(calc(-80px * var(--bee-far)), -30px);
+  }
+}
+
+@keyframes bee-wings {
+  to {
+    transform: scaleY(0.5);
+  }
+}
+
+/* What is open, under the meadow. */
+.open-panel {
+  flex: none;
+  display: grid;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.open-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 24px;
+}
+
+.open-panel-head > div:first-child {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.open-panel h3 {
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
+}
+
+.open-panel-head p {
+  margin: 2px 0 0;
+  font-size: var(--text-body);
+}
+
+.open-panel-acts {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+}
+
+.open-panel .confirm-box,
+.open-panel > .provider-note {
+  margin: 0;
+}
+
+.server-runs {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-body);
+}
+
+.server-runs p {
+  margin: 0;
+}
+
+.server-runs-changed > p:first-child {
+  color: var(--warn);
+}
+
+.server-runs .tools-bar {
+  flex-wrap: wrap;
+}
+
+.server-who {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-body);
+}
+
+.server-roles {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.server-roles legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-title);
+}
+
+.server-roles-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+
+.server-roles .provider-note {
+  margin: 8px 0 0;
+}
+
+.server-bar {
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.server-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-body);
+}
+
+.server-fold[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.server-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.server-command {
+  margin: 0;
+  font-size: var(--text-mono);
+  overflow-wrap: anywhere;
+}
+
+/* What else there is to add: a line each, two beside each other where there is room. */
+.what-else {
+  flex: none;
+  margin-top: 14px;
+}
+
+.what-else h3 {
+  margin: 0 0 2px;
+  font-size: var(--text-section);
+  font-weight: var(--weight-title);
+}
+
+.what-else ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
+  column-gap: 40px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.what-else li {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  align-self: start;
+  gap: 0 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+.what-else-mark svg {
+  display: block;
+  width: 46px;
+  height: 46px;
+  overflow: visible;
+}
+
+.what-else li:hover .flower-bud {
+  --wide: 0.7;
+  --long: 0.85;
+}
+
+.what-else-text {
+  font-size: var(--text-body);
+}
+
+.what-else-text b {
+  display: block;
+  font-size: var(--text-heading);
+  font-weight: var(--weight-title);
+}
+
+.what-else-under {
+  grid-column: 2 / -1;
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.what-else-none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-body);
+}
+
+.ready-ask {
+  font-size: var(--text-body);
+}
+
+.ready-ask label {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: var(--weight-strong);
+}
+
+.ready-ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ready-ask-row .input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.ready-ask-notes p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: var(--text-note);
+}
+
+.ready-ask-notes a {
+  color: var(--accent);
+}
+
+.ready-ask-notes .ready-care {
+  color: var(--warn);
+}
+
+@media (max-width: 760px) {
+  .tools-page {
+    padding: 18px 14px;
+  }
+
+  .tools-find {
+    order: 3;
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  /* (Smaller, three beside each other, the rest in rows under them.) */
+  .meadow {
+    --plant-size: 0.68;
+    --plant-wide: 108px;
+    --plant-high: 178px;
+    --bee-far: 0.45;
+    min-height: 200px;
+    background: linear-gradient(var(--meadow-sky) 120px, var(--meadow-ground) 120px) local;
+  }
+
+  .meadow-land {
+    height: 150px;
+  }
+
+  .meadow .meadow-beds {
+    gap: 0;
+    padding: 8px 0 12px;
+  }
+
+  .open-panel {
+    padding: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .petal {
+    transition: none;
+  }
+
+  .plant-grows,
+  .plant-bee,
+  .bee-wing {
+    animation: none;
+  }
+}

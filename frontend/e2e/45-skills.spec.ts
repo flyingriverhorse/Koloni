@@ -35,7 +35,7 @@ test('a skill is added on the Tools page and given to a role on its row there, a
   await page.getByRole('tab', { name: /^Skills/ }).click()
   const skills = page.getByRole('tabpanel', { name: /^Skills/ })
   await expect(skills).toBeVisible()
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('button', { name: 'Add your own' }).click()
   await page.getByRole('menuitem', { name: /^A skill/ }).click()
   // The folder is read, and its licence and scripts are shown before it is kept.
   await skills.getByLabel('Skill folder').fill(tidy)

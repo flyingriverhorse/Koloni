@@ -1,22 +1,17 @@
-import { Warning } from '@phosphor-icons/react'
-import { type KeyboardEvent, useLayoutEffect, useState } from 'react'
-import { errorText } from '../api/client'
+import { type KeyboardEvent, useState } from 'react'
 import type { BuiltinTool, McpRead, McpServer, McpServerChange, NewMcpServer, Role, Skill } from '../api/types'
 import { Cell } from '../shell/Cell'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { RUNS_CELL, RUNS_WORD, type Runs } from './cells'
-import type { Pasted } from './paste'
 import { type SkillActions, SkillsSection } from './Skills'
-import { AddMenu, AddServer, type Way } from './AddServer'
+import { AddMenu } from './AddServer'
 import { BuiltIn } from './BuiltIn'
-import { ServerCard } from './ServerCard'
-import { ServerEditor } from './ServerEditor'
-import { useTrust } from './useTrust'
+import { type Adding, ServersTab } from './ServersTab'
 
 export interface Props {
   servers: McpServer[]
-  /** Open on this one (from Ctrl+K) rather than the first. */
+  /** Open on this one (from Ctrl+K). */
   picked?: string
   roles: Role[]
   onAdd: (values: NewMcpServer) => Promise<McpServer>
@@ -35,17 +30,6 @@ export interface Props {
   skillActions?: SkillActions
 }
 
-/** What a server is not held to, and where none of its tools is to be had (app/agent.py, `_mcp`). */
-const NOTES = [
-  'It is not held to the project folder, to working copies or to the permission level: it can read and write anywhere and reach the network. A sub-agent that works in its copy can change the real project through a server’s tool.',
-  'It is started in an empty folder of KOLONİ’s own, never in a project or a working copy, so that no file of a project decides what is started. Its tools are given full paths: an agent that has a server is told so, and the full path of the folder it works in - the project, or its working copy once it has one.',
-  'So Full auto’s judge looks first at every tool’s call unless you say otherwise. “Runs without asking” is your word: KOLONİ cannot check that a tool only reads.',
-  'What a tool changes on disk is not put on record as a change, as what a command changes is not; what it changes inside a working copy is found as a difference when the copy is taken into the project.',
-  'Other programs on this machine can see the arguments of the command: put a secret in a variable.',
-  'Only the servers added here are started by KOLONİ: a project’s .mcp.json is not read.',
-  'No server’s tool is offered to an agy older than 1.4.9, or when an agent works only to answer another agent’s message or to speak in a discussion.',
-]
-
 const KINDS = [
   ['builtin', 'KOLONİ’s tools'],
   ['servers', 'Servers'],
@@ -53,7 +37,7 @@ const KINDS = [
 ] as const
 type Kind = (typeof KINDS)[number][0]
 
-/** What the cells say, once, under the heading: each cell with its word - the word is what a screen reader says. */
+/** What the cells of KOLONİ's own tools say, once, over them: each cell with its word - the word is what a screen reader says. */
 function ToolsKey() {
   return (
     <div className="cell-legend tools-key" role="group" aria-label="What the cells say">
@@ -74,10 +58,6 @@ const firstKind = (
   onSwitchTool: Props['onSwitchTool'],
 ): Kind => (toSkills && skillActions ? 'skills' : picked === 'builtin' && onSwitchTool ? 'builtin' : 'servers')
 
-/** The server open under its row: the one selected, or else the first; none while one is added ('new') or all are closed (''). */
-const openOf = (servers: McpServer[], selected: string | null) =>
-  selected === 'new' || selected === '' ? null : (servers.find(s => s.id === selected) ?? servers[0] ?? null)
-
 /** KOLONİ's tools in three tabs (0.1.0-ui, layout A): its own, the MCP servers the user added, and its skills. */
 export function ToolsPage({ servers, picked, builtin = [], onSwitchTool, skills = [], skillActions, ...rest }: Props) {
   const toSkills = picked?.startsWith('skill') ? picked : undefined
@@ -92,25 +72,10 @@ export function ToolsPage({ servers, picked, builtin = [], onSwitchTool, skills 
     servers: watched ? `${watched} watching` : '',
     skills: '',
   }
-  // The server open under its row (picked, or else the first); '' none; 'new' while one is being added.
   const [selected, setSelected] = useState<string | null>(toSkills ? null : (picked ?? null))
   const [addingSkill, setAddingSkill] = useState(false)
-  // The way a server is added; what "by hand" is filled from, and how many times it was filled anew.
-  const [adding, setAdding] = useState<{ way: Way; start?: Pasted; n: number }>({ way: 'ready', n: 0 })
-  const [error, setError] = useState<string | null>(null)
-  const work = useTrust(servers, rest, setError)
-  const open = openOf(servers, selected)
-  function start(way: Way, from?: Pasted) {
-    // (Filled anew only from a card or a paste: another way and back keeps what was typed.)
-    setAdding(was => ({ way, start: from, n: from ? was.n + 1 : was.n }))
-    setSelected('new')
-    setKind('servers')
-  }
-  // A row opened - clicked, or picked from Ctrl+K - is in sight, also when a tall form above it closes.
-  const openId = open?.id
-  useLayoutEffect(() => {
-    if (openId) document.getElementById(`tools-row-${openId}`)?.scrollIntoView?.({ block: 'nearest' })
-  }, [openId])
+  const [adding, setAdding] = useState<Adding>({ way: 'paste', n: 0, open: false })
+  const [wanted, setWanted] = useState('')
   // The arrow keys, Home and End move along the tabs (WAI-ARIA tabs: one tab stop, chosen as it is reached).
   function onTabKey(event: KeyboardEvent<HTMLDivElement>) {
     const at = kinds.findIndex(([id]) => id === kind)
@@ -123,37 +88,25 @@ export function ToolsPage({ servers, picked, builtin = [], onSwitchTool, skills 
     setKind(next)
     document.getElementById(`tools-tab-${next}`)?.focus()
   }
-  /** A change made from a server's card head - its switch, its trust: a refusal says why under the list. */
-  const saveServer = (server: McpServer, change: McpServerChange) => {
-    setError(null)
-    return rest.onSave(server.id, change).catch(err => setError(errorText(err)))
-  }
-  /** The form that adds a server: while one is being added, and as the page while there is none. */
-  const addServer = () =>
-    (selected === 'new' || servers.length === 0) && (
-      <AddServer
-        servers={servers}
-        // Not being added (the last server deleted, say): the page with none, its common servers.
-        way={selected === 'new' ? adding.way : 'ready'}
-        n={adding.n}
-        start={adding.start}
-        focus={selected === 'new' && adding.start === undefined}
-        onClose={servers.length > 0 ? () => setSelected('') : undefined}
-        onFill={from => start('hand', from)}
-        {...rest}
-        onDone={id => {
-          // Added: what the form was filled from is spent.
-          setAdding(was => ({ ...was, start: undefined }))
-          setSelected(id)
-        }}
-      />
-    )
   return (
     <div className="memory-page tools-page">
       <div className="conv-head">
         <h2>Tools</h2>
+        <input
+          type="search"
+          className="input tools-find"
+          aria-label="Search what your agents could do"
+          placeholder="What should your agents be able to do?"
+          hidden={kind !== 'servers'}
+          value={wanted}
+          onChange={event => setWanted(event.target.value)}
+        />
         <AddMenu
-          onServer={way => start(way)}
+          onServer={way => {
+            // (Another way and back keeps what was typed.)
+            setAdding(was => ({ ...was, way, start: undefined, open: true }))
+            setKind('servers')
+          }}
           onSkill={
             skillActions &&
             (() => {
@@ -163,10 +116,6 @@ export function ToolsPage({ servers, picked, builtin = [], onSwitchTool, skills 
           }
         />
       </div>
-      <p className="muted tools-sub">
-        What agents can do. Which role has which is on that role’s Tools tab; here, the tool itself.
-      </p>
-      <ToolsKey />
       <div className="tabs tools-tabs" role="tablist" aria-label="Kinds of tools" onKeyDown={onTabKey}>
         {kinds.map(([id, label]) => (
           <button
@@ -202,6 +151,7 @@ export function ToolsPage({ servers, picked, builtin = [], onSwitchTool, skills 
               Native at Full auto is only told.
             </Hint>
           </p>
+          <ToolsKey />
           <BuiltIn tools={builtin} onSwitch={onSwitchTool} />
         </div>
       )}
@@ -212,67 +162,16 @@ export function ToolsPage({ servers, picked, builtin = [], onSwitchTool, skills 
         className="tools-panel"
         hidden={kind !== 'servers'}
       >
-        <p className="muted provider-note tools-lead">
-          Programs that give agents more tools. Full auto’s judge looks at every call of a new one until you trust it.{' '}
-          <Hint doc={GUIDE.mcpTrust}>
-            <span className="hint-para">
-              Programs that give agents more tools (MCP). Full auto’s judge looks at each tool’s call before it runs,
-              unless you mark the tool Runs without asking. A server you add is watched: the judge looks at every call
-              until you trust it. A judge is a second model’s reading, not a wall.
-            </span>
-            <span className="hint-para">
-              <Warning size={13} color="var(--warn)" aria-hidden="true" /> A server runs with your rights on this
-              machine.
-            </span>
-            {NOTES.map(note => (
-              <span key={note} className="hint-para">
-                {note}
-              </span>
-            ))}
-          </Hint>
-        </p>
-        {addServer()}
-        {servers.length > 0 && (
-          <ul className="tools-servers" aria-label="Servers">
-            {servers.map((server, at) => {
-              const shown = open?.id === server.id
-              return (
-                <ServerCard
-                  key={server.id}
-                  server={server}
-                  shown={shown}
-                  given={rest.roles.filter(role => role.mcp.includes(server.name))}
-                  read={work.reads[server.id]}
-                  onOpen={() => setSelected(shown ? '' : server.id)}
-                  onSwitch={() => void saveServer(server, { enabled: !server.enabled })}
-                  busy={work.busy(server.id)}
-                  onTrust={() => void work.trust(server)}
-                >
-                  {/* Keyed by the server and what was saved of it, so a save or a switch reloads the form. */}
-                  <ServerEditor
-                    key={`${server.id}:${JSON.stringify([server.command, server.env_names])}`}
-                    server={server}
-                    {...rest}
-                    onRead={work.read}
-                    onSave={work.save}
-                    onDone={() => {
-                      // Deleted (nothing else ends the form): the next row is open and has the focus, not the
-                      // page; with none left, the Add button has it.
-                      const next = servers[at + 1] ?? servers[at - 1]
-                      document.getElementById(next ? `tools-row-${next.id}` : 'tools-add')?.focus()
-                      setSelected(next?.id ?? null)
-                    }}
-                  />
-                </ServerCard>
-              )
-            })}
-          </ul>
-        )}
-        {error && (
-          <div role="alert" className="alert">
-            {error}
-          </div>
-        )}
+        <ServersTab
+          servers={servers}
+          shown={kind === 'servers'}
+          wanted={wanted.trim().toLowerCase()}
+          selected={selected}
+          onSelect={setSelected}
+          adding={adding}
+          onAdding={change => setAdding(was => ({ ...was, ...change }))}
+          {...rest}
+        />
       </div>
       {skillActions && (
         <div

@@ -33,41 +33,83 @@ async function clearMemory(request: APIRequestContext) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`the Tools page with no server offers common servers, and a card only fills the form (${theme})`, async ({
+  test(`the Tools page with no server: an empty meadow and the ready ones; one that needs a key asks for it in place (${theme})`, async ({
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
     await rail(page, 'Tools').click()
-    const cards = page.getByRole('region', { name: 'Start from a common server' }).getByRole('button')
-    await expect(cards).toHaveCount(8)
-    await expect(page.locator('form.tools-editor')).toBeHidden()
-    // side by side, not a column of them
-    const [first, second] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()]
+    const servers = page.getByRole('tabpanel', { name: /^Servers/ })
+    const adds = servers.getByRole('button', { name: /^Add / })
+    await expect(adds).toHaveCount(8)
+    await expect(servers.getByText('Nothing planted yet')).toBeVisible()
+    // two beside each other, not a column of them
+    const [first, second] = [await adds.nth(0).boundingBox(), await adds.nth(1).boundingBox()]
     expect(first!.y).toBe(second!.y)
-    await expect(cards.first()).toContainText('May download @modelcontextprotocol/server-filesystem when it starts')
-    // As its mockup (0.1.0-ui, layout A): across the page, the title and its Add menu on one row, the Servers tab's one line over the cards.
+    // the title, the search and "Add your own" on one row
     const [title, add] = [
-      await page.getByRole('heading', { name: 'Tools' }).boundingBox(),
-      await page.getByRole('button', { name: 'Add', exact: true }).boundingBox(),
+      await page.getByRole('heading', { name: 'Tools', exact: true }).boundingBox(),
+      await page.getByRole('button', { name: 'Add your own' }).boundingBox(),
     ]
     expect(Math.abs(title!.y + title!.height / 2 - (add!.y + add!.height / 2))).toBeLessThan(4)
-    expect((await page.locator('.tools-cards .tools-cards-grid').boundingBox())!.width).toBeGreaterThan(800)
-    const lead = page.locator('#tools-panel-servers .tools-lead')
-    expect((await lead.boundingBox())!.y).toBeLessThan((await cards.first().boundingBox())!.y)
     await expect(page.locator('.composer-warning')).toHaveCount(0)
     await shot(page, `60c-tools-${theme}`)
     // the line's ⓘ opened, so that what is behind it is measured too
-    await lead.getByRole('button', { name: 'About this' }).click()
+    await servers.locator('.tools-lead').getByRole('button', { name: 'About this' }).click()
     await readable(page, page.locator('.tools-page'))
+    await page.keyboard.press('Escape')
 
-    // A card fills the form, and the token is left to you: nothing is added, started or downloaded.
-    await page.getByRole('button', { name: /^GitHub/ }).click()
-    await expect(page.getByLabel('Name', { exact: true })).toHaveValue('github')
-    await expect(page.getByLabel('Value 1', { exact: true })).toHaveValue('')
-    await expect(page.getByLabel('Value 1', { exact: true })).toBeFocused()
+    // The search is by what one does; the key is asked for in place, and nothing is added, started or downloaded.
+    await page.getByRole('searchbox', { name: 'Search what your agents could do' }).fill('supabase')
+    await expect(adds).toHaveCount(1)
+    await adds.click()
+    await expect(page.getByLabel('Supabase access token')).toBeFocused()
     expect(await (await page.request.get('/api/mcp-servers')).json()).toEqual([])
-    await readable(page, page.locator('.tools-page'))
+    await readable(page, page.locator('.tools-page'), 12)
+    // as narrow as a phone, nothing scrolls sideways
+    await page.setViewportSize({ width: 420, height: 900 })
+    expect(await page.locator('.tools-page').evaluate(sideways)).toBe(false)
+  })
+
+  test(`the meadow: a ready server added with one press asks before it starts; thirty servers stand in rows (${theme})`, async ({
+    page,
+    request,
+  }) => {
+    await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
+    try {
+      await openFreshConversation(page)
+      await rail(page, 'Tools').click()
+      await page.getByRole('button', { name: 'Add Context7' }).click()
+      const ask = page.getByRole('region', { name: 'Read its tools?' })
+      await expect(ask).toContainText(
+        'from the internet before it starts. The server runs on this machine with your rights.',
+      )
+      await expect(ask).toContainText(/npx -y @upstash\/context7-mcp@[\d.]+/)
+      await expect(ask).toContainText('Licence MIT.')
+      await expect(ask).toBeFocused()
+      const flowers = page.getByRole('list', { name: 'Servers' }).getByRole('button')
+      await expect(flowers).toHaveText('Context7 Not started yet')
+      // nothing was started by adding it
+      expect(await (await request.get('/api/mcp-servers')).json()).toMatchObject([{ read_at: null, tools: [] }])
+      await readable(page, page.locator('.tools-page'))
+      for (let n = 1; n < 30; n++)
+        await request.post('/api/mcp-servers', { headers: OWN, data: { name: `one-${n}`, command: ['one', `${n}`] } })
+      await page.reload()
+      await rail(page, 'Tools').click()
+      await expect(flowers).toHaveCount(30)
+      // in rows in a box of their own: what else there is stays in reach under them
+      expect((await page.locator('.meadow').boundingBox())!.height).toBeLessThanOrEqual(500)
+      await flowers.last().click()
+      await expect(flowers.last()).toBeInViewport()
+      await shot(page, `60c-meadow-${theme}`)
+      for (const width of [1440, 420]) {
+        await page.setViewportSize({ width, height: 900 })
+        expect(await page.locator('.tools-page').evaluate(sideways)).toBe(false)
+      }
+    } finally {
+      for (const { id } of (await (await request.get('/api/mcp-servers')).json()) as { id: string }[])
+        await request.delete(`/api/mcp-servers/${id}`, { headers: OWN })
+    }
   })
 
   test(`the Memory page as cells: the search and the three ways on top, the two parts' tabs, what waits in one box, the core and the journal beside your words (${theme})`, async ({

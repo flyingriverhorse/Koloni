@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest'
 import type { McpServer } from '../api/types'
 import { ToolsPage } from './ToolsPage'
 
-// The Tools page's "A server, from its page" (slice 74), from its Add menu.
+// The Tools page's "A server, from its page" (slice 74), from its "Add your own" menu.
 const fetchServer: McpServer = {
   id: 's1',
   name: 'fetch',
@@ -44,7 +44,7 @@ const textOf = () => screen.getByRole('textbox', { name: '1 · What you pasted' 
 
 async function pasteTab(h: ReturnType<typeof handlers>, servers: McpServer[] = [fetchServer]) {
   const page = render(<ToolsPage servers={servers} roles={[]} {...h} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add your own' }))
   await userEvent.click(screen.getByRole('menuitem', { name: /^A server, from its page/ }))
   await userEvent.click(textOf())
   return page

@@ -62,6 +62,20 @@
   --file-link: #385c49;
   --file-other: var(--muted);
   --canvas-dot: #dcd1bd;
+  /* The Tools page's meadow, and a flower's petals by what its server is for: beside its name and state, never the
+     only thing that says anything. The words on the ground read at 4.5 (contrast.test.ts). */
+  --meadow-sky: #fbf3e1;
+  --meadow-hill: #e9e3c6;
+  --meadow-ground: #dcdab4;
+  --meadow-stem: #6d8a4a;
+  --petal-data: #5f86b5;
+  --petal-design: #b5608f;
+  --petal-docs: #8473bd;
+  --petal-errors: #c2574a;
+  --petal-phone: #3f93a5;
+  --petal-parts: #6f9a4c;
+  --petal-program: #a88a34;
+  --petal-off: #9c9077;
   /* Coloured code (slice 42a): from the palette's earth, honey and green, each read at 4.5 on a
      plain, an added and a removed line (contrast.test.ts). */
   --code-keyword: #8f3f71;
@@ -142,6 +156,18 @@
   --file-vid: #7fb8cc;
   --file-link: #7fae92;
   --canvas-dot: #262c36;
+  --meadow-sky: #161a21;
+  --meadow-hill: #1c2620;
+  --meadow-ground: #223026;
+  --meadow-stem: #5f8550;
+  --petal-data: #7fa8dc;
+  --petal-design: #d983b1;
+  --petal-docs: #a795e2;
+  --petal-errors: #e07a6b;
+  --petal-phone: #63b9cc;
+  --petal-parts: #93c26c;
+  --petal-program: #cfb257;
+  --petal-off: #6d7583;
   --code-keyword: #d79ac0;
   --code-string: #9cc77f;
   --code-number: #f0a070;

@@ -19,7 +19,7 @@ test('a skill is uploaded from a folder chosen in the browser, shown on the card
   await openFreshConversation(page)
   // K-skill-uyum: added on the Tools page's SKILLS, KOLONİ's store.
   await rail(page, 'Tools').click()
-  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByRole('button', { name: 'Add your own' }).click()
   await page.getByRole('menuitem', { name: /^A skill/ }).click()
   const skills = page.getByRole('tabpanel', { name: /^Skills/ })
 
