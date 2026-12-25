@@ -15,9 +15,10 @@ from dataclasses import dataclass
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
+from app.agent.ctx import Ctx
 from app.agent.words import ANSWER_PREFIX, FINDING_KINDS, MAX_FINDINGS, MAX_WHAT
 from app.checked import ledger
-from app.db.models import Agent, Flag, Message, ToolCall
+from app.db.models import Agent, Flag, Message, Run, ToolCall
 from app.shell.commands import RECALL_HINT
 from app.workspace import attachments
 
@@ -395,14 +396,22 @@ def _agent_named(session, run_id: str, name: str) -> Agent | None:
     return _of_name(session.scalars(select(Agent).where(Agent.run_id == run_id)), name)
 
 
-def _reported_as(session, runs: list[str], name: str) -> Agent | None:
-    """The agent of any turn, by its name, whose report one of these turns was given (`runs`; an
-    earlier answer's, left for it: `_adopt_notes`), the latest first."""
+def _reported_as(session, ctx: Ctx, runs: list[str], name: str) -> Agent | None:
+    """The agent of any turn of this chat, by its name, whose report one of these turns (`runs`)
+    was given, its Orchestrator for an Orchestrator (an earlier answer's, left for it:
+    `_adopt_notes`), itself for any other agent (`ctx`); the latest first."""
+    leads = select(Agent.id).where(Agent.run_id.in_(runs), Agent.depth == 0)
     return _of_name(
         session.scalars(
             select(Agent)
             .join(Message, Message.from_agent_id == Agent.id)
-            .where(Message.run_id.in_(runs), Message.role == "agent")
+            .join(Run, Run.id == Agent.run_id)
+            .where(
+                Run.conversation_id == ctx.cid,
+                Message.run_id.in_(runs),
+                Message.role == "agent",
+                Message.agent_id.in_([ctx.agent_id] if ctx.depth else leads),
+            )
             .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
         ),
         name,

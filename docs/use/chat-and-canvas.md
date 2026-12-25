@@ -211,8 +211,9 @@ Orchestrator can stop any server of its chat, one from an earlier answer too. Ot
 started themselves.
 
 An Orchestrator run **Native** can do all three too: start a server, read it, stop it. KOLONİ runs that server, not the CLI.
-So Full auto's judge looks at its command first, and it does not run in Codex's sandbox. A server the CLI starts with its
-own shell is no preview: it ends with the answer
+So its command is looked at as any command of KOLONİ's at your permission level, and it does not run in Codex's sandbox. A
+server the CLI starts with its own shell is no preview. It ends with the answer, or, started apart from the shell, runs on
+where neither KOLONİ nor **Stop** reaches it
 ([Commands in the background](talk-while-agents-work.md#commands-in-the-background)). Other agents run Native start none.
 
 Secrets in that output are hidden, and text that tries to give orders shows the **Text tried to give orders** card. The

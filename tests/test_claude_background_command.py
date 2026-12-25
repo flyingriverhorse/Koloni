@@ -146,6 +146,34 @@ def test_a_command_over_before_its_tool_returned_ends_once_as_it_was_said(
     assert [(c["status"], c["exit_code"]) for c in snap["commands"]] == [("exited", 3)]
 
 
+def test_a_command_it_stops_itself_is_not_said_to_be_ended_by_koloni(
+    claude_app, wait_run, project_dir, monkeypatch
+):
+    # (measured on 2.1.358, 25 Dec 2026: both come before its TaskStop's result)
+    monkeypatch.setattr(model_native, "LATE_SECONDS", 600.0)
+    stop = {"tool": "TaskStop", "id": "toolu_stop", "input": {"task_id": "b9wk1tvuj"}, "open": True}
+    task = {"task_id": "b9wk1tvuj", "tool_use_id": "toolu_bg"}
+    over = {"subtype": "task_notification", "status": "stopped", "summary": "Run the tests", **task}
+    client, provider, _ = claude_app(
+        [
+            SERVE,
+            *in_background(),
+            stop,
+            {"system": {"subtype": "task_updated", "patch": {"status": "killed"}, **task}},
+            {"system": over},
+            {"result_for": "toolu_stop", "result": "Successfully stopped task: b9wk1tvuj"},
+            {"say": "I stopped it."},
+        ],
+        linger=True,
+    )
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (row,), call = snap["commands"], calls_by_name(snap)["run_command"]
+    assert (row["status"], row["exit_code"], call["status"]) == ("unknown", None, "unknown")
+    assert CUT_WITH_ANSWER not in call["result"] and not koloni_lines(snap)
+
+
 def test_a_cli_that_says_nothing_of_a_background_command_ends_as_before(
     claude_app, wait_run, project_dir
 ):
@@ -266,7 +294,7 @@ def test_a_long_command_in_the_foreground_is_none_in_the_background(
 def test_a_command_started_on_a_word_read_late_holds_the_answer_too(
     claude_app, wait_run, project_dir, tmp_path, monkeypatch
 ):
-    monkeypatch.setattr(model_native, "LATE_SECONDS", 1.0)
+    monkeypatch.setattr(model_native, "LATE_SECONDS", scaled(1))
     again, words = tmp_path / "again", "run the tests"
 
     def echo(text):

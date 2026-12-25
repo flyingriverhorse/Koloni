@@ -750,7 +750,9 @@ class SpawnMixin:
             found = next(
                 (one for run in reversed(chain) if (one := _agent_named(session, run, source))),
                 None,
-            ) or _reported_as(session, chain, source)  # (a report it was given after your Stop)
+            ) or _reported_as(
+                session, ctx, chain, source
+            )  # (a report it was given after your Stop)
             if found is None:
                 raise ToolError(f"findings_from: no agent of this turn is named {source[:60]}")
             if not found.findings:

@@ -8,9 +8,10 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.agent import native_mixin
 from app.agent.ctx import Ctx
+from app.llm.model_agy import REACH_KOLONI
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
-from app.shell.command_runner import MAX_SERVING
 from tests.keyed import OWN
 from tests.test_claude_native import claude_app, start  # noqa: F401  (a fixture)
 from tests.test_keep_running import SERVER, snap, until
@@ -60,15 +61,33 @@ def test_a_server_a_native_cli_starts_outlives_its_answer_and_is_yours_to_stop(
     until(lambda: {c["status"] for c in snap(client, cid)["commands"]} == {"killed"}, 30)
 
 
-def test_no_more_than_three_are_started_and_no_other_argument_passes(client):
+def test_a_fourth_is_refused(claude_app, wait_run, project_dir):  # noqa: F811
+    (project_dir / "site").mkdir()
+    (project_dir / "site" / "serve.py").write_text(SERVER)
+    client, provider, _ = claude_app([*[starts() for _ in range(4)], {"say": "Three are up."}])
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    done = wait_run(client, cid, run_id, timeout=120)
+    try:
+        assert done["runs"][0]["status"] == "completed", done["runs"][0]["error"]
+        assert [row["status"] for row in done["commands"]] == ["running"] * 3
+        *_up, fourth = claude_app.record()["results"]
+        assert "at most three commands keep running" in json.dumps(fourth), fourth
+    finally:
+        for row in done["commands"]:
+            client.post(f"/api/commands/{row['id']}/stop", headers=OWN)
+    until(lambda: {c["status"] for c in snap(client, cid)["commands"]} == {"killed"}, 30)
+
+
+def test_no_other_argument_passes():
     from app.agent.native_mixin import server_asked
 
     asked = json.loads(
         server_asked('{"command": "vite", "timeout_seconds": 5, "keep_running": false}')
     )
-    assert asked == {"command": "vite", "cwd": ".", "keep_running": True}
-    assert json.loads(server_asked("[]")) == {"command": None, "cwd": ".", "keep_running": True}
-    assert MAX_SERVING == 3  # (`CommandRunner._may_serve`, for every keep_running alike)
+    # (no folder named: run_command's own way, the part of the project it works in)
+    assert asked == {"command": "vite", "keep_running": True}
+    assert json.loads(server_asked("[]")) == {"command": None, "keep_running": True}
+    assert json.loads(server_asked('{"command": "vite", "folder": "web"}'))["cwd"] == "web"
 
 
 @pytest.mark.parametrize(
@@ -88,6 +107,26 @@ def test_only_the_orchestrator_at_its_own_work_is_given_it(client, change, given
     assert {one["function"]["name"] for one in offered} == (THREE if given else set())
 
 
+@pytest.mark.parametrize("why", ["in a copy", "switched off"])
+def test_none_is_given_in_a_copy_or_with_commands_switched_off(client, monkeypatch, why):
+    runner = client.app.state.runner
+    if why == "in a copy":
+        monkeypatch.setattr(runner, "_works_in", lambda ctx: ctx.agent_id)
+    else:
+        monkeypatch.setattr(runner, "_off", lambda: frozenset({"run_command"}))
+    ctx = Ctx("r", "c", ".", "a", "Orchestrator", ("run_command",), 0)
+    assert runner._servers_offered(ctx) == []
+
+
+def test_none_is_given_to_one_started_read_only(claude_app, wait_run, project_dir, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(native_mixin, "reads_only", lambda *_: True)
+    client, provider, _ = claude_app([{"say": "Looked."}])
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    wait_run(client, cid, run_id, timeout=60)
+    tools = claude_app.record()["tools"]
+    assert "spawn_agent" in tools and "start_server" not in tools
+
+
 @pytest.mark.parametrize(
     "client_class", [ClaudeNativeClient, CodexNativeClient, CopilotNativeClient]
 )
@@ -95,4 +134,5 @@ def test_a_native_cli_is_told_to_start_a_server_so(client_class):
     from app.llm.model_native import CLAUDE_RULES
 
     rules = CLAUDE_RULES if client_class is ClaudeNativeClient else client_class.rules
+    assert "start_server" in REACH_KOLONI  # (agy's)
     assert "start_server" in rules and "never" in rules.split("start_server")[1][:160].lower()

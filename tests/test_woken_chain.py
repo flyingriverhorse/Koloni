@@ -116,6 +116,16 @@ def test_findings_from_takes_the_newest_agent_of_that_name_in_the_chain(client):
         session.commit()
         (one, handed), _task = runner._findings_handed(lead, "reviewer", coder, "Fix it")
         assert one == reviewer.id and f"seen in {w1}" in handed
+        # ...not a note to another agent of this answer, nor one of another chat's agent.
+        told.agent_id = _agent(session, b).id
+        session.commit()
+        with pytest.raises(ToolError, match="no agent of this turn is named"):
+            runner._findings_handed(lead, "reviewer", coder, "Fix it")
+        told.agent_id = _agent(session, b, name="Lead", depth=0).id
+        session.get_one(Run, w1).conversation_id = _chat(session)
+        session.commit()
+        with pytest.raises(ToolError, match="no agent of this turn is named"):
+            runner._findings_handed(lead, "reviewer", coder, "Fix it")
 
 
 def test_token_limit_counts_the_whole_chain(client):

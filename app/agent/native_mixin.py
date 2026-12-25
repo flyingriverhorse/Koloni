@@ -146,8 +146,9 @@ def server_asked(arguments: str) -> str:
     except ValueError:
         given = None
     given = given if isinstance(given, dict) else {}
-    asked = {"command": given.get("command"), "cwd": given.get("folder") or "."}
-    return json.dumps({**asked, "keep_running": True})
+    asked = {"command": given.get("command"), "keep_running": True}
+    # (with no folder named, run_command's own: the part of the project it works in)
+    return json.dumps({**asked, "cwd": given["folder"]} if given.get("folder") else asked)
 
 
 class NativeMixin:
