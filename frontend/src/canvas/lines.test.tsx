@@ -2,7 +2,7 @@ import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Attachment, ChannelMessage } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
-import { agent, convState, run, userMessage } from '../test-fixtures'
+import { agent, convState, note, run, userMessage } from '../test-fixtures'
 import { along, drawScene, underCards } from './scenes.fixtures'
 
 const at = '2026-10-05T10:00:00Z'
@@ -125,6 +125,14 @@ const CASES: Record<string, [string[], () => ConvState]> = {
       channelMessages: [said('s5', 's0'), said('s1', 's4', 'findings')],
     }),
   ],
+  'notes of agents that talk, wait and woke the next answer together': [
+    ['talk:agent:s1>agent:s0', 'waits:agent:s3>agent:s0', 'agent:s0>agent:w', 'agent:s2>agent:w', 'agent:w>agent:w-1'],
+    () => ({
+      ...waiting(scene(4, { w: ['s0', 's1', 's2'] }, { w: 2 }), 's3', 's0'),
+      channelMessages: [said('s1', 's0')],
+      boardPosts: ['s0', 's2', 'w'].map((id, n) => note(`n${n}`, id === 'w' ? 'w' : 'r', { agent_id: id })),
+    }),
+  ],
   'findings past an agent beside': [
     ['findings:findings-s0-s2'],
     () => ({ ...scene(5), channelMessages: [said('s0', 's2', 'findings')] }),
@@ -155,6 +163,13 @@ test('talk and findings past the same rows run beside each other, their two labe
   )
   // (A label is about 60 by 24.)
   expect(Math.abs(count[0] - findings[0]) > 60 || Math.abs(count[1] - findings[1]) > 24).toBe(true)
+})
+
+test('an answer several agents woke stands under all of them, whichever reported first', async () => {
+  const drawn = await drawScene(scene(3, { w: ['s0', 's1', 's2'] }), {}, 300)
+  const top = (id: string) => drawn.nodes.find(n => n.id === `agent:${id}`)!.y
+  expect(top('s2')).toBeGreaterThan(top('s0'))
+  expect(top('w')).toBeGreaterThan(top('s2'))
 })
 
 test('the files of a message stand one under the other beside it; a file’s line leaves at its side, behind none of them', async () => {

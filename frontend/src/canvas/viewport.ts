@@ -7,6 +7,7 @@
  * of rectangles; the canvas measures them and moves.
  */
 import { getViewportForBounds } from '@xyflow/react'
+import { EDGE, FIT_MAX_ZOOM, LEAST_ZOOM } from './layout'
 
 /** A view of the canvas: a point of the turn at (x, y) is drawn at (x * zoom + view.x, y * zoom + view.y). */
 export interface View {
@@ -33,17 +34,12 @@ export interface Rect extends Size {
  */
 export const MIN_ZOOM = 0.3
 export const MAX_ZOOM = 1.6
-export const FIT_MAX_ZOOM = 1.25
 /** The least a box's words are read at: a request of several answers is not drawn smaller by itself (`newestEnd`). */
 export const READ_ZOOM = 0.7
-/** The least it is drawn at so that no box is cut at its side. */
-const WIDE_ZOOM = 0.6
 /** As far out as the user goes, and Fit to all of a long request. */
 export const ALL_ZOOM = 0.04
 /** The room a fit leaves around the turn, as a share of it (React Flow's own). */
 const FIT_PADDING = 0.1
-/** How near the edge of the stage a node may be and still count as in view. */
-export const EDGE = 8
 
 /** The view React Flow's `fitView` gives a turn on a stage of this size. */
 export function fitted(bounds: Rect, stage: Size, least = MIN_ZOOM): View {
@@ -58,12 +54,14 @@ export function allIn(bounds: Rect, part: Rect): View {
 /**
  * Where a long request is looked at while the user has not moved the view: its newest end - `end`, what is at work or the
  * last answer - in the part at the zoom given, with as much before it as fits: its foot where the work goes `down`, else
- * its right. A hair smaller where that brings all its width in. Null where all of it fits at that zoom.
+ * its right. Smaller, while it can be read (`LEAST_ZOOM`), where that brings all of it in, or all its width. Null where
+ * all of it fits at that zoom.
  */
 export function newestEnd(bounds: Rect, part: Rect, at: number, end: Rect | null, down: boolean): View | null {
   if (fitted(bounds, part).zoom >= at) return null
   const wide = (part.width - 2 * EDGE) / bounds.width
-  const zoom = down && wide >= WIDE_ZOOM ? Math.min(at, wide) : at
+  const whole = Math.min(wide, (part.height - 2 * EDGE) / bounds.height)
+  const zoom = down && wide >= LEAST_ZOOM ? Math.min(at, whole >= LEAST_ZOOM ? whole : wide) : at
   const last = end ?? bounds
   /** The view along one of its ways: all in the middle where it fits; else at `last` - its `foot`, or its middle. */
   const along = (at: 'x' | 'y', size: 'width' | 'height', foot: boolean) => {
@@ -139,14 +137,55 @@ export function keepInView(
   covers: Rect[] = [],
   free = freePart(stage, covers),
 ): View {
-  const drawn = drawnAt(view, node)
+  return inSight(view, stage, node, covers) ? view : middleIn(node, free, view.zoom)
+}
+
+/** Whether a rectangle of the turn is wholly to be seen: on the stage, with nothing over it. */
+function inSight(view: View, stage: Size, rect: Rect, covers: Rect[]): boolean {
+  const drawn = drawnAt(view, rect)
   const inside =
     drawn.x >= EDGE &&
     drawn.y >= EDGE &&
     drawn.x + drawn.width <= stage.width - EDGE &&
     drawn.y + drawn.height <= stage.height - EDGE
-  if (inside && !covers.some(cover => overlap(drawn, cover))) return view
-  return middleIn(node, free, view.zoom)
+  return inside && !covers.some(cover => overlap(drawn, cover))
+}
+
+/**
+ * The view with the box picked (`node`) and the boxes of its `row` clear of what lies over the stage, moved no more than
+ * that needs - drawn smaller only where they do not fit, and no smaller than can be read (`READ_ZOOM`). Of a longer row
+ * the box and as many beside it as there is room for, none cut at the left, where the chat is. And what it holds in view.
+ */
+export function keepRow(view: View, stage: Size, node: Rect, row: Rect[], covers: Rect[]): { view: View; held: Rect } {
+  // (Only across: how far down a card beside them reaches is no matter.)
+  const across = (boxes: Rect[]) => ({ ...boxes.reduce(around, node), y: node.y, height: node.height })
+  const whole = across(row)
+  if (inSight(view, stage, whole, covers)) return { view, held: whole }
+  const zoomIn = (part: Rect) =>
+    Math.min(view.zoom, (part.width - 2 * EDGE) / whole.width, (part.height - 2 * EDGE) / node.height)
+  const free = freeParts(stage, covers).reduce((best, part) => (zoomIn(part) > zoomIn(best) ? part : best))
+  const zoom = Math.min(view.zoom, Math.max(READ_ZOOM, zoomIn(free)))
+  // (Smaller about the box picked: it stays under the pointer.)
+  const by = view.zoom - zoom
+  const from = { x: view.x + (node.x + node.width / 2) * by, y: view.y + (node.y + node.height / 2) * by, zoom }
+  const shift = (held: Rect) => Math.abs(into(from, held, free).x - from.x)
+  const boxes = [node, ...row].sort((a, b) => a.x - b.x)
+  const picked = boxes.indexOf(node)
+  const runs = boxes.slice(0, picked + 1).flatMap((_, i) =>
+    boxes.slice(picked).map((_, j) => {
+      const run = boxes.slice(i, picked + j + 1)
+      return { held: across(run), n: run.length }
+    }),
+  )
+  const { held } = runs
+    .filter(({ held }) => held.width * zoom <= free.width - 2 * EDGE + 0.01)
+    .reduce((best, run) => ((run.n - best.n || shift(best.held) - shift(run.held)) > 0 ? run : best), {
+      held: node,
+      n: 1,
+    })
+  const near = into(from, held, free)
+  const cut = boxes.some(box => box.x < held.x && drawnAt(near, box).x + box.width * zoom > free.x)
+  return { view: cut ? { ...near, x: free.x + EDGE - held.x * zoom } : near, held }
 }
 
 /** Where a rectangle of the turn is drawn on the stage. */

@@ -31,6 +31,8 @@ export const DOOR_PAD = 40
 // for whose it is, a row for each thing, its padding and border - joined by a short line; the gap between two cards.
 // (canvas.css draws them.)
 export const CARD_W = 234
+/** Going down it stands so close under its agent, as wide as that one. */
+const CARD_STEP = 14
 export const BLOCK_WHO = 18
 export const BLOCK_ROW = 20
 export const BLOCK_PAD = 6
@@ -91,9 +93,6 @@ type Axis = ReturnType<typeof axisOf>
 /** Going down, how many agents stand side by side at most before the next go under them; and between two of them. */
 const PER_ROW = 5
 const BESIDE = 40
-/** How many of them can be read side by side in so much of the turn's own width, a column for the lines past them beside. */
-export const columnsIn = (width: number) =>
-  Math.max(1, Math.min(PER_ROW, Math.floor((width + BESIDE / 2) / (NODE_W + BESIDE))))
 /** `n` of them in rows of at most `columns`, as even as they come: six as three and three, not five and one. */
 const perRow = (n: number, columns: number) => Math.ceil(n / Math.ceil(n / columns))
 
@@ -139,10 +138,14 @@ interface Laying {
   found: (a: GraphNode, b: GraphNode) => boolean
   /** What stands in the step after an agent, in order: the discussions it opened, then its sub-agents. */
   nextOf: (agent: GraphNode) => GraphNode[]
+  /** The answers that agents under this one woke together, in order: each after all of what is under it. */
+  joinsOf: (agent: GraphNode) => GraphNode[]
+  /** The agents whose reports woke an answer. */
+  wakersOf: (answer: GraphNode) => GraphNode[]
   /** Your words sent into the answers an agent's report woke, and their files. */
   wordsOf: (agent: GraphNode) => GraphNode[]
-  /** Everyone's card, beside a Lead. */
-  cardOf: (agent: GraphNode) => Size | null
+  /** How much room everyone's card takes beside a Lead - going down, an agent's own ones under it. */
+  cardRoom: (agent: GraphNode) => number
   /** Every node of the tree, in the order it was placed. */
   placed: string[]
 }
@@ -166,12 +169,11 @@ const placeStack = ({ axis, positions }: Laying, stack: GraphNode[], main: numbe
 
 /** The sizes of an agent and of what stands beside it: how far they reach, and where each of its words goes. */
 function besideAgent(laying: Laying, agent: GraphNode) {
-  const { axis, box, wordsOf, cardOf } = laying
+  const { axis, box, wordsOf, cardRoom } = laying
   const { down, along, across, side } = axis
   const size = box(agent)
-  const card = down ? cardOf(agent) : null
-  let cross = across(size) + (card ? COL_GAP + card.width : 0)
-  let main = Math.max(along(size), card?.height ?? 0)
+  let cross = across(size)
+  let main = along(size) + (down ? cardRoom(agent) : 0)
   const words = stacksOf(wordsOf(agent), down).map(stack => {
     const at = cross + side
     cross = at + across(sizeOf(stack[0], box))
@@ -183,16 +185,20 @@ function besideAgent(laying: Laying, agent: GraphNode) {
 
 /** Place an agent's box and, a step on, all that hangs off it; returns the room it took. */
 function place(laying: Laying, agent: GraphNode, main: number, cross: number): Room {
-  const { axis, positions, placed, nextOf, cardOf } = laying
+  const { axis, positions, placed, nextOf, cardRoom } = laying
   const { down, at, gap, side } = axis
   const own = besideAgent(laying, agent)
   // (Going right, everyone's card stands beside the Lead, in the next column: what hangs off it starts under it.)
-  const over = down ? 0 : (cardOf(agent)?.height ?? -side) + side
+  const beside = down ? 0 : cardRoom(agent)
+  const over = beside && beside + side
   const next = nextOf(agent)
+  const since = placed.length
   const rows = placeRows(laying, agent, next, main + own.main + gap, cross + over)
+  const joined = placeJoins(laying, agent, since, next.length ? rows.end : main + own.main, cross + over)
   // Going down, over the middle of what stands under it.
-  const [first, last] = [next[0], next[rows.first - 1]].map(one => one && positions[one.id].x)
-  const mine = down && next.length ? Math.max(cross, (first + last) / 2) : cross
+  const under = next.length ? [next[0], next[rows.first - 1]] : joined.answers.slice(0, 1)
+  const [first, last] = [under[0], under[under.length - 1]].map(one => one && positions[one.id].x)
+  const mine = down && under.length ? Math.max(cross, (first + last) / 2) : cross
   positions[agent.id] = at(main, mine)
   placed.push(agent.id)
   for (const { stack, at: beside } of own.words) {
@@ -200,9 +206,38 @@ function place(laying: Laying, agent: GraphNode, main: number, cross: number): R
     placed.push(...stack.map(word => word.id))
   }
   return {
-    main: next.length ? rows.end - main : own.main,
-    cross: Math.max(mine - cross + own.cross, rows.wide - cross),
+    main: joined.end - main,
+    cross: Math.max(mine - cross + own.cross, rows.wide + joined.moved - cross, joined.wide - cross),
   }
+}
+
+/** The answers several agents under `agent` woke together, each a step after all placed since `since` (which ends at `end`),
+ *  going down in the middle of those that woke it (right: in the first one's row): moved there, or - where it is the wider one - they are. */
+function placeJoins(laying: Laying, agent: GraphNode, since: number, end: number, from: number) {
+  const { axis, positions, placed, joinsOf, wakersOf } = laying
+  const { down, at, gap } = axis
+  const crossOf = (one: GraphNode) => (down ? positions[one.id].x : positions[one.id].y)
+  const answers = joinsOf(agent)
+  let [moved, wide] = [0, from]
+  for (const answer of answers) {
+    const before = placed.slice(since)
+    const took = place(laying, answer, end + gap, from)
+    const by = wakersOf(answer)
+      .filter(one => before.includes(one.id))
+      .map(crossOf)
+    // (Going right in the first one's row: in the middle it would stand in the way of the others' cards.)
+    const middle = down ? (Math.min(...by) + Math.max(...by)) / 2 : by[0]
+    const shift = by.length ? middle - crossOf(answer) : 0
+    if (shift > 0) moveBy(laying, placed.slice(since + before.length), at(0, shift))
+    else if (shift < 0) {
+      moveBy(laying, before, at(0, -shift))
+      moved -= shift
+      wide -= shift
+    }
+    wide = Math.max(wide, from + Math.max(shift, 0) + took.cross)
+    end += gap + took.main
+  }
+  return { answers, end, moved, wide }
 }
 
 /** `next` placed side by side from (`main`, `from`) - going down, in rows; returns how many are in the first, how far the
@@ -284,7 +319,7 @@ function placeTurn(laying: Laying, own: GraphNode[], roots: GraphNode[], top: nu
  * One block per run: the request, then the agent tree, a step of the work after the other - down, or to the right
  * (`direction`). Every agent is a small box. Those it opened stand in the next step, side by side in the order they
  * began, the discussions first - going down, at most `columns` in a row. What an agent shared (K-shared-bagli)
- * is a card right of the turn - going down, beside its agent; everyone's beside the Lead. The canvas draws
+ * is a card right of the turn - going down, under its agent; everyone's beside the Lead. The canvas draws
  * one turn at a time; handed more, each run starts below everything the one before used.
  */
 export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[], direction: Direction, columns = PER_ROW): Layout {
@@ -333,9 +368,10 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[], direction: D
       agents.some(a => key(a) === talk.agentId) ? talk.agentId : roots[0] && key(roots[0])
     const byId = new Map(own.map(n => [n.id, n]))
     // Everyone's card: beside the Lead - each side's, in a compare turn -, level with it, on a short line from it. Going
-    // down, each agent's beside its own too: a line to the right of the turn would run through those beside it.
+    // down each agent's is under its own box: right of the turn its line would run through those beside it.
     const besides = besideCards(own, edges, agents, runId, axis.down)
-    const kidsOf = (agent: GraphNode) => agents.filter(a => parentOf(a) === key(agent) && a !== agent)
+    const openedBy = (agent: GraphNode) => agents.filter(a => parentOf(a) === key(agent) && a !== agent)
+    const { wakersOf, joinOf } = joinsIn(agents, key, parentOf)
     const laying: Laying = {
       axis,
       columns,
@@ -343,12 +379,14 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[], direction: D
       gutters,
       box,
       found,
-      nextOf: agent => [...talks.filter(t => opener(t) === key(agent)), ...kidsOf(agent)],
-      wordsOf: agent => kidsOf(agent).flatMap(child => own.filter(n => n.into === key(child) && !n.parent)),
-      cardOf: agent => {
-        const card = besides.find(([lead]) => lead === agent)?.[1]
-        return card ? { width: CARD_W, height: blockSize(card.data as SharedData).height } : null
-      },
+      nextOf: agent => [...talks.filter(t => opener(t) === key(agent)), ...openedBy(agent).filter(a => !joinOf.has(a))],
+      joinsOf: agent => agents.filter(a => joinOf.get(a) === agent),
+      wakersOf,
+      wordsOf: agent => openedBy(agent).flatMap(child => own.filter(n => n.into === key(child) && !n.parent)),
+      cardRoom: agent =>
+        besides
+          .filter(([lead]) => lead === agent)
+          .reduce((sum, [, card]) => sum + (axis.down ? CARD_STEP : 0) + blockSize(card.data as SharedData).height, 0),
       placed: [],
     }
 
@@ -365,11 +403,77 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[], direction: D
     // Everyone's beside the Lead. An agent's right of the turn level with its row: its line at the first height in its
     // box that crosses no box. Each card, where it would lie on a box or another card, moves right past it.
     // shortcut: a line that would still cross a box is not drawn (the card stays); route it round if that is met.
-    used = sharedCards({ own, edges, positions, sizes, lines, byId, top }, besides, used)
+    used = sharedCards({ own, edges, positions, sizes, lines, byId, top }, besides, used, axis.down)
     used = besideTurn(own, talks, top, used, positions, sizes)
     top += Math.max(room.head, used)
   }
   return { positions, sizes, lines, ways: axis.down ? waysOf(nodes, edges, { positions, sizes, gutters }) : {} }
+}
+
+/** The answers several agents woke together, each with the agent it is laid out from: the nearest all of those come from. */
+function joinsIn(
+  agents: GraphNode[],
+  key: (agent: GraphNode) => string,
+  parentOf: (agent: GraphNode) => string | null,
+) {
+  const byKey = new Map(agents.map(a => [key(a), a]))
+  const wakersOf = (answer: GraphNode) =>
+    ((answer.data as Partial<AgentData>).wokenBy ?? []).flatMap(id => byKey.get(id) ?? [])
+  const joinOf = new Map<GraphNode, GraphNode>()
+  /** An agent and those it comes from, nearest first. */
+  const lineage = (agent: GraphNode | undefined, seen: GraphNode[] = []): GraphNode[] =>
+    !agent || seen.includes(agent)
+      ? seen
+      : lineage(joinOf.get(agent) ?? byKey.get(parentOf(agent) ?? ''), [...seen, agent])
+  // (In the order they began: those that woke one are placed before it.)
+  for (const answer of agents) {
+    const lines = wakersOf(answer).map(one => lineage(one))
+    const from = lines.length > 1 && lines[0].find(one => lines.every(line => line.includes(one)))
+    if (from && from !== answer) joinOf.set(answer, from)
+  }
+  return { wakersOf, joinOf }
+}
+
+/** How near the edge of the stage a node may be and still count as in view. */
+export const EDGE = 8
+/** As close as the canvas goes by itself. */
+export const FIT_MAX_ZOOM = 1.25
+/** The least a picture is drawn at by itself where that brings all its width in: under it names cannot be read. */
+export const LEAST_ZOOM = 0.55
+/** How far the room may change before the rows do. */
+const STEADY = 24
+
+/**
+ * Going down, how many stand side by side at most in this room: as many as were opened together where all of it is still
+ * read so, else as many - two at least, where two can be read - as draw it largest. `now`, while the room is about the same.
+ */
+export function bestColumns(nodes: GraphNode[], edges: GraphEdge[], room: Size, now: number): number {
+  const picture = (columns: number) => reachOf(nodes, layoutGraph(nodes, edges, 'down', columns))
+  const pictures = Array.from({ length: PER_ROW }, (_, i) => picture(i + 1))
+  const inOneRow = picture(Infinity).width === pictures[PER_ROW - 1].width
+  const best = (width: number): number => {
+    const wide = (columns: number) => (width - 2 * EDGE) / pictures[columns - 1].width
+    const zoom = (columns: number) =>
+      Math.min(wide(columns), (room.height - 2 * EDGE) / pictures[columns - 1].height, FIT_MAX_ZOOM)
+    if (inOneRow && wide(PER_ROW) >= LEAST_ZOOM) return PER_ROW
+    const readable = Array.from({ length: PER_ROW - 1 }, (_, i) => i + 2).filter(columns => wide(columns) >= LEAST_ZOOM)
+    // (Of two as large the one with more side by side.)
+    return readable.reduce((most, columns) => (zoom(columns) >= zoom(most) * 0.98 ? columns : most), readable[0] ?? 1)
+  }
+  return [-STEADY, 0, STEADY].some(by => best(room.width + by) === now) ? now : best(room.width)
+}
+
+/** How much of the canvas a layout takes, the lines beside its rows with it. */
+function reachOf(nodes: GraphNode[], { positions, sizes, ways }: Layout): Size {
+  const boxes = nodes
+    .filter(n => !n.parent && positions[n.id])
+    .map(n => ({ ...positions[n.id], ...(sizes[n.id] ?? sizeOf(n, () => NODE)) }))
+  const left = Math.min(...boxes.map(b => b.x), ...Object.values(ways).map(way => way.x - EDGE))
+  const top = Math.min(...boxes.map(b => b.y))
+  return {
+    width: Math.max(...boxes.map(b => b.x + b.width)) - left,
+    height: Math.max(...boxes.map(b => b.y + b.height)) - top,
+  }
 }
 
 /** How far over a box a line turns in to it (half of DOOR_PAD: `bendOf`), and under one it turns out to a column. */
@@ -383,7 +487,8 @@ const APART = 6
 /** An agent's line to the one whose file it waits for (by its id: a night's job to its report waits too). */
 export const isWait = (e: GraphEdge) => e.id.startsWith('waits:')
 
-type Box = Point & Size & { n: GraphNode }
+/** `card`: how much of its height is its cards, under it. */
+type Box = Point & Size & { n: GraphNode; card: number }
 
 /** The corners of a line out of a box's foot, across at `under` to `x`, along it, and across at `over` into a box's top. */
 export const cornersOf = (from: Point, to: Point, { x, under, over }: Way): Point[] => [
@@ -410,7 +515,7 @@ function straightOn(e: GraphEdge, s: Box, t: Box, boxes: Box[]) {
     return !between && clearOf([from, { x: from.x, y: to.y - DOOR }, { x: to.x, y: to.y - DOOR }, to], boxes)
   }
   // (Talk goes round their feet; findings go straight across, to the one beside.)
-  if (e.talk || isWait(e)) return true
+  if (e.talk || isWait(e)) return !boxes.some(b => b.card && abreast(b, s, true))
   const [x1, x2] = [Math.min(s.x + s.width, t.x + t.width), Math.max(s.x, t.x)]
   return between && !crosses({ x1, y1: s.y + 1, x2, y2: s.y + 1 }, boxes)
 }
@@ -440,7 +545,8 @@ function wayRound(s: Box, t: Box, columns: number[], all: Box[]): Way {
   const x = [from.x, ...columns, ...doors]
     .sort((a, b) => far(a) - far(b))
     .find(x => clearOf(cornersOf(from, to, { x, under, over }), boxes))
-  return { ...side, x: x ?? columns[columns.length - 1], under, over }
+  // (Drawn from the box's own foot, its card under that.)
+  return { ...side, x: x ?? columns[columns.length - 1], under: under + s.card, over }
 }
 
 /**
@@ -453,12 +559,17 @@ function waysOf(
   edges: GraphEdge[],
   { positions, sizes, gutters }: Pick<Layout, 'positions' | 'sizes'> & { gutters: Gutters },
 ): Layout['ways'] {
+  // (An agent and its cards under it are one: its lines come out from under those.)
+  const cards = edges.filter(e => e.shared && positions[e.target] && positions[e.target].x === positions[e.source]?.x)
   const rectOf = (n: GraphNode): Box => {
     const [at, corner] = [positions[n.id], n.parent ? positions[n.parent] : { x: 0, y: 0 }]
-    return { n, x: at.x + corner.x, y: at.y + corner.y, ...(sizes[n.id] ?? sizeOf(n, () => NODE)) }
+    const { width, height } = sizes[n.id] ?? sizeOf(n, () => NODE)
+    const card = cards.filter(e => e.source === n.id).reduce((sum, e) => sum + CARD_STEP + sizes[e.target].height, 0)
+    return { n, x: at.x + corner.x, y: at.y + corner.y, width, height: height + card, card }
   }
   const byId = new Map(nodes.filter(n => positions[n.id]).map(n => [n.id, rectOf(n)]))
-  const boxes = [...byId.values()].filter(b => !b.n.parent)
+  const under = new Set(cards.map(e => e.target))
+  const boxes = [...byId.values()].filter(b => !b.n.parent && !under.has(b.n.id))
   const beside = Object.values(gutters).map(one => one.x)
   const outer = Math.min(...beside, ...boxes.map(b => b.x - BESIDE / 2))
   const columns = [...beside, outer].map(x => x - ASIDE)
@@ -468,7 +579,7 @@ function waysOf(
     const [s, t] = [byId.get(e.source), byId.get(e.target)]
     if (e.shared || e.plan || !s || !t) continue
     if (gutters[e.target]?.from === e.source) {
-      ways[e.id] = { x: gutters[e.target].x, under: OUT, over: DOOR }
+      ways[e.id] = { x: gutters[e.target].x, under: OUT + s.card, over: DOOR }
       continue
     }
     if (s.n.kind !== 'attachment' && straightOn(e, s, t, boxes)) continue
@@ -502,15 +613,15 @@ interface Cards extends Placing {
   taken: (Point & Size)[]
   rectOf: (id: string) => Point & Size
   boxesBut: (...ids: string[]) => (Point & Size)[]
-  put: (card: GraphNode, at: Point) => Point & Size
+  put: (card: GraphNode, at: Point, width?: number) => Point & Size
   lineOf: (card: GraphNode) => GraphEdge | undefined
   draw: (id: string, line: Line, ...but: string[]) => void
 }
 
 /**
- * What stands beside an agent's box, on a line from it. Everyone's card - the Lead's, contracts/, decisions/, or only the way to all the shared files - with the Lead it stands
+ * What stands beside an agent's box - going `down`, under it -, on a line from it. Everyone's card - the Lead's, contracts/, decisions/, or only the way to all the shared files - with the Lead it stands
  * beside (of `agents`; none: no agent is drawn). A turn of several answers has one for each's Lead (21 Nov): found by its line,
- * as it keeps its own run's id. Going `down`, an agent's own card with that agent.
+ * as it keeps its own run's id. Going `down`, an agent's own cards with that agent.
  */
 function besideCards(
   own: GraphNode[],
@@ -521,22 +632,28 @@ function besideCards(
 ): [GraphNode | undefined, GraphNode][] {
   const first = own.find(n => n.kind === 'shared' && n.id === `shared:${runId}:top`)
   if (!agents.length) return first ? [[undefined, first]] : []
-  const lineTo = (root: GraphNode) => {
+  const cardsOf = (root: GraphNode) => {
     const its = own.filter(
       n => n.kind === 'shared' && edges.some(e => e.shared && e.source === root.id && e.target === n.id),
     )
-    return its.find(n => n.id.endsWith(':top')) ?? (down ? its[0] : undefined)
+    return down ? its : its.filter(n => n.id.endsWith(':top')).slice(0, 1)
   }
   const pairs: [GraphNode, GraphNode][] = []
   for (const lead of agents) {
-    const card = lineTo(lead) ?? (lead === agents[0] ? first : undefined)
-    if (card) pairs.push([lead, card])
+    const cards = cardsOf(lead)
+    if (!cards.length && lead === agents[0] && first) cards.push(first)
+    pairs.push(...cards.map((card): [GraphNode, GraphNode] => [lead, card]))
   }
   return pairs
 }
 
 /** The turn's cards placed (`besides`: those beside an agent, each with it); returns the height the turn uses, from `used`. */
-function sharedCards(placing: Placing, besides: [GraphNode | undefined, GraphNode][], used: number): number {
+function sharedCards(
+  placing: Placing,
+  besides: [GraphNode | undefined, GraphNode][],
+  used: number,
+  down: boolean,
+): number {
   const { own, edges, positions, sizes, lines, byId, top } = placing
   const cards = own.filter(n => n.kind === 'shared')
   if (!cards.length) return used
@@ -544,12 +661,12 @@ function sharedCards(placing: Placing, besides: [GraphNode | undefined, GraphNod
   const placed = own.filter(n => positions[n.id] && !n.parent && n.kind !== 'shared')
   const boxesBut = (...ids: string[]) => placed.filter(n => !ids.includes(n.id)).map(n => rectOf(n.id))
   const taken: (Point & Size)[] = []
-  const put = (card: GraphNode, at: Point): Point & Size => {
-    const spot = { ...at, width: CARD_W, height: blockSize(card.data as SharedData).height }
+  const put = (card: GraphNode, at: Point, width = CARD_W): Point & Size => {
+    const spot = { ...at, width, height: blockSize(card.data as SharedData).height }
     const hits = () => [...boxesBut(), ...taken].filter(b => overlaps(spot, b))
     for (let hit = hits(); hit.length; hit = hits()) spot.x = Math.max(...hit.map(b => b.x + b.width)) + CARD_GAP
     positions[card.id] = { x: spot.x, y: spot.y }
-    sizes[card.id] = { width: CARD_W, height: spot.height }
+    sizes[card.id] = { width, height: spot.height }
     taken.push(spot)
     return spot
   }
@@ -559,13 +676,24 @@ function sharedCards(placing: Placing, besides: [GraphNode | undefined, GraphNod
     if (!crosses(line, [...boxesBut(...but), ...taken.slice(0, -1)])) lines[id] = line
   }
   const laying: Cards = { ...placing, taken, rectOf, boxesBut, put, lineOf, draw }
-  for (const [lead, card] of besides) cardBeside(laying, card, lead)
+  for (const [lead, card] of besides)
+    if (down && lead) cardUnder(laying, card, lead)
+    else cardBeside(laying, card, lead)
   const fromOf = (card: GraphNode) => byId.get(lineOf(card)?.source ?? '')
   const others = cards
     .filter(card => !besides.some(([, one]) => one === card))
     .sort((a, b) => (positions[fromOf(a)?.id ?? '']?.y ?? Infinity) - (positions[fromOf(b)?.id ?? '']?.y ?? Infinity))
   agentCards(laying, others)
   return Math.max(used, ...taken.map(card => card.y + card.height - top))
+}
+
+/** Going down, a card close under its agent, or under the one before it there; its short line left of the agent's own. */
+function cardUnder({ taken, put, lineOf, rectOf, draw }: Cards, card: GraphNode, agent: GraphNode) {
+  const { x, y, width, height } = rectOf(agent.id)
+  const foot = Math.max(y + height, ...taken.filter(one => one.x === x && one.y > y).map(one => one.y + one.height))
+  const spot = put(card, { x, y: foot + CARD_STEP }, width)
+  const line = lineOf(card)
+  if (line) draw(line.id, { x1: x + CARD_GAP, y1: foot, x2: x + CARD_GAP, y2: spot.y }, agent.id)
 }
 
 /** A card beside its agent (`lead`; everyone's: the Lead), level with it. */

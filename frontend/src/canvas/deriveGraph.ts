@@ -75,6 +75,8 @@ export interface AgentData extends GroupData {
   left?: string | null
   /** The agent it stands right of: the one that opened it, or whose report woke its answer. */
   parentId: string | null
+  /** The agents whose reports woke its answer. */
+  wokenBy?: string[]
   /** Where this agent's model steps went; null when not on record. */
   provider: string | null
   modelId: string | null
@@ -613,6 +615,7 @@ function agentNodes(
     role: agent.role_name,
     name: titleOf(agent.name || agent.role_name),
     parentId: agent.parent_agent_id ?? woke[0] ?? null,
+    wokenBy: woke,
     provider: agent.provider_name,
     // Its own model; a lead from before models were per agent has its turn's.
     modelId: agent.model_id ?? (agent.depth === 0 ? run.model_id : null),
