@@ -165,8 +165,10 @@ function roundPath(
   way: Way,
   findings: boolean,
 ): [string, number, number] {
-  const corners = cornersOf({ x: sourceX, y: sourceY }, { x: targetX, y: targetY }, way)
-  const [, out, side, over] = corners
+  const source = { x: sourceX, y: sourceY }
+  const turns = cornersOf({ x: sourceX + (way.beside ?? 0), y: sourceY }, { x: targetX, y: targetY }, way)
+  const [, out, side, over] = turns
+  const corners = way.beside ? [source, ...turns] : turns
   return findings && out.x !== side.x
     ? [through(corners), (out.x + side.x) / 2, out.y]
     : [through(corners), side.x, (side.y + over.y) / 2]

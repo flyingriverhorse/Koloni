@@ -1049,6 +1049,36 @@ test('the rows follow the canvas’s width once it stands still - not while the 
   expect(at('agent:s4')).toBe(put)
 })
 
+test('the canvas’s buttons take their room from the rows: beside the chat no box opens under it', async () => {
+  const { measure, stage, moved } = laidOut()
+  const original = Element.prototype.getBoundingClientRect
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (!this.matches('.react-flow__controls')) return original.call(this)
+    return { left: 328, top: 300, width: 28, height: 185 } as DOMRect
+  })
+  const state = convState({
+    runs: [run('r', 'completed')],
+    messages: [userMessage('r', 'go')],
+    agents: [
+      agent('r', 'completed'),
+      ...['a', 'b'].map(id => agent('r', 'completed', { id, parent_agent_id: 'r', depth: 1 })),
+    ],
+  })
+  render(
+    <div className="stage">
+      <Selecting conv={state} />
+    </div>,
+  )
+  await waitFor(() => expect(node('agent:b')).not.toBeNull())
+  const y = (id: string) => /, ?(-?[\d.]+)px/.exec((node(id) as HTMLElement).style.transform)![1]
+  act(() => void window.dispatchEvent(new Event('resize')))
+  // (370 px hold two at the size that is read, the 328 left of the buttons one.)
+  stage(370)
+  measure()
+  await moved()
+  await waitFor(() => expect(y('agent:a')).not.toBe(y('agent:b')))
+})
+
 /** Seven answers going down, the last at work, on a stage of 1400 by 600: at its newest end. */
 async function longOne(conv: ConvState = chainOf(7)) {
   const canvas = laidOut()

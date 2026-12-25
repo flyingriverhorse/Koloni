@@ -6,6 +6,7 @@ import {
   columnsIn,
   COL_GAP,
   type Direction,
+  FILE_H,
   FILES_HEAD,
   FOUND_GAP,
   NODE_H,
@@ -496,6 +497,28 @@ test('records with a discussion, notes and memory: the graph drawn from them is 
     expect(after.positions[id]).toEqual({ ...before.positions[id], y: before.positions[id].y + lower })
 })
 
+test('going down, what an agent noted stands beside its own box, on a line - with others beside it, and in a row under', () => {
+  const state = busy(
+    { boardPosts: ['a1', 'a2'].map(id => note(`n-${id}`, 'r', { agent_id: id })), discussions: [] },
+    { lead: ['f1'] },
+  )
+  const g = foldGraph(oneTurn(deriveGraph(state), 'r'), {})
+  const cards = [
+    ['shared:r:top', 'agent:lead'],
+    ['shared:r:agent:a1', 'agent:a1'],
+    ['shared:r:agent:a2', 'agent:a2'],
+  ]
+  for (const columns of [1, 5]) {
+    const { positions: pos, lines } = layoutGraph(g.nodes, g.edges, 'down', columns)
+    for (const [card, by] of cards) {
+      expect(pos[card], card).toEqual({ x: pos[by].x + NODE_W + COL_GAP, y: pos[by].y })
+      expect(lines[g.edges.find(e => e.target === card)!.id], card).toBeDefined()
+    }
+    expect(pos['agent:a1'].y === pos['agent:a2'].y).toBe(columns === 5)
+  }
+  expectSound(g.nodes)
+})
+
 // --- topics (slice 18b) ------------------------------------------------------------------------
 
 test.each([1, 3, 12])(
@@ -640,11 +663,14 @@ test('going down, a plan and the files stand beside their message, an approved p
     { ...node('discussion:d', 'discussion', 'a'), agentId: 'lead' },
   ]
   const { positions: pos } = layoutGraph(nodes, [], 'down')
-  const xs = ['request:a', 'plan:a', 'attachment:f', 'attachment:g'].map(id => {
+  const xs = ['request:a', 'plan:a', 'attachment:f'].map(id => {
     expect(pos[id].y, id).toBe(0)
     return pos[id].x
   })
   expect(xs).toEqual([...xs].sort((a, b) => a - b))
+  // (The files one under the other.)
+  expect(pos['attachment:g'].x).toBe(pos['attachment:f'].x)
+  expect(pos['attachment:g'].y).toBeGreaterThan(FILE_H)
   expect(pos['planned:p'].y).toBe(pos['agent:lead'].y)
   expect(pos['planned:p'].x).toBeLessThan(pos['agent:lead'].x)
   expect(pos['discussion:d'].y).toBe(pos['agent:s0'].y)

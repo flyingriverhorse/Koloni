@@ -4,7 +4,7 @@ import type { ConvState } from '../state/applyEvent'
 import { CanvasView } from './CanvasView'
 import { deriveGraph } from './deriveGraph'
 import { foldGraph, writeFolds } from './foldGraph'
-import { layoutGraph, NODE_H, NODE_W } from './layout'
+import { FILE_H, layoutGraph, NODE_H, NODE_W } from './layout'
 
 // A turn drawn as the canvas draws it: its boxes and every line's path, to say no line runs behind a card. (The owner's
 // pictures of 9 Dec were of team frames: gone with teams, 0.2.1.)
@@ -21,7 +21,8 @@ export async function drawScene(state: ConvState, folds: Record<string, boolean>
   writeFolds(state.conversation.id, folds)
   const g = foldGraph(deriveGraph(state), folds)
   const { sizes } = layoutGraph(g.nodes, g.edges, 'down')
-  const sizeOf = (id: string) => sizes[id] ?? { width: NODE_W, height: NODE_H }
+  const files = new Set(g.nodes.filter(n => n.kind === 'attachment').map(n => n.id))
+  const sizeOf = (id: string) => sizes[id] ?? { width: NODE_W, height: files.has(id) ? FILE_H : NODE_H }
   const watchers: { element: Element; told: ResizeObserverCallback }[] = []
   vi.stubGlobal(
     'ResizeObserver',

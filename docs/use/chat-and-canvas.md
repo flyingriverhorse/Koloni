@@ -85,7 +85,7 @@ switched on in Settings › Notifications.
   the first reason under it. What waits for you stays outside, in sight.
 - **At the foot**, one line sums up what was done, such as "2 agents · 3 files changed". **details ▸** opens a small
   table: time, agents, files, tokens and cost. **Copy** and **Read aloud** stand at its left.
-- **Under the last answer of a request**, where agents' reports started more answers, the line also says "your request:
+- **Under the last answer of a request**, where agents' reports started more answers, the line begins "your request:
   3 answers in 12m 04s". Its **details** have a second column for the whole ([usage](../money/usage.md#a-whole-request)).
 - **The Orchestrator's question** waits just above the message box: numbered options, your own answer and **Submit**. Keys
   1-9 pick an option. Words you send with **Send now**
@@ -201,6 +201,8 @@ Orchestrator is told the same, so that a claimed change is not passed on to you.
 ??? note "More on the canvas"
     - A plan stands beside your message, and beside the Orchestrator in the answer that does its work
       ([Plan first](plan-first.md#on-the-canvas)).
+    - Files you attached stand beside your message, one under the other. Five or more are one box, "5 files".
+    - What an agent noted, shared or remembered stands on a card beside its box, joined by a line.
     - A discussion stands with the agents its opener opened, before them. Click it to light its agents.
     - The box with what two agents said can be dragged by its title. A double click on the title puts it back.
     - "reads only" marks a CLI agent started without leave to write or run; "works with its own tools" marks one run Native.

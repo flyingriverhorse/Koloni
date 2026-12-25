@@ -176,8 +176,6 @@ const OVER = '.chat, .view-panel:not(.view-panel-wide), .agent-window'
 /** What the turn is drawn clear of: the chat, the view window (slice 39) - not one expanded over all of it - and the canvas's buttons. */
 const CHAT = '.chat, .view-panel:not(.view-panel-wide), .react-flow__controls'
 
-/** What makes the canvas narrower for its rows of agents: those that stand beside it, not its buttons. */
-const BESIDE = '.chat, .view-panel:not(.view-panel-wide)'
 /** Half of a talk's count, which sits on its line, and a little room. */
 const COUNT = 26
 /** How long the canvas's width stands still before the rows are worked out for it. */
@@ -513,9 +511,9 @@ export function CanvasView({
   const recount = useCallback(() => {
     const stage = stageSize()
     if (!stage?.width || userMoved.current || dragging.current) return
-    const free = freePart(stage, lyingOver(container.current, BESIDE)).width
+    const free = roomIn(stage).width
     setColumns(columnsIn((free + Math.max(full.current - stage.width, 0) - 2 * EDGE) / READ_ZOOM))
-  }, [stageSize])
+  }, [stageSize, roomIn])
   // (Before the first paint: the rows are right from the start.)
   useLayoutEffect(recount, [recount])
   // The leftmost line that goes past the rows: part of the turn as its boxes are.

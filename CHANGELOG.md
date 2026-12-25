@@ -22,14 +22,14 @@ How to write an entry (every release looks the same):
 ## [Unreleased]
 
 ### Added
-- **Chat**: what a whole request took. Where agents' reports started more answers, the line under the last one says "your request: 3 answers in 12m 04s", and its **details** give the time from your message to the last end (waiting included), the tokens and the cost of all of them. What is not known is said, never counted as 0 ([docs](docs/money/usage.md#a-whole-request)).
+- **Chat**: what a whole request took. Where agents' reports started more answers, the line under the last one begins "your request: 3 answers in 12m 04s", and its **details** give the time from your message to the last end (waiting included), the tokens and the cost of all of them. What is not known is said, never counted as 0 ([docs](docs/money/usage.md#a-whole-request)).
 - **Canvas**: a button beside **Fit View** draws the work down or to the right. This browser keeps your choice ([docs](docs/use/chat-and-canvas.md#the-canvas)).
 
 ### Changed
-- **Canvas**: the work goes down: your message on top, its Orchestrator under it, the agents it opened side by side under that, as many as the canvas has room for (at most five), the rest in rows. It went to the right, where a long request left the screen ([docs](docs/use/chat-and-canvas.md#the-canvas)).
+- **Canvas**: the work goes down: your message on top, its Orchestrator under it, the agents it opened side by side under that, as many as the canvas has room for (at most five), the rest in rows. Files you attached stand one under the other beside your message, and what an agent noted or remembered beside its box. It went to the right, where a long request left the screen ([docs](docs/use/chat-and-canvas.md#the-canvas)).
 - **Canvas**: a long request opens at its newest end, at a size you can read, in place of all of it too small to read; **Fit View** shows all of it. Once you moved the view, it stays.
 - **Chat**: the answers of one request read as one talk. A thin line joins them, and "Researcher reported · 06:07 PM" stands where an agent's report started the next one ("Researcher failed" if it failed). Before, "after Researcher's report" stood bare, and who answered was said again ([docs](docs/use/chat-and-canvas.md#what-the-chat-shows)).
-- **Chat**: **details** under an answer is one small table of time, agents, files, tokens and cost, with a second column for the whole request. A "+" after a number means that a part is not known, and the line under the table names whose; it also says whose prices the cost is at ([docs](docs/money/usage.md#a-whole-request)).
+- **Chat**: **details** under an answer is one small table of time, agents, files, tokens and cost, with a second column for the whole request. A "+" after a number means that a part is not known, and the line under the table names whose; it also says whose prices the cost is at. Opened under the last answer it comes into view; it opened below the edge of the chat ([docs](docs/money/usage.md#a-whole-request)).
 - **Canvas**: one request is one picture and one row under **Recent**: your message, its answer, the agents, and each answer an agent's report started, under that agent. Before, such an answer was a lone box, listed as "No message" ([docs](docs/use/chat-and-canvas.md#the-canvas)).
 - **Canvas**: while agents work on after the answer, the Orchestrator's box says "Answered · 2 agents at work", and so do **Recent** and the top bar; one that was stopped or failed says it too. All three said only how the answer had ended.
 

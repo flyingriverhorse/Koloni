@@ -164,7 +164,8 @@ export function AttachmentNode({
         </b>
         <span className="att-meta">{data.meta}</span>
       </span>
-      <Handle type="source" position={turned(Position.Right, to)} isConnectable={false} />
+      {/* (At its side whichever way the work goes: going down, the next file stands under it.) */}
+      <Handle type="source" position={Position.Right} isConnectable={false} />
     </div>
   )
 }

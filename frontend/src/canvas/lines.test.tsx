@@ -133,6 +133,10 @@ const CASES: Record<string, [string[], () => ConvState]> = {
     ['handed:attachment:f>agent:s4', 'handed:attachment:g>agent:s5'],
     () => ({ ...scene(6), attachments: [file('f', ['s4', 's0']), file('g', ['s5'])] }),
   ],
+  'four files, each handed to an agent of another row': [
+    ['f', 'g', 'h', 'i'].map((id, n) => `handed:attachment:${id}>agent:s${n * 2}`),
+    () => ({ ...scene(8), attachments: ['f', 'g', 'h', 'i'].map((id, n) => file(id, [`s${n * 2}`])) }),
+  ],
 }
 
 test('talk and findings past the same rows run beside each other, their two labels apart', async () => {
@@ -151,6 +155,18 @@ test('talk and findings past the same rows run beside each other, their two labe
   )
   // (A label is about 60 by 24.)
   expect(Math.abs(count[0] - findings[0]) > 60 || Math.abs(count[1] - findings[1]) > 24).toBe(true)
+})
+
+test('the files of a message stand one under the other beside it; a file’s line leaves at its side, behind none of them', async () => {
+  const drawn = await drawScene({ ...scene(2), attachments: [file('f', ['s0']), file('g', ['s1'])] }, {}, 530)
+  const [message, f, g] = ['request:r', 'attachment:f', 'attachment:g'].map(id => drawn.nodes.find(n => n.id === id)!)
+  expect([f.x, f.y]).toEqual([message.x + message.width + 40, message.y])
+  expect(g.x).toBe(f.x)
+  expect(g.y).toBeGreaterThan(f.y + f.height)
+  const [[x, y]] = along(drawn.edges.find(e => e.source === 'attachment:f')!.d)
+  expect([x, y]).toEqual([f.x + f.width, f.y + f.height / 2])
+  // The next step starts under all of them.
+  expect(drawn.nodes.find(n => n.id === 'agent:r')!.y).toBeGreaterThan(g.y + g.height)
 })
 
 describe.each([
