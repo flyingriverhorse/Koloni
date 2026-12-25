@@ -42,6 +42,7 @@ from app.toolbox.tools_at_work import (  # (turn tools: 0.1.11)
     SPAWN_GOES_ON,
     STEPS_PROMPT,
     WAITS_FOR_IT,
+    WAYS_PROMPT,
 )
 from app.workspace import Workspace, WorkspaceError
 from tests.fakes import PREFERENCE_ONLY, ScriptedModel
@@ -148,7 +149,7 @@ def plain(value, root: str):
         for later in (
             "\n\n" + HAND_ON_PROMPT,
             " " + FINDINGS_PROMPT,
-            *("\n\n" + one for one in (KEEP_PROMPT, STEPS_PROMPT, AGREE_PROMPT)),  # (0.2.3)
+            *("\n\n" + one for one in (KEEP_PROMPT, STEPS_PROMPT, AGREE_PROMPT, WAYS_PROMPT)),
             *("\n\n" + BRIEF_PROMPT, "\n\n" + REPORT_ONCE),
             *(" " + RAN, " " + WHO_SPLITS),
             " " + ASK_NOT_REPORT,
@@ -157,8 +158,7 @@ def plain(value, root: str):
             " " + ASKED_IN_WORDS,
             # (k-soru-2: the user's word that they are away - how it records, as {roles} is)
             " " + USER_AWAY.replace("{record}", "{roles}"),
-            *("\n\n" + TESTS_YOURS, " " + REVIEW_YOURS),  # (0.2.0; 0.2.1: one text)
-            "\n\n" + OWN_TESTS,
+            *("\n\n" + TESTS_YOURS, " " + REVIEW_YOURS, "\n\n" + OWN_TESTS),  # (0.2.0, 0.2.1)
         ):
             # (the roles a finding may name, whatever they are, stand where {roles} is; a CLI's
             # JSON keeps its letters as they are)

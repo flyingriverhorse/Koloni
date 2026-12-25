@@ -155,6 +155,30 @@ AGREE_PROMPT = (
     "way unasked."
 )
 
+# Several tries of one job, measured, by the user's plain words (`ChatRowsMixin._try_ways`).
+TRY_WAYS_SCHEMA = _fn(
+    "try_ways",
+    "Have several agents each do the whole job their own way, measured by KOLONİ, where the user "
+    "asked for it or said yes to it. Call it before you open them: it starts the round and tells "
+    "you what to open. kind candidates: once, the best is taken. kind evolve: round after round "
+    "until it is good enough.",
+    {
+        "kind": {"type": "string", "enum": ["candidates", "evolve"]},
+        "count": {
+            "type": "integer",
+            "description": "Optional: how many at once, where the user named a number.",
+        },
+    },
+    ["kind"],
+)
+# ...and when: the Orchestrator's rule beside it (`LeadToolsMixin._spec_told`).
+WAYS_PROMPT = (
+    "If the user wants a job tried several ways and the best taken, or worked at until the result "
+    "is good enough, call try_ways before you open agents. If they said nothing of it and several "
+    "ways would clearly help, ask once whether to, as it costs about that many times the quota, "
+    "and start only on their yes. A small job, or one with a clear way: just do it."
+)
+
 # A second model's advice (`LeadToolsMixin._ask_advisor`, `app.toolbox.advisor`).
 ASK_ADVISOR_SCHEMA = _fn(
     "ask_advisor",
@@ -452,6 +476,7 @@ LEAD_TOOLS = frozenset(
     {
         "update_plan",
         "agree_first",
+        "try_ways",
         "ask_advisor",
         "note_decision",
         "git",

@@ -31,6 +31,7 @@ How to write an entry (every release looks the same):
 - **Chat**: the steps of a longer job, live in the answer. The Orchestrator, whichever model or CLI runs it, shows its steps on a card, "2 of 4 done", and marks each as it goes, with who is at work under them. Done, it is one line you can open; stopped, it says what was not finished. It stays after a reload ([docs](docs/use/chat-and-canvas.md#the-steps-of-a-job)).
 - **Chat**: with **Plan first** on, approve a plan step by step. Each step of its list is a checkbox: uncheck what you do not want, add a line of your own, and **Approve 3 of 4 steps** ([docs](docs/use/plan-first.md#plan-first)).
 - **Chat**: ask for a plan in your own words. "Show me a plan first" puts the plan on the card you approve, with nothing changed before; "let's design this first" turns **Spec and plan** on in the chat. The Orchestrator reads what you mean, in any language ([docs](docs/use/plan-first.md#in-words)).
+- **Chat**: start candidates or Evolve in your own words. "Try this three ways and take the best" starts candidates, "keep at it until it is fast enough" starts Evolve, with the same limits as `/candidates` and `/evolve`, and the chat says the Orchestrator started it. Where several ways would help and you said nothing, it is told to ask you once first, as it costs about as many times the quota ([docs](docs/use/candidates.md#in-words)).
 
 ### Changed
 

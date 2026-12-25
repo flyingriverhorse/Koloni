@@ -1,12 +1,16 @@
 """What the chat calls a role (`_title`, `_titled`), and the turns whose message asked for
 candidates (`_wish_*`) - `ChatRowsMixin`."""
 
+import asyncio
 from typing import TYPE_CHECKING
 
 from app.agent import chat_candidates
+from app.agent.chain import plan_work
 from app.agent.ctx import Ctx
-from app.db.models import Run
+from app.db.models import Conversation, Run, project_of
 from app.teams.roles import title_of
+from app.toolbox.tools import ToolError
+from app.toolbox.tools_at_work import TRY_WAYS_SCHEMA
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -53,3 +57,58 @@ class ChatRowsMixin:
         whose message asked for candidates (`_wish_turn`) - never a sub-agent, an answer, a
         discussion, nor another turn."""
         return self._wish_turn(ctx) and self._at_work_open(ctx)
+
+    # --- ...or its plain words did: try_ways ----------------------------------------------
+
+    def _ways_open(self: "AgentRunner", session, ctx: Ctx) -> bool:
+        """Whether try_ways is this answer's: the Orchestrator's to the user's own message
+        (`_agree_open`), or the work of a plan they approved, which may name it. Not one a report
+        woke, nor a To-do task's: nobody asked there."""
+        if self._agree_open(session, ctx):
+            return True
+        run = session.get_one(Run, ctx.run_id)
+        return bool(
+            ctx.root and self._at_work_open(ctx) and not run.woken and plan_work(session, run.id)
+        )
+
+    def _ways_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
+        """`_lead_offered`'s part."""
+        with self._factory() as session:
+            if self._ways_open(session, ctx):
+                schemas.append(TRY_WAYS_SCHEMA)
+
+    async def _try_ways(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
+        """The try_ways tool: the round `/candidates` or `/evolve` starts, in the answer at work -
+        the same checks (`chat_candidates.refused`), the same wish; said in the chat. The model is
+        told what the wish asks of it (`told`): a CLI's tools stay as they were at its start.
+        ToolError, in words for the user, where it cannot start."""
+        kind, count = args.get("kind"), args.get("count")
+        if kind not in ("candidates", "evolve"):
+            raise ToolError("kind: candidates or evolve")
+        if count is not None and (type(count) is not int or count < 2):
+            raise ToolError("count: a whole number, 2 or more")
+        if chat_candidates.of_run(self, ctx.run_id) is not None:
+            raise ToolError("they are started in this answer already: open them with spawn_agent")
+
+        def looked() -> tuple[str | None, bool]:
+            """Why not, and whether the project has a measure command. Blocking: it reads git."""
+            with self._factory() as session:
+                if not self._ways_open(session, ctx):
+                    return "try_ways is not available: only in answer to the user's words", False
+                conversation = session.get_one(Conversation, ctx.cid)
+                project = project_of(session, conversation)
+                measured = bool(project and (project.measure_command or "").strip())
+                return chat_candidates.refused(session, conversation, count), measured
+
+        why, measured = await asyncio.to_thread(looked)
+        if why:
+            raise ToolError(why)
+        chat_candidates.asked(self, ctx.run_id, ctx.cid, kind, count)
+        with self._factory() as session:
+            self._wish_begins(session, session.get_one(Run, ctx.run_id), ctx.cid)
+        what = "Evolve" if kind == "evolve" else "Candidates"
+        self._koloni_line(ctx.cid, ctx.run_id, chat_candidates.STARTED.format(what=what))
+        alone = kind == "evolve" and not measured
+        return f"{what} started: {chat_candidates.told(self, ctx)}." + (
+            chat_candidates.NO_MEASURE_SET if alone else ""
+        )

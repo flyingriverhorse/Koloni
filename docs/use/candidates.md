@@ -12,6 +12,8 @@ on a git branch of its own.
 /evolve make the search faster
 ```
 
+Or say it in the chat: "try this three ways and take the best". See [Say it in words](#in-words).
+
 ## Use it
 
 1. **Set a measure command** if a number can tell which try is better, such as a speed or a size
@@ -32,6 +34,29 @@ on a git branch of its own.
 | **Evolve rounds** | 4 | Settings › Limits and money › **More limits** |
 
 Without a number of yours, the Orchestrator chooses how many. It also chooses the role and the models.
+
+## Say it in words { #in-words }
+
+You do not need the command. The Orchestrator reads what you ask for, in any language, and decides; KOLONİ looks for no fixed words.
+
+| You write, for example | What happens |
+|---|---|
+| "Try this three ways and take the best" | Candidates start, three of them |
+| "Keep at it until it is fast enough" | Evolve starts |
+| Nothing of the kind, but several ways would clearly help | It is told to ask you once, such as "Shall I try it two ways and measure?", and to start only on your yes |
+| A small job, or one with a clear way | No question. It is just done |
+
+It is the same round as the command starts, with the same limits. The chat says "Candidates started by the Orchestrator, as you
+asked." or "Evolve started by the Orchestrator, as you asked."
+
+- **It costs about as many times the quota as there are candidates**, and that does not come back. KOLONİ does not check that you
+  asked: a model may misread you. **Stop** on a candidate's card ends that one.
+- **Evolve without a measure command has one round.** The Orchestrator may propose a command to you in words. Only you set it, on
+  the Project page.
+- **Only an answer to a message of yours starts it**, or the work of a plan you approved. An answer an agent's report started, a
+  sub-agent and a To-do task's work do not.
+- **With Plan first on**, words start nothing before you approve the plan. For several plans, write `/candidates`
+  ([below](#with-plan-first-on-the-candidates-write-plans)).
 
 ## What happens
 
@@ -149,10 +174,11 @@ Nothing is changed or measured meanwhile, so the project need not be a git repos
 
 ## When it does not start
 
-Only your `/candidates`, `/evolve` or the buttons start it. Text that merely says "candidates", an agent's message or a To-do task
-never does. If the Orchestrator opened none, the chat says "Candidates were not opened in this answer".
+Your `/candidates`, `/evolve`, the buttons or [your own words](#in-words) start it. An agent's message or a To-do task never does. If the
+Orchestrator opened none, the chat says "Candidates were not opened in this answer".
 
-The message is not sent, and the box says why, where:
+A command's message is not sent, and the box says why, where the table says so. Asked for in words, the Orchestrator is told the
+same and tells you.
 
 | Where | Why |
 |---|---|

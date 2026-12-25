@@ -205,6 +205,7 @@ The Orchestrator has these besides its tiles. No sub-agent has them.
 | **stop_agent** | Stops one agent it opened in this chat. That agent's work stays on its branch and waits on its card; in the project itself, what it wrote stays |
 | **update_plan** | Shows you the steps of a longer job in its answer, and marks each as it is done |
 | **agree_first** | Puts its plan on a card for you to approve, or turns [Spec and plan](../use/plan-first.md#in-words) on, where you asked for it |
+| **try_ways** | Starts [candidates or Evolve](../use/candidates.md#in-words), where you asked for it in words |
 | **ask_advisor** | Asks a second model for advice: your **Advisor model**, else another provider's. Paid per token, three times an answer unless you set otherwise |
 | **note_decision** | Writes a decision it took to **Decided for you** |
 | **suggest_preference** | Keeps a sentence of yours as a preference, for this project or for all, as you set it |

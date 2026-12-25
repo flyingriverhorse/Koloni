@@ -70,6 +70,7 @@ from app.toolbox.tools_at_work import (
     TOO_LONG_SAID,
     UPDATE_PLAN_SCHEMA,
     WATCH_CI_SCHEMA,
+    WAYS_PROMPT,
 )
 
 if TYPE_CHECKING:
@@ -130,6 +131,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         is this one's. The same all through a turn: the tools are the prompt cache's first part."""
         schemas.append(UPDATE_PLAN_SCHEMA)
         self._agree_offered(ctx, schemas)  # (in answer to the user's own message)
+        self._ways_offered(ctx, schemas)  # (... or a plan they approved)
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
         schemas.append(SUGGEST_PREFERENCE_SCHEMA)
@@ -147,6 +149,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
             return self._update_plan(ctx, call_id, args)
         if name == "agree_first":
             return self._agree_first(ctx, args)
+        if name == "try_ways":
+            return await self._try_ways(ctx, args)
         if name == "ask_advisor":
             return await self._ask_advisor(ctx, args)
         if name == "note_decision":
@@ -396,14 +400,16 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         """How to agree on the work first, where the chat has Spec and plan on (`SPEC_AND_PLAN`) -
         as it is set now: switched in the middle, the next step or answer is told so. Not in a chat
         with no folder, nor in a plan answer Plan first queued before the switch. Where it is not
-        on, when the user's words ask for it (`AGREE_PROMPT`, beside agree_first)."""
+        on, when the user's words ask for it (`AGREE_PROMPT`, beside agree_first). And when to try
+        a job several ways (`WAYS_PROMPT`, beside try_ways)."""
         on = session.get_one(Conversation, ctx.cid).plan_first == "spec"
         planning = session.get_one(Run, ctx.run_id).plan_turn
         work = bool(ctx.root) and not (planning or ctx.answering or ctx.discussion)
         # (the day by this machine's clock, as the user's files are dated: no model knows it)
-        if on and work:
-            return SPEC_AND_PLAN.format(today=date.today().isoformat())
-        return AGREE_PROMPT if self._agree_open(session, ctx) else ""
+        told = [SPEC_AND_PLAN.format(today=date.today().isoformat())] if on and work else []
+        if not told and self._agree_open(session, ctx):
+            told = [AGREE_PROMPT]
+        return "\n\n".join(told + [WAYS_PROMPT] * self._ways_open(session, ctx))
 
     def _noted_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:
         """The decisions noted for the user earlier in this chat that still stand (not seen, not
