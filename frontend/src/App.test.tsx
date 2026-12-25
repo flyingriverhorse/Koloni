@@ -449,7 +449,7 @@ test('in a project’s chat the rail counts that project’s waiting chats, and 
 })
 
 test('what waits on the Memory page is counted on its button while another page is open', async () => {
-  const memory = { core: [], journal: [], past: [], proposals: [], suggestions: [{ id: 'm1' }, { id: 'm2' }] }
+  const memory = { core: [], journal: [], past: [], suggestions: [{ id: 'm1' }, { id: 'm2' }] }
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => answer(url, { '/api/projects/p/memory': memory })),

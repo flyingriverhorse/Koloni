@@ -1,9 +1,9 @@
-"""A project's "Project notes": short lines the user keeps in a box of Memory's Your words, under
-the project's rules (`Project.project_notes`, a line each, at most MOST_KEPT characters), given to
-the Orchestrator every turn (`told`); they are not a knowledge of their own. Lines once kept as
-pages in `.koloni/knowledge/project-notes/` were copied in by migration 0196. Until 0.2.0 a card
-under a turn offered its fixed findings and docs/ changes for them ("Add to Project notes?", a
-`NotesOffer`): no longer made, read or shown; the lines the user added from one stay.
+"""A project's "Project notes": short lines the user keeps on the Memory page, under "Written by
+you" (`Project.project_notes`, a line each, at most MOST_KEPT characters), given to the
+Orchestrator every turn (`told`); they are not a knowledge of their own. Lines once kept as pages
+in `.koloni/knowledge/project-notes/` were copied in by migration 0196. Until 0.2.0 a card under a
+turn offered lines for them: those the user added stay, those never answered are in the memory's
+History (migration 0250).
 
 What an agent wrote is its words, not KOLONİ's: the Orchestrator is given each line in quotes, as
 data, noted where it reads like orders (`injection.noted`) - never as the user's rules, never in
@@ -25,7 +25,7 @@ HEAD = (
 
 
 def check(text: object) -> str | None:
-    """The Project notes as the user saves them in Memory's Your words, tidied as the rules are;
+    """The Project notes as the user saves them on the Memory page, tidied as the rules are;
     Refused 422 where they cannot be kept (too long, not text)."""
     try:
         return memory.check_rules(text, "Project notes", MOST_KEPT)

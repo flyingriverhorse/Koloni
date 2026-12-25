@@ -421,6 +421,9 @@ export function memoryRecord(id: string, over: Partial<MemoryRecord> = {}): Memo
     unattended: false,
     created_at: '2026-10-05T10:00:00Z',
     last_change: null,
+    not_in_project: false,
+    opened: 0,
+    connected: [],
     ...over,
   }
 }
@@ -429,9 +432,9 @@ export function projectMemory(over: Partial<ProjectMemory> = {}): ProjectMemory 
   const core = over.core ?? []
   return {
     core,
-    proposals: [],
     journal: [],
     past: [],
+    past_total: over.past?.length ?? 0,
     suggestions: [],
     from_words: [],
     unconfirmed: [],

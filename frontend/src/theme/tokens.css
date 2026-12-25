@@ -61,6 +61,14 @@
   --file-vid: #2b5867;
   --file-link: #385c49;
   --file-other: var(--muted);
+  /* The memory's comb: honey from new to old, what is written on it, and the wax round it (contrast.test.ts). */
+  --honey-new: #f7be54;
+  --honey-old: #be7e28;
+  --honey-ink: #1d1304;
+  --honey-lid: #fffdf6;
+  --comb-ground: #fbf3e1;
+  --comb-wall: #c9b68f;
+  --comb-wax: #e6dcc8;
   --canvas-dot: #dcd1bd;
   /* Coloured code (slice 42a): from the palette's earth, honey and green, each read at 4.5 on a
      plain, an added and a removed line (contrast.test.ts). */
@@ -141,6 +149,10 @@
   --file-doc: #e3907f;
   --file-vid: #7fb8cc;
   --file-link: #7fae92;
+  --honey-lid: #fbe9c0;
+  --comb-ground: #161a21;
+  --comb-wall: #6b5228;
+  --comb-wax: #232833;
   --canvas-dot: #262c36;
   --code-keyword: #d79ac0;
   --code-string: #9cc77f;
