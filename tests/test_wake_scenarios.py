@@ -227,6 +227,69 @@ def test_a_woken_answer_is_stopped_like_any(make_client, wait_run, project_dir):
     hold.release()
 
 
+def a_report_in_a_long_step(make_client, project_dir):
+    """An answer at work in a long step, its Coder's report come meanwhile: (client, model, cid,
+    run_id, the step's gate)."""
+    hold, gate = Gate(), Gate()
+    client, model = make_client(
+        {
+            "Lead": [
+                step(bg("Coder", "do A", "s1")),
+                hold.step(text("long")),
+                text("yours"),
+                text("x"),
+            ],
+            "Coder": [gate.step(text("A done"))],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    hold.wait_partial()
+    gate.release()
+    until_true(lambda: client.app.state.runner._wake_due, 30)
+    return client, model, cid, run_id, hold
+
+
+def test_an_answer_you_stopped_starts_none_for_a_report_that_waited(
+    make_client, wait_run, project_dir
+):
+    client, model, cid, run_id, hold = a_report_in_a_long_step(make_client, project_dir)
+    assert client.post(f"/api/runs/{run_id}/cancel", headers=ORIGIN).status_code == 202
+    snap = wait_run(client, cid, run_id)
+    hold.release()
+    assert snap["runs"][0]["status"] == "cancelled"
+    # (said as the answer ends, where one would have been woken)
+    snap = until(
+        client,
+        cid,
+        lambda s: any("Reports wait: you stopped" in m["content"] for m in s["messages"]),
+    )
+    assert runs_of(snap) == [("cancelled", False, True)]
+    assert not client.app.state.runner._wake_due  # (nor does a later Resume wake one)
+    # Your next message's answer reads it.
+    posted = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "and?"}, headers=ORIGIN
+    ).json()
+    wait_run(client, cid, posted["run"]["id"])
+    assert said_in(model.calls_of["Lead"][-1], "A done") == 1
+    assert woken_runs(client, cid) == []
+
+
+def test_an_answer_you_stopped_with_a_message_queued_says_nothing_waits(
+    make_client, wait_run, project_dir
+):
+    client, model, cid, run_id, hold = a_report_in_a_long_step(make_client, project_dir)
+    posted = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "and?"}, headers=ORIGIN
+    ).json()
+    assert client.post(f"/api/runs/{run_id}/cancel", headers=ORIGIN).status_code == 202
+    wait_run(client, cid, posted["run"]["id"])
+    hold.release()
+    snap = settled(client, cid)
+    assert said_in(model.calls_of["Lead"][-1], "A done") == 1  # (it goes first and reads it)
+    assert not any("Reports wait" in m["content"] for m in snap["messages"])
+    assert woken_runs(client, cid) == []
+
+
 def test_a_woken_answer_gives_no_push_leave_and_its_report_is_no_users_word(
     make_client, wait_run, project_dir
 ):

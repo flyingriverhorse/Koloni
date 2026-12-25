@@ -100,6 +100,7 @@ STOPPED_WORK_ON = (
 PLAN_REACHED = "{name}'s plan: its limit is reached, as it last said"
 # Why no answer woke for a report (`_wake`): said once in the chat.
 WAKE_HELD = "Reports wait: over {why}. They come to the answer to your next message."
+WAKE_LEFT = "Reports wait: you stopped this answer. They come to the answer to your next message."
 WAKE_LIMIT = "the token limit for one message ({spent} of {limit} tokens used)"
 # Why `_wake` woke no answer, where it says nothing in the chat: what an agent's message is told.
 WAKE_STOPPED = "Stop everything holds (Resume wakes it)"
@@ -928,6 +929,22 @@ class LivingMixin:
         for one in [one for one in self._wake_due if cid in (None, one[0])]:
             self._wake_due.discard(one)
             self._wake(*one)
+
+    def leave_held(self: "AgentRunner", cid: str, run_id: str) -> None:
+        """`wake_held` at the end of an answer the user stopped (`run_id`): it starts none. What
+        waits is said in one line and comes to the answer to their next message (`_adopt_notes`) -
+        but where that is at work already, or Stop everything holds (Resume wakes it), all is as
+        after any answer."""
+        with self._factory() as session:
+            busy = select(Run.id).where(Run.conversation_id == cid, Run.status.not_in(TERMINAL))
+            as_ever = session.scalar(busy.limit(1)) is not None or backlog.held(session)
+            waits = bool(self._waiting_notes(session, cid, None))
+        if as_ever:
+            self.wake_held(cid)
+            return
+        self._wake_due = {one for one in self._wake_due if one[0] != cid}
+        if waits:
+            self._koloni_line(cid, run_id, WAKE_LEFT)
 
     def _woken_told(self: "AgentRunner", session, ctx: Ctx) -> str:
         """What a woken answer's Orchestrator is told (`_history_lead`): nobody wrote to it now."""

@@ -1111,6 +1111,47 @@ def test_the_answers_own_stop_leaves_the_watch(make_client, wait_run, gh, repo):
     assert [one.status for one in rows(client)] == ["watching"]
 
 
+def test_an_answer_you_stopped_starts_none_for_a_result_that_waited(  # noqa: F811
+    settings_env, gh, repo, wait_run
+):
+    hold = Gate()
+    gh.answer((0, GREEN))
+    with restarted(
+        settings_env, [step(call("watch_ci", {}, "w1")), hold.step(text("x"))]
+    ) as client:
+        cid, run_id = begun(client, repo)
+        reached(hold)
+        until_true(lambda: client.app.state.runner._wake_due, 60)  # (it came in the long step)
+        assert client.post(f"/api/runs/{run_id}/cancel").status_code in (200, 202)
+        hold.release()
+        assert wait_run(client, cid, run_id)["runs"][0]["status"] == "cancelled"
+        until_true(
+            lambda: any("Reports wait: you stopped" in one for one in lines(client, cid)), 20
+        )
+        assert woken_runs(client, cid) == [] and len(notes(client, cid)) == 1
+    with restarted(settings_env, [text("never")]) as client:  # (nor does a restart start one)
+        assert woken_runs(client, cid) == [] and not client.app.state.runner._wake_due
+
+
+def restarted(settings_env, steps):
+    """KOLONİ started (again) on the same data, its Orchestrator's model `steps`."""
+    app = create_app(load_settings(settings_env), model=ScriptedModel({"Lead": steps}))
+    return TestClient(app, base_url="http://127.0.0.1:8790")
+
+
+def begun(client, project):
+    """A chat of `project` with its first message at work: (cid, run_id)."""
+    _client, _none, cid, run_id = setup(lambda _steps: (client, None), project, {})
+    return cid, run_id
+
+
+def lines(client, cid):
+    """KOLONİ's own lines in the chat."""
+    with client.app.state.session_factory() as session:
+        found = session.query(Message).filter_by(conversation_id=cid, role="koloni").all()
+        return [one.content for one in found]
+
+
 def test_a_restart_goes_on_watching(settings_env, gh, repo, wait_run, monkeypatch):  # noqa: F811
     gh.answer((8, PENDING))
     monkeypatch.setenv("FAKE_HEAD", run_git(repo, "rev-parse", "main"))

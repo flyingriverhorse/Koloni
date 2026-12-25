@@ -120,6 +120,9 @@ plan you approved, and of the work **Change and redo** starts.
 
 - **Stop** on the answer stops the answer only. The answer says so: *"Coder still works - its report will start a new answer;
   Stop everything ends that."*
+- **Stop starts nothing by itself.** A report, or the end of GitHub's checks, that came while the stopped answer worked wakes
+  no answer. The chat says *"Reports wait: you stopped this answer. They come to the answer to your next message."* One that
+  comes after the Stop wakes an answer as ever.
 - The agent's own **Stop**, **Stop everything**, the token limit of the message, and the Orchestrator of a later answer
   ("stop the Coder") stop the agent.
 - A restart of KOLONİ ends it as interrupted. Its work so far waits on its branch's card. Say "go on" to have it sent on.
