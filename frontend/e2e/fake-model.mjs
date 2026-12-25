@@ -339,6 +339,8 @@ const heldSteps23 = messages =>
   job23(messages)?.[1] === undefined &&
   !!job23(messages) &&
   since23(messages).filter(m => m.role === 'tool').length === 3
+const DARK_PLAN =
+  '1. **Read the settings page** — settings.css, theme.ts\n2. **Add the dark colours** — Coder, in theme.ts\n3. **Write the tests** — Tester\n4. **Check it in the browser** — 420 px and wide\n\nRisk: none, no other page changes.'
 function steps23(messages) {
   const job = job23(messages)
   if (!job) return null
@@ -859,10 +861,12 @@ function nextStep(all, tools = [], model = '') {
     // (0.2.3, 49: a plan in four steps, and the work that says what of it the user left out and added)
     const chosen = /left them out:\n- (.+)\n\nThe user added, in their own words:\n- (.+)$/.exec(last.content)
     if (chosen) return say(`Done, without "${chosen[1]}", and with "${chosen[2]}".`)
-    if (/^plan a dark mode/.test(last.content))
-      return say(
-        'Here is the plan.\n\n1. **Read the settings page** — settings.css, theme.ts\n2. **Add the dark colours** — Coder, in theme.ts\n3. **Write the tests** — Tester\n4. **Check it in the browser** — 420 px and wide\n\nRisk: none, no other page changes.',
-      )
+    if (/^plan a dark mode/.test(last.content)) return say(`Here is the plan.\n\n${DARK_PLAN}`)
+    // (0.2.3: Plan first is off, and the user's words ask for a plan or for a talk: agree_first)
+    if (/dark mode, but show me a plan first$/.test(last.content))
+      return toolCall(`c23p${messages.length}`, 'agree_first', { way: 'plan', plan: DARK_PLAN })
+    if (/^let us design the dark mode first/.test(last.content))
+      return toolCall(`c23s${messages.length}`, 'agree_first', { way: 'spec' })
     if (String(messages[0].content).includes('This turn is for a plan only'))
       return say('PLAN: 1. Read hello.py. 2. Say what it prints.')
     if (/^Go ahead: carry out the approved plan/.test(last.content)) return say('Done, as the approved plan said.')
@@ -1326,6 +1330,8 @@ function nextStep(all, tools = [], model = '') {
   }
   if (result.startsWith('keeps running'))
     return say(result.includes('serving http://127.0.0.1:') ? 'The site is up.' : `No address: ${result}`)
+  if (result.startsWith('Your plan is on its card')) return say('The plan is on its card.')
+  if (result.startsWith('Spec and plan is on')) return say('Who is it for?')
   if (result.startsWith('exit code 0')) return say('The tests pass.')
   if (result.startsWith('exit code')) return say('The tests fail.')
   if (result.startsWith('applied')) return say('Updated the greeting in hello.py.')

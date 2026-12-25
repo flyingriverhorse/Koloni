@@ -1,13 +1,14 @@
 import { Check, PencilSimple, X } from '@phosphor-icons/react'
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { errorText, overWhat } from '../api/client'
 import type { Run } from '../api/types'
 import { TERMINAL } from '../state/applyEvent'
+import { Markdown } from './Markdown'
 import { PlanSteps, usePlanSteps } from './PlanSteps'
 import { plannedBy } from './planText'
 
 interface Props {
-  /** A plan turn (slice 49). */
+  /** A plan turn (slice 49), or an answer whose Orchestrator put its plan on the card (agree_first, 0.2.3). */
   run: Run
   /** A later turn has started since: it can only be turned down (the server says the same). */
   stale?: boolean
@@ -16,12 +17,13 @@ interface Props {
 }
 
 /** A plan that was decided, on record: approved, or rejected with why. */
-const decided = (plan: NonNullable<Run['plan']>) => (
+const decided = (plan: NonNullable<Run['plan']>, children: ReactNode) => (
   <div role="note" className="muted cmd-approval-note">
     {plan.status === 'approved'
       ? 'Plan approved: its work starts as a new answer.'
       : `Plan rejected${plan.why ? `: ${plan.why}` : '.'}`}
     <div className="mono">{plannedBy(plan)}</div>
+    {children}
   </div>
 )
 
@@ -40,11 +42,40 @@ export function PlanCard({ run, stale = false, onDecide }: Props) {
       </div>
     )
   }
-  if (plan.status !== 'proposed') return decided(plan)
-  return <Proposed plan={plan} stale={stale} onDecide={onDecide} />
+  // (A plan turn's plan is its answer, shown above; one put on the card stands nowhere else.)
+  const text = run.plan_turn ? null : <Markdown>{plan.text}</Markdown>
+  if (plan.status !== 'proposed')
+    return decided(
+      plan,
+      text && (
+        <details className="card-more">
+          <summary>The plan</summary>
+          <div className="markdown">{text}</div>
+        </details>
+      ),
+    )
+  // (Not to be chosen from while the answer still writes: its messages come under the card and make it anew.)
+  if (text && !TERMINAL.has(run.status))
+    return (
+      <div role="note" className="msg-status mono">
+        The plan waits for you once this answer ends. Nothing changes before you approve it.
+      </div>
+    )
+  return (
+    <>
+      {text && <div className="msg msg-assistant markdown">{text}</div>}
+      <Proposed plan={plan} asked={text !== null} stale={stale} onDecide={onDecide} />
+    </>
+  )
 }
 
-function Proposed({ plan, stale, onDecide }: Pick<Props, 'stale' | 'onDecide'> & { plan: NonNullable<Run['plan']> }) {
+/** `asked`: the user asked for the plan in words, with Plan first off (a new message then plans nothing). */
+function Proposed({
+  plan,
+  asked,
+  stale,
+  onDecide,
+}: Pick<Props, 'stale' | 'onDecide'> & { plan: NonNullable<Run['plan']>; asked: boolean }) {
   const steps = usePlanSteps(plan.text)
   const [editing, setEditing] = useState<string | null>(null)
   // Why it is turned down: asked once Reject is pressed; null until then.
@@ -114,7 +145,9 @@ function Proposed({ plan, stale, onDecide }: Pick<Props, 'stale' | 'onDecide'> &
       <div className="muted cmd-approval-note">
         {stale
           ? 'A later message has started since this plan: reject it, or ask again.'
-          : 'Approve here — a new message plans again.'}
+          : asked
+            ? 'Approve here. A new message leaves this plan behind.'
+            : 'Approve here — a new message plans again.'}
       </div>
       {editing === null && !stale && <PlanSteps plan={steps} disabled={busy} />}
       {/* shortcut: a model's plan longer than the server takes (20000) is cut when edited; raise both if plans grow so. */}

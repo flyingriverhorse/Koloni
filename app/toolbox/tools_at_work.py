@@ -127,6 +127,34 @@ STEPS_PROMPT = (
     "or a question needs none."
 )
 
+# Agreeing on the work first, by the user's own words (`app.agent.planning_mixin`).
+AGREE_FIRST_SCHEMA = _fn(
+    "agree_first",
+    "Agree on the work with the user before anything changes, where they asked for it. way plan: "
+    "your plan goes on a card they approve, change or turn down; then end your answer - nothing "
+    "may change before their word. way spec: Spec and plan is turned on in this chat, and you are "
+    "told how it goes.",
+    {
+        "way": {"type": "string", "enum": ["plan", "spec"]},
+        "plan": {
+            "type": "string",
+            "description": "With way plan: the whole plan - the steps in order as one numbered "
+            "list, each a short line with its files and who does it, then the risks.",
+        },
+    },
+    ["way"],
+)
+# ...and when: the Orchestrator's rule beside it, where Spec and plan is not on
+# (`LeadToolsMixin._spec_told`).
+AGREE_PROMPT = (
+    "Agree on work before you start it only where the user asks for that, in any language. They "
+    "want to see a plan before anything changes: call agree_first with way plan. They want to "
+    "design it together or talk it over first: call it with way spec. A clear small job, a "
+    'question, a bug to mend, or "just do it, don\'t ask": neither. For a big job whose result is '
+    "not clear, ask once whether to talk it over first; never put a plan or a document in their "
+    "way unasked."
+)
+
 # A second model's advice (`LeadToolsMixin._ask_advisor`, `app.toolbox.advisor`).
 ASK_ADVISOR_SCHEMA = _fn(
     "ask_advisor",
@@ -423,6 +451,7 @@ WATCHING = (
 LEAD_TOOLS = frozenset(
     {
         "update_plan",
+        "agree_first",
         "ask_advisor",
         "note_decision",
         "git",

@@ -262,7 +262,7 @@ Whether you said to wait is the Orchestrator's reading. Measured on 11-12 Decemb
 haiku took nothing in against a stated wish in two runs of 80 cases; Codex's gpt-6-luna sometimes did. Today's text is
 not measured.
 
-**The Orchestrator's own tools** (`agents_at_work`, `update_plan`, `stop_agent`, `ask_advisor`, `note_decision`) ask
+**The Orchestrator's own tools** (`agents_at_work`, `update_plan`, `agree_first`, `stop_agent`, `ask_advisor`, `note_decision`) ask
 nobody. `ask_advisor` sends its question, masked, to your Advisor model. In its `git` tool a commit is ordinary work, a
 revert or a dropped stash is judged, and a push goes on the push question
 ([the git tool](source-control.md#the-orchestrators-git-tool)). A new role (`create_role`) is made at once and kept on the

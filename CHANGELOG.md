@@ -30,6 +30,7 @@ How to write an entry (every release looks the same):
 - **CLIs**: Codex run **Native** can start a long command (a test suite, a build) and end its answer. KOLONİ runs the command, and when it ends the Orchestrator writes its result in a new answer by itself. Before, the command died with the answer and nothing came ([docs](docs/use/talk-while-agents-work.md#commands-in-the-background)).
 - **Chat**: the steps of a longer job, live in the answer. The Orchestrator, whichever model or CLI runs it, shows its steps on a card, "2 of 4 done", and marks each as it goes, with who is at work under them. Done, it is one line you can open; stopped, it says what was not finished. It stays after a reload ([docs](docs/use/chat-and-canvas.md#the-steps-of-a-job)).
 - **Chat**: with **Plan first** on, approve a plan step by step. Each step of its list is a checkbox: uncheck what you do not want, add a line of your own, and **Approve 3 of 4 steps** ([docs](docs/use/plan-first.md#plan-first)).
+- **Chat**: ask for a plan in your own words. "Show me a plan first" puts the plan on the card you approve, with nothing changed before; "let's design this first" turns **Spec and plan** on in the chat. The Orchestrator reads what you mean, in any language ([docs](docs/use/plan-first.md#in-words)).
 
 ### Changed
 

@@ -156,6 +156,7 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
         "stop_agent",  # (0.1.11: one it opened, alone)
         "agents_at_work",  # (0.1.11: who of them is at work)
         "update_plan",  # (0.2.3: the steps of its answer, shown to the user)
+        "agree_first",  # (0.2.3: a plan first, or a talk, where the user asked for it)
         "ask_advisor",  # (0.1.11: a second model's advice)
         "note_decision",  # (0.1.11: a row of Decided for you)
         "suggest_preference",  # (the user's words, a line for their preferences)

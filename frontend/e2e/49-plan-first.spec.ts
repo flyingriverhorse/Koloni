@@ -135,6 +135,38 @@ for (const theme of ['light', 'dark'] as const)
     ).toBeVisible({ timeout: 20_000 })
   })
 
+for (const theme of ['light', 'dark'] as const)
+  test(`in the ${theme} theme: asked for in words, a plan waits on the same card, and a talk turns Spec and plan on`, async ({
+    page,
+  }) => {
+    await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
+    await openFreshConversation(page)
+    const chat = page.getByRole('region', { name: 'Chat' })
+    const box = chat.getByRole('textbox', { name: 'Message', exact: true })
+    await expect(chat.getByRole('button', { name: /^Permission level: Full auto$/ })).toBeVisible()
+    await box.fill('add a dark mode, but show me a plan first')
+    await page.keyboard.press('Enter')
+    const card = chat.locator('.cmd-approval').filter({ hasText: 'Approve this plan?' })
+    await expect(card.getByRole('checkbox')).toHaveCount(4, { timeout: 20_000 })
+    await expect(chat.getByText('Risk: none, no other page changes.')).toBeVisible()
+    await expect(page.locator('.react-flow__node-plan')).toContainText('proposed')
+    await reads(card, 8)
+    if (process.env.KOLONI_SHOTS) {
+      await shot(page, `plan-by-words-${theme}`)
+      const narrow = await page.addStyleTag({ content: '.stage { --chat-w: 420px !important; }' })
+      await shot(chat, `plan-by-words-${theme}-420`)
+      await narrow.evaluate(el => el.remove())
+    }
+    await card.getByRole('button', { name: 'Approve' }).click()
+    await expect(chat.getByText('Plan approved: its work starts as a new answer.')).toBeVisible()
+    await expect(chat.getByText('Done, as the approved plan said.')).toBeVisible({ timeout: 20_000 })
+
+    await box.fill('let us design the dark mode first')
+    await chat.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(chat.getByText('Who is it for?')).toBeVisible({ timeout: 20_000 })
+    await expect(chat.getByRole('button', { name: /^Permission level: Full auto/ })).toHaveText(/^Full auto · spec$/)
+  })
+
 /** A new chat as the user starts one: Chats › New chat (in the open chat's folder), back on the canvas. */
 async function newChat(page: Page) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Chats', exact: true }).click()

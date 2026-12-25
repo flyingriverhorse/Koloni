@@ -250,8 +250,8 @@ def test_codex_reaches_other_agents_and_the_user_through_koloni(native_app, wait
         "post_note",
         "read_notes",
         "remember",
-        *("recall", "stop_agent", "agents_at_work", "update_plan", "ask_advisor"),  # (0.1.11)
-        *("note_decision", "suggest_preference"),
+        *("recall", "stop_agent", "agents_at_work", "update_plan", "agree_first"),
+        *("ask_advisor", "note_decision", "suggest_preference"),
         "take_in",  # (0.2.0)
         *("recall_output", "start_server", "start_command", "command_output", "stop_command"),
     ]

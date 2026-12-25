@@ -36,6 +36,7 @@ from app.teams import handoff
 from app.teams.roles import BROWSER, BUILTIN_ROLES, DIAGRAM, RAN, WHO_SPLITS
 from app.toolbox.tools import MESSAGE_FOR, OPENED_TOGETHER, SAME_WORK, SERVING_TOOLS
 from app.toolbox.tools_at_work import (  # (turn tools: 0.1.11)
+    AGREE_PROMPT,
     AT_WORK_TOOLS,
     KEEP_PROMPT,
     SPAWN_GOES_ON,
@@ -147,10 +148,9 @@ def plain(value, root: str):
         for later in (
             "\n\n" + HAND_ON_PROMPT,
             " " + FINDINGS_PROMPT,
-            *("\n\n" + KEEP_PROMPT, "\n\n" + STEPS_PROMPT),  # (0.2.3)
+            *("\n\n" + one for one in (KEEP_PROMPT, STEPS_PROMPT, AGREE_PROMPT)),  # (0.2.3)
             *("\n\n" + BRIEF_PROMPT, "\n\n" + REPORT_ONCE),
-            " " + RAN,
-            " " + WHO_SPLITS,
+            *(" " + RAN, " " + WHO_SPLITS),
             " " + ASK_NOT_REPORT,
             " " + handoff.REPORT_PROMPT,
             "\n\n" + handoff.HEAD,

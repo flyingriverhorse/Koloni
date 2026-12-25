@@ -13,6 +13,8 @@ choices:
 agents work › [A new chat starts with](../settings.md#a-new-chat-starts-with) › **Before the work starts**. A chat with no folder
 keeps the choice, but goes by it only once it is moved into a folder.
 
+**Or say it in the chat**, with the choice on Off, in any language. See [Say it in words](#in-words).
+
 **The difference:** KOLONİ itself holds Plan first, so nothing can change before your click. Spec and plan is a way of working that the
 Orchestrator is told to follow.
 
@@ -59,6 +61,35 @@ does the work has one beside the Orchestrator. Click it to read the plan in the 
 
 With Plan first on, `/candidates` has several agents write a plan each. See
 [Candidates](candidates.md#with-plan-first-on-the-candidates-write-plans).
+
+## Say it in words { #in-words }
+
+You do not need the menu. The Orchestrator reads what you ask for, and decides; KOLONİ looks for no fixed words.
+
+| You write, for example | What happens |
+|---|---|
+| "Add a dark mode, but show me a plan first" | Its plan waits on the card **Approve this plan?**, as with [Plan first](#plan-first). For this one job: the menu stays as it was |
+| "Let's design this together first" | [Spec and plan](#spec-and-plan) turns on in this chat. The level's button shows it, and you turn it off there |
+| "Just do it, don't ask", a question, a bug to mend, a small clear job | Neither. The work starts |
+
+For a big job whose result is not clear, the Orchestrator is told to ask you once whether to talk it over first. It is told
+never to put a plan or a document in your way unasked.
+
+**Once a plan waits on its card**, that answer can only read: KOLONİ refuses its own tools that write, run or open an agent.
+The card's buttons come when the answer ends.
+
+**What KOLONİ cannot hold here:**
+
+- A model may misread you: start at once, or plan where you wanted none. Say so in the chat. Before the plan is on its
+  card, nothing stops it from changing a file. To be sure that nothing changes, use **Plan first** in the menu.
+- A CLI run Native that goes by its own check does not ask KOLONİ about every tool of its own, so a write of its own can get
+  through while the plan waits.
+- **"Just do it" does not lift Plan first.** With Plan first on in the menu, you get a plan whatever you write. Spec and plan does
+  go by it.
+
+Only an answer to a message of yours does this. An answer an agent's report started, a sub-agent and a To-do task's work do
+not turn planning on. While agents work in the chat, a plan cannot wait on a card: the Orchestrator waits for them, or tells
+you its plan in words.
 
 ## Spec and plan { #spec-and-plan }
 

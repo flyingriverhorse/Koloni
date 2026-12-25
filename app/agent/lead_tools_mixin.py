@@ -19,6 +19,7 @@ from app.agent.cards import _answer
 from app.agent.ci_watch_mixin import CiWatchMixin
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
+from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
 from app.agent.words import SPEC_AND_PLAN
 from app.db.models import (
@@ -44,6 +45,7 @@ from app.toolbox import advisor, pr_feedback
 from app.toolbox.tools import ToolError
 from app.toolbox.tools_at_work import (
     ADDED_TOLD,
+    AGREE_PROMPT,
     ASK_ADVISOR_SCHEMA,
     GIT_FULL_ACCESS_SCHEMA,
     GIT_SCHEMA,
@@ -90,7 +92,7 @@ def shown_plan(steps: object) -> dict:
     )
 
 
-class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
+class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
     """The Orchestrator's own tools of `AgentRunner` and the turn state they keep."""
 
     def _lead_tools_init(self: "AgentRunner") -> None:
@@ -103,11 +105,13 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
         self._on_github: dict[str, bool] = {}
         self._ci_watch_init()
         self._take_in_init()
+        self._planning_init()
 
     def _lead_tools_forget(self: "AgentRunner", run_id: str) -> None:
         """`_shut_door`: the turn is over - what its Orchestrator's tools kept of it goes."""
         self._advised.pop(run_id, None)
         self._on_github.pop(run_id, None)
+        self._plan_waits.discard(run_id)
         self._take_in_forget(run_id)
         if (planned := self._planned.pop(run_id, None)) is not None:
             self._end_live(planned)
@@ -125,6 +129,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
         agents (spawn_agent is offered: not a plan turn) - each where it
         is this one's. The same all through a turn: the tools are the prompt cache's first part."""
         schemas.append(UPDATE_PLAN_SCHEMA)
+        self._agree_offered(ctx, schemas)  # (in answer to the user's own message)
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
         schemas.append(SUGGEST_PREFERENCE_SCHEMA)
@@ -140,6 +145,8 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
         (a model may name one it was not given). ToolError for a name that is none of them."""
         if name == "update_plan":
             return self._update_plan(ctx, call_id, args)
+        if name == "agree_first":
+            return self._agree_first(ctx, args)
         if name == "ask_advisor":
             return await self._ask_advisor(ctx, args)
         if name == "note_decision":
@@ -388,12 +395,15 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin):
     def _spec_told(self: "AgentRunner", session, ctx: Ctx) -> str:
         """How to agree on the work first, where the chat has Spec and plan on (`SPEC_AND_PLAN`) -
         as it is set now: switched in the middle, the next step or answer is told so. Not in a chat
-        with no folder, nor in a plan answer Plan first queued before the switch."""
+        with no folder, nor in a plan answer Plan first queued before the switch. Where it is not
+        on, when the user's words ask for it (`AGREE_PROMPT`, beside agree_first)."""
         on = session.get_one(Conversation, ctx.cid).plan_first == "spec"
         planning = session.get_one(Run, ctx.run_id).plan_turn
         work = bool(ctx.root) and not (planning or ctx.answering or ctx.discussion)
         # (the day by this machine's clock, as the user's files are dated: no model knows it)
-        return SPEC_AND_PLAN.format(today=date.today().isoformat()) if on and work else ""
+        if on and work:
+            return SPEC_AND_PLAN.format(today=date.today().isoformat())
+        return AGREE_PROMPT if self._agree_open(session, ctx) else ""
 
     def _noted_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:
         """The decisions noted for the user earlier in this chat that still stand (not seen, not

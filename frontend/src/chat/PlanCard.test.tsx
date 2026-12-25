@@ -217,3 +217,22 @@ test.each([
   expect(screen.queryByRole('textbox')).toBeNull()
   expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
 })
+
+test('a plan put on the card in an ordinary answer: its text with it, to choose from once the answer is over', () => {
+  const own = (status: 'running' | 'completed', plan: 'proposed' | 'rejected' = 'proposed') => ({
+    ...four,
+    status,
+    plan_turn: false,
+    plan: { ...four.plan!, status: plan },
+  })
+  const { rerender } = render(<PlanCard run={own('running')} onDecide={vi.fn()} />)
+  expect(screen.getByRole('note')).toHaveTextContent('The plan waits for you once this answer ends.')
+  expect(screen.queryByRole('button')).toBeNull()
+  rerender(<PlanCard run={own('completed')} onDecide={vi.fn()} />)
+  expect(screen.getByText('Files: settings.css. Risks: none.')).toBeVisible()
+  expect(screen.getByText('Approve here. A new message leaves this plan behind.')).toBeVisible()
+  expect(screen.getAllByRole('checkbox')).toHaveLength(4)
+  rerender(<PlanCard run={own('completed', 'rejected')} onDecide={vi.fn()} />)
+  expect(screen.getByRole('note')).toHaveTextContent('Plan rejected.')
+  expect(screen.getByText('The plan').closest('details')).not.toHaveAttribute('open')
+})
