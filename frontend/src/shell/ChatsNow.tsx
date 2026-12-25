@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { CELL } from '../ready/cells'
-import type { ReadyItem } from '../ready/ready'
-import { kindWord } from '../ready/ReadyViews'
+import { type ReadyItem, kindWord } from '../ready/ready'
 import { Cell } from './Cell'
 import { CHAT_WORD, type ChatStands, NOT_SEEN, nowSaid } from './chatStands'
 
@@ -9,8 +8,7 @@ import { CHAT_WORD, type ChatStands, NOT_SEEN, nowSaid } from './chatStands'
 const MOST = 30
 
 /** What a cell of the comb says: a chat's name and how it stands, or what waits and where. */
-const waitsLabel = (item: ReadyItem) =>
-  `${kindWord(item)}${item.what === 'card' ? ` in “${item.state.conversation.title}”` : ''}: ${CHAT_WORD.yours}`
+const waitsLabel = (item: ReadyItem) => `${kindWord(item)} in “${item.state.conversation.title}”: ${CHAT_WORD.yours}`
 
 /** Now's height on the page, as `--now-h`: a row the keyboard reaches is scrolled into view under Now, not behind it. */
 function useRoomUnder() {
@@ -28,9 +26,9 @@ function useRoomUnder() {
 
 /**
  * The Chats page's Now (0.1.10), over the chats listed - the open project's or every folder's -, on top of the page and
- * in sight while the list scrolls: a cell for each thing that waits for your word there - Ready for you's rows -, for
+ * in sight while the list scrolls: a cell for each thing that waits for your word there - the Work page's rows -, for
  * each chat whose last turn ended where you have not looked since, for each chat at work, and for each chat stuck or
- * done today - in that order, herdr's of what needs you most; one sentence that counts them, and the way to Ready for you, where what
+ * done today - in that order, herdr's of what needs you most; one sentence that counts them, and the way to the Work page, where what
  * waits is answered. Then what the cells mean.
  */
 export function ChatsNow({
@@ -82,11 +80,11 @@ export function ChatsNow({
           )}
           <p>
             {nowSaid(working.length, items.length, stuck.length, done.length, read, unseen.length)}
-            {items.length > 0 && ' What waits is on Ready for you.'}
+            {items.length > 0 && ' What waits is on the Work page.'}
           </p>
           {onReady && (
             <button type="button" className="btn btn-small btn-primary" onClick={onReady}>
-              Go to Ready for you
+              Go to Work
             </button>
           )}
         </div>

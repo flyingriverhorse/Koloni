@@ -178,7 +178,7 @@ def board_of(
         )
     )
     # Changes put before the user: the agent that made them may have ended its own work. And a
-    # copy kept for Take in that holds a file, as its chat's Ready for you counts it (`keptToTake`).
+    # copy kept for Take in that holds a file, as the Work page counts it (`keptToTake`).
     pending: dict[str, int] = dict(
         session.execute(
             select(Run.conversation_id, func.count(Merge.id))

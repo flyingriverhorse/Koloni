@@ -1,10 +1,10 @@
 import { isReadyCard } from '../agents/teamRun'
-import type { BacklogTask, Command, FileChange, Merge, Question, Run, ToolCall } from '../api/types'
+import type { Command, FileChange, Merge, Question, Run, ToolCall } from '../api/types'
 import { keptToTake } from '../changes/copies'
 import type { ConvState } from '../state/applyEvent'
 import { asksSecret } from './toolSummary'
 
-/** What a row of Ready for you is (K-bekleyenler): a question, a decision on a card, a copy ready for Take in. */
+/** What a thing that waits for you is (K-bekleyenler): a question, a decision on a card, a copy ready for Take in. */
 export type WaitingKind = 'question' | 'decision' | 'ready'
 
 /** One thing that waits for you, with the record its card is drawn from; `current`: false for a question no longer asked. */
@@ -16,22 +16,13 @@ export type Waiting = { kind: WaitingKind; key: string; agentId: string | null; 
   | { what: 'merge'; item: Merge }
 )
 
-export const KINDS: WaitingKind[] = ['question', 'decision', 'ready']
+const KINDS: WaitingKind[] = ['question', 'decision', 'ready']
 
 /**
  * KOLONİ's own card about an agent - its work to take in (a kept copy too), a card of KOLONİ's (`leave`: its limit, its
  * slow model) - is "for" it: the agent asks nothing there. Its own question and what it asks to do are its own ask.
  */
 export const koloniAbout = (row: Waiting) => row.what === 'merge' || (row.what === 'question' && row.item.leave)
-
-/**
- * Ready for you's parts (sample A): what needs your answer - a question or a yes or no - and what is ready to take in.
- * What only told you (Decided for you) comes last, under "Told you", and is not counted.
- */
-export const PARTS: [string, WaitingKind[]][] = [
-  ['Needs your answer', ['question', 'decision']],
-  ['Ready to take in', ['ready']],
-]
 
 const decision = { kind: 'decision' as const, current: true }
 
@@ -103,20 +94,8 @@ export function waitingOf(conv: ConvState): Waiting[] {
 export const decidedOf = (conv: ConvState): Question[] =>
   conv.questions.filter(q => q.status === 'answered' && q.lead_why != null && q.seen_at == null)
 
-/** The Scout's proposals of this chat the Orchestrator decided at Full auto, not yet OK'd: one added and still on the
- *  list, or one said no to and still proposed (the user's own word since takes it off).
- *  shortcut: shown in the chat's Decided for you only - Ready's Told you and the canvas count
- *  `decidedOf` alone; count these there too if one is missed. */
-export const decidedTasks = (backlog: BacklogTask[] | null, chat: string): BacklogTask[] =>
-  (backlog ?? []).filter(
-    task =>
-      task.po?.chat === chat &&
-      !task.po.seen &&
-      (task.po.lead === 'add' ? task.status !== 'proposed' : task.po.lead === 'no' && task.status === 'proposed'),
-  )
-
 /** The commands of this chat run where Full auto's judge could not look (its record "unasked": no model, no room, no
- *  answer to go by, its record's `why` says which), not yet OK'd: what Ready for you's Decided for you reads again for
+ *  answer to go by, its record's `why` says which), not yet OK'd: what the Work page's Decided for you reads again for
  *  (one row a turn there). */
 export const unaskedCommands = (conv: ConvState): Command[] =>
   conv.commands.filter(c => c.judged?.verdict === 'unasked' && !c.judged.seen)
@@ -143,6 +122,3 @@ export function waitingSummary(rows: Waiting[]): string {
   }
   return [...said.values()].map(([n, [one, more]]) => `${n} ${n === 1 ? one : more}`).join(' · ')
 }
-
-/** A row's element on the Ready for you list, by its key: where the chat's ready line opens the list (K-hazir-satir). */
-export const waitingId = (key: string) => `waiting-${key}`

@@ -26,7 +26,7 @@ const TITLES: [(option: string) => boolean, string][] = [
 
 /**
  * Who asks on an agent's card: the agent as the screen calls it ("Orchestrator", "Coder"), from the chat it is in - the
- * open one, or another chat's on Ready for you. Null where the page holds no such agent, or its name would read as
+ * open one, or another chat's on the Work page. Null where the page holds no such agent, or its name would read as
  * KOLONİ's (a role an agent made may be named anything): only KOLONİ's own cards say KOLONİ asks.
  */
 function useAsker(agentId: string): string | null {
@@ -182,10 +182,8 @@ const ENDED: Record<Exclude<Question['status'], 'pending' | 'answered'>, string>
   went_on: WENT_ON,
 }
 
-/**
- * A question that is over: what was asked and what you said. `ended`: said in place of how it ended (Ready for you).
- */
-export function QuestionRow({ question, ended }: { question: Question; ended?: string }) {
+/** A question that is over: what was asked and what you said. */
+export function QuestionRow({ question }: { question: Question }) {
   return (
     <div className="question-row">
       <span className="question-icon">
@@ -197,7 +195,7 @@ export function QuestionRow({ question, ended }: { question: Question; ended?: s
           <div className="question-answer">{shownOption(question.answer, question.leave)}</div>
         )}
         {question.status !== 'pending' && question.status !== 'answered' && (
-          <div className="mono muted question-ended">{ended ?? ENDED[question.status]}</div>
+          <div className="mono muted question-ended">{ENDED[question.status]}</div>
         )}
       </div>
     </div>

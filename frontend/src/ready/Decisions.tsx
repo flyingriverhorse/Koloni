@@ -1,23 +1,12 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { api, errorText } from '../api/client'
 import type { Decision, DecisionLog } from '../api/types'
 import { OPEN_TODO } from '../chat/TodoCards'
 import { useAsk } from '../memory/useAsk'
 import { useApp } from '../state/store'
-import { since } from '../usage/period'
 import { fineLine, heardOf, markdown, newestLine, stamp, weekStart, whoOf } from './decisionLog'
+import { DECIDED } from './ready'
 
-type Chip = 'today' | 'week' | 'unseen'
-const CHIPS: [Chip, string][] = [
-  ['today', 'Today'],
-  ['week', 'Week'],
-  ['unseen', 'Not seen'],
-]
-const EMPTY: Record<Chip, string> = {
-  today: 'Nothing was decided for you today.',
-  week: 'Nothing was decided for you this week.',
-  unseen: 'Nothing waits for your OK.',
-}
 const MOST = 5 // rows shown before "Show all"
 const LINK: Record<Decision['link']['kind'], string> = {
   question: 'The question',
@@ -27,65 +16,34 @@ const LINK: Record<Decision['link']['kind'], string> = {
   noted: 'The chat',
 }
 
-interface Props {
-  /** Reads the project's decision log from a moment on - `unseen`: what waits for your OK, of any age. Throws
-   *  ApiError. */
-  onLoad: (since: string | null, unseen?: boolean) => Promise<DecisionLog>
-  /** Opens a chat: where a decision's card, command or agent is. */
-  onOpenChat?: (conversationId: string) => void
-  /** "Open in Ready for you" asked for it in view - "unseen": at Not seen; `onOpened` once it is. */
-  asked?: 'unseen' | 'any' | null
-  onOpened?: () => void
+/** Reads the project's decision log from a moment on - `unseen`: what waits for your OK, of any age. Throws ApiError. */
+export type LoadDecisions = (since: string | null, unseen?: boolean) => Promise<DecisionLog>
+
+/** What is read of the log: `shown` - what waits for your OK first, of any age, then the rest of the week -, and how many
+ *  were made since you last looked (null: not known). */
+interface Read {
+  shown: DecisionLog
+  fresh: number | null
+}
+
+/** How many of a log's rows are from `since` on; null where it has more than it gives, all of them from then on. */
+export function madeSince(log: DecisionLog, since: string): number | null {
+  const rows = log.rows.filter(row => new Date(row.at) >= new Date(since))
+  return log.more && rows.length === log.rows.length ? null : rows.length
 }
 
 /**
- * Ready for you's Decided for you (karar defteri): what was decided for you in the project in a period - by the
- * Orchestrator, KOLONİ's judge or a rule of yours - with why, from the record, and your OK and Change on it where they
- * still work. Copy as Markdown copies it as masked as shown.
+ * The project's decisions of this week - and since `last`, where that is longer ago -, with those not seen of any age:
+ * read again after your OK or Change, on what the store hears change them (a task decided, a card answered or changed)
+ * and when the window comes back.
  */
-export function Decisions({ onLoad, onOpenChat, asked = null, onOpened }: Props) {
-  const id = useId()
-  const [chip, setPicked] = useState<Chip>('today')
-  const box = useRef<HTMLElement>(null)
-  const { log, error, reread } = useLog(onLoad, chip)
-
-  useEffect(() => {
-    if (!asked) return
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (asked === 'unseen') setPicked('unseen')
-    box.current?.scrollIntoView?.({ block: 'start' })
-    box.current?.focus()
-    onOpened?.()
-  }, [asked, onOpened])
-
-  return (
-    <section ref={box} tabIndex={-1} aria-labelledby={id} className="decisions">
-      <Head id={id} log={log} chip={chip} onPick={setPicked} />
-      {error && (
-        <div role="alert" className="alert">
-          The decisions could not be read: {error}
-        </div>
-      )}
-      {log && <Body key={chip} log={log} chip={chip} onOpenChat={onOpenChat} onDone={reread} />}
-    </section>
-  )
-}
-
-/**
- * The log as its chip asks it: read again after your OK or Change, on what the store hears change it (a task decided, a
- * card answered or changed, a command judged or seen) and when the window comes back. Another period - or another
- * project's reader - shows none of the last one's rows meanwhile, nor copies them as its.
- */
-function useLog(
-  onLoad: Props['onLoad'],
-  chip: Chip,
-): { log: DecisionLog | null; error: string | null; reread: () => void } {
-  const [log, setLog] = useState<DecisionLog | null>(null)
+export function useDecisions(onLoad: LoadDecisions, last: string | null) {
+  const [read, setRead] = useState<Read | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [again, setAgain] = useState(0)
   const heard = useApp(s => heardOf(s.backlog, s.conv))
-  const shown = useRef<[string, Props['onLoad']] | null>(null)
-  const from = chip === 'week' ? weekStart() : since('today')!
+  const week = weekStart()
+  const from = last && last < week ? last : week
   useEffect(() => {
     const back = () => setAgain(n => n + 1)
     window.addEventListener('focus', back)
@@ -93,48 +51,52 @@ function useLog(
   }, [])
   useEffect(() => {
     let live = true
-    const key = `${chip} ${from}`
-    if (shown.current?.[0] !== key || shown.current[1] !== onLoad) {
-      shown.current = [key, onLoad]
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setLog(null)
-    }
-    ;(chip === 'unseen' ? onLoad(null, true) : onLoad(from)).then(
-      read => {
+    Promise.all([onLoad(from), onLoad(null, true)]).then(
+      ([log, unseen]) => {
         if (!live) return
-        setLog(read)
+        const first = new Set(unseen.rows.map(row => row.id))
+        const rows = [...unseen.rows, ...log.rows.filter(row => !first.has(row.id))]
+        setRead({ shown: { ...log, rows, more: log.more || unseen.more }, fresh: last && madeSince(log, last) })
         setError(null)
       },
-      err => live && (setLog(null), setError(errorText(err))),
+      err => live && (setRead(null), setError(errorText(err))),
     )
     return () => {
       live = false
     }
-  }, [onLoad, from, again, chip, heard])
-  return { log, error, reread: () => setAgain(n => n + 1) }
+  }, [onLoad, from, last, again, heard])
+  return { read, error, reread: () => setAgain(n => n + 1) }
 }
 
-/** Its title - how many, how many not seen - and the period's chips. */
-function Head(props: { id: string; log: DecisionLog | null; chip: Chip; onPick: (one: Chip) => void }) {
-  const { id, log, chip, onPick } = props
+/**
+ * Decided for you (karar defteri): what was decided for you in the project - by the Orchestrator, KOLONİ's judge or a
+ * rule of yours - with why, from the record, and your OK and Change on it where they still work. Copy as Markdown
+ * copies it as masked as shown.
+ */
+export function Decisions({
+  log,
+  error,
+  onDone,
+  onOpenChat,
+}: {
+  log: DecisionLog | null
+  error: string | null
+  onDone: () => void
+  /** Opens a chat: where a decision's card, command or agent is. */
+  onOpenChat?: (conversationId: string) => void
+}) {
+  const id = useId()
   const unseen = log?.rows.filter(row => row.seen === false).length ?? 0
   return (
-    <div className="decisions-head">
-      <h2 id={id}>
-        Decided for you{' '}
-        <span className="muted">
-          {log && `${log.rows.length}${log.more ? '+' : ''}`}
-          {unseen > 0 && `, ${unseen} not seen`}
-        </span>
-      </h2>
-      <div role="group" aria-label="Decisions since" className="chips decisions-chips">
-        {CHIPS.map(([one, label]) => (
-          <button key={one} type="button" className="chip" aria-pressed={chip === one} onClick={() => onPick(one)}>
-            {label}
-          </button>
-        ))}
-      </div>
-    </div>
+    <section id={DECIDED} tabIndex={-1} aria-labelledby={id} className="decisions">
+      <h3 id={id}>Decided for you {unseen > 0 && <span className="muted">{unseen} new</span>}</h3>
+      {error && (
+        <div role="alert" className="alert">
+          The decisions could not be read: {error}
+        </div>
+      )}
+      {log && <Body log={log} onOpenChat={onOpenChat} onDone={onDone} />}
+    </section>
   )
 }
 
@@ -142,19 +104,18 @@ type Done = (said?: string) => void
 
 interface BodyProps {
   log: DecisionLog
-  chip: Chip
   onOpenChat?: (id: string) => void
   onDone: () => void
 }
 
-function Body({ log, chip, onOpenChat, onDone }: BodyProps) {
+function Body({ log, onOpenChat, onDone }: BodyProps) {
   const [all, setAll] = useState(false)
   const [said, setSaid] = useState<string | null>(null)
   const fine = log.judge_fine > 0 && <p className="muted memory-hint">{fineLine(log.judge_fine)}</p>
   if (log.rows.length === 0)
     return (
       <>
-        <p className="muted">{EMPTY[chip]}</p>
+        <p className="muted">Nothing was decided for you this week.</p>
         {fine}
         {said && (
           <p role="status" className="muted">
@@ -165,7 +126,7 @@ function Body({ log, chip, onOpenChat, onDone }: BodyProps) {
     )
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(markdown(log, CHIPS.find(([one]) => one === chip)![1]))
+      await navigator.clipboard.writeText(markdown(log, 'this week, and what you have not seen'))
       setSaid('Copied')
     } catch (err) {
       setSaid(`Not copied: ${errorText(err)}`)

@@ -2,7 +2,7 @@ import { X } from '@phosphor-icons/react'
 import { type CSSProperties, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { WAITS } from '../agents/agentStatus'
 import type { Usage } from '../api/types'
-import { waitingId } from '../chat/waiting'
+import { openWork, readyId } from '../ready/ready'
 import { StatusLabel } from '../shell/StatusLabel'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
@@ -140,8 +140,8 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
     ...(line.marks.length > 0 ? [['Its work', marked(line.marks)] as [string, string]] : []),
   ]
   const index = new Map(line.lanes.map((l, i) => [l.id, i]))
-  // (What still waits for you leads to its card on Ready for you, where it is answered.)
-  const answer = (key: string) => useApp.getState().showReady(true, waitingId(key))
+  // (What still waits for you leads to its card on the Work page, where it is answered.)
+  const answer = (key: string) => openWork(readyId(key))
 
   return (
     <section ref={strip} id="timeline" className="timeline" aria-label="Timeline" style={{ height }}>
@@ -228,7 +228,7 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
                               <button
                                 type="button"
                                 className="tag tag-warn"
-                                title="Answer it under Ready for you"
+                                title="Answer it on the Work page"
                                 onClick={() => answer(wait.key!)}
                               >
                                 {waitLabel(wait)}

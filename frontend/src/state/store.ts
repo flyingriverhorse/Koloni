@@ -172,17 +172,17 @@ export interface AppStore extends CategoryActions, MemoryActions {
   chatOpenAsked: number
   /** What `showChatTab` was last asked to bring into view; null: nothing. */
   chatAt: string | null
-  /** Ready for you's panel (tek-ev §1): open or not, and the row it was asked to bring into view. */
-  readyPanel: { open: boolean; at: string | null }
-  showReady(open: boolean, at?: string): void
-  /** The Work page's tab shown (0.1.10): Ready for you or To-do - kept while you go to other pages, not over a reload. */
+  /** Whether a page that draws the other chats' waiting cards is shown (Work, Chats): only then are they read. */
+  cardsShown: boolean
+  /** The Work page's tab shown (0.1.10): Agents' work or To-do - kept while you go to other pages, not over a reload. */
   readyTab: 'ready' | 'todo'
   /** "All projects" picked over the open project's (`scopeOf`): not over a reload, which starts on the project. */
   everyProject: boolean
   /** A place in Settings asked for (Ctrl+K, a page's link), each time with a new count: Settings opens on it. */
   settingsAsked: { section: SettingsPlace; n: number } | null
   askSettings(section: SettingsPlace): void
-  /** The other chats where something waits, as the Board counts them, read whole: their cards on Ready for you. */
+  /** The other chats where something waits, as the Board counts them, read whole: their cards on the Work page
+   *  (`cardsShown`; else none - the Board's count says how many wait). */
   readyChats: Record<string, ConvState>
   /** Read the chats whose Board row changed since; `again`: that one too, whatever its row says (a decision made on it) - `true`: all of them. */
   loadReadyChats(again?: string | true): Promise<void>
@@ -728,10 +728,7 @@ export const useApp = create<AppStore>()((set, get) => {
     showChatTab(tab, open = false, at) {
       set({ chatTab: tab, chatAt: at ?? null, ...(open && { chatOpenAsked: get().chatOpenAsked + 1 }) })
     },
-    readyPanel: { open: false, at: null },
-    showReady(open, at) {
-      set({ readyPanel: { open, at: at ?? null } })
-    },
+    cardsShown: false,
     readyTab: 'ready',
     everyProject: false,
     settingsAsked: null,
@@ -750,8 +747,9 @@ export const useApp = create<AppStore>()((set, get) => {
       // what of its row says it waits changed (no events come from it) - not each step its other agents take meanwhile.
       // shortcut: a chat whose only waiting cards are ones the Board does not count (a Project notes offer, a
       // night to start) is not read; they show in their own chat. Count them in app/api/board.py if missed.
+      const all = get().cardsShown ? (get().everywhere?.conversations ?? []) : []
       const rows = new Map(
-        (get().everywhere?.conversations ?? [])
+        all
           .filter(c => c.conversation_id !== open && waitCount(c) > 0)
           .map(c => [
             c.conversation_id,
@@ -762,9 +760,9 @@ export const useApp = create<AppStore>()((set, get) => {
             ]),
           ]),
       )
-      const of = new Map((get().everywhere?.conversations ?? []).map(c => [c.conversation_id, c]))
+      const of = new Map(all.map(c => [c.conversation_id, c]))
       // Only those shown (`scopeOf`, asked again at each): one skipped keeps no mark, so it is read once it is shown.
-      const shown = (id: string) => inScope(of.get(id)?.project_id ?? null, scopeOf(get()))
+      const shown = (id: string) => get().cardsShown && inScope(of.get(id)?.project_id ?? null, scopeOf(get()))
       for (const id of readyRows.keys()) if (!rows.has(id)) readyRows.delete(id)
       // (Read every few seconds: a new object only when one went, so nothing is drawn again for nothing.)
       if (Object.keys(get().readyChats).some(id => !rows.has(id)))
@@ -1823,7 +1821,7 @@ export const useApp = create<AppStore>()((set, get) => {
 
     async decide(changeId, action) {
       const change = await api.post<FileChange>(`/file-changes/${changeId}/${action}`)
-      // The same record also arrives as an event; applying it twice is harmless. (Not into the open chat one of another's, from Ready for you.)
+      // The same record also arrives as an event; applying it twice is harmless. (Not into the open chat one of another's, from the Work page.)
       set(s =>
         s.conv?.fileChanges.some(f => f.id === change.id)
           ? { conv: applyEvent(s.conv, null, 'file_change.updated', change) }

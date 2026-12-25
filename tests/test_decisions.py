@@ -598,7 +598,7 @@ def ask_ok(client, question_id):
 
 
 def test_not_seen_finds_one_of_any_age_and_ok_takes_it_off(client, tmp_path, monkeypatch):
-    # (Ready for you's Not seen: what waits for your OK - the chat's line and the pill count it,
+    # (Decided for you's unseen: what waits for your OK - the chat's chip counts it,
     # whatever its age - before the cut of the newest MOST.)
     pid, cid = chat(client, tmp_path / "a")
     old = seed(client, pid, cid, minutes=-60 * 24 * 30)  # (a month ago)

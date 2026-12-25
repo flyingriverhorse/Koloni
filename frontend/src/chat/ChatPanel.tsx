@@ -27,7 +27,7 @@ import { unseenOn } from './attachments'
 import { ChannelPanel } from './ChannelPanel'
 import { HEIGHT, NARROWEST, WIDEST, WIDTH_KEY, latestOf, storedWidth, unreadOf, waitingCards } from './chatLine'
 import { drawn } from './checked'
-import { ofChat } from '../ready/ready'
+import { openWork } from '../ready/ready'
 import { useReady } from '../ready/useReady'
 import { nextTopic, titleOf } from '../topics/topics'
 import { AskCard } from './AskCard'
@@ -40,7 +40,7 @@ import { ChatStoryStrip } from './StoryStrip'
 import { AtWorkLine } from './AtWorkLine'
 import { CiLines } from './CiLine'
 import { PreferenceAsk } from './PreferenceAsk'
-import { DecidedChip } from './DecidedLine'
+import { DecidedChip } from './DecidedChip'
 import { toFront } from '../shell/move'
 import { FilesWindow } from '../views/FilesWindow'
 import { keyOf, useViews } from '../views/views'
@@ -409,13 +409,13 @@ function ChatTabs({
 }
 
 /**
- * Whether the chat is open, and its toggle: opened by the user (the focus into its box, or back to its line), by the
- * canvas's Ready for you (K-bekleyenler: on the tab of what it was asked for), and closed by Esc.
+ * Whether the chat is open, and its toggle: opened by the user (the focus into its box, or back to its line), or
+ * from elsewhere on the tab of what it was asked for (`chatOpenAsked`), and closed by Esc.
  */
 function useChatOpen(conv: ConvState | null, tab: ChatTab) {
   const setTab = useApp(s => s.showChatTab)
   const [open, setOpen] = useState(storedOpen)
-  // The canvas's Ready for you asks for the list (K-bekleyenler): the chat opens, if it was closed, on that tab.
+  // Asked for from elsewhere: the chat opens, if it was closed, on that tab.
   const openAsked = useApp(s => s.chatOpenAsked)
   const [openedFor, setOpenedFor] = useState(openAsked)
   if (openedFor !== openAsked) {
@@ -425,7 +425,7 @@ function useChatOpen(conv: ConvState | null, tab: ChatTab) {
   useEffect(() => {
     if (openAsked) keep(OPEN_KEY, '1')
   }, [openAsked])
-  // ...and on what it was asked for in it: the card of Ready for you, the note (K-hazir-satir, K-shared-bagli).
+  // ...and on what it was asked for in it: a card, the note (K-hazir-satir, K-shared-bagli).
   const at = useApp(s => s.chatAt)
   useEffect(() => {
     if (!at) return
@@ -589,9 +589,9 @@ export function ChatPanel({ onSetup }: PanelProps) {
   const start = startOf(conv?.conversation, appSettings, providers)
   const { chosen } = chosenOf(providers, start)
   const waits = conv ? waitingCards(conv) : 0
-  // What waits for you anywhere but here: To-do, Memory, the night, other chats (tek-ev decision 2).
+  // What waits for you in the project's other chats.
   const ready = useReady()
-  const elsewhere = ready.length - ofChat(ready, conv?.conversation.id).length
+  const elsewhere = ready.count - ready.items.filter(one => one.state === conv).length
   const app = useApp.getState()
   // Closed, the chat is a small box in its corner; open, a column the stage's height at its left edge (0.1.4).
   const chat = (
@@ -601,7 +601,7 @@ export function ChatPanel({ onSetup }: PanelProps) {
       <div className="chat-body" hidden={!open}>
         <WidthEdge open={open} />
         <ChatTabs tab={tab} handoffs={handoffs} notes={notes} count={count} onHide={toggle}>
-          {/* Decided for you, beside the tabs: Ready for you says each (karar defteri). */}
+          {/* Decided for you, beside the tabs: the Work page says each (karar defteri). */}
           <DecidedChip conv={conv} />
         </ChatTabs>
         <ChatStoryStrip conv={conv} tab={tab} />
@@ -655,8 +655,8 @@ export function ChatPanel({ onSetup }: PanelProps) {
         ownCheck={whoLooks(chosen)}
         candidates={candidatesHere(conv, roles, appSettings)}
         workspace={workspace.button('chat')}
-        // What waits for you outside this chat (tek-ev §1): quiet words under the box, which open Ready for you.
-        waits={{ count: elsewhere, onOpen: () => useApp.getState().showReady(true) }}
+        // What waits for you outside this chat (tek-ev §1): quiet words under the box, which open the Work page.
+        waits={{ count: elsewhere, onOpen: () => openWork() }}
         model={modelPicker(conv, providers, roles, start)}
       />
     </section>

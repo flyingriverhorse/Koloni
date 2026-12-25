@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { DecisionLog } from '../api/types'
 import { type Period, since, WHEN } from '../usage/period'
-import { openDecisions, periodSentence } from './decisionLog'
+import { periodSentence } from './decisionLog'
+import { DECIDED, openWork } from './ready'
 
 /**
- * Usage: the period's decisions in one line, and Ready for you, where its Decided for you says each (karar defteri).
+ * Usage: the period's decisions in one line, and the Work page, where Decided for you says each (karar defteri).
  * Nothing until the log is read, nor where it cannot be.
  */
 export function DecidedToday({
@@ -30,12 +31,11 @@ export function DecidedToday({
   }, [onLoad, from])
   if (read?.from !== from) return null
   const { log } = read
-  const unseen = log.rows.some(row => row.seen === false)
   return (
     <p className="decided-today">
       <span>{periodSentence(log, WHEN[period])}</span>{' '}
-      <button type="button" className="link-btn" onClick={() => openDecisions(unseen)}>
-        Open in Ready for you
+      <button type="button" className="link-btn" onClick={() => openWork(DECIDED)}>
+        Open in Work
       </button>
     </p>
   )

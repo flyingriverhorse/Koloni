@@ -509,7 +509,7 @@ test("W-1: what of yours a branch's snapshot left out is said in one quiet line,
 })
 
 test("K-dal-takim: a backlog task's whole turn on a branch - the Orchestrator's own card waits for you", async () => {
-  const { WaitingList } = await import('../chat/MessageList')
+  const { WaitingCard } = await import('../chat/MessageList')
   const { waitingSummary, waitingOf } = await import('../chat/waiting')
   const branch = { name: 'koloni/second-task', into: 'main', conflicts: [], dirty: [], note: null }
   const state = convState({
@@ -526,7 +526,8 @@ test("K-dal-takim: a backlog task's whole turn on a branch - the Orchestrator's 
     onDecide: vi.fn(),
     onDecideMerge,
   }
-  render(<WaitingList state={state} on={on as never} onDecidePlan={vi.fn()} />)
+  const [row] = waitingOf(state)
+  render(<WaitingCard state={state} row={row} on={on as never} onDecidePlan={vi.fn()} />)
   expect(screen.getByText('Merge koloni/second-task into main? · 1 file')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
   expect(onDecideMerge).toHaveBeenCalledWith('g1', 'approve', {})

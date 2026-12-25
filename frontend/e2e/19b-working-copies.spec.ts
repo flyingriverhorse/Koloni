@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { agentFold, branchOf, openFreshConversation, repoProject, shot } from './helpers'
+import { agentFold, branchOf, openFreshConversation, rail, repoProject, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
@@ -67,9 +67,20 @@ test('two agents work on branches of their own: nothing is in the project until 
   await page.waitForTimeout(400) // the canvas moves its view over a fifth of a second
   await shot(page, '19b-one-card-for-an-agent')
 
-  // Merge: the project has the file, as a commit of the branch's.
-  await kept(second).getByRole('button', { name: 'Merge', exact: true }).click()
+  // The Work page (0.2.3): the branch waits for you, first; its card is in the agent's row under Finished, once. Merge
+  // there: the project has the file, as a commit of the branch's, and nothing of it waits.
+  await rail(page, 'Work').click()
+  const work = page.locator('.ready-page')
+  await work.getByRole('button', { name: 'Show it below' }).click()
+  const row = work.getByRole('listitem', { name: /^Coder 2: / })
+  await expect(row).toBeFocused()
+  await expect(row).toContainText('on its branch')
+  await expect(work.getByText(heading(second))).toHaveCount(1)
+  await row.getByRole('button', { name: 'Merge', exact: true }).click()
   await expect.poll(() => existsSync(BETA) && readFileSync(BETA, 'utf8')).toBe('beta\n')
+  await expect(row).toContainText('in the project', { timeout: 15_000 })
+  await expect(work.getByRole('region', { name: 'Waits for you' })).toHaveCount(0)
+  await rail(page, 'Canvas').click()
   await counter.click()
   await expect(tree.getByRole('treeitem', { name: /^beta\.txt/ })).toBeVisible()
   await expect(tree.getByRole('treeitem', { name: /^alpha\.txt/ })).toHaveCount(0)

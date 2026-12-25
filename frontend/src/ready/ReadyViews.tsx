@@ -1,41 +1,19 @@
-import { X } from '@phosphor-icons/react'
-import { type KeyboardEvent as KeyEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type KeyboardEvent as KeyEvent, type ReactNode, useEffect } from 'react'
 import { titleOf } from '../agents/agentStatus'
-import { errorText } from '../api/client'
-import { WaitRow } from '../backlog/BacklogPage'
 import { count, since } from '../board/columns'
-import { type RequestHandlers, WaitingCard, WaitingList } from '../chat/MessageList'
+import { type RequestHandlers, WaitingCard } from '../chat/MessageList'
 import { koloniAbout } from '../chat/waiting'
-import { wouldReplace } from '../memory/memoryText'
-import { Proposal, Suggestion } from '../memory/records'
-import type { Waiting as WaitingRow } from '../chat/waiting'
 import type { ConvState } from '../state/applyEvent'
-import { scopeOf, useApp } from '../state/store'
-import { Decisions } from './Decisions'
-import { readySentence } from './decisionLog'
+import { useApp } from '../state/store'
+import { Decisions, type LoadDecisions, useDecisions } from './Decisions'
 import { Cell } from '../shell/Cell'
+import { AtWorkNow, Finished, type OpenWork, asks, standing } from './WorkNow'
 import { CELL } from './cells'
-import {
-  READY_PANEL,
-  type ReadyItem,
-  type ReadySource,
-  SOURCES,
-  type TaskWait,
-  chatOf,
-  greeting,
-  ofChat,
-  readyId,
-} from './ready'
+import { type ReadyItem, WORK_HEAD, kindWord, readyId } from './ready'
+import type { useReady } from './useReady'
+import { sinceSentence, useLastLook, useWork } from './work'
 
-/** Open a chat; `key`: at that card of it (the panel's This chat). Resolves once it is open. */
-type OpenChat = (conversationId: string, key?: string) => Promise<void>
-
-const WORD: Record<ReadySource, string> = {
-  chat: 'chat',
-  todo: 'to-do',
-  memory: 'memory',
-  other: 'other folder',
-}
+type OpenChat = (conversationId: string) => Promise<void>
 
 /**
  * A chat's cards' words, as the chat's own take them. Another chat sends no events here: once one of its cards is
@@ -63,332 +41,202 @@ function handlersOf(
   }
 }
 
-/**
- * Where a row comes from, in words: its agent as the screen calls it ("for" it on KOLONİ's own card about it, which it does
- * not ask: `koloniAbout`), and chat (and folder), or the list it is on.
- */
-function fromOf(item: ReadyItem, folder: (projectId: string | null) => string | undefined): string {
-  if (item.what === 'task') return 'To-do'
-  if (item.what === 'memory') return item.suggestion ? 'Memory · for your preferences' : 'Memory'
-  const agent = item.state.agents.find(a => a.id === item.row.agentId)
-  const name = agent && titleOf(agent.name || agent.role_name)
-  const where = item.source === 'other' ? folder(item.state.conversation.project_id) : undefined
-  return [name && (koloniAbout(item.row) ? `for ${name}` : `${name} asks`), `“${item.state.conversation.title}”`, where]
-    .filter(Boolean)
-    .join(' · ')
+/** The name of a card's agent. */
+function nameOf({ state, row }: ReadyItem): string | undefined {
+  const agent = state.agents.find(a => a.id === row.agentId)
+  return agent && titleOf(agent.name || agent.role_name)
 }
 
-/** What a card asks, in a word or two, by what it is of. */
-const CARD_WORD: Record<WaitingRow['what'], string> = {
-  question: 'Question',
-  change: 'File change',
-  secret: 'Secret',
-  plan: 'Plan',
-  merge: 'Take in',
+/** Whom a card is of: who asks - or, KOLONİ's own card about an agent (`koloniAbout`), whom it is for. */
+function whoseOf(item: ReadyItem): string | undefined {
+  const name = nameOf(item)
+  return name && (koloniAbout(item.row) ? `for ${name}` : `${name} asks`)
 }
-const TASK_WORD: Record<TaskWait, string> = { 'new task': 'Proposed task', 'done?': 'Done?', change: 'Proposed change' }
-
-/** What a row is, first on it: a push, a parked command, a question, a proposed task, a card's kind. */
-export function kindWord(item: ReadyItem): string {
-  if (item.what === 'card') return item.row.kind === 'ready' ? 'Ready to take in' : CARD_WORD[item.row.what]
-  if (item.what === 'task') return TASK_WORD[item.kind]
-  return item.suggestion ? 'Suggestion' : 'Memory proposal'
-}
-
-/** A proposal - a new task, a memory record - is a thin cell; the rest wait for your word. */
-const proposed = (item: ReadyItem) => (item.what === 'task' && item.kind === 'new task') || item.what === 'memory'
 
 /** A chat's card, with its chat's words. */
-function ChatCard({ state, row, openChat }: { state: ConvState; row: WaitingRow; openChat: OpenChat }) {
+function ChatCard({ item: { state, row }, openChat }: { item: ReadyItem; openChat: OpenChat }) {
   const on = handlersOf(state, openChat)
   return <WaitingCard state={state} row={row} on={on} onDecidePlan={on.onDecidePlan} />
 }
 
-/** A memory record that waits: a proposal for the project's memory, or a suggestion for your preferences. */
-function MemoryRow({ item }: { item: Extract<ReadyItem, { what: 'memory' }> }) {
-  const memory = useApp(s => s.memory)
-  const s = useApp.getState()
-  return item.suggestion ? (
-    <Suggestion record={item.record} onAdd={s.addPreference} onReject={s.rejectMemory} />
-  ) : (
-    <Proposal
-      record={item.record}
-      replaces={memory ? wouldReplace(memory, item.record) : undefined}
-      onApprove={s.approveMemory}
-      onReject={s.rejectMemory}
-      onConfirm={s.confirmMemory}
-    />
-  )
-}
-
-/** A row's own card, its decision on it. */
-function RowBody({
-  item,
-  openChat,
-  error,
-  off,
-}: {
-  item: ReadyItem
-  openChat: OpenChat
-  error?: string
-  off?: boolean
+/** One thing that stops you: what it is, whose and since when, over its card - or, `end`, in place of the card, a way to it. */
+function Stop(props: {
+  id?: string
+  kind: string
+  from: string
+  at?: string
+  chat?: () => void
+  end?: ReactNode
+  children?: ReactNode
 }) {
-  const s = useApp.getState()
-  if (item.what === 'card') return <ChatCard state={item.state} row={item.row} openChat={openChat} />
-  if (item.what === 'memory') return <MemoryRow item={item} />
-  if (item.what !== 'task') return null
+  const { id, kind, from, at, chat, end, children } = props
   return (
-    <WaitRow
-      task={item.task}
-      only={item.kind}
-      onDecide={s.decideTask}
-      onChange={s.changeTask}
-      onOpen={id => void openChat(id)}
-      off={off}
-      failed={error}
-    />
-  )
-}
-
-/** One thing that waits: where it is from, since when, and its own card, its decision on it (tek-ev §1). */
-function ReadyRow({
-  item,
-  openChat,
-  error,
-  off,
-}: {
-  item: ReadyItem
-  openChat: OpenChat
-  error?: string
-  off?: boolean
-}) {
-  const projects = useApp(s => s.projects)
-  const chat = chatOf(item)
-  const from = fromOf(item, projectId => projects.find(p => p.id === projectId)?.name)
-  return (
-    // (Each row a group named by where it is from: their buttons told apart.)
-    <li
-      id={readyId(item.key)}
-      tabIndex={-1}
-      className="ready-item"
-      role="group"
-      aria-label={`${WORD[item.source]}: ${from}`}
-    >
+    // (Each a group named by what it is and whose: their buttons told apart.)
+    <li id={id} tabIndex={-1} className="ready-item" role="group" aria-label={`${kind}: ${from}`}>
       <div className="ready-item-head">
-        <Cell
-          {...CELL[proposed(item) ? 'proposed' : 'yours']}
-          label={proposed(item) ? 'proposed' : 'waits for your word'}
-        />
-        <span className="ready-item-kind">{kindWord(item)}</span>
+        <Cell {...CELL.yours} label="waits for your word" hidden />
+        <span className="ready-item-kind">{kind}</span>
         <span className="ready-item-from">{from}</span>
-        {item.at && <span className="mono muted">{since(item.at)}</span>}
+        {at && <span className="mono muted">{since(at)}</span>}
+        {end}
         {chat && (
-          <button
-            type="button"
-            className="btn btn-small"
-            onClick={() => void openChat(chat, item.what === 'card' ? item.key : undefined)}
-          >
+          <button type="button" className="btn btn-small" onClick={chat}>
             Open chat
           </button>
         )}
       </div>
-      <RowBody item={item} openChat={openChat} error={error} off={off} />
+      {children}
     </li>
   )
 }
 
-function ReadyList({
-  items,
-  openChat,
-  errors = {},
-  off,
-}: {
-  items: ReadyItem[]
-  openChat: OpenChat
-  errors?: Record<string, string>
-  off?: boolean
-}) {
+function StopCard({ item, openChat }: { item: ReadyItem; openChat: OpenChat }) {
+  const { id, title, project_id } = item.state.conversation
+  // (Another project's, where every project's are shown: its name too.)
+  const folder = useApp(s =>
+    project_id !== s.projectId ? s.projects.find(project => project.id === project_id)?.name : undefined,
+  )
   return (
-    <ul className="ready-items">
-      {items.map(item => (
-        <ReadyRow key={item.key} item={item} openChat={openChat} error={errors[item.key]} off={off} />
-      ))}
-    </ul>
+    <Stop
+      id={readyId(item.key)}
+      kind={kindWord(item)}
+      from={[whoseOf(item), `“${title}”`, folder].filter(Boolean).join(' · ')}
+      at={item.at}
+      chat={() => void openChat(id)}
+    >
+      <ChatCard item={item} openChat={openChat} />
+    </Stop>
   )
 }
 
-interface PanelProps {
-  items: ReadyItem[]
-  openChat: OpenChat
-  /** "Open all as a page". */
-  onPage: () => void
-  onClose: () => void
+/** Bring an element of the page into view, with the focus; false: it is not there. */
+function goTo(id: string): boolean {
+  const at = document.getElementById(id)
+  at?.focus({ preventScroll: true })
+  at?.scrollIntoView?.({ block: id === WORK_HEAD ? 'end' : 'start' })
+  return at !== null
 }
 
-/**
- * Ready for you's panel, from the right over any page (tek-ev §1): the open chat's first - its list as the chat's tab
- * had it, with what the Lead decided for you - then everything else. It takes the focus, Esc closes it, and the focus
- * goes back where it was.
- */
-export function ReadyPanel({ items, openChat, onPage, onClose }: PanelProps) {
-  const id = useId()
-  const conv = useApp(s => s.conv)
-  const at = useApp(s => s.readyPanel.at)
-  const here = ofChat(items, conv?.conversation.id)
-  const rest = items.filter(item => !here.includes(item))
-  const box = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const opener = document.activeElement
-    box.current?.focus()
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
-    }
-  }, [])
-  // Asked to open at a card: the focus goes to it, and it into view.
-  useEffect(() => {
-    const card = at ? document.getElementById(at) : null
-    card?.focus({ preventScroll: true })
-    card?.scrollIntoView?.({ block: 'center' })
-  }, [at])
-  // Esc in it - or with the focus nowhere, a card just answered gone from under it - closes it; a box open in it closes first (its own Esc stops there).
-  const close = useRef(onClose)
-  useEffect(() => {
-    close.current = onClose
-  })
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const at = document.activeElement
-      if (event.key === 'Escape' && (!at || at === document.body || box.current?.contains(at))) close.current()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [])
-  const on = conv && handlersOf(conv, openChat)
+/** Work whose card is under Finished: said here in a line, which leads to it - never the same card twice. */
+function StopBelow({ item }: { item: ReadyItem }) {
+  const onBranch = item.row.what === 'merge' && item.row.item.branch
   return (
-    <aside ref={box} id={READY_PANEL} tabIndex={-1} className="ready-panel" aria-labelledby={`${id}-head`}>
-      <div className="ready-panel-head">
-        <h2 id={`${id}-head`}>Ready for you · {items.length}</h2>
-        <button type="button" className="icon-btn" aria-label="Close Ready for you" onClick={onClose}>
-          <X size={16} />
+    <Stop
+      kind={onBranch ? 'Work on its branch' : 'Work in its copy'}
+      from={[nameOf(item), `“${item.state.conversation.title}”`].filter(Boolean).join(' · ')}
+      at={item.at}
+      end={
+        <button type="button" className="btn btn-small" onClick={() => goTo(readyId(item.key))}>
+          Show it below
         </button>
-      </div>
-      <div className="ready-panel-body">
-        {conv && on && (
-          <section aria-labelledby={`${id}-here`}>
-            <h3 id={`${id}-here`} className="kicker">
-              This chat · {here.length}
-            </h3>
-            <WaitingList state={conv} on={on} onDecidePlan={on.onDecidePlan} />
-          </section>
-        )}
-        <section aria-labelledby={`${id}-rest`}>
-          <h3 id={`${id}-rest`} className="kicker">
-            Elsewhere · {rest.length}
-          </h3>
-          {rest.length > 0 ? (
-            <ReadyList items={rest} openChat={openChat} />
-          ) : (
-            <p className="muted">Nothing else waits for you.</p>
-          )}
-        </section>
-      </div>
-      <div className="ready-panel-foot">
-        <button type="button" className="link-btn" onClick={onPage}>
-          Open all as a page →
-        </button>
-      </div>
-    </aside>
-  )
-}
-
-/** The project's decision log beside the list: what `Decisions` reads and is asked. */
-type DecisionsProps = Parameters<typeof Decisions>[0]
-
-/**
- * Waiting for your word (0.1.10): one list in one frame, oldest first - a chat's cards, To-do's
- * proposals and "done?", Memory's proposals -, each row saying what it is and whose; filtered by where it is from; the
- * To-do list's new tasks approved together - one after another, each as its own Approve does it, one that fails left on
- * its row with why.
- */
-function WaitingPart({ items, openChat }: { items: ReadyItem[]; openChat: OpenChat }) {
-  const id = useId()
-  const [only, setOnly] = useState<ReadySource | null>(null)
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const [busy, setBusy] = useState(false)
-  const shown = only ? items.filter(item => item.source === only) : items
-  // (Of the rows shown: never one a filter hides.)
-  const proposals = shown.flatMap(item => (item.what === 'task' && item.kind === 'new task' ? [item] : []))
-  async function approveAll() {
-    setBusy(true)
-    const failed: Record<string, string> = {}
-    for (const one of proposals) {
-      try {
-        await useApp.getState().decideTask(one.task.id, 'approve')
-      } catch (err) {
-        failed[one.key] = errorText(err)
       }
-    }
-    setErrors(failed)
-    setBusy(false)
-  }
+    />
+  )
+}
+
+type Waits = ReturnType<typeof useReady>
+
+/** What stops you, first on the page and only where something does: each on its card - one of a chat not read, a way to it. */
+function Stops({ waits, below, openChat }: { waits: Waits; below: (item: ReadyItem) => boolean; openChat: OpenChat }) {
+  if (waits.count === 0) return null
   return (
-    <section className="ready-part" aria-labelledby={id}>
-      <div className="ready-part-head">
-        <h2 id={id}>
-          Waiting for your word <span className="muted ready-count">{items.length}</span>
-        </h2>
-        {proposals.length > 0 && (
-          <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={() => void approveAll()}>
-            Approve all {count(proposals.length, 'proposal')}
-          </button>
+    <section aria-label="Waits for you">
+      <ul className="ready-items">
+        {waits.items.map(item =>
+          below(item) ? (
+            <StopBelow key={item.key} item={item} />
+          ) : (
+            <StopCard key={item.key} item={item} openChat={openChat} />
+          ),
         )}
-      </div>
-      {items.length > 0 && <Sources items={items} only={only} onOnly={setOnly} />}
-      {/* (Nothing at all: the page's first line says so, and the count beside the heading.) */}
-      {shown.length > 0 ? (
-        <ReadyList items={shown} openChat={openChat} errors={errors} off={busy} />
-      ) : (
-        items.length > 0 && <p className="muted">Nothing waits for you here.</p>
-      )}
+        {waits.unread.map(chat => (
+          <Stop
+            key={chat.id}
+            kind={count(chat.count, 'thing')}
+            from={`“${chat.title}”`}
+            chat={() => void openChat(chat.id)}
+          />
+        ))}
+      </ul>
     </section>
   )
 }
 
-/** The list's filters: all, or the rows from one place. */
-function Sources({
-  items,
-  only,
-  onOnly,
-}: {
-  items: ReadyItem[]
-  only: ReadySource | null
-  onOnly: (only: ReadySource | null) => void
-}) {
+interface PageProps {
+  /** The open project; null: a chat with none. */
+  projectId: string | null
+  waits: Waits
+  openChat: OpenChat
+  onOpen: OpenWork
+  onDecisions: LoadDecisions
+  /** How often the work is read while the page is shown, in ms. */
+  every: number
+  /** An element of the page asked for (`openWork`), and `onAsked` once it is in view. */
+  asked?: string | null
+  onAsked?: () => void
+}
+
+/**
+ * Agents' work (0.2.3): what stops you; what happened since you last looked, with what was decided for you; who is at
+ * work now; and what finished - its card, where it still waits on its branch, in its own row.
+ */
+function AgentsWork(props: PageProps & { projectId: string; shown: boolean }) {
+  const { projectId, waits, openChat, onOpen, onDecisions, every, shown, asked, onAsked } = props
+  const last = useLastLook(projectId, shown)
+  const merges = waits.items.filter(item => item.row.what === 'merge')
+  const { work, error, reread } = useWork(projectId, last, shown, every, merges.map(item => item.key).join())
+  const decisions = useDecisions(onDecisions, last)
+  const finished = work?.finished ?? []
+  const held = new Set(finished.filter(standing).map(done => done.merge_id))
+  // (Not read yet: a card of this project's is not drawn here first, to jump down a moment later.)
+  const reading = !work && !error
+  const below = (item: ReadyItem) =>
+    item.row.what === 'merge' && (held.has(item.key) || (reading && item.state.conversation.project_id === projectId))
+  useEffect(() => {
+    if (asked && goTo(asked)) onAsked?.()
+  })
   return (
-    <div role="group" aria-label="Show" className="board-show">
-      <button type="button" className="btn btn-small" aria-pressed={only === null} onClick={() => onOnly(null)}>
-        All · {items.length}
-      </button>
-      {SOURCES.map(([source, word]) => (
-        <button
-          key={source}
-          type="button"
-          className="btn btn-small"
-          aria-pressed={only === source}
-          onClick={() => onOnly(source)}
-        >
-          {word} · {items.filter(item => item.source === source).length}
-        </button>
-      ))}
-    </div>
+    <>
+      <Stops waits={waits} below={below} openChat={openChat} />
+      {last && work && work.landed !== null && decisions.read && (
+        <p className="work-since">
+          <b>Since you last looked:</b>{' '}
+          {sinceSentence(work.landed, decisions.read.fresh, work.at_work.filter(agent => !asks(agent)).length)}
+        </p>
+      )}
+      <Decisions
+        log={decisions.read?.shown ?? null}
+        error={decisions.error}
+        onDone={decisions.reread}
+        onOpenChat={id => void openChat(id)}
+      />
+      {error && (
+        <div role="alert" className="alert">
+          The work could not be read: {error}
+        </div>
+      )}
+      {work && (
+        <>
+          <AtWorkNow agents={work.at_work} watches={work.watches} onOpen={onOpen} onStopped={reread} />
+          <Finished
+            finished={finished}
+            more={work.more}
+            cardOf={id => {
+              const item = merges.find(one => one.key === id)
+              return item && <ChatCard item={item} openChat={openChat} />
+            }}
+            onOpen={onOpen}
+          />
+        </>
+      )}
+    </>
   )
 }
 
 type WorkTab = 'ready' | 'todo'
 
-/** The Work page's two tabs (0.1.10), each with its count where there is one: what waits for your word on Ready for
- *  you, the open tasks on To-do (none until its list is read). The keys as Memory's tabs take them. */
-function WorkTabs({ tab, waiting, open }: { tab: WorkTab; waiting: number; open: number | null }) {
+/** The Work page's two tabs, To-do with its open tasks (none until its list is read). The keys as Memory's tabs take them. */
+function WorkTabs({ tab, open }: { tab: WorkTab; open: number | null }) {
   const pick = (to: WorkTab) => useApp.setState({ readyTab: to })
   // Two tabs: either arrow goes to the other, Home to the first, End to the last - on the tab that has the focus.
   const onKey = (event: KeyEvent<HTMLButtonElement>) => {
@@ -418,33 +266,19 @@ function WorkTabs({ tab, waiting, open }: { tab: WorkTab; waiting: number; open:
   )
   return (
     <div role="tablist" aria-label="Work’s parts" className="tabs work-tabs">
-      {one('ready', 'Ready for you', waiting)}
+      {one('ready', 'Agents’ work', null)}
       {one('todo', 'To-do', open)}
     </div>
   )
 }
 
 /**
- * The Work page (tek-ev §1; 0.1.10 Ready and To-do one page, as two tabs): Ready for you - what waits for your word and
- * what was decided for you (karar defteri) - and To-do, `todo`, with `todoOpen` its open tasks. The tab shown is the
+ * The Work page: Agents' work (`AgentsWork`) and To-do, `todo`, with `todoOpen` its open tasks. The tab shown is the
  * store's; both stay drawn, so what is typed or open in one stays as the other is shown.
  */
-export function ReadyPage({
-  items,
-  openChat,
-  decisions,
-  todo,
-  todoOpen = null,
-}: {
-  items: ReadyItem[]
-  openChat: OpenChat
-  decisions?: DecisionsProps
-  todo?: ReactNode
-  todoOpen?: number | null
-}) {
+export function ReadyPage(props: PageProps & { todo?: ReactNode; todoOpen?: number | null }) {
+  const { projectId, waits, openChat, todo, todoOpen = null } = props
   const tab = useApp(s => s.readyTab)
-  // (Its chats are the open project's, as Chats says it: All projects there shows every one's.)
-  const scoped = useApp(s => scopeOf(s) !== null)
   const panelOf = (of: WorkTab) => ({
     id: `work-panel-${of}`,
     role: 'tabpanel',
@@ -454,17 +288,20 @@ export function ReadyPage({
   return (
     <div className="ready-page">
       <div className="work-top">
-        <h2>Work</h2>
-        <WorkTabs tab={tab} waiting={items.length} open={todoOpen} />
+        <h2 id={WORK_HEAD} tabIndex={-1}>
+          Work
+        </h2>
+        <WorkTabs tab={tab} open={todoOpen} />
       </div>
       <div {...panelOf('ready')} className="ready-left">
-        {/* (Its name first: Ready for you, then the hour's greeting.) */}
-        <h2 className="ready-greet">
-          <span className="ready-eyebrow">Ready for you{scoped && ' · this project'}</span> {greeting()}
-        </h2>
-        <p className="ready-said">{readySentence(items.length)}</p>
-        <WaitingPart items={items} openChat={openChat} />
-        {decisions && <Decisions {...decisions} />}
+        {projectId ? (
+          <AgentsWork key={projectId} {...props} projectId={projectId} shown={tab === 'ready'} />
+        ) : (
+          <>
+            <Stops waits={waits} below={() => false} openChat={openChat} />
+            <p className="muted">Open a chat of a project to see its agents’ work here.</p>
+          </>
+        )}
       </div>
       <div {...panelOf('todo')} className="ready-right">
         {todo}

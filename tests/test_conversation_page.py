@@ -120,7 +120,7 @@ def test_an_old_turn_that_still_waits_comes_with_the_first_page(client, project_
 def test_another_chat_read_by_its_newest_turn_alone_has_every_card_ready_for_you_draws(
     client, project_dir
 ):
-    """Ready for you reads each other chat where something waits as `?turns=1` (the opening read
+    """The Work page reads each other chat where something waits as `?turns=1` (the opening read
     25 such chats 40 turns each: megabytes a chat). Every card of an older turn comes with it as
     with the whole chat - each kind, its agents (who asks) and the calls it names (`why_asked`)."""
     cid, ids = chat_of(client, project_dir, 12)

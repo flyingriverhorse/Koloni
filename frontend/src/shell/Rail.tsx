@@ -14,7 +14,7 @@ import {
 import type { Ref } from 'react'
 import type { Theme } from '../theme/theme'
 
-// (0.1.10: To-do is a tab of Work, with Ready for you - no page of its own.)
+// (0.1.10: To-do is a tab of Work, with Agents' work - no page of its own.)
 export type View =
   'canvas' | 'conversations' | 'ready' | 'agents' | 'models' | 'tools' | 'memory' | 'knowledge' | 'usage'
 
@@ -24,7 +24,7 @@ interface Props {
   onView: (view: View) => void
   theme: Theme
   onToggleTheme: () => void
-  /** How many things wait for your word anywhere: Ready for you's rows, on Work. */
+  /** How many things stop you: what the Work page shows first. */
   waiting: number
   /** Settings (tek-ev): its own page, opened and closed by ⚙; the focus comes back to it. */
   settingsOpen?: boolean
@@ -62,7 +62,7 @@ export function Rail({ view, onView, theme, onToggleTheme, waiting, settingsOpen
           Chats
         </span>
       </button>
-      {/* 0.1.10: Work - Ready for you and To-do, its two tabs; it opens on the one shown last. */}
+      {/* 0.1.10: Work - Agents' work and To-do, its two tabs; it opens on the one shown last. */}
       <button
         className="icon-btn"
         aria-pressed={view === 'ready'}

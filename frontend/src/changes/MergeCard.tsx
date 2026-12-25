@@ -3,7 +3,7 @@ import { titleOf } from '../agents/agentStatus'
 import { DecisionCard, type CardDecision } from '../agents/DecisionCard'
 import type { Merge, MergeFile } from '../api/types'
 import { Committed } from './Committed'
-import { isKept } from './copies'
+import { decidedBy, isKept } from './copies'
 import { DiffView } from './DiffView'
 import { type BranchSaid, useApp } from '../state/store'
 import { worthALook } from './worthALook'
@@ -289,14 +289,6 @@ const approveOf = (open: number, branch: Branch | null) => (branch ? 'Merge' : o
  * rest are said, to copy by hand. Discard throws the branch or the copy away. Once it is in, the card says the commit
  * or the pull request it went in as.
  */
-/** 0.2.1: what the Orchestrator did with it - its way is the card's status and commit. */
-function decidedBy(merge: Merge) {
-  if (merge.status === 'discarded') return 'Discarded by the Orchestrator'
-  return merge.commit?.state === 'pull_request'
-    ? 'Sent as a pull request by the Orchestrator'
-    : 'Taken in by the Orchestrator'
-}
-
 /** 0.2.0: the work the Orchestrator took in with take_in - and the words it quoted as the user's, as it gave them:
  * never checked as theirs (KOLONİ masked them; shown as text, never markup), in an element of its own, its label
  * outside it. 0.2.1: or sent as a pull request, or discarded - then where the work is now. */

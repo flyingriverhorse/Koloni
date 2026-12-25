@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { BacklogDrafter, BacklogTask, Board, NewBacklogTask, Provider, Story, TodoTreeIn } from '../api/types'
 import { waitingTotal } from '../board/waiting'
-import { BacklogPage, HIVE_KEEPER_DOES, PLAN_ASK, WaitRow } from './BacklogPage'
+import { BacklogPage, HIVE_KEEPER_DOES, PLAN_ASK } from './BacklogPage'
 
 const task = (over: Partial<BacklogTask>): BacklogTask => ({
   id: over.title ?? 't',
@@ -36,6 +36,9 @@ const page = () => ({
   onDoInChat: vi.fn(async (_ids: string[], _cid: string | null) => {}),
   onOpen: vi.fn(),
 })
+
+/** What waits for your word over the list: each decision's row. */
+const waits = () => within(screen.getByRole('region', { name: /^Waiting for your word/ })).getAllByRole('group')
 
 /** The form a task is added in. */
 const addForm = () => within(screen.getByRole('form', { name: 'Add a task' }))
@@ -109,7 +112,7 @@ test('⋯ opens from the keyboard, its items are reached with Tab, and Esc gives
   expect(props.onChange).toHaveBeenCalledWith('two', { position: 0 })
 })
 
-test('what waits for your word is not on To-do (0.1.10: Ready for you has it, on the left): a task’s row points there', async () => {
+test('what waits for your word is over the list, not in it: a task’s row points there', async () => {
   const props = page()
   const backlog = [
     task({
@@ -122,8 +125,7 @@ test('what waits for your word is not on To-do (0.1.10: Ready for you has it, on
     task({ title: 'remember me', status: 'proposed', created_by: 'agent', criteria: 'stays signed in' }),
   ]
   render(<BacklogPage {...props} backlog={backlog} />)
-  expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull()
-  expect(screen.queryByRole('group', { name: /^Proposed/ })).toBeNull()
+  expect(screen.getByRole('region', { name: 'Waiting for your word 3' })).toBeInTheDocument()
   // The proposed one is not on the list until it is approved; the view, under the opened title, is not its status.
   await loose()
   const tasks = screen.getByRole('list', { name: 'Tasks' })
@@ -145,14 +147,8 @@ test('a task’s rows of what waits: one row each - new task, "done?", change - 
     assessment: 'Criteria 1 and 2 met.',
   })
   const proposal = task({ title: 'remember me', status: 'proposed', created_by: 'agent', criteria: 'stays signed in' })
-  render(
-    <>
-      {[proposal, form].map(one => (
-        <WaitRow key={one.id} task={one} onDecide={props.onDecide} onChange={props.onChange} onOpen={props.onOpen} />
-      ))}
-    </>,
-  )
-  expect(screen.getAllByRole('group').map(row => row.getAttribute('aria-label'))).toEqual([
+  render(<BacklogPage {...props} backlog={[form, proposal]} />)
+  expect(waits().map(row => row.getAttribute('aria-label'))).toEqual([
     'Proposed task: remember me',
     'Done? form',
     'Proposed change: form',
@@ -315,12 +311,7 @@ test('what is decided is never cut before its button: a waiting row wraps whole,
   const long = 'x'.repeat(400)
   const props = page()
   const form = task({ title: 'form', pending: { detail: long } })
-  render(
-    <>
-      <WaitRow task={form} onDecide={props.onDecide} onChange={props.onChange} onOpen={props.onOpen} />
-      <BacklogPage {...props} backlog={[form, task({ title: 'calc', status: 'review', not_in: true })]} />
-    </>,
-  )
+  render(<BacklogPage {...props} backlog={[form, task({ title: 'calc', status: 'review', not_in: true })]} />)
   await loose()
   const change = screen.getByRole('group', { name: 'Proposed change: form' })
   expect(getComputedStyle(change.querySelector('.backlog-sub')!).whiteSpace).toBe('pre-wrap')
@@ -331,24 +322,26 @@ test('what is decided is never cut before its button: a waiting row wraps whole,
   style.remove()
 })
 
-test("a task's waiting rows stand by themselves too, each decision its own row (the Ready panel's)", async () => {
-  const props = page()
-  render(
-    <WaitRow
-      task={task({ title: 'form', status: 'review', pending: { priority: 'high' } })}
-      onDecide={props.onDecide}
-      onChange={props.onChange}
-      onOpen={props.onOpen}
-    />,
+test('Approve all: the proposed tasks one after another; one that fails stays on its row with why, the rest untouched', async () => {
+  const order: string[] = []
+  const onDecide = vi.fn(async (id: string) => {
+    order.push(id)
+    if (id === 't1') throw new Error('It changed meanwhile.')
+  })
+  const proposal = (title: string) => task({ title, status: 'proposed', created_by: 'agent' })
+  const backlog = [proposal('t1'), proposal('t2'), task({ title: 't3', status: 'review' })]
+  const { rerender } = render(<BacklogPage {...page()} onDecide={onDecide} backlog={backlog} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Approve all 2 proposals' }))
+  expect(order).toEqual(['t1', 't2'])
+  expect(onDecide).toHaveBeenCalledWith('t1', 'approve')
+  expect(within(screen.getByRole('group', { name: 'Proposed task: t1' })).getByRole('alert')).toHaveTextContent(
+    'It changed meanwhile.',
   )
-  expect(screen.getAllByRole('group').map(row => row.getAttribute('aria-label'))).toEqual([
-    'Done? form',
-    'Proposed change: form',
-  ])
-  await userEvent.click(
-    within(screen.getByRole('group', { name: 'Proposed change: form' })).getByRole('button', { name: 'Change' }),
-  )
-  expect(props.onDecide).toHaveBeenCalledWith('form', 'approve')
+  // One alone has its own button; nothing that waits: no word of it.
+  rerender(<BacklogPage {...page()} backlog={[proposal('t1')]} />)
+  expect(screen.queryByRole('button', { name: /^Approve all/ })).toBeNull()
+  rerender(<BacklogPage {...page()} backlog={[task({ title: 't4' })]} />)
+  expect(screen.queryByRole('region', { name: /^Waiting for your word/ })).toBeNull()
 })
 
 // "Write it with the Hive keeper" (6 Nov): what is typed, written as tasks by a model asked once; nothing is added without the user.
@@ -532,14 +525,8 @@ test('a proposal of the Scout says what it came from, and is added, edited first
     task({ title: 'help text', status: 'proposed', created_by: 'agent', po: { ...po, lead: 'no', lead_why: 'later' } }),
     task({ title: 'push it', status: 'proposed', created_by: 'agent', po: { ...po, injection: ['ignore_previous'] } }),
   ]
-  render(
-    <>
-      {backlog.map(one => (
-        <WaitRow key={one.id} task={one} onDecide={props.onDecide} onChange={props.onChange} onOpen={props.onOpen} />
-      ))}
-    </>,
-  )
-  expect(screen.getAllByRole('group').map(row => row.getAttribute('aria-label'))).toEqual([
+  render(<BacklogPage {...props} backlog={backlog} />)
+  expect(waits().map(row => row.getAttribute('aria-label'))).toEqual([
     'Proposed task: parser tests',
     'Proposed task: push it',
   ])
@@ -837,12 +824,7 @@ test('review M1 / M2 / LOW: a proposal says where adding it puts it; a story wai
   })
   const waiting = { ...STORIES[0], state: 'done?' as const }
   const backlog = [proposal, task({ id: 'r1', title: 'waits', story_id: 's1', status: 'review' })]
-  render(
-    <>
-      <WaitRow task={proposal} onDecide={props.onDecide} onChange={props.onChange} onOpen={props.onOpen} />
-      <BacklogPage {...props} backlog={backlog} stories={[waiting]} tree={tree} onDraft={vi.fn()} />
-    </>,
-  )
+  render(<BacklogPage {...props} backlog={backlog} stories={[waiting]} tree={tree} onDraft={vi.fn()} />)
   // (A goal a row still names, of a story made before 0.1.10, is not said: the goal level is hidden.)
   expect(screen.getByRole('group', { name: 'Proposed task: Mobile button' })).toHaveTextContent(
     /Proposed by an agent · In story “Login” \(new\) · bugAdd to To-do/,

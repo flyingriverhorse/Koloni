@@ -1,7 +1,7 @@
 import { ArrowDown, CaretRight, ChatsCircle, Clock, Copy, DotsThree, Graph, Moon } from '@phosphor-icons/react'
 import { SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
 import { wokeBy } from './woken'
-import { Fragment, memo, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Markdown, UserText } from './Markdown'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
@@ -60,8 +60,7 @@ import { callsByMessage, stepIcon, toolRuns } from './toolRuns'
 import { answerLast, isLeadAsk } from './chatLine'
 import { AskedRow, AskLine } from './AskCard'
 import { asksSecret } from './toolSummary'
-import { PARTS, type Waiting, decidedOf, waitingId, waitingOf } from './waiting'
-import { Decided } from './DecidedLine'
+import type { Waiting } from './waiting'
 import { type Group, type Piece, splitTurn } from './splitTurn'
 import { TurnSteps } from './TurnSteps'
 import { took } from '../canvas/timeline'
@@ -386,68 +385,9 @@ function mergeSaid(state: ConvState, merge: Merge): { name: string; unfinished: 
   return { name: agent?.name || agent?.role_name || 'Agent', unfinished: agent?.status === 'failed' }
 }
 
-/**
- * The line over a card on Ready for you: who asks, or whom KOLONİ's own question is for. None over a merge's card (it names
- * its agent), a ready copy (KOLONİ's to ask), the plan (the turn's) or an agent's question (its card names it: 0.1.4).
- */
-function askedBy(row: Waiting, nameOf: (agentId: string) => string): ReactNode {
-  if (!row.agentId || row.kind === 'ready' || row.what === 'merge') return null
-  if (row.what !== 'question') return <div className="asked-by mono">{nameOf(row.agentId)} asks</div>
-  return row.item.leave && <div className="asked-by mono">for {nameOf(row.agentId)}</div>
-}
-
-/**
- * Ready for you (K-bekleyenler): everything of the chat that waits for you, in one list and answered from it, with the
- * cards the chat draws - also what the chat could not draw where it stands (B-99, B-128). A question no longer asked is
- * shown grey, with nothing to answer.
- */
-export function WaitingList({ state, on, onDecidePlan }: WaitingProps) {
-  const id = useId()
-  // (What can be answered now: a question no longer asked waits for nothing - the panel counts these.)
-  const rows = waitingOf(state).filter(row => row.current)
-  const nameOf = (agentId: string | null) => agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent')
-  // B-183: in the same place as below, so Decided for you stays mounted once its last one is changed - and
-  // says whom that Change was sent to.
-  if (rows.length === 0 && decidedOf(state).length === 0)
-    return (
-      <div className="msg-list msg-empty muted">
-        Nothing waits for you.
-        <Decided state={state} />
-      </div>
-    )
-  return (
-    <div className="msg-list waiting-list">
-      {PARTS.map(([head, kinds], part) => {
-        const mine = rows.filter(row => kinds.includes(row.kind))
-        return (
-          mine.length > 0 && (
-            <section key={head} aria-labelledby={`${id}-${part}`}>
-              <h3 id={`${id}-${part}`} className="kicker">
-                {head}
-              </h3>
-              {mine.map(row => (
-                <Fragment key={row.key}>
-                  {askedBy(row, nameOf)}
-                  {/* (By its id the chat's ready line opens the list at it: K-hazir-satir.) */}
-                  <div id={waitingId(row.key)} tabIndex={-1}>
-                    <WaitingCard state={state} row={row} on={on} onDecidePlan={onDecidePlan} />
-                  </div>
-                </Fragment>
-              ))}
-            </section>
-          )
-        )
-      })}
-      {/* What only told you, last and not counted: Decided for you is its own card, under its own title. (Second child
-          here as in the empty list: B-183.) */}
-      <Decided state={state} />
-    </div>
-  )
-}
-
 type WaitingProps = { state: ConvState; on: Handlers; onDecidePlan: Required<Props>['onDecidePlan'] }
 
-/** One thing that waits for you, as its own card: on the chat's Ready for you list and on Ready for you's rows (tek-ev §1). */
+/** One thing that waits for you, as its own card: on the Work page (tek-ev §1). */
 export function WaitingCard({ state, row, on, onDecidePlan }: WaitingProps & { row: Waiting }): ReactNode {
   const nameOf = (agentId: string | null) => agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent')
   switch (row.what) {

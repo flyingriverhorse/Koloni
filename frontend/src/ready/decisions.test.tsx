@@ -4,17 +4,16 @@ import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Command, Decision, DecisionLog } from '../api/types'
-import { Decisions } from './Decisions'
+import { Decisions, type LoadDecisions, madeSince, useDecisions } from './Decisions'
 import { heardOf, markdown, markdownRow, weekStart } from './decisionLog'
 import { useApp } from '../state/store'
 import { command, conversation, convState, question } from '../test-fixtures'
 import { unaskedCommands } from '../chat/waiting'
-import { since } from '../usage/period'
 
 type Log = Omit<DecisionLog, 'more'> & { more?: boolean }
 
-/** Ready for you's Decided for you (karar defteri): the period's chips, its rows and what can still be done about
- * them, Show all, Copy as Markdown and the empty state. */
+/** The Work page's Decided for you (karar defteri): its rows and what can still be done about them, Show all, Copy as
+ * Markdown and the empty state. */
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -77,27 +76,45 @@ const many = (n: number): Decision[] =>
     seen: i < 3 ? false : true,
   }))
 
+/** The list as the page draws it, from what it reads. */
+function Shown({ onLoad, onOpenChat }: { onLoad: LoadDecisions; onOpenChat?: (id: string) => void }) {
+  const { read, error, reread } = useDecisions(onLoad, null)
+  return <Decisions log={read?.shown ?? null} error={error} onDone={reread} onOpenChat={onOpenChat} />
+}
+
+/** (Each reading asks twice: this week's, and those not seen of any age.) */
 function view(log: Log, onOpenChat = vi.fn()) {
   const onLoad = vi.fn().mockResolvedValue({ more: false, ...log })
-  render(<Decisions onLoad={onLoad} onOpenChat={onOpenChat} />)
+  render(<Shown onLoad={onLoad} onOpenChat={onOpenChat} />)
   return { onLoad, onOpenChat }
 }
 
-test('its count and how many you have not seen; today first; the period by its chips', async () => {
-  const { onLoad } = view({ rows: many(7), judge_fine: 0 })
-  const box = await screen.findByRole('region', { name: 'Decided for you 7, 3 not seen' })
-  expect(onLoad).toHaveBeenLastCalledWith(since('today'))
-  const chips = within(box).getByRole('group', { name: 'Decisions since' })
-  expect(
-    within(chips)
-      .getAllByRole('button')
-      .map(chip => chip.textContent),
-  ).toEqual(['Today', 'Week', 'Not seen'])
-  expect(within(chips).getByRole('button', { name: 'Today' })).toHaveAttribute('aria-pressed', 'true')
-  await userEvent.click(within(chips).getByRole('button', { name: 'Week' }))
-  expect(onLoad).toHaveBeenLastCalledWith(weekStart())
-  await userEvent.click(within(chips).getByRole('button', { name: 'Today' }))
-  expect(onLoad).toHaveBeenLastCalledWith(since('today'))
+test('this week’s, those not seen of any age first, each once and marked new; how many are new beside the title', async () => {
+  const old: Decision = { ...task, at: new Date(2026, 9, 1).toISOString() }
+  const seen: Decision = { ...ran, seen: true }
+  const onLoad = vi.fn(async (_since: string | null, unseen?: boolean) => ({
+    rows: unseen ? [answer, old] : [seen, answer],
+    judge_fine: 0,
+    more: false,
+  }))
+  render(<Shown onLoad={onLoad} />)
+  const box = await screen.findByRole('region', { name: 'Decided for you 2 new' })
+  expect(onLoad.mock.calls).toEqual([[weekStart()], [null, true]])
+  const rows = within(box).getAllByRole('listitem')
+  expect(rows.map(row => within(row).queryByText('new') !== null)).toEqual([true, true, false])
+  expect(rows[1]).toHaveTextContent('Fix the login timeout')
+  // (one of before this week says its day of the month)
+  expect(rows[1].querySelector('.decision-time')).toHaveTextContent('1')
+  // No period to pick (0.2.3).
+  expect(within(box).queryByRole('group', { name: 'Decisions since' })).toBeNull()
+})
+
+test('how many were made since a moment - not known where the log has more, all of them from then on', () => {
+  const log = { rows: [answer, ran, task], judge_fine: 0, more: false }
+  expect(madeSince(log, at(3, 55))).toBe(2)
+  expect(madeSince(log, at(1, 0))).toBe(3)
+  expect(madeSince({ ...log, more: true }, at(3, 55))).toBe(2)
+  expect(madeSince({ ...log, more: true }, at(1, 0))).toBeNull()
 })
 
 test('five rows, then Show all; each says when, who, where, what, the words it is of and why, and opens where it is', async () => {
@@ -129,13 +146,13 @@ test('a task’s row opens it on To-do', async () => {
   window.removeEventListener('koloni:open-todo', opened)
 })
 
-test('Copy as Markdown copies every row of the period as a plain list, each agent’s word inert', async () => {
+test('Copy as Markdown copies every row as a plain list, each agent’s word inert', async () => {
   const user = userEvent.setup()
   view({ rows: [answer, ...many(6)], judge_fine: 1 })
   await user.click(await screen.findByRole('button', { name: 'Copy as Markdown' }))
   expect(await screen.findByRole('status')).toHaveTextContent('Copied')
   const copied = await navigator.clipboard.readText()
-  expect(copied.split('\n')[0]).toBe('Decided for you (Today):')
+  expect(copied.split('\n')[0]).toBe('Decided for you (this week, and what you have not seen):')
   expect(copied.split('\n').filter(line => line.startsWith('- '))).toHaveLength(7)
   expect(copied.endsWith('\n\nThe judge let 1 command run.')).toBe(true)
 })
@@ -163,44 +180,22 @@ test('the Markdown: when, who and KOLONİ’s sentence as they are; a quote, an 
   )
 })
 
-test('a period with nothing decided says so in one sentence: no list, no Copy', async () => {
+test('a week with nothing decided says so in one sentence: no list, no Copy', async () => {
   view({ rows: [], judge_fine: 4 })
-  expect(await screen.findByText('Nothing was decided for you today.')).toBeInTheDocument()
+  expect(await screen.findByText('Nothing was decided for you this week.')).toBeInTheDocument()
   expect(screen.getByText('The judge let 4 commands run.')).toBeInTheDocument()
   expect(screen.queryByRole('list')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Copy as Markdown' })).toBeNull()
 })
 
-test('asked by "Open in Ready for you", it takes the focus, in view, and says so', async () => {
-  const onOpened = vi.fn()
-  const log = { rows: [answer], judge_fine: 0, more: false }
-  render(<Decisions onLoad={vi.fn().mockResolvedValue(log)} asked="any" onOpened={onOpened} />)
-  const box = await screen.findByRole('region', { name: /^Decided for you/ })
-  expect(box).toHaveFocus()
-  expect(onOpened).toHaveBeenCalledTimes(1)
-})
-
-test('a period of more than the log gives says it shows the newest, on the screen and in the Markdown', async () => {
+test('a week of more than the log gives says it shows the newest, on the screen and in the Markdown', async () => {
   const user = userEvent.setup()
   view({ rows: many(7), judge_fine: 0, more: true })
-  expect(await screen.findByRole('region', { name: 'Decided for you 7+, 3 not seen' })).toBeInTheDocument()
+  expect(await screen.findByRole('region', { name: 'Decided for you 3 new' })).toBeInTheDocument()
   expect(screen.getByText('Showing the newest 7.')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Copy as Markdown' }))
   await screen.findByRole('status')
   expect(await navigator.clipboard.readText()).toMatch(/\n\nShowing the newest 7\.$/)
-})
-
-test('another period: the last one’s rows go at once, not shown nor copied under its chip', async () => {
-  const later = new Promise<DecisionLog>(() => {})
-  const onLoad = vi
-    .fn()
-    .mockResolvedValueOnce({ rows: [answer], judge_fine: 0, more: false })
-    .mockReturnValue(later)
-  render(<Decisions onLoad={onLoad} />)
-  expect(await screen.findByRole('region', { name: 'Decided for you 1, 1 not seen' })).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Week' }))
-  expect(screen.getByRole('region', { name: 'Decided for you' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Copy as Markdown' })).toBeNull()
 })
 
 test('an agent’s words, rendered as GitHub renders a PR body, make no link, image, HTML or heading', () => {
@@ -257,7 +252,7 @@ test('OK on a row not seen: to the server, then the log is read again - a questi
   const list = await screen.findByRole('list', { name: 'Decisions, newest first' })
   const [card, command] = within(list).getAllByRole('listitem')
   await userEvent.click(within(card).getByRole('button', { name: 'OK' }))
-  await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(2))
+  await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(4))
   expect(within(card).queryByRole('button', { name: /Change/ })).toBeNull()
   expect(card).toHaveTextContent("can't be undone: the agent that asked is still at work")
   await userEvent.click(within(command).getByRole('button', { name: 'OK' }))
@@ -287,7 +282,7 @@ test('an answer whose agent finished: Change and redo, what it costs, to the pro
   await userEvent.click(within(row).getByRole('button', { name: 'Change and redo → Postgres' }))
   expect(await screen.findByRole('status')).toHaveTextContent('Its chat started a new answer')
   expect(calls()).toEqual([['/api/projects/p1/decisions/q1/redo', 'POST', JSON.stringify({ answer: 'Postgres' })]])
-  await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(2))
+  await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(4))
   // (its work taken in: no button, and why)
   expect(within(taken).queryByRole('button', { name: /Change/ })).toBeNull()
   expect(taken).toHaveTextContent("can't be undone: its work was taken in")
@@ -326,7 +321,7 @@ test('a To-do choice: OK decides nothing - its word seen -; Change sends the sta
   )
   await userEvent.click(within(added).getByRole('button', { name: 'Change → Reject' }))
   expect(await within(added).findByRole('alert')).toHaveTextContent('it changed since you looked')
-  await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(2))
+  await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(4))
   await userEvent.click(within(added).getByRole('button', { name: 'OK' }))
   await userEvent.click(within(turned).getByRole('button', { name: 'OK' }))
   await userEvent.click(within(turned).getByRole('button', { name: 'Change → Add' }))
@@ -339,35 +334,14 @@ test('a To-do choice: OK decides nothing - its word seen -; Change sends the sta
   vi.restoreAllMocks()
 })
 
-test('Not seen: what waits for your OK, of any age - and opened at it when asked so', async () => {
-  const onLoad = vi.fn().mockResolvedValue({ rows: [answer], judge_fine: 0, more: false })
-  const onOpened = vi.fn()
-  render(<Decisions onLoad={onLoad} asked="unseen" onOpened={onOpened} />)
-  const chips = await screen.findByRole('group', { name: 'Decisions since' })
-  await vi.waitFor(() =>
-    expect(within(chips).getByRole('button', { name: 'Not seen' })).toHaveAttribute('aria-pressed', 'true'),
-  )
-  expect(onLoad).toHaveBeenLastCalledWith(null, true)
-  expect(onOpened).toHaveBeenCalledTimes(1)
-})
-
 test('it is read again on what the store hears change it, and when the window comes back', async () => {
   const { onLoad } = view({ rows: [answer], judge_fine: 0 })
   await screen.findByRole('list', { name: 'Decisions, newest first' })
-  expect(onLoad).toHaveBeenCalledTimes(1)
+  expect(onLoad).toHaveBeenCalledTimes(2)
   act(() => useApp.setState({ backlog: [{ id: 't9', status: 'todo', po: { lead: 'add' } } as never] }))
-  await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(2))
+  await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(4))
   act(() => void window.dispatchEvent(new Event('focus')))
-  await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(3))
-})
-
-test('another project’s reader: the last project’s rows go at once', async () => {
-  const first = vi.fn().mockResolvedValue({ rows: [answer], judge_fine: 0, more: false })
-  const { rerender } = render(<Decisions onLoad={first} />)
-  await screen.findByRole('list', { name: 'Decisions, newest first' })
-  const other = vi.fn().mockReturnValue(new Promise<DecisionLog>(() => {}))
-  rerender(<Decisions onLoad={other} />)
-  expect(screen.queryByRole('list', { name: 'Decisions, newest first' })).toBeNull()
+  await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(6))
 })
 
 test('a line of your own message is "Your words"; another rule of yours "Your rule"', async () => {
@@ -490,7 +464,7 @@ test('a turn’s commands run where Full auto’s judge could not look are one r
     'node --version',
   ])
   await userEvent.click(within(row).getByRole('button', { name: 'OK' }))
-  await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(2))
+  await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(4))
   expect(calls().filter(([, method]) => method !== 'GET')).toEqual([
     ['/api/commands/k1/seen', 'POST', '{}'],
     ['/api/commands/k2/seen', 'POST', '{}'],

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { Merge } from '../api/types'
@@ -15,10 +15,10 @@ import {
   userMessage,
 } from '../test-fixtures'
 import { QuestionRow } from '../agents/QuestionCard'
-import { MessageList, WaitingList } from './MessageList'
+import { MessageList, WaitingCard } from './MessageList'
 import { waitingOf, waitingSummary } from './waiting'
 
-/** K-bekleyenler: everything that waits for you in one list, answered from it; a question no longer asked is grey. */
+/** K-bekleyenler: everything that waits for you, each answered at its own card. */
 
 const READY = 'Ready for you: Web app (Feature): ready. Take the work into the project?'
 const merge = (id: string, over: Partial<Merge> = {}): Merge => ({
@@ -175,38 +175,33 @@ test('B-156: a copy that changed nothing is no copy to take in - its Ready for y
   }
 })
 
-test('each is answered from the list, at its own card; a question no longer asked is not on it (the panel counts what can be answered)', async () => {
+test('each is answered at its own card; a question no longer asked cannot be answered', async () => {
   // (The chat open in the store, as on the page: a question's card finds there who asks.)
   useApp.setState({ conv: state })
   onTestFinished(() => useApp.setState({ conv: null }))
-  render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} />)
-  // (sample A: a question and a yes or no are both what needs your answer)
-  const questions = screen.getByRole('region', { name: 'Needs your answer' })
-  await userEvent.click(within(questions).getByRole('button', { name: 'hey' }))
+  const rows = waitingOf(state).filter(row => row.current)
+  render(
+    <>
+      {rows.map(row => (
+        <section key={row.key} aria-label={row.key}>
+          <WaitingCard state={state} row={row} on={on} onDecidePlan={vi.fn()} />
+        </section>
+      ))}
+    </>,
+  )
+  const card = (key: string) => within(screen.getByRole('region', { name: key }))
+  await userEvent.click(card('q').getByRole('button', { name: 'hey' }))
   expect(on.onAnswer).toHaveBeenCalledWith('q', 'hey')
-  // (once on its question's card - the one no longer asked is not listed, and no line over the card says it again)
-  expect(within(questions).getAllByText('Coder asks')).toHaveLength(1)
+  expect(card('q').getAllByText('Coder asks')).toHaveLength(1)
   expect(screen.queryByText('Which colour?')).toBeNull()
-
-  const decisions = questions
-  // (0.2.1: an old chat's command that still waits is no card on the list)
-  expect(within(decisions).queryByRole('button', { name: 'Run once' })).toBeNull()
+  // (0.2.1: an old chat's command that still waits is no card)
+  expect(screen.queryByRole('button', { name: 'Run once' })).toBeNull()
   // B-128: the clash's card is here, its file to copy by hand.
-  expect(
-    within(within(decisions).getByRole('group', { name: 'Copy by hand' })).getByText('config/app.yaml'),
-  ).toBeVisible()
-
-  const ready = screen.getByRole('region', { name: 'Ready to take in' })
-  // (The Ready for you card's, first; the kept copy's card under it has a Take in of its own.)
-  const [answer, keptOne] = within(ready).getAllByRole('button', { name: 'Take in' })
-  expect(keptOne).toBeInTheDocument()
-  await userEvent.click(answer)
+  expect(within(card('clash').getByRole('group', { name: 'Copy by hand' })).getByText('config/app.yaml')).toBeVisible()
+  await userEvent.click(card('ready').getByRole('button', { name: 'Take in' }))
   expect(on.onAnswer).toHaveBeenCalledWith('ready', 'Take in')
-  expect(within(ready).getByText(/kept in/)).toBeInTheDocument()
-  cleanup()
-
-  render(<WaitingList state={convState()} on={on} onDecidePlan={vi.fn()} />)
-  expect(screen.getByText('Nothing waits for you.')).toBeInTheDocument()
+  expect(card('kept').getByRole('button', { name: 'Take in' })).toBeInTheDocument()
+  expect(card('kept').getByText(/kept in/)).toBeInTheDocument()
 })
 
 test('B-128: in the chat, a Take in that met a clash is not answered - its card is under the turn’s last Take in, once', () => {

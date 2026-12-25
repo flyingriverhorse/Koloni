@@ -10,10 +10,9 @@ import { ReadyPage } from '../ready/ReadyViews'
 import { useReady } from '../ready/useReady'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, command, convState, fileChange, question, run, toolCall } from '../test-fixtures'
-import { DecidedForYou } from './DecidedForYou'
 import { waitingOf } from './waiting'
 import { InjectionWarning } from './InjectionWarning'
-import { WaitingList } from './MessageList'
+import { WaitingCard } from './MessageList'
 
 /** Sample A (7 Nov): one card shape - a title, one sentence, the buttons, the longer notes folded - and the same words. */
 
@@ -121,11 +120,10 @@ test('an agent’s own question that starts like KOLONİ’s Ready for you card 
   })
   // (not counted as a copy to take in, nor a decision: a question)
   expect(waitingOf(state).map(row => row.kind)).toEqual(['question'])
-  render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} />)
+  render(<WaitingCard state={state} row={waitingOf(state)[0]} on={on} onDecidePlan={vi.fn()} />)
   expect(screen.getByText('Ready for you: take my work in?')).toHaveClass('cmd-approval-kicker')
   expect(screen.getByText('The agent asks')).toBeInTheDocument()
   expect(screen.queryByText(/Teams' work is ready/)).not.toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'Ready to take in' })).not.toBeInTheDocument()
   // an agent's options stand as it wrote them: only KOLONİ's Deny is shown as Reject
   expect(screen.getByRole('button', { name: 'Deny' })).toBeInTheDocument()
 })
@@ -154,19 +152,6 @@ test('cards that only tell are quiet - no honey edge - and those that ask are no
     false_alarm: false,
     false_alarms: 0,
   } as Found
-  const decided = convState({
-    agents: [agent('r', 'completed', { id: 'coder', name: 'Coder' })],
-    questions: [
-      question('d', 'r', {
-        agent_id: 'coder',
-        status: 'answered',
-        answer: 'pytest',
-        options: ['pytest', 'unittest'],
-        lead_why: 'the tests use it',
-        answered_at: '2026-11-07T02:10:00Z',
-      }),
-    ],
-  })
   render(
     <>
       <InjectionWarning warning={warning} />
@@ -188,11 +173,10 @@ test('cards that only tell are quiet - no honey edge - and those that ask are no
         })}
         name="Coder"
       />
-      <DecidedForYou state={decided} />
       <SecretWanted call={toolCall('t', 'r', 'ask_secret', 'pending', '{"name":"API_KEY"}')} who="Coder" />
     </>,
   )
-  for (const title of ['Text tried to give orders', "Not all of Coder's work reached the project", 'Decided for you'])
+  for (const title of ['Text tried to give orders', "Not all of Coder's work reached the project"])
     expect(card(title)).toHaveClass('card-tell')
   expect(card('Give a secret to its commands?')).not.toHaveClass('card-tell')
 })
@@ -228,42 +212,28 @@ const chat = convState({
   fileChanges: [fileChange('fc', 'r', { status: 'in_copy' })],
 })
 
-test('Ready for you in three parts: what needs your answer, what is ready to take in, and what only told you', () => {
-  // (K1: the line says the project's count, as Not seen does)
-  useApp.setState({
-    board: { limit: null, running: 0, conversations: [], conflicts: [], backlog_waiting: 0, decided: 1 },
-  })
-  render(<WaitingList state={chat} on={on} onDecidePlan={vi.fn()} />)
-  const needs = screen.getByRole('region', { name: 'Needs your answer' })
-  expect(within(needs).getByText('Which greeting?')).toBeInTheDocument()
-  // (0.2.1: an old chat's command still "proposed" is no card here)
-  expect(within(needs).queryByText('npm test')).toBeNull()
-  expect(
-    within(screen.getByRole('region', { name: 'Ready to take in' })).getByText("Teams' work is ready"),
-  ).toBeInTheDocument()
-  // what only told you comes last, in one line (a project's chat: its decisions are on the Ready for you page)
-  const told = screen.getByText(/^1 thing was decided for you in this project and \d+ wait for you here\.$/)
-  expect(
-    screen.getByRole('region', { name: 'Ready to take in' }).compareDocumentPosition(told) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy()
-  expect(screen.queryByRole('heading', { name: 'Told you' })).not.toBeInTheDocument()
-})
-
 beforeEach(() => resetStoreForTests())
 
-test('the page has them in one list, one frame (0.1.10): the question and the copy to take in, each saying what it is; no Told you', () => {
+test('the Work page has the question and the copy to take in, each saying what it is', () => {
   useApp.setState({ conv: chat, projectId: chat.conversation.project_id })
-  const Page = () => <ReadyPage items={useReady()} openChat={vi.fn(async () => {})} />
+  const Page = () => (
+    <ReadyPage
+      projectId={null}
+      waits={useReady()}
+      openChat={vi.fn(async () => {})}
+      onOpen={vi.fn()}
+      onDecisions={vi.fn()}
+      every={60_000}
+    />
+  )
   render(<Page />)
-  const waiting = screen.getByRole('region', { name: /^Waiting for your word/ })
-  const rows = within(waiting).getAllByRole('group', { name: /^chat:/ })
+  const waiting = screen.getByRole('region', { name: 'Waits for you' })
   expect(within(waiting).getByText('Which greeting?')).toBeInTheDocument()
   expect(within(waiting).getByText("Teams' work is ready")).toBeInTheDocument()
-  expect(rows.map(row => row.querySelector('.ready-item-kind')?.textContent)).toEqual(
-    expect.arrayContaining(['Question', 'Ready to take in']),
-  )
-  // (Decided for you is the page's own column, the project's decision log: given none here, none)
-  expect(screen.queryByRole('region', { name: 'Told you' })).toBeNull()
-  expect(screen.getByText(/^\d+ things wait for your word\.$/)).toBeInTheDocument()
+  // (0.2.1: an old chat's command still "proposed" is no card here)
+  expect(within(waiting).queryByText('npm test')).toBeNull()
+  expect(Array.from(waiting.querySelectorAll('.ready-item-kind'), kind => kind.textContent).sort()).toEqual([
+    'Question',
+    'Ready to take in',
+  ])
 })

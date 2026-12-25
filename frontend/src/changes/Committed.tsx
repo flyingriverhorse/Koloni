@@ -5,6 +5,8 @@ const files = (count: number) => `${count} file${count === 1 ? '' : 's'}`
 const COMMIT_GONE = 'gone in 0.2.0 - commit it with git'
 
 type Offer = NonNullable<Merge['commit']>
+/** Of a merge, what it went in as: its commit, and how each of its files stands. */
+type Went = Pick<Merge, 'commit'> & { files: Pick<Merge['files'][number], 'state'>[] }
 // The title it went in with: its message's first line (the Orchestrator's own words, or KOLONİ's) - shown cut, as a
 // merge's has no cap of its own: the commit keeps what was written.
 const TITLE_SHOWN = 200
@@ -56,7 +58,7 @@ const committed = (offer: Offer, name: string, taken: number) => (
  * What the work went in as: a branch's merge commit, or a pull request - said; nothing to do. A card whose commit was
  * offered before 0.2.0, or could not be, says why in one line (0.2.0 offers none: commit it with git).
  */
-export function Committed({ merge, name }: { merge: Merge; name: string }) {
+export function Committed({ merge, name }: { merge: Went; name: string }) {
   const offer = merge.commit
   if (!offer) return null
   if (offer.state === 'pull_request') return pullRequest(offer, name)
