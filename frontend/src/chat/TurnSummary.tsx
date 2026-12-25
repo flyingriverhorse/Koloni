@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Price, Run, Usage } from '../api/types'
 import { lastEnd, took } from '../canvas/timeline'
 import { answersOf, overIn, requestsByRun, workOf, workText } from '../canvas/turns'
@@ -176,7 +176,12 @@ function Details({
   onOpenChange,
   onUsage,
   prices = [],
-}: Props & { whole: ReturnType<typeof wholeOf> }) {
+  onGrown,
+}: Props & {
+  whole: ReturnType<typeof wholeOf>
+  /** It is drawn, and again with what was read: longer. */
+  onGrown: () => void
+}) {
   // Each column's, once all are read (both of one kind: the page's own count of the tokens until then).
   const [read, setRead] = useState<Usage['by_model'][] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -198,6 +203,10 @@ function Details({
       mine = false
     }
   }, [onUsage, run.id, priced, several])
+
+  // (Not once more for a price written later: what the user looks at by then stays.)
+  const settled = read !== null || failed
+  useEffect(onGrown, [onGrown, settled])
 
   const changed = state.fileChanges.find(
     f => f.run_id === run.id && !isBeside(f) && (f.status === 'applied' || f.status === 'merged'),
@@ -249,24 +258,30 @@ export function TurnSummary(props: Props) {
   const { state, run } = props
   const whole = wholeOf(state, run)
   const [open, setOpen] = useState(false)
+  const section = useRef<HTMLElement>(null)
+  // (Under the last answer the table opens below the edge of the messages.)
+  const intoView = useCallback(() => {
+    section.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [])
+  // (The request first: a narrow chat cuts the line at its end.)
   const line = [
+    whole && `your request: ${whole.runs.length} answers in ${whole.time}`,
     workText(workOf(state, [run.id]), true),
     askedOf(state, run.id),
     leftIn(state, [run.id]),
-    whole && `your request: ${whole.runs.length} answers in ${whole.time}`,
   ]
     .filter(Boolean)
     .join(' · ')
   if (!line) return null
   return (
-    <section className="turn-summary" aria-label="What it did">
+    <section ref={section} className="turn-summary" aria-label="What it did">
       <div className="turn-summary-line">
         <span title={line}>{line}</span>
         <button type="button" className="link-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
           details {open ? '▾' : '▸'}
         </button>
       </div>
-      {open && <Details {...props} whole={whole} />}
+      {open && <Details {...props} whole={whole} onGrown={intoView} />}
     </section>
   )
 }

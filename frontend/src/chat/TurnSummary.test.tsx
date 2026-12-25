@@ -91,6 +91,48 @@ test('slice 107: an answer whose message did work has one quiet line - sub-agent
   expect(onOpenChange).toHaveBeenCalledWith('f1')
 })
 
+test('details opened come into view, and again once what they cost is read and the table grew; closing moves nothing', async () => {
+  // (As Chromium's: it gives a promise, which is no clean-up of an effect.)
+  const into = vi.fn(() => Promise.resolve())
+  Element.prototype.scrollIntoView = into
+  try {
+    let read!: (usage: Usage) => void
+    const onUsage = vi.fn().mockReturnValueOnce(new Promise<Usage>(resolve => (read = resolve)))
+    onUsage.mockResolvedValue(usage([row()]))
+    const state = convState({
+      runs: [run('r', 'completed')],
+      messages: said('r'),
+      agents: [agent('r', 'completed'), coder('r')],
+    })
+    const list = (prices: Price[]) => (
+      <MessageList
+        state={state}
+        onRemoveQueued={() => {}}
+        onOpenChange={() => {}}
+        onDecide={noop}
+        onUsage={onUsage}
+        prices={prices}
+      />
+    )
+    const { rerender } = render(list([]))
+    const line = screen.getByRole('region', { name: WORK })
+    into.mockClear()
+    await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
+    expect(into.mock.calls).toEqual([[{ block: 'nearest' }]])
+    expect(into.mock.contexts[0]).toBe(line)
+    read(usage([row({ cost: { amount: 0.42, currency: 'USD' } })]))
+    await within(line).findByText('≈ $0.42')
+    expect(into).toHaveBeenCalledTimes(2)
+    // A price written later reads it again: whatever the user looks at by then stays.
+    rerender(list([{ model_id: 'qwen', currency: 'USD', input: 1, output: 2 }]))
+    await within(line).findByText('What qwen used: its cost is not known.')
+    await userEvent.click(within(line).getByRole('button', { name: 'details ▾' }))
+    expect(into).toHaveBeenCalledTimes(2)
+  } finally {
+    delete (Element.prototype as Partial<Element>).scrollIntoView
+  }
+})
+
 test('a price written while its details are open reads its cost again (K-38f2)', async () => {
   const onUsage = vi.fn().mockResolvedValueOnce(usage([row()]))
   onUsage.mockResolvedValueOnce(usage([row({ cost: { amount: 0.42, currency: 'USD' } })]))
@@ -301,6 +343,14 @@ function request(until?: number) {
   state.agents = state.agents.map(one => ({ ...one, input_tokens: 100, output_tokens: 10 }))
   return state
 }
+
+test('the line under the last answer says the request first: a narrow chat cuts its end', () => {
+  const state = request()
+  const last = state.runs[state.runs.length - 1]
+  state.agents.push(coder(last.id))
+  render(listOf(state))
+  expect(screen.getByText(/your request/)).toHaveTextContent(/^your request: 3 answers in .+ · 1 agent$/)
+})
 
 test('under the last answer of a request its whole: the answers its agents’ reports woke, the time from the message, what all of it spent', async () => {
   const onUsage = vi.fn((_: string, whole?: boolean) =>
