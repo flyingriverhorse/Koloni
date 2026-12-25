@@ -25,7 +25,7 @@ Orchestrator is told to follow.
 1. **Send your message.** The Orchestrator writes a plan and says which role does which part. At any permission level it can
    only list, read and search files, look at pictures, read notes and memory, and ask you questions.
 2. **Read the plan** on the card **Approve this plan?**
-3. **Choose the steps**, where the plan is one numbered list. Each step is a checkbox. Uncheck one to leave it out. **Add something
+3. **Choose the steps**, where the plan is one numbered list, or one list of headings "Step 1: …". Each step is a checkbox. Uncheck one to leave it out. **Add something
    to do or to look at…**, then **Add** (or Enter), puts a line of yours under them. A plan written another way has no
    checkboxes and is approved as a whole.
 4. **Decide.** **Approve** starts the work at once; with steps left out the button says "Approve 3 of 4 steps". The
@@ -81,9 +81,15 @@ never to put a plan or a document in your way unasked.
 agent. The card's buttons come when the answer ends.
 
 **While a plan waits, no answer starts by itself**, with Plan first too. An agent's report, the end of GitHub's checks or of a long
-command is kept, and the chat says "Reports wait: a plan waits for your word." They go into the answer that starts the plan's
-work, or into the answer to your next message. Agents opened before the plan work on; one
-that asks the Orchestrator something meanwhile is told to go on without an answer.
+command is kept, and the chat says "Reports wait: a plan waits for your word."
+
+- **Approve** the plan, and they go into its work.
+- **Reject** it, and an answer reads them at once.
+- **Write a new message instead**, and they go into its answer. With Plan first on, that answer is a plan again, and they wait for
+  your word on that one.
+
+An `/evolve` round that ends meanwhile waits the same way, and goes on, or ends, in the answer that reads its reports. Agents
+opened before the plan work on; one that asks the Orchestrator something meanwhile is told to go on without an answer.
 
 **What KOLONİ cannot hold here:**
 

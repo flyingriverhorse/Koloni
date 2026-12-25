@@ -236,11 +236,13 @@ async def approve_plan(
 async def reject_plan(
     run_id: str, body: PlanRejectIn, request: Request, session: Session = Depends(get_session)
 ):
-    """The plan is turned down, with why if the user said: nothing more runs of it."""
+    """The plan is turned down, with why if the user said: nothing more runs of it. Reports that
+    waited while it did are read now."""
     run = _proposed(session, run_id)
     run.plan = {**(run.plan or {}), "status": "rejected", "why": (body.why or "").strip() or None}
     session.commit()
     request.app.state.bus.emit(run.conversation_id, run.id, "run.updated", run_out(run))
+    request.app.state.runner.plan_rejected(run.conversation_id)
     return {}
 
 

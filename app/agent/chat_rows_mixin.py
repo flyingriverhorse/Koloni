@@ -81,8 +81,14 @@ class ChatRowsMixin:
             raise ToolError("kind: candidates or evolve")
         if count is not None and (type(count) is not int or count < 2):
             raise ToolError("count: a whole number, 2 or more")
-        if chat_candidates.of_run(self, ctx.run_id) is not None:
-            raise ToolError("they are started in this answer already: open them with spawn_agent")
+
+        def one_open() -> None:
+            """ToolError where a round is open in this answer, with what it waits for."""
+            if chat_candidates.of_run(self, ctx.run_id) is not None:
+                now = chat_candidates.told(self, ctx) or "wait for its report"
+                raise ToolError(f"a round is open in this answer already: {now}")
+
+        one_open()
 
         def looked() -> tuple[str | None, bool]:
             """Why not, and whether the project has a measure command. Blocking: it reads git."""
@@ -97,6 +103,7 @@ class ChatRowsMixin:
         why, measured = await asyncio.to_thread(looked)
         if why:
             raise ToolError(why)
+        one_open()  # (one more call of the same step may have started it meanwhile)
         chat_candidates.asked(self, ctx.run_id, ctx.cid, kind, count)
         with self._factory() as session:
             self._wish_begins(session, session.get_one(Run, ctx.run_id), ctx.cid)

@@ -21,7 +21,7 @@ from sqlalchemy import func, literal_column, or_, select, update
 from sqlalchemy.orm import aliased
 
 from app import git
-from app.agent import answers_out, candidates_plans
+from app.agent import answers_out, candidates_plans, chat_candidates
 from app.agent.cards import _changes_nothing
 from app.agent.chain import chain_of, plan_waits, plan_work
 from app.agent.ctx import TERMINAL, Ctx, _through_stops
@@ -108,8 +108,8 @@ WAKE_HELD = "Reports wait: over {why}. They come to the answer to your next mess
 WAKE_LEFT = "Reports wait: you stopped this answer. They come to the answer to your next message."
 # ...while a plan waits for the user's word (`chain.plan_waits`): the chat's line, `_wake`'s why.
 WAKE_PLANNED = (
-    "Reports wait: a plan waits for your word. They come to the answer that starts its work, or to "
-    "the answer to your next message."
+    "Reports wait: a plan waits for your word. Approve it and they go into its work; reject it and "
+    "they are read at once."
 )
 WAKE_PLAN = "a plan in this chat waits for the user's word"
 WAKE_LIMIT = "the token limit for one message ({spent} of {limit} tokens used)"
@@ -808,12 +808,17 @@ class LivingMixin:
             notes = [one for one in waiting if (one.id in taken if taken else one.id not in on_way)]
             if not notes:
                 return
+            came_from = {one.run_id for one in notes}
             session.execute(
                 update(Message)
                 .where(Message.id.in_([one.id for one in notes]))
                 .values(agent_id=ctx.agent_id, run_id=ctx.run_id)
             )
             session.commit()
+            # (nothing of theirs is due an answer any more: `chat_candidates.ends` goes by it)
+            left = {one.run_id for one in self._waiting_notes(session, ctx.cid, None)}
+            self._wake_due -= {(ctx.cid, one) for one in came_from - left}
+            chat_candidates.reads(self, session, ctx, came_from)
             for one in notes:
                 session.refresh(one)
             moved = [message_out(one) for one in notes]
@@ -845,7 +850,8 @@ class LivingMixin:
         never another turn's leftover. KOLONİ closing: nothing. Past what bounds the message (its
         token limit over the chain, the month's budget, the provider's limit): nothing wakes, the
         chat says so once a chain, and the report enters the user's next answer. Nor while a plan
-        waits for the user's word: the report enters the answer they start (`_adoptable`).
+        waits for the user's word: the report enters the answer they start (`_adoptable`), or
+        wakes one once no plan waits (`plan_rejected`; a later answer ended without one).
         None: an answer was started; "": one at work takes it; else why none woke (`_to_lead_later`
         tells an agent's message so)."""
         if self._closing:
@@ -897,6 +903,7 @@ class LivingMixin:
                 if kept := {name: value for one in given for name, value in one.items()}:
                     self._secrets_given[started] = kept
         if planned:
+            self._wake_due.add((cid, run_id))
             self._koloni_line(cid, planned, WAKE_PLANNED)
             return WAKE_PLAN
         if why or started is None:
@@ -956,6 +963,14 @@ class LivingMixin:
         for one in [one for one in self._wake_due if cid in (None, one[0])]:
             self._wake_due.discard(one)
             self._wake(*one)
+
+    def plan_rejected(self: "AgentRunner", cid: str) -> None:
+        """The user turned a plan down: the reports that waited for that wake an answer now. By the
+        record, not `_wake_due` alone: KOLONİ may have been restarted while the plan waited."""
+        with self._factory() as session:
+            waiting = self._waiting_notes(session, cid, None)
+            self._wake_due |= {(cid, one.run_id) for one in waiting}
+        self.wake_held(cid)
 
     def leave_held(self: "AgentRunner", cid: str, run_id: str) -> None:
         """`wake_held` at the end of an answer the user stopped (`run_id`): it starts none. What

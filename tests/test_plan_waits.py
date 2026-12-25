@@ -5,11 +5,16 @@ behind, and could begin its work before their yes."""
 
 import pytest
 
+from app.agent import chat_candidates
 from app.agent.living_mixin import WAKE_PLANNED
 from app.db.models import Run
+from app.llm.model_client import StepResult
+from tests.conftest import Gate, set_settings
 from tests.test_agree_first import CARD, PLAN, said_by
 from tests.test_board_scenarios import board, on_board
-from tests.test_chat_candidates import said
+from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
+from tests.test_chat_candidates import chat as in_git
+from tests.test_chat_candidates import coder, opened, said, send, spawns
 from tests.test_chat_flow import text
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_long_command import begins, slow  # noqa: F401  (a fixture)
@@ -67,16 +72,67 @@ def test_an_agents_report_goes_into_the_plans_work(make_client, wait_run, projec
     assert "A done" in str(model.calls_of["Lead"][-1])
 
 
+def rejected(client, run_id):
+    no = client.post(f"/api/runs/{run_id}/plan/reject", json={}, headers=OWN)
+    assert no.status_code == 200, no.text
+
+
+def read_by_one(client, model, cid):
+    """The report is read, by one answer it woke."""
+    until_true(lambda: len(woken_runs(client, cid)) == 1, 30)
+    settled(client, cid, 30)
+    assert "A done" in str(model.calls_of["Lead"][-1]) and len(woken_runs(client, cid)) == 1
+
+
+@pytest.mark.parametrize("restarted", [False, True])
+@BY
+def test_rejected_what_waited_wakes_an_answer(make_client, wait_run, project_dir, by, restarted):
+    lead = [*LEAD[:2], *plan_steps(by), text("Read."), text("x")]
+    client, model, cid, _first, gate = outlived(make_client, wait_run, project_dir, lead=lead)
+    run_id = planned(client, wait_run, cid, by)
+    gate.release()
+    until_true(lambda: said(client, cid) == [WAKE_PLANNED], 30)
+    if restarted:  # (as a new start leaves it: only the record is there)
+        client.app.state.runner._wake_due.clear()
+    assert woken_runs(client, cid) == []
+    rejected(client, run_id)
+    read_by_one(client, model, cid)
+
+
 def test_a_report_kept_goes_into_the_answer_to_the_next_message(make_client, wait_run, project_dir):
     lead = [*LEAD[:2], *plan_steps("agree_first"), text("Read."), text("x")]
     client, model, cid, _first, gate = outlived(make_client, wait_run, project_dir, lead=lead)
-    run_id = planned(client, wait_run, cid, "agree_first")
+    planned(client, wait_run, cid, "agree_first")
     gate.release()
     until_true(lambda: said(client, cid) == [WAKE_PLANNED], 30)
-    no = client.post(f"/api/runs/{run_id}/plan/reject", json={}, headers=OWN)
-    assert no.status_code == 200 and woken_runs(client, cid) == []
     wait_run(client, cid, say(client, cid, "leave it then"), 30)
+    settled(client, cid, 30)
     assert "A done" in str(model.calls_of["Lead"][-1]) and woken_runs(client, cid) == []
+    assert not client.app.state.runner._wake_due
+
+
+@pytest.mark.parametrize("then", ["reject", "approve", "no plan"])
+def test_with_plan_first_on_it_waits_for_the_next_plan_too(
+    make_client, wait_run, project_dir, then
+):
+    second = StepResult("", [], 1, 1) if then == "no plan" else text(PLAN)
+    lead = [*LEAD[:2], text(PLAN), second, text("Read."), text("x")]
+    client, model, cid, _first, gate = outlived(make_client, wait_run, project_dir, lead=lead)
+    planned(client, wait_run, cid, "Plan first")
+    gate.release()
+    until_true(lambda: said(client, cid) == [WAKE_PLANNED], 30)
+    run_id = say(client, cid, "plan it otherwise")
+    snap = wait_run(client, cid, run_id, 30)
+    if then == "no plan":
+        assert next(run for run in snap["runs"] if run["id"] == run_id)["plan"] is None
+        return read_by_one(client, model, cid)
+    assert woken_runs(client, cid) == [] and "A done" not in str(model.calls_of["Lead"][-1])
+    if then == "approve":
+        approved(client, wait_run, cid, run_id)
+        assert "A done" in str(model.calls_of["Lead"][-1])
+        return None
+    rejected(client, run_id)
+    return read_by_one(client, model, cid)
 
 
 @needs_git
@@ -146,3 +202,52 @@ def test_its_steps_may_be_shown_while_it_waits(make_client, wait_run, project_di
     cid, run_id = begin(client, project_dir)
     ((status, result),) = said_by(wait_run(client, cid, run_id), "update_plan")
     assert status == "succeeded", result
+
+
+@needs_git
+@pytest.mark.parametrize("goes_on", [True, False])
+@pytest.mark.parametrize("how", ["approve", "message", "reject"])
+def test_an_evolves_round_over_while_a_plan_waits_goes_on_in_the_answer_that_reads_it(
+    make_client, wait_run, project_dir, how, goes_on
+):
+    gates = [Gate(), Gate()]
+    second = [step(*spawns(2, 2, round_why="one more try")), text("at work"), text("x"), text("y")]
+    then = second if goes_on else [text("It is long enough."), text("x")]
+    client, model = make_client(
+        {
+            "Lead": [opened(2), text("at work"), *plan_steps("agree_first"), *then],
+            "Coder": coder(5, gates[0]),
+            "Coder 2": coder(30, gates[1]),
+            "Coder 3": [text("x")],
+            "Coder 4": [text("x")],
+        }
+    )
+    cid = in_git(client, project_dir)
+    set_settings(client, evolve_rounds=3)
+    wait_run(client, cid, send(client, cid, "evolve", 2), 30)
+    for gate in gates:
+        gate.wait_partial()
+    run_id = planned(client, wait_run, cid, "agree_first")
+    for gate in gates:
+        gate.release()
+    until_true(lambda: any("order of the 2" in line for line in said(client, cid)), 60)
+    until_true(lambda: WAKE_PLANNED in said(client, cid), 30)
+    if how == "approve":
+        done = client.post(f"/api/runs/{run_id}/plan/approve", json={}, headers=OWN).json()
+        wait_run(client, cid, done["run_id"], 60)
+    elif how == "message":
+        wait_run(client, cid, say(client, cid, "go on"), 60)
+    else:
+        rejected(client, run_id)
+        until_true(lambda: woken_runs(client, cid), 30)
+    line = (
+        "Evolve: round 2 of 3 opened by the Orchestrator - one more try."
+        if goes_on
+        else "Evolve ended after round 1 of 3 by the Orchestrator - It is long enough."
+    )
+    until_true(lambda: line in said(client, cid), 60)
+    # (the second round wrote nothing, so no score tells it: the evolve is over, never silent)
+    until_true(lambda: not chat_candidates._wishes(client.app.state.runner), 60)
+    settled(client, cid, 60)
+    orders = [one for one in said(client, cid) if "order of the 2" in one]
+    assert len(orders) == 1 + goes_on, said(client, cid)

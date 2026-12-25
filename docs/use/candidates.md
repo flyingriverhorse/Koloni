@@ -46,8 +46,9 @@ You do not need the command. The Orchestrator reads what you ask for, in any lan
 | Nothing of the kind, but several ways would clearly help | It is told to ask you once, such as "Shall I try it two ways and measure?", and to start only on your yes |
 | A small job, or one with a clear way | No question. It is just done |
 
-It is the same round as the command starts, with the same limits. The chat says "Candidates started by the Orchestrator, as you
-asked." or "Evolve started by the Orchestrator, as you asked."
+It is the same round as the command starts, held to the same numbers in Settings. The chat says "Candidates started by the
+Orchestrator." or "Evolve started by the Orchestrator." One answer has one open at a time; once it is over, the Orchestrator can
+start another in that answer.
 
 - **It costs about as many times the quota as there are candidates**, and that does not come back. KOLONİ does not check that you
   asked: a model may misread you. **Stop** on a candidate's card ends that one.

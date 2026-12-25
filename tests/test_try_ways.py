@@ -71,7 +71,7 @@ def test_started_in_words_it_is_the_round_the_command_starts(
     assert "1. Coder 2 (score 30" in lead_saw(model)
     lines = said(client, cid)
     what = "Evolve" if kind == "evolve" else "Candidates"
-    assert lines.count(f"{what} started by the Orchestrator, as you asked.") == (by == "words")
+    assert lines.count(f"{what} started by the Orchestrator.") == (by == "words")
     assert any(line.startswith("KOLONİ's order of the 2 candidates") for line in lines), lines
     assert all(card.taken["measured"] for card in cards(client, cid).values())
     until_true(lambda: not chat_candidates._wishes(client.app.state.runner))  # (an evolve's too)
@@ -193,7 +193,7 @@ def test_the_work_of_an_approved_plan_may_start_it(make_client, wait_run, projec
     assert any(m["content"].startswith(APPROVED) for m in snap["messages"] if m["run_id"] == work)
     ((status, result),) = said_by(snap, "try_ways")
     assert status == "succeeded" and "with spawn_agent" in result, result
-    assert "Candidates started by the Orchestrator, as you asked." in said(client, cid)
+    assert "Candidates started by the Orchestrator." in said(client, cid)
 
 
 def test_an_orchestrator_that_opens_no_agents_is_refused_as_the_command_is(
@@ -208,6 +208,19 @@ def test_an_orchestrator_that_opens_no_agents_is_refused_as_the_command_is(
         session.commit()
         here = session.get_one(Conversation, cid)
         assert chat_candidates.refused(session, here, None) == chat_candidates.NO_SPAWN
+
+
+@needs_git
+def test_two_in_one_step_start_one_round(make_client, wait_run, project_dir):
+    both = step(ways("candidates", 2, "w1"), ways("evolve", 2, "w2"))
+    client, _model = make_client([both, text("x")])
+    cid = in_git(client, project_dir)
+    snap = wait_run(client, cid, say(client, cid), 30)
+    done = said_by(snap, "try_ways")
+    assert sorted(status for status, _result in done) == ["failed", "succeeded"], done
+    refused = next(result for status, result in done if status == "failed")
+    assert "a round is open in this answer already: " in refused, refused
+    assert sum("started by the Orchestrator." in line for line in said(client, cid)) == 1
 
 
 @WAYS

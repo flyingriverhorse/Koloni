@@ -101,7 +101,7 @@ ROUND_WHY = {
 
 # The Orchestrator started them itself, by the user's plain words (try_ways): the chat's line, and
 # what it is told after `told` where nothing can tell a round better.
-STARTED = "{what} started by the Orchestrator, as you asked."
+STARTED = "{what} started by the Orchestrator."
 NO_MEASURE_SET = (
     " For more rounds the project needs a measure command, which prints a number: you may propose "
     "one to the user in words - they set it on the Project page, never you."
@@ -281,6 +281,23 @@ def begins(runner: "AgentRunner", session, run) -> bool:
             wish.rounds, wish.target = (settings.evolve_rounds if measured else 1), TARGET
     wish.runs.add(run.id)
     return True
+
+
+def reads(runner: "AgentRunner", session: Session, ctx: "Ctx", runs: set[str]) -> None:
+    """An answer took over the reports left for the turns `runs`: where one is of an `/evolve` that
+    waits for the Orchestrator's word, this answer reads the round's order and gives it - an
+    approved plan's work, or the answer to the user's next message. It is a turn of that wish now,
+    and so are those its own agents' reports wake (`begins`)."""
+    from app.agent.chain import chain_of  # (the chain imports the agent's modules)
+
+    wishes = _wishes(runner)
+    waits = (one for one in wishes.values() if one.deciding and one.runs & runs)
+    wish = next(waits, None)
+    if wish is None or of_run(runner, ctx.run_id) is not None:
+        return
+    wishes[chain_of(session, ctx.run_id)[0]] = wish
+    wish.runs.add(ctx.run_id)
+    runner._wish_turns[wish.cid] = ctx.run_id
 
 
 def told(runner: "AgentRunner", ctx: "Ctx") -> str | None:
