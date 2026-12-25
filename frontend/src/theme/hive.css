@@ -462,8 +462,8 @@
   gap: 8px;
 }
 
-/* A sentence's light beside its words. */
-.light {
+/* A sentence’s light beside its words. (Not `.light`: React Flow puts that on the canvas.) */
+.bead {
   flex: none;
   width: 11px;
   height: 12px;
@@ -471,12 +471,12 @@
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
 }
 
-.light-yours {
+.bead-yours {
   background: var(--light-yours);
 }
 
-.light-look,
-.light-away {
+.bead-look,
+.bead-away {
   height: 11px;
   border: 3px solid var(--warn);
   border-radius: 50%;
@@ -484,11 +484,11 @@
   clip-path: none;
 }
 
-.light-away {
+.bead-away {
   border-color: var(--border-strong);
 }
 
-.light-tie {
+.bead-tie {
   width: 14px;
   height: 3px;
   border-radius: 2px;
@@ -618,7 +618,7 @@ h4 + .sentence-rows {
   background: var(--accent-soft);
 }
 
-.sentence-row > .light {
+.sentence-row > .bead {
   justify-self: center;
   align-self: center;
 }

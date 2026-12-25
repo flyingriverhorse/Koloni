@@ -75,7 +75,7 @@ function Legend({ away }: { away: boolean }) {
     <p className="hive-legend">
       {said.map(([kind, words]) => (
         <span key={kind}>
-          <i className={`light light-${kind}`} />
+          <i className={`bead bead-${kind}`} />
           {words}
         </span>
       ))}
