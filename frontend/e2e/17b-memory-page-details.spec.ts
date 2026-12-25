@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { expect, test, type APIRequestContext, type Page } from './fixtures'
+import { expect, test, type APIRequestContext, type Locator, type Page } from './fixtures'
 import { contrasts, openFreshConversation, openAgentFold } from './helpers'
 import { APP_URL, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
 
@@ -54,7 +54,10 @@ test.afterEach(async ({ request }) => {
   writeFileSync(settings, SETTINGS)
 })
 
-test('a note made a fact is refused beside it when the core is full, and stays a note', async ({ page, request }) => {
+test('an agent’s sentence corrected is refused beside it when your own are full, and stays the agent’s', async ({
+  page,
+  request,
+}) => {
   await openFreshConversation(page)
   await noteThePort(page)
   const [project]: { id: string }[] = await (await request.get('/api/projects')).json()
@@ -66,23 +69,23 @@ test('a note made a fact is refused beside it when the core is full, and stays a
     expect(made.status()).toBe(201)
   }
   await rail(page, 'Memory').click()
-  const core = page.getByRole('region', { name: 'Facts', exact: true })
-  const note = page.getByRole('region', { name: 'Notes', exact: true }).getByRole('article')
-  await expect(core.getByText('3 984 / 4 000 characters')).toBeVisible()
-  await expect(note).toContainText(FACT)
-  await note.getByRole('button', { name: 'Make it a fact' }).click()
-  const write = page.getByRole('region', { name: 'Add a fact' })
-  await write.getByRole('button', { name: 'Add to the core' }).click()
-  await expect(write.getByRole('alert')).toContainText('the core holds at most 4000 characters and has 3984')
-  await expect(note).toHaveCount(1)
-  await expect(core.getByText(FACT)).toHaveCount(0)
+  const row = page
+    .getByRole('list', { name: 'What the project learned' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Orchestrator learned this' })
+  await row.getByRole('button', { name: 'Correct' }).click()
+  await row.getByRole('textbox', { name: 'Sentence' }).fill('The service listens on port 8123, everywhere.')
+  await row.getByRole('button', { name: 'Save' }).click()
+  await expect(row.getByRole('alert')).toContainText('your own sentences hold at most 4000 characters and have 3984')
+  await row.getByRole('button', { name: 'Cancel' }).click()
+  await expect(row).toContainText(FACT)
 })
 
-test('the Memory page takes every colour from the theme: memory.css names none of its own', () => {
-  const css = readFileSync(path.join(REPO_ROOT, 'frontend', 'src', 'theme', 'memory.css'), 'utf8').replace(
-    /\/\*[\s\S]*?\*\//g,
-    '',
-  )
+test('the Memory page takes every colour from the theme: its styles name none of their own', () => {
+  const css = ['memory.css', 'comb.css']
+    .map(file => readFileSync(path.join(REPO_ROOT, 'frontend', 'src', 'theme', file), 'utf8'))
+    .join('\n')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
   expect(css).toContain('var(--surface)')
   // No hex, no rgb()/hsl()/color(), no colour by name: a fixed colour is right in one theme at most.
   expect(css.match(/#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch|oklab|color|color-mix)\(/gi)).toBeNull()
@@ -120,7 +123,8 @@ test('in the dark theme every text of the Memory page stands out from what it is
     await noteThePort(page)
     await rail(page, 'Memory').click()
     const memory = page.locator('.memory-page')
-    await expect(page.getByRole('region', { name: 'Notes', exact: true }).getByRole('article')).toContainText(FACT)
+    const learned = page.getByRole('list', { name: 'What the project learned' })
+    await learned.getByRole('button', { name: FACT }).click()
     // No colour is on its way from one theme to the other.
     await expect(page.locator('html')).not.toHaveClass(/theme-switching/)
 
@@ -128,28 +132,27 @@ test('in the dark theme every text of the Memory page stands out from what it is
     await memory.screenshot({ path: shot })
     await testInfo.attach('the Memory page in the dark theme', { path: shot, contentType: 'image/png' })
 
-    // (0.1.10: every area is in sight but History, unfolded here, so that what is in every one is measured; then the
-    // sources part, the other tab.)
-    await page.locator('.memory-history > summary').click()
+    // Each tab, and History in the comb's place.
     const all: ReturnType<typeof contrasts> = await memory.evaluate(contrasts)
-    await page.getByRole('tab', { name: /^Sources to look things up in/ }).click()
-    await expect(page.locator('.knowledge-page')).toBeVisible()
-    all.push(...(await memory.evaluate(contrasts)))
-    await page.getByRole('tab', { name: /^What the project knows/ }).click()
-    await expect(page.getByRole('region', { name: 'Removed / replaced' }).getByRole('article')).not.toHaveCount(0)
+    const measured = async (shown: Locator) => {
+      await expect(shown).toBeVisible()
+      all.push(...(await memory.evaluate(contrasts)))
+    }
+    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('menuitem', { name: /^History/ }).click()
     await expect(page.getByRole('region', { name: 'Recent decisions' }).getByRole('listitem')).not.toHaveCount(0)
-    const of = (cls: RegExp) => all.filter(piece => cls.test(piece.cls))
-    // The three the page is made of: its main text and its muted text on a card, and
-    // muted text on the page itself.
-    expect(of(/\bmemory-text\b/).length).toBeGreaterThan(0)
-    expect(of(/\bmemory-hint\b/).length).toBeGreaterThan(0)
-    expect(of(/^span\..*\bmuted\b/).length).toBeGreaterThan(0)
+    await measured(page.getByRole('region', { name: 'Removed or replaced' }).getByRole('article').first())
+    await page.getByRole('tab', { name: /^Your rules/ }).click()
+    await measured(page.getByRole('textbox', { name: 'Rules' }))
+    await page.getByRole('tab', { name: /^Sources/ }).click()
+    await measured(page.locator('.knowledge-page'))
+    // The sentences themselves, the plain line under each, and the page's muted words are among them.
+    for (const cls of [/\bsentence-say\b/, /\bsentence-facts\b/, /\bmuted\b/, /\bmemory-text\b/])
+      expect(all.filter(piece => cls.test(piece.cls)).length, String(cls)).toBeGreaterThan(0)
     expect(all.length).toBeGreaterThan(40)
     expect(all.filter(piece => piece.ratio < 4.5)).toEqual([])
     // And they are the theme's dark colours, not the light ones under another name.
-    expect(new Set(of(/\bmemory-text\b/).map(piece => `${piece.color} on ${piece.background}`))).toEqual(
-      new Set(['228,230,234 on 26,30,38']),
-    )
+    expect(all.find(piece => /\bsentence-say\b/.test(piece.cls))?.color).toBe('228,230,234')
   } finally {
     await request.put(`/api/projects/${project.id}/rules`, { headers: OWN, data: { rules: '' } })
   }

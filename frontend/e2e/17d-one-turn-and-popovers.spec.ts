@@ -95,18 +95,16 @@ test('the canvas draws one turn, picked in Recent or from the chat; what a node 
   const inspector = page.getByRole('complementary', { name: 'Inspector' })
   await expect(page.getByText('No message yet. Write one to start.')).toBeVisible()
 
-  // You write a fact into the core, about the port. The page says whose it is.
+  // You write a sentence about the port. The page says whose it is.
   await rail(page, 'Memory').click()
-  const core = page.getByRole('region', { name: 'Facts', exact: true })
-  await expect(core.getByText('Written by you. An agent never replaces one.')).toBeVisible()
-  await core.getByRole('button', { name: '＋ Add a fact' }).click()
-  const write = page.getByRole('region', { name: 'Add a fact' })
-  await write.getByLabel('Fact').fill(FACT)
-  await write.getByText('Subject, file and lines').click()
+  await page.getByRole('button', { name: 'Add a sentence' }).click()
+  const write = page.getByRole('form', { name: 'Add a sentence' })
+  await write.getByLabel('Sentence').fill(FACT)
   await write.getByLabel('Subject').fill('port')
-  await write.getByRole('button', { name: 'Add to the core' }).click()
-  await expect(core.getByRole('article')).toContainText(FACT)
-  await expect(core.getByRole('article')).not.toContainText('no subject')
+  await write.getByRole('button', { name: 'Add', exact: true }).click()
+  const row = page.getByRole('list', { name: 'What the project learned' }).getByRole('listitem')
+  await expect(row).toContainText(FACT)
+  await expect(row).toContainText('You wrote this today')
 
   // Turn 1 is about something else: the greeting. The Orchestrator is given the fact as it is given all of them; the
   // Reviewer, whose work does not name it, is not. It is the one row of Recent.

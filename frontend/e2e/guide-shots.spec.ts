@@ -493,7 +493,7 @@ async function clearMemory(request: APIRequestContext, pid: string) {
   await request.put('/api/preferences', { headers: OWN, data: { text: '' } })
 }
 
-test('the Memory page as cells', async ({ page, request }) => {
+test('the Memory page', async ({ page, request }) => {
   await openChat(page)
   const pid = (await shop(page)).id
   const shown = path.join((await shop(page)).root, 'settings.txt')
@@ -533,10 +533,10 @@ test('the Memory page as cells', async ({ page, request }) => {
     // (Loaded again: the turn's "Done" is not on the bell in the picture.)
     await page.reload()
     await rail(page, 'Memory').click()
-    await expect(page.getByRole('region', { name: 'Notes', exact: true }).getByRole('article')).toHaveCount(1)
-    await expect(page.getByRole('region', { name: 'Facts', exact: true }).getByRole('article')).toHaveCount(4)
-    // (Taller than the others: the facts and the notes with their cells and your words, in one picture.)
-    await page.setViewportSize({ width: 1280, height: 1180 })
+    const rows = page.getByRole('list', { name: 'What the project learned' }).getByRole('listitem')
+    await expect(rows).toHaveCount(5)
+    await rows.getByRole('button', { name: 'The service listens on port 8123.' }).click()
+    await expect(page.getByText('settings.txt:2-2', { exact: false }).first()).toBeVisible()
     await picture(page, 'memory')
   } finally {
     await clearMemory(request, pid)
@@ -545,18 +545,19 @@ test('the Memory page as cells', async ({ page, request }) => {
 })
 
 // k-hafiza-kapsam (0.1.13): a wish for every project, typed alone, added by itself - marked, with Keep as mine.
-test('Your preferences: a line added by itself, with Keep as mine', async ({ page, request }) => {
+test('Your rules: a line added by itself, with Keep as mine', async ({ page, request }) => {
   await openChat(page)
   const pid = (await shop(page)).id
   await clearMemory(request, pid)
   await request.put('/api/preferences', { headers: OWN, data: { text: 'Answer in short sentences.' } })
-  const preferences = page.getByRole('region', { name: 'Your preferences' })
+  const preferences = page.getByRole('region', { name: 'You said it in a chat' })
   const kept = preferences.getByRole('group', { name: 'Kept from your words for every project' })
   try {
     await say(page, 'From now on, answers stay plain.', 'Added it for you.')
     // (Loaded again: the turn's "Done" is not on the bell in the picture.)
     await page.reload()
     await rail(page, 'Memory').click()
+    await page.getByRole('tab', { name: /^Your rules/ }).click()
     await expect(kept).toContainText('added by itself: not counted where KOLONİ decides')
     await expect(preferences.getByRole('button', { name: 'Keep as mine' })).toBeVisible()
     await picture(preferences, 'memory-kept-by-itself')
@@ -576,7 +577,7 @@ test('Memory search and Usage', async ({ page, request }) => {
   await page.reload()
   await rail(page, 'Memory').click()
   const search = page.getByRole('region', { name: 'Search', exact: true })
-  await search.getByLabel('Search everything this project remembers').fill('courier')
+  await page.getByLabel('Search what KOLONİ knows here').fill('courier')
   await search.getByRole('button', { name: 'Search deeper' }).click()
   await expect(search.getByRole('list', { name: 'In earlier messages' }).getByRole('listitem').first()).toBeVisible()
   await page.setViewportSize({ width: 1280, height: 512 }) // (what was found, and no half of the page's facts)

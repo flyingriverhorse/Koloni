@@ -49,7 +49,7 @@ test('Ctrl+K from the message box: it filters as it is typed, the arrows and Ent
     .getByRole('option', { name: /Search in messages/ })
     .click()
   await searched
-  const search = page.getByLabel('Search everything this project remembers')
+  const search = page.getByLabel('Search what KOLONİ knows here')
   await expect(search).toHaveValue('greeting')
   await expect(search).toBeFocused()
 })
