@@ -153,7 +153,7 @@ def test_only_an_answer_to_the_users_own_message_in_a_project_has_it(
     ((status, _result),) = said_by(snap)
     assert status == "failed" and snap["runs"][0]["plan"] is None  # (a sub-agent named it)
     names = _names(model)
-    assert ["agree_first" in one for one in names] == ["update_plan" in one for one in names]
+    assert ["agree_first" in one for one in names] == ["ask_advisor" in one for one in names]
     assert not any(AGREE_PROMPT in sent[0]["content"] for sent in model.calls_of["Coder"])
     # (nor with no folder)
     loose = plain(client)

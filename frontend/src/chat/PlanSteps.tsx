@@ -31,7 +31,7 @@ export function usePlanSteps(text: string) {
     /** The plan's text with what was left out and added; undefined: as it was proposed. */
     text: gone.length || own.length ? chosenPlan(text, gone, own) : undefined,
     none,
-    label: none ? 'Choose a step' : out.length ? `Approve ${left} of ${all.length} steps` : 'Approve',
+    label: none ? 'Choose a step' : out.length && left ? `Approve ${left} of ${all.length} steps` : 'Approve',
   }
 }
 
