@@ -106,7 +106,8 @@ plan you approved, and of the work **Change and redo** starts.
 - **The Orchestrator waits only when it needs the result** to finish its answer: "which tests fail? have the Tester run
   them".
 - **When an agent ends, its report wakes a new answer.** "after Coder's report" stands where your message would. Reports
-  that come together wake one answer. If you write first, your message goes first and reads the report.
+  that come together wake one answer. If you write first, your message goes first and reads the report. The
+  [canvas](chat-and-canvas.md#the-canvas) draws them all as one request.
 - **A woken answer does what can be undone**: take the work in (unless you said you want to look first), send the agent
   on, open the next one, run the tests, and tell you what came back.
 - **A woken answer is not your word.** It cannot keep a preference or raise the permission level, and in a

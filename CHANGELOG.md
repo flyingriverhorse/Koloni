@@ -21,6 +21,19 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+### Added
+- **Chat**: what a whole request took. Where agents' reports started more answers, the line under the last one says "your request: 3 answers in 12m 04s", and its **details** give the time from your message to the last end (waiting included), the tokens and the known cost of all of them. What is not known is said, never counted as 0 ([docs](docs/money/usage.md#a-whole-request)).
+
+### Changed
+- **Canvas**: one request is one picture and one row under **Recent**: your message, its answer, the agents, and each answer an agent's report started, at the right of that agent. Before, such an answer was a lone box, listed as "No message" ([docs](docs/use/chat-and-canvas.md#the-canvas)).
+- **Canvas**: while agents work on after the answer, the Orchestrator's box says "Answered · 2 agents at work", and so does **Recent**. Both said "done".
+
+### Fixed
+- **Canvas**: an answer that an agent's report starts no longer takes the canvas away from the request you picked.
+- **Canvas**: the timeline shows an agent that works on after its answer while it works, not only once it has ended. It covers the whole request, its tokens and known cost too.
+- **Canvas**: an agent that waits for several others names all of them, not only the last one opened.
+- **Docs**: an agent's branch is said in its window, not on its box on the canvas.
+
 ## [0.2.2] - 2026-12-25
 
 ### Added

@@ -6,9 +6,21 @@ shows only what the models and CLIs reported, and "–" where they said nothing.
 | You want to know | Where |
 |---|---|
 | What one answer used | **details** under the answer |
+| What a whole request used, and how long it took | **details** under its last answer ([A whole request](#a-whole-request)) |
 | What a day, a chat or a model used and cost | [The Usage page](#the-usage-page) |
 | How much of a plan is left | The top bar, the provider's card, and **Plan limits** on Usage ([Plan meters](#plan-meters)) |
 | How much of the month's money is left | The top bar and Usage ([The monthly budget](#the-monthly-budget)) |
+
+## A whole request { #a-whole-request }
+
+Agents work on after the answer, and their reports start [new answers](../use/talk-while-agents-work.md#agents-in-the-background).
+Once all of it is over, **details** under the last answer adds everything up, from your message on:
+
+- **Its time**: from your message to the last end. Waiting is included, for you too.
+- **Its tokens**: of every agent in every answer. "≥ 440 tokens · 1 unknown" means that one agent said none.
+- **Its known cost**: "≥" means some of it was not reported. "not known: …" names the models of which no cost is known.
+
+While something of it is still at work, only each answer's own numbers show.
 
 ## The Usage page
 
