@@ -32,6 +32,7 @@ How to write an entry (every release looks the same):
 - **Chat**: with **Plan first** on, approve a plan step by step. Each step of its list is a checkbox: uncheck what you do not want, add a line of your own, and **Approve 3 of 4 steps** ([docs](docs/use/plan-first.md#plan-first)).
 - **Chat**: ask for a plan in your own words. "Show me a plan first" puts the plan on the card you approve, and its work starts with your click; "let's design this first" turns **Spec and plan** on in the chat. The Orchestrator reads what you mean, in any language ([docs](docs/use/plan-first.md#in-words)).
 - **Chat**: start candidates or Evolve in your own words. "Try this three ways and take the best" starts candidates, "keep at it until it is fast enough" starts Evolve, with the same limits as `/candidates` and `/evolve`, and the chat says the Orchestrator started it. Where several ways would help and you said nothing, it is told to ask you once first, as it costs about as many times the quota ([docs](docs/use/candidates.md#in-words)).
+- **Chat**: `/grill` before a job: the Orchestrator questions you, a few numbered questions at a time, each with the answer it recommends, until nothing that matters is open. `/explain` after it: what was done, why, where to look and what could go wrong, in plain words and from the real files, then a few questions to check you followed, if you want them. Both by your own words too ([docs](docs/use/plan-first.md#grill-and-explain)).
 
 ### Changed
 

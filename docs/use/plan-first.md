@@ -15,6 +15,8 @@ keeps the choice, but goes by it only once it is moved into a folder.
 
 **Or say it in the chat**, with the choice on Off, in any language. See [Say it in words](#in-words).
 
+To talk only, before a job or after it, write [`/grill` or `/explain`](#grill-and-explain).
+
 **The difference:** KOLONİ itself holds Plan first, so nothing can change before your click. Spec and plan is a way of working that the
 Orchestrator is told to follow.
 
@@ -94,6 +96,26 @@ that asks the Orchestrator something meanwhile is told to go on without an answe
 
 Only an answer to a message of yours does this. An answer an agent's report started, a sub-agent and a To-do task's work do
 not turn planning on.
+
+## Talk it over: /grill and /explain { #grill-and-explain }
+
+Two commands for a talk with the Orchestrator. Each puts its name in the message box; write what it is about after it and send. Or ask
+for the same in your own words: "question me about this before we start", "explain what you did here".
+
+**`/grill a dark mode for the shop`, before the work.** The Orchestrator questions you until nothing that matters is open:
+
+- A few numbered questions at a time, each with the answer it recommends and why. Reply in one message: "1 yes, 2 the other one, 3 you
+  decide".
+- What your project already answers it looks up, and does not ask.
+- At the end: a short list of what was decided, and whether to start, make a plan or write a spec.
+- Enough? Say "that will do, start" at any time.
+
+**`/explain`, after the work.** It tells you in plain words what was done in this chat: what changed, why so, where to look and what
+could go wrong. It is told to read the real changes and files for it. Name a thing to hear about that alone: `/explain the login
+change`. Then it offers a few questions, one at a time, to check that you followed. You need not take them.
+
+The Orchestrator is told to change no file in either; KOLONİ does not enforce that. With **Plan first** on, every message gets
+a plan, so both are off until you switch it off.
 
 ## Spec and plan { #spec-and-plan }
 

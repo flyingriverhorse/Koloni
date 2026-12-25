@@ -27,11 +27,12 @@ they deleted.
 
 ## Version by version
 
-Read from your version up. You have 0.1.12, say: read 0.1.13, 0.2.0, 0.2.1 and 0.2.2. What a later version took back is
+Read from your version up. You have 0.1.12, say: read 0.1.13, 0.2.0, 0.2.1, 0.2.2 and 0.2.3. What a later version took back is
 left out.
 
 | Version | What needs you |
 |---|---|
+| [0.2.3](#023) | Only if you have a slash command of your own named `/grill` or `/explain`. |
 | [0.2.2](#022) | Revoke the Gemini key you used for reading aloud. Agents can use your computer (Windows; a Mac once you give it permission): switch it off if you do not want it. |
 | [0.2.1](#021) | **Before you update**, write down your recipes, teams and Docker projects. Afterwards no command asks you first. |
 | [0.2.0](#020) | Each agent works on a git branch of its own; ☾ Away is gone. |
@@ -41,6 +42,11 @@ left out.
 | [0.1.10](#0110) | **Copy the database yourself first**: triggers and more are deleted. |
 | [0.1.8](#018) | Qoder is no longer run. |
 | 0.1.1 to 0.1.7, 0.1.9 | Nothing. |
+
+### 0.2.3
+
+**A slash command of your own named `/grill` or `/explain`** comes after the built-in one now: rename yours
+([what the two do](../use/plan-first.md#grill-and-explain)).
 
 ### 0.2.2
 

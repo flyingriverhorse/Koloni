@@ -306,7 +306,18 @@ test('/ at the start opens the commands above the box; in the middle it is plain
   await userEvent.type(box, '/')
   expect(box).toHaveAttribute('aria-haspopup', 'listbox')
   expect(box).toHaveAttribute('aria-controls', menu()!.id)
-  expect(names()).toEqual(['/new', '/stop', '/model', '/mode', '/plan', '/spec', '/candidates', '/evolve'])
+  expect(names()).toEqual([
+    '/new',
+    '/stop',
+    '/model',
+    '/mode',
+    '/plan',
+    '/spec',
+    '/grill',
+    '/explain',
+    '/candidates',
+    '/evolve',
+  ])
   // each says what it does; the first is the one Enter takes
   expect(option(/^\/stop/)).toHaveTextContent('Stop the work in progress')
   expect(box).toHaveAttribute('aria-activedescendant', within(menu()!).getAllByRole('option')[0].id)
@@ -419,6 +430,8 @@ test('/<role> task: a chip with its sign; the message asks the Lead to hand the 
     '/mode',
     '/plan',
     '/spec',
+    '/grill',
+    '/explain',
     '/candidates',
     '/evolve',
     '/Coder',
@@ -522,7 +535,19 @@ test('a role of the user named as a command is not a second command of that name
   useApp.setState({ roles: roles('Stop', 'New', 'Coder') })
   render(<Composer {...props} running />)
   await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), '/')
-  expect(names()).toEqual(['/new', '/stop', '/model', '/mode', '/plan', '/spec', '/candidates', '/evolve', '/Coder'])
+  expect(names()).toEqual([
+    '/new',
+    '/stop',
+    '/model',
+    '/mode',
+    '/plan',
+    '/spec',
+    '/grill',
+    '/explain',
+    '/candidates',
+    '/evolve',
+    '/Coder',
+  ])
 })
 
 // --- plan first (slice 49) ---------------------------------------------------------------------
@@ -550,6 +575,30 @@ test('the level’s menu has no Test and review changes switch (0.2.0: whether t
   const menu = within(screen.getByRole('dialog', { name: 'Permission level' }))
   expect(menu.queryByRole('switch', { name: /Test and review/ })).toBeNull()
   expect(screen.getByRole('button', { name: /^Permission level:/ })).not.toHaveTextContent(/no checks/)
+})
+
+test('/grill and /explain put their name in the box, sent as typed; with Plan first on they are off, and say why', async () => {
+  const onSend = vi.fn().mockResolvedValue(undefined)
+  const { rerender } = render(<Composer {...props} onSend={onSend} onPlanFirst={vi.fn()} />)
+  const box = screen.getByRole('textbox', { name: 'Message' })
+  await userEvent.type(box, '/gr{Enter}')
+  expect(box).toHaveValue('/grill ')
+  await userEvent.type(box, 'a dark mode{Enter}')
+  expect(onSend.mock.calls[0][0]).toBe('/grill a dark mode')
+  // (what it is about may be left out)
+  await userEvent.type(box, '/expl{Enter}{Enter}')
+  expect(onSend.mock.calls[1][0]).toBe('/explain')
+  rerender(<Composer {...props} onSend={onSend} planFirst="plan" onPlanFirst={vi.fn()} />)
+  await userEvent.type(box, '/grill')
+  expect(option(/^\/grill/)).toHaveAttribute('aria-disabled', 'true')
+  await userEvent.type(box, ' a dark mode{Enter}')
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Plan first makes a plan of every message: switch it off for this',
+  )
+  expect(onSend).toHaveBeenCalledTimes(2)
+  await userEvent.clear(box)
+  await userEvent.type(box, '/grilled fish{Enter}')
+  expect(onSend).toHaveBeenCalledTimes(3)
 })
 
 test('/plan turns Plan first over, before a Planner role of the same start; without a conversation it is off', async () => {
@@ -589,6 +638,8 @@ test('own commands are listed under the built-ins, with their line', async () =>
     '/mode',
     '/plan',
     '/spec',
+    '/grill',
+    '/explain',
     '/candidates',
     '/evolve',
     '/Coder',
@@ -666,6 +717,8 @@ test('an own command named like a role is not offered: the role’s chip is mean
     '/mode',
     '/plan',
     '/spec',
+    '/grill',
+    '/explain',
     '/candidates',
     '/evolve',
     '/Coder',

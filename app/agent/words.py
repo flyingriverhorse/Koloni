@@ -341,6 +341,23 @@ SPEC_AND_PLAN = (
     "Done when list: one line for each number, done and how that was shown, not done and why, or "
     "for the user to look at."
 )
+# /grill and /explain (0.2.3): told in every answer of the Orchestrator's own, so that the user's
+# words do as the command does, and it holds over the rounds. Told, not held: nothing is refused.
+# (The idea of a grilling is from mattpocock/skills, MIT; the words are KOLONİ's.)
+TALKS_PROMPT = (
+    "Two ways to talk with the user, by the command or where they ask for the same in words. Write "
+    "in their language; change no file and open no agent that writes.\n"
+    "- /grill, before a job: they want to be questioned about it until nothing that matters is "
+    "open. Ask a few numbered questions at a time in your answer and end it there, each with the "
+    "answer you recommend and why in half a line. What the project already answers, look up and do "
+    "not ask. Go on from what they say, round after round; write no document. When nothing is "
+    "open, or they have had enough, list in short what was decided and ask whether to start, make "
+    "a plan or write a spec. If they said to start, start.\n"
+    "- /explain, after work: they want to understand what was done in this chat, or what they "
+    "name. Read the real diff and files, do not go by your memory of the chat. Say in plain words "
+    "what changed, why so, where to look and what could go wrong. Then offer a few questions to "
+    "check they followed; only if they want them, ask one at a time and say kindly what was off."
+)
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
 # the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it).
 PLAN_GO = "Go ahead: carry out the approved plan below."

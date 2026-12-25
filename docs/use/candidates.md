@@ -24,7 +24,7 @@ Or say it in the chat: "try this three ways and take the best". See [Say it in w
 4. **Read the answer.** The Orchestrator takes in the one it judges best and says why. The others wait on their cards: take one in or
    **Discard** it.
 
-![The message box with / typed: the menu above it lists /new, /stop, /model, /mode, /plan, /spec, /candidates (Try it several ways - the Orchestrator picks the role and the models; at most 3) and /evolve (round after round, up to 4 rounds), then one entry for each role](../images/candidates-chat.png)
+![The message box with / typed: the menu above it lists /new, /stop, /model, /mode, /plan, /spec, /grill, /explain, /candidates (Try it several ways - the Orchestrator picks the role and the models; at most 3) and /evolve (round after round, up to 4 rounds), then one entry for each role](../images/candidates-chat.png)
 
 *The slash menu.*
 

@@ -76,6 +76,11 @@ export function PlanCard({ run, stale = false, alone = false, onDecide }: Props)
   )
 }
 
+function whatNext(stale: boolean, asked: boolean): string {
+  if (stale) return 'A later message has started since this plan: reject it, or ask again.'
+  return asked ? 'Approve here. A new message leaves this plan behind.' : 'Approve here — a new message plans again.'
+}
+
 /** `asked`: the user asked for the plan in words, with Plan first off (a new message then plans nothing). */
 function Proposed({
   plan,
@@ -150,13 +155,7 @@ function Proposed({
     <div className="cmd-approval">
       <div className="kicker cmd-approval-kicker">{stale ? 'This plan was not decided' : 'Approve this plan?'}</div>
       <div className="muted mono">{plannedBy(plan)}</div>
-      <div className="muted cmd-approval-note">
-        {stale
-          ? 'A later message has started since this plan: reject it, or ask again.'
-          : asked
-            ? 'Approve here. A new message leaves this plan behind.'
-            : 'Approve here — a new message plans again.'}
-      </div>
+      <div className="muted cmd-approval-note">{whatNext(stale, asked)}</div>
       {alone && whole(plan.text, !steps.has)}
       {editing === null && !stale && <PlanSteps plan={steps} disabled={busy} />}
       {editing !== null && !stale && (

@@ -36,8 +36,8 @@ It has three tabs:
   elsewhere in this project, which opens [Work](ready.md).
 - **New topic** starts a new topic with your next message. The Orchestrator is then sent that topic's messages only, and
   the earlier topics by name ([Topics](../memory.md#topics)).
-- **Type `/`** for commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/spec`, `/candidates` and `/evolve`, a role's
-  name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
+- **Type `/`** for commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/spec`, [`/grill` and `/explain`](plan-first.md#grill-and-explain),
+  `/candidates` and `/evolve`, a role's name to hand it a task, and [your own commands](../settings.md#how-agents-work-more).
 - **Pasted code** becomes a code block. **Paste as plain text** undoes that.
 
 A chat's own settings stand where they are used ([a chat's own settings](../settings.md#this-chat)).

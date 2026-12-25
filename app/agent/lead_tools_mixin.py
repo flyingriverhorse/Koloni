@@ -21,7 +21,7 @@ from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.planning_mixin import PlanningMixin
 from app.agent.take_in_mixin import TakeInMixin
-from app.agent.words import SPEC_AND_PLAN
+from app.agent.words import SPEC_AND_PLAN, TALKS_PROMPT
 from app.db.models import (
     Conversation,
     Memory,
@@ -400,14 +400,18 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         as it is set now: switched in the middle, the next step or answer is told so. Not in a chat
         with no folder, nor in a plan answer Plan first queued before the switch. Where it is not
         on, when the user's words ask for it (`AGREE_PROMPT`, beside agree_first). And when to try
-        a job several ways (`WAYS_PROMPT`, beside try_ways)."""
+        a job several ways (`WAYS_PROMPT`, beside try_ways). And, with no folder too, what /grill
+        and /explain are (`TALKS_PROMPT`)."""
         on = session.get_one(Conversation, ctx.cid).plan_first == "spec"
-        planning = session.get_one(Run, ctx.run_id).plan_turn
-        work = bool(ctx.root) and not (planning or ctx.answering or ctx.discussion)
+        run = session.get_one(Run, ctx.run_id)
+        talks = not (run.plan_turn or ctx.answering or ctx.discussion)
+        work = bool(ctx.root) and talks
         # (the day by this machine's clock, as the user's files are dated: no model knows it)
         told = [SPEC_AND_PLAN.format(today=date.today().isoformat())] if on and work else []
         if self._by_words(session, ctx):
             told = [*(told or [AGREE_PROMPT]), WAYS_PROMPT]
+        if talks and not (ctx.depth or run.task_id):
+            told.append(TALKS_PROMPT)
         return "\n\n".join(told)
 
     def _noted_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:
