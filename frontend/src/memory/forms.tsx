@@ -152,7 +152,7 @@ export function WriteBox({
             className="input"
             maxLength={MAX_ABOUT}
             value={about}
-            placeholder="A word or two: it stands in its cell"
+            placeholder="A word or two: agents find it by this"
             onChange={e => setAbout(e.target.value)}
           />
         </div>

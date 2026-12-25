@@ -1,11 +1,10 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import type { MemoryRecord } from '../api/types'
 import { useApp } from '../state/store'
 import { memoryRecord } from '../test-fixtures'
-import { cellAt, honey, kindOf, labelLines, layout } from './combLayout'
 import { Learned } from './Learned'
 import { hasWords, proofFiles } from './memoryText'
 
@@ -25,8 +24,10 @@ const csv = memoryRecord('csv', {
   observed_at: day(1),
   kind: 'tried',
   detail: '1. Another encoding: failed.\n2. Header row first: passed.',
+  source: { path: 'shop\\importer.py', start: 1, end: 3 },
   proof: { test: 'pytest tests/test_import.py', exit_code: 0, files: ['shop/importer.py'], more_files: 2 },
   conversation_id: 'c1',
+  opened: 3,
 })
 const yours = memoryRecord('yours', { text: 'Commits are signed off.', about: null, origin: 'user', tier: 'fact' })
 const three = [csv, port, yours]
@@ -37,196 +38,190 @@ const on = () => ({
   onRestore: vi.fn().mockResolvedValue(undefined),
   onConfirm: vi.fn().mockResolvedValue(undefined),
   onOpenChat: vi.fn(),
-  onShowAll: vi.fn(),
 })
-const page = (records: MemoryRecord[], h = on(), query = '') => (
-  <Learned records={records} query={query} found={null} {...h} />
+const page = (records: MemoryRecord[], h = on(), query = '', past: MemoryRecord[] = []) => (
+  <Learned records={records} past={past} query={query} found={null} writing={null} {...h} />
 )
-const comb = () => screen.getByRole('group', { name: /^The comb/ })
-const cells = () => within(comb()).getAllByRole('button')
-const row = (record: MemoryRecord) => screen.getByText(record.text, { selector: '.sentence-say' }).closest('li')!
-const say = (record: MemoryRecord) => within(row(record)).getByText(record.text)
+const hive = () => within(screen.getByRole('group', { name: /^The hive/ }))
+const reading = () => screen.getByRole('region', { name: 'Read' })
+const title = () => within(reading()).getByRole('heading', { level: 3 })
+const row = (record: MemoryRecord) => document.getElementById(`mem-${record.id}`)!
+const say = (record: MemoryRecord) => document.getElementById(`say-${record.id}`)!
+const light = (record: MemoryRecord) => document.querySelector(`[data-sentence="${record.id}"]`)!
+const press = (name: string | RegExp) => userEvent.click(within(reading()).getByRole('button', { name }))
+const back = () => press(/^‹ /)
 
-// (No honey to wait for: with less motion asked, a removal is at once.)
 beforeEach(() => {
-  vi.stubGlobal('matchMedia', () => ({ matches: true }))
   useApp.setState({ conversations: [{ id: 'c1', title: 'Fix the import' }] as never })
-  return () => vi.unstubAllGlobals()
 })
 
-test('the comb’s cells shrink as they grow in number and never push the list away', () => {
-  const [few, forty, hundred] = [14, 40, 100].map(count => layout(count, 1120))
-  expect([few.r, forty.r, hundred.r]).toEqual([58, 44, 27])
-  // at phone width as many of the newest as fit
-  const phone = layout(137, 298)
-  expect(phone.drawn).toBeGreaterThan(50)
-  expect(phone.height).toBeLessThanOrEqual(240)
-  expect(layout(137, 1120).drawn).toBe(100)
-  for (const width of [298, 390, 620, 900, 1120, 1800])
-    for (const count of [0, 1, 14, 100]) {
-      const comb = layout(count, width)
-      expect(comb.height, `${count} in ${width}`).toBeLessThan(400)
-      expect(comb.per * comb.rows).toBeGreaterThanOrEqual(comb.drawn)
-      if (width >= 640) expect(comb.drawn).toBe(count)
-      // nothing stands past an edge, and a finger finds a cell (24 px)
-      expect(comb.at(1, comb.per - 1).x + comb.r).toBeLessThanOrEqual(width)
-      expect(comb.at(0, 0).x - comb.r).toBeGreaterThanOrEqual(0)
-      expect(comb.r * Math.sqrt(3)).toBeGreaterThanOrEqual(24)
-    }
+test('each folder is a button with its name and how much is known there; pressed, it is read, and pressed again all is', async () => {
+  render(page(three, on(), '', [memoryRecord('old', { source: { path: 'docs/a.md', start: 1, end: 1 } })]))
+  const cells = hive().getAllByRole('button')
+  expect(cells.map(cell => cell.getAttribute('aria-label'))).toEqual([
+    'Whole project: 2 sentences',
+    'docs: no sentences',
+    'shop: 1 sentence',
+  ])
+  expect(title()).toHaveTextContent('3 sentences')
+  expect(reading()).toHaveTextContent('in 2 places')
+  await userEvent.click(cells[2])
+  expect(cells[2]).toHaveAttribute('aria-pressed', 'true')
+  expect(cells[2]).toHaveFocus()
+  expect(title()).toHaveTextContent('shop')
+  expect(reading()).toHaveTextContent('1 sentence, the last one yesterday')
+  expect(within(reading()).getAllByRole('listitem')).toHaveLength(1)
+  await userEvent.click(cells[2])
+  expect(title()).toHaveTextContent('3 sentences')
+  await userEvent.click(cells[1])
+  expect(reading()).toHaveTextContent('Nothing is known here now.')
+  await press('‹ All folders')
+  expect(title()).toHaveTextContent('3 sentences')
+  expect(title()).toHaveFocus()
 })
 
-test('a subject is written only where it fits, three lines at most; honey darkens over a month', () => {
-  expect(labelLines('CSV import', 58)).toEqual(['CSV import'])
-  expect(labelLines('customer export', 58)).toEqual(['customer', 'export'])
-  expect(labelLines('customer export', 27)).toEqual([])
-  expect(labelLines(null, 58)).toEqual([])
-  expect(labelLines('internationalisation', 58)).toEqual(['internation…'])
-  const long = labelLines('one-two-three four-five-six seven-eight nine-ten-eleven', 58)
-  expect(long).toHaveLength(3)
-  expect(long[2]).toMatch(/…$/)
-  expect(honey(0)).toContain('--honey-old) 0%')
-  expect(honey(15)).toContain('--honey-old) 50%')
-  expect(honey(300)).toContain('--honey-old) 100%')
-})
-
-test('a cell says only what is true: yours has a lid, one to look at is empty - and one in a branch is empty too, but asks nothing', () => {
-  expect(three.map(kindOf)).toEqual(['learned', 'look', 'yours'])
-  expect(kindOf({ ...port, origin: 'user' })).toBe('look')
-  expect(kindOf({ ...port, not_in_project: true })).toBe('away')
-  render(page([csv, port, yours, { ...port, id: 'away', text: 'In a branch.', about: 'b', not_in_project: true }]))
-  expect(cells().map(cell => cell.querySelector('.comb-honey') !== null)).toEqual([true, false, true, false])
-  expect(cells().map(cell => cell.querySelector('.comb-lid') !== null)).toEqual([false, false, true, false])
-  // the subject in it, the whole sentence as its name and in its tooltip; no subject, no words
-  expect(cells()[0]).toHaveAccessibleName(csv.text)
-  expect(cells()[0].querySelector('text')).toHaveTextContent('CSV import')
-  expect(cells()[0].querySelector('title')).toHaveTextContent(`CSV import: ${csv.text}`)
-  expect(cells()[2].querySelector('text')).toBeNull()
-  const away = screen.getByText('In a branch.', { selector: '.sentence-say' }).closest('li')!
-  expect(within(away).queryByRole('button', { name: /^Still true: / })).toBeNull()
-})
-
-test('the list has what needs a look first, then the newest, each with a plain line', () => {
+test('the list asks first about what changed, then has the newest, each with its folder, its writer and its day', () => {
   render(page(three))
-  const rows = within(screen.getByRole('list')).getAllByRole('listitem')
-  expect(rows.map(one => one.querySelector('.sentence-say')?.textContent)).toEqual([port, csv, yours].map(r => r.text))
+  const rows = within(reading()).getAllByRole('listitem')
+  expect(rows.map(one => one.id)).toEqual(['mem-port', 'mem-csv', 'mem-yours'])
+  expect(rows[0]).toHaveTextContent('Is this still true?')
   expect(rows[0]).toHaveTextContent('settings.txt changed since.')
-  expect(rows[1]).toHaveTextContent('Orchestrator learned this yesterday')
+  expect(rows[1]).toHaveTextContent('shop · Orchestrator, yesterday')
+  expect(rows[2]).toHaveTextContent('Whole project · You, ')
 })
 
-test('a cell and its row are one: pressed, the row opens and takes the focus; pointed at, the cell lights up', async () => {
+test('a sentence is read whole: what was tried, what it was checked with, its chat; and back to the row it was opened from', async () => {
   const h = on()
   render(page(three, h))
-  expect(say(csv)).toHaveAttribute('aria-expanded', 'false')
-  await userEvent.click(cells()[0])
-  expect(say(csv)).toHaveAttribute('aria-expanded', 'true')
-  expect(say(csv)).toHaveFocus()
-  expect(cells()[0]).toHaveAttribute('aria-pressed', 'true')
-  // what stands behind it, all in words; the chat is a link
-  const behind = row(csv)
-  expect(behind).toHaveTextContent('2. Header row first: passed.')
-  expect(behind).toHaveTextContent('Checked withpytest tests/test_import.py, passed')
-  expect(behind).toHaveTextContent(`Changed then${proofFiles(csv.proof!)}`)
-  await userEvent.click(within(behind).getByRole('button', { name: 'Fix the import' }))
+  await userEvent.click(say(csv))
+  expect(title()).toHaveTextContent(csv.text)
+  expect(title()).toHaveFocus()
+  expect(hive().getByRole('button', { name: /^shop/ })).toHaveAttribute('aria-pressed', 'true')
+  const tried = within(reading()).getAllByRole('listitem')
+  expect(tried.map(step => [step.textContent, step.className])).toEqual([
+    ['Another encoding: failed.', 'tried-bad'],
+    ['Header row first: passed.', 'tried-ok'],
+  ])
+  expect(reading()).toHaveTextContent('Checked withpytest tests/test_import.py, passed')
+  expect(reading()).toHaveTextContent(`Changed then${proofFiles(csv.proof!)}`)
+  expect(reading()).toHaveTextContent('Agents opened it 3 times.')
+  await press('Open its chat')
   expect(h.onOpenChat).toHaveBeenCalledWith('c1')
+  await back()
+  expect(say(csv)).toHaveFocus()
+  // its folder is a press away too, and back leads there
+  await userEvent.click(say(csv))
+  await press('shop')
+  expect(title()).toHaveTextContent('shop')
+  await userEvent.click(say(csv))
+  await press('‹ shop')
+  expect(title()).toHaveTextContent('shop')
+})
+
+test('a light and its row are one: pressed, its sentence is read, and again, all is; pointed at, it says it', async () => {
+  render(page(three))
   await userEvent.hover(row(yours))
-  expect(cells()[2]).toHaveClass('comb-on')
+  expect(light(yours)).toHaveClass('hive-light-lit')
   await userEvent.unhover(row(yours))
-  expect(cells()[2]).not.toHaveClass('comb-on')
-  // one open at a time; the open one's button folds it
-  await userEvent.click(say(port))
-  expect(say(csv)).toHaveAttribute('aria-expanded', 'false')
-  expect(row(port)).toHaveTextContent('port = 8123')
-  await userEvent.click(say(port))
-  expect(say(port)).toHaveAttribute('aria-expanded', 'false')
+  expect(light(yours)).not.toHaveClass('hive-light-lit')
+  fireEvent.mouseEnter(light(csv))
+  expect(document.querySelector('.hive-tip')).toHaveTextContent(csv.text)
+  fireEvent.mouseLeave(light(csv))
+  expect(document.querySelector('.hive-tip')).toBeNull()
+  await userEvent.click(light(csv))
+  expect(title()).toHaveTextContent(csv.text)
+  await userEvent.click(light(csv))
+  expect(title()).toHaveTextContent('3 sentences')
 })
 
-test('the comb is one stop of Tab: the arrows, Home and End move in it, Enter opens the row', async () => {
-  const many = Array.from({ length: 14 }, (_, n) => memoryRecord(`n${n}`, { text: `Sentence ${n}.`, about: `s${n}` }))
-  render(page(many))
-  expect(cells().filter(cell => cell.getAttribute('tabindex') === '0')).toHaveLength(1)
-  await userEvent.tab()
-  expect(cells()[0]).toHaveFocus()
-  await userEvent.keyboard('{ArrowRight}{ArrowDown}')
-  const per = layout(14, 1120).per
-  expect(cells()[1 + per]).toHaveFocus()
-  await userEvent.keyboard('{ArrowDown}') // (nothing under it)
-  expect(cells()[1 + per]).toHaveFocus()
-  await userEvent.keyboard('{End}')
-  expect(cells()[13]).toHaveFocus()
-  await userEvent.keyboard('{Home}{Enter}')
-  expect(say(many[0])).toHaveFocus()
-  expect(say(many[0])).toHaveAttribute('aria-expanded', 'true')
-  expect(cellAt('a', 0, 14, per)).toBeNull()
+test('a sentence says what it goes with and why, with a line to each; the rest dims, and pressed, that one is read', async () => {
+  const other = memoryRecord('other', { text: 'Prices are in cents.', about: null, observed_at: day(3) })
+  const linked: MemoryRecord = {
+    ...port,
+    connected: [
+      { id: 'csv', why: 'file' },
+      { id: 'other', why: 'chat' },
+    ],
+  }
+  render(page([csv, other, linked, yours]))
+  const spot = (id: string) => document.querySelectorAll(`.comb-light`)[['port', 'other', 'yours', 'csv'].indexOf(id)]
+  await userEvent.click(light(linked))
+  const near = within(screen.getByRole('list', { name: 'Goes with' })).getAllByRole('listitem')
+  expect(near.map(one => one.textContent)).toEqual([
+    `${csv.text}both about settings.txt`,
+    `${other.text}learned in the same chat`,
+  ])
+  expect(document.querySelectorAll('.comb-thread')).toHaveLength(2)
+  expect(['port', 'other', 'yours', 'csv'].map(id => spot(id).classList.contains('comb-dim'))).toEqual([
+    false,
+    false,
+    true,
+    false,
+  ])
+  await userEvent.click(within(near[0]).getByRole('button'))
+  expect(title()).toHaveTextContent(csv.text)
+  expect(document.querySelectorAll('.comb-thread')).toHaveLength(0)
 })
 
-test('the search dims the cells it leaves out, which open nothing, and sifts the list', async () => {
+test('what is typed sifts the list and dims the rest of the hive; a cell pressed then shows what it has of it', async () => {
   const { rerender } = render(page(three))
+  await userEvent.click(say(csv))
   rerender(page(three, on(), 'header'))
-  expect(cells().map(cell => cell.classList.contains('comb-off'))).toEqual([false, true, true])
-  expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(1)
-  await userEvent.click(cells()[1])
-  expect(cells()[1]).toHaveAttribute('aria-pressed', 'false')
+  expect(title()).toHaveTextContent('Found')
+  expect(within(reading()).getAllByRole('listitem')).toHaveLength(1)
+  expect(document.querySelectorAll('.comb-cell.comb-dim')).toHaveLength(1)
+  await userEvent.click(hive().getByRole('button', { name: /^Whole project/ }))
+  expect(within(reading()).queryAllByRole('listitem')).toHaveLength(0)
+  await press('‹ Found')
+  await userEvent.click(say(csv))
+  await press('‹ Found')
+  rerender(page(three, on(), 'nowhere'))
+  expect(reading()).toHaveTextContent('Search again with another word')
 })
 
-test('Remove is one click, with Undo; the focus goes to the next row, and back to it when undone', async () => {
+test('Remove is one click, with Undo; the place it was in is read next, and its cell stays', async () => {
   const h = on()
   const { rerender } = render(page(three, h))
-  h.onReject.mockImplementation(async () => rerender(page([port, yours], h)))
+  h.onReject.mockImplementation(async () => rerender(page([port, yours], h, '', [csv])))
   h.onRestore.mockImplementation(async () => rerender(page(three, h)))
-  await userEvent.click(within(row(csv)).getByRole('button', { name: /^Remove: / }))
-  await waitFor(() => expect(h.onReject).toHaveBeenCalledWith('csv'))
+  await userEvent.click(say(csv))
+  await press('Remove: CSV import')
+  expect(h.onReject).toHaveBeenCalledWith('csv')
   const said = await screen.findByText('Removed. Agents are not given it any more.')
-  await waitFor(() => expect(say(yours)).toHaveFocus())
+  expect(title()).toHaveTextContent('2 sentences')
+  await waitFor(() => expect(title()).toHaveFocus())
+  expect(hive().getByRole('button', { name: 'shop: no sentences' })).toBeInTheDocument()
   await userEvent.click(within(said.parentElement!).getByRole('button', { name: 'Undo' }))
   expect(h.onRestore).toHaveBeenCalledWith('csv')
-  await waitFor(() => expect(say(csv)).toHaveFocus())
+  await waitFor(() => expect(say(csv)).toBeInTheDocument())
   expect(screen.queryByText(/^Removed\./)).toBeNull()
 })
 
-test('a refused removal is said on its row and offers no Undo; a refused Undo says why', async () => {
+test('a refused removal is said beside it and offers no Undo; a refused Undo says why', async () => {
   const h = on()
   render(page(three, h))
+  await userEvent.click(say(csv))
   h.onReject.mockRejectedValueOnce(new ApiError(409, 'this record is not in effect'))
-  await userEvent.click(within(row(csv)).getByRole('button', { name: /^Remove: / }))
-  expect(await within(row(csv)).findByRole('alert')).toHaveTextContent('not in effect')
+  await press(/^Remove: /)
+  expect(await within(reading()).findByRole('alert')).toHaveTextContent('not in effect')
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   h.onRestore.mockRejectedValueOnce(new ApiError(409, 'the same words are on record already'))
-  await userEvent.click(within(row(csv)).getByRole('button', { name: /^Remove: / }))
+  await press(/^Remove: /)
   await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
   expect(await screen.findByText('the same words are on record already')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Close' }))
   expect(screen.queryByText('the same words are on record already')).toBeNull()
 })
 
-test('with motion the honey runs out first, and the sentence goes after it', async () => {
-  vi.stubGlobal('matchMedia', () => ({ matches: false }))
-  vi.useFakeTimers()
-  try {
-    const h = on()
-    render(page(three, h))
-    act(() =>
-      within(row(csv))
-        .getByRole('button', { name: /^Remove: / })
-        .click(),
-    )
-    expect(cells()[0]).toHaveClass('comb-gone')
-    expect(h.onReject).not.toHaveBeenCalled()
-    await act(() => vi.advanceTimersByTimeAsync(500))
-    expect(h.onReject).toHaveBeenCalledWith('csv')
-    expect(cells()[0]).not.toHaveClass('comb-gone')
-  } finally {
-    vi.useRealTimers()
-  }
-})
-
-test('Correct is in the row, for an agent’s sentence too; Still true only where the file changed', async () => {
+test('Correct is for an agent’s sentence too, and the new one is read after it; Still true only where the file changed', async () => {
   const h = on()
   const { rerender } = render(page(three, h))
-  expect(within(row(csv)).queryByRole('button', { name: /^Still true: / })).toBeNull()
   await userEvent.click(within(row(port)).getByRole('button', { name: /^Still true: / }))
   expect(h.onConfirm).toHaveBeenCalledWith('port')
-  await userEvent.click(within(row(csv)).getByRole('button', { name: /^Correct: / }))
-  const form = within(row(csv)).getByRole('form', { name: 'Correct the sentence' })
+  await userEvent.click(say(csv))
+  expect(within(reading()).queryByRole('button', { name: /^Still true: / })).toBeNull()
+  await press(/^Correct: /)
+  const form = within(reading()).getByRole('form', { name: 'Correct the sentence' })
   expect(form).toHaveTextContent('Saved, it is yours: no agent replaces it.')
   const words = within(form).getByLabelText('Sentence')
   expect(words).toHaveFocus()
@@ -239,83 +234,52 @@ test('Correct is in the row, for an agent’s sentence too; Still true only wher
   h.onCorrect.mockImplementation(async () => rerender(page([fixed, port, yours], h)))
   await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
   expect(h.onCorrect).toHaveBeenLastCalledWith('csv', { text: 'The header row comes first.', about: 'CSV import' })
-  await waitFor(() => expect(say(fixed)).toHaveFocus())
+  await waitFor(() => expect(title()).toHaveTextContent(fixed.text))
+  await waitFor(() => expect(title()).toHaveFocus())
 })
 
-test('a sentence whose words read like orders is kept, and says so on its row', () => {
-  render(page([{ ...csv, injection: ['ignore_previous'] }, yours]))
+test('a sentence whose words read like orders is kept, and says so in the list and by itself', async () => {
+  const orders = { ...csv, injection: ['ignore_previous'] }
+  render(page([orders, yours]))
   const mark = /Its words look like they try to give the agent orders \(rules: ignore previous\)/
-  expect(row(csv)).toHaveTextContent(mark)
+  expect(row(orders)).toHaveTextContent(mark)
   expect(row(yours)).not.toHaveTextContent(mark)
+  await userEvent.click(say(orders))
+  expect(reading()).toHaveTextContent(mark)
 })
 
-test('over a hundred, the comb has the newest hundred and says how many are older; the list unfolds them', async () => {
+test('the list begins with the newest twelve and unfolds the rest; a cell has forty-two lights and says how many it holds', async () => {
   const many = Array.from({ length: 130 }, (_, n) => memoryRecord(`n${n}`, { text: `Sentence ${n}.`, about: null }))
   render(page(many))
-  expect(cells()).toHaveLength(100)
-  expect(screen.getByText('and 30 older, in the list')).toBeInTheDocument()
-  expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(100)
-  await userEvent.click(screen.getByRole('button', { name: 'Show 30 older' }))
-  expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(130)
-})
-
-const dimmed = () => cells().map(cell => cell.classList.contains('comb-off'))
-
-test('an open row says what it is connected to and why; those stay lit in the comb, the rest dims', async () => {
-  const other = memoryRecord('other', { text: 'Prices are in cents everywhere.', about: null, observed_at: day(3) })
-  const linked: MemoryRecord = {
-    ...port,
-    connected: [
-      { id: 'csv', why: 'file' },
-      { id: 'other', why: 'chat' },
-    ],
-  }
-  const { rerender } = render(page([csv, other, linked, yours]))
-  await userEvent.click(cells()[2])
-  expect(dimmed()).toEqual([false, false, false, true])
-  const near = within(row(port)).getAllByRole('listitem')
-  expect(near.map(one => one.textContent)).toEqual([
-    'CSV import, both about settings.txt',
-    'Prices are in cents everywhere., learned in the same chat',
-  ])
-  // a dimmed one still opens its row; the row pointed at is not dimmed
-  await userEvent.hover(row(yours))
-  expect(dimmed()).toEqual([false, false, false, false])
-  await userEvent.click(within(row(port)).getByRole('button', { name: 'CSV import' }))
-  expect(say(csv)).toHaveFocus()
-  expect(say(csv)).toHaveAttribute('aria-expanded', 'true')
-  // nothing connected to that one: no line, nothing dims
-  expect(row(csv)).not.toHaveTextContent('Connected to')
-  expect(dimmed()).toEqual([false, false, false, false])
-  // while something is typed the search says what is lit; one it leaves out is opened with the search emptied
-  const h = on()
-  h.onShowAll.mockImplementation(() => rerender(page([csv, other, linked, yours], h)))
-  rerender(page([csv, other, linked, yours], h, 'service'))
-  await userEvent.click(cells()[2])
-  expect(dimmed()).toEqual([true, true, false, true])
-  await userEvent.click(within(row(port)).getByRole('button', { name: 'CSV import' }))
-  expect(h.onShowAll).toHaveBeenCalled()
-  expect(say(csv)).toHaveFocus()
+  expect(document.querySelectorAll('[data-sentence]')).toHaveLength(42)
+  expect(document.querySelector('.hive-count')).toHaveTextContent('130')
+  expect(within(reading()).getAllByRole('listitem')).toHaveLength(12)
+  await press('Show 118 older')
+  expect(within(reading()).getAllByRole('listitem')).toHaveLength(130)
+  // one with no light of its own gets one as it is read
+  await userEvent.click(say(many[129]))
+  expect(light(many[129])).toBeInTheDocument()
+  expect(document.querySelectorAll('[data-sentence]')).toHaveLength(42)
 })
 
 const edit = async (record: MemoryRecord, typed: string) => {
-  await userEvent.click(within(row(record)).getByRole('button', { name: /^Correct: / }))
+  await userEvent.click(say(record))
+  await press(/^Correct: /)
   await userEvent.type(screen.getByLabelText('Sentence'), typed)
 }
 
 test('Save with nothing changed closes the form; what was tried is shown in it as the agent’s', async () => {
   const mine = { ...csv, origin: 'user' as const, tier: 'fact' as const }
   render(page([mine]))
-  await userEvent.click(within(row(mine)).getByRole('button', { name: 'Correct: CSV import' }))
+  await userEvent.click(say(mine))
+  expect(reading()).toHaveTextContent('What was tried, in the agent’s words')
+  await press('Correct: CSV import')
   expect(screen.getByRole('form')).toHaveTextContent('in the agent’s words:1. Another encoding: failed.')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(screen.queryByRole('form')).toBeNull())
-  // and behind the corrected sentence too
-  await userEvent.click(say(mine))
-  expect(row(mine)).toHaveTextContent('What was tried, in the agent’s words')
 })
 
-test('your words are kept while a search hides the row, and it takes no focus from the search', async () => {
+test('your words are kept while something else is read, with the way back to them; the search keeps the focus', async () => {
   const { rerender } = render(page(three))
   await edit(csv, ' DRAFT')
   act(() => (document.activeElement as HTMLElement).blur())
@@ -323,10 +287,11 @@ test('your words are kept while a search hides the row, and it takes no focus fr
   search.focus()
   rerender(page(three, on(), 'service'))
   expect(screen.queryByRole('form')).toBeNull()
-  rerender(page(three))
-  expect(screen.getByDisplayValue(`${csv.text} DRAFT`)).toBeInTheDocument()
   expect(search).toHaveFocus()
   search.remove()
+  await press('Go on: CSV import')
+  expect(screen.getByDisplayValue(`${csv.text} DRAFT`)).toBeInTheDocument()
+  expect(screen.queryByText(/^You are correcting/)).toBeNull()
 })
 
 test('replaced as you write: it says so, keeps your words, and Save goes to the new sentence', async () => {
@@ -335,9 +300,9 @@ test('replaced as you write: it says so, keeps your words, and Save goes to the 
   await edit(csv, ' DRAFT')
   const newer = memoryRecord('newer', { text: 'The header is optional.', supersedes_id: 'csv' })
   rerender(page([newer, port, yours], h))
-  const form = within(row(newer)).getByRole('form')
+  expect(title()).toHaveTextContent(newer.text)
+  const form = screen.getByRole('form')
   expect(form).toHaveTextContent('This sentence was replaced as you wrote: the new one stands above.')
-  expect(within(form).getByLabelText('Sentence')).toHaveFocus()
   h.onCorrect.mockRejectedValueOnce(new ApiError(409, 'only a sentence that is in effect can be corrected'))
   await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
   expect(h.onCorrect).toHaveBeenLastCalledWith('newer', { text: `${csv.text} DRAFT`, about: 'CSV import' })
@@ -347,7 +312,7 @@ test('replaced as you write: it says so, keeps your words, and Save goes to the 
   expect(screen.getByRole('form')).toHaveTextContent('This sentence is no longer in effect.')
   expect(screen.getByDisplayValue(`${csv.text} DRAFT`)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+  await press('Close')
   expect(screen.queryByRole('form')).toBeNull()
 })
 
@@ -364,15 +329,18 @@ test('Still true can be undone, and says when you said it, never that the lines 
   }
   const { rerender } = render(page(three, h))
   h.onConfirm.mockImplementation(async () => rerender(page([csv, said, yours], h)))
-  await userEvent.click(within(row(port)).getByRole('button', { name: 'Still true: port' }))
-  await waitFor(() => expect(say(said)).toHaveFocus())
-  expect(row(said)).toHaveTextContent('still true, you said today')
-  expect(within(row(said)).queryByRole('button', { name: /^Still true/ })).toBeNull()
-  await userEvent.click(say(said))
-  expect(row(said)).toHaveTextContent(/you said on .*26.* that it is still true/)
-  expect(row(said)).not.toHaveTextContent('unchanged')
+  h.onRestore.mockImplementation(async () => rerender(page(three, h)))
+  await userEvent.click(say(port))
+  await press('Still true: port')
+  await waitFor(() => expect(reading()).toHaveTextContent('still true, you said today'))
+  expect(within(reading()).queryByRole('button', { name: /^Still true/ })).toBeNull()
+  expect(reading()).toHaveTextContent(/you said on .*26.* that it is still true/)
+  expect(reading()).not.toHaveTextContent('unchanged')
   await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
   expect(h.onRestore).toHaveBeenCalledWith('port')
+  // the same sentence is read on, asked about again
+  expect(await within(reading()).findByRole('button', { name: 'Still true: port' })).toBeInTheDocument()
+  expect(title()).toHaveTextContent(port.text)
 })
 
 test('an open correction goes with its sentence through Still true and its Undo, with nothing said to be replaced', async () => {
@@ -381,7 +349,7 @@ test('an open correction goes with its sentence through Still true and its Undo,
   await edit(port, ' DRAFT')
   for (const now of [said, port]) {
     rerender(page([csv, now, yours]))
-    expect(within(row(now)).getByDisplayValue(`${port.text} DRAFT`)).toBeInTheDocument()
+    expect(screen.getByDisplayValue(`${port.text} DRAFT`)).toBeInTheDocument()
     expect(screen.getByRole('form')).not.toHaveTextContent('as you wrote')
   }
 })
@@ -392,6 +360,22 @@ test('a file that is gone from the project is said to be gone, with Still true a
   expect(row(gone)).toHaveTextContent('settings.txt is not in the project any more.')
   expect(within(row(gone)).getByRole('button', { name: /^Still true/ })).toBeInTheDocument()
   expect(within(row(gone)).getByRole('button', { name: /^Remove/ })).toBeInTheDocument()
+})
+
+test('one that is not in the project yet says so, and asks nothing', async () => {
+  const away = { ...port, id: 'away', not_in_project: true }
+  render(page([away, yours]))
+  expect(row(away)).toHaveTextContent('not in the project yet')
+  expect(screen.getByText('Not in the project yet')).toBeInTheDocument() // (what its light means)
+  await userEvent.click(say(away))
+  expect(reading()).toHaveTextContent('agents are given it once it is')
+  expect(within(reading()).queryByRole('button', { name: /^Still true/ })).toBeNull()
+})
+
+test('nothing learned: the page says how it begins', () => {
+  render(page([]))
+  expect(title()).toHaveTextContent('Nothing learned yet')
+  expect(hive().getAllByRole('button')).toHaveLength(1)
 })
 
 test('the search reads İ, I and ı as i, as the server does', () => {

@@ -170,11 +170,15 @@ for (const [name, theme] of [
   ['light', light],
   ['dark', dark],
 ] as const) {
-  test(`what is written in the memory's comb reads on honey of any age, and in an empty cell, in the ${name} theme`, () => {
-    for (const honey of ['--honey-new', '--honey-old'])
-      expect(ratio(theme['--honey-ink'], theme[honey]), `--honey-ink on ${honey}`).toBeGreaterThanOrEqual(4.5)
-    for (const fg of ['--warn', '--muted'])
-      expect(ratio(theme[fg], theme['--comb-ground']), `${fg} on --comb-ground`).toBeGreaterThanOrEqual(4.5)
+  test(`what is written on the memory's hive reads before its ground, and on the flat comb, in the ${name} theme`, () => {
+    for (const [fg, bg] of [
+      ['--hive-ink', '--hive-ground'],
+      ['--hive-ink-none', '--hive-ground'],
+      ['--text', '--comb-cell'],
+      ['--muted', '--comb-cell'],
+      ['--muted', '--comb-ground'],
+    ])
+      expect(ratio(theme[fg], theme[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5)
   })
 }
 

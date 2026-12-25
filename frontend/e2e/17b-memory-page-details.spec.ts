@@ -82,7 +82,7 @@ test('an agent’s sentence corrected is refused beside it when your own are ful
 })
 
 test('the Memory page takes every colour from the theme: its styles name none of their own', () => {
-  const css = ['memory.css', 'comb.css']
+  const css = ['memory.css', 'hive.css']
     .map(file => readFileSync(path.join(REPO_ROOT, 'frontend', 'src', 'theme', file), 'utf8'))
     .join('\n')
     .replace(/\/\*[\s\S]*?\*\//g, '')

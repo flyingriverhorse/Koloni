@@ -1,32 +1,34 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useMemo, useState } from 'react'
 import { errorText } from '../api/client'
 import type { MemoryRecord } from '../api/types'
-import { Comb } from './Comb'
-import { kindOf, MOST_CELLS } from './combLayout'
-import { matches, sayId } from './memoryText'
-import { CorrectForm, Sentence } from './Sentence'
+import { GUIDE } from '../shell/guide'
+import { Hint } from '../shell/Hint'
+import { Hive } from './hive/Hive'
+import { matches } from './memoryText'
+import { cellsOf, connectedOf, kindOf, MOST_LIGHTS, placesOf } from './places'
+import { Reading } from './Reading'
 import { useDrafts } from './useDrafts'
-
-/** How long the honey of a removed sentence takes to run out (`theme/comb.css`). */
-const DRAIN_MS = 480
-
-const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
 interface Props {
   /** The project's sentences, newest first: yours and the agents'. */
   records: MemoryRecord[]
+  /** Those removed or replaced: a folder that only they are of keeps its cell. */
+  past: MemoryRecord[]
   /** What is typed in the page's search; '' for nothing. */
   query: string
-  /** Under the legend while something is typed: where else it was found. */
+  /** Where else what is typed was found. */
   found: ReactNode
+  /** The form for a sentence of yours, while it is open. */
+  writing: ReactNode
   onCorrect: (id: string, changes: { text: string; about: string | null }) => Promise<void>
   onReject: (id: string) => Promise<void>
   onRestore: (id: string) => Promise<void>
   onConfirm: (id: string) => Promise<void>
   onOpenChat?: (id: string) => void
-  /** Empties the search: a connected sentence it leaves out is opened. */
-  onShowAll: () => void
 }
+
+const GIVEN =
+  'At the start of an answer the Orchestrator is given all you wrote and the agents’ newest, up to a hundred sentences; another agent gets those whose subject its work names; any agent can look the rest up. They are information to an agent, never your permission. One whose file changed since is given to no agent at its start until you look; an agent that looks it up still finds it, marked.'
 
 const DONE = {
   removed: 'Removed. Agents are not given it any more.',
@@ -52,170 +54,139 @@ function Done({ said, onUndo, onClose }: { said: string; onUndo: () => Promise<v
   )
 }
 
-/** The list's order: what needs a look first, then the newest. */
-const byNeed = (records: MemoryRecord[]) => [
-  ...records.filter(record => kindOf(record) === 'look'),
-  ...records.filter(record => kindOf(record) !== 'look'),
-]
+/** The chosen sentence as it is now: itself, the one that replaced it, or the one an Undo put back; null when it is gone. */
+const current = (was: MemoryRecord | null, records: MemoryRecord[]) =>
+  was &&
+  (records.find(record => record.id === was.id) ??
+    records.find(record => record.supersedes_id === was.id) ??
+    records.find(record => record.id === was.supersedes_id) ??
+    null)
 
-/** What the project learned: the comb, and the same sentences as a list - a cell and its row are one thing. */
-export function Learned({
-  records,
-  query,
-  found,
-  onCorrect,
-  onReject,
-  onRestore,
-  onConfirm,
-  onOpenChat,
-  onShowAll,
-}: Props) {
-  const [open, setOpen] = useState<string | null>(null)
+/** What the lights say, in words. */
+function Legend({ away }: { away: boolean }) {
+  const said = [
+    ['learned', 'One learned sentence, the brighter the newer'],
+    ['yours', 'Written by you'],
+    ['look', 'Look again: its file changed'],
+    ...(away ? [['away', 'Not in the project yet']] : []),
+    ['tie', 'Goes with'],
+  ]
+  return (
+    <p className="hive-legend">
+      {said.map(([kind, words]) => (
+        <span key={kind}>
+          <i className={`light light-${kind}`} />
+          {words}
+        </span>
+      ))}
+      <Hint doc={GUIDE.memoryKinds}>{GIVEN}</Hint>
+    </p>
+  )
+}
+
+/** What the project learned: the hive, a cell for each folder and a light for each sentence, and beside it one thing to read. */
+export function Learned({ records, past, query, found, writing, onOpenChat, ...ask }: Props) {
+  const [open, setOpen] = useState<MemoryRecord | null>(null)
+  const [placeName, setPlace] = useState<string | null>(null)
   const [lit, setLit] = useState<string | null>(null)
-  const [gone, setGone] = useState<string | null>(null)
   const [done, setDone] = useState<{ id: string; what: keyof typeof DONE } | null>(null)
   const { drafts, ...draft } = useDrafts(records)
-  const [all, setAll] = useState(false)
   // (One moment for the page: a sentence's age is in days.)
   const [now] = useState(() => Date.now())
-  const hit = useCallback((record: MemoryRecord) => !query || matches(record, query), [query])
-  const sorted = useMemo(() => byNeed(records.filter(hit)), [records, hit])
-  const most = MOST_CELLS + sorted.filter(record => kindOf(record) === 'look').length
-  const shown = all ? sorted : sorted.slice(0, most)
 
-  // The open one's connected sentences stay lit in the comb, the rest dims - but not while something is typed: then the
-  // search says what is lit.
-  const connected = useMemo(() => {
-    const near = records.find(record => record.id === open)?.connected ?? []
-    return near.flatMap(({ id }) => records.find(record => record.id === id) ?? [])
-  }, [records, open])
-  const near = useCallback(
-    (record: MemoryRecord) => connected.length === 0 || record.id === open || connected.includes(record),
-    [connected, open],
+  const chosen = current(open, records)
+  if (chosen !== open) setOpen(chosen)
+  // Something typed: what it finds is read, not what was read before.
+  const [typed, setTyped] = useState(query)
+  if (typed !== query) {
+    setTyped(query)
+    setOpen(null)
+    setPlace(null)
+  }
+
+  const places = useMemo(() => placesOf(records, past), [records, past])
+  const place = places.find(one => one.name === placeName) ?? null
+  const hit = useCallback((record: MemoryRecord) => matches(record, query), [query])
+  const connected = useMemo(() => connectedOf(chosen, records), [chosen, records])
+  const cells = useMemo(() => {
+    const near = connected.map(({ record }) => record.id)
+    return cellsOf(places, { open: chosen?.id ?? null, near, place: placeName, hit, now, most: MOST_LIGHTS })
+  }, [places, connected, chosen, placeName, hit, now])
+
+  const go = useCallback(
+    (id: string | null) => {
+      setLit(null)
+      setOpen(records.find(record => record.id === id) ?? null)
+    },
+    [records],
   )
-
-  // The sentence that takes the focus once its row is on the page: of a pressed cell, after a removal, a correction.
-  const next = useRef<{ is: (one: MemoryRecord) => boolean; block: 'center' | 'nearest' } | null>(null)
-  useEffect(() => {
-    const wanted = next.current
-    const to = wanted && records.find(wanted.is)
-    const button = to && document.getElementById(sayId(to.id))
-    if (!button) return
-    next.current = null
-    button.focus({ preventScroll: true })
-    button.closest('li')?.scrollIntoView?.({ block: wanted.block, behavior: calm() ? 'auto' : 'smooth' })
-  })
-
-  const toggle = useCallback((id: string) => setOpen(was => (was === id ? null : id)), [])
-  const go = useCallback((id: string) => {
-    next.current = { is: one => one.id === id, block: 'center' }
-    setOpen(id)
+  const goPlace = useCallback((name: string | null) => {
+    setLit(null)
+    setOpen(null)
+    setPlace(name)
   }, [])
-  const pick = (id: string) => (open === id ? setOpen(null) : go(id))
-  /** To a connected one, which the search or the list's end may leave out. */
-  const goConnected = (id: string) => {
-    if (!shown.some(record => record.id === id)) {
-      setAll(true)
-      onShowAll()
-    }
-    go(id)
-  }
-  const remove = async (id: string) => {
-    const at = shown.findIndex(record => record.id === id)
-    const after = (shown[at + 1] ?? shown[at - 1])?.id
-    setGone(id)
-    await new Promise(done => setTimeout(done, calm() ? 0 : DRAIN_MS))
-    try {
-      await draft.during(id, () => onReject(id))
-      next.current = { is: one => one.id === after, block: 'nearest' }
+  const on = {
+    onCorrect: (id: string, changes: { text: string; about: string | null }) =>
+      draft.during(id, () => ask.onCorrect(id, changes)),
+    onRemove: async (id: string) => {
+      await draft.during(id, () => ask.onReject(id))
       setDone({ id, what: 'removed' })
-    } finally {
-      setGone(null)
-    }
+    },
+    onStillTrue: async (id: string) => {
+      await ask.onConfirm(id)
+      setDone({ id, what: 'confirmed' })
+    },
+    onEdit: (record: MemoryRecord) => {
+      if (!drafts[record.id]) setOpen(record)
+      draft.toggle(record)
+    },
+    onDraft: draft.change,
   }
-  const correct = async (id: string, changes: { text: string; about: string | null }) => {
-    next.current = { is: one => one.supersedes_id === id, block: 'nearest' }
-    await draft.during(id, () => onCorrect(id, changes))
-  }
-  const stillTrue = async (id: string) => {
-    next.current = { is: one => one.supersedes_id === id, block: 'nearest' }
-    await onConfirm(id)
-    setDone({ id, what: 'confirmed' })
-  }
+  const titles = useMemo(() => new Map(records.map(record => [record.id, record.text])), [records])
 
   return (
-    <>
-      <Comb
-        records={records}
-        hit={hit}
-        near={query ? hit : near}
-        open={open}
-        lit={lit}
-        gone={gone}
+    <div className="learned">
+      <div className="learned-hive">
+        <Hive
+          cells={cells}
+          titles={titles}
+          chosen={chosen?.id ?? null}
+          connected={connected}
+          lit={lit}
+          onPick={id => go(id === chosen?.id ? null : id)}
+          onPlace={name => goPlace(name === placeName && !chosen ? null : name)}
+        />
+        <Legend away={records.some(record => kindOf(record) === 'away')} />
+      </div>
+      <Reading
+        all={records}
+        places={places}
+        records={(place?.records ?? records).filter(hit)}
+        query={query}
+        chosen={chosen}
+        connected={connected}
+        place={place}
         now={now}
-        onPick={pick}
+        drafts={drafts}
+        on={on}
+        onOpen={go}
+        onPlace={goPlace}
+        onLit={setLit}
+        onCloseDraft={draft.close}
+        onOpenChat={onOpenChat}
+        writing={writing}
+        found={found}
       />
-      {found}
-      {records.length === 0 && (
-        <div className="memory-empty">
-          <b>The comb is empty</b>
-          <p className="muted">
-            When an agent finds out something the next one would need, it fills a cell here. You can also write the
-            first sentence yourself.
-          </p>
-        </div>
-      )}
-      {records.length > 0 && shown.length === 0 && (
-        <div className="memory-empty">
-          <b>Nothing learned about “{query}”</b>
-          <p className="muted">Search again with another word, or add the sentence yourself.</p>
-        </div>
-      )}
-      {Object.entries(drafts).map(
-        ([id, one]) =>
-          one.meanwhile === 'gone' && (
-            <CorrectForm key={id} draft={one} onDraft={to => draft.change(id, to)} onCancel={() => draft.close(id)} />
-          ),
-      )}
-      <ul className="sentences" aria-label="What the project learned">
-        {shown.map(record => (
-          <Sentence
-            key={record.id}
-            record={record}
-            open={open === record.id}
-            connected={open === record.id ? connected : undefined}
-            now={now}
-            onOpen={toggle}
-            onLit={setLit}
-            onCorrect={correct}
-            onRemove={remove}
-            onStillTrue={stillTrue}
-            draft={drafts[record.id]}
-            onEdit={() => draft.toggle(record)}
-            onDraft={to => draft.change(record.id, to)}
-            onOpenChat={onOpenChat}
-            onGo={goConnected}
-          />
-        ))}
-      </ul>
-      {shown.length < sorted.length && (
-        <button type="button" className="btn btn-small memory-older" onClick={() => setAll(true)}>
-          Show {sorted.length - shown.length} older
-        </button>
-      )}
       <div role="status">
         {done && (
           <Done
             key={done.id + done.what}
             said={DONE[done.what]}
-            onUndo={async () => {
-              await onRestore(done.id)
-              next.current = { is: one => one.id === done.id, block: 'nearest' }
-            }}
+            onUndo={() => ask.onRestore(done.id)}
             onClose={() => setDone(null)}
           />
         )}
       </div>
-    </>
+    </div>
   )
 }

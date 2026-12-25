@@ -49,7 +49,7 @@ export function SearchBox({
 }
 
 /**
- * Under the comb while something is typed: how many sentences have it, where else on the page it stands, and the search
+ * In the title's place while something is typed: how many sentences have it, where else on the page it stands, and the search
  * deeper - the memory, the project's earlier messages and the linked projects, as an agent's `recall` looks.
  */
 export function Found({
