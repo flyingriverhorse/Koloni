@@ -14,11 +14,16 @@ shows only what the models and CLIs reported, and "–" where they said nothing.
 ## A whole request { #a-whole-request }
 
 Agents work on after the answer, and their reports start [new answers](../use/talk-while-agents-work.md#agents-in-the-background).
-Once all of it is over, **details** under the last answer adds everything up, from your message on:
+Once all of it is over, **details** under the last answer has two columns: **This answer** and **Whole request**.
 
-- **Its time**: from your message to the last end. Waiting is included, for you too.
-- **Its tokens**: of every agent in every answer. "≥ 440 tokens · 1 unknown" means that one agent said none.
-- **Its known cost**: "≥" means some of it was not reported. "not known: …" names the models of which no cost is known.
+- **Time**: of the whole request, from your message to the last end. Waiting is included, for you too.
+- **Agents** and **Files**: how many agents worked, and how many files they changed. **View changes** opens them.
+- **Tokens**: of every agent in the column's answers, and of KOLONİ's own requests in them. The exact number is under
+  the pointer.
+- **Cost**: at your prices, else what the CLI says. The line under the table says which.
+
+A "+" after a number means that a part of it is not known. The line under the table names whose: "+ and what gpt-6-sol
+used: its price is not known." A row with nothing in it is left out.
 
 While something of it is still at work, only each answer's own numbers show.
 
@@ -131,7 +136,7 @@ What a CLI run **Native** says of itself, as measured on 22 December 2026:
 - **Claude Code's "worth ≈ 0.0018 USD at list prices" is no bill.** On a subscription you pay your plan. The amount
   counts in no budget, no limit and no sum of prices.
 - **Tokens** are all model calls of the answer added up, so they are far more than the context holds.
-- **Known cost** shows under an answer's **details**, in the agent's window, and by model on the Usage page. "≥" means
+- **The cost** shows under an answer's **details**, in the agent's window, and by model on the Usage page. "≥" means
   some of the runs said none, or were cut short.
 - **Run another way, a CLI says less.** As **One session per agent**, Claude Code says its tokens and its amount but not
   its context, and Copilot's tokens may stay "–". As **One run per model step**, Claude Code says its tokens alone.

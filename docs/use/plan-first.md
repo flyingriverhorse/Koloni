@@ -46,8 +46,8 @@ instead ([one key for a push](permissions.md#two-keys-for-a-push)).
 
 ### On the canvas { #on-the-canvas }
 
-A small **Plan** node under your message says how the plan stands: "being written", "proposed", "approved" or "rejected". The answer that
-does the work has one over the Orchestrator. Click it to read the plan in the Inspector.
+A small **Plan** node beside your message says how the plan stands: "being written", "proposed", "approved" or "rejected". The answer that
+does the work has one beside the Orchestrator. Click it to read the plan in the Inspector.
 
 ### Several plans to choose from { #several-plans }
 

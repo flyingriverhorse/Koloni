@@ -75,14 +75,18 @@ switched on in Settings › Notifications.
 
 - **An answer** has a small head (who answered, with which model, when), its steps and its words. The Orchestrator's name
   opens its window.
+- **The answers of one request read as one talk.** Where an agent's report started the next answer, a thin line at the
+  left joins the two, with a dot and "Researcher reported · 06:07 PM" in place of the head. The dot is red where that
+  agent failed. The model is named there only where it changed. After another message of yours, the answer has its head
+  again.
 - **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A command opens by itself while
   its output comes, or when it failed.
 - **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s". It counts what failed, and gives
   the first reason under it. What waits for you stays outside, in sight.
-- **At the foot**, one line sums up what was done, such as "2 agents · 3 files changed". **details ▸** shows the files,
-  tokens and known cost. **Copy** and **Read aloud** stand at its left.
+- **At the foot**, one line sums up what was done, such as "2 agents · 3 files changed". **details ▸** opens a small
+  table: time, agents, files, tokens and cost. **Copy** and **Read aloud** stand at its left.
 - **Under the last answer of a request**, where agents' reports started more answers, the line also says "your request:
-  3 answers in 12m 04s". Its **details** add up the whole ([usage](../money/usage.md#a-whole-request)).
+  3 answers in 12m 04s". Its **details** have a second column for the whole ([usage](../money/usage.md#a-whole-request)).
 - **The Orchestrator's question** waits just above the message box: numbered options, your own answer and **Submit**. Keys
   1-9 pick an option. Words you send with **Send now**
   [answer it too](talk-while-agents-work.md#a-question-waits-for-you).
@@ -170,7 +174,8 @@ Every agent is a small box: its name and model, its state, and what it did, coun
 does now, for how long, and its tokens where they are known.
 
 **One request is one picture**: your message, the answer to it, the agents it opened, and each answer that an agent's
-report started, at the right of that agent. Where the answer is over and its agents still work, the Orchestrator's box says
+report started, under that agent. The work goes down: your message on top, the agents of one answer side by side. More
+than five go in rows. Where the answer is over and its agents still work, the Orchestrator's box says
 "Answered · 2 agents at work", and so does the top bar. An answer that a report starts does not move the canvas away from
 what you look at.
 
@@ -181,6 +186,9 @@ what you look at.
   ([more](talk-while-agents-work.md#stop-and-message-on-one-agent)).
 - **Lines** show work handed on, agents that talked, and an agent that waits for a file another holds. **Canvas legend**
   explains each one. Click a line, or its 💬 count, to read what the two said to each other.
+- **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice.
+- **A long request** opens at its newest end, at a size you can read. **Fit View** shows all of it. Once you moved or
+  zoomed the view, it stays where you put it.
 - **Collapse all** / **Expand all** and **Follow running** change the view. **Recent** picks which
   request is drawn, and says how each one stands.
 - **Timeline** shows the same request in time: each agent's start, length and waits, also of agents that work on after the
@@ -190,9 +198,9 @@ what you look at.
 Orchestrator is told the same, so that a claimed change is not passed on to you.
 
 ??? note "More on the canvas"
-    - A plan stands under your message, and over the Orchestrator in the answer that does its work
+    - A plan stands beside your message, and beside the Orchestrator in the answer that does its work
       ([Plan first](plan-first.md#on-the-canvas)).
-    - A discussion stands in the column after the agent that opened it, above its members. Click it to light its agents.
+    - A discussion stands with the agents its opener opened, before them. Click it to light its agents.
     - The box with what two agents said can be dragged by its title. A double click on the title puts it back.
     - "reads only" marks a CLI agent started without leave to write or run; "works with its own tools" marks one run Native.
     - A chat from before 0.2.1 shows its teams and recipes as plain agents
