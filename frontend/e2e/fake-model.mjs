@@ -1211,8 +1211,11 @@ function nextStep(all, tools = [], model = '') {
   // A turn on the project's memory (the latest request, not an earlier turn's): what it
   // read is written down with the line it rests on.
   if (/note the port/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
-    if (result.startsWith('     1\t')) {
-      return toolCall('c23', 'remember', {
+    // (an earlier spec took the same sentence out: KOLONİ says so first, and the user asks for it here)
+    const again = result.includes('Not kept yet')
+    if (again || result.startsWith('     1\t')) {
+      return toolCall(again ? 'c24' : 'c23', 'remember', {
+        ...(again && { again }),
         text: 'The service listens on port 8123.',
         about: 'port',
         file: 'settings.txt',
