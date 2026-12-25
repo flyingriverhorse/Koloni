@@ -115,7 +115,7 @@ def export_memory(project_id: str, session: Session = Depends(get_session)):
 async def write_fact(
     project_id: str, body: MemoryIn, request: Request, session: Session = Depends(get_session)
 ):
-    """The user writes a fact into the core, in the place of the one on the same subject.
+    """The user writes a sentence, in the place of the one on the same subject.
     It may rest on lines of a project file, which are read here and now."""
     project = _project(session, project_id)
 
@@ -302,8 +302,8 @@ async def restore(memory_id: str, request: Request, session: Session = Depends(g
     dependencies=[Depends(require_own_origin)],
 )
 async def confirm(memory_id: str, request: Request, session: Session = Depends(get_session)):
-    """Say of a block that moved: these are the same lines. The record is pinned to
-    where they stand now. Anything but a source that moved is a 409."""
+    """Say of a record whose source changed or moved: still true. It rests on the lines as they
+    read now. Anything but such a source is a 409."""
     record, project = _record(session, memory_id)
     return _done(
         request, session, project, lambda: kept.confirm(session, project.root_path, record)
@@ -321,7 +321,7 @@ async def correct(
     request: Request,
     session: Session = Depends(get_session),
 ):
-    """Correct a fact of the core: a new record in its place, the old one superseded."""
+    """Correct a sentence, yours or an agent's: a new record of yours takes its place."""
     record, project = _record(session, memory_id)
     changes = body.model_dump(exclude_unset=True)
     if changes.get("text") is None:

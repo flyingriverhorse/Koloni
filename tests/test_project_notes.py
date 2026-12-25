@@ -1,12 +1,9 @@
 """K-bilgi 6, 0.1.10: the project's "Project notes" - Memory's, the second box of the project's
 rules (`Project.project_notes`), no knowledge, nothing written in the folder - which the
 Orchestrator is given every turn, each line quoted as data and noted where it reads like orders.
-Until 0.2.0 a card under a turn ("Add to Project notes?") offered its fixed findings and docs/
-changes for them; the offers stored then strand nothing."""
+Nothing offers lines for them since 0.2.0."""
 
-from sqlalchemy import select
-
-from app.db.models import Conversation, NotesOffer, Project, ProjectKnowledge
+from app.db.models import Project, ProjectKnowledge
 from app.judge import injection
 from app.memory import knowledge, knows, project_notes
 from tests.kept_helpers import OWN
@@ -63,80 +60,12 @@ def test_a_turn_ends_with_no_offer_and_nothing_written_for_the_notes(
     assert _kept(client, pid) is None and not (project_dir / NOTES).exists()
     assert client.get(f"/api/conversations/{cid}/notes-offers").status_code == 404
     with client.app.state.session_factory() as session:
-        assert session.scalars(select(NotesOffer)).all() == []
         assert _notes_rows(session) == 0
     # No source of the user's can be notes:.
     made = client.post(
         f"/api/projects/{pid}/knowledge", headers=OWN, json={"topic": "Mine", "sources": ["notes:"]}
     )
     assert made.status_code == 422
-
-
-# An offer as 0.1.13 stored it (`project_notes.offer`, its row copied from a real turn's): one
-# waiting, and one the user answered "added 1 of 2".
-ITEMS = [
-    {
-        "line": "Coder's report (its words): the total skipped the tax - fixed: added it",
-        "text": "the total skipped the tax - fixed: added it",
-        "source": "Coder's report",
-    },
-    {
-        "line": "Coder's report (its words): a typo in the title - fixed: spelled it",
-        "text": "a typo in the title - fixed: spelled it",
-        "source": "Coder's report",
-    },
-]
-
-
-def test_offers_stored_before_0_1_14_strand_nothing(make_client, wait_run, project_dir, tmp_path):
-    """A waiting and a decided offer of 0.1.13 in the database: the chat loads without them, a
-    turn runs and ends, the line the user added stays in the notes, and deleting the chat and
-    then the project goes through them."""
-    client, _model = make_client({"Lead": [text("one"), text("two")]})
-    cid, run_id = begin(client, project_dir, mode="full_auto", content="one")
-    wait_run(client, cid, run_id)
-    other = tmp_path / "other"
-    other.mkdir()
-    with client.app.state.session_factory() as session:
-        pid = session.get_one(Conversation, cid).project_id
-        session.get_one(Project, pid).project_notes = f"- {ITEMS[0]['line']}"
-        session.add_all(
-            [
-                NotesOffer(
-                    project_id=pid,
-                    conversation_id=cid,
-                    run_id=run_id,
-                    items=ITEMS,
-                    status="added",
-                    answer="added 1 of 2",
-                ),
-                NotesOffer(project_id=pid, conversation_id=cid, run_id=run_id, items=ITEMS),
-            ]
-        )
-        session.commit()
-    snap = client.get(f"/api/conversations/{cid}")
-    assert snap.status_code == 200 and "notes_offers" not in snap.json()
-    again = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "two"}, headers=OWN
-    ).json()["run"]["id"]
-    snap = wait_run(client, cid, again)
-    assert next(r for r in snap["runs"] if r["id"] == again)["status"] == "completed"
-    assert _kept(client, pid) == f"- {ITEMS[0]['line']}"
-    with client.app.state.session_factory() as session:
-        assert len(session.scalars(select(NotesOffer)).all()) == 2  # (none added)
-    assert (
-        client.patch(f"/api/conversations/{cid}", json={"archived": True}, headers=OWN).status_code
-        == 200
-    )
-    assert client.post("/api/conversations/delete", headers=OWN, json={"ids": [cid]}).json()[
-        "deleted"
-    ] == [cid]
-    with client.app.state.session_factory() as session:
-        left = session.scalars(select(NotesOffer)).all()
-        assert len(left) == 2 and {one.conversation_id for one in left} == {None}
-    assert client.delete(f"/api/projects/{pid}", headers=OWN).status_code == 204
-    with client.app.state.session_factory() as session:
-        assert session.scalars(select(NotesOffer)).all() == []
 
 
 def test_what_an_agent_wrote_is_framed_and_noted_where_it_reads_like_orders():

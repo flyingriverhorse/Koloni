@@ -1945,7 +1945,7 @@ export interface paths {
         head?: never;
         /**
          * Correct
-         * @description Correct a fact of the core: a new record in its place, the old one superseded.
+         * @description Correct a sentence, yours or an agent's: a new record of yours takes its place.
          */
         patch: operations["correct_api_memory__memory_id__patch"];
         trace?: never;
@@ -2003,8 +2003,8 @@ export interface paths {
         put?: never;
         /**
          * Confirm
-         * @description Say of a block that moved: these are the same lines. The record is pinned to
-         *     where they stand now. Anything but a source that moved is a 409.
+         * @description Say of a record whose source changed or moved: still true. It rests on the lines as they
+         *     read now. Anything but such a source is a 409.
          */
         post: operations["confirm_api_memory__memory_id__confirm_post"];
         delete?: never;
@@ -3439,7 +3439,7 @@ export interface paths {
         put?: never;
         /**
          * Write Fact
-         * @description The user writes a fact into the core, in the place of the one on the same subject.
+         * @description The user writes a sentence, in the place of the one on the same subject.
          *     It may rest on lines of a project file, which are read here and now.
          */
         post: operations["write_fact_api_projects__project_id__memory_post"];
@@ -8331,12 +8331,22 @@ export interface components {
             last_change: components["schemas"]["MemoryLastChange"] | null;
             /** Modified In Turn */
             modified_in_turn: boolean | null;
+            /**
+             * Not In Project
+             * @default false
+             */
+            not_in_project: boolean;
             noted_by?: components["schemas"]["AskedModel"] | null;
             /**
              * Observed At
              * Format: date-time
              */
             observed_at: string;
+            /**
+             * Opened
+             * @default 0
+             */
+            opened: number;
             /**
              * Origin
              * @enum {string}
@@ -9302,8 +9312,6 @@ export interface components {
             preferences?: string | null;
             /** Project Notes */
             project_notes?: string | null;
-            /** Proposals */
-            proposals: components["schemas"]["MemoryOut"][];
             /** Rules */
             rules: string | null;
             /** Rules Changed At */

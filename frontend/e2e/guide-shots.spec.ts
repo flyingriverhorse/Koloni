@@ -486,7 +486,7 @@ test('the Project page, opened by ⚙ beside the folder button', async ({ page }
 /** Everything in effect or waiting goes to Past, and your words are emptied: the pictures after start from an empty memory. */
 async function clearMemory(request: APIRequestContext, pid: string) {
   const memory = await (await request.get(`/api/projects/${pid}/memory`)).json()
-  for (const one of [...memory.proposals, ...memory.core, ...memory.journal] as { id: string }[])
+  for (const one of [...memory.core, ...memory.journal] as { id: string }[])
     await request.post(`/api/memory/${one.id}/reject`, { headers: OWN })
   await request.put(`/api/projects/${pid}/rules`, { headers: OWN, data: { rules: '' } })
   await request.put(`/api/projects/${pid}/project-notes`, { headers: OWN, data: { text: '' } })

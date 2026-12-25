@@ -130,6 +130,8 @@ def test_the_orchestrator_opens_one_by_its_id_and_the_chat_says_so(
     assert "earlier" not in found.split("\n", 1)[1].lower()  # that one, and nothing beside it
     (line,) = lines(snap, "From memory: ")
     assert line["memory"] == [note["id"]] and "test port" in line["content"]
+    (note,) = memory(client, pid)["journal"]
+    assert note["opened"] == 1  # (the page says so)
 
 
 def test_only_the_model_s_words_are_taken_and_a_long_sentence_is_refused(

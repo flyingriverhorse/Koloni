@@ -24,9 +24,7 @@ async function readable(page: Page, root: Locator, least = 15) {
 async function clearMemory(request: APIRequestContext) {
   for (const project of (await (await request.get('/api/projects')).json()) as { id: string }[]) {
     const memory = await (await request.get(`/api/projects/${project.id}/memory`)).json()
-    const ids = new Set<string>(
-      [...memory.proposals, ...memory.core, ...memory.journal].map((r: { id: string }) => r.id),
-    )
+    const ids = new Set<string>([...memory.core, ...memory.journal].map((r: { id: string }) => r.id))
     for (const id of ids) await request.post(`/api/memory/${id}/reject`, { headers: OWN })
     await request.put(`/api/projects/${project.id}/rules`, { headers: OWN, data: { rules: '' } })
   }

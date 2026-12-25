@@ -893,11 +893,6 @@ export const useApp = create<AppStore>()((set, get) => {
         conversation_id: openChatId(get()),
       }),
 
-    async approveMemory(memoryId, text) {
-      await api.post('/memory/' + memoryId + '/approve', text === undefined ? {} : { text })
-      await get().loadMemory()
-    },
-
     async rejectMemory(memoryId) {
       await api.post('/memory/' + memoryId + '/reject')
       await get().loadMemory()

@@ -2,8 +2,8 @@ import { type KeyboardEvent, useState } from 'react'
 import type { MemoryRecord } from '../api/types'
 import { Cell } from '../shell/Cell'
 import { usePanel } from '../shell/usePanel'
-import { FACT_CELL, factStands, leftHow, rowId, type Scope, waitId } from './memoryText'
-import { Evidence, RecordBody, RecordCard } from './RecordCard'
+import { FACT_CELL, factStands, leftHow, rowId, type Scope } from './memoryText'
+import { Evidence, RecordCard } from './RecordCard'
 import { ScopeButtons } from './ScopeButtons'
 import { MAX_ABOUT, MAX_TEXT, useAsk } from './useAsk'
 
@@ -215,101 +215,6 @@ export function Learned({ record, onCorrect, onMakeFact, onReject, onConfirm }: 
         </form>
       )}
     </RecordCard>
-  )
-}
-
-interface ProposalProps {
-  record: MemoryRecord
-  /** The fact of the core it would take the place of, if any. */
-  replaces?: MemoryRecord
-  onApprove: (id: string, text?: string) => Promise<void>
-  onReject: (id: string) => Promise<void>
-  /** Of a source that moved: these are the same lines. */
-  onConfirm: (id: string) => Promise<void>
-}
-
-// shortcut: nothing waits for a yes since 0.2.3; goes once ready/ReadyViews.tsx no longer shows it.
-export function Proposal({ record, replaces, onApprove, onReject, onConfirm }: ProposalProps) {
-  const { busy, error, ask } = useAsk()
-  const [editing, setEditing] = useState(false)
-  const [text, setText] = useState(record.text)
-  return (
-    <article className="memory-record" id={waitId(record.id)} tabIndex={-1}>
-      {replaces ? (
-        <div className="memory-pair">
-          <div role="group" aria-label="Would replace" className="memory-side">
-            <div className="kicker">Would replace</div>
-            <RecordBody record={replaces} />
-          </div>
-          <div role="group" aria-label="Put forward" className="memory-side">
-            <div className="kicker">Put forward</div>
-            <RecordBody record={record} evidence />
-          </div>
-        </div>
-      ) : (
-        <RecordBody record={record} evidence />
-      )}
-      {editing && (
-        <div className="field">
-          <label htmlFor={`edit-${record.id}`}>Fact</label>
-          <textarea
-            id={`edit-${record.id}`}
-            className="input"
-            rows={3}
-            maxLength={MAX_TEXT}
-            value={text}
-            onChange={e => setText(e.target.value)}
-          />
-        </div>
-      )}
-      <div className="memory-actions">
-        {record.source_state === 'moved' && (
-          <button
-            type="button"
-            className="btn btn-small"
-            disabled={busy}
-            onClick={() => void ask(() => onConfirm(record.id))}
-          >
-            These are the same lines
-          </button>
-        )}
-        <button
-          type="button"
-          className="btn btn-small btn-primary"
-          disabled={busy}
-          onClick={() => void ask(() => onApprove(record.id, undefined))}
-        >
-          Approve
-        </button>
-        {editing ? (
-          <button
-            type="button"
-            className="btn btn-small"
-            disabled={busy || !text.trim()}
-            onClick={() => void ask(() => onApprove(record.id, text.trim()))}
-          >
-            Approve as edited
-          </button>
-        ) : (
-          <button type="button" className="btn btn-small" disabled={busy} onClick={() => setEditing(true)}>
-            Edit and approve
-          </button>
-        )}
-        <button
-          type="button"
-          className="btn btn-small"
-          disabled={busy}
-          onClick={() => void ask(() => onReject(record.id))}
-        >
-          Reject
-        </button>
-      </div>
-      {error && (
-        <div role="alert" className="alert">
-          {error}
-        </div>
-      )}
-    </article>
   )
 }
 

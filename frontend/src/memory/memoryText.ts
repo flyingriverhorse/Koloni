@@ -99,7 +99,7 @@ export function meter(chars: number, limit: number): string {
 
 /** A record of the project's memory by its id, wherever it stands now; undefined when it is not there. */
 export function findRecord(memory: ProjectMemory, id: string): MemoryRecord | undefined {
-  for (const list of [memory.core, memory.proposals, memory.journal, memory.past]) {
+  for (const list of [memory.core, memory.journal, memory.past]) {
     const found = list.find(record => record.id === id)
     if (found) return found
   }
@@ -126,14 +126,6 @@ export function proofSaid(proof: NonNullable<MemoryRecord['proof']>): string {
 /** A subject as compared: case and spacing aside; '' for none. */
 export const subject = (about: string | null) => (about ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
 
-// shortcut: nothing waits for a yes since 0.2.3; this goes with `Proposal` once ready/ReadyViews.tsx uses neither.
-export function wouldReplace(memory: ProjectMemory, note: MemoryRecord): MemoryRecord | undefined {
-  return (
-    memory.core.find(fact => fact.id === note.supersedes_id) ??
-    (subject(note.about) ? memory.core.find(fact => subject(fact.about) === subject(note.about)) : undefined)
-  )
-}
-
 /** Whether a record has every word of what was typed, in its text, subject, file or writer. */
 export function matches(record: MemoryRecord, query: string): boolean {
   return hasWords(
@@ -151,6 +143,9 @@ export function hasWords(text: string, query: string): boolean {
     .filter(Boolean)
     .every(word => hay.includes(word))
 }
+
+/** A record's row on the page, for a search hit to go to. */
+export const rowId = (id: string) => `mem-${id}`
 
 /** One of the page's two parts (0.1.10): its tab's id, and its panel's with `-panel`. */
 export const partId = (sources: boolean) => `memory-part-${sources ? 'sources' : 'knows'}`
@@ -178,10 +173,6 @@ export const factStands = (record: Pick<MemoryRecord, 'source_state'>): FactStan
 
 /** The lines of your preferences or rules that say something. */
 export const linesOf = (text: string | null | undefined) => (text ?? '').split('\n').filter(line => line.trim())
-
-/** A record's row on the page, for a search hit to go to. */
-export const rowId = (id: string) => `mem-${id}`
-export const waitId = (id: string) => `wait-${id}`
 
 /** A decision's line in History, for a search hit to go to. */
 export const decisionId = (decision: ProjectMemory['decisions'][number]) =>

@@ -8,6 +8,7 @@ Left out of what is given unasked while the lines it rests on read differently i
 (`stands`); `recall` still finds it, marked."""
 
 import re
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
@@ -16,13 +17,14 @@ from sqlalchemy.orm import Session
 
 from app import memory as kept
 from app.checked.ledger import TESTS
-from app.db.models import Command, FileChange, Memory, Project, now
+from app.db.models import Command, Conversation, FileChange, Memory, Message, Project, now
 from app.judge import injection
 from app.teams.team import quoted
 from app.todo import stories
 
 TIERS = ("note", "fact")  # an agent's word; the user's own, or one they once approved
 MOST_GIVEN = 100
+FROM_MEMORY = "From memory: "  # (how KOLONİ's line on sentences looked up begins)
 ID_SHOWN = 8  # characters of a record's id, as a line shows it
 ID = re.compile(r"[\"'\[#]?([0-9a-f]{8})(?:[0-9a-f]{24})?[\"'\]]?")
 HEAD = (
@@ -222,6 +224,21 @@ def undo(session: Session, record: Memory) -> Memory:
         before.decided_at, before.decided_how = now(), "restored"
     kept._commit(session)
     return record
+
+
+def opened(session: Session, project_id: str) -> Counter[str]:
+    """How often an Orchestrator opened each sentence, by its id: once an answer, as KOLONİ's lines
+    in the project's chats say it ("From memory: …"). A sub-agent's look is not counted."""
+    lines = session.scalars(
+        select(Message)
+        .join(Conversation, Conversation.id == Message.conversation_id)
+        .where(
+            Conversation.project_id == project_id,
+            Message.role == "koloni",
+            Message.content.startswith(FROM_MEMORY),
+        )
+    )
+    return Counter(one for line in lines for one in line.memory or ())
 
 
 def proof(session: Session, record: Memory) -> dict | None:

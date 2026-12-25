@@ -2977,6 +2977,7 @@ class MemoryOut(BaseModel):
     detail: str | None = None  # (what was tried, and when it holds)
     kind: Literal["tried", "works"] | None = None
     proof: MemoryProof | None = None
+    opened: int = 0  # (in how many answers an Orchestrator looked it up; on the Memory page)
     # Whose words these are. "auto": KOLONİ's summariser, a fast model that was given
     # what was said in a turn and looked at nothing itself - `noted_by` says which model
     # (as it was asked for); null for every other record. None made since 0.2.0 but
@@ -3035,6 +3036,8 @@ class MemoryOut(BaseModel):
     unattended: bool
     created_at: datetime
     last_change: MemoryLastChange | None
+    # Its lines are an agent's work not taken into the project yet: nothing for the user to look at.
+    not_in_project: bool = False
 
 
 class MemoryDecision(BaseModel):
@@ -3061,7 +3064,6 @@ class MemoryDecision(BaseModel):
 
 class ProjectMemoryOut(BaseModel):
     core: list[MemoryOut]
-    proposals: list[MemoryOut]  # (none since 0.2.3)
     journal: list[MemoryOut]
     # What is no longer in effect, newest first.
     past: list[MemoryOut]

@@ -21,9 +21,7 @@ async function clearMemory(request: APIRequestContext) {
   const projects: { id: string }[] = await (await request.get('/api/projects')).json()
   for (const project of projects) {
     const memory = await (await request.get(`/api/projects/${project.id}/memory`)).json()
-    const ids = new Set<string>(
-      [...memory.proposals, ...memory.core, ...memory.journal].map((r: { id: string }) => r.id),
-    )
+    const ids = new Set<string>([...memory.core, ...memory.journal].map((r: { id: string }) => r.id))
     for (const id of ids) await request.post(`/api/memory/${id}/reject`, { headers: OWN })
   }
 }

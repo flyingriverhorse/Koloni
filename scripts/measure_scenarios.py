@@ -375,10 +375,9 @@ def waiting(snapshot: dict) -> list[tuple[str, dict]]:
 
 def waiting_in_project(memory: dict, tasks: list[dict]) -> list[tuple[str, str]]:
     """What waits for the user outside the chat's cards (as the page's `ready.ts` has it), each its
-    name and its words: lines and notes to keep, and what of the To-do list asks them."""
+    name and its words: lines to keep, and what of the To-do list asks them."""
     return [
         *(("a preference to keep", one["text"]) for one in memory["suggestions"]),
-        *(("a note to keep", one["text"]) for one in memory["proposals"]),
         *(
             (what, one["title"])
             for one in tasks
