@@ -73,7 +73,7 @@ for (const theme of ['light', 'dark'] as const) {
     // (0.2.1's k-yol-kartsiz: the turn waits on the Orchestrator's own question, so its note says it asks)
     await expect(mine).toHaveText(new RegExp(`Orchestrator asks you · ${title}`))
     await readable(list)
-    await readable(page.locator('.rail-badge'))
+    await readable(rail(page, 'Work').locator('.rail-badge'))
     await shot(page, `38f2-bell-${theme}`)
 
     // Open goes there; the card is decided, and what waits goes down again.

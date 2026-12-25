@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
+import { OPEN_WORK } from '../ready/ready'
 import { useApp } from '../state/store'
 import { agent, command, convState, fileChange, question, run, toolCall, waitingChange } from '../test-fixtures'
 import { atWorkLine, waitsFor } from './atWork'
@@ -9,7 +10,7 @@ import { AtWorkLine } from './AtWorkLine'
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
-  useApp.setState({ conv: null, showReady: useApp.getInitialState().showReady })
+  useApp.setState({ conv: null })
 })
 
 const child = (id: string, status: 'running' | 'waiting' | 'queued' | 'completed' | 'proposed' = 'running') =>
@@ -83,9 +84,10 @@ test('the line reads what the turn cost, and opens At work in this turn with Sto
       : new Response(null, { status: 204 }),
   )
   vi.stubGlobal('fetch', asked)
-  const showReady = vi.fn()
+  const opened = vi.fn()
+  window.addEventListener(OPEN_WORK, opened, { once: true })
   const conv = busy()
-  useApp.setState({ conv, showReady })
+  useApp.setState({ conv })
   render(<AtWorkLine conv={conv} />)
   const line = await screen.findByRole('button', {
     name: '3 agents at work · step 3 of 6 · 1 waits for you · ≥ 0.40 USD',
@@ -103,8 +105,8 @@ test('the line reads what the turn cost, and opens At work in this turn with Sto
   await waitFor(() =>
     expect(asked).toHaveBeenCalledWith('/api/agents/coder/stop', expect.objectContaining({ method: 'POST' })),
   )
-  await userEvent.click(screen.getByRole('button', { name: 'Open Ready for you' }))
-  expect(showReady).toHaveBeenCalledWith(true)
+  await userEvent.click(screen.getByRole('button', { name: 'Open Work' }))
+  expect(opened).toHaveBeenCalledTimes(1)
 })
 
 test('explain_wait: what each agent waits for, from the records alone - null where they say nothing', () => {

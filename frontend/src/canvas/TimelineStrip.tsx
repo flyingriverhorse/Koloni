@@ -2,11 +2,13 @@ import { X } from '@phosphor-icons/react'
 import { type CSSProperties, type PointerEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { WAITS } from '../agents/agentStatus'
 import type { Usage } from '../api/types'
-import { waitingId } from '../chat/waiting'
+import { openWork, readyId } from '../ready/ready'
 import { StatusLabel } from '../shell/StatusLabel'
+import { tokensSaid, tokensShort, tokensSpent } from '../shell/tokens'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
-import { knownCost } from '../usage/cost'
+import { costShort, knownCost } from '../usage/cost'
+import { answersOf, overIn } from './turns'
 import { type Lane, type Mark, type Wait, place, timeline, took } from './timeline'
 
 interface Props {
@@ -35,7 +37,6 @@ function storedHeight(): number {
   }
 }
 
-const n = (value: number | null) => (value === null ? '–' : value.toLocaleString('en-US'))
 const lengthOf = (wait: Wait) => took(wait.from !== null && wait.to !== null ? wait.to - wait.from : null)
 const waitLabel = (wait: Wait) => (wait.who === 'you' ? WAITS : wait.who ? `waits for ${wait.who}` : 'waits')
 /** A lane's row: how deep it is drawn, and dashed where it is a CLI's own sub-agent - which its name's title says in words. */
@@ -63,21 +64,28 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
     return () => clearInterval(timer)
   }, [atWork])
 
-  // The known cost, as the chat's turn summary reads it: once the turn is over (while it works it would be out of date at once).
+  // The tokens and the known cost, as the chat's turn summary reads them: once the turn is over, whatever still waits for
+  // you (while it works they would be out of date at once).
+  const run = state.runs.find(one => one.id === runId)
+  const over = run !== undefined && overIn(state, answersOf(state, run))
   const [usage, prices] = [useApp(s => s.usage), useApp(s => s.prices)]
-  const [spent, setSpent] = useState<Usage['by_model'] | null>(null)
+  const [read, setSpent] = useState<Usage['by_model'] | null>(null)
+  const spent = over ? read : null
+  const priced = JSON.stringify(prices)
   useEffect(() => {
-    if (atWork) return
+    if (!over) return
     let mine = true
     // A reading that fails leaves the cost a dash.
-    usage(null, null, runId).then(
+    usage(null, null, runId, true).then(
       usage => mine && setSpent(usage.by_model),
       () => {},
     )
     return () => {
       mine = false
+      // (Work began again, or a price changed: what was read is of before.)
+      setSpent(null)
     }
-  }, [usage, runId, atWork])
+  }, [usage, runId, over, priced])
 
   const strip = useRef<HTMLElement>(null)
   const [height, setHeight] = useState(storedHeight)
@@ -127,21 +135,18 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
   })
   const since = (t: number | null) => (t === null ? '–' : `+${took(t - line.from)}`)
   const marked = (marks: Mark[]) => marks.map(m => `${m.what} ${since(m.at)}`).join(', ')
-  const totals: [string, string][] = [
+  // (In the words of the details under the answer: short, the exact of it under the pointer.)
+  const agentsTokens = tokensSaid(line.partOfTokens, line.tokens.input_tokens, line.tokens.output_tokens)
+  const totals: [string, string, string?][] = [
     ['Length', took(line.length)],
     ['Agents', String(line.agents)],
-    [
-      'Tokens',
-      line.tokens.input_tokens === null && line.tokens.output_tokens === null
-        ? '–'
-        : `in ${n(line.tokens.input_tokens)} · out ${n(line.tokens.output_tokens)}`,
-    ],
-    ['Known cost', spent && !atWork ? knownCost(spent, prices) : '–'],
+    spent ? ['Tokens', tokensShort(spent), tokensSpent(spent)] : ['Agents’ tokens', agentsTokens],
+    spent ? ['Cost', costShort(spent), knownCost(spent, prices)] : ['Cost', '–'],
     ...(line.marks.length > 0 ? [['Its work', marked(line.marks)] as [string, string]] : []),
   ]
   const index = new Map(line.lanes.map((l, i) => [l.id, i]))
-  // (What still waits for you leads to its card on Ready for you, where it is answered.)
-  const answer = (key: string) => useApp.getState().showReady(true, waitingId(key))
+  // (What still waits for you leads to its card on the Work page, where it is answered.)
+  const answer = (key: string) => openWork(readyId(key))
 
   return (
     <section ref={strip} id="timeline" className="timeline" aria-label="Timeline" style={{ height }}>
@@ -170,9 +175,12 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
       <div className="tl-head">
         <span className="kicker">Timeline</span>
         <dl className="tl-totals">
-          {totals.map(([term, value]) => (
+          {totals.map(([term, value, exact]) => (
             <div key={term}>
-              <dt>{term}</dt> <dd className="mono">{value}</dd>
+              <dt>{term}</dt>{' '}
+              <dd className="mono" title={exact}>
+                {value}
+              </dd>
             </div>
           ))}
         </dl>
@@ -228,7 +236,7 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
                               <button
                                 type="button"
                                 className="tag tag-warn"
-                                title="Answer it under Ready for you"
+                                title="Answer it on the Work page"
                                 onClick={() => answer(wait.key!)}
                               >
                                 {waitLabel(wait)}

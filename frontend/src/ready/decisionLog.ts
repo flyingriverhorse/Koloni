@@ -25,8 +25,8 @@ export function heardOf(backlog: BacklogTask[] | null, conv: ConvState | null): 
   return made
 }
 
-/** Who decided, as every place that shows a decision says it: Ready for you's Decided for you, and a plain chat's box. */
-export const WHO: Record<Decision['who'], string> = {
+/** Who decided, in words. */
+const WHO: Record<Decision['who'], string> = {
   orchestrator: 'Orchestrator',
   judge: "KOLONİ's judge",
   your_words: 'Your rule',
@@ -48,21 +48,16 @@ export const readDecisions = (projectId: string, since: string | null, unseen = 
 export const weekStart = (now = new Date()) =>
   new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)).toISOString()
 
-/** When a row was decided, as this machine's clock says it: "04:40" today, "Mon 04:40" before. */
+/** When something was, as this machine's clock says it: "04:40" today, "Mon 04:40" in the last days, "24 Dec 04:40" before. */
 export function stamp(iso: string, now = new Date()): string {
   const at = new Date(iso)
   const time = { hour: '2-digit', minute: '2-digit', hour12: false } as const
   return at.toDateString() === now.toDateString()
     ? at.toLocaleTimeString([], time)
-    : at.toLocaleString([], { weekday: 'short', ...time })
+    : now.getTime() - at.getTime() < 6 * 24 * 60 * 60 * 1000
+      ? at.toLocaleString([], { weekday: 'short', ...time })
+      : at.toLocaleString([], { day: 'numeric', month: 'short', ...time })
 }
-
-// "Open in Ready for you" (the chat's line, Usage's Today): App opens the Ready for you page with Decided for you in view -
-// its own state, cleared once it is in view, or the page left.
-// `unseen`: at Not seen - what waits for your OK, as the chat's line counted it.
-export const OPEN_DECISIONS = 'koloni:open-decisions'
-export const openDecisions = (unseen = false) =>
-  window.dispatchEvent(new CustomEvent<boolean>(OPEN_DECISIONS, { detail: unseen }))
 
 /** An agent's or a model's words in Markdown, inert: on one line in a code span - no link, image, heading, HTML or
  *  @mention is made of them - fenced longer than any run of backticks in them. */
@@ -96,24 +91,11 @@ export const fineLine = (n: number) => `The judge let ${n} ${n === 1 ? 'command'
 /** Where the period had more than the log gives (`DecisionLog.more`). */
 export const newestLine = (n: number) => `Showing the newest ${n}.`
 
-/** The Ready for you page's first line, from the record alone: what waits. */
-export const readySentence = (waiting: number): string =>
-  waiting === 0
-    ? 'Nothing waits for your word.'
-    : `${waiting} ${waiting === 1 ? 'thing waits' : 'things wait'} for your word.`
-
-/** "3 things were decided" / "1 thing was decided". */
-const things = (n: number, done: string, many: string) => (n === 1 ? `1 thing ${done}` : `${n} things ${many}`)
-
-/** What a chat's line says: what was decided for you in it and waits for your OK, and what waits for your word - with
- *  no "While you were away": an Orchestrator notes a decision in a turn you watch too (`note_decision`, N15). */
-export function decidedSentence(decided: number, waiting: number): string {
-  const parts = [
-    decided > 0 && things(decided, 'was decided for you in this project', 'were decided for you in this project'),
-    waiting > 0 && (waiting === 1 ? '1 waits for you here' : `${waiting} wait for you here`),
-  ].filter(Boolean)
-  return `${parts.join(' and ')}.`
-}
+/** What the chat's chip says in full: the project's decisions you have not said OK to. */
+export const decidedSentence = (n: number): string =>
+  n === 1
+    ? '1 decision made for you in this project waits for your OK.'
+    : `${n} decisions made for you in this project wait for your OK.`
 
 /** What Usage says of a period's decisions (`when`: "today", "this month"), from the log: how many, and how many you
  *  have not seen. */

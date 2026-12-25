@@ -7,6 +7,7 @@ import type { Board, Project } from './api/types'
 import { AgentsPage } from './agents/AgentsPage'
 import { type AgentAsks, AgentWindow } from './agents/AgentWindow'
 import { BacklogPage, type TodoAsked } from './backlog/BacklogPage'
+import { declined } from './backlog/tree'
 import { OPEN_TODO } from './chat/TodoCards'
 import { ConflictStrip } from './board/ConflictStrip'
 import { QuestionCard } from './agents/QuestionCard'
@@ -53,12 +54,12 @@ import { UsagePage } from './usage/UsagePage'
 import { BudgetPill } from './usage/Budget'
 import { TodayView } from './usage/TodayView'
 import { DecidedToday } from './ready/DecidedToday'
-import { OPEN_DECISIONS, readDecisions } from './ready/decisionLog'
+import { readDecisions } from './ready/decisionLog'
 import type { Near } from './usage/limitsText'
 import { PlanUse } from './usage/PlanUse'
-import { ReadyPage, ReadyPanel } from './ready/ReadyViews'
+import { OPEN_WORK, openWork } from './ready/ready'
+import { ReadyPage } from './ready/ReadyViews'
 import { useReady } from './ready/useReady'
-import { waitingId } from './chat/waiting'
 
 const HEALTH_POLL_MS = 15000
 // (A hash has no order: which of the two is newer is not known, so all three steps are said.)
@@ -126,7 +127,7 @@ const makeDefaultAndRead = async (providerId: string) => {
 }
 
 /** The rail's pages, by their pages' names and the rail's word where it is another: what Ctrl+K finds (and Work's two
- *  tabs, each its own place: `openReady`, `openTodo`). */
+ *  tabs, each its own place: `openWork`, `openTodo`). */
 const PAGES: [View, string][] = [
   ['canvas', 'Canvas'],
   ['conversations', 'Chats (Conversations)'],
@@ -182,11 +183,10 @@ export function App() {
   const drafter = useApp(s => s.drafter)
   const stories = useApp(s => s.stories)
   const chatList = useApp(s => s.conversations)
-  // What waits for your word in the project shown (tek-ev §1; `scopeOf`): the rail's badge, the panel and the page.
+  // What waits for your word in the project shown (tek-ev §1; `scopeOf`): the rail's badge and the page.
   const waiting = useReady()
   // The chats it has read: the open one and the others that wait (what Chats says waits in them is its rows alone).
   const readyChats = useApp(s => s.readyChats)
-  const readyPanel = useApp(s => s.readyPanel)
   const readyTab = useApp(s => s.readyTab)
   const [view, setView] = useState<View>('canvas')
   const [theme, setTheme] = useState<Theme>(getStoredTheme)
@@ -237,16 +237,17 @@ export function App() {
     useApp.setState({ readyTab: 'todo' })
     setTodoAsked(was => ({ task, n: (was?.n ?? 0) + 1 }))
   }
-  const openReady = () => {
-    show('ready')
-    useApp.setState({ readyTab: 'ready' })
-  }
-  // "Open chat" on Ready for you: the chat on the canvas, open - and, for a card of it (`key`), the panel at that card,
-  // now under This chat; a To-do or Memory row has no card in the chat: the panel closes.
-  const openChat = async (id: string, key?: string) => {
+  // "Open chat" on the Work page: the chat on the canvas, open.
+  const openChat = async (id: string) => {
     await useApp.getState().openConversation(id)
-    useApp.getState().showReady(key !== undefined, key === undefined ? undefined : waitingId(key))
     useApp.getState().showChatTab('Chat', true)
+    show('canvas')
+  }
+  const openWorkOf = async (id: string, at?: { runId: string; agentId?: string }) => {
+    if (!at) return openChat(id)
+    await useApp.getState().openTurn(id, at.runId)
+    if (at.agentId) useApp.getState().openAgentWindow(at.agentId)
+    else useApp.getState().showChatTab('Chat', true)
     show('canvas')
   }
 
@@ -294,21 +295,25 @@ export function App() {
   }, [])
 
   // The memory is read when it is looked at: every time its page opens (a file may have
-  // changed on disk since), and once for each folder - what of it waits for you is on Ready for you.
+  // changed on disk since), and once for each folder.
   const givenFacts = factsGiven(conv)
   useEffect(() => {
     if (!projectId) return
     if (view === 'memory' || !useApp.getState().memory) void useApp.getState().loadMemory()
   }, [view, projectId])
-  // So is the To-do list, whatever page is open (Ready for you), and again when the board read counts another number waiting there.
+  // So is the To-do list, whatever page is open, and again when the board read counts another number waiting there.
   const backlogWaiting = board?.backlog_waiting
   useEffect(() => {
     if (projectId) void useApp.getState().loadBacklog()
   }, [projectId, backlogWaiting])
-  // The waiting chats of the project now shown (another project opened, All projects picked) read at once, not at the
-  // Board's next reading: Ready for you reads only those shown (`loadReadyChats`).
-  useEffect(() => void useApp.getState().loadReadyChats(), [scope])
-  // ...and the memory again as a turn of the folder ends - in any chat: what it put forward waits on Ready for you.
+  // The other chats' waiting cards are read while a page that draws them is shown, and only of the project shown
+  // (`loadReadyChats`): at once, not at the Board's next reading.
+  const cardsShown = view === 'ready' || view === 'conversations'
+  useEffect(() => {
+    useApp.setState({ cardsShown })
+    void useApp.getState().loadReadyChats()
+  }, [scope, cardsShown])
+  // ...and the memory again as a turn of the folder ends - in any chat: what it put forward waits on Memory.
   const turnsEnded = turnsEndedOf(board)
   useEffect(() => {
     if (projectId && useApp.getState().memory) void useApp.getState().loadMemory()
@@ -380,19 +385,17 @@ export function App() {
     window.addEventListener(OPEN_TODO, open)
     return () => window.removeEventListener(OPEN_TODO, open)
   }, [])
-  // "Open in Ready for you" (the chat's line, Usage's Today): Work's Ready for you, its Decided for you in view - asked
-  // until it is, or the page is left before it could be (then a later visit is as any).
-  // ("unseen": at Not seen - the line or Today counted some that wait for your OK)
-  const [decisionsAsked, setDecisionsAsked] = useState<'unseen' | 'any' | null>(null)
+  // `openWork`, from anywhere: Work's Agents' work, at the element asked for once it is there - or until the page is left.
+  const [workAsked, setWorkAsked] = useState<string | null>(null)
   useEffect(() => {
     const open = (event: Event) => {
       setView('ready')
       useApp.setState({ readyTab: 'ready' })
       setSettingsOpen(false)
-      setDecisionsAsked((event as CustomEvent<boolean>).detail ? 'unseen' : 'any')
+      setWorkAsked((event as CustomEvent<string>).detail)
     }
-    window.addEventListener(OPEN_DECISIONS, open)
-    return () => window.removeEventListener(OPEN_DECISIONS, open)
+    window.addEventListener(OPEN_WORK, open)
+    return () => window.removeEventListener(OPEN_WORK, open)
   }, [])
   // What Source Control opens on the canvas (Take in…, Look, See changes) is seen from any page: the Canvas first.
   useEffect(() => {
@@ -407,10 +410,9 @@ export function App() {
     if (view === 'ready') return
     // (Left, the page asked for is as any when it opens again: To-do, too, not opened at the task once asked.)
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setDecisionsAsked(null)
+    setWorkAsked(null)
     setTodoAsked(null)
   }, [view])
-  const decisionsOpened = useCallback(() => setDecisionsAsked(null), [])
   // (One for the project: Decisions reads again only for another period.)
   const decisionsOf = useCallback(
     (from: string | null, unseen?: boolean) => readDecisions(projectId ?? '', from, unseen),
@@ -462,9 +464,6 @@ export function App() {
   // The open chat's main folder; none for a plain chat, whose pages of a folder say so (slice 86a).
   const project = projects.find(p => p.id === projectId) ?? null
   const settingsOpen = settingsWanted
-  // On the Work page itself the list is there: no panel over it, nor the same cards twice.
-  const onReadyPage = view === 'ready' && !settingsOpen
-  const panelShown = readyPanel.open && !onReadyPage
   const noFolder = (page: string) => (
     <div className="memory-page">
       <p className="muted">This chat has no folder - pick one with the folder button to use the {page}.</p>
@@ -507,7 +506,8 @@ export function App() {
       onView={show}
       theme={theme}
       onToggleTheme={() => setTheme(toggleTheme())}
-      waiting={waiting.length}
+      waiting={waiting.count}
+      memoryWaiting={(memory?.suggestions ?? []).length}
       settingsOpen={settingsOpen}
       // (⚙ opens them on their first section: a section asked for before is not asked again.)
       onSettings={() => {
@@ -742,24 +742,18 @@ export function App() {
   )
   const readyPage = () => (
     <ReadyPage
-      items={waiting}
+      projectId={projectId}
+      waits={waiting}
       openChat={openChat}
-      // (The open folder's decision log: none for a plain chat's.)
-      decisions={
-        projectId
-          ? {
-              onLoad: decisionsOf,
-              asked: decisionsAsked,
-              onOpened: decisionsOpened,
-              onOpenChat: id => void openChat(id),
-            }
-          : undefined
-      }
+      onOpen={(id, at) => void openWorkOf(id, at)}
+      onDecisions={decisionsOf}
+      every={BOARD_POLL_MS}
+      asked={workAsked}
+      onAsked={() => setWorkAsked(null)}
       todo={todoHalf()}
-      // (Its tab's count: the tasks not done - proposals wait on Ready for you -, once the list is read.)
-      todoOpen={
-        project && backlog ? backlog.filter(task => task.status !== 'proposed' && task.status !== 'done').length : null
-      }
+      covered={settingsOpen}
+      // (Its tab's count: the tasks not done, once the list is read - and the proposals that wait there.)
+      todoOpen={project && backlog ? backlog.filter(task => task.status !== 'done' && !declined(task)).length : null}
     />
   )
   /** To-do, Work's second tab (0.1.10). */
@@ -775,7 +769,7 @@ export function App() {
       <BacklogPage
         key={project.id}
         asked={todoAsked}
-        // (The settings over it, or Ready for you's tab shown: a narrow window's story leaves the rail, the top bar and
+        // (The settings over it, or the other tab shown: a narrow window's story leaves the rail, the top bar and
         // the tabs within reach.)
         covered={settingsOpen || readyTab !== 'todo'}
         backlog={backlog}
@@ -910,10 +904,10 @@ export function App() {
       onDelete={useApp.getState().deleteConversations}
       currentId={conv?.conversation.id ?? null}
       onRefresh={useApp.getState().loadConversations}
-      // (What waits for your word: Ready for you's own rows - each chat's on its row, all of them counted in Now.)
-      waiting={waiting}
+      // (What waits for your word: each chat's on its row, all of them counted in Now.)
+      waiting={waiting.items}
       readChats={[...(conv ? [conv.conversation.id] : []), ...Object.keys(readyChats)]}
-      onReady={openReady}
+      onReady={() => openWork()}
       onOpen={id => {
         void useApp.getState().openConversation(id)
         setView('canvas')
@@ -1056,25 +1050,11 @@ export function App() {
     />
   )
 
-  /** Ready for you's panel, over every page but its own. */
-  const readyPanelOver = () =>
-    panelShown && (
-      <ReadyPanel
-        items={waiting}
-        openChat={openChat}
-        onPage={() => {
-          useApp.getState().showReady(false)
-          openReady()
-        }}
-        onClose={() => useApp.getState().showReady(false)}
-      />
-    )
-
   /** Ctrl+K: the pages, Settings, the chats, roles, models, tool servers and settings, and the first steps again. */
   const palette = () => {
     const places: Place[] = [
       ...PAGES.map(([page, name]) => ({ kind: 'Page', name, go: () => show(page) })),
-      { kind: 'Page', name: 'Work › Ready for you', go: openReady },
+      { kind: 'Page', name: 'Work › Agents’ work', go: () => openWork() },
       { kind: 'Page', name: 'Work › To-do', go: () => openTodo() },
       {
         kind: 'Page',
@@ -1145,7 +1125,6 @@ export function App() {
         </div>
       </div>
       {bell()}
-      {readyPanelOver()}
       {projectWindow()}
       <AskAboutThis />
       {palette()}

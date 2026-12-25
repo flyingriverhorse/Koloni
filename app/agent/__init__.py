@@ -365,7 +365,7 @@ NOT_WAITING = "its work waits for your Take in"
 # card: it goes on on a branch of its own (`_give_back`, `_goes_on_branch`).
 KEPT_APART = (
     "\n\nYour earlier changes are not here: {files} went to the user on a card of "
-    "their own, at Ready for you (it may wait there still, or be decided). Here those files are "
+    "their own, on Work (it may wait there still, or be decided). Here those files are "
     "as in the project: read them before you change them."
 )
 
@@ -821,6 +821,8 @@ class AgentRunner(
         self._canaries: dict[str, str] = {}
         # question id -> future resolved with the user's answer
         self._answers: dict[str, asyncio.Future[str]] = {}
+        # question id -> when the Orchestrator goes on without that answer (`_away_clock`)
+        self.goes_on_at: dict[str, datetime] = {}
         # conversation id -> how many of its agents are working with tools of their own
         self._native: dict[str, int] = {}
         # agent id -> its context, for the agents of the turns now running

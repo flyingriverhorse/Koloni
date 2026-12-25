@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import and_, func, literal_column, or_, select, true
 from sqlalchemy.orm import Session
 
-from app.agent import AGENT_TERMINAL, _line_on_record
+from app.agent import AGENT_TERMINAL, TERMINAL, _line_on_record
 from app.api.deps import get_session
 from app.db.models import (
     Agent,
@@ -113,8 +113,9 @@ def waiting_in(conversation: dict) -> int:
         for agent in conversation["agents"]
         if agent["status"] == "waiting_approval"
     )
-    plan = bool((conversation.get("turn") or {}).get("plan_waits"))
-    return conversation["merges_pending"] + asking + plan
+    turn = conversation.get("turn") or {}
+    over = not conversation["agents"] and turn.get("status", "completed") in TERMINAL
+    return (conversation["merges_pending"] if over else 0) + asking + bool(turn.get("plan_waits"))
 
 
 def board_of(
@@ -178,7 +179,7 @@ def board_of(
         )
     )
     # Changes put before the user: the agent that made them may have ended its own work. And a
-    # copy kept for Take in that holds a file, as its chat's Ready for you counts it (`keptToTake`).
+    # copy kept for Take in that holds a file, as the Work page counts it (`keptToTake`).
     pending: dict[str, int] = dict(
         session.execute(
             select(Run.conversation_id, func.count(Merge.id))

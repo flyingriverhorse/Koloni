@@ -865,7 +865,7 @@ test('one box: status line, message, one row - Attach, level, Auto-read, Talk, D
     within(below)
       .getAllByRole('button')
       .map(b => b.getAttribute('aria-label') ?? b.textContent),
-  ).toEqual(['Workspace 2 waiting', 'New topic', 'More', 'Open Ready for you: 2 more wait elsewhere'])
+  ).toEqual(['Workspace 2 waiting', 'New topic', 'More', 'Open Work: 2 more wait elsewhere'])
   // The tab order is the box's: the status line, the message, the row, then under it.
   expect(
     screen.getByLabelText('Message').compareDocumentPosition(within(bar).getByRole('button', { name: 'Send' })) &
@@ -902,16 +902,16 @@ test('/mode opens the level’s menu', async () => {
   expect(screen.getByRole('dialog', { name: 'Permission level' })).toHaveFocus()
 })
 
-test('"N more wait elsewhere" is a quiet button under the box, only while something waits elsewhere; it opens Ready for you', async () => {
+test('"N more wait elsewhere" is a quiet button under the box, only while something waits elsewhere; it opens the Work page', async () => {
   const onOpen = vi.fn()
   const { rerender } = render(<Composer {...props} waits={{ count: 2, onOpen }} />)
-  const waits = screen.getByRole('button', { name: 'Open Ready for you: 2 more wait elsewhere' })
+  const waits = screen.getByRole('button', { name: 'Open Work: 2 more wait elsewhere' })
   expect(waits.closest('.composer-below')).not.toBeNull()
   expect(waits).toHaveClass('link-btn')
   await userEvent.click(waits)
   expect(onOpen).toHaveBeenCalled()
   rerender(<Composer {...props} waits={{ count: 1, onOpen }} />)
-  expect(screen.getByRole('button', { name: 'Open Ready for you: 1 more waits elsewhere' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Open Work: 1 more waits elsewhere' })).toBeInTheDocument()
   rerender(<Composer {...props} waits={{ count: 0, onOpen }} />)
   expect(screen.queryByRole('button', { name: /^Open Ready for you/ })).toBeNull()
 })

@@ -71,7 +71,7 @@ test('KOLONİ’s line after the Lead’s answer stands above it: the answer sta
 
 test('B-205: where the turn’s work is stands under the Lead’s answer, as KOLONİ’s - not the model’s words', () => {
   const landed: Message = {
-    ...assistantMessage('l', 'r', 'Not in the project yet: a.py waits in Ready for you - Take in to apply it.'),
+    ...assistantMessage('l', 'r', 'Not in the project yet: a.py waits on Work - Take in to apply it.'),
     role: 'landed',
     agent_id: null,
   }
@@ -85,7 +85,7 @@ test('B-205: where the turn’s work is stands under the Lead’s answer, as KOL
     />,
   )
   const note = screen.getByRole('note')
-  expect(note).toHaveTextContent('KOLONİ: Not in the project yet: a.py waits in Ready for you')
+  expect(note).toHaveTextContent('KOLONİ: Not in the project yet: a.py waits on Work')
   expect(note).not.toHaveClass('msg-assistant')
   const text = container.textContent ?? ''
   expect(text.indexOf('Fixed, tests pass.')).toBeLessThan(text.indexOf('Not in the project yet'))

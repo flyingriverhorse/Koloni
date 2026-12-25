@@ -6,6 +6,7 @@ A sub-agent's question it passed on to the user comes back the same way: it answ
 itself. The user's word that they are away is the Orchestrator's own reading (`USER_AWAY`)."""
 
 import asyncio
+from datetime import datetime, timedelta
 
 from app.agent.context_mixin import USER_AWAY
 from app.agent.lead_questions import LEAD_ANSWER
@@ -39,6 +40,11 @@ SEVEN = 7 * 60.0
 LEFT = AWAY_LEFT.format(minutes="7 minutes", record=RECORDED)
 
 
+def moment(at: str) -> datetime:
+    """A time as the API gives it."""
+    return datetime.fromisoformat(at)
+
+
 def held_at(client, when_away="lead"):
     """Settings' away choice, its minutes 7, and the runner's clock held (`fire`)."""
     body = {"when_away": when_away, "away_minutes": 7}
@@ -62,8 +68,12 @@ def test_unanswered_in_its_minutes_the_orchestrators_question_comes_back_to_it(
     clock = held_at(client)
     cid, run_id = begin(client, project_dir, mode="full_auto")
     (question,) = wait_status(client, cid, "waiting_approval")["questions"]
+    # (its card says when: 7 minutes from when it was asked, a slow machine's moment more)
+    waits = moment(question["goes_on_at"]) - moment(question["created_at"])
+    assert timedelta(minutes=7) <= waits < timedelta(minutes=8), question
     minutes_up(client, clock)
     snap = wait_run(client, cid, run_id)
+    assert snap["questions"][0]["goes_on_at"] is None, snap["questions"]
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # (its call returns to it: what it is told, never an answer of the user's)
     assert result_of(snap, "q1")["result"] == LEFT
@@ -88,6 +98,7 @@ def test_at_waits_the_orchestrators_question_waits_for_the_user(make_client, wai
     clock = held_at(client, "waits")
     cid, run_id = begin(client, project_dir, mode="full_auto")
     (question,) = wait_status(client, cid, "waiting_approval")["questions"]
+    assert question["goes_on_at"] is None  # (it does not go on by itself: its card says nothing)
     client.portal.call(asyncio.sleep, 0)
     assert lead_timers(clock, SEVEN) == [], clock.set  # (no clock: it waits as long as it takes)
     assert answer(client, question["id"], "strict").status_code == 200

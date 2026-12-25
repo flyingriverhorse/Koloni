@@ -89,7 +89,11 @@ def test_what_waits_is_counted_as_the_page_counts_it():
         "merges_pending": 2,
         "agents": [{"status": "proposed"}, {"status": "waiting_approval"}, {"status": "running"}],
     }
-    assert waiting_in(board) == 3
+    # (work to take in waits only once no agent and no answer is at work)
+    assert waiting_in(board) == 1
+    kept = {"merges_pending": 2, "agents": []}
+    assert waiting_in(kept | {"turn": {"status": "running"}}) == 0
+    assert waiting_in(kept | {"turn": {"status": "completed"}}) == 2
     # (an agent "proposed" before 0.2.1 waits for nothing: no card asks before one opens)
     assert waiting_in({"merges_pending": 0, "agents": [{"status": "proposed"}]}) == 0
     assert (

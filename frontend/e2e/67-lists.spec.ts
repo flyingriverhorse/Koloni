@@ -18,7 +18,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect.poll(last, { timeout: 20_000 }).toBe('completed')
     const title = `hello ${theme} - calc.html adinda basit bir hesap makinesi…`
 
-    // --- Conversations: under Today, found by "Done" (no "Waits for you": that is Ready for you's) ---
+    // --- Conversations: under Today, found by "Done" (no "Waits for you": that is the Work page's) ---
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Chats', exact: true }).click()
     const list = page.locator('.conv-page')
     const row = list.getByRole('button', { name: new RegExp(`^${title}`) })

@@ -91,7 +91,7 @@ interface Props {
   candidates?: { off: string | null; most: number | null; rounds: number | null }
   /** The Workspace window's button, at the end of the model's line (slice 42d). */
   workspace?: ReactNode
-  /** What waits for you outside this chat (tek-ev §1): its count under the box, and what opens Ready for you. */
+  /** What waits for you outside this chat (tek-ev §1): its count under the box, and what opens the Work page. */
   waits?: { count: number; onOpen: () => void }
   /**
    * The closed chat's small box (slice 38e): the message box alone, one line, Enter sends.
@@ -927,7 +927,7 @@ function fit(row: HTMLElement | null) {
   if (row.scrollWidth > row.clientWidth) row.dataset.tight = ''
 }
 
-/** What waits for you outside this chat (tek-ev §1): its number and a few words, which open Ready for you. */
+/** What waits for you outside this chat (tek-ev §1): its number and a few words, which open the Work page. */
 function Waits({ waits }: { waits?: Props['waits'] }) {
   if (!waits || waits.count <= 0) return null
   const verb = waits.count === 1 ? 'waits' : 'wait'
@@ -935,7 +935,7 @@ function Waits({ waits }: { waits?: Props['waits'] }) {
     <button
       type="button"
       className="link-btn composer-waits"
-      aria-label={`Open Ready for you: ${waits.count} more ${verb} elsewhere`}
+      aria-label={`Open Work: ${waits.count} more ${verb} elsewhere`}
       onClick={waits.onOpen}
     >
       <b>{waits.count}</b> <span className="composer-waits-long">more {verb} elsewhere</span>

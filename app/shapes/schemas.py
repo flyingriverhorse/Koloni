@@ -441,8 +441,10 @@ class RunOut(Out):
     # Started by the user's own message, from the app's own page: one never begun can be sent
     # again (`app.api.runs.send_again`).
     by_user: bool
-    # Started by its agents' reports, with no message of the user's (`Run.woken`).
+    # Started by its agents' reports, with no message of the user's (`Run.woken`), and the answer
+    # whose agent it was (`Run.woken_by`): the canvas draws a message's answers as one picture.
     woken: bool = False
+    woken_by: str | None = None
 
 
 class CompareChoice(BaseModel):
@@ -1838,6 +1840,8 @@ class QuestionOut(Out):
     # said OK to that; None: not yet (it is under "Decided for you").
     lead_why: str | None
     seen_at: datetime | None
+    # When the Orchestrator goes on without an answer (its away clock); None: it does not, or over.
+    goes_on_at: datetime | None = None
 
 
 class AnswerIn(BaseModel):

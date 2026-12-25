@@ -837,22 +837,16 @@ test('the open chat is the current one, and each row’s button says Archive or 
   expect(screen.getByRole('button', { name: 'Archive Fix the greeting' })).toHaveTextContent(/^Archive$/)
 })
 
-/** Chat "x", whose agent asks to run a command and asks a question: two rows of Ready for you, as the rail's badge counts them. */
+/** Chat "x", whose agent asks to run a command and asks a question: two cards of the Work page, as the rail's badge counts them. */
 const asks = () =>
-  readyItems({
-    conv: null,
-    chats: {
-      x: convState({
-        conversation: { ...conversation, id: 'x', title: 'Fix the login' },
-        runs: [run('rx', 'waiting_approval', { conversation_id: 'x' })],
-        fileChanges: [waitingChange('cmd', 'rx', { created_at: '2026-10-05T09:00:00Z' })],
-        questions: [question('q', 'rx', { created_at: '2026-10-05T09:05:00Z' })],
-      }),
-    },
-    projectId: null,
-    backlog: null,
-    memory: null,
-  })
+  readyItems([
+    convState({
+      conversation: { ...conversation, id: 'x', title: 'Fix the login' },
+      runs: [run('rx', 'waiting_approval', { conversation_id: 'x' })],
+      fileChanges: [waitingChange('cmd', 'rx', { created_at: '2026-10-05T09:00:00Z' })],
+      questions: [question('q', 'rx', { created_at: '2026-10-05T09:05:00Z' })],
+    }),
+  ])
 
 test('a chat’s row says what waits for your word in it - Ready for you’s own rows of it - and stands first; Now counts them as the rail’s badge does and goes to Ready', async () => {
   const items = asks()
@@ -893,7 +887,7 @@ test('a chat’s row says what waits for your word in it - Ready for you’s own
   expect(rows[1]).toHaveTextContent('Done')
   const now = screen.getByRole('complementary', { name: 'Now every folder' })
   expect(now).toHaveTextContent(
-    'Nothing at work; 2 things wait for your word. Today 1 done. What waits is on Ready for you.',
+    'Nothing at work; 2 things wait for your word. Today 1 done. What waits is on the Work page.',
   )
   expect(
     within(now)
@@ -909,7 +903,7 @@ test('a chat’s row says what waits for your word in it - Ready for you’s own
   expect(within(now).getByLabelText('What the cells say')).toHaveTextContent(
     'done at work waits for your word stuck idle',
   )
-  await userEvent.click(within(now).getByRole('button', { name: 'Go to Ready for you' }))
+  await userEvent.click(within(now).getByRole('button', { name: 'Go to Work' }))
   expect(onReady).toHaveBeenCalledOnce()
 })
 
@@ -925,7 +919,7 @@ test('Now before the Board is read: what waits is counted, how the chats stand i
   )
   const now = screen.getByRole('complementary', { name: 'Now every folder' })
   expect(now).toHaveTextContent('How the chats stand is not read yet; nothing waits for your word.')
-  expect(within(now).queryByRole('button', { name: 'Go to Ready for you' })).toBeNull()
+  expect(within(now).queryByRole('button', { name: 'Go to Work' })).toBeNull()
   // Its row has no cell to say what is not known.
   expect(within(screen.getByRole('button', { name: /^Docs/ }).closest('li')!).queryByRole('img')).toBeNull()
 })
@@ -1037,18 +1031,7 @@ test('a To-do task’s chat with no turn yet keeps its "to do": the idle line sa
 })
 
 test('Now’s legend is one named group, its cells said once by their words; a comb of more than 30 says how many more', () => {
-  const items = Array.from(
-    { length: 32 },
-    (_, at) =>
-      ({
-        what: 'task',
-        key: `todo:t${at}:done?`,
-        source: 'todo',
-        at: '',
-        task: { id: `t${at}`, conversation_id: null },
-        kind: 'done?',
-      }) as unknown as ReadyItem,
-  )
+  const items = Array.from({ length: 32 }, (_, at): ReadyItem => ({ ...asks()[0], key: `cmd${at}` }))
   render(
     <ConversationList
       conversations={[listed('a', 'Docs', false)]}
@@ -1065,7 +1048,9 @@ test('Now’s legend is one named group, its cells said once by their words; a c
   expect(legend).toHaveTextContent('done at work waits for your word stuck idle')
   expect(within(nowPart).getAllByRole('img')).toHaveLength(30)
   expect(nowPart).toHaveTextContent('+2 more')
-  expect(within(nowPart).getAllByRole('img')[0]).toHaveAccessibleName('Done?: waits for your word')
+  expect(within(nowPart).getAllByRole('img')[0]).toHaveAccessibleName(
+    'File change in “Fix the login”: waits for your word',
+  )
 })
 
 test('Now puts what needs you first: what waits for your word, then what ended where you have not looked since, then what works', () => {
@@ -1181,19 +1166,13 @@ describe('by the open project', () => {
   test('Now counts the project shown', () => {
     const at = new Date().toISOString()
     // A card waits in "q waits", of the other project: neither shown nor counted while p is.
-    const waiting = readyItems({
-      conv: null,
-      chats: {
-        qw: convState({
-          conversation: { ...conversation, id: 'qw', title: 'q waits', project_id: 'q' },
-          runs: [run('rq', 'waiting_approval', { conversation_id: 'qw' })],
-          fileChanges: [waitingChange('cmd', 'rq', { created_at: at })],
-        }),
-      },
-      projectId: 'p',
-      backlog: null,
-      memory: null,
-    })
+    const waiting = readyItems([
+      convState({
+        conversation: { ...conversation, id: 'qw', title: 'q waits', project_id: 'q' },
+        runs: [run('rq', 'waiting_approval', { conversation_id: 'qw' })],
+        fileChanges: [waitingChange('cmd', 'rq', { created_at: at })],
+      }),
+    ])
     const board: Board = {
       backlog_waiting: 0,
       limit: null,

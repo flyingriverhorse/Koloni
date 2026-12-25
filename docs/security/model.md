@@ -257,7 +257,7 @@ a program can also say that it comes from KOLONİ's page.
   one-time code for the key.
 
 A message carries the level you saw as you pressed Send. If the chat has a higher one by then, the message is refused. A
-word to an agent at work, and a plan you approve on **Ready for you**, carry none.
+word to an agent at work, and a plan you approve on **Work**, carry none.
 
 ### What a request from elsewhere may still do
 

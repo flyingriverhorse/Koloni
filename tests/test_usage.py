@@ -386,6 +386,34 @@ def test_a_day_and_a_chat_cost_what_their_models_did_and_copilots_own_units_add_
     ]
 
 
+def test_a_message_costs_what_its_own_answer_and_those_its_agents_woke_did(
+    make_client, wait_run, project_dir
+):
+    # (`whole`: under the last answer of a request the chat says what all of it spent)
+    client, model, pid, cid = began(
+        make_client, project_dir, [text("a", 100, 1), text("b", 20, 2), text("c", 3, 3)]
+    )
+    first, second, other = (turn(client, wait_run, cid, said) for said in ("go", "woken", "other"))
+    with client.app.state.session_factory() as session:
+        woke = session.get_one(Run, second["id"])
+        woke.by_user, woke.woken, woke.woken_by = False, True, first["id"]
+        session.commit()
+
+    def spent(run_id, **more):
+        (row,) = usage(client, run_id=run_id, **more)["by_model"]
+        return row["input_tokens"], row["output_tokens"], row["runs"]
+
+    assert spent(second["id"]) == (20, 2, 1)
+    # by either of its answers
+    assert spent(second["id"], whole=True) == spent(first["id"], whole=True) == (120, 3, 2)
+    assert spent(other["id"], whole=True) == (3, 3, 1)
+    # nor does it matter who asked: a To-do task's or a job's answers are drawn as one too
+    with client.app.state.session_factory() as session:
+        session.get_one(Run, first["id"]).by_user = False
+        session.commit()
+    assert spent(second["id"], whole=True) == (120, 3, 2)
+
+
 # --- the fixes after the review (design §10) ----------------------------------
 
 

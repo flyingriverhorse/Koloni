@@ -4,19 +4,25 @@ import { TERMINAL } from '../state/applyEvent'
 
 type BoardConversation = Board['conversations'][number]
 
+type Row = Pick<BoardConversation, 'agents' | 'merges_pending' | 'turn'>
+
+/** Its work to take in or discard - none while its answer or an agent is at work: the Orchestrator may take it in itself. */
+export const toTakeIn = (row: Row) =>
+  row.agents.length > 0 || (row.turn && !TERMINAL.has(row.turn.status)) ? 0 : row.merges_pending
+
 /**
  * How many things of a conversation wait for the user, as its chat's cards do: each change to
  * approve and each question of an agent that asks, an agent that asks something else (a command),
- * each set of changes to take in or discard, and a plan that waits for a yes.
+ * each set of changes to take in or discard (`toTakeIn`), and a plan that waits for a yes.
  * shortcut: what an agent asks that the Board has no kind for (a command, a folder) counts once, and not
  * at all beside a change or a question of its; give it a kind on the server (app/api/board.py) if missed.
  */
-export function waitCount(conversation: Pick<BoardConversation, 'agents' | 'merges_pending' | 'turn'>): number {
+export function waitCount(conversation: Row): number {
   // (`?? 0`: a server older than the page counts no kind)
   const asking = conversation.agents
     .filter(agent => agent.status === 'waiting_approval')
     .reduce((sum, agent) => sum + Math.max((agent.changes_to_approve ?? 0) + (agent.questions ?? 0), 1), 0)
-  return conversation.merges_pending + asking + (conversation.turn?.plan_waits ? 1 : 0)
+  return toTakeIn(conversation) + asking + (conversation.turn?.plan_waits ? 1 : 0)
 }
 
 /** It waits for you, works, or how its last turn ended; null before its first turn or before the Board is read. */

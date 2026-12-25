@@ -28,7 +28,7 @@ export function storedWidth(): number {
   }
 }
 
-/** What waits for the user's word in the conversation and can be answered now: Ready for you's count (K-bekleyenler). */
+/** What waits for the user's word in the conversation and can be answered now (K-bekleyenler). */
 export const waitingCards = (conv: ConvState): number => waitingOf(conv).filter(row => row.current).length
 
 /** What the Lead and the agents said in the chat that was not there when it was last open: the closed line's number (spec 38 §2). */

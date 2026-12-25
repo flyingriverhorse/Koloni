@@ -251,12 +251,10 @@ test('an old chat’s Checked section draws no Checks node and no section under 
   await expect(page.locator(`.react-flow__edge[data-id$=">po:${runId}"]`)).toHaveCount(0)
 })
 
-// The owner's of 10 Dec: the Orchestrator opened a Coder and a Reviewer, one under the other; it talked with each, and
+// The owner's of 10 Dec: the Orchestrator opened a Coder and a Reviewer, side by side; it talked with each, and
 // they with each other - three 💬 counts. In the default layout each sits on its own line, none over another, and a
 // hover on one marks its line and its two cards.
-test('three talks round two agents one under the other: each count on its own line, none over another', async ({
-  page,
-}) => {
+test('three talks round two agents side by side: each count on its own line, none over another', async ({ page }) => {
   test.setTimeout(60_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   const id = await openFreshConversation(page)
@@ -321,7 +319,7 @@ test('three talks round two agents one under the other: each count on its own li
       .map(b => `${a.name} over ${b.name}`),
   )
   expect(over).toEqual([])
-  // The talk between the two: a bracket round their right, its count clear of both cards (and of the left side's lines).
+  // The talk between the two: a bracket round their foot, its count clear of both cards (and of the lines at their top).
   const talkBox = (await chips.filter({ has: page.locator('.edge-talk-dot') }).boundingBox())!
   for (const id of ['c1', 'r1']) {
     const card = (await page.locator(`.react-flow__node[data-id="agent:${id}"]`).boundingBox())!
@@ -331,7 +329,7 @@ test('three talks round two agents one under the other: each count on its own li
       talkBox.y < card.y + card.height &&
       card.y < talkBox.y + talkBox.height
     expect(meets, id).toBe(false)
-    expect(talkBox.x, id).toBeGreaterThan(card.x + card.width)
+    expect(talkBox.y, id).toBeGreaterThan(card.y + card.height)
   }
   // Whose is it: each names both ends; a hover marks its line and its two cards, the rest fades.
   const theirs = chips.filter({ has: page.locator('.edge-talk-dot') })

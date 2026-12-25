@@ -4,8 +4,7 @@ import { count } from '../board/columns'
 import { standingOf } from '../board/waiting'
 import { TERMINAL } from '../state/applyEvent'
 import type { Stands } from '../ready/cells'
-import type { ReadyItem } from '../ready/ready'
-import { kindWord } from '../ready/ReadyViews'
+import { type ReadyItem, kindWord } from '../ready/ready'
 import { ranOn } from './modelName'
 
 type BoardConversation = Board['conversations'][number]
@@ -45,7 +44,7 @@ const ENDED: Partial<Record<string, [ChatStands, string]>> = {
   cancelled: ['queued', 'Stopped'],
 }
 
-/** An agent's state that asks something of you: Ready for you lists what of it waits. */
+/** An agent's state that asks something of you: the Work page lists what of it waits. */
 const ASKS = new Set<string>(['waiting_approval', 'proposed'])
 
 /** Its agents at work, each with how it stands ("Coder working, Reviewer waiting") - not one the Board, read before
@@ -63,18 +62,18 @@ function atWork(on: BoardConversation): ChatSaid {
 const goingOn = (on: BoardConversation) =>
   on.agents.length > 0 || (on.turn && !TERMINAL.has(on.turn.status)) ? 'working' : (on.turn?.status ?? null)
 
-/** How it stands as the Board says it (`standingOf`) - for a chat Ready for you has read (`read`), what waits left out:
- *  Ready lists that. A row's line and the Show filter both go by it. */
+/** How it stands as the Board says it (`standingOf`) - for a chat whose cards are read (`read`), what waits left out:
+ *  the Work page lists that. A row's line and the Show filter both go by it. */
 export function standingFor(on: BoardConversation | undefined, read: boolean) {
   const board = standingOf(on)
   return board === 'waits' && read && on ? goingOn(on) : board
 }
 
 /**
- * How a chat stands, as its cell and one line say it on the Chats page (0.1.10): what waits for your word in it - Ready
- * for you's own rows of it (`mine`), the rail's badge counts each, else what the Board says waits there -, what is at
- * work, a last turn stuck (or its To-do task blocked), done, stopped, or no turn yet. `read`: Ready for you has read the
- * chat - what it does not list does not wait, whatever the Board, read before a decision, still says. Null: the Board
+ * How a chat stands, as its cell and one line say it on the Chats page (0.1.10): what waits for your word in it - the
+ * Work page's own rows of it (`mine`), the rail's badge counts each, else what the Board says waits there -, what is at
+ * work, a last turn stuck (or its To-do task blocked), done, stopped, or no turn yet. `read`: its cards are
+ * read - what they do not list does not wait, whatever the Board, read before a decision, still says. Null: the Board
  * has no row of it yet - nothing is said.
  */
 export function chatStands(

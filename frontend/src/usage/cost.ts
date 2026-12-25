@@ -63,11 +63,91 @@ export function unitsSaid(rows: Usage['by_model']): string | null {
   )
 }
 
-/** What a turn is known to have cost: what is priced (`totalCost`), and beside it what its CLIs say; a dash for neither. */
+/** A row's model by name - with its provider where the same model is in another row: that one may be known. */
+const modelIn = (rows: Usage['by_model'], row: Usage['by_model'][number]) =>
+  rows.some(one => one !== row && one.model_id === row.model_id)
+    ? `${row.model_id ?? 'a model'} (${row.provider_name ?? 'provider not known'})`
+    : (row.model_id ?? 'a model')
+
+/** Whether nothing is known of what a row cost. */
+const costUnknown = (row: Usage['by_model'][number]) => !row.cost && unitsSaid([row]) === null
+
+/**
+ * What an answer, or a request, is known to have cost: what is priced (`totalCost`), what its CLIs say, and the models of
+ * which nothing is known, never left out as if they were free; a dash where nothing ran.
+ */
 export function knownCost(rows: Usage['by_model'], prices: Price[]): string {
   const priced = totalCost(rows, prices)
-  const said = unitsSaid(rows)
-  return said === null ? priced : priced === '–' ? said : `${priced} · ${said}`
+  const missing = rows.filter(costUnknown).map(row => modelIn(rows, row))
+  return (
+    [priced !== '–' && priced, unitsSaid(rows), missing.length > 0 && `not known: ${missing.join(', ')}`]
+      .filter(Boolean)
+      .join(' · ') || '–'
+  )
+}
+
+/** "$0.042", "0.42 EUR": an amount in as few digits as tell it. */
+function shortMoney(amount: number, currency: string): string {
+  const dollars = currency.toUpperCase() === 'USD'
+  const least = amount > 0 && amount < 0.0001
+  const digits = least
+    ? '0.0001'
+    : amount >= 0.1 || amount === 0
+      ? amount.toFixed(2)
+      : `${Number(amount.toPrecision(2))}`
+  return `${least ? '<' : '≈'} ${dollars ? '$' : ''}${digits}${dollars ? '' : ` ${currency}`}`
+}
+
+/**
+ * What an answer, or a request, is known to have cost, in one short cell: what your prices make, and apart from it what
+ * its CLIs say (their list prices are no money billed: never added to yours); a "+" where a part of the cost is not known (`unknownOf` names it). A dash: nothing is known.
+ */
+export function costShort(rows: Usage['by_model']): string {
+  const sums = new Map<string, number>()
+  for (const row of rows) {
+    if (typeof row.cost?.amount === 'number')
+      sums.set(row.cost.currency, (sums.get(row.cost.currency) ?? 0) + row.cost.amount)
+  }
+  const listed = rows.reduce<number | null>(
+    (all, row) => (row.list_cost == null ? all : (all ?? 0) + row.list_cost),
+    null,
+  )
+  const worth = listed !== null && `${sums.size > 0 ? 'worth ' : ''}${shortMoney(listed, 'USD')}`
+  const units = unitsSaid(rows.map(row => ({ ...row, list_cost: null, list_cost_at_least: false })))
+  const said = [...[...sums].map(([currency, amount]) => shortMoney(amount, currency)), units, worth].filter(Boolean)
+  const part = rows.some(
+    row =>
+      costUnknown(row) ||
+      row.cost?.at_least ||
+      row.cost?.cache_unpriced ||
+      (row.list_cost != null && row.list_cost_at_least),
+  )
+  return said.length === 0 ? '–' : said.join(' · ') + (part ? '+' : '')
+}
+
+/** What is not known of a model's use, as `unknownOf` says it ([]: all is). */
+function lacks(row: Usage['by_model'][number]): string[] {
+  const none = row.input_tokens === null && row.output_tokens === null
+  return [
+    none && 'tokens',
+    !none && row.unknown_agents > 0 && 'other tokens',
+    costUnknown(row) && 'cost',
+    row.cost?.cache_unpriced && 'price of the cache',
+    row.list_cost != null && row.list_cost_at_least && 'whole cost',
+  ].filter(Boolean) as string[]
+}
+
+/** The models a "+" stands for, by what of each is not known: "what gpt-6-sol used: its cost is not known". */
+export function unknownOf(rows: Usage['by_model']): string[] {
+  const names = new Map<string, string[]>()
+  for (const row of rows) {
+    const what = lacks(row).join(' and ')
+    if (what) names.set(what, [...(names.get(what) ?? []), modelIn(rows, row)])
+  }
+  return [...names].map(([what, models]) => {
+    const [whose, are] = [models.length > 1 ? 'their' : 'its', /tokens| and /.test(what) ? 'are' : 'is']
+    return `what ${models.join(' and ')} used: ${whose} ${what} ${are} not known`
+  })
 }
 
 /**

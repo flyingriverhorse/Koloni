@@ -14,7 +14,7 @@ Two To-do tasks, done while you are away, each by an agent on a git branch of it
 4. The Orchestrator opens an agent for each task and ends its answer, saying who is at work. **Leave KOLONİ running:**
    closing it stops the agents.
 
-Each agent's report wakes a new answer in the chat, "after Coder's report". The Orchestrator takes the work in when it
+Each agent's report wakes a new answer in the chat, under "Coder reported". The Orchestrator takes the work in when it
 judges it ready, as one commit, runs the project's tests and marks the task done. What it decided by itself is under
 **Decided for you**.
 
@@ -25,7 +25,7 @@ answer.
 ## When you are back
 
 1. Read the chat's last answer: what was done, what was refused, what waits.
-2. Open **Work** › **Ready for you**. Answer what waits, and look at **Decided for you**: **OK** or **Change**.
+2. Open **Work**. Answer what waits, and look at **Decided for you**: **OK** or **Change**.
 3. Work on a card, **Merge koloni/… into main?**: **Merge** or **Discard**. Something taken in that you do not want? Say
    "take that back".
 

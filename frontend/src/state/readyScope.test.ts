@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { conversation } from '../test-fixtures'
 import { resetStoreForTests, useApp } from './store'
 
-// Ready for you reads the waiting chats of the open project only (`scopeOf`): `loadReadyChats`.
+// The Work page and Chats read the waiting chats of the open project only (`scopeOf`): `loadReadyChats`.
 
 /** Chats p1, p2 of project p and q1 of project q wait (the Board's rows); each read is held until let go. */
 function waitingInTwoProjects() {
@@ -47,7 +47,10 @@ function waitingInTwoProjects() {
 
 const chats = () => Object.keys(useApp.getState().readyChats).sort()
 
-beforeEach(() => resetStoreForTests())
+beforeEach(() => {
+  resetStoreForTests()
+  useApp.setState({ cardsShown: true })
+})
 afterEach(() => vi.unstubAllGlobals())
 
 test('loadReadyChats reads the open project’s waiting chats only; All projects or no project open, every one’s', async () => {
@@ -66,6 +69,7 @@ test('loadReadyChats reads the open project’s waiting chats only; All projects
   expect(chats()).toEqual(['p1', 'p2', 'q1'])
   // No project open, nothing read before: all three.
   resetStoreForTests()
+  useApp.setState({ cardsShown: true })
   const again = waitingInTwoProjects()
   loading = useApp.getState().loadReadyChats()
   expect(again.reads()).toHaveLength(3)

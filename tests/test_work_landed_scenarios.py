@@ -249,14 +249,13 @@ def test_work_waiting_on_a_branchs_card_is_said_by_its_button_merge():
 
     branch = {"name": "koloni/coder-3f2a91"}
     assert said(card("a.py", branch)) == (
-        "Not in the project yet: a.py waits on its card in Ready for you - Merge puts it in."
+        "Not in the project yet: a.py waits on its card on Work - Merge puts it in."
     )
     assert said(card("a.py", branch), card("b.py", branch)) == (
-        "Not in the project yet: a.py and b.py wait on their card in Ready for you - Merge puts "
-        "them in."
+        "Not in the project yet: a.py and b.py wait on their card on Work - Merge puts them in."
     )
     assert said(card("a.py")) == (
-        "Not in the project yet: a.py waits in Ready for you - Take in to apply it."
+        "Not in the project yet: a.py waits on Work - Take in to apply it."
     )
     # (a kept branch's card shows Take in, as the page does - unless the Orchestrator's take_in waits)
     kept = card("a.py", branch, status="interrupted")

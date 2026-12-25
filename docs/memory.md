@@ -1,7 +1,8 @@
 # Memory
 
 Memory is what a project remembers from one chat to the next. Open it with **Memory** on the left rail. Each project has
-its own. This page says what is kept, who may write it, and how you put it right.
+its own. A number on the button counts the suggested wishes that wait for your word. This page says what is
+kept, who may write it, and how you put it right.
 
 The page has two tabs: **What the project knows** (this page) and **Sources to look things up in**
 ([Knowledge](knowledge.md)).
@@ -107,8 +108,7 @@ with **See** and **Undo**.
 - A newer note on the same subject replaces the older one. An agent never replaces a sentence of yours: its own stands
   beside it.
 - When a new note is like one you removed, the agent is told so, with the day, before it is kept. It is given an agent's
-  words, never those of a fact you wrote. It keeps
-  it only if you asked for it again or it says something else.
+  words, never those of a fact you wrote. It keeps it only if you asked for it again or it says something else.
 - A note about a file names its lines. The note says whether the agent read them, changed them, or whether KOLONİ did not
   see it look. An agent on a branch can name lines it wrote there: the note is given to the next chats once that work is
   in the project. Until then only **Recall** finds it, marked.

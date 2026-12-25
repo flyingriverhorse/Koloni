@@ -8,20 +8,18 @@ Nothing is written into your project.
 
 ## Look through them
 
-1. Open **Work › Ready for you** and go to **Decided for you**. In a chat, "3 decided for you" beside the **Chat · Talk · Notes** tabs
-   opens it too, at what you have not seen.
-2. Choose what to list: **Today** (since midnight), **Week** (since Monday) or **Not seen** (everything without your OK, however
-   old).
-3. Read the row: when, who, which chat, what was decided, and the reason in quotes. A row without your OK says **new**.
+1. Open **Work** and go to **Decided for you**. In a chat, "3 decided for you" beside the **Chat · Talk · Notes** tabs opens it too.
+2. Look at the ones marked **new** first: you have not said **OK** to them. They come first, however old. After them come the others
+   of this week, since Monday.
+3. Read the row: when, who, which chat, what was decided, and the reason in quotes.
 4. Press **OK** if it is fine, or **Change** if it is not.
 
-![Work, Ready for you: Decided for you 1, 1 not seen, with Today, Week and Not seen; one row - Orchestrator, the chat Keep the cart between visits, Decided: "Use SQLite for the cart", the reason "One user and no server to run: a file is enough.", The chat, OK and Change, marked new](../images/ready-decided.png)
+![Decided for you on Work, one row marked new - Orchestrator, the chat Keep the cart between visits, Decided: "Use SQLite for the cart", the reason "One user and no server to run: a file is enough.", The chat, OK and Change](../images/ready-decided.png)
 
 **The question**, **The command**, **The agent** and **The chat** open the chat it happened in. **The task** opens the task on
 [To-do](../automation/todo.md).
 
-**Usage**, with **This project**, counts them for the period you chose. A chat with no folder has no list: its decisions
-stay in its own **Decided for you** box ([Answering for you](../automation/answering-for-you.md#decided-for-you)).
+**Usage**, with **This project**, counts them for the period you chose. A chat with no folder has no list.
 
 ## Who decided
 
@@ -95,11 +93,12 @@ If a task moved on after you opened the list, your change is refused ("it change
 
 ## The list { #the-list }
 
-- It shows five rows, newest first, then **Show all**. It holds the newest 500 decisions of the period.
-- **Copy as Markdown** copies the period's whole list, for example into a pull request. An agent's words go in as code, so a link
+- It shows five rows, the new ones first, then **Show all**. It holds at most 500 of each: the new ones, and this
+  week's.
+- **Copy as Markdown** copies the whole list, for example into a pull request. An agent's words go in as code, so a link
   or `@mention` in them stays plain text.
 - **Secrets** KOLONİ knows, and keys known by their shape, show as `***`, on the screen and in the copy. Characters nobody sees are
-  taken out. The **Decided for you** box of a chat with no folder masks only the secrets KOLONİ knows.
+  taken out.
 - **An agent's or a model's words** are shown as quotes, cut at 300 characters. A reason that reads like orders to an agent is
   marked.
 - **A row leaves the list** when its record changes: an answer you changed is yours, and a task you turned down is gone.

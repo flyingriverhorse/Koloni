@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Decision } from '../api/types'
 import { useApp } from '../state/store'
-import { Decisions } from './Decisions'
+import { Decisions, type LoadDecisions, useDecisions } from './Decisions'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -28,12 +28,17 @@ const noted: Decision = {
   seen: false,
 }
 
+function Shown({ onLoad }: { onLoad: LoadDecisions }) {
+  const { read, error, reread } = useDecisions(onLoad, null)
+  return <Decisions log={read?.shown ?? null} error={error} onDone={reread} />
+}
+
 test('a noted decision says the Orchestrator decided, why, and takes your OK and your own Change', async () => {
   const asked = vi.fn(async () => new Response(null, { status: 204 }))
   vi.stubGlobal('fetch', asked)
   useApp.setState({ loadBoard: vi.fn().mockResolvedValue(undefined) })
   const onLoad = vi.fn().mockResolvedValue({ rows: [noted], judge_fine: 0, more: false })
-  render(<Decisions onLoad={onLoad} />)
+  render(<Shown onLoad={onLoad} />)
   const row = (await screen.findByText('Use SQLite for the cart')).closest('li') as HTMLElement
   expect(row).toHaveTextContent('Orchestrator')
   expect(row).toHaveTextContent('Decided: Use SQLite for the cart')
@@ -58,7 +63,7 @@ test('a noted decision a later one replaced says so, with no Change and no OK', 
   // (G101: the user decided otherwise later, and the Orchestrator noted the new decision in its place)
   const was = { ...noted, undo: 'none', undo_reason: 'replaced by a later decision', seen: true } as const
   const onLoad = vi.fn().mockResolvedValue({ rows: [was], judge_fine: 0, more: false })
-  render(<Decisions onLoad={onLoad} />)
+  render(<Shown onLoad={onLoad} />)
   const row = (await screen.findByText('Use SQLite for the cart')).closest('li') as HTMLElement
   expect(row).toHaveTextContent('replaced by a later decision')
   expect(row).not.toHaveTextContent("can't be undone")

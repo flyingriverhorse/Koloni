@@ -245,6 +245,8 @@ const row = (runId: string, over: Partial<TurnRow> = {}): TurnRow => ({
   agents: 0,
   files: 0,
   ended: 'done',
+  atWork: 0,
+  answering: over.ended === 'working',
   waits: false,
   kept: false,
   at: '2026-10-05T10:00:00Z',

@@ -3649,6 +3649,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Work
+         * @description A project's agents at work, GitHub's checks it watches, what finished in the last week or
+         *     still waits on its branch - and how much of it went into the project since `since`.
+         */
+        get: operations["work_api_projects__project_id__work_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/work/{agent_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Work Report
+         * @description What a finished agent said at its end, for its row once opened: its report, masked and cut -
+         *     an Orchestrator's, which writes none, the last words of its answer.
+         */
+        get: operations["work_report_api_projects__project_id__work__agent_id__report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/providers": {
         parameters: {
             query?: never;
@@ -4675,7 +4717,8 @@ export interface paths {
          * Usage
          * @description The agents that ran in turns started at or after `since` (all of them without it),
          *     and before `until` where it is given, in one project or in all - or in one chat
-         *     (`conversation_id`) or one turn (`run_id`: its summary in the chat). An agent that was
+         *     (`conversation_id`) or one turn (`run_id`: its summary in the chat; `whole`: with the other
+         *     answers of its request, `answers_of`). An agent that was
          *     never started is not among them. What KOLONİ asked a model itself for one of them
          *     (`OwnRequest`) is counted like one more agent, under the provider and model that were
          *     asked - not where its agent ran; what it asked with no turn (made at or after `since`,
@@ -9628,6 +9671,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Goes On At */
+            goes_on_at?: string | null;
             /** Id */
             id: string;
             /** Lead Why */
@@ -10153,6 +10198,8 @@ export interface components {
              * @default false
              */
             woken: boolean;
+            /** Woken By */
+            woken_by?: string | null;
         };
         /**
          * RunSpentOut
@@ -11194,6 +11241,135 @@ export interface components {
             target: string;
             /** Tool Call Id */
             tool_call_id: string;
+        };
+        /**
+         * WorkAgent
+         * @description An agent at work in one of the project's chats. `task` and `chat` are masked, on one line
+         *     and cut, as a decision's words are (`decisions.said`).
+         */
+        WorkAgent: {
+            /** Chat */
+            chat: string;
+            /** Conversation Id */
+            conversation_id: string;
+            /** Depth */
+            depth: number;
+            /** Id */
+            id: string;
+            /** Model Id */
+            model_id: string | null;
+            /** Name */
+            name: string;
+            /** Run Id */
+            run_id: string;
+            /** Started At */
+            started_at: string | null;
+            /** Status */
+            status: ("proposed" | "queued" | "running" | "waiting" | "blocked" | "completed" | "failed" | "cancelled" | "rejected" | "interrupted") | "waiting_approval";
+            /** Stoppable */
+            stoppable: boolean;
+            /** Task */
+            task: string | null;
+        };
+        /**
+         * WorkDone
+         * @description A piece of work that finished: an agent, how it ended, and where what it changed is.
+         */
+        WorkDone: {
+            /** Agent Id */
+            agent_id: string;
+            /** By Orchestrator */
+            by_orchestrator: boolean;
+            /** Chat */
+            chat: string;
+            commit: components["schemas"]["MergeCommitOut"] | null;
+            /** Conversation Id */
+            conversation_id: string;
+            /** Depth */
+            depth: number;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Files */
+            files: components["schemas"]["WorkFile"][];
+            /** Merge Id */
+            merge_id: string | null;
+            /** Name */
+            name: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "proposed" | "queued" | "running" | "waiting" | "blocked" | "completed" | "failed" | "cancelled" | "rejected" | "interrupted";
+            /** Task */
+            task: string | null;
+            /** Where */
+            where: ("project" | "pull_request" | "branch" | "copy" | "discarded") | null;
+        };
+        /** WorkFile */
+        WorkFile: {
+            /** Additions */
+            additions?: number | null;
+            /** Deletions */
+            deletions?: number | null;
+            /** Path */
+            path: string;
+        };
+        /** WorkOut */
+        WorkOut: {
+            /** At Work */
+            at_work: components["schemas"]["WorkAgent"][];
+            /** Finished */
+            finished: components["schemas"]["WorkDone"][];
+            /** Landed */
+            landed: number | null;
+            /** More */
+            more: boolean;
+            /** Waiting More */
+            waiting_more: number;
+            /** Watches */
+            watches: components["schemas"]["WorkWatch"][];
+        };
+        /**
+         * WorkReportOut
+         * @description What an agent said at its end, masked; `cut`: its chat has the rest.
+         */
+        WorkReportOut: {
+            /** Cut */
+            cut: boolean;
+            /** Report */
+            report: string | null;
+        };
+        /** WorkWatch */
+        WorkWatch: {
+            /** Chat */
+            chat: string;
+            /** Conversation Id */
+            conversation_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Done */
+            done: number | null;
+            /** Id */
+            id: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "watching" | "green" | "red" | "still running" | "none" | "not read" | "stopped" | "replaced";
+            /** Total */
+            total: number | null;
+            /** What */
+            what: string;
         };
         /**
          * WorkingCopyOut
@@ -17382,6 +17558,71 @@ export interface operations {
             };
         };
     };
+    work_api_projects__project_id__work_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    work_report_api_projects__project_id__work__agent_id__report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_providers_api_providers_get: {
         parameters: {
             query?: never;
@@ -19066,6 +19307,7 @@ export interface operations {
                 run_id?: string | null;
                 until?: string | null;
                 conversation_id?: string | null;
+                whole?: boolean;
             };
             header?: never;
             path?: never;

@@ -128,7 +128,7 @@ export function shownLevel(to?: string): PermissionMode | null {
 }
 
 /** For a decision on turn `runId` (a plan approved, Fix it on held work, Send again): the open chat where that turn is
- *  one of its; none where it is not (Ready for you) - the box does not show that chat's level. */
+ *  one of its; none where it is not (the Work page) - the box does not show that chat's level. */
 export function chatOfRun(runId: string): string | undefined {
   const conv = useApp.getState().conv
   return conv?.runs.some(run => run.id === runId) ? conv.conversation.id : undefined

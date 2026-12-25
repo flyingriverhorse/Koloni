@@ -125,3 +125,11 @@ export function copyFiles(state: Pick<ConvState, 'agents' | 'fileChanges'>, agen
     new Set(state.fileChanges.filter(f => f.status === 'in_copy' && mine(f.agent_id)).map(f => f.path)).size || null
   )
 }
+
+/** 0.2.1: what the Orchestrator did with it - its way is the card's status and commit. */
+export function decidedBy(merge: Pick<Merge, 'status' | 'commit'>) {
+  if (merge.status === 'discarded') return 'Discarded by the Orchestrator'
+  return merge.commit?.state === 'pull_request'
+    ? 'Sent as a pull request by the Orchestrator'
+    : 'Taken in by the Orchestrator'
+}

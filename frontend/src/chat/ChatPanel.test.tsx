@@ -601,34 +601,30 @@ test('opened from its line while a card waits, the chat shows the tab the card i
   expect(screen.getByLabelText('Your answer')).toBeVisible()
 })
 
-test('tek-ev §1: no Ready for you tab - its cards stay in the chat, and the panel has the list', () => {
+test('tek-ev §1: no Ready for you tab - its cards stay in the chat, and the Work page has the list', () => {
   useApp.setState({ conv: asking, projectId: 'p' })
   render(<ChatPanel />)
   expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Chat', 'Talk', 'Notes'])
   expect(screen.getByLabelText('Your answer')).toBeVisible()
 })
 
-test('tek-ev decision 2: "N more wait elsewhere" only while something waits outside this chat; Open → opens the panel', async () => {
+test('tek-ev decision 2: "N more wait elsewhere" only while something waits outside this chat; it opens the Work page', async () => {
   useApp.setState({ conv: asking, projectId: 'p' })
   const { rerender } = render(<ChatPanel />)
   // (This chat's own question is in the chat itself: no line for it.)
   expect(screen.queryByText(/more waits? elsewhere/)).toBeNull()
-  const proposed = {
-    id: 't1',
-    title: 'Rate-limit login',
-    status: 'proposed',
-    not_in: false,
-    pending: null,
-    conversation_id: null,
-  }
-  act(() => useApp.setState({ backlog: [proposed, { ...proposed, id: 't2' }] as never }))
+  // (Another chat's, as the Board counts them: none of it is read for this.)
+  const row = { conversation_id: 'x', title: 'Pay', merges_pending: 2, turn: null, project_id: 'p', agents: [] }
+  act(() => useApp.setState({ everywhere: { conversations: [row] } as never }))
   rerender(<ChatPanel />)
   // (0.1.5: quiet words under the box, not a line of its own over it.)
-  const waits = screen.getByRole('button', { name: 'Open Ready for you: 2 more wait elsewhere' })
+  const waits = screen.getByRole('button', { name: 'Open Work: 2 more wait elsewhere' })
   expect(waits.closest('.composer-below')).not.toBeNull()
   expect(document.querySelector('.chat .ready-line')).toBeNull()
+  const opened = vi.fn()
+  window.addEventListener('koloni:open-work', opened, { once: true })
   await userEvent.click(waits)
-  expect(useApp.getState().readyPanel.open).toBe(true)
+  expect(opened).toHaveBeenCalledTimes(1)
 })
 
 test('"N more wait elsewhere" counts the open project’s other chats only; with All projects picked, every one’s', () => {
@@ -641,18 +637,18 @@ test('"N more wait elsewhere" counts the open project’s other chats only; with
     })
   useApp.setState({ conv: asking, projectId: 'p', readyChats: { x: waitsIn('x', 'p'), z: waitsIn('z', 'q') } })
   render(<ChatPanel />)
-  expect(screen.getByRole('button', { name: 'Open Ready for you: 1 more waits elsewhere' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Open Work: 1 more waits elsewhere' })).toBeInTheDocument()
   act(() => useApp.setState({ everyProject: true }))
-  expect(screen.getByRole('button', { name: 'Open Ready for you: 2 more wait elsewhere' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Open Work: 2 more wait elsewhere' })).toBeInTheDocument()
 })
 
-test('the chat says what was decided for you beside its tabs - no line of its own -, and opens Ready for you’s Decided for you', async () => {
+test('the chat says what was decided for you beside its tabs - no line of its own -, and opens the Work page’s', async () => {
   const board = { limit: null, running: 0, conversations: [], conflicts: [], backlog_waiting: 0, decided: 6 }
   useApp.setState({ conv: state, projectId: 'p', board })
   const { container } = render(<ChatPanel />)
   const row = container.querySelector('.chat-top') as HTMLElement
   const chip = within(row).getByRole('button', { name: '6 decided for you' })
-  const said = '6 things were decided for you in this project. Open in Ready for you'
+  const said = '6 decisions made for you in this project wait for your OK. Open in Work'
   expect(chip).toHaveAttribute('title', said)
   expect(chip).toHaveAccessibleDescription(said)
   // (after the tabs, before the count and Hide chat: at the row's right)
@@ -665,9 +661,9 @@ test('the chat says what was decided for you beside its tabs - no line of its ow
   ])
   expect(container.querySelector('.decided-line')).toBeNull()
   const asked = vi.fn()
-  window.addEventListener('koloni:open-decisions', asked)
+  window.addEventListener('koloni:open-work', asked)
   await userEvent.click(chip)
-  window.removeEventListener('koloni:open-decisions', asked)
+  window.removeEventListener('koloni:open-work', asked)
   expect(asked).toHaveBeenCalledTimes(1)
   // Nothing decided: nothing beside the tabs.
   act(() => useApp.setState({ board: { ...board, decided: 0 } }))

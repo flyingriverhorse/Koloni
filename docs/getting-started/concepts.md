@@ -78,8 +78,8 @@ KOLONİ's words, each in two or three sentences, with a link to the page that go
   instead. Neither is a wall.
 
 **Card**
-: A box that waits for your answer: finished work, a plan, a question, a secret an agent needs. All of them are listed on the **Work** page's
-  **Ready for you** tab. No command waits on a card. See [Ready and approval cards](../use/ready.md).
+: A box that waits for your answer: finished work, a plan, a question, a secret an agent needs. All of them are listed on the **Work** page.
+  No command waits on a card. See [Work and approval cards](../use/ready.md).
 
 **Branch card** and **Take in**
 : A sub-agent's finished work waits on **Merge koloni/coder-3f2a91 into main?**, with each file's diff. The Orchestrator

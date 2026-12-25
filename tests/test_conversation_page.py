@@ -114,13 +114,53 @@ def test_an_old_turn_that_still_waits_comes_with_the_first_page(client, project_
     assert [run["id"] for run in page["runs"]] == [ids[1], ids[3], ids[4], *ids[7:]]
     assert [m["status"] for m in page["merges"]] == ["interrupted"]
     assert len(page["questions"]) == 1
-    assert (page["older"], page["older_from"]) == (7, ids[7])
+    assert (page["older"], page["older_from"]) == (4, ids[7])
+
+
+def test_a_page_holds_every_answer_of_a_message_it_shows_one_of(client, project_dir):
+    """A message's picture on the canvas is all of its answers: the one to it and those its agents'
+    reports woke (`Run.woken_by`), however far back they began."""
+    cid, ids = chat_of(client, project_dir, 12)
+    with client.app.state.session_factory() as session:
+        for one, by in ((ids[4], ids[1]), (ids[9], ids[4])):
+            woke = session.get_one(Run, one)
+            woke.by_user, woke.woken, woke.woken_by = False, True, by
+        session.commit()
+    page = client.get(f"/api/conversations/{cid}", params={"turns": 5}).json()
+    assert [run["id"] for run in page["runs"]] == [ids[1], ids[4], *ids[7:]]
+    assert [run["woken_by"] for run in page["runs"][:3]] == [None, ids[1], None]
+    # What is left out: neither of the two is.
+    assert (page["older"], page["older_from"]) == (5, ids[7])
+    earlier = client.get(
+        f"/api/conversations/{cid}", params={"turns": 5, "before": page["older_from"]}
+    ).json()
+    assert {*ids[2:7]} <= {run["id"] for run in earlier["runs"]}
+    # (ids[1] came with the first page: only ids[0] is left)
+    assert (earlier["older"], earlier["older_from"]) == (1, ids[1])
+
+
+def test_a_long_request_leaves_out_only_the_answers_before_it(client, project_dir):
+    """A page that brings all of a long request begins the next page before it, not inside it."""
+    cid, ids = chat_of(client, project_dir, 12)
+    with client.app.state.session_factory() as session:
+        for one, by in zip(ids[3:], ids[2:], strict=False):  # one request of 10 answers
+            woke = session.get_one(Run, one)
+            woke.by_user, woke.woken, woke.woken_by = False, True, by
+        session.commit()
+    page = client.get(f"/api/conversations/{cid}", params={"turns": 4}).json()
+    assert [run["id"] for run in page["runs"]] == ids[2:]
+    assert (page["older"], page["older_from"]) == (2, ids[2])
+    first = client.get(
+        f"/api/conversations/{cid}", params={"turns": 4, "before": page["older_from"]}
+    ).json()
+    assert [run["id"] for run in first["runs"]] == ids[:2]
+    assert (first["older"], first["older_from"]) == (0, None)
 
 
 def test_another_chat_read_by_its_newest_turn_alone_has_every_card_ready_for_you_draws(
     client, project_dir
 ):
-    """Ready for you reads each other chat where something waits as `?turns=1` (the opening read
+    """The Work page reads each other chat where something waits as `?turns=1` (the opening read
     25 such chats 40 turns each: megabytes a chat). Every card of an older turn comes with it as
     with the whole chat - each kind, its agents (who asks) and the calls it names (`why_asked`)."""
     cid, ids = chat_of(client, project_dir, 12)

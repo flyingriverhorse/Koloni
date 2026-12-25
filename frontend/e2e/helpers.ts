@@ -230,7 +230,7 @@ export async function openFreshConversation(page: Page, { leadWrites = true, roo
     const patched = await page.request.patch(`/api/conversations/${id}`, { data: { plan_first: false }, headers: OWN })
     expect(patched.ok()).toBe(true)
     // The open chat is the one whose views are listed: a plain GET of a chat is no sign, the page reads every
-    // other chat where something waits too (Ready for you) - and a spec once took one of those for its own.
+    // other chat where something waits too, while Work or Chats is shown - and a spec once took one of those for its own.
     const opened = page.waitForResponse(
       r =>
         r.request().method() === 'GET' && /^\/api\/conversations\/[0-9a-f]{32}\/views$/.test(new URL(r.url()).pathname),
@@ -610,7 +610,7 @@ export const underCards = (page: Page) =>
     )
   })
 
-/** Answers the Orchestrator's own question in `scope` (its card in the chat, or Ready for you's row of it): the e2e
+/** Answers the Orchestrator's own question in `scope` (its card in the chat, or the Work page's row of it): the e2e
  * fake's "flip the agents file" asks "Change .github/AGENTS.md?" before it writes, and its turn waits for the answer -
  * how a spec holds a turn at work since 0.2.1's k-yol-kartsiz, where KOLONİ's own file tools wait on no card. */
 export async function answerAsk(scope: Locator, choice = 'Leave it') {

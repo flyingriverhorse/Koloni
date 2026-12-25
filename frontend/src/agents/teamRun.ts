@@ -8,7 +8,7 @@ export const READY_FOR_YOU = 'Ready for you'
 export const PARKED_ENDED = 'not answered: it waited for a ☾ Away morning - ask again in a new message'
 /** The Orchestrator's own question you did not answer in Settings' minutes (k-soru-2): it went on. */
 export const WENT_ON = 'went on without your answer - the Orchestrator decided: see its answer'
-/** That card's title as shown (sample A): "Ready for you" is left to the panel; the card is still known by its prefix. */
+/** That card's title as shown; the card is still known by its prefix. */
 export const TEAMS_READY = "Teams' work is ready"
 /** KOLONİ's own Ready for you card: KOLONİ's (`leave`), and by its prefix - an agent's question that starts so is the agent's. */
 export const isReadyCard = (q: Pick<Question, 'question' | 'leave'>) => q.leave && q.question.startsWith(READY_FOR_YOU)

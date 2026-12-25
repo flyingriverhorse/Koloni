@@ -1,6 +1,6 @@
 # Chat and canvas
 
-The chat is where you talk to the Orchestrator. The canvas behind it draws each answer from what was recorded: the
+The chat is where you talk to the Orchestrator. The canvas behind it draws each request from what was recorded: the
 agents, their tools, commands and the files they changed. Nothing on it is simulated.
 
 ![The main screen: the chat at the left, and on the canvas the answer drawn as You, the Orchestrator and the Reviewer it opened](../images/main-screen.png)
@@ -33,7 +33,7 @@ It has three tabs:
 - **The row under your words**: **Attach** ([Attachments](attachments.md)), the [permission level](permissions.md),
   **Auto-read**, **Talk** and **Dictate** ([Voice](voice.md)), and **Send**.
 - **Under the box**: **Workspace**, **New topic**, **More** (**Candidates** and **Evolve**), and how many things wait
-  elsewhere in this project, which opens [Ready for you](ready.md).
+  elsewhere in this project, which opens [Work](ready.md).
 - **New topic** starts a new topic with your next message. The Orchestrator is then sent that topic's messages only, and
   the earlier topics by name ([Topics](../memory.md#topics)).
 - **Type `/`** for commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/spec`, `/candidates` and `/evolve`, a role's
@@ -73,14 +73,20 @@ switched on in Settings › Notifications.
 
 ### What the chat shows
 
-- **An answer** has a small head (who answered, with which model, when), its steps and its words. The Orchestrator's name
-  opens its window.
+- **An answer** has a small head (who answered, with which model, when), its steps and its words. Click the name in the
+  head for the Orchestrator's window.
+- **The answers of one request read as one talk.** Where an agent's report started the next answer, a thin line at the
+  left joins the two, with a dot and "Researcher reported · 06:07 PM" in place of the head. If that agent failed, the
+  line says "Researcher failed" and the dot is red. The model is named there only where it changed. **Open window** on
+  that answer's box on the canvas opens its window. After another message of yours, the answer has its head again.
 - **Steps**: tool calls in a row are one line, such as "Read 4 files, listed 4 folders". A command opens by itself while
   its output comes, or when it failed.
 - **When the answer is over**, its steps fold into one line: "Completed 5 steps in 32s". It counts what failed, and gives
   the first reason under it. What waits for you stays outside, in sight.
-- **At the foot**, one line sums up what was done, such as "2 agents · 3 files changed". **details ▸** shows the files,
-  tokens and known cost. **Copy** and **Read aloud** stand at its left.
+- **At the foot**, one line sums up what was done, such as "2 agents · 3 files changed". **details ▸** opens a small
+  table: time, agents, files, tokens and cost. **Copy** and **Read aloud** stand at its left.
+- **Under the last answer of a request**, where agents' reports started more answers, the line begins "your request:
+  3 answers in 12m 04s". Its **details** have a second column for the whole ([usage](../money/usage.md#a-whole-request)).
 - **The Orchestrator's question** waits just above the message box: numbered options, your own answer and **Submit**. Keys
   1-9 pick an option. Words you send with **Send now**
   [answer it too](talk-while-agents-work.md#a-question-waits-for-you).
@@ -167,6 +173,12 @@ asking in this chat**.
 Every agent is a small box: its name and model, its state, and what it did, counted. While it works, the box says what it
 does now, for how long, and its tokens where they are known.
 
+**One request is one picture**: your message, the answer to it, the agents it opened, and each answer that an agent's
+report started, under that agent - or under all of those that started it. The work goes down: your message on top, the
+agents of one answer side by side, as many as can still be read on the canvas, at most five. The rest go in rows under
+them. Where the answer is over and its agents still work, the Orchestrator's box says "Answered · 2 agents at work", and
+so does the top bar. An answer that a report starts does not move the canvas away from what you look at.
+
 - **Click an agent** for the **Inspector**, a short report card: why it failed, what waits for you, who asked it what, its
   **Report**, and its **Changes** with **View diff**.
 - **Double-click it**, or press **Open window**, for its whole story.
@@ -174,15 +186,27 @@ does now, for how long, and its tokens where they are known.
   ([more](talk-while-agents-work.md#stop-and-message-on-one-agent)).
 - **Lines** show work handed on, agents that talked, and an agent that waits for a file another holds. **Canvas legend**
   explains each one. Click a line, or its 💬 count, to read what the two said to each other.
-- **Collapse all** / **Expand all** and **Follow running** change the view. **Recent** picks which answer is drawn.
+- **The arrow button** beside **Fit View** draws the work to the right, or down again. This browser keeps your choice. A box you
+  dragged is where you put it once the work is drawn that way again.
+- **A long request** opens at its newest end, at a size you can read. **Fit View** shows all of it. Once you moved or
+  zoomed the view, it stays where you put it.
+- **Collapse all** / **Expand all** and **Follow running** change the view. **Recent** picks which
+  request is drawn, and says how each one stands.
+- **Timeline** shows the same request in time: each agent's start, length and waits, also of agents that work on after the
+  answer. Its tokens and cost read as in **details**, once nothing of the request is at work.
 
 **No file changed** on an agent's report means that its role writes, but KOLONİ's record has no file from it. The
 Orchestrator is told the same, so that a claimed change is not passed on to you.
 
 ??? note "More on the canvas"
-    - A plan stands under your message, and over the Orchestrator in the answer that does its work
+    - A plan stands beside your message, and beside the Orchestrator in the answer that does its work
       ([Plan first](plan-first.md#on-the-canvas)).
-    - A discussion stands in the column after the agent that opened it, above its members. Click it to light its agents.
+    - Files you attached stand beside your message, one under the other. Five or more are one box, "5 files".
+    - A message you sent into an answer that a report started stands right above that answer, its files under it - where
+      the work is drawn to the right, one step before it.
+    - What an agent noted, shared or remembered stands on a card close under its box - where the work is drawn to the
+      right, at the end of its row -, joined by a line.
+    - A discussion stands with the agents its opener opened, before them. Click it to light its agents.
     - The box with what two agents said can be dragged by its title. A double click on the title puts it back.
     - "reads only" marks a CLI agent started without leave to write or run; "works with its own tools" marks one run Native.
     - A chat from before 0.2.1 shows its teams and recipes as plain agents

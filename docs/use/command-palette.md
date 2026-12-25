@@ -5,7 +5,7 @@ go and Esc to close.
 
 It finds:
 
-- **Pages**: Canvas, Chats, Work › Ready for you, Work › To-do, Agents, Models, Tools, Memory, Knowledge, Usage, Settings.
+- **Pages**: Canvas, Chats, Work › Agents’ work, Work › To-do, Agents, Models, Tools, Memory, Knowledge, Usage, Settings.
 - **Conversations**, by title.
 - **Roles**, **Models** and **Tool servers**.
 - **Settings**: each section, and parts inside one (**How agents work › Slash commands**, **When you're asked › Commands

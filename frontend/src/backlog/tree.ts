@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import type { BacklogTask, Story } from '../api/types'
 
+/** A task the Scout proposed and the Orchestrator said no to at Full auto: under "Decided for you" in its chat, not waiting. */
+export const declined = (task: BacklogTask) => task.status === 'proposed' && task.po?.lead === 'no'
+
 /** The To-do page's filters (0.1.8): every task, those to do, those at work, those done. */
 export type Filter = 'all' | 'todo' | 'running' | 'done'
 

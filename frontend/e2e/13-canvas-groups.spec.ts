@@ -69,7 +69,7 @@ test('the user’s (5 Nov): two agents are two small nodes - what each did is co
   await settled(page)
   const before = await placed(page)
   const ids = Object.keys(before)
-  const reviewerId = ids.find(id => id.startsWith('agent:') && before[id].x > 400)!
+  const reviewerId = ids.find(id => id.startsWith('agent:') && before[id].y > 200)!
   await drag(page, reviewer, 70, 50, async () => {
     expect(Object.values(await placed(page)).map(p => p.shown)).toEqual(ids.map(() => 'visible'))
   })

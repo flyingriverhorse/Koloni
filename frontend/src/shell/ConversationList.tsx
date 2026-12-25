@@ -6,7 +6,7 @@ import type { Board, ConversationsDeleted, ListedConversation, Project } from '.
 import { count } from '../board/columns'
 import { CELL, type Stands } from '../ready/cells'
 import { ProjectsChoice } from '../ready/ProjectsChoice'
-import { type ReadyItem, chatOf, inScope } from '../ready/ready'
+import { type ReadyItem, inScope } from '../ready/ready'
 import { Cell } from './Cell'
 import { CHAT_WORD, type ChatSaid, type ChatStands, chatStands, standingFor } from './chatStands'
 import { ChatsNow } from './ChatsNow'
@@ -33,11 +33,11 @@ interface Props {
   board?: Board | null
   /** Read the list again: by hand, as the page comes back into view, and every 30 s while it is shown. */
   onRefresh?: () => Promise<void>
-  /** What waits for your word anywhere - Ready for you's rows, the rail's badge's number: each chat's own on its row. */
+  /** What waits for your word anywhere, as the Work page has it: each chat's own on its row. */
   waiting?: ReadyItem[]
-  /** The chats Ready for you has read: what it does not list of them does not wait, whatever the Board still says. */
+  /** The chats whose cards are read: what these do not list does not wait, whatever the Board still says. */
   readChats?: string[]
-  /** Now's way to Ready for you. */
+  /** Now's way to the Work page. */
   onReady?: () => void
   /** A folder's Project page, from its heading: through this chat of it, opened first where it is not the open one.
    *  Its failure is said over the list. */
@@ -176,7 +176,7 @@ function TaskState({ task, stands }: { task: ListedConversation['backlog_task'];
 const ChatCell = ({ said }: { said: ChatSaid | null }) =>
   said ? <Cell {...CELL[said[0]]} label={CHAT_WORD[said[0]]} /> : <span className="conv-cell-none" aria-hidden />
 
-/** How each chat stands (`chatStands`), by its id: what of Ready for you's rows is its own, and its row on the Board. */
+/** How each chat stands (`chatStands`), by its id: what of the waiting cards is its own, and its row on the Board. */
 function saidOf(
   conversations: ListedConversation[],
   on: Map<string, BoardConversation>,
@@ -185,8 +185,8 @@ function saidOf(
 ) {
   const mine = new Map<string, ReadyItem[]>()
   for (const item of waiting) {
-    const id = chatOf(item)
-    if (id) mine.set(id, [...(mine.get(id) ?? []), item])
+    const id = item.state.conversation.id
+    mine.set(id, [...(mine.get(id) ?? []), item])
   }
   return new Map(
     conversations.map(c => [c.id, chatStands(on.get(c.id), mine.get(c.id) ?? [], c.backlog_task, read.includes(c.id))]),
@@ -256,11 +256,9 @@ export function ConversationList({
   onProjectPage,
   scope = null,
 }: Props) {
-  // The project's chats, once, for everything below; its To-do and Memory rows are the open project's already.
+  // The project's chats, once, for everything below.
   const conversations = every.filter(c => inScope(c.project_id, scope))
-  const waiting = waitingEverywhere.filter(
-    item => item.what !== 'card' || inScope(item.state.conversation.project_id, scope),
-  )
+  const waiting = waitingEverywhere.filter(item => inScope(item.state.conversation.project_id, scope))
   const [by, setBy] = useState<'date' | 'name'>('date')
   // The folders whose group was opened or closed here by hand, by their project's id ('none': the chats with no folder).
   const [turned, setTurned] = useState<string[]>([])
@@ -272,7 +270,7 @@ export function ConversationList({
   const [stale, setStale] = useState<string | null>(null)
   const on = new Map(board?.conversations.map(c => [c.conversation_id, c]))
   const said = saidOf(conversations, on, waiting, readChats)
-  // It waits for your word: Ready for you has a row of it, or the Board says so while its chat is not read yet.
+  // It waits for your word: it has a card, or the Board says so while its chat is not read yet.
   const waits = (id: string) => said.get(id)?.[0] === 'yours'
   const words = query.trim().toLowerCase()
   const found = conversations.filter(c => c.title.toLowerCase().includes(words))
@@ -293,7 +291,7 @@ export function ConversationList({
   const kept = sorted.filter(c => !c.archived_at || waits(c.id))
   const archived = sorted.filter(c => c.archived_at && !waits(c.id))
   // Each under its folder, by last activity under Today, Last 7 days and Older; one that waits says so on its row - all
-  // of them together are Ready for you's (tek-ev §1).
+  // of them together are on the Work page.
   const rest = kept
   const groups = (list: ListedConversation[]) =>
     ['Today', 'Last 7 days', 'Older'].map(

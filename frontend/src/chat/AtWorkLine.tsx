@@ -5,7 +5,7 @@ import { STEP_MARK } from '../agents/livePlan'
 import { StopAndMessage } from '../canvas/agentStop'
 import type { Agent } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
-import { useApp } from '../state/store'
+import { openWork } from '../ready/ready'
 import { agentsAtWork, atWorkLine, leadPlan, runningTurn, sinceOf, waitsFor, type Spent } from './atWork'
 
 /** How often, at most, what the turn cost is read again as its agents' tokens change. */
@@ -40,7 +40,7 @@ function useSpent(runId: string | null, tokens: number): Spent | null {
 /**
  * Task 6 (0.1.11): the line over the chat, under its tabs, while its turn runs with agents at work, a plan or something
  * waiting for you - "3 agents at work · step 3 of 6 · 1 waits for you · ≈ 0.40 USD". It opens "At work in this turn":
- * each agent with Stop and Message, the Orchestrator's plan, and Ready for you.
+ * each agent with Stop and Message, the Orchestrator's plan, and the Work page.
  */
 export function AtWorkLine({ conv }: { conv: ConvState | null }) {
   const id = useId()
@@ -117,8 +117,8 @@ function AtWorkPanel({ id, conv }: { id: string; conv: ConvState }) {
           </ol>
         </>
       ) : null}
-      <button type="button" className="btn btn-small" onClick={() => useApp.getState().showReady(true)}>
-        Open Ready for you
+      <button type="button" className="btn btn-small" onClick={() => openWork()}>
+        Open Work
       </button>
     </section>
   )

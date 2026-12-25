@@ -140,6 +140,7 @@ beforeEach(() => {
     // (the Project page's, 0.1.11)
     '/api/projects/p/map': { parts: [], git: true, partial: false, not_copied: [], big: false },
     '/api/projects/p/decisions': { rows: [], judge_fine: 0, more: false },
+    '/api/projects/p/work': { at_work: [], watches: [], finished: [], more: false, landed: null },
   }
   asked = []
   vi.stubGlobal(
@@ -226,9 +227,9 @@ test('Enter goes there: a page, a role on its page, a conversation by its name',
   expect(await screen.findByRole('heading', { name: /^To-do/ })).toHaveFocus()
   expect(screen.getByRole('button', { name: 'Work' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('tab', { name: /^To-do/ })).toHaveAttribute('aria-selected', 'true')
-  // ...and Ready for you, by the page's old name: that tab
-  await pick('ready')
-  expect(await screen.findByRole('heading', { name: /^Ready for you/ })).toBeVisible()
+  // ...and Agents' work, its other tab
+  await pick('agents’ work')
+  expect(screen.getByRole('tab', { name: 'Agents’ work' })).toHaveAttribute('aria-selected', 'true')
   // a role: the Agents page, open on it rather than on the first
   await pick('documenter')
   await userEvent.click(await screen.findByRole('tab', { name: 'Instructions' }))

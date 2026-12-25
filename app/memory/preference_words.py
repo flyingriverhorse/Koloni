@@ -170,8 +170,8 @@ SHOWN = "words shown under a heading or in quotes, not said"
 PIECE = "a piece of a sentence (after a ';', or a line going on from the one above)"
 PASTED = "words pasted, not typed"
 # A card's note where its line is the Orchestrator's wording - its quote no one sentence of the
-# user's (`sentence_of`): its `Memory.checked_how`, shown under the line on the card, the Memory
-# page and Ready for you; on a wish for this project it is a rule by the user's click (`by_click`).
+# user's (`sentence_of`): its `Memory.checked_how`, shown under the line on the card and the Memory
+# page; on a wish for this project it is a rule by the user's click (`by_click`).
 WORDED = "Worded by the Orchestrator, not a sentence you typed"
 
 

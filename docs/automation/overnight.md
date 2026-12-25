@@ -63,7 +63,7 @@ on a card, and no new answer is woken for it. More: [What stops an agent](../age
 ## When you're back
 
 1. Read the Orchestrator's last answer: what was done, and what waits.
-2. Open [Ready for you](../use/ready.md): the cards that wait, and **Decided for you** with **OK** and **Change**.
-3. Work that nobody took in waits on its card, **Merge koloni/coder-3f2a91 into main?**: press **Merge** or **Discard**.
+2. Open [Work](../use/ready.md): what waits for you is first, then **Decided for you** with **OK** and **Change**.
+3. Work that nobody took in waits there on its card, **Merge koloni/coder-3f2a91 into main?**: press **Merge** or **Discard**.
 
 With notifications on, your desktop tells you when an agent you were not looking at finished.
