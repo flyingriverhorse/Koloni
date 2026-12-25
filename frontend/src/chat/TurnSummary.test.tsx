@@ -143,13 +143,13 @@ test('the known cost holds what its CLIs say themselves - Copilot’s credits, C
   )
   const line = screen.getByRole('region', { name: WORK })
   await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
-  // (one sum of dollars, Copilot's own unit beside it, the whole of it under the pointer)
-  expect(await within(line).findByText('≈ $0.42 · 0.6 AI credits+')).toHaveAttribute(
+  // (what a CLI says is never added to your prices' sum; the whole of it under the pointer)
+  expect(await within(line).findByText('≈ $0.42 · 0.6 AI credits · worth ≈ $0.0018+')).toHaveAttribute(
     'title',
     '≈ 0.42 USD · 0.6 AI credits · worth ≥ 0.0018 USD at list prices · not known: sonnet, gpt',
   )
   expect(line).toHaveTextContent('+ and what sonnet and gpt used: their price is not known.')
-  expect(line).toHaveTextContent('Cost at your prices and at list prices.')
+  expect(line).toHaveTextContent('Cost at your prices, worth at list prices.')
 })
 
 test('what is not known is left out of the line and of the details - never a made-up zero', async () => {

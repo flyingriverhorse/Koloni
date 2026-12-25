@@ -4,10 +4,10 @@ import { WAITS } from '../agents/agentStatus'
 import type { Usage } from '../api/types'
 import { waitingId } from '../chat/waiting'
 import { StatusLabel } from '../shell/StatusLabel'
-import { tokensSaid, tokensSpent } from '../shell/tokens'
+import { tokensSaid, tokensShort, tokensSpent } from '../shell/tokens'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
-import { knownCost } from '../usage/cost'
+import { costShort, knownCost } from '../usage/cost'
 import { answersOf, overIn } from './turns'
 import { type Lane, type Mark, type Wait, place, timeline, took } from './timeline'
 
@@ -133,13 +133,13 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
   })
   const since = (t: number | null) => (t === null ? '–' : `+${took(t - line.from)}`)
   const marked = (marks: Mark[]) => marks.map(m => `${m.what} ${since(m.at)}`).join(', ')
-  const totals: [string, string][] = [
+  // (In the words of the details under the answer: short, the exact of it under the pointer.)
+  const agentsTokens = tokensSaid(line.partOfTokens, line.tokens.input_tokens, line.tokens.output_tokens)
+  const totals: [string, string, string?][] = [
     ['Length', took(line.length)],
     ['Agents', String(line.agents)],
-    spent
-      ? ['Tokens', tokensSpent(spent)]
-      : ['Agents’ tokens', tokensSaid(line.partOfTokens, line.tokens.input_tokens, line.tokens.output_tokens)],
-    ['Known cost', spent ? knownCost(spent, prices) : '–'],
+    spent ? ['Tokens', tokensShort(spent), tokensSpent(spent)] : ['Agents’ tokens', agentsTokens],
+    spent ? ['Cost', costShort(spent, prices), knownCost(spent, prices)] : ['Cost', '–'],
     ...(line.marks.length > 0 ? [['Its work', marked(line.marks)] as [string, string]] : []),
   ]
   const index = new Map(line.lanes.map((l, i) => [l.id, i]))
@@ -173,9 +173,12 @@ export function TimelineStrip({ state, runId, onOpen, onClose }: Props) {
       <div className="tl-head">
         <span className="kicker">Timeline</span>
         <dl className="tl-totals">
-          {totals.map(([term, value]) => (
+          {totals.map(([term, value, exact]) => (
             <div key={term}>
-              <dt>{term}</dt> <dd className="mono">{value}</dd>
+              <dt>{term}</dt>{' '}
+              <dd className="mono" title={exact}>
+                {value}
+              </dd>
             </div>
           ))}
         </dl>

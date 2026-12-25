@@ -63,8 +63,8 @@ function spentCells(
 /** What stands under the table, said once: what the "+" leaves out, at what prices the cost is, what the time holds. */
 function notesOf(rows: Usage['by_model'], prices: Price[], plus: boolean, whole: boolean): string[] {
   const missing = unknownOf(rows, prices)
-  const [own, listed] = [rows.some(row => row.cost), rows.some(row => !row.cost && row.list_cost != null)]
-  const at = [own && 'at your prices', listed && 'at list prices'].filter(Boolean).join(' and ')
+  const [own, listed] = [rows.some(row => row.cost), rows.some(row => row.list_cost != null)]
+  const at = [own && 'at your prices', listed && `${own ? 'worth ' : ''}at list prices`].filter(Boolean).join(', ')
   return [
     ...missing.map((one, i) => `${plus && i === 0 ? `+ and ${one}` : `${one[0].toUpperCase()}${one.slice(1)}`}.`),
     ...(at ? [`Cost ${at}.`] : []),

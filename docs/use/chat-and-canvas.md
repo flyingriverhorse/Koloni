@@ -192,7 +192,7 @@ what you look at.
 - **Collapse all** / **Expand all** and **Follow running** change the view. **Recent** picks which
   request is drawn, and says how each one stands.
 - **Timeline** shows the same request in time: each agent's start, length and waits, also of agents that work on after the
-  answer.
+  answer. Its tokens and cost read as in **details**, once nothing of the request is at work.
 
 **No file changed** on an agent's report means that its role writes, but KOLONİ's record has no file from it. The
 Orchestrator is told the same, so that a claimed change is not passed on to you.

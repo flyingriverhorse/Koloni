@@ -113,15 +113,15 @@ test('a click on an agent - its name or its bar - opens its window; a CLI’s ow
 
 test('the known cost is said once the turn is over and its usage read; while it works, a dash', async () => {
   render(<TimelineStrip state={state} runId="r" onOpen={() => {}} onClose={() => {}} />)
-  expect(await screen.findByText('≈ 0.42 USD')).toBeInTheDocument()
+  expect(await screen.findByText('≈ $0.42')).toBeInTheDocument()
   expect(read).toHaveBeenCalledWith(null, null, 'r', true)
   // (of the same: KOLONİ's own requests with the agents')
-  expect(screen.getByText('in 1,300 · out 310').previousElementSibling).toHaveTextContent('Tokens')
+  expect(screen.getByTitle('in 1,300 · out 310')).toHaveTextContent('2k')
   read.mockClear()
   const working = { ...state, runs: [{ ...state.runs[0], status: 'running' as const, ended_at: null }] }
   render(<TimelineStrip state={working} runId="r" onOpen={() => {}} onClose={() => {}} />)
   expect(
-    within(screen.getAllByRole('region', { name: 'Timeline' })[1]).getByText('Known cost').nextElementSibling,
+    within(screen.getAllByRole('region', { name: 'Timeline' })[1]).getByText('Cost').nextElementSibling,
   ).toHaveTextContent('–')
   expect(read).not.toHaveBeenCalled()
 })
@@ -142,7 +142,7 @@ test('a card that waits for your Merge is no work: what was spent is said, as th
   }
   const waits = { ...state, merges: [card] }
   render(<TimelineStrip state={waits} runId="r" onOpen={() => {}} onClose={() => {}} />)
-  expect(await screen.findByText('≈ 0.42 USD · not known: luna')).toBeInTheDocument()
+  expect(await screen.findByText('≈ $0.42+')).toHaveAttribute('title', '≈ 0.42 USD · not known: luna')
 })
 
 test('its edge makes it taller or shorter - dragged, or with the arrow keys - and the height is kept; its own button closes it', async () => {

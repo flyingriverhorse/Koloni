@@ -96,17 +96,22 @@ function shortMoney(amount: number, currency: string): string {
 }
 
 /**
- * What an answer, or a request, is known to have cost, in one short cell: each model at your price, else what its CLI
- * says; a "+" where a part is not known (`unknownOf` names it). A dash: nothing is known.
+ * What an answer, or a request, is known to have cost, in one short cell: what your prices make, and apart from it what
+ * its CLIs say (their list prices are no money billed: never added to yours); a "+" where a part is not known (`unknownOf` names it). A dash: nothing is known.
  */
 export function costShort(rows: Usage['by_model'], prices: Price[]): string {
   const sums = new Map<string, number>()
   for (const row of rows) {
-    const [amount, currency] = row.cost ? [row.cost.amount, row.cost.currency] : [row.list_cost, 'USD']
-    if (typeof amount === 'number') sums.set(currency, (sums.get(currency) ?? 0) + amount)
+    if (typeof row.cost?.amount === 'number')
+      sums.set(row.cost.currency, (sums.get(row.cost.currency) ?? 0) + row.cost.amount)
   }
+  const listed = rows.reduce<number | null>(
+    (all, row) => (row.list_cost == null ? all : (all ?? 0) + row.list_cost),
+    null,
+  )
+  const worth = listed !== null && `${sums.size > 0 ? 'worth ' : ''}${shortMoney(listed, 'USD')}`
   const units = unitsSaid(rows.map(row => ({ ...row, list_cost: null, list_cost_at_least: false })))
-  const said = [...[...sums].map(([currency, amount]) => shortMoney(amount, currency)), units].filter(Boolean)
+  const said = [...[...sums].map(([currency, amount]) => shortMoney(amount, currency)), units, worth].filter(Boolean)
   const part = rows.some(row => lacks(row, prices).length > 0)
   return said.length === 0 ? '–' : said.join(' · ') + (part ? '+' : '')
 }
