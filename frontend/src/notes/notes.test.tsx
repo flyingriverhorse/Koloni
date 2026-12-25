@@ -323,8 +323,8 @@ test('K-shared-bagli: on the canvas each agent’s notes are on its card - the n
   expect(nodes.filter(n => n.kind === 'shared').map(n => n.id)).toEqual(['shared:r:top', 'shared:r:agent:tester'])
   expect(block('shared:r:top')?.rows.map(row => row.text)).toEqual(['You: “Leave the tests alone.”'])
   expect(block('shared:r:agent:tester')?.rows.map(row => [row.kind, row.text])).toEqual([
-    ['notebook', 'Tester: “and lint.py”'],
-    ['notebook', 'Tester: “and the docs”'],
+    ['notebook', '“and lint.py”'],
+    ['notebook', '“and the docs”'],
     ['more', '+2 more notes'],
   ])
   // (On hover: who wrote it, when, and all of it; its turn too where its topic numbers it.)
@@ -384,7 +384,7 @@ test('a note’s row opens the Notes tab at that note, on its own turn’s noteb
       />
     </ReactFlowProvider>,
   )
-  const row = screen.getByRole('button', { name: 'Tester: “hello.py is mine” - open it on the Notes tab' })
+  const row = screen.getByRole('button', { name: '“hello.py is mine” - open it on the Notes tab' })
   expect(row).toHaveAttribute('title', expect.stringContaining('hello.py is mine'))
   await userEvent.click(row)
   expect([useApp.getState().chatTab, useApp.getState().chatAt]).toEqual(['Notes', 'note-n1'])
