@@ -330,6 +330,12 @@ test('a long request going down is drawn a hair smaller where that brings all it
   expect(hair.zoom).toBeCloseTo(350 / 540)
   expect([hair.x, 540 * hair.zoom + hair.x].map(Math.round)).toEqual([408, 758])
   expect(at(650).zoom).toBe(READ_ZOOM)
+  // All of it, where that can be read: three abreast in a part of 500 by 650.
+  const abreast = { x: 0, y: 0, width: 740, height: 784 }
+  const all = newestEnd(abreast, { x: 0, y: 0, width: 500, height: 650 }, READ_ZOOM, null, true)!
+  expect(all.zoom).toBeCloseTo(484 / 740)
+  expect(all.y).toBeGreaterThan(0)
+  expect(784 * all.zoom + all.y).toBeLessThan(650)
   // Narrow enough as it is: no smaller.
   expect(at(400).zoom).toBe(READ_ZOOM)
 })

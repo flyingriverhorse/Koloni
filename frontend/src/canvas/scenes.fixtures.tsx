@@ -129,10 +129,14 @@ export function along(d: string): [number, number][] {
 /** The lines drawn behind a card - another, or one of its own ends past where it meets it: each line, and the card. */
 export function underCards({ nodes, edges }: Drawn): string[] {
   const cards = nodes.filter(n => !n.parent)
+  /** (Going down a line comes out from behind its own agent's cards, right under it.) */
+  const itsOwn = (e: Drawn['edges'][number], card: Drawn['nodes'][number]) => {
+    const agent = nodes.find(n => n.id === e.source)
+    return card.x === agent?.x && edges.some(one => one.id === `shared:${card.id}` && one.source === e.source)
+  }
   return edges.flatMap(e =>
     cards
-      // (Going down a line comes out from behind its own agent's card.)
-      .filter(c => !edges.some(one => one.source === e.source && one.target === c.id && c.id.startsWith('shared:')))
+      .filter(c => !itsOwn(e, c))
       .filter(c =>
         along(e.d).some(([x, y]) => x > c.x + 2 && x < c.x + c.width - 2 && y > c.y + 2 && y < c.y + c.height - 2),
       )

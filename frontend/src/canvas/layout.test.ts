@@ -770,6 +770,29 @@ test('an answer woken by several stands after all of them: in rows, in a chain, 
   }
 })
 
+test('going down, an agent’s two cards - its notes and what it made - stand under it, one under the other, clear of what is next', () => {
+  const { nodes, edges } = theirs()
+  const row = { kind: 'notebook', text: 'noted' }
+  const ids = ['shared:n', 'output:n']
+  const cards = ids.map(id => ({
+    ...{ id, kind: 'shared', runId: 'a', refId: id },
+    data: { who: id, colour: 'red', projectId: null, runId: 'a', rows: id === 'shared:n' ? [row] : [row, row] },
+  })) as unknown as GraphNode[]
+  const joined = ids.map(id => ({
+    ...{ id: `to:${id}`, source: 'agent:w0-0', target: id },
+    ...{ active: false, shared: 'red' },
+  })) as unknown as GraphEdge[]
+  const { positions: pos, sizes, lines, ways } = layoutGraph([...nodes, ...cards], [...edges, ...joined], 'down', 2)
+  const foot = (id: string) => pos[id].y + (sizes[id]?.height ?? NODE_H)
+  expect(ids.map(id => pos[id].x)).toEqual([pos['agent:w0-0'].x, pos['agent:w0-0'].x])
+  expect(pos[ids[0]].y).toBeGreaterThan(foot('agent:w0-0'))
+  expect(pos[ids[1]].y).toBeGreaterThan(foot(ids[0]))
+  expect(pos['agent:w0-2'].y).toBeGreaterThan(foot(ids[1]))
+  expect(Object.keys(lines).sort()).toEqual(['to:output:n', 'to:shared:n'])
+  // Its line past the next row turns out under both.
+  expect(foot('agent:w0-0') + ways['agent:w0-0>agent:w1'].under).toBeGreaterThan(foot(ids[1]))
+})
+
 test('going right, an answer several woke stands in the row of the first: the notes of the others keep their lines', () => {
   const { nodes, edges } = theirs()
   const by = ['w0-1', 'w0-2']
