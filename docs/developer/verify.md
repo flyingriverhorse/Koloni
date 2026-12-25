@@ -147,10 +147,12 @@ the tokens. Your own KOLONİ is not touched. It uses your
 CLI's plan, so run it on a cheap model:
 
 ```powershell
-.venv/Scripts/python.exe scripts/measure_scenarios.py --provider claude_cli --model haiku --out now.json
+.venv/Scripts/python.exe scripts/measure_scenarios.py --provider claude_cli --model haiku --out runtime/scenarios/before.json
 # a later run, only what changed since
-.venv/Scripts/python.exe scripts/measure_scenarios.py --provider claude_cli --model haiku --out later.json --against now.json
+.venv/Scripts/python.exe scripts/measure_scenarios.py --provider claude_cli --model haiku --out runtime/scenarios/now.json --against runtime/scenarios/before.json
 ```
+
+Keep these files under `runtime/`, which git ignores: they can hold paths with your account's name.
 
 `--only bug,second-chat` runs those two. It is not a gate: there is no score, and "expected" is there for you to compare.
 A model does not do the same thing twice, so run a changed line again before you believe it.

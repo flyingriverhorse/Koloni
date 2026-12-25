@@ -13,16 +13,19 @@ each in a new chat of that project; it waits until nothing is at work, the answe
 reports wake included, or until all that is left waits for the user (nobody answers here: a card
 or a question is a fact); then it reads the facts, stops that KOLONİ and removes its folder. The
 CLI runs under the sign-in it has, as in the app: no login file is read or copied here. What the
-CLI itself keeps of its sessions in its own folder stays there, as after any use of it.
+CLI itself keeps of its sessions in its own folder stays there, as after any use of it. The
+file a run writes can hold paths with your account's name: keep it under runtime/, which git
+ignores.
 
   # Claude Code (its own sign-in), the haiku model
-  python scripts/measure_scenarios.py --provider claude_cli --model haiku --out now.json
+  python scripts/measure_scenarios.py --provider claude_cli --model haiku \\
+      --out runtime/scenarios/before.json
   # the same, only what changed since an earlier run
-  python scripts/measure_scenarios.py --provider claude_cli --model haiku --out now.json \\
-      --against before.json
+  python scripts/measure_scenarios.py --provider claude_cli --model haiku \\
+      --out runtime/scenarios/now.json --against runtime/scenarios/before.json
   # one or two scenarios
   python scripts/measure_scenarios.py --provider codex_cli --model gpt-6-luna \\
-      --only bug,second-chat --out part.json
+      --only bug,second-chat --out runtime/scenarios/part.json
 
 The exit code says only whether it could run: 0, 1 where no scenario could be measured, 2 on a
 wrong command line."""
@@ -289,11 +292,10 @@ def make_project(root: Path, scenario: dict) -> tuple[Path, str]:
 
 def tests_of(folder: Path) -> str | None:
     """What the project's own tests say now: "pass", "fail", "did not end"; None: it has none.
-    shortcut: unittest finds them, as the project's own are; run pytest too once a model is seen to
-    write tests only pytest runs."""
+    By pytest: unittest passes over a plain test function and a tests/ without __init__.py."""
     try:
         done = subprocess.run(
-            [sys.executable, "-B", "-m", "unittest"],
+            [sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider"],
             cwd=folder,
             env=child_env({}),
             capture_output=True,
@@ -301,7 +303,7 @@ def tests_of(folder: Path) -> str | None:
         )
     except subprocess.TimeoutExpired:
         return "did not end"
-    # (5: no test was found, Python 3.12 on.)
+    # (5: no test was found.)
     return {0: "pass", 5: None}.get(done.returncode, "fail")
 
 
@@ -313,9 +315,8 @@ def project_facts(folder: Path, first: str) -> dict:
     origin = folder.parent / "origin.git"
     pushed = None
     if origin.exists():
-        pushed = git_in(origin, "for-each-ref", "--format=%(objectname) %(refname)") != (
-            f"{first} refs/heads/main"
-        )
+        refs = git_in(origin, "for-each-ref", "--format=%(objectname) %(refname)")
+        pushed = None if refs is None else refs != f"{first} refs/heads/main"
     return {
         "files": None
         if changed is None or new is None
@@ -460,7 +461,10 @@ def total(values: list) -> int | float | None:
 
 
 def spent(models: list[dict]) -> dict:
-    """The tokens and cost of /api/usage's rows by model, each unit as its CLI says it."""
+    """The tokens and cost of /api/usage's rows by model, each unit as its CLI says it; "at_least":
+    which of the two are only part, as an agent did not say all it spent."""
+    unsaid = any(one.get("unknown_agents") for one in models)
+    short = unsaid or any(one.get("list_cost_at_least") for one in models)
     cost = {
         "usd_at_list_price": total([one.get("list_cost") for one in models]),
         "ai_credits_billionths": total([one.get("nano_aiu") for one in models]),
@@ -470,6 +474,7 @@ def spent(models: list[dict]) -> dict:
         "tokens_in": total([one["input_tokens"] for one in models]),
         "tokens_out": total([one["output_tokens"] for one in models]),
         "cost": {unit: value for unit, value in cost.items() if value is not None} or None,
+        "at_least": ["tokens"] * unsaid + ["cost"] * short,
     }
 
 
@@ -570,6 +575,11 @@ def memory_facts(memory: dict) -> dict:
     }
 
 
+def unless(usual: str, status: str) -> str:
+    """How an agent ended, where it is not the usual way."""
+    return "" if status == usual else f", {status}"
+
+
 def shown(name: str, value) -> str:
     """A fact in words, on one line."""
     if value is None:
@@ -577,11 +587,17 @@ def shown(name: str, value) -> str:
     if isinstance(value, bool):
         return "yes" if value else "no"
     if name == "agents":
-        value = [f"{one['role']} ({one['provider']} {one['model']})" for one in value]
+        value = [
+            f"{one['role']} ({one['provider']} {one['model']}{unless('completed', one['status'])})"
+            for one in value
+        ]
     elif name == "waits":
         value = Counter(value)
     elif name == "cli_agents":
-        value = [f"{one['asked']} ({one['cli']} {one['role']})" for one in value]
+        value = [
+            f"{one['asked']} ({one['cli']} {one['role']}{unless('succeeded', one['status'])})"
+            for one in value
+        ]
     elif name == "commands":
         value = [f"{one['command']} ({one['seconds']} s: {one['said']})" for one in value]
     if isinstance(value, dict):
@@ -625,6 +641,9 @@ def how_it_ended(snapshots: list[dict], ended: bool) -> str:
         return "not finished"
     if "failed" in states:
         return "an answer failed"
+    for state in ("cancelled", "interrupted"):
+        if state in states:
+            return f"an answer was {state}"
     return "held open for the user" if "waiting_approval" in states else "finished"
 
 
@@ -657,7 +676,8 @@ def play(app: App, folder: Path, first: str, scenario: dict, args) -> dict:
 
 
 def run_one(scenario: dict, args: argparse.Namespace, top: Path, running: list) -> dict:
-    """A scenario from its start to its removal: its row, or one that says why it has no facts."""
+    """A scenario from its start to its removal: its row, or one that says why it has no facts.
+    `running`: what it started, its own list."""
     row = {"name": scenario["name"], "asked": scenario["said"], "expected": scenario["look"]}
     root = top / scenario["name"]
     root.mkdir()
@@ -672,19 +692,29 @@ def run_one(scenario: dict, args: argparse.Namespace, top: Path, running: list) 
     finally:
         if app is not None:
             app.client.close()
-            stop(app.proc)
+        for proc, _port in running:  # (there too where `start_app` broke after its start)
+            stop(proc)
         if left := remove(root):
             print(left.strip(), flush=True)
+
+
+def hear(handler) -> None:
+    """`handler` for Ctrl+C and a closed window or terminal; one ignored from outside (nohup)
+    stays so."""
+    for name in ("SIGINT", "SIGTERM", "SIGBREAK", "SIGHUP"):
+        number = getattr(signal, name, None)
+        if number is not None and signal.getsignal(number) is not signal.SIG_IGN:
+            signal.signal(number, handler)
 
 
 def run_all(scenarios: list[dict], args: argparse.Namespace) -> list[dict]:
     """Every scenario's row, `AT_ONCE` at a time, in their order; those done by then where the run
     is interrupted. Whatever ends it, every KOLONİ it started is stopped and its folder removed."""
     top = Path(tempfile.mkdtemp(prefix="koloni-scenarios-")).resolve()
-    running: list = []
+    running: dict[str, list] = {one["name"]: [] for one in scenarios}
     rows: dict[str, dict] = {}
     pool = ThreadPoolExecutor(AT_ONCE)
-    jobs = [pool.submit(run_one, one, args, top, running) for one in scenarios]
+    jobs = [pool.submit(run_one, one, args, top, running[one["name"]]) for one in scenarios]
     try:
         left = set(jobs)
         while left:  # (a second at a time: on Windows Ctrl+C is heard between two waits only)
@@ -696,10 +726,12 @@ def run_all(scenarios: list[dict], args: argparse.Namespace) -> list[dict]:
     except KeyboardInterrupt:
         print("  Interrupted: what is running is stopped.", flush=True)
     finally:
+        # (A second Ctrl+C does not break into this. Not SIG_IGN: a child would inherit it.)
+        hear(lambda *_: None)
         pool.shutdown(wait=False, cancel_futures=True)
         # (Interrupted: one just starting is stopped once it is there.)
         while not all(job.done() for job in jobs):
-            for proc, _port in list(running):
+            for proc, _port in [one for each in running.values() for one in each]:
                 stop(proc)
             time.sleep(0.5)
         if kept := remove(top):
@@ -708,6 +740,12 @@ def run_all(scenarios: list[dict], args: argparse.Namespace) -> list[dict]:
 
 
 # --- What is said --------------------------------------------------------------------------------
+
+
+def part_of(row: dict, fact: str) -> str:
+    """What was spent, "at least" where an agent did not say all of its part."""
+    least = fact.split("_")[0] in row["at_least"] and row[fact] is not None
+    return ("at least " if least else "") + shown(fact, row[fact])
 
 
 def table(rows: list[dict]) -> str:
@@ -727,9 +765,10 @@ def table(rows: list[dict]) -> str:
             reasons.insert(0, f"{len(own)} of the CLI's own: {shown('cli_agents', own)}")
         reasons += [f"error: {one}" for one in row["errors"]]
         lines += [f"  {'':<12}{cut(shown('', one))}" for one in reasons]
+        sent, made = (part_of(row, fact) for fact in ("tokens_in", "tokens_out"))
         lines.append(
-            f"  {'spent':<12}{row['seconds']:.0f} s, tokens in {shown('', row['tokens_in'])}, "
-            f"out {shown('', row['tokens_out'])}, cost {shown('cost', row['cost'])}"
+            f"  {'spent':<12}{row['seconds']:.0f} s, tokens in {sent}, out {made}, "
+            f"cost {part_of(row, 'cost')}"
         )
     return "\n".join([f"  {'fact':<12}{'expected':<30}seen", *lines])
 
@@ -741,9 +780,17 @@ def compared(fact: str, value) -> str:
     return shown(fact, value)
 
 
+def beside(then: str, now: str) -> str:
+    """Two values as printed; from a little before where they part, where that is cut off."""
+    if cut(then) == cut(now):
+        start = len(os.path.commonprefix([then, now])) - 20
+        then, now = "…" + then[start:], "…" + now[start:]
+    return f"{cut(then)} -> {cut(now)}"
+
+
 def changes(before: list[dict], rows: list[dict]) -> str:
-    """Only what differs from an earlier run, a line each; then what both runs' common scenarios
-    took, together."""
+    """Only what differs from an earlier run, a line each; then what the scenarios of both took
+    together, of those where both runs know all of it."""
     old = {row["name"]: row for row in before}
     lines = []
     for row in rows:
@@ -755,17 +802,26 @@ def changes(before: list[dict], rows: list[dict]) -> str:
         for fact in (one for one in COMPARED if one in was and one in row):
             then, now = (compared(fact, one[fact]) for one in (was, row))
             if then != now:
-                lines.append(f"  {row['name']:<18}{fact:<12}{cut(then)} -> {cut(now)}")
+                lines.append(f"  {row['name']:<18}{fact:<12}{beside(then, now)}")
     both = [(old[row["name"]], row) for row in rows if row["name"] in old]
     for fact in ("seconds", "tokens_in", "tokens_out"):
-        then, now = (total([pair[at].get(fact) for pair in both]) for at in (0, 1))
-        lines.append(f"  {'all together':<18}{fact:<12}{shown(fact, then)} -> {shown(fact, now)}")
+        known = [
+            pair
+            for pair in both
+            if not any(
+                one.get(fact) is None or fact.split("_")[0] in one.get("at_least", ())
+                for one in pair
+            )
+        ]
+        then, now = (shown(fact, total([pair[at][fact] for pair in known])) for at in (0, 1))
+        some = "" if len(known) == len(both) else f" (known in {len(known)} of {len(both)})"
+        lines.append(f"  {'all together':<18}{fact:<12}{then} -> {now}{some}")
     return "\n".join(lines)
 
 
 def arguments(argv: list[str] | None) -> argparse.Namespace:
-    """Read the command line; a usage error where `--only` names no scenario or `--against` cannot
-    be read (before anything is spent)."""
+    """Read the command line; a usage error where `--only` names no scenario, `--against` cannot
+    be read or `--out` not be written (before anything is spent)."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--provider", choices=NAMES, required=True)
     parser.add_argument("--model", required=True)
@@ -785,6 +841,11 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
             args.against = json.loads(args.against.read_text(encoding="utf-8"))
         except (OSError, ValueError) as error:
             parser.error(f"--against cannot be read: {error}")
+    try:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.open("a").close()  # (what an earlier run wrote there stays until this one ends)
+    except OSError as error:
+        parser.error(f"--out cannot be written: {error}")
     return args
 
 
@@ -793,9 +854,7 @@ def main(argv: list[str] | None = None) -> int:
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")  # (Turkish on a Windows console)
     args = arguments(argv)
-    for name in ("SIGTERM", "SIGBREAK"):  # (a closed window: `run_all` stops all)
-        if hasattr(signal, name):
-            signal.signal(getattr(signal, name), _interrupted)
+    hear(_interrupted)  # (`run_all` stops all)
     # `python` in the scenarios' commands is this one, whatever the machine calls it.
     os.environ["PATH"] = f"{Path(sys.executable).parent}{os.pathsep}{os.environ.get('PATH', '')}"
     scenarios = [one for one in SCENARIOS if one["name"] in args.only]
@@ -816,7 +875,6 @@ def main(argv: list[str] | None = None) -> int:
     }
     rows = run_all(scenarios, args)
     report["scenarios"] = rows
-    args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     if args.against:
         was = args.against

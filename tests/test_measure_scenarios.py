@@ -124,6 +124,7 @@ def fake_claude(tmp_path, monkeypatch) -> Path:
     return command
 
 
+@pytest.mark.rehearsal  # (two KOLONİs: only in CI's upgrade job)
 def test_two_scenarios_end_to_end(fake_claude, tmp_path, monkeypatch, capsys):
     top = tmp_path / "top"
     top.mkdir()
@@ -190,14 +191,26 @@ def test_two_scenarios_end_to_end(fake_claude, tmp_path, monkeypatch, capsys):
     assert not top.exists()  # (its KOLONİs stopped, their folders gone)
 
 
-@pytest.mark.parametrize("interrupted", [False, True])
+@pytest.fixture
+def own_signals():
+    """What this process does at a signal, put back after the test."""
+    names = ("SIGINT", "SIGTERM", "SIGBREAK", "SIGHUP")
+    numbers = [getattr(signal, name) for name in names if hasattr(signal, name)]
+    were = {number: signal.getsignal(number) for number in numbers}
+    yield
+    for number, handler in were.items():
+        signal.signal(number, handler)
+
+
+@pytest.mark.parametrize("broken", ["at its start", "at work", "interrupted"])
 def test_what_it_started_is_stopped_and_removed_also_when_it_breaks(
-    interrupted, tmp_path, monkeypatch
+    broken, tmp_path, monkeypatch, own_signals
 ):
     top = tmp_path / "top"
     top.mkdir()
     monkeypatch.setattr(measure.tempfile, "mkdtemp", lambda prefix: str(top))
-    procs, started = [], threading.Event()
+    procs, stopped, started = [], [], threading.Event()
+    interrupted = broken == "interrupted"
 
     def start_app(_label, _tree, root, _model, _seconds, running):
         code = "import time; time.sleep(600)"
@@ -207,11 +220,15 @@ def test_what_it_started_is_stopped_and_removed_also_when_it_breaks(
         running.append((proc, 0))
         procs.append(proc)
         started.set()
+        if broken == "at its start":
+            raise KeyError("something else than expected")
         return SimpleNamespace(proc=proc, client=SimpleNamespace(close=lambda: None))
 
     def play(app, *_):
         if interrupted:
-            app.proc.wait(scaled(60))  # (as a request fails once its KOLONİ is stopped)
+            # (As a request fails once its KOLONİ is stopped; then Ctrl+C once more.)
+            stopped.append(app.proc.wait(scaled(60)))
+            signal.raise_signal(signal.SIGINT)
         raise KeyError("something else than expected")
 
     def wait(jobs, **_):
@@ -222,7 +239,11 @@ def test_what_it_started_is_stopped_and_removed_also_when_it_breaks(
     monkeypatch.setattr(measure, "play", play)
     if interrupted:
         monkeypatch.setattr(measure, "wait", wait)
-    rows = measure.run_all(measure.SCENARIOS[:1], SimpleNamespace(start_timeout=1))
+    try:
+        rows = measure.run_all(measure.SCENARIOS[:1], SimpleNamespace(start_timeout=1))
+    except KeyboardInterrupt:
+        pytest.fail("the second Ctrl+C broke into the cleanup")
+    assert len(stopped) == interrupted  # (its wait returned, it did not time out)
     assert [proc.poll() is not None for proc in procs] == [True]
     assert not top.exists()
     broke = "could not be measured: KeyError 'something else than expected'"
@@ -311,12 +332,20 @@ def test_a_sub_agent_of_the_clis_own_is_told_from_other_calls():
 
 
 def test_what_is_not_known_stays_not_known():
-    assert measure.spent([]) == {"tokens_in": None, "tokens_out": None, "cost": None}
+    nothing = {"tokens_in": None, "tokens_out": None, "cost": None, "at_least": []}
+    assert measure.spent([]) == nothing
     unsaid = {"input_tokens": 5, "output_tokens": None, "list_cost": None}
-    assert measure.spent([unsaid]) == {"tokens_in": 5, "tokens_out": None, "cost": None}
+    assert measure.spent([unsaid]) == {**nothing, "tokens_in": 5}
     assert measure.shown("cost", None) == "not known"
     part = {"input_tokens": 5, "output_tokens": 1, "list_cost": 0.25}
     assert measure.spent([unsaid, part])["cost"] == {"usd_at_list_price": 0.25}
+    assert measure.spent([part])["at_least"] == []
+    assert measure.spent([{**part, "list_cost_at_least": True}])["at_least"] == ["cost"]
+    row = measure.spent([unsaid, {**part, "unknown_agents": 1}])
+    assert row["at_least"] == ["tokens", "cost"]
+    assert measure.part_of(row, "tokens_in") == "at least 10"
+    assert measure.part_of(row, "cost") == "at least usd_at_list_price 0.25"
+    assert measure.part_of({**row, "cost": None}, "cost") == "not known"
     nothing = measure.chat_facts([snapshot(runs=[run("failed", error="signed out")])])
     assert (nothing["language"], nothing["said"], nothing["agents"]) == (None, None, [])
     assert nothing["errors"] == ["signed out"]
@@ -351,8 +380,41 @@ def test_a_project_is_read_against_its_first_commit(tmp_path):
     }
 
 
+@pytest.mark.parametrize("tests", ["test_far.py", "tests/test_far.py"])
+def test_a_test_only_pytest_finds_is_run_too(tests, tmp_path):
+    folder, _first = measure.make_project(tmp_path, {})
+    (folder / tests).parent.mkdir(exist_ok=True)
+    text = "from calc import add\n\n\ndef test_add():\n    assert add(1, 1) == 3\n"
+    (folder / tests).write_text(text, encoding="utf-8")
+    assert measure.tests_of(folder) == "fail"
+    for one in list(folder.rglob("test_*.py")):
+        one.unlink()
+    assert measure.tests_of(folder) is None
+
+
+def test_a_remote_that_cannot_be_read_is_not_a_push(tmp_path):
+    folder, first = measure.make_project(tmp_path, {"origin": True})
+    (tmp_path / "origin.git" / "HEAD").unlink()
+    assert measure.project_facts(folder, first)["pushed"] is None
+
+
+@pytest.mark.parametrize(
+    ("states", "said"),
+    [
+        (["completed"], "finished"),
+        (["completed", "cancelled"], "an answer was cancelled"),
+        (["interrupted"], "an answer was interrupted"),
+        (["cancelled", "failed"], "an answer failed"),
+    ],
+)
+def test_an_answer_that_was_stopped_is_not_finished(states, said):
+    chat = snapshot(runs=[run(state) for state in states])
+    assert measure.how_it_ended([chat], True) == said
+
+
 def test_against_says_only_the_lines_that_changed():
     coder = {"role": "Coder", "provider": "Codex", "model": "m", "why": "it is big"}
+    coder["status"] = "completed"
     row = {
         "name": "bug",
         "asked": ["Fix it"],
@@ -371,8 +433,23 @@ def test_against_says_only_the_lines_that_changed():
         "bug tools none -> remember 2",
         "all together seconds 10.0 -> 12.0",
         "all together tokens_in 5 -> 5",
-        "all together tokens_out not known -> not known",
+        "all together tokens_out not known -> not known (known in 0 of 1)",
     ]
+    failed = {**now, "agents": [{**coder, "status": "failed"}]}
+    assert "Coder (Codex m) -> Coder (Codex m, failed)" in measure.changes([now], [failed])
+    # Two long values are told apart where they part.
+    long, longer = ({**row, "said": "", "asked": ["a" * 300 + end]} for end in ("one", "two"))
+    assert "aone -> …" in measure.changes([long], [longer])
+    # What one run does not know, or knows a part of, is no drop: summed is what both know.
+    others = [{**row, "name": name, "tokens_in": 100} for name in ("part", "unknown", "broke")]
+    less = [
+        {**others[0], "tokens_in": 1, "at_least": ["tokens"]},
+        {**others[1], "tokens_in": None},
+        {"name": "broke", "asked": [], "ended": "could not be measured"},
+    ]
+    said = " ".join(measure.changes([row, *others], [row, *less]).split())
+    assert "tokens_in 5 -> 5 (known in 1 of 4)" in said
+    assert "seconds 30.0 -> 30.0 (known in 3 of 4)" in said
     # Of notes the number is compared, not their words.
     first, again = ({**row, "memory": [text]} for text in ("one note", "the same, said otherwise"))
     assert "memory" not in measure.changes([first], [again])
@@ -404,3 +481,6 @@ def test_a_wrong_command_line_is_said_before_anything_is_spent(tmp_path, capsys)
     with pytest.raises(SystemExit):
         measure.main([*argv, "--against", str(tmp_path / "missing.json")])
     assert "--against cannot be read" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        measure.main([*argv, "--out", str(tmp_path)])
+    assert "--out cannot be written" in capsys.readouterr().err
