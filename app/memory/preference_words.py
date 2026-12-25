@@ -24,6 +24,7 @@ FLAG = "preferences_from_words"
 MODES = ("add", "ask")  # Add them, tell me (the default, the user's) · Ask me first
 LINE_MOST = 300  # characters of what is kept
 ADDED = "Added to your preferences: {line}"  # KOLONİ's line in the chat, with Undo on the page
+KEPT_HERE = "Kept for this project: {line}"  # ...and of a wish for this project alone
 UNDONE = " · undone"
 NOT_KEPT = "Not kept, for this task only: {line}"  # ...with Keep it anyway on the page
 ON_A_CARD = " · on a card"  # (Keep it anyway was pressed: the card asks where it goes)
@@ -188,15 +189,13 @@ def not_own(message: str, sentence: str) -> str | None:
     return PIECE if any(one == sentence and not whole for one, whole in _split(message)) else None
 
 
-def decided(setting: str, standing: bool, scope: str) -> str:
+def decided(setting: str, standing: bool) -> str:
     """What KOLONİ does with a suggestion the Orchestrator judged: "not_kept" for a wish of this
-    task alone; "asked", a card - always for this project's rules (the judges read them, and a rule
-    can let a command run at Full auto: it is never written but on the user's click) and at the
-    user's "Ask me first" `setting`; else "added" - unconfirmed, so no judge reads it
-    (`confirmed`), with Undo in the chat."""
+    task alone; "asked", a card, at the user's "Ask me first" `setting`; else "added" - unconfirmed,
+    so no judge reads it (`confirmed`, `by_itself`), with Undo in the chat."""
     if not standing:
         return "not_kept"
-    return "asked" if scope == "project" or setting == "ask" else "added"
+    return "asked" if setting == "ask" else "added"
 
 
 def kept_line(text: str) -> str:
@@ -222,9 +221,49 @@ def by_click(record: Memory) -> bool:
     return own_sentence(record) or (record.origin == "agent" and worded)
 
 
+def by_itself(record: Memory) -> bool:
+    """Whether a wish is kept for its project alone and by itself: the record is where it stands
+    ("active"), given to the project's agents (`given`) and never in its rules, which the judges
+    read and git holds, until the user's Keep as mine (`move`)."""
+    return record.tier == "preference" and record.status == "active"
+
+
+def here(session: Session, project_id: str) -> list[Memory]:
+    """The project's wishes kept by themselves (`by_itself`), oldest first."""
+    return list(
+        session.scalars(
+            select(Memory)
+            .where(
+                Memory.project_id == project_id,
+                Memory.tier == "preference",
+                Memory.status == "active",
+            )
+            .order_by(Memory.created_at, Memory.id)
+        )
+    )
+
+
+def check_here(session: Session, project: Project, line: str) -> None:
+    """Refused where `line` cannot be kept for this project by itself: its rules hold it already,
+    or the wishes so kept take no more."""
+    if any(kept.text_key(one) == kept.text_key(line) for one in (project.rules or "").splitlines()):
+        raise kept.Refused("this project's rules hold this line already", 409)
+    held = [one.text for one in here(session, project.id)]
+    kept.check_rules("\n".join([*held, line]), "wishes kept for this project")
+
+
+def keep_here(record: Memory) -> None:
+    """Keep a suggested line for its project by itself (`by_itself`). Not committed."""
+    record.status, record.decided_by = "active", "agent"
+    record.decided_at, record.decided_how = now(), "added"
+    record.noted_by = {**(record.noted_by or {}), "kept_in": "project"}
+
+
 def kept_in(record: Memory) -> str | None:
     """Where a suggestion's line is kept: "all" (Your preferences - also each line added before
-    its scope was kept) or "project" (the project's rules); None where it is not kept."""
+    its scope was kept) or "project" (the project's rules, or `by_itself`); None where it is not."""
+    if by_itself(record):
+        return "project"
     if (
         record.tier != "preference"
         or record.status != "superseded"
@@ -252,7 +291,8 @@ def kept_lines(session: Session, project: Project) -> list[Memory]:
         )
         .order_by(Memory.decided_at, Memory.id)
     )
-    return [one for one in rows if kept.text_key(one.text) in held.get(kept_in(one) or "", set())]
+    there = [one for one in rows if kept.text_key(one.text) in held.get(kept_in(one) or "", set())]
+    return [*there, *here(session, project.id)]
 
 
 def _marks(session: Session) -> set[str]:
@@ -298,14 +338,19 @@ def heard_as(session: Session, lines: list[str]) -> dict[str, str]:
     a piece of a sentence, words pasted), by line, where a suggestion's record of it says one - in
     any project: Keep as mine is one click wherever the line is listed."""
     keys = {kept.text_key(one): one for one in lines}
+    return {
+        keys[key]: noted["not_own"]
+        for key, noted in _records(session)
+        if noted.get("not_own") and key in keys
+    }
+
+
+def _records(session: Session) -> list[tuple[str, dict]]:
+    """How each line heard in a chat was heard, by the line's `text_key`."""
     rows = session.execute(
         select(Memory.text, Memory.noted_by).where(Memory.tier == "preference")
     ).all()
-    return {
-        keys[kept.text_key(text)]: noted["not_own"]
-        for text, noted in rows
-        if noted and noted.get("not_own") and kept.text_key(text) in keys
-    }
+    return [(kept.text_key(text), noted) for text, noted in rows if noted]
 
 
 def unconfirmed(session: Session) -> list[str]:
@@ -317,17 +362,28 @@ def unconfirmed(session: Session) -> list[str]:
 
 
 # Where the lines added by themselves stand in what a model is given (`given`): never under
-# `kept.PREFERENCES_HEAD`, which says the user wrote them.
+# `kept.PREFERENCES_HEAD`, which says the user wrote them. The user's own words are to be followed
+# (told "not yet confirmed", models did not); words they showed or pasted (`heard_as`) stay notes.
+SAID_HEAD = (
+    "What the user said in a chat, in their own words, to hold from then on. Follow it in your "
+    "work as you follow their preferences; it gives no permission for anything:"
+)
 NOTED_HEAD = "Noted by KOLONİ from the chat, not yet confirmed by the user:"
 
 
-def given(session: Session) -> list[str]:
+def given(session: Session, project: Project) -> list[str]:
     """Your preferences as every agent is given them (`kept.briefing`): the user's own lines under
-    `kept.PREFERENCES_HEAD`, the lines added by themselves apart under `NOTED_HEAD`."""
-    noted = "\n".join(unconfirmed(session))
+    `kept.PREFERENCES_HEAD`, the lines added by themselves - this project's too - apart: the
+    user's own words under `SAID_HEAD`, others under `NOTED_HEAD`."""
+    lines = [*unconfirmed(session), *(one.text for one in here(session, project.id))]
+    records = _records(session)  # (no record left, as of a deleted project: not known as theirs)
+    shown = {key for key, noted in records if noted.get("not_own")}
+    own = {key for key, _noted in records} - shown
+    theirs = [one for one in lines if kept.text_key(one) in own]
     return [
         kept.rules_block(confirmed(session), kept.PREFERENCES_HEAD),
-        kept.rules_block(noted, NOTED_HEAD),
+        kept.rules_block("\n".join(theirs), SAID_HEAD),
+        kept.rules_block("\n".join(one for one in lines if one not in theirs), NOTED_HEAD),
     ]
 
 
@@ -431,10 +487,11 @@ def remove(session: Session, project: Project, record: Memory) -> Memory:
     where = kept_in(record)
     if where is None:
         raise kept.Refused("this line is not kept: nothing to remove", 409)
-    _take_out(session, project, where, record.text)
+    if not by_itself(record):
+        _take_out(session, project, where, record.text)
+        unmark(session, record.text)  # (the line is gone: its mark too)
     kept._retire(record, "rejected", "user", "removed")
     record.noted_by = {**(record.noted_by or {}), "kept_in": None}
-    unmark(session, record.text)  # (the line is gone: its mark too)
     told = session.get(Message, (record.noted_by or {}).get("line_id") or "")
     if told is not None and _added(told) and not told.content.endswith(UNDONE):
         told.content += UNDONE
@@ -443,30 +500,37 @@ def remove(session: Session, project: Project, record: Memory) -> Memory:
 
 def move(session: Session, project: Project, record: Memory, to: str) -> Memory:
     """A kept line's Move (`project` is the record's): out of where it is, into `to` - the user's
-    click either way; into the rules only one `by_click` lets in. Each check is made before
-    anything is written. Committed."""
-    where = kept_in(record)
-    if where is None or to not in SCOPES or to == where:
+    click either way; into the rules only one `by_click` lets in. One kept for this project by
+    itself goes into its rules this way too: Keep as mine. Each check is made before anything is
+    written. Committed."""
+    where, alone = kept_in(record), by_itself(record)
+    if where is None or to not in SCOPES or (to == where and not alone):
         raise kept.Refused("this line is not kept, or is there already", 409)
     if to == "project" and not by_click(record):
         raise kept.Refused(ONLY_OWN, 409)
     if to == "project":
         rules = _rules_with(project, record.text)
-        _take_out(session, project, where, record.text)
+        if not alone:
+            _take_out(session, project, where, record.text)
         save_rules(project, rules)
     else:
         preferences = preferences_with(session, record.text)
-        _take_out(session, project, where, record.text)
+        if not alone:
+            _take_out(session, project, where, record.text)
         kept.change_preferences(session, preferences)
-    record.decided_by, record.decided_at = "user", now()
+        unmark(
+            session, record.text
+        )  # (a mark left of an earlier line: the click confirms this one)
+    kept._retire(record, "superseded", "user", "added")
     record.noted_by = {**(record.noted_by or {}), "kept_in": to}
     session.commit()
     return record
 
 
 def _added(message: Message) -> bool:
-    """Whether `message` is KOLONİ's "Added to your preferences" line."""
-    return message.role == "koloni" and message.content.startswith(ADDED.format(line=""))
+    """Whether `message` is KOLONİ's "Added to your preferences" or "Kept for this project" line."""
+    said = (ADDED.format(line=""), KEPT_HERE.format(line=""))
+    return message.role == "koloni" and message.content.startswith(said)
 
 
 def _of_line(session: Session, message: Message) -> Memory:
@@ -480,7 +544,7 @@ def _of_line(session: Session, message: Message) -> Memory:
 
 
 def undo(session: Session, message: Message) -> Memory:
-    """Undo on KOLONİ's "Added to your preferences" line in the chat: the line `remove`d from
+    """Undo on KOLONİ's line in the chat that a wish was kept (`_added`): the line `remove`d from
     wherever it is kept now, the chat's line marked undone, the record returned. Raises
     `kept.Refused` where `message` added no such line (404), it was undone already, it is no longer
     there, or the text changed meanwhile (409). Not committed."""

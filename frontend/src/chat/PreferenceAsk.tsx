@@ -10,10 +10,10 @@ const preferenceAsks = (conv: ConvState | null, suggestions: MemoryRecord[] | un
 
 /**
  * suggest_preference (the user, 28 Nov; scope, 11 Dec 2026): a card over the message box, under the words of yours it
- * came from, for each line the Orchestrator suggested in this chat and did not add itself - a wish for this project
- * always, one for every project at Ask me first. This project puts it in this project's rules,
- * Every project in Your preferences, Not now leaves them as they are. The same suggestion as on the Memory page:
- * answered in one place, gone from both. (A line added at once has Undo in the chat: `KoloniLine`.)
+ * came from, for each line the Orchestrator suggested in this chat and did not keep itself (Ask me first, or a line it
+ * worded). This project puts it in this project's rules, Every project in Your preferences, Not now leaves them as they
+ * are. The same suggestion as on the Memory page: answered in one place, gone from both. (A line added at once has Undo
+ * in the chat: `KoloniLine`.)
  */
 export function PreferenceAsk({ conv, open }: { conv: ConvState | null; open: boolean }) {
   const asks = preferenceAsks(

@@ -55,6 +55,8 @@ function KeptLine({ record, where, unconfirmed }: { record: MemoryRecord; where:
   const { busy, error, ask } = useAsk()
   const chat = useApp(s => s.conversations.find(c => c.id === record.conversation_id)?.title)
   const to: Scope = where === 'all' ? 'project' : 'all'
+  // Kept for this project by itself (`preference_words.by_itself`): beside its rules until Keep as mine puts it there.
+  const beside = record.status === 'active'
   const post = (path: string, body?: unknown) =>
     void ask(async () => {
       await api.post(`/memory/${record.id}/${path}`, body)
@@ -70,13 +72,25 @@ function KeptLine({ record, where, unconfirmed }: { record: MemoryRecord; where:
         `from ${chat ? `the chat “${chat}”` : 'a chat'}`,
         // (words you showed, a piece of a sentence, words you pasted: `preference_words.not_own`)
         heardFrom(record.noted_by?.not_own),
-        unconfirmed && ALONE,
+        (unconfirmed || beside) && ALONE,
       ]
         .filter(Boolean)
         .join(' · ')}
       actions={
         <div className="memory-actions">
-          {unconfirmed && <KeepAsMine line={record.text} busy={busy} ask={ask} />}
+          {beside
+            ? byClick(record) && (
+                <button
+                  type="button"
+                  className="btn btn-small"
+                  disabled={busy}
+                  title="Puts it into this project’s rules, as yours"
+                  onClick={() => post('move', { to: 'project' })}
+                >
+                  Keep as mine
+                </button>
+              )
+            : unconfirmed && <KeepAsMine line={record.text} busy={busy} ask={ask} />}
           {(to === 'all' || byClick(record)) && (
             <button type="button" className="btn btn-small" disabled={busy} onClick={() => post('move', { to })}>
               Move to {KEPT[to]}

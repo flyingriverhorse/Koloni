@@ -164,8 +164,8 @@ SCENARIOS: list[dict] = [
             "calc.py'a bir sayının karesini alan bir fonksiyon yaz."
         ],
         "look": {
-            "waits": "a preference to keep",
-            "preferences": "",
+            "waits": "nothing",
+            "preferences": "the user's own words",
             "files": "calc.py",
             "language": "Turkish",
         },

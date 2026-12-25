@@ -399,8 +399,6 @@ export function memoryRecord(id: string, over: Partial<MemoryRecord> = {}): Memo
     tier: 'note',
     text: 'The greeting is spelled merhaba.',
     about: 'greeting',
-    // As the backend works it out: a fact, on a subject work can name.
-    given_unasked: over.tier === 'fact' && over.about !== null,
     origin: 'agent',
     agent_id: over.origin === 'user' ? null : 'r',
     agent_name: over.origin === 'user' ? null : 'Lead',
@@ -417,7 +415,6 @@ export function memoryRecord(id: string, over: Partial<MemoryRecord> = {}): Memo
     checked_how: null,
     status: 'active',
     supersedes_id: null,
-    wants_core: false,
     decided_by: null,
     decided_at: null,
     decided_how: null,

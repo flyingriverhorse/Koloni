@@ -3,23 +3,8 @@ import { errorText } from '../api/client'
 import type { MemorySearch, ProjectMemory } from '../api/types'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
-import {
-  decisionId,
-  decisionOf,
-  hasWords,
-  linesOf,
-  matches,
-  rowId,
-  saidWhere,
-  type Area,
-  AREAS,
-  waitId,
-} from './memoryText'
+import { decisionId, decisionOf, hasWords, linesOf, matches, rowId, saidWhere, type Area, AREAS } from './memoryText'
 import { RecordCard } from './RecordCard'
-
-/** Where a hit is: what waits for your word (on top), or one of the page's areas. */
-export type Place = Area | 'waiting'
-const PLACES = [['waiting', 'Waiting for your word'], ...AREAS] as const
 
 /** What a record of a linked project says of itself (22c): the server's words for an agent, in short. */
 const NOT_CHECKED_HERE = 'its files are not in this project: it could not be checked here'
@@ -30,15 +15,14 @@ interface Hit {
 }
 
 /** What on this page has every word typed, by the area it is in; the id is the row (or the box) it is on. */
-function pageHits(memory: ProjectMemory, query: string): Record<Place, Hit[]> {
-  const rows = (records: ProjectMemory['core'], at = rowId) =>
-    records.filter(record => matches(record, query)).map(record => ({ id: at(record.id), text: record.text }))
+function pageHits(memory: ProjectMemory, query: string): Record<Area, Hit[]> {
+  const rows = (records: ProjectMemory['core']) =>
+    records.filter(record => matches(record, query)).map(record => ({ id: rowId(record.id), text: record.text }))
   const lines = (text: string | null | undefined, id: string) =>
     linesOf(text)
       .filter(line => hasWords(line, query))
       .map(line => ({ id, text: line.trim() }))
   return {
-    waiting: rows(memory.proposals, waitId),
     told: [
       ...lines(memory.preferences, 'memory-preferences'),
       ...rows(memory.suggestions ?? []),
@@ -61,7 +45,7 @@ function pageHits(memory: ProjectMemory, query: string): Record<Place, Hit[]> {
 interface Props {
   memory: ProjectMemory
   /** Goes to a row of an area: a hit was clicked. */
-  onOpen: (place: Place, id: string) => void
+  onOpen: (place: Area, id: string) => void
   /** What an agent's `recall` would find; left out, there is no search deeper. */
   onSearch?: (query: string) => Promise<MemorySearch>
   /** Come from Ctrl+K: these words, searched deeper at once. */
@@ -156,11 +140,11 @@ export function Find({ memory, onOpen, onSearch, searchFor }: Props) {
       {status()}
       {hits && (
         <div className="memory-hits">
-          {PLACES.map(
+          {AREAS.map(
             ([tab, label]) =>
               hits[tab].length > 0 && (
-                <div key={tab} role="group" aria-label={tab === 'waiting' ? label : `In ${label}`}>
-                  <h4 className="memory-found-head">{tab === 'waiting' ? label : `In ${label}`}</h4>
+                <div key={tab} role="group" aria-label={`In ${label}`}>
+                  <h4 className="memory-found-head">In {label}</h4>
                   <ul className="memory-list">
                     {hits[tab].map((hit, i) => (
                       <li key={`${hit.id}:${i}`}>
