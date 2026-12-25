@@ -50,8 +50,11 @@ answer, with no **Approve** before it. Your old notes are given too: **Remove** 
 ([Memory](../memory.md#who-writes-what)).
 
 **What still waited for your Approve** is not given to anybody. It is under **History**, "was still waiting for your word":
-**Take back** puts it among what was learned. The findings KOLONİ offered for the Project notes and you had not answered
-are there too.
+**Take back** puts it among what was learned. The findings KOLONİ offered for the Project notes and you had not answered,
+or had turned down, are there too. They keep the day of the offer, so older ones come with **Show older** at the end of the list.
+
+**Of an offer you added in part, the lines you left out are gone.** Which ones you had picked was never recorded, so they
+are not in History either. Those you added are in the Project notes as before.
 
 **The Memory page is new.** Facts and notes are one list now, under **Learned**, with a cell for each. Your preferences,
 the project's rules and the Project notes are under **Your rules**; History and Export under **More**. Nothing was lost on
@@ -62,7 +65,9 @@ To be asked first, choose **Ask me first** under **New preferences from your wor
 
 **For scripts:** `POST /api/memory/{id}/approve` is gone, and a memory's `given_unasked` with it. The `proposals` list is
 gone too. `PATCH /api/memory/{id}` corrects an agent's sentence as well and makes it the user's own;
-`POST /api/memory/{id}/confirm` takes one whose source changed, not only one that moved.
+`POST /api/memory/{id}/confirm` takes one whose source changed, not only one that moved, and answers with a new record that
+replaces it (another `id`); its `source_state` may be `confirmed`. `GET /api/projects/{id}/memory` gives the newest hundred of
+`past`, or as many as `?past=` asks for, and `past_total`.
 
 **Migrations:** 0249 adds what was tried and the kind to each note, and moves what waited to History. 0250 moves the findings still
 offered for the Project notes there, and drops their table.

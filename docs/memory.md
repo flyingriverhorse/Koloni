@@ -38,9 +38,10 @@ row. The comb shows the newest sentences, a hundred at most and fewer on a phone
 Press a sentence to see what stands behind it: what was tried, the last test run and the files changed, the lines it
 rests on, and the chat it was learned in.
 
-**Connected to** names other sentences that share something with it: they rest on the same file, were checked with the
-same test command, or were learned in the same chat. While the row is open, only those cells stay bright. Press one to
-open it. KOLONİ reads this from its records; no model guesses it. At most eight are named.
+**Connected to** names other sentences that share something with it: they rest on the same file, were learned in the same
+chat, or were checked with the same test command, in this order. A command that more than eight sentences share says
+nothing about any of them, so it connects none. While the row is open, only those cells stay bright. Press one to open
+it. KOLONİ reads this from its records; no model guesses it. At most eight are named.
 
 ## The kinds of memory
 
@@ -61,9 +62,9 @@ the Project notes 4,000.
 | What you want | What to press |
 |---|---|
 | Take back what an agent just learned | **Undo** beside **Learned: …** in the chat. What it had replaced comes back |
-| Correct a sentence | **Correct**. It is yours from then on: no agent replaces it |
+| Correct a sentence | **Correct**. It is yours from then on: no agent replaces it. What was tried stays behind it, marked as the agent's words |
 | Take one out | **Remove**. **Undo** appears at the bottom of the page |
-| Say that one is right though its file changed | **Still true** |
+| Say that one is right though its file changed or is gone | **Still true**. **Undo** appears at the bottom of the page |
 | Add one yourself | **Add a sentence**. It replaces your sentence on the same subject |
 | Check every source now | **More** › **Look at the sources again** |
 | Bring back what was removed or replaced | **More** › **History** › **Take back** |
@@ -101,12 +102,17 @@ KOLONİ keeps a fingerprint of a source's lines and compares it each time the me
 | **source unchanged since noted** | The lines read as they did. That does not make the sentence right |
 | **source moved since noted: check again** | The same lines are elsewhere in the file |
 | **source changed since noted: check again** | The lines are different now, or gone |
+| **source changed since noted**, and **you said on** a day **that it is still true** | Its lines are not found any more. It rests on your word |
 | **no source** | It points to no file |
 | **not checked here: the file is in another project** | It came from a linked project |
 
 A sentence whose source moved or changed stands first in the list. It is given to no agent at its start until you look.
 **Recall** still finds it, and says that its source changed. Open the row to see the lines as they are now. Then press
-**Still true** (it rests on the lines as they read now), **Correct** or **Remove**.
+**Still true**, **Correct** or **Remove**.
+
+**Still true** gives it to agents again. Where the page shows you the same lines in a new place, it rests on them from then
+on. Where they are not found, it keeps its old source and says that you said it is still true, with the day; it does not ask
+you again when that file changes once more. The record as it was stays in **History**.
 
 ## Who writes what
 
@@ -133,7 +139,8 @@ with **See** and **Undo**.
 - A sentence that reads like orders to an agent is kept, and its row says so. Agents get all of them in quotes, as data:
   never as orders, and never as your permission. No judge reads them.
 
-**You write sentences too.** Press **Add a sentence**, or **Correct** on an agent's.
+**You write sentences too.** Press **Add a sentence**, or **Correct** on an agent's. What you are typing in **Correct** is
+kept while a search hides the row. If an agent replaces the sentence meanwhile, the form says so and keeps your words.
 
 **You alone write the project's rules.** A line goes in when you type it, click **This project** on a card, or press **Keep as mine** on a wish kept for this project. KOLONİ also
 writes them to `.koloni/rules.md` in the folder, so they go into git. When that file says something else, for example after
@@ -155,6 +162,9 @@ judges whether you mean later work too, and whether it is for this project or fo
 | Only for this task | Nothing is kept. The chat says so, with **Keep it anyway** |
 | For this project | Your sentence is kept for this project's agents at once: **Kept for this project: …**, with **Undo**. It stands on the Memory page under **Your rules** › **You said it in a chat**, not in the project's rules |
 | For every project | Your sentence goes into **Your preferences** at once: **Added to your preferences: …**, with **Undo** |
+
+A wish goes to your preferences or the project's wishes only, not among the learned sentences as well. Said again in the
+same words, it is not kept twice and no card asks you.
 
 To be asked first, set **New preferences from your words** to **Ask me first** (Settings › How agents
 work, under More). Then a card shows the line, with **This
@@ -239,6 +249,8 @@ A line in the chat shows where the topic changes. Rename a topic with the pencil
 ## History and Export
 
 Both are under **More**. **History** holds **Removed or replaced**, with **Take back**, and **Recent decisions**.
+It shows the newest hundred; **Show older** at the end loads a hundred more. What you answered **Not now** or turned down
+says **turned down by you**, not removed.
 
 **Export** downloads the learned sentences as `MEMORY.md`, each with its source, what was tried and
 who wrote it. Editing the file changes nothing here. For everything KOLONİ keeps, use **Export everything** under Settings ›
@@ -262,7 +274,8 @@ matches words on this computer and sends nothing.
 ??? note "What an older version left on the page"
     - What still waited for your **Approve** before 0.2.3 is under **History**, as "was still waiting for your word".
       **Take back** puts it among the learned sentences. The findings KOLONİ once
-      offered for the Project notes and you had not answered are there too.
+      offered for the Project notes and you had not answered are there too, by the day of the offer: press **Show older**
+      if you do not see them.
     - What older versions called a **fact** or a **note** is a learned sentence, yours or an agent's.
     - Notes signed "noted by KOLONİ's summariser" (before 0.2.0) are given to agents as any other sentence. A suggested
       preference of its still waits for your click.
