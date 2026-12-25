@@ -1078,5 +1078,6 @@ test('a line that goes round the rows is an ordinary one once an end of it was p
   expect(moved('agent:s4', 200)).toEqual([past[0], past[2]])
   expect(moved('agent:s4', 1)).toEqual(past)
   expect(moved('agent:s0', 200)).toEqual([])
-  expect(moved('agent:s0', 200)).toEqual(past)
+  // (One that is no end of them.)
+  expect(moved('agent:lead', 200)).toEqual(past)
 })
