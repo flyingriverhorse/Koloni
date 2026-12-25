@@ -130,8 +130,7 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         agents (spawn_agent is offered: not a plan turn) - each where it
         is this one's. The same all through a turn: the tools are the prompt cache's first part."""
         schemas.append(UPDATE_PLAN_SCHEMA)
-        self._agree_offered(ctx, schemas)  # (in answer to the user's own message)
-        self._ways_offered(ctx, schemas)  # (... or a plan they approved)
+        self._by_words_offered(ctx, schemas)  # (agree_first, try_ways)
         schemas.append(ASK_ADVISOR_SCHEMA)
         schemas.append(NOTE_DECISION_SCHEMA)
         schemas.append(SUGGEST_PREFERENCE_SCHEMA)
@@ -407,9 +406,9 @@ class LeadToolsMixin(GitToolMixin, TakeInMixin, CiWatchMixin, PlanningMixin):
         work = bool(ctx.root) and not (planning or ctx.answering or ctx.discussion)
         # (the day by this machine's clock, as the user's files are dated: no model knows it)
         told = [SPEC_AND_PLAN.format(today=date.today().isoformat())] if on and work else []
-        if not told and self._agree_open(session, ctx):
-            told = [AGREE_PROMPT]
-        return "\n\n".join(told + [WAYS_PROMPT] * self._ways_open(session, ctx))
+        if self._by_words(session, ctx):
+            told = [*(told or [AGREE_PROMPT]), WAYS_PROMPT]
+        return "\n\n".join(told)
 
     def _noted_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:
         """The decisions noted for the user earlier in this chat that still stand (not seen, not

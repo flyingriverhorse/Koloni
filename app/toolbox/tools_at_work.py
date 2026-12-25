@@ -150,9 +150,9 @@ AGREE_PROMPT = (
     "Agree on work before you start it only where the user asks for that, in any language. They "
     "want to see a plan before anything changes: call agree_first with way plan. They want to "
     "design it together or talk it over first: call it with way spec. A clear small job, a "
-    'question, a bug to mend, or "just do it, don\'t ask": neither. For a big job whose result is '
-    "not clear, ask once whether to talk it over first; never put a plan or a document in their "
-    "way unasked."
+    'question, a bug to mend, or "just do it, don\'t ask": neither. A big job that could mean '
+    "many things: before any change, ask once whether to talk it over first. Never put a plan or "
+    "a document in their way unasked."
 )
 
 # Several tries of one job, measured, by the user's plain words (`ChatRowsMixin._try_ways`).

@@ -41,5 +41,7 @@ class ReviewMixin:
         plan waits for the user's word (`PlanningMixin._plan_holds`): it only reads."""
         if refused := candidates_plans.refuses(self, ctx, tool):  # (a plan's candidate)
             raise ToolError(refused)
-        if held := self._plan_holds(ctx, tool, asks_open.WHILE_ASKED | {"agree_first"}):
+        if held := self._plan_holds(
+            ctx, tool, asks_open.WHILE_ASKED | {"agree_first", "update_plan"}
+        ):
             raise ToolError(held)

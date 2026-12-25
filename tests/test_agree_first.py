@@ -7,9 +7,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent.planning_mixin import HELD, ON_ITS_CARD, SPEC_ON, PlanningMixin
-from app.db.models import Agent, Run
-from app.toolbox.tools_at_work import AGREE_PROMPT
+from app.agent.planning_mixin import HELD, NOT_ASKED, ON_ITS_CARD, SPEC_ON, PlanningMixin
+from app.db.models import Run
+from app.toolbox.tools_at_work import AGREE_PROMPT, WAYS_PROMPT
+from tests.test_agy_hook_scenarios import (  # noqa: F401  (a fixture)
+    decisions,
+    hooked_app,
+    write_file,
+)
 from tests.test_chat_flow import text
 from tests.test_claude_native import (
     WRITE,
@@ -18,7 +23,10 @@ from tests.test_claude_native import (
     hooked,
     reasons,
 )
+from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
+from tests.test_copilot_agent import start as copilot_start
 from tests.test_native_agent import start
+from tests.test_outlive_scenarios import outlived
 from tests.test_plain_chat_scenarios import plain, say
 from tests.test_session_resume import (
     chat,  # noqa: F401  (a fixture)
@@ -27,6 +35,8 @@ from tests.test_session_resume import (
 )
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_spec_and_plan import OWN, SAID, WAYS, switch
+from tests.test_take_in_scenarios import needs_git, ready
+from tests.test_wake_scenarios import LEAD, settled, woken_one
 
 PLAN = "1. Add the export\n2. Test it"
 CARD = {"way": "plan", "plan": PLAN}
@@ -82,9 +92,9 @@ def test_way_plan_waits_on_the_card_and_the_answer_changes_nothing_more(
     assert snap["runs"][0]["plan"]["status"] == "approved"
     assert PLAN in next(m["content"] for m in snap["messages"] if m["run_id"] == work)
     assert (project_dir / "made.txt").exists()
-    # (a click started it: no words of the user's to read a wish to plan in)
-    assert offered(model) == [True, True, True, False, False]
-    assert AGREE_PROMPT not in model.calls[-1][0]["content"]
+    # (a click started it, no words of the user's: told of it all the same - the prompt cache)
+    assert offered(model) == [True] * 5
+    assert model.calls[-1][0]["content"].count(AGREE_PROMPT) == 1
 
 
 def test_way_spec_turns_spec_and_plan_on_and_says_how_at_once(make_client, wait_run, project_dir):
@@ -125,25 +135,7 @@ def test_what_is_neither_way_or_no_plan_is_refused(make_client, wait_run, projec
     assert snap["runs"][0]["plan"] is None and snap["conversation"]["plan_first"] == "off"
 
 
-def test_with_an_agent_at_work_no_plan_waits_on_a_card(make_client, wait_run, project_dir):
-    """Its report would start an answer after this one, whose plan could not be approved then."""
-    client, _model = make_client([text("Hi."), step(call("agree_first", CARD, "a")), text("Well.")])
-    cid, run_id = begin(client, project_dir)
-    wait_run(client, cid, run_id)
-    with client.app.state.session_factory() as session:
-        lead = session.query(Agent).filter(Agent.run_id == run_id).one()
-        at_work = {"run_id": run_id, "parent_agent_id": lead.id, "depth": 1, "status": "running"}
-        session.add(Agent(name="Coder", role_name="Coder", tools=lead.tools, **at_work))
-        session.commit()
-    snap = wait_run(client, cid, say(client, cid, "a plan first, please"))
-    ((status, result),) = said_by(snap)
-    assert status == "failed" and result.startswith("error: Coder at work in this chat"), result
-    assert snap["runs"][-1]["plan"] is None
-
-
-def test_only_an_answer_to_the_users_own_message_in_a_project_has_it(
-    make_client, wait_run, project_dir
-):
+def test_only_the_orchestrator_in_a_project_has_it(make_client, wait_run, project_dir):
     client, model = make_client(
         {"Lead": [spawn("Coder", "look"), text("Done."), text("Hi.")]}
         | {"Coder": [step(call("agree_first", CARD, "a")), text("Looked.")]}
@@ -159,6 +151,25 @@ def test_only_an_answer_to_the_users_own_message_in_a_project_has_it(
     loose = plain(client)
     wait_run(client, loose, say(client, loose))
     assert "agree_first" not in _names(model)[-1]
+
+
+@needs_git
+def test_a_woken_answer_is_sent_the_same_and_refused(make_client, wait_run, project_dir):
+    ready(project_dir)  # (a repository: the Coder outlives the answer on a branch of its own)
+    ways = call("try_ways", {"kind": "candidates"}, "w")
+    lead = [*LEAD[:2], step(call("agree_first", CARD, "a"), ways), text("Read.")]
+    client, model, cid, _run_id, gate = outlived(make_client, wait_run, project_dir, lead=lead)
+    gate.release()
+    woken = woken_one(client, cid, 30)
+    snap = settled(client, cid, 30)
+    for name in ("agree_first", "try_ways"):
+        ((status, result),) = said_by(snap, name)
+        assert status == "failed" and NOT_ASKED.format(tool=name) in result, result
+    assert woken.plan is None
+    leads = [names for names in _names(model) if "ask_advisor" in names]
+    assert all({"agree_first", "try_ways"} <= {*names} for names in leads) and len(leads) == 4
+    leads = [sent[0]["content"] for sent in model.calls_of["Lead"]]
+    assert all(one.count(AGREE_PROMPT) == one.count(WAYS_PROMPT) == 1 for one in leads)
 
 
 @pytest.mark.parametrize(
@@ -196,22 +207,54 @@ def test_every_cli_has_it_in_answer_to_the_users_words(chat, kind, native):  # n
         assert snap["runs"][-1]["plan"]["text"] == PLAN
 
 
-def test_a_clis_own_write_is_refused_while_its_plan_waits(
-    claude_app,  # noqa: F811
-    wait_run,
-    project_dir,
-    monkeypatch,
-):
-    class Every(set):  # (its stand-in cannot call agree_first itself: every answer's plan waits)
+@pytest.mark.parametrize("mode", ["full_auto", "full_access"])
+def test_agree_first_itself_holds_a_clis_own_write(copilot_native, wait_run, project_dir, mode):  # noqa: F811
+    before = hello(project_dir)
+    write = {"write": "hello.py", "content": "x\n"}
+    client, provider = copilot_native(
+        [{"koloni": "agree_first", "args": CARD}, write, {"say": "x"}]
+    )
+    cid, run_id = copilot_start(client, project_dir, provider, mode=mode)
+    snap = wait_run(client, cid, run_id)
+    assert said_by(snap) == [("succeeded", ON_ITS_CARD)]
+    assert [one["kind"] for one in copilot_native.record()["answers"]] == ["hook"]
+    assert HELD in str(copilot_native.record()["answers"])
+    assert hello(project_dir) == before
+
+
+@pytest.fixture
+def every_plan_waits(monkeypatch):
+    """Every answer's plan waits: a stand-in that cannot call agree_first itself is held as if."""
+
+    class Every(set):
         def __contains__(self, _run_id):
             return True
 
     monkeypatch.setattr(
         PlanningMixin, "_planning_init", lambda self: setattr(self, "_plan_waits", Every())
     )
+
+
+@pytest.mark.usefixtures("every_plan_waits")
+@pytest.mark.parametrize("mode", ["full_auto", "full_access"])
+def test_a_claude_codes_own_write_is_refused_while_its_plan_waits(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    mode,
+):
     before = hello(project_dir)
     client, provider, _default = claude_app([WRITE, {"say": "On its card."}])
-    cid, run_id = start(client, project_dir, provider)
+    cid, run_id = start(client, project_dir, provider, mode=mode)
     wait_run(client, cid, run_id)
     assert hooked(claude_app) == ["deny"] and HELD in reasons(claude_app)[0]
     assert hello(project_dir) == before
+
+
+@pytest.mark.usefixtures("every_plan_waits")
+def test_agys_own_write_is_refused_while_its_plan_waits(hooked_app, wait_run, project_dir):  # noqa: F811
+    client, provider = hooked_app([write_file("a.txt", "x"), {"say": "On its card."}])
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert decisions(hooked_app) == ["deny"] and snap["file_changes"] == []
+    assert not (project_dir / "a.txt").exists()

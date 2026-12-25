@@ -15,7 +15,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **CLIs**: Codex run **Native** can start a long command (a test suite, a build) and end its answer. KOLONİ runs the command, and when it ends the Orchestrator writes its result in a new answer by itself. Before, the command died with the answer and nothing came ([docs](use/talk-while-agents-work.md#commands-in-the-background)).
 - **Chat**: the steps of a longer job, live in the answer. The Orchestrator, whichever model or CLI runs it, shows its steps on a card, "2 of 4 done", and marks each as it goes, with who is at work under them. Done, it is one line you can open; stopped, it says what was not finished. It stays after a reload ([docs](use/chat-and-canvas.md#the-steps-of-a-job)).
 - **Chat**: with **Plan first** on, approve a plan step by step. Each step of its list is a checkbox: uncheck what you do not want, add a line of your own, and **Approve 3 of 4 steps** ([docs](use/plan-first.md#plan-first)).
-- **Chat**: ask for a plan in your own words. "Show me a plan first" puts the plan on the card you approve, with nothing changed before; "let's design this first" turns **Spec and plan** on in the chat. The Orchestrator reads what you mean, in any language ([docs](use/plan-first.md#in-words)).
+- **Chat**: ask for a plan in your own words. "Show me a plan first" puts the plan on the card you approve, and its work starts with your click; "let's design this first" turns **Spec and plan** on in the chat. The Orchestrator reads what you mean, in any language ([docs](use/plan-first.md#in-words)).
 - **Chat**: start candidates or Evolve in your own words. "Try this three ways and take the best" starts candidates, "keep at it until it is fast enough" starts Evolve, with the same limits as `/candidates` and `/evolve`, and the chat says the Orchestrator started it. Where several ways would help and you said nothing, it is told to ask you once first, as it costs about as many times the quota ([docs](use/candidates.md#in-words)).
 
 ### Changed
@@ -33,6 +33,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Fixed
 
+- **Chat**: while a plan waits for your word, an agent's report, the end of GitHub's checks or of a long command no longer starts an answer, which could begin the work and left the plan's card behind. It goes into the answer that starts the plan's work, or into the answer to your next message ([docs](use/plan-first.md#in-words)).
 - **Canvas**: an answer that an agent's report starts no longer takes the canvas away from the request you picked.
 - **Canvas**: the timeline shows an agent that works on after its answer while it works, not only once it has ended. It covers the whole request, its tokens and cost too, and says the cost also while a finished branch waits for your Merge. **Agents** counts the agents opened, as **details** does, without the Orchestrator.
 - **Canvas**: an agent that waits for several others names all of them, not only the last one opened.

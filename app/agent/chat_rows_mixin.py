@@ -7,10 +7,10 @@ from typing import TYPE_CHECKING
 from app.agent import chat_candidates
 from app.agent.chain import plan_work
 from app.agent.ctx import Ctx
+from app.agent.planning_mixin import NOT_ASKED
 from app.db.models import Conversation, Run, project_of
 from app.teams.roles import title_of
 from app.toolbox.tools import ToolError
-from app.toolbox.tools_at_work import TRY_WAYS_SCHEMA
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -71,12 +71,6 @@ class ChatRowsMixin:
             ctx.root and self._at_work_open(ctx) and not run.woken and plan_work(session, run.id)
         )
 
-    def _ways_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
-        """`_lead_offered`'s part."""
-        with self._factory() as session:
-            if self._ways_open(session, ctx):
-                schemas.append(TRY_WAYS_SCHEMA)
-
     async def _try_ways(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The try_ways tool: the round `/candidates` or `/evolve` starts, in the answer at work -
         the same checks (`chat_candidates.refused`), the same wish; said in the chat. The model is
@@ -94,7 +88,7 @@ class ChatRowsMixin:
             """Why not, and whether the project has a measure command. Blocking: it reads git."""
             with self._factory() as session:
                 if not self._ways_open(session, ctx):
-                    return "try_ways is not available: only in answer to the user's words", False
+                    return NOT_ASKED.format(tool="try_ways"), False
                 conversation = session.get_one(Conversation, ctx.cid)
                 project = project_of(session, conversation)
                 measured = bool(project and (project.measure_command or "").strip())

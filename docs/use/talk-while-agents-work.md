@@ -145,7 +145,8 @@ Nothing counts them. What stops a chain is measured:
 !!! warning
     With no limit set, nothing but your provider's own limit stops a chain of woken answers.
 
-Past a limit nothing wakes. The chat says "Reports wait: over …", and the report reaches the next answer you start. Nothing
+Past a limit nothing wakes. The chat says "Reports wait: over …", and the report reaches the next answer you start. The same
+holds while [a plan waits for your word](plan-first.md#in-words). Nothing
 wakes either while **Stop everything** holds, in an archived chat, or after a restart, except for the end of
 [GitHub's checks](../tools/built-in.md#waiting-for-githubs-checks) or of a [command](#commands-in-the-background) that came
 just before KOLONİ closed.

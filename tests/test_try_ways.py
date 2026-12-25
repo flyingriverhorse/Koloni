@@ -191,7 +191,7 @@ def test_the_work_of_an_approved_plan_may_start_it(make_client, wait_run, projec
     assert any(m["content"].startswith(APPROVED) for m in snap["messages"] if m["run_id"] == work)
     assert "try_ways" in [tool["function"]["name"] for tool in model.tool_args[-1]]
     told = model.calls[-1][0]["content"]
-    assert (WAYS_PROMPT in told, AGREE_PROMPT in told) == (True, False)
+    assert (WAYS_PROMPT in told, AGREE_PROMPT in told) == (True, True)
 
 
 def test_an_orchestrator_that_opens_no_agents_is_refused_as_the_command_is(

@@ -75,21 +75,25 @@ You do not need the menu. The Orchestrator reads what you ask for, and decides; 
 For a big job whose result is not clear, the Orchestrator is told to ask you once whether to talk it over first. It is told
 never to put a plan or a document in your way unasked.
 
-**Once a plan waits on its card**, that answer can only read: KOLONİ refuses its own tools that write, run or open an agent.
-The card's buttons come when the answer ends.
+**Once a plan waits on its card**, the answer that wrote it can only read: KOLONİ refuses its own tools that write, run or open an
+agent. The card's buttons come when the answer ends.
+
+**While a plan waits, no answer starts by itself**, with Plan first too. An agent's report, the end of GitHub's checks or of a long
+command is kept, and the chat says "Reports wait: a plan waits for your word." They go into the answer that starts the plan's
+work, or into the answer to your next message. Agents opened before the plan work on; one
+that asks the Orchestrator something meanwhile is told to go on without an answer.
 
 **What KOLONİ cannot hold here:**
 
 - A model may misread you: start at once, or plan where you wanted none. Say so in the chat. Before the plan is on its
   card, nothing stops it from changing a file. To be sure that nothing changes, use **Plan first** in the menu.
-- A CLI run Native that goes by its own check does not ask KOLONİ about every tool of its own, so a write of its own can get
-  through while the plan waits.
+- **Codex run Native at Full auto asks KOLONİ nothing before it writes or runs a command.** After it put its plan on the card,
+  only its instructions hold it. KOLONİ does refuse such a step of the other CLIs.
 - **"Just do it" does not lift Plan first.** With Plan first on in the menu, you get a plan whatever you write. Spec and plan does
   go by it.
 
 Only an answer to a message of yours does this. An answer an agent's report started, a sub-agent and a To-do task's work do
-not turn planning on. While agents work in the chat, a plan cannot wait on a card: the Orchestrator waits for them, or tells
-you its plan in words.
+not turn planning on.
 
 ## Spec and plan { #spec-and-plan }
 
