@@ -7,7 +7,7 @@ import type { Attachment, Message } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { agent, command, convState, fileChange, run, toolCall, userMessage } from '../test-fixtures'
 import { CanvasView } from './CanvasView'
-import { topicOf } from './thread.fixtures'
+import { chainOf, topicOf } from './thread.fixtures'
 import { type Actions, NodeActions } from './toggleGroup'
 
 // What the canvas hands its nodes each time it is drawn: its provider is watched.
@@ -872,4 +872,50 @@ test('the box of what was said is titled by the talk line’s two, or by the age
   expect(title()).toBe('What Reviewer said and was told')
   rerender(<CanvasView state={talked} onSelect={() => {}} turnId="a" selectedId="agent:a" />)
   expect(title()).toBe('What Orchestrator said and was told')
+})
+
+test('a long request opens at its newest end, at a size that can be read; Fit View shows all of it; a view of the user’s own stays as answers come', async () => {
+  const { measure, stage, view, moved } = laidOut()
+  const { rerender } = render(<Selecting conv={chainOf(7)} />)
+  await waitFor(() => expect(node('agent:r6')).not.toBeNull())
+  stage(1400)
+  measure()
+  await moved()
+  const drawnAt = (id: string) => {
+    const box = node(id) as HTMLElement
+    const [, left] = /translate\((-?[\d.]+)px/.exec(box.style.transform)!.map(Number)
+    const { x, zoom } = view()
+    return { left: left * zoom + x, right: (left + parseFloat(box.style.width)) * zoom + x }
+  }
+  expect(view().zoom).toBe(0.7)
+  expect(drawnAt('agent:r6').right).toBeLessThanOrEqual(1400)
+  expect(drawnAt('agent:r6').left).toBeGreaterThan(700)
+  // A panel beside it: still the newest end, at the same size.
+  stage(1000)
+  await moved()
+  expect(view().zoom).toBe(0.7)
+  expect(drawnAt('agent:r6').right).toBeLessThanOrEqual(1000)
+  stage(1400)
+  await moved()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Fit View' }))
+  await moved()
+  expect(drawnAt('request:r0').left).toBeGreaterThanOrEqual(0)
+  expect(drawnAt('agent:r6').right).toBeLessThanOrEqual(1400)
+  // Another answer comes: all of it is still what the user asked for.
+  rerender(<Selecting conv={chainOf(9)} />)
+  await waitFor(() => expect(node('agent:r8')).not.toBeNull())
+  measure()
+  await moved()
+  expect(drawnAt('request:r0').left).toBeGreaterThanOrEqual(0)
+  expect(drawnAt('agent:r8').right).toBeLessThanOrEqual(1400)
+
+  fireEvent.wheel(document.querySelector('.react-flow__pane')!, { deltaY: -300, clientX: 0, clientY: 0 })
+  await moved()
+  const own = view()
+  rerender(<Selecting conv={chainOf(12)} />)
+  await waitFor(() => expect(node('agent:r11')).not.toBeNull())
+  measure()
+  await moved()
+  expect(view()).toEqual(own)
 })

@@ -41,18 +41,23 @@ import { Legend } from './Legend'
 import { TimelineStrip } from './TimelineStrip'
 import { TurnList } from './TurnList'
 import {
+  ALL_ZOOM,
   FIT_MAX_ZOOM,
   MAX_ZOOM,
-  MIN_ZOOM,
+  READ_ZOOM,
   type Rect,
   type Size,
+  type View,
+  allIn,
   centredOn,
   fitNarrowed,
   freePart,
   HoverGate,
+  keepInView,
   keepWork,
+  newestEnd,
 } from './viewport'
-import { currentTurn, frontTurn, oneTurn, turnOf, turnRows } from './turns'
+import { answersOf, currentTurn, frontTurn, oneTurn, turnOf, turnRows } from './turns'
 
 // A line round its right between two cards one over the other, or with talk on it; an agent's line to its card (K-shared-bagli).
 const edgeTypes = { lane: LaneEdge, level: LevelEdge }
@@ -119,6 +124,15 @@ const CHAT = '.chat, .view-panel:not(.view-panel-wide), .react-flow__controls'
 function atWork(data: object): boolean {
   const { status, running } = data as { status?: unknown; running?: unknown }
   return status === 'running' || status === 'waiting' || running === true
+}
+
+/** The node of the last answer's Orchestrator, of a request of several answers; null for one of one. */
+function lastOf(state: ConvState, runId: string): string | null {
+  const run = state.runs.find(one => one.id === runId)
+  const runs = run ? answersOf(state, run) : []
+  if (runs.length < 2) return null
+  const leads = runs.flatMap(one => state.agents.filter(a => a.run_id === one.id && a.depth === 0))
+  return leads.length > 0 ? `agent:${leads[leads.length - 1].id}` : null
 }
 
 /** Where those lie, measured from the corner of the part of the stage the turn is drawn on. */
@@ -368,6 +382,15 @@ export function CanvasView({
   // The node the view was last sent to, until the user moves the view themselves.
   const sent = useRef<string | null>(null)
 
+  // Of a request of several answers the last one's Orchestrator, by its node: with what is at work, its newest end; null
+  // for a request of one, always drawn whole.
+  const lastAnswer = useRef<string | null>(null)
+  useEffect(() => {
+    lastAnswer.current = state && current ? lastOf(state, current) : null
+  })
+  // The user asked for all of it (Fit View): new work does not take that view from them.
+  const wantsAll = useRef(false)
+
   // The node that is selected, while it is a node of the turn drawn: the one to keep in view.
   const selectedNode = useRef<string | null>(null)
   // How wide the stage has been at its widest since the window last changed size: narrower
@@ -403,6 +426,21 @@ export function CanvasView({
     return flow.current?.getNodesBounds(nodes) ?? null
   }, [])
 
+  /** Where a request of several answers that does not fit at `zoom` is looked at; null where it fits, or is of one answer. */
+  const longView = useCallback(
+    (bounds: Rect, stage: Size, zoom: number): View | null => {
+      const instance = flow.current
+      if (!instance || !lastAnswer.current) return null
+      const part = roomIn(stage)
+      if (wantsAll.current) return allIn(bounds, part)
+      const end = newestEnd(bounds, part, zoom, running() ?? rectOf(lastAnswer.current))
+      // (A node picked is being read: new work at the end does not take it away.)
+      const node = rectOf(selectedNode.current)
+      return end && node ? keepInView(instance.getViewport(), stage, node, lyingOver(container.current)) : end
+    },
+    [roomIn, running, rectOf],
+  )
+
   // Till when the view is on its way to a fit: read on the way, it is neither kept nor moved from (84b2 - the follow of the
   // nodes at work read a zoom half way and kept it). A settle asked for meanwhile
   // is made once it is there (`later`).
@@ -429,7 +467,12 @@ export function CanvasView({
     if (!stage) return
     if (!stage.width) return void (fitMissed.current = true)
     const room = roomIn(stage)
-    if (stage.width >= full.current && room.width === stage.width && room.height === stage.height) {
+    if (
+      !lastAnswer.current &&
+      stage.width >= full.current &&
+      room.width === stage.width &&
+      room.height === stage.height
+    ) {
       fitting.current = performance.now() + FIT_MS
       return void instance.fitView({ duration: FIT_MS, maxZoom: FIT_MAX_ZOOM })
     }
@@ -441,18 +484,15 @@ export function CanvasView({
       // Not laid out yet: it was drawn a moment ago.
       if (!bounds) return void (tries++ < 30 && requestAnimationFrame(narrowed))
       const part = roomIn(around)
-      // (As wide as that part would be on the stage at its full width.)
-      const view = fitNarrowed(
-        bounds,
-        part,
-        part.width + full.current - around.width,
-        rectOf(selectedNode.current) ?? running(),
-      )
+      const view = lastAnswer.current
+        ? (longView(bounds, around, READ_ZOOM) ?? allIn(bounds, part))
+        : // (As wide as that part would be on the stage at its full width.)
+          fitNarrowed(bounds, part, part.width + full.current - around.width, rectOf(selectedNode.current) ?? running())
       fitting.current = performance.now() + FIT_MS
       void instance.setViewport(view, { duration: FIT_MS })
     }
     narrowed()
-  }, [stageSize, turnBounds, rectOf, running, roomIn])
+  }, [stageSize, turnBounds, rectOf, running, roomIn, longView])
   /**
    * A panel opened or closed beside the stage, the chat grew or shrank over it, or a window
    * opened over it: with none selected, and the view not the user's own, the turn is kept
@@ -473,7 +513,9 @@ export function CanvasView({
       const view = instance.getViewport()
       const node = rectOf(selectedNode.current)
       const bounds = node || onlySelected || userMoved.current ? null : turnBounds()
-      const centred = bounds ? centredOn(bounds, roomIn(stage), view.zoom) : view
+      const centred = bounds
+        ? (longView(bounds, stage, view.zoom) ?? centredOn(bounds, roomIn(stage), view.zoom))
+        : view
       // B-149: the nodes at work stay in view.
       const kept = instance.getNodes().filter(one => atWork(one.data) && one.measured?.width)
       const next = keepWork(
@@ -486,7 +528,7 @@ export function CanvasView({
       // (Straight there: the smooth way draws back a little on its way, and the zoom is to stay.)
       if (next !== view) void instance.setViewport(next, { duration: 200, interpolate: 'linear' })
     },
-    [stageSize, turnBounds, rectOf, roomIn],
+    [stageSize, turnBounds, rectOf, roomIn, longView],
   )
   /** Put a node in the middle of the canvas beside the chat; false while it is not laid out yet. */
   const goTo = useCallback(
@@ -558,6 +600,7 @@ export function CanvasView({
   useEffect(() => {
     // Another turn is drawn: it is fitted, wherever the view was left on the one before.
     userMoved.current = false
+    wantsAll.current = false
     if (current && !centre.current) requestAnimationFrame(fit)
   }, [current, fit])
 
@@ -692,6 +735,7 @@ export function CanvasView({
   const pick = useCallback(
     (runId: string) => {
       userMoved.current = false
+      wantsAll.current = false
       centre.current = null
       sent.current = null
       if (runId === current) fit()
@@ -1008,7 +1052,7 @@ export function CanvasView({
               }}
               nodesConnectable={false}
               deleteKeyCode={null}
-              minZoom={MIN_ZOOM}
+              minZoom={ALL_ZOOM}
               maxZoom={MAX_ZOOM}
               proOptions={{ hideAttribution: true }}
             >
@@ -1030,6 +1074,7 @@ export function CanvasView({
                   aria-label="Fit View"
                   onClick={() => {
                     userMoved.current = false
+                    wantsAll.current = true
                     centre.current = null
                     sent.current = null
                     fit()

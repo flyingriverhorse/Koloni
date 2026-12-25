@@ -92,3 +92,29 @@ export function requestOf(until = 999): ConvState {
     ],
   })
 }
+
+/** One request of `n` answers (r0, r1, …), each after the first woken by the Coder of the one before; the last is at work. */
+export function chainOf(n: number): ConvState {
+  const ids = Array.from({ length: n }, (_, i) => `r${i}`)
+  const status = (i: number) => (i === n - 1 ? 'running' : 'completed')
+  return convState({
+    runs: ids.map((id, i) => run(id, status(i), i ? { woken: true, by_user: false, woken_by: ids[i - 1] } : {})),
+    messages: ids.map((id, i) =>
+      i
+        ? {
+            ...userMessage(id, 'done'),
+            id: `report-${id}`,
+            role: 'agent' as const,
+            agent_id: id,
+            from_agent_id: `coder-${ids[i - 1]}`,
+          }
+        : userMessage(id, 'go'),
+    ),
+    agents: ids.flatMap((id, i) => [
+      agent(id, status(i)),
+      ...(i < n - 1
+        ? [agent(id, 'completed', { id: `coder-${id}`, parent_agent_id: id, role_name: 'Coder', depth: 1 })]
+        : []),
+    ]),
+  })
+}
