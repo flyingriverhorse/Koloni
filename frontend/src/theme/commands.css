@@ -4326,7 +4326,7 @@ fieldset.choice > label .choice-note {
   min-width: 0;
 }
 
-/* "Ready for you 3" stays one piece. */
+/* A tab's name stays one piece. */
 .chat-tabs .tab {
   white-space: nowrap;
 }

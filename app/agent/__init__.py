@@ -364,7 +364,7 @@ NOT_WAITING = "its work waits for your Take in"
 # card: it goes on on a branch of its own (`_give_back`, `_goes_on_branch`).
 KEPT_APART = (
     "\n\nYour earlier changes are not here: {files} went to the user on a card of "
-    "their own, at Ready for you (it may wait there still, or be decided). Here those files are "
+    "their own, on Work (it may wait there still, or be decided). Here those files are "
     "as in the project: read them before you change them."
 )
 
