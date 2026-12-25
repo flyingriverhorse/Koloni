@@ -27,6 +27,7 @@ from typing import Any
 
 from app.checked.ledger import TESTS
 from app.llm import codex_listing, codex_own, copilot_own, mcp_bridge, own_check
+from app.llm.claude_shells import goes_on, output_file, printed_more, shell_over, shells_gone
 from app.llm.claude_skills import PLUGIN, claude_names, claude_plugin, own_names
 from app.llm.context_fill import _filled, ask_fill, last_fill, list_cost
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
@@ -2357,8 +2358,8 @@ push: call it rather than wait with gh yourself - it answers at once and their e
 as a note or a new answer. Notes the others leave reach you only with the result of
 one of these tools. Use them when the instructions call for it.
 A command you run in the background keeps your answer open until it ends, and you are told then;
-one that never ends (a server) is ended with your answer after about 15 minutes of silence, so
-stop one you no longer need before you finish.
+once it printed nothing for about 15 minutes it is ended with your answer, so stop one you no
+longer need before you finish.
 Where the instructions or the conversation mention tools such as read_file, edit_file or
 run_command, use your own equivalents.
 
@@ -2375,8 +2376,6 @@ CLAUDE_RUNS = ("Bash", "PowerShell", "Monitor")
 # shortcut: Monitor's events and a command it moves to the background by itself are not measured:
 # they end with the answer, as before; hold them too once their events are recorded.
 CLAUDE_SHELL = ("Bash", "PowerShell")
-# How such a one ended, at the end of its notification's words (what comes before is its model's).
-BACKGROUND_EXIT = re.compile(r"exit code (-?\d+)\)?\s*$")
 # What only reads or ends a command it was let run in the background.
 CLAUDE_SHELL_OUTPUT = ("BashOutput", "KillShell", "KillBash")
 # What a role without the run tool is not given at all: the shells and what goes with them.
@@ -2812,7 +2811,8 @@ class ClaudeNativeClient(CodexNativeClient):
         live = False  # its turn runs: a steer is read in it
         deliveries = Deliveries()  # (what is steered into it, till its echo or its result)
         late = False  # a turn has ended since: it may take one more on them
-        resting = False  # its turn is over, only what it runs in the background goes on
+        resting = False  # its turn is over; it may take one more, or a command of its goes on
+        printing: dict[Path, int] = {}  # the files such commands print to -> their size
         stopped = False  # KOLONİ ends it before its turn is over (Stop, say)
         measured: object = None  # the message of its own its context was last asked after
         measuring = itertools.count(1)
@@ -3008,6 +3008,8 @@ class ClaudeNativeClient(CodexNativeClient):
                         if stopped and line.get("subtype") == "task_notification":
                             continue  # (cut off, whatever it says: "failed", 2.1.358)
                         resting = resting and line.get("type") != "assistant"
+                        if file := output_file(line):
+                            printing[file] = 0
                         if (
                             line.get("type") == "assistant"
                             and not measures
@@ -3072,26 +3074,32 @@ class ClaudeNativeClient(CodexNativeClient):
                                 }
                                 if event.get("structured") is not None:  # (the last kept)
                                     handed = event["structured"]
+                                spent = {"type": "turn_over", "usage": told}  # (till it ends)
                                 if event.get("more"):
                                     # Its sub-agent or command works on in the background, and it
                                     # will take another turn on its end - or on the user's word
-                                    # meanwhile: read on, so its door stays open.
+                                    # meanwhile: read on, its door open (again: a late turn's).
                                     earlier, resting = told, not busy  # (a sub-agent at work is)
+                                    late, usage, live, deliveries.closed = False, None, True, False
+                                    await on_item("completed", spent)
                                     continue
                                 live = False  # (a steer now could start a turn nobody reads)
                                 unread = deliveries.closing()
                                 usage = told
-                                if unread and not late:
+                                if event.get("follows") or unread and not late:
                                     # Measured 27 Nov 2026: a line it did not echo before
-                                    # its result it echoes after it, and takes one more turn on:
-                                    # that turn is read on to its end (or LATE_SECONDS of
-                                    # silence) - this run's, never one nobody reads.
-                                    earlier, late = told, True
+                                    # its result it echoes after it, and takes one more turn on
+                                    # (as on a command over since its last tool result): that
+                                    # turn is read on to its end (or LATE_SECONDS with none
+                                    # begun) - this run's, never one nobody reads.
+                                    earlier, late, resting = told, True, True
+                                    await on_item("completed", spent)
                                     continue
                                 if report_schema is not None and await hand_back(True):
                                     # Read on to its answer, or to LATE_SECONDS of silence:
                                     # then what it handed first stands (its usage so far too).
-                                    earlier, late, heard = told, True, time.monotonic()
+                                    earlier, late, resting = told, True, True
+                                    heard = time.monotonic()
                                     continue
                                 return  # it has finished; whatever lingers is ended below
                             elif kind in ("item.started", "item.completed"):
@@ -3175,17 +3183,19 @@ class ClaudeNativeClient(CodexNativeClient):
             gone = Exited(process, job)
             while not talking.done():
                 await asyncio.wait({talking}, timeout=min(1.0, self._timeout / 4))
+                if resting and printing and await asyncio.to_thread(printed_more, printing):
+                    heard = time.monotonic()  # (what it runs in the background is not silent)
                 quiet = time.monotonic() - max(heard, server.last_reply)
                 working = server.in_flight > 0 or bool(busy)
                 if not talking.done() and await gone():
                     break  # (said below as it ended)
                 limit = self._timeout if opened else min(self._timeout, START_SECONDS)
-                if late and not working and quiet > LATE_SECONDS:
+                if late and not working and quiet > (LATE_SECONDS if resting else limit):
                     break  # no turn came on what was steered (or asked again): it has finished
                 if resting and not working and quiet > limit:
-                    # Only a command goes on (a sub-agent is `busy`) - a server, say: its answer is
-                    # given. shortcut: the CLI's silence, not the command's: it tells nothing of
-                    # what one prints; read its output file if long quiet runs are seen cut off.
+                    # Only a command goes on (a sub-agent is `busy`), silent too - a server, say:
+                    # its answer is given, and the command ended with it.
+                    await on_item("completed", {"type": "commands_cut", "minutes": limit / 60})
                     break
                 if not talking.done() and not working and quiet > limit:
                     if not opened:
@@ -3265,8 +3275,8 @@ class ClaudeNativeClient(CodexNativeClient):
             failed = ModelUnavailable(
                 f"{self.label} reported an error: {failure}"
                 if failure
-                else f"{self.label} ended while its sub-agent was still at work in the "
-                "background: that work and its report were cut off"
+                else f"{self.label} ended before its answer was over: what it still had at "
+                "work in the background was cut off"
                 if earlier is not None
                 else how_it_ended(self.label, process.returncode, reason)
             )
@@ -3396,9 +3406,11 @@ class ClaudeNativeClient(CodexNativeClient):
         ended: set[str] = set()
         # Its commands at work in the background, by their tool use: the command and its task's id.
         shells: dict[str, dict] = {}
+        turn = {"over": False, "owed": False}  # (`goes_on`)
 
         def translate(event: dict) -> list[dict]:
             kind = event.get("type")
+            follows = goes_on(event, turn)
             if kind == "system" and event.get("subtype") == "init":
                 return [{"type": "model", "model": event.get("model")}]
             if kind == "rate_limit_event":
@@ -3414,11 +3426,11 @@ class ClaudeNativeClient(CodexNativeClient):
             if kind == "system" and event.get("subtype") == "task_started":
                 return _task_started(event, using, subs, inside, shells)
             if kind == "system" and event.get("subtype") == "task_notification":
-                return _shell_over(event, using, ended, shells) or _task_notified(
-                    event, subs, inside, ended
-                )
+                over = shell_over(event, using, ended, shells)
+                turn["owed"] |= bool(over) and not turn["over"]
+                return over or _task_notified(event, subs, inside, ended)
             if kind == "system" and event.get("subtype") == "background_tasks_changed":
-                return _shells_gone(event, using, ended, shells)
+                return shells_gone(event, using, ended, shells)
             if kind == "assistant":
                 words = error_words(event)
                 if words is not None and not event.get("parent_tool_use_id"):
@@ -3428,7 +3440,7 @@ class ClaudeNativeClient(CodexNativeClient):
             if kind == "user":
                 return _tool_results(event, using, subs, inside, ended, shells)
             if kind == "result":
-                return _turn_result(event, subs, shells)
+                return _turn_result(event, subs, shells, follows)
             return []
 
         return translate
@@ -3585,8 +3597,10 @@ def _task_started(
     # background. (Measured 6 Oct 2026: tool_use_id, is_backgrounded.)
     named = str(event.get("tool_use_id") or "")
     use = using.get(named, {})
-    if use.get("name") in CLAUDE_SHELL and event.get("is_backgrounded") is True:
-        given = _dict(use.get("input"))
+    given = _dict(use.get("input"))
+    # (One in the foreground says it started too, once it ran some 3 s.)
+    asked = use.get("name") in CLAUDE_SHELL and given.get("run_in_background") is True
+    if asked and event.get("is_backgrounded") is True:
         shells[named] = {"command": given.get("command"), "task": event.get("task_id")}
     if named not in subs:
         return []
@@ -3596,44 +3610,6 @@ def _task_started(
         # Said after its launch returned: at work all the same.
         return [{"type": "busy", "id": named, "on": True}, *_sub_begin(named, subs, inside)]
     return _sub_begin(named, subs, inside)
-
-
-def _shell_over(
-    event: dict, using: dict[str, dict], ended: set[str], shells: dict[str, dict]
-) -> list[dict]:
-    """A command of its in the background is over, as its notification says; nothing where the
-    event names none. How one neither completed nor failed (stopped, say) ended is not known."""
-    named = str(event.get("tool_use_id") or "")
-    if (shell := shells.pop(named, None)) is None:
-        return []
-    if named in using:  # (over before its tool returned, which is then only that)
-        ended.add(named)
-    status, said = str(event.get("status") or ""), str(event.get("summary") or "")
-    known = status in ("completed", "failed")
-    code = BACKGROUND_EXIT.search(said) if known else None
-    item = {
-        "type": "command_execution",
-        "id": named,
-        "command": str(shell["command"] or ""),
-        "aggregated_output": said,
-        "exit_code": int(code.group(1)) if code else None,
-        "status": status if known else "unknown",
-    }
-    return [{"type": "item.completed", "item": item}]
-
-
-def _shells_gone(
-    event: dict, using: dict[str, dict], ended: set[str], shells: dict[str, dict]
-) -> list[dict]:
-    """Its commands no longer in its list of what is at work, with no word of how they ended: not
-    known, and waited for no more."""
-    if not isinstance(tasks := event.get("tasks"), list):
-        return []
-    left = {None, *(_dict(task).get("task_id") for task in tasks)}  # (one with no id: not told)
-    gone = [named for named, shell in shells.items() if shell["task"] not in left]
-    return [
-        item for named in gone for item in _shell_over({"tool_use_id": named}, using, ended, shells)
-    ]
 
 
 def _task_notified(
@@ -3721,7 +3697,9 @@ def _tool_results(
     return told
 
 
-def _turn_result(event: dict, subs: dict[str, dict], shells: dict[str, dict]) -> list[dict]:
+def _turn_result(
+    event: dict, subs: dict[str, dict], shells: dict[str, dict], follows: bool
+) -> list[dict]:
     if event.get("is_error") and event.get("subtype") != SCHEMA_GAVE_UP:
         reason = str(event.get("result") or event.get("errors") or "it failed")
         # (The text of its answer, not an error line of its own: `RESULT_TEXT`.)
@@ -3732,8 +3710,6 @@ def _turn_result(event: dict, subs: dict[str, dict], shells: dict[str, dict]) ->
     read, written = _cache_tokens(usage) if sent else (None, None)
     # A sub-agent or a command the CLI said is in the background and not yet done: this
     # result ends only the turn that launched it (measured on 2.1.311; a command's, 2.1.358).
-    # shortcut: one over as the turn's last words were written holds nothing: whether the CLI
-    # takes one more turn on it then is not measured - its row is right, that turn is not read.
     return [
         {
             "type": "turn.completed",
@@ -3744,6 +3720,7 @@ def _turn_result(event: dict, subs: dict[str, dict], shells: dict[str, dict]) ->
                 "cache_creation_input_tokens": written,
             },
             "more": bool(shells) or any(sub["background"] is True for sub in subs.values()),
+            "follows": follows,
             "structured": event.get("structured_output"),
             "list_cost": list_cost(event),
         }

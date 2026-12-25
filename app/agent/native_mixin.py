@@ -41,7 +41,7 @@ from app.llm.copilot_own_agents import copilot_tools, with_own_calls
 from app.llm.delivery import UNKNOWN, Delivery
 from app.llm.kept_sessions import forget_session, session_folder
 from app.llm.limits import CLI_HOMES
-from app.llm.model_client import ModelInfo, ModelUnavailable, ToolCallRequest
+from app.llm.model_client import ModelInfo, ModelUnavailable, ToolCallRequest, count_of
 from app.llm.model_native import (
     USED_INSIDE,
     ClaudeNativeClient,
@@ -77,6 +77,8 @@ if TYPE_CHECKING:
 # How long past the app's Longest command a command of a CLI's own may be at work before
 # KOLONİ ends its turn (`CliStepClient.command_most`), in seconds.
 OVER_LONGEST = 60.0
+# What a turn of a CLI's used (`_Watch.spent`), in the order `_cut` takes it.
+SPENT = ("input_tokens", "output_tokens", "cached_input_tokens", "cache_creation_input_tokens")
 # What a CLI working with its own tools still needs KOLONİ for.
 # shortcut: not add_skill - a native CLI Orchestrator proposes no skill; add it here (and to its
 # rules' words) when one should.
@@ -528,8 +530,8 @@ class NativeMixin:
             with contextlib.suppress(Exception):
                 self._reached(ctx, ended or transcript.opened > before)
             if not ended:
-                with contextlib.suppress(Exception):
-                    self._cut(ctx)  # it says what it spent only at its end
+                with contextlib.suppress(Exception):  # (it says what it spent as a turn ends)
+                    self._cut(ctx, *(count_of(watch.spent.get(key)) for key in SPENT))
             self._forget_unkept(kept, left, stored)
             self._native[ctx.cid] -= counted
             self._end_live(ctx)

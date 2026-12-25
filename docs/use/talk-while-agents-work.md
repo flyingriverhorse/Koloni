@@ -182,8 +182,12 @@ to be told if a command prints nothing for some minutes. If it did not ask, nobo
 
 Claude Code run **Native** runs such commands with its own tool. Its answer stays open until they end. The command's row
 says how each ended, and Claude Code goes on with that in the same answer. You can write to it meanwhile with **Send now**,
-or press **Stop**. A command that never ends, such as a server, holds the answer for 15 minutes in which Claude Code says
-nothing. Then the answer ends, the command ends with it, and its row says that how it ended is not known.
+or press **Stop**. The open answer keeps its place among the agents at work.
+
+KOLONİ ends the answer and the command once neither Claude Code nor the command printed anything for 15 minutes. That
+meets a server nobody calls, and also a long test run that prints nothing until its end. The chat says so in one line,
+and the command's row says that KOLONİ ended it. A server that goes on printing keeps the answer open until you press
+**Stop**.
 
 ### Messages between agents: reply, leave, now { #messages-between-agents-reply-leave-now }
 
