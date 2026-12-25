@@ -1,0 +1,391 @@
+"""Claude Code run natively, a command of its own Bash in the background (`run_in_background`).
+Measured on 2.1.358 (24 Dec 2026): its tool returns at once and the turn ends with a first result;
+with stdin open a task_notification says how the command ended, and it takes one more turn on that,
+with its own result. The answer stays open till then - never for ever (a server), and never shut to
+the user's word or Stop. Measured too (25 Dec): one over in the middle of a turn is spoken of in
+that turn, after its next tool result; with none after it, in one turn more, 1.7 to 2.8 s later."""
+
+import shutil
+import tempfile
+import time
+from pathlib import Path
+
+import pytest
+
+from app.agent.observe_mixin import CUT_WITH_ANSWER
+from app.llm import model_native
+from app.llm.claude_shells import output_file
+from tests.conftest import scaled
+from tests.keyed import OWN
+from tests.test_claude_native import (
+    FIRST,
+    LAUNCHED,
+    NOTIFIED,
+    calls_by_name,
+    claude_app,  # noqa: F401  (a fixture)
+    start,
+)
+from tests.test_parallel import until
+from tests.test_send_now import now
+from tests.test_send_now_cli import TOLD, WORD, started
+
+SERVE = {
+    "tool": "Bash",
+    "id": "toolu_bg",
+    "input": {"command": "npm test", "run_in_background": True},
+    "open": True,
+}
+
+
+def in_background(use_id="toolu_bg", task="b9wk1tvuj"):
+    """The events of its launch, in their order, as measured."""
+    listed = [{"task_id": task, "task_type": "local_bash"}]
+    begun = {"task_id": task, "tool_use_id": use_id, "is_backgrounded": True}
+    begun |= {"subtype": "task_started", "task_type": "local_bash"}
+    return [
+        {"system": {"subtype": "background_tasks_changed", "tasks": listed}},
+        {"system": begun},
+        {"result_for": use_id, "result": f"Command running in background with ID: {task}."},
+    ]
+
+
+def command_over(status="completed", said="completed (exit code 0)", use_id="toolu_bg"):
+    """How it says the command ended, then what is left at work: nothing."""
+    summary = f'Background command "exit code 7 is fine" {said}'
+    ended = {"subtype": "task_notification", "task_id": "b9wk1tvuj", "tool_use_id": use_id}
+    return [
+        {"system": {**ended, "status": status, "summary": summary}},
+        {"system": {"subtype": "background_tasks_changed", "tasks": []}},
+    ]
+
+
+TURN = {"tool": "Read", "id": "toolu_read", "input": {"file_path": "PROJECT/hello.py"}}
+
+
+def koloni_lines(snap):
+    return [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+
+
+def said_of(snap):
+    return "".join(m["content"] or "" for m in snap["messages"] if m["role"] == "assistant")
+
+
+@pytest.mark.parametrize(
+    "status, said, code",
+    [("completed", "completed (exit code 0)", 0), ("failed", "failed with exit code 3", 3)],
+)
+def test_a_command_in_the_background_holds_the_answer_till_it_ended(
+    claude_app, wait_run, project_dir, tmp_path, monkeypatch, status, said, code
+):
+    monkeypatch.setattr(model_native, "LATE_SECONDS", 600.0)  # (its turn more came: no wait)
+    gate = tmp_path / "ended"
+    client, provider, _ = claude_app(
+        [
+            SERVE,
+            *in_background(),
+            {"say": "The tests run."},
+            FIRST,
+            {"wait_for": str(gate)},
+            *command_over(status, said),
+            {"say": "They are over."},
+        ],
+        linger=True,
+    )
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = until(client, cid, lambda s: "The tests run." in said_of(s), 20)
+    assert (snap["commands"][0]["status"], snap["runs"][0]["status"]) == ("running", "running")
+    gate.write_text("x")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert "They are over." in said_of(snap)
+    (row,) = snap["commands"]
+    assert (row["command"], row["status"], row["exit_code"]) == ("npm test", "exited", code)
+    assert calls_by_name(snap)["run_command"]["result"].startswith(f"exit code {code}")
+    assert snap["runs"][0]["input_tokens"] == 700  # (both turns')
+
+
+@pytest.mark.parametrize("ends", ["it is silent", "it is gone", "another ending", "off its list"])
+def test_a_command_never_said_to_have_ended_is_not_known_and_the_answer_stands(
+    claude_app, wait_run, project_dir, ends
+):
+    over = {
+        "it is silent": [{"hang": True}],  # (a dev server: past the CLI's silence)
+        "it is gone": [{"die": 0}],
+        "another ending": command_over("killed", "was stopped"),
+        "off its list": command_over()[1:],
+    }[ends]
+    client, provider, _ = claude_app(
+        [SERVE, *in_background(), {"say": "The server runs."}, FIRST, *over],
+        timeout=scaled(3) if ends == "it is silent" else 30,  # (its start is held to it too)
+    )
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert "The server runs." in said_of(snap)
+    (row,), call = snap["commands"], calls_by_name(snap)["run_command"]
+    if ends == "it is silent":  # (KOLONİ ended it: said so, on its row and in the chat)
+        assert (row["status"], row["exit_code"], call["status"]) == ("killed", None, "interrupted")
+        assert call["result"].startswith(CUT_WITH_ANSWER)
+        (line,) = koloni_lines(snap)
+        assert "KOLONİ ended the command" in line and "in the background" in line
+    else:
+        assert (row["status"], row["exit_code"], call["status"]) == ("unknown", None, "unknown")
+        assert not koloni_lines(snap)
+
+
+def test_a_command_over_before_its_tool_returned_ends_once_as_it_was_said(
+    claude_app, wait_run, project_dir
+):
+    *launched, returned = in_background()
+    client, provider, _ = claude_app(
+        [SERVE, *launched, *command_over("failed", "failed with exit code 3"), returned]
+    )
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert [(c["status"], c["exit_code"]) for c in snap["commands"]] == [("exited", 3)]
+
+
+def test_a_command_it_stops_itself_is_not_said_to_be_ended_by_koloni(
+    claude_app, wait_run, project_dir, monkeypatch
+):
+    # (measured on 2.1.358, 25 Dec 2026: both come before its TaskStop's result)
+    monkeypatch.setattr(model_native, "LATE_SECONDS", 600.0)
+    stop = {"tool": "TaskStop", "id": "toolu_stop", "input": {"task_id": "b9wk1tvuj"}, "open": True}
+    task = {"task_id": "b9wk1tvuj", "tool_use_id": "toolu_bg"}
+    over = {"subtype": "task_notification", "status": "stopped", "summary": "Run the tests", **task}
+    client, provider, _ = claude_app(
+        [
+            SERVE,
+            *in_background(),
+            stop,
+            {"system": {"subtype": "task_updated", "patch": {"status": "killed"}, **task}},
+            {"system": over},
+            {"result_for": "toolu_stop", "result": "Successfully stopped task: b9wk1tvuj"},
+            {"say": "I stopped it."},
+        ],
+        linger=True,
+    )
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (row,), call = snap["commands"], calls_by_name(snap)["run_command"]
+    assert (row["status"], row["exit_code"], call["status"]) == ("unknown", None, "unknown")
+    assert CUT_WITH_ANSWER not in call["result"] and not koloni_lines(snap)
+
+
+def test_a_cli_that_says_nothing_of_a_background_command_ends_as_before(
+    claude_app, wait_run, project_dir
+):
+    client, provider, _ = claude_app([SERVE, in_background()[2], {"say": "It runs."}])
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert [c["status"] for c in snap["commands"]] == ["exited"]
+
+
+def test_you_can_write_and_stop_while_a_command_in_the_background_holds_the_answer(
+    claude_app, wait_run, project_dir
+):
+    client, provider, _ = claude_app(
+        [
+            SERVE,
+            *in_background(),
+            {"say": "The server runs."},
+            FIRST,
+            {"await_steer": 60},
+            {"say": "Yes, it still runs."},
+            FIRST,
+            {"hang": True},
+        ],
+        version="2.1.358",
+        # (measured: one it cuts off as its input closes, it says to have failed)
+        on_interrupt=[
+            {"type": "system", **one["system"]}
+            for one in command_over("failed", "failed with exit code 1")
+        ],
+    )
+    cid, run_id = started(client, project_dir, provider)
+    until(client, cid, lambda s: "The server runs." in said_of(s), 20)
+    now(client, cid, "does it run?")
+    snap = until(client, cid, lambda s: "Yes, it still runs." in said_of(s), 30)
+    assert [r["status"] for r in snap["runs"]] == ["running"]  # (read in the answer at work)
+    assert client.post(f"/api/runs/{run_id}/cancel", headers=OWN).status_code == 202
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "cancelled"
+    assert snap["commands"][0]["status"] == "unknown"
+    assert snap["runs"][0]["input_tokens"] == 400  # (of its two turns that ended)
+
+
+def test_you_can_write_while_a_sub_agent_of_its_own_works_in_the_background(
+    claude_app, wait_run, project_dir
+):
+    script = [*LAUNCHED, {"say": "It is at work."}, FIRST, {"await_steer": 60}]
+    script += [{"say": "It looks still."}, FIRST, NOTIFIED, {"say": "It prints hi."}]
+    client, provider, _ = claude_app(script, version="2.1.358")
+    cid, run_id = started(client, project_dir, provider)
+    until(client, cid, lambda s: "It is at work." in said_of(s), 20)
+    now(client, cid, "how far is it?")
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert [r["status"] for r in snap["runs"]] == ["completed"], snap["runs"][0]["error"]
+    assert "It looks still." in said_of(snap) and "It prints hi." in said_of(snap)
+    assert calls_by_name(snap)["claude__Agent"]["status"] == "succeeded"
+
+
+def test_one_over_as_the_last_words_are_written_gets_the_turn_the_cli_takes_on_it(
+    claude_app, wait_run, project_dir
+):
+    client, provider, _ = claude_app(
+        [
+            SERVE,
+            *in_background(),
+            *command_over("failed", "failed with exit code 3"),
+            {"say": "The tests run."},
+            FIRST,
+            {"sleep": 2},
+            {"say": "They failed."},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert "They failed." in said_of(snap)
+    assert snap["runs"][0]["input_tokens"] == 700  # (both turns')
+
+
+def test_one_over_before_a_tool_of_the_same_turn_ended_is_waited_for_no_more(
+    claude_app, wait_run, project_dir, monkeypatch
+):
+    monkeypatch.setattr(model_native, "LATE_SECONDS", 600.0)
+    client, provider, _ = claude_app(
+        [SERVE, *in_background(), *command_over(), TURN, {"say": "All done."}], linger=True
+    )
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+
+
+@pytest.mark.parametrize("asked", [None, False, True])
+@pytest.mark.parametrize("backgrounded", [{}, {"is_backgrounded": False}])
+def test_a_long_command_in_the_foreground_is_none_in_the_background(
+    claude_app, wait_run, project_dir, monkeypatch, asked, backgrounded
+):
+    # (measured: past ~3 s it too gets task_started, and a task_notification before its result)
+    monkeypatch.setattr(model_native, "LATE_SECONDS", 600.0)
+    begun, over = in_background()[1]["system"], command_over()[0]
+    begun = {k: v for k, v in begun.items() if k != "is_backgrounded"} | backgrounded
+    given = {"command": "npm test"} | ({} if asked is None else {"run_in_background": asked})
+    client, provider, _ = claude_app(
+        [
+            {**SERVE, "input": given},
+            {"system": begun},
+            over,
+            {"result_for": "toolu_bg", "result": "10 passed"},
+            {"say": "All pass."},
+        ],
+        linger=True,
+    )
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    (row,) = snap["commands"]
+    assert (row["status"], row["output"]) == ("exited", "10 passed")
+
+
+def test_a_command_started_on_a_word_read_late_holds_the_answer_too(
+    claude_app, wait_run, project_dir, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(model_native, "LATE_SECONDS", scaled(1))
+    again, words = tmp_path / "again", "run the tests"
+
+    def echo(text):
+        return {
+            "emit": {
+                "type": "user",
+                "isReplay": True,
+                "message": {"content": TOLD.replace(WORD, text)},
+            }
+        }
+
+    client, provider, _ = claude_app(
+        [
+            {"say": "Working."},
+            {"await_steer": 60},
+            FIRST,
+            echo(words),  # (it takes one turn more on it, and runs a command there)
+            SERVE,
+            *in_background(),
+            {"say": "They run."},
+            FIRST,
+            {"sleep": 4},
+            {"say": "Still at it."},
+            FIRST,
+            {"wait_for": str(again)},
+            echo("how far?"),
+            *command_over(),
+            {"say": "They passed."},
+        ],
+        version="2.1.358",
+        echo="none",
+    )
+    cid, run_id = started(client, project_dir, provider)
+    until(client, cid, lambda s: "Working." in said_of(s), 20)
+    now(client, cid, words)
+    until(client, cid, lambda s: "Still at it." in said_of(s), 30)
+    now(client, cid, "how far?")  # (its door is open again)
+    again.write_text("x")
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert [r["status"] for r in snap["runs"]] == ["completed"], snap["runs"][0]["error"]
+    assert "They passed." in said_of(snap)
+    assert snap["commands"][0]["exit_code"] == 0
+    assert not koloni_lines(snap)
+
+
+@pytest.fixture
+def printed():
+    """The file a command in the background prints to, under this machine's temporary folder."""
+    folder = Path(tempfile.mkdtemp(prefix="claude-"))
+    (folder / "tasks").mkdir()
+    yield folder / "tasks" / "b9wk1tvuj.output"
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def launched(path):
+    return {"type": "user", "tool_use_result": {"backgroundOutputPath": str(path)}}
+
+
+def test_a_command_that_prints_is_not_silent(claude_app, wait_run, project_dir, tmp_path, printed):
+    gate, limit = tmp_path / "ended", scaled(3)
+    *begun, returned = in_background()
+    client, provider, _ = claude_app(
+        [SERVE, *begun, returned, {"emit": launched(printed)}, {"say": "The tests run."}, FIRST]
+        + [{"wait_for": str(gate)}, *command_over(), {"say": "They are over."}],
+        timeout=limit,
+    )
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    until(client, cid, lambda s: "The tests run." in said_of(s), 20)
+    ends = time.monotonic() + 2 * limit
+    while time.monotonic() < ends:  # (well past the silence it is ended after)
+        with printed.open("a") as out:
+            out.write("test_x PASSED\n")
+        time.sleep(0.2)
+    gate.write_text("x")
+    snap = wait_run(client, cid, run_id)
+    assert "They are over." in said_of(snap)
+    assert snap["commands"][0]["exit_code"] == 0
+
+
+def test_only_the_clis_own_file_in_the_temporary_folder_is_looked_at(printed):
+    assert output_file(launched(printed)) == printed.resolve()
+    temporary = Path(tempfile.gettempdir())
+    for path in (
+        Path.home() / "claude" / "tasks" / "x.output",
+        temporary / "other" / "tasks" / "x.output",
+        printed.parent / ".." / ".." / "other" / "x.output",
+        printed.with_suffix(".txt"),
+        "\\\\host\\claude\\x.output",
+        "claude/x.output",
+        "a\0b.output",
+    ):
+        assert output_file(launched(path)) is None, path
+    for told in (None, {}, {"backgroundOutputPath": 7}):
+        assert output_file({"type": "user", "tool_use_result": told}) is None

@@ -12,6 +12,8 @@ const row = (runId: string, over: Partial<TurnRow> = {}): TurnRow => ({
   agents: 0,
   files: 0,
   ended: 'done',
+  atWork: 0,
+  answering: false,
   waits: false,
   kept: false,
   at: '2026-10-05T10:00:00Z',
@@ -31,6 +33,22 @@ function show(element: ReturnType<typeof list>) {
 }
 const panel = () => screen.getByRole('complementary', { name: 'Recent' })
 const rows = () => Array.from(panel().querySelectorAll<HTMLElement>('.turn-row'))
+
+test('a message answered while its agents work on says so, in the colour of work', () => {
+  show(
+    list(
+      [
+        row('m1', { agents: 2, atWork: 2 }),
+        row('m2', { ended: 'working', atWork: 1 }),
+        row('m3', { ended: 'stopped', atWork: 1 }),
+      ],
+      'm1',
+    ),
+  )
+  const says = rows().map(b => b.querySelector('.status'))
+  expect(says.map(s => s?.textContent)).toEqual(['stopped · 1 agent at work', 'working', 'answered · 2 agents at work'])
+  expect(new Set(says.map(s => s?.getAttribute('style'))).size).toBe(1)
+})
 
 test('slice 107: Recent lists the last five messages, newest first - when, what was asked, its work, how it stands - and says where the older ones are', () => {
   const at = (n: number) => `2026-10-05T1${n}:00:00Z`

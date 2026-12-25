@@ -27,6 +27,7 @@ from typing import Any
 
 from app.checked.ledger import TESTS
 from app.llm import codex_listing, codex_own, copilot_own, mcp_bridge, own_check
+from app.llm.claude_shells import goes_on, output_file, printed_more, shell_over, shells_gone
 from app.llm.claude_skills import PLUGIN, claude_names, claude_plugin, own_names
 from app.llm.context_fill import _filled, ask_fill, last_fill, list_cost
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
@@ -120,6 +121,10 @@ The "koloni" MCP server gives you what your own tools cannot:
 - spawn_agent hands a separate part of the job to another agent and returns its report;
 - ask_user asks and waits (the Orchestrator asks the user; any other agent, the Orchestrator);
 - create_role adds a role agents can be opened in;
+- watch_ci, where you have it, watches GitHub's checks after a push: call it rather than wait with
+  gh yourself - it answers at once and their end reaches you as a note or a new answer;
+- start_server, where you have it, starts a server the user wants left on: it goes on after your
+  answer. Never detach one from your shell yourself: KOLONİ could not show or stop it;
 - the browser_* tools, where you have them, show you a page you built: look before you say it works;
 - the computer_* tools, where you have them, do the same for a desktop program.
 Use them when the instructions call for it. Where the instructions or the conversation
@@ -718,7 +723,11 @@ class CodexNativeClient(CliStepClient):
     # (`app.workspace.copies`). Measured for Codex and Claude Code (9 Oct 2026), Copilot (13 Dec
     # 2026); native agy too, not measured (`app.llm.model_agy`).
     own_copy = True
-    rules = NATIVE_RULES
+    # Measured (25 Dec 2026): told to report later, it let one of its own die with its answer.
+    rules = NATIVE_RULES + (
+        "\n\nWhat your own shell starts ends with your answer, and nobody is told of it: wait for "
+        "a long command before you finish, or start it with start_command, where you have it."
+    )
     # Why the run stops where a command of its own comes though it has no shell.
     no_shell_ran = NO_SHELL_RAN
 
@@ -2354,6 +2363,10 @@ read the turn's shared notebook. watch_ci, where you have it, watches GitHub's c
 push: call it rather than wait with gh yourself - it answers at once and their end reaches you
 as a note or a new answer. Notes the others leave reach you only with the result of
 one of these tools. Use them when the instructions call for it.
+A command you run in the background keeps your answer open until it ends, and you are told then;
+once it printed nothing for about 15 minutes it is ended with your answer, so stop one you no
+longer need before you finish. A server the user wants left on is started with start_server,
+where you have it, never detached by hand: it goes on after your answer, and the user can stop it.
 Where the instructions or the conversation mention tools such as read_file, edit_file or
 run_command, use your own equivalents.
 
@@ -2366,6 +2379,10 @@ has reported back in another."""
 CLAUDE_WRITES = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 # (Monitor runs a command and reads what it prints: its init `tools` on 2.1.310.)
 CLAUDE_RUNS = ("Bash", "PowerShell", "Monitor")
+# Those whose background command holds its answer open (`_task_started`; Bash: measured, 2.1.358).
+# shortcut: Monitor's events and a command it moves to the background by itself are not measured:
+# they end with the answer, as before; hold them too once their events are recorded.
+CLAUDE_SHELL = ("Bash", "PowerShell")
 # What only reads or ends a command it was let run in the background.
 CLAUDE_SHELL_OUTPUT = ("BashOutput", "KillShell", "KillBash")
 # What a role without the run tool is not given at all: the shells and what goes with them.
@@ -2801,6 +2818,9 @@ class ClaudeNativeClient(CodexNativeClient):
         live = False  # its turn runs: a steer is read in it
         deliveries = Deliveries()  # (what is steered into it, till its echo or its result)
         late = False  # a turn has ended since: it may take one more on them
+        resting = False  # its turn is over; it may take one more, or a command of its goes on
+        printing: dict[Path, int] = {}  # the files such commands print to -> their size
+        stopped = False  # KOLONİ ends it before its turn is over (Stop, say)
         measured: object = None  # the message of its own its context was last asked after
         measuring = itertools.count(1)
         measures: set[asyncio.Future] = set()  # (at most one at a time)
@@ -2953,6 +2973,7 @@ class ClaudeNativeClient(CodexNativeClient):
                 held, \
                 live, \
                 late, \
+                resting, \
                 measured, \
                 handed, \
                 session_id, \
@@ -2991,6 +3012,11 @@ class ClaudeNativeClient(CodexNativeClient):
                             return
                         if _control_line(line, replies, answering, answer):
                             continue
+                        if stopped and line.get("subtype") == "task_notification":
+                            continue  # (cut off, whatever it says: "failed", 2.1.358)
+                        resting = resting and line.get("type") != "assistant"
+                        if file := output_file(line):
+                            printing[file] = 0
                         if (
                             line.get("type") == "assistant"
                             and not measures
@@ -3053,27 +3079,34 @@ class ClaudeNativeClient(CodexNativeClient):
                                     else _sum(earlier.get(key), told.get(key))
                                     for key in told
                                 }
-                                live = False  # (a steer now could start a turn nobody reads)
-                                unread = deliveries.closing()
-                                if event.get("more"):
-                                    # Its sub-agent works on in the background, and it will
-                                    # take another turn on its report.
-                                    earlier = told
-                                    continue
-                                usage = told
                                 if event.get("structured") is not None:  # (the last kept)
                                     handed = event["structured"]
-                                if unread and not late:
+                                spent = {"type": "turn_over", "usage": told}  # (till it ends)
+                                if event.get("more"):
+                                    # Its sub-agent or command works on in the background, and it
+                                    # will take another turn on its end - or on the user's word
+                                    # meanwhile: read on, its door open (again: a late turn's).
+                                    earlier, resting = told, not busy  # (a sub-agent at work is)
+                                    late, usage, live, deliveries.closed = False, None, True, False
+                                    await on_item("completed", spent)
+                                    continue
+                                live = False  # (a steer now could start a turn nobody reads)
+                                unread = deliveries.closing()
+                                usage = told
+                                if event.get("follows") or unread and not late:
                                     # Measured 27 Nov 2026: a line it did not echo before
-                                    # its result it echoes after it, and takes one more turn on:
-                                    # that turn is read on to its end (or LATE_SECONDS of
-                                    # silence) - this run's, never one nobody reads.
-                                    earlier, late = told, True
+                                    # its result it echoes after it, and takes one more turn on
+                                    # (as on a command over since its last tool result): that
+                                    # turn is read on to its end (or LATE_SECONDS with none
+                                    # begun) - this run's, never one nobody reads.
+                                    earlier, late, resting = told, True, True
+                                    await on_item("completed", spent)
                                     continue
                                 if report_schema is not None and await hand_back(True):
                                     # Read on to its answer, or to LATE_SECONDS of silence:
                                     # then what it handed first stands (its usage so far too).
-                                    earlier, late, heard = told, True, time.monotonic()
+                                    earlier, late, resting = told, True, True
+                                    heard = time.monotonic()
                                     continue
                                 return  # it has finished; whatever lingers is ended below
                             elif kind in ("item.started", "item.completed"):
@@ -3157,13 +3190,20 @@ class ClaudeNativeClient(CodexNativeClient):
             gone = Exited(process, job)
             while not talking.done():
                 await asyncio.wait({talking}, timeout=min(1.0, self._timeout / 4))
+                if resting and printing and await asyncio.to_thread(printed_more, printing):
+                    heard = time.monotonic()  # (what it runs in the background is not silent)
                 quiet = time.monotonic() - max(heard, server.last_reply)
                 working = server.in_flight > 0 or bool(busy)
                 if not talking.done() and await gone():
                     break  # (said below as it ended)
                 limit = self._timeout if opened else min(self._timeout, START_SECONDS)
-                if late and not working and quiet > LATE_SECONDS:
+                if late and not working and quiet > (LATE_SECONDS if resting else limit):
                     break  # no turn came on what was steered (or asked again): it has finished
+                if resting and not working and quiet > limit:
+                    # Only a command goes on (a sub-agent is `busy`), silent too - a server, say:
+                    # its answer is given, and the command ended with it.
+                    await on_item("completed", {"type": "commands_cut", "minutes": limit / 60})
+                    break
                 if not talking.done() and not working and quiet > limit:
                     if not opened:
                         unhooked = f"it did not answer for {limit:g} seconds"
@@ -3176,6 +3216,8 @@ class ClaudeNativeClient(CodexNativeClient):
                     talking.result()
                 except ValueError:
                     raise ModelUnavailable(f"{self.label} sent a line too long to read") from None
+            if resting and failure is None:
+                usage = usage or earlier  # (its command cut off, not its answer: `_settle_watch`)
             if (
                 report_schema is not None
                 and usage is not None
@@ -3188,6 +3230,7 @@ class ClaudeNativeClient(CodexNativeClient):
             if on_live:
                 on_live(None)
             deliveries.over()  # (what it did not echo by its end is unknown)
+            stopped = True
             if opened and usage is None:
                 # A turn not finished (Stop, say) is asked to stop first; ended below if not.
                 with contextlib.suppress(Exception):
@@ -3239,8 +3282,8 @@ class ClaudeNativeClient(CodexNativeClient):
             failed = ModelUnavailable(
                 f"{self.label} reported an error: {failure}"
                 if failure
-                else f"{self.label} ended while its sub-agent was still at work in the "
-                "background: that work and its report were cut off"
+                else f"{self.label} ended before its answer was over: what it still had at "
+                "work in the background was cut off"
                 if earlier is not None
                 else how_it_ended(self.label, process.returncode, reason)
             )
@@ -3368,9 +3411,13 @@ class ClaudeNativeClient(CodexNativeClient):
         inside: dict[str, str] = {}
         # Those said to be done: what still comes from one is put down to it all the same.
         ended: set[str] = set()
+        # Its commands at work in the background, by their tool use: the command and its task's id.
+        shells: dict[str, dict] = {}
+        turn = {"over": False, "owed": False}  # (`goes_on`)
 
         def translate(event: dict) -> list[dict]:
             kind = event.get("type")
+            follows = goes_on(event, turn)
             if kind == "system" and event.get("subtype") == "init":
                 return [{"type": "model", "model": event.get("model")}]
             if kind == "rate_limit_event":
@@ -3384,9 +3431,13 @@ class ClaudeNativeClient(CodexNativeClient):
                     )
                 ]
             if kind == "system" and event.get("subtype") == "task_started":
-                return _task_started(event, using, subs, inside)
+                return _task_started(event, using, subs, inside, shells)
             if kind == "system" and event.get("subtype") == "task_notification":
-                return _task_notified(event, subs, inside, ended)
+                over = shell_over(event, using, ended, shells)
+                turn["owed"] |= bool(over) and not turn["over"]
+                return over or _task_notified(event, subs, inside, ended)
+            if kind == "system" and event.get("subtype") == "background_tasks_changed":
+                return shells_gone(event, using, ended, shells)
             if kind == "assistant":
                 words = error_words(event)
                 if words is not None and not event.get("parent_tool_use_id"):
@@ -3394,9 +3445,9 @@ class ClaudeNativeClient(CodexNativeClient):
                     return [{"type": "own_error", "failure": own_error(event), "message": words}]
                 return _assistant(event, using, subs, inside, ended, ours)
             if kind == "user":
-                return _tool_results(event, using, subs, inside, ended)
+                return _tool_results(event, using, subs, inside, ended, shells)
             if kind == "result":
-                return _turn_result(event, subs)
+                return _turn_result(event, subs, shells, follows)
             return []
 
         return translate
@@ -3477,7 +3528,12 @@ def _result_text(content: object) -> str:
 
 
 def _tool_done(
-    use: dict, block: dict, subs: dict[str, dict], inside: dict[str, str], ended: set[str]
+    use: dict,
+    block: dict,
+    subs: dict[str, dict],
+    inside: dict[str, str],
+    ended: set[str],
+    shells: dict[str, dict],
 ) -> list[dict]:
     """One of its own tools has finished: the item KOLONİ records for it."""
     name, given, use_id = str(use.get("name")), _dict(use.get("input")), str(use["id"])
@@ -3509,13 +3565,15 @@ def _tool_done(
         # A failed one starts "Exit code N" (Bash and PowerShell alike); one that did
         # not fail says none - nothing is made up for it.
         code = CLAUDE_EXIT.match(said) if failed else None
+        if failed:
+            shells.pop(use_id, None)
         item = {
             "type": "command_execution",
             "id": use_id,
             "command": str(given.get("command") or ""),
             "aggregated_output": said,
             "exit_code": int(code.group(1)) if code else None,
-            "status": "failed" if failed else "completed",
+            "status": "failed" if failed else "background" if use_id in shells else "completed",
         }
     elif name in CLAUDE_WRITES and not failed:
         change = {"path": given.get("file_path") or given.get("notebook_path"), "kind": "update"}
@@ -3536,11 +3594,21 @@ def _tool_done(
 
 
 def _task_started(
-    event: dict, using: dict[str, dict], subs: dict[str, dict], inside: dict[str, str]
+    event: dict,
+    using: dict[str, dict],
+    subs: dict[str, dict],
+    inside: dict[str, str],
+    shells: dict[str, dict],
 ) -> list[dict]:
     # Leave was given and its sub-agent is at work; it says whether in the
     # background. (Measured 6 Oct 2026: tool_use_id, is_backgrounded.)
     named = str(event.get("tool_use_id") or "")
+    use = using.get(named, {})
+    given = _dict(use.get("input"))
+    # (One in the foreground says it started too, once it ran some 3 s.)
+    asked = use.get("name") in CLAUDE_SHELL and given.get("run_in_background") is True
+    if asked and event.get("is_backgrounded") is True:
+        shells[named] = {"command": given.get("command"), "task": event.get("task_id")}
     if named not in subs:
         return []
     if isinstance(event.get("is_backgrounded"), bool):
@@ -3625,17 +3693,20 @@ def _tool_results(
     subs: dict[str, dict],
     inside: dict[str, str],
     ended: set[str],
+    shells: dict[str, dict],
 ) -> list[dict]:
     _parent, told = _sub_within(event, subs, inside, ended)
     for block in _dict(event.get("message")).get("content") or []:
         if isinstance(block, dict) and block.get("type") == "tool_result":
             use = using.pop(str(block.get("tool_use_id")), None)
             if use is not None:
-                told += _tool_done(use, block, subs, inside, ended)
+                told += _tool_done(use, block, subs, inside, ended, shells)
     return told
 
 
-def _turn_result(event: dict, subs: dict[str, dict]) -> list[dict]:
+def _turn_result(
+    event: dict, subs: dict[str, dict], shells: dict[str, dict], follows: bool
+) -> list[dict]:
     if event.get("is_error") and event.get("subtype") != SCHEMA_GAVE_UP:
         reason = str(event.get("result") or event.get("errors") or "it failed")
         # (The text of its answer, not an error line of its own: `RESULT_TEXT`.)
@@ -3644,8 +3715,8 @@ def _turn_result(event: dict, subs: dict[str, dict]) -> list[dict]:
     sent = _input_tokens(usage)
     # (Nothing sent: zeros from a CLI that does not count are not a count.)
     read, written = _cache_tokens(usage) if sent else (None, None)
-    # A sub-agent the CLI said is in the background and not yet done: this
-    # result ends only the turn that launched it (measured on 2.1.311).
+    # A sub-agent or a command the CLI said is in the background and not yet done: this
+    # result ends only the turn that launched it (measured on 2.1.311; a command's, 2.1.358).
     return [
         {
             "type": "turn.completed",
@@ -3655,7 +3726,8 @@ def _turn_result(event: dict, subs: dict[str, dict]) -> list[dict]:
                 "cached_input_tokens": read,
                 "cache_creation_input_tokens": written,
             },
-            "more": any(sub["background"] is True for sub in subs.values()),
+            "more": bool(shells) or any(sub["background"] is True for sub in subs.values()),
+            "follows": follows,
             "structured": event.get("structured_output"),
             "list_cost": list_cost(event),
         }
@@ -3704,6 +3776,10 @@ MOVED_CUT = (
 MOVED_FOR = "for a new user message"
 MOVED_SAID = "Copilot moved it to the background{why}: it goes on there"
 MOVED_WHY = " as a message came in"
+# ... and one its model started there: the whole of its result (live, 25 Dec 2026). It goes on past
+# the answer's last words, and a read of its shell says how it ended, as of one moved.
+STARTED_ASIDE = re.compile(r"<command started in background with shellId: (\d+)>")
+STARTED_SAID = "Copilot started it in the background: it goes on there"
 # The protocols of Copilot headless KOLONİ speaks (3: measured on 1.0.91, 24 Oct 2026; 4: 1.0.114,
 # 20 Nov 2026, only through KOLONİ's preToolUse hook; `ping` and `status.get` say it). Any other
 # runs the old way (`cli_surface.checked`); 3 has no permission mode, and is stopped.
@@ -3900,11 +3976,13 @@ def _subjects(request: dict, root: Path) -> list[str]:
 
 
 def _exit_code(said: str, data: dict) -> int | None:
-    """A shell call's exit code: its output's trailer (EXIT_CODE), or else its completion's
-    shellExecution (protocol 4 types it; its trailer may be gone)."""
-    code = EXIT_CODE.search(said)
+    """A shell call's exit code: its completion's shellExecution (protocol 4 types it), or else
+    its output's trailer (EXIT_CODE), which a command can print itself."""
     told = _dict(data.get("shellExecution")).get("exitCode")
-    return int(code[1]) if code else told if type(told) is int else None
+    if type(told) is int:
+        return told
+    code = EXIT_CODE.search(said)
+    return int(code[1]) if code else None
 
 
 def _moved_aside(said: str) -> re.Match[str] | None:
@@ -3922,21 +4000,25 @@ def _moved_aside(said: str) -> re.Match[str] | None:
 def _ran(
     call_id: str, given: dict, said: str, data: dict, unasked: bool, moved: dict[str, str]
 ) -> dict:
-    """A shell call of Copilot's as its tool returned. One moved to the background (`MOVED`) goes
-    on: its shell is kept in `moved`, for `_read_to_end`. Never one with an exit code: that line is
-    then only what the command printed."""
+    """A shell call of Copilot's as its tool returned. One moved to the background (`MOVED`), or
+    started there (`STARTED_ASIDE`), goes on: its shell is kept in `moved`, for `_read_to_end`.
+    Never one with an exit code: that line is then only what the command printed."""
     code = _exit_code(said, data)
     if code is None and (aside := _moved_aside(said)):
         moved[aside[1]] = call_id
         why = MOVED_WHY if MOVED_FOR in said[aside.start() :] else ""
         said, status = said[: aside.start()] + MOVED_SAID.format(why=why), "background"
+    elif code is None and (aside := STARTED_ASIDE.fullmatch(said.strip())):
+        moved[aside[1]] = call_id
+        said, status = STARTED_SAID, "background"
     else:
         # Its shell ends what it ran with the code (EXIT_CODE): one it ran to its end with none
         # did not end as it should, and is no success on record. One still running - started
-        # async, or past its first wait, its shell id said without "completed" - is not known
+        # detached, or past its first wait, its shell id said without "completed" - is not known
         # yet, so not failed.
-        # shortcut: async and "still running" are read off the SDK's `mode` and a bare
-        # `<shellId: N` trailer, not measured; measure them live.
+        # shortcut: an async one that says no `STARTED_ASIDE`, a detached one and "still running"
+        # are read off the SDK's `mode` and a bare `<shellId: N` trailer, not measured; measure
+        # them live.
         running = (
             given.get("mode") == "async"
             or bool(given.get("detach"))
@@ -3959,8 +4041,10 @@ def _ran(
 
 
 def _read_to_end(name: str, given: dict, said: str, moved: dict[str, str]) -> list[dict]:
-    """The end of a command Copilot moved to the background (`_ran`), where this is its read of that
-    shell and says its exit code; [] for anything else."""
+    """The end of a command Copilot has in the background (`_ran`), where this is its read of that
+    shell and says its exit code; [] for anything else. (A program that prints such a line itself
+    ends no row: a read of a shell still at work ends with Copilot's own "<command with shellId: 0
+    is still running after 5 seconds. ...>", after all it printed - measured, 25 Dec 2026.)"""
     shell, end = str(given.get("shellId", "")), EXIT_CODE.search(said)
     if name not in COPILOT_FOLLOWS or shell not in moved or end is None:
         return []

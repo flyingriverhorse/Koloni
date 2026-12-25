@@ -1,0 +1,182 @@
+import { cleanup } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import type { Attachment, ChannelMessage } from '../api/types'
+import type { ConvState } from '../state/applyEvent'
+import { agent, convState, run, userMessage } from '../test-fixtures'
+import { along, drawScene, underCards } from './scenes.fixtures'
+
+const at = '2026-10-05T10:00:00Z'
+
+beforeEach(() => localStorage.clear())
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+/** `n` sub-agents s0, s1… of one answer; `woken`: the answers their reports woke, by who reported - and what those opened. */
+function scene(n: number, woken: Record<string, string[]> = {}, opened: Record<string, number> = {}): ConvState {
+  const wokenIds = Object.keys(woken)
+  const sub = (run_id: string, id: string) =>
+    agent(run_id, 'completed', { id, parent_agent_id: run_id, role_name: 'Coder', depth: 1 })
+  return convState({
+    runs: [
+      run('r', 'completed'),
+      ...wokenIds.map(id => run(id, 'completed', { woken: true, by_user: false, woken_by: 'r' })),
+    ],
+    messages: [
+      userMessage('r', 'go'),
+      ...wokenIds.flatMap(id =>
+        woken[id].map(by => ({
+          ...userMessage(id, 'done'),
+          id: `report-${id}-${by}`,
+          role: 'agent' as const,
+          agent_id: id,
+          from_agent_id: by,
+        })),
+      ),
+    ],
+    agents: [
+      agent('r', 'completed'),
+      ...Array.from({ length: n }, (_, i) => sub('r', `s${i}`)),
+      ...wokenIds.flatMap(id => [
+        agent(id, 'completed'),
+        ...Array.from({ length: opened[id] ?? 0 }, (_, i) => sub(id, `${id}-${i}`)),
+      ]),
+    ],
+  })
+}
+
+const discussion = (members: string[]): ConvState['discussions'][number] => ({
+  id: 'd',
+  run_id: 'r',
+  agent_id: 'r',
+  tool_call_id: 'x',
+  topic: 'Keep hi?',
+  status: 'ended',
+  outcome: 'agreed',
+  round: 1,
+  max_rounds: 3,
+  created_at: at,
+  ended_at: at,
+  members: members.map(agent_id => ({ agent_id, status: 'in' as const, opened_here: false })),
+})
+
+const said = (from: string, to: string, kind = 'message') =>
+  ({
+    id: `${kind}-${from}-${to}`,
+    run_id: 'r',
+    from_agent_id: from,
+    to_agent_id: to,
+    kind,
+    content: kind === 'findings' ? '- x | kind: ui | role: Coder' : 'ok?',
+    created_at: at,
+  }) as ChannelMessage
+
+const waiting = (conv: ConvState, id: string, holder: string): ConvState => ({
+  ...conv,
+  agents: conv.agents.map(one =>
+    one.id === id ? { ...one, status: 'blocked' as const, waiting_for: { path: 'a.py', agent_id: holder } } : one,
+  ) as ConvState['agents'],
+})
+
+const file = (id: string, given_to: string[]): Attachment => ({
+  id,
+  conversation_id: 'c',
+  message_id: 'u-r',
+  frame_of: null,
+  name: `${id}.ts`,
+  kind: 'text',
+  mime: 'text/plain',
+  size: 10,
+  summary: '1 line',
+  given_to,
+  shown_to: {},
+  keep_in_project: false,
+  created_at: at,
+})
+
+/** Each: the lines that must be among those drawn, and the scene. */
+const CASES: Record<string, [string[], () => ConvState]> = {
+  'ten agents, two with an answer they woke under them': [
+    ['agent:s1>agent:w1', 'agent:s7>agent:w2'],
+    () => scene(10, { w1: ['s1'], w2: ['s7'] }),
+  ],
+  'a discussion of five': [
+    [0, 1, 2, 3, 4].map(i => `agent:s${i}>discussion:d`),
+    () => ({ ...scene(5), discussions: [discussion(['s0', 's1', 's2', 's3', 's4'])] }),
+  ],
+  'an answer six agents woke': [
+    [0, 1, 2, 3, 4, 5].map(i => `agent:s${i}>agent:w`),
+    () => scene(6, { w: ['s0', 's1', 's2', 's3', 's4', 's5'] }),
+  ],
+  'an answer six agents woke, the last first': [
+    [0, 5].map(i => `agent:s${i}>agent:w`),
+    () => scene(6, { w: ['s5', 's4', 's3', 's2', 's1', 's0'] }),
+  ],
+  'an answer woken by an agent of another woken answer too': [
+    ['agent:w1-1>agent:w2', 'agent:s4>agent:w2'],
+    () => scene(5, { w1: ['s0'], w2: ['s4', 'w1-1'] }, { w1: 3, w2: 2 }),
+  ],
+  'talk, findings and a wait between the rows': [
+    ['talk:agent:s5>agent:s0', 'findings:findings-s1-s4', 'waits:agent:s3>agent:s0'],
+    () => ({
+      ...waiting(scene(6, { w: ['s0'] }), 's3', 's0'),
+      channelMessages: [said('s5', 's0'), said('s1', 's4', 'findings')],
+    }),
+  ],
+  'findings past an agent beside': [
+    ['findings:findings-s0-s2'],
+    () => ({ ...scene(5), channelMessages: [said('s0', 's2', 'findings')] }),
+  ],
+  'a file handed to an agent of the second row': [
+    ['handed:attachment:f>agent:s4', 'handed:attachment:g>agent:s5'],
+    () => ({ ...scene(6), attachments: [file('f', ['s4', 's0']), file('g', ['s5'])] }),
+  ],
+  'four files, each handed to an agent of another row': [
+    ['f', 'g', 'h', 'i'].map((id, n) => `handed:attachment:${id}>agent:s${n * 2}`),
+    () => ({ ...scene(8), attachments: ['f', 'g', 'h', 'i'].map((id, n) => file(id, [`s${n * 2}`])) }),
+  ],
+}
+
+test('talk and findings past the same rows run beside each other, their two labels apart', async () => {
+  const drawn = await drawScene(
+    { ...scene(6, { w: ['s0'] }), channelMessages: [said('s5', 's0'), said('s1', 's4', 'findings')] },
+    {},
+    530,
+  )
+  const column = (id: string) => Math.min(...along(drawn.edges.find(e => e.id === id)!.d).map(([x]) => x))
+  expect(column('findings:findings-s1-s4')).toBeLessThan(column('talk:agent:s5>agent:s0'))
+  const [count, findings] = ['.edge-talk', '.edge-arc'].map(one =>
+    /translate\((-?[\d.]+)px, (-?[\d.]+)px\)$/
+      .exec(document.querySelector<HTMLElement>(one)!.style.transform)!
+      .slice(1)
+      .map(Number),
+  )
+  // (A label is about 60 by 24.)
+  expect(Math.abs(count[0] - findings[0]) > 60 || Math.abs(count[1] - findings[1]) > 24).toBe(true)
+})
+
+test('the files of a message stand one under the other beside it; a file’s line leaves at its side, behind none of them', async () => {
+  const drawn = await drawScene({ ...scene(2), attachments: [file('f', ['s0']), file('g', ['s1'])] }, {}, 530)
+  const [message, f, g] = ['request:r', 'attachment:f', 'attachment:g'].map(id => drawn.nodes.find(n => n.id === id)!)
+  expect([f.x, f.y]).toEqual([message.x + message.width + 40, message.y])
+  expect(g.x).toBe(f.x)
+  expect(g.y).toBeGreaterThan(f.y + f.height)
+  const [[x, y]] = along(drawn.edges.find(e => e.source === 'attachment:f')!.d)
+  expect([x, y]).toEqual([f.x + f.width, f.y + f.height / 2])
+  // The next step starts under all of them.
+  expect(drawn.nodes.find(n => n.id === 'agent:r')!.y).toBeGreaterThan(g.y + g.height)
+})
+
+describe.each([
+  ['1600', 1600],
+  ['530', 530],
+  ['300', 300],
+])('on a canvas of %s px', (_, wide) => {
+  test.each(Object.entries(CASES))('no line runs behind a card: %s', async (_name, [ids, make]) => {
+    const drawn = await drawScene(make(), {}, wide)
+    expect(drawn.edges.map(e => e.id)).toEqual(expect.arrayContaining(ids))
+    expect(underCards(drawn)).toEqual([])
+  })
+})

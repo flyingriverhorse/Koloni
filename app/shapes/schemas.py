@@ -441,8 +441,10 @@ class RunOut(Out):
     # Started by the user's own message, from the app's own page: one never begun can be sent
     # again (`app.api.runs.send_again`).
     by_user: bool
-    # Started by its agents' reports, with no message of the user's (`Run.woken`).
+    # Started by its agents' reports, with no message of the user's (`Run.woken`), and the answer
+    # whose agent it was (`Run.woken_by`): the canvas draws a message's answers as one picture.
     woken: bool = False
+    woken_by: str | None = None
 
 
 class CompareChoice(BaseModel):
@@ -573,6 +575,8 @@ class MessageOut(Out):
     question: QuestionNoteOut | None = None
     # On KOLONİ's note of how GitHub's checks it watched ended: what was watched ("#12", a branch).
     ci_watch: str | None = None
+    # On KOLONİ's note of how a command that went on after its answer ended: its line.
+    command_over: str | None = None
 
 
 class ToolCallOut(Out):

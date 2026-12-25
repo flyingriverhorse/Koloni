@@ -176,7 +176,7 @@ answer the command still runs ([which model it asks](permissions-judge.md#which-
 |---|---|
 | the answer being written | **Stop** on the answer. Agents working in the background go on |
 | one agent | its own **Stop**, in **At work in this chat** or its window |
-| everything, in every chat | **Stop everything**. Nothing starts by itself until you press **Resume**; what you send still starts. A stopped answer goes on only when you send a message. Previews left serving keep running |
+| everything, in every chat | **Stop everything**. Nothing starts by itself until you press **Resume**; what you send still starts. A stopped answer goes on only when you send a message. Previews left serving keep running; a long command Codex had KOLONİ run is stopped |
 | one command | **Stop** on its row while it runs. For a CLI's own command this ends that CLI's answer |
 | an agent using your computer | **Stop** on the bar at the top of the screen, or **Ctrl+Shift+F9** |
 | a chat's Full access | choose **Full auto** in its level's menu. While an agent works with a CLI's own tools the level cannot be changed: stop the answer first |
@@ -267,6 +267,8 @@ judge does not, and no card asks you. Each is a check by a model, not a wall.
   asks KOLONİ about: most commands and patches, but not every plain read.
 - **Its own `git push`** is not put to the [push question](#two-keys-for-a-push).
 - **KOLONİ's own tools** beside the CLI's (opening agents, the browser, the To-do list) keep KOLONİ's rules and judge.
+- **A server that stays on** (`start_server`), and a long command of Codex's (`start_command`), is KOLONİ's, not the CLI's. It runs outside Codex's sandbox and the CLI's own
+  check, and KOLONİ looks at its command as at any of its own ([Preview](chat-and-canvas.md#preview)).
 
 To have KOLONİ's judge look instead: on the Models page open the provider, **Connection**, set **How it runs** to **One
 session per agent, with KOLONİ's tools** and save ([the ways side by side](../models/setup-cli.md#how-it-runs)).

@@ -27,21 +27,56 @@ export interface Rect extends Size {
 }
 
 /**
- * As far out and as close as the canvas goes. A fit takes in the whole turn, so a turn of
+ * As far out as the canvas goes by itself, and as close as it goes. A fit takes in the whole turn, so a turn of
  * many nodes is drawn as small as that needs; one of a few nodes is drawn a little closer
  * than life-size, not lost in an empty stage - and never closer than this.
  */
 export const MIN_ZOOM = 0.3
 export const MAX_ZOOM = 1.6
 export const FIT_MAX_ZOOM = 1.25
+/** The least a box's words are read at: a request of several answers is not drawn smaller by itself (`newestEnd`). */
+export const READ_ZOOM = 0.7
+/** The least it is drawn at so that no box is cut at its side. */
+const WIDE_ZOOM = 0.6
+/** As far out as the user goes, and Fit to all of a long request. */
+export const ALL_ZOOM = 0.04
 /** The room a fit leaves around the turn, as a share of it (React Flow's own). */
 const FIT_PADDING = 0.1
 /** How near the edge of the stage a node may be and still count as in view. */
-const EDGE = 8
+export const EDGE = 8
 
 /** The view React Flow's `fitView` gives a turn on a stage of this size. */
-export function fitted(bounds: Rect, stage: Size): View {
-  return getViewportForBounds(bounds, stage.width, stage.height, MIN_ZOOM, FIT_MAX_ZOOM, FIT_PADDING)
+export function fitted(bounds: Rect, stage: Size, least = MIN_ZOOM): View {
+  return getViewportForBounds(bounds, stage.width, stage.height, least, FIT_MAX_ZOOM, FIT_PADDING)
+}
+
+/** All of the turn in a part of the stage, however small that draws it. */
+export function allIn(bounds: Rect, part: Rect): View {
+  return centredOn(bounds, part, fitted(bounds, part, ALL_ZOOM).zoom)
+}
+
+/**
+ * Where a long request is looked at while the user has not moved the view: its newest end - `end`, what is at work or the
+ * last answer - in the part at the zoom given, with as much before it as fits: its foot where the work goes `down`, else
+ * its right. A hair smaller where that brings all its width in. Null where all of it fits at that zoom.
+ */
+export function newestEnd(bounds: Rect, part: Rect, at: number, end: Rect | null, down: boolean): View | null {
+  if (fitted(bounds, part).zoom >= at) return null
+  const wide = (part.width - 2 * EDGE) / bounds.width
+  const zoom = down && wide >= WIDE_ZOOM ? Math.min(at, wide) : at
+  const last = end ?? bounds
+  /** The view along one of its ways: all in the middle where it fits; else at `last` - its `foot`, or its middle. */
+  const along = (at: 'x' | 'y', size: 'width' | 'height', foot: boolean) => {
+    const [from, to] = [part[at] + EDGE, part[at] + part[size] - EDGE]
+    const [first, far] = [from - bounds[at] * zoom, to - (bounds[at] + bounds[size]) * zoom]
+    if (far >= first) return (first + far) / 2
+    const wanted = foot
+      ? // (Back only as far as brings `last` in; of one longer than the part, its end.)
+        Math.min(Math.max(far, from - last[at] * zoom), to - (last[at] + last[size]) * zoom)
+      : (from + to) / 2 - (last[at] + last[size] / 2) * zoom
+    return Math.max(far, Math.min(first, wanted))
+  }
+  return { x: along('x', 'width', !down), y: along('y', 'height', down), zoom }
 }
 
 /** The view that has the middle of a rectangle of the turn in the middle of a part of the stage, at a zoom. */

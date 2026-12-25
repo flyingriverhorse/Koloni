@@ -1,14 +1,23 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Usage } from '../api/types'
+import type { Merge, Usage } from '../api/types'
 import { OPEN_WORK } from '../ready/ready'
+import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { agent, convState, question, run, toolCall } from '../test-fixtures'
 import { TimelineStrip } from './TimelineStrip'
 
 const usage = {
-  by_model: [{ model_id: 'qwen', cost: { amount: 0.42, currency: 'USD' } }],
+  by_model: [
+    {
+      model_id: 'qwen',
+      input_tokens: 1300,
+      output_tokens: 310,
+      unknown_agents: 0,
+      cost: { amount: 0.42, currency: 'USD' },
+    },
+  ],
   by_conversation: [],
   by_start: [],
 } as unknown as Usage
@@ -65,8 +74,10 @@ const state = convState({
 test('the strip says the turn’s totals and each agent as a row of a table: start, length, waiting, status - a sub-agent under its lead', async () => {
   render(<TimelineStrip state={state} runId="r" onOpen={() => {}} onClose={() => {}} />)
   const strip = screen.getByRole('region', { name: 'Timeline' })
-  for (const said of ['1m 40s', '2', 'in 1,210 · out 301'])
+  for (const said of ['1m 40s', 'in 1,210 · out 301'])
     expect(within(strip).getAllByText(said).length).toBeGreaterThan(0)
+  // (The Reviewer: the Orchestrator is no agent it counts, as in the details.)
+  expect(within(strip).getByText('Agents').nextElementSibling).toHaveTextContent(/^1$/)
   const table = within(strip).getByRole('table', { name: 'Its agents in time' })
   // The drawing is not read out: no column of it is said, empty.
   expect(
@@ -106,15 +117,46 @@ test('a click on an agent - its name or its bar - opens its window; a CLI’s ow
 
 test('the known cost is said once the turn is over and its usage read; while it works, a dash', async () => {
   render(<TimelineStrip state={state} runId="r" onOpen={() => {}} onClose={() => {}} />)
-  expect(await screen.findByText('≈ 0.42 USD')).toBeInTheDocument()
-  expect(read).toHaveBeenCalledWith(null, null, 'r')
+  expect(await screen.findByText('≈ $0.42')).toBeInTheDocument()
+  expect(read).toHaveBeenCalledWith(null, null, 'r', true)
+  // (of the same: KOLONİ's own requests with the agents')
+  expect(screen.getByTitle('in 1,300 · out 310')).toHaveTextContent('2k')
   read.mockClear()
   const working = { ...state, runs: [{ ...state.runs[0], status: 'running' as const, ended_at: null }] }
   render(<TimelineStrip state={working} runId="r" onOpen={() => {}} onClose={() => {}} />)
   expect(
-    within(screen.getAllByRole('region', { name: 'Timeline' })[1]).getByText('Known cost').nextElementSibling,
+    within(screen.getAllByRole('region', { name: 'Timeline' })[1]).getByText('Cost').nextElementSibling,
   ).toHaveTextContent('–')
   expect(read).not.toHaveBeenCalled()
+})
+
+test('work that begins again takes the cost away until the new one is read', async () => {
+  const strip = (conv: ConvState) => <TimelineStrip state={conv} runId="r" onOpen={() => {}} onClose={() => {}} />
+  const { rerender } = render(strip(state))
+  expect(await screen.findByText('≈ $0.42')).toBeInTheDocument()
+  rerender(strip({ ...state, runs: [{ ...state.runs[0], status: 'running' as const, ended_at: null }] }))
+  read.mockReturnValue(new Promise(() => {}))
+  rerender(strip(state))
+  expect(screen.queryByText('≈ $0.42')).toBeNull()
+})
+
+test('a card that waits for your Merge is no work: what was spent is said, as the details under the answer say it', async () => {
+  read.mockResolvedValue({
+    ...usage,
+    by_model: [...usage.by_model, { ...usage.by_model[0], model_id: 'luna', cost: null }],
+  })
+  const card: Merge = {
+    id: 'm',
+    run_id: 'r',
+    agent_id: 'rev',
+    status: 'pending',
+    files: [],
+    created_at: '2026-10-05T10:01:00Z',
+    decided_at: null,
+  }
+  const waits = { ...state, merges: [card] }
+  render(<TimelineStrip state={waits} runId="r" onOpen={() => {}} onClose={() => {}} />)
+  expect(await screen.findByText('≈ $0.42+')).toHaveAttribute('title', '≈ 0.42 USD · not known: luna')
 })
 
 test('its edge makes it taller or shorter - dragged, or with the arrow keys - and the height is kept; its own button closes it', async () => {

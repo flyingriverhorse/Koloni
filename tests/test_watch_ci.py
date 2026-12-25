@@ -33,13 +33,14 @@ from app.agent.ci_watch_mixin import (
     _same,
 )
 from app.agent.living_mixin import WOKEN
+from app.agent.words import CANARY_STOPPED
 from app.checked import ci_checks, failures
 from app.config import load_settings
 from app.db.models import Message, Run, now
 from app.db.turn_models import CiWatch
 from app.events import EventBus
 from app.judge import injection, push_ask
-from app.llm.model_native import CLAUDE_RULES
+from app.llm.model_native import CLAUDE_RULES, CodexNativeClient, CopilotNativeClient
 from app.main import create_app
 from app.toolbox.tools_at_work import NOT_OPEN
 from tests.conftest import Gate, scaled
@@ -1111,6 +1112,82 @@ def test_the_answers_own_stop_leaves_the_watch(make_client, wait_run, gh, repo):
     assert [one.status for one in rows(client)] == ["watching"]
 
 
+def test_a_turn_koloni_stops_ends_its_watch(make_client, wait_run, gh, repo):  # noqa: F811
+    hold = Gate()
+    gh.answer((8, PENDING))
+    steps = [step(call("watch_ci", {}, "w1")), hold.step(text("on")), text("x")]
+    client, _model, cid, run_id = setup(make_client, repo, {"Lead": steps})
+    reached(hold)
+
+    async def over():  # (on the loop: as the canary's trip does)
+        client.app.state.runner._over_budget(run_id, CANARY_STOPPED)
+
+    client.portal.call(over)
+    hold.release()
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "failed"
+    assert [one.status for one in rows(client)] == ["stopped"]
+    assert notes(client, cid) == [] and woken_runs(client, cid) == []
+
+
+def test_an_answer_you_stopped_starts_none_for_a_result_that_waited(  # noqa: F811
+    settings_env, gh, repo, wait_run
+):
+    hold = Gate()
+    gh.answer((0, GREEN))
+    with restarted(
+        settings_env, [step(call("watch_ci", {}, "w1")), hold.step(text("x"))]
+    ) as client:
+        cid, run_id = begun(client, repo)
+        reached(hold)
+        until_true(lambda: client.app.state.runner._wake_due, 60)  # (it came in the long step)
+        assert client.post(f"/api/runs/{run_id}/cancel").status_code in (200, 202)
+        hold.release()
+        assert wait_run(client, cid, run_id)["runs"][0]["status"] == "cancelled"
+        until_true(
+            lambda: any("Reports wait: you stopped" in one for one in lines(client, cid)), 20
+        )
+        assert woken_runs(client, cid) == [] and len(notes(client, cid)) == 1
+    with restarted(settings_env, [text("never")]) as client:  # (nor does a restart start one)
+        assert woken_runs(client, cid) == [] and not client.app.state.runner._wake_due
+
+
+def test_a_result_left_just_before_a_restart_wakes_one_once(  # noqa: F811
+    settings_env, gh, repo, wait_run, monkeypatch
+):
+    gh.answer((0, GREEN))
+    with monkeypatch.context() as closing:
+        closing.setattr(AgentRunner, "_wake", lambda *_a: None)  # (KOLONİ is gone by then)
+        with restarted(settings_env, [step(call("watch_ci", {}, "w1")), text("on")]) as client:
+            cid, run_id = begun(client, repo)
+            wait_run(client, cid, run_id, 60)
+            until_true(lambda: notes(client, cid), 60)
+            assert woken_runs(client, cid) == []
+    with restarted(settings_env, [text("It is green."), text("x")]) as client:
+        assert woken_one(client, cid, 30).woken_by == run_id
+        settled(client, cid, 30)
+    with restarted(settings_env, [text("never")]) as client:
+        assert len(woken_runs(client, cid)) == 1
+
+
+def restarted(settings_env, steps):
+    """KOLONİ started (again) on the same data, its Orchestrator's model `steps`."""
+    app = create_app(load_settings(settings_env), model=ScriptedModel({"Lead": steps}))
+    return TestClient(app, base_url="http://127.0.0.1:8790")
+
+
+def begun(client, project):
+    """A chat of `project` with its first message at work: (cid, run_id)."""
+    _client, _none, cid, run_id = setup(lambda _steps: (client, None), project, {})
+    return cid, run_id
+
+
+def lines(client, cid):
+    """KOLONİ's own lines in the chat."""
+    with client.app.state.session_factory() as session:
+        found = session.query(Message).filter_by(conversation_id=cid, role="koloni").all()
+        return [one.content for one in found]
+
+
 def test_a_restart_goes_on_watching(settings_env, gh, repo, wait_run, monkeypatch):  # noqa: F811
     gh.answer((8, PENDING))
     monkeypatch.setenv("FAKE_HEAD", run_git(repo, "rev-parse", "main"))
@@ -1352,6 +1429,11 @@ def test_a_cli_orchestrator_is_given_it_over_the_bridge_and_is_woken(
 def test_claude_code_natively_is_told_to_watch_githubs_checks_with_watch_ci():
     # (Live: it was offered the tool, never called it and waited in its answer with its own gh.)
     assert "watch_ci, where you have it, watches GitHub's checks" in CLAUDE_RULES
+
+
+@pytest.mark.parametrize("client", [CodexNativeClient, CopilotNativeClient])
+def test_codex_and_copilot_natively_are_told_so_too(client):
+    assert "watch_ci, where you have it, watches GitHub's checks" in client.rules
 
 
 @pytest.mark.parametrize(

@@ -277,8 +277,8 @@ export interface AppStore extends CategoryActions, MemoryActions {
   /** Write, or take away, a model's price. Each throws ApiError. */
   savePrice(price: Price): Promise<void>
   removePrice(modelId: string): Promise<void>
-  /** What the agents' models reported, in one project or (null) in all, from a moment on (null: all of it). Throws ApiError. */
-  usage(projectId: string | null, since: string | null, runId?: string): Promise<Usage>
+  /** What the agents' models reported, in one project or (null) in all, from a moment on (null: all of it) - or in one answer; `whole`: with the other answers of its request. Throws ApiError. */
+  usage(projectId: string | null, since: string | null, runId?: string, whole?: boolean): Promise<Usage>
   /** The open project's day from a moment on, counted from the record. Throws ApiError. */
   day(since: string): Promise<Day>
   /** The day's numbers in words, by a conversation's model: asked once; `overBudget`: the user's word to ask it over the month's budget. Throws ApiError. */
@@ -1153,11 +1153,12 @@ export const useApp = create<AppStore>()((set, get) => {
       set(s => ({ prices: s.prices.filter(price => price.model_id !== modelId) }))
     },
 
-    async usage(projectId, since, runId) {
+    async usage(projectId, since, runId, whole) {
       const asked = new URLSearchParams()
       if (projectId) asked.set('project_id', projectId)
       if (since) asked.set('since', since)
       if (runId) asked.set('run_id', runId)
+      if (whole) asked.set('whole', 'true')
       return api.get<Usage>(`/usage?${asked}`)
     },
 

@@ -4717,7 +4717,8 @@ export interface paths {
          * Usage
          * @description The agents that ran in turns started at or after `since` (all of them without it),
          *     and before `until` where it is given, in one project or in all - or in one chat
-         *     (`conversation_id`) or one turn (`run_id`: its summary in the chat). An agent that was
+         *     (`conversation_id`) or one turn (`run_id`: its summary in the chat; `whole`: with the other
+         *     answers of its request, `answers_of`). An agent that was
          *     never started is not among them. What KOLONİ asked a model itself for one of them
          *     (`OwnRequest`) is counted like one more agent, under the provider and model that were
          *     asked - not where its agent ran; what it asked with no turn (made at or after `since`,
@@ -8686,6 +8687,8 @@ export interface components {
             by_voice: boolean;
             /** Ci Watch */
             ci_watch?: string | null;
+            /** Command Over */
+            command_over?: string | null;
             /** Content */
             content: string;
             /** Conversation Id */
@@ -10183,6 +10186,8 @@ export interface components {
              * @default false
              */
             woken: boolean;
+            /** Woken By */
+            woken_by?: string | null;
         };
         /**
          * RunSpentOut
@@ -19294,6 +19299,7 @@ export interface operations {
                 run_id?: string | null;
                 until?: string | null;
                 conversation_id?: string | null;
+                whole?: boolean;
             };
             header?: never;
             path?: never;

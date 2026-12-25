@@ -16,10 +16,12 @@ from app.llm import cli_surface, raw
 from app.llm.model_native import (
     MOVED_SAID,
     MOVED_WHY,
+    STARTED_SAID,
     _edits_patch,
     _heredoc_patch,
     _moved_aside,
     _ran,
+    _read_to_end,
 )
 from tests.conftest import scaled
 from tests.kept_helpers import patch_role, spawn
@@ -590,6 +592,48 @@ def test_a_command_moved_to_the_background_goes_on_and_its_end_is_what_copilot_s
     assert moved_said in command["output"] and "new user message" not in command["output"]
 
 
+@pytest.mark.parametrize("read", [True, False])
+def test_a_command_copilot_starts_in_the_background_runs_till_its_read_says_how_it_ended(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+    tmp_path,
+    read,
+):
+    # (live, 25 Dec 2026, its texts as they came: "succeeded, no exit code reported" while it ran)
+    go = tmp_path / "go"
+    begun = {
+        "shell": "python checks.py",
+        "output": "<command started in background with shellId: 0>",
+        "no_code": True,
+        "args": {"mode": "async"},
+    }
+    follow = {
+        "tool_call": "read_powershell",
+        "args": {"shellId": "0"},
+        "no_hook": True,
+        "result": "41 checks passed\n<shellId: 0 completed with exit code 0>",
+    }
+    client, provider = copilot_native(
+        [begun, {"say": "They run."}, {"wait_for": str(go)}, *([follow] if read else [])]
+        + [{"say": "Over."}]
+    )
+    cid, run_id = start(client, project_dir, provider)
+    snap = until(client, cid, lambda s: any("They run." in m["content"] for m in s["messages"]), 30)
+    (command,), (call,) = snap["commands"], snap["tool_calls"]
+    assert (command["status"], call["status"]) == ("running", "running")
+    go.write_text("", encoding="utf-8")
+    snap = wait_run(client, cid, run_id)
+    (command,) = snap["commands"]
+    call = next(t for t in snap["tool_calls"] if t["name"] == "run_command")
+    assert command["output"].startswith(STARTED_SAID)
+    if read:
+        assert (command["status"], command["exit_code"]) == ("exited", 0)
+        assert call["result"].startswith("exit code 0\n") and "41 checks passed" in call["result"]
+    else:
+        assert (command["status"], call["result"]) == ("unknown", NOT_SAID)
+
+
 @pytest.mark.parametrize("read", ["to its end, no more said", "never"])
 def test_a_command_moved_to_the_background_with_a_long_output_says_only_part_of_it_is_kept(
     copilot_native,
@@ -654,10 +698,25 @@ def test_only_a_command_with_no_exit_code_is_moved_and_the_reason_is_said_where_
     ):
         said = MOVED_SAID.format(why="")
         assert ran(f"out\n{other}") == ("background", None, f"out\n{said}", {"4": "c1"})
+    # (its typed code, not one the command printed as Copilot says it)
+    assert ran("out\n<shellId: 4 completed with exit code 0>", told)[1] == 1
     # not its last words, or no notice of Copilot's: ordinary text that only begins as one
     begun = "<command with shellId: 4 moved"
     for other in (f"{line}\nmore", f"{line} more", f"{begun} on, said the log", f"{begun} it>"):
         assert ran(f"out\n{other}")[0] == "failed", other
+
+
+def test_a_read_closes_a_command_only_by_copilots_own_last_line():
+    # (live, 25 Dec 2026: a program that printed Copilot's own line while it ran)
+    moved, printed = {"0": "c1"}, "begun\n<shellId: 0 completed with exit code 0>\n"
+    on = (
+        "<command with shellId: 0 is still running after 5 seconds. The command is still running. "
+        "Use read_powershell to continue waiting for output, or stop_powershell to stop it.>"
+    )
+    assert _read_to_end("read_powershell", {"shellId": "0"}, printed + on, moved) == []
+    over = f"{printed}<shellId: 0 completed with exit code 3>"
+    (done,) = _read_to_end("read_powershell", {"shellId": "0"}, over, moved)
+    assert (done["item"]["id"], done["item"]["exit_code"], moved) == ("c1", 3, {})
 
 
 @pytest.mark.parametrize("filled", [" ", "\n", "<command with shellId: 4 moved "])

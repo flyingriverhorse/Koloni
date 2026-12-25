@@ -1,6 +1,6 @@
 import { ArrowDown, CaretRight, ChatsCircle, Clock, Copy, DotsThree, Graph, Moon } from '@phosphor-icons/react'
 import { SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
-import { wokeBy } from './woken'
+import { goesOnFrom, wokeBy } from './woken'
 import { Fragment, memo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Markdown, UserText } from './Markdown'
 import { KoloniLine } from './KoloniLine'
@@ -54,7 +54,7 @@ import { TalkRow, talkOf } from './TalkRow'
 import { ToolRow } from './ToolRow'
 import { ToolRun } from './ToolRun'
 import { chatMessages, newestTurn } from './checked'
-import { TurnCard } from './TurnCard'
+import { TurnCard, WokeLine } from './TurnCard'
 import { TurnSummary } from './TurnSummary'
 import { callsByMessage, stepIcon, toolRuns } from './toolRuns'
 import { answerLast, isLeadAsk } from './chatLine'
@@ -88,7 +88,7 @@ interface Props {
   /** The providers as they stand now: the one the Orchestrator runs on, what a notice says of it. Not known, it does not. */
   providers?: Provider[]
   /** What a turn's agents spent and its known cost, read when an answer's details are opened; without it the cost is a dash. */
-  onUsage?: (runId: string) => Promise<Usage>
+  onUsage?: (runId: string, whole?: boolean) => Promise<Usage>
   prices?: Price[]
   /** A comparison of two models (slice 54): read, and decided - one side's work taken (its turn), or both thrown away (null). */
   onLoadCompare?: (compareId: string) => Promise<Compare>
@@ -994,6 +994,7 @@ export function MessageList({
         summary={summary}
         waits={run.status === 'waiting_approval'}
         latest={runId === latestRun}
+        goesOn={goesOn.has(runId) ? wokeLine(runId, run.status === 'waiting_approval') : null}
         wordsEnd={endsInWords(inside, answer)}
       >
         {turnBody(run, answer, inside)}
@@ -1234,6 +1235,32 @@ export function MessageList({
     }
   }
 
+  const groups = ordered.map(groupOf)
+  const leadOf = (runId: string) => state.agents.find(a => a.run_id === runId && a.depth === 0)
+  // (Those `card` puts in a card of their own.)
+  const answers = new Set(
+    ordered
+      .filter((m, i) => groups[i] && !OPENERS.has(m.role) && !runs.get(m.run_id)?.compare_id && leadOf(m.run_id))
+      .map(m => m.run_id),
+  )
+  const goesOn = goesOnFrom(state, ordered, answers)
+  /** What woke an answer, under the answer it goes on from or on its own. */
+  const wokeLine = (runId: string, waits: boolean) => {
+    const woke = wokeBy(state, runs.get(runId))
+    const before = goesOn.get(runId)
+    return (
+      woke && (
+        <WokeLine
+          key={`woke-${runId}`}
+          woke={woke}
+          lead={leadOf(runId)}
+          before={before === undefined ? undefined : leadOf(before)}
+          waits={waits}
+        />
+      )
+    )
+  }
+
   if (state.messages.length === 0) {
     return <div className="msg-list msg-empty muted">Send a message to start.</div>
   }
@@ -1250,19 +1277,7 @@ export function MessageList({
         setAway(!pinned.current)
       }}
     >
-      {turnsOf(ordered, card, ordered.map(groupOf), runId => {
-        const line = wokeBy(
-          state,
-          state.runs.find(run => run.id === runId),
-        )
-        return (
-          line && (
-            <div key={`woke-${runId}`} className="msg-meta woke-by" role="note">
-              {line}
-            </div>
-          )
-        )
-      })}
+      {turnsOf(ordered, card, groups, runId => (goesOn.has(runId) ? null : wokeLine(runId, false)))}
       {away && (
         <button
           type="button"

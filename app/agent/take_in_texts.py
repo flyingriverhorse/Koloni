@@ -158,6 +158,10 @@ WAITING_HEAD = (
 )
 WAITING_LINE = "- {name} ({task}): {files} {place}; clashes: {clashes}{stopped}. {may}"
 
+# spawn_agent's answer, of an agent on a branch just made.
+NEW_BRANCH = "Its branch {branch} is new, started from {into}."
+NOT_ON_IT = " Not on it: work that waits on its branch: {work}."
+
 # take_in's answers.
 MERGED = (
     "MERGED {sha}: {branch} is merged into {into}. To take it out again, call the git tool with "

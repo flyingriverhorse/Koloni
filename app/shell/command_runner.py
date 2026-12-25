@@ -60,10 +60,10 @@ TRUNCATED_NOTE = "\n[output truncated: more than 1 MiB]"
 # command_output: at most this much of a command that keeps running at a time - as much
 # as of a command's output the model is shown (`for_model`).
 OUTPUT_AT_MOST = MODEL_HEAD + MODEL_TAIL
-# stop_command: the one way round the command gate is to stop a command the agent started itself.
+# stop_command by a sub-agent: the Orchestrator stops any of its chat's.
 NOT_YOURS = (
-    "command {id} was not started by you, and you stop only one you started: another agent's "
-    "or an earlier turn's is the user's to stop, under Preview"
+    "command {id} was not started by you, and you stop only one you started: the Orchestrator "
+    "or the user (under Preview) stops the others"
 )
 # A refusal ends that one action, not the task - told "do not try another way" and
 # "stop and ask", Codex once gave up the whole task over one part of one command.
@@ -585,6 +585,10 @@ def port_of(url: str | None) -> int | None:
         return None
 
 
+# What a call whose command's end is told (`CommandRunner.tells`) says of it.
+TOLD = "\nYou are told when it ends: do not wait for it."
+
+
 class CommandRunner:
     """Records agents' commands and gets each decided; runs those of run_command to their end."""
 
@@ -614,6 +618,8 @@ class CommandRunner:
         self.closed_ports: Callable[[], set[int]] = set
         # A turn's secrets the user gave on a card, by run id: name -> value.
         self.secrets: Callable[[str], dict[str, str]] = lambda _run_id: {}
+        # A call -> who is told where the command it starts keeps running (`_long_command_on`).
+        self.tells: dict[str, Callable[[str, asyncio.Future], None]] = {}
         # command id -> (conversation id, its task) while a command that keeps running runs
         self._serving: dict[str, tuple[str, asyncio.Task]] = {}
         self._closing = False
@@ -786,6 +792,10 @@ class CommandRunner:
         self._serving[command_id] = (cid, life)
         life.add_done_callback(lambda _: self._serving.pop(command_id, None))
         status, said = await self._first_words(cid, command_id, life, heard, started)
+        # (not over: what is said above tells no end of it, and nothing came in between)
+        if (tell := self.tells.get(call_id)) is not None and not life.done():
+            tell(command_id, life)
+            said += TOLD
         return status, said + note
 
     async def _through(
@@ -993,12 +1003,13 @@ class CommandRunner:
             said += "; past 1 MiB its output is no longer kept"
         return f"{said}:\n{shown}" if shown else f"{said}: nothing new."
 
-    async def stop_own(self, command: Command, agent_id: str) -> str:
+    async def stop_own(self, command: Command, agent_id: str, lead: bool) -> str:
         """stop_command: a command that keeps running (`server`), stopped with what it started -
-        only one `agent_id` started itself (its card was its) - and waited for until it is on record
-        ended, so that it can be started again at once (its port free, MAX_SERVING not reached)."""
+        any of the chat's for its Orchestrator (`lead`: a new agent in each answer), else only one
+        `agent_id` started itself - and waited for until it is on record ended, so that it can be
+        started again at once (its port free, MAX_SERVING not reached)."""
         command_id = command.id
-        if command.agent_id != agent_id:
+        if not lead and command.agent_id != agent_id:
             raise ToolError(NOT_YOURS.format(id=command_id))
         serving = self._serving.get(command_id)
         if serving is None and command.status in ("proposed", "approved"):

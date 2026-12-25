@@ -10,13 +10,14 @@ import pytest
 from sqlalchemy import func, select
 
 from app.agent import AgentRunner
-from app.agent.chain import branch_held, busy_runs, chain_of
+from app.agent.chain import branch_held, busy_runs, chain_of, roots_of
 from app.agent.ctx import Ctx
 from app.agent.judge_mixin import STARTED_ELSE
 from app.agent.take_in_texts import MAY
 from app.agent.words import WHY_NOT
 from app.api.conversations import _kept_from_deleting, _users_own_message
-from app.db.models import Agent, Conversation, Merge, Message, Project, Run, new_chat, now
+from app.db.models import Agent, Conversation, Merge, Message, Project, Role, Run, new_chat, now
+from app.toolbox.tools import ToolError
 
 
 def _chat(session, project=None):
@@ -74,6 +75,12 @@ def _lead(run_id, cid):
     )
 
 
+def test_where_each_wake_leads_back_to():
+    woke = {"c": "b", "b": "a", "d": "a", "f": "e", "y": "x", "x": "y", "z": "y"}
+    back = {"b": "a", "c": "a", "d": "a", "f": "e", "x": None, "y": None, "z": None}
+    assert roots_of(woke) == back  # (in any order; a loop leads nowhere)
+
+
 def test_chain_starts_at_the_newest_message_of_yours(client):
     with client.app.state.session_factory() as session:
         cid, other = _chat(session), _chat(session)
@@ -89,6 +96,42 @@ def test_chain_starts_at_the_newest_message_of_yours(client):
         assert chain_of(session, lone) == [lone]
         assert chain_of(session, elsewhere) == [elsewhere]
         assert chain_of(session, "gone") == ["gone"]
+
+
+def test_findings_from_takes_the_newest_agent_of_that_name_in_the_chain(client):
+    runner = client.app.state.runner
+    with client.app.state.session_factory() as session:
+        cid = _chat(session)
+        a, w1, w2, b = _turns(session, cid, ["you", "woken", "woken", "you"])
+        for run_id in (a, w1):
+            found = {"what": f"seen in {run_id}", "kind": "code", "role": None, "blocking": True}
+            _agent(session, run_id, name="Reviewer").findings = [found]
+        coder = session.scalar(select(Role).where(Role.name == "Coder"))
+        session.commit()
+        (_id, handed), _task = runner._findings_handed(_lead(w2, cid), "reviewer", coder, "Fix it")
+        assert f"seen in {w1}" in handed and f"seen in {a}" not in handed
+        with pytest.raises(ToolError, match="no agent of this turn is named"):  # (your next one)
+            runner._findings_handed(_lead(b, cid), "reviewer", coder, "Fix it")
+        # ...but one whose report your next answer was given: it waited for that one (you stopped).
+        lead = _lead(b, cid)
+        reviewer = session.scalar(select(Agent).where(Agent.run_id == w1, Agent.depth == 1))
+        told = Message(conversation_id=cid, run_id=b, agent_id=None, role="agent")
+        told.agent_id = _agent(session, b, name="Lead", depth=0).id
+        told.content, told.from_agent_id = "It fails.", reviewer.id
+        session.add(told)
+        session.commit()
+        (one, handed), _task = runner._findings_handed(lead, "reviewer", coder, "Fix it")
+        assert one == reviewer.id and f"seen in {w1}" in handed
+        # ...not a note to another agent of this answer, nor one of another chat's agent.
+        told.agent_id = _agent(session, b).id
+        session.commit()
+        with pytest.raises(ToolError, match="no agent of this turn is named"):
+            runner._findings_handed(lead, "reviewer", coder, "Fix it")
+        told.agent_id = _agent(session, b, name="Lead", depth=0).id
+        session.get_one(Run, w1).conversation_id = _chat(session)
+        session.commit()
+        with pytest.raises(ToolError, match="no agent of this turn is named"):
+            runner._findings_handed(lead, "reviewer", coder, "Fix it")
 
 
 def test_token_limit_counts_the_whole_chain(client):

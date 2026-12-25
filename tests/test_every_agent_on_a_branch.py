@@ -4,6 +4,7 @@ on no branch, no commit yet) it works in the project itself, as the owner's own 
 does in such a folder, and the Orchestrator is told the fact - never a plain copy. A candidate's, a recipe's, a job's and a To-do turn's agents keep the copy of
 their kind (unchanged here)."""
 
+import re
 import subprocess
 
 import pytest
@@ -15,7 +16,7 @@ from tests.test_first_commit import hostile  # noqa: F401
 from tests.test_outlive_scenarios import until_true
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import git, needs_git, ready, start
-from tests.test_take_in_tool import edit
+from tests.test_take_in_tool import edit, model_of
 
 pytestmark = needs_git
 
@@ -152,6 +153,29 @@ def test_a_whole_answer_stopped_mid_work_leaves_a_commit_and_a_waiting_card(
     merge = waiting_card(client, run_id)
     assert merge.branch["name"] == branch and merge.taken.get("waits"), (merge.branch, merge.taken)
     assert [one["path"] for one in merge.files] == ["lines.txt"], merge.files
+
+
+def test_an_agent_on_a_new_branch_is_said_so_and_what_waits_on_others_is_named(
+    make_client, wait_run, project_dir
+):
+    """Seen live (25 Dec 2026): "the one who wrote it shall repair it" - a new agent on a new branch
+    beside the work's own found nothing to repair, and the work never came to the project."""
+    ready(project_dir)
+    first = {"role": "Coder", "task": "do it", "on_branch": "slugify", "background": False}
+    second = {**first, "task": "repair it", "on_branch": "slugify-tests", "background": True}
+    again = {"to": "Coder", "message": "repair it", "how": "leave"}
+    lead = [step(call("spawn_agent", first, "s1")), step(call("spawn_agent", second, "r"))]
+    lead += [step(call("message_agent", again, "m")), *[text("done")] * 5]
+    coder = [*CODER, text("Repaired.")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
+    model_of(client).by_agent["Coder 2"] = [text("Nothing to repair.")]
+    wait_run(client, cid, run_id, 30)
+    into = git(project_dir, "branch", "--show-current").strip()
+    heard = [m for m in model_of(client).calls_of["Lead"][-1] if m["role"] == "tool"]
+    repairs, goes_on = [next(m["content"] for m in heard if m["tool_call_id"] == i) for i in "rm"]
+    assert f"branch koloni/slugify-tests is new, started from {into}." in repairs, repairs
+    assert re.search(r"waits on its branch: koloni/slugify \(Coder #\w+, 1 file\)\.", repairs)
+    assert "is new" not in goes_on, goes_on  # (it goes on on its own)
 
 
 def test_a_woken_answer_takes_a_living_coders_branch_in(make_client, wait_run, project_dir):

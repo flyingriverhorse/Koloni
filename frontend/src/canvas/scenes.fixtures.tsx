@@ -4,7 +4,7 @@ import type { ConvState } from '../state/applyEvent'
 import { CanvasView } from './CanvasView'
 import { deriveGraph } from './deriveGraph'
 import { foldGraph, writeFolds } from './foldGraph'
-import { layoutGraph, NODE_H, NODE_W } from './layout'
+import { FILE_H, layoutGraph, NODE_H, NODE_W } from './layout'
 
 // A turn drawn as the canvas draws it: its boxes and every line's path, to say no line runs behind a card. (The owner's
 // pictures of 9 Dec were of team frames: gone with teams, 0.2.1.)
@@ -15,13 +15,14 @@ export type Drawn = { nodes: Box[]; edges: { id: string; source: string; target:
 /**
  * A turn as the real canvas draws it, in jsdom: every node as big as the layout makes it - its dots in the middle of its
  * sides - and every line's path as React Flow (or
- * edges.tsx) draws it between them. (Call `cleanup`, `vi.unstubAllGlobals` and `vi.restoreAllMocks` after.)
+ * edges.tsx) draws it between them, on a canvas so wide. (Call `cleanup`, `vi.unstubAllGlobals` and `vi.restoreAllMocks` after.)
  */
-export async function drawScene(state: ConvState, folds: Record<string, boolean> = {}): Promise<Drawn> {
+export async function drawScene(state: ConvState, folds: Record<string, boolean> = {}, wide = 1600): Promise<Drawn> {
   writeFolds(state.conversation.id, folds)
   const g = foldGraph(deriveGraph(state), folds)
-  const { sizes } = layoutGraph(g.nodes, g.edges)
-  const sizeOf = (id: string) => sizes[id] ?? { width: NODE_W, height: NODE_H }
+  const { sizes } = layoutGraph(g.nodes, g.edges, 'down')
+  const files = new Set(g.nodes.filter(n => n.kind === 'attachment').map(n => n.id))
+  const sizeOf = (id: string) => sizes[id] ?? { width: NODE_W, height: files.has(id) ? FILE_H : NODE_H }
   const watchers: { element: Element; told: ResizeObserverCallback }[] = []
   vi.stubGlobal(
     'ResizeObserver',
@@ -50,11 +51,12 @@ export async function drawScene(state: ConvState, folds: Record<string, boolean>
     const [x, y] = dotOf(this, sizeOf(node.getAttribute('data-id') ?? ''))
     return { left: x, top: y, x, y, width: 0, height: 0, right: x, bottom: y, toJSON() {} } as DOMRect
   })
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(wide)
   render(<CanvasView state={state} onSelect={() => {}} selectedId={null} />)
   await waitFor(() => expect(document.querySelectorAll('.react-flow__node').length).toBeGreaterThan(1))
   for (const { element, told } of watchers) {
     const node = element.matches('.react-flow__node')
-    const { width, height } = node ? sizeOf(element.getAttribute('data-id') ?? '') : { width: 1600, height: 1000 }
+    const { width, height } = node ? sizeOf(element.getAttribute('data-id') ?? '') : { width: wide, height: 1000 }
     for (const [name, value] of [
       ['clientWidth', width],
       ['offsetWidth', width],

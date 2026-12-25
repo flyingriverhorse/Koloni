@@ -3,12 +3,15 @@ import {
   FIT_MAX_ZOOM,
   HoverGate,
   MIN_ZOOM,
+  READ_ZOOM,
+  allIn,
   centredOn,
   fitNarrowed,
   fitted,
   freePart,
   keepInView,
   keepWork,
+  newestEnd,
 } from './viewport'
 
 /** A turn 1000 wide and 200 high, and its Coder at the right end of it. */
@@ -232,4 +235,58 @@ test('a pan the canvas makes itself starts no hover: only the pointer’s own mo
   expect(fresh.open).toBe(false)
   fresh.moved(0, 0)
   expect(fresh.open).toBe(true)
+})
+
+/** The rectangle with its two ways exchanged. */
+const turned = (r: { x: number; y: number; width: number; height: number }) => ({
+  x: r.y,
+  y: r.x,
+  width: r.height,
+  height: r.width,
+})
+
+test.each([false, true])(
+  'a long request that would be drawn too small to read is looked at from its newest end, with as much before it as fits (down: %s)',
+  down => {
+    const way = down ? turned : (r: ReturnType<typeof turned>) => r
+    const part = way({ x: 100, y: 0, width: 1100, height: 800 })
+    const long = way({ x: 0, y: 0, width: 4000, height: 200 })
+    const box = (x: number, y = 0) => way({ x, y, width: 200, height: 200 })
+    /** A rectangle as it is drawn, `left` and `right` along the way the work goes. */
+    const seen = (whole: typeof long, end: typeof long | null, of: typeof long) => {
+      const at = drawn(newestEnd(whole, part, READ_ZOOM, end, down)!, of)
+      return down ? { left: at.top, right: at.bottom, top: at.left, bottom: at.right } : at
+    }
+    const all = seen(long, box(3700), long)
+    expect(all.right).toBeLessThanOrEqual(1200)
+    expect(all.right).toBeGreaterThan(1180)
+    expect((all.top + all.bottom) / 2).toBeCloseTo(400)
+    expect(seen(long, null, long)).toEqual(all)
+    // an agent still at work further back is brought in
+    const work = seen(long, box(2000), box(2000))
+    expect(work.left).toBeGreaterThanOrEqual(100)
+    expect(work.right).toBeLessThanOrEqual(1200)
+    // work longer than the part: its newest end, not its first
+    expect(seen(long, long, long).right).toBeLessThanOrEqual(1200)
+    // wider than the part: where what is at work stands
+    const wide = way({ x: 0, y: 0, width: 4000, height: 3000 })
+    expect(seen(wide, box(3700, 2700), box(3700, 2700)).bottom).toBeLessThanOrEqual(800)
+    // where all of it fits at that size it is drawn whole; and all of it can be asked for
+    expect(newestEnd(way({ x: 0, y: 0, width: 1200, height: 200 }), part, READ_ZOOM, null, down)).toBeNull()
+    const fit = drawn(allIn(long, part), long)
+    expect(fit.left).toBeGreaterThanOrEqual(part.x)
+    expect(fit.bottom).toBeLessThanOrEqual(part.y + part.height)
+  },
+)
+
+test('a long request going down is drawn a hair smaller where that brings all its width in, never under 60%', () => {
+  const part = { x: 400, y: 0, width: 366, height: 800 }
+  const at = (width: number) => newestEnd({ x: 0, y: 0, width, height: 4000 }, part, READ_ZOOM, null, true)!
+  // 8 px are kept free at each side: 350 px for it.
+  const hair = at(540)
+  expect(hair.zoom).toBeCloseTo(350 / 540)
+  expect([hair.x, 540 * hair.zoom + hair.x].map(Math.round)).toEqual([408, 758])
+  expect(at(600).zoom).toBe(READ_ZOOM)
+  // Narrow enough as it is: no smaller.
+  expect(at(400).zoom).toBe(READ_ZOOM)
 })

@@ -286,7 +286,7 @@ KOLONİ's own words, as they appear on screen.
 : What older versions called a message and the work it started. See **Answer**.
 
 **Woken answer**
-: An answer that starts with no message of yours: an agent's report came ("after Coder's report"), or the checks KOLONİ
+: An answer that starts with no message of yours: an agent's report came ("Coder reported"), or the checks KOLONİ
   watched ended. It goes on with what your message asked for, and its own words never count as yours. See [Agents in the
   background](../use/talk-while-agents-work.md#agents-in-the-background).
 

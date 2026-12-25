@@ -53,7 +53,7 @@ test('k-leave: "do these two, I\'m going" - two agents, a wake, take_in, Decided
   await expect(chat.getByText('Coder and Tester are at work; go.')).toBeVisible({ timeout: 15_000 })
   // Coder's report woke an answer that took its work in - while Tester's command still runs
   await expect(chat.getByText('Took in Coder’s bye.py; Tester is still at work.')).toBeVisible({ timeout: 30_000 })
-  await expect(chat.getByText('after Coder’s report')).toBeVisible()
+  await expect(chat.getByRole('note').filter({ hasText: /^Coder reported · / })).toBeVisible()
   expect(existsSync(bye)).toBe(true)
   const snap = await (await page.request.get(`/api/conversations/${id}`)).json()
   const tester = snap.agents.find((one: { name: string }) => one.name === 'Tester')

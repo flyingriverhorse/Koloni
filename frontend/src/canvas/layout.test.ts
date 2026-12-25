@@ -2,7 +2,21 @@ import { expect, test } from 'vitest'
 import { agent, command, convState, fileChange, note, run, toolCall, userMessage } from '../test-fixtures'
 import { deriveGraph, type GraphEdge, type GraphNode, type NodeKind } from './deriveGraph'
 import { foldAll, foldGraph } from './foldGraph'
-import { COL_GAP, FILES_HEAD, FOUND_GAP, NODE_H, NODE_W, ROW_GAP, bendOf, keepInside, layoutGraph } from './layout'
+import {
+  columnsIn,
+  COL_GAP,
+  type Direction,
+  FILE_H,
+  FILES_HEAD,
+  FOUND_GAP,
+  NODE_H,
+  NODE_W,
+  ROW_GAP,
+  STEP_DOWN,
+  bendOf,
+  keepInside,
+  layoutGraph,
+} from './layout'
 import { topicOf } from './thread.fixtures'
 import { oneTurn } from './turns'
 
@@ -31,8 +45,8 @@ interface Rect {
 }
 
 /** Where every node is on the canvas itself, and how big, as the layout has it. */
-function rects(nodes: GraphNode[]): Map<string, Rect> {
-  const { positions, sizes } = layoutGraph(nodes)
+function rects(nodes: GraphNode[], direction: Direction = 'right'): Map<string, Rect> {
+  const { positions, sizes } = layoutGraph(nodes, [], direction)
   const placed = new Map<string, Rect>()
   for (const n of nodes) {
     // a group comes before what is inside it
@@ -52,9 +66,13 @@ const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y 
 const contains = (box: Rect, r: Rect) =>
   r.x >= box.x && r.y >= box.y && r.x + r.w <= box.x + box.w && r.y + r.h <= box.y + box.h
 
-/** The two things a layout must always give: boxes hold what is in them, and nothing sits on anything else. */
+/** The two things a layout must always give, whichever way the work goes: boxes hold what is in them, and nothing sits on
+ * anything else. */
 function expectSound(nodes: GraphNode[]) {
-  const placed = rects(nodes)
+  for (const direction of ['right', 'down'] as const) expectSoundTo(nodes, direction)
+}
+function expectSoundTo(nodes: GraphNode[], direction: Direction) {
+  const placed = rects(nodes, direction)
   for (const n of nodes) {
     if (n.parent) expect(contains(placed.get(n.parent)!, placed.get(n.id)!), `${n.parent} holds ${n.id}`).toBe(true)
     // within one box, and among the boxes themselves - the cards of what was shared too
@@ -72,11 +90,11 @@ function expectSound(nodes: GraphNode[]) {
 }
 
 test('an agent with nothing inside is as big as a node, and so is its turn', () => {
-  const { positions: pos, sizes } = layoutGraph([
-    node('request:a', 'request', 'a'),
-    agentNode('a'),
-    node('request:b', 'request', 'b'),
-  ])
+  const { positions: pos, sizes } = layoutGraph(
+    [node('request:a', 'request', 'a'), agentNode('a'), node('request:b', 'request', 'b')],
+    [],
+    'right',
+  )
   expect(sizes['agent:a']).toEqual({ width: NODE_W, height: NODE_H })
   expect(pos['request:b']).toEqual({ x: 0, y: NODE_H + ROW_GAP })
 })
@@ -90,7 +108,7 @@ test('a sub-agent’s box stands right of its parent’s, one under the other, a
     agentNode('kid2', 'lead'),
     node('request:b', 'request', 'b'),
   ]
-  const { positions: pos } = layoutGraph(nodes)
+  const { positions: pos } = layoutGraph(nodes, [], 'right')
   expect(pos['agent:lead']).toEqual({ x: FIRST, y: 0 })
   // the sub-tree starts level with its parent, one column further right
   expect(pos['agent:kid']).toEqual({ x: FIRST + STEP, y: 0 })
@@ -111,7 +129,7 @@ test('two boxes one under the other that a findings line joins stand further apa
   ]
   const found = (source: string, target: string): GraphEdge => ({ id: 'f', source, target, active: false, findings: 1 })
   const below = (edges: GraphEdge[]) => {
-    const { positions: pos } = layoutGraph(nodes, edges)
+    const { positions: pos } = layoutGraph(nodes, edges, 'right')
     return [pos['agent:fix'].y - (pos['agent:rev'].y + NODE_H), pos['agent:test'].y - (pos['agent:fix'].y + NODE_H)]
   }
   expect(below([])).toEqual([ROW_GAP, ROW_GAP])
@@ -133,7 +151,7 @@ test('a discussion stands outside the boxes, in the column right of the agent th
     agentNode('kid', 'lead'),
     agentNode('kid2', 'lead'),
   ]
-  const { positions: pos } = layoutGraph(nodes)
+  const { positions: pos } = layoutGraph(nodes, [], 'right')
   expect(pos['discussion:d']).toEqual({ x: FIRST + STEP, y: 0 })
   expect(pos['agent:kid']).toEqual({ x: FIRST + STEP, y: NODE_H + ROW_GAP })
   expectSound(nodes)
@@ -152,7 +170,7 @@ test('a discussion opened by the lead, and one by a sub-agent: each in its opene
     node('request:b', 'request', 'b'),
     { ...agentNode('b'), runId: 'b' },
   ]
-  const { positions: pos } = layoutGraph(nodes)
+  const { positions: pos } = layoutGraph(nodes, [], 'right')
   expect(pos['discussion:d']).toEqual({ x: FIRST + STEP, y: 0 })
   expect(pos['agent:kid']).toEqual({ x: FIRST + STEP, y: NODE_H + ROW_GAP })
   expect(pos['discussion:k']).toEqual({ x: FIRST + 2 * STEP, y: pos['agent:kid'].y })
@@ -260,11 +278,13 @@ test('a large turn: six agents, each with tools, commands, files and own sub-age
   expect(graph.nodes.filter(n => n.kind === 'agent').map(n => (n.data as { summary: string }).summary)).toEqual(
     Array(6).fill('3 tools · 4 commands · 4 files · 1 own sub-agent'),
   )
-  expect(Object.values(layoutGraph(graph.nodes).sizes)).toEqual(Array(6).fill({ width: NODE_W, height: NODE_H }))
+  expect(Object.values(layoutGraph(graph.nodes, [], 'right').sizes)).toEqual(
+    Array(6).fill({ width: NODE_W, height: NODE_H }),
+  )
   expectSound(graph.nodes)
 
   const started = performance.now()
-  for (let i = 0; i < 20; i += 1) layoutGraph(foldGraph(deriveGraph(state), {}).nodes)
+  for (let i = 0; i < 20; i += 1) layoutGraph(foldGraph(deriveGraph(state), {}).nodes, [], 'right')
   // records to places, twenty times over: each a small part of the time a person would
   // notice (the bound is loose on purpose: the test machine may be busy)
   expect((performance.now() - started) / 20).toBeLessThan(100)
@@ -310,7 +330,7 @@ test('records of three turns: each drawn alone, with its boxes open or closed, i
       expect(drawn.every(n => n.runId === runId)).toBe(true)
       expectSound(drawn)
       // whichever turn it is, it is laid out from the canvas's corner: no room is left for another
-      expect(layoutGraph(drawn).positions[`request:${runId}`]).toEqual({ x: 0, y: 0 })
+      expect(layoutGraph(drawn, [], 'right').positions[`request:${runId}`]).toEqual({ x: 0, y: 0 })
     }
   }
 })
@@ -375,7 +395,7 @@ test('a turn in which memory played no part is laid out exactly as it was before
       "discussion:d",
     ]
   `)
-  expect(layoutGraph(foldGraph(whole, foldAll(whole, true)).nodes)).toMatchInlineSnapshot(`
+  expect(layoutGraph(foldGraph(whole, foldAll(whole, true)).nodes, [], 'right')).toMatchInlineSnapshot(`
     {
       "lines": {},
       "positions": {
@@ -434,6 +454,7 @@ test('a turn in which memory played no part is laid out exactly as it was before
           "width": 234,
         },
       },
+      "ways": {},
     }
   `)
 })
@@ -463,7 +484,9 @@ test('records with a discussion, notes and memory: the graph drawn from them is 
   }
   // K-shared-bagli: the memory's part is on the cards. batch-26 (the user's): everyone's card - the Lead was given a
   // fact - stands beside the Lead, level with it, and what hangs off the Lead starts that much lower; nothing else moves.
-  const [before, after] = [deriveGraph(busy()), whole].map(g => layoutGraph(foldGraph(g, foldAll(g, true)).nodes))
+  const [before, after] = [deriveGraph(busy()), whole].map(g =>
+    layoutGraph(foldGraph(g, foldAll(g, true)).nodes, [], 'right'),
+  )
   const lower = after.sizes['shared:r:top'].height + ROW_GAP
   for (const id of ['request:r', 'agent:lead']) expect(after.positions[id]).toEqual(before.positions[id])
   expect(after.positions['shared:r:top']).toEqual({
@@ -472,6 +495,28 @@ test('records with a discussion, notes and memory: the graph drawn from them is 
   })
   for (const id of ['agent:a1', 'agent:a2', 'discussion:d'])
     expect(after.positions[id]).toEqual({ ...before.positions[id], y: before.positions[id].y + lower })
+})
+
+test('going down, what an agent noted stands beside its own box, on a line - with others beside it, and in a row under', () => {
+  const state = busy(
+    { boardPosts: ['a1', 'a2'].map(id => note(`n-${id}`, 'r', { agent_id: id })), discussions: [] },
+    { lead: ['f1'] },
+  )
+  const g = foldGraph(oneTurn(deriveGraph(state), 'r'), {})
+  const cards = [
+    ['shared:r:top', 'agent:lead'],
+    ['shared:r:agent:a1', 'agent:a1'],
+    ['shared:r:agent:a2', 'agent:a2'],
+  ]
+  for (const columns of [1, 5]) {
+    const { positions: pos, lines } = layoutGraph(g.nodes, g.edges, 'down', columns)
+    for (const [card, by] of cards) {
+      expect(pos[card], card).toEqual({ x: pos[by].x + NODE_W + COL_GAP, y: pos[by].y })
+      expect(lines[g.edges.find(e => e.target === card)!.id], card).toBeDefined()
+    }
+    expect(pos['agent:a1'].y === pos['agent:a2'].y).toBe(columns === 5)
+  }
+  expectSound(g.nodes)
 })
 
 // --- topics (slice 18b) ------------------------------------------------------------------------
@@ -485,19 +530,18 @@ test.each([1, 3, 12])(
       for (const folds of [{}, foldAll(own, true), foldAll(own, false)]) {
         const nodes = foldGraph(own, folds).nodes
         expectSound(nodes)
-        expect(layoutGraph(nodes).positions[`request:t${n}`]).toEqual({ x: 0, y: 0 })
+        expect(layoutGraph(nodes, [], 'right').positions[`request:t${n}`]).toEqual({ x: 0, y: 0 })
       }
     }
   },
 )
 
 test('a plan turn’s Plan node stands under its request, and the next turn below both', () => {
-  const { positions: pos } = layoutGraph([
-    node('request:a', 'request', 'a'),
-    node('plan:a', 'plan', 'a'),
-    agentNode('a'),
-    node('request:b', 'request', 'b'),
-  ])
+  const { positions: pos } = layoutGraph(
+    [node('request:a', 'request', 'a'), node('plan:a', 'plan', 'a'), agentNode('a'), node('request:b', 'request', 'b')],
+    [],
+    'right',
+  )
   expect(pos['plan:a']).toEqual({ x: 0, y: NODE_H + ROW_GAP })
   expect(pos['request:b']).toEqual({ x: 0, y: 2 * (NODE_H + ROW_GAP) })
 })
@@ -512,6 +556,7 @@ test('an approved plan stands over the Lead of its work turn, the request level 
       agentNode('a'),
     ],
     [line],
+    'right',
   )
   const row = NODE_H + ROW_GAP
   // Its line to the Lead is not routed: straight down, the plan right over it.
@@ -531,7 +576,7 @@ test('21 Nov: a compare turn’s second Everyone card stands beside its own Orch
   })
   const g = foldGraph(oneTurn(deriveGraph(state), 's1'), {})
   expect(g.nodes.filter(n => n.kind === 'shared').map(n => n.id)).toEqual(['shared:s1:top', 'shared:s2:top'])
-  const { positions: pos, lines } = layoutGraph(g.nodes, g.edges)
+  const { positions: pos, lines } = layoutGraph(g.nodes, g.edges, 'right')
   for (const side of ['s1', 's2']) {
     expect(pos[`shared:${side}:top`], side).toEqual({
       x: pos[`agent:${side}`].x + NODE_W + COL_GAP,
@@ -547,4 +592,111 @@ test('a line close to the box it goes to is bent half way; farther, just left of
   expect(bendOf(514, 535)).toEqual({ centerX: 524.5, offset: 0 })
   expect(bendOf(500, 545)).toEqual({ centerX: 525 })
   expect(bendOf(600, 300)).toEqual({ centerX: 280 })
+})
+
+/** `n` sub-agents of one Lead, after its message; `kids`: what some of them opened. */
+const team = (n: number, kids: Record<string, number> = {}): GraphNode[] => [
+  node('request:a', 'request', 'a'),
+  agentNode('lead'),
+  ...Array.from({ length: n }, (_, i) => agentNode(`s${i}`, 'lead')),
+  ...Object.entries(kids).flatMap(([id, m]) => Array.from({ length: m }, (_, i) => agentNode(`${id}-${i}`, id))),
+]
+
+/** The line from each agent to those it opened. */
+const opens = (nodes: GraphNode[]): GraphEdge[] =>
+  nodes.flatMap(({ id, data }) => {
+    const parent = (data as { parentId?: string | null }).parentId
+    return parent
+      ? [{ id: `agent:${parent}>${id}`, source: `agent:${parent}`, target: id, active: false, spawn: true }]
+      : []
+  })
+
+test('going down: the message on top, its Orchestrator under it, over the middle of the agents it opened, what one led to under that one', () => {
+  const nodes = team(2, { s0: 1 })
+  const { positions: pos, ways } = layoutGraph(nodes, opens(nodes), 'down')
+  const row = NODE_H + STEP_DOWN
+  expect(pos['agent:s0'].y).toBe(2 * row)
+  expect(pos['agent:s1'].y).toBe(2 * row)
+  expect(pos['agent:lead']).toEqual({ x: (pos['agent:s0'].x + pos['agent:s1'].x) / 2, y: row })
+  expect(pos['request:a']).toEqual({ x: pos['agent:lead'].x, y: 0 })
+  expect(pos['agent:s0-0']).toEqual({ x: pos['agent:s0'].x, y: 3 * row })
+  expect(ways).toEqual({})
+  expectSound(nodes)
+})
+
+test('going down, more than five side by side go in rows as even as they come, each under all of the one before; their lines have a free column', () => {
+  for (const [n, rows] of [
+    [5, [5]],
+    [6, [3, 3]],
+    [10, [5, 5]],
+    [11, [4, 4, 3]],
+  ] as const) {
+    const nodes = team(n, { s1: 1, 's1-0': 1 })
+    const placed = rects(nodes, 'down')
+    const { positions: pos, ways } = layoutGraph(nodes, opens(nodes), 'down')
+    const tops = Array.from({ length: n }, (_, i) => pos[`agent:s${i}`].y)
+    expect([...new Set(tops)].map(y => tops.filter(top => top === y).length)).toEqual(rows)
+    expectSound(nodes)
+    expect(Object.keys(ways).sort()).toEqual(
+      Array.from({ length: n - rows[0] }, (_, i) => `agent:lead>agent:s${rows[0] + i}`).sort(),
+    )
+    for (const { x } of Object.values(ways)) {
+      for (const box of placed.values()) expect(x < box.x || x > box.x + box.w).toBe(true)
+    }
+  }
+})
+
+test('going down, a row is no wider than what can be read: a sub-agent with many of its own goes with fewer beside it', () => {
+  const nodes = team(5, { s0: 3, s1: 3 })
+  const { positions: pos } = layoutGraph(nodes, [], 'down')
+  expect(pos['agent:s1'].y).toBeGreaterThan(pos['agent:s0-0'].y)
+  expectSound(nodes)
+})
+
+test('going down, a plan and the files stand beside their message, an approved plan before its Orchestrator, a discussion with the agents', () => {
+  const nodes = [
+    ...team(2),
+    node('plan:a', 'plan', 'a'),
+    node('attachment:f', 'attachment', 'a'),
+    node('attachment:g', 'attachment', 'a'),
+    node('planned:p', 'plan', 'a'),
+    { ...node('discussion:d', 'discussion', 'a'), agentId: 'lead' },
+  ]
+  const { positions: pos } = layoutGraph(nodes, [], 'down')
+  const xs = ['request:a', 'plan:a', 'attachment:f'].map(id => {
+    expect(pos[id].y, id).toBe(0)
+    return pos[id].x
+  })
+  expect(xs).toEqual([...xs].sort((a, b) => a - b))
+  // (The files one under the other.)
+  expect(pos['attachment:g'].x).toBe(pos['attachment:f'].x)
+  expect(pos['attachment:g'].y).toBeGreaterThan(FILE_H)
+  expect(pos['planned:p'].y).toBe(pos['agent:lead'].y)
+  expect(pos['planned:p'].x).toBeLessThan(pos['agent:lead'].x)
+  expect(pos['discussion:d'].y).toBe(pos['agent:s0'].y)
+  expect(pos['discussion:d'].x).toBeLessThan(pos['agent:s0'].x)
+  // (Here every node is taken to be as high as an agent: of the files, lower, only one.)
+  expectSound(nodes.filter(n => n.id !== 'attachment:g'))
+})
+
+test('a narrower canvas has fewer agents side by side, two while two can be read: five at 970 px, two at 530 and 380, one under that', () => {
+  // (As the canvas asks it: at the least size that is read, 8 px free at each side.)
+  const columns = [970, 530, 380, 340].map(width => columnsIn((width - 16) / 0.7))
+  expect(columns).toEqual([5, 2, 2, 1])
+  const nodes = team(5, { s0: 1, s1: 1, s2: 1, s3: 1, s4: 1 })
+  const { positions: pos } = layoutGraph(nodes, [], 'down', 2)
+  const rows = [0, 1, 2, 3, 4].map(i => pos[`agent:s${i}`])
+  const [left, right] = [rows[0].x, rows[1].x]
+  expect(rows.map(at => at.x)).toEqual([left, right, left, right, left])
+  // What an agent led to stays under it: the next row starts under the tallest column.
+  for (const i of [0, 1, 2, 3, 4])
+    expect(pos[`agent:s${i}-0`]).toEqual({ x: rows[i].x, y: rows[i].y + NODE_H + STEP_DOWN })
+  expect(rows[2].y).toBe(rows[0].y + 2 * (NODE_H + STEP_DOWN))
+})
+
+test('rows within a row: each opener’s line to its later rows goes down in a column of its own', () => {
+  const nodes = team(4, { s0: 4 })
+  const { ways } = layoutGraph(nodes, opens(nodes), 'down', 2)
+  const [outer, inner] = ['agent:lead>agent:s2', 'agent:s0>agent:s0-2'].map(id => ways[id])
+  expect(outer.x).toBeLessThan(inner.x)
 })

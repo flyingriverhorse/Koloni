@@ -18,11 +18,11 @@ WAIT_SET = 30  # seconds where none are given
 LOOK = 0.5  # seconds between looks at the output
 LINE_MOST = 500  # characters of the line it was seen in, said back
 
-_COMMAND_ID = {"type": "string", "description": "The command's id, as run_command gave it."}
+_COMMAND_ID = {"type": "string", "description": "The command's id, as its start gave it."}
 COMMAND_OUTPUT_SCHEMA = _fn(
     "command_output",
-    "Read what a command that keeps running in this conversation (a server started with "
-    "keep_running) printed, by its id: its newest output, or from since on - the number the "
+    "Read what a command that keeps running in this conversation (a server) "
+    "printed, by its id: its newest output, or from since on - the number the "
     "last answer gave. Of one that has ended, its last output and how it ended. With until, it "
     "first waits until that text is in its output (after since), the command ends, or "
     "timeout_seconds pass - and says the line it was seen in.",
@@ -46,6 +46,39 @@ COMMAND_OUTPUT_SCHEMA = _fn(
         },
     },
     ["id"],
+)
+
+# A native CLI's run_command with keep_running (`AgentRunner._servers_offered`): what its own shell
+# starts ends with its answer, or is on nobody's record.
+START_SERVER_SCHEMA = _fn(
+    "start_server",
+    "Start a command that does not end by itself and is to stay on after your answer, such as a "
+    "dev server (npm run dev, vite, flask run). KOLONİ runs it with no time limit and answers once "
+    "it prints the address it serves on (or after a few seconds). The user sees its page beside "
+    "the chat, under Preview, and can stop it there. At most three in a conversation. "
+    "command_output reads what it prints later; stop_command stops it.",
+    {
+        "command": {"type": "string", "description": "The command line to run."},
+        "folder": {
+            "type": "string",
+            "description": "Optional: the folder to run in, relative to the project folder.",
+        },
+    },
+    ["command"],
+)
+
+
+# ...and its one for a long command, on Codex alone (`LongCommandMixin`).
+START_COMMAND_SCHEMA = _fn(
+    "start_command",
+    "Start a long command that goes on after your answer, such as a whole test suite or a build. "
+    "KOLONİ runs it and answers after a few seconds; when it ends you are told its exit code and "
+    "the end of its output, in a new answer if this one is over. At most three commands and "
+    "servers keep running in a conversation. command_output reads what it prints meanwhile; "
+    "stop_command stops it, and you are then told nothing more of it. Once it has ended, start the "
+    "same command again only after something changed.",
+    START_SERVER_SCHEMA["function"]["parameters"]["properties"],
+    ["command"],
 )
 
 

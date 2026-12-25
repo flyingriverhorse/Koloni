@@ -47,13 +47,13 @@ for (const theme of ['light', 'dark'] as const) {
       'style',
       /stroke: var\(--warn\).*stroke-dasharray: 8,? 3/,
     )
-    // a short line from under the Reviewer's box to the top of the Coder's, not round their sides
+    // a short line from the Reviewer's box to the Coder's beside it, not round them
     await settled(page)
     const [from, to, path] = await Promise.all(
       [box('Reviewer'), box('Coder'), line.locator('.react-flow__edge-path')].map(l => l.boundingBox()),
     )
-    expect(path!.y).toBeGreaterThanOrEqual(from!.y + from!.height - 2)
-    expect(path!.y + path!.height).toBeLessThanOrEqual(to!.y + 2)
+    expect(path!.x).toBeGreaterThanOrEqual(from!.x + from!.width - 2)
+    expect(path!.x + path!.width).toBeLessThanOrEqual(to!.x + 2)
     await expect(page.locator('.react-flow__edge-text', { hasText: /^1 finding$/ })).toBeVisible()
     // its label stands on the canvas's own background, in the line's colour, and reads at 4.5 or more
     const canvas = await page.locator('.react-flow').evaluate(element => getComputedStyle(element).backgroundColor)
@@ -62,14 +62,14 @@ for (const theme of ['light', 'dark'] as const) {
     )
     const label = await line.locator('.react-flow__edge-text').evaluate(element => getComputedStyle(element).fill)
     expect(ratio(label, canvas)).toBeGreaterThanOrEqual(4.5)
-    // beside the line, not over it (slice 84d): the words and their ground both stand right of it
+    // beside the line, not on it (slice 84d): the words and their ground both stand over it
     const [words, ground] = await Promise.all(
       [line.locator('.react-flow__edge-text'), line.locator('.react-flow__edge-textbg')].map(l => l.boundingBox()),
     )
-    expect(words!.x).toBeGreaterThan(path!.x + path!.width)
-    expect(ground!.x).toBeGreaterThanOrEqual(path!.x + path!.width)
-    // and the line is longer than its label is tall: seen, between boxes stood further apart
-    expect(path!.height).toBeGreaterThan(2 * words!.height)
+    expect(words!.y + words!.height).toBeLessThan(path!.y)
+    expect(ground!.y + ground!.height).toBeLessThanOrEqual(path!.y)
+    // and the line is longer than its label is wide: seen, between boxes stood further apart
+    expect(path!.width).toBeGreaterThan(words!.width)
     await settled(page)
     await shot(page, `84c-findings-${theme}`)
 

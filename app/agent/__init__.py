@@ -122,6 +122,7 @@ from app.agent.limits_mixin import BUDGET_NEAR as BUDGET_NEAR
 from app.agent.limits_mixin import OVER_LIMIT as OVER_LIMIT
 from app.agent.limits_mixin import LimitsMixin
 from app.agent.living_mixin import LivingMixin
+from app.agent.long_command_mixin import LongCommandMixin
 from app.agent.loop_mixin import CODEX_TOOLS_OFF as CODEX_TOOLS_OFF
 from app.agent.loop_mixin import OVERFLOW as OVERFLOW
 from app.agent.loop_mixin import ROLE_WINDOW_LARGER as ROLE_WINDOW_LARGER
@@ -769,6 +770,7 @@ class AgentRunner(
     CandidatesMixin,
     ChatRowsMixin,
     LivingMixin,
+    LongCommandMixin,
 ):
     """Runs one turn (a Run) per asyncio task: its lead agent and any sub-agents."""
 
@@ -1105,6 +1107,7 @@ class AgentRunner(
         # at the turn's end, where no agent of that role was opened after all.
         self._closed_said: dict[str, dict[str, str]] = {}
         self._closing = False
+        self._long_command_init()
         self.commands = CommandRunner(
             session_factory, bus, executors or executor_for, self._update_run
         )
@@ -1154,6 +1157,7 @@ class AgentRunner(
             *(one[3] for every in self._later_work.values() for one in every),
             *self._run_ending,
             *self._ci_watches.values(),
+            *(task for _run, task in self._long_commands.values()),
         ]
         for task in tasks:
             task.cancel()

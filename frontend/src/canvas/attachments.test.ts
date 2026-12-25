@@ -49,7 +49,7 @@ test('a file of the message is a small node under its request, with a dashed lin
   // The card says whose model was shown it, as the server recorded it (slice 85c).
   expect((files[1].data as AttachmentData).meta).toBe('image · 10 B · shown to sonnet on Claude Code')
   expect(g.edges.filter(e => e.handed).map(e => [e.source, e.target])).toEqual([['attachment:cart', 'agent:k']])
-  const { positions } = layoutGraph(g.nodes, g.edges)
+  const { positions } = layoutGraph(g.nodes, g.edges, 'right')
   expect(positions['attachment:cart']).toEqual({ x: 0, y: NODE_H + ROW_GAP })
   expect(positions['attachment:shot'].y).toBe(NODE_H + ROW_GAP + FILE_H + 14)
 })

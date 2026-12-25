@@ -308,6 +308,10 @@ class _Watch:
         self.commands: dict[str, tuple[str, str]] = {}  # item id -> (call id, command id)
         # Ends its CLI's turn, with why (`run_native`'s `on_end`): Stop on one of its commands.
         self.end: Callable[[BaseException], None] | None = None
+        # What its CLI's turns that ended used, while it goes on with one more; and why KOLONİ
+        # ended the commands it left in the background, where it did (`_observe`).
+        self.spent: dict = {}
+        self.cut = ""
         self.looking = asyncio.Lock()
         # Whose work is being watched, and where it is written down.
         self.ctx: Ctx | None = None

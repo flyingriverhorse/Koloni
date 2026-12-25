@@ -10,8 +10,9 @@ import { asksSecret, kolonisAgent, toolSummary } from '../chat/toolSummary'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { plannedBy } from '../chat/planText'
 import { turnNumbers } from '../topics/topics'
-import { requestsByRun, turnOfRun } from './turns'
+import { atWorkIn, endedOf, requestsByRun, turnOfRun, workedOn } from './turns'
 import { shown } from '../chat/attachments'
+import { wokenFrom } from '../chat/woken'
 import { firstLine } from '../chat/chatLine'
 import { outputCards } from './outputs'
 import { liveKind } from '../agents/liveLine'
@@ -70,6 +71,9 @@ export interface AgentData extends GroupData {
   role: string
   /** What the agent is called in its turn: its role, numbered when there are several. */
   name: string
+  /** An Orchestrator's whose answer is over while agents it opened work on: that, in words (`workedOn`). */
+  left?: string | null
+  /** The agent it stands right of: the one that opened it, or whose report woke its answer. */
   parentId: string | null
   /** Where this agent's model steps went; null when not on record. */
   provider: string | null
@@ -123,6 +127,8 @@ export interface GraphNode {
   refId: string
   /** The agent the node is, or belongs to; a request belongs to none. */
   agentId?: string
+  /** Of your words sent into a woken answer, and their files: that answer's Orchestrator, left of which they stand. */
+  into?: string
   /** The group node it sits inside: its agent, or a sub-agent of the CLI's own. */
   parent?: string
   /** When a discussion began: laid out in that order (layout.ts). */
@@ -196,7 +202,9 @@ export function statusWords({
   status,
   activity,
   findings,
-}: Pick<AgentData, 'status' | 'activity' | 'findings'>): string {
+  left,
+}: Pick<AgentData, 'status' | 'activity' | 'findings' | 'left'>): string {
+  if (left) return left.charAt(0).toUpperCase() + left.slice(1)
   if (status === 'running') return `Working · ${activity.charAt(0).toLowerCase()}${activity.slice(1)}`
   if (activity === 'Waits for your approval') return 'Waits for your OK'
   if (status === 'completed') return findings && findings.line !== 'no findings' ? `Done · ${findings.line}` : 'Done ✓'
@@ -279,6 +287,10 @@ function waitsForYou(agent: Agent, state: ConvState): string {
   return wantsSecret(agent, state) ? 'Waits for a secret from you' : 'Waits for your approval'
 }
 
+/** An Orchestrator's answer that is over while agents it opened work on, in words; null for any other. (Waiting for you, the box says that.) */
+const leftOf = (agent: Agent, run: Run, status: AgentData['status'], state: ConvState) =>
+  agent.depth === 0 && status in ENDED ? workedOn(endedOf(run), atWorkIn(state, [run.id])) : null
+
 /** What an agent is doing right now, read off its own records. */
 export function activityOf(agent: Agent, run: Run, state: ConvState): string {
   const status = statusOf(agent, run, state)
@@ -308,17 +320,17 @@ function talkWait(agent: Agent, run: Run, state: ConvState): string | null {
   return member.status === 'left' ? 'Left the discussion' : 'Waiting for its turn to speak'
 }
 
-/** What a waiting agent waits for: its turn's discussion, a reply, a sub-agent - each called as its node is. */
+/** What a waiting agent waits for: its turn's discussion, a reply, its sub-agents - each called as its node is. */
 function waitingFor(agent: Agent, run: Run, state: ConvState): string {
   const talk = talkWait(agent, run, state)
   if (talk !== null) return talk
-  // Waiting for a reply to a message, or for a sub-agent it opened.
-  const child = state.agents.findLast(a => a.parent_agent_id === agent.id && OPEN.has(a.status))
+  // Waiting for a reply to a message, or for the sub-agents it opened.
+  const kids = state.agents.filter(a => a.parent_agent_id === agent.id && OPEN.has(a.status))
   const asked = state.toolCalls.findLast(
     t => t.agent_id === agent.id && t.name === 'message_agent' && t.status === 'running',
   )
   if (asked) return `Waiting for ${titleOf(talkOf(asked).to) || 'a reply'}`
-  return child ? `Waiting for ${titleOf(child.name || child.role_name)}` : 'Waiting for a sub-agent'
+  return `Waiting for ${kids.map(a => titleOf(a.name || a.role_name)).join(', ') || 'a sub-agent'}`
 }
 
 /** While an agent is at work: since when, the tokens it wrote, its tier or model (a lead's turn's, from before models were per agent). */
@@ -386,8 +398,8 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
   const opened = new Set(state.agents.map(a => a.tool_call_id))
   // Which turn of its topic each turn is: for an agent that goes on from an earlier one.
   const numbers = turnNumbers(state)
-  // A comparison's later sides, by run: each with the turn it is drawn in.
-  const laterSides = new Map<string, string>()
+  // A comparison's later sides and the answers a report woke, by run: each with the turn it is drawn in.
+  const drawnIn = new Map<string, string>()
   // The agents KOLONİ opened for an old chat's Checked (gone): no nodes, nor lines, of their own.
   const kolonis = new Set(state.agents.filter(a => kolonisAgent(state.toolCalls, a)).map(a => `agent:${a.id}`))
 
@@ -401,8 +413,8 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
     const agents = groups.get(run.id) ?? []
     // A comparison's later side hangs under its first side's message: one "You", two Leads.
     const turn = turnOfRun(state, run)
-    if (turn !== run.id) laterSides.set(run.id, turn)
-    const requestId = `request:${turn}`
+    if (turn !== run.id) drawnIn.set(run.id, turn)
+    const requestId = requestIdOf(run, turn)
     const attached = requestNodes(state, run, request, turn, requestId, nodes, edges)
     approvedPlan(state.runs[index - 1], run, agents, nodes, edges)
 
@@ -430,8 +442,8 @@ export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: Gr
   }
   discussionPlaces(state, nodes, edges)
   agentLines(state, nodes, edges)
-  // (Drawn, laid out and picked as the turn they are: a comparison's sides as its first side's.)
-  for (const node of nodes) node.runId = laterSides.get(node.runId) ?? node.runId
+  // (Drawn, laid out and picked as the turn they are: a comparison's sides as its first side's, a request's answers as its first.)
+  for (const node of nodes) node.runId = drawnIn.get(node.runId) ?? node.runId
   return { nodes, edges: edges.filter(e => !kolonis.has(e.source) && !kolonis.has(e.target)) }
 }
 
@@ -448,6 +460,15 @@ function handedLines(attached: ConvState['attachments'], nodes: GraphNode[], edg
   }
 }
 
+/** The message an answer hangs from: its turn's - or your own words sent into a woken answer. */
+const requestIdOf = (run: Run, turn: string) => `request:${run.woken ? run.id : turn}`
+
+/** Of a woken answer drawn in an earlier one's turn: its Orchestrator, left of which your words into it stand. */
+function wordsInto(state: ConvState, run: Run, turn: string): Pick<GraphNode, 'into'> {
+  const lead = turn !== run.id && state.agents.find(a => a.run_id === run.id && a.depth === 0)
+  return lead ? { into: lead.id } : {}
+}
+
 /** What started a turn: its request, the files attached to it, and its plan. Returns the files, which are handed on below. */
 function requestNodes(
   state: ConvState,
@@ -458,25 +479,27 @@ function requestNodes(
   nodes: GraphNode[],
   edges: GraphEdge[],
 ) {
-  if (request && turn === run.id) {
+  const words = turn === run.id || run.woken ? request : undefined
+  const into = wordsInto(state, run, turn)
+  if (words) {
     nodes.push({
       id: requestId,
+      ...into,
       kind: 'request',
       runId: run.id,
-      refId: request.id,
+      refId: words.id,
       data: {
-        text: request.content.slice(0, 140),
-        time: request.created_at,
+        text: words.content.slice(0, 140),
+        time: words.created_at,
         queued: run.status === 'queued',
-        trigger: request.role === 'trigger' ? (run.trigger_name ?? '') : null,
+        trigger: words.role === 'trigger' ? (run.trigger_name ?? '') : null,
       },
     })
   }
 
   // The files the user attached to it (slice 85b): small nodes beside its request - more than FOLD_FILES, a box of
   // them, folded - each joined by a dashed line to the agents it was handed to (drawn below, once they are).
-  const attached =
-    request && turn === run.id ? state.attachments.filter(a => a.message_id === request.id && !a.frame_of) : []
+  const attached = words ? state.attachments.filter(a => a.message_id === words.id && !a.frame_of) : []
   const box = attached.length > FOLD_FILES ? `files:${run.id}` : undefined
   if (box) {
     const data: GroupData = {
@@ -486,12 +509,13 @@ function requestNodes(
       finished: true,
       open: true,
     }
-    nodes.push({ id: box, kind: 'files', runId: run.id, refId: request!.id, data })
+    nodes.push({ id: box, ...into, kind: 'files', runId: run.id, refId: words!.id, data })
   }
   for (const file of attached) {
     const { label, colour, meta } = shown(file)
     nodes.push({
       id: `attachment:${file.id}`,
+      ...into,
       kind: 'attachment',
       runId: run.id,
       refId: file.id,
@@ -538,6 +562,16 @@ function approvedPlan(before: Run | undefined, run: Run, agents: Agent[], nodes:
     edges.push({ id: `${id}>agent:${lead.id}`, source: id, target: `agent:${lead.id}`, active: false, plan: true })
 }
 
+/**
+ * The agents a woken answer's Orchestrator is joined to: those whose reports or questions woke it - none on record (GitHub's
+ * checks did, or its message is still on its way), the Orchestrator of the answer before it. None for any other agent.
+ */
+function wokeIt(state: ConvState, run: Run, agent: Agent): string[] {
+  if (agent.depth > 0 || !run.woken_by) return []
+  const from = wokenFrom(state, run).ids
+  return from.length ? from : state.agents.filter(a => a.run_id === run.woken_by && a.depth === 0).map(a => a.id)
+}
+
 /** One agent of a turn: its box, the line from whoever opened it, and what it did, in its box. */
 function agentNodes(
   state: ConvState,
@@ -556,6 +590,7 @@ function agentNodes(
   },
 ) {
   const agentId = `agent:${agent.id}`
+  const woke = wokeIt(state, run, agent)
   const status = statusOf(agent, run, state)
   const mine = state.toolCalls.filter(t => t.agent_id === agent.id)
   const subs = mine.filter(isOwnSubAgent)
@@ -577,13 +612,14 @@ function agentNodes(
   const data: AgentData = {
     role: agent.role_name,
     name: titleOf(agent.name || agent.role_name),
-    parentId: agent.parent_agent_id,
+    parentId: agent.parent_agent_id ?? woke[0] ?? null,
     provider: agent.provider_name,
     // Its own model; a lead from before models were per agent has its turn's.
     modelId: agent.model_id ?? (agent.depth === 0 ? run.model_id : null),
     modelFrom: agent.model_from ?? null,
     status,
     activity: activityOf(agent, run, state),
+    left: leftOf(agent, run, status, state),
     asks: askedLine(agent, state),
     ...liveOf(agent, run, status),
     sign: agent.sign,
@@ -597,8 +633,14 @@ function agentNodes(
   }
   nodes.push({ id: agentId, kind: 'agent', runId: run.id, refId: agent.id, agentId: agent.id, data })
   if (agent.parent_agent_id) link(`agent:${agent.parent_agent_id}`, agentId, OPEN.has(agent.status), true)
-  else if (request) link(requestId, agentId, run.status === 'running')
+  else for (const from of startedBy(woke, request && requestId)) link(from, agentId, run.status === 'running')
 }
+
+/** What an answer's Orchestrator is joined to: the agents that woke it, and the message it answers - where one is drawn. */
+const startedBy = (woke: string[], requestId: string | undefined): string[] => [
+  ...woke.map(id => `agent:${id}`),
+  ...(requestId ? [requestId] : []),
+]
 
 function discussionPlaces(state: ConvState, nodes: GraphNode[], edges: GraphEdge[]) {
   // A discussion is a shared place: one node, joined to everyone who takes part.
@@ -666,8 +708,9 @@ function talkLines(state: ConvState, drawn: Set<string>, edges: GraphEdge[]) {
 
 /** A message or a reply between two agents' boxes (`from`, `to`): counted on the line they share, or a line of its own. */
 function saidBetween(message: ConvState['channelMessages'][number], from: string, to: string, edges: GraphEdge[]) {
+  // (Not a findings line: that has its own.)
   const between = edges.find(
-    e => (e.spawn || e.messages) && ((e.source === from && e.target === to) || (e.source === to && e.target === from)),
+    e => e.findings === undefined && ((e.source === from && e.target === to) || (e.source === to && e.target === from)),
   )
   const first =
     message.content

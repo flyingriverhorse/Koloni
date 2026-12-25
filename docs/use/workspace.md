@@ -9,7 +9,7 @@ This page has four parts: [the way of the work](#the-way-of-the-work), [working 
 ## From an agent's branch to GitHub { #the-way-of-the-work }
 
 1. **The agent works on its branch.** It gets a branch such as `koloni/coder-3f2a91` and a folder of its own, made from
-   your folder as it is, your uncommitted work too. Its box on the canvas says "works on branch koloni/coder-3f2a91".
+   your folder as it is, your uncommitted work too. Its window says "It works on branch koloni/coder-3f2a91".
 2. **Its work waits on a card.** KOLONİ commits what the agent changed on that branch. The card asks **Merge
    koloni/coder-3f2a91 into main?** and shows each file's diff.
 3. **The work goes in.** The Orchestrator takes it in when it judges it ready, or you press **Merge**. It arrives as one
@@ -60,7 +60,7 @@ Two things can still reach your project directly:
 ### Where git can hold no branch { #no-git-branch-here }
 
 The agent then works in the project itself. Its changes are in your folder as it writes them, and nothing waits on a
-card. Its box says "no git branch here — works in the project", and the answer waits for it. This happens where the folder:
+card. Its window says "Git holds no branch here: it works in the project itself", and the answer waits for it. This happens where the folder:
 
 - is not a git repository, or has no commit yet;
 - is on no branch (a detached HEAD), or has a merge or rebase under way;
