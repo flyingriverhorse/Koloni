@@ -15,6 +15,7 @@ import pytest
 
 import app.llm.limits
 import app.llm.model_native
+import app.llm.plan_left
 from app.db.models import LimitReading, Provider
 from app.llm.limits import Limits, account, agy_quota, copilot_quota  # (the readers themselves:
 from app.llm.model_client import ModelUnavailable  # conftest stands both in once a test starts)
@@ -182,7 +183,7 @@ def test_copilots_premium_counter_is_ai_credits_where_it_is_billed_by_tokens():
         written = json.loads(json.dumps(told, default=datetime.isoformat))  # (as it is kept)
         kept = LimitReading(account="", read_at=datetime.now(UTC), reading=written)
         session = SimpleNamespace(get=lambda _of, _key, kept=kept: kept)
-        assert app.llm.limits.plan_used(session, copilot) == "Copilot's plan 90% used"  # ty: ignore[invalid-argument-type]
+        assert app.llm.plan_left.plan_used(session, copilot) == "Copilot's plan 90% used"  # ty: ignore[invalid-argument-type]
         spent = {"name": "chat requests", "used_percent": 100}
         assert not app.llm.limits.at_limit({"windows": [spent, *told["windows"]]}, "auto")
 

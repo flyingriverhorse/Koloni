@@ -71,7 +71,7 @@ from app.memory import earlier, knowledge, knows, project_notes
 from app.shell.commands import recallable
 from app.teams import board, handoff, record
 from app.teams.roles import DIAGRAM, LEARN, WRITE, find_role, shown_name, tools_off
-from app.teams.team import guide, quoted
+from app.teams.team import describe, guide, quoted
 from app.todo import topics
 from app.toolbox import browser, web
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
@@ -347,13 +347,18 @@ MESSAGE_PROMPT = (
 # Said to an agent that can open sub-agents, with or without a team guide: asked for a
 # provider that is not there, it says what there is rather than run into the tool's error.
 PROVIDERS_PROMPT = (
-    "If the user asks for a provider or model that spawn_agent does not list, say "
-    "which ones it lists - or that it lists none - instead of trying it."
+    "If the user asks for a provider or model that is not in your list of models for "
+    "sub-agents, say what the list has - or that you have none - instead of trying it."
 )
+# Before the list of them (`team.describe`). The order - quality, plan, speed - is the user's
+# own (25 Dec 2026). What is left of the plans goes after the user's message (`plans_left`).
 TEAM_PROMPT = (
-    "Give a sub-agent another model from the list in spawn_agent only when the user asks "
-    "for it by name, when the job is beyond your own model, or when it is the kind of job "
-    "a note there describes; otherwise leave provider and model out."
+    "Choose the model of each sub-agent from the list below: first the quality its job needs, "
+    "then what is left of the model's plan, then speed; at equal quality, one on a plan before "
+    "one paid per token. Where you can, have work checked by another company's model than wrote "
+    "it. The user's word on a model counts before what was measured here. A model the user names "
+    "always comes first; a role whose model the user chose keeps it unless they name another "
+    "here. In why, say what in this job made you choose it."
 )
 # Said once to an agent that is offered tools of the user's MCP servers, not with each tool:
 # a server may have forty. Such a tool is not run where the agent works. {root}: the folder
@@ -553,6 +558,7 @@ class _Said:
     run_of: dict[str, str] = field(default_factory=dict)
     prompted: bool = False
     to_say: str = ""  # goes after the user's words of this turn (`_to_say`)
+    plans_left: str = ""  # goes after those (`_plans_told`)
     opens: dict[str, str] = field(default_factory=dict)  # each turn's first row
     # For a chain: where each link's part of the history begins, in step with `links`.
     begins: list[int] = field(default_factory=list)
@@ -1191,6 +1197,7 @@ class ContextMixin:
             records = self._history_records(session, ctx, rows, links)
             # (Not in a discussion, nor answering a sub-agent: only its answer is said.)
             to_say = "" if ctx.depth or ctx.in_turn else self._to_say(session, turn)
+            plans_left = self._plans_told(session, ctx) if "spawn_agent" in has else ""
         h = _Said(
             ctx,
             has,
@@ -1206,6 +1213,7 @@ class ContextMixin:
             notes_of,
             run_of=run_of,
             to_say=to_say,
+            plans_left=plans_left,
             opens={row.run_id: row.id for row in reversed(rows)},
         )
         nudged = self._history_nudged(ctx, answered, rows)
@@ -1350,8 +1358,9 @@ class ContextMixin:
         system += "\n\n".join(("", PROVIDERS_PROMPT, HAND_ON_PROMPT, BRIEF_PROMPT))
         if ctx.depth == 0:
             system += "\n\n" + REPORT_ONCE
-        if guide(list_providers(session)):
-            system += "\n\n" + TEAM_PROMPT
+        # (Read at every step, as the tool's own: what the user unticks is gone at once.)
+        if team := guide(list_providers(session), models_dev.load(self.settings.runtime_root)):
+            system += f"\n\n{TEAM_PROMPT}\n\n{describe(team)}"
         if ctx.depth == 0 and turn is not None and turn.started_at is not None:
             # As it stood when the turn began, made once: the same at every step.
             measured = self._measured.get(ctx.run_id)
@@ -1778,7 +1787,8 @@ class ContextMixin:
         if row.role == "user" and len(messages) > before:
             messages[-1] = words = _ById(messages[-1])
             if row.run_id == ctx.run_id:
-                words["content"] += h.to_say
+                words["content"] += h.to_say + h.plans_left
+                h.plans_left = ""  # (once, after the first)
             words.message_id = row.id
         if row.role == "user" and row.run_id in h.told_of_rooms:
             messages.append({"role": "user", "content": h.told_of_rooms[row.run_id]})

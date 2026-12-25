@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.api.usage import over_limit
 from app.db.models import Conversation, Provider, Role, UserPreferences
 from app.llm import catalog, own_models
-from app.llm.limits import plan_used
+from app.llm.plan_left import plan_used
 from app.llm.providers import (
     CLI_NAMES,
     HTTP_KINDS,
@@ -268,7 +268,7 @@ def tier_for(role: Role | None, asked: str | None = None) -> str | None:
         if asked is not None:
             raise ValueError(
                 f"the {title_of(role.name)} role runs on the conversation's model: that is "
-                "the user's rule. Leave tier out."
+                "the user's rule"
             )
         return None
     allowed = tier_range(role)
@@ -280,11 +280,11 @@ def tier_for(role: Role | None, asked: str | None = None) -> str | None:
     if role.tier:
         raise ValueError(
             f"the {title_of(role.name)} role always runs on the {role.tier} tier: that is "
-            "the user's rule. Leave tier out."
+            "the user's rule"
         )
     raise ValueError(
-        f"the {title_of(role.name)} role may be given {allowed[0]} to {allowed[-1]}: "
-        f"choose one of {', '.join(allowed)}, or leave tier out."
+        f"the {title_of(role.name)} role may be given {allowed[0]} to {allowed[-1]}: that is "
+        "the user's rule"
     )
 
 
@@ -770,6 +770,34 @@ def choose(entries: list[Entry], provider: str, model: str | None) -> tuple[Entr
     return entry, model
 
 
+def settled(
+    entries: list[Entry], provider: str | None, model: str | None, tier: str | None
+) -> tuple[str | None, str | None, str | None]:
+    """spawn_agent's words of a model made one pick, where it was given more or less than a
+    provider with its model: the more exact word holds, and nothing is refused for the other.
+    Returns the provider, the model, and what was taken as its opener is told it (None: just what
+    it named). ValueError: no provider of `entries` has the model."""
+    if model is not None and provider is None:
+        entry = next((e for e in entries if e.allows(model)), None)
+        if entry is None:
+            names = ", ".join(quoted(name) for e in entries for name in e.selectable())
+            can = f"You can choose: {names}" if names else "You can choose none"
+            raise ValueError(f"there is no model named {model} to choose. {can}.")
+        return entry.name, model, f"{model} was taken from {entry.name}."
+    if tier is None or provider is None:
+        return provider, model, None
+    if model is not None:
+        return provider, model, f"The model you named was taken, not tier {tier}."
+    if (entry := find(entries, provider)) is None:
+        return provider, None, None  # (refused by its name: `choose`)
+    places = dict(entry.places)
+    names = [name for name, of in entry.tiers if of == tier]
+    if not names:
+        return provider, None, f"{entry.name} has no {tier} model: its default was taken."
+    first = min(names, key=lambda name: places.get(name, len(places)))
+    return provider, first, f"{entry.name}'s {tier} model was taken: {first}."
+
+
 def quoted(text: str) -> str:
     """The user's words as data: in quotes, so they cannot pass for KOLONİ's own."""
     return json.dumps(text, ensure_ascii=False)
@@ -787,10 +815,7 @@ def describe(entries: Iterable[Entry]) -> str:
         if any_
     ]
     marked = f", unless marked as {' or '.join(marks)}" if marks else ""
-    lines = [
-        "Other models you may give the sub-agent, by provider (optional: when a note fits "
-        f"the job, or when the user asks for it by name; the notes are the user's{marked}):"
-    ]
+    lines = [f"Models for sub-agents, by provider (the notes are the user's{marked}):"]
     for entry in entries:
         noted = {
             name: (note, f"the catalogue's note{f' ({day})' if day else ''}")
@@ -835,9 +860,4 @@ def describe(entries: Iterable[Entry]) -> str:
         else:
             line += " Default model: its own choice."
         lines.append(line)
-    if any(e.listed for e in entries):
-        lines.append(
-            "A model a CLI's own list names is not proven to run on this account: only a turn "
-            "on it shows that."
-        )
     return "\n".join(lines)

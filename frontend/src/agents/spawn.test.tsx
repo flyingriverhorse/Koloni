@@ -30,6 +30,14 @@ test('a spawn row names the role, the first line of the task and the status', as
   expect(onSelect).toHaveBeenCalledWith('kid')
 })
 
+test('a spawn row says which model it was given and why', () => {
+  const on = { ...coder, provider_name: 'Codex', model_id: 'gpt-6-sol' }
+  const { rerender } = render(<SpawnRow agent={{ ...on, chosen_why: 'A hard bug.' }} onSelect={() => {}} />)
+  expect(screen.getByText('Codex · gpt-6-sol: “A hard bug.”')).toBeInTheDocument()
+  rerender(<SpawnRow agent={{ ...on, chosen_why: null }} onSelect={() => {}} />)
+  expect(screen.getByText('Codex · gpt-6-sol')).toBeInTheDocument()
+})
+
 test('a spawn row says how the sub-agent ended', () => {
   const { rerender } = render(<SpawnRow agent={{ ...coder, status: 'completed' }} onSelect={() => {}} />)
   expect(screen.getByRole('button')).toHaveTextContent('done')

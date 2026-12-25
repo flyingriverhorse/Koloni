@@ -1,0 +1,101 @@
+"""What a subscription last said of its plan, as KOLONİ kept it (`LimitReading`): for a step down
+to a lower tier (`plan_used`), and for the Orchestrator, who gives a job to a model with what is
+left in view (`plans_left`). Read from the database alone: no CLI is asked."""
+
+import json
+from collections.abc import Iterable
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy.orm import Session
+
+from app.db.models import LimitReading, Provider
+from app.llm.limits import (
+    CLAUDE_MINUTES,
+    CREDITS,
+    PREMIUM,
+    _as_of,
+    _loaded,
+    _on_server,
+    account,
+)
+from app.teams.roles import shown_name
+
+# The words of a window's length in "Claude Code's weekly plan 84% used", and in what is left.
+PLAN_WORDS = {10080: "weekly", 300: "5-hour"}
+SPANS = {10080: "week", 300: "5 hours"}
+PLANS_LEFT = "What is left of the plans your sub-agents' models run on: {plans}."
+
+
+def _known(session: Session, provider: Provider, now: datetime) -> list[dict]:
+    """The windows of the plan of `provider` whose use is known now, each with when it was read."""
+    reading = _as_of(_loaded(session.get(LimitReading, json.dumps(account(provider)))), now)
+    read_at = reading.get("read_at")
+    if read_at is not None and read_at.tzinfo is None:
+        read_at = read_at.replace(tzinfo=UTC)  # (as the database gives it back: UTC)
+    return [
+        {**w, "read_at": w.get("read_at") or read_at}
+        for w in reading.get("windows") or []
+        if w["used_percent"] is not None
+        # One read longer ago than the window lasts (a day where that is not known) says
+        # nothing of now, reset time or none: a step down does not go on for ever on it.
+        and read_at is not None
+        and now - read_at < timedelta(minutes=w["minutes"] or 1440)
+    ]
+
+
+def _whole(window: dict) -> bool:
+    """Whether a window is the whole account's: a model's own week (Claude Code's
+    `seven_day_opus`, ...) holds back that model, not every pick on the plan. Copilot's premium
+    requests or AI credits are the whole account's too (else its step-down share was never
+    reached)."""
+    return window["name"] is None or window["name"] in (*CLAUDE_MINUTES, PREMIUM, CREDITS)
+
+
+def plan_used(session: Session, provider: Provider) -> str | None:
+    """Where a subscription's picks go a tier lower: what its narrowest window - the one with the
+    least left - says, at or past the provider's `step_down_at`, as "Claude Code's weekly plan
+    84% used". None below it, with none set, or with nothing known now."""
+    if provider.step_down_at is None:
+        return None
+    known = [w for w in _known(session, provider, datetime.now(UTC)) if _whole(w)]
+    if not known:
+        return None
+    narrowest = max(known, key=lambda w: w["used_percent"])
+    if narrowest["used_percent"] < provider.step_down_at:
+        return None
+    words = PLAN_WORDS.get(narrowest["minutes"])
+    plan = f"{provider.name}'s {words} plan" if words else f"{provider.name}'s plan"
+    return f"{plan} {narrowest['used_percent']:g}% used"
+
+
+def _ago(past: timedelta) -> str:
+    minutes = max(int(past.total_seconds() // 60), 0)
+    if minutes < 120:
+        return f"{minutes} min ago" if minutes else "just now"
+    return f"{minutes // 60} h ago" if minutes < 2880 else f"{minutes // 1440} days ago"
+
+
+def _left(window: dict) -> str:
+    """'93% of its week', '80% of its Gemini week' (a group's own), '81% of its AI credits'."""
+    name = None if window["name"] in CLAUDE_MINUTES else window["name"]
+    of = [shown_name(name)[:40] if name else None, SPANS.get(window["minutes"])]
+    share = max(100 - window["used_percent"], 0)
+    return f"{share:.0f}% of its {' '.join(filter(None, of)) or 'plan'}"
+
+
+def plans_left(session: Session, providers: Iterable[Provider]) -> str:
+    """`PLANS_LEFT` of those of `providers` that are on a plan, each account once: "Codex: 93% of
+    its week left, read 5 min ago", or "not known". "" where none is on one."""
+    now, accounts = datetime.now(UTC), {}
+    for one in providers:
+        if one.plan or (one.kind.endswith("_cli") and not _on_server(one)):
+            accounts.setdefault(account(one), []).append(one)
+    told = []
+    for ones in accounts.values():
+        known = _known(session, ones[0], now)
+        said = "not known"
+        if known:
+            read = _ago(now - min(w["read_at"] for w in known))
+            said = f"{', '.join(map(_left, known))} left, read {read}"
+        told.append(f"{' and '.join(shown_name(one.name) for one in ones)}: {said}")
+    return PLANS_LEFT.format(plans="; ".join(told)) if told else ""

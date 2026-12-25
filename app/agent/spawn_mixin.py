@@ -86,6 +86,7 @@ from app.teams.team import (
     not_listed,
     outside_rule,
     quoted,
+    settled,
     tier_for,
     would_run,
 )
@@ -197,6 +198,7 @@ INTERNAL = "internal error"
 NO_REASON = "no reason given"
 # What the opener of a sub-agent is told last where it gave a tier and no model of it could
 # be had.
+TIER_NOT_ITS = "Tier {tier} was not taken: {rule}."
 TIER_FOUND_NOTHING = (
     "tier {tier} changed nothing: no model of that tier may be picked for this role now, so "
     "it ran where it would without one."
@@ -236,8 +238,7 @@ def capped_effort(asked: str | None, role: Role) -> str | None:
 
 def _spawn_args(args: dict) -> tuple[Any, Any, Any, Any, Any, Any]:
     """spawn_agent's provider, model, why, findings_from, tier and effort, "" (and a blank why)
-    read as left out. ToolError: one not a string or blank, a model without provider, tier with
-    provider, an unknown tier or effort."""
+    read as left out. ToolError: one not a string or blank, an unknown tier or effort."""
     # Empty counts as left out: models often send "" for what they do not use.
     picked, picked_model = args.get("provider") or None, args.get("model") or None
     why = args.get("why") or None
@@ -252,15 +253,9 @@ def _spawn_args(args: dict) -> tuple[Any, Any, Any, Any, Any, Any]:
     ):
         if value is not None and (not isinstance(value, str) or not value.strip()):
             raise ToolError(f"argument {key} must be a string")
-    if picked_model is not None and picked is None:
-        raise ToolError(
-            "model needs provider: name the provider the model belongs to, or leave both out"
-        )
     tier = args.get("tier") or None
     if tier is not None and tier not in TIERS:
         raise ToolError(f"tier is one of: {', '.join(TIERS)}")
-    if tier is not None and picked is not None:
-        raise ToolError("give tier or provider, not both: a provider names the model")
     asked = args.get("effort") or None
     if asked is not None and asked not in EFFORTS:
         raise ToolError(f"effort is one of: {', '.join(EFFORTS)}")
@@ -274,8 +269,7 @@ def _untiered(role: Role | None, tier: Any) -> str | None:
         try:
             if tier is not None and role.provider_id:
                 raise ValueError(
-                    f"the {title_of(role.name)} role runs on its own model, which "
-                    "the user set: leave tier out"
+                    f"the {title_of(role.name)} role runs on its own model, which the user set"
                 )
             tier_for(role, tier)
         except ValueError as exc:
@@ -538,10 +532,11 @@ class SpawnMixin:
         # (Named wrong, no agent is opened.)
         handed_files = self._named_files(ctx, args.get("attachments"))
         picked, picked_model, why, source, tier, asked = _spawn_args(args)
-        why = NO_REASON if tier is not None and why is None else why
+        named_model = bool(picked or picked_model)
+        why = NO_REASON if (tier is not None or named_model) and why is None else why
         # (`why` stays the opener's: the on_branch check once rebound it to None.)
         folder, part, on_branch = await self._spawn_where(ctx, args)
-        chosen, not_to_be_had, shut = False, None, None
+        chosen, not_to_be_had, shut, unmoved = False, None, None, ""
         with self._factory() as session:
             role = named_role(session, wanted)
             conversation = session.get_one(Conversation, ctx.cid)
@@ -552,7 +547,12 @@ class SpawnMixin:
             )
             known = ", ".join(self._open_roles(session, ctx))
             if role is not None:
-                shut = closed(role, named) or untiered
+                shut = closed(role, named)
+                # (The user's rule holds and is said: no round trip for a word. It says nothing
+                # of a model named, nor of a provider's tier for a role with a model of its own.)
+                if untiered and not picked_model and not (picked and role.provider_id):
+                    unmoved = "\n\n" + TIER_NOT_ITS.format(tier=tier, rule=untiered)
+                    tier = tier_for(role) if picked else None
             # The sub-agent's own model (its role's choice, else the tier, else the
             # conversation's), and what may be picked for it instead: what the table of who
             # uses what shows - for this turn, and for the tools this opener leaves it.
@@ -561,9 +561,18 @@ class SpawnMixin:
                 role,
                 conversation,
                 tools=effective_tools(role.tools, self._caps(ctx)) if role else None,
-                tier=None if shut else tier,
+                tier=None if shut or named_model else tier,
             )
             provider, model_name = would.provider, would.model_id
+            if named_model and role is not None:
+                try:
+                    picked, picked_model, took_it = settled(
+                        would.pick_from, picked, picked_model and picked_model.strip(), tier
+                    )
+                except ValueError as exc:
+                    raise ToolError(str(exc)) from None
+                unmoved += f"\n\n{took_it}" if took_it else ""
+                tier = None
             provider, model_name, chosen, not_to_be_had = _agents_pick(
                 session,
                 role,
@@ -578,7 +587,7 @@ class SpawnMixin:
             if chosen and role is not None:
                 # A model named is held to the role's tier rule as a tier is.
                 shut = shut or outside_rule(role, provider, model_name)
-            unmoved, took = "", None
+            took = None
             if tier is not None and would.source != "tier":
                 # Said with the result: the opener is not left to think it was heeded.
                 unmoved += "\n\n" + TIER_FOUND_NOTHING.format(tier=tier)
@@ -648,7 +657,7 @@ class SpawnMixin:
             not_to_be_had,
             why=said,
             effort=effort,
-            tiered=tier is not None or moved is not None,
+            tiered=tier is not None or named_model or moved is not None,
             tier=tier,
         )
         if asked and effort:  # (the opener's pick, and its reason, after what its record says)

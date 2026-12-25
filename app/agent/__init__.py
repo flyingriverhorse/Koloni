@@ -930,6 +930,8 @@ class AgentRunner(
         self._touched: dict[str, float] = {}
         # run id -> the record its lead is given (`app.teams.record`): made at its first step
         self._measured: dict[str, str] = {}
+        # run id -> what is left of the plans, as that lead was told it (`_plans_told`)
+        self._plans_left: dict[str, str] = {}
         # Whether a turn's agents are told whose tests are whose (`_checks_told`): once a turn.
         self._checks_said: dict[str, frozenset[str]] = {}
         # (run id, whose work: None for the whole turn) -> what a turn that is over did

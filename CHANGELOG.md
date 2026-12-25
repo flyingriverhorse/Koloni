@@ -40,6 +40,8 @@ How to write an entry (every release looks the same):
 
 ### Changed
 
+- **Models**: the Orchestrator gives each job to the model that fits it. It weighs first the quality the job needs, then what is left of each plan, then speed, and has work checked by another company's model where it can. Your notes and a model you name count first. Before, it left the choice open unless you named a model, so nearly every agent ran on the first balanced one ([docs](docs/models/tiers.md#how-the-orchestrator-chooses)).
+- **Chat**: an agent's line shows the model it was given and why, in the Orchestrator's words. Both were only in the agent's window.
 - **Chat**: plans you can read. A plan is now one sentence on what you will have and at most five short steps in everyday words; files, roles, checks and risks are folded under **Details**. Steps you can choose from stand once, as checkboxes. A design (**Spec and plan**) is told in the chat in a sentence or two, with where its document is ([docs](docs/use/plan-first.md#plan-first)).
 - **Chat**: the Orchestrator talks with you in plain words, in its answers, questions and explanations: first what it means for you, one question at a time with what it recommends, no file names or code you did not ask for. A question on a card is short, with its choices only as buttons and the one it recommends first. When a job is done it says what you have now and how to try it, then what still fails or was not checked; files, counts and output stand under the answer. How you asked it to speak still goes first ([docs](docs/use/chat-and-canvas.md)).
 - **Memory**: nothing an agent writes waits for your **Approve** any more, and the box of what waited is gone from the Memory page. What still waited is under **History**, given to nobody, and **Take back** puts it among what was learned (migration 0249). An agent's sentence never replaces one of yours: it stands beside it ([docs](docs/reference/upgrade-notes.md#023)).
@@ -61,6 +63,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
+- **Chat**: opening an agent no longer fails, and is tried again, because the Orchestrator named both a tier and a model or provider, a model without its provider, or a tier your rule for the role does not allow. The more exact word counts, your rule holds, and the Orchestrator is told what was taken.
 - **Models**: a model your Codex account does not have no longer stops an agent. It goes to the next one until one runs, and no other agent begins with the refused one: its row says "Not on your plan" and is off until you press **Check** or switch it on. A model GitHub Copilot refuses is passed over the same way, as often as needed. Before, an agent tried one other model and every next agent met the same refusal ([docs](docs/models/providers.md#codex-and-claude-codes-own-lists)).
 - **Chat**: a question, a plan or a step whose letters and signs came as `\u0131` shows them as they are meant. Code in backticks and paths stay as written.
 - **Work**: a plan that waits for you there can be read whole on its card, under **The plan**. The card asked for your word without showing it.

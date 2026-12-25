@@ -10,7 +10,7 @@ from pathlib import Path
 from app.llm.model_client import EFFORTS
 from app.llm.providers import CLI_COMMANDS, TIERS
 from app.teams.roles import title_of
-from app.teams.team import CONVERSATION, describe, quoted, tier_range
+from app.teams.team import CONVERSATION, quoted, tier_range
 from app.todo.backlog import LISTED, STATUSES
 from app.toolbox.ask_user import ASK_USER_SCHEMA
 from app.toolbox.computer_tools import COMPUTER_SCHEMAS
@@ -415,11 +415,15 @@ def plan_question(args: dict) -> tuple[str, list[str]]:
     return question, options
 
 
+# A role whose model, or whose list of models to try first, the user chose.
+CHOSEN_MODEL = " (the user chose its model: name no provider, model or tier)"
+
+
 def tier_rule(role) -> str:
     """What a role's line in spawn_agent says of the tiers it may be given, where that is
     not the whole range: nothing for most roles, so the list stays short."""
-    if role.provider_id:
-        return " (its own model: no tier)"
+    if role.provider_id or role.models:
+        return CHOSEN_MODEL
     if role.tier == CONVERSATION:
         return " (the conversation's model: no tier)"
     if role.tier:
@@ -472,30 +476,29 @@ def spawn_schema(roles, team=()) -> dict:
         },
     }
     if team:
-        # With nothing to choose from: no provider, model or tier.
-        description += "\n" + describe(team)
+        # With nothing to choose from: no provider, model or tier. (The list of them is in the
+        # instructions, `describe`: a CLI may load a tool's description late, or cut it.)
         properties["provider"] = {
             "type": "string",
-            "description": "Optional: the name of one of the providers listed above, to "
-            "give the sub-agent that model instead of its role's own.",
+            "description": 'The provider of the model you choose, by its name under "Models for '
+            'sub-agents" in your instructions.',
         }
         properties["model"] = {
             "type": "string",
-            "description": "Optional, only together with provider: one of that provider's "
-            "listed models. Left out, the provider's default model is used.",
+            "description": "The model you choose, of that provider's there. Left out, the "
+            "provider's default model is used.",
         }
         properties["why"] = {
             "type": "string",
-            "description": "With a tier, or a provider or model other than the role's own, "
-            "and with effort: one sentence (at most 300 characters) on why this job needs it. "
-            "The user reads it.",
+            "description": "Why this model, tier or effort for this job: one sentence, at most "
+            "300 characters. The user reads it in the chat.",
         }
         properties["tier"] = {
             "type": "string",
             "enum": list(TIERS),
-            "description": "Pick the tier for the job, within the role's range (fast to "
-            "strongest unless its line says otherwise), and say why. Left out: balanced. "
-            "Never for a role whose line says no tier: leave it out.",
+            "description": "Instead of a model: the first of this tier that has room, within "
+            "the role's range (fast to strongest unless its line says otherwise). With neither: "
+            "balanced.",
         }
     else:
         # (The reason for a level the opener picks, on the sub-agent's record.)

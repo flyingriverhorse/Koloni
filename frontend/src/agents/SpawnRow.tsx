@@ -1,5 +1,6 @@
 import { Robot } from '@phosphor-icons/react'
 import type { Agent } from '../api/types'
+import { ranOn } from '../shell/modelName'
 import { StatusLabel } from '../shell/StatusLabel'
 import { AGENT_STATUS, titleOf } from './agentStatus'
 
@@ -24,6 +25,7 @@ export function SpawnRow({ agent, onSelect, asks = false }: Props) {
       .map(words)
       .find(one => one.trim()) ?? ''
   const firstLine = line.startsWith('KOLONİ opened you') ? '' : line
+  const on = ranOn(agent.provider_name, agent.model_id, agent.model_from)
   return (
     <div className="tool-row">
       <button
@@ -48,6 +50,13 @@ export function SpawnRow({ agent, onSelect, asks = false }: Props) {
         )}
         <StatusLabel color={color}>{label}</StatusLabel>
       </button>
+      {/* Which model it was given, and why, in its opener's words. */}
+      {on && (
+        <div className="tool-row-note muted">
+          {on}
+          {agent.chosen_why && `: “${agent.chosen_why}”`}
+        </div>
+      )}
     </div>
   )
 }

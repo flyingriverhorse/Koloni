@@ -11,6 +11,8 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+from sqlalchemy.orm import Session
+
 from app import memory as kept
 from app.agent.cards import _in_its_chat, _then
 from app.agent.ctx import Ctx
@@ -22,6 +24,7 @@ from app.db.settings_models import app_settings
 from app.llm import not_on_plan
 from app.llm.limits import another_account, has_room
 from app.llm.model_client import ModelClient, ModelUnavailable, NotInstalled, OwnStop
+from app.llm.plan_left import plans_left
 from app.llm.providers import (
     TIERS,
     NotListed,
@@ -352,6 +355,20 @@ class TiersMixin:
         # A model it may not run with is a setting: whose, so the user knows where to look - its
         # role as the screen names it (the Lead's is the Orchestrator).
         return f"{title_of(ctx.role)}: {exc}" if isinstance(exc, NotListed) else str(exc)
+
+    def _plans_told(self: "AgentRunner", session: Session, ctx: Ctx) -> str:
+        """What is left of the plans an Orchestrator's sub-agents may run on, as it stood at its
+        answer's first step: the same at every step. It goes after the user's message, not in the
+        instructions: there, changed at every answer, it would cost the prompt cache each time."""
+        if ctx.depth or ctx.in_turn:
+            return ""
+        told = self._plans_left.get(ctx.run_id)
+        if told is None:
+            providers = list_providers(session)
+            offered = {entry.provider_id for entry in guide(providers)}
+            left = plans_left(session, [p for p in providers if p.id in offered])
+            told = self._plans_left[ctx.run_id] = f"\n\n(KOLONİ: {left})" if left else ""
+        return told
 
     def _refused(self: "AgentRunner", ctx: Ctx, exc: ModelUnavailable) -> bool:
         """Whether the failure is a CLI refusing the agent's model as not on the account

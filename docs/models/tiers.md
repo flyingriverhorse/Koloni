@@ -11,8 +11,8 @@ A model is **fast**, **balanced** or **strongest**, or has no tier. To set them:
   **Save these tiers**; or
 - set the **Tier** column on a provider's **Models** tab.
 
-A role can then ask for a tier instead of one model, and an agent that opens another can name the tier for the job,
-within its role's range. **A model with no tier is only ever picked by name.**
+A role can then ask for a tier instead of one model, and an agent that opens another can name a model, or the tier for
+the job within its role's range. **A model with no tier is only ever picked by name.**
 
 ### The tier lists
 
@@ -46,7 +46,19 @@ A provider you already had keeps what it had.
 follows it too. A Codex, Claude Code or agy provider, or an Anthropic key, searches only on its default model; where that
 one is not listed, another way to search is used.
 
-Two short notes help agents choose: **What it is good for** (a provider) and **Its note for agents** (a model).
+### How the Orchestrator chooses { #how-the-orchestrator-chooses }
+
+KOLONİ has no table of which model does what. The Orchestrator gets the list of the models it may use, with your notes and
+tiers, and chooses for each agent it opens: first the quality the job needs, then what is left of the plan, then speed.
+Where it can, it has work checked by another company's model than the one that wrote it.
+
+- **What is left of a plan** is told with your message, as each plan was last read: "Codex: 93% of its week left, read 5
+  min ago". A plan nobody read is "not known". Nothing is started to find out.
+- **Your word comes first.** Name a model in the chat and that one is used. **What it is good for** (a provider) and
+  **Its note for agents** (a model) count before what KOLONİ measured.
+- **A role whose model you chose** keeps it, unless you name another in the chat.
+- **You see the choice.** The agent's line in the chat shows its model and the reason. Where none was given it says "no
+  reason given".
 
 ### Which model an agent gets { #which-model-an-agent-gets }
 
@@ -59,6 +71,8 @@ This holds for every agent KOLONİ starts. It does not hold for the chat's own m
 - **If no row is allowed**, the agent does not open, and the Orchestrator is told to have you turn on **Agents may use**.
 - **A model named that is off the list** is refused, and the Orchestrator is told what you can do. A role's **Try first**
   list passes over it and tries the next.
+- **A model and a tier named together**: the model counts. A provider and a tier: that provider's model of the tier. A
+  tier the role's own rule does not allow is passed over, and your rule holds.
 - **An agent that goes on with its work** keeps its model while that is still allowed. Otherwise it takes its tier's
   allowed model, or is refused and says why.
 
@@ -80,5 +94,5 @@ model**. See [Roles](../agents/roles.md).
 ## The Orchestrator's model
 
 The Orchestrator runs on the model you pick in the chat, or on the Orchestrator role's own model where you gave it one.
-It chooses a tier for each sub-agent it opens. See
+It [chooses a model or a tier](#how-the-orchestrator-chooses) for each sub-agent it opens. See
 [Which model a chat uses](providers.md#which-model-a-chat-uses).
