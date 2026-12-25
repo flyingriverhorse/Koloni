@@ -132,6 +132,8 @@ test('a change is listed under its agent and your message, the time first', () =
     /^[^·]*\d\d:42[^·]* · Coder · “The login fails after a reset\/sign-in an…”$/,
   )
   expect(heading(fileChange('f', 'r2'), 'Coder', [asked])).toMatch(/^[^·]+ · Coder$/)
+  const go = { ...asked, content: 'Go ahead: carry out the approved plan below.\n\nThe approved plan:\nAdd it' }
+  expect(heading(fileChange('f', 'r'), 'Coder', [go])).toMatch(/ · Coder · “Approved the plan”$/)
 })
 
 test('the tree: each group a folder with its count, its lines in it, the files by name with their folder after - or in their folders', () => {
