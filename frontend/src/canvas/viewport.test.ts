@@ -10,6 +10,7 @@ import {
   fitted,
   freePart,
   keepInView,
+  keepRow,
   keepWork,
   newestEnd,
 } from './viewport'
@@ -73,6 +74,48 @@ test('a selected node the narrowed stage no longer shows is brought to its middl
   const half = keepInView({ x: -900, y: 0, zoom: 1 }, narrow, coder)
   expect(drawn(half, coder).left).toBeGreaterThanOrEqual(0)
   expect(half.zoom).toBe(1)
+})
+
+/** `n` agents side by side as the work goes down, and a stage of 850 with the chat over its left 420: 430 are free. */
+const rowOf = (n: number) => Array.from({ length: n }, (_, i) => ({ x: i * 260, y: 300, width: 220, height: 80 }))
+const beside = { width: 850, height: 600 }
+const chat = { x: 0, y: 0, width: 420, height: 600 }
+const wholeIn = (view: { x: number; y: number; zoom: number }, rect: typeof coder) => {
+  const at = drawn(view, rect)
+  return at.left >= chat.width && at.right <= beside.width && at.top >= 0 && at.bottom <= beside.height
+}
+
+test('a box picked keeps its whole row beside the chat: moved no more than that needs, drawn smaller only as far as it can be read', () => {
+  const [one, two] = rowOf(2)
+  // In view: nothing moves.
+  const seen = { x: 440, y: 100, zoom: 0.8 }
+  expect(keepRow(seen, beside, two, [one], [chat]).view).toBe(seen)
+  // The other one half under the chat: a shift, at the zoom it had.
+  const shifted = keepRow({ x: 350, y: 100, zoom: 0.8 }, beside, two, [one], [chat]).view
+  expect(shifted).toEqual({ x: 428, y: 100, zoom: 0.8 })
+  // Too large for the two: as much smaller as they need.
+  const smaller = keepRow({ x: 300, y: 0, zoom: 1.1 }, beside, two, [one], [chat]).view
+  expect(smaller.zoom).toBeCloseTo((430 - 16) / 480)
+  expect([one, two].map(box => wholeIn(smaller, box))).toEqual([true, true])
+})
+
+test('of a row too long to be read whole the box picked and as many as there is room for, none left half under the chat', () => {
+  const row = rowOf(4)
+  for (const [i, picked] of row.entries()) {
+    const others = row.filter(box => box !== picked)
+    const { view } = keepRow({ x: 420 - picked.x, y: 0, zoom: 1 }, beside, picked, others, [chat])
+    expect(view.zoom, `${i}`).toBe(0.7)
+    expect(wholeIn(view, picked), `${i}`).toBe(true)
+    expect(
+      row.filter(box => wholeIn(view, box)),
+      `${i}`,
+    ).toHaveLength(2)
+    const cut = row.filter(box => drawn(view, box).left < chat.width && drawn(view, box).right > chat.width)
+    expect(cut, `${i}`).toEqual([])
+    // Picked again it stays.
+    const again = keepRow(view, beside, picked, others, [chat]).view
+    for (const at of ['x', 'y', 'zoom'] as const) expect(again[at], `${i}`).toBeCloseTo(view[at])
+  }
 })
 
 test('a selected node that a window over the stage covers is moved to the middle of the largest part left free', () => {

@@ -139,14 +139,55 @@ export function keepInView(
   covers: Rect[] = [],
   free = freePart(stage, covers),
 ): View {
-  const drawn = drawnAt(view, node)
+  return inSight(view, stage, node, covers) ? view : middleIn(node, free, view.zoom)
+}
+
+/** Whether a rectangle of the turn is wholly to be seen: on the stage, with nothing over it. */
+function inSight(view: View, stage: Size, rect: Rect, covers: Rect[]): boolean {
+  const drawn = drawnAt(view, rect)
   const inside =
     drawn.x >= EDGE &&
     drawn.y >= EDGE &&
     drawn.x + drawn.width <= stage.width - EDGE &&
     drawn.y + drawn.height <= stage.height - EDGE
-  if (inside && !covers.some(cover => overlap(drawn, cover))) return view
-  return middleIn(node, free, view.zoom)
+  return inside && !covers.some(cover => overlap(drawn, cover))
+}
+
+/**
+ * The view with the box picked (`node`) and the boxes of its `row` clear of what lies over the stage, moved no more than
+ * that needs - drawn smaller only where they do not fit, and no smaller than can be read (`READ_ZOOM`). Of a longer row
+ * the box and as many beside it as there is room for, none cut at the left, where the chat is. And what it holds in view.
+ */
+export function keepRow(view: View, stage: Size, node: Rect, row: Rect[], covers: Rect[]): { view: View; held: Rect } {
+  // (Only across: how far down a card beside them reaches is no matter.)
+  const across = (boxes: Rect[]) => ({ ...boxes.reduce(around, node), y: node.y, height: node.height })
+  const whole = across(row)
+  if (inSight(view, stage, whole, covers)) return { view, held: whole }
+  const zoomIn = (part: Rect) =>
+    Math.min(view.zoom, (part.width - 2 * EDGE) / whole.width, (part.height - 2 * EDGE) / node.height)
+  const free = freeParts(stage, covers).reduce((best, part) => (zoomIn(part) > zoomIn(best) ? part : best))
+  const zoom = Math.min(view.zoom, Math.max(READ_ZOOM, zoomIn(free)))
+  // (Smaller about the box picked: it stays under the pointer.)
+  const by = view.zoom - zoom
+  const from = { x: view.x + (node.x + node.width / 2) * by, y: view.y + (node.y + node.height / 2) * by, zoom }
+  const shift = (held: Rect) => Math.abs(into(from, held, free).x - from.x)
+  const boxes = [node, ...row].sort((a, b) => a.x - b.x)
+  const picked = boxes.indexOf(node)
+  const runs = boxes.slice(0, picked + 1).flatMap((_, i) =>
+    boxes.slice(picked).map((_, j) => {
+      const run = boxes.slice(i, picked + j + 1)
+      return { held: across(run), n: run.length }
+    }),
+  )
+  const { held } = runs
+    .filter(({ held }) => held.width * zoom <= free.width - 2 * EDGE + 0.01)
+    .reduce((best, run) => ((run.n - best.n || shift(best.held) - shift(run.held)) > 0 ? run : best), {
+      held: node,
+      n: 1,
+    })
+  const near = into(from, held, free)
+  const cut = boxes.some(box => box.x < held.x && drawnAt(near, box).x + box.width * zoom > free.x)
+  return { view: cut ? { ...near, x: free.x + EDGE - held.x * zoom } : near, held }
 }
 
 /** Where a rectangle of the turn is drawn on the stage. */

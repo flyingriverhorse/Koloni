@@ -1049,13 +1049,16 @@ test('the rows follow the canvas’s width once it stands still - not while the 
   expect(at('agent:s4')).toBe(put)
 })
 
+const rectOf = Element.prototype.getBoundingClientRect
+/** What matches lies there, over the stage: jsdom lays nothing out. */
+const lyingAt = (selector: string, rect: { left: number; top: number; width: number; height: number }) =>
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    return this.matches(selector) ? (rect as DOMRect) : rectOf.call(this)
+  })
+
 test('the canvas’s buttons take their room from the rows: beside the chat no box opens under it', async () => {
   const { measure, stage, moved } = laidOut()
-  const original = Element.prototype.getBoundingClientRect
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    if (!this.matches('.react-flow__controls')) return original.call(this)
-    return { left: 328, top: 300, width: 28, height: 185 } as DOMRect
-  })
+  lyingAt('.react-flow__controls', { left: 328, top: 300, width: 28, height: 185 })
   const state = convState({
     runs: [run('r', 'completed')],
     messages: [userMessage('r', 'go')],
@@ -1077,6 +1080,75 @@ test('the canvas’s buttons take their room from the rows: beside the chat no b
   measure()
   await moved()
   await waitFor(() => expect(y('agent:a')).not.toBe(y('agent:b')))
+})
+
+/** Two agents side by side on a stage of 1170, the chat over its left 420. */
+async function besideTheChat() {
+  const canvas = laidOut()
+  lyingAt('.chat', { left: 0, top: 0, width: 420, height: 600 })
+  const state = convState({
+    runs: [run('r', 'completed')],
+    messages: [userMessage('r', 'go')],
+    agents: [
+      agent('r', 'completed'),
+      ...['a', 'b'].map(id => agent('r', 'completed', { id, parent_agent_id: 'r', depth: 1 })),
+    ],
+  })
+  const at = (selectedId: string | null) => (
+    <div className="stage">
+      <div className="chat" />
+      <CanvasView state={state} selectedId={selectedId} onSelect={() => {}} />
+    </div>
+  )
+  const { rerender } = render(at(null))
+  await waitFor(() => expect(node('agent:b')).not.toBeNull())
+  canvas.stage(1170)
+  canvas.measure()
+  await canvas.moved()
+  return {
+    ...canvas,
+    /** Picked - on the canvas, or elsewhere - or let go; the inspector open beside the stage, or closed. */
+    pick: async (id: string | null, wide: number, here = true) => {
+      if (id && here) fireEvent.click(node(id)!)
+      rerender(at(id))
+      if (!here) await canvas.moved()
+      canvas.stage(wide)
+      await canvas.moved()
+    },
+    clear: () =>
+      ['agent:a', 'agent:b'].map(id => {
+        const { from, to } = drawnAt(id, canvas.view(), false)
+        return from >= 420 && to <= 850
+      }),
+  }
+}
+
+test('a box picked keeps the one beside it clear of the chat as the inspector opens; let go, the view is as it was', async () => {
+  const { view, pick, clear } = await besideTheChat()
+  const before = view()
+  await pick('agent:b', 850)
+  expect(clear()).toEqual([true, true])
+  const held = view()
+  await pick('agent:a', 850)
+  expect(view()).toEqual(held)
+  await pick(null, 1170)
+  expect(view()).toEqual(before)
+})
+
+test('so does one picked elsewhere; a view the user moved stays theirs', async () => {
+  const { view, moved, pick, clear } = await besideTheChat()
+  const before = view()
+  await pick('agent:b', 850, false)
+  expect(clear()).toEqual([true, true])
+  await pick(null, 1170)
+  expect(view()).toEqual(before)
+  fireEvent.wheel(document.querySelector('.react-flow__pane')!, { deltaY: -40, clientX: 0, clientY: 0 })
+  await moved()
+  const own = view()
+  expect(own).not.toEqual(before)
+  await pick('agent:a', 1170)
+  await pick(null, 1170)
+  expect(view()).toEqual(own)
 })
 
 /** Seven answers going down, the last at work, on a stage of 1400 by 600: at its newest end. */

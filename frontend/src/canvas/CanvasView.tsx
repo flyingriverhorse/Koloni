@@ -70,6 +70,7 @@ import {
   freePart,
   HoverGate,
   keepInView,
+  keepRow,
   keepWork,
   newestEnd,
 } from './viewport'
@@ -169,10 +170,10 @@ const CENTRE_ZOOM = 0.8
 /**
  * What lies over the stage (`.stage`, which the canvas fills) without narrowing it: the chat,
  * which floats over its corner or wherever it was moved, the view window, and an agent's window -
- * where each really is (slice 38e). (Not the two buttons beside the small chat: a
+ * where each really is (slice 38e) -, and in a narrow window the inspector. (Not the two buttons beside the small chat: a
  * strip at the very foot, they would leave no part of the stage whole beside the chat.)
  */
-const OVER = '.chat, .view-panel:not(.view-panel-wide), .agent-window'
+const OVER = '.chat, .view-panel:not(.view-panel-wide), .agent-window, .inspector'
 /** What the turn is drawn clear of: the chat, the view window (slice 39) - not one expanded over all of it - and the canvas's buttons. */
 const CHAT = '.chat, .view-panel:not(.view-panel-wide), .react-flow__controls'
 
@@ -202,7 +203,8 @@ function lastOf(state: ConvState, runId: string): string | null {
 function lyingOver(flow: HTMLElement | null, over = OVER): Rect[] {
   if (!flow) return []
   const corner = flow.getBoundingClientRect()
-  return Array.from(flow.closest('.stage')?.querySelectorAll(over) ?? [])
+  // (The inspector stands beside the stage, or over it.)
+  return Array.from(flow.closest('.stage')?.parentElement?.querySelectorAll(over) ?? [])
     .map(element => {
       const box = element.getBoundingClientRect()
       return { x: box.left - corner.left, y: box.top - corner.top, width: box.width, height: box.height }
@@ -532,6 +534,25 @@ export function CanvasView({
     return { ...bounds, x, width: bounds.x + bounds.width - x }
   }, [])
 
+  /** A view for the box picked: with those beside it as the work goes down (`keepRow`) - in a view of the user's own the
+   *  box alone -, and with what is at `work`. */
+  const kept = useCallback(
+    (view: View, stage: Size, work: Rect | null): View => {
+      const covers = lyingOver(container.current)
+      const node = rectOf(selectedNode.current)
+      const inBox = flow.current?.getNode(selectedNode.current ?? '')?.parentId
+      if (!node || !down || inBox || (userMoved.current && !sent.current))
+        return keepWork(view, stage, node, work, covers)
+      const row = (flow.current?.getNodes() ?? [])
+        .filter(one => !one.parentId && one.id !== selectedNode.current)
+        .flatMap(one => rectOf(one.id) ?? [])
+        .filter(one => one.y < node.y + node.height && node.y < one.y + one.height)
+      const at = keepRow(view, stage, node, row, lyingOver(container.current, `${OVER}, .react-flow__controls`))
+      return keepWork(at.view, stage, at.held, work, covers)
+    },
+    [rectOf, down],
+  )
+
   /** Where a request of several answers that does not fit at a size that can be read is looked at - at `least`, where
    *  that is larger; null where it fits, or is of one answer. */
   const longView = useCallback(
@@ -600,10 +621,10 @@ export function CanvasView({
         : // (As wide as that part would be on the stage at its full width.)
           fitNarrowed(bounds, part, part.width + full.current - around.width, rectOf(selectedNode.current) ?? running())
       fitting.current = performance.now() + FIT_MS
-      void instance.setViewport(view, { duration: FIT_MS })
+      void instance.setViewport(selectedNode.current ? kept(view, around, null) : view, { duration: FIT_MS })
     }
     narrowed()
-  }, [stageSize, turnBounds, rectOf, running, roomIn, longView])
+  }, [stageSize, turnBounds, rectOf, running, roomIn, longView, kept])
   /**
    * A panel opened or closed beside the stage, the chat grew or shrank over it, or a window
    * opened over it: with none selected, and the view not the user's own, the turn is kept
@@ -629,24 +650,23 @@ export function CanvasView({
         : view
       // B-149: the nodes at work stay in view.
       const work = userMoved.current || lastAnswer.current ? null : running()
-      const next = keepWork(centred, stage, node, work, lyingOver(container.current))
+      const next = kept(centred, stage, work)
       // (Straight there: the smooth way draws back a little on its way, and the zoom is to stay.)
       if (next !== view) void instance.setViewport(next, { duration: 200, interpolate: 'linear' })
     },
-    [stageSize, turnBounds, rectOf, running, roomIn, longView],
+    [stageSize, turnBounds, rectOf, running, roomIn, longView, kept],
   )
-  /** Put a node in the middle of the canvas beside the chat; false while it is not laid out yet. */
+  /** Put a node in the middle of the canvas beside the chat, those beside it in sight too; false while it is not laid out yet. */
   const goTo = useCallback(
     (id: string): boolean => {
       const [instance, node, stage] = [flow.current, rectOf(id), stageSize()]
       if (!instance || !node || !stage?.width) return false
       // (In the middle of what the chat leaves free.)
-      void instance.setViewport(centredOn(node, roomIn(stage), Math.max(instance.getZoom(), CENTRE_ZOOM)), {
-        duration: 200,
-      })
+      const view = centredOn(node, roomIn(stage), Math.max(instance.getZoom(), CENTRE_ZOOM))
+      void instance.setViewport(selectedNode.current === id ? kept(view, stage, null) : view, { duration: 200 })
       return true
     },
-    [rectOf, stageSize, roomIn],
+    [rectOf, stageSize, roomIn, kept],
   )
 
   // "Follow running": the nodes at work are kept in view as they change - until the user moves the view themselves.
@@ -664,12 +684,11 @@ export function CanvasView({
       const [view, node, bounds] = [instance.getViewport(), rectOf(selectedNode.current), turnBounds()]
       // (Of a long request its newest end; with a node picked there, only that one.)
       const end = bounds && !node ? longView(bounds, stage, view.zoom) : null
-      const next =
-        end ?? keepWork(view, stage, node, node && lastAnswer.current ? null : work, lyingOver(container.current))
+      const next = end ?? kept(view, stage, node && lastAnswer.current ? null : work)
       if (next !== view) void instance.setViewport(next, { duration: 200 })
     })
     return () => cancelAnimationFrame(frame)
-  }, [follow, working, stageSize, running, rectOf, turnBounds, longView])
+  }, [follow, working, stageSize, running, rectOf, turnBounds, longView, kept])
   const {
     open: legendOpen,
     setOpen: openLegend,
@@ -827,15 +846,34 @@ export function CanvasView({
   })
   const revealed = useRef<string | null>(null)
   useEffect(() => {
-    if (!selectedId) revealed.current = null
+    if (!selectedId) {
+      // Let go: the view the canvas moved for it goes back - not one of the user's own.
+      if (revealed.current && (sent.current || !userMoved.current)) {
+        sent.current = null
+        userMoved.current = false
+        requestAnimationFrame(fit)
+      }
+      revealed.current = null
+    }
     // (Not a node yet, perhaps: its records may still be on their way.)
     if (!selectedId || !shown || revealed.current === selectedId) return
     revealed.current = selectedId
     if (shown.runId !== current) onTurn?.(shown.runId)
     remember(prev => unfold(oneTurn(whole, shown.runId), prev, shown.id))
     if (clicked.current !== selectedId) centre.current = shown.id
+    // (The view was sent to another: it is this one's now.)
+    else if (sent.current) sent.current = shown.id
     clicked.current = null
-  }, [selectedId, shown, whole, current, onTurn, remember])
+  }, [selectedId, shown, whole, current, onTurn, remember, fit])
+
+  useEffect(() => {
+    // A box picked is kept in sight where the stage did not change for it: in a narrow window the inspector slides over it.
+    if (!selectedId) return
+    const slid = window.setTimeout(() => {
+      if (sent.current || !userMoved.current) settle(true)
+    }, STILL_MS)
+    return () => window.clearTimeout(slid)
+  }, [selectedId, settle])
 
   useEffect(() => {
     const id = centre.current
