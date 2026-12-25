@@ -42,6 +42,11 @@ test('the Orchestrator’s question waits over the message box: who asks and in 
   expect(onAnswer).toHaveBeenCalledWith('q', 'hello')
 })
 
+test('the chat’s card says too when the Orchestrator goes on by itself', () => {
+  draw(asking(question('q', 'r', { goes_on_at: new Date(Date.now() + 5 * 60_000).toISOString() })))
+  expect(within(card()).getByText('It goes on by itself in 5 min')).toBeInTheDocument()
+})
+
 test('keys 1-9 pick an option and Enter sends it; in your own answer digits are text', async () => {
   const { onAnswer } = draw()
   await userEvent.click(radio(/hey/))

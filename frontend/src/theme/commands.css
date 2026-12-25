@@ -4302,63 +4302,6 @@ fieldset.choice > label .choice-note {
   font-size: var(--text-note);
 }
 
-/* Ready for you (K-bekleyenler): the chat's one list of what waits for you, by kind. */
-.waiting-list section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.waiting-list h3 {
-  margin: 0;
-}
-
-/* A question no longer asked: grey, nothing to answer. */
-.waiting-stale .question-row {
-  background: transparent;
-  color: var(--muted);
-}
-
-.waiting-stale .question-icon {
-  color: var(--faint);
-}
-
-/* "Decided for you" (K-vekil-karar): what the Lead answered while you were away - a card that only tells. */
-.decided-head {
-  display: flex;
-  gap: 6px;
-  margin: 0;
-}
-
-.decided-count {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-body);
-}
-
-.decided-item + .decided-item {
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-}
-
-.decided-q,
-.decided-why {
-  color: var(--muted);
-  font-size: var(--text-note);
-}
-
-.decided-why {
-  font-style: italic;
-}
-
-/* Who decided (karar defteri): the Orchestrator, KOLONİ's judge or your words. */
-.decided-who {
-  color: var(--accent);
-  font-size: var(--text-meta);
-  font-weight: var(--weight-title);
-}
-
 .decided-a {
   /* (Toward the text colour: --cat-blue alone is under 4.5:1 on the light surface.) */
   color: color-mix(in srgb, var(--cat-blue) 75%, var(--text));
@@ -4376,14 +4319,14 @@ fieldset.choice > label .choice-note {
   font-size: var(--text-note);
 }
 
-/* With Ready for you there, a narrow chat's tabs go on a second line, not out of sight. */
+/* With Decided for you there, a narrow chat's tabs go on a second line, not out of sight. */
 .chat-top .chat-tabs {
   flex-wrap: wrap;
   row-gap: 0;
   min-width: 0;
 }
 
-/* "Ready for you 3" stays one piece. */
+/* A tab's name stays one piece. */
 .chat-tabs .tab {
   white-space: nowrap;
 }

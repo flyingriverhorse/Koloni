@@ -1,6 +1,7 @@
 import { DotsSixVertical } from '@phosphor-icons/react'
-import { Fragment, useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { type CardDecision } from '../agents/DecisionCard'
+import { errorText } from '../api/client'
 import type {
   BacklogDrafter,
   BacklogDraft,
@@ -25,7 +26,7 @@ import { NotebookButton } from './Notebook'
 import { StoryPicker } from './StoryPicker'
 import { CellLegend, StoryCards, StoryPanel } from './StoryCards'
 import { TaskMarks, TodoBar, type TreeActions } from './TodoParts'
-import { type Card, cardId, cardsOf, useTreeView, wholeOf } from './tree'
+import { type Card, cardId, cardsOf, declined, useTreeView, wholeOf } from './tree'
 
 type Priority = BacklogTask['priority']
 type Status = BacklogTask['status']
@@ -426,9 +427,6 @@ interface Wait {
   edit?: (fields: { title: string; detail: string | null }) => Promise<void>
 }
 
-/** A task the Scout proposed and the Orchestrator said no to at Full auto: under "Decided for you" in its chat, not waiting here. */
-const declined = (task: BacklogTask) => task.status === 'proposed' && task.po?.lead === 'no'
-
 /** What waits for your word, one row each, in the page's order: proposed tasks, then "done?", then changes. */
 function waitsOf(tasks: BacklogTask[], onDecide: Props['onDecide'], onChange: Props['onChange']): Wait[] {
   const of = (kind: Wait['kind'], task: BacklogTask): Wait => {
@@ -688,27 +686,50 @@ function ProposalEdit({
   )
 }
 
-interface WaitRowProps {
-  task: BacklogTask
-  onDecide: Props['onDecide']
-  onChange: Props['onChange']
-  onOpen: Props['onOpen']
-  /** Only this one of its decisions (the list orders them by kind); left out, each of them. */
-  only?: Wait['kind']
-  /** Approve all is at work: its buttons wait. */
-  off?: boolean
-  /** Approve all's refusal of it. */
-  failed?: string
-}
-
 /**
- * What waits for your word on a task, a row each - as many as the rail's badge counts for it: a task an
- * agent proposed, a change it proposed, and a task whose turn ended ("done?").
+ * What on the list waits for your word, over it while there is any: a task an agent proposed, a "done?", a change one
+ * proposed. The new tasks are approved together - one after another, each as its own button does it, one that fails
+ * left on its row with why.
  */
-export function WaitRow({ task, onDecide, onChange, onOpen, only, off, failed }: WaitRowProps) {
-  return waitsOf([task], onDecide, onChange)
-    .filter(wait => !only || wait.kind === only)
-    .map(wait => <Decision key={wait.key} wait={wait} off={off} failed={failed} onOpen={onOpen} />)
+function Waiting({ backlog, onDecide, onChange, onOpen }: Pick<Props, 'backlog' | 'onDecide' | 'onChange' | 'onOpen'>) {
+  const id = useId()
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const waits = waitsOf(backlog ?? [], onDecide, onChange)
+  if (waits.length === 0) return null
+  const proposals = waits.filter(wait => wait.kind === 'new task')
+  async function approveAll() {
+    setBusy(true)
+    const failed: Record<string, string> = {}
+    for (const { key, task } of proposals) {
+      try {
+        await onDecide(task.id, 'approve')
+      } catch (err) {
+        failed[key] = errorText(err)
+      }
+    }
+    setErrors(failed)
+    setBusy(false)
+  }
+  return (
+    <section className="todo-waits" aria-labelledby={id}>
+      <div className="todo-waits-head">
+        <h3 id={id}>
+          Waiting for your word <span className="muted">{waits.length}</span>
+        </h3>
+        {proposals.length > 1 && (
+          <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={() => void approveAll()}>
+            Approve all {count(proposals.length, 'proposal')}
+          </button>
+        )}
+      </div>
+      <div className="backlog-rows">
+        {waits.map(wait => (
+          <Decision key={wait.key} wait={wait} off={busy} failed={errors[wait.key]} onOpen={onOpen} />
+        ))}
+      </div>
+    </section>
+  )
 }
 
 interface RowProps {
@@ -1114,7 +1135,7 @@ function TodoNotes() {
  * The project's To-do (0.1.10: the Work page's To-do tab), kept like a Hive keeper would: each story a card - a cell for
  * each task - and the tasks of no story one more; a card opens its story's panel, with its tasks and all they can do;
  * nothing on it starts by itself: the user tells the Orchestrator which tasks to work on. Under the cards, a rough note the Hive keeper splits into tasks. What
- * waits for your word on To-do is on the Ready for you tab, with the rest of it. `pushes`: the tasks whose push the night
+ * waits for your word on the list is over it. `pushes`: the tasks whose push the night
  * parked for you.
  */
 export function BacklogPage({
@@ -1179,6 +1200,7 @@ export function BacklogPage({
           The To-do list could not be read: {error}
         </div>
       )}
+      <Waiting backlog={backlog} onDecide={onDecide} onChange={onChange} onOpen={onOpen} />
       <TodoBar filter={view.filter} onFilter={view.setFilter} />
       <AddTask onAdd={onAdd} {...view.choice} />
       <Cards backlog={backlog} error={error} empty={view.empty}>

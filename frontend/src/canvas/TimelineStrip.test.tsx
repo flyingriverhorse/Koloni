@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Merge, Usage } from '../api/types'
+import { OPEN_WORK } from '../ready/ready'
 import type { ConvState } from '../state/applyEvent'
 import { useApp } from '../state/store'
 import { agent, convState, question, run, toolCall } from '../test-fixtures'
@@ -208,7 +209,7 @@ test('storage closed to the page: the strip is drawn all the same', () => {
   get.mockRestore()
 })
 
-test('B-316: a Lead waiting on its sub-agents says whom; what still waits for you leads to its card on Ready for you', async () => {
+test('B-316: a Lead waiting on its sub-agents says whom; what still waits for you leads to its card on the Work page', async () => {
   const waiting = convState({
     runs: [run('r', 'running', { started_at: '2026-10-05T10:00:00Z' })],
     agents: [
@@ -245,8 +246,10 @@ test('B-316: a Lead waiting on its sub-agents says whom; what still waits for yo
   ])
   // (Only the Tester's row says "waits for you": its question is the user's to answer.)
   expect(within(rows[0]).queryByText('waits for you')).toBeNull()
+  const opened = vi.fn()
+  window.addEventListener(OPEN_WORK, opened, { once: true })
   await userEvent.click(within(rows[2]).getByRole('button', { name: 'waits for you' }))
-  expect(useApp.getState().readyPanel).toEqual({ open: true, at: 'waiting-q' })
+  expect((opened.mock.calls[0][0] as CustomEvent).detail).toBe('ready-q')
 })
 
 test('a row’s class says its depth and whether it is a CLI’s own; its name’s title says so in words', () => {

@@ -8,6 +8,7 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import Callable
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, select
@@ -175,23 +176,27 @@ class QuestionsMixin:
             )
             session.add(question)
             session.commit()
-            question_id, payload = question.id, question_out(question)
+            question_id = question.id
         if ids is not None:
             ids.append(question_id)
-        self.bus.emit(ctx.cid, ctx.run_id, "question.created", payload)
 
         future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
         self._answers[question_id] = future
-        self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
-
         went: list[int] = []  # (its minutes, once they went with no answer: `_away_clock`)
         stand_down = (
             self._away_clock(
-                future, went, lambda m: self._question_went_on(ctx, question_id, text, m)
+                question_id,
+                future,
+                went,
+                lambda m: self._question_went_on(ctx, question_id, text, m),
             )
             if away
             else (lambda: None)
         )
+        # (its clock set first: the card says when the Orchestrator goes on)
+        payload = question_out(question, self.goes_on_at.get(question_id))
+        self.bus.emit(ctx.cid, ctx.run_id, "question.created", payload)
+        self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
 
         def heard(answer: str, _waits: bool) -> None:
             # On record the moment it is given, however long the agent then stands in
@@ -213,6 +218,7 @@ class QuestionsMixin:
         finally:
             stand_down()
             self._answers.pop(question_id, None)
+            self.goes_on_at.pop(question_id, None)
             # Also when it is cut short: the turn no longer waits on this question.
             self._update_run(ctx.run_id, ctx.cid, status="running")
         if went:  # (its card and the chat's line said so as the minutes ended: `_question_went_on`)
@@ -248,6 +254,7 @@ class QuestionsMixin:
 
     def _away_clock(
         self: "AgentRunner",
+        question_id: str,
         asked: asyncio.Future[str],
         went: list[int],
         gone_now: Callable[[int], None],
@@ -256,7 +263,7 @@ class QuestionsMixin:
         unanswered, it is let go (its minutes put in `went`, `gone_now` called with them at once -
         its card closed then, not once the Orchestrator has a place again) - the Orchestrator goes
         on and decides what can be undone (`AWAY_LEFT`); "waits": it waits for the user. Returns
-        its stand-down.
+        its stand-down; the moment is kept in `goes_on_at`.
         shortcut: the minutes are read as it is asked - a change in Settings counts for the next
         question; read them again at their end if one is seen to wait on."""
         with self._factory() as session:
@@ -274,6 +281,7 @@ class QuestionsMixin:
             finally:  # (whatever the record does, the Orchestrator goes on)
                 asked.set_result("")
 
+        self.goes_on_at[question_id] = now() + timedelta(minutes=minutes)
         later = self.call_later or asyncio.get_running_loop().call_later
         return later(minutes * 60.0, gone).cancel
 

@@ -260,7 +260,7 @@ function careful(messages) {
 }
 
 // K-bekleyenler (k-soru, 0.2.1): the Coder's question comes to the Orchestrator, which asks the user with its own
-// ask_user and passes their answer on - Ready for you holds the Orchestrator's question.
+// ask_user and passes their answer on - the Work page holds the Orchestrator's question.
 function relayKb(messages) {
   if (!messages.some(m => m.role === 'user' && /make it, kb/i.test(String(m.content)))) return null
   const said = messages.map(m => String(m.content))
@@ -624,7 +624,7 @@ function nextStep(all, tools = [], model = '') {
   // K-rol-cogul: a Coder on its part of the work split in two - done at once.
   if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) && /, rc$/.test(String(messages[1]?.content)))
     return say('Done.')
-  // To-do's rough note, Split into tasks (6 Nov; 0.1.10 on Ready for you): the note as a goal, two stories and three tasks.
+  // To-do's rough note, Split into tasks (6 Nov; on the Work page): the note as a goal, two stories and three tasks.
   if (String(messages[0].content).startsWith("You are asked one thing: to write the user's note as To-do tasks"))
     return say(JSON.stringify(TASKS_PO))
   // Asked to write an expert's guide from what it read (K-uzman): a short one, from its file.
@@ -716,7 +716,7 @@ function nextStep(all, tools = [], model = '') {
     }
     // Slice 84c: handed the Reviewer's findings for its role, it fixes them.
     if (String(messages[1]?.content).startsWith('Fix what the review found')) return say('Fixed: it prints Hello now.')
-    // K-bekleyenler: a step that asks the user, runs a command and writes - its question waits in Ready for you (0.2.1:
+    // K-bekleyenler: a step that asks the user, runs a command and writes - its question waits on the Work page (0.2.1:
     // the command, which names a secret file, runs as it comes).
     const waits = /^Ask, run and write (bekleyen-\w+\.txt)/.exec(String(messages[1]?.content))
     if (waits) {

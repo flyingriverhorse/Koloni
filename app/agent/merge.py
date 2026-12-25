@@ -1200,7 +1200,7 @@ BESIDE_LANDED = "Changed in the project meanwhile, by whom is not known"
 
 def landed(session, run_id: str) -> str | None:
     """One line of where a turn's work is - in the project, sent as a pull request, waiting
-    in Ready for you, or nowhere - from its file changes and merges. None for a turn that changed
+    on Work, or nowhere - from its file changes and merges. None for a turn that changed
     no file anywhere.
     shortcut: a kept copy's files are only those on record (`_show_kept`); a command's change in
     the project is on no record - said as commands that ran in it, or a file it put back as none."""
@@ -1262,8 +1262,8 @@ def landed(session, run_id: str) -> str | None:
         one, it, branch = len(waiting) == 1, "them" if waiting[1:] else "it", buttons == {"Merge"}
         card = ("on its card " if one else "on their card ") if branch else ""
         said.append(
-            f"Not in the project yet: {_named(waiting)} wait{'s' if one else ''} {card}in "
-            f"Ready for you - {f'Merge puts {it} in' if branch else f'Take in to apply {it}'}."
+            f"Not in the project yet: {_named(waiting)} wait{'s' if one else ''} {card}on "
+            f"Work - {f'Merge puts {it} in' if branch else f'Take in to apply {it}'}."
         )
     if said:
         return " ".join(said)

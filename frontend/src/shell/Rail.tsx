@@ -14,7 +14,7 @@ import {
 import type { Ref } from 'react'
 import type { Theme } from '../theme/theme'
 
-// (0.1.10: To-do is a tab of Work, with Ready for you - no page of its own.)
+// (0.1.10: To-do is a tab of Work, with Agents' work - no page of its own.)
 export type View =
   'canvas' | 'conversations' | 'ready' | 'agents' | 'models' | 'tools' | 'memory' | 'knowledge' | 'usage'
 
@@ -24,16 +24,42 @@ interface Props {
   onView: (view: View) => void
   theme: Theme
   onToggleTheme: () => void
-  /** How many things wait for your word anywhere: Ready for you's rows, on Work. */
+  /** How many things stop you: what the Work page shows first. */
   waiting: number
+  /** How many proposed facts and suggested preferences wait on the Memory page. */
+  memoryWaiting?: number
   /** Settings (tek-ev): its own page, opened and closed by ⚙; the focus comes back to it. */
   settingsOpen?: boolean
   onSettings?: () => void
   gear?: Ref<HTMLButtonElement>
 }
 
+/** How many wait on a button's page; nothing for none. */
+function Badge({ id, n }: { id: string; n: number }) {
+  if (n === 0) return null
+  return (
+    <>
+      <span className="tag tag-warn rail-badge" aria-hidden="true">
+        {n}
+      </span>
+      <span id={id} className="visually-hidden">{`${n} waiting`}</span>
+    </>
+  )
+}
+
 /** Each button says its name under its icon (slice 66), a word of its aria-label (WCAG 2.5.3); assistive tech reads the aria-label. */
-export function Rail({ view, onView, theme, onToggleTheme, waiting, settingsOpen = false, onSettings, gear }: Props) {
+export function Rail(props: Props) {
+  const {
+    view,
+    onView,
+    theme,
+    onToggleTheme,
+    waiting,
+    memoryWaiting = 0,
+    settingsOpen = false,
+    onSettings,
+    gear,
+  } = props
   return (
     <nav className="rail" aria-label="Main">
       <div className="rail-mark" title="KOLONİ">
@@ -62,7 +88,7 @@ export function Rail({ view, onView, theme, onToggleTheme, waiting, settingsOpen
           Chats
         </span>
       </button>
-      {/* 0.1.10: Work - Ready for you and To-do, its two tabs; it opens on the one shown last. */}
+      {/* 0.1.10: Work - Agents' work and To-do, its two tabs; it opens on the one shown last. */}
       <button
         className="icon-btn"
         aria-pressed={view === 'ready'}
@@ -75,14 +101,7 @@ export function Rail({ view, onView, theme, onToggleTheme, waiting, settingsOpen
           Work
         </span>
         {/* What waits for your word, anywhere (tek-ev §1): the one place that counts it on every page. */}
-        {waiting > 0 && (
-          <>
-            <span className="tag tag-warn rail-badge" aria-hidden="true">
-              {waiting}
-            </span>
-            <span id="rail-waiting" className="visually-hidden">{`${waiting} waiting`}</span>
-          </>
-        )}
+        <Badge id="rail-waiting" n={waiting} />
       </button>
       <button
         className="icon-btn"
@@ -117,12 +136,14 @@ export function Rail({ view, onView, theme, onToggleTheme, waiting, settingsOpen
         className="icon-btn"
         aria-pressed={view === 'memory' || view === 'knowledge'}
         aria-label="Memory"
+        aria-describedby={memoryWaiting > 0 ? 'rail-memory' : undefined}
         onClick={() => onView('memory')}
       >
         <Brain size={19} />
         <span className="rail-label" aria-hidden="true">
           Memory
         </span>
+        <Badge id="rail-memory" n={memoryWaiting} />
       </button>
       <button className="icon-btn" aria-pressed={view === 'usage'} aria-label="Usage" onClick={() => onView('usage')}>
         <Table size={19} />

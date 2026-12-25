@@ -7,12 +7,18 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 ## [Unreleased]
 
 ### Added
+
+- **Chat**: the Orchestrator's question says when it goes on without your answer: "It goes on by itself in 8 min", on its card in the chat and on **Work** ([docs](automation/answering-for-you.md#when-you-are-not-at-the-screen)).
 - **Chat**: what a whole request took. Where agents' reports started more answers, the line under the last one begins "your request: 3 answers in 12m 04s", and its **details** give the time from your message to the last end (waiting included), the tokens and the cost of all of them. What is not known is said, never counted as 0 ([docs](money/usage.md#a-whole-request)).
 - **Canvas**: a button beside **Fit View** draws the work down or to the right. This browser keeps your choice ([docs](use/chat-and-canvas.md#the-canvas)).
 - **CLIs**: an Orchestrator run **Native** (Claude Code, Codex, GitHub Copilot, agy) can start a server that stays on after its answer. KOLONİ runs it, as it does for the other models: its page is under **Previews** with **Stop**, at most three run in a chat, and its command is looked at as any command of KOLONİ's at your permission level. The Orchestrator can read what it prints and stop it, in a later answer too. Before, a server it started itself ended with its answer, or ran on where neither KOLONİ nor **Stop** could reach it ([docs](use/chat-and-canvas.md#preview)).
 - **CLIs**: Codex run **Native** can start a long command (a test suite, a build) and end its answer. KOLONİ runs the command, and when it ends the Orchestrator writes its result in a new answer by itself. Before, the command died with the answer and nothing came ([docs](use/talk-while-agents-work.md#commands-in-the-background)).
 
 ### Changed
+
+- **Work**: its first tab, **Agents’ work**, now says what your agents did. What stops you is first: a question, answered right there, a plan or spec to approve, a secret, work that waits on its branch. Then one sentence on what happened since you last looked, with what was decided for you; then who is at work and GitHub's checks, with **Open**, and **Stop** on what can be stopped; then what finished in the last 7 days, the Orchestrator's own work in the project too, each row opening to its report, its files and its card. The number on **Work** counts only what stops you; a finished agent's work is in it once its chat is at rest, for until then the Orchestrator may take it in itself (the line over the chat, the Chats page and the bell count it so too) ([docs](use/ready.md)).
+- **Work**: **Decided for you** lists what you have not said **OK** to first, however old, then the rest of the week. **Today**, **Week** and **Not seen** are gone.
+- **To-do**: a proposed task, a "done?" or a proposed change from an earlier version waits over the To-do list itself; a proposed fact or a suggested preference waits on the Memory page. Neither is in the number on **Work** any more: the To-do tab counts its own, and **Memory** on the left rail has a number.
 - **Canvas**: the work goes down: your message on top, its Orchestrator under it, the agents it opened side by side under that, as many as can still be read on the canvas (at most five), the rest in rows. An answer that several agents' reports started stands under all of them, and a message you sent into such an answer right above it, its files under the message. Files you attached stand one under the other beside your message, and what an agent noted or remembered close under its box. It went to the right, where a long request left the screen ([docs](use/chat-and-canvas.md#the-canvas)).
 - **Canvas**: a long request opens at its newest end, at a size you can read, in place of all of it too small to read; **Fit View** shows all of it. Once you moved the view, it stays.
 - **Canvas**: an agent you pick stays in sight with those beside it as the inspector opens, in a narrow window too, where the inspector lies over the canvas. Close it and the view is as it was, unless you moved it.
@@ -22,6 +28,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Canvas**: while agents work on after the answer, the Orchestrator's box says "Answered · 2 agents at work", and so do **Recent** and the top bar; one that was stopped or failed says it too. All three said only how the answer had ended.
 
 ### Fixed
+
 - **Canvas**: an answer that an agent's report starts no longer takes the canvas away from the request you picked.
 - **Canvas**: the timeline shows an agent that works on after its answer while it works, not only once it has ended. It covers the whole request, its tokens and cost too, and says the cost also while a finished branch waits for your Merge. **Agents** counts the agents opened, as **details** does, without the Orchestrator.
 - **Canvas**: an agent that waits for several others names all of them, not only the last one opened.
@@ -37,6 +44,10 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 - **Chat**: asked to stop a server that an earlier answer started, the Orchestrator stops it. Before, it said the server "was not started by you" and left it to **Stop** under **Previews**. Other agents still stop only a server they started themselves ([docs](use/chat-and-canvas.md#preview)).
 - **CLIs**: a command that GitHub Copilot run **Native** starts in the background stays running on its row, which then says how it ended, with its exit code. Before, the row said at once that it had succeeded, with no exit code.
 - **Agents**: when the Orchestrator opens an agent on a new branch, it is told so, and which finished work waits on other branches. Asked to have work repaired by the one who wrote it, it had opened a new agent on a new branch, which found nothing to repair there.
+
+### Removed
+
+- **Ready**: the **Ready for you** panel at the right, and the greeting and the filters of its page. What opened it - the line under the message box, a timeline's "waits for you", Ctrl+K - opens **Work**. The **Decided for you** box in a chat with no folder is gone too: it held only answers a version before 0.2.1 gave for you.
 
 ## [0.2.2] - 2026-12-25
 

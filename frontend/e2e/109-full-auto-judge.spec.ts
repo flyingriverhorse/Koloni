@@ -158,7 +158,7 @@ test('a command the judge finds risky is refused, the agent goes on, and asked f
   const decidedChip = chat.locator('.chat-top').getByRole('button', { name: /^\d+ decided for you$/ })
   await expect(decidedChip).toBeVisible({ timeout: 15_000 })
   await expect(decidedChip).toHaveAccessibleDescription(
-    /^\d+ things? (was|were) decided for you in this project.*\. Open in Ready for you$/,
+    /^\d+ decisions? made for you in this project waits? for your OK\. Open in Work$/,
   )
   await expect(chat.locator('.decided-line')).toHaveCount(0)
   // The tabs keep their one row, with it at the row's right, down to a narrow window; narrowest, it is its number.
@@ -189,7 +189,7 @@ test('a command the judge finds risky is refused, the agent goes on, and asked f
     if (width === 375) await chat.screenshot({ path: path.join(SHOTS, 'chat-375.png') })
   }
   await decidedChip.click()
-  // Ready for you's Decided for you: the noted choice - and no "Not done" list of what the judge refused.
+  // The Work page's Decided for you: the noted choice - and no "Not done" list of what the judge refused.
   const decided = page.getByRole('region', { name: /^Decided for you/ })
   await expect(decided.getByRole('listitem').filter({ hasText: 'Use SQLite for the cart' }).first()).toBeVisible()
   await expect(decided.getByRole('list', { name: 'Not done', exact: true })).toHaveCount(0)

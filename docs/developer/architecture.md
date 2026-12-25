@@ -80,7 +80,7 @@ React, Vite, React Flow for the canvas, and Zustand for the store. In `frontend/
 | `state/` | The store (`store.ts`), and how a live event changes it (`applyEvent.ts`) |
 | `api/` | The client (`client.ts`), live events (`sse.ts`), the generated types |
 | `chat/`, `canvas/`, `inspector/`, `topics/`, `discussion/` | A chat: its messages, its picture, an agent's details |
-| `agents/`, `models/`, `tools/`, `memory/`, `knowledge/`, `backlog/`, `ready/`, `usage/` | One page each (`backlog/` is To-do, `ready/` is Ready for you) |
+| `agents/`, `models/`, `tools/`, `memory/`, `knowledge/`, `backlog/`, `ready/`, `usage/` | One page each (`backlog/` is To-do, `ready/` is Work) |
 | `changes/`, `git/`, `views/`, `commands/`, `claims/`, `notes/`, `board/` | Diffs and merge cards, Source Control, file views, command rows, who holds which file, notes, what waits |
 | `voice/` | Talk, dictation, reading aloud |
 | `theme/` | The styles, light and dark |

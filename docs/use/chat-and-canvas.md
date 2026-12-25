@@ -33,7 +33,7 @@ It has three tabs:
 - **The row under your words**: **Attach** ([Attachments](attachments.md)), the [permission level](permissions.md),
   **Auto-read**, **Talk** and **Dictate** ([Voice](voice.md)), and **Send**.
 - **Under the box**: **Workspace**, **New topic**, **More** (**Candidates** and **Evolve**), and how many things wait
-  elsewhere in this project, which opens [Ready for you](ready.md).
+  elsewhere in this project, which opens [Work](ready.md).
 - **New topic** starts a new topic with your next message. The Orchestrator is then sent that topic's messages only, and
   the earlier topics by name ([Topics](../memory.md#topics)).
 - **Type `/`** for commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/spec`, `/candidates` and `/evolve`, a role's

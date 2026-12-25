@@ -103,7 +103,7 @@ test('a card that waits for the user is said on the closed chat’s line, in hon
     await answerAsk(chat)
     await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
     await chat.getByRole('button', { name: 'Hide chat' }).click()
-    await expect(chat.getByText(/waits? for you/)).toHaveCount(0)
+    await expect(chat.getByText(/waits? for you$/)).toHaveCount(0)
   } finally {
     // Left as it was found: a change still waiting is turned down.
     if (id) await turnDown(request, id)

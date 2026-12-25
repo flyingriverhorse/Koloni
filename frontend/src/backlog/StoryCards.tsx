@@ -238,7 +238,7 @@ function useNarrow(): boolean {
  * While the panel is open, what it lies over cannot be reached: the rest of To-do (its cards to its dock) is inert -
  * and, `modal` (a narrow window, the panel the window's), everything else on the page too. What comes into To-do after
  * it opened - a draft's tree, the tasks the Orchestrator turned down - is made inert as it comes; not what opens over
- * the page meanwhile (Ctrl+K, the folder browser, Ready for you's panel), which must be reached. As it closes only what
+ * the page meanwhile (Ctrl+K, the folder browser), which must be reached. As it closes only what
  * it made inert is put back.
  */
 function useInertAround(box: RefObject<HTMLElement | null>, modal: boolean) {

@@ -145,7 +145,7 @@ ASK_ADVISOR_SCHEMA = _fn(
 NOTE_DECISION_SCHEMA = _fn(
     "note_decision",
     "Note a decision you took for the user without asking them - a library, an approach, a "
-    "trade-off - so that they see it under Decided for you (the Work page's Ready for you) with "
+    "trade-off - so that they see it under Decided for you (on the Work page) with "
     "your reason, and can say OK or change it. It changes nothing by itself: do the work as you "
     "decided. What and why one line each, at most 200 characters.",
     {

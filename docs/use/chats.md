@@ -3,7 +3,7 @@
 **Chats** on the left rail lists your chats and says how each one stands. On top is **Now**: what is at work, and what
 waits for your word.
 
-![The Chats page: the heading Chats with one row of tools beside it - Search by name, This project, All states, Last activity, New chat, From a GitHub issue…; under it the Now strip across the page with its cells, "Nothing at work; 1 thing waits for your word. Today 1 done. 1 chat ended where you have not looked since. What waits is on Ready for you.", Go to Ready for you, and what the cells mean; under it the project folder, with Project page beside its heading, and its chats, each with Project page and Archive at its right - "Change the agents file" with a honey-rimmed cell and "Waits for your word · Question", "Say hello to new customers" with a green cell and "Done · not seen · 1 agent · Local · qwen3-coder · 138 tokens", "Check the cart's total" with a green cell and "Done · 2 agents · Local · qwen3-coder · 330 tokens", "Ideas for the logo" with an empty cell and "No answer yet"](../images/chats.png)
+![The Chats page: the heading Chats with one row of tools beside it - Search by name, This project, All states, Last activity, New chat, From a GitHub issue…; under it the Now strip across the page with its cells, "Nothing at work; 1 thing waits for your word. Today 1 done. 1 chat ended where you have not looked since.", a button to what waits, and what the cells mean; under it the project folder, with Project page beside its heading, and its chats, each with Project page and Archive at its right - "Change the agents file" with a honey-rimmed cell and "Waits for your word · Question", "Say hello to new customers" with a green cell and "Done · not seen · 1 agent · Local · qwen3-coder · 138 tokens", "Check the cart's total" with a green cell and "Done · 2 agents · Local · qwen3-coder · 330 tokens", "Ideas for the logo" with an empty cell and "No answer yet"](../images/chats.png)
 
 *The Chats page.*
 
@@ -41,7 +41,7 @@ Each row starts with a [cell](ready.md#the-cells) and has one line under the cha
 
 | Cell | The line says |
 |---|---|
-| Honey rim, lightly filled | **Waits for your word**, and what: a question, a file change, a plan… |
+| Honey rim, lightly filled | **Waits for your word**, and what: a question, a file change, a plan, a finished agent’s work once the chat is at rest… |
 | Honey, full | who is at work and how ("Orchestrator working, Coder waiting for a file"), and the branch they work on |
 | Red-orange, full | **Stuck**: its last answer failed or was interrupted, or its To-do task is blocked |
 | Green, full | **Done**, and what its last answer ran with: its agents, model and tokens |
@@ -60,7 +60,7 @@ under **All projects**):
 - one cell for each thing that waits for your word, each chat that ended unseen, each chat at work, and each chat that
   ended today, stuck or done, in that order. Point at a cell for its chat and its state;
 - one sentence with the numbers: "2 chats at work; 2 things wait for your word. Today 1 stuck. …";
-- **Go to Ready for you**, where you answer what waits ([Ready for you](ready.md)).
+- **Go to Work**, where you answer what waits ([Work](ready.md)).
 
 On a narrow window (980 px or less) it scrolls away with the list.
 

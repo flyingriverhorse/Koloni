@@ -677,9 +677,7 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await own.drop()
 })
 
-test('Work › Ready for you › Decided for you: a decision the Orchestrator noted, with OK and Change', async ({
-  page,
-}) => {
+test('Work › Decided for you: a decision the Orchestrator noted, with OK and Change', async ({ page }) => {
   const id = await openChat(page)
   // (Named: the picture shows the chat's name, not the stand-in model's word in its message.)
   await nameChat(page, id, 'Keep the cart between visits')
@@ -837,7 +835,7 @@ test('the Tools page: its cells, a server watched, one trusted and one whose tru
 test.describe('the guide’s videos', () => {
   test.use({ viewport: FRAME })
 
-  test('Ready for you: what waits in two chats, answered from the panel and the page', async ({ page, browser }) => {
+  test('Work: what waits in two chats, answered on the page', async ({ page, browser }) => {
     test.setTimeout(90_000)
     // (0.2.1: a command waits on no card - a question still does)
     for (const words of ['Which greeting for the front page?', 'Which greeting for the newsletter?']) {
@@ -851,20 +849,18 @@ test.describe('the guide’s videos', () => {
     }
     await video(browser, 'ready', async (shown, poster) => {
       await beat(shown, 500)
-      // (the line under the box: what waits elsewhere, and the way to Ready for you)
+      // (the line under the box: what waits elsewhere, and the way to Work)
       await shown.locator('.composer-waits').click()
-      const panel = shown.getByRole('complementary', { name: /^Ready for you · \d+$/ })
-      await expect(panel.getByRole('heading', { name: 'This chat · 1' })).toBeVisible()
+      const waits = shown.getByRole('region', { name: 'Waits for you' })
+      const row = waits.getByRole('group', { name: /the front page/ })
+      await expect(row).toBeVisible()
       await poster()
       await beat(shown)
-      await panel.getByRole('region', { name: 'Needs your answer' }).getByRole('button', { name: 'hello' }).click()
-      await expect(shown.getByRole('region', { name: 'Chat' }).getByText('Going with hello.')).toBeVisible({
-        timeout: 15_000,
-      })
-      await beat(shown)
-      await panel.getByRole('button', { name: 'Open all as a page →' }).click()
-      const row = shown.locator('.ready-page').getByRole('group', { name: /the front page/ })
-      await expect(row).toBeVisible()
+      await waits
+        .getByRole('group', { name: /the newsletter/ })
+        .getByRole('button', { name: 'hello' })
+        .click()
+      await expect(waits.getByRole('group', { name: /the newsletter/ })).toHaveCount(0, { timeout: 15_000 })
       await beat(shown)
       await row.getByRole('button', { name: 'Open chat' }).click()
       // (the question's card is under the messages, not among them)

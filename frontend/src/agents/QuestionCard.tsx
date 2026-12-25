@@ -4,6 +4,7 @@ import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { useApp } from '../state/store'
 import { titleOf } from './agentStatus'
+import { useNow } from './useNow'
 import { PARKED_ENDED, READY_FOR_YOU, TEAMS_READY, WENT_ON, shownOption, shownQuestion } from './teamRun'
 
 interface Props {
@@ -26,7 +27,7 @@ const TITLES: [(option: string) => boolean, string][] = [
 
 /**
  * Who asks on an agent's card: the agent as the screen calls it ("Orchestrator", "Coder"), from the chat it is in - the
- * open one, or another chat's on Ready for you. Null where the page holds no such agent, or its name would read as
+ * open one, or another chat's on the Work page. Null where the page holds no such agent, or its name would read as
  * KOLONİ's (a role an agent made may be named anything): only KOLONİ's own cards say KOLONİ asks.
  */
 function useAsker(agentId: string): string | null {
@@ -67,6 +68,18 @@ function QuestionHead({ question }: Pick<Props, 'question'>) {
       <div className="kicker cmd-approval-kicker">{title}</div>
       {said && <p className="card-said question-text">{said}</p>}
     </>
+  )
+}
+
+/** When the Orchestrator goes on without an answer, by the minute; nothing where it does not, or the moment has passed. */
+export function GoesOn({ question }: Pick<Props, 'question'>) {
+  const now = useNow(10_000)
+  const left = question.goes_on_at ? new Date(question.goes_on_at).getTime() - now : 0
+  if (left <= 0) return null
+  return (
+    <p className="card-said muted">
+      It goes on by itself in {left < 60_000 ? 'less than a minute' : `${Math.round(left / 60_000)} min`}
+    </p>
   )
 }
 
@@ -164,6 +177,7 @@ export function QuestionCard({ question, onAnswer }: Props) {
           </button>
         </div>
       )}
+      <GoesOn question={question} />
       {error && (
         <div role="alert" className="alert">
           {error}
@@ -182,10 +196,8 @@ const ENDED: Record<Exclude<Question['status'], 'pending' | 'answered'>, string>
   went_on: WENT_ON,
 }
 
-/**
- * A question that is over: what was asked and what you said. `ended`: said in place of how it ended (Ready for you).
- */
-export function QuestionRow({ question, ended }: { question: Question; ended?: string }) {
+/** A question that is over: what was asked and what you said. */
+export function QuestionRow({ question }: { question: Question }) {
   return (
     <div className="question-row">
       <span className="question-icon">
@@ -197,7 +209,7 @@ export function QuestionRow({ question, ended }: { question: Question; ended?: s
           <div className="question-answer">{shownOption(question.answer, question.leave)}</div>
         )}
         {question.status !== 'pending' && question.status !== 'answered' && (
-          <div className="mono muted question-ended">{ended ?? ENDED[question.status]}</div>
+          <div className="mono muted question-ended">{ENDED[question.status]}</div>
         )}
       </div>
     </div>

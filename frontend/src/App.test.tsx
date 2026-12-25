@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { OPEN_TODO } from './chat/TodoCards'
 import { OPEN_CANVAS } from './git/scm'
-import { greeting } from './ready/ready'
 import { resetStoreForTests, useApp } from './state/store'
 import type { Discussion } from './api/types'
 import { agent, appSettings, command, conversation, question, run } from './test-fixtures'
@@ -69,6 +68,7 @@ const answer = (url: string, over: Record<string, unknown> = {}) => {
     '/api/projects/p/board': { limit: null, running: 0, conversations: [], conflicts: [] },
     '/api/projects/p/others-instructions': { paths: [], more: 0, partial: false },
     '/api/projects/p/decisions': { rows: [], judge_fine: 0, more: false },
+    '/api/projects/p/work': { at_work: [], watches: [], finished: [], more: false, landed: null },
     '/api/board': { backlog_waiting: 0, limit: null, running: 0, conversations: [], conflicts: [] },
     '/api/hold': {
       held: false,
@@ -373,7 +373,7 @@ test('in a plain chat what waits in another folder’s chat is counted on the ra
       },
     ],
   })
-  // (Ready for you counts each chat's cards, read whole: one question in each.)
+  // (The Board's count of each chat: one question in each.)
   const read = (id: string) => ({
     ...snapshot,
     conversation: { ...conversation, id, project_id: 'p' },
@@ -409,7 +409,7 @@ test('in a plain chat what waits in another folder’s chat is counted on the ra
   expect(await screen.findByText('2 waiting')).toBeInTheDocument()
 })
 
-test('in a project’s chat the rail counts that project’s waiting chats, and only they are read; All projects picked on Chats reads the rest at once', async () => {
+test('in a project’s chat the rail counts that project’s waiting chats, and on Work only they are read; All projects picked reads the rest at once', async () => {
   const asking = (id: string, projectId: string) => ({
     conversation_id: id,
     title: `chat ${id}`,
@@ -439,12 +439,25 @@ test('in a project’s chat the rail counts that project’s waiting chats, and 
   const readOf = (id: string) => fetch.mock.calls.filter(([url]) => url.startsWith(`/api/conversations/${id}?`))
   render(<App />)
   expect(await screen.findByText('1 waiting')).toBeInTheDocument()
+  await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Work' }))
   expect(readOf('x')).toHaveLength(1)
   expect(readOf('z')).toHaveLength(0)
   // (Picked on Chats: no Board reading in between.)
   act(() => useApp.setState({ everyProject: true }))
   expect(await screen.findByText('2 waiting')).toBeInTheDocument()
   expect(readOf('z')).toHaveLength(1)
+})
+
+test('what waits on the Memory page is counted on its button while another page is open', async () => {
+  const memory = { core: [], journal: [], past: [], proposals: [{ id: 'm1' }], suggestions: [{ id: 'm2' }] }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => answer(url, { '/api/projects/p/memory': memory })),
+  )
+  render(<App />)
+  const rail = within(await screen.findByRole('navigation', { name: 'Main' }))
+  await vi.waitFor(() => expect(rail.getByRole('button', { name: 'Memory' })).toHaveAccessibleDescription('2 waiting'))
+  expect(rail.getByRole('button', { name: 'Work' })).toHaveAccessibleDescription('')
 })
 
 test('Settings in a plain chat is the same one list as a folder’s chat has (0.1.11), and neither has a line of the Project page under it', async () => {
@@ -755,9 +768,9 @@ test('each page of the rail is the one in the workspace; a page of a folder, in 
     ['Chats', 'conv-page', 'Chats'],
     ['Canvas', 'stage', 'First steps'],
   ])
-  // (Work's Ready for you; its To-do, a tab since 0.1.10, asks for one there.)
+  // (Work's own; its To-do, a tab since 0.1.10, asks for one there.)
   await visit([['Work', 'ready-page', 'Work']])
-  expect(screen.getByRole('heading', { name: `Ready for you ${greeting()}` })).toBeVisible()
+  expect(screen.getByText('Open a chat of a project to see its agents’ work here.')).toBeVisible()
   await userEvent.click(screen.getByRole('tab', { name: 'To-do' }))
   expect(screen.getByRole('region', { name: 'To-do' })).toHaveTextContent(noFolder('To-do'))
   // (The day of a folder says it is read as soon as it is drawn: here there is none.)
@@ -765,50 +778,44 @@ test('each page of the rail is the one in the workspace; a page of a folder, in 
   expect(screen.queryByText(/^Reading the day…$|^The day could not be read/)).toBeNull()
 })
 
-test('the top bar has no Ready pill (0.1.11): what the Lead decided for you is the chat’s line; Ready for you’s panel still opens over a page, but not on the Work page', async () => {
-  const decided = question('q', 'r', {
-    status: 'answered',
-    answer: 'yes',
-    lead_why: 'as your rules say',
-    answered_at: 't',
-  })
+test('no panel over a page (0.2.3): what was decided for you is the chat’s chip, and it opens the Work page', async () => {
   vi.stubGlobal(
     'fetch',
     emptyPages({
-      '/api/conversations/c': { ...snapshot, runs: [run('r', 'completed')], questions: [decided] },
-      // (K1: the project's count - Not seen's, every chat's - not the open chat's)
+      '/api/conversations/c': { ...snapshot, runs: [run('r', 'completed')] },
+      // (K1: the project's count, every chat's, not the open chat's)
       '/api/projects/p/board': { ...BOARD, decided: 1 },
     }),
   )
   render(<App />)
-  // What was decided for you is said in the chat, beside its tabs, with the way to Ready for you - not in the top bar.
   const chip = await screen.findByRole('button', { name: '1 decided for you' })
-  expect(chip).toHaveAccessibleDescription('1 thing was decided for you in this project. Open in Ready for you')
   expect(chip.closest('.chat-top')).not.toBeNull()
   const bar = within(screen.getByRole('banner'))
   expect(bar.queryByRole('button', { name: /decided for you|waits? for you/ })).toBeNull()
-  expect(bar.queryByText(/^\d+ (decided|waits?)$/)).toBeNull()
-  expect(document.querySelector('.ready-pill')).toBeNull()
-  // The panel, as the chat's own openers show it (Open Ready for you, a card's details →): over the page.
+  // (Work's To-do shown last: the ask opens its Agents' work all the same.)
+  act(() => useApp.setState({ readyTab: 'todo' }))
+  await userEvent.click(chip)
+  expect(screen.getByRole('tab', { name: 'Agents’ work' })).toHaveAttribute('aria-selected', 'true')
   expect(document.getElementById('ready-panel')).toBeNull()
-  act(() => useApp.getState().showReady(true))
-  expect(document.getElementById('ready-panel')).not.toBeNull()
-  // (It was k-vekil-karar's, through the pill: nothing of this chat waits - its list is empty, and what was decided
-  // is one line with the way to its page, not a box of the panel's own.)
-  const panel = within(screen.getByRole('complementary', { name: /^Ready for you/ }))
-  expect(panel.getByRole('heading', { name: 'This chat · 0' })).toBeInTheDocument()
-  expect(panel.queryByRole('region', { name: /Decided for you/ })).toBeNull()
-  expect(panel.queryByRole('region', { name: 'Needs your answer' })).toBeNull()
-  expect(panel.getByText('1 thing was decided for you in this project.')).toBeInTheDocument()
-  expect(panel.getByRole('button', { name: 'Open in Ready for you' })).toBeInTheDocument()
-  act(() => useApp.getState().showReady(false))
-  expect(document.getElementById('ready-panel')).toBeNull()
-  // On the Work page the list itself is there: no panel over it.
-  act(() => useApp.getState().showReady(true))
-  await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Work' }))
-  expect(useApp.getState().readyPanel.open).toBe(true)
-  expect(document.getElementById('ready-panel')).toBeNull()
-  expect(screen.getByRole('tab', { name: /^Ready for you/ })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('the other chats’ cards are read while Work or Chats is shown, not as the app opens; the rail counts them all along', async () => {
+  const row = { conversation_id: 'x', title: 'Pay', merges_pending: 1, turn: null, project_id: 'p', agents: [] }
+  const pages = emptyPages({
+    '/api/board': { ...BOARD, conversations: [row] },
+    '/api/conversations/x': { ...snapshot, conversation: { ...conversation, id: 'x' } },
+  })
+  const read = vi.fn(async (url: string) => pages(url))
+  vi.stubGlobal('fetch', read)
+  render(<App />)
+  const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
+  await vi.waitFor(() => expect(rail('Work')).toHaveAccessibleDescription('1 waiting'))
+  const asked = (part: string) => read.mock.calls.filter(([url]) => url.includes(part)).length
+  expect(asked('/conversations/x')).toBe(0)
+  expect(asked('/projects/p/work')).toBe(0)
+  await userEvent.click(rail('Work'))
+  await vi.waitFor(() => expect(asked('/conversations/x?turns=1')).toBe(1))
+  expect(asked('/projects/p/work')).toBeGreaterThan(0)
 })
 
 /** A command Full auto's judge refused in chat c, as the chat has it and as the project's decision log says it. */
@@ -839,14 +846,14 @@ function refusedByTheJudge() {
   return { refused, log: { rows: [row], judge_fine: 2, more: false } }
 }
 
-test("a command Full auto's judge refused is counted: the chat says it in one line - Ready for you's panel too - and Ready for you has its OK", async () => {
+test("a command Full auto's judge refused is counted: the chat says it beside its tabs, and the Work page has its OK", async () => {
   const { refused, log } = refusedByTheJudge()
   let seen = false
   const pages = emptyPages({
     '/api/conversations/c': { ...snapshot, runs: [run('r', 'completed')], commands: [refused] },
     '/api/projects/p/decisions': log,
     '/api/commands/k/seen': { ...refused, judged: { ...refused.judged, seen: true } },
-    // (K1: the chat's line and Not seen say the project's one count)
+    // (K1: the chat and the page say the project's one count)
     get '/api/projects/p/board'() {
       return { ...BOARD, decided: seen ? 0 : 1 }
     },
@@ -857,15 +864,10 @@ test("a command Full auto's judge refused is counted: the chat says it in one li
   })
   vi.stubGlobal('fetch', read)
   render(<App />)
-  expect(await screen.findByRole('button', { name: '1 decided for you' })).toBeInTheDocument()
-  act(() => useApp.getState().showReady(true))
-  const panel = document.getElementById('ready-panel')!
-  expect(within(panel).getByText('1 thing was decided for you in this project.')).toBeInTheDocument()
-  await userEvent.click(within(panel).getByRole('button', { name: 'Open in Ready for you' }))
-  const decided = await screen.findByRole('region', { name: /^Decided for you 1, 1 not seen/ })
+  await userEvent.click(await screen.findByRole('button', { name: '1 decided for you' }))
+  const decided = await screen.findByRole('region', { name: 'Decided for you 1 new' })
   await vi.waitFor(() => expect(decided).toHaveFocus())
-  // (at Not seen: the chat counted one that waits for your OK, whatever its age)
-  expect(within(decided).getByRole('button', { name: 'Not seen' })).toHaveAttribute('aria-pressed', 'true')
+  // (what the chat counted waits for your OK, whatever its age)
   const unseen = (read.mock.calls as unknown as [string][]).map(([url]) => url)
   expect(unseen).toContain('/api/projects/p/decisions?unseen=true')
   expect(within(decided).getByText("KOLONİ's judge")).toHaveClass('who-judge')
@@ -882,7 +884,7 @@ test("a command Full auto's judge refused is counted: the chat says it in one li
   await vi.waitFor(() => expect(screen.queryByRole('button', { name: /decided for you/ })).toBeNull())
 })
 
-test("Usage's Today says the day's decisions in one line; Open in Ready for you brings its Decided for you in view, once", async () => {
+test("Usage's Today says the day's decisions in one line; Open in Work brings its Decided for you in view, once", async () => {
   const { refused, log } = refusedByTheJudge()
   const pages = emptyPages({
     '/api/conversations/c': { ...snapshot, runs: [run('r', 'completed')], commands: [refused] },
@@ -901,12 +903,10 @@ test("Usage's Today says the day's decisions in one line; Open in Ready for you 
   expect(await screen.findByText("1 decision was made for you today, 1 of them you haven't seen.")).toBeInTheDocument()
   // (Usage keeps no list of them any more)
   expect(screen.queryByRole('region', { name: /Decisions|Decided for you/ })).toBeNull()
-  // (Work's To-do shown last: the ask opens its Ready for you tab all the same.)
-  act(() => useApp.setState({ readyTab: 'todo' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Open in Ready for you' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Open in Work' }))
   const decided = await screen.findByRole('region', { name: /^Decided for you/ })
   await vi.waitFor(() => expect(decided).toHaveFocus())
-  // The ask was taken: Ready for you opened later, from the rail, is as any.
+  // The ask was taken: Work opened later, from the rail, is as any.
   await userEvent.click(rail('Canvas'))
   await userEvent.click(rail('Work'))
   const again = await screen.findByRole('region', { name: /^Decided for you/ })
@@ -925,12 +925,12 @@ test('Work opens on the tab shown last, its arrows go between its two', async ()
   expect(tab(/^To-do/)).toHaveAttribute('aria-selected', 'true')
   tab(/^To-do/).focus()
   await userEvent.keyboard('{ArrowLeft}')
-  expect(tab(/^Ready for you/)).toHaveFocus()
-  expect(tab(/^Ready for you/)).toHaveAttribute('aria-selected', 'true')
+  expect(tab(/^Agents’ work/)).toHaveFocus()
+  expect(tab(/^Agents’ work/)).toHaveAttribute('aria-selected', 'true')
   await userEvent.keyboard('{End}')
   expect(tab(/^To-do/)).toHaveFocus()
   await userEvent.keyboard('{Home}')
-  expect(tab(/^Ready for you/)).toHaveAttribute('aria-selected', 'true')
+  expect(tab(/^Agents’ work/)).toHaveAttribute('aria-selected', 'true')
 })
 
 test("an agent's window and a discussion's open over the canvas only with a chat; selecting a node opens the inspector", async () => {
